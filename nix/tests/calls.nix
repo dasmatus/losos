@@ -40,14 +40,13 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
   # The admin UI as it ships, without LosOS Diagrams' WebAssembly (as
-  # nix/tests/chat.nix): stand-ins take the place of the three packages, so
-  # the bundle builds without Bevy, and only /diagrams, which no step here
+  # nix/tests/chat.nix): a stand-in takes the place of its core, so
+  # the bundle builds without Rust, and only /diagrams, which no step here
   # opens, would fail.
   ui = lososPkgs.losos-admin-ui.overrideAttrs (_: {
     pname = "losos-admin-ui-without-lab";
     preBuild = ''
-      for f in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-               render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+      for f in core-pkg/losos_lab_core; do
         mkdir -p "src/lab/$(dirname "$f")"
         echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
         : > "src/lab/''${f}_bg.wasm"
@@ -332,6 +331,7 @@ pkgs.testers.nixosTest {
           ../../modules/daemon.nix
           ../../modules/identity.nix
           ../../modules/chat.nix
+          ../../modules/super-duper-secure-messaging.nix
           ../../modules/calls.nix
           ../../modules/proxy.nix
           secretFiles
@@ -619,9 +619,29 @@ pkgs.testers.nixosTest {
         # The SFU takes the person LosOS Login signed in from nginx, and
         # nobody else: a Remote-User the client sends is no sign-in, and
         # beside a real one it is replaced.
-        room = {"room": "!r:mattbox.local", "invited": [], "video": True}
+        # A room of Matus's alone, made with his own Matrix token. Chat may
+        # still be starting under TCG: ask until it hands out a session.
+        def session(cookie):
+            for _ in range(120):
+                code, body = call("/api/chat/session", cookie, method="POST", data={})
+                if code == 200:
+                    return json.loads(body)["accessToken"]
+                time.sleep(5)
+            raise AssertionError(f"no chat session: {code} {body}")
+        evas = sign_in("eva")
+        own = {"matus": session(matus), "eva": session(evas)}
+        code, body = call("/_matrix/client/v3/createRoom", matus, method="POST", token=own["matus"],
+                          data={"name": "SFU check", "preset": "private_chat"})
+        assert code == 200, (code, body)
+        room = {"room": json.loads(body)["room_id"], "token": own["matus"], "video": True}
         code, body = call("/calls/api/calls", method="POST", data=room,
                           extra="-H 'Remote-User: matus'")
+        assert code == 401, (code, body)
+        # Eva is signed in to the box but not in the room: the homeserver
+        # says so to the SFU, and Matus's token does not make her Matus.
+        code, body = call("/calls/api/calls", evas, method="POST", data={**room, "token": own["eva"]})
+        assert (code, json.loads(body)) == (403, {"error": "notInRoom"}), (code, body)
+        code, body = call("/calls/api/calls", evas, method="POST", data=room)
         assert code == 401, (code, body)
         code, body = call("/calls/api/calls", matus, method="POST", data=room,
                           extra="-H 'Remote-User: eva'")
@@ -1150,7 +1170,9 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"${pkgs.ffmpeg-headless}/bin/ffmpeg -v error -ss {duration / 2:.2f} -i /tmp/podcast.flv "
                        "-frames:v 1 -y /tmp/podcast.png")
         laptop.copy_from_machine("/tmp/podcast.png", "")
-        os.replace(os.path.join(OUT, "podcast.png"), f"{SHOTS}/podcast-stream.png")
+        # copy_from_machine writes to the driver's output directory, which is
+        # $out under nix build and not the working directory elsewhere.
+        os.replace(laptop.out_dir / "podcast.png", f"{SHOTS}/podcast-stream.png")
         panel.get_by_role("button", name="Close").click()
 
     with subtest("a guest link from the edge lets one guest into this call"):
@@ -1217,7 +1239,7 @@ pkgs.testers.nixosTest {
         box.succeed("ls ${tap}/video-*.ivf ${tap}/audio-*.bin")
         box.succeed("tar -C ${tap} -cf /tmp/tap.tar .")
         box.copy_from_machine("/tmp/tap.tar", "")
-        here = os.path.join(OUT, "tap.tar")
+        here = box.out_dir / "tap.tar"
         tapdir = os.path.join(os.environ.get("TMPDIR", "/tmp"), "tap")
         os.makedirs(tapdir, exist_ok=True)
         with tarfile.open(here) as t:

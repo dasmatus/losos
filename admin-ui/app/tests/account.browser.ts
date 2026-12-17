@@ -17,6 +17,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { toursSeen } from './tours-seen';
 
 declare global {
   interface Window {
@@ -59,7 +60,7 @@ interface OpenOptions {
  * LosOS Login. `locked` is what a rule holds her for; `spareKey` signs in
  * with the spare key instead. */
 async function open({ path = '/settings/account', locked = [], spareKey = false, locale = 'en-US' }: OpenOptions = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale });
+  const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 }, locale }));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -145,7 +146,6 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
   });
 
   await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
@@ -198,7 +198,7 @@ await check('the spare key has no account of its own', async () => {
 await check('the details go out once they changed, and the password once it passes', async () => {
   const { page, context, posts, errors } = await open();
   await page.getByTestId('account-details').waitFor();
-  assert.equal(await page.getByTestId('account-sign-in-name').innerText(), 'eva');
+  assert.equal(await page.getByTestId('account-sign-in-name').count(), 0, 'the @name already shows on the profile card');
   const save = page.getByTestId('account-details-save');
   assert.ok(await save.isDisabled(), 'Save is on with nothing changed');
   await page.getByTestId('account-name').fill('Eva Nováková');
@@ -281,6 +281,35 @@ await check('a password that ran out is changed from the notice', async () => {
   await page.getByTestId('account-password-save').click();
   await page.getByTestId('account-held').waitFor({ state: 'detached' });
   assert.deepEqual(posts.at(-1), { path: '/api/set-password', body: { password: GOOD_PASSWORD } });
+  await context.close();
+});
+
+await check('an explanation opens at the cursor with the salmon cursor, and on keyboard focus under the title', async () => {
+  const { page, context, errors } = await open();
+  const title = page.locator('h2[aria-describedby]').filter({ hasText: /^Password$/ });
+  await title.scrollIntoViewIfNeeded();
+  const box = await title.boundingBox();
+  assert.ok(box, 'the group title has no box');
+  const at = { x: box.x + 8, y: box.y + box.height / 2 };
+  await page.mouse.move(at.x, at.y);
+  const popup = page.locator('[data-slot="hint-popup"]');
+  await popup.waitFor({ timeout: 2000 });
+  assert.match(await popup.innerText(), /same password opens LosOS Cloud/);
+  const spot = await popup.boundingBox();
+  assert.ok(spot && Math.abs(spot.x - (at.x + 18)) < 3 && Math.abs(spot.y - (at.y + 26)) < 3, `not at the cursor: ${JSON.stringify(spot)}`);
+  const cursor = await title.evaluate((el) => getComputedStyle(el).cursor);
+  assert.match(cursor, /image-set\(url\("data:image\/png/, `the cursor is ${cursor}`);
+  await page.mouse.move(2, 2);
+  await popup.waitFor({ state: 'detached', timeout: 2000 });
+  assert.doesNotMatch(await title.evaluate((el) => getComputedStyle(el).cursor), /image-set/);
+  // A key first, so the focus below counts as the keyboard's (:focus-visible).
+  await page.keyboard.press('Shift');
+  await title.focus();
+  await popup.waitFor({ timeout: 2000 });
+  await page.keyboard.press('Escape');
+  await popup.waitFor({ state: 'detached', timeout: 2000 });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(await violations(page), BASELINE);
   await context.close();
 });
 

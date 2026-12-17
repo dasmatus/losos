@@ -1,0 +1,172 @@
+//! The canvas as a file: JSON Canvas in and out. Reading is lenient where
+//! Obsidian is (a card with no colour, an arrow with no sides) and strict
+//! where a value would mean nothing (a card with no place or size is left
+//! out and counted). Whatever a card or an arrow carries that this editor
+//! does not know stays on it.
+
+use crate::fail::Fail;
+use crate::model::{Edge, Kind, Node};
+use crate::style::{Color, End, Limit, Side};
+use serde_json::{Map, Value};
+
+/// A parsed document: its cards and arrows as JSON, before any is checked.
+pub(crate) struct Parsed {
+    pub nodes: Vec<Value>,
+    pub edges: Vec<Value>,
+    pub extra: Map<String, Value>,
+}
+
+impl Parsed {
+    /// An object whose `nodes` and `edges`, where present, are arrays (an
+    /// empty `{}` is a canvas).
+    pub(crate) fn from_value(doc: &Value) -> Option<Parsed> {
+        let m = doc.as_object()?;
+        let list = |k: &str| match m.get(k) {
+            None => Some(Vec::new()),
+            Some(Value::Array(a)) => Some(a.clone()),
+            Some(_) => None,
+        };
+        let (nodes, edges) = (list("nodes")?, list("edges")?);
+        let mut extra = m.clone();
+        extra.remove("nodes");
+        extra.remove("edges");
+        Some(Parsed {
+            nodes,
+            edges,
+            extra,
+        })
+    }
+
+    pub(crate) fn from_text(text: &str) -> Result<Parsed, Fail> {
+        if text.len() > Limit::FileBytes.get() {
+            return Err(Fail::TooBig);
+        }
+        let v: Value = serde_json::from_str(text).map_err(|_| Fail::NotACanvas)?;
+        Parsed::from_value(&v).ok_or(Fail::NotACanvas)
+    }
+
+    /// The width and height its readable cards span.
+    pub(crate) fn size(&self) -> (f64, f64) {
+        let nodes: Vec<Node> = self.nodes.iter().filter_map(Node::read).collect();
+        let refs: Vec<&Node> = nodes.iter().collect();
+        crate::bounds::Bounds::of(&refs)
+            .map_or((0.0, 0.0), |b| (b.right - b.left, b.bottom - b.top))
+    }
+}
+
+/// The keys JSON Canvas names, which `extra` never holds.
+struct Keys;
+
+impl Keys {
+    fn node(k: &str) -> bool {
+        matches!(
+            k,
+            "id" | "type"
+                | "x"
+                | "y"
+                | "width"
+                | "height"
+                | "color"
+                | "text"
+                | "file"
+                | "subpath"
+                | "url"
+                | "label"
+                | "background"
+                | "backgroundStyle"
+                | "styleAttributes"
+                | "losos"
+        )
+    }
+    fn edge(k: &str) -> bool {
+        matches!(
+            k,
+            "id" | "fromNode"
+                | "fromSide"
+                | "fromEnd"
+                | "toNode"
+                | "toSide"
+                | "toEnd"
+                | "color"
+                | "label"
+                | "styleAttributes"
+                | "losos"
+        )
+    }
+}
+
+/// Reading fields off a JSON object.
+struct Field<'a>(&'a Map<String, Value>);
+
+impl Field<'_> {
+    fn text(&self, k: &str) -> Option<String> {
+        self.0.get(k).and_then(Value::as_str).map(str::to_string)
+    }
+    fn num(&self, k: &str) -> Option<f64> {
+        self.0.get(k)?.as_f64().filter(|f| f.is_finite())
+    }
+    fn object(&self, k: &str) -> Map<String, Value> {
+        match self.0.get(k) {
+            Some(Value::Object(m)) => m.clone(),
+            _ => Map::new(),
+        }
+    }
+    fn id(&self) -> Option<String> {
+        self.text("id").filter(|s| !s.is_empty() && s.len() <= 200)
+    }
+}
+
+impl Node {
+    /// One card from a file; `None` (left out) without id, kind, place or size.
+    pub(crate) fn read(v: &Value) -> Option<Node> {
+        let m = v.as_object()?;
+        let f = Field(m);
+        let kind = Kind::parse(&f.text("type")?)?;
+        let at = (f.num("x")?.clamp(-1e7, 1e7), f.num("y")?.clamp(-1e7, 1e7));
+        let size = (
+            f.num("width")?.clamp(1.0, 1e6),
+            f.num("height")?.clamp(1.0, 1e6),
+        );
+        let mut n = Node::blank(f.id()?, kind, at, size);
+        n.color = f.text("color").filter(|c| Color::valid(c));
+        n.text = f.text("text").or(n.text);
+        n.file = f.text("file");
+        n.subpath = f.text("subpath");
+        n.url = f.text("url");
+        n.label = f.text("label");
+        n.background = f.text("background");
+        n.background_style = f.text("backgroundStyle");
+        n.style = f.object("styleAttributes");
+        n.losos = f.object("losos");
+        n.extra = m
+            .iter()
+            .filter(|(k, _)| !Keys::node(k))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        Some(n)
+    }
+}
+
+impl Edge {
+    pub(crate) fn read(v: &Value) -> Option<Edge> {
+        let m = v.as_object()?;
+        let f = Field(m);
+        let mut e = Edge::between(f.id()?, &f.text("fromNode")?, &f.text("toNode")?);
+        let side = |k: &str| f.text(k).filter(|s| Side::parse(s).is_some());
+        let end = |k: &str| f.text(k).filter(|s| End::valid(s));
+        e.from_side = side("fromSide");
+        e.to_side = side("toSide");
+        e.from_end = end("fromEnd");
+        e.to_end = end("toEnd");
+        e.color = f.text("color").filter(|c| Color::valid(c));
+        e.label = f.text("label");
+        e.style = f.object("styleAttributes");
+        e.losos = f.object("losos");
+        e.extra = m
+            .iter()
+            .filter(|(k, _)| !Keys::edge(k))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        Some(e)
+    }
+}

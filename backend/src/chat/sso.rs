@@ -24,6 +24,8 @@ enum TicketLimit {
     LifetimeSecs = 60,
     /// Tickets that may wait at once.
     Waiting = 256,
+    /// Tickets one person may have waiting, so nobody holds them all.
+    WaitingEach = 4,
 }
 
 impl TicketLimit {
@@ -61,9 +63,11 @@ impl Chat {
             tracing::info!(%url, "chat: no LosOS Login cookie and no token");
             return Ok(Verdict::SignIn);
         };
-        // A token the homeserver does not know: it says so in its own words.
+        // A token the homeserver does not know: sign in again (nginx answers
+        // M_UNKNOWN_TOKEN), never on to Synapse unchecked.
         let Some(owner) = inner.owner_of(token)? else {
-            return Ok(Verdict::Allow);
+            tracing::info!(%url, "chat: a token the homeserver does not know");
+            return Ok(Verdict::SignIn);
         };
         if inner.is_page_device(&owner) {
             tracing::info!(%url, "chat: a LosOS Chat device without its LosOS Login session");
@@ -96,8 +100,9 @@ impl Chat {
     /// answer is where the browser goes next: Synapse's CAS ticket address
     /// on this same host, which checks the ticket with [`Chat::cas_validate`]
     /// and sends the app its login token.
-    pub fn sso_ticket(
+    pub(crate) fn sso_ticket(
         &self,
+        people: &crate::people::People,
         person: &crate::people::Person,
         redirect: &str,
     ) -> Result<String, ChatError> {
@@ -110,6 +115,8 @@ impl Chat {
         if redirect.is_empty() || redirect.len() > 2048 {
             return Err(ChatError::NotForYou("no app to sign in to".to_string()));
         }
+        // Before the first app device exists, so it is never taken for a page's.
+        inner.list_page_devices(people)?;
         let token = inner.as_token()?;
         self.account(&token, &person.name, &person.display_name)?;
         let mut bytes = [0u8; 24];
@@ -122,6 +129,12 @@ impl Chat {
             tickets.retain(|_, t| !t.has_expired());
             if tickets.len() >= usize::from(TicketLimit::Waiting.value()) {
                 return Err(ChatError::NotUp);
+            }
+            let theirs = tickets.values().filter(|t| t.name == person.name).count();
+            if theirs >= usize::from(TicketLimit::WaitingEach.value()) {
+                return Err(ChatError::NotForYou(
+                    "finish the sign-ins already started first".to_string(),
+                ));
             }
             tickets.insert(
                 ticket.clone(),
@@ -147,9 +160,10 @@ impl Asked {
     fn signs_in(&self) -> bool {
         let method = self.original_method.as_str();
         let url = self.original_url.as_str();
-        let path = url::Url::parse(url)
-            .map(|u| u.path().to_string())
-            .unwrap_or_else(|_| url.split('?').next().unwrap_or(url).to_string());
+        let path = url::Url::parse(url).map_or_else(
+            |_| url.split('?').next().unwrap_or(url).to_string(),
+            |u| u.path().to_string(),
+        );
         let get = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
         let post = method.eq_ignore_ascii_case("POST");
         let login = ["/_matrix/client/r0/login", "/_matrix/client/v3/login"];

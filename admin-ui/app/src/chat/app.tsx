@@ -31,8 +31,14 @@ import { chatDocument } from "./document";
 import { Composer } from "./composer";
 import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
 import { readShare, ShareDialog } from "./cloud";
-import { linkedCall, linkedRoom, withoutCall, withoutLink, withUserId } from "./links";
+import { quickText, useQuickSend } from "./quick-send";
+import { SensitivePopup } from "./secure/popup";
+import type { SuperDuperRef } from "./secure/api";
+import { SuperDuperConversation } from "./secure/conversation";
+import { useSuperDuperRoute } from "./secure/route";
+import { joinLinkedRoom, linkedCall, linkedRoom, withoutCall, withoutLink, withUserId } from "./links";
 import { useDetailsOn } from "@/components/details";
+import { isPresenting } from "@/lib/presenting";
 import { blackOut } from "@/lib/sensitive";
 import { directPartner, directRooms, isSpace, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
 import { RoomList } from "./room-list";
@@ -204,7 +210,7 @@ function useNotifications(client: MatrixClient, current: string | null): void {
       if (!document.hidden && room.roomId === current) return;
       if (client.getPushActionsForEvent(ev)?.notify !== true) return;
       const text = plainBody(ev.getContent());
-      const body = (detailsOn ? blackOut(text) : text) || t("chat.reply.attachment");
+      const body = isPresenting() ? t("privacy.notification.hidden") : (detailsOn ? blackOut(text) : text) || t("chat.reply.attachment");
       // The history keeps the message even when the browser denied desktop
       // notifications: someone else's message is still worth finding later.
       const recorded = recordNotification({
@@ -300,6 +306,7 @@ function ChatHome({ signed }: { signed: Signed }) {
   const { client } = signed;
   const me = client.getSafeUserId();
   const [current, setCurrent] = useHashRoom();
+  const superDuperRoute = useSuperDuperRoute();
   const [anchorId, setAnchorId] = useHashAnchor();
   const [space, setSpace] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState("");
@@ -332,12 +339,14 @@ function ChatHome({ signed }: { signed: Signed }) {
   const linked = React.useRef(false);
   const ring = React.useRef<{ room: string; video: boolean; onlyJoin?: boolean } | null>(null);
   const [share, setShare] = React.useState<{ paths: string[]; text: string } | null>(null);
+  const quickSend = useQuickSend(client, (error) => failed(t, error));
   React.useEffect(() => {
     if (linked.current) return;
     linked.current = true;
     const search = new URLSearchParams(window.location.search);
     const raw = search.get("with") ?? search.get("dm");
-    const shared = readShare(search);
+    const quick = quickText(search);
+    const shared = quick === null ? readShare(search) : null;
     // `?join=<room>` from a LosOS Repos repository: that room, joined first.
     // With `&call=voice|video`, from the notice a call leaves for other
     // Matrix apps, the call going on there too.
@@ -349,15 +358,7 @@ function ChatHome({ signed }: { signed: Signed }) {
         if (video !== null) ring.current = { room: roomId, video, onlyJoin: true };
         setCurrent(roomId);
       };
-      const there = client.getRoom(joining.room);
-      if (there !== null && there.getMyMembership() === "join") {
-        open(joining.room);
-        return;
-      }
-      client
-        .joinRoom(joining.room, { viaServers: joining.via })
-        .then((room) => open(room.roomId))
-        .catch((error: unknown) => failed(t, error));
+      joinLinkedRoom(client, joining, open, (error) => failed(t, error));
       return;
     }
     if (raw === null && shared === null) return;
@@ -369,10 +370,11 @@ function ChatHome({ signed }: { signed: Signed }) {
     openDirect(client, userId)
       .then((roomId) => {
         if (video !== null) ring.current = { room: roomId, video };
+        if (quick !== null) quickSend(roomId, quick);
         setCurrent(roomId);
       })
       .catch((error: unknown) => failed(t, error));
-  }, [client, me, navigate, setCurrent, t]);
+  }, [client, me, navigate, quickSend, setCurrent, t]);
   // Every render: a room just made reaches the client a sync later, and
   // calls are available once their session is up.
   React.useEffect(() => {
@@ -387,8 +389,11 @@ function ChatHome({ signed }: { signed: Signed }) {
   });
 
   const room = current !== null ? (client.getRoom(current) ?? null) : null;
+  const superDuperConversation: SuperDuperRef | null =
+    superDuperRoute?.type === "conversation" ? { kind: superDuperRoute.kind, id: superDuperRoute.id } : null;
   const spaceRoom = space !== null ? client.getRoom(space) : null;
   const unsafe = trust !== "ready" && trust !== "loading";
+  const anyConversation = room !== null || superDuperConversation !== null;
 
   return (
     <div className="flex flex-col">
@@ -457,7 +462,7 @@ function ChatHome({ signed }: { signed: Signed }) {
           <>
             <section
               aria-label={t("chat.list.label")}
-              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", room !== null ? "hidden" : "flex")}
+              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
             >
           <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{spaceRoom !== null ? roomName(spaceRoom) : t("chat.list.label")}</h2>
@@ -476,7 +481,13 @@ function ChatHome({ signed }: { signed: Signed }) {
             onJoin={() => setDialog("join")}
           />
         </section>
-        {room !== null ? (
+        {superDuperConversation !== null ? (
+          <SuperDuperConversation
+            key={`${superDuperConversation.kind}-${superDuperConversation.id}`}
+            chatRef={superDuperConversation}
+            onBack={() => setCurrent(null)}
+          />
+        ) : room !== null ? (
           <RoomView key={room.roomId} signed={signed} room={room} onBack={() => setCurrent(null)} onDialog={setDialog} />
         ) : (
           <section className="hidden min-w-0 flex-1 items-center justify-center p-6 md:flex">
@@ -610,6 +621,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
   const [panel, setPanel] = React.useState<{ root: string | null } | null>(null);
   const [image, setImage] = React.useState<string | null>(null);
   const [seed, setSeed] = React.useState<{ text: string; nonce: number } | null>(null);
+  const [composerDraft, setComposerDraft] = React.useState("");
   const partner = directPartner(client, room, directRooms(client));
   const topic = room.currentState.getStateEvents(EventType.RoomTopic, "")?.getContent()["topic"];
   const encrypted = room.hasEncryptionStateEvent();
@@ -685,6 +697,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
           <>
             <RoomTimeline client={client} room={room} me={me} actions={actions} />
             <SuggestPill room={room} seed={(text) => setSeed({ text, nonce: Date.now() })} />
+            <SensitivePopup client={client} room={room} draft={composerDraft} />
             <Composer
               client={client}
               room={room}
@@ -697,6 +710,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
               placeholder={t("chat.composer.placeholder", { room: roomName(room) })}
               seed={seed}
               onSeedApplied={() => setSeed(null)}
+              onDraftChange={setComposerDraft}
             />
           </>
         )}

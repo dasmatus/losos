@@ -1,0 +1,5 @@
+# One Bun workspace for every frontend package (package.json). Hoisted, as
+# nix/bun-deps.nix installs it, so a checkout resolves modules the way the
+# Nix builds do.
+[install]
+linker = "hoisted"

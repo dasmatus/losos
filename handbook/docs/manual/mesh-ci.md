@@ -135,9 +135,38 @@ so where they come up:
 
 - `actions/checkout` does nothing: the commit's files are already in the
   workspace;
-- `actions/cache`, `upload-artifact` and `download-artifact` keep nothing;
+- `actions/cache` keeps nothing;
 - `secrets` is empty, `schedule` never fires, and Mesh CI refuses reusable
   workflows (`jobs.<id>.uses`).
+
+## Artifacts
+
+`actions/upload-artifact` keeps files with the run, and
+`actions/download-artifact` hands them to a later job of the same run,
+with `name` and `path` as on GitHub. The files always end up on the box
+that started the run, even when another box of the mesh built them: the
+edge holds them only until that box has taken them. The run's page lists
+them, each one a download as a `.tar.gz`. An artifact can be up to 24 MiB,
+a job can keep 16, and they go when the run does.
+
+## Building with Nix
+
+LosOS's own image has Nix in it, with flakes on, so a step can run
+`nix build` itself. The `losos/nix-build` step does that and keeps the
+result as an artifact of the run:
+
+```yaml
+- uses: losos/nix-build@v1
+  id: site
+  with:
+    flake: .#site       # the default is .#default
+    name: site          # the artifact; the default is nix-build
+- run: ls "${{ steps.site.outputs.path }}"
+```
+
+A folder comes back as its files. A result that is one file, such as a
+`dockerTools` image, keeps its name, so the artifact of an image is ready
+for `podman load`. The limits of an artifact apply to what Nix built.
 
 ## Containers and pm
 

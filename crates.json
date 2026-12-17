@@ -1,16 +1,15 @@
 {
   "about": [
-    "The one machine-readable list of this repository's Rust workspaces.",
-    "This repo is deliberately not a Cargo workspace; the reasoning and what",
-    "would change it are docs/decisions/0001-not-a-cargo-workspace.md.",
-    "devenv.nix, nix/hooks/lib.ts and nix/check-crates.ts read this file, so",
-    "a new crate is one entry here, not a list typed in five places.",
+    "The machine-readable list of this repository's Rust crates and the gates",
+    "that cover each. They are all members of one Cargo workspace (Cargo.toml",
+    "at the root, one Cargo.lock). devenv.nix, nix/hooks/lib.ts and",
+    "nix/check-crates.ts read this file, so a new crate is one entry here and",
+    "one member line in Cargo.toml.",
     "Fields per crate:",
-    "  path    the directory holding the crate's Cargo.toml and Cargo.lock",
+    "  path    the directory holding the crate's Cargo.toml; a path ending in",
+    "          /* names every direct child directory that has one",
     "  fmt     cargo fmt and clippy cover it (devenv's `fmt`/`lint`, the",
     "          hooks' rustfmt/clippy, CI's clippy job)",
-    "  fmtAll  cargo fmt needs --all (a virtual workspace with no package",
-    "          at its root finds no targets otherwise)",
     "  test    its suite runs in `test-rust` and pre-push's test:<crate>; a",
     "          fmt-only crate is linted with the others but its tests are",
     "          their own opt-in script"
@@ -26,19 +25,31 @@
       "path": "backend/access",
       "fmt": true,
       "test": true,
-      "why": "The terminal envelope (OpenPGP, tokens) that backend, edge/registrar and admin-ui/tui all depend on by path, and LosOS Desktop reads by git. Its own workspace so `cargo fmt` of either parent does not reach it."
+      "why": "The terminal envelope (OpenPGP, tokens) that backend, edge/registrar and admin-ui/tui all depend on by path, and LosOS Desktop reads by git."
     },
     {
       "path": "backend/edge-path",
       "fmt": true,
       "test": true,
-      "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too. Its own workspace for the same reason as the envelope."
+      "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
     },
     {
       "path": "backend/hivemind",
       "fmt": true,
       "test": true,
       "why": "hivemind's core: encrypted content-addressed objects, the lazy walk, the delta push and the folder merge that let a standby box serve a busy box's people. no_std + alloc; depends on speedrun-core's chunker by path."
+    },
+    {
+      "path": "backend/hivemind-server",
+      "fmt": true,
+      "test": true,
+      "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
+    },
+    {
+      "path": "backend/wit-bindgen",
+      "fmt": true,
+      "test": true,
+      "why": "wit-bindgen's generate! for the plugin SDK and pm-ci-wit, with lifted lists rebuilt through a boxed slice so the generated code passes clippy's pedantic set. A proc macro, so host only."
     },
     {
       "path": "backend/mdx",
@@ -50,20 +61,19 @@
       "path": "backend/sheets-core",
       "fmt": true,
       "test": true,
-      "why": "LosOS Sheets' formula grammar, compiled natively into lososd and to wasm for the CSR page; its own workspace so the wasm build stays small."
+      "why": "LosOS Sheets' formula grammar, compiled natively into lososd and to wasm for the CSR page."
     },
     {
       "path": "backend/tear",
       "fmt": true,
       "test": true,
-      "why": "tear property suites for losos-edge-path and losos-sheets-core; a test-only crate with its own lock so the production crates and Nix vendoring stay untouched. Known-bug properties are #[ignore]d."
+      "why": "tear property suites for losos-edge-path and losos-sheets-core; a test-only crate. Known-bug properties are #[ignore]d."
     },
     {
-      "path": "backend/plugins",
+      "path": "backend/plugins/*",
       "fmt": true,
-      "fmtAll": true,
       "test": true,
-      "why": "lososd's plugins (backend/plugins/README.md): the SDK and one crate per area, natively here; backend's tests build them for wasm32 to run the daemon. A virtual workspace, so `cargo fmt` needs --all."
+      "why": "lososd's plugins (backend/plugins/README.md): the SDK and one crate per area, natively here; backend's tests build them for wasm32 to run the daemon."
     },
     {
       "path": "edge/registrar",
@@ -75,19 +85,31 @@
       "path": "edge/vercel",
       "fmt": true,
       "test": true,
-      "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix \u2014 Vercel builds it \u2014 but linted and tested with the other crates."
+      "why": "The Vercel host for the registrar (edge/vercel/README.md). Not built by nix — Vercel builds it — but linted and tested with the other crates."
     },
     {
       "path": "tools/speedrun/speedrun-core",
       "fmt": true,
-      "test": true,
-      "why": "speedrun's no_std core: chunked BLAKE3 object model, three-way merge, sync planning, check detection and the git fast-export parser. Own workspace like every crate here."
+      "test": false,
+      "why": "speedrun's no_std core: chunked BLAKE3 object model, three-way merge, sync planning, check detection and the git fast-export parser. Its suite is speedrun-tests'."
     },
     {
       "path": "tools/speedrun/speedrun",
       "fmt": true,
+      "test": false,
+      "why": "The speedrun CLI (clap, tracing, miette): workspaces with auto-commits, chunk-only sync, git import/export, the artifact cache and relevant-only checks. Its suite is speedrun-tests'."
+    },
+    {
+      "path": "tools/speedrun/speedrun-tests",
+      "fmt": true,
       "test": true,
-      "why": "The speedrun CLI (clap, tracing, miette): workspaces with auto-commits, chunk-only sync, git import/export, the artifact cache and relevant-only checks. Own workspace like every crate here."
+      "why": "speedrun's tests, as tear-pbt properties over speedrun-core's API and the speedrun binary (built from ../speedrun unless SPEEDRUN_BIN names one). A test-only crate, like backend/tear."
+    },
+    {
+      "path": "tools/cargo-losos-rules",
+      "fmt": true,
+      "test": true,
+      "why": "`cargo losos-rules`, the code rules clippy cannot check (methods only, no constants, short docs, no allow, no unsafe, the workspace's lints), ratcheted by nix/cargo-rules.json."
     },
     {
       "path": "edge/contracts/solana",
@@ -99,19 +121,7 @@
       "path": "admin-ui/lab/core",
       "fmt": true,
       "test": true,
-      "why": "LosOS Lab's core (admin-ui/lab/core/README.md), compiled to wasm for the Lab page."
-    },
-    {
-      "path": "admin-ui/lab/virt-rpc",
-      "fmt": true,
-      "test": true,
-      "why": "The Lab's libvirt client, wasm too. Its live tests need a running libvirt daemon and are skipped unless LOSOS_VIRT_SOCK or LOSOS_VIRT_TCP is set."
-    },
-    {
-      "path": "admin-ui/lab/render",
-      "fmt": true,
-      "test": true,
-      "why": "The Lab's GPU canvas (admin-ui/lab/render/README.md). Bevy is a wasm32-only dependency, so this lints and tests its plain Rust; `lint-wasm` lints the two wasm32 builds."
+      "why": "LosOS Diagrams' core (admin-ui/lab/core/README.md), compiled to wasm for the Diagrams screen."
     },
     {
       "path": "admin-ui/tui",

@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn routes_listen_on_the_hidden_entry_points_only() {
-        let routes = crate::config::hidden_routes(&[
+        let hidden = crate::config::hidden_routes(&[
             crate::config::HiddenRoute {
                 id: "box-a".into(),
                 tunnel_port: 50001,
@@ -217,7 +217,7 @@ mod tests {
                 hosts: vec![],
             },
         ]);
-        let doc = routes.document().unwrap();
+        let doc = hidden.document().unwrap();
         let v: serde_json::Value = serde_json::from_str(&doc).unwrap();
         let routers = v["http"]["routers"].as_object().unwrap();
         assert_eq!(routers.len(), 2, "{doc}");

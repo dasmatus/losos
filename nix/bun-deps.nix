@@ -1,44 +1,52 @@
-# A JS workspace's node_modules, installed by Bun from its bun.lock: one
-# fixed-output derivation per workspace, the Bun counterpart of
-# nixpkgs' npm dependency fetch. Only package.json and bun.lock go into it, so
-# an edit anywhere else in the workspace never refetches.
+# The one Bun workspace's node_modules (package.json at the root), installed
+# by Bun from the root bun.lock: one fixed-output derivation, the Bun
+# counterpart of nixpkgs' npm dependency fetch. Only the manifests, the lock
+# and the vendored braces go into it, so an edit anywhere else never
+# refetches.
 #
-#   bunDeps { pname = "losos-admin-ui"; src = ./../admin-ui/app; hash = "sha256-…"; }
-#
-# $out/node_modules is the tree `bun install --frozen-lockfile` makes. No
-# install scripts run: Playwright's would download browsers, and the native
-# tools (Tailwind's oxide, lightningcss) ship their binaries as
+# $out/node_modules is the hoisted tree `bun install --frozen-lockfile
+# --linker hoisted` makes (bunfig.toml asks a checkout for the same), and
+# $out/<member>/node_modules holds what one member pins apart from the rest.
+# No install scripts run: Playwright's would download browsers, and the
+# native tools (Tailwind's oxide, lightningcss) ship their binaries as
 # platform packages. After a change to bun.lock, set `hash = lib.fakeHash`,
 # build, and paste the hash the error names; .github/scripts/fix-hashes.py
-# does that in CI. `local` names what a `file:` dependency installs from.
+# does that in CI.
 #
-# A build takes it in with `nodeModules.install`, the shell lines that copy
-# the tree into the working directory and point its `#!/usr/bin/env node`
-# scripts at Bun: the sandbox has neither /usr/bin/env nor Node.
+# A build takes it in with `installFor "<member>"`, the shell lines that copy
+# the hoisted tree and that member's own modules over it into the working
+# directory, and point their `#!/usr/bin/env node` scripts at Bun: the
+# sandbox has neither /usr/bin/env nor Node.
 { pkgs }:
-{
-  pname,
-  src,
-  hash,
-  local ? [ ],
-}:
+let
+  inherit (pkgs) lib;
+  root = ./..;
+  members = [
+    "admin-ui/app"
+    "admin-ui/design-system/react"
+    "handbook"
+    "edge/contracts/wallet"
+  ];
+in
 pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "${pname}-node-modules";
+  pname = "losos-node-modules";
   version = "0";
-  src = pkgs.lib.fileset.toSource {
-    root = src;
-    fileset = pkgs.lib.fileset.unions (
+  src = lib.fileset.toSource {
+    inherit root;
+    fileset = lib.fileset.unions (
       [
-        (src + "/package.json")
-        (src + "/bun.lock")
+        (root + "/package.json")
+        (root + "/bun.lock")
+        (root + "/bunfig.toml")
+        (root + "/handbook/vendor/braces")
       ]
-      ++ map (path: src + "/${path}") local
+      ++ map (member: root + "/${member}/package.json") members
     );
   };
 
   nativeBuildInputs = [ pkgs.bun ];
   # A proxy the builder was given, as nixpkgs' own fetchers take it.
-  impureEnvVars = pkgs.lib.fetchers.proxyImpureEnvVars;
+  impureEnvVars = lib.fetchers.proxyImpureEnvVars;
 
   dontConfigure = true;
   buildPhase = ''
@@ -50,28 +58,42 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     if [ -e /etc/ssl/certs/ca-certificates.crt ]; then
       export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
     fi
-    bun install --frozen-lockfile --ignore-scripts --no-progress --no-save
+    bun install --frozen-lockfile --ignore-scripts --no-progress --no-save --linker hoisted
     runHook postBuild
   '';
+  # The workspace's own links (node_modules/<member> -> ../<member>) point
+  # outside $out, so they stay behind.
   installPhase = ''
     runHook preInstall
     mkdir -p $out
     cp -R node_modules $out/
+    find $out/node_modules -maxdepth 1 -type l -lname '../*' -delete
+    for member in ${lib.concatStringsSep " " members}; do
+      if [ -d "$member/node_modules" ]; then
+        mkdir -p "$out/$member"
+        cp -R "$member/node_modules" "$out/$member/"
+      fi
+    done
     runHook postInstall
   '';
   # The tree is copied as Bun left it: no shebangs rewritten, no store paths
-  # added, so the hash depends on bun.lock alone.
+  # added, so the hash depends on the lock alone.
   dontFixup = true;
 
-  outputHash = hash;
+  outputHash = "sha256-dXtxdRDs8GxrVe2R18EhJOxXWnrRmHKSrv3ki6bfn8M=";
   outputHashAlgo = "sha256";
   outputHashMode = "recursive";
 
-  # Copied rather than linked: Docusaurus's bundler keeps caches in node_modules.
-  # Bun answers as `node` the way `bun --bun` makes it, by a link named node.
-  passthru.install = ''
+  # Copied rather than linked: Docusaurus's bundler keeps caches in
+  # node_modules. Bun answers as `node` the way `bun --bun` makes it, by a
+  # link named node.
+  passthru.installFor = member: ''
     cp -R ${finalAttrs.finalPackage}/node_modules .
     chmod -R u+w node_modules
+    if [ -d ${finalAttrs.finalPackage}/${member}/node_modules ]; then
+      cp -R ${finalAttrs.finalPackage}/${member}/node_modules/. node_modules/
+      chmod -R u+w node_modules
+    fi
     mkdir -p "$TMPDIR/bun-as-node"
     ln -sf ${pkgs.bun}/bin/bun "$TMPDIR/bun-as-node/node"
     mapfile -t bins < <(find -L node_modules -path '*/.bin/*' -type f -exec readlink -f {} + | sort -u)

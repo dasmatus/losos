@@ -74,6 +74,15 @@ box's administrator.
 
 The lock button in the bar at the top opens **Secure messages** at any time. It lists your devices, and you can verify or sign out each one.
 
+## Super duper secure messaging mode
+
+Super duper secure messaging mode adds separate SimpleX conversations,
+one-to-one and in groups, beside ordinary Matrix chat: no user
+identifiers, one-time invitations, double-ratchet end-to-end encryption
+with post-quantum protection, Tor; text only. It is opt-in, switched on
+under **Settings** > **Features**. See [Super duper secure messaging
+mode](super-duper-secure-messaging).
+
 ## Writing to people
 
 - **A direct message:** click **Message someone** and pick a person. Everyone
@@ -168,6 +177,12 @@ out of LosOS Login in a browser does not sign the app out. A person held
 to their own account, or muted, is held or muted in the app too.
 
 Calls started in LosOS Chat ring only in LosOS Chat.
+
+If an app that was signed in suddenly asks you to sign in again,
+sign in once more through LosOS Login. The box keeps a list of
+which chat devices belong to the chat page; when that list can't be read,
+the box lists the devices again, and an app signed in before that counts
+as a chat page and must sign in again. LosOS Chat itself is not affected.
 
 ## Other LosOS boxes
 

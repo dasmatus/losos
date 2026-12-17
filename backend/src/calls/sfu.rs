@@ -23,9 +23,11 @@ use std::time::{Duration, Instant};
 use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
 use str0m::media::{Direction, KeyframeRequest, KeyframeRequestKind, MediaData, MediaKind, Mid};
 use str0m::net::{Protocol, Receive};
-use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc};
+use str0m::{Event, IceConnectionState, Input, Output, Rtc};
 use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
+
+mod join;
 
 pub type Reply<T> = oneshot::Sender<Result<T, Refusal>>;
 
@@ -42,7 +44,7 @@ pub enum Command {
         id: CallId,
         creator: UserId,
         room: String,
-        invited: Vec<String>,
+        invited: std::collections::BTreeSet<UserId>,
         video: bool,
         /// The room's call, and whether this made it.
         reply: Reply<(CallId, bool)>,
@@ -179,7 +181,7 @@ pub async fn run(config: Config, mut commands: mpsc::Receiver<Command>) {
         let offered = link.addresses().to_vec();
         for (index, addr) in offered.iter().enumerate() {
             sockets.push(Socket {
-                out: Out::Relay(link.clone(), index as u8),
+                out: Out::Relay(link.clone(), u8::try_from(index).unwrap_or(u8::MAX)),
                 offered: *addr,
             });
         }
@@ -245,8 +247,8 @@ pub async fn run(config: Config, mut commands: mpsc::Receiver<Command>) {
                 Some(cmd) => sfu.command(cmd),
                 None => return,
             },
-            Some(d) = dgrams.recv() => sfu.datagram(d),
-            _ = sleep => {}
+            Some(d) = dgrams.recv() => sfu.datagram(&d),
+            () = sleep => {}
         }
         let now = Instant::now();
         for c in &mut sfu.clients {
@@ -276,7 +278,7 @@ impl Sfu {
                 video,
                 reply,
             } => {
-                let r = self.calls.create(id, creator, &room, &invited, video, now);
+                let r = self.calls.create(id, creator, &room, invited, video, now);
                 let _ = reply.send(r);
             }
             Command::Join {
@@ -285,69 +287,7 @@ impl Sfu {
                 out,
                 reply,
             } => {
-                let pid = self.next_pid;
-                let mut agent_join = false;
-                let admitted = match who {
-                    Who::Member {
-                        user,
-                        device,
-                        agent,
-                    } => {
-                        agent_join = agent;
-                        self.calls.admit(&call, pid, user, &device, now)
-                    }
-                    Who::Guest { invite, name } => {
-                        self.calls.admit_guest(&call, pid, &invite, &name, now)
-                    }
-                };
-                match admitted {
-                    Ok(c) => {
-                        self.next_pid += 1;
-                        let video = c.video;
-                        let mut rtc = Rtc::builder()
-                            .set_ice_lite(true)
-                            .clear_codecs()
-                            .enable_opus(true, false)
-                            .enable_vp8(true)
-                            .build(now);
-                        for addr in &self.addrs {
-                            match Candidate::host(*addr, "udp") {
-                                Ok(cand) => {
-                                    rtc.add_local_candidate(cand);
-                                }
-                                Err(e) => tracing::warn!("no candidate for {addr}: {e}"),
-                            }
-                        }
-                        let client = Client {
-                            pid,
-                            call: call.clone(),
-                            out,
-                            rtc,
-                            ready: false,
-                            pending: None,
-                            tracks_in: Vec::new(),
-                            tracks_out: Vec::new(),
-                            screen: false,
-                            lost: None,
-                            audio_only: agent_join,
-                        };
-                        if agent_join {
-                            self.calls.mark_agent(&call, pid);
-                        }
-                        let members = self.members(&call);
-                        let _ = client.out.send(ServerMsg::Joined {
-                            you: pid,
-                            video,
-                            members,
-                        });
-                        self.clients.push(client);
-                        self.announce(&call);
-                        let _ = reply.send(Ok(pid));
-                    }
-                    Err(r) => {
-                        let _ = reply.send(Err(r));
-                    }
-                }
+                let _ = reply.send(self.join(&call, who, out, now));
             }
             Command::Offer { pid, sdp } => {
                 let tracks: Vec<Weak<TrackIn>> = self.tracks_of_others(pid);
@@ -475,7 +415,7 @@ impl Sfu {
         }
     }
 
-    fn datagram(&mut self, d: Datagram) {
+    fn datagram(&mut self, d: &Datagram) {
         let Ok(contents) = d.data.as_slice().try_into() else {
             return;
         };
@@ -543,12 +483,12 @@ impl Sfu {
                 return timeout;
             }
             while let Some(p) = queue.pop_front() {
-                self.propagate(p);
+                self.propagate(&p);
             }
         }
     }
 
-    fn propagate(&mut self, p: Propagated) {
+    fn propagate(&mut self, p: &Propagated) {
         let Some(origin) = self
             .clients
             .iter()

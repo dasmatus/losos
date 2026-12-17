@@ -145,17 +145,17 @@ export function DomainWallet({
   if (names.length === 0 && wallet === null) {
     body = (
       <Row last>
-        <RowText title={t("panes.network.wallet.noNames")} detail={t("panes.network.wallet.noNamesDetail")} />
+        <RowText title={t("panes.network.wallet.noNames")} hint={t("panes.network.wallet.noNamesDetail")} />
       </Row>
     );
   } else if (wallet !== null) {
-    // A binding outlives the names it was made for (a label lapses with its
-    // Stripe account), and the owner can still take it off.
+    // A binding outlives the names it was made for (a label lapses when the
+    // box has no payout address), and the owner can still take it off.
     body = (
       <>
         {names.length === 0 && (
           <Row>
-            <RowText title={t("panes.network.wallet.noNames")} detail={t("panes.network.wallet.noNamesDetail")} />
+            <RowText title={t("panes.network.wallet.noNames")} hint={t("panes.network.wallet.noNamesDetail")} />
           </Row>
         )}
         {names.map((name) => (
@@ -169,7 +169,7 @@ export function DomainWallet({
         <Row last>
           <RowText
             title={t("panes.network.wallet.bound")}
-            detail={t("panes.network.wallet.boundDetail", { address: wallet.address })}
+            hint={t("panes.network.wallet.boundDetail", { address: wallet.address })}
           />
           <Button size="sm" variant="secondary" disabled={off} onClick={run(async () => void (await bind(null)))}>
             {t("panes.network.wallet.unbind")}
@@ -183,7 +183,7 @@ export function DomainWallet({
         <Row last={!asking}>
           <RowText
             title={t("panes.network.wallet.bind")}
-            detail={t("panes.network.wallet.bindDetail", { names: names.join(", ") })}
+            hint={t("panes.network.wallet.bindDetail", { names: names.join(", ") })}
           />
           <Button size="sm" disabled={off || asking} onClick={start} data-testid="wallet-bind">
             {t("panes.network.wallet.bindButton")}

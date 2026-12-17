@@ -13,6 +13,9 @@
 
 use crate::model::Settings;
 
+mod shape;
+pub use shape::{Body, ShapeError};
+
 /// The committed default body. Returned when `overrides.nix` is missing, and
 /// written back verbatim by `factory-reset`.
 ///
@@ -43,16 +46,14 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 }
 "#;
 
-/// Option prefixes an older box's `overrides.nix` may still assign, for
-/// things the box no longer has: Nextcloud (`nextcloud.*`, and `aio.*`
-/// from before its rename) and the admin password kept for it
-/// (`keyring.*`), and rathole's settings on the box (`proxy.bootstrapTokenFile`,
-/// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), which the QUIC tunnel
-/// replaced, and the external harnesses LosOS Tag once named
-/// (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`), which the box never
-/// shipped. `modules/options.nix` still accepts and ignores them so
-/// such a file evaluates; lososd drops their lines whenever it writes the
-/// file, and the gate does not hold them against an Apply.
+/// Option prefixes an older box's `overrides.nix` may still assign for things
+/// the box no longer has: Nextcloud (`nextcloud.*`, `aio.*`) and its admin
+/// password (`keyring.*`), rathole's settings (`proxy.bootstrapTokenFile`,
+/// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), and LosOS Tag's unshipped
+/// harnesses (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`) and unread
+/// spillover pair (`tag.spillover*`). `modules/options.nix` accepts and ignores
+/// them so such a file evaluates; lososd drops their lines whenever it writes
+/// the file, and the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
     "nextcloud.",
     "keyring.",
@@ -63,15 +64,16 @@ pub const RETIRED: &[&str] = &[
     "tag.t3Bin",
     "tag.lososdBin",
     "tag.opencodeBin",
+    "tag.spillover",
 ];
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].
-pub fn is_retired(key: &str) -> bool {
+pub(crate) fn is_retired(key: &str) -> bool {
     RETIRED.iter().any(|p| key.starts_with(p))
 }
 
 /// `body` without the lines that assign only retired options.
-pub fn drop_retired(body: &str) -> String {
+pub(crate) fn drop_retired(body: &str) -> String {
     let mut out: String = body
         .lines()
         .filter(|l| {
@@ -101,7 +103,7 @@ pub fn drop_retired(body: &str) -> String {
 /// before anything else, or `= 11000; # default` reads back as
 /// `11000; # default`; then the statement terminator, then a closing brace
 /// from a one-line body, then the terminator again in case the brace hid it.
-pub fn parse_line(l: &str) -> Option<(String, String)> {
+pub(crate) fn parse_line(l: &str) -> Option<(String, String)> {
     if l.trim_start().starts_with('#') {
         return None;
     }
@@ -209,7 +211,7 @@ pub struct Change {
 
 /// The assignments that differ between `old` and `new`, in the order `new`
 /// lists them, with the keys `new` dropped at the end.
-pub fn describe_changes(old: &str, new: &str) -> Vec<Change> {
+pub(crate) fn describe_changes(old: &str, new: &str) -> Vec<Change> {
     let before = assignments(old);
     let after = assignments(new);
     let lookup = |set: &[(String, String)], key: &str| -> Option<String> {
@@ -245,7 +247,7 @@ pub fn describe_changes(old: &str, new: &str) -> Vec<Change> {
 /// `title` is what the caller was asked to do — "Change" for an Apply or a
 /// storage switch, "Reset" for a factory reset — so the subject reads
 /// `Change hostName, cluster.enable` or `Reset settings to the defaults`.
-pub fn commit_message(title: &str, changes: &[Change]) -> (String, String) {
+pub(crate) fn commit_message(title: &str, changes: &[Change]) -> (String, String) {
     const NAMED: usize = 3;
     let names: Vec<&str> = changes.iter().map(|c| c.key.as_str()).collect();
     let subject = match names.len() {
@@ -284,17 +286,16 @@ fn strip_quotes(v: &str) -> &str {
 
 /// `"true"`/`"false"`; anything else (including a missing key) keeps `default`.
 fn read_bool(default: bool, v: Option<String>) -> bool {
-    match v.as_deref() {
-        Some("true") => true,
-        Some("false") => false,
+    match v {
+        Some(s) if s == "true" => true,
+        Some(s) if s == "false" => false,
         _ => default,
     }
 }
 
 /// Quote-stripped string, or `default` when the key is absent.
 fn read_str(default: &str, v: Option<String>) -> String {
-    v.map(|s| strip_quotes(&s).to_string())
-        .unwrap_or_else(|| default.to_string())
+    v.map_or_else(|| default.to_string(), |s| strip_quotes(&s).to_string())
 }
 
 /// Parse a whole `overrides.nix` body into [`Settings`].
@@ -304,6 +305,7 @@ fn read_str(default: &str, v: Option<String>) -> String {
 /// aliases honoured only when the current spelling is absent: `losos.edgeGateway.tunnel.enable`
 /// (the box tunnel before the edge-gateway merge) and `losos.cfd.enable` (the
 /// retired Cloudflare tunnel, whose role the tunnel took over).
+#[must_use]
 pub fn parse_settings(content: &str) -> Settings {
     let d = Settings::default();
     Settings {
@@ -313,18 +315,23 @@ pub fn parse_settings(content: &str) -> Settings {
         ),
         sharing_locally: read_bool(d.sharing_locally, lookup_nix("sharingLocally", content)),
         host_name: read_str(&d.host_name, lookup_nix("hostName", content)),
-        gpu_enable: read_bool(d.gpu_enable, lookup_nix("gpu.enable", content)),
+        gpu_enable: read_bool(d.gpu_enable.on(), lookup_nix("gpu.enable", content)).into(),
         proxy_enable: read_bool(
-            d.proxy_enable,
+            d.proxy_enable.on(),
             lookup_nix("edgeGateway.tunnel.enable", content)
                 .or_else(|| lookup_nix("proxy.enable", content))
                 .or_else(|| lookup_nix("cfd.enable", content)),
-        ),
+        )
+        .into(),
         // No legacy aliases below: these four keys have never had an earlier
         // spelling, so an `.or_else` fallback here would only be a place for a
         // typo to hide.
         cluster_enable: read_bool(d.cluster_enable, lookup_nix("cluster.enable", content)),
-        share_compute: read_bool(d.share_compute, lookup_nix("cluster.shareCompute", content)),
+        share_compute: read_bool(
+            d.share_compute.on(),
+            lookup_nix("cluster.shareCompute", content),
+        )
+        .into(),
         compute_window_start: read_str(
             &d.compute_window_start,
             lookup_nix("cluster.computeWindow.start", content),
@@ -339,15 +346,25 @@ pub fn parse_settings(content: &str) -> Settings {
         // had — rather than to anything surprising. That property is what lets
         // this land without a migration.
         hardening_apparmor: read_bool(
-            d.hardening_apparmor,
+            d.hardening_apparmor.on(),
             lookup_nix("hardening.apparmor", content),
-        ),
-        hardening_malloc: read_bool(d.hardening_malloc, lookup_nix("hardening.malloc", content)),
-        hardening_nosmt: read_bool(d.hardening_nosmt, lookup_nix("hardening.nosmt", content)),
+        )
+        .into(),
+        hardening_malloc: read_bool(
+            d.hardening_malloc.on(),
+            lookup_nix("hardening.malloc", content),
+        )
+        .into(),
+        hardening_nosmt: read_bool(
+            d.hardening_nosmt.on(),
+            lookup_nix("hardening.nosmt", content),
+        )
+        .into(),
         hardening_usbguard: read_bool(
-            d.hardening_usbguard,
+            d.hardening_usbguard.on(),
             lookup_nix("hardening.usbguard", content),
-        ),
+        )
+        .into(),
     }
 }
 
@@ -357,6 +374,7 @@ pub fn parse_settings(content: &str) -> Settings {
 /// inserted before the closing brace, or appended if the file doesn't end in
 /// one. The `contains('=')` guard means a comment merely *mentioning* the
 /// option is left alone.
+#[must_use]
 pub fn inject_line(sharing: bool, lines: &[String]) -> Vec<String> {
     inject_bool("sharingMyStorage", sharing, lines)
 }
@@ -364,6 +382,7 @@ pub fn inject_line(sharing: bool, lines: &[String]) -> Vec<String> {
 /// Patch the boolean assignment `losos.<key>` the way [`inject_line`] patches
 /// `losos.sharingMyStorage`: in place, or before the closing brace. `key` is
 /// matched as a whole name, so `sharingLocally` never touches a longer one.
+#[must_use]
 pub fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
     let new = format!("  losos.{key} = {value};");
     let is_assign = |l: &String| lookup_nix(key, l).is_some();
@@ -391,6 +410,7 @@ pub fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
 /// that boots unreachable — and there is no SSH and no login shell to repair
 /// it from. The admin UI checks this too, but a browser is not a trust
 /// boundary: `POST /api/apply` accepts a body from anything holding the token.
+#[must_use]
 pub fn valid_host_name(h: &str) -> bool {
     let b = h.as_bytes();
     !h.is_empty()
@@ -413,7 +433,7 @@ pub fn valid_host_name(h: &str) -> bool {
 /// `POST /api/apply` accepts a body from anything holding the token.
 ///
 /// Length is checked first, so the byte indexing below cannot panic.
-pub fn valid_hhmm(s: &str) -> bool {
+pub(crate) fn valid_hhmm(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 5
         && b[2] == b':'
@@ -435,6 +455,8 @@ pub fn valid_hhmm(s: &str) -> bool {
 /// It is *not* shallow about `hostName`, because a bad one is the single value
 /// here that can leave the box unreachable with no way back in. Rules are
 /// checked in order and the messages are part of the HTTP contract.
+/// # Errors
+/// When the payload is refused.
 pub fn validate_apply(t: &str) -> Result<&str, &'static str> {
     if t.trim().is_empty() {
         return Err("empty nix config");
@@ -445,6 +467,10 @@ pub fn validate_apply(t: &str) -> Result<&str, &'static str> {
     if !t.contains('{') {
         return Err("nix config must be a module body (missing '{')");
     }
+    // The file is evaluated as root: nothing but `losos.<key> = <literal>;`
+    // may reach it, or the per-key checks below and in `crate::options`
+    // would read a body that holds more Nix than they see.
+    Body(t).check_shape().map_err(ShapeError::message)?;
     // Only checked when the body actually sets it; an apply that leaves
     // hostName alone is none of this function's business.
     if let Some(raw) = lookup_nix("hostName", t) {
@@ -482,6 +508,8 @@ pub fn validate_apply(t: &str) -> Result<&str, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod describe_changes;
 
     #[test]
     fn hash_inside_a_string_is_part_of_the_value() {
@@ -555,10 +583,10 @@ mod tests {
              losos.hardening.nosmt = true;\n  \
              losos.hardening.usbguard = true;\n}\n";
         let s = parse_settings(body);
-        assert!(s.hardening_apparmor);
-        assert!(s.hardening_malloc);
-        assert!(s.hardening_nosmt);
-        assert!(s.hardening_usbguard);
+        assert!(s.hardening_apparmor.on());
+        assert!(s.hardening_malloc.on());
+        assert!(s.hardening_nosmt.on());
+        assert!(s.hardening_usbguard.on());
     }
 
     #[test]
@@ -566,7 +594,7 @@ mod tests {
         let s = parse_settings("{ ... }:\n{\n  losos.hostName = \"box2\";\n}\n");
         assert_eq!(s.host_name, "box2");
         // everything else stays at the default
-        assert!(!s.gpu_enable);
+        assert!(!s.gpu_enable.on());
         assert!(!s.sharing_my_storage);
     }
 
@@ -580,18 +608,18 @@ mod tests {
     #[test]
     fn legacy_cfd_enable_feeds_proxy_enable() {
         let s = parse_settings("{\n  losos.cfd.enable = true;\n}");
-        assert!(s.proxy_enable);
+        assert!(s.proxy_enable.on());
     }
 
     #[test]
     fn legacy_proxy_enable_feeds_the_tunnel_switch() {
         let s = parse_settings("{\n  losos.edgeGateway.tunnel.enable = true;\n}");
-        assert!(s.proxy_enable);
+        assert!(s.proxy_enable.on());
         let s = parse_settings(
             "{\n  losos.edgeGateway.tunnel.enable = false;\n  losos.edgeGateway.tunnel.enable = true;\n}",
         );
         assert!(
-            !s.proxy_enable,
+            !s.proxy_enable.on(),
             "the current spelling wins over the retired proxy.enable"
         );
     }
@@ -607,6 +635,7 @@ mod tests {
         assert!(is_retired("nextcloud.site.trashDays"));
         assert!(!is_retired("cloud.trashDays"));
         assert!(is_retired("tag.opencodeBin"));
+        assert!(is_retired("tag.spilloverStart"));
         assert!(!is_retired("tag.model"));
         assert_eq!(drop_retired(DEFAULT_OVERRIDES_NIX), DEFAULT_OVERRIDES_NIX);
     }
@@ -703,7 +732,7 @@ mod tests {
     fn a_key_is_not_matched_by_a_longer_key_that_contains_it() {
         // `contains("losos.edgeGateway.tunnel.enable")` also matched `losos.edgeGateway.tunnel.enabled`.
         let s = parse_settings("{\n  losos.edgeGateway.tunnel.enabled = true;\n}\n");
-        assert!(!s.proxy_enable, "a different option must not be read");
+        assert!(!s.proxy_enable.on(), "a different option must not be read");
     }
 
     #[test]
@@ -712,7 +741,7 @@ mod tests {
         let s = parse_settings("{\n  losos.gpu.enable = true; # see losos.hostName\n}\n");
         assert_eq!(s.host_name, Settings::default().host_name);
         assert!(
-            s.gpu_enable,
+            s.gpu_enable.on(),
             "the line assigns true and must be read as such"
         );
     }
@@ -761,9 +790,10 @@ mod tests {
         // into the generated config.
         let body =
             "{ losos.hostName = \"a${builtins.readFile \"/var/secrets/losos-admin-token\"}b\"; }";
+        // The shape gate refuses it before the hostName rule reads it.
         assert_eq!(
             validate_apply(body),
-            Err("hostName must not contain Nix interpolation")
+            Err(ShapeError::Interpolation.message())
         );
     }
 
@@ -779,7 +809,7 @@ mod tests {
             "{\n  losos.cluster.enable = true;\n  losos.cluster.shareCompute = true;\n  losos.cluster.computeWindow.start = \"01:30\";\n  losos.cluster.computeWindow.end = \"05:45\";\n}\n",
         );
         assert!(s.cluster_enable);
-        assert!(s.share_compute);
+        assert!(s.share_compute.on());
         assert_eq!(s.compute_window_start, "01:30");
         assert_eq!(s.compute_window_end, "05:45");
     }
@@ -867,63 +897,6 @@ mod tests {
                 ("a".to_string(), "1".to_string()),
                 ("c".to_string(), "\"x\"".to_string())
             ]
-        );
-    }
-
-    #[test]
-    fn describe_changes_names_changed_added_and_dropped_keys() {
-        let old = "{\n  losos.hostName = \"a\";\n  losos.gpu.enable = true;\n  losos.x = 1;\n}";
-        let new = "{\n  losos.hostName = \"b\";\n  losos.gpu.enable = true;\n  losos.y = 2;\n}";
-        let changes = describe_changes(old, new);
-        assert_eq!(
-            changes,
-            vec![
-                Change {
-                    key: "hostName".into(),
-                    before: Some("\"a\"".into()),
-                    after: Some("\"b\"".into())
-                },
-                Change {
-                    key: "y".into(),
-                    before: None,
-                    after: Some("2".into())
-                },
-                Change {
-                    key: "x".into(),
-                    before: Some("1".into()),
-                    after: None
-                },
-            ]
-        );
-        assert!(describe_changes(old, old).is_empty());
-    }
-
-    #[test]
-    fn commit_messages_name_the_settings() {
-        let changes = describe_changes(
-            "{ losos.hostName = \"a\"; }",
-            "{\n  losos.hostName = \"b\";\n  losos.cluster.enable = true;\n}",
-        );
-        let (subject, body) = commit_message("Change", &changes);
-        assert_eq!(subject, "Change hostName, cluster.enable");
-        assert_eq!(
-            body,
-            "losos.hostName: \"a\" -> \"b\"\nlosos.cluster.enable: (default) -> true"
-        );
-        let many: Vec<Change> = (0..5)
-            .map(|i| Change {
-                key: format!("k{i}"),
-                before: None,
-                after: Some("1".into()),
-            })
-            .collect();
-        assert_eq!(
-            commit_message("Change", &many).0,
-            "Change k0, k1, k2 and 2 more"
-        );
-        assert_eq!(
-            commit_message("Reset", &[]).0,
-            "Reset settings (no assignment changed)"
         );
     }
 }

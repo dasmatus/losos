@@ -13,7 +13,9 @@
 
 import type { Mark, Node as PMNode } from "prosemirror-model";
 import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "./schema";
-import type { MdNode } from "./wasm";
+import { fits, propsOf } from "./jsx-props";
+import { rawNumber, type MdNode } from "./raw-number";
+import { trackerBlock } from "./tracker-schema";
 
 const sources = new WeakMap<PMNode, string>();
 
@@ -36,42 +38,12 @@ export function adoptSources(doc: PMNode, read: PMNode): void {
   });
 }
 
-type Attrs = Record<string, string | null>;
 
 const INLINE = new Set(["text", "emphasis", "strong", "delete", "inlineCode", "link", "image", "break", "inlineMath", "footnoteReference", "mdxJsxTextElement", "mdxTextExpression", "linkReference", "imageReference"]);
 
 /** Components that are blocks even when written on one line inside a
  * paragraph, as losos-mdx draws them (render.rs, `only_blocks`). */
-const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures", "Board"]);
-
-/** The element's props, or null when one is an expression or a spread. */
-function propsOf(node: MdNode): Attrs | null {
-  const out: Attrs = {};
-  for (const a of node.attributes ?? []) {
-    if (a.type !== "mdxJsxAttribute" || a.name === undefined) return null;
-    if (a.value !== null && a.value !== undefined && typeof a.value !== "string") return null;
-    out[a.name] = (a.value as string | null | undefined) ?? null;
-  }
-  return out;
-}
-
-/** Whether `props` holds only names from `allowed`, each with a value
- * (or none, for a flag) and the choices in range. */
-function fits(props: Attrs, allowed: Record<string, readonly string[] | "text" | "flag" | "number" | "date">, required: string[] = []): boolean {
-  for (const [name, value] of Object.entries(props)) {
-    const kind = allowed[name];
-    if (kind === undefined) return false;
-    if (kind === "flag") {
-      if (value !== null) return false;
-      continue;
-    }
-    if (value === null) return false;
-    if (kind === "number" && !/^\d{1,4}$/.test(value)) return false;
-    if (kind === "date" && !/^\d{4}-\d\d-\d\d$/.test(value)) return false;
-    if (Array.isArray(kind) && !kind.includes(value)) return false;
-  }
-  return required.every((r) => props[r] !== undefined && props[r] !== null);
-}
+const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "LetterPart", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures", "Board"]);
 
 class Reader {
   constructor(private readonly source: string) {}
@@ -81,7 +53,7 @@ class Reader {
   }
 
   raw(node: MdNode): PMNode {
-    return schema.nodes["raw"]!.create({ source: this.slice(node) });
+    return schema.nodes["raw"]!.create({ source: this.slice(node), number: rawNumber(node) });
   }
 
   rawInline(node: MdNode): PMNode {
@@ -255,6 +227,9 @@ class Reader {
       case "Footer":
         if (!fits(props, {})) break;
         return [n[node.name === "Header" ? "page_header" : "page_footer"]!.create(null, this.flatInline(node.children))];
+      case "LetterPart":
+        if (!fits(props, { part: ["return", "address", "info", "reference", "date", "head", "signature"] }, ["part"])) break;
+        return container("letter_part", { part: props["part"] });
       case "Figure":
         if ("src" in props) {
           if (!fits(props, { src: "text", alt: "text", caption: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
@@ -263,14 +238,13 @@ class Reader {
         if (!fits(props, { caption: "text", id: "text", kind: FIGURE_KINDS }) || (node.children ?? []).length === 0) break;
         return container("figure_box", { caption: p("caption"), id: p("id"), kind: p("kind") });
       case "Chart":
-        if (!fits(props, { src: "text", range: "text", type: CHART_TYPES, title: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
-        return [n["chart"]!.create({ src: p("src"), range: p("range"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
+        if (!fits(props, { src: "text", range: "text", data: "text", series: "text", type: CHART_TYPES, title: "text", id: "text" }, []) || (node.children ?? []).length > 0) break;
+        return [n["chart"]!.create({ src: p("src"), range: p("range"), data: p("data"), series: p("series"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
       case "ListOfFigures":
         if (!fits(props, { kind: FIGURE_KINDS, title: "text" }) || (node.children ?? []).length > 0) break;
         return [n["lof"]!.create({ kind: props["kind"] ?? "figure", title: p("title") })];
       case "Board":
-        if (!fits(props, { project: "text", state: "text", assignee: "text", label: "text", q: "text", layout: ["list", "board"], title: "text", limit: "number" }) || (node.children ?? []).length > 0) break;
-        return [n["board"]!.create(props)];
+        return trackerBlock(props, node.children ?? [], n["board"]!) ?? [this.raw(node)];
       case "PageBreak":
         if (!fits(props, {}) || (node.children ?? []).length > 0) break;
         return [n["page_break"]!.create()];
@@ -322,7 +296,7 @@ class Reader {
       case "Equation":
         return empty && fits(props, { tex: "text", inline: "flag" }, ["tex"]) ? atom("math", { tex: props["tex"], form: "component" }) : null;
       case "Comment":
-        return fits(props, { id: "text", text: "text", author: "text", date: "date" }, ["text"])
+        return fits(props, { id: "text", text: "text", author: "text", date: "text" }, ["text"])
           ? mark("comment", {
               id: props["id"] ?? null,
               text: props["text"],

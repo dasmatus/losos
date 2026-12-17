@@ -9,15 +9,15 @@ export type Text = string | Plural;
  * ("many" is for fractions, so give it the same text as "other"). */
 export type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 
-/** Every key carries all three languages, so a gap is a type error. */
+/** Every key carries all three languages; tests/i18n.unit.ts checks it. */
 export interface Entry {
   en: Text;
   sk: Text;
   de: Text;
 }
 
-/** Identity at runtime; at compile time it checks the entries and keeps the
- * literal keys so `t("…")` only accepts keys that exist. */
+/** Identity: it keeps the literal keys, which tests/i18n.unit.ts holds the
+ * `t("…")` calls to. */
 export function defineMessages<const T extends Record<string, Entry>>(messages: T): T {
   return messages;
 }

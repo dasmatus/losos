@@ -24,7 +24,7 @@ and pushes with a token of its own, which git asks for as the password:
 `losos repos setup` makes one ([The terminal client](terminal)). The box's own
 configuration is the private repository `notshared/losos-config`
 ([Administration](../in-depth/administration)). Clone addresses follow the
-address you reached the box by. Turn it off in the **Apps** pane if the box is not for code.
+address you reached the box by. Turn it off in the **Store** pane if the box is not for code.
 
 ## LosOS Sheets
 
@@ -33,15 +33,40 @@ grid and a read-only SQL view read the same workbook; an `mdx` column
 renders with the box's sanitizer. Excel files import, and a workbook
 travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
 
-## The Apps pane
+## The Store pane \{#the-apps-pane}
 
 For each app the pane shows whether it is on, and a link. Under them,
 LosOS Cloud and LosOS Repos each have a fold of their own, closed until you
-open it. Below that, **Find more** searches [Artifact Hub](https://artifacthub.io) for Helm charts. The box
-fetches the results, so the search needs the internet. Every row names who
-published the chart. Nobody on the LosOS side has checked any of them.
+open it. New apps come from the store, on the same page.
 
-![The Apps pane with one installed app above Find more, and search results from Artifact Hub, each with who published it and an Install or Change button.](../img/apps-find-more.png)
+![The Apps pane with LosOS Cloud and LosOS Repos, each with its fold.](../img/apps.png)
+
+## Add-ons and services
+
+The Apps pane also lists add-ons for the assistants (MCP servers) and, for
+an administrator, services from Docker Hub. Only entries the box can run
+itself are listed: a package from npm, PyPI or crates.io, or an image. Each
+one runs in a container of its own, by default as the `notshared` account, with no
+extra privileges and one folder of its own.
+
+An add-on installed into one assistant is that assistant's tool. One
+installed on the whole box is a tool of every assistant.
+
+A service asks which account it runs as. **You** (`notshared`) is the
+default and always there: its files are in your own encrypted folder.
+**Mesh** (`shared`) is offered while the box shares its storage in a mesh,
+and **Local gateways** (`kindashared`) while it shares with the gateways of
+its own network; the service's files are then in that account's folder. A
+side that is off cannot be chosen, and the box refuses it too. When a side
+goes off later, its services stop and start again when it comes back.
+A service runs on that account's own [Docker](../in-depth/docker.md).
+Add-ons always run as `notshared`.
+
+Add-ons come from the community, so they install and run only while the box
+reaches an official edge directly. Behind a local edge gateway, or with no
+edge at all, you can look through the list, but **Install** waits and the
+assistants do not call the add-ons already installed. Services and skills do
+not need the edge.
 
 ## Add-ons and services
 
@@ -62,7 +87,7 @@ not need the edge.
 
 ## Settings for everyone
 
-In the LosOS Cloud and LosOS Repos folds, the Apps pane has the settings that
+In the LosOS Cloud and LosOS Repos folds, the Store pane has the settings that
 hold for every account in each app.
 
 For LosOS Cloud: how many days the trash keeps a deleted file. An empty
@@ -78,65 +103,28 @@ Press **Apply** to use them, like every other setting. The box sets them
 again each time the app starts, so a change made inside an app does not
 last. Each account's own settings stay in the app.
 
-## Installing an app from the search
+## Installed apps
 
-A row the box can fetch has an **Install** button. It opens a dialog in
-two steps.
+Every app on the box runs on rootless Podman as a set of quadlets, one
+systemd unit per container, as the user it belongs to and never as root.
+An app in the LosOS app format ([The app format](../in-depth/app-format))
+runs as `notshared`, the owner's side of the disk.
 
-The first step reads the chart and shows three things.
-
-- **Name on this box.** It starts as the chart's name. It also names the
-  app's folder, so it cannot change later.
-- **Run it as.** `notshared` or `shared`, the box's two users. A
-  `notshared` app keeps its data on the owner's side of the disk, next to
-  your files. A `shared` app keeps it on the side the box lends to the
-  mesh. The dialog greys `shared` out while the box does not share its disk.
-- **Properties.** Every setting in the chart's values file, with its
-  default, folded by section. When the chart ships a schema, each setting
-  also gets its description and its choices. **As text** shows the whole
-  values file to edit instead. A property you change on the form wins over
-  the same line in the text.
-
-![The install dialog: the name, the choice between notshared and shared with shared greyed out, and the chart's properties folded by section.](../img/apps-install.png)
-
-The second step asks once more. It says that the box will download and run
-code the publisher wrote, as the user you chose, with no admin rights. The
-box gets nothing until you press **Install** there.
-
-What runs the app follows from the user. A `notshared` app runs on
-rootless Podman, as `notshared` itself, and needs no cluster. A `shared`
-app runs in the box's own cluster, because that is the side of the box the
-mesh touches. Either way the box changes the chart to run the way LosOS
-Git does.
-
-- Every part of the app runs as the chosen user, never as root, with no
-  extra privileges and no access to a cluster.
-- The storage the chart asks for becomes folders under
-  `/home/<user>/data/apps/<name>`.
-- The app gets one port of its own from `losos.apps.ports`, 30000 to 30099
-  by default, and only your local network can reach it. The port opens as
+- It gets no extra privileges and no access to a cluster.
+- Its storage is folders under `/home/<user>/data/apps/<name>`.
+- It gets one port of its own from `losos.apps.ports`, 30000 to 30099 by
+  default, and only your local network can reach it. The port opens as
   soon as the app runs and closes when it stops.
 
-:::note[Charts the box refuses]
-The box refuses a chart that needs more than that and says why. Typical
-reasons are admin rights, a port below 1024, a port another app already
-uses, or a folder of the system. A `notshared` app's services reach each
-other by name, on the box itself, so they have to listen on different
-ports. A `shared` app built from several services that call each other by
-name may not start, because the box's own cluster has no internal network.
-A scheduled job (a CronJob) runs only as `shared`.
-:::
+**Installed apps** lists each app with its state. **Open** goes to the
+app's port on the address you are using. **Remove** asks first, then takes
+the app off the box. Its data folder stays, so an install under the same
+name finds the data again. The list is hidden while nothing is installed.
 
-**Installed apps**, above the search, lists each app with its state.
-**Open** goes to the app's port on the address you are using. **Change**
-opens the same dialog on the app's current properties. **Remove** asks
-first, then takes the app off the box. Its data folder stays, so an install
-under the same name finds the data again.
-
-:::note[Running as shared needs a mesh]
-A `notshared` app installs on any box. `shared` needs the box's own
-cluster, which runs only while the box shares its disk with a mesh
-([Where the apps run](../types/app-modes)).
+:::note[Apps from older boxes]
+A box that once installed Helm charts lists them here too. They keep
+running, and **Remove** takes them off; installing them again goes through
+the store.
 To turn installing off, set `losos.apps.enable` to false on the
 **Advanced** pane.
 :::
@@ -159,7 +147,7 @@ The **Statistics** widget puts the last hour on the Overview. Add it under
 Small apps of your own, a shopping list, a chore chart, a reading list,
 that you describe and the AI on the box writes
 ([Build with AI](../in-depth/widget-builder)). They are under **Your
-apps** on the Apps page. **Make an app** opens the editor. Describe the app
+apps** on the Store page. **Make an app** opens the editor. Describe the app
 on the **Build with AI** tab, or write its code on the **Code** tab. The
 preview beside it is the real app, so you can use it before you save it.
 It forgets what you enter; the saved app keeps its data on the box.

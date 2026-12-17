@@ -60,7 +60,7 @@ function tracker() {
   return { issues, asked, routes };
 }
 
-const DOC = `# Garden
+const garden = `# Garden
 
 Next up is <Issue id="LOS-1" />, and <Issue id="SEC-1" /> is not ours.
 
@@ -77,7 +77,7 @@ console.log('office embeds checks');
 
 await check('an issue is drawn live, a hidden one says only its key, and a board shows its columns', async () => {
   const t = tracker();
-  const { page, context, errors, room } = await openPaper('Garden.paper', DOC, { routes: t.routes });
+  const { page, context, errors, room } = await openPaper('Garden.paper', garden, { routes: t.routes });
   const one = chip(page, 'LOS-1');
   await one.locator('text=Fix the rain barrel tap').waitFor();
   assert.ok((await one.textContent())!.includes('bug'));
@@ -95,7 +95,7 @@ await check('an issue is drawn live, a hidden one says only its key, and a board
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await one.locator('text=Fix the tap for good').waitFor();
   // Nothing of the file moved.
-  assert.equal(room.text(), DOC);
+  assert.equal(room.text(), garden);
   assert.deepEqual(errors, []);
   await context.close();
   room.close();
@@ -103,7 +103,7 @@ await check('an issue is drawn live, a hidden one says only its key, and a board
 
 await check('Insert › Issue searches the issues and writes <Issue id />', async () => {
   const t = tracker();
-  const { page, context, errors, room } = await openPaper('Garden.paper', DOC, { routes: t.routes });
+  const { page, context, errors, room } = await openPaper('Garden.paper', garden, { routes: t.routes });
   await caretAfter(page, 'not ours.');
   await insert(page, 'issue');
   const picker = page.getByTestId('tracker-picker');
@@ -121,7 +121,7 @@ await check('Insert › Issue searches the issues and writes <Issue id />', asyn
 
 await check('Insert › Issue board writes the filters picked as <Board … />', async () => {
   const t = tracker();
-  const { page, context, errors, room } = await openPaper('Garden.paper', DOC, { routes: t.routes });
+  const { page, context, errors, room } = await openPaper('Garden.paper', garden, { routes: t.routes });
   await caretAfter(page, 'not ours.');
   await insert(page, 'board');
   const picker = page.getByTestId('tracker-picker');

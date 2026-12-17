@@ -38,6 +38,13 @@ deinem Namen lesen) benutzt dieselben drei Wörter und steht auf
 derselben Seite. Eine Tag ist immer lesend, nie veröffentlichend: Sie
 pusht, klont und publiziert nichts.
 
+Egal welche Sichtbarkeit, ein Bot liest nie mehr, als du selbst öffnen
+könntest: die Dateien in LosOS Cloud nur für den Eigentümer der Box, dem
+sie gehören; deine eigenen Repositorys, oder als Administrator alle; deine
+eigene Mail; und nur die Räume, denen du beigetreten bist. Einen privaten
+Bereich, den jemand anderes eingestuft hat, behält diese Person. Auf eine
+Erwähnung von einem anderen Server antwortet die Box nicht mit ihren Daten.
+
 ## Bots
 
 Jeder Bot ist ein echter Chat-Beteiligter — `@LosOS` ist der eingebaute
@@ -89,11 +96,11 @@ einen gehosteten Dienst.
 
 ## Größere Modelle, über das Mesh
 
-Assistenten nutzen standardmäßig Qwen 3.5 0.8B (`tag.model` —
-`unsloth/Qwen3.5-0.8B-GGUF`: ein kleines Modell mit Sehen, Werkzeugen
-und Denken, Apache-Lizenz 2.0). Ein Assistent mit eigenem Modell behält
-es, und eine Box mit mehr Speicher kann `tag.model` auf ein größeres
-setzen. Die KI fragen und Mit KI bauen haben eigene Standardmodelle.
+Assistenten nutzen das eine Modell der Box, dasselbe wie jede andere
+KI-Funktion: (`ai.model`, Qwen 3.5 0.8B oder 2B nach dem Speicher der
+Box; siehe [KI](./ai.md)). Ein Assistent mit
+eigenem Modell behält es, und eine Box mit mehr Speicher kann `ai.model`
+auf ein größeres setzen.
 Eine Box, die nicht einmal dieses halten kann, fragt stattdessen über das Netzwerk: In einem Mesh betreibt die Edge
 einen Kopf pro Modellgruppe und die Boxen leihen ihr ihren Speicher
 ([das Mesh](../in-depth/mesh), [KI-Modelle](../in-depth/ai-models)),

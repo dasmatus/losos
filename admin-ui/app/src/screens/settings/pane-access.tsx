@@ -437,7 +437,7 @@ function NewTokenSection({
               ))}
             </NativeSelect>
           </FieldRow>
-          <FieldRow id={ids.scope} title={t("access.form.access")} detail={t(scopeDetail)}>
+          <FieldRow id={ids.scope} title={t("access.form.access")} hint={t(scopeDetail)}>
             <NativeSelect
               id={ids.scope}
               className="w-full"
@@ -501,16 +501,18 @@ function FieldRow({
   id,
   title,
   detail,
+  hint,
   children,
 }: {
   id: string;
   title: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
     <Row>
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
       <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
     </Row>
   );
@@ -542,7 +544,7 @@ function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) 
               </Button>
             </CodeBlockActions>
           </CodeBlockHeader>
-          <CodeBlockContent ref={tokenRef} wrap data-testid="access-created-token">
+          <CodeBlockContent ref={tokenRef} wrap data-private="" data-testid="access-created-token">
             {token}
           </CodeBlockContent>
         </CodeBlock>
@@ -553,7 +555,7 @@ function CreatedToken({ token, onDone }: { token: string; onDone: () => void }) 
               <CodeBlockCopyButton value={command} className="size-5 [&_svg]:size-3.5" />
             </CodeBlockActions>
           </CodeBlockHeader>
-          <CodeBlockContent data-testid="access-created-command">{command}</CodeBlockContent>
+          <CodeBlockContent data-private="" data-testid="access-created-command">{command}</CodeBlockContent>
         </CodeBlock>
         <div className="flex justify-end">
           <Button size="sm" onClick={onDone}>

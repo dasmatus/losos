@@ -31,10 +31,11 @@ import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
 import { PicturesSection } from "./pictures-section";
+import { ProfileImageRow } from "./profile-image-row";
 import { MAX_PROFILE_SOURCE_BYTES, PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
 import { useProfile, type ProfileData } from "./use-profile";
 import { KeylineIcon } from "@/lib/icon";
-import { Cloud, ImageArrowUp, Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
 
 /* Your account: a person's own name, email address, password and second
  * factors on LosOS Login.
@@ -104,7 +105,7 @@ export function AccountPane({ locked }: { locked: boolean }) {
       <PasswordSection account={state.account} data={account} disabled={disabled} />
       <FactorsSection account={state.account} disabled={disabled} />
       <PicturesSection disabled={disabled} />
-      <WindowsSection disabled={disabled} />
+      <WindowsSection disabled={disabled} gate={shareGate(state.account)} />
     </>
   );
 }
@@ -247,49 +248,18 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
 
   const preview: Profile = { ...profile, pronouns: pronouns.trim(), about: about.trim(), accent };
 
-  const imageRow = (kind: ProfileImage, last?: boolean) => {
-    const has = profile[kind] !== null;
-    return (
-      <Row last={last} data-testid={`profile-${kind}-row`}>
-        <RowText title={t(`profile.${kind}.title`)} hint={t(`profile.${kind}.detail`)} />
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          {has && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={disabled}
-              data-testid={`profile-${kind}-remove`}
-              onClick={() => void remove(kind)}
-            >
-              {t("profile.remove")}
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={disabled}
-            data-testid={`profile-${kind}-choose`}
-            onClick={() => choose(kind)}
-          >
-            <KeylineIcon icon={ImageArrowUp} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t(has ? "profile.replace" : "profile.choose")}
-          </Button>
-          {cloudOn && (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={disabled}
-              data-testid={`profile-${kind}-cloud`}
-              onClick={() => setCloudKind(kind)}
-            >
-              <KeylineIcon icon={Cloud} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              {t("profile.fromCloud")}
-            </Button>
-          )}
-        </div>
-      </Row>
-    );
-  };
+  const imageRow = (kind: ProfileImage, last?: boolean) => (
+    <ProfileImageRow
+      kind={kind}
+      has={profile[kind] !== null}
+      cloud={cloudOn}
+      disabled={disabled}
+      last={last}
+      onDevice={() => choose(kind)}
+      onCloud={() => setCloudKind(kind)}
+      onRemove={() => void remove(kind)}
+    />
+  );
 
   return (
     <PaneSection data-testid="account-profile">
@@ -471,10 +441,6 @@ function DetailsSection({
         }}
       >
         <Group>
-          <Row>
-            <RowText title={t("account.details.signInName")} />
-            <RowValue data-testid="account-sign-in-name">{account.name}</RowValue>
-          </Row>
           <FieldRow id={ids.name} title={t("account.details.name")}>
             <Input
               id={ids.name}
@@ -490,6 +456,7 @@ function DetailsSection({
             <Input
               id={ids.email}
               data-testid="account-email"
+              data-private=""
               type="email"
               value={email}
               maxLength={254}
@@ -561,7 +528,7 @@ function PasswordSection({
           <FieldRow
             id={id}
             title={t("account.password.new")}
-            detail={t("account.password.detail", { count: MIN_PASSWORD_CHARS })}
+            hint={t("account.password.detail", { count: MIN_PASSWORD_CHARS })}
             last
           >
             <Input
@@ -678,7 +645,7 @@ function CodeRow({ disabled }: { disabled: boolean }) {
 
   return (
     <StackRow last data-testid="account-code">
-      <RowText title={t("account.code.title")} detail={t("account.code.detail")} />
+      <RowText title={t("account.code.title")} hint={t("account.code.detail")} />
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => {
@@ -731,7 +698,14 @@ function CodeRow({ disabled }: { disabled: boolean }) {
  * of the password the box only makes while it sees the password itself: a
  * password set or checked since the share came on is enough, and otherwise
  * the person types it here once. Nothing to show while the share is off. */
-function WindowsSection({ disabled }: { disabled: boolean }) {
+/* What closes the Windows share: a second step or a hold. The account is
+ * asked again when the tab gets the focus back, so a factor removed on
+ * LosOS Login's page changes this and the share's state is asked again. */
+function shareGate(account: Account): string {
+  return [account.factors.app, account.factors.passkeys.length, ...account.locked].join("|");
+}
+
+function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string }) {
   const t = useT();
   const id = React.useId();
   const [share, setShare] = React.useState<WindowsShare | null>(null);
@@ -745,7 +719,7 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
       .then(setShare)
       .catch(() => setShare(null));
     return () => controller.abort();
-  }, []);
+  }, [gate]);
 
   if (share === null || !share.on) return null;
   const address = `\\\\${share.host}\\${share.share}`;
@@ -778,7 +752,7 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
         <Row last={share.ready || share.held}>
           <RowText
             title={t("account.windows.signIn")}
-            detail={share.held ? t("account.windows.heldDetail") : undefined}
+            hint={share.held ? t("account.windows.heldDetail") : undefined}
           />
           <Badge variant={share.ready ? "ok" : "neutral"} data-testid="account-windows-ready">
             {share.ready
@@ -790,7 +764,7 @@ function WindowsSection({ disabled }: { disabled: boolean }) {
         </Row>
         {share.ready || share.held ? null : (
           <StackRow last data-testid="account-windows-allow">
-            <RowText title={t("account.windows.allow")} detail={t("account.windows.allowDetail")} />
+            <RowText title={t("account.windows.allow")} hint={t("account.windows.allowDetail")} />
             <form
               className="flex flex-wrap items-center gap-2"
               onSubmit={(event) => {
@@ -836,18 +810,20 @@ function FieldRow({
   id,
   title,
   detail,
+  hint,
   last,
   children,
 }: {
   id: string;
   title: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   last?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Row last={last}>
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
       <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
     </Row>
   );

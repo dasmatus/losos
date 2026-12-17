@@ -68,13 +68,12 @@ Každý zmenený súbor sa číta po častiach s najviac 80 riadkami. Pri každe
   zostane, len ak menuje riadok, ktorý pull request pridáva, a cituje kód
   na tomto riadku. Všetko ostatné, čo povie, sa zahodí.
 
-Koľko model pridá, závisí od jeho veľkosti. Predvolený je Qwen 3.5 0.8B
-(`losos.builder.model`), malý model s videním, asi 1,2 GB, ktorý sa
-zmestí do zariadenia so 4 GiB pamäte, namiesto staršieho Qwen2.5-Coder
-1.5B, ktorý je len na text. Väčší kódovací model, napríklad
-Qwen2.5-Coder 7B, nájde aj vlastné chyby a potrebuje asi 8 GiB. Ak ho
-chcete použiť, nastavte `losos.builder.model` na `qwen2.5-coder:7b` v
-paneli Rozšírené. Potom ho použije aj Vytvoriť s AI.
+Koľko model pridá, závisí od jeho veľkosti. Predvolený je jeden model
+zariadenia, (`losos.ai.model`): Qwen 3.5 0.8B na zariadení pod 8 GiB
+pamäte, Qwen 3.5 2B od 8 GiB. Väčší model, napríklad Qwen 3.5 4B, nájde
+viac vlastných chýb a potrebuje asi 8 GiB. Ak ho chcete použiť, nastavte
+`losos.ai.model` na `qwen3.5:4b` v paneli Rozšírené. Potom ho použije aj
+každá iná funkcia AI.
 
 Kontrola nie je dôkaz, že kód je správny. Pred zlúčením si kód prečítajte
 sami.

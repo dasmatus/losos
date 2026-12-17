@@ -18,27 +18,11 @@
 // Cargo.lock lines fails every `--frozen` build.
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { run } from "./run-command.ts";
 
 export const FILE = "nix/version.nix";
 export const TAG_SHAPE = /^v[0-9]+(\.[0-9]+)*$/;
 export const BRANCH_PREFIX = "bot/version-";
-
-type Run = { status: number | null; stdout: string; stderr: string };
-
-function run(cmd: string[], opts: { input?: string; allowFail?: boolean; env?: Record<string, string> } = {}): Run {
-  const p = spawnSync(cmd[0], cmd.slice(1), {
-    input: opts.input,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, ...(opts.env ?? {}) },
-  });
-  if (p.error) throw p.error;
-  if (p.status !== 0 && !opts.allowFail) {
-    throw new Error(`${cmd.join(" ")} failed: ${(p.stderr || p.stdout).trim()}`);
-  }
-  return { status: p.status, stdout: p.stdout, stderr: p.stderr };
-}
 
 /** Release tags, oldest first: numeric fields compare as numbers. */
 export function versionSort(tags: string[]): string[] {

@@ -541,9 +541,6 @@
   "losos.home.soon.company.body": {
     "message": "Eine Box für jedes Team, ein Edge für das Büro und die Installation erledigt."
   },
-  "losos.home.soon.market.card": {
-    "message": "Kartenzahlung über Stripe, im Testmodus von Stripe geprüft"
-  },
   "losos.home.soon.market.coins": {
     "message": "Zahlung in USDC, Bitcoin, Monero und Zcash"
   },
@@ -875,5 +872,25 @@
   "hb.search.allPages.lead": {
     "message": "Die Suche läuft im Browser und braucht JavaScript. Hier stehen stattdessen alle Seiten des Handbuchs; die Suchfunktion deines Browsers (Strg+F) durchsucht die Liste.",
     "description": "Under the title of the search page without JavaScript"
+  },
+  "losos.tabs.home": {
+    "message": "Willkommen",
+    "description": "Bottom bar tab: the Welcome page"
+  },
+  "losos.tabs.start": {
+    "message": "Start",
+    "description": "Bottom bar tab: Getting started"
+  },
+  "losos.tabs.manual": {
+    "message": "Handbuch",
+    "description": "Bottom bar tab: Owner's manual"
+  },
+  "losos.tabs.trouble": {
+    "message": "Hilfe",
+    "description": "Bottom bar tab: When something goes wrong"
+  },
+  "losos.tabs.menu": {
+    "message": "Menü",
+    "description": "The no-script phone menu link"
   }
 }

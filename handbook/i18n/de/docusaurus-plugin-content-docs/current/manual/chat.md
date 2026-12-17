@@ -83,6 +83,16 @@ Die Schaltfläche mit dem Schloss in der oberen Leiste öffnet jederzeit
 **Sichere Nachrichten**. Dort stehen deine Geräte, und du kannst jedes
 einzelne überprüfen oder abmelden.
 
+## Super-duper-sicherer Nachrichtenmodus
+
+Super-duper-sicherer Nachrichtenmodus fügt eigene SimpleX-Unterhaltungen
+hinzu, zwischen zwei Personen und in Gruppen, neben normalem Matrix-Chat:
+keine Benutzerkennungen, einmalige Einladungen,
+Double-Ratchet-Ende-zu-Ende-Verschlüsselung mit Post-Quantum-Schutz, Tor;
+nur Text. Er ist optional; einschalten unter **Einstellungen** >
+**Funktionen**. Mehr unter [Super-duper-sicherer
+Nachrichtenmodus](super-duper-secure-messaging).
+
 ## Jemandem schreiben
 
 - **Eine Direktnachricht:** Klick auf **Jemandem schreiben** und wähle eine
@@ -188,6 +198,13 @@ bei LosOS Login im Browser meldet die App nicht ab. Wer auf das eigene Konto
 beschränkt oder stummgeschaltet ist, ist es auch in der App.
 
 In LosOS Chat gestartete Anrufe klingeln nur in LosOS Chat.
+
+Fragt eine angemeldete App plötzlich erneut nach der
+Anmeldung, melde dich noch einmal über LosOS Login an. Die Box führt eine
+Liste, welche Chat-Geräte zur Chat-Seite gehören; lässt sich diese Liste
+nicht lesen, legt die Box sie neu an, und eine vorher angemeldete App zählt
+dann als Chat-Seite und muss sich neu anmelden. LosOS Chat selbst ist davon
+nicht betroffen.
 
 ## Andere LosOS-Boxen \{#other-losos-boxes}
 

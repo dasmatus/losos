@@ -78,6 +78,15 @@ Tlačidlo so zámkom v hornej lište kedykoľvek otvorí
 **Zabezpečené správy**. Uvádza vaše zariadenia a každé z nich môžete overiť
 alebo odhlásiť.
 
+## Super duper bezpečný režim správ
+
+Super duper bezpečný režim správ pridáva samostatné SimpleX konverzácie,
+jedna na jedného aj v skupinách, vedľa obyčajného Matrix chatu: žiadne
+používateľské identifikátory, jednorazové pozvánky, Double-ratchet šifrovanie
+od konca po koniec s postkvantovou ochranou, Tor; len text. Je nepovinný,
+zapnúť sa dá v **Nastavenia** > **Funkcie**. Viac v časti [Super duper
+bezpečný režim správ](super-duper-secure-messaging).
+
 ## Písanie ľuďom
 
 - **Priama správa:** kliknite na **Napísať niekomu** a vyberte človeka. V
@@ -172,6 +181,12 @@ obmedzený na vlastný účet alebo stlmený, je obmedzený či stlmený aj v
 aplikácii.
 
 Hovory začaté v LosOS Chat zvonia len v LosOS Chat.
+
+Ak ťa prihlásená aplikácia zrazu znova žiada o prihlásenie,
+prihlás sa ešte raz cez LosOS Login. Box si vedie zoznam, ktoré zariadenia
+chatu patria stránke chatu; keď sa tento zoznam nedá prečítať, box ho
+zostaví znova a aplikácia prihlásená predtým sa potom počíta ako stránka
+chatu a musí sa prihlásiť znova. Samotný LosOS Chat sa to netýka.
 
 ## Iné LosOS boxy \{#other-losos-boxes}
 

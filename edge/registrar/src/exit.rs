@@ -2,9 +2,9 @@
 //! `modules/edge-exit.nix`, `handbook/docs/in-depth/edge-exit.md`).
 //!
 //! A tenant the operator lets out (`losos.edgeGateway.tenants.<id>.exit`) enrols a
-//! WireGuard key with `POST /exit` and gets an address on the edge's
+//! `WireGuard` key with `POST /exit` and gets an address on the edge's
 //! `losos-exit` interface back. Its traffic then leaves from the edge's
-//! public address, the way a VPN's does. LosOS Desktop's network machine is
+//! public address, the way a VPN's does. `LosOS` Desktop's network machine is
 //! the caller: it picks an edge the way a box does (`losos-edge-path`) and
 //! sends the computer's traffic through the one it picked.
 //!
@@ -14,10 +14,11 @@
 //! out. Tor carries the connection to the edge and the edge makes it, so the
 //! site sees the edge and the edge sees only Tor.
 //!
-//! The registrar keeps no WireGuard state. It writes the enrolled peers to
+//! The registrar keeps no `WireGuard` state. It writes the enrolled peers to
 //! `<dir>/peers.json`; `losos-exit-sync` (root) puts them on the interface,
 //! and `exit-socks` reads the same file for the passwords, which are kept as
-//! SHA-256 digests only.
+//! SHA-256 digests only. A preshared key, when the computer sends one, is
+//! kept apart from both (`preshared`).
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -35,6 +36,9 @@ use tokio::sync::Mutex;
 
 use crate::action::Action;
 
+mod preshared;
+use preshared::Preshared;
+
 /// The file the registrar writes in `--exit-dir`.
 pub const PEERS_FILE: &str = "peers.json";
 
@@ -45,7 +49,7 @@ pub struct ExitOpts {
     pub dir: String,
     /// The interface's network; the edge is its first address.
     pub subnet: (Ipv4Addr, u8),
-    /// Where a peer dials the edge's WireGuard port, as the peer writes it in
+    /// Where a peer dials the edge's `WireGuard` port, as the peer writes it in
     /// its `Endpoint =`: the edge's public name or address.
     pub endpoint: String,
     /// `wg pubkey` of the interface's private key, which the registrar never
@@ -61,7 +65,7 @@ pub struct ExitOpts {
 /// One enrolled computer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Peer {
-    /// Its WireGuard public key, base64.
+    /// Its `WireGuard` public key, base64.
     pub public_key: String,
     /// Its one address on the interface.
     pub address: Ipv4Addr,
@@ -114,12 +118,18 @@ pub struct Enrolled {
     pub onion_port: u16,
     pub socks_username: String,
     pub socks_password: String,
+    /// Whether the edge put the preshared key the computer sent on its
+    /// peer. An older edge leaves it out, and the computer then must not
+    /// set one either, or no handshake completes.
+    #[serde(default)]
+    pub preshared: bool,
 }
 
 /// The exit's store: one writer at a time, through the registrar.
 #[derive(Debug)]
 pub struct Exit {
     opts: ExitOpts,
+    preshared: Preshared,
     lock: Mutex<()>,
 }
 
@@ -127,6 +137,7 @@ impl Exit {
     #[must_use]
     pub fn new(opts: ExitOpts) -> Arc<Self> {
         Arc::new(Exit {
+            preshared: Preshared::new(&opts.dir),
             opts,
             lock: Mutex::new(()),
         })
@@ -138,11 +149,17 @@ impl Exit {
 
     /// Enrols `id`'s key, or moves it to a new key, keeping its address. A
     /// new SOCKS password every time: the one it had is gone with the
-    /// computer that asked again.
-    pub async fn enrol(&self, id: &str, public_key: &str) -> Result<Enrolled, ExitError> {
+    /// computer that asked again. `preshared_key` goes on the peer too.
+    pub(crate) async fn enrol(
+        &self,
+        id: &str,
+        public_key: &str,
+        preshared_key: Option<&str>,
+    ) -> Result<Enrolled, ExitError> {
         if !wireguard_key(public_key) {
             return Err(ExitError::Invalid("public_key is not a WireGuard key"));
         }
+        Preshared::check(preshared_key)?;
         let server_public_key = tokio::fs::read_to_string(&self.opts.public_key_file)
             .await
             .map_err(|e| ExitError::Store(format!("{}: {e}", self.opts.public_key_file)))?
@@ -161,7 +178,7 @@ impl Exit {
                 .await
                 .ok()
                 .map(|s| s.trim().to_string())
-                .filter(|s| s.ends_with(".onion")),
+                .filter(|s| s.rsplit_once('.').is_some_and(|(_, last)| last == "onion")),
             None => None,
         };
 
@@ -183,6 +200,8 @@ impl Exit {
             Some(p) => p.address,
             None => allocate(&peers, self.opts.subnet).ok_or(ExitError::Full)?,
         };
+        // Before peers.json: its change is what puts the peer on the interface.
+        let preshared = self.preshared.set(id, preshared_key).await?;
         peers.insert(
             id.to_string(),
             Peer {
@@ -202,15 +221,17 @@ impl Exit {
             onion_port: self.opts.onion_port,
             socks_username: id.to_string(),
             socks_password: password,
+            preshared,
         })
     }
 
     /// Takes `id` off the exit. Leaving twice is no error.
-    pub async fn leave(&self, id: &str) -> Result<(), ExitError> {
+    pub(crate) async fn leave(&self, id: &str) -> Result<(), ExitError> {
         let _guard = self.lock.lock().await;
         let mut peers = load(&self.peers_path()).await?;
         if peers.remove(id).is_some() {
             store(&self.peers_path(), &peers).await?;
+            self.preshared.forget(id).await?;
             tracing::info!(target: Action::Exit.target(), "{id} left");
         }
         Ok(())
@@ -218,7 +239,7 @@ impl Exit {
 }
 
 /// `peers.json`, or none when it was never written.
-pub async fn load(path: &Path) -> Result<Peers, ExitError> {
+pub(crate) async fn load(path: &Path) -> Result<Peers, ExitError> {
     match tokio::fs::read(path).await {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Peers::new()),
@@ -242,12 +263,13 @@ pub fn allocate(peers: &Peers, (network, prefix): (Ipv4Addr, u8)) -> Option<Ipv4
     let taken: std::collections::HashSet<Ipv4Addr> = peers.values().map(|p| p.address).collect();
     // 0 is the network, 1 the edge, size-1 the broadcast.
     (2..size - 1)
-        .map(|i| Ipv4Addr::from(base.wrapping_add(i as u32)))
+        .filter_map(|i| u32::try_from(i).ok())
+        .map(|i| Ipv4Addr::from(base.wrapping_add(i)))
         .find(|a| !taken.contains(a))
 }
 
 /// `10.153.0.0/16`, with no host bits set.
-pub fn parse_subnet(s: &str) -> Option<(Ipv4Addr, u8)> {
+pub(crate) fn parse_subnet(s: &str) -> Option<(Ipv4Addr, u8)> {
     let (addr, prefix) = s.split_once('/')?;
     let addr: Ipv4Addr = addr.parse().ok()?;
     let prefix: u8 = prefix.parse().ok()?;
@@ -258,7 +280,7 @@ pub fn parse_subnet(s: &str) -> Option<(Ipv4Addr, u8)> {
     (u32::from(addr) & !mask == 0).then_some((addr, prefix))
 }
 
-/// A WireGuard public key: 32 bytes, in standard base64 with padding.
+/// A `WireGuard` public key: 32 bytes, in standard base64 with padding.
 #[must_use]
 pub fn wireguard_key(s: &str) -> bool {
     s.len() == 44
@@ -269,7 +291,7 @@ pub fn wireguard_key(s: &str) -> bool {
 
 fn sha256_hex(bytes: &[u8]) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA256, bytes);
-    digest.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    crate::identity::to_hex(digest.as_ref())
 }
 
 // ── exit-socks: the exit over Tor ─────────────────────────────────────────
@@ -284,9 +306,11 @@ pub struct SocksOpts {
 
 /// How long a client has to finish its handshake, and a destination to
 /// answer.
-const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(60);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_mins(1);
 
 /// Serves the SOCKS5 exit until the process is stopped.
+/// # Errors
+/// When the listener cannot bind.
 pub async fn run_socks(opts: SocksOpts) -> miette::Result<()> {
     let listener = TcpListener::bind(&opts.listen)
         .await
@@ -313,7 +337,7 @@ pub async fn run_socks(opts: SocksOpts) -> miette::Result<()> {
 /// One SOCKS5 connection: a password from an enrolled peer, then a CONNECT
 /// to a public address. `allowed` is the destination rule, a parameter so
 /// the tests can reach a listener on loopback.
-pub async fn serve_one(
+pub(crate) async fn serve_one(
     mut client: TcpStream,
     peers_file: &Path,
     allowed: &(dyn Fn(IpAddr) -> bool + Sync),
@@ -477,21 +501,22 @@ async fn reply(client: &mut TcpStream, code: u8) -> std::io::Result<()> {
 pub fn public_destination(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => public_v4(v4),
-        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
-            Some(v4) => public_v4(v4),
-            None => {
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                public_v4(v4)
+            } else {
                 let s = v6.segments();
                 !(v6.is_loopback()
-                    || v6.is_unspecified()
-                    || v6.is_multicast()
-                    // fc00::/7 unique local, fe80::/10 link-local
-                    || (s[0] & 0xfe00) == 0xfc00
-                    || (s[0] & 0xffc0) == 0xfe80
-                    // 2001:db8::/32 documentation, 64:ff9b::/96 NAT64
-                    || (s[0] == 0x2001 && s[1] == 0x0db8)
-                    || (s[0] == 0x0064 && s[1] == 0xff9b))
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                // fc00::/7 unique local, fe80::/10 link-local
+                || (s[0] & 0xfe00) == 0xfc00
+                || (s[0] & 0xffc0) == 0xfe80
+                // 2001:db8::/32 documentation, 64:ff9b::/96 NAT64
+                || (s[0] == 0x2001 && s[1] == 0x0db8)
+                || (s[0] == 0x0064 && s[1] == 0xff9b))
             }
-        },
+        }
     }
 }
 
@@ -514,190 +539,4 @@ fn public_v4(ip: Ipv4Addr) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const KEY_A: &str = "YAnzHL7JRWo/x93FMEVY1BOFd8DOFGW8pVf6xLYhJ3M=";
-    const KEY_B: &str = "HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=";
-
-    /// A fresh directory for one test.
-    fn scratch() -> PathBuf {
-        let mut n = [0u8; 8];
-        rand::thread_rng().fill_bytes(&mut n);
-        let d = std::env::temp_dir().join(format!("losos-exit-{}", u64::from_le_bytes(n)));
-        std::fs::create_dir_all(&d).unwrap();
-        d
-    }
-
-    fn opts(dir: &Path) -> ExitOpts {
-        std::fs::write(dir.join("public.key"), format!("{KEY_B}\n")).unwrap();
-        ExitOpts {
-            dir: dir.to_string_lossy().into_owned(),
-            subnet: parse_subnet("10.153.0.0/29").unwrap(),
-            endpoint: "edge.example:51820".into(),
-            public_key_file: dir.join("public.key").to_string_lossy().into_owned(),
-            onion_file: None,
-            onion_port: 1080,
-        }
-    }
-
-    #[test]
-    fn reads_a_subnet() {
-        assert_eq!(
-            parse_subnet("10.153.0.0/16"),
-            Some((Ipv4Addr::new(10, 153, 0, 0), 16))
-        );
-        assert_eq!(parse_subnet("10.153.0.1/16"), None);
-        assert_eq!(parse_subnet("10.153.0.0/31"), None);
-        assert_eq!(parse_subnet("10.153.0.0"), None);
-    }
-
-    #[test]
-    fn knows_a_wireguard_key() {
-        assert!(wireguard_key(KEY_A));
-        assert!(!wireguard_key("not a key"));
-        assert!(!wireguard_key(&KEY_A[..43]));
-    }
-
-    #[tokio::test]
-    async fn enrols_keeps_an_address_and_runs_out() {
-        let dir = scratch();
-        let exit = Exit::new(opts(&dir));
-        let a = exit.enrol("desk-a", KEY_A).await.unwrap();
-        assert_eq!(a.address, "10.153.0.2/32");
-        assert_eq!(a.server_public_key, KEY_B);
-        assert_eq!(a.socks_username, "desk-a");
-
-        // The same id again, a new key: the same address, a new password.
-        let again = exit.enrol("desk-a", KEY_B).await.unwrap();
-        assert_eq!(again.address, a.address);
-        assert_ne!(again.socks_password, a.socks_password);
-        // Another id may not take that key.
-        assert!(matches!(
-            exit.enrol("desk-b", KEY_B).await,
-            Err(ExitError::Invalid(_))
-        ));
-
-        // A /29 has .2 to .6 for peers.
-        for (i, id) in ["b", "c", "d", "e"].iter().enumerate() {
-            let mut key = [0u8; 32];
-            key[0] = i as u8 + 1;
-            let key = base64::engine::general_purpose::STANDARD.encode(key);
-            exit.enrol(id, &key).await.unwrap();
-        }
-        let mut key = [7u8; 32];
-        key[1] = 9;
-        let key = base64::engine::general_purpose::STANDARD.encode(key);
-        assert!(matches!(exit.enrol("f", &key).await, Err(ExitError::Full)));
-
-        exit.leave("c").await.unwrap();
-        exit.leave("c").await.unwrap();
-        assert_eq!(
-            exit.enrol("f", &key).await.unwrap().address,
-            "10.153.0.4/32"
-        );
-    }
-
-    #[test]
-    fn lets_out_only_to_the_internet() {
-        for ok in ["1.1.1.1", "93.184.215.14", "2606:4700::1111"] {
-            assert!(public_destination(ok.parse().unwrap()), "{ok}");
-        }
-        for no in [
-            "127.0.0.1",
-            "10.153.0.1",
-            "192.168.1.1",
-            "172.16.0.1",
-            "169.254.169.254",
-            "100.64.0.1",
-            "0.0.0.0",
-            "224.0.0.251",
-            "::1",
-            "fe80::1",
-            "fd00::1",
-            "::ffff:127.0.0.1",
-            "::ffff:10.0.0.1",
-        ] {
-            assert!(!public_destination(no.parse().unwrap()), "{no}");
-        }
-    }
-
-    /// The SOCKS5 exit end to end on loopback: a wrong password is turned
-    /// away, the right one reaches the destination, and a destination the
-    /// rule refuses is refused.
-    #[tokio::test]
-    async fn socks_lets_an_enrolled_peer_out() {
-        let dir = scratch();
-        let exit = Exit::new(opts(&dir));
-        let enrolled = exit.enrol("desk-a", KEY_A).await.unwrap();
-        let peers = dir.join(PEERS_FILE);
-
-        let site = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let site_addr = site.local_addr().unwrap();
-        tokio::spawn(async move {
-            let (mut s, _) = site.accept().await.unwrap();
-            let mut b = [0u8; 4];
-            s.read_exact(&mut b).await.unwrap();
-            s.write_all(&b.to_ascii_uppercase()).await.unwrap();
-        });
-
-        let socks = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let socks_addr = socks.local_addr().unwrap();
-        let peers2 = peers.clone();
-        tokio::spawn(async move {
-            loop {
-                let (c, _) = socks.accept().await.unwrap();
-                let p = peers2.clone();
-                tokio::spawn(async move {
-                    let only_the_site = move |ip: IpAddr| ip == site_addr.ip();
-                    let _ = serve_one(c, &p, &only_the_site).await;
-                });
-            }
-        });
-
-        async fn login(addr: SocketAddr, user: &str, pass: &str) -> (TcpStream, u8) {
-            let mut c = TcpStream::connect(addr).await.unwrap();
-            c.write_all(&[5, 1, 2]).await.unwrap();
-            let mut m = [0u8; 2];
-            c.read_exact(&mut m).await.unwrap();
-            assert_eq!(m, [5, 2]);
-            let mut req = vec![1, user.len() as u8];
-            req.extend_from_slice(user.as_bytes());
-            req.push(pass.len() as u8);
-            req.extend_from_slice(pass.as_bytes());
-            c.write_all(&req).await.unwrap();
-            let mut s = [0u8; 2];
-            c.read_exact(&mut s).await.unwrap();
-            (c, s[1])
-        }
-        async fn connect(c: &mut TcpStream, to: SocketAddr) -> u8 {
-            let IpAddr::V4(ip) = to.ip() else { panic!() };
-            let mut req = vec![5, 1, 0, 1];
-            req.extend_from_slice(&ip.octets());
-            req.extend_from_slice(&to.port().to_be_bytes());
-            c.write_all(&req).await.unwrap();
-            let mut r = [0u8; 10];
-            c.read_exact(&mut r).await.unwrap();
-            r[1]
-        }
-
-        let (_, status) = login(socks_addr, "desk-a", "wrong").await;
-        assert_eq!(status, 1);
-
-        let (mut c, status) = login(socks_addr, "desk-a", &enrolled.socks_password).await;
-        assert_eq!(status, 0);
-        assert_eq!(connect(&mut c, "127.0.0.2:9".parse().unwrap()).await, 2);
-
-        let (mut c, _) = login(socks_addr, "desk-a", &enrolled.socks_password).await;
-        assert_eq!(connect(&mut c, site_addr).await, 0);
-        c.write_all(b"ping").await.unwrap();
-        let mut got = [0u8; 4];
-        c.read_exact(&mut got).await.unwrap();
-        assert_eq!(&got, b"PING");
-
-        // Gone from the exit, gone from the SOCKS door.
-        exit.leave("desk-a").await.unwrap();
-        let (_, status) = login(socks_addr, "desk-a", &enrolled.socks_password).await;
-        assert_eq!(status, 1);
-    }
-}
+mod tests;

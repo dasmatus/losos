@@ -53,7 +53,7 @@ pub struct Answer {
 
 /// A feed address as it is kept: `webcal://` and `webcals://` as given,
 /// http and https otherwise, no user name or password in it, no spaces.
-pub fn normalize(raw: &str) -> Result<String, String> {
+pub(crate) fn normalize(raw: &str) -> Result<String, String> {
     let raw = raw.trim();
     if raw.len() > MAX_URL {
         return Err("the address is too long".into());
@@ -94,7 +94,7 @@ fn attempts(url: &str) -> Vec<String> {
 const MARK: &str = "\n<<losos-webcal>>";
 
 /// Read a feed with curl. `curl` is its path (tests point it elsewhere).
-pub fn curl(curl: &str, req: &Request) -> Answer {
+pub(crate) fn curl(curl: &str, req: &Request) -> Answer {
     let url = match normalize(&req.url) {
         Ok(u) => u,
         Err(e) => {
@@ -201,7 +201,8 @@ pub fn curl(curl: &str, req: &Request) -> Answer {
 
 fn curl_error(code: i32, stderr: &str) -> String {
     // The box's address filter (the box, its link, private networks)
-    // refuses the connect itself.
+    // drops the packets: a datagram's send fails at once, a TCP connect
+    // retries until --connect-timeout and lands on 28 below.
     if stderr.contains("Permission denied") || stderr.contains("not permitted") {
         return "the box does not read calendars from that address".into();
     }
@@ -216,7 +217,7 @@ fn curl_error(code: i32, stderr: &str) -> String {
         _ => {
             let line = stderr.lines().last().unwrap_or("").trim();
             let line = line.strip_prefix("curl: ").unwrap_or(line);
-            let line = line.split_once(") ").map(|(_, r)| r).unwrap_or(line);
+            let line = line.split_once(") ").map_or(line, |(_, r)| r);
             if line.is_empty() {
                 format!("the calendar could not be read (curl {code})")
             } else {
@@ -227,6 +228,8 @@ fn curl_error(code: i32, stderr: &str) -> String {
 }
 
 /// The fetcher's side: one request line in, an answer out, then exit.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn serve_one(curl_path: &str, input: impl Read, mut output: impl Write) -> std::io::Result<()> {
     let mut line = String::new();
     std::io::BufReader::new(input.take(MAX_URL as u64 * 2 + 4096)).read_line(&mut line)?;
@@ -246,7 +249,7 @@ pub fn serve_one(curl_path: &str, input: impl Read, mut output: impl Write) -> s
 
 /// The cloud's side: ask the fetcher at `socket`, or, with none (a
 /// developer's machine), run curl here.
-pub fn fetch(socket: Option<&Path>, req: &Request) -> Answer {
+pub(crate) fn fetch(socket: Option<&Path>, req: &Request) -> Answer {
     let Some(socket) = socket else {
         return curl("curl", req);
     };
@@ -273,92 +276,4 @@ pub fn fetch(socket: Option<&Path>, req: &Request) -> Answer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn addresses_are_kept_as_given_without_secrets() {
-        assert_eq!(
-            normalize(" webcal://feeds.example/tax.ics ").unwrap(),
-            "webcal://feeds.example/tax.ics"
-        );
-        assert_eq!(
-            normalize("https://x.edupage.org/timetable/ics?id=1&k=a b").unwrap(),
-            "https://x.edupage.org/timetable/ics?id=1&k=a%20b"
-        );
-        assert!(normalize("ftp://feeds.example/a.ics").is_err());
-        assert!(normalize("file:///etc/passwd").is_err());
-        assert!(normalize("https://me:secret@feeds.example/a.ics").is_err());
-        assert!(normalize("https://").is_err());
-        assert_eq!(
-            attempts("webcal://feeds.example/a.ics"),
-            vec!["https://feeds.example/a.ics", "http://feeds.example/a.ics"]
-        );
-        assert_eq!(
-            attempts("webcals://f.example/a"),
-            vec!["https://f.example/a"]
-        );
-        assert_eq!(attempts("http://f.example/a"), vec!["http://f.example/a"]);
-    }
-
-    /// A stand-in for curl that prints a body and the write-out line, so
-    /// the parsing is tested without a network.
-    fn fake_curl(dir: &Path, body: &str, tail: &str, code: i32) -> String {
-        let p = dir.join("curl");
-        std::fs::write(
-            &p,
-            format!(
-                "#!/bin/sh\nprintf '%s' '{body}'\nprintf '\\n<<losos-webcal>>{tail}'\nexit {code}\n"
-            ),
-        )
-        .unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-        p.to_string_lossy().into_owned()
-    }
-
-    #[test]
-    fn a_read_comes_back_with_its_status_and_validators() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = fake_curl(
-            dir.path(),
-            "BEGIN:VCALENDAR",
-            "200\t\"v1\"\tWed, 21 Oct 2026 07:28:00 GMT",
-            0,
-        );
-        let a = curl(
-            &c,
-            &Request {
-                url: "https://f.example/a.ics".into(),
-                ..Default::default()
-            },
-        );
-        assert_eq!(a.status, 200);
-        assert_eq!(a.etag, "\"v1\"");
-        assert_eq!(a.last_modified, "Wed, 21 Oct 2026 07:28:00 GMT");
-        assert_eq!(a.body, b"BEGIN:VCALENDAR");
-        assert!(a.error.is_empty());
-        // Through the fetcher's own protocol.
-        let mut out = Vec::new();
-        serve_one(
-            &c,
-            &b"{\"url\":\"webcal://f.example/a.ics\"}\n"[..],
-            &mut out,
-        )
-        .unwrap();
-        let nl = out.iter().position(|b| *b == b'\n').unwrap();
-        let head: Answer = serde_json::from_slice(&out[..nl]).unwrap();
-        assert_eq!(head.status, 200);
-        assert_eq!(&out[nl + 1..], b"BEGIN:VCALENDAR");
-        let c = fake_curl(dir.path(), "", "000\t\t", 6);
-        let a = curl(
-            &c,
-            &Request {
-                url: "https://nowhere.example/".into(),
-                ..Default::default()
-            },
-        );
-        assert_eq!(a.error, "the server's name was not found");
-        assert!(a.body.is_empty());
-    }
-}
+mod tests;

@@ -7,88 +7,19 @@ use crate::render::{plain_text, slug, Writer};
 use markdown::mdast::Node;
 use std::collections::{BTreeMap, HashSet};
 
+mod chart;
+mod chart_data;
+mod chart_marks;
+#[cfg(test)]
+mod chart_tests;
+mod kind;
 mod write;
 
-/// What a numbered item is: it decides the word before the number and
-/// which count the number comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Figure,
-    Table,
-    Listing,
-}
-
-impl Kind {
-    /// The kind a `kind` prop names.
-    pub fn named(word: &str) -> Option<Kind> {
-        match word {
-            "figure" => Some(Kind::Figure),
-            "table" => Some(Kind::Table),
-            "listing" => Some(Kind::Listing),
-            _ => None,
-        }
-    }
-
-    /// A `<Figure>` with no `kind` of its own: a table or a code block
-    /// alone inside makes it one of those, anything else is a figure.
-    pub fn guessed(node: &Node) -> Kind {
-        let body: Vec<&Node> = node
-            .children()
-            .map(|c| c.iter().filter(|n| !Self::blank(n)).collect())
-            .unwrap_or_default();
-        match body.as_slice() {
-            [Node::Table(_)] => Kind::Table,
-            [n] if crate::render::jsx_name(n) == Some("Table") => Kind::Table,
-            [Node::Code(_)] => Kind::Listing,
-            _ => Kind::Figure,
-        }
-    }
-
-    fn blank(node: &Node) -> bool {
-        matches!(node, Node::Text(t) if t.value.trim().is_empty())
-    }
-
-    /// The name in classes, ids and `data-kind`.
-    pub fn name(self) -> &'static str {
-        match self {
-            Kind::Figure => "figure",
-            Kind::Table => "table",
-            Kind::Listing => "listing",
-        }
-    }
-
-    /// The word before the number, in the document's language.
-    pub fn word(self, lang: &str) -> &'static str {
-        match (self, lang) {
-            (Kind::Figure, "sk") => "Obr.",
-            (Kind::Figure, "de") => "Abbildung",
-            (Kind::Figure, _) => "Figure",
-            (Kind::Table, "sk") => "Tabuľka",
-            (Kind::Table, "de") => "Tabelle",
-            (Kind::Table, _) => "Table",
-            (Kind::Listing, "sk") => "Výpis",
-            (Kind::Listing, _) => "Listing",
-        }
-    }
-
-    /// Whether the caption is written above the item: a table's and a
-    /// listing's are, a picture's goes under it.
-    pub fn caption_first(self) -> bool {
-        self != Kind::Figure
-    }
-
-    fn slot(self) -> usize {
-        match self {
-            Kind::Figure => 0,
-            Kind::Table => 1,
-            Kind::Listing => 2,
-        }
-    }
-}
+pub(crate) use kind::Kind;
 
 /// One numbered item.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub kind: Kind,
     pub number: usize,
     pub caption: String,
@@ -101,23 +32,26 @@ pub struct Entry {
 
 impl Entry {
     /// `Figure 3`, in the document's language.
-    pub fn label(&self, lang: &str) -> String {
+    pub(crate) fn label(&self, lang: &str) -> String {
         format!("{} {}", self.kind.word(lang), self.number)
     }
 }
 
 /// Every numbered item in a document, by where it starts in the source.
 #[derive(Debug, Default)]
-pub struct Numbering {
+pub(crate) struct Numbering {
     by_offset: BTreeMap<usize, Entry>,
     counts: [usize; 3],
     ids: HashSet<String>,
+    /// Every id an author wrote, so a made-up one never takes it.
+    asked: HashSet<String>,
 }
 
 impl Numbering {
     /// Counts the numbered items of a whole document.
-    pub fn count(tree: &Node) -> Numbering {
+    pub(crate) fn count(tree: &Node) -> Numbering {
         let mut numbering = Numbering::default();
+        numbering.ask(tree);
         numbering.visit(tree);
         numbering
     }
@@ -132,7 +66,7 @@ impl Numbering {
             let id = if free {
                 wanted
             } else {
-                format!("{}-{number}", kind.name())
+                self.unused(kind, number)
             };
             let taken = (!free && !asked.is_empty()).then_some(asked);
             self.ids.insert(id.clone());
@@ -150,12 +84,39 @@ impl Numbering {
         }
     }
 
+    fn ask(&mut self, node: &Node) {
+        if let Some((_, _, asked)) = Self::numbered(node) {
+            self.asked.insert(slug(&asked));
+        }
+        for child in node.children().into_iter().flatten() {
+            self.ask(child);
+        }
+    }
+
+    /// `figure-3`, or `figure-3-2` and on when an author's id has it.
+    fn unused(&self, kind: Kind, number: usize) -> String {
+        let base = format!("{}-{number}", kind.name());
+        let taken = |id: &String| self.ids.contains(id) || self.asked.contains(id);
+        let mut id = base.clone();
+        let mut n = 1;
+        while taken(&id) {
+            n += 1;
+            id = format!("{base}-{n}");
+        }
+        id
+    }
+
+    /// Every id given out, for headings to keep clear of.
+    pub(crate) fn ids(&self) -> impl Iterator<Item = &str> {
+        self.ids.iter().map(String::as_str)
+    }
+
     /// The kind, caption and asked-for id of an element that takes a
     /// number: a `<Figure>` or `<Table>` with a caption, a `<Chart>` with
     /// a title.
     fn numbered(node: &Node) -> Option<(Kind, String, String)> {
         let prop = |name: &str| Writer::attr(node, name).unwrap_or_default();
-        let (kind, caption) = match crate::render::jsx_name(node)? {
+        let (kind, caption) = match crate::render::Writer::jsx_name(node)? {
             "Figure" => {
                 let kind = Kind::named(&prop("kind")).unwrap_or_else(|| Kind::guessed(node));
                 let has_src = Writer::attr(node, "src").is_some();
@@ -174,19 +135,19 @@ impl Numbering {
     }
 
     /// The entry for an element, if it takes a number.
-    pub fn at(&self, node: &Node) -> Option<&Entry> {
+    pub(crate) fn at(&self, node: &Node) -> Option<&Entry> {
         self.by_offset.get(&node.position()?.start.offset)
     }
 
     /// The entry an id names: the one it was given, or the one its author
     /// asked for when that is how a reference spells it.
-    pub fn find(&self, id: &str) -> Option<&Entry> {
+    pub(crate) fn find(&self, id: &str) -> Option<&Entry> {
         let wanted = slug(id);
         self.by_offset.values().find(|e| e.id == wanted)
     }
 
     /// Every entry of one kind, in reading order.
-    pub fn of_kind(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
+    pub(crate) fn of_kind(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
         self.by_offset.values().filter(move |e| e.kind == kind)
     }
 }

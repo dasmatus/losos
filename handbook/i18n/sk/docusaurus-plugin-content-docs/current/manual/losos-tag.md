@@ -36,6 +36,13 @@ vlastné oprávnenie (to, čo značka a spoločník vo vašich AI nástrojoch
 stránke. Značka je vždy čitateľ, nikdy vydavateľ: nič neposiela,
 neklonuje ani nezverejňuje.
 
+Nech je viditeľnosť akákoľvek, bot nikdy nečíta viac, než by ste otvorili
+sami: súbory v LosOS Cloud len pre vlastníka boxu, ktorému patria; vaše
+vlastné repozitáre, alebo všetky repozitáre pre správcu; vašu vlastnú
+poštu; a len miestnosti, do ktorých ste sa pripojili. Súkromná oblasť,
+ktorú ohodnotil niekto iný, zostáva jeho. Na zmienku z iného servera box
+neodpovedá zo svojich údajov.
+
 ## Boti
 
 Každý bot je skutočný účastník chatu — `@LosOS` je ten vstavaný —
@@ -82,11 +89,11 @@ neodchádza k hostovanej službe.
 
 ## Väčšie modely, cez mesh
 
-Asistenti predvolene používajú Qwen 3.5 0.8B (`tag.model` —
-`unsloth/Qwen3.5-0.8B-GGUF`: malý model s videním, nástrojmi a
-premýšľaním, licencia Apache 2.0). Asistent, ktorý má vlastný model, si
-ho nechá, a box s väčšou pamäťou môže nastaviť `tag.model` na väčší.
-Opýtať sa AI a Vytvoriť s AI majú vlastné predvolené modely. Box, ktorý
+Asistenti používajú jeden model zariadenia, ten istý ako každá iná
+funkcia AI: (`ai.model`, Qwen 3.5 0.8B alebo 2B podľa pamäte
+zariadenia; pozri [AI](./ai.md)). Asistent, ktorý má vlastný
+model, si ho nechá, a box s väčšou pamäťou môže nastaviť `ai.model` na
+väčší. Box, ktorý
 neudrží ani tento, sa pýta cez sieť: v meshi edge prevádzkuje hlavu
 pre každú skupinu modelov a boxy jej požičiavajú pamäť
 ([mesh](../in-depth/mesh), [AI modely](../in-depth/ai-models)), takže

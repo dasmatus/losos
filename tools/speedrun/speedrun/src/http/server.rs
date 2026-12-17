@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
+use crate::prelude::*;
 use speedrun_core::hash::ObjectId;
 use speedrun_core::store::Store;
-use speedrun_core::sync::{plan_transfer_multi, reachable_multi};
 use tracing::info;
 
 use crate::error::{Area, Result};
@@ -18,13 +18,13 @@ use super::heads::Heads;
 use super::pack::Pack;
 
 /// A bare store, and the git repository it mirrors if there is one.
-pub struct Server<'a> {
+pub(crate) struct Server<'a> {
     pub(super) common: &'a Path,
     pub(super) git_dir: Option<&'a Path>,
 }
 
 impl<'a> Server<'a> {
-    pub fn new(common: &'a Path, git_dir: Option<&'a Path>) -> Server<'a> {
+    pub(crate) fn new(common: &'a Path, git_dir: Option<&'a Path>) -> Server<'a> {
         Server { common, git_dir }
     }
 
@@ -37,7 +37,7 @@ impl<'a> Server<'a> {
     }
 
     /// List the workspaces and their heads.
-    pub fn refs(&self) -> Result<()> {
+    pub(crate) fn refs(&self) -> Result<()> {
         self.catch_up()?;
         let mut out = BufWriter::new(std::io::stdout().lock());
         Heads::of_store(self.common).write(&mut out)?;
@@ -45,9 +45,12 @@ impl<'a> Server<'a> {
         Ok(())
     }
 
-    /// Send what the "want" lines reach and the "have" lines do not.
-    pub fn upload(&self) -> Result<()> {
+    /// Send what the "want" lines reach and the "have" lines do not. Only
+    /// a workspace's head may be wanted, as git's upload-pack does, so a
+    /// history a force push dropped is not fetchable by its id.
+    pub(crate) fn upload(&self) -> Result<()> {
         self.catch_up()?;
+        let heads = Heads::of_store(self.common);
         let mut store = FsStore::new(self.common);
         let mut wants = Vec::new();
         let mut haves = Vec::new();
@@ -55,8 +58,8 @@ impl<'a> Server<'a> {
             let line = line?;
             if let Some(hex) = line.strip_prefix("want ") {
                 let id = ObjectId::from_hex(hex)?;
-                if !store.has(&id)? {
-                    return Err(Area::Http.fail(format!("no object {} here", id.short())));
+                if !heads.holds(&id) || !store.has(&id)? {
+                    return Err(Area::Http.fail(format!("no workspace head {} here", id.short())));
                 }
                 wants.push(id);
             } else if let Some(hex) = line.strip_prefix("have ") {
@@ -71,9 +74,9 @@ impl<'a> Server<'a> {
         let exclude = if haves.is_empty() {
             BTreeSet::new()
         } else {
-            reachable_multi(&mut store, &haves)?
+            store.reachable_multi(&haves)?
         };
-        let plan = plan_transfer_multi(&mut store, &wants, &exclude)?;
+        let plan = store.plan_transfer_multi(&wants, &exclude)?;
         let mut out = BufWriter::with_capacity(1 << 16, std::io::stdout().lock());
         let bytes = Pack::write(&store, &plan, &mut out)?;
         out.flush()?;

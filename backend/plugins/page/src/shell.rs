@@ -14,6 +14,7 @@
 use crate::html::{el, El, Html};
 use crate::i18n::{Locale, Messages, Var};
 use crate::icons;
+use crate::person_menu::PersonMenu;
 use crate::sidebar::Sidebar;
 use crate::ui::{self, icon};
 
@@ -173,10 +174,37 @@ pub struct Person {
     pub page_accent: Option<String>,
     /// The profile picture's address, when they have one.
     pub picture: Option<String>,
+    /// The banner's address, drawn blurred behind the sidebar's card.
+    pub banner: Option<String>,
     /// Whether "Your account" is in their menu.
     pub account: bool,
     /// The second line under the name in the sidebar's foot: the sign-in name.
     pub subtitle: Option<String>,
+}
+
+impl Person {
+    /// Behind the sidebar's card: the banner blurred, over their colour's
+    /// wash, under a veil of the surface (components/person-menu.tsx's
+    /// `CardBackdrop`). Gone on the narrow rail.
+    #[must_use]
+    pub fn card_backdrop(&self) -> Html {
+        el("span")
+            .attr("aria-hidden", "true")
+            .attr("data-slot", "person-card-backdrop")
+            .attr_opt("data-accent", self.accent.as_deref())
+            .class("absolute inset-0 -z-10 bg-person-wash group-data-[collapsible=icon]/sidebar:hidden")
+            .child(self.banner.as_deref().map(|src| {
+                Html::from(
+                    el("img")
+                        .attr("src", src)
+                        .attr("alt", "")
+                        .attr("data-testid", "person-card-banner")
+                        .class("absolute inset-0 size-full scale-125 object-cover blur-md"),
+                )
+            }))
+            .child(el("span").class("absolute inset-0 bg-surface/60 transition-colors duration-150 group-hover/person:bg-surface/45 group-open/person:bg-surface/45"))
+            .into()
+    }
 }
 
 /// One place in the sidebar.
@@ -245,35 +273,19 @@ pub fn page(f: &Frame<'_>, main: Html) -> Html {
             Sidebar { frame: f }.beside(main)
         })
         .when(!f.nav.is_empty(), |b| b.child(bottom_nav(f)));
-    document(
-        f.m.locale,
-        f.prefs.theme,
-        f.person.and_then(|p| p.page_accent.as_deref()),
-        f.title,
-        f.assets,
-        f.refresh,
-        f.page,
-        body.into(),
-    )
+    document(f, &body.into())
 }
 
 /// The `<html>` around a body: the script page's head, without a script.
 #[must_use]
-#[allow(clippy::too_many_arguments)]
-pub fn document(
-    locale: Locale,
-    theme: Theme,
-    accent: Option<&str>,
-    title: &str,
-    assets: &Assets,
-    refresh: Option<u32>,
-    page: Option<&str>,
-    body: Html,
-) -> Html {
+pub fn document(frame: &Frame<'_>, body: &Html) -> Html {
+    let (locale, theme, title, assets) =
+        (frame.m.locale, frame.prefs.theme, frame.title, frame.assets);
+    let accent = frame.person.and_then(|p| p.page_accent.as_deref());
     let mut head = Html::trusted(
         "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"referrer\" content=\"no-referrer\">",
     );
-    if let Some(seconds) = refresh {
+    if let Some(seconds) = frame.refresh {
         head.push(
             el("meta")
                 .attr("http-equiv", "refresh")
@@ -297,7 +309,8 @@ pub fn document(
         other => format!(" data-theme=\"{}\"", other.code()),
     };
     // Page names are lowercase words joined by dots (blocks.json).
-    let page_attr = page
+    let page_attr = frame
+        .page
         .filter(|p| {
             p.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.')
@@ -353,7 +366,7 @@ fn app_bar(f: &Frame<'_>) -> Html {
                 )
                 .child(el("div").class("flex-1"))
                 .child(match f.person {
-                    Some(p) => person_menu(f, p, false),
+                    Some(p) => PersonMenu { frame: f, person: p, full: false }.render(),
                     None => display_menu(f),
                 }),
         )
@@ -370,23 +383,23 @@ pub(crate) fn prefs_form(f: &Frame<'_>) -> El {
 
 /// The opening motion and the click-away of a `<details>` menu are
 /// basic.css's (`[data-basic-menu]`).
-fn menu(name: &str) -> El {
+pub(crate) fn menu(name: &str) -> El {
     el("details")
         .attr("data-basic-menu", name)
         .class("relative")
 }
 
-const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
+pub(crate) const SUMMARY: &str = "list-none [&::-webkit-details-marker]:hidden";
 
-const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
-const POPUP_UP: &str = "absolute bottom-full z-50 mb-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
-const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
+pub(crate) const POPUP: &str = "absolute top-full z-50 mt-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
+pub(crate) const POPUP_UP: &str = "absolute bottom-full z-50 mb-1.5 rounded-card border border-line bg-surface p-1 text-ink shadow-pop outline-none";
+pub(crate) const MENU_ITEM: &str = "flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-ink outline-none select-none transition-colors duration-100 hover:bg-accent-wash focus-visible:bg-accent-wash";
 
 /// components/preferences-menu.tsx's two rows, the appearance and the
 /// language. There each opens a submenu; here each is a disclosure that
 /// opens its choices under it, buttons of one form that changes the page's
 /// cookie and comes back.
-fn preference_rows(f: &Frame<'_>) -> [Html; 2] {
+pub(crate) fn preference_rows(f: &Frame<'_>) -> [Html; 2] {
     let m = f.m;
     let theme_choices = [
         (Theme::Auto, icons::COMPUTER, m.t("ui.theme.auto")),
@@ -520,7 +533,7 @@ fn choice(
         .into()
 }
 
-/// components/preferences-menu.tsx's DisplayMenu: the two rows behind one
+/// components/preferences-menu.tsx's `DisplayMenu`: the two rows behind one
 /// button, for a page nobody is signed in to.
 pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
     let m = f.m;
@@ -543,112 +556,6 @@ pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
                 .class("right-0 w-64 max-w-[calc(100vw-2rem)]")
                 .child(theme)
                 .child(language),
-        )
-        .into()
-}
-
-/// components/person.tsx's PersonAvatar at size xs.
-#[must_use]
-pub fn avatar(person: &Person) -> Html {
-    let inner: Html = match (&person.picture, &person.initial) {
-        (Some(src), _) => el("img")
-            .attr("src", src)
-            .attr("alt", "")
-            .class("size-full object-cover")
-            .into(),
-        (None, Some(letter)) => el("span").attr("aria-hidden", "true").text(letter).into(),
-        (None, None) => return icon(icons::USER_CIRCLE, 18, ""),
-    };
-    el("span")
-        .attr("data-slot", "avatar")
-        .attr_opt("data-accent", person.accent.as_deref())
-        .class("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-person-wash font-medium text-person select-none size-6 text-[10px]")
-        .child(inner)
-        .into()
-}
-
-/// components/person-menu.tsx; `full` is the sidebar foot's row, whose
-/// menu opens upwards.
-pub(crate) fn person_menu(f: &Frame<'_>, person: &Person, full: bool) -> Html {
-    let m = f.m;
-    menu("person")
-        .class("group/person min-w-0 shrink")
-        .when(full, |d| d.class("flex-1"))
-        .child(
-            el("summary")
-                .attr("data-testid", "signed-in-as")
-                .attr("aria-label", &format!("{}: {}", person.label, person.tip))
-                .class(SUMMARY)
-                .class("inline-flex h-[34px] min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm text-ink hover:bg-sunk group-open/person:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
-                .when(full, |s| s.class("w-full hover:bg-surface group-open/person:bg-surface group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0"))
-                .child(avatar(person))
-                .child(if full {
-                    el("span")
-                        .class("flex min-w-0 flex-1 flex-col text-left group-data-[collapsible=icon]/sidebar:hidden")
-                        .child(
-                            el("span")
-                                .attr("data-testid", "signed-in-name")
-                                .class("truncate text-[13px] leading-tight font-medium")
-                                .text(&person.label),
-                        )
-                        .child(person.subtitle.as_deref().map(|s| {
-                            Html::from(el("span").class("truncate text-[11.5px] leading-tight text-muted").text(s))
-                        }))
-                } else {
-                    el("span")
-                        .attr("data-testid", "signed-in-name")
-                        .class("hidden max-w-[12rem] truncate sm:inline")
-                        .text(&person.label)
-                })
-                .child(icon(
-                    icons::ARROW_DOWN_01,
-                    14,
-                    if full {
-                        "text-faint rotate-180 transition-[rotate] duration-150 ease-snap group-open/person:rotate-0 group-data-[collapsible=icon]/sidebar:hidden"
-                    } else {
-                        "text-faint transition-[rotate] duration-150 ease-snap group-open/person:rotate-180 max-sm:hidden"
-                    },
-                )),
-        )
-        .child(
-            el("div")
-                .attr("role", "menu")
-                .attr("data-slot", "person-menu")
-                .class(if full { POPUP_UP } else { POPUP })
-                .class(if full { "left-0 w-64 max-w-[calc(100vw-2rem)]" } else { "right-0 w-64 max-w-[calc(100vw-2rem)]" })
-                .child(
-                    el("div")
-                        .class("flex flex-col gap-0.5 px-2 pt-1.5 pb-2")
-                        .child(el("span").class("truncate text-[13.5px] font-medium").text(&person.label))
-                        .child(el("span").class("text-[12px] leading-snug text-muted").text(&person.tip)),
-                )
-                .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
-                .children(preference_rows(f))
-                .child(el("div").attr("role", "separator").class("my-1 h-px bg-hair"))
-                .when(person.account, |d| {
-                    d.child(
-                        el("a")
-                            .attr("role", "menuitem")
-                            .attr("href", &href("/settings/account"))
-                            .class(MENU_ITEM)
-                            .child(icon(icons::USER_CIRCLE, 14, ""))
-                            .child(el("span").class("flex-1").text(&m.t("settings.panes.account.label"))),
-                    )
-                })
-                .child(
-                    el("form")
-                        .attr("method", "post")
-                        .attr("action", &format!("{BASE}/sign-out"))
-                        .child(
-                            el("button")
-                                .attr("type", "submit")
-                                .attr("role", "menuitem")
-                                .attr("data-testid", "sign-out")
-                                .class(MENU_ITEM)
-                                .child(icon(icons::LOGOUT_01, 14, ""))
-                                .child(el("span").class("flex-1 text-left").text(&m.t("shell.signOut"))),
-                        ),
-                ),
         )
         .into()
 }
@@ -689,7 +596,7 @@ pub(crate) fn menu_list(f: &Frame<'_>, side: &str, rail: bool) -> Html {
         .into()
 }
 
-/// app-sidebar.tsx's PinnedSection: the owner's pins under the sections,
+/// app-sidebar.tsx's `PinnedSection`: the owner's pins under the sections,
 /// with the way to change them.
 fn pinned(f: &Frame<'_>, pins: &[NavEntry], rail: bool) -> Html {
     let m = f.m;
@@ -1204,5 +1111,56 @@ mod tests {
                 .into_string()
                 .contains("data-person-accent"));
         }
+    }
+
+    #[test]
+    fn person_card_has_the_banner_behind_it_and_no_arrow() {
+        let m = Messages::from_pairs(Locale::En, &[]);
+        let assets = Assets::default();
+        let prefs = Prefs::default();
+        let person = Person {
+            label: "Eve".into(),
+            tip: "tip".into(),
+            initial: Some("E".into()),
+            accent: Some("rose".into()),
+            banner: Some("/api/profiles/eve/banner?v=2".into()),
+            ..Person::default()
+        };
+        let f = frame_with(&m, &assets, &prefs, &[], Some(&person));
+        let card = PersonMenu {
+            frame: &f,
+            person: &person,
+            full: true,
+        }
+        .render()
+        .into_string();
+        assert!(card.contains("data-slot=\"person-card-backdrop\" data-accent=\"rose\""));
+        assert!(card.contains("src=\"/api/profiles/eve/banner?v=2\""));
+        assert!(!card.contains(icons::ARROW_DOWN_01));
+
+        // No banner: the colour's wash alone, and the bar's compact menu
+        // keeps its arrow and no backdrop.
+        let plain = Person {
+            banner: None,
+            ..person.clone()
+        };
+        let card = PersonMenu {
+            frame: &f,
+            person: &plain,
+            full: true,
+        }
+        .render()
+        .into_string();
+        assert!(card.contains("person-card-backdrop"));
+        assert!(!card.contains("person-card-banner"));
+        let bar = PersonMenu {
+            frame: &f,
+            person: &person,
+            full: false,
+        }
+        .render()
+        .into_string();
+        assert!(!bar.contains("person-card-backdrop"));
+        assert!(bar.contains(icons::ARROW_DOWN_01));
     }
 }

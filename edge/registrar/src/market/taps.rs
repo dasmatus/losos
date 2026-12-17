@@ -24,6 +24,8 @@ use crate::meter::{self, ChainTap, EndReason, MeterState, Payee, Refusal, Wallet
 use crate::stablecoin::{Family, UsdcChain, UsdcOpts};
 
 mod holds;
+mod pass;
+mod sends;
 
 pub type ChainFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, MarketError>> + Send + 'a>>;
 
@@ -462,7 +464,7 @@ impl Market {
     }
 
     fn tap_network(&self, network: Option<&str>) -> Result<UsdcChain, MarketError> {
-        let usdc = self.opts.usdc.as_ref().ok_or(MarketError::Unconfigured)?;
+        let usdc = &self.opts.usdc;
         let chain = Self::usdc_chain(usdc, network)?;
         if chain.pay.is_none() {
             return Err(MarketError::Invalid(
@@ -829,6 +831,19 @@ impl Market {
         Ok(after)
     }
 
+    /// Refused unless the model's boxes are all up and loaded.
+    fn group_ready(state: GroupState) -> Result<(), MarketError> {
+        match state {
+            GroupState::Ready => Ok(()),
+            GroupState::Loading => Err(MarketError::Unavailable(
+                "the model is still loading onto its boxes; try again in a few minutes",
+            )),
+            GroupState::Down => Err(MarketError::Unavailable(
+                "a box of this model is restarting; try again in a few minutes",
+            )),
+        }
+    }
+
     /// Serve one request on the buyer's meter and bill what the head counted.
     ///
     /// The prompt is counted first by the model's own tokenizer, so the most
@@ -861,19 +876,7 @@ impl Market {
             .group(&m.group)
             .await
             .ok_or(MarketError::Conflict(EndReason::GroupLeft.message()))?;
-        match group.state {
-            GroupState::Ready => {}
-            GroupState::Loading => {
-                return Err(MarketError::Unavailable(
-                    "the model is still loading onto its boxes; try again in a few minutes",
-                ))
-            }
-            GroupState::Down => {
-                return Err(MarketError::Unavailable(
-                    "a box of this model is restarting; try again in a few minutes",
-                ))
-            }
-        }
+        Self::group_ready(group.state)?;
         let ask = chat_ask(req, model.context)?;
         let _turn = {
             let mut busy = self
@@ -907,8 +910,8 @@ impl Market {
         // wallet's other meters see this one's reserve as spent.
         let (room, hold) = {
             let state = self.state.lock().await;
-            let held = self.taps_live.holds.held(&m.network, &wallet);
-            let room = meter::headroom_beside(&state.taps, meter_id, &view, held, now_secs());
+            let others = self.taps_live.holds.held(&m.network, &wallet);
+            let room = meter::headroom_beside(&state.taps, meter_id, &view, others, now_secs());
             let hold = matches!(room, Ok(r) if r >= reserve).then(|| {
                 self.taps_live
                     .holds
@@ -998,272 +1001,6 @@ impl Market {
             .flat_map(|m| m.taps.iter().cloned())
             .collect()
     }
-
-    /// Follow the taps once: record settles and closes the escrow shows,
-    /// notice taps a wallet closed, close the taps of ended meters, settle
-    /// what is due, and finish meters with nothing left to bill.
-    pub async fn taps_pass(&self) {
-        let Some(usdc) = self.opts.usdc.as_ref() else {
-            return;
-        };
-        let now = now_secs();
-        let snapshot = {
-            let mut state = self.state.lock().await;
-            let mut next = state.clone();
-            if !meter::tidy(&mut next.taps, now).is_empty() {
-                if let Err(e) = self.commit(&mut state, next).await {
-                    tracing::error!(target: Action::Market.target(), "could not tidy meters: {e}");
-                }
-            }
-            state.taps.clone()
-        };
-        if snapshot.taps.values().all(|t| t.done || !t.opened) {
-            return;
-        }
-        let _one_pass = self.escrow_lock.lock().await;
-        let chain = Arc::clone(self.tap_chain());
-        // What the chain says, applied after the reads.
-        let mut seen: Vec<(String, Option<ChainTap>)> = Vec::new();
-        let mut stale_settles: Vec<String> = Vec::new();
-        let mut stale_closes: Vec<String> = Vec::new();
-        // A meter answering a request keeps its taps as they are until the
-        // answer is billed: nothing of it is marked finished or closed
-        // under the request, so a stop during an answer cannot leave the
-        // answer unpaid.
-        let answering = self.answering_taps(&snapshot);
-        for tap in snapshot
-            .taps
-            .values()
-            .filter(|t| t.opened && !t.done && !answering.contains(&t.id))
-        {
-            let resend = match usdc.chain(&tap.network).map(|c| c.network.family) {
-                Some(Family::Solana) => SOLANA_RESEND_SECS,
-                _ => meter::RESEND_SECS,
-            };
-            let following = tap.settle.is_some() || tap.close.is_some();
-            let due_check = {
-                let checked = self
-                    .taps_live
-                    .checked
-                    .lock()
-                    .map(|c| c.get(&tap.id).copied());
-                checked
-                    .ok()
-                    .flatten()
-                    .is_none_or(|at| now.saturating_sub(at) >= TAP_CHECK_SECS)
-            };
-            if !following && !due_check {
-                continue;
-            }
-            let Some(wallet) = wallet_of(&snapshot, &tap.id) else {
-                continue;
-            };
-            match chain.read_tap(&tap.network, wallet, &tap.id).await {
-                Ok(t) => {
-                    if let Ok(mut c) = self.taps_live.checked.lock() {
-                        c.insert(tap.id.clone(), now);
-                    }
-                    let landed_settle = tap.settle.as_ref().is_some_and(|_| match t {
-                        Some(ct) => ct.settled_at > tap.settled_at,
-                        None => true,
-                    });
-                    if !landed_settle
-                        && tap
-                            .settle
-                            .as_ref()
-                            .is_some_and(|s| now.saturating_sub(s.sent_at) >= resend)
-                    {
-                        stale_settles.push(tap.id.clone());
-                    }
-                    let landed_close = t.is_none_or(|ct| ct.closed_at.is_some());
-                    if !landed_close
-                        && tap
-                            .close
-                            .as_ref()
-                            .is_some_and(|s| now.saturating_sub(s.sent_at) >= resend)
-                    {
-                        stale_closes.push(tap.id.clone());
-                    }
-                    seen.push((tap.id.clone(), t));
-                }
-                Err(e) => {
-                    tracing::warn!(target: Action::Market.target(), "reading tap {}: {e}", tap.id)
-                }
-            }
-        }
-        // Apply what was seen, then decide what to send against that.
-        let work = {
-            let mut state = self.state.lock().await;
-            let mut next = state.clone();
-            for (id, t) in &seen {
-                let Some(tap) = next.taps.taps.get(id).cloned() else {
-                    continue;
-                };
-                match t {
-                    Some(ct) => {
-                        if let Some(s) = &tap.settle {
-                            if ct.settled_at > tap.settled_at {
-                                meter::settled(&mut next.taps, id, s.amount, ct.settled_at);
-                            }
-                        }
-                        if let Some(closed_at) = ct.closed_at {
-                            if tap.closed_at.is_none() {
-                                meter::closed(&mut next.taps, id, closed_at);
-                            }
-                        }
-                    }
-                    // Solana closes a tap's account once it is closed and
-                    // settled to its close: finished.
-                    None => {
-                        if let Some(s) = &tap.settle {
-                            meter::settled(
-                                &mut next.taps,
-                                id,
-                                s.amount,
-                                tap.closed_at.unwrap_or(now),
-                            );
-                        }
-                        let at = tap.closed_at.unwrap_or(now);
-                        meter::closed(&mut next.taps, id, at);
-                        if let Some(t) = next.taps.taps.get_mut(id) {
-                            t.done = true;
-                        }
-                    }
-                }
-            }
-            for id in &stale_settles {
-                if let Some(t) = next.taps.taps.get_mut(id) {
-                    t.settle = None;
-                }
-            }
-            for id in &stale_closes {
-                if let Some(t) = next.taps.taps.get_mut(id) {
-                    t.close = None;
-                }
-            }
-            meter::tidy(&mut next.taps, now);
-            if next != state.state {
-                if let Err(e) = self.commit(&mut state, next).await {
-                    tracing::error!(target: Action::Market.target(), "could not record tap progress: {e}");
-                    return;
-                }
-            }
-            state.taps.clone()
-        };
-        // Wallets with something to settle, read fresh so a settle never
-        // asks for more than the escrow holds.
-        let mut views: BTreeMap<(String, String), WalletView> = BTreeMap::new();
-        for m in work
-            .meters
-            .values()
-            .filter(|m| m.state != MeterState::Lapsed)
-        {
-            let Some(w) = &m.wallet else { continue };
-            let key = (m.network.clone(), w.clone());
-            if views.contains_key(&key) {
-                continue;
-            }
-            let owes = m
-                .taps
-                .iter()
-                .filter_map(|t| work.taps.get(t))
-                .any(|t| !t.done && t.accrued_e6 >= E6);
-            if !owes {
-                continue;
-            }
-            match self.wallet(&m.network, w, true).await {
-                Ok(v) => {
-                    views.insert(key, v);
-                }
-                Err(e) => {
-                    tracing::warn!(target: Action::Market.target(), "reading wallet {w}: {e}")
-                }
-            }
-        }
-        let mut sent: Vec<(String, bool, meter::Sent)> = Vec::new();
-        for c in &usdc.chains {
-            let network = c.network.key;
-            let (every, at) = match c.network.family {
-                Family::Solana => (meter::SOLANA_SETTLE_EVERY_SECS, 0),
-                Family::Evm => (meter::EVM_SETTLE_EVERY_SECS, meter::EVM_SETTLE_AT),
-            };
-            let by_wallet: BTreeMap<String, WalletView> = views
-                .iter()
-                .filter(|((n, _), _)| n == network)
-                .map(|((_, w), v)| (w.clone(), *v))
-                .collect();
-            for d in meter::due(&work, now, network, every, at, &by_wallet) {
-                let replace = stale_settles.contains(&d.tap);
-                let Some(wallet) = wallet_of(&work, &d.tap) else {
-                    continue;
-                };
-                match chain
-                    .settle(network, wallet, &d.tap, d.amount, replace)
-                    .await
-                {
-                    Ok(tx) => {
-                        tracing::info!(target: Action::Market.target(), "tap {}: settling {} as {tx}", d.tap, d.amount);
-                        sent.push((
-                            d.tap.clone(),
-                            true,
-                            meter::Sent {
-                                amount: d.amount,
-                                tx,
-                                sent_at: now,
-                            },
-                        ));
-                    }
-                    Err(e) => {
-                        tracing::warn!(target: Action::Market.target(), "tap {}: settle of {}: {e}", d.tap, d.amount)
-                    }
-                }
-            }
-            let answering = self.answering_taps(&work);
-            for tap in meter::to_close(&work, network)
-                .into_iter()
-                .filter(|t| !answering.contains(t))
-            {
-                let replace = stale_closes.contains(&tap);
-                let Some(wallet) = wallet_of(&work, &tap) else {
-                    continue;
-                };
-                match chain.close(network, wallet, &tap, replace).await {
-                    Ok(tx) => {
-                        tracing::info!(target: Action::Market.target(), "tap {tap}: closing as {tx}");
-                        sent.push((
-                            tap.clone(),
-                            false,
-                            meter::Sent {
-                                amount: 0,
-                                tx,
-                                sent_at: now,
-                            },
-                        ));
-                    }
-                    Err(e) => {
-                        tracing::warn!(target: Action::Market.target(), "tap {tap}: close: {e}")
-                    }
-                }
-            }
-        }
-        if sent.is_empty() {
-            return;
-        }
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        for (id, settle, s) in sent {
-            if let Some(t) = next.taps.taps.get_mut(&id) {
-                if settle {
-                    t.settle = Some(s);
-                } else {
-                    t.close = Some(s);
-                }
-            }
-        }
-        if let Err(e) = self.commit(&mut state, next).await {
-            tracing::error!(target: Action::Market.target(), "could not record sent tap calls: {e}");
-        }
-    }
 }
 
 #[cfg(test)]
@@ -1273,8 +1010,9 @@ mod tests {
 
     use super::*;
     use crate::inference::{HeadFuture, HeadSpec, Heads, InferenceOpts};
+    use crate::market::Mode;
     use crate::market::{MarketOpts, Seller, DEFAULT_COIN_FEE_LIMIT, DEFAULT_STORAGE_CLASS};
-    use crate::stripe_mode::StripeMode;
+    use crate::stablecoin::sepolia_opts as usdc;
 
     const BUYER: &str = "buyer-box";
     const WALLET: &str = "0x00000000000000000000000000000000000000b1";
@@ -1600,24 +1338,6 @@ mod tests {
         lenders: Vec<(String, u16, u64)>,
     }
 
-    fn usdc() -> UsdcOpts {
-        UsdcOpts {
-            chains: vec![UsdcChain {
-                network: crate::stablecoin::network("base-sepolia").unwrap(),
-                rpc_file: "/nonexistent".into(),
-                pay: Some("0x00000000000000000000000000000000000e5c40".into()),
-                treasury: "0x0101010101010101010101010101010101010101".into(),
-                genesis: None,
-            }],
-            ens_rpc_file: None,
-            price_sources: [
-                crate::coins::PriceSource::kraken(),
-                crate::coins::PriceSource::coingecko(),
-            ],
-            releaser_file: None,
-        }
-    }
-
     /// An edge with two boxes lending 8 and 24 GiB, a 32 GiB model, and a
     /// buyer with nothing in the escrow yet.
     async fn world() -> World {
@@ -1627,15 +1347,13 @@ mod tests {
             st.sellers.insert(
                 format!("seller-{n}"),
                 Seller {
-                    account_id: String::new(),
-                    ready: false,
                     box_uuid: None,
                     payout: Some(seller_address(n)),
                     payout_solana: None,
                 },
             );
         }
-        st.mode = Some(StripeMode::Test);
+        st.mode = Some(Mode::Test);
         let file = dir.path().join("market.json");
         std::fs::write(
             dir.path().join("market-test.json"),
@@ -1645,18 +1363,15 @@ mod tests {
         let chain = Arc::new(MemoryEscrow::default());
         let market = Market::open(MarketOpts {
             state_file: file.to_string_lossy().into_owned(),
-            gate_socket: "/nonexistent".into(),
-            return_url: "https://example.test/market".into(),
             currency: "usd".into(),
             fee_bps: 400,
             storage_class: DEFAULT_STORAGE_CLASS.into(),
             storage_image: None,
             hardware_catalogue: None,
             vms: None,
-            usdc: Some(usdc()),
+            usdc: usdc(),
             btc: None,
             xmr: None,
-            cards: false,
             zec: None,
             coin_fee_limit: DEFAULT_COIN_FEE_LIMIT,
             offline_refund_secs: crate::slots::DEFAULT_OFFLINE_SECS,
@@ -1665,7 +1380,6 @@ mod tests {
         .await
         .unwrap()
         .with_tap_chain(chain.clone());
-        market.use_mode(StripeMode::Test).await.unwrap();
         let models = dir.path().join("models.json");
         std::fs::write(
             &models,
@@ -1898,10 +1612,10 @@ mod tests {
 
     #[tokio::test]
     async fn the_wallet_must_open_every_tap_as_quoted() {
+        type Tweak<'a> = &'a dyn Fn(usize, &mut ChainTap);
         let w = world().await;
         w.chain.top_up(WALLET, 1_000_000);
         // A lower rate, another payee, a missing tap, two wallets.
-        type Tweak<'a> = &'a dyn Fn(usize, &mut ChainTap);
         let cases: [Tweak; 3] = [
             &|_, t| t.rate -= 1,
             &|n, t| {

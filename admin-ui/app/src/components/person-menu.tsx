@@ -2,32 +2,32 @@ import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 import { KeylineIcon } from "@/lib/icon";
 
-import { PersonAvatar } from "@/components/person";
-import { DisplayMenu, menuItemClass, PreferenceItems } from "@/components/preferences-menu";
+import { PresentingMenuItem } from "@/components/presenting";
+import { menuItemClass, PreferenceItems } from "@/components/preferences-menu";
+import { CardBackdrop } from "@/components/person-card-backdrop";
 import { KbdGroup } from "@/components/ui/kbd";
 import { popupMotion } from "@/components/ui/motion";
-import { signOut as signOutOfBox, useMe, type Accent } from "@/lib/api";
+import type { Accent } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { isSignOutShortcut, signOutKeys } from "@/lib/shortcuts";
 import { applyPersonAccent } from "@/lib/person-accent";
-import { useSiteLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { TourMenuItem } from "@/tour/menu-item";
 import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
 
 /* Who this tab is signed in as, and the menu under them: who they are in
- * full, the appearance and the language, Your account, Sign out with its
- * keys. shadcn's Dropdown Menu on Base UI, like the pin menu: its positioner
- * and scroll lock write CSSOM, which the admin CSP allows.
+ * full, the appearance and the language, Your account, Take the tour, Sign
+ * out with its keys. shadcn's Dropdown Menu on Base UI, like the pin menu:
+ * its positioner and scroll lock write CSSOM, which the admin CSP allows.
  *
- * It lives at the foot of the sidebar (components/app-sidebar.tsx), where
- * sidebar-10 puts the person. Someone of another box signed in to LosOS Repos
- * uses the same menu there. `full` draws the footer's full-width row with the name and the
- * second line; the bar's version is the compact one, and hides the name on
- * a phone where the picture is enough. `side` is which way the menu opens:
- * up from the foot of the sidebar, down from a bar.
- *
- * Sign out is also Alt+Shift+Q (lib/shortcuts.ts) on every page that draws
- * this menu. */
+ * It lives at the foot of the sidebar (components/app-sidebar.tsx); someone
+ * of another box signed in to LosOS Repos uses the same menu there. `full`
+ * draws the footer's full-width card with the name, the second line and the
+ * banner blurred behind them; the bar's version is compact and hides the
+ * name on a phone. `side` is which way the menu opens: up from the sidebar's
+ * foot, down from a bar. Sign out is also Alt+Shift+Q (lib/shortcuts.ts)
+ * wherever this menu is drawn, and presentation mode
+ * (components/presenting.tsx) Alt+Shift+H on every page. */
 
 export interface PersonMenuPerson {
   /** What the menu shows: the person's name, or "Spare admin key". */
@@ -46,6 +46,11 @@ export interface PersonMenuPerson {
    *  box's teal. Left out while the page does not know yet, which keeps
    *  whatever the last page load showed. */
   accent?: Accent | null | undefined;
+  /** Their banner (`/api/profiles/<name>/banner?v=N`), drawn blurred behind
+   *  the sidebar's card; null or left out, their colour's wash instead. */
+  banner?: string | null | undefined;
+  /** The colour their name or their pick gives them, for that wash. */
+  colour?: Accent | undefined;
 }
 
 export function PersonMenu({
@@ -100,11 +105,16 @@ export function PersonMenu({
           "hover:bg-surface data-popup-open:bg-surface",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
           full && "w-full",
+          // The full row is a card: the whole of it opens the menu, so it has
+          // no arrow, and the banner sits blurred behind it (CardBackdrop).
+          full &&
+            "relative isolate h-auto overflow-hidden rounded-card border border-line/70 px-2 py-2 hover:bg-transparent data-popup-open:bg-transparent group-data-[collapsible=icon]/sidebar:border-0",
           full &&
             "group-data-[collapsible=icon]/sidebar:size-9 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:px-0",
           className,
         )}
       >
+        {full && <CardBackdrop banner={person.banner ?? null} colour={person.colour} />}
         {person.avatar ?? (
           <KeylineIcon icon={CircleUser} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         )}
@@ -122,19 +132,19 @@ export function PersonMenu({
             {person.label}
           </span>
         )}
-        <KeylineIcon
-          icon={ArrowDown}
-          size={14}
-          strokeWidth={1.5}
-          color="currentColor"
-          className={cn(
-            "text-faint transition-[rotate] duration-150 ease-snap group-data-popup-open/person:rotate-180",
-            full && "group-data-[collapsible=icon]/sidebar:hidden",
-            !full && "max-sm:hidden",
-            side === "top" && "rotate-180 group-data-popup-open/person:rotate-0",
-          )}
-          aria-hidden="true"
-        />
+        {!full && (
+          <KeylineIcon
+            icon={ArrowDown}
+            size={14}
+            strokeWidth={1.5}
+            color="currentColor"
+            className={cn(
+              "text-faint transition-[rotate] duration-150 ease-snap group-data-popup-open/person:rotate-180 max-sm:hidden",
+              side === "top" && "rotate-180 group-data-popup-open/person:rotate-0",
+            )}
+            aria-hidden="true"
+          />
+        )}
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner
@@ -157,6 +167,7 @@ export function PersonMenu({
             </div>
             <Menu.Separator className="my-1 h-px bg-hair" />
             <PreferenceItems />
+            <PresentingMenuItem />
             <Menu.Separator className="my-1 h-px bg-hair" />
             {person.accountLink !== undefined && (
               <Menu.LinkItem render={person.accountLink} className={menuItemClass}>
@@ -164,6 +175,7 @@ export function PersonMenu({
                 <span className="flex-1">{t("settings.panes.account.label")}</span>
               </Menu.LinkItem>
             )}
+            <TourMenuItem className={menuItemClass} />
             {signOut !== undefined && (
               <Menu.Item onClick={signOut} className={menuItemClass} data-testid="sign-out">
                 <ItemIcon icon={LogOut} />
@@ -175,50 +187,6 @@ export function PersonMenu({
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-  );
-}
-
-/* The sidebar's footer: the person's row, or the appearance and language
- * menu for a page nobody is signed in to. The row reads GET /api/me, the
- * same answer the bar read before it, so the name, the picture, the accent,
- * Your account and Sign out stay exactly as they were. */
-export function ShellPersonMenu({ className }: { className?: string }) {
-  const t = useT();
-  const me = useMe();
-  const link = useSiteLink();
-
-  if (me === null) {
-    return (
-      <div className={cn("flex", className)}>
-        <DisplayMenu />
-      </div>
-    );
-  }
-
-  const name = me.spareKey ? t("shell.me.spareKey") : (me.displayName ?? me.name ?? "");
-  const tip = me.spareKey
-    ? t("shell.me.spareKeyTip")
-    : `${t("shell.me.signedIn", { name: me.name ?? name })} ${t(me.admin ? "shell.me.admin" : "shell.me.limited")}`;
-  const person: PersonMenuPerson = {
-    label: name,
-    tip,
-    subtitle: me.spareKey ? undefined : (me.name ?? undefined),
-    // Only a colour they picked becomes their accent; the spare key keeps the teal.
-    accent: !me.spareKey && me.accentChosen === true ? (me.accent ?? null) : null,
-  };
-  if (!me.spareKey && me.name) {
-    person.avatar = (
-      <PersonAvatar
-        size="xs"
-        data-testid="signed-in-avatar"
-        person={{ name: me.name, displayName: me.displayName ?? me.name, picture: me.picture, accent: me.accent }}
-      />
-    );
-    person.accountLink = link("/settings/account");
-  }
-
-  return (
-    <PersonMenu person={person} onSignOut={signOutOfBox} side="top" full className={className} />
   );
 }
 

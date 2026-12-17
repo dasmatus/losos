@@ -15,6 +15,11 @@ use losos_page::ui::{self, Size, Tone, Variant};
 use losos_plugin::Request;
 use serde_json::Value;
 
+mod dialog;
+mod row;
+
+use row::ProblemRow;
+
 /// A problem's id: the fingerprint the problems plugin keys it by.
 #[must_use]
 pub fn id_ok(id: &str) -> bool {
@@ -111,131 +116,6 @@ pub fn sentence(m: &Messages, p: &Value) -> String {
     }
 }
 
-fn row(ctx: &Ctx, p: &Value, can_send: bool) -> Html {
-    let m = &ctx.m;
-    let id = p["id"].as_str().unwrap_or_default();
-    let count = p["count"].as_u64().unwrap_or(1);
-    let first = p["first"].as_u64().unwrap_or(0);
-    let last = p["last"].as_u64().unwrap_or(0);
-    let times = if count > 1 {
-        m.tv(
-            "problems.times",
-            &[
-                ("count", Var::from(count)),
-                ("first", Var::from(when(first))),
-                ("last", Var::from(when(last))),
-            ],
-        )
-    } else {
-        when(last)
-    };
-    let dismissed = p["dismissed"] == true;
-    let documented = p["documented"].is_object().then_some(&p["documented"]);
-    let action: Html = match documented {
-        Some(d) => ui::link_button(
-            &format!("/handbook/{}/", d["page"].as_str().unwrap_or_default()),
-            Variant::Secondary,
-            Size::Sm,
-        )
-        .attr("target", "_blank")
-        .attr("rel", "noopener noreferrer")
-        .attr("data-testid", "problem-documented")
-        .text(&m.t("problems.whatToDo"))
-        .into(),
-        None => ui::link_button(
-            &format!("{}?read={id}", ctx.here),
-            Variant::Secondary,
-            Size::Sm,
-        )
-        .attr("data-testid", "problem-read")
-        .text(&m.t(if can_send && p["sent"].is_null() {
-            "problems.readAndSend"
-        } else {
-            "problems.read"
-        }))
-        .into(),
-    };
-    let dismiss: Option<Html> = (!dismissed).then(|| {
-        el("form")
-            .attr("method", "post")
-            .attr("action", &ctx.here)
-            .child(
-                ui::button(Variant::Ghost, Size::Sm)
-                    .attr("type", "submit")
-                    .attr("name", "dismiss")
-                    .attr("value", id)
-                    .text(&m.t("problems.dismiss")),
-            )
-            .into()
-    });
-    let (tone, badge) = match p["kind"].as_str() {
-        Some("crashed") => (Tone::Crit, "problems.badge.crashed"),
-        Some("out-of-memory") => (Tone::Crit, "problems.badge.outOfMemory"),
-        _ => (Tone::Warn, "problems.badge.failed"),
-    };
-    let lang = m.locale.code();
-    let documented_badge = documented.map(|d| {
-        let title = d["title"][lang]
-            .as_str()
-            .or_else(|| d["title"]["en"].as_str())
-            .unwrap_or_default();
-        ui::badge(
-            Tone::Ok,
-            &m.tv("problems.badge.documented", &[("title", Var::from(title))]),
-        )
-    });
-    let sent: Option<Html> = p["sent"]["url"].as_str().map(|url| {
-        el("a")
-            .attr("href", url)
-            .attr("target", "_blank")
-            .attr("rel", "noopener noreferrer")
-            .class("text-accent hover:underline")
-            .text(&m.t(if p["sent"]["existing"] == true {
-                "problems.sentExisting"
-            } else {
-                "problems.sent"
-            }))
-            .into()
-    });
-    ui::stack_row()
-        .attr("data-testid", "problem")
-        .attr("data-id", id)
-        .attr("data-kind", p["kind"].as_str().unwrap_or_default())
-        .class("gap-1.5")
-        .child(
-            el("div")
-                .class("flex items-start gap-3")
-                .child(
-                    el("div")
-                        .class("min-w-0 flex-1")
-                        .child(
-                            el("p")
-                                .class("text-sm leading-snug break-words text-ink")
-                                .text(&sentence(m, p)),
-                        )
-                        .child(
-                            el("p")
-                                .class("text-[12.5px] leading-snug text-muted")
-                                .text(&times),
-                        ),
-                )
-                .child(
-                    el("div")
-                        .class("flex shrink-0 items-center gap-1.5")
-                        .child(action)
-                        .child(dismiss),
-                ),
-        )
-        .child(
-            el("div")
-                .class("flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted")
-                .child(ui::badge(tone, &m.t(badge)))
-                .child(documented_badge)
-                .child(sent),
-        )
-        .into()
-}
-
 fn sending_state(m: &Messages, sending: &Value) -> Html {
     match sending["state"].as_str() {
         Some("starting") => el("p")
@@ -319,112 +199,6 @@ fn sending_state(m: &Messages, sending: &Value) -> Html {
     }
 }
 
-fn dialog(ctx: &Ctx, reading: &Reading, repository: Option<&str>) -> Html {
-    let m = &ctx.m;
-    let id = &reading.id;
-    let can_send = repository.is_some();
-    let state = reading.sending["state"].as_str().unwrap_or("idle");
-    let busy = reading.waiting();
-    let title = reading
-        .report
-        .as_ref()
-        .and_then(|r| r["title"].as_str())
-        .map_or_else(|| m.t("problems.report.title"), str::to_string);
-    let description = if can_send {
-        m.tv(
-            "problems.report.public",
-            &[("repository", Var::from(repository.unwrap_or_default()))],
-        )
-    } else {
-        m.t("problems.report.localOnly")
-    };
-    let form_id = "f-problem-send";
-    let mut body = ui::dialog_body().class("flex flex-col gap-3");
-    match &reading.report {
-        None => {
-            body = body.child(
-                el("p")
-                    .class("py-4 text-sm text-crit")
-                    .attr("role", "alert")
-                    .text(&m.t("problems.report.failed")),
-            );
-        }
-        Some(report) => {
-            body = body.child(
-                el("pre")
-                    .class("max-h-[45vh] overflow-auto rounded-control border border-line bg-sunk p-3 font-mono text-[12px] leading-snug whitespace-pre-wrap break-words text-ink")
-                    .attr("data-testid", "problem-report-body")
-                    .attr("tabindex", "0")
-                    .text(report["body"].as_str().unwrap_or_default()),
-            );
-            if can_send && state == "idle" && report["problem"]["sent"].is_null() {
-                body = body.child(
-                    el("label")
-                        .attr("for", "f-problem-note")
-                        .class("flex flex-col gap-1.5 text-[12.5px] text-muted")
-                        .text(&m.t("problems.report.note"))
-                        .child(
-                            el("textarea")
-                                .id("f-problem-note")
-                                .attr("name", "note")
-                                .attr("form", form_id)
-                                .attr("maxlength", "4000")
-                                .attr("placeholder", &m.t("problems.report.notePlaceholder"))
-                                .attr("data-slot", "textarea")
-                                .attr("data-testid", "problem-note")
-                                .class("min-h-[4.5rem] w-full min-w-0 resize-y rounded-control border border-line bg-surface px-3 py-2 text-sm leading-snug text-ink placeholder:text-faint focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35"),
-                        ),
-                );
-            }
-            body = body.child(sending_state(m, &reading.sending));
-        }
-    }
-    let mut footer = ui::dialog_footer();
-    footer = if busy {
-        footer.child(
-            el("form")
-                .attr("method", "post")
-                .attr("action", &ctx.here)
-                .child(
-                    ui::button(Variant::Ghost, Size::Md)
-                        .attr("type", "submit")
-                        .attr("name", "cancel")
-                        .attr("value", id)
-                        .text(&m.t("problems.report.stop")),
-                ),
-        )
-    } else {
-        footer.child(
-            ui::link_button(&ctx.here, Variant::Ghost, Size::Md)
-                .text(&m.t("problems.report.close")),
-        )
-    };
-    if can_send && reading.report.is_some() && !busy && state != "sent" {
-        footer = footer.child(
-            el("form")
-                .id(form_id)
-                .attr("method", "post")
-                .attr("action", &ctx.here)
-                .child(
-                    ui::button(Variant::Primary, Size::Md)
-                        .attr("type", "submit")
-                        .attr("name", "send")
-                        .attr("value", id)
-                        .attr("data-testid", "problem-send")
-                        .text(&m.t(if state == "idle" {
-                            "problems.report.send"
-                        } else {
-                            "problems.report.sendAgain"
-                        })),
-                ),
-        );
-    }
-    let mut inner = ui::dialog_header("problem-title", &title, &description);
-    inner.push(body);
-    inner.push(footer);
-    ui::dialog("w-[min(46rem,calc(100vw-2rem))]", "problem-title", inner)
-}
-
 /// The pane: `list` is `GET /api/problems`, `reading` the report open.
 #[must_use]
 pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html {
@@ -456,16 +230,16 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
         .child(
             ui::group().child(
                 ui::row()
-                    .child(ui::row_text(
+                    .child(ui::row_text_hint(
                         &match repository {
                             Some(r) => m.tv("problems.reports.on", &[("repository", Var::from(r))]),
                             None => m.t("problems.reports.off"),
                         },
-                        Some(&m.t(if can_send {
+                        &m.t(if can_send {
                             "problems.reports.onDetail"
                         } else {
                             "problems.reports.offDetail"
-                        })),
+                        }),
                         None,
                     ))
                     .child(ui::badge(
@@ -491,14 +265,14 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
 
     let mut group = ui::group();
     if open.is_empty() {
-        group = group.child(ui::row().child(ui::row_text(
+        group = group.child(ui::row().child(ui::row_text_hint(
             &m.t("problems.none"),
-            Some(&m.t("problems.noneDetail")),
+            &m.t("problems.noneDetail"),
             None,
         )));
     }
     for p in &open {
-        group = group.child(row(ctx, p, can_send));
+        group = group.child(ProblemRow { ctx, problem: p }.html(can_send));
     }
     let listed = ui::pane_section()
         .child(ui::group_title(&m.t("problems.list.title")))
@@ -507,7 +281,7 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
     let dismissed: Option<Html> = (!gone.is_empty()).then(|| {
         let mut g = ui::group();
         for p in &gone {
-            g = g.child(row(ctx, p, can_send));
+            g = g.child(ProblemRow { ctx, problem: p }.html(can_send));
         }
         ui::pane_section()
             .child(ui::group_title(&m.t("problems.dismissed.title")))
@@ -528,7 +302,7 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
                 .child(listed)
                 .child(dismissed),
         )
-        .child(reading.map(|r| dialog(ctx, r, repository)))
+        .child(reading.map(|r| r.dialog(ctx, repository)))
         .into()
 }
 

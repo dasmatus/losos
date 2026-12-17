@@ -10,6 +10,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+mod file_change;
+pub(crate) use file_change::FileChange;
+
 #[derive(Debug, Clone)]
 pub struct Git {
     pub bin: PathBuf,
@@ -44,13 +47,13 @@ impl Git {
     }
 
     /// Run every git with `core.hooksPath` set to `hooks`.
-    pub fn with_hooks(mut self, hooks: Option<PathBuf>) -> Git {
+    pub(crate) fn with_hooks(mut self, hooks: Option<PathBuf>) -> Git {
         self.hooks = hooks;
         self
     }
 
     /// `git` with the server's environment, not yet pointed at a repository.
-    pub fn command(&self) -> Command {
+    pub(crate) fn command(&self) -> Command {
         let mut c = Command::new(&self.bin);
         self.environment(&mut c);
         c
@@ -60,7 +63,7 @@ impl Git {
     /// the hook: these are git's protocol and reads, and the transport
     /// hands a push to the speedrun store itself, off the push's path
     /// (`super::store::Stores::import_later`).
-    pub fn async_command(&self) -> tokio::process::Command {
+    pub(crate) fn async_command(&self) -> tokio::process::Command {
         let mut c = tokio::process::Command::new(&self.bin);
         c.env_clear();
         for (k, v) in self.env_pairs_with(false) {
@@ -97,7 +100,7 @@ impl Git {
     }
 
     /// `git --git-dir=<repo> <args…>`, its stdout, or an error with stderr.
-    pub fn run(&self, repo: &Path, args: &[&str]) -> anyhow::Result<String> {
+    pub(crate) fn run(&self, repo: &Path, args: &[&str]) -> anyhow::Result<String> {
         let out = self
             .command()
             .arg(format!("--git-dir={}", repo.display()))
@@ -115,7 +118,7 @@ impl Git {
     }
 
     /// Like [`Git::run`], with `input` on stdin.
-    pub fn run_with_input(
+    pub(crate) fn run_with_input(
         &self,
         repo: &Path,
         args: &[&str],
@@ -149,7 +152,7 @@ impl Git {
     }
 
     /// A new, empty bare repository whose `HEAD` names `branch`.
-    pub fn init_bare(&self, path: &Path, branch: &str) -> anyhow::Result<()> {
+    pub(crate) fn init_bare(&self, path: &Path, branch: &str) -> anyhow::Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -169,11 +172,11 @@ impl Git {
         self.configure(path)
     }
 
-    /// What every repository here is set up with: partial clones may ask
-    /// for what they are missing, and pushes may rewrite a branch (the
-    /// owner's call; protected branches are checked before git runs).
-    pub fn configure(&self, path: &Path) -> anyhow::Result<()> {
+    /// Every repository's setup: partial clones, branch rewrites (protected ones are checked
+    /// first), and no pushed tree with a name a checkout would leave the folder by (`..`, `/`).
+    pub(crate) fn configure(&self, path: &Path) -> anyhow::Result<()> {
         for (k, v) in [
+            ("receive.fsckObjects", "true"),
             ("uploadpack.allowFilter", "true"),
             ("uploadpack.allowAnySHA1InWant", "true"),
             ("receive.denyNonFastForwards", "false"),
@@ -186,7 +189,7 @@ impl Git {
     }
 
     /// Point `HEAD` at `branch`.
-    pub fn set_head(&self, path: &Path, branch: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_head(&self, path: &Path, branch: &str) -> anyhow::Result<()> {
         self.run(
             path,
             &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")],
@@ -195,7 +198,7 @@ impl Git {
     }
 
     /// Every branch and tag, with what each points at.
-    pub fn refs(&self, path: &Path) -> anyhow::Result<Vec<Ref>> {
+    pub(crate) fn refs(&self, path: &Path) -> anyhow::Result<Vec<Ref>> {
         let out = self.run(
             path,
             &[
@@ -217,7 +220,7 @@ impl Git {
 
     /// A first commit holding one `README.md` on `branch`, for a repository
     /// made with "add a README".
-    pub fn initial_commit(
+    pub(crate) fn initial_commit(
         &self,
         path: &Path,
         branch: &str,
@@ -259,31 +262,9 @@ impl Git {
         Ok(commit)
     }
 
-    /// A copy of `from` at `to`, every branch and tag, for a fork.
-    pub fn clone_bare(&self, from: &Path, to: &Path) -> anyhow::Result<()> {
-        if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let out = self
-            .command()
-            .args(["clone", "--bare", "--quiet", "--no-local"])
-            .arg(from)
-            .arg(to)
-            .stdin(Stdio::null())
-            .output()?;
-        if !out.status.success() {
-            anyhow::bail!(
-                "git clone failed: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
-        }
-        self.configure(to)
-    }
-
-    /// A bare copy of `from` (a URL or a path) at `to`. Unlike
-    /// [`Git::clone_bare`], this is how a box takes a project from the
-    /// network, so it does not pass `--no-local`.
-    pub fn clone_bare_from(&self, from: &str, to: &Path) -> anyhow::Result<()> {
+    /// A bare copy of `from` (a URL or a path) at `to`. This is how a box
+    /// takes a project from the network, so it does not pass `--no-local`.
+    pub(crate) fn clone_bare_from(&self, from: &str, to: &Path) -> anyhow::Result<()> {
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -304,14 +285,14 @@ impl Git {
     }
 
     /// Point `origin` at `url`, replacing one already there.
-    pub fn set_origin(&self, repo: &Path, url: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_origin(&self, repo: &Path, url: &str) -> anyhow::Result<()> {
         let _ = self.run(repo, &["remote", "remove", "origin"]);
         self.run(repo, &["remote", "add", "origin", url])
             .map(|_| ())
     }
 
     /// `git remote get-url origin`, if that remote is there.
-    pub fn origin_url(&self, repo: &Path) -> Option<String> {
+    pub(crate) fn origin_url(&self, repo: &Path) -> Option<String> {
         self.run(repo, &["remote", "get-url", "origin"])
             .ok()
             .map(|s| s.trim().to_string())
@@ -395,7 +376,7 @@ impl Git {
     }
 
     /// The commit a branch (`refs/heads/<branch>`) or an object id names.
-    pub fn commit_of(&self, repo: &Path, rev: &str) -> anyhow::Result<Option<String>> {
+    pub(crate) fn commit_of(&self, repo: &Path, rev: &str) -> anyhow::Result<Option<String>> {
         let full = if is_object_id(rev) {
             rev.to_string()
         } else {
@@ -413,7 +394,12 @@ impl Git {
         Ok((code == 0).then(|| out.trim().to_string()))
     }
 
-    pub fn merge_base(&self, repo: &Path, a: &str, b: &str) -> anyhow::Result<Option<String>> {
+    pub(crate) fn merge_base(
+        &self,
+        repo: &Path,
+        a: &str,
+        b: &str,
+    ) -> anyhow::Result<Option<String>> {
         let (code, out, err) = self.run_status(repo, &["merge-base", a, b])?;
         match code {
             0 => Ok(Some(out.trim().to_string())),
@@ -423,7 +409,7 @@ impl Git {
     }
 
     /// Whether `a` is `b` or one of its ancestors.
-    pub fn is_ancestor(&self, repo: &Path, a: &str, b: &str) -> anyhow::Result<bool> {
+    pub(crate) fn is_ancestor(&self, repo: &Path, a: &str, b: &str) -> anyhow::Result<bool> {
         let (code, _, err) = self.run_status(repo, &["merge-base", "--is-ancestor", a, b])?;
         match code {
             0 => Ok(true),
@@ -434,7 +420,7 @@ impl Git {
 
     /// Commits newest first: those of `to` that `from` lacks, or with no
     /// `from` all of `to`'s, at most `limit`.
-    pub fn log(
+    pub(crate) fn log(
         &self,
         repo: &Path,
         from: Option<&str>,
@@ -474,7 +460,12 @@ impl Git {
 
     /// How many commits each side has that the other lacks: (ahead, behind)
     /// of `head` against `base`.
-    pub fn ahead_behind(&self, repo: &Path, base: &str, head: &str) -> anyhow::Result<(i64, i64)> {
+    pub(crate) fn ahead_behind(
+        &self,
+        repo: &Path,
+        base: &str,
+        head: &str,
+    ) -> anyhow::Result<(i64, i64)> {
         let out = self.run(
             repo,
             &[
@@ -493,7 +484,7 @@ impl Git {
     }
 
     /// Every file that differs between two commits, with its patch.
-    pub fn diff(&self, repo: &Path, from: &str, to: &str) -> anyhow::Result<Vec<FileDiff>> {
+    pub(crate) fn diff(&self, repo: &Path, from: &str, to: &str) -> anyhow::Result<Vec<FileDiff>> {
         let opts = [
             "--no-color",
             "--no-ext-diff",
@@ -541,7 +532,7 @@ impl Git {
             }
         } else {
             // The two lists did not line up; better no patch than the wrong one.
-            for file in files.iter_mut() {
+            for file in &mut files {
                 file.too_large = !file.binary;
             }
         }
@@ -550,7 +541,12 @@ impl Git {
 
     /// The tree a merge of `theirs` into `ours` would have, and the files
     /// it could not merge (`git merge-tree --write-tree`, no worktree).
-    pub fn merge_tree(&self, repo: &Path, ours: &str, theirs: &str) -> anyhow::Result<MergeTree> {
+    pub(crate) fn merge_tree(
+        &self,
+        repo: &Path,
+        ours: &str,
+        theirs: &str,
+    ) -> anyhow::Result<MergeTree> {
         let (code, out, err) = self.run_status(
             repo,
             &[
@@ -584,19 +580,8 @@ impl Git {
         Ok(MergeTree { tree, conflicts })
     }
 
-    /// The tree of a commit.
-    pub fn tree_of(&self, repo: &Path, commit: &str) -> anyhow::Result<String> {
-        Ok(self
-            .run(
-                repo,
-                &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
-            )?
-            .trim()
-            .to_string())
-    }
-
     /// A commit of `tree` on `parents`, written by `who` now.
-    pub fn commit_tree(
+    pub(crate) fn commit_tree(
         &self,
         repo: &Path,
         tree: &str,
@@ -625,7 +610,7 @@ impl Git {
 
     /// Move `refs/heads/<branch>` from `old` to `new`, refused when the
     /// branch moved in between.
-    pub fn move_branch(
+    pub(crate) fn move_branch(
         &self,
         repo: &Path,
         branch: &str,
@@ -639,7 +624,7 @@ impl Git {
         Ok(())
     }
 
-    pub fn delete_branch(&self, repo: &Path, branch: &str, old: &str) -> anyhow::Result<()> {
+    pub(crate) fn delete_branch(&self, repo: &Path, branch: &str, old: &str) -> anyhow::Result<()> {
         self.run(
             repo,
             &["update-ref", "-d", &format!("refs/heads/{branch}"), old],
@@ -649,7 +634,12 @@ impl Git {
 
     /// The entries of the directory `path` ("" for the top) in `commit`,
     /// folders first; or the one entry when `path` is a file.
-    pub fn ls_tree(&self, repo: &Path, commit: &str, path: &str) -> anyhow::Result<Vec<TreeEntry>> {
+    pub(crate) fn ls_tree(
+        &self,
+        repo: &Path,
+        commit: &str,
+        path: &str,
+    ) -> anyhow::Result<Vec<TreeEntry>> {
         let spec = if path.is_empty() {
             format!("{commit}^{{tree}}")
         } else {
@@ -708,7 +698,11 @@ impl Git {
     }
 
     /// Every file of a commit, folders walked: `(path, blob id, size)`.
-    pub fn files(&self, repo: &Path, commit: &str) -> anyhow::Result<Vec<(String, String, i64)>> {
+    pub(crate) fn files(
+        &self,
+        repo: &Path,
+        commit: &str,
+    ) -> anyhow::Result<Vec<(String, String, i64)>> {
         let out = self.run(repo, &["ls-tree", "-r", "-z", "--long", commit])?;
         Ok(out
             .split('\0')
@@ -727,7 +721,7 @@ impl Git {
 
     /// The commits of `to` that touched `path`, newest first, at most
     /// `limit`; renames followed.
-    pub fn changes(
+    pub(crate) fn changes(
         &self,
         repo: &Path,
         to: &str,
@@ -766,7 +760,7 @@ impl Git {
     /// Lines of `commit` holding `needle`, any case, as plain text (no
     /// pattern), in the files `pathspec` names: `(path, line, text)`, at
     /// most `per_file` from each file.
-    pub fn grep(
+    pub(crate) fn grep(
         &self,
         repo: &Path,
         commit: &str,
@@ -799,21 +793,22 @@ impl Git {
             .collect())
     }
 
-    /// A commit on `branch` that writes `bytes` to `path` (or, with `None`,
-    /// takes `path` away), on top of `parent` (`None` for a first commit).
-    /// The branch moves only if it is still at `parent`, so two people
+    /// A commit on `branch` that makes `change`, on top of `parent` (`None`
+    /// for a first commit). The branch moves only if it is still at `parent`, so two people
     /// saving at once cannot lose either's words: the second gets an error.
-    #[allow(clippy::too_many_arguments)]
-    pub fn write_file(
+    pub(crate) fn write_file(
         &self,
         repo: &Path,
         branch: &str,
         parent: Option<&str>,
-        path: &str,
-        bytes: Option<&[u8]>,
-        message: &str,
+        change: &FileChange<'_>,
         who: &Signature,
     ) -> anyhow::Result<String> {
+        let FileChange {
+            path,
+            bytes,
+            message,
+        } = *change;
         // A scratch index of its own, so nothing else's is touched.
         let scratch = tempfile::Builder::new().prefix("index-").tempdir_in(repo)?;
         let index = scratch.path().join("index");
@@ -823,35 +818,32 @@ impl Git {
             Some(p) => self.run_with_input(repo, &["read-tree", p], &env, b"")?,
             None => self.run_with_input(repo, &["read-tree", "--empty"], &env, b"")?,
         };
-        match bytes {
-            Some(bytes) => {
-                let blob = self
-                    .run_with_input(repo, &["hash-object", "-w", "--stdin"], &[], bytes)?
-                    .trim()
-                    .to_string();
-                self.run_with_input(
-                    repo,
-                    &[
-                        "update-index",
-                        "--add",
-                        "--cacheinfo",
-                        &format!("100644,{blob},{path}"),
-                    ],
-                    &env,
-                    b"",
-                )?;
-            }
-            None => {
-                // `--force-remove` wants a work tree, which a bare repository
-                // lacks; a zero mode on stdin drops the entry all the same.
-                let line = format!("0 {}\t{path}\n", "0".repeat(40));
-                self.run_with_input(
-                    repo,
-                    &["update-index", "--index-info"],
-                    &env,
-                    line.as_bytes(),
-                )?;
-            }
+        if let Some(bytes) = bytes {
+            let blob = self
+                .run_with_input(repo, &["hash-object", "-w", "--stdin"], &[], bytes)?
+                .trim()
+                .to_string();
+            self.run_with_input(
+                repo,
+                &[
+                    "update-index",
+                    "--add",
+                    "--cacheinfo",
+                    &format!("100644,{blob},{path}"),
+                ],
+                &env,
+                b"",
+            )?;
+        } else {
+            // `--force-remove` wants a work tree, which a bare repository
+            // lacks; a zero mode on stdin drops the entry all the same.
+            let line = format!("0 {}\t{path}\n", "0".repeat(40));
+            self.run_with_input(
+                repo,
+                &["update-index", "--index-info"],
+                &env,
+                line.as_bytes(),
+            )?;
         }
         let tree = self
             .run_with_input(repo, &["write-tree"], &env, b"")?
@@ -864,7 +856,12 @@ impl Git {
     }
 
     /// The first `max` bytes of a blob, and its whole size.
-    pub fn blob(&self, repo: &Path, oid: &str, max: usize) -> anyhow::Result<(Vec<u8>, usize)> {
+    pub(crate) fn blob(
+        &self,
+        repo: &Path,
+        oid: &str,
+        max: usize,
+    ) -> anyhow::Result<(Vec<u8>, usize)> {
         if !is_object_id(oid) {
             anyhow::bail!("not an object id");
         }
@@ -975,7 +972,7 @@ fn split_patch(patch: &str) -> Vec<Option<String>> {
 
 /// How the refs moved between two looks, as `(name, old, new)` with the
 /// all-zero id for "none", the shape git's own hooks use.
-pub fn ref_changes(before: &[Ref], after: &[Ref]) -> Vec<(String, String, String)> {
+pub(crate) fn ref_changes(before: &[Ref], after: &[Ref]) -> Vec<(String, String, String)> {
     const ZERO: &str = "0000000000000000000000000000000000000000";
     let mut out = Vec::new();
     for a in after {
@@ -1053,28 +1050,28 @@ mod tests {
             name: "Jana".into(),
             email: "jana@localhost".into(),
         };
-        let first = git
-            .write_file(
-                &repo,
-                "main",
-                None,
-                "Home.md",
-                Some(b"# Home\nWater the beans.\n"),
-                "Add Home",
-                &who,
-            )
-            .unwrap();
-        let second = git
-            .write_file(
-                &repo,
-                "main",
-                Some(&first),
-                "Guides/Setup.md",
-                Some(b"Set up the hose.\n"),
-                "Add Setup",
-                &who,
-            )
-            .unwrap();
+        let save = |parent: Option<&str>, path: &str, bytes: Option<&[u8]>, message: &str| {
+            let change = FileChange {
+                path,
+                bytes,
+                message,
+            };
+            git.write_file(&repo, "main", parent, &change, &who)
+        };
+        let first = save(
+            None,
+            "Home.md",
+            Some(b"# Home\nWater the beans.\n"),
+            "Add Home",
+        )
+        .unwrap();
+        let second = save(
+            Some(&first),
+            "Guides/Setup.md",
+            Some(b"Set up the hose.\n"),
+            "Add Setup",
+        )
+        .unwrap();
         let files: Vec<String> = git
             .files(&repo, &second)
             .unwrap()
@@ -1083,33 +1080,13 @@ mod tests {
             .collect();
         assert_eq!(files, ["Guides/Setup.md", "Home.md"]);
         // A save that started from the first commit cannot land over the second.
-        assert!(git
-            .write_file(
-                &repo,
-                "main",
-                Some(&first),
-                "Home.md",
-                Some(b"mine"),
-                "Update Home",
-                &who
-            )
-            .is_err());
+        assert!(save(Some(&first), "Home.md", Some(b"mine"), "Update Home").is_err());
         assert_eq!(
             git.commit_of(&repo, "main").unwrap().as_deref(),
             Some(second.as_str())
         );
         // Nor can a first save once there is a page.
-        assert!(git
-            .write_file(
-                &repo,
-                "main",
-                None,
-                "Other.md",
-                Some(b"x"),
-                "Add Other",
-                &who
-            )
-            .is_err());
+        assert!(save(None, "Other.md", Some(b"x"), "Add Other").is_err());
         let hits = git.grep(&repo, &second, "WATER", "*.md", 3).unwrap();
         assert_eq!(
             hits,
@@ -1119,17 +1096,7 @@ mod tests {
             .grep(&repo, &second, "nothing like it", "*.md", 3)
             .unwrap()
             .is_empty());
-        let third = git
-            .write_file(
-                &repo,
-                "main",
-                Some(&second),
-                "Home.md",
-                None,
-                "Delete Home",
-                &who,
-            )
-            .unwrap();
+        let third = save(Some(&second), "Home.md", None, "Delete Home").unwrap();
         let files: Vec<String> = git
             .files(&repo, &third)
             .unwrap()

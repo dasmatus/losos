@@ -34,7 +34,7 @@ pruh hore aj rovnaký bočný panel, jeho miesta sú pod položkou **Cloud**.
 - **Fotky** ukazujú všetky obrázky podľa toho, kedy boli odfotené, a ľudí
   na nich. Pozrite [Fotky](#photos).
 - **Kôš** drží vymazané súbory 30 dní alebo tak dlho, ako určí panel
-  **Aplikácie**. Súbor z neho obnovíte alebo ho vymažete natrvalo. Čo
+  **Obchod**. Súbor z neho obnovíte alebo ho vymažete natrvalo. Čo
   vymažete cez [sieťové zdieľanie](files-on-your-computer#the-network-share),
   doň nepríde.
 - **Zariadenia** zobrazujú počítače a telefóny, ktoré sa synchronizujú, a
@@ -148,7 +148,7 @@ priečinkom: zariadenie to skúsi znova pri ďalšom spustení.
 
 ## Nastavenia \{#settings}
 
-Časť LosOS Cloud na paneli **Aplikácie** určuje, ako dlho kôš drží súbory
+Časť LosOS Cloud na paneli **Obchod** určuje, ako dlho kôš drží súbory
 (`losos.cloud.trashDays`, 1 až 365 dní). `losos.cloud.enable` na paneli
 **Rozšírené** LosOS Cloud vypne a `losos.cloud.photos.faces` zastaví
 hľadanie tvárí vo Fotkách: ďalší prechod vymaže všetky doteraz nájdené

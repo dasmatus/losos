@@ -30,17 +30,44 @@ on:
     paths:
       - "handbook/**"
       - ".github/workflows/handbook.yml"
-      # The one file the handbook's checks read from the admin UI: the error
-      # map (check:links). The palette is the desktop's now (handbook's
-      # scripts/derisk-theme.ts), no longer the admin UI's tokens.css.
+      # The Bun workspace's manifest, lock and settings install its modules.
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      # What the handbook reads from the admin UI: the error map
+      # (check:links), and the components and palette its layout is drawn
+      # with (handbook/src/plugins/web-ui.ts, nix/packages.nix's list).
       - "admin-ui/app/src/lib/handbook.ts"
+      - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/components/hint.tsx"
+      - "admin-ui/app/src/components/hint-tip.tsx"
+      - "admin-ui/app/assets/images/cursor-salmon*.png"
+      - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/icon.tsx"
+      - "admin-ui/app/src/lib/utils.ts"
+      - "admin-ui/app/src/styles/tokens.css"
+      - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/styles/hint-cursor.css"
       # The app the AltStore source names (scripts/altstore-source.test.ts).
       - "admin-ui/app/src-tauri/tauri.conf.json"
   pull_request:
     paths:
       - "handbook/**"
       - ".github/workflows/handbook.yml"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
       - "admin-ui/app/src/lib/handbook.ts"
+      - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/components/hint.tsx"
+      - "admin-ui/app/src/components/hint-tip.tsx"
+      - "admin-ui/app/assets/images/cursor-salmon*.png"
+      - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/icon.tsx"
+      - "admin-ui/app/src/lib/utils.ts"
+      - "admin-ui/app/src/styles/tokens.css"
+      - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/styles/hint-cursor.css"
       - "admin-ui/app/src-tauri/tauri.conf.json"
   # Picks up the cache copy a ci run on main just published.
   workflow_run:
@@ -73,7 +100,6 @@ jobs:
         with:
           bun-version-file: handbook/package.json
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run typecheck
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
       - run: bun test scripts

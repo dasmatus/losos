@@ -1,7 +1,7 @@
 //! The market, as the admin UI reaches it.
 //!
 //! The market itself lives on the edge (`edge/registrar/src/market.rs`),
-//! which is the Stripe platform and the only place money is accounted for.
+//! which keeps the ledger and the escrow; payments are USDC and coins only.
 //! This appliance is one of its tenants. The admin pages are served under
 //! `connect-src 'self'`, so the browser cannot call the edge, and the
 //! registrar wants the appliance's own proxy token, which the browser must
@@ -23,12 +23,17 @@
 //!
 //! # What reaches the owner
 //!
-//! A refusal the owner can act on — "finish Stripe onboarding before listing",
+//! A refusal the owner can act on — "set a payout address before listing",
 //! "not enough units available" — is passed through, with the registrar's own
 //! words, as [`Refused`]. Anything else is a failure whose detail goes to the
 //! journal and not the browser.
 
 use serde_json::{json, Value};
+
+mod body;
+mod validate;
+mod validate_payment;
+mod validate_trade;
 
 /// Longest registrar message relayed to the browser.
 const MAX_MESSAGE: usize = 200;
@@ -173,13 +178,6 @@ pub enum Op {
     Browse,
     /// This appliance's listings, purchases, sales and entitlements.
     Account,
-    /// Start or resume Stripe onboarding. `box_uuid` is the box's derived
-    /// public UUID (see `boxid.rs`), written onto the Stripe account; the HTTP
-    /// layer leaves it `None` and [`crate::losos::cmd_market_op`] fills it in,
-    /// so no caller can name a UUID that is not this box's.
-    Onboard {
-        box_uuid: Option<String>,
-    },
     List {
         kind: String,
         unit_price: u64,
@@ -200,6 +198,10 @@ pub enum Op {
         signature: String,
         /// `evm` or `solana`; `evm` when absent.
         family: Option<String>,
+        /// This box's derived public UUID (`boxid.rs`), which the edge
+        /// vouches for domains by. The HTTP layer leaves it `None` and
+        /// [`crate::losos::cmd_market_op`] fills it in.
+        box_uuid: Option<String>,
     },
     /// The watch-only key this box is paid to in a coin other than USDC:
     /// Bitcoin's extended public key or ranged descriptor, Monero's primary
@@ -209,6 +211,8 @@ pub enum Op {
         coin: String,
         key: String,
         view_key: Option<String>,
+        /// As for [`Op::Payout`].
+        box_uuid: Option<String>,
     },
     /// An address and amount to pay `order_id` in `coin`, or what reached it.
     CoinPay {
@@ -279,10 +283,14 @@ pub enum Op {
     Deregister,
     /// What the edge's operator sells (boxes, gateways). Anonymous.
     Hardware,
-    /// A Stripe Checkout for hardware: `(sku, quantity)` lines. The edge's
-    /// gate prices them from its own catalogue.
-    HardwareCheckout {
-        items: Vec<(String, u64)>,
+    /// A hardware order: the cart, where it ships, the paying wallet. The
+    /// edge prices it from its own catalogue.
+    HardwareOrder(crate::hardware_order::HardwareOrder),
+    /// A mined USDC transfer to the treasury that pays a hardware order.
+    HardwarePay {
+        order_id: String,
+        tx: String,
+        network: Option<String>,
     },
     /// The machine images the edge offers, the replica's shape and the
     /// split (`edge/registrar/src/vms.rs`). Anonymous.
@@ -347,7 +355,7 @@ pub enum Op {
     },
     /// One request to a running model, billed per token on `meter`.
     LlmChat(ChatAsk),
-    /// Rent raw compute: a fenced SkyPilot job submitted through the edge
+    /// Rent raw compute: a fenced `SkyPilot` job submitted through the edge
     /// (Phase 4). Resources in vCPU millicores-equivalent units and MiB;
     /// `image` must be on the edge's allow-list.
     RentCompute {
@@ -391,10 +399,9 @@ pub const MIN_SPEND_PER_HOUR: u64 = 10_000;
 pub const MAX_SPEND_PER_HOUR: u64 = 100_000_000;
 
 /// How long the box waits for most registrar answers. Above the registrar's
-/// own budget for the routes that wait on Stripe (`STRIPE_ROUTE_TIMEOUT` in
-/// edge/registrar/src/server.rs, 22 s: four gate calls of 5 s plus
-/// persistence), so a slow but successful onboarding is not dropped here
-/// after the account was already made.
+/// own budget for its slowest routes (`COIN_ROUTE_TIMEOUT` in
+/// edge/registrar/src/server.rs, 20 s), so a slow but successful answer is
+/// not dropped here.
 const TIMEOUT_SECS: u64 = 25;
 /// A confirm reads every tap back from the chain, which the edge allows
 /// about 20 s for.
@@ -530,18 +537,6 @@ pub(crate) fn valid_user_data(text: &str) -> bool {
         && !text.contains('\0')
 }
 
-/// Most lines and most of one item in a hardware order; the edge's own
-/// limits are the same.
-pub const MAX_HARDWARE_LINES: usize = 8;
-pub const MAX_HARDWARE_QUANTITY: u64 = 20;
-
-fn valid_sku(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 32
-        && s.bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-}
-
 /// Longest domain name relayed. The registrar's own check is the
 /// authoritative one; this only stops nonsense leaving the box.
 const MAX_DOMAIN_LEN: usize = 253;
@@ -597,342 +592,60 @@ impl Op {
     /// A sentence naming what was wrong, suitable for a 400.
     pub fn validate(&self) -> Result<(), &'static str> {
         match self {
-            Op::EscrowDecisions { evm, solana } => {
-                if eth_address(evm) && base58(solana, 32) {
-                    Ok(())
-                } else {
-                    Err("the escrow keys are not keys")
-                }
-            }
-            Op::EscrowSign(body) => {
-                if body.is_object() && body["signature"].is_string() {
-                    Ok(())
-                } else {
-                    Err("the escrow signature is not one")
-                }
-            }
-            Op::Browse
+            Op::EscrowDecisions { .. }
+            | Op::EscrowSign(..)
+            | Op::Browse
             | Op::Account
             | Op::Domains
             | Op::Hardware
             | Op::Deregister
             | Op::Release
             | Op::VmImages
-            | Op::VmStatus => Ok(()),
-            Op::StorageDoor { order_id, door } => {
-                if !crate::backup::order_ok(order_id) {
-                    Err("order_id is not valid")
-                } else if door.len() != 64
-                    || !door
-                        .bytes()
-                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-                {
-                    Err("door is not a SHA-256 in hex")
-                } else {
-                    Ok(())
-                }
+            | Op::VmStatus
+            | Op::StorageDoor { .. }
+            | Op::VmOrder { .. }
+            | Op::LlmModels { .. } => self.validate_escrow_and_machines(),
+            Op::TapQuote { .. }
+            | Op::TapConfirm { .. }
+            | Op::TapStop { .. }
+            | Op::LlmChat(..)
+            | Op::RentCompute { .. }
+            | Op::VmTicket { .. }
+            | Op::VmRemove { .. }
+            | Op::Onramp { .. } => self.validate_taps_and_compute(),
+            Op::OnrampStatus { .. }
+            | Op::HardwareOrder(..)
+            | Op::HardwarePay { .. }
+            | Op::DomainWallet { .. }
+            | Op::DomainAdd { .. }
+            | Op::DomainRemove { .. } => self.validate_onramp_and_hardware(),
+            Op::Payout { .. }
+            | Op::CoinKey { .. }
+            | Op::List { .. }
+            | Op::Close { .. }
+            | Op::Order { .. } => self.validate_listings(),
+            Op::CoinPay { .. } | Op::Confirm { .. } | Op::FeePay { .. } | Op::Rpc { .. } => {
+                self.validate_payments()
             }
-            Op::VmOrder {
-                listing_id,
-                quantity,
-                image,
-                name,
-                user_data,
-            } => {
-                if !valid_id(listing_id) {
-                    Err("listing_id is not valid")
-                } else if *quantity == 0 || *quantity > MAX_VM_REPLICAS {
-                    Err("a machine order has 1 to 10 replicas")
-                } else if !valid_image(image) {
-                    Err("image is not valid")
-                } else if !valid_display_name(name) {
-                    Err("a machine's name is 1 to 40 characters")
-                } else if user_data.as_deref().is_some_and(|u| !valid_user_data(u)) {
-                    Err("cloud-init starts with #cloud-config or #! and is at most 16 KiB")
-                } else {
-                    Ok(())
-                }
+        }
+    }
+
+    /// This payout address or coin key, sent as this box: `box_uuid` becomes
+    /// the one `uuid` derives, whatever the caller put there. `None` for every
+    /// other operation.
+    /// # Errors
+    /// When `uuid` fails (the recovery code cannot be read).
+    pub fn with_box_uuid(
+        &self,
+        uuid: impl FnOnce() -> anyhow::Result<String>,
+    ) -> anyhow::Result<Option<Op>> {
+        let mut tagged = self.clone();
+        match &mut tagged {
+            Op::Payout { box_uuid, .. } | Op::CoinKey { box_uuid, .. } => {
+                *box_uuid = Some(uuid()?);
+                Ok(Some(tagged))
             }
-            Op::LlmModels { network } => {
-                if valid_network(network.as_deref()) {
-                    Ok(())
-                } else {
-                    Err("network is not a network name")
-                }
-            }
-            Op::TapQuote {
-                model,
-                network,
-                spend_per_hour,
-            } => {
-                if !valid_model(model) {
-                    Err("model is not a model id")
-                } else if !valid_network(network.as_deref()) {
-                    Err("network is not a network name")
-                } else if !(MIN_SPEND_PER_HOUR..=MAX_SPEND_PER_HOUR).contains(spend_per_hour) {
-                    Err("allow between one cent and a hundred dollars per hour")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::TapConfirm { meter, wallet } => {
-                if !valid_meter(meter) {
-                    Err("meter is not valid")
-                } else if eth_address(wallet) || base58(wallet, 32) {
-                    Ok(())
-                } else {
-                    Err("wallet is not a wallet address")
-                }
-            }
-            Op::TapStop { meter, wallet } => {
-                if !valid_meter(meter) {
-                    Err("meter is not valid")
-                } else if wallet
-                    .as_deref()
-                    .is_none_or(|w| eth_address(w) || base58(w, 32))
-                {
-                    Ok(())
-                } else {
-                    Err("wallet is not a wallet address")
-                }
-            }
-            Op::LlmChat(ask) => ask.validate(),
-            Op::RentCompute {
-                vcpu,
-                memory_mib,
-                image,
-                max_seconds,
-                command,
-                network,
-            } => {
-                if *vcpu == 0 || *vcpu > 64 {
-                    Err("vcpu must be 1..64")
-                } else if *memory_mib == 0 || *memory_mib > 512 * 1024 {
-                    Err("memory_mib must be 1..524288")
-                } else if image.is_empty() || image.len() > 512 {
-                    Err("image must be a non-empty allow-listed reference")
-                } else if *max_seconds == 0 || *max_seconds > 24 * 3600 {
-                    Err("max_seconds must be 1..86400")
-                } else if command.as_ref().is_some_and(|c| c.len() > 64) {
-                    Err("command has at most 64 arguments")
-                } else if !valid_network(network.as_deref()) {
-                    Err("network is not a network name")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::VmTicket { name, .. } => {
-                if valid_display_name(name) {
-                    Ok(())
-                } else {
-                    Err("an image's name is 1 to 40 characters")
-                }
-            }
-            Op::VmRemove { upload_id } => {
-                if upload_id
-                    .strip_prefix("upl_")
-                    .is_some_and(valid_upload_id_hex)
-                {
-                    Ok(())
-                } else {
-                    Err("upload_id is not valid")
-                }
-            }
-            Op::Onramp { address, euros } => {
-                if !eth_address(address) {
-                    Err("address is not an 0x address")
-                } else if !valid_euros(euros) {
-                    Err("euros is an amount such as 50 or 25.50")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::OnrampStatus { order_id } => {
-                if order_id.len() == 32
-                    && order_id
-                        .bytes()
-                        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-                {
-                    Ok(())
-                } else {
-                    Err("order_id is not valid")
-                }
-            }
-            Op::HardwareCheckout { items } => {
-                if items.is_empty() || items.len() > MAX_HARDWARE_LINES {
-                    Err("the order needs 1 to 8 lines")
-                } else if items.iter().any(|(sku, _)| !valid_sku(sku)) {
-                    Err("an item in the order is not valid")
-                } else if items
-                    .iter()
-                    .any(|(_, q)| *q == 0 || *q > MAX_HARDWARE_QUANTITY)
-                {
-                    Err("a quantity is out of range (1 to 20)")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::DomainWallet { address, signature } => match (address, signature) {
-                (None, None) => Ok(()),
-                (Some(a), Some(sig)) => {
-                    if !eth_address(a) {
-                        Err("address is not an 0x address")
-                    } else if !eth_signature(sig) {
-                        Err("signature is not a wallet signature")
-                    } else {
-                        Ok(())
-                    }
-                }
-                _ => Err("send the address with its signature, or neither to unbind"),
-            },
-            Op::DomainAdd { domain } | Op::DomainRemove { domain } => {
-                if valid_domain(domain) {
-                    Ok(())
-                } else {
-                    Err("a domain name has only letters, digits, hyphens and dots, such as cloud.example.org")
-                }
-            }
-            Op::Onboard { box_uuid } => match box_uuid {
-                Some(u) if !crate::recovery::is_well_formed(u) => Err("box_uuid is not a UUID"),
-                _ => Ok(()),
-            },
-            Op::List {
-                kind,
-                unit_price,
-                capacity,
-            } => {
-                if !matches!(kind.as_str(), "storage" | "compute" | "vm") {
-                    Err("kind must be 'storage', 'compute' or 'vm'")
-                } else if *unit_price == 0 || *unit_price > MAX_UNIT_PRICE {
-                    Err("unit_price is out of range")
-                } else if *capacity == 0 || *capacity > MAX_CAPACITY {
-                    Err("capacity is out of range")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::Close { listing_id } => {
-                if valid_id(listing_id) {
-                    Ok(())
-                } else {
-                    Err("listing_id is not valid")
-                }
-            }
-            Op::Order {
-                listing_id,
-                quantity,
-            } => {
-                if !valid_id(listing_id) {
-                    Err("listing_id is not valid")
-                } else if *quantity == 0 || *quantity > MAX_QUANTITY {
-                    Err("quantity is out of range")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::Payout {
-                address,
-                signature,
-                family,
-            } => match family.as_deref() {
-                None | Some("evm") => {
-                    if !eth_address(address) {
-                        Err("address is not an 0x address")
-                    } else if !eth_signature(signature) {
-                        Err("signature is not a wallet signature")
-                    } else {
-                        Ok(())
-                    }
-                }
-                Some("solana") => {
-                    if !base58(address, 32) {
-                        Err("address is not a Solana address")
-                    } else if !base58(signature, 64) {
-                        Err("signature is not a wallet signature")
-                    } else {
-                        Ok(())
-                    }
-                }
-                Some(_) => Err("family is evm or solana"),
-            },
-            Op::CoinKey {
-                coin,
-                key,
-                view_key,
-            } => match (coin.as_str(), view_key) {
-                ("xmr", Some(view_key)) => crate::monero_key::check(key, view_key),
-                ("xmr", None) => Err("view_key is required for Monero"),
-                (_, Some(_)) => Err("view_key is only for Monero"),
-                ("zec", None) => crate::zcash_key::check(key),
-                (c, None) if !COINS.contains(&c) => Err("coin is not one the market takes"),
-                (_, None) if !coin_key(key) => {
-                    Err("key is not an extended public key or a descriptor")
-                }
-                _ => Ok(()),
-            },
-            Op::CoinPay { order_id, coin } => {
-                if !valid_id(order_id) {
-                    Err("order_id is not valid")
-                } else if !COINS.contains(&coin.as_str()) {
-                    Err("coin is not one the market takes")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::Confirm {
-                order_id,
-                tx,
-                network,
-            } => {
-                let tx_ok = if is_solana(network.as_deref()) {
-                    base58(tx, 64)
-                } else {
-                    eth_hash(tx)
-                };
-                if !valid_id(order_id) {
-                    Err("order_id is not valid")
-                } else if network.as_deref().is_some_and(|n| !network_key(n)) {
-                    Err("network is not a network name")
-                } else if !tx_ok {
-                    Err("tx is not a transaction hash")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::FeePay { tx, network } => {
-                if network.as_deref().is_some_and(|n| !network_key(n)) {
-                    Err("network is not a network name")
-                } else if is_solana(network.as_deref()) {
-                    Err("coin fees are paid in USDC on an EVM network")
-                } else if !eth_hash(tx) {
-                    Err("tx is not a transaction hash")
-                } else {
-                    Ok(())
-                }
-            }
-            Op::Rpc {
-                method,
-                params,
-                network,
-            } => {
-                let methods = if is_solana(network.as_deref()) {
-                    SOLANA_METHODS
-                } else {
-                    RPC_METHODS
-                };
-                // An offchain name lookup goes to ENS's gateway through the
-                // edge's ENS endpoint, never to a payment network.
-                let ccip = method == ENS_CCIP_METHOD && network.as_deref() == Some("ens");
-                if network.as_deref().is_some_and(|n| !network_key(n)) {
-                    Err("network is not a network name")
-                } else if !ccip && !methods.contains(&method.as_str()) {
-                    Err("that chain method is not forwarded")
-                } else if !params.starts_with('[') || params.len() > 8_000 {
-                    Err("chain params must be a short array")
-                } else {
-                    Ok(())
-                }
-            }
+            _ => Ok(None),
         }
     }
 
@@ -942,10 +655,9 @@ impl Op {
         match self {
             Op::Browse => ("GET", "/market/listings"),
             Op::Account => ("POST", "/market/account"),
-            Op::Onboard { .. } => ("POST", "/market/seller/onboard"),
             Op::List { .. } => ("POST", "/market/listings"),
             Op::Close { .. } => ("POST", "/market/listings/close"),
-            Op::Order { .. } => ("POST", "/market/orders"),
+            Op::Order { .. } | Op::VmOrder { .. } => ("POST", "/market/orders"),
             Op::Payout { .. } => ("POST", "/market/payout"),
             Op::Confirm { .. } => ("POST", "/market/confirm"),
             Op::FeePay { .. } => ("POST", "/market/fees/pay"),
@@ -961,11 +673,11 @@ impl Op {
             Op::DomainRemove { .. } => ("POST", "/domains/remove"),
             Op::DomainWallet { .. } => ("POST", "/domains/wallet"),
             Op::Hardware => ("GET", "/market/hardware"),
-            Op::HardwareCheckout { .. } => ("POST", "/market/hardware/checkout"),
+            Op::HardwareOrder(_) => ("POST", "/market/hardware/orders"),
+            Op::HardwarePay { .. } => ("POST", "/market/hardware/pay"),
             Op::Deregister => ("POST", "/deregister"),
             Op::VmImages => ("GET", "/market/vm-images"),
             Op::VmStatus => ("POST", "/market/vms/status"),
-            Op::VmOrder { .. } => ("POST", "/market/orders"),
             Op::VmTicket { .. } => ("POST", "/market/vm-images/ticket"),
             Op::VmRemove { .. } => ("POST", "/market/vm-images/remove"),
             Op::Onramp { .. } => ("POST", "/market/onramp"),
@@ -1041,161 +753,42 @@ impl Op {
         let mut doc = json!({ "appliance_id": appliance_id, "token": token });
         let extra = match self {
             Op::Browse | Op::Hardware | Op::VmImages => return None,
-            Op::VmStatus => json!({}),
-            Op::LlmModels { network } => match network {
-                Some(n) => json!({ "network": n }),
-                None => json!({}),
-            },
-            Op::TapQuote {
-                model,
-                network,
-                spend_per_hour,
-            } => {
-                let mut doc = json!({ "model": model, "spendPerHour": spend_per_hour });
-                if let Some(n) = network {
-                    doc["network"] = json!(n);
-                }
-                doc
-            }
-            Op::TapConfirm { meter, wallet } => json!({ "meter": meter, "wallet": wallet }),
-            Op::TapStop {
-                meter,
-                wallet: None,
-            } => json!({ "meter": meter }),
-            Op::TapStop {
-                meter,
-                wallet: Some(wallet),
-            } => json!({ "meter": meter, "wallet": wallet }),
-            Op::LlmChat(ask) => ask.body(),
-            Op::VmOrder {
-                listing_id,
-                quantity,
-                image,
-                name,
-                user_data,
-            } => {
-                let mut order = json!({
-                    "listing_id": listing_id,
-                    "quantity": quantity,
-                    "image": image,
-                    "name": name.trim(),
-                });
-                if let Some(u) = user_data {
-                    order["user_data"] = json!(u);
-                }
-                order
-            }
-            Op::VmTicket { name, efi } => json!({ "name": name.trim(), "efi": efi }),
-            Op::VmRemove { upload_id } => json!({ "upload_id": upload_id }),
-            Op::StorageDoor { order_id, door } => json!({ "order_id": order_id, "door": door }),
-            Op::Onramp { address, euros } => json!({ "address": address, "euros": euros }),
-            Op::OnrampStatus { order_id } => json!({ "order_id": order_id }),
-            Op::HardwareCheckout { items } => json!({
-                "items": items
-                    .iter()
-                    .map(|(sku, quantity)| json!({ "sku": sku, "quantity": quantity }))
-                    .collect::<Vec<_>>(),
-            }),
-            Op::Account | Op::Domains | Op::Deregister | Op::Release => json!({}),
-            Op::DomainAdd { domain } | Op::DomainRemove { domain } => json!({ "domain": domain }),
-            Op::DomainWallet {
-                address: Some(address),
-                signature: Some(signature),
-            } => json!({ "address": address, "signature": signature }),
-            Op::DomainWallet { .. } => json!({}),
-            Op::Onboard { box_uuid } => match box_uuid {
-                Some(u) => json!({ "box_uuid": u }),
-                None => json!({}),
-            },
-            Op::List {
-                kind,
-                unit_price,
-                capacity,
-            } => json!({ "kind": kind, "unit_price": unit_price, "capacity": capacity }),
-            Op::Close { listing_id } => json!({ "listing_id": listing_id }),
-            Op::Order {
-                listing_id,
-                quantity,
-            } => json!({ "listing_id": listing_id, "quantity": quantity }),
-            Op::Payout {
-                address,
-                signature,
-                family,
-            } => {
-                let mut doc = json!({ "address": address, "signature": signature });
-                if let Some(f) = family {
-                    doc["family"] = json!(f);
-                }
-                doc
-            }
-            Op::CoinKey {
-                coin,
-                key,
-                view_key: None,
-            } => json!({ "coin": coin, "key": key }),
-            Op::CoinKey {
-                coin,
-                key,
-                view_key: Some(view_key),
-            } => json!({ "coin": coin, "key": key, "view_key": view_key }),
-            Op::CoinPay { order_id, coin } => json!({ "order_id": order_id, "coin": coin }),
-            Op::Confirm {
-                order_id,
-                tx,
-                network,
-            } => {
-                let mut doc = json!({ "order_id": order_id, "tx": tx });
-                if let Some(n) = network {
-                    doc["network"] = json!(n);
-                }
-                doc
-            }
-            Op::FeePay { tx, network } => {
-                let mut doc = json!({ "tx": tx });
-                if let Some(n) = network {
-                    doc["network"] = json!(n);
-                }
-                doc
-            }
-            Op::EscrowDecisions { evm, solana } => json!({ "evm": evm, "solana": solana }),
-            Op::EscrowSign(body) => body.clone(),
-            Op::Rpc {
-                method,
-                params,
-                network,
-            } => {
-                let parsed = serde_json::from_str::<Value>(params).unwrap_or_else(|_| json!([]));
-                let mut doc = json!({ "method": method, "params": parsed });
-                if let Some(n) = network {
-                    doc["network"] = json!(n);
-                }
-                doc
-            }
-            Op::RentCompute {
-                vcpu,
-                memory_mib,
-                image,
-                max_seconds,
-                command,
-                network,
-            } => {
-                let mut doc = json!({
-                    "vcpu": vcpu,
-                    "memory_mib": memory_mib,
-                    "image": image,
-                    "max_seconds": max_seconds,
-                });
-                if let Some(c) = command {
-                    doc["command"] = json!(c);
-                }
-                if let Some(n) = network {
-                    doc["network"] = json!(n);
-                }
-                doc
-            }
+            Op::LlmModels { .. }
+            | Op::TapQuote { .. }
+            | Op::TapConfirm { .. }
+            | Op::TapStop { .. }
+            | Op::LlmChat(..)
+            | Op::VmOrder { .. }
+            | Op::VmTicket { .. }
+            | Op::VmRemove { .. }
+            | Op::StorageDoor { .. }
+            | Op::Onramp { .. }
+            | Op::OnrampStatus { .. }
+            | Op::HardwareOrder(..)
+            | Op::HardwarePay { .. }
+            | Op::Confirm { .. }
+            | Op::DomainAdd { .. }
+            | Op::DomainRemove { .. }
+            | Op::DomainWallet { .. }
+            | Op::Account
+            | Op::Domains
+            | Op::Deregister
+            | Op::Release
+            | Op::VmStatus => self.extra_of_machines_and_domains(),
+            Op::List { .. }
+            | Op::Close { .. }
+            | Op::Order { .. }
+            | Op::Payout { .. }
+            | Op::CoinKey { .. }
+            | Op::CoinPay { .. }
+            | Op::FeePay { .. }
+            | Op::EscrowDecisions { .. }
+            | Op::EscrowSign(..)
+            | Op::Rpc { .. }
+            | Op::RentCompute { .. } => self.extra_of_trades(),
         };
-        if let (Some(d), Some(e)) = (doc.as_object_mut(), extra.as_object()) {
-            d.extend(e.clone());
+        if let (Some(fields), Some(more)) = (doc.as_object_mut(), extra.as_object()) {
+            fields.extend(more.clone());
         }
         Some(doc.to_string())
     }
@@ -1268,34 +861,6 @@ pub(crate) fn public_message(body: &str) -> String {
     } else {
         text
     }
-}
-
-/// The only hosts the owner's browser is ever sent to: Stripe-hosted Checkout
-/// and Connect onboarding (the account link). Custom Checkout domains are not
-/// supported.
-pub const STRIPE_HOSTS: [&str; 2] = ["checkout.stripe.com", "connect.stripe.com"];
-
-/// Whether a Checkout or onboarding URL is one the owner's browser should be
-/// sent to.
-///
-/// A plain `https://` test is not enough: the registrar is exactly the party
-/// the Stripe gate is built to distrust, and a compromised one could hand back
-/// any HTTPS page dressed up as a card form. So the host must be one of
-/// [`STRIPE_HOSTS`], exactly: no port, no userinfo (`https://checkout.stripe.com@evil/`
-/// names the host `evil`), and no lookalike suffix.
-#[must_use]
-pub fn stripe_hosted_url(url: &str) -> bool {
-    if url
-        .chars()
-        .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
-    {
-        return false;
-    }
-    let Some(rest) = url.strip_prefix("https://") else {
-        return false;
-    };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    STRIPE_HOSTS.contains(&authority)
 }
 
 /// Whether a checkout link is Binance's: https on binance.com or one of its
@@ -1449,6 +1014,7 @@ mod tests {
             address: address.to_string(),
             signature: signature.to_string(),
             family: family.map(str::to_string),
+            box_uuid: None,
         };
         let key = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
         assert!(payout(key, &sig, Some("solana")).validate().is_ok());
@@ -1577,64 +1143,66 @@ mod tests {
     }
 
     #[test]
-    fn the_onboard_body_carries_the_box_uuid_only_when_set() {
-        let none: Value =
-            serde_json::from_str(&Op::Onboard { box_uuid: None }.body("a", "t").unwrap()).unwrap();
-        assert!(none.get("box_uuid").is_none());
+    fn payout_and_coin_key_bodies_carry_the_box_uuid_only_when_set() {
         let id = "3f2b8c1e-7a4d-4e9b-9c15-0d6a2b7e4f31";
-        let some: Value = serde_json::from_str(
-            &Op::Onboard {
-                box_uuid: Some(id.to_string()),
-            }
-            .body("a", "t")
-            .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(some["box_uuid"], id);
-        assert!(Op::Onboard {
-            box_uuid: Some("nope".to_string())
+        let payout = |box_uuid: Option<&str>| Op::Payout {
+            address: format!("0x{}", "ab".repeat(20)),
+            signature: format!("0x{}", "cd".repeat(65)),
+            family: None,
+            box_uuid: box_uuid.map(str::to_string),
+        };
+        let key = |box_uuid: Option<&str>| Op::CoinKey {
+            coin: "zec".to_string(),
+            key: "uview1qqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
+            view_key: None,
+            box_uuid: box_uuid.map(str::to_string),
+        };
+        for op in [payout(None), key(None)] {
+            let doc: Value = serde_json::from_str(&op.body("a", "t").unwrap()).unwrap();
+            assert!(doc.get("box_uuid").is_none(), "{doc}");
         }
-        .validate()
-        .is_err());
+        for op in [payout(Some(id)), key(Some(id))] {
+            assert!(op.validate().is_ok(), "{op:?}");
+            let doc: Value = serde_json::from_str(&op.body("a", "t").unwrap()).unwrap();
+            assert_eq!(doc["box_uuid"], id);
+        }
+        assert!(payout(Some("nope")).validate().is_err());
+        assert!(key(Some("nope")).validate().is_err());
     }
 
     #[test]
-    fn a_hardware_order_carries_skus_and_quantities_only() {
-        let op = Op::HardwareCheckout {
-            items: vec![("box".to_string(), 3), ("gateway".to_string(), 1)],
-        };
+    fn a_hardware_order_goes_out_as_the_edge_takes_it() {
+        let doc = json!({
+            "items": [{ "sku": "box", "quantity": 3 }],
+            "ship": { "name": "J", "street": "S 1", "city": "C", "postal": "1", "country": "SK" },
+            "from": format!("0x{}", "ab".repeat(20)),
+        });
+        let op = Op::HardwareOrder(serde_json::from_value(doc.clone()).unwrap());
         assert!(op.validate().is_ok());
-        assert_eq!(op.route(), ("POST", "/market/hardware/checkout"));
+        assert_eq!(op.route(), ("POST", "/market/hardware/orders"));
+        let mut expected = doc;
+        expected["appliance_id"] = json!("box");
+        expected["token"] = json!("tok");
         let body: Value = serde_json::from_str(&op.body("box", "tok").unwrap()).unwrap();
-        assert_eq!(
-            body,
-            json!({ "appliance_id": "box", "token": "tok", "items": [
-                { "sku": "box", "quantity": 3 }, { "sku": "gateway", "quantity": 1 } ] })
-        );
+        assert_eq!(body, expected);
         assert_eq!(Op::Hardware.route(), ("GET", "/market/hardware"));
         assert_eq!(Op::Hardware.body("box", "tok"), None);
-        let bad = |items: Vec<(&str, u64)>| {
-            Op::HardwareCheckout {
-                items: items.into_iter().map(|(s, q)| (s.to_string(), q)).collect(),
-            }
-            .validate()
-            .is_err()
+
+        let pay = |id: &str, network: Option<&str>| Op::HardwarePay {
+            order_id: id.to_string(),
+            tx: format!("0x{}", "cd".repeat(32)),
+            network: network.map(str::to_string),
         };
-        assert!(bad(vec![]));
-        assert!(bad(vec![("box", 0)]));
-        assert!(bad(vec![("box", 21)]));
-        assert!(bad(vec![("Box", 1)]));
-        assert!(bad(vec![("../x", 1)]));
-        assert!(bad(vec![("box", 1); 9]));
+        let id = format!("hw_{}", "0a".repeat(12));
+        assert!(pay(&id, Some("base-sepolia")).validate().is_ok());
+        assert_eq!(pay(&id, None).route(), ("POST", "/market/hardware/pay"));
+        assert!(pay("hw_1", None).validate().is_err());
+        assert!(pay(&id, Some("solana-devnet")).validate().is_err());
     }
 
     #[test]
     fn routes_match_the_registrar() {
         assert_eq!(Op::Browse.route(), ("GET", "/market/listings"));
-        assert_eq!(
-            Op::Onboard { box_uuid: None }.route(),
-            ("POST", "/market/seller/onboard")
-        );
         assert_eq!(
             Op::Close {
                 listing_id: "l".to_string()
@@ -1660,6 +1228,7 @@ mod tests {
             coin: coin.to_string(),
             key: key.to_string(),
             view_key: None,
+            box_uuid: None,
         };
         let zpub = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
         assert!(key("btc", zpub).validate().is_ok());
@@ -1684,6 +1253,7 @@ mod tests {
             coin: "btc".to_string(),
             key: zpub.to_string(),
             view_key: Some("00".repeat(32)),
+            box_uuid: None,
         };
         assert!(with_view.validate().is_err());
         // Zcash takes a unified viewing key alone; a spending key never
@@ -1700,6 +1270,7 @@ mod tests {
             coin: "zec".to_string(),
             key: "uview1qqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
             view_key: Some("00".repeat(32)),
+            box_uuid: None,
         };
         assert!(zec_with_view.validate().is_err());
         let pay = |order: &str, coin: &str| Op::CoinPay {
@@ -2113,33 +1684,6 @@ mod tests {
             "https://.binance.com/",
         ] {
             assert!(!binance_hosted_url(bad), "{bad}");
-        }
-    }
-
-    #[test]
-    fn only_stripe_hosted_pages_are_followed() {
-        assert!(stripe_hosted_url("https://checkout.stripe.com/c/pay/cs_1"));
-        assert!(stripe_hosted_url(
-            "https://checkout.stripe.com/c/pay/cs_1#fragment"
-        ));
-        assert!(stripe_hosted_url(
-            "https://connect.stripe.com/setup/e/acct_1/abc"
-        ));
-        for bad in [
-            "http://checkout.stripe.com/x",
-            "javascript:alert(1)",
-            "https://a b",
-            "https://example.com/pay",
-            "https://checkout.stripe.com.evil.example/x",
-            "https://checkout.stripe.com@evil.example/x",
-            "https://user@checkout.stripe.com/x",
-            "https://evil.example/https://checkout.stripe.com/",
-            "https://checkout.stripe.com:8443/x",
-            "https://CHECKOUT.stripe.com/x",
-            "https://checkout.stripe.com\\@evil.example/",
-            "https://",
-        ] {
-            assert!(!stripe_hosted_url(bad), "{bad}");
         }
     }
 }

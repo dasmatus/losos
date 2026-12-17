@@ -79,3 +79,15 @@ fn a_board_refuses_what_it_does_not_take() {
     assert_eq!(r.problems.len(), 3, "{:?}", r.problems);
     assert!(!r.html.contains("onclick"), "{}", r.html);
 }
+
+#[test]
+fn hostile_props_stay_text() {
+    let r = mdx(
+        "<Board title=\"&lt;script&gt;alert(1)&lt;/script&gt;\" q=\"javascript:alert(1)\" label='\"><img src=x onerror=alert(1)>' />\n",
+    );
+    assert!(!r.html.contains("<script"), "{}", r.html);
+    assert!(!r.html.contains("<img"), "{}", r.html);
+    assert!(r.html.contains("href=\"/repos/issues/all?"), "{}", r.html);
+    assert!(r.html.contains("q=javascript%3Aalert%281%29"), "{}", r.html);
+    assert!(r.html.contains("&lt;script&gt;"), "{}", r.html);
+}

@@ -229,6 +229,7 @@ fn http_transport_is_local_self_hosted_only_and_pinned() {
 /// A real MCP server on stdin/stdout, as a script the test writes. Its
 /// arguments are empty: the persisted entry holds only a command path.
 fn fake_mcp(dir: &Path) -> McpEntry {
+    use std::os::unix::fs::PermissionsExt;
     let script = dir.join("fake-mcp");
     std::fs::write(
         &script,
@@ -244,7 +245,6 @@ done
 "#,
     )
     .unwrap();
-    use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     McpEntry {
         slug: "fake".into(),
@@ -328,6 +328,7 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
         tag: &tag,
         assistant: Some(&assistant),
         person: "eva",
+        rooms: &[],
         clearance: Visibility::Internal,
     };
     let mut registry = Registry::default();
@@ -425,6 +426,7 @@ fn tool_rounds_are_bounded() {
         tag: &tag,
         assistant: Some(&assistant),
         person: "eva",
+        rooms: &[],
         clearance: Visibility::Internal,
     };
     let seen: Arc<Mutex<Vec<usize>>> = Arc::new(Mutex::new(Vec::new()));
@@ -477,6 +479,7 @@ fn a_no_go_tool_is_refused_before_any_dispatch() {
         tag: &tag,
         assistant: Some(&assistant),
         person: "eva",
+        rooms: &[],
         clearance: Visibility::Internal,
     };
     let seen: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));

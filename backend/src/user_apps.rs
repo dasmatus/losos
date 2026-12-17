@@ -258,7 +258,7 @@ fn limits() -> Value {
 }
 
 /// `GET /api/user-apps`: the apps, without their code.
-pub fn cmd_list<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_list<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let apps = l.load_user_apps()?;
     Ok(json!({
         "apps": apps.apps.iter().map(listed).collect::<Vec<_>>(),
@@ -267,7 +267,7 @@ pub fn cmd_list<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 }
 
 /// `GET /api/user-apps/{id}`: one app with its source and its script.
-pub fn cmd_get<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Value>> {
+pub(crate) fn cmd_get<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Value>> {
     let apps = l.load_user_apps()?;
     Ok(apps
         .apps
@@ -278,7 +278,7 @@ pub fn cmd_get<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Value>> {
 
 /// `POST /api/user-apps/check`: what [`crate::jsx::check`] says of a source,
 /// and the script it makes. Saves nothing.
-pub fn cmd_check(source: &str) -> anyhow::Result<Value> {
+pub(crate) fn cmd_check(source: &str) -> anyhow::Result<Value> {
     if source.len() > MAX_SOURCE_BYTES {
         return invalid(format!(
             "the app is larger than {} KiB",
@@ -320,6 +320,8 @@ fn validate(name: &str, source: &str) -> Result<crate::jsx::Checked, String> {
 /// `POST /api/user-apps`: add an app, or save a new version of the one the
 /// draft's id names. The source must compile; problems that would show only
 /// when it runs are saved with it and returned, so the owner sees them.
+/// # Errors
+/// When the source does not compile or the app cannot be saved.
 pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
     let name = draft.name.trim();
     let checked = match validate(name, &draft.source) {
@@ -338,42 +340,39 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
         .map(|p| p.chars().take(crate::builder::MAX_PROMPT_CHARS).collect());
     let now = l.now();
     let mut apps = l.load_user_apps()?;
-    let app = match &draft.id {
-        Some(id) => {
-            let Some(existing) = apps.apps.iter_mut().find(|a| &a.id == id) else {
-                return invalid("there is no app with that id on this box");
-            };
-            existing.name = name.to_string();
-            existing.source.clone_from(&draft.source);
-            existing.code = code;
-            if summary.is_some() {
-                existing.summary = summary;
-            }
-            if prompt.is_some() {
-                existing.prompt = prompt;
-            }
-            existing.updated_at = now;
-            existing.clone()
+    let app = if let Some(id) = &draft.id {
+        let Some(existing) = apps.apps.iter_mut().find(|a| &a.id == id) else {
+            return invalid("there is no app with that id on this box");
+        };
+        existing.name = name.to_string();
+        existing.source.clone_from(&draft.source);
+        existing.code = code;
+        if summary.is_some() {
+            existing.summary = summary;
         }
-        None => {
-            if apps.apps.len() >= MAX_APPS {
-                return invalid(format!("this box keeps at most {MAX_APPS} apps"));
-            }
-            let app = UserApp {
-                id: format!("u{}", apps.next_id),
-                name: name.to_string(),
-                summary,
-                prompt,
-                source: draft.source.clone(),
-                code,
-                created_at: now,
-                updated_at: now,
-                repo: None,
-            };
-            apps.next_id += 1;
-            apps.apps.push(app.clone());
-            app
+        if prompt.is_some() {
+            existing.prompt = prompt;
         }
+        existing.updated_at = now;
+        existing.clone()
+    } else {
+        if apps.apps.len() >= MAX_APPS {
+            return invalid(format!("this box keeps at most {MAX_APPS} apps"));
+        }
+        let app = UserApp {
+            id: format!("u{}", apps.next_id),
+            name: name.to_string(),
+            summary,
+            prompt,
+            source: draft.source.clone(),
+            code,
+            created_at: now,
+            updated_at: now,
+            repo: None,
+        };
+        apps.next_id += 1;
+        apps.apps.push(app.clone());
+        app
     };
     l.save_user_apps(&apps)?;
     // The version goes into the app's repository now; LosOS Repos gets it on
@@ -387,6 +386,8 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
 }
 
 /// `DELETE /api/user-apps/{id}`: the app and its data. Idempotent.
+/// # Errors
+/// When the app or its data cannot be removed.
 pub fn cmd_delete<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Value> {
     if !is_app_id(id) {
         return invalid("that is not an app id");
@@ -421,12 +422,15 @@ fn commit_save<L: Losos>(l: &mut L, app: &UserApp, problems: &[String]) -> anyho
 }
 
 /// Keep every app's repository in step with LosOS Repos (`crate::app_repo`):
-/// commit what each app is, push what LosOS Repos lacks, and take a version a
-/// clone pushed once it passes the checks a save goes through. Run by the
-/// reconciler thread every half minute and right after a save.
+/// commit each app, push what is missing, and take a clone's push once it
+/// passes a save's checks. Runs every half minute and after each save.
+/// # Errors
+/// When the list cannot be read or an app's repository cannot be kept.
 pub fn cmd_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let mut apps = l.load_user_apps()?;
-    let remote = l.config_repo().filter(|r| r.via_server());
+    let remote = l
+        .config_repo()
+        .filter(super::config_repo::RepoConfig::via_server);
     let mut taken: Option<Vec<String>> = None;
     let mut changed = false;
     for app in &mut apps.apps {
@@ -482,13 +486,12 @@ fn sync_one<L: Losos>(
         ));
         return Ok(());
     };
-    let name = match app.repo.as_ref().and_then(|r| r.name.clone()) {
-        Some(name) => name,
-        None => {
-            let full = make_repo(l, app, remote, taken)?;
-            app.repo = Some(RepoState::new(Some(full.clone()), "local", ""));
-            full
-        }
+    let name = if let Some(name) = app.repo.as_ref().and_then(|r| r.name.clone()) {
+        name
+    } else {
+        let full = make_repo(l, app, remote, taken)?;
+        app.repo = Some(RepoState::new(Some(full.clone()), "local", ""));
+        full
     };
     let url = format!("{}/{name}.git", remote.git_url.trim_end_matches('/'));
     let local = l
@@ -638,6 +641,8 @@ fn known<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<bool> {
 
 /// `GET /api/user-apps/{id}/data`: everything the app keeps, or `None` for
 /// an app the box does not have.
+/// # Errors
+/// When the data exists but cannot be read.
 pub fn cmd_data<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Value>> {
     if !known(l, id)? {
         return Ok(None);
@@ -684,6 +689,8 @@ fn new_id(data: &mut AppData) -> String {
 /// `POST /api/user-apps/{id}/data`: one write. Answers with what changed:
 /// the object added or updated, or the collection or value as it now is.
 /// `None` for an app the box does not have.
+/// # Errors
+/// When the write is refused or cannot be saved.
 pub fn cmd_data_op<L: Losos>(l: &mut L, id: &str, op: &DataOp) -> anyhow::Result<Option<Value>> {
     if !known(l, id)? {
         return Ok(None);
@@ -779,6 +786,8 @@ pub fn cmd_data_op<L: Losos>(l: &mut L, id: &str, op: &DataOp) -> anyhow::Result
 mod tests {
     use super::*;
     use crate::fake::FakeLosos;
+    #[cfg(test)]
+    mod data_ops;
 
     const SOURCE: &str = "function App() { const notes = useCollection('notes'); return <Page title=\"Notes\">{notes.items.length}</Page>; }";
 
@@ -986,7 +995,7 @@ mod tests {
     fn git_not_up_leaves_the_app_local_and_tries_again() {
         let mut l = with_git(&["app-notes"]);
         cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        l.app_remote_down = true;
+        l.set_quirk(crate::fake::Quirk::AppRemoteDown, true);
         let out = cmd_sync(&mut l).unwrap();
         assert_eq!(out["apps"][0]["repo"]["state"], "local");
         assert_eq!(
@@ -997,7 +1006,7 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("tries again"));
-        l.app_remote_down = false;
+        l.set_quirk(crate::fake::Quirk::AppRemoteDown, false);
         let out = cmd_sync(&mut l).unwrap();
         assert_eq!(out["apps"][0]["repo"]["state"], "synced");
         assert_eq!(
@@ -1157,59 +1166,5 @@ mod tests {
         assert!(cmd_data(&mut l, "u1").unwrap().is_none());
         assert!(l.app_data.is_empty());
         assert_eq!(cmd_delete(&mut l, "u1").unwrap()["deleted"], false);
-    }
-
-    #[test]
-    fn data_writes_are_bounded() {
-        let mut l = FakeLosos::default();
-        cmd_put(&mut l, &draft("A", SOURCE)).unwrap();
-        let big = "x".repeat(MAX_ITEM_BYTES);
-        let e = cmd_data_op(
-            &mut l,
-            "u1",
-            &parse_op(&json!({"op": "add", "collection": "notes", "value": {"t": big}})).unwrap(),
-        )
-        .unwrap_err();
-        assert!(message(&e).contains("at most 32 KiB"));
-        let e = cmd_data_op(
-            &mut l,
-            "u1",
-            &parse_op(&json!({"op": "add", "collection": "no tes", "value": {}})).unwrap(),
-        )
-        .unwrap_err();
-        assert!(message(&e).contains("letters, digits"));
-        let e = cmd_data_op(
-            &mut l,
-            "u1",
-            &parse_op(&json!({"op": "update", "collection": "notes", "id": "i9", "value": {}}))
-                .unwrap(),
-        )
-        .unwrap_err();
-        assert!(message(&e).contains("no such entry"));
-        let chunk = "y".repeat(30 * 1024);
-        let mut last = Ok(None);
-        for _ in 0..80 {
-            last = cmd_data_op(
-                &mut l,
-                "u1",
-                &parse_op(&json!({"op": "add", "collection": "notes", "value": {"t": chunk}}))
-                    .unwrap(),
-            );
-            if last.is_err() {
-                break;
-            }
-        }
-        assert!(message(&last.unwrap_err()).contains("at most 2 MiB"));
-    }
-
-    #[test]
-    fn an_operation_is_read_or_refused() {
-        assert!(parse_op(&json!({"op": "drop"})).is_none());
-        assert!(parse_op(&json!({"op": "add", "collection": "a", "value": 3})).is_none());
-        assert!(parse_op(&json!({"op": "remove", "collection": "a"})).is_none());
-        assert!(matches!(
-            parse_op(&json!({"op": "set", "key": "k", "value": null})),
-            Some(DataOp::Set { .. })
-        ));
     }
 }

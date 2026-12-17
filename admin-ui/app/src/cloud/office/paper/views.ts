@@ -16,7 +16,9 @@
 import type { Node as PMNode } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
-import { formatDate, mathml } from "@/mdx/wasm";
+import { formatDate } from "@/mdx/wasm";
+import { chartView } from "./chart-view";
+import { equation } from "./equation-view";
 import { lofView } from "./figures";
 import { kindOf } from "./numbering";
 import { trackerViews } from "./tracker-views";
@@ -80,19 +82,6 @@ export function docLang(doc: PMNode): string | null {
   return /^lang:\s*["']?([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*)/m.exec(String(first.attrs["yaml"]))?.[1] ?? null;
 }
 
-/** An equation as MathML, or its TeX as it is when it does not read. */
-function equation(cls: string, tag: "div" | "span", tex: string, block: boolean, placeholder: string): HTMLElement {
-  const d = el(tag, cls);
-  if (tex === "") {
-    d.append(el("span", "paper-placeholder", placeholder));
-    return d;
-  }
-  const m = mathml(tex, block);
-  if (m === null) d.append(el("code", "language-math", tex));
-  else d.innerHTML = m;
-  return d;
-}
-
 /** A heading's id as losos-mdx makes it (render.rs, `slug`). */
 export function slug(text: string): string {
   let out = "";
@@ -103,7 +92,7 @@ export function slug(text: string): string {
   return out;
 }
 
-export type Factory = (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView;
+type Factory = (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView;
 
 /** A view drawn from the node alone; a changed node is drawn afresh by
  * ProseMirror, which a false from `update` asks for. */
@@ -194,18 +183,7 @@ export function nodeViews(ctx: ViewContext): Record<string, Factory> {
       p.classList.add("paper-image");
       return p;
     }),
-    chart: drawn("chart", (n) => {
-      const f = el("figure", "mdx-chart paper-chart");
-      f.dataset["type"] = String(n.attrs["type"]);
-      const bars = el("div", "paper-chart-bars");
-      for (let i = 0; i < 5; i++) bars.append(el("span"));
-      f.append(bars);
-      const title = String(n.attrs["title"]);
-      const range = String(n.attrs["range"]);
-      f.append(el("figcaption", undefined, title !== "" ? title : ctx.label("chart")));
-      f.append(el("p", "paper-chart-source", `${String(n.attrs["src"])}${range ? ` · ${range}` : ""}`));
-      return f;
-    }),
+    chart: chartView(ctx),
     equation: drawn("equation", (n) => equation("paper-equation", "div", String(n.attrs["tex"]), true, ctx.label("equation"))),
     math: drawn("math", (n) => equation("paper-math", "span", String(n.attrs["tex"]), false, ctx.label("equation"))),
     date: (first, view) => {

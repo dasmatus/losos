@@ -59,6 +59,7 @@ const SHIPPED_LABEL: Record<string, MessageKey> = {
   tide: "look.background.tide",
   grid: "look.background.grid",
   dusk: "look.background.dusk",
+  pixels: "look.background.pixels",
 };
 
 export function LookPane({ locked }: { locked: boolean }) {
@@ -251,7 +252,7 @@ export function LookPane({ locked }: { locked: boolean }) {
             <RowText
               htmlFor={veilId}
               title={t("look.veil.title")}
-              detail={t("look.veil.detail")}
+              hint={t("look.veil.detail")}
             />
             <div className="flex shrink-0 items-center gap-3">
               <input

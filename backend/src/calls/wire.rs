@@ -132,22 +132,24 @@ pub struct CreateInvite {
     pub pid: ParticipantId,
 }
 
-/// The body of `POST /calls/api/calls`.
-#[derive(Debug, Deserialize)]
+/// The body of `POST /calls/api/calls`. `token` is the person's own Matrix
+/// access token, which the SFU asks the homeserver about once
+/// ([`super::rooms`]) and keeps nowhere.
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateCall {
     pub room: String,
-    pub invited: Vec<String>,
+    pub token: String,
     pub video: bool,
 }
 
 /// The stream id a member's tracks carry to the others.
-pub fn stream_id(pid: ParticipantId) -> String {
+pub(crate) fn stream_id(pid: ParticipantId) -> String {
     format!("p{pid}")
 }
 
 /// The stream id of a member's screen.
-pub fn screen_stream_id(pid: ParticipantId) -> String {
+pub(crate) fn screen_stream_id(pid: ParticipantId) -> String {
     format!("p{pid}-screen")
 }
 

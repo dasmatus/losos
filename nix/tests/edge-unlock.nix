@@ -20,7 +20,7 @@
 #   6. the owner takes the report back and the box opens unattended again.
 {
   pkgs,
-  disko,
+  common,
 }:
 
 let
@@ -96,7 +96,7 @@ pkgs.testers.nixosTest {
         # nix/tests/virtiofs.nix: the closure this node installs is too many
         # inodes for virtiofsd under a 20000-descriptor limit.
         (import ./virtiofs.nix pkgs)
-        disko.nixosModules.disko
+        common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
         ../../modules/boot.nix

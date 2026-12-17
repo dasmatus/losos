@@ -6,9 +6,12 @@
 import type { Node as PMNode } from "prosemirror-model";
 import { Embed } from "@/repos/tracker/embed/mount";
 import type { BoardProps } from "@/mdx/tracker-embed";
-import type { Factory } from "./views";
+import type { NodeView } from "prosemirror-view";
 
-function view(type: string, tag: "span" | "div", draw: (e: Embed, n: PMNode) => void): Factory {
+/** A node view that needs only its node. */
+type View = (node: PMNode) => NodeView;
+
+function view(type: string, tag: "span" | "div", draw: (e: Embed, n: PMNode) => void): View {
   return (first) => {
     let node = first;
     const dom = document.createElement(tag);
@@ -31,7 +34,7 @@ function view(type: string, tag: "span" | "div", draw: (e: Embed, n: PMNode) => 
   };
 }
 
-export function trackerViews(): Record<string, Factory> {
+export function trackerViews(): Record<string, View> {
   return {
     issue: view("issue", "span", (e, n) => e.issue(String(n.attrs["id"]), false)),
     board: view("board", "div", (e, n) => e.board(n.attrs as Partial<BoardProps>, false)),

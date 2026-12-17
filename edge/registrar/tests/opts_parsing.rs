@@ -8,6 +8,9 @@
 
 use losos_registrar::opts::{parse, Mode};
 
+#[path = "opts_parsing/usdc.rs"]
+mod usdc;
+
 /// Flags every `serve` invocation needs. Overrides are *prepended* by
 /// [`serve_args`], and the parser takes the first occurrence of a flag, so an
 /// override wins over the default below.
@@ -55,7 +58,7 @@ fn join_args(overrides: &[&str]) -> Vec<String> {
 
 fn serve_opts(overrides: &[&str]) -> losos_registrar::opts::ServeOpts {
     match parse(serve_args(overrides)) {
-        Ok(Mode::Serve(opts)) => opts,
+        Ok(Mode::Serve(opts)) => *opts,
         Ok(_) => panic!("expected a serve mode"),
         Err(e) => panic!("expected serve args to parse: {e:?}"),
     }
@@ -67,7 +70,7 @@ fn a_full_serve_invocation_parses() {
     assert_eq!(opts.port_range, (50000, 50100));
     assert_eq!(opts.listen, "127.0.0.1:8443");
     assert_eq!(opts.reconcile_interval, std::time::Duration::from_secs(15));
-    assert_eq!(opts.heartbeat_ttl, std::time::Duration::from_secs(120));
+    assert_eq!(opts.heartbeat_ttl, std::time::Duration::from_mins(2));
 }
 
 /// The exit is off without `--exit-dir`, and with it needs the endpoint and
@@ -106,7 +109,11 @@ fn the_exit_parses_and_needs_its_endpoint() {
     ]))
     .is_err());
 
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     match parse(args(&[
         "exit-socks",
         "--peers",
@@ -179,8 +186,8 @@ fn duration_units_are_honoured() {
     let cases = [
         ("500ms", Duration::from_millis(500)),
         ("30s", Duration::from_secs(30)),
-        ("2m", Duration::from_secs(120)),
-        ("1h", Duration::from_secs(3600)),
+        ("2m", Duration::from_mins(2)),
+        ("1h", Duration::from_hours(1)),
         ("45", Duration::from_secs(45)),
     ];
     for (text, expected) in cases {
@@ -353,7 +360,11 @@ fn announce_parses_its_own_flags() {
 #[test]
 fn passport_statement_takes_every_payout_and_check_trims_the_url() {
     use losos_registrar::opts::PassportOpts;
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<String>>()
+    };
     match parse(args(&[
         "passport",
         "statement",
@@ -421,7 +432,11 @@ fn passport_statement_takes_every_payout_and_check_trims_the_url() {
 
 #[test]
 fn the_tunnel_halves_parse() {
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     match parse(args(&[
         "tunnel-server",
         "--identity-dir",
@@ -471,7 +486,11 @@ fn the_tunnel_halves_parse() {
 
 #[test]
 fn ech_key_takes_the_key_file_and_the_public_name() {
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     match parse(args(&[
         "ech-key",
         "--key-file",
@@ -495,11 +514,9 @@ fn mode_name(mode: &miette::Result<Mode>) -> &'static str {
         Ok(Mode::TunnelServer(_)) => "tunnel-server",
         Ok(Mode::TunnelClient { .. }) => "tunnel-client",
         Ok(Mode::Join(_)) => "join",
-        Ok(Mode::StripeGate(_)) => "stripe-gate",
         Ok(Mode::Passport(_)) => "passport",
         Ok(Mode::Provision(_)) => "provision",
         Ok(Mode::Enrol(_)) => "enrol",
-        Ok(Mode::Lab(_)) => "lab",
         Ok(Mode::ExitSocks(_)) => "exit-socks",
         Ok(Mode::EchKey(_)) => "ech-key",
         Err(_) => "error",
@@ -507,14 +524,14 @@ fn mode_name(mode: &miette::Result<Mode>) -> &'static str {
 }
 
 const MARKET_FLAGS: &[&str] = &[
-    "--market-gate-socket",
-    "/run/losos-stripe-gate/gate.sock",
-    "--market-return-url",
-    "https://losos.cfd/market",
+    "--market-usdc",
+    "network=base-sepolia,rpc=/run/c/usdc-rpc-base-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
+    "--market-usdc-releaser-file",
+    "/run/c/usdc-releaser-key",
 ];
 
 #[test]
-fn the_market_is_off_unless_a_gate_socket_is_given() {
+fn the_market_is_off_unless_a_usdc_network_is_given() {
     assert!(serve_opts(&[]).market.is_none());
 }
 
@@ -523,8 +540,8 @@ fn a_market_serve_invocation_takes_a_four_percent_cut_by_default() {
     let opts = serve_opts(MARKET_FLAGS);
     let market = opts.market.expect("market enabled");
     assert_eq!(market.fee_bps, 400);
-    assert_eq!(market.currency, "eur");
-    assert_eq!(market.gate_socket, "/run/losos-stripe-gate/gate.sock");
+    assert_eq!(market.currency, "usd");
+    assert!(market.usdc.test(), "base-sepolia is a test network");
     assert_eq!(market.state_file, "/var/lib/losos-registrar/market.json");
     assert_eq!(market.storage_class, "longhorn");
     assert_eq!(market.coin_fee_limit, 1_000);
@@ -569,16 +586,9 @@ fn slots_refund_after_a_day_offline_and_take_only_held_payments_by_default() {
 
 #[test]
 fn market_flags_are_all_or_nothing_and_bounded() {
-    // Taking payment without a place to send the buyer back to must fail at
-    // boot.
-    let missing = "--market-return-url";
-    let args: Vec<&str> = MARKET_FLAGS
-        .chunks(2)
-        .filter(|pair| pair[0] != missing)
-        .flatten()
-        .copied()
-        .collect();
-    assert!(parse(serve_args(&args)).is_err(), "{missing} is required");
+    // An escrowed network with no key to release it with must fail at boot.
+    let args = &MARKET_FLAGS[..2];
+    assert!(parse(serve_args(args)).is_err(), "the releaser is required");
     for (flag, bad) in [
         ("--market-fee-bps", "2001"),
         ("--market-fee-bps", "four"),
@@ -586,7 +596,7 @@ fn market_flags_are_all_or_nothing_and_bounded() {
         ("--market-currency", "euro"),
         ("--market-currency", "jpy"),
         ("--market-currency", "kwd"),
-        ("--market-return-url", "ftp://x"),
+        ("--market-currency", "eur"),
         ("--market-storage-class", ""),
         ("--market-storage-class", "Longhorn"),
         ("--market-storage-class", "a..b"),
@@ -647,199 +657,9 @@ fn the_backup_door_takes_an_image_reference() {
 }
 
 #[test]
-fn an_edge_without_cards_takes_coins_and_no_gate() {
-    const BASE: &str = "network=base,rpc=/run/c/usdc-rpc-base,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444";
-    let coins = [
-        "--market-no-cards",
-        "--market-currency",
-        "usd",
-        "--market-usdc",
-        BASE,
-        "--market-usdc-releaser-file",
-        "/run/c/usdc-releaser-key",
-    ];
-    let market = serve_opts(&coins).market.expect("market enabled");
-    assert!(!market.cards);
-    assert_eq!(market.gate_socket, "");
-    assert_eq!(market.return_url, "");
-    assert!(!market.usdc.expect("usdc").test(), "base is a live network");
-    // A card edge keeps the gate.
-    assert!(serve_opts(MARKET_FLAGS).market.expect("market").cards);
-    // Without USDC there is nothing to pay with.
-    assert!(parse(serve_args(&[
-        "--market-no-cards",
-        "--market-currency",
-        "usd"
-    ]))
-    .is_err());
-    // No gate beside it, and no hardware: that is paid by card.
-    for extra in [
-        ["--market-gate-socket", "/run/losos-stripe-gate/gate.sock"],
-        ["--market-hardware-catalogue", "/etc/losos/hardware.json"],
-    ] {
-        let mut args = coins.to_vec();
-        args.extend(extra);
-        assert!(parse(serve_args(&args)).is_err(), "{extra:?}");
-    }
-}
-
-#[test]
-fn usdc_takes_one_flag_per_network_of_one_mode() {
-    const BASE: &str = "network=base-sepolia,rpc=/run/c/usdc-rpc-base-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444";
-    const ARB: &str = "network=arbitrum-sepolia,rpc=/run/c/usdc-rpc-arbitrum-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444";
-    const SOL: &str = "network=solana-devnet,rpc=/run/c/usdc-rpc-solana-devnet,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG";
-    const RELEASER: [&str; 2] = ["--market-usdc-releaser-file", "/run/c/usdc-releaser-key"];
-    let without_key = |extra: &[&str]| {
-        let mut args = vec!["--market-currency", "usd"];
-        args.extend(extra);
-        args.extend(MARKET_FLAGS);
-        args.iter().map(|s| (*s).to_string()).collect::<Vec<_>>()
-    };
-    let with = |extra: &[&str]| {
-        let mut args = without_key(extra);
-        args.extend(RELEASER.iter().map(|s| (*s).to_string()));
-        args
-    };
-    let opts = serve_opts(
-        &with(&[
-            "--market-usdc",
-            SOL,
-            "--market-usdc",
-            ARB,
-            "--market-usdc",
-            BASE,
-            "--market-ens-rpc-file",
-            "/run/c/ens-rpc",
-        ])
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>(),
-    );
-    let usdc = opts.market.expect("market").usdc.expect("usdc");
-    let keys: Vec<&str> = usdc.chains.iter().map(|c| c.network.key).collect();
-    assert_eq!(keys, ["base-sepolia", "arbitrum-sepolia", "solana-devnet"]);
-    assert!(usdc.test());
-    assert_eq!(usdc.payout_chain_id(), Some(84532));
-    assert_eq!(usdc.chains[2].pay, None);
-    assert_eq!(usdc.ens_rpc_file.as_deref(), Some("/run/c/ens-rpc"));
-    assert_eq!(
-        usdc.releaser_file.as_deref(),
-        Some("/run/c/usdc-releaser-key")
-    );
-
-    // The live set: every network the real boxes pay on, each on mainnet,
-    // with names looked up on Ethereum itself.
-    let live = serve_opts(
-        &with(&[
-            "--market-usdc",
-            "network=solana,rpc=/run/c/usdc-rpc-solana,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG",
-            "--market-usdc",
-            "network=optimism,rpc=/run/c/usdc-rpc-optimism,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
-            "--market-usdc",
-            "network=arbitrum,rpc=/run/c/usdc-rpc-arbitrum,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
-            "--market-usdc",
-            "network=base,rpc=/run/c/usdc-rpc-base,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
-            "--market-ens-rpc-file",
-            "/run/c/ens-rpc",
-        ])
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>(),
-    );
-    let live = live.market.expect("market").usdc.expect("usdc");
-    assert!(!live.test());
-    let public = live.public();
-    let ids: Vec<Option<u64>> = public.chains.iter().map(|c| c.chain_id).collect();
-    assert_eq!(ids, [Some(8453), Some(42161), Some(10), None]);
-    assert_eq!(public.solana, Some("solana"));
-    assert_eq!(public.ens_chain_id, Some(1));
-    assert_eq!(
-        public.chains[0].usdc,
-        "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
-    );
-    assert_eq!(
-        public.chains[3].usdc,
-        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-    );
-
-    for bad in [
-        // A live network beside a test one.
-        vec!["--market-usdc", BASE, "--market-usdc", "network=base,rpc=/run/c/x,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"],
-        // The same network twice, a network we do not know, a URL for a file.
-        vec!["--market-usdc", BASE, "--market-usdc", BASE],
-        vec!["--market-usdc", "network=polygon,rpc=/run/c/x,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"],
-        vec!["--market-usdc", "network=base-sepolia,rpc=https://x.example/key,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"],
-        // Solana's escrow is a base58 program other than the treasury, and
-        // only a test network names a genesis.
-        vec!["--market-usdc", "network=solana-devnet,rpc=/run/c/x,pay=0x1111111111111111111111111111111111111111,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG"],
-        vec!["--market-usdc", "network=solana-devnet,rpc=/run/c/x,pay=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG"],
-        vec!["--market-usdc", "network=solana,rpc=/run/c/x,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG,genesis=DhAHV5FNDCT3mnxKYD4jGR9Luk9eA9TTjxHG557JT2Bm"],
-        vec!["--market-usdc", "network=solana-devnet,rpc=/run/c/x,treasury=0x4444444444444444444444444444444444444444"],
-        vec!["--market-usdc", "network=base-sepolia,rpc=/run/c/x,treasury=0x4444444444444444444444444444444444444444"],
-        vec!["--market-usdc", "network=base-sepolia,rpc=/run/c/x,pay=0x1,treasury=0x4444444444444444444444444444444444444444,colour=red"],
-        // Names without a network to pay on.
-        vec!["--market-ens-rpc-file", "/run/c/ens-rpc"],
-    ] {
-        assert!(
-            parse(serve_args(&with(&bad).iter().map(String::as_str).collect::<Vec<_>>())).is_err(),
-            "{bad:?}"
-        );
-    }
-    // An escrow, on either family, is emptied only by the releaser key;
-    // Solana's direct transfers alone need none. The key is a credential
-    // file.
-    let parses = |args: Vec<String>| {
-        parse(serve_args(
-            &args.iter().map(String::as_str).collect::<Vec<_>>(),
-        ))
-        .is_ok()
-    };
-    assert!(!parses(without_key(&["--market-usdc", BASE])));
-    assert!(parses(without_key(&["--market-usdc", SOL])));
-    let sol_escrow = format!("{SOL},pay=LosEscrow1111111111111111111111111111111111");
-    assert!(!parses(without_key(&["--market-usdc", &sol_escrow])));
-    assert!(parses(with(&["--market-usdc", &sol_escrow])));
-    assert!(!parses(without_key(&RELEASER)));
-    assert!(!parses(without_key(&[
-        "--market-usdc",
-        BASE,
-        "--market-usdc-releaser-file",
-        "https://x.example/key",
-    ])));
-    // USDC prices are USDC cents.
-    let mut eur: Vec<&str> = vec!["--market-usdc", BASE];
-    eur.extend(RELEASER);
-    eur.extend(MARKET_FLAGS);
-    assert!(parse(serve_args(&eur)).is_err());
-}
-
-#[test]
-fn the_stripe_gate_subcommand_parses_and_validates() {
-    let args = |extra: &[&str]| -> Vec<String> {
-        ["stripe-gate", "--socket", "/run/g.sock"]
-            .into_iter()
-            .chain(extra.iter().copied())
-            .map(String::from)
-            .collect()
-    };
-    let full = [
-        "--stripe-key-file",
-        "/run/credentials/g/key",
-        "--webhook-secret-file",
-        "/run/credentials/g/hook",
-        "--currency",
-        "eur",
-    ];
-    match parse(args(&full)) {
-        Ok(Mode::StripeGate(gate)) => {
-            assert_eq!(gate.socket, "/run/g.sock");
-            assert_eq!(gate.currency, "eur");
-            assert_eq!(gate.stripe_api, "https://api.stripe.com");
-        }
-        other => panic!("expected stripe-gate, got {}", mode_name(&other)),
-    }
-    assert!(parse(args(&["--currency", "EUR"])).is_err());
-    assert!(parse(args(&[])).is_err(), "the key file is required");
+fn there_is_no_stripe_gate_subcommand() {
+    let gate = ["stripe-gate", "--socket", "/run/g.sock"].map(String::from);
+    assert!(parse(gate.to_vec()).is_err());
 }
 
 /// Federation flags: absent, an edge neither enrols nor relays — the shape
@@ -882,7 +702,11 @@ fn federation_flags_are_off_unless_given() {
 #[test]
 fn enrol_takes_a_dir_and_forget_one_positional_id() {
     use losos_registrar::opts::EnrolOpts;
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     let enrol = |a: &[&str]| match parse(args(a)) {
         Ok(Mode::Enrol(e)) => Some(e),
         _ => None,
@@ -910,61 +734,6 @@ fn enrol_takes_a_dir_and_forget_one_positional_id() {
         "error"
     );
     assert_eq!(mode_name(&parse(args(&["enrol", "list"]))), "error");
-}
-
-fn lab(flags: &[&str]) -> miette::Result<losos_registrar::lab::LabOpts> {
-    let args: Vec<String> = std::iter::once("lab")
-        .chain(flags.iter().copied())
-        .map(str::to_string)
-        .collect();
-    match parse(args) {
-        Ok(Mode::Lab(o)) => Ok(o),
-        Ok(other) => panic!("expected lab, got {}", mode_name(&Ok(other))),
-        Err(e) => Err(e),
-    }
-}
-
-#[test]
-fn lab_with_no_flags_listens_on_loopback_and_uses_the_session_uri() {
-    let o = lab(&[]).expect("parses");
-    assert_eq!(o.listen, "127.0.0.1:8095");
-    assert_eq!(o.connect, "qemu:///session");
-    assert_eq!(o.max_guests, 8);
-    assert_eq!(o.memory_mib, 96);
-    assert_eq!(o.virt_type, losos_registrar::lab::VirtType::Auto);
-    assert!(o.origins.iter().any(|x| x == "http://localhost:8080"));
-}
-
-#[test]
-fn lab_takes_several_origins_and_refuses_paths_in_them() {
-    let o = lab(&[
-        "--origin",
-        "https://lab.example.org/",
-        "--origin",
-        "http://mattbox.local",
-        "--connect",
-        "qemu:///system",
-        "--virt-type",
-        "qemu",
-    ])
-    .expect("parses");
-    assert!(o.origins.iter().any(|x| x == "https://lab.example.org"));
-    assert!(o.origins.iter().any(|x| x == "http://mattbox.local"));
-    assert_eq!(o.connect, "qemu:///system");
-    for bad in ["lab.example.org", "https://a/b", "ftp://a", "https://"] {
-        assert!(lab(&["--origin", bad]).is_err(), "{bad}");
-    }
-}
-
-#[test]
-fn lab_bounds_its_numbers_and_its_uri() {
-    assert!(lab(&["--max-guests", "0"]).is_err());
-    assert!(lab(&["--max-guests", "65"]).is_err());
-    assert!(lab(&["--memory", "16"]).is_err());
-    assert!(lab(&["--memory", "128"]).is_ok());
-    assert!(lab(&["--virt-type", "xen"]).is_err());
-    assert!(lab(&["--connect", "xen:///system"]).is_err());
-    assert!(lab(&["--idle", "0"]).is_err());
 }
 
 #[test]
@@ -998,7 +767,7 @@ fn provision_token_verbs_parse() {
         let all: Vec<String> = ["provision", "token"]
             .iter()
             .chain(args)
-            .map(|s| s.to_string())
+            .map(std::string::ToString::to_string)
             .collect();
         match parse(all) {
             Ok(Mode::Provision(ProvisionOpts::Token { edge, verb, .. })) => Ok((edge, verb)),
@@ -1090,7 +859,6 @@ fn monero_takes_its_wallet_service_and_node_beside_usdc() {
             args.extend(["--market-usdc", SOL]);
         }
         args.extend(xmr);
-        args.extend(MARKET_FLAGS);
         serve_args(&args)
     };
     let opts = parse(args(true, "usd", &XMR)).expect("parses");
@@ -1128,7 +896,6 @@ fn zcash_takes_mainnet_servers_of_two_operators_beside_usdc() {
             args.extend(["--market-usdc", SOL]);
         }
         args.extend(zec);
-        args.extend(MARKET_FLAGS);
         serve_args(&args)
     };
     let zec_of = |args| {
@@ -1201,9 +968,6 @@ fn onramp() -> Vec<&'static str> {
 }
 
 const LIVE_BASE: &[&str] = &[
-    "--market-no-cards",
-    "--market-currency",
-    "usd",
     "--market-usdc",
     "network=base,rpc=/run/credentials/losos-registrar.service/usdc-rpc-base,pay=0x00000000000000000000000000000000000000aa,treasury=0x00000000000000000000000000000000000000bb",
     "--market-usdc-releaser-file",
@@ -1229,9 +993,6 @@ fn binances_onramp_needs_usdc_on_base_mainnet_and_a_real_origin() {
         .iter()
         .copied()
         .chain([
-            "--market-no-cards",
-            "--market-currency",
-            "usd",
             "--market-usdc",
             "network=base-sepolia,rpc=/run/credentials/x/usdc-rpc,pay=0x00000000000000000000000000000000000000aa,treasury=0x00000000000000000000000000000000000000bb",
             "--market-usdc-releaser-file",

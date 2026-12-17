@@ -11,60 +11,97 @@
 //! the command layer never acquires an async colour; the async transports call
 //! in through `web::block` / `spawn_blocking`.
 
+use crate::config_repo::RepoConfig;
 use crate::model::{Mode, Rebuild, RebuildState, State};
 use crate::overrides::{parse_settings, DEFAULT_OVERRIDES_NIX};
 use serde_json::{json, Value};
+
+mod device_backups;
+mod mesh;
+mod pull;
+pub(crate) use mesh::cmd_mesh_sync;
 
 /// Anything the commands need from the outside world.
 pub trait Losos {
     /// Current persisted state. Missing or corrupt input yields
     /// [`State::default`] rather than an error.
+    /// # Errors
+    /// When the state file exists but cannot be read.
     fn load_state(&mut self) -> anyhow::Result<State>;
+    /// # Errors
+    /// When the state file cannot be written.
     fn save_state(&mut self, s: &State) -> anyhow::Result<()>;
     /// Replace `overrides.nix` (`LOSOS_OVERRIDES`) wholesale. The one file
     /// the box evaluates for a runtime setting; `change` line-patches it
     /// through this too, after reading it back.
+    /// # Errors
+    /// When `overrides.nix` cannot be written.
     fn write_overrides(&mut self, body: &str) -> anyhow::Result<()>;
     /// `overrides.nix` as it is on disk, or the committed defaults when the
     /// file is absent (a fresh appliance). A read *error* is an error.
+    /// # Errors
+    /// When `overrides.nix` exists but cannot be read.
     fn read_overrides(&mut self) -> anyhow::Result<String>;
     /// Start a rebuild for `job` and arrange for its completion to be recorded.
+    /// # Errors
+    /// When the rebuild unit cannot be started.
     fn spawn_rebuild(&mut self, job: &str) -> anyhow::Result<()>;
     /// Last non-empty line of the rebuild log, or `""`.
+    /// # Errors
+    /// When the rebuild log exists but cannot be read.
     fn rebuild_log_tail(&mut self) -> anyhow::Result<String>;
+    /// # Errors
+    /// When the job counter cannot be kept.
     fn next_job_id(&mut self) -> anyhow::Result<String>;
 
     // ── Online growth of /persist ───────────────────────────────────────
     // Split into "look" and "do" so the ordering of the destructive half is
     // asserted against the plan, the same way the installer does it.
     /// Unallocated extents in `persist-vg`.
+    /// # Errors
+    /// When `vgs` fails or its answer does not parse.
     fn vg_free(&mut self) -> anyhow::Result<crate::grow::VgFree>;
     /// Execute one planned step.
+    /// # Errors
+    /// When the step's command fails.
     fn run_grow(&mut self, action: &crate::grow::GrowAction) -> anyhow::Result<()>;
     /// Every block device, as `lsblk` sees it now (`crate::add_disk`).
+    /// # Errors
+    /// When `lsblk` fails, or on a box that cannot list its disks.
     fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
         anyhow::bail!("this box cannot list its disks")
     }
     /// The signatures `wipefs --no-act` finds on one disk.
+    /// # Errors
+    /// When `wipefs` fails, or on a box that cannot read them.
     fn disk_signatures(&mut self, _path: &str) -> anyhow::Result<Vec<String>> {
         anyhow::bail!("this box cannot read disk signatures")
     }
     /// The whole disks the system lives on, and their transports.
+    /// # Errors
+    /// When the system's disks cannot be found.
     fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
         anyhow::bail!("this box cannot tell which disks it runs from")
     }
     /// Run one command of [`crate::add_disk::plan`].
+    /// # Errors
+    /// When the command fails, or on a box that cannot add a disk.
     fn run_add_disk(&mut self, _argv: &[String]) -> anyhow::Result<()> {
         anyhow::bail!("this box cannot add a disk")
     }
     /// Total bytes of the `/persist` filesystem, for before/after reporting.
+    /// # Errors
+    /// When `/persist` cannot be measured.
     fn persist_bytes(&mut self) -> anyhow::Result<u64>;
     /// Bytes of the `/persist` filesystem in use, for the Storage pane.
+    /// # Errors
+    /// When `/persist` cannot be measured.
     fn persist_used_bytes(&mut self) -> anyhow::Result<u64>;
-    /// Key file `cryptsetup resize` should authenticate with, if any.
-    /// `None` means "rely on the volume key being in the kernel keyring",
-    /// which is the TPM path; the keyfile path must supply one or the
-    /// resize prompts on a stdin the daemon does not have.
+    /// Key file `cryptsetup resize` should authenticate with. `None` relies
+    /// on the volume key in the kernel keyring (the TPM path); the keyfile
+    /// path must supply one or the resize prompts on a stdin it lacks.
+    /// # Errors
+    /// When the install target cannot be read.
     fn luks_key_file(&mut self) -> anyhow::Result<Option<String>>;
 
     // ── The appliance recovery code ─────────────────────────────────────
@@ -75,35 +112,26 @@ pub trait Losos {
     /// [`crate::recovery::plan_ensure`], which is pure and tested on its own.
     /// What this method carries is the *idempotence* — every call after the
     /// first must return the same code and write nothing.
+    /// # Errors
+    /// When the code file cannot be read or a new one cannot be written.
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery>;
 
-    // ── Searching the app catalogue ─────────────────────────────────────
-    /// Rows matching `query`, from the catalogue in [`crate::catalogue`].
-    ///
-    /// The query arrives validated — [`cmd_apps_search`] refuses a bad one
-    /// before this is reached — so an `Err` here means the search could not be
-    /// made or did not come back: no route off the box, a catalogue that is
-    /// down, a body that is not JSON. All three are worth retrying, which is
-    /// why the screen distinguishes them from "this box does not serve the
-    /// route" (a 404) and offers the field again.
-    fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>>;
-
-    // ── Installing an app from the catalogue ────────────────────────────
+    // ── Installing an app from a Compose file ───────────────────────────
     // `crate::apps` holds the rules; these are the effects.
-    /// `None` when this box runs no local cluster (both apps native) or the
-    /// build carries no install job: nothing can be installed then.
+    /// `None` when the build carries no install job: nothing can be
+    /// installed then.
     fn apps_config(&mut self) -> Option<crate::apps::Config>;
-    /// The chart's `values.yaml` and schema, fetched by the box. An `Err` is
-    /// a chart that could not be fetched, which the dialog offers to retry.
-    fn chart_files(
-        &mut self,
-        chart: &crate::apps::ChartRef,
-    ) -> anyhow::Result<crate::apps::ChartFiles>;
     /// Every installed app's record, by name.
+    /// # Errors
+    /// When the records exist but cannot be read.
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>>;
+    /// # Errors
+    /// When the record cannot be written.
     fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()>;
     /// A Compose app's file and the files beside it, where the job reads
     /// them (`<apps dir>/<release>/source/`), replacing what was there.
+    /// # Errors
+    /// When the files cannot be written.
     fn save_app_source(
         &mut self,
         release: &str,
@@ -111,20 +139,24 @@ pub trait Losos {
         files: &[(String, String)],
     ) -> anyhow::Result<()>;
     /// Start the job that installs or removes `release`, from its record.
+    /// # Errors
+    /// When the job unit cannot be started.
     fn start_app_job(&mut self, release: &str, action: crate::apps::Action) -> anyhow::Result<()>;
     /// Whether a job for `release` is running.
     fn app_job_active(&mut self, release: &str) -> bool;
 
     // ── The market ──────────────────────────────────────────────────────
-    /// Relay one [`crate::market::Op`] to the edge's market, with this
-    /// appliance's credentials. `Ok(Unavailable)` when there is no registrar
-    /// configured or the edge does not offer the market to this box; a
-    /// [`crate::market::Refused`] error when the owner can act on the answer;
-    /// any other error is a fault for the journal.
+    /// Relay one [`crate::market::Op`] to the edge's market, with this box's
+    /// credentials. `Ok(Unavailable)` with no registrar or no market offered.
+    /// # Errors
+    /// [`crate::market::Refused`] when the owner can act on the answer; any
+    /// other error is a fault for the journal.
     fn market_request(&mut self, op: &crate::market::Op) -> anyhow::Result<crate::market::Outcome>;
 
     /// This box's escrow keys, from the `market-escrow-key` credential, or
     /// `None` on a box that has none (an older build, a test).
+    /// # Errors
+    /// When the credential exists but cannot be opened.
     fn escrow_keys(&mut self) -> anyhow::Result<Option<crate::escrow_key::Keys>>;
 
     /// The edge this box trades through and its id there, or `None` with no
@@ -137,6 +169,8 @@ pub trait Losos {
     /// What the last scan for an edge gateway found (`crate::edge`). The real
     /// daemon answers from its scanner's cache; the fake answers what a test
     /// put there. Never an error for "nothing found": that is a status.
+    /// # Errors
+    /// When the scanner's cache cannot be read.
     fn edge_status(&mut self) -> anyhow::Result<crate::edge::EdgeStatus>;
     /// Whether a browse for an edge gateway is in flight right now. `GET
     /// /api/edge` reports `discovery.state = searching` while this is true
@@ -153,14 +187,16 @@ pub trait Losos {
     /// Make `cluster` the secondary cluster this box belongs to, or (`None`)
     /// let it settle anew, and choose its path again. Returns the status
     /// with the new path.
+    /// # Errors
+    /// When the choice cannot be written down.
     fn set_edge_cluster(
         &mut self,
         cluster: Option<&str>,
     ) -> anyhow::Result<crate::edge::EdgeStatus>;
-    /// Prefer the discovered gateway at `url` as the path, or (`None`)
-    /// forget that preference and let the path rule choose again. The
-    /// gateway must have answered the last scan. Returns the status with
-    /// the new path.
+    /// Prefer the discovered gateway at `url` as the path, or (`None`) let
+    /// the path rule choose again. Returns the status with the new path.
+    /// # Errors
+    /// When the gateway did not answer the last scan, or the choice cannot be kept.
     fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
         let _ = url;
         anyhow::bail!("choosing an edge gateway is not available here")
@@ -172,37 +208,55 @@ pub trait Losos {
     }
     /// The box's own TLS on its public names (`crate::edge::PublicTls`):
     /// what modules/public-tls.nix wrote. Absent files are a status.
+    /// # Errors
+    /// When the files exist but cannot be read.
     fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls>;
 
-    /// Record the custom domains that are live for this box on its edge, for
-    /// LosOS Cloud to trust (`trusted_domains`) and to build its links from
-    /// when a request arrives on one. The edge verified each of them; this is
-    /// only the box learning the answer. Sorted, lowercase, deduplicated.
+    /// Record the custom domains the edge verified for this box, for LosOS
+    /// Cloud to trust (`trusted_domains`) and build its links from. Sorted,
+    /// lowercase, deduplicated.
+    /// # Errors
+    /// When the names file cannot be written.
     fn write_public_names(&mut self, names: &[String]) -> anyhow::Result<()>;
     /// Keep the relay pass the official edge issued (`None`: forget it), for
-    /// the announce loop to hand a local edge (edge/registrar's
-    /// `routes.rs`). Root-only: it lets a local edge route this box's
-    /// custom domains for a few hours.
+    /// the announce loop to hand a local edge (edge/registrar's `routes.rs`).
+    /// Root-only: it lets a local edge route the box's domains for hours.
+    /// # Errors
+    /// When the pass file cannot be written or removed.
     fn write_relay_pass(&mut self, pass: Option<&str>) -> anyhow::Result<()>;
     // ── The owner's own apps ────────────────────────────────────────────
     // `crate::user_apps`: the list of apps beside `state.json`, and each
     // app's data in a document of its own.
     /// The apps, or an empty list when there is none yet or it does not
     /// parse.
+    /// # Errors
+    /// When the list exists but cannot be read.
     fn load_user_apps(&mut self) -> anyhow::Result<crate::user_apps::UserApps>;
+    /// # Errors
+    /// When the list cannot be written.
     fn save_user_apps(&mut self, apps: &crate::user_apps::UserApps) -> anyhow::Result<()>;
     /// One app's data, or nothing kept yet.
+    /// # Errors
+    /// When the data exists but cannot be read.
     fn load_app_data(&mut self, id: &str) -> anyhow::Result<crate::user_apps::AppData>;
+    /// # Errors
+    /// When the data cannot be written.
     fn save_app_data(&mut self, id: &str, data: &crate::user_apps::AppData) -> anyhow::Result<()>;
     /// Delete one app's data. Not an error when there is none.
+    /// # Errors
+    /// When the data exists but cannot be deleted.
     fn remove_app_data(&mut self, id: &str) -> anyhow::Result<()>;
     // `crate::app_repo`: each app's versions in a bare repository of its
     // own beside the list, kept in step with LosOS Repos.
     /// The commit the app's branch names, `None` before the first.
+    /// # Errors
+    /// When git cannot read the repository.
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>>;
     /// Commit `files` (and nothing else) as the next version on the app's
     /// branch, making the repository on first use. `None` when the head
     /// already holds exactly these files.
+    /// # Errors
+    /// When git cannot make the commit.
     fn app_repo_commit(
         &mut self,
         id: &str,
@@ -213,17 +267,29 @@ pub trait Losos {
     /// Fetch the branch from `url`; its commit, or `None` when the remote
     /// has no such branch yet. [`crate::config_repo::NotUp`] when the remote
     /// cannot be reached.
+    /// # Errors
+    /// With [`crate::config_repo::NotUp`], or when git fails.
     fn app_repo_fetch(&mut self, id: &str, url: &str) -> anyhow::Result<Option<String>>;
     /// Whether `ancestor` is `of` or an ancestor of it.
+    /// # Errors
+    /// When git cannot compare the two.
     fn app_repo_is_ancestor(&mut self, id: &str, ancestor: &str, of: &str) -> anyhow::Result<bool>;
     /// One file of a fetched commit, `None` when it has no such file.
+    /// # Errors
+    /// When git cannot read the commit.
     fn app_repo_show(&mut self, id: &str, rev: &str, path: &str) -> anyhow::Result<Option<String>>;
     /// Move the app's branch to a fetched commit.
+    /// # Errors
+    /// When git cannot move the branch.
     fn app_repo_set_head(&mut self, id: &str, sha: &str) -> anyhow::Result<()>;
     /// Push the app's branch to `url`.
+    /// # Errors
+    /// When the push fails.
     fn app_repo_push(&mut self, id: &str, url: &str) -> anyhow::Result<()>;
     /// Delete the app's repository beside the list. Not an error when there
     /// is none.
+    /// # Errors
+    /// When the repository exists but cannot be deleted.
     fn app_repo_remove(&mut self, id: &str) -> anyhow::Result<()>;
 
     // ── The pin picker ──────────────────────────────────────────────────
@@ -232,6 +298,8 @@ pub trait Losos {
     /// One request to LosOS Cloud over its socket
     /// ([`crate::pins::request_bytes`]): its status and body. `Err` when it
     /// could not be asked at all.
+    /// # Errors
+    /// When LosOS Cloud's socket cannot be reached.
     fn cloud_request(
         &mut self,
         request: &crate::pins::CloudRequest<'_>,
@@ -246,132 +314,198 @@ pub trait Losos {
     /// The document `modules/config-repo.nix` wrote, or `None` when this
     /// box has none (an older build). A document that is there but
     /// unreadable is an error: the gate must not silently vanish.
+    /// # Errors
+    /// When the document exists but cannot be read or parsed.
     fn read_options_doc(&mut self) -> anyhow::Result<Option<crate::options::OptionsDoc>>;
     /// Where the configuration repository is published, or `None` when it
     /// is not (the box still commits locally).
-    fn config_repo(&mut self) -> Option<crate::config_repo::RepoConfig>;
+    fn config_repo(&mut self) -> Option<RepoConfig>;
     /// The branch head of `/etc/nixos`, or `None` when nothing is committed.
+    /// # Errors
+    /// When git cannot read the repository.
     fn config_head(&mut self) -> anyhow::Result<Option<crate::config_repo::Head>>;
     /// Stage everything and commit. `None` when the tree was clean.
+    /// # Errors
+    /// When git cannot make the commit.
     fn config_commit(&mut self, subject: &str, body: &str) -> anyhow::Result<Option<String>>;
-    /// Make `/etc/nixos` a repository again when it has stopped being one
-    /// (an interrupted write can corrupt `.git` beyond git's own repair):
-    /// a fresh repository with the files as they are, so the box keeps
-    /// rebuilding and the mirror follows again.
+    /// Make `/etc/nixos` a fresh repository with the files as they are when
+    /// an interrupted write corrupted `.git` beyond git's own repair, so the
+    /// box keeps rebuilding and the mirror follows again.
+    /// # Errors
+    /// When git cannot set the repository right.
     fn config_repair(&mut self) -> anyhow::Result<()>;
     /// The remote branch's head after fetching it, `None` when the remote
     /// has no such branch yet. A remote that cannot be reached is a
     /// [`crate::config_repo::NotUp`] error.
+    /// # Errors
+    /// With [`crate::config_repo::NotUp`], or when git fails.
     fn config_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>>;
     /// Whether `ancestor` is in `of`'s history.
+    /// # Errors
+    /// When git cannot compare the two.
     fn config_is_ancestor(&mut self, ancestor: &str, of: &str) -> anyhow::Result<bool>;
     /// Move the branch and the working tree to `to`, fast-forward only.
+    /// # Errors
+    /// When git cannot move the branch.
     fn config_fast_forward(&mut self, to: &str) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the push fails.
     fn config_push(&mut self, url: &str, branch: &str) -> anyhow::Result<()>;
     /// A file as it is at `rev`, or `None` when that commit has no such file.
+    /// # Errors
+    /// When git cannot read the commit.
     fn config_show(&mut self, rev: &str, path: &str) -> anyhow::Result<Option<String>>;
+    /// Every path whose content or mode differs between `from` and `to`.
+    /// # Errors
+    /// When git cannot compare the commits.
+    fn config_changed_paths(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes>;
     /// The last `n` commits, newest first.
+    /// # Errors
+    /// When git cannot read the history.
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>>;
     /// One request to LosOS Repos's API as its administrator: status and
     /// body. [`crate::config_repo::NotUp`] when LosOS Repos cannot be asked at
     /// all.
+    /// # Errors
+    /// When LosOS Repos cannot be reached.
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)>;
+    /// # Errors
+    /// When the report exists but cannot be read.
     fn load_sync_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>>;
+    /// # Errors
+    /// When the report cannot be written.
     fn save_sync_report(&mut self, report: &crate::config_repo::SyncReport) -> anyhow::Result<()>;
     /// Where `/etc/nixos` follows the published tree from, `None` when it
     /// does not (`crate::config_repo::Upstream`).
     fn upstream(&mut self) -> Option<crate::config_repo::Upstream>;
     /// The published branch's head after a shallow fetch. A source that
     /// cannot be reached is a [`crate::config_repo::NotUp`] error.
+    /// # Errors
+    /// When the channel cannot be fetched.
     fn upstream_fetch(&mut self, up: &crate::config_repo::Upstream) -> anyhow::Result<String>;
     /// What the last follow recorded, `None` before the first.
+    /// # Errors
+    /// When the mark exists but cannot be read.
     fn upstream_mark(&mut self) -> anyhow::Result<Option<crate::config_repo::FollowMark>>;
     /// When the main a fetched or marked published commit was cut from was
     /// made ([`crate::config_repo::base_of`]), `None` when the repository
     /// does not hold that commit.
+    /// # Errors
+    /// When git cannot read the commit.
     fn upstream_base(&mut self, sha: &str) -> anyhow::Result<Option<i64>>;
     /// Whether the head's tree differs from `base`'s outside
     /// [`crate::config_repo::BOX_FILES`]. `None` compares with the first
     /// commit, the tree the installer laid down.
+    /// # Errors
+    /// When git cannot compare the trees.
     fn config_edited_outside(&mut self, base: Option<&str>) -> anyhow::Result<bool>;
-    /// Commit `upstream`'s tree with the box's own copies of
-    /// [`crate::config_repo::BOX_FILES`] on top of the head, fast-forward to
-    /// it and record the mark. `None` when the tree came out the same (the
-    /// mark is recorded either way).
+    /// Commit `upstream`'s tree with the box's own [`crate::config_repo::BOX_FILES`]
+    /// on the head, fast-forward to it and record the mark (always). `None`
+    /// when the tree came out the same.
+    /// # Errors
+    /// When git cannot take the channel's commit.
     fn config_follow(
         &mut self,
         upstream: &str,
         subject: &str,
         body: &str,
     ) -> anyhow::Result<Option<String>>;
+    /// # Errors
+    /// When the report exists but cannot be read.
     fn load_upstream_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>>;
+    /// # Errors
+    /// When the report cannot be written.
     fn save_upstream_report(
         &mut self,
         report: &crate::config_repo::SyncReport,
     ) -> anyhow::Result<()>;
 
-    // ── The mesh configuration mirror (crate::autoprovision) ──────────────
-    // One git remote the mesh keeps its modified box configuration in, and
-    // every box keeps in step with the same kind of run as the LosOS Repos
-    // sync above. The mirror is a plain git URL, so the effects are one
-    // method each here; the fetch is shallow and into a ref of its own, so
-    // the mirror's history never muddles the box's own.
-    /// The mirror this box keeps in step with, from the module's environment,
-    /// or `None` (`losos.autoprovision.enable` off): the box still commits
-    /// locally, and provisions have no mirror to record it in.
+    // ── The mesh's configuration folder (crate::autoprovision) ──────────
+    // A hivemind folder every autoprovision box holds and shares with the
+    // boxes it is paired with (crate::mesh_folder); each box writes only its
+    // own copy, and the sync decides which copy to take.
+    /// The folder this box keeps in step with, from the module's environment,
+    /// or `None` (`losos.autoprovision.enable` off).
     fn mesh_mirror(&mut self) -> Option<crate::autoprovision::Mesh>;
-    /// The mirror branch's head after a shallow fetch, `None` when the mirror
-    /// has no such branch yet (first contact). A source that cannot be
-    /// reached at all is a [`crate::config_repo::NotUp`] error.
-    fn mesh_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>>;
-    /// The committer time of a mirror commit the box fetched (`None` when
-    /// that commit is not in the box's repository, an older mark telling it).
-    fn mesh_head_time(&mut self, sha: &str) -> anyhow::Result<Option<i64>>;
-    /// What the last sync recorded ([`crate::autoprovision::Mark`]).
-    fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>>;
-    fn save_mesh_mark(&mut self, mark: &crate::autoprovision::Mark) -> anyhow::Result<()>;
-    /// Commit `text` as the shared `modules/overrides.nix` over `base` (a
-    /// fetched mirror head, or none to seed a mirror with no branch) and push
-    /// it to `refs/heads/<branch>`: fast-forward only, so two boxes pushing
-    /// at once refute each other instead of overwriting. The push's sha is
-    /// the answer.
-    fn mesh_push(
+    /// Every box's copy in the folder, after gathering it from the paired
+    /// boxes. A hivemind that does not answer is a
+    /// [`crate::config_repo::NotUp`] error.
+    /// # Errors
+    /// With [`crate::config_repo::NotUp`], or when the folder cannot be read.
+    fn mesh_copies(
         &mut self,
-        url: &str,
-        branch: &str,
-        base: Option<&str>,
-        text: &str,
-        subject: &str,
-        body: &str,
-    ) -> anyhow::Result<String>;
+        mesh: &crate::autoprovision::Mesh,
+    ) -> anyhow::Result<Vec<crate::mesh_folder::MeshCopy>>;
+    /// This box's mesh signing key (the `mesh-config-key` credential,
+    /// [`crate::mesh_sign::MeshKey`]), `None` where the box has none.
+    /// # Errors
+    /// When the key exists but cannot be read.
+    fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>>;
+    /// What the last sync recorded ([`crate::autoprovision::Mark`]).
+    /// # Errors
+    /// When the mark exists but cannot be read.
+    fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>>;
+    /// # Errors
+    /// When the mark cannot be written.
+    fn save_mesh_mark(&mut self, mark: &crate::autoprovision::Mark) -> anyhow::Result<()>;
+    /// Write this box's own copy (its text and signature) into the folder.
+    /// # Errors
+    /// When the copy cannot be written.
+    fn mesh_publish(
+        &mut self,
+        mesh: &crate::autoprovision::Mesh,
+        copy: &crate::mesh_folder::MeshCopy,
+    ) -> anyhow::Result<()>;
     /// How the last look at the mirror went (the History pane).
+    /// # Errors
+    /// When the report exists but cannot be read.
     fn load_mesh_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>>;
+    /// # Errors
+    /// When the report cannot be written.
     fn save_mesh_report(&mut self, report: &crate::config_repo::SyncReport) -> anyhow::Result<()>;
 
     // ── Backups and erasing the box (`crate::backup`, `crate::erase`) ───
     // The copying is done by scripts in transient units; these are the
     // handles lososd holds them by, and the few files it reads back.
     /// The bucket backups go to, or `None` when none is set.
+    /// # Errors
+    /// When the target exists but cannot be read.
     fn backup_target(&mut self) -> anyhow::Result<Option<crate::backup::Target>>;
     /// Keep the bucket (0600, with the units' environment file beside it),
     /// or with `None` forget it.
+    /// # Errors
+    /// When the target cannot be written or removed.
     fn write_backup_target(&mut self, target: Option<&crate::backup::Target>)
         -> anyhow::Result<()>;
     /// Start the transient unit that runs `kind`'s script for `job`.
+    /// # Errors
+    /// When the job unit cannot be started.
     fn start_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> anyhow::Result<()>;
     /// What that unit is doing.
     fn poll_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> crate::supervisor::Poll;
     /// Stop it, for a cancelled erase.
+    /// # Errors
+    /// When the job unit cannot be stopped.
     fn stop_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> anyhow::Result<()>;
     /// Last non-empty line of the backup and restore log, or `""`.
     fn backup_log_tail(&mut self) -> String;
     /// What the last successful backup recorded, if there was one.
+    /// # Errors
+    /// When the report exists but cannot be read.
     fn backup_report(&mut self) -> anyhow::Result<Option<crate::backup::Report>>;
     /// Hand the restore unit the recovery code that opens the backup, in a
     /// 0600 file on `/run`; `None` removes it.
+    /// # Errors
+    /// When the code file cannot be written or removed.
     fn write_restore_code(&mut self, code: Option<&str>) -> anyhow::Result<()>;
     /// The `overrides.nix` a finished restore staged, taken (the staged copy
     /// is removed), or `None` when there is none.
+    /// # Errors
+    /// When the restored file exists but cannot be read.
     fn take_restored_overrides(&mut self) -> anyhow::Result<Option<String>>;
     /// Unix seconds.
     fn now(&mut self) -> u64;
@@ -379,10 +513,16 @@ pub trait Losos {
     /// (`losos.reset.graceMinutes`).
     fn erase_grace_secs(&mut self) -> u64;
     /// Leave the marker the boot-time wipe looks for, and reboot.
+    /// # Errors
+    /// When the wipe cannot be armed or the reboot started.
     fn wipe_and_reboot(&mut self) -> anyhow::Result<()>;
     /// Keep what the last erase gave up outside the box where the wipe leaves
     /// it, and read it back.
+    /// # Errors
+    /// When the report cannot be written.
     fn write_erase_report(&mut self, report: &crate::erase::Outside) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the report exists but cannot be read.
     fn read_erase_report(&mut self) -> anyhow::Result<Option<crate::erase::Outside>>;
 
     // ── The app store ────────────────────────────────────────────────────
@@ -392,15 +532,24 @@ pub trait Losos {
     /// The whole store, or an empty one when there is no file yet or it does
     /// not parse. A read error is an error: the quadlet worker reads the
     /// same file.
+    /// # Errors
+    /// When the store's files exist but cannot be read.
     fn load_store(&mut self) -> anyhow::Result<crate::store::State>;
+    /// # Errors
+    /// When the store's files cannot be written.
     fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()>;
     /// One installed item's own file, for the Nix/quadlet worker.
+    /// # Errors
+    /// When the record cannot be written.
     fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the record exists but cannot be deleted.
     fn remove_installed(&mut self, id: &str) -> anyhow::Result<()>;
-    /// One bounded HTTPS GET from a catalog host. The URL is checked against
-    /// the allowlist in `crate::store` before the effect happens; `Err`
-    /// means the fetch could not be made, which the caller turns into its
-    /// checked-in fallback.
+    /// One bounded HTTPS GET from a catalog host, checked against the
+    /// allowlist in `crate::store` first.
+    /// # Errors
+    /// When the fetch cannot be made (the source cannot be reached or answers
+    /// too much); the caller turns that into its checked-in fallback.
     fn store_fetch(
         &mut self,
         url: &str,
@@ -409,6 +558,8 @@ pub trait Losos {
     ) -> anyhow::Result<String>;
     /// A fresh opaque token for an install record or a share: 192 bits from
     /// the system random source on a box, a counter in the fake.
+    /// # Errors
+    /// When the system random source fails.
     fn store_token(&mut self) -> anyhow::Result<String>;
     /// Whether agent add-ons may install and run now: the edge path files
     /// lososd keeps on /run, read through `losos_gate`.
@@ -434,13 +585,13 @@ fn building(job: &str, message: &str) -> Rebuild {
 ///
 /// Deliberately omits `rebuild`, even though the persisted state carries it —
 /// `status` is the endpoint for that.
-pub fn cmd_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
     Ok(json!({ "mode": s.mode.as_str(), "sharing": s.sharing }))
 }
 
 /// The user-tunable `losos.*` options, parsed out of `overrides.nix`.
-pub fn cmd_settings<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_settings<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let content = l.read_overrides()?;
     Ok(parse_settings(&content).to_json())
 }
@@ -459,7 +610,7 @@ pub fn cmd_settings<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// spawned a rebuild that changed nothing, and answered OK. Only the web UI,
 /// which never called this, actually moved the box. Now all three roads
 /// write the one file the flake evaluates.
-pub fn cmd_change<L: Losos>(l: &mut L, mode: Mode) -> anyhow::Result<Value> {
+pub(crate) fn cmd_change<L: Losos>(l: &mut L, mode: Mode) -> anyhow::Result<Value> {
     let sharing = mode == Mode::Mesh;
     // The gate (`crate::edge`): mesh mode shares this box's storage through
     // an edge, so asking for it with no edge in reach is refused with the
@@ -482,7 +633,7 @@ pub fn cmd_change<L: Losos>(l: &mut L, mode: Mode) -> anyhow::Result<Value> {
     // and turning sharing on just passed the gate, so an edge answered.
     let (job, commit) = set_sharing(l, sharing, "Change", |s| {
         s.sharing_paused_at = None;
-        s.sharing_edge_seen = sharing;
+        s.edge_seen.sharing = sharing;
     })?;
     Ok(json!({ "job": job, "commit": commit }))
 }
@@ -538,18 +689,23 @@ pub fn sharing_tick<L: Losos>(
     let sharing = crate::edge::SharingNow {
         on: parse_settings(&l.read_overrides()?).sharing_my_storage,
         paused: s.sharing_paused_at.is_some(),
-        edge_seen: s.sharing_edge_seen,
-        building: s
+        edge_seen: s.edge_seen.sharing,
+        rebuild: if s
             .rebuild
             .as_ref()
-            .is_some_and(|rb| rb.state == RebuildState::Building),
+            .is_some_and(|rb| rb.state == RebuildState::Building)
+        {
+            crate::edge::RebuildNow::Running
+        } else {
+            crate::edge::RebuildNow::Idle
+        },
     };
     let step = crate::edge::sharing_step(sharing, clock, now, pause_after);
     match step {
         SharingStep::Nothing => {}
         SharingStep::SeenEdge => {
             let mut s = s;
-            s.sharing_edge_seen = true;
+            s.edge_seen.sharing = true;
             l.save_state(&s)?;
         }
         SharingStep::Forget => {
@@ -565,7 +721,7 @@ pub fn sharing_tick<L: Losos>(
         SharingStep::Resume => {
             set_sharing(l, true, "Resume sharing: an edge answers again", |s| {
                 s.sharing_paused_at = None;
-                s.sharing_edge_seen = true;
+                s.edge_seen.sharing = true;
             })?;
         }
     }
@@ -594,18 +750,23 @@ pub fn local_sharing_tick<L: Losos>(
     let sharing = crate::edge::SharingNow {
         on: parse_settings(&l.read_overrides()?).sharing_locally,
         paused: s.local_sharing_paused_at.is_some(),
-        edge_seen: s.local_sharing_edge_seen,
-        building: s
+        edge_seen: s.edge_seen.local,
+        rebuild: if s
             .rebuild
             .as_ref()
-            .is_some_and(|rb| rb.state == RebuildState::Building),
+            .is_some_and(|rb| rb.state == RebuildState::Building)
+        {
+            crate::edge::RebuildNow::Running
+        } else {
+            crate::edge::RebuildNow::Idle
+        },
     };
     let step = crate::edge::sharing_step(sharing, clock, now, pause_after);
     match step {
         SharingStep::Nothing => {}
         SharingStep::SeenEdge => {
             let mut s = s;
-            s.local_sharing_edge_seen = true;
+            s.edge_seen.local = true;
             l.save_state(&s)?;
         }
         SharingStep::Forget => {
@@ -630,7 +791,7 @@ pub fn local_sharing_tick<L: Losos>(
                 "Resume local sharing: a local edge gateway answers again",
                 |s| {
                     s.local_sharing_paused_at = None;
-                    s.local_sharing_edge_seen = true;
+                    s.edge_seen.local = true;
                 },
             )?;
         }
@@ -707,7 +868,7 @@ pub(crate) fn queue_rebuild<L: Losos>(l: &mut L, message: &str) -> anyhow::Resul
 /// computers, whose connections all go through Tor now, can reach it there.
 /// `None` when it already has one, or when a rebuild is under way, which
 /// this does not queue behind: the owner then turns it on in Network.
-pub fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<String>> {
+pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<String>> {
     let s = l.load_state()?;
     if s.erase.is_some()
         || s.rebuild
@@ -740,7 +901,7 @@ pub fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<String>> {
 /// first gate only.
 ///
 /// The body it replaces is read first, so the commit can say what changed.
-pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
+pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     if let Some(doc) = l.read_options_doc()? {
         crate::options::check_body(&doc, nix_code)?;
     }
@@ -764,7 +925,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         // made is forgotten.
         let mut s = l.load_state()?;
         s.sharing_paused_at = None;
-        s.sharing_edge_seen = want.sharing_my_storage;
+        s.edge_seen.sharing = want.sharing_my_storage;
         l.save_state(&s)?;
     }
     if now.sharing_locally != want.sharing_locally {
@@ -772,11 +933,23 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
         // saw one answer if it was turned on.
         let mut s = l.load_state()?;
         s.local_sharing_paused_at = None;
-        s.local_sharing_edge_seen = want.sharing_locally;
+        s.edge_seen.local = want.sharing_locally;
         l.save_state(&s)?;
     }
+    note_chosen_name(l, &before, &body)?;
     let job = queue_rebuild(l, MSG_STARTED)?;
     Ok(json!({ "job": job, "commit": commit }))
+}
+
+/// An admin who changes `losos.hostName` names the box: that name is never
+/// drawn again (`crate::host_name::clash`).
+fn note_chosen_name<L: Losos>(l: &mut L, before: &str, after: &str) -> anyhow::Result<()> {
+    if parse_settings(before).host_name != parse_settings(after).host_name {
+        let mut s = l.load_state()?;
+        s.host_name_chosen = true;
+        l.save_state(&s)?;
+    }
+    Ok(())
 }
 
 /// Soft factory reset: restore the committed defaults and rebuild.
@@ -787,7 +960,7 @@ pub fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
 /// unauthenticated precisely while `claimed` is false — see [`cmd_claim`]. The
 /// destructive tier (wipe the disks, and with them state.json) is the installer
 /// ISO, not this.
-pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // An erase (`crate::erase`) resets the settings itself, at its own step;
     // a second reset racing it would queue a rebuild the erase is not
     // watching.
@@ -796,8 +969,11 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         return Err(crate::backup::Busy("the box is being erased").into());
     }
     let before = l.read_overrides()?;
-    l.write_overrides(DEFAULT_OVERRIDES_NIX)?;
-    let commit = commit_settings(l, "Reset", &before, DEFAULT_OVERRIDES_NIX);
+    // The name is the box's address on the LAN and its edge, not a setting:
+    // a reset keeps it, and keeps whether an admin chose it.
+    let defaults = crate::host_name::HostName::keep_in(DEFAULT_OVERRIDES_NIX, &before);
+    l.write_overrides(&defaults)?;
+    let commit = commit_settings(l, "Reset", &before, &defaults);
     let job = l.next_job_id()?;
     // `claimed` is carried over rather than reset, and this is the one field of
     // State that a factory reset must not touch. Resetting the settings an
@@ -816,6 +992,7 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         claimed,
         backup_job: current.backup_job,
         owner: current.owner,
+        host_name_chosen: current.host_name_chosen,
         ..State::default()
     };
     l.save_state(&s)?;
@@ -829,7 +1006,7 @@ pub fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// this goes wrong goes wrong *quietly*: `resize2fs` run against a mapping
 /// that has not been resized prints "Nothing to do!" and exits 0. `grew` is
 /// the only field worth trusting.
-pub fn cmd_grow<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_grow<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let vg = l.vg_free()?;
     let key_file = l.luks_key_file()?;
     let plan = crate::grow::plan_grow(vg, key_file.as_deref()).map_err(|e| anyhow::anyhow!(e))?;
@@ -849,7 +1026,7 @@ pub fn cmd_grow<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// The disks on the box, each with whether it may be added
 /// (`GET /api/storage/disks`). Read-only: it runs lsblk, wipefs per disk and
 /// pvs, and changes nothing.
-pub fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let system = l.system_disks()?;
     let mut rows = Vec::new();
     for disk in l.block_devices()?.into_iter().filter(|d| d.kind == "disk") {
@@ -880,7 +1057,11 @@ fn assess_now<L: Losos>(
 /// (`POST /api/storage/disks`). `confirm` is the disk's name as the owner
 /// typed it. Everything is checked again here, against a fresh look at the
 /// disks, because the list the owner chose from may be minutes old.
-pub fn cmd_add_disk<L: Losos>(l: &mut L, path: &str, confirm: &str) -> anyhow::Result<Value> {
+pub(crate) fn cmd_add_disk<L: Losos>(
+    l: &mut L,
+    path: &str,
+    confirm: &str,
+) -> anyhow::Result<Value> {
     use crate::add_disk::{confirmed, plan, valid_path, Invalid};
     if !valid_path(path) {
         return Err(Invalid("that is not a disk's device path".into()).into());
@@ -916,6 +1097,8 @@ pub fn cmd_add_disk<L: Losos>(l: &mut L, path: &str, confirm: &str) -> anyhow::R
 /// offered to claim space that was already claimed. Each reading stands
 /// alone; one the box cannot take is `null`, never a guess, so a box without
 /// the LVM layout still reports its filesystem.
+/// # Errors
+/// Never: it has the shape of every command.
 pub fn cmd_storage<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     fn reading(what: &str, r: anyhow::Result<u64>) -> Value {
         match r {
@@ -942,6 +1125,8 @@ pub fn cmd_storage<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// (`crate::people`), and no app keeps a copy of its own: LosOS Cloud and
 /// LosOS Repos take the person from LosOS Login. Both validations run before
 /// the HTTP layer writes anything.
+/// # Errors
+/// When the user name or the password is refused.
 pub fn cmd_set_password<L: Losos>(_l: &mut L, user: &str, password: &str) -> anyhow::Result<Value> {
     use crate::setup::{validate_password, validate_user};
 
@@ -961,8 +1146,10 @@ pub fn cmd_set_password<L: Losos>(_l: &mut L, user: &str, password: &str) -> any
 /// `ready` and `waitingFor` are kept for the wizard, which waits while
 /// `ready` is false. Nothing has to start before the first password any
 /// more, so an unclaimed box is always ready.
+/// # Errors
+/// When the state cannot be read.
 pub fn cmd_claim_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
-    let claimed = l.load_state().map(|s| s.claimed).unwrap_or(false);
+    let claimed = l.load_state().is_ok_and(|s| s.claimed);
     if claimed {
         return Ok(json!({ "claimed": true, "ready": true, "waitingFor": Value::Null }));
     }
@@ -1004,6 +1191,8 @@ pub fn cmd_claim_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// out while the password was still being set, and the admin key in the
 /// reply reached nobody — and it changes nothing: no password is set, the
 /// state is not rewritten.
+/// # Errors
+/// When the box is claimed already, or the claim cannot be recorded.
 pub fn cmd_claim<L: Losos>(
     l: &mut L,
     user: &str,
@@ -1050,8 +1239,10 @@ pub fn cmd_claim<L: Losos>(
 /// counts wrong guesses); a wrong one is [`crate::signin::WrongPassword`].
 /// Then LosOS Cloud makes the app password for the owner's account over its
 /// socket, as nginx would ask it for a signed-in person. The answer carries
-/// the user, the app password and the WebDAV path below the box's address,
+/// the user, the app password and the `WebDAV` path below the box's address,
 /// everything a computer needs to mount the files.
+/// # Errors
+/// When the password is wrong or LosOS Cloud refuses the request.
 pub fn cmd_device_cloud<L: Losos>(
     l: &mut L,
     password_ok: bool,
@@ -1094,6 +1285,8 @@ pub fn cmd_device_cloud<L: Losos>(
 /// people file by now (`password_ok`, as for [`cmd_device_cloud`]); LosOS
 /// Git keeps none. The token replaces one of the same name, from an earlier
 /// setup of the same computer: that is the token this computer is replacing.
+/// # Errors
+/// When the password is wrong or LosOS Repos refuses the request.
 pub fn cmd_device_git<L: Losos>(
     l: &mut L,
     password_ok: bool,
@@ -1104,7 +1297,7 @@ pub fn cmd_device_git<L: Losos>(
     };
 
     let device = validate_device(device).map_err(|e| anyhow::anyhow!(e))?;
-    let Some(repo) = l.config_repo().filter(|r| r.via_server()) else {
+    let Some(repo) = l.config_repo().filter(RepoConfig::via_server) else {
         return Err(GitOff.into());
     };
     if !password_ok {
@@ -1148,128 +1341,14 @@ pub fn cmd_device_git<L: Losos>(
 /// the same computer. A box without LosOS Repos answers `git: null` with
 /// `gitOff`, and the backups put repositories in LosOS Cloud instead. When
 /// neither app can be asked, it is not now.
+/// # Errors
+/// When either credential cannot be made.
 pub fn cmd_device_backups<L: Losos>(
     l: &mut L,
     person: &crate::people::Person,
     device: &str,
 ) -> anyhow::Result<Value> {
-    use crate::devices::{
-        credential_name, dav_path, interpret_app_password, interpret_token, validate_device,
-        Minted, REPOS_PATH,
-    };
-    use crate::pins::CloudRequest;
-
-    let device = validate_device(device).map_err(|e| anyhow::anyhow!(e))?;
-    let owner = person.groups.iter().any(|g| g == crate::people::OWNER);
-    let account = if owner {
-        crate::app_names::OWNER_ACCOUNT.to_string()
-    } else {
-        person.name.clone()
-    };
-    let name = credential_name(&device);
-
-    // LosOS Cloud makes an account the first time LosOS Login sends the
-    // person, as `crate::cloud_share` does for the share; the owner's is
-    // always there.
-    if !owner {
-        let arrive = CloudRequest::Arrive {
-            user: &account,
-            display_name: &person.display_name,
-        };
-        if let Err(e) = l.cloud_request(&arrive) {
-            tracing::info!(error = ?e, "LosOS Cloud could not be reached for a new account");
-        }
-    }
-    let cloud = match l.cloud_request(&CloudRequest::MintKey {
-        user: &account,
-        device: &name,
-    }) {
-        Ok((status, body)) => interpret_app_password(status, &String::from_utf8_lossy(&body)),
-        Err(e) => {
-            tracing::info!(error = ?e, "the app password request could not reach LosOS Cloud");
-            Minted::Unavailable(
-                "LosOS Cloud could not be reached. It may still be starting.".to_string(),
-            )
-        }
-    };
-
-    // The owner's LosOS Repos account is the configuration repository's
-    // owner, as `cmd_device_git` makes its tokens for.
-    let mut git_account = account.clone();
-    let git = match l.config_repo().filter(|r| r.via_server()) {
-        None => None,
-        Some(repo) => Some({
-            if owner {
-                git_account = repo.owner.clone();
-            }
-            let made = if owner {
-                ensure_owner(l, &repo)
-            } else {
-                let profile = crate::app_names::Profile {
-                    account: account.clone(),
-                    name: match person.display_name.trim() {
-                        "" => person.name.clone(),
-                        shown => shown.to_string(),
-                    },
-                    email: String::new(),
-                };
-                crate::app_names::git(l, &profile).map(|_| ())
-            };
-            match made {
-                Err(e) => {
-                    tracing::info!(error = ?e, "LosOS Repos could not make the account");
-                    Minted::Unavailable(
-                        "LosOS Repos could not be reached. It may still be starting.".to_string(),
-                    )
-                }
-                Ok(()) => match l.git_request(&crate::config_repo::GitOp::CreateToken {
-                    login: git_account.clone(),
-                    name: name.clone(),
-                }) {
-                    Ok((status, body)) => interpret_token(status, &body),
-                    Err(e) => {
-                        tracing::info!(error = ?e, "the token request could not reach LosOS Repos");
-                        Minted::Unavailable(
-                            "LosOS Repos could not be reached. It may still be starting."
-                                .to_string(),
-                        )
-                    }
-                },
-            }
-        }),
-    };
-
-    let mut out = json!({ "cloud": null, "repos": null });
-    let mut why = Vec::new();
-    match cloud {
-        Minted::Credential(app_password) => {
-            out["cloud"] = json!({
-                "user": account,
-                "appPassword": app_password,
-                "path": dav_path(&account),
-            });
-        }
-        other => why.push(refusal_sentence(other)),
-    }
-    match git {
-        None => out["reposOff"] = Value::Bool(true),
-        Some(Minted::Credential(token)) => {
-            out["repos"] = json!({ "user": git_account, "token": token, "path": REPOS_PATH });
-        }
-        Some(other) => why.push(refusal_sentence(other)),
-    }
-    if out["cloud"].is_null() && out["repos"].is_null() {
-        return Err(crate::setup::NotReady(why.join(" ")).into());
-    }
-    if !why.is_empty() {
-        out["problems"] = json!(why);
-    }
-    tracing::info!(
-        device = device.as_str(),
-        person = person.name.as_str(),
-        "backup credentials made"
-    );
-    Ok(out)
+    device_backups::Backups::mint(l, person, device)
 }
 
 /// What a refused mint says to the person whose backups asked for it.
@@ -1311,26 +1390,11 @@ fn mint_refusal(m: crate::devices::Minted) -> anyhow::Error {
 /// `backend/src/recovery.rs` for the registrar half that does not exist. Until
 /// it does, the code proves ownership at the wizard and nowhere else, and the
 /// UI must not imply otherwise.
+/// # Errors
+/// When the code cannot be read or minted.
 pub fn cmd_recovery<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let r = l.recovery_code()?;
     Ok(json!({ "code": r.code, "minted": r.minted }))
-}
-
-/// Search the app catalogue.
-///
-/// Two fields out, both of which `admin-ui/app/src/screens/settings/
-/// catalogue.ts` parses: `results`, the rows, and `sources`, the catalogues
-/// they were drawn from. `sources` is sent even when `results` is empty —
-/// "nothing matched on Artifact Hub" and "nothing matched" are different
-/// sentences, and only the first one is true.
-///
-/// The query is validated here rather than only at the HTTP boundary so the
-/// rule travels with the command: every caller of this function gets the same
-/// refusal, and the D-Bus surface cannot grow a laxer one by accident.
-pub fn cmd_apps_search<L: Losos>(l: &mut L, query: &str) -> anyhow::Result<Value> {
-    let query = crate::catalogue::validate_query(query).map_err(|e| anyhow::anyhow!(e))?;
-    let results = l.search_apps(query)?;
-    Ok(json!({ "sources": [crate::catalogue::SOURCE], "results": results }))
 }
 
 /// Everything the Market pane shows, in one round trip.
@@ -1338,7 +1402,7 @@ pub fn cmd_apps_search<L: Losos>(l: &mut L, query: &str) -> anyhow::Result<Value
 /// `available: false` — with nothing else — when the edge runs no market, this
 /// box was not cleared for it, or the box has no registrar. That is the normal
 /// state of most appliances and must not look like a failure.
-pub fn cmd_market<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_market<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
     // The official-edge gate (`crate::edge`): trading goes through edges LosOS
     // runs and no other. With none in reach the market is simply not
@@ -1362,7 +1426,10 @@ pub fn cmd_market<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// cleared for the market, or no official edge in reach is
 /// `{"available": false}` rather than an error, so the pane can say so
 /// quietly.
-pub fn cmd_llm_models<L: Losos>(l: &mut L, network: Option<String>) -> anyhow::Result<Value> {
+pub(crate) fn cmd_llm_models<L: Losos>(
+    l: &mut L,
+    network: Option<String>,
+) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome, Refused};
     if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
@@ -1392,7 +1459,7 @@ pub const LOCAL_ONLY_NOT_SOLD: &str = "this box shares only with the gateways of
 ///
 /// The reply is the registrar's, with `available: true`. A Checkout URL that
 /// is not plain `https` is dropped rather than handed to the browser.
-pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
+pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome, Refused};
     // Nothing kindashared holds is ever sold: sharing with this network's
     // gateways is not the mesh, and a box that shares only that way has no
@@ -1411,18 +1478,11 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
     // Same gate as `cmd_market`, as a refusal: an action, unlike a view, has
     // to say why it did not happen.
     crate::edge::check_market_gate(&l.edge_status()?)?;
-    // Onboarding names this box to Stripe by a UUID derived one-way from the
-    // recovery code — the code itself is a credential and never leaves.
-    let tagged;
-    let op = if matches!(op, Op::Onboard { .. }) {
-        let code = l.recovery_code()?;
-        tagged = Op::Onboard {
-            box_uuid: Some(crate::boxid::box_uuid(&code.code)),
-        };
-        &tagged
-    } else {
-        op
-    };
+    // A payout address or coin key names this box to the edge by a UUID
+    // derived one-way from the recovery code (the edge vouches for domains
+    // by it); the code itself is a credential and never leaves.
+    let tagged = op.with_box_uuid(|| Ok(crate::boxid::box_uuid(&l.recovery_code()?.code)))?;
+    let op = tagged.as_ref().unwrap_or(op);
     op.validate().map_err(|e| {
         anyhow::Error::from(Refused {
             status: 400,
@@ -1457,8 +1517,8 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
     if let Some(k) = &keys {
         k.check_invoice(&reply["stablecoin"])?;
     }
-    // A chain call is a JSON-RPC object. Wrapping it, or treating a missing
-    // checkout URL as a Stripe page, would make the wallet's transport fail.
+    // A chain call is a JSON-RPC object. Wrapping it would make the wallet's
+    // transport fail.
     if matches!(op, Op::Rpc { .. }) {
         return Ok(reply);
     }
@@ -1474,11 +1534,11 @@ pub fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Res
         }
         return Ok(reply);
     }
+    // Payments are made from the owner's wallet: no answer sends the
+    // browser to a page, and one that tries is not passed on.
     for key in ["checkout_url", "url"] {
-        if let Some(url) = reply.get(key).and_then(Value::as_str) {
-            if !crate::market::stripe_hosted_url(url) {
-                anyhow::bail!("the registrar returned a {key} that is not a Stripe-hosted page");
-            }
+        if reply.get(key).is_some() {
+            anyhow::bail!("the registrar returned a {key}, and the market sends no one to a page");
         }
     }
     if let Some(obj) = reply.as_object_mut() {
@@ -1550,7 +1610,7 @@ pub const VMS_NEED_SHARING: &str =
 /// edge that runs no machines is `notOffered`. The replicas' status comes
 /// from the mesh; a mesh that does not answer leaves the list empty rather
 /// than taking the page down.
-pub fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
     if !l.load_state()?.sharing {
         return Ok(json!({ "available": false, "reason": "notSharing" }));
@@ -1596,7 +1656,7 @@ pub fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// One machine action (order, list, close, an image ticket or removal):
 /// refused unless this box shares its storage, then relayed exactly as a
 /// market action is.
-pub fn cmd_vm_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
+pub(crate) fn cmd_vm_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
     use crate::market::Refused;
     if !l.load_state()?.sharing {
         return Err(Refused {
@@ -1611,7 +1671,7 @@ pub fn cmd_vm_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<
 /// LosOS Lab's order button: `GET /api/lab/order`. `enabled` is
 /// `losos.lab.ordering.enable`; while it is off the answer says only that,
 /// and no edge is asked. On, the catalogue comes from the official edge.
-pub fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value> {
+pub(crate) fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
     if !enabled {
         return Ok(json!({ "enabled": false }));
@@ -1629,12 +1689,12 @@ pub fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Value
     }
 }
 
-/// Check out the Lab's cart: `POST /api/lab/order`. The reply carries the
-/// Stripe-hosted `checkout_url`, checked like every other one.
-pub fn cmd_lab_order_op<L: Losos>(
+/// Order the Lab's cart (`POST /api/lab/order`, the edge's invoice back) or
+/// name the transfer that paid it (`POST /api/lab/order/pay`).
+pub(crate) fn cmd_lab_order_op<L: Losos>(
     l: &mut L,
     enabled: bool,
-    items: Vec<(String, u64)>,
+    op: &crate::market::Op,
 ) -> anyhow::Result<Value> {
     if !enabled {
         return Err(crate::market::Refused {
@@ -1643,7 +1703,13 @@ pub fn cmd_lab_order_op<L: Losos>(
         }
         .into());
     }
-    cmd_market_op(l, &crate::market::Op::HardwareCheckout { items })
+    if !matches!(
+        op,
+        crate::market::Op::HardwareOrder(_) | crate::market::Op::HardwarePay { .. }
+    ) {
+        anyhow::bail!("not a hardware order");
+    }
+    cmd_market_op(l, op)
 }
 
 /// This box's custom domains: `GET /api/domains`.
@@ -1652,7 +1718,7 @@ pub fn cmd_lab_order_op<L: Losos>(
 /// official edge hands out names and this box's proxy token should go to no
 /// other. `{"available": false}` (with a reason when there is one) is the
 /// common case and a 200.
-pub fn cmd_domains<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_domains<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
     if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
@@ -1671,7 +1737,7 @@ pub fn cmd_domains<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 /// Add or remove a custom domain, or bind the box's wallet to its names.
 /// The reply is the edge's whole view, so the page redraws from one answer.
-pub fn cmd_domain_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
+pub(crate) fn cmd_domain_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome, Refused};
     if !matches!(
         op,
@@ -1757,7 +1823,7 @@ pub fn valid_relay_pass(s: &str) -> bool {
 }
 
 /// What the daemon knows about edge proxies: `GET /api/edge`.
-pub fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let status = l.edge_status()?;
     let state = l.load_state()?;
     let mut out = status.to_json();
@@ -1875,7 +1941,7 @@ pub fn cmd_edge_manage<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Val
 /// `available: false` when the box has no option document — an older build
 /// — so the Advanced pane can say so rather than draw nothing. A 200, not a
 /// 404, because the SPA latches a 404 as "route not served".
-pub fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     match l.read_options_doc()? {
         None => Ok(json!({
             "available": false,
@@ -1893,7 +1959,7 @@ pub fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 /// The settings of LosOS Cloud and LosOS Repos (`GET /api/site`; see
 /// `crate::site`), in the shape of `GET /api/options`.
-pub fn cmd_site<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_site<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     match l.read_options_doc()? {
         None => cmd_options(l),
         Some(doc) => Ok(crate::site::view(&doc, &l.read_overrides()?)),
@@ -1902,7 +1968,7 @@ pub fn cmd_site<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 /// Change some of them (`POST /api/site`): each name is checked, the lines
 /// are patched, and the file goes through [`cmd_apply`] like any other.
-pub fn cmd_site_set<L: Losos>(
+pub(crate) fn cmd_site_set<L: Losos>(
     l: &mut L,
     changes: &[(String, Option<String>)],
 ) -> anyhow::Result<Value> {
@@ -1926,7 +1992,7 @@ pub fn cmd_site_set<L: Losos>(
 /// The configuration repository as the History pane shows it: where it is
 /// on LosOS Repos, the branch head, the last commits, and how the last sync
 /// went (`GET /api/config`; see `crate::config_repo`).
-pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let repo = l.config_repo();
     let head = l.config_head()?;
     let log = l.config_log(40)?;
@@ -1970,13 +2036,17 @@ pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let mesh = match l.mesh_mirror() {
         None => json!(null),
         Some(mesh) => json!({
-            "url": mesh.url,
+            "hivemind": mesh.control,
             "box": mesh.box_name,
+            // The key the owner enrols on the other boxes, and the ones this
+            // box takes the mesh's word from (crate::mesh_sign).
+            "key": l.mesh_key()?.map(|k| k.public()),
+            "trusted": mesh.trusted,
             "report": l
                 .load_mesh_report()?
                 .unwrap_or_else(|| crate::config_repo::SyncReport {
                     state: "pending".to_string(),
-                    detail: "Not checked against the mesh mirror yet.".to_string(),
+                    detail: "Not checked against the mesh's folder yet.".to_string(),
                     synced_at: None,
                     remote_head: None,
                 }),
@@ -2007,7 +2077,7 @@ pub fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// way this can fail is a *report*, not an error: LosOS Repos not up yet is the
 /// normal state of a box in its first minutes, and the owner reads the
 /// outcome on the History pane either way.
-pub fn cmd_config_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_config_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let report = sync_once(l);
     l.save_sync_report(&report)?;
     cmd_config(l)
@@ -2058,7 +2128,7 @@ fn repository_broken(error: &anyhow::Error) -> bool {
 ///     commits and never merges on its own.
 fn try_sync<L: Losos>(
     l: &mut L,
-    repo: &crate::config_repo::RepoConfig,
+    repo: &RepoConfig,
 ) -> anyhow::Result<crate::config_repo::SyncReport> {
     use crate::config_repo::{plan_sync, SyncPlan, SyncReport};
 
@@ -2117,46 +2187,12 @@ fn try_sync<L: Losos>(
             r.remote_head = Some(head.sha.clone());
             return Ok(r);
         }
-        SyncPlan::FastForward => {
-            let r = remote.as_deref().expect("a fast-forward has a remote head");
-            let building = l
-                .load_state()?
-                .rebuild
-                .is_some_and(|rb| rb.state == RebuildState::Building);
-            if building {
-                SyncReport::new(
-                    "waiting",
-                    "LosOS Repos has a newer configuration; it is picked up when the running rebuild finishes.",
-                )
-            } else {
-                match l.config_show(r, "modules/overrides.nix")? {
-                    None => SyncReport::new(
-                        "refused",
-                        format!(
-                            "The pushed commit {} has no modules/overrides.nix, so it was not taken.",
-                            short(r)
-                        ),
-                    ),
-                    Some(body) => match gate_overrides(l, &body) {
-                        Err(why) => SyncReport::new(
-                            "refused",
-                            format!(
-                                "The pushed configuration {} was not taken: {why}. Fix it and push again.",
-                                short(r)
-                            ),
-                        ),
-                        Ok(()) => {
-                            l.config_fast_forward(r)?;
-                            queue_rebuild(l, MSG_STARTED)?;
-                            SyncReport::new(
-                                "ok",
-                                format!("Took {} from LosOS Repos; rebuilding.", short(r)),
-                            )
-                        }
-                    },
-                }
-            }
+        SyncPlan::FastForward => pull::Pull {
+            appliance: l,
+            head: &head.sha,
+            remote: remote.as_deref().expect("a fast-forward has a remote head"),
         }
+        .take()?,
         SyncPlan::Diverged => SyncReport::new(
             "diverged",
             "LosOS Repos and this box have each moved on, so the box keeps its own configuration. \
@@ -2193,7 +2229,7 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
 ///
 /// Like a sync, every way this can fail is a report: a box with no internet
 /// keeps building its current tree, which is what it did before this existed.
-pub fn cmd_config_update<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_config_update<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let (report, _took) = follow_once(l);
     l.save_upstream_report(&report)?;
     cmd_config(l)
@@ -2210,7 +2246,7 @@ pub fn cmd_config_update<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// under a rebuild ([`try_follow`] answers `waiting`), so neither does this.
 /// The answer is the History document with `job` set to the rebuild's id, or
 /// `null` when none was queued.
-pub fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
     if s.erase.is_some() {
         return Err(crate::backup::Busy("the box is being erased").into());
@@ -2357,178 +2393,6 @@ fn try_follow<L: Losos>(
     Ok((report, took))
 }
 
-/// Keep `/etc/nixos` in step with the mesh's configuration mirror, once, and
-/// report (the daemon's reconciler on the config sync's thread; see
-/// `crate::autoprovision`). Every way it can fail is a *report*: a mirror
-/// that is down is the mesh's usual state, not a fault of the box.
-///
-/// The decision is [`crate::autoprovision::plan_mesh`] over the box's own
-/// text, the mirror head and the last mark: a take goes through the gates
-/// every Apply does (the shape, the option document, the edge gate), a push
-/// is a commit of this box's text with `Sync:` provenance, and a clash
-/// resolves last-writer-wins by the mirror head's committer time against the
-/// moment this box last pushed.
-pub fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
-    let report = mesh_once(l);
-    l.save_mesh_report(&report)?;
-    let Some(mesh) = l.mesh_mirror() else {
-        return Ok(json!({ "mirror": null }));
-    };
-    Ok(json!({
-        "mirror": mesh.url,
-        "box": mesh.box_name,
-        "sync": report,
-        "mark": l.mesh_mark()?,
-    }))
-}
-
-fn mesh_once<L: Losos>(l: &mut L) -> crate::config_repo::SyncReport {
-    use crate::config_repo::{NotUp, SyncReport};
-    let Some(mesh) = l.mesh_mirror() else {
-        return SyncReport::new(
-            "off",
-            "This box does not keep a mesh configuration mirror in step.",
-        );
-    };
-    match try_mesh(l, &mesh) {
-        Ok(report) => report,
-        Err(e) if e.downcast_ref::<NotUp>().is_some() => {
-            tracing::info!(reason = %e, "mesh sync: the mirror is not reachable");
-            SyncReport::new("unavailable", e.to_string())
-        }
-        Err(e) => {
-            tracing::warn!(error = ?e, "mesh sync failed");
-            SyncReport::new("error", format!("{e:#}"))
-        }
-    }
-}
-
-/// One mesh sync, in order: wait out a running rebuild (it is reading the
-/// tree), decide ([`crate::autoprovision::plan_mesh`]) from the mirror's
-/// branch, its text and its head, then take the mesh's word (gated, written,
-/// committed, rebuilt) or push this box's word (committed over the mirror
-/// head, pushed, marked).
-fn try_mesh<L: Losos>(
-    l: &mut L,
-    mesh: &crate::autoprovision::Mesh,
-) -> anyhow::Result<crate::config_repo::SyncReport> {
-    use crate::autoprovision::{
-        mesh_push_message, mesh_take_message, plan_mesh, MeshPlan, OVERRIDES_PATH,
-    };
-    use crate::config_repo::SyncReport;
-    use crate::losos::RebuildState;
-
-    // A state that cannot be read counts as building: writing under a
-    // running rebuild's back is the one wrong thing this can do.
-    let building = |l: &mut L| {
-        l.load_state().map_or(true, |state| {
-            state
-                .rebuild
-                .is_some_and(|rb| rb.state == RebuildState::Building)
-        })
-    };
-    let local = l.read_overrides()?;
-    let head = l.mesh_fetch(&mesh.url, crate::autoprovision::BRANCH)?;
-    let (remote_text, at) = match head.as_deref() {
-        Some(sha) => {
-            let text = l.config_show(sha, OVERRIDES_PATH)?;
-            let at = l.mesh_head_time(sha)?.unwrap_or(0);
-            (text, at)
-        }
-        None => (None, 0),
-    };
-    let mark = l.mesh_mark()?;
-    match plan_mesh(
-        &local,
-        remote_text
-            .as_deref()
-            .map(|t| (t, head.as_deref().unwrap_or(""), at)),
-        mark.as_ref(),
-    ) {
-        MeshPlan::Nothing => {
-            // Only the head can have moved (equal texts); refresh the mark so
-            // the next cycle sees it.
-            if let Some(sha) = head.as_deref() {
-                let old = mark.unwrap_or_else(crate::autoprovision::Mark::default);
-                l.save_mesh_mark(&crate::autoprovision::Mark {
-                    sha: sha.to_string(),
-                    text: local,
-                    pushed_at: old.pushed_at,
-                })?;
-            }
-            Ok(SyncReport::new(
-                "ok",
-                match head.as_deref().map(|h| h.get(..10).unwrap_or(h)) {
-                    Some(short) => format!("The mesh has this box's configuration at {short}."),
-                    None => "The mesh has no configuration to take yet.".to_string(),
-                },
-            ))
-        }
-        MeshPlan::Take => {
-            // It is the write that could land on the disk a running rebuild
-            // is reading; a push reads only the overrides file.
-            if building(l) {
-                return Ok(SyncReport::new(
-                    "waiting",
-                    "A rebuild is running; the mesh's configuration is taken at the next sync.",
-                ));
-            }
-            let sha = head.clone().unwrap_or_default();
-            let text = remote_text.unwrap_or_default();
-            let (subject, body) = mesh_take_message();
-            if let Err(why) = gate_overrides(l, &text) {
-                return Ok(SyncReport::new(
-                    "refused",
-                    format!("The mesh's configuration was not taken: {why}.",),
-                ));
-            }
-            l.write_overrides(&text)?;
-            let rebuilt = l.config_commit(&subject, &body)?.is_some();
-            l.save_mesh_mark(&crate::autoprovision::Mark {
-                sha,
-                text,
-                pushed_at: mark.and_then(|m| m.pushed_at),
-            })?;
-            if rebuilt {
-                queue_rebuild(l, MSG_STARTED)?;
-                Ok(SyncReport::new(
-                    "ok",
-                    "Took the mesh's configuration; rebuilding.",
-                ))
-            } else {
-                Ok(SyncReport::new(
-                    "ok",
-                    "The mesh's configuration matches this box's.",
-                ))
-            }
-        }
-        MeshPlan::Push => {
-            let box_head = l.config_head()?.map(|h| h.sha).unwrap_or_default();
-            let at = l.now() as i64;
-            let (subject, body) = mesh_push_message(&mesh.box_name, &box_head, at);
-            let base = head.clone();
-            let pushed = l.mesh_push(
-                &mesh.url.clone(),
-                crate::autoprovision::BRANCH,
-                base.as_deref(),
-                &local,
-                &subject,
-                &body,
-            )?;
-            let short = pushed.get(..10).unwrap_or(&pushed).to_string();
-            l.save_mesh_mark(&crate::autoprovision::Mark {
-                sha: pushed,
-                text: local,
-                pushed_at: Some(at),
-            })?;
-            Ok(SyncReport::new(
-                "ok",
-                format!("Pushed this box's configuration to the mirror as {short}."),
-            ))
-        }
-    }
-}
-
 fn ask<L: Losos>(
     l: &mut L,
     op: &crate::config_repo::GitOp,
@@ -2539,10 +2403,7 @@ fn ask<L: Losos>(
 
 /// The owner's account on LosOS Repos, made if missing, and an administrator.
 /// The apps' repositories (`crate::user_apps::cmd_sync`) need it too.
-pub(crate) fn ensure_owner<L: Losos>(
-    l: &mut L,
-    repo: &crate::config_repo::RepoConfig,
-) -> anyhow::Result<()> {
+pub(crate) fn ensure_owner<L: Losos>(l: &mut L, repo: &RepoConfig) -> anyhow::Result<()> {
     use crate::config_repo::{Answer, GitOp};
     let login = repo.owner.clone();
     match ask(
@@ -2563,11 +2424,7 @@ pub(crate) fn ensure_owner<L: Losos>(
 }
 
 /// The private configuration repository under the owner, made if missing.
-fn ensure_repo<L: Losos>(
-    l: &mut L,
-    repo: &crate::config_repo::RepoConfig,
-    branch: &str,
-) -> anyhow::Result<()> {
+fn ensure_repo<L: Losos>(l: &mut L, repo: &RepoConfig, branch: &str) -> anyhow::Result<()> {
     use crate::config_repo::{Answer, GitOp};
     let (owner, name) = (repo.owner.clone(), repo.name.clone());
     match ask(
@@ -2600,6 +2457,8 @@ fn ensure_repo<L: Losos>(
 /// the ack, which closes that window today — but that ordering is an
 /// implementation detail of one call path, not a promise, and the admin UI
 /// should not have to depend on it. Absent when idle: there is no job.
+/// # Errors
+/// When the state or the rebuild log cannot be read.
 pub fn cmd_status<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
     let Some(rb) = s.rebuild else {
@@ -2627,7 +2486,7 @@ pub fn cmd_status<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 ///
 /// On failure the last log line is appended, because "exit 1" alone tells the
 /// user nothing about which Nix expression blew up.
-pub fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, String) {
+pub(crate) fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, String) {
     if code == 0 {
         return (RebuildState::Done, 100, "rebuild complete".to_string());
     }
@@ -2643,6 +2502,12 @@ pub fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, String) {
 mod tests {
     use super::*;
     use crate::fake::FakeLosos;
+    #[cfg(test)]
+    mod grow_inert;
+    #[cfg(test)]
+    mod update_channel;
+    #[cfg(test)]
+    mod update_sync;
 
     /// Every assertion below mirrors a case from the Haskell `test/Spec.hs`,
     /// so the port is checked against the behaviour that shipped.
@@ -2827,11 +2692,15 @@ mod tests {
         assert_eq!(out["reset"], true);
         // the job counter keeps running across commands in one session
         assert_eq!(out["job"], "job-1");
-        assert!(f
-            .config
-            .iter()
-            .any(|l| l.contains("losos.hostName = \"losos\";")));
-        assert!(!f.config.iter().any(|l| l.contains("box2")));
+        // Every setting is back to its default but the name, which is the
+        // box's address and stays, as chosen.
+        let file = f.config.join("\n");
+        assert_eq!(crate::host_name::HostName::read_from(&file).0, "box2");
+        assert_eq!(
+            crate::host_name::HostName::shared_view(&file).trim(),
+            DEFAULT_OVERRIDES_NIX.trim()
+        );
+        assert!(f.state.host_name_chosen);
         assert_eq!(f.state.mode, Mode::Local);
         assert!(!f.state.sharing);
         assert!(f.spawned);
@@ -2985,7 +2854,7 @@ mod tests {
             deadline: None,
             job: None,
             message: String::new(),
-            outside: Default::default(),
+            outside: crate::erase::Outside::default(),
         });
         assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
         assert!(f.add_disk_ran.is_empty());
@@ -3000,389 +2869,6 @@ mod tests {
         // And nothing was run — a failed grow must not leave the LV extended
         // with the filesystem unaware of it.
         assert!(f.grow_ran.is_empty());
-    }
-
-    #[test]
-    fn grow_reports_no_growth_rather_than_claiming_success() {
-        // The failure this guards is real: resize2fs against a mapping that was
-        // never resized prints "Nothing to do!" and exits 0. A command that
-        // reported the exit status would call that a success.
-        struct Inert(FakeLosos);
-        impl Losos for Inert {
-            fn load_state(&mut self) -> anyhow::Result<State> {
-                self.0.load_state()
-            }
-            fn save_state(&mut self, s: &State) -> anyhow::Result<()> {
-                self.0.save_state(s)
-            }
-            fn write_overrides(&mut self, b: &str) -> anyhow::Result<()> {
-                self.0.write_overrides(b)
-            }
-            fn read_overrides(&mut self) -> anyhow::Result<String> {
-                self.0.read_overrides()
-            }
-            fn spawn_rebuild(&mut self, j: &str) -> anyhow::Result<()> {
-                self.0.spawn_rebuild(j)
-            }
-            fn rebuild_log_tail(&mut self) -> anyhow::Result<String> {
-                self.0.rebuild_log_tail()
-            }
-            fn next_job_id(&mut self) -> anyhow::Result<String> {
-                self.0.next_job_id()
-            }
-            fn vg_free(&mut self) -> anyhow::Result<crate::grow::VgFree> {
-                self.0.vg_free()
-            }
-            /// Every step "succeeds" and nothing actually grows.
-            fn run_grow(&mut self, _: &crate::grow::GrowAction) -> anyhow::Result<()> {
-                Ok(())
-            }
-            fn persist_bytes(&mut self) -> anyhow::Result<u64> {
-                self.0.persist_bytes()
-            }
-            fn persist_used_bytes(&mut self) -> anyhow::Result<u64> {
-                self.0.persist_used_bytes()
-            }
-            fn luks_key_file(&mut self) -> anyhow::Result<Option<String>> {
-                self.0.luks_key_file()
-            }
-            fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
-                self.0.recovery_code()
-            }
-            fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>> {
-                self.0.search_apps(query)
-            }
-            fn apps_config(&mut self) -> Option<crate::apps::Config> {
-                self.0.apps_config()
-            }
-            fn chart_files(
-                &mut self,
-                chart: &crate::apps::ChartRef,
-            ) -> anyhow::Result<crate::apps::ChartFiles> {
-                self.0.chart_files(chart)
-            }
-            fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
-                self.0.load_app_records()
-            }
-            fn save_app_source(
-                &mut self,
-                release: &str,
-                compose: &str,
-                files: &[(String, String)],
-            ) -> anyhow::Result<()> {
-                self.0.save_app_source(release, compose, files)
-            }
-            fn save_app_record(&mut self, record: &crate::apps::Record) -> anyhow::Result<()> {
-                self.0.save_app_record(record)
-            }
-            fn start_app_job(
-                &mut self,
-                release: &str,
-                action: crate::apps::Action,
-            ) -> anyhow::Result<()> {
-                self.0.start_app_job(release, action)
-            }
-            fn app_job_active(&mut self, release: &str) -> bool {
-                self.0.app_job_active(release)
-            }
-            fn market_request(
-                &mut self,
-                op: &crate::market::Op,
-            ) -> anyhow::Result<crate::market::Outcome> {
-                self.0.market_request(op)
-            }
-            fn escrow_keys(&mut self) -> anyhow::Result<Option<crate::escrow_key::Keys>> {
-                self.0.escrow_keys()
-            }
-            fn edge_status(&mut self) -> anyhow::Result<crate::edge::EdgeStatus> {
-                self.0.edge_status()
-            }
-            fn public_tls(&mut self) -> anyhow::Result<crate::edge::PublicTls> {
-                self.0.public_tls()
-            }
-            fn set_edge_cluster(
-                &mut self,
-                cluster: Option<&str>,
-            ) -> anyhow::Result<crate::edge::EdgeStatus> {
-                self.0.set_edge_cluster(cluster)
-            }
-            fn write_public_names(&mut self, names: &[String]) -> anyhow::Result<()> {
-                self.0.write_public_names(names)
-            }
-            fn write_relay_pass(&mut self, pass: Option<&str>) -> anyhow::Result<()> {
-                self.0.write_relay_pass(pass)
-            }
-            fn load_user_apps(&mut self) -> anyhow::Result<crate::user_apps::UserApps> {
-                self.0.load_user_apps()
-            }
-            fn save_user_apps(&mut self, a: &crate::user_apps::UserApps) -> anyhow::Result<()> {
-                self.0.save_user_apps(a)
-            }
-            fn load_app_data(&mut self, id: &str) -> anyhow::Result<crate::user_apps::AppData> {
-                self.0.load_app_data(id)
-            }
-            fn save_app_data(
-                &mut self,
-                id: &str,
-                d: &crate::user_apps::AppData,
-            ) -> anyhow::Result<()> {
-                self.0.save_app_data(id, d)
-            }
-            fn remove_app_data(&mut self, id: &str) -> anyhow::Result<()> {
-                self.0.remove_app_data(id)
-            }
-            fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {
-                self.0.app_repo_head(id)
-            }
-            fn app_repo_commit(
-                &mut self,
-                id: &str,
-                f: &[(&str, String)],
-                s: &str,
-                b: &str,
-            ) -> anyhow::Result<Option<String>> {
-                self.0.app_repo_commit(id, f, s, b)
-            }
-            fn app_repo_fetch(&mut self, id: &str, u: &str) -> anyhow::Result<Option<String>> {
-                self.0.app_repo_fetch(id, u)
-            }
-            fn app_repo_is_ancestor(&mut self, id: &str, a: &str, o: &str) -> anyhow::Result<bool> {
-                self.0.app_repo_is_ancestor(id, a, o)
-            }
-            fn app_repo_show(
-                &mut self,
-                id: &str,
-                r: &str,
-                p: &str,
-            ) -> anyhow::Result<Option<String>> {
-                self.0.app_repo_show(id, r, p)
-            }
-            fn app_repo_set_head(&mut self, id: &str, sha: &str) -> anyhow::Result<()> {
-                self.0.app_repo_set_head(id, sha)
-            }
-            fn app_repo_push(&mut self, id: &str, u: &str) -> anyhow::Result<()> {
-                self.0.app_repo_push(id, u)
-            }
-            fn app_repo_remove(&mut self, id: &str) -> anyhow::Result<()> {
-                self.0.app_repo_remove(id)
-            }
-            fn read_options_doc(&mut self) -> anyhow::Result<Option<crate::options::OptionsDoc>> {
-                self.0.read_options_doc()
-            }
-            fn config_repo(&mut self) -> Option<crate::config_repo::RepoConfig> {
-                self.0.config_repo()
-            }
-            fn config_head(&mut self) -> anyhow::Result<Option<crate::config_repo::Head>> {
-                self.0.config_head()
-            }
-            fn config_commit(&mut self, s: &str, b: &str) -> anyhow::Result<Option<String>> {
-                self.0.config_commit(s, b)
-            }
-            fn config_repair(&mut self) -> anyhow::Result<()> {
-                self.0.config_repair()
-            }
-            fn config_fetch(&mut self, u: &str, b: &str) -> anyhow::Result<Option<String>> {
-                self.0.config_fetch(u, b)
-            }
-            fn config_is_ancestor(&mut self, a: &str, o: &str) -> anyhow::Result<bool> {
-                self.0.config_is_ancestor(a, o)
-            }
-            fn config_fast_forward(&mut self, t: &str) -> anyhow::Result<()> {
-                self.0.config_fast_forward(t)
-            }
-            fn config_push(&mut self, u: &str, b: &str) -> anyhow::Result<()> {
-                self.0.config_push(u, b)
-            }
-            fn config_show(&mut self, r: &str, p: &str) -> anyhow::Result<Option<String>> {
-                self.0.config_show(r, p)
-            }
-            fn config_log(
-                &mut self,
-                n: usize,
-            ) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
-                self.0.config_log(n)
-            }
-            fn git_request(
-                &mut self,
-                op: &crate::config_repo::GitOp,
-            ) -> anyhow::Result<(u16, String)> {
-                self.0.git_request(op)
-            }
-            fn cloud_request(
-                &mut self,
-                r: &crate::pins::CloudRequest<'_>,
-            ) -> anyhow::Result<(u16, Vec<u8>)> {
-                self.0.cloud_request(r)
-            }
-            fn load_sync_report(
-                &mut self,
-            ) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {
-                self.0.load_sync_report()
-            }
-            fn save_sync_report(
-                &mut self,
-                r: &crate::config_repo::SyncReport,
-            ) -> anyhow::Result<()> {
-                self.0.save_sync_report(r)
-            }
-            fn upstream(&mut self) -> Option<crate::config_repo::Upstream> {
-                self.0.upstream()
-            }
-            fn upstream_fetch(
-                &mut self,
-                u: &crate::config_repo::Upstream,
-            ) -> anyhow::Result<String> {
-                self.0.upstream_fetch(u)
-            }
-            fn upstream_mark(&mut self) -> anyhow::Result<Option<crate::config_repo::FollowMark>> {
-                self.0.upstream_mark()
-            }
-            fn upstream_base(&mut self, sha: &str) -> anyhow::Result<Option<i64>> {
-                self.0.upstream_base(sha)
-            }
-            fn config_edited_outside(&mut self, b: Option<&str>) -> anyhow::Result<bool> {
-                self.0.config_edited_outside(b)
-            }
-            fn config_follow(
-                &mut self,
-                u: &str,
-                s: &str,
-                b: &str,
-            ) -> anyhow::Result<Option<String>> {
-                self.0.config_follow(u, s, b)
-            }
-            fn load_upstream_report(
-                &mut self,
-            ) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {
-                self.0.load_upstream_report()
-            }
-            fn save_upstream_report(
-                &mut self,
-                r: &crate::config_repo::SyncReport,
-            ) -> anyhow::Result<()> {
-                self.0.save_upstream_report(r)
-            }
-            fn mesh_mirror(&mut self) -> Option<crate::autoprovision::Mesh> {
-                self.0.mesh_mirror()
-            }
-            fn mesh_fetch(&mut self, u: &str, b: &str) -> anyhow::Result<Option<String>> {
-                self.0.mesh_fetch(u, b)
-            }
-            fn mesh_head_time(&mut self, s: &str) -> anyhow::Result<Option<i64>> {
-                self.0.mesh_head_time(s)
-            }
-            fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {
-                self.0.mesh_mark()
-            }
-            fn save_mesh_mark(&mut self, m: &crate::autoprovision::Mark) -> anyhow::Result<()> {
-                self.0.save_mesh_mark(m)
-            }
-            fn mesh_push(
-                &mut self,
-                u: &str,
-                b: &str,
-                base: Option<&str>,
-                text: &str,
-                s: &str,
-                body: &str,
-            ) -> anyhow::Result<String> {
-                self.0.mesh_push(u, b, base, text, s, body)
-            }
-            fn load_mesh_report(
-                &mut self,
-            ) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {
-                self.0.load_mesh_report()
-            }
-            fn save_mesh_report(
-                &mut self,
-                r: &crate::config_repo::SyncReport,
-            ) -> anyhow::Result<()> {
-                self.0.save_mesh_report(r)
-            }
-            fn backup_target(&mut self) -> anyhow::Result<Option<crate::backup::Target>> {
-                self.0.backup_target()
-            }
-            fn write_backup_target(
-                &mut self,
-                t: Option<&crate::backup::Target>,
-            ) -> anyhow::Result<()> {
-                self.0.write_backup_target(t)
-            }
-            fn start_backup_job(&mut self, k: crate::backup::Kind, j: &str) -> anyhow::Result<()> {
-                self.0.start_backup_job(k, j)
-            }
-            fn poll_backup_job(
-                &mut self,
-                k: crate::backup::Kind,
-                j: &str,
-            ) -> crate::supervisor::Poll {
-                self.0.poll_backup_job(k, j)
-            }
-            fn stop_backup_job(&mut self, k: crate::backup::Kind, j: &str) -> anyhow::Result<()> {
-                self.0.stop_backup_job(k, j)
-            }
-            fn backup_log_tail(&mut self) -> String {
-                self.0.backup_log_tail()
-            }
-            fn backup_report(&mut self) -> anyhow::Result<Option<crate::backup::Report>> {
-                self.0.backup_report()
-            }
-            fn write_restore_code(&mut self, c: Option<&str>) -> anyhow::Result<()> {
-                self.0.write_restore_code(c)
-            }
-            fn take_restored_overrides(&mut self) -> anyhow::Result<Option<String>> {
-                self.0.take_restored_overrides()
-            }
-            fn now(&mut self) -> u64 {
-                self.0.now()
-            }
-            fn erase_grace_secs(&mut self) -> u64 {
-                self.0.erase_grace_secs()
-            }
-            fn wipe_and_reboot(&mut self) -> anyhow::Result<()> {
-                self.0.wipe_and_reboot()
-            }
-            fn write_erase_report(&mut self, r: &crate::erase::Outside) -> anyhow::Result<()> {
-                self.0.write_erase_report(r)
-            }
-            fn read_erase_report(&mut self) -> anyhow::Result<Option<crate::erase::Outside>> {
-                self.0.read_erase_report()
-            }
-            fn load_store(&mut self) -> anyhow::Result<crate::store::State> {
-                self.0.load_store()
-            }
-            fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()> {
-                self.0.save_store(state)
-            }
-            fn save_installed(
-                &mut self,
-                record: &crate::store::StoreInstalled,
-            ) -> anyhow::Result<()> {
-                self.0.save_installed(record)
-            }
-            fn remove_installed(&mut self, id: &str) -> anyhow::Result<()> {
-                self.0.remove_installed(id)
-            }
-            fn store_fetch(
-                &mut self,
-                url: &str,
-                max_bytes: usize,
-                timeout_secs: u32,
-            ) -> anyhow::Result<String> {
-                self.0.store_fetch(url, max_bytes, timeout_secs)
-            }
-            fn store_token(&mut self) -> anyhow::Result<String> {
-                self.0.store_token()
-            }
-            fn connection_gate(&mut self) -> losos_gate::Gate {
-                self.0.connection_gate()
-            }
-        }
-
-        let mut inert = Inert(FakeLosos::new());
-        let out = cmd_grow(&mut inert).unwrap();
-        assert_eq!(out["grew"], false, "a no-op grow must not report success");
-        assert_eq!(out["beforeBytes"], out["afterBytes"]);
     }
 
     // ── The edge gate (crate::edge) ─────────────────────────────────────
@@ -3424,7 +2910,7 @@ mod tests {
         use crate::edge::{OutageClock, SharingStep};
         let mut fake = sharing_fake();
         assert!(
-            fake.state.sharing_edge_seen,
+            fake.state.edge_seen.sharing,
             "the gate passed, so an edge answered"
         );
         let mut clock = OutageClock::default();
@@ -3482,7 +2968,7 @@ mod tests {
         assert!(sharing_line(&fake));
         assert_eq!(fake.state.mode, Mode::Mesh);
         assert_eq!(fake.state.sharing_paused_at, None);
-        assert!(fake.state.sharing_edge_seen);
+        assert!(fake.state.edge_seen.sharing);
         assert!(fake.spawned);
     }
 
@@ -3578,7 +3064,7 @@ mod tests {
         let body = locally_body(&fake, true);
         cmd_apply(&mut fake, &body).unwrap();
         assert!(local_line(&fake));
-        assert!(fake.state.local_sharing_edge_seen);
+        assert!(fake.state.edge_seen.local);
         // Sharing through the official edges is a separate switch, untouched.
         assert_eq!(fake.state.mode, Mode::Local);
     }
@@ -3799,7 +3285,7 @@ mod tests {
         );
 
         let mut fake = FakeLosos::new().without_edge();
-        fake.edgeless = true;
+        fake.set_quirk(crate::fake::Quirk::Edgeless, true);
         let doc = cmd_edge(&mut fake).unwrap();
         assert_eq!(doc["edgeless"], true);
         assert_eq!(doc["discovery"]["state"], "none");
@@ -3847,7 +3333,7 @@ mod tests {
         );
         fake.edge.checked_at = Some(1);
         let doc = cmd_edge(&mut fake).unwrap();
-        assert_eq!(doc["edges"].as_array().map(|a| a.len()), Some(2));
+        assert_eq!(doc["edges"].as_array().map(Vec::len), Some(2));
         assert_eq!(doc["edges"][0]["url"], "http://office.local:8443");
         assert_eq!(doc["edges"][1]["name"], "garage");
         assert_eq!(doc["edges"][0]["latencyMs"], 12);
@@ -4242,7 +3728,7 @@ mod tests {
     }
 
     #[test]
-    fn a_purchase_returns_the_checkout_url_and_nothing_unsafe() {
+    fn a_purchase_never_sends_the_browser_to_a_page() {
         use crate::market::Op;
         let order = Op::Order {
             listing_id: "lst_1".to_string(),
@@ -4251,21 +3737,22 @@ mod tests {
         let mut f = market_fake();
         f.market_routes.insert(
             "POST /market/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"ord_1","checkout_url":"https://checkout.stripe.com/c/1"}"#
-                    .to_string(),
-            ),
+            (201, r#"{"order_id":"ord_1"}"#.to_string()),
         );
         let out = cmd_market_op(&mut f, &order).unwrap();
-        assert_eq!(out["checkout_url"], "https://checkout.stripe.com/c/1");
+        assert_eq!(out["order_id"], "ord_1");
         assert_eq!(out["available"], true);
 
-        f.market_routes.insert(
-            "POST /market/orders".to_string(),
-            (201, r#"{"checkout_url":"javascript:alert(1)"}"#.to_string()),
-        );
-        assert!(cmd_market_op(&mut f, &order).is_err());
+        for page in ["https://pay.example/c/1", "javascript:alert(1)"] {
+            f.market_routes.insert(
+                "POST /market/orders".to_string(),
+                (
+                    201,
+                    format!(r#"{{"order_id":"ord_1","checkout_url":"{page}"}}"#),
+                ),
+            );
+            assert!(cmd_market_op(&mut f, &order).is_err(), "{page}");
+        }
     }
 
     #[test]
@@ -4313,41 +3800,58 @@ mod tests {
     }
 
     #[test]
-    fn onboarding_sends_the_derived_box_uuid_and_never_the_recovery_code() {
+    fn a_payout_address_goes_out_with_the_derived_box_uuid_and_never_the_recovery_code() {
         use crate::market::Op;
         let mut f = market_fake();
-        f.market_routes.insert(
-            "POST /market/seller/onboard".to_string(),
-            (
-                200,
-                r#"{"ready":false,"url":"https://connect.stripe.com/x"}"#.to_string(),
-            ),
-        );
+        f.market_routes
+            .insert("POST /market/payout".to_string(), (200, "{}".to_string()));
         let code = f.recovery_code().unwrap().code;
-        cmd_market_op(&mut f, &Op::Onboard { box_uuid: None }).unwrap();
-        let Some(Op::Onboard {
+        // A caller cannot name another box: what it sends is replaced.
+        let payout = Op::Payout {
+            address: format!("0x{}", "ab".repeat(20)),
+            signature: format!("0x{}", "cd".repeat(65)),
+            family: None,
+            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
+        };
+        cmd_market_op(&mut f, &payout).unwrap();
+        let Some(Op::Payout {
             box_uuid: Some(sent),
+            ..
         }) = f.market_ops.last().cloned()
         else {
-            panic!("onboard went out without a box uuid: {:?}", f.market_ops);
+            panic!("the payout went out without a box uuid: {:?}", f.market_ops);
         };
         assert_eq!(sent, crate::boxid::box_uuid(&code));
         assert_ne!(sent, code);
     }
 
     #[test]
-    fn a_caller_cannot_name_a_different_box_uuid() {
+    fn a_coin_key_goes_out_with_the_derived_box_uuid() {
         use crate::market::Op;
         let mut f = market_fake();
         f.market_routes.insert(
-            "POST /market/seller/onboard".to_string(),
-            (200, r#"{"ready":true}"#.to_string()),
+            "POST /market/coins/key".to_string(),
+            (200, "{}".to_string()),
         );
-        let forged = Op::Onboard {
-            box_uuid: Some("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d".to_string()),
+        let code = f.recovery_code().unwrap().code;
+        let key = Op::CoinKey {
+            coin: "zec".to_string(),
+            key: "uview1qqqqqqqqqqqqqqqqqqqqqqqq".to_string(),
+            view_key: None,
+            box_uuid: None,
         };
-        cmd_market_op(&mut f, &forged).unwrap();
-        assert_ne!(f.market_ops.last(), Some(&forged));
+        cmd_market_op(&mut f, &key).unwrap();
+        let Some(Op::CoinKey {
+            box_uuid: Some(sent),
+            ..
+        }) = f.market_ops.last().cloned()
+        else {
+            panic!(
+                "the coin key went out without a box uuid: {:?}",
+                f.market_ops
+            );
+        };
+        assert_eq!(sent, crate::boxid::box_uuid(&code));
     }
 
     #[test]
@@ -4361,7 +3865,7 @@ mod tests {
             cmd_lab_order(&mut f, false).unwrap(),
             serde_json::json!({ "enabled": false })
         );
-        let e = cmd_lab_order_op(&mut f, false, vec![("box".to_string(), 1)]).unwrap_err();
+        let e = cmd_lab_order_op(&mut f, false, &hardware_order()).unwrap_err();
         assert_eq!(
             e.downcast_ref::<crate::market::Refused>().unwrap().status,
             409
@@ -4380,30 +3884,38 @@ mod tests {
         );
     }
 
+    fn hardware_order() -> crate::market::Op {
+        crate::market::Op::HardwareOrder(
+            serde_json::from_value(serde_json::json!({
+                "items": [{ "sku": "box", "quantity": 2 }],
+                "ship": { "name": "J", "street": "S 1", "city": "C", "postal": "1", "country": "SK" },
+                "from": format!("0x{}", "ab".repeat(20)),
+            }))
+            .unwrap(),
+        )
+    }
+
     #[test]
-    fn a_lab_checkout_follows_only_a_stripe_hosted_page() {
+    fn a_lab_order_comes_back_as_a_usdc_invoice_and_never_as_a_page() {
         let mut f = market_fake();
         f.market_routes.insert(
-            "POST /market/hardware/checkout".to_string(),
+            "POST /market/hardware/orders".to_string(),
             (
                 201,
-                r#"{"order_id":"hw_1","checkout_url":"https://checkout.stripe.com/c/pay/cs_1","amount":89800,"currency":"eur"}"#
-                    .to_string(),
+                r#"{"order_id":"hw_1","amount":89800,"currency":"usd","chains":[]}"#.to_string(),
             ),
         );
-        let out = cmd_lab_order_op(&mut f, true, vec![("box".to_string(), 2)]).unwrap();
-        assert_eq!(
-            out["checkout_url"],
-            "https://checkout.stripe.com/c/pay/cs_1"
-        );
+        let invoice = cmd_lab_order_op(&mut f, true, &hardware_order()).unwrap();
+        assert_eq!(invoice["amount"], 89800);
         f.market_routes.insert(
-            "POST /market/hardware/checkout".to_string(),
+            "POST /market/hardware/orders".to_string(),
             (
                 201,
                 r#"{"checkout_url":"https://evil.example/pay"}"#.to_string(),
             ),
         );
-        assert!(cmd_lab_order_op(&mut f, true, vec![("box".to_string(), 2)]).is_err());
+        assert!(cmd_lab_order_op(&mut f, true, &hardware_order()).is_err());
+        assert!(cmd_lab_order_op(&mut f, true, &crate::market::Op::Browse).is_err());
     }
 
     // ── Virtual machines ────────────────────────────────────────────────
@@ -4480,11 +3992,7 @@ mod tests {
         let mut f = vm_fake();
         f.market_routes.insert(
             "POST /market/orders".to_string(),
-            (
-                201,
-                r#"{"order_id":"ord_1","checkout_url":"https://checkout.stripe.com/c/pay/x"}"#
-                    .to_string(),
-            ),
+            (201, r#"{"order_id":"ord_1"}"#.to_string()),
         );
         let order = |quantity: u64, image: &str, name: &str, user_data: Option<&str>| Op::VmOrder {
             listing_id: "lst_2".to_string(),
@@ -4743,8 +4251,7 @@ mod tests {
             "POST /domains/add".to_string(),
             (
                 409,
-                "a custom domain needs this box's Stripe account, checked by Stripe; finish it on the Market pane first"
-                    .to_string(),
+                "a custom domain needs a payout address on the Market pane first".to_string(),
             ),
         );
         let add = Op::DomainAdd {
@@ -4753,7 +4260,7 @@ mod tests {
         let e = cmd_domain_op(&mut f, &add).unwrap_err();
         let r = e.downcast_ref::<Refused>().unwrap();
         assert_eq!(r.status, 409);
-        assert!(r.message.contains("Stripe"));
+        assert!(r.message.contains("payout address"));
         // A bad name never leaves the box, and a non-domain op is refused.
         let mut f = FakeLosos::new();
         let e = cmd_domain_op(
@@ -4766,71 +4273,6 @@ mod tests {
         assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
         assert!(cmd_domain_op(&mut f, &Op::Account).is_err());
         assert!(f.market_ops.is_empty());
-    }
-
-    // ── Searching the app catalogue ─────────────────────────────────────
-
-    #[test]
-    fn a_search_answers_in_the_two_fields_the_settings_screen_parses() {
-        let mut f = FakeLosos::new();
-        let out = cmd_apps_search(&mut f, "nextcloud").unwrap();
-
-        assert_eq!(out["sources"][0], crate::catalogue::SOURCE);
-        let rows = out["results"].as_array().unwrap();
-        assert_eq!(rows.len(), 1);
-        // The three the SPA requires on every row.
-        assert_eq!(rows[0]["name"], "Nextcloud");
-        assert_eq!(rows[0]["source"], "Nextcloud GmbH");
-        assert!(rows[0]["id"].is_string());
-    }
-
-    /// `sources` is not conditional on there being rows: "nothing matched on
-    /// Artifact Hub" and "nothing matched" are different sentences, and the
-    /// screen can only write the first one if the box says where it looked.
-    #[test]
-    fn a_search_that_matched_nothing_still_says_where_it_looked() {
-        let mut f = FakeLosos::new();
-        f.catalogue_body = Some(r#"{"packages":[]}"#.to_string());
-        let out = cmd_apps_search(&mut f, "nothing-matches-this").unwrap();
-
-        assert_eq!(out["sources"][0], crate::catalogue::SOURCE);
-        assert!(out["results"].as_array().unwrap().is_empty());
-    }
-
-    /// The command trims before it searches, so a trailing space the owner
-    /// typed is not part of the term the catalogue is asked for.
-    #[test]
-    fn the_query_reaches_the_catalogue_trimmed() {
-        let mut f = FakeLosos::new();
-        cmd_apps_search(&mut f, "  nextcloud  ").unwrap();
-        assert_eq!(f.catalogue_queries, vec!["nextcloud".to_string()]);
-    }
-
-    /// Refused *before* the effect, not after it. A query the box will not act
-    /// on must not become a request to somebody else's server.
-    #[test]
-    fn a_refused_query_never_reaches_the_catalogue() {
-        for bad in ["n", "", "   ", "next\ncloud"] {
-            let mut f = FakeLosos::new();
-            assert!(
-                cmd_apps_search(&mut f, bad).is_err(),
-                "{bad:?} was accepted"
-            );
-            assert!(
-                f.catalogue_queries.is_empty(),
-                "{bad:?} was sent to the catalogue anyway"
-            );
-        }
-    }
-
-    /// A box with no route out is an `Err`, which the HTTP layer turns into a
-    /// 500 and the screen offers to retry — deliberately not an empty result,
-    /// which would read as "there is no such app".
-    #[test]
-    fn a_catalogue_that_cannot_be_reached_is_an_error_not_an_empty_list() {
-        let mut f = FakeLosos::new();
-        f.catalogue_body = None;
-        assert!(cmd_apps_search(&mut f, "nextcloud").is_err());
     }
 
     // ── The option document and the configuration repository ───────────
@@ -4946,7 +4388,7 @@ mod tests {
             "{}",
             c.body
         );
-        assert!(!f.dirty);
+        assert!(!f.quirk(crate::fake::Quirk::Dirty));
     }
 
     #[test]
@@ -4969,7 +4411,7 @@ mod tests {
         // unit path). `commit_settings` logs and answers null — assert the
         // contract on the one path the fake does model: nothing to commit.
         let mut f = FakeLosos::new();
-        f.dirty = false;
+        f.set_quirk(crate::fake::Quirk::Dirty, false);
         let body = f.read_overrides().unwrap();
         let out = cmd_apply(&mut f, &body).unwrap();
         assert_eq!(out["commit"], Value::Null);
@@ -5032,22 +4474,22 @@ mod tests {
         // No mirror, either: autoprovision is off on this box.
         assert_eq!(out["mesh"], serde_json::Value::Null);
         let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(out["mirror"], serde_json::Value::Null);
+        assert_eq!(out["folder"], serde_json::Value::Null);
         assert_eq!(f.mesh_report.as_ref().unwrap().state, "off");
     }
 
-    /// The mirror's branch carries the mesh's shared configuration; a box
-    /// that has never seen it takes it through the Apply gates and rebuilds.
+    /// A peer's signed copy in the mesh's folder; a box that has never seen
+    /// it takes it through the Apply gates and rebuilds.
     #[test]
     fn mesh_takes_the_mirror_through_the_gates_and_rebuilds() {
         let mut f = with_doc(FakeLosos::new().with_mesh());
-        let head = "f".repeat(40);
-        f.mesh_head = Some(head.clone());
-        f.mesh_text = Some(
-            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n"
-                .to_string(),
-        );
-        f.mesh_times.insert(head.clone(), f.clock as i64 - 7);
+        let at = i64::try_from(f.clock).unwrap() - 7;
+        // A box whose file sets only what the sample document declares, so
+        // the take's held settings (none here) match.
+        f.config = vec!["{ ... }:".into(), "{".into(), "}".into()];
+        let text =
+            "{ ... }:\n{\n  losos.sharingMyStorage = true;\n  losos.repos.enable = false;\n}\n";
+        let head = f.mesh_signed(text, at);
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
         assert_eq!(
@@ -5056,55 +4498,82 @@ mod tests {
         );
         assert!(f.spawned, "a take rebuilds");
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
+        assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
-        assert!(f.mesh_pushes.is_empty());
+        assert!(f.mesh_published.is_empty());
+    }
+
+    /// Each box keeps its own name through a take, and pushes the mesh its
+    /// settings under the stock name, so a mesh of named boxes never trades
+    /// names back and forth.
+    #[test]
+    fn mesh_sync_keeps_every_box_its_own_name() {
+        use crate::host_name::HostName;
+        let settings = |sharing: bool, name: &str| {
+            format!("{{ ... }}:\n{{\n  losos.sharingMyStorage = {sharing};\n  losos.hostName = \"{name}\";\n}}\n")
+        };
+        let mut f = with_doc(FakeLosos::new().with_mesh());
+        f.config = settings(false, "calm-losos")
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let at = i64::try_from(f.clock).unwrap() - 7;
+        f.mesh_signed(&settings(true, "quiet-losos"), at);
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        let file = f.config.join("\n");
+        assert_eq!(HostName::read_from(&file).0, "calm-losos");
+        assert!(file.contains("sharingMyStorage = true"), "{file}");
+        // The next cycle has nothing to do: the name is not a difference.
+        let before = f.commits.len();
+        let out = cmd_mesh_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
+        assert_eq!(f.commits.len(), before);
+        assert!(f.mesh_published.is_empty());
     }
 
     /// A mesh whose configuration fails the Apply gates stays refused, with
-    /// the box keeping its own; the next cycle tries the mirror again.
+    /// the box keeping its own; the next cycle tries the folder again.
     #[test]
     fn mesh_refuses_a_configuration_the_gates_reject() {
         let mut f = with_doc(FakeLosos::new().with_mesh());
         cmd_mesh_sync(&mut f).unwrap();
-        f.mesh_head = Some("d".repeat(40));
-        f.mesh_text = Some("this is not nix at all".to_string());
+        let at = i64::try_from(f.clock).unwrap();
+        f.mesh_signed("this is not nix at all", at);
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused", "{}", out["sync"]["detail"]);
         assert_eq!(f.commits.len(), 1, "nothing was taken");
         assert!(!f.spawned);
     }
 
-    /// A fresh mirror is seeded with the box's own text; from there every
-    /// later change pushes, and a mirror move pushes a change back.
+    /// An empty folder is seeded with the box's own copy; from there every
+    /// later change is written there, and a newer peer copy is taken.
     #[test]
     fn mesh_pushes_its_word_and_marks_the_push() {
         let mut f = FakeLosos::new().with_mesh();
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        assert_eq!(f.mesh_pushes.len(), 1, "the first run seeds the mirror");
+        assert_eq!(f.mesh_published.len(), 1, "the first run seeds the folder");
         assert_eq!(
             f.mesh_mark.as_ref().unwrap().pushed_at,
-            Some(f.clock as i64)
+            Some(i64::try_from(f.clock).unwrap())
         );
         // In step: nothing more happens.
         cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(f.mesh_pushes.len(), 1);
+        assert_eq!(f.mesh_published.len(), 1);
         // An apply moves the box ahead: pushed on the next run, with the
         // box's own commit recorded beside it.
         cmd_apply(&mut f, "{ losos.hostName = \"box2\"; }").unwrap();
         let out = cmd_mesh_sync(&mut f).unwrap();
-        assert_eq!(f.mesh_pushes.len(), 2);
+        assert_eq!(f.mesh_published.len(), 2);
         assert!(out["sync"]["detail"]
             .as_str()
             .unwrap()
             .starts_with("Pushed "));
-        assert_eq!(f.mesh_pushes[0].0, None, "a seed has no base");
         // The rebuild the apply queued has finished by the time the mirror
         // moved (a peer's push): the box takes it.
-        let peer = "e".repeat(40);
-        f.mesh_head = Some(peer.clone());
-        f.mesh_text = Some("{ ... }:\n{\n  losos.hostName = \"box3\";\n}\n".to_string());
-        f.mesh_times.insert(peer.clone(), f.clock as i64 + 5);
+        let at = i64::try_from(f.clock).unwrap() + 5;
+        f.mesh_signed("{ ... }:\n{\n  losos.hostName = \"box3\";\n}\n", at);
         f.state.rebuild = None;
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
@@ -5148,7 +4617,7 @@ mod tests {
     #[test]
     fn sync_commits_what_was_left_uncommitted_before_pushing() {
         let mut f = FakeLosos::new().with_config_repo();
-        f.dirty = true;
+        f.set_quirk(crate::fake::Quirk::Dirty, true);
         cmd_config_sync(&mut f).unwrap();
         assert_eq!(f.commits.len(), 2);
         assert_eq!(f.commits.last().unwrap().subject, "Uncommitted changes");
@@ -5220,6 +4689,28 @@ mod tests {
         assert!(f.fast_forwarded.is_empty());
     }
 
+    /// Only `overrides.nix` is gated, so a pushed commit that changes any
+    /// other file of `/etc/nixos` (the flake, a module) is not taken at all.
+    #[test]
+    fn sync_refuses_a_pushed_commit_that_changes_another_file() {
+        let mut f = with_doc(FakeLosos::new().with_config_repo());
+        cmd_config_sync(&mut f).unwrap();
+        f.remote_commits.push("c".repeat(40));
+        f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());
+        f.remote_changes = vec![crate::config_repo::ChangedPath {
+            path: "flake.nix".to_string(),
+            mode: "100644".to_string(),
+        }];
+        let out = cmd_config_sync(&mut f).unwrap();
+        assert_eq!(out["sync"]["state"], "refused");
+        assert!(out["sync"]["detail"]
+            .as_str()
+            .unwrap()
+            .contains("flake.nix"));
+        assert!(f.fast_forwarded.is_empty());
+        assert!(!f.spawned);
+    }
+
     #[test]
     fn sync_waits_for_a_running_rebuild_before_taking_a_push() {
         let mut f = with_doc(FakeLosos::new().with_config_repo());
@@ -5239,268 +4730,5 @@ mod tests {
             branch: "main".into(),
         });
         f
-    }
-
-    #[test]
-    fn update_is_off_without_an_upstream_and_reports_it() {
-        let mut f = FakeLosos::new();
-        let commits = f.commits.len();
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "off");
-        assert!(out["upstream"]["url"].is_null());
-        assert_eq!(f.commits.len(), commits);
-        // And a box that follows but never looked says so.
-        let out = cmd_config(&mut following()).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "pending");
-        assert_eq!(out["upstream"]["branch"], "main");
-    }
-
-    #[test]
-    fn update_now_takes_a_new_published_commit_and_builds_it() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        let out = cmd_config_update_now(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "ok");
-        let detail = out["upstream"]["report"]["detail"].as_str().unwrap();
-        assert!(detail.contains("building it now"), "{detail}");
-        assert!(out["job"].is_string(), "{out}");
-        assert!(f.spawned);
-        assert_eq!(
-            f.state.rebuild.as_ref().map(|rb| rb.state),
-            Some(RebuildState::Building)
-        );
-    }
-
-    #[test]
-    fn update_now_queues_nothing_when_up_to_date_or_not_following() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        cmd_config_update(&mut f).unwrap();
-        f.spawned = false;
-        let out = cmd_config_update_now(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "ok");
-        assert!(out["job"].is_null(), "{out}");
-        assert!(!f.spawned);
-
-        let mut f = FakeLosos::new();
-        let out = cmd_config_update_now(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "off");
-        assert!(out["job"].is_null());
-        assert!(!f.spawned);
-    }
-
-    #[test]
-    fn update_now_waits_for_a_running_rebuild_and_refuses_during_an_erase() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        f.state.rebuild = Some(building("job-9", MSG_STARTED));
-        let out = cmd_config_update_now(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "waiting");
-        assert!(out["job"].is_null());
-        assert!(!f.spawned);
-
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        f.state.erase = Some(crate::erase::Erase {
-            phase: crate::erase::Phase::Waiting,
-            backup: false,
-            started_at: 0,
-            deadline: None,
-            job: None,
-            message: String::new(),
-            outside: Default::default(),
-        });
-        assert!(cmd_config_update_now(&mut f).is_err());
-        assert!(!f.spawned);
-    }
-
-    #[test]
-    fn update_takes_a_new_published_commit_once_and_queues_no_rebuild() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "ok");
-        assert_eq!(out["upstream"]["report"]["remoteHead"], "a".repeat(40));
-        let last = f.commits.last().unwrap();
-        assert_eq!(last.subject, "Update to dasmatus/losos main aaaaaaaaaa");
-        assert!(last.body.ends_with(&"a".repeat(40)), "{}", last.body);
-        // The nightly rebuild takes it; the update itself starts nothing.
-        assert!(!f.spawned);
-
-        // Nothing new: nothing committed.
-        let commits = f.commits.len();
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "ok");
-        assert_eq!(f.commits.len(), commits);
-
-        f.upstream_head = Some("b".repeat(40));
-        cmd_config_update(&mut f).unwrap();
-        assert_eq!(f.commits.len(), commits + 1);
-        assert_eq!(f.upstream_mark.as_ref().unwrap().upstream, "b".repeat(40));
-    }
-
-    #[test]
-    fn update_holds_on_a_slower_channel_until_it_passes_the_box() {
-        let mut f = following();
-        let daily = "d".repeat(40);
-        let weekly = "w".repeat(40);
-        let later = "e".repeat(40);
-        f.upstream_bases.insert(daily.clone(), 1_761_600_000); // 2025-10-27
-        f.upstream_bases.insert(weekly.clone(), 1_761_000_000); // 2025-10-20
-        f.upstream_bases.insert(later.clone(), 1_762_200_000); // 2025-11-03
-        f.upstream_head = Some(daily.clone());
-        cmd_config_update(&mut f).unwrap();
-        let commits = f.commits.len();
-
-        // The owner picks weekly; its last cut is older than what the box runs.
-        f.upstream_head = Some(weekly);
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "holding");
-        let detail = out["upstream"]["report"]["detail"].as_str().unwrap();
-        assert!(
-            detail.contains("2025-10-20") && detail.contains("2025-10-27"),
-            "{detail}"
-        );
-        assert_eq!(f.commits.len(), commits);
-        assert_eq!(f.upstream_mark.as_ref().unwrap().upstream, daily);
-
-        // The next weekly cut is newer: the box moves.
-        f.upstream_head = Some(later.clone());
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "ok");
-        assert_eq!(f.commits.len(), commits + 1);
-        assert_eq!(f.upstream_mark.as_ref().unwrap().upstream, later);
-    }
-
-    #[test]
-    fn update_follows_when_a_commit_has_no_known_time() {
-        // A box whose mark the repository no longer holds follows as before.
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        cmd_config_update(&mut f).unwrap();
-        f.upstream_bases.insert("b".repeat(40), 1);
-        f.upstream_head = Some("b".repeat(40));
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "ok");
-        assert_eq!(f.upstream_mark.as_ref().unwrap().upstream, "b".repeat(40));
-    }
-
-    #[test]
-    fn update_commits_a_pending_change_before_it_looks() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        f.dirty = true;
-        cmd_config_update(&mut f).unwrap();
-        let subjects: Vec<_> = f.commits.iter().map(|c| c.subject.as_str()).collect();
-        assert_eq!(
-            subjects[subjects.len() - 2..],
-            [
-                "Uncommitted changes",
-                "Update to dasmatus/losos main aaaaaaaaaa"
-            ]
-        );
-    }
-
-    #[test]
-    fn update_keeps_files_someone_changed_and_says_so() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        f.edited_outside = true;
-        let commits = f.commits.len();
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "kept");
-        assert_eq!(f.commits.len(), commits);
-        assert!(f.upstream_mark.is_none());
-    }
-
-    #[test]
-    fn update_waits_for_a_rebuild_and_survives_no_network() {
-        let mut f = following();
-        f.upstream_head = Some("a".repeat(40));
-        f.state.rebuild = Some(building("job-9", MSG_STARTED));
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "waiting");
-        assert!(f.upstream_mark.is_none());
-
-        let mut f = following();
-        let commits = f.commits.len();
-        let out = cmd_config_update(&mut f).unwrap();
-        assert_eq!(out["upstream"]["report"]["state"], "unavailable");
-        assert_eq!(f.commits.len(), commits);
-        assert!(f.upstream_report.is_some(), "the report is kept");
-    }
-
-    #[test]
-    fn sync_reports_diverged_and_touches_neither_side() {
-        let mut f = FakeLosos::new().with_config_repo();
-        cmd_config_sync(&mut f).unwrap();
-        cmd_apply(&mut f, "{ losos.hostName = \"box2\"; }").unwrap();
-        f.remote_commits.push("c".repeat(40));
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "diverged");
-        assert_eq!(f.pushed.len(), 1, "no force-push");
-        assert!(f.fast_forwarded.is_empty());
-        assert_eq!(f.remote_commits.len(), 2);
-    }
-
-    #[test]
-    fn sync_reports_unavailable_while_losos_repos_is_not_up() {
-        // No routes at all: the pod is still starting.
-        let mut f = FakeLosos::new();
-        f.repo = FakeLosos::new().with_config_repo().repo;
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "unavailable");
-        assert!(f.pushed.is_empty());
-        // The API answers but the remote does not.
-        let mut f = FakeLosos::new().with_config_repo();
-        f.fetch_fails = true;
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "unavailable");
-        assert!(f.pushed.is_empty());
-        assert!(f.sync_report.is_some(), "the report is kept for the pane");
-    }
-
-    #[test]
-    fn sync_makes_sure_of_the_owner_and_the_repository_first() {
-        let mut f = FakeLosos::new().with_config_repo();
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
-        let calls: Vec<&str> = f.git_calls.iter().map(String::as_str).collect();
-        assert_eq!(
-            calls,
-            vec![
-                "PUT /api/v1/admin/users/notshared",
-                "PUT /api/v1/admin/users/notshared/repos/losos-config",
-            ]
-        );
-        assert_eq!(f.pushed.len(), 1);
-        // Both calls are "ensure": a repeat asks again and makes nothing twice.
-        f.git_routes.insert(
-            "PUT /api/v1/admin/users/notshared/repos/losos-config".into(),
-            (
-                409,
-                r#"{"message":"There is already a repository."}"#.into(),
-            ),
-        );
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "ok");
-    }
-
-    #[test]
-    fn a_refusal_from_losos_repos_is_reported_not_raised() {
-        let mut f = FakeLosos::new().with_config_repo();
-        f.git_routes.insert(
-            "PUT /api/v1/admin/users/notshared".into(),
-            (
-                403,
-                r#"{"message":"Only the box's administrator may do this."}"#.into(),
-            ),
-        );
-        let out = cmd_config_sync(&mut f).unwrap();
-        assert_eq!(out["sync"]["state"], "error");
-        assert!(out["sync"]["detail"]
-            .as_str()
-            .unwrap()
-            .contains("administrator"));
     }
 }

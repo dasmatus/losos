@@ -47,6 +47,7 @@ let
   # the tunnel delivers to nginx's stream splitter instead of port 80.
   publicTls = import ./public-tls-lib.nix { inherit lib; };
   passthrough = cfg.tlsPassthrough.enable && config.services.nginx.enable;
+  hive = config.losos.hivemind.enable && config.losos.hivemind.package != null;
   tunnelLocal = if passthrough then "127.0.0.1:${toString publicTls.splitPort}" else "127.0.0.1:80";
 
   # Runtime, 0700, root. Holds the generated client.json (with the token).
@@ -167,6 +168,11 @@ let
       # page (modules/hidden-lib.nix), removed when the edge makes none.
       "--hidden-file"
       (import ./hidden-lib.nix { inherit lib pkgs; }).edgeFile
+      # Where announce leaves the hostname an edge refuses as another box's
+      # (409). lososd draws the box a new name when its own was picked
+      # (backend/src/host_name/clash.rs, LOSOS_HOST_NAME_REFUSED_FILE).
+      "--refused-file"
+      "/run/losos/host-name-refused"
     ]
     # The names this box holds its own certificate for, and where to keep
     # the names the edge routes here (modules/public-tls.nix).
@@ -182,15 +188,15 @@ let
   # losos-llm-rpc while it runs (modules/inference-lend.nix). Read on every
   # heartbeat; no file lends nothing.
   lendArgs = lib.optionalString lend " --llm-lend-file /run/losos-llm/lend";
+  # hivemind's key and pairings out, the edge's standbys back (edge failover).
+  hiveArgs = lib.optionalString hive " --hive-file /run/losos-hivemind/edge.json --candidates-file /run/losos-hivemind/candidates";
 in
 {
   # Wherever the tunnel goes, the box's own TLS for it goes too.
   imports = [ ./public-tls.nix ];
 
   config = lib.mkIf enabled {
-    # Hard requirements: the registrar binary must be available,
-    # and the secrets must be readable. (We can't assert file *contents* at
-    # eval time; we assert the packages exist.)
+    # The registrar binary must exist (file contents can't be asserted at eval).
     assertions = [
       {
         assertion = registrar != null;
@@ -290,11 +296,10 @@ in
       environment = lib.optionalAttrs (cfg.registrarUrl != null) {
         LOSOS_EDGE_PATH_URL = cfg.registrarUrl;
       };
-      # The tunnel is up independently; announce just tells the edge
-      # to publish the route. Don't hard-depend (announce retries forever).
+      # No hard dependency on the tunnel: announce retries forever.
       serviceConfig = {
         EnvironmentFile = "-${pathEnv}";
-        ExecStart = "${registrar}/bin/losos-registrar ${announceArgs}${lendArgs}";
+        ExecStart = "${registrar}/bin/losos-registrar ${announceArgs}${lendArgs}${hiveArgs}";
         Restart = "always";
         RestartSec = 5;
         PrivateTmp = true;

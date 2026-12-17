@@ -37,15 +37,17 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
   and paying for their answers by the token.
 - [App format](app-format.md). One Compose file per app, run as notshared on
   rootless Podman: what the box does to it and how to install one.
+- [Docker per account](docker.md). A rootless Docker for each account, run by
+  a user of its own that only lososd can reach, and Swarm between boxes.
 - [Build with AI](widget-builder.md). A language model on the box writes a
   widget or an app from a description, and the box checks and tries it.
 - [Edge gateway](master-proxy.md). Reaching the box from the internet without
   opening a port.
 - [Edge federation](edge-federation.md). Your own edge on the LAN, relayed through the official ones.
 - [Edge web page](edge-web-ui.md). The page a company edge manages its boxes from, at `/manage/`.
-- [Diagrams](diagrams.md). The diagram editor at `/diagrams/`: JSON Canvas
-  files, LosOS Cloud, machine cards, and the network simulator with its
-  simulated and real guests.
+- [Diagrams](diagrams.md). The diagram editor at `/diagrams/`: an endless
+  canvas of cards and arrows in JSON Canvas files, edited together, with
+  LosOS Cloud and machine cards.
 - [Hardening](hardening.md). The default hardening baseline and the opt-in flags.
 - [TPM and the disk key](../reference/tpm.md). What the chip does, and what a box without
   one gives up.

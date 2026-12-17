@@ -4,7 +4,7 @@
  * tab that joins later gets in on a fresh key.
  *
  *   cargo build --manifest-path ../../backend/Cargo.toml --bin losos-calls
- *   LOSOS_CALLS_BIN=../../backend/target/debug/losos-calls bun tests/calls.browser.ts
+ *   LOSOS_CALLS_BIN=../../target/debug/losos-calls bun tests/calls.browser.ts
  *
  * LOSOS_CALLS_ADDRESS is the address the SFU offers media on (default: the
  * first non-loopback IPv4 address, else loopback, which Chromium also
@@ -15,7 +15,7 @@ import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { launch } from './harness.ts';
 import { losos } from '../bundler.ts';
-import { startFront } from './fixtures/calls/front.ts';
+import { matrixToken, startFront } from './fixtures/calls/front.ts';
 import type { CallSession, KeyMessage, Member } from '../src/calls/session.ts';
 import type { LocalMedia } from '../src/calls/local.ts';
 import type { Podcast } from '../src/calls/podcast.ts';
@@ -77,7 +77,7 @@ interface Probe {
 }
 
 const here = (p: string) => `${import.meta.dir}/${p}`;
-const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../backend/target/debug/losos-calls');
+const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../target/debug/losos-calls');
 const SERVER = 'calls.test';
 // Chromium takes a loopback candidate under --allow-loopback-in-peer-connection.
 const ADDRESS = Bun.env.LOSOS_CALLS_ADDRESS ?? '127.0.0.1';
@@ -135,7 +135,17 @@ const edge = Bun.serve({
 });
 const edgePort = edge.port;
 
-const { sfu, tap, nginx, front, api } = await startFront({ bin: BIN, address: ADDRESS, serverName: SERVER, tmp: TMP, registrar: `http://127.0.0.1:${edgePort}` });
+// Matus, Eva and Jan are in the room; Mallory has an account on the box
+// and is in none.
+const PEOPLE = ['matus', 'eva', 'jan'];
+const { sfu, tap, nginx, front, api } = await startFront({
+  bin: BIN,
+  address: ADDRESS,
+  serverName: SERVER,
+  tmp: TMP,
+  registrar: `http://127.0.0.1:${edgePort}`,
+  rooms: { '!room:calls.test': PEOPLE, '!quiet:calls.test': PEOPLE },
+});
 
 const browser = await launch({
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--allow-loopback-in-peer-connection'],
@@ -163,11 +173,13 @@ const until = async (what: string, fn: () => unknown, ms = 20000): Promise<unkno
   }
 };
 
-const create = async (name: string | null, invited: string[], room = '!room:calls.test') =>
+/* Start the room's call as `name`, with `token` as the page's Matrix token
+ * (their own by default). */
+const create = async (name: string | null, room = '!room:calls.test', token = matrixToken(name ?? '')) =>
   fetch(`${api(name)}/calls`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room, invited, video: true }),
+    body: JSON.stringify({ room, token, video: true }),
   });
 
 /* Chromium lists the machine's interfaces to WebRTC only for a page whose
@@ -227,16 +239,23 @@ const distance = async (from: Page, to: Page, pid: number | undefined): Promise<
 const SAME = 20;
 
 let call: string;
-await check('only a local person starts a call, and only the invited join', async () => {
-  assert.equal((await create(null, [])).status, 401);
-  const r = await create('matus', ['@eva:calls.test', '@jan:calls.test']);
+await check('only a person of the room starts a call, and only its people join', async () => {
+  assert.equal((await create(null)).status, 401);
+  // Signed in to the box, but not in the room: no call, and Eva's token
+  // does not make her Eva.
+  const outside = await create('mallory');
+  assert.equal(outside.status, 403);
+  assert.deepEqual(await outside.json(), { error: 'notInRoom' });
+  const borrowed = await create('mallory', '!room:calls.test', matrixToken('eva'));
+  assert.equal(borrowed.status, 401);
+  const r = await create('matus');
   assert.equal(r.status, 200);
   const made = await r.json();
   call = made.call;
   assert.match(call, /^[0-9a-f]{32}$/);
   assert.equal(made.created, true);
   // The room has one call at a time: Eva starting one too lands in it.
-  const again = await (await create('eva', ['@matus:calls.test'])).json();
+  const again = await (await create('eva')).json();
   assert.deepEqual(again, { call, created: false });
 });
 
@@ -563,7 +582,7 @@ await check('the tapped frames are AES-GCM under keys only the members had', asy
 });
 
 await check('a call starts without a camera, or listening only without a microphone', async () => {
-  const r = await create('matus', ['@eva:calls.test', '@jan:calls.test'], '!quiet:calls.test');
+  const r = await create('matus', '!quiet:calls.test');
   call = (await r.json()).call;
   // Each tab's browser has no camera, or no device at all.
   const without = async (name: string, user: string, device: string, refuse: 'camera' | 'all') => {

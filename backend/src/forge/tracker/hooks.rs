@@ -13,7 +13,7 @@
 //! own: a push never waits for it.
 
 use super::refs::{references, Reference, Target};
-use super::store::{Actor, Change, Ticket};
+use super::store::{Actor, Change, Mention, Ticket};
 use super::Category;
 use crate::forge::auth::Caller;
 use crate::forge::db::{Permission, Repo, User};
@@ -26,11 +26,10 @@ use std::sync::mpsc;
 const MAX_COMMITS: usize = 200;
 
 /// Listen for pushes and pull requests.
-pub fn start(state: web::Data<State>) -> std::io::Result<()> {
+pub(crate) fn start(state: web::Data<State>) -> std::io::Result<()> {
     let (tx, rx) = mpsc::channel::<Event>();
-    let tx = std::sync::Mutex::new(tx);
     events::subscribe(Box::new(move |e| {
-        let _ = tx.lock().unwrap_or_else(|p| p.into_inner()).send(e.clone());
+        let _ = tx.send(e.clone());
     }));
     std::thread::Builder::new()
         .name("tracker".into())
@@ -44,7 +43,7 @@ pub fn start(state: web::Data<State>) -> std::io::Result<()> {
     Ok(())
 }
 
-pub fn handle(state: &State, e: &Event) -> anyhow::Result<()> {
+pub(crate) fn handle(state: &State, e: &Event) -> anyhow::Result<()> {
     match e {
         Event::Push {
             owner,
@@ -136,9 +135,8 @@ fn pushed(
     };
     let on_default = branch == repo.default_branch;
     let dir = state.config.repo_path(&repo.owner, &repo.name);
-    let from = (before != events::ZERO).then_some(before);
     // A new branch: only what the default branch does not have yet.
-    let from = match from {
+    let from = match (before != events::ZERO).then_some(before) {
         Some(f) => Some(f.to_string()),
         None if !on_default => state
             .git
@@ -159,10 +157,12 @@ fn pushed(
             state.store.add_link(
                 t.id,
                 repo.id,
-                "commit",
-                &c.sha,
-                &c.subject,
-                closes,
+                &Mention {
+                    kind: "commit",
+                    target: &c.sha,
+                    title: &c.subject,
+                    closes,
+                },
                 &Actor::named(&c.author_name),
             )?;
             if closes && close(state, &t, &actor)? {
@@ -205,18 +205,22 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
                     }
                 }
             }
+            let mut linked = false;
             for Reference { target, closes } in refs {
                 let Some((t, p)) = resolve(state, repo, &target, &caller)? else {
                     continue;
                 };
+                linked = true;
                 let closes = closes && p >= Permission::Write;
                 state.store.add_link(
                     t.id,
                     repo.id,
-                    "pull",
-                    &number.to_string(),
-                    &pr.title,
-                    closes,
+                    &Mention {
+                        kind: "pull",
+                        target: &number.to_string(),
+                        title: &pr.title,
+                        closes,
+                    },
                     &actor,
                 )?;
                 if p >= Permission::Write
@@ -241,6 +245,16 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
                         )?;
                     }
                 }
+            }
+            if action == "opened" && !linked {
+                super::pull_issue::PullIssue {
+                    state,
+                    repo,
+                    pull: &pr,
+                    caller: &caller,
+                    actor: &actor,
+                }
+                .open()?;
             }
         }
         "merged" => {

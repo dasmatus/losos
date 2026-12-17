@@ -4,8 +4,9 @@
 //! nginx can open, and names the person it signed in as `Remote-User`
 //! ([`super::person`]).
 //!
-//! * `POST /calls/api/calls` `{room, invited, video}` → `{call, created}`: the
-//!   room's call, made when it has none (a room holds one call at a time).
+//! * `POST /calls/api/calls` `{room, token, video}` → `{call, created}`: the
+//!   room's call, made when it has none (a room holds one call at a time),
+//!   for a person the homeserver says is in the room ([`super::rooms`]).
 //! * `GET /calls/api/ws`, a websocket speaking [`super::wire`].
 //! * `GET /calls/api/stream`, podcast mode's websocket ([`super::stream`]).
 //! * `POST /calls/api/invites` `{call, pid}` → `{url}`: a guest
@@ -20,9 +21,12 @@ use super::sfu::{Command, Who};
 use super::wire::{ClientMsg, CreateCall, CreateInvite, ServerMsg};
 use actix_web::{web, HttpRequest, HttpResponse};
 use actix_ws::{AggregatedMessage, Session};
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
+
+mod join;
 
 /// A signalling message carries one SDP; a few dozen m-lines fit easily.
 pub const MAX_MESSAGE: usize = 64 * 1024;
@@ -33,6 +37,8 @@ const JOIN_WITHIN: Duration = Duration::from_secs(15);
 pub struct State {
     pub commands: mpsc::Sender<Command>,
     pub resolve: Arc<dyn Resolve>,
+    /// Who is in a room, asked of the homeserver with the person's token.
+    pub rooms: Arc<dyn super::rooms::Rooms>,
     /// The ffmpeg podcast mode streams through; none turns streaming off.
     pub ffmpeg: Option<std::path::PathBuf>,
     /// The edge that makes guest links; none, and there are no guests.
@@ -62,7 +68,10 @@ fn random_hex() -> Option<String> {
     use ring::rand::SecureRandom;
     let mut b = [0u8; 16];
     ring::rand::SystemRandom::new().fill(&mut b).ok()?;
-    Some(b.iter().map(|x| format!("{x:02x}")).collect())
+    Some(b.iter().fold(String::new(), |mut out, x| {
+        let _ = write!(out, "{x:02x}");
+        out
+    }))
 }
 
 fn new_call_id() -> Option<CallId> {
@@ -132,12 +141,25 @@ async fn create(
     let Some(id) = new_call_id() else {
         return HttpResponse::InternalServerError().finish();
     };
+    // The room's members, as the homeserver names them to this person:
+    // someone signed in to the box but not in the room gets no call.
+    let (rooms, room, person, token) = (
+        state.rooms.clone(),
+        body.room.clone(),
+        creator.clone(),
+        body.token,
+    );
+    let invited = match web::block(move || rooms.joined(&room, &person, &token)).await {
+        Ok(Ok(members)) => members,
+        Ok(Err(r)) => return refused(r),
+        Err(_) => return refused(Refusal::HomeserverDown),
+    };
     let (reply, answer) = oneshot::channel();
     let cmd = Command::Create {
         id: id.clone(),
         creator: creator.clone(),
         room: body.room,
-        invited: body.invited,
+        invited,
         video: body.video,
         reply,
     };
@@ -163,7 +185,7 @@ async fn ws(
     req: HttpRequest,
     body: web::Payload,
 ) -> actix_web::Result<HttpResponse> {
-    open(state, req, body, false)
+    open(state, &req, body, false)
 }
 
 async fn guest_ws(
@@ -171,18 +193,18 @@ async fn guest_ws(
     req: HttpRequest,
     body: web::Payload,
 ) -> actix_web::Result<HttpResponse> {
-    open(state, req, body, true)
+    open(state, &req, body, true)
 }
 
 fn open(
     state: web::Data<State>,
-    req: HttpRequest,
+    req: &HttpRequest,
     body: web::Payload,
     guest: bool,
 ) -> actix_web::Result<HttpResponse> {
     // A guest's socket gets no person from nginx, and takes none.
-    let user = (!guest).then(|| state.resolve.resolve(remote_user(&req)));
-    let (response, session, stream) = actix_ws::handle(&req, body)?;
+    let user = (!guest).then(|| state.resolve.resolve(remote_user(req)));
+    let (response, session, stream) = actix_ws::handle(req, body)?;
     let stream = stream
         .max_frame_size(MAX_MESSAGE)
         .aggregate_continuations()
@@ -211,9 +233,7 @@ async fn next_text(
                 }
             }
             Ok(AggregatedMessage::Pong(_)) => {}
-            Ok(AggregatedMessage::Binary(_)) | Ok(AggregatedMessage::Close(_)) | Err(_) => {
-                return None
-            }
+            Ok(AggregatedMessage::Binary(_) | AggregatedMessage::Close(_)) | Err(_) => return None,
         }
     }
 }
@@ -233,35 +253,11 @@ async fn signal(
         let _ = session.close(None).await;
         return;
     };
-    let joined = async {
-        match serde_json::from_str::<ClientMsg>(&first) {
-            Ok(ClientMsg::Join {
-                call,
-                device,
-                agent,
-            }) if user.is_some() => {
-                let call = CallId::parse(&call)?;
-                let user = user.unwrap_or(Err(Refusal::Unauthenticated))?;
-                Ok((
-                    call,
-                    Who::Member {
-                        user,
-                        device,
-                        agent,
-                    },
-                ))
-            }
-            Ok(ClientMsg::Guest { call, invite, name }) if user.is_none() => {
-                Ok((CallId::parse(&call)?, Who::Guest { invite, name }))
-            }
-            _ => Err(Refusal::NotInvited),
-        }
-    }
-    .await;
+    let joined = Who::from_first(&first, user);
     let (call, who) = match joined {
-        Ok(x) => x,
-        Err(r) => {
-            send(&mut session, &error(r.code())).await;
+        Ok(joining) => joining,
+        Err(refusal) => {
+            send(&mut session, &error(refusal.code())).await;
             let _ = session.close(None).await;
             return;
         }
@@ -320,7 +316,7 @@ async fn signal(
                         leaving = true;
                         break;
                     }
-                    Ok(ClientMsg::Join { .. }) | Ok(ClientMsg::Guest { .. }) | Err(_) => {
+                    Ok(ClientMsg::Join { .. } | ClientMsg::Guest { .. }) | Err(_) => {
                         send(&mut session, &error("badMessage")).await;
                         break;
                     }

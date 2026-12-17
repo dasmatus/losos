@@ -8,7 +8,7 @@
 //! listing, no order, no payout, nothing bought or sold with this box's
 //! identity, and the box's open listings are closed.
 //!
-//! Its full form also arms a duress code, as GrapheneOS has one. Typed in
+//! Its full form also arms a duress code, as `GrapheneOS` has one. Typed in
 //! place of a password at a computer's login or lock screen, it wipes that
 //! computer to its factory state, and the computer tells this box, which
 //! hands the same order to each of the owner's other computers the next
@@ -36,7 +36,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -44,7 +44,7 @@ use serde_json::{json, Value};
 use crate::setup::Secret;
 
 const DEFAULT_FILE: &str = "/var/lib/losos/schizo.json";
-/// Shortest duress code. GrapheneOS asks for a PIN at least as long as the
+/// Shortest duress code. `GrapheneOS` asks for a PIN at least as long as the
 /// device's own; six is the floor its lock screen sets.
 pub const MIN_DURESS: usize = 6;
 const MAX_DURESS: usize = 128;
@@ -117,8 +117,10 @@ pub enum Refused {
 }
 
 impl Refused {
-    pub fn status(&self) -> u16 {
-        400
+    pub(crate) fn status(&self) -> u16 {
+        match self {
+            Refused::DuressLength | Refused::DuressIsPassword | Refused::DuressMissing => 400,
+        }
     }
 }
 
@@ -174,7 +176,7 @@ impl Schizo {
     }
 
     /// `$LOSOS_SCHIZO_FILE`, or `/var/lib/losos/schizo.json`.
-    pub fn from_env() -> Schizo {
+    pub(crate) fn from_env() -> Schizo {
         Schizo::new(std::env::var("LOSOS_SCHIZO_FILE").unwrap_or_else(|_| DEFAULT_FILE.into()))
     }
 
@@ -213,7 +215,7 @@ impl Schizo {
     }
 
     fn change<T>(&self, f: impl FnOnce(&mut Document) -> anyhow::Result<T>) -> anyhow::Result<T> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let before = doc.clone();
         let out = f(&mut doc)?;
@@ -226,13 +228,13 @@ impl Schizo {
     /// Whether schizo mode is on. Read on every market call, and a file
     /// that cannot be read counts as on: the market is the side to fail to.
     pub fn on(&self) -> bool {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        self.read().map(|d| d.on).unwrap_or(true)
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        self.read().map_or(true, |d| d.on)
     }
 
     /// The setting and the computers, for the owner's pages. Never a hash.
-    pub fn status(&self) -> anyhow::Result<Value> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn status(&self) -> anyhow::Result<Value> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let doc = self.read()?;
         Ok(json!({
             "on": doc.on,
@@ -253,7 +255,7 @@ impl Schizo {
     /// `is_password` says whether a candidate is the owner's password, which
     /// the code may not be: typing their password under duress must log them
     /// in, not wipe everything.
-    pub fn set(
+    pub(crate) fn set(
         &self,
         on: bool,
         full: bool,
@@ -283,7 +285,7 @@ impl Schizo {
     /// in, which also counts as seeing it. `onion` is its own Tor address,
     /// if it has one by now; `box_onion` the box's
     /// (`/var/lib/losos-hidden/addresses.json`).
-    pub fn policy(
+    pub(crate) fn policy(
         &self,
         id: &str,
         name: &str,
@@ -338,7 +340,7 @@ impl Schizo {
 
     /// `id` confirms order `wipe` and is about to carry it out. False when
     /// that is not the order out, or `id` never checked in to hear it.
-    pub fn ack(&self, id: &str, wipe: &str, now: u64) -> anyhow::Result<bool> {
+    pub(crate) fn ack(&self, id: &str, wipe: &str, now: u64) -> anyhow::Result<bool> {
         self.change(|doc| {
             if doc.wipe.as_ref().map(|w| w.id.as_str()) != Some(wipe) {
                 return Ok(false);
@@ -356,7 +358,7 @@ impl Schizo {
     /// `id` reports that `code` was typed at its login. A match starts the
     /// wipe order, whichever computer it came from, and that computer counts
     /// as having confirmed it: it is already wiping itself.
-    pub fn report(&self, id: &str, code: &Secret, now: u64) -> anyhow::Result<Reported> {
+    pub(crate) fn report(&self, id: &str, code: &Secret, now: u64) -> anyhow::Result<Reported> {
         self.change(|doc| {
             let matches = doc.full
                 && doc
@@ -392,8 +394,10 @@ impl Schizo {
 
     /// Computers that have checked in and not confirmed the order yet, by
     /// name.
+    /// # Errors
+    /// When the orders file cannot be read.
     pub fn waiting(&self) -> anyhow::Result<Vec<String>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let doc = self.read()?;
         Ok(match doc.wipe {
             None => Vec::new(),
@@ -421,7 +425,7 @@ fn duress_hash(code: &Secret, is_password: impl FnOnce(&Secret) -> bool) -> anyh
 }
 
 /// A v3 onion address: 56 base32 letters and `.onion`.
-pub fn valid_onion(name: &str) -> bool {
+pub(crate) fn valid_onion(name: &str) -> bool {
     name.strip_suffix(".onion").is_some_and(|label| {
         label.len() == 56
             && label
@@ -465,13 +469,13 @@ fn random_hex(bytes: usize) -> String {
     ring::rand::SystemRandom::new()
         .fill(&mut buf)
         .expect("the OS has randomness");
-    buf.iter().map(|b| format!("{b:02x}")).collect()
+    crate::io_backend::hex(&buf)
 }
 
 /// Whether a route is the market's, which schizo mode closes: everything
 /// bought or sold with the box's identity, storage, compute, machines and
 /// model time alike.
-pub fn market_route(path: &str) -> bool {
+pub(crate) fn market_route(path: &str) -> bool {
     ["/api/market", "/api/vms"].iter().any(|p| {
         path == *p
             || path
@@ -481,196 +485,4 @@ pub fn market_route(path: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn store() -> (tempfile::TempDir, Schizo) {
-        let dir = tempfile::tempdir().unwrap();
-        let s = Schizo::new(dir.path().join("schizo.json"));
-        (dir, s)
-    }
-
-    fn code(s: &str) -> Secret {
-        Secret::new(s)
-    }
-
-    fn check_in(s: &Schizo, id: &str, now: u64) -> Policy {
-        s.policy(id, id, None, None, now).unwrap()
-    }
-
-    #[test]
-    fn off_by_default_and_nothing_to_hand_out() {
-        let (_d, s) = store();
-        assert!(!s.on());
-        let p = check_in(&s, "a", 2);
-        assert_eq!((p.on, p.full, p.duress, p.wipe), (false, false, None, None));
-    }
-
-    #[test]
-    fn an_unreadable_file_closes_the_market() {
-        let (d, s) = store();
-        std::fs::write(d.path().join("schizo.json"), "not json").unwrap();
-        assert!(s.on());
-    }
-
-    #[test]
-    fn the_full_form_needs_a_code_that_is_not_the_password() {
-        let (_d, s) = store();
-        let err = s.set(true, true, None, |_| false, 1).unwrap_err();
-        assert_eq!(err.downcast_ref(), Some(&Refused::DuressMissing));
-        let err = s
-            .set(true, true, Some(&code("12345")), |_| false, 1)
-            .unwrap_err();
-        assert_eq!(err.downcast_ref(), Some(&Refused::DuressLength));
-        let err = s
-            .set(
-                true,
-                true,
-                Some(&code("hunter22")),
-                |c| c.expose() == "hunter22",
-                1,
-            )
-            .unwrap_err();
-        assert_eq!(err.downcast_ref(), Some(&Refused::DuressIsPassword));
-        assert!(!s.on(), "nothing changed");
-        s.set(true, true, Some(&code("482916")), |_| false, 5)
-            .unwrap();
-        assert!(s.on());
-    }
-
-    #[test]
-    fn every_computer_hears_of_it_and_off_takes_the_code_back() {
-        let (_d, s) = store();
-        s.set(true, true, Some(&code("482916")), |_| false, 5)
-            .unwrap();
-        for id in ["a", "b"] {
-            let p = check_in(&s, id, 6);
-            assert!(p.on && p.full);
-            let hash = p.duress.expect("the hash, while full");
-            assert!(crate::people::verify_password(&hash, &code("482916")));
-        }
-        s.set(true, false, None, |_| false, 7).unwrap();
-        let p = check_in(&s, "a", 8);
-        assert!(p.on && !p.full && p.duress.is_none());
-        s.set(false, true, Some(&code("482916")), |_| false, 9)
-            .unwrap();
-        let p = check_in(&s, "a", 10);
-        assert!(
-            !p.on && !p.full && p.duress.is_none(),
-            "off is off, code or not"
-        );
-    }
-
-    #[test]
-    fn a_wrong_code_does_nothing() {
-        let (_d, s) = store();
-        s.set(true, true, Some(&code("482916")), |_| false, 5)
-            .unwrap();
-        check_in(&s, "a", 5);
-        assert_eq!(s.report("a", &code("000000"), 6).unwrap(), Reported::Wrong);
-        assert_eq!(check_in(&s, "a", 7).wipe, None);
-    }
-
-    #[test]
-    fn without_the_full_form_the_code_starts_nothing() {
-        let (_d, s) = store();
-        s.set(true, true, Some(&code("482916")), |_| false, 5)
-            .unwrap();
-        s.set(true, false, None, |_| false, 6).unwrap();
-        assert_eq!(s.report("a", &code("482916"), 7).unwrap(), Reported::Wrong);
-    }
-
-    #[test]
-    fn the_order_waits_for_every_other_computer_until_it_confirms() {
-        let (_d, s) = store();
-        s.set(true, true, Some(&code("482916")), |_| false, 5)
-            .unwrap();
-        for id in ["a", "b", "c"] {
-            check_in(&s, id, 5);
-        }
-        assert_eq!(s.report("a", &code("482916"), 6).unwrap(), Reported::Wipe);
-        assert_eq!(
-            s.report("b", &code("482916"), 6).unwrap(),
-            Reported::Already
-        );
-        // a typed it and b reported it too: both are wiping already.
-        assert_eq!(check_in(&s, "a", 7).wipe, None);
-        assert_eq!(check_in(&s, "b", 7).wipe, None);
-        // c was off. Days later it checks in and hears of it.
-        let order = check_in(&s, "c", 900_000).wipe.expect("the order waited");
-        assert_eq!(s.waiting().unwrap(), vec!["c".to_string()]);
-        assert!(
-            !s.ack("c", "wipe_other", 900_001).unwrap(),
-            "only this order"
-        );
-        assert!(s.ack("c", &order, 900_001).unwrap());
-        assert_eq!(check_in(&s, "c", 900_002).wipe, None);
-        assert!(s.waiting().unwrap().is_empty());
-        // d joined later and never confirmed: it hears of it too.
-        assert!(check_in(&s, "d", 900_003).wipe.is_some());
-    }
-
-    #[test]
-    fn onion_addresses_go_round_while_it_is_on() {
-        let (_d, s) = store();
-        let onion_a = format!("{}.onion", "a".repeat(56));
-        let onion_box = format!("{}.onion", "b".repeat(56));
-        let p = s
-            .policy("a", "a", Some(&onion_a), Some(&onion_box), 2)
-            .unwrap();
-        assert!(p.peers.is_empty());
-        s.set(true, false, None, |_| false, 3).unwrap();
-        let p = s
-            .policy("b", "b", Some("not an onion"), Some(&onion_box), 4)
-            .unwrap();
-        let peers: Vec<_> = p
-            .peers
-            .iter()
-            .map(|p| (p.id.as_str(), p.onion.as_str()))
-            .collect();
-        assert_eq!(
-            peers,
-            [("box", onion_box.as_str()), ("a", onion_a.as_str())]
-        );
-        let p = check_in(&s, "a", 5);
-        assert!(
-            p.peers.is_empty(),
-            "b gave no address, and the box none this time"
-        );
-    }
-
-    #[test]
-    fn tor_goes_into_the_overrides_once() {
-        let body = "{ ... }:\n{\n  losos.hostName = \"box\";\n}\n";
-        let with = with_tor(body).unwrap();
-        assert_eq!(
-            with,
-            "{ ... }:\n{\n  losos.hostName = \"box\";\n  losos.hidden.tor.enable = true;\n}\n"
-        );
-        assert_eq!(with_tor(&with), None);
-        let off = with.replace("= true", "= false");
-        assert_eq!(with_tor(&off).unwrap(), with);
-    }
-
-    #[test]
-    fn onions() {
-        assert!(valid_onion(&format!("{}.onion", "a2".repeat(28))));
-        assert!(!valid_onion(&format!("{}.onion", "A".repeat(56))));
-        assert!(!valid_onion("short.onion"));
-    }
-
-    #[test]
-    fn market_routes() {
-        for p in [
-            "/api/market",
-            "/api/market/orders",
-            "/api/vms",
-            "/api/vms/images",
-        ] {
-            assert!(market_route(p), "{p}");
-        }
-        for p in ["/api/marketing", "/api/vmsx", "/api/machines", "/api/me"] {
-            assert!(!market_route(p), "{p}");
-        }
-    }
-}
+mod tests;

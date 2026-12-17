@@ -12,30 +12,28 @@
     "serve": "bunx --bun docusaurus serve",
     "write-translations": "bunx --bun docusaurus write-translations",
     "write-heading-ids": "bunx --bun docusaurus write-heading-ids",
-    "typecheck": "bun --bun tsc",
     "check:links": "bun scripts/check-links.ts",
-    "theme": "bun scripts/derisk-theme.ts",
     "check": "bun run check:links && bun run check:braces",
     "check:braces": "bun scripts/check-braces.ts"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@docusaurus/core": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@easyops-cn/docusaurus-search-local": "^0.55.3",
+    "@keyline-icons/react": "3.7.0",
     "@mdx-js/react": "^3.0.0",
+    "class-variance-authority": "0.7.1",
     "clsx": "^2.0.0",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
-    "@docusaurus/module-type-aliases": "3.10.2",
-    "@docusaurus/tsconfig": "3.10.2",
-    "@docusaurus/types": "3.10.2",
-    "@types/bun": "1.4.2",
-    "@types/react": "^19.0.0",
+    "@tailwindcss/postcss": "4.3.5",
     "braces": "file:./vendor/braces",
-    "typescript": "~6.0.2"
+    "tailwindcss": "4.3.5"
   },
   "browserslist": {
     "production": [
@@ -48,13 +46,6 @@
       "last 3 firefox version",
       "last 5 safari version"
     ]
-  },
-  "overrides": {
-    "tinypool": "^2.2.0",
-    "serialize-javascript": "^7.0.5",
-    "uuid": "^11.1.1",
-    "postcss-selector-parser": "^7.1.6",
-    "braces": "file:./vendor/braces"
   },
   "packageManager": "bun@1.4.2"
 }

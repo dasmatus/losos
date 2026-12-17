@@ -24,9 +24,10 @@ pub const INTERFACE: &str = "org.losos.Control1";
 pub struct BackendFailure(pub String);
 
 /// Call `member` on `lososd` and return the JSON document it replied with.
-///
 /// `args` is the method body: `()` for the argument-less methods, or a
 /// single-element tuple such as `("mesh",)` for `Change` and `Apply`.
+/// # Errors
+/// When `lososd` cannot be reached or answers with an error.
 pub fn call_backend<B>(member: &str, args: &B) -> Result<String, BackendFailure>
 where
     B: serde::ser::Serialize + zbus::zvariant::DynamicType,

@@ -9,9 +9,11 @@
 //
 // --before opens the same files with the admin UI as it was before.
 
-const VIEW = { width: 1280, height: 900 };
-const DOC = "Garden.paper";
-const DECK = "Status.slides";
+/** The two files the box holds. */
+enum File {
+  Doc = "Garden.paper",
+  Deck = "Status.slides",
+}
 
 const { chromium } = await import(Bun.env.PLAYWRIGHT_CORE ?? "playwright-core");
 
@@ -96,7 +98,7 @@ async function caretAfter(p, words: string) {
 }
 
 async function after(s: Shots, p, base: string) {
-  await openFile(p, base, DOC);
+  await openFile(p, base, File.Doc);
   await waitPaper(p);
   await chip(p, "LOS-1").locator("text=Fix the rain barrel tap").waitFor();
   await p.locator('[data-issue-chip=hidden][data-issue="SEC-1"]').waitFor();
@@ -140,7 +142,7 @@ async function after(s: Shots, p, base: string) {
   await p.locator("[data-testid=paper-editor] [data-board-embed][data-count='2']").scrollIntoViewIfNeeded();
   await s.take(p, "added");
 
-  await openFile(p, base, DECK);
+  await openFile(p, base, File.Deck);
   await waitPaper(p);
   await p.getByTestId("paper-filmstrip").focus();
   await p.keyboard.press("f");
@@ -152,8 +154,9 @@ async function after(s: Shots, p, base: string) {
 }
 
 async function before(s: Shots, p, base: string) {
-  for (const [name, slug] of [[DOC, "document"], [DECK, "present"]]) {
+  for (const [name, slug] of [[File.Doc, "document"], [File.Deck, "present"]]) {
     await openFile(p, base, name);
+    await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
     await p.waitForTimeout(4000);
     await s.take(p, slug);
   }
@@ -163,7 +166,7 @@ const args = Bun.argv.slice(2);
 const [base, name, password, out] = args.filter((a) => !a.startsWith("--"));
 if (out === undefined) throw new Error("usage: office-embeds-shots.ts BASE NAME PASSWORD OUT [--before]");
 const browser = await chromium.launch({ args: ["--ignore-certificate-errors"] });
-const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 2, colorScheme: "light", locale: "en-US", reducedMotion: "reduce" });
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: "light", locale: "en-US", reducedMotion: "reduce" });
 const page = await context.newPage();
 page.setDefaultTimeout(120_000);
 const problems: string[] = [];
@@ -175,6 +178,8 @@ try {
   else await after(s, page, base);
 } catch (err) {
   await page.screenshot({ path: `${out}/failed.png` }).catch(() => {});
+  const shown = await page.evaluate(() => document.querySelector("[data-testid=paper-presenter]")?.outerHTML.slice(0, 6000) ?? "no presenter").catch(() => "");
+  console.error(`the page when it failed:\n${shown}\nits errors:\n${problems.join("\n")}`);
   throw err;
 }
 await browser.close();

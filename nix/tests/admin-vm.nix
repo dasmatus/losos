@@ -7,27 +7,17 @@
 #   3. /api/health is reachable without a token (intentionally public),
 #   4. the admin API answers 401 without a Bearer token and 200 with it,
 #   5. lososd mints the admin token (64 hex chars, mode 0600) on first start,
-#   6. /api/apps/search is gated like the rest and refuses a bad query with a
+#   6. /api/apps/compose is gated like the rest and refuses a bad body with a
 #      400 rather than a 404,
 #   7. only root (and nginx, where it runs) may connect to the loopback API:
 #      any other local uid, such as a hostNetwork pod's, is reset at connect,
 #   8. the unauthenticated claim refuses what a web page would send: a
 #      text/plain body, a rebound Host, a foreign Origin.
 #
-# (6) deliberately never runs a search. The VM has no route to a catalogue and
-# should not get one for a test: what would be under test then is the test
-# host's network. The search itself is exercised against a recorded body in
-# backend/src/losos.rs, and the response mapping in backend/src/catalogue.rs.
-#
-# This is the "disko-free variant" the plan calls for: it imports only
-# options.nix + daemon.nix — no disko, impermanence, boot, services, cluster or
-# containers — so the VM closure stays small: the Rust daemon plus base NixOS,
-# with no Nextcloud, no LosOS Repos and neither Kubernetes instance. The nginx front
-# door has a booted test of its own (nix/tests/front-vhost.nix, which stubs the
-# backends); the workload pods behind it are covered by `nix eval` of the
-# install config and are booted nowhere, because pulling the ~2.6 GiB Nextcloud
-# image into a test VM is a multi-hour build that exercises no line of the
-# control plane this file is about.
+# It imports only options.nix + daemon.nix (no disko, impermanence, boot,
+# services, cluster or containers), so the VM is the Rust daemon plus base
+# NixOS. The nginx front door has its own booted test, which stubs the
+# backends: nix/tests/front-vhost.nix.
 { pkgs }:
 
 pkgs.testers.nixosTest {
@@ -103,22 +93,19 @@ pkgs.testers.nixosTest {
     body = machine.succeed(f"curl -s -H '{hdr}' localhost:8082/api/state")
     assert '"mode"' in body, f"authed state missing mode: {body!r}"
 
-    # 6. The catalogue search: gated like everything else, and a query the box
-    # will not act on is a 400. Never a 404 — the settings screen latches a 404
-    # as "this box does not serve the route" and stops asking for the rest of
-    # the session, so answering that way would disable the field with nothing
-    # to say why.
+    # 6. An install: gated like everything else, and a body the box will
+    # not act on is a 400. Never a 404 — the pages latch a 404 as "this box
+    # does not serve the route" and stop asking for the rest of the session.
     code = machine.succeed(
-      "curl -s -o /dev/null -w '%{http_code}' 'localhost:8082/api/apps/search?q=nextcloud'"
+      "curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "
+      "-d '{}' localhost:8082/api/apps/compose"
     )
-    assert code == "401", f"search answered {code!r} without a token, expected 401"
-
-    for label, query in [("no q", ""), ("one character", "?q=n")]:
-      code = machine.succeed(
-        f"curl -s -o /dev/null -w '%{{http_code}}' -H '{hdr}' "
-        f"'localhost:8082/api/apps/search{query}'"
-      )
-      assert code == "400", f"search with {label} answered {code!r}, expected 400"
+    assert code == "401", f"an install answered {code!r} without a token, expected 401"
+    code = machine.succeed(
+      f"curl -s -o /dev/null -w '%{{http_code}}' -H '{hdr}' -H 'Content-Type: application/json' "
+      "-d '{}' localhost:8082/api/apps/compose"
+    )
+    assert code == "400", f"an install with no app answered {code!r}, expected 400"
 
     # 7. The owner match in modules/daemon.nix. curl prints 000 when the
     # connection itself fails, and `|| true` keeps its non-zero exit from
@@ -144,32 +131,7 @@ pkgs.testers.nixosTest {
       )
       assert code == "403", f"claim with {label} answered {code!r}, expected 403"
 
-    # 9. Every losos.* option, joined with overrides.nix, and the
-    # configuration repository document (modules/config-repo.nix,
-    # backend/src/options.rs, backend/src/config_repo.rs). The document is
-    # generated from this very configuration, so an option declared in
-    # modules/options.nix is in it by construction; `fillPercent` is the
-    # canary for "the join happened" rather than "an empty list came back".
-    machine.succeed("test -s /etc/losos/options.json")
-    body = machine.succeed(f"curl -fsS -H '{hdr}' localhost:8082/api/options")
-    assert '"available":true' in body.replace(" ", ""), f"options not available: {body[:200]!r}"
-    assert '"storage.fillPercent"' in body, f"options document lacks fillPercent: {body[:200]!r}"
-    assert '"stray":[]' in body.replace(" ", ""), f"a fresh box has stray lines: {body[:200]!r}"
-    config = machine.succeed("losos-ctl config")
-    assert '"enabled"' in config and '"log"' in config, f"losos-ctl config: {config[:200]!r}"
-    # An apply that names an option the box does not declare is refused with
-    # the key in the sentence, before anything is written or rebuilt.
-    code = machine.succeed(
-      f"curl -s -o /tmp/apply.out -w '%{{http_code}}' -H '{hdr}' "
-      "-H 'Content-Type: text/plain' --data-binary "
-      "'{ ... }: { losos.hostName = \"mattbox\"; losos.noSuch.option = true; }' "
-      "localhost:8082/api/apply"
-    )
-    assert code == "400", f"apply with an undeclared key answered {code!r}, expected 400"
-    assert "noSuch.option" in machine.succeed("cat /tmp/apply.out")
-    claim = machine.succeed("curl -fsS 127.0.0.1:8082/api/setup/claim")
-    assert '"claimed":false' in claim.replace(" ", ""), f"box got claimed: {claim!r}"
-
+    ${import ./admin-vm-options.nix}
     # 10. No LosOS Login here (identity.nix is not imported), so the box does
     # not sign people in itself: GET /api/me says so, which hides the Users
     # pane, and the people routes list nobody and add nobody.

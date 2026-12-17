@@ -34,6 +34,13 @@ tag and the companion in your AI tools read as you) uses the same three
 words and is yours to set on the same pane. A tag is a reader, never a
 publisher: it never pushes, clones or publishes anything.
 
+Whatever its visibility, a bot never reads past what you could open
+yourself: the files in LosOS Cloud only for the box's owner, whose files
+they are; your own repositories, or every repository for an
+administrator; your own mail; and only the rooms you have joined. A
+private area someone else graded stays theirs. A mention from another
+server is never answered from the box's data.
+
 ## Bots
 
 Every bot is a real chat participant — `@LosOS` is the built-in one —
@@ -81,11 +88,11 @@ service.
 
 ## Bigger models, over the mesh
 
-The model Assistants use is Qwen 3.5 0.8B by default (`tag.model` —
-`unsloth/Qwen3.5-0.8B-GGUF`: a small model with vision, tools and
-thinking, Apache License 2.0). An assistant that names a model of its
-own keeps it, and a box with more memory can set `tag.model` to a larger
-one. Ask AI and Build with AI have defaults of their own. A box too
+Assistants use the box's one model, the same as every other AI
+feature (`ai.model`, Qwen 3.5 0.8B or 2B by the box's memory; see
+[AI](./ai.md)). An assistant that names a model
+of its own keeps it, and a box with more memory can set `ai.model` to a
+larger one. A box too
 small to hold even that asks over the network instead: in a mesh, the
 edge runs a head per model group and the boxes lend their memory to it
 ([the mesh](../in-depth/mesh), [AI models](../in-depth/ai-models)), so a

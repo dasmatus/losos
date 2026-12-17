@@ -247,6 +247,12 @@ und führt `nixos-rebuild switch` aus. Daher:
   bauen.
 - `apply` ersetzt `overrides.nix` vollständig. Eine Einstellung, die die
   Oberfläche nicht schreibt, wird beim nächsten Speichern zurückgesetzt.
+- Die Datei wird als root gebaut, deshalb enthält sie nur Einstellungen:
+  eine Attributmenge aus Zeilen `losos.<Name> = <Wert>;`, jede auf einer
+  Zeile, wobei ein Wert `true`, `false`, `null`, eine Zahl, ein String oder
+  eine Liste von Strings ist. Jedes andere Nix in einem Apply (eine andere
+  NixOS-Option, `import`, ein Funktionsaufruf, `${`) wird abgelehnt, bevor
+  etwas geschrieben wird.
 
 ### Erweitert {#advanced}
 
@@ -310,10 +316,12 @@ von LosOS Repos angelegt. Ein Reconciler in lososd läuft alle 30 s:
 - er committet alles Uncommittete und pusht den Branch der Box, wenn LosOS
   Git zurückliegt;
 - wenn LosOS Repos voraus ist, weil du das Repository geklont,
-  `modules/overrides.nix` bearbeitet und gepusht hast, spult er per
-  Fast-Forward darauf vor, prüft das neue `overrides.nix` Zeile für Zeile so,
-  wie Apply geprüft wird, und startet einen Rebuild. Ein abgelehnter Push
-  wird unter Historie gemeldet, und die Box bleibt auf ihrem eigenen Commit;
+  `modules/overrides.nix` bearbeitet und gepusht hast, prüft er das neue
+  `overrides.nix` so, wie Apply geprüft wird, spult per Fast-Forward darauf
+  vor und startet einen Rebuild. Ein Push, der irgendeine andere Datei
+  ändert (den Flake, ein Modul), wird abgelehnt, weil nur `overrides.nix`
+  geprüft wird. Ein abgelehnter Push wird unter Historie gemeldet, und die
+  Box bleibt auf ihrem eigenen Commit;
 - wenn beide auseinandergelaufen sind (eine umgeschriebene Historie), tut er
   nichts und sagt das. Bereinige es von einem Klon aus;
 - während ein Rebuild läuft, wartet der Push auf den nächsten Tick.
@@ -351,13 +359,13 @@ versucht; LosOS Repos bedient die Repositorys solange.
 
 ### Box-weite App-Einstellungen {#box-wide-app-settings}
 
-Der Bereich Apps trägt die Einstellungen, die für alle in LosOS Cloud und
+Der Bereich Store trägt die Einstellungen, die für alle in LosOS Cloud und
 LosOS Repos gelten, also die, die jede App sonst auf ihren eigenen
 Verwaltungsseiten führt. Jedes Feld ist eine Option, `losos.cloud.trashDays`
 oder eine unter `losos.repos.site.*`, und geht damit wie jede
 andere Einstellung durch Anwenden, die Prüfung, den Verlauf und das
 Konfigurations-Repository. Der Bereich Erweitert zeigt ihre Werte und
-verweist auf den Abschnitt der App im Bereich Apps (`/apps#cloud`,
+verweist auf den Abschnitt der App im Bereich Store (`/apps#cloud`,
 `/apps#git`), statt einen zweiten Editor zu zeichnen (`ON_PANE` in
 `admin-ui/app/src/lib/option-value.ts`).
 
@@ -380,7 +388,7 @@ könnte.
 Alles, was ein Konto für sich selbst einstellt, bleibt in der App. In LosOS
 Git ist das Konto des Besitzers der Administrator. LosOS Cloud hat
 überhaupt keinen Administrator in sich: Wer es nutzen darf, entscheidet
-LosOS Login, und alles Box-weite ist eine Einstellung im Bereich Apps.
+LosOS Login, und alles Box-weite ist eine Einstellung im Bereich Store.
 :::
 
 ## Sicherung, Wiederherstellung und Löschen {#backup-restore-and-erase}
@@ -476,8 +484,11 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
    alte Code entfernt wird, wenn der neue dazukommt) und heruntergeladene
    Modellgewichte. Er löscht die fscrypt-Metadaten, leert die Daten-Homes
    und den Credential-Speicher und beginnt die Historie von `/etc/nixos`
-   mit einem Commit neu, wie der Installer sie hinterlässt. Die Markierung
-   wird zuletzt entfernt, sodass ein unterbrochenes Löschen erneut läuft.
+   mit einem Commit neu, wie der Installer sie hinterlässt. Danach füllt
+   er einmal den freien Platz der Festplatte, damit sich gelöschte Dateien
+   nicht aus freien Blöcken zurückholen lassen. Auf einer großen Festplatte
+   kann das einige Minuten dauern. Die Markierung wird zuletzt entfernt,
+   sodass ein unterbrochenes Löschen erneut läuft.
 
 :::danger[Abbrechen nur in den ersten zwei Schritten]
 Abbrechen ist nur in den Schritten 1 und 2 möglich. `/nix`, `/etc/nixos`

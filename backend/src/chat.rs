@@ -37,7 +37,10 @@
 //! is never chunked), behind the two traits below so the logic is tested
 //! without either server.
 
+mod joined;
+
 use std::collections::{BTreeSet, HashMap};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
@@ -49,6 +52,9 @@ use serde_json::{json, Value};
 mod cas;
 mod page_devices;
 mod sso;
+mod token;
+
+pub use token::Presented;
 
 use sso::Ticket;
 
@@ -99,6 +105,7 @@ pub struct AgentToolCall {
 }
 
 /// The replacement and traces of an edited agent message.
+#[derive(Clone, Copy)]
 pub struct ThinkingEdit<'a> {
     /// The event the edit replaces.
     pub event_id: &'a str,
@@ -137,7 +144,7 @@ pub enum ChatError {
 }
 
 impl ChatError {
-    pub fn status(&self) -> u16 {
+    pub(crate) fn status(&self) -> u16 {
         match self {
             ChatError::Off => 404,
             ChatError::NotUp => 503,
@@ -176,6 +183,8 @@ impl Reply {
 pub trait Homeserver: Send + Sync {
     /// `path` is already encoded and may carry a query. `token` is sent as
     /// `Authorization: Bearer`.
+    /// # Errors
+    /// When Synapse cannot be reached or answers an error.
     fn call(
         &self,
         method: &str,
@@ -197,6 +206,8 @@ pub struct Asked {
 /// LosOS Login's answer about a request: the person, with their groups, or
 /// nobody.
 pub trait LoginGate: Send + Sync {
+    /// # Errors
+    /// When the sign-in service cannot be asked.
     fn ask(&self, asked: &Asked) -> Result<Option<(String, Vec<String>)>, ChatError>;
 }
 
@@ -276,7 +287,7 @@ struct Inner {
     owners: Mutex<HashMap<[u8; 32], (Owner, Instant)>>,
     /// `user\ndevice` of every device a LosOS Chat page holds
     /// ([`Chat::session`]); `None` until read from `config.page_devices`.
-    page_devices: Mutex<Option<BTreeSet<String>>>,
+    page_devices: Mutex<Option<page_devices::PageDevices>>,
     /// Single sign-on tickets not yet checked: ticket to who and where.
     tickets: Mutex<HashMap<String, Ticket>>,
     /// Sign-in names whose account is made, with the display name it has.
@@ -321,13 +332,12 @@ impl Flights {
         );
         let (flight, first) = {
             let mut all = lock(&self.0);
-            match all.get(&key) {
-                Some(f) => (f.clone(), false),
-                None => {
-                    let f = Arc::new(Flight::default());
-                    all.insert(key.clone(), f.clone());
-                    (f, true)
-                }
+            if let Some(f) = all.get(&key) {
+                (f.clone(), false)
+            } else {
+                let f = Arc::new(Flight::default());
+                all.insert(key.clone(), f.clone());
+                (f, true)
             }
         };
         if first {
@@ -401,7 +411,7 @@ impl Chat {
     }
 
     /// The Matrix user ID of a LosOS Login name on this box.
-    pub fn user_id(&self, name: &str) -> Result<String, ChatError> {
+    pub(crate) fn user_id(&self, name: &str) -> Result<String, ChatError> {
         Ok(format!("@{name}:{}", self.inner()?.config.server_name))
     }
 
@@ -486,7 +496,7 @@ impl Chat {
     /// Mint (or refresh the display name of) a LosOS Tag assistant's
     /// Matrix user. Create/edit of a bot calls this so the room list
     /// shows the friendly name before the first reply.
-    pub fn ensure_agent(&self, localpart: &str, display: &str) -> Result<String, ChatError> {
+    pub(crate) fn ensure_agent(&self, localpart: &str, display: &str) -> Result<String, ChatError> {
         let token = self.inner()?.as_token()?;
         self.account(&token, localpart, display)
     }
@@ -495,7 +505,10 @@ impl Chat {
     /// with an account made, so a person can be found and invited before
     /// they ever opened chat. The homeserver's own directory lists only
     /// people who already share a room.
-    pub fn people(&self, everyone: &[crate::people::Listed]) -> Result<Vec<Value>, ChatError> {
+    pub(crate) fn people(
+        &self,
+        everyone: &[crate::people::Listed],
+    ) -> Result<Vec<Value>, ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let mut out = Vec::new();
@@ -517,7 +530,7 @@ impl Chat {
     /// `POST /api/chat/session`: make the person's account if it is not
     /// there yet, and sign a device in for them. `device` is the device the
     /// page had, to keep; `device_name` what the page calls itself.
-    pub fn session(
+    pub(crate) fn session(
         &self,
         person: &crate::people::Person,
         device: Option<&str>,
@@ -580,7 +593,7 @@ impl Chat {
                 device_id: session.device_id.clone(),
             },
         );
-        inner.keep_page_device(&session.user_id, &session.device_id);
+        inner.keep_page_device(&session.user_id, &session.device_id)?;
         Ok(session)
     }
 
@@ -588,7 +601,7 @@ impl Chat {
     /// sent it, which the homeserver always allows, through the
     /// application service. Its text and media are gone from every device
     /// that syncs; the room keeps a "message deleted" in its place.
-    pub fn redact(
+    pub(crate) fn redact(
         &self,
         sender: &str,
         room: &str,
@@ -621,7 +634,7 @@ impl Chat {
     /// Sign every device of a person out of the homeserver: they were
     /// removed from LosOS Login. An account that never used chat has
     /// nothing to sign out.
-    pub fn close(&self, name: &str) -> Result<(), ChatError> {
+    pub(crate) fn close(&self, name: &str) -> Result<(), ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let hs = &*inner.homeserver;
@@ -667,7 +680,7 @@ impl Chat {
     /// `token` is the Matrix token it carries, if any. `muted` says whether
     /// a moderator has muted someone (`crate::moderation`): they keep
     /// reading, and nothing they would say reaches a room.
-    pub fn authorize(
+    pub(crate) fn authorize(
         &self,
         people: &crate::people::People,
         asked: &Asked,
@@ -724,7 +737,7 @@ impl Chat {
     /// address and nothing else; LosOS Repos signs people of other boxes in
     /// that way (`crate::forge::matrix`). It lasts as long as Synapse says,
     /// an hour.
-    pub fn openid(&self, person: &crate::people::Person) -> Result<Value, ChatError> {
+    pub(crate) fn openid(&self, person: &crate::people::Person) -> Result<Value, ChatError> {
         let inner = self.inner()?;
         if person.groups.iter().any(|g| g == crate::people::LOCKED) {
             return Err(ChatError::NotForYou(
@@ -773,7 +786,7 @@ impl Chat {
     /// caller checked), with LosOS Repos's account in it to post what happens.
     /// Anyone may join the room of a public repository, from any box; the
     /// room of any other is by invitation.
-    pub fn git_room(
+    pub(crate) fn git_room(
         &self,
         person: &crate::people::Person,
         repo: &RepoRoom,
@@ -829,7 +842,7 @@ impl Chat {
     /// Make an encrypted, private room for a LosOS Office document, as its
     /// owner. Everyone with access to the document is invited at creation,
     /// along with LosOS Office's account, which posts the comment events.
-    pub fn office_room(
+    pub(crate) fn office_room(
         &self,
         owner: &str,
         name: &str,
@@ -912,7 +925,7 @@ impl Chat {
     /// Invite or remove a member of a document's room as access to the
     /// document is granted or revoked. `as_user` is the room's creator, the
     /// document's owner, whose power level allows both.
-    pub fn office_member(
+    pub(crate) fn office_member(
         &self,
         room: &str,
         as_user: &str,
@@ -954,7 +967,11 @@ impl Chat {
 
     /// The people invited to or joined in a document's room, as Matrix IDs.
     /// A sync compares this with who has access to the document now.
-    pub fn office_members(&self, room: &str, as_user: &str) -> Result<BTreeSet<String>, ChatError> {
+    pub(crate) fn office_members(
+        &self,
+        room: &str,
+        as_user: &str,
+    ) -> Result<BTreeSet<String>, ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let answer = inner.homeserver.call(
@@ -993,7 +1010,7 @@ impl Chat {
     }
 
     /// Post a custom document event as LosOS Office's account.
-    pub fn office_event(
+    pub(crate) fn office_event(
         &self,
         room: &str,
         event_type: &str,
@@ -1010,8 +1027,7 @@ impl Chat {
             "office-{}-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0),
+                .map_or(0, |d| d.as_nanos()),
             NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         );
         let sent = inner.homeserver.call(
@@ -1046,7 +1062,7 @@ impl Chat {
     /// assistant joins the chat that invited it, so a direct chat made in
     /// the picker needs no second step. The application service's token
     /// speaks for its own namespace's users.
-    pub fn agent_join(
+    pub(crate) fn agent_join(
         &self,
         room: &str,
         agent_localpart: &str,
@@ -1075,7 +1091,7 @@ impl Chat {
     }
 
     /// Post a notice into `room` as LosOS Repos's account.
-    pub fn git_notice(&self, room: &str, notice: &Notice) -> Result<(), ChatError> {
+    pub(crate) fn git_notice(&self, room: &str, notice: &Notice) -> Result<(), ChatError> {
         self.agent_message(
             room,
             GIT_BOT,
@@ -1091,7 +1107,7 @@ impl Chat {
     /// (`@tag-<slug>`). The application service mints the account once
     /// ([`Self::account`]) and sends with its own `user_id`, which is the
     /// only way a program posts as someone on this homeserver.
-    pub fn agent_message(
+    pub(crate) fn agent_message(
         &self,
         room: &str,
         agent_localpart: &str,
@@ -1107,8 +1123,7 @@ impl Chat {
             agent_localpart,
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0),
+                .map_or(0, |d| d.as_nanos()),
             NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         );
         let sent = inner.homeserver.call(
@@ -1156,7 +1171,7 @@ impl Chat {
     /// `m.replace` relation, so the chat shows it as an edit of the one
     /// line instead of a second message: an ask's "thinking" line becomes
     /// the answer when the turn is done.
-    pub fn agent_edit(
+    pub(crate) fn agent_edit(
         &self,
         room: &str,
         agent_localpart: &str,
@@ -1172,8 +1187,7 @@ impl Chat {
             agent_localpart,
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0),
+                .map_or(0, |d| d.as_nanos()),
             NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         );
         let sent = inner.homeserver.call(
@@ -1206,7 +1220,7 @@ impl Chat {
     /// completed calls in `org.losos.tool_calls`. Both are rendered by the
     /// chat as collapsible traces distinct from the final answer. `m.notice`,
     /// same as [`Self::agent_message`]; keyless; nothing extra.
-    pub fn agent_message_thinking(
+    pub(crate) fn agent_message_thinking(
         &self,
         room: &str,
         agent_localpart: &str,
@@ -1223,8 +1237,7 @@ impl Chat {
             agent_localpart,
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0),
+                .map_or(0, |d| d.as_nanos()),
             NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         );
         let mut content = json!({
@@ -1268,7 +1281,7 @@ impl Chat {
     /// `org.losos.thinking` and completed calls in `org.losos.tool_calls`
     /// (both top-level and inside `m.new_content`), preserving the single
     /// edited status line; empty traces omit their fields.
-    pub fn agent_edit_thinking(
+    pub(crate) fn agent_edit_thinking(
         &self,
         room: &str,
         agent_localpart: &str,
@@ -1289,8 +1302,7 @@ impl Chat {
             agent_localpart,
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0),
+                .map_or(0, |d| d.as_nanos()),
             NOTICES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         );
         let mut new_content = json!({ "msgtype": "m.notice", "body": text });
@@ -1335,7 +1347,7 @@ impl Chat {
     /// Matrix `m.typing` for one of the box's own agents, as the bot's
     /// user. The chat shows the bot's typing indicator alongside human
     /// typing, preserving the separate one-line status. Best-effort.
-    pub fn agent_typing(
+    pub(crate) fn agent_typing(
         &self,
         room: &str,
         agent_localpart: &str,
@@ -1374,7 +1386,7 @@ impl Chat {
     /// this box's rooms, since `since`. LosOS Tag's listener cross-reads
     /// it for `@handle`s; when `since` is `None` the homeserver hands the
     /// room list at once and `next_batch` where the live one goes on.
-    pub fn sync(&self, since: Option<&str>) -> Result<(String, Value), ChatError> {
+    pub(crate) fn sync(&self, since: Option<&str>) -> Result<(String, Value), ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let since = match since {
@@ -1383,7 +1395,7 @@ impl Chat {
         };
         let pulled = inner.homeserver.call(
             "GET",
-            &format!("/_matrix/client/v3/sync?set=offline&timeout=0{since}",),
+            &format!("/_matrix/client/v3/sync?set=offline&timeout=0{since}"),
             &token,
             None,
         )?;
@@ -1500,40 +1512,22 @@ pub fn speaks(method: &str, url: &str) -> bool {
 
 /// A chat report's `ref`: `<room ID>/<event ID>`. Room IDs and event IDs
 /// never hold a slash, so the first one splits them.
-pub fn event_ref(reference: &str) -> Option<(&str, &str)> {
+pub(crate) fn event_ref(reference: &str) -> Option<(&str, &str)> {
     let (room, event) = reference.split_once('/')?;
     (room.starts_with('!') && room.contains(':') && event.starts_with('$') && !event.contains('/'))
         .then_some((room, event))
 }
 
-pub fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
             out.push(b as char);
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            let _ = write!(out, "%{b:02X}");
         }
     }
     out
-}
-
-/// The Matrix token of a request: the `Authorization: Bearer` header, or
-/// the deprecated `access_token` query parameter of its original URL.
-#[must_use]
-pub fn token_of(authorization: Option<&str>, original_url: &str) -> Option<String> {
-    if let Some(t) = authorization.and_then(|h| {
-        h.strip_prefix("Bearer ")
-            .or_else(|| h.strip_prefix("bearer "))
-    }) {
-        return Some(t.trim().to_string());
-    }
-    let query = original_url.split_once('?')?.1;
-    query
-        .split('&')
-        .filter_map(|kv| kv.split_once('='))
-        .find(|(k, _)| *k == "access_token")
-        .map(|(_, v)| v.to_string())
 }
 
 // ── The two servers on loopback ───────────────────────────────────────────
@@ -1611,7 +1605,7 @@ impl Homeserver for Loopback {
             body.len()
         );
         if !token.is_empty() {
-            req.push_str(&format!("Authorization: Bearer {token}\r\n"));
+            let _ = write!(req, "Authorization: Bearer {token}\r\n");
         }
         if !body.is_empty() {
             req.push_str("Content-Type: application/json\r\n");
@@ -1676,165 +1670,18 @@ impl LoginGate for Authelia {
 
 #[cfg(test)]
 mod tests {
+    mod fake;
+    mod fake_rooms;
     mod sso;
+    mod tickets;
+    mod token;
 
     use super::*;
+    use fake::Fake;
     use std::sync::Arc;
-
-    /// A homeserver in memory: accounts, devices and tokens, enough of the
-    /// client API for lososd's calls.
-    #[derive(Default)]
-    struct Fake {
-        state: Mutex<FakeState>,
-    }
-
-    #[derive(Default)]
-    struct FakeState {
-        accounts: HashMap<String, String>,
-        /// token -> (user, device)
-        tokens: HashMap<String, (String, String)>,
-        events: HashMap<String, Value>,
-        hidden: Vec<String>,
-        calls: Vec<String>,
-        next: u32,
-        down: bool,
-    }
 
     const AS: &str = "as-token";
     const SERVER: &str = "mattbox.local";
-
-    impl Homeserver for Arc<Fake> {
-        fn call(
-            &self,
-            method: &str,
-            path: &str,
-            token: &str,
-            body: Option<&Value>,
-        ) -> Result<Reply, ChatError> {
-            let mut s = self.state.lock().unwrap();
-            if s.down {
-                return Err(ChatError::NotUp);
-            }
-            s.calls.push(format!("{method} {path}"));
-            let ok = |body: Value| {
-                Ok(Reply {
-                    status: 200,
-                    headers: vec![],
-                    body,
-                })
-            };
-            let no = |status: u16, code: &str| {
-                Ok(Reply {
-                    status,
-                    headers: vec![],
-                    body: json!({ "errcode": code }),
-                })
-            };
-            let body = body.cloned().unwrap_or(Value::Null);
-            let route = path.split('?').next().unwrap();
-            match (method, route) {
-                ("GET", "/_matrix/client/versions") => ok(json!({"versions": ["v1.2"]})),
-                ("POST", "/_matrix/client/v3/register") => {
-                    assert_eq!(token, AS);
-                    let name = body["username"].as_str().unwrap().to_string();
-                    if s.accounts.contains_key(&name) {
-                        return no(400, "M_USER_IN_USE");
-                    }
-                    s.accounts.insert(name.clone(), String::new());
-                    ok(json!({ "user_id": format!("@{name}:{SERVER}") }))
-                }
-                ("POST", "/_matrix/client/v3/login") => {
-                    assert_eq!(token, AS);
-                    let name = body["identifier"]["user"].as_str().unwrap().to_string();
-                    if !s.accounts.contains_key(&name) {
-                        return no(403, "M_FORBIDDEN");
-                    }
-                    s.next += 1;
-                    let device = body["device_id"]
-                        .as_str()
-                        .map(str::to_string)
-                        .unwrap_or_else(|| format!("DEV{}", s.next));
-                    let t = format!("tok{}", s.next);
-                    let user = format!("@{name}:{SERVER}");
-                    s.tokens.insert(t.clone(), (user.clone(), device.clone()));
-                    ok(json!({ "user_id": user, "access_token": t, "device_id": device }))
-                }
-                ("POST", "/_matrix/client/v3/logout/all") => {
-                    let Some((user, _)) = s.tokens.get(token).cloned() else {
-                        return no(401, "M_UNKNOWN_TOKEN");
-                    };
-                    s.tokens.retain(|_, (u, _)| *u != user);
-                    ok(json!({}))
-                }
-                ("GET", "/_matrix/client/v3/account/whoami") => match s.tokens.get(token) {
-                    Some((user, device)) => ok(json!({ "user_id": user, "device_id": device })),
-                    None => no(401, "M_UNKNOWN_TOKEN"),
-                },
-                (_, p) if p.contains("/displayname") => {
-                    let name = p.split('/').nth(5).unwrap().to_string();
-                    let name = name.replace("%40", "@").replace("%3A", ":");
-                    let local = name
-                        .trim_start_matches('@')
-                        .split(':')
-                        .next()
-                        .unwrap()
-                        .to_string();
-                    if method == "PUT" {
-                        let dn = body["displayname"].as_str().unwrap().to_string();
-                        s.accounts.insert(local, dn);
-                        ok(json!({}))
-                    } else {
-                        ok(
-                            json!({ "displayname": s.accounts.get(&local).cloned().unwrap_or_default() }),
-                        )
-                    }
-                }
-                ("POST", p) if p.ends_with("/openid/request_token") => {
-                    assert_eq!(token, AS);
-                    let user = path
-                        .split("user_id=")
-                        .nth(1)
-                        .unwrap()
-                        .replace("%40", "@")
-                        .replace("%3A", ":");
-                    assert!(p.contains(&user.replace('@', "%40").replace(':', "%3A")));
-                    ok(
-                        json!({ "access_token": format!("openid-{user}"), "token_type": "Bearer",
-                               "matrix_server_name": SERVER, "expires_in": 3600 }),
-                    )
-                }
-                ("POST", "/_matrix/client/v3/createRoom") => {
-                    assert_eq!(token, AS);
-                    s.next += 1;
-                    let room = format!("!room{}:{SERVER}", s.next);
-                    s.events
-                        .insert(room.clone(), json!({ "as": path, "body": body }));
-                    ok(json!({ "room_id": room }))
-                }
-                ("POST", p) if p.ends_with("/join") => ok(json!({ "joined": path })),
-                ("PUT", p) if p.contains("/send/m.room.message/") => {
-                    let n = s.calls.len();
-                    s.events
-                        .insert(format!("sent{n}"), json!({ "path": path, "body": body }));
-                    ok(json!({ "event_id": "$sent" }))
-                }
-                ("GET", p) if p.contains("/event/") => {
-                    if !s.tokens.contains_key(token) {
-                        return no(401, "M_UNKNOWN_TOKEN");
-                    }
-                    let id = p.rsplit('/').next().unwrap().replace("%24", "$");
-                    if s.hidden.contains(&id) {
-                        return no(404, "M_NOT_FOUND");
-                    }
-                    match s.events.get(&id) {
-                        Some(e) => ok(e.clone()),
-                        None => no(404, "M_NOT_FOUND"),
-                    }
-                }
-                _ => no(404, "M_UNRECOGNIZED"),
-            }
-        }
-    }
 
     struct Gate(Mutex<Option<(String, Vec<String>)>>);
     impl LoginGate for Arc<Gate> {
@@ -1878,11 +1725,25 @@ mod tests {
         assert_eq!(gate.0.load(std::sync::atomic::Ordering::SeqCst), 3);
     }
 
+    #[test]
+    fn joined_rooms_are_asked_as_the_person() {
+        let rig = rig();
+        let rooms = rig.chat.joined_rooms("eva").unwrap();
+        assert_eq!(
+            rooms.into_iter().collect::<Vec<_>>(),
+            ["!lobby:mattbox.local"]
+        );
+        assert_eq!(rig.chat.joined_rooms("matus").unwrap().len(), 2);
+        rig.hs.state.lock().unwrap().down = true;
+        assert!(rig.chat.joined_rooms("eva").is_err());
+        assert!(Chat::off().joined_rooms("eva").is_err());
+    }
+
     struct Rig {
         chat: Chat,
         hs: Arc<Fake>,
         gate: Arc<Gate>,
-        _dir: assert_fs::TempDir,
+        dir: assert_fs::TempDir,
         people: crate::people::People,
     }
 
@@ -1906,7 +1767,7 @@ mod tests {
             chat,
             hs,
             gate,
-            _dir: dir,
+            dir,
             people,
         }
     }
@@ -1915,7 +1776,10 @@ mod tests {
         crate::people::Person {
             name: name.into(),
             display_name: display.into(),
-            groups: groups.iter().map(|g| g.to_string()).collect(),
+            groups: groups
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect(),
         }
     }
 
@@ -1927,7 +1791,10 @@ mod tests {
         };
         // A fresh password per run: these tests never sign in with it.
         let random = crate::io_backend::random_bytes::<12>().expect("random bytes");
-        let hex: String = random.iter().map(|b| format!("{b:02x}")).collect();
+        let hex: String = random.iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        });
         let secret = crate::setup::Secret::new(&hex);
         people
             .add(name, name, "", &secret, groups)
@@ -2250,195 +2117,5 @@ mod tests {
         assert_eq!(r.chat.view()["reason"], "starting");
     }
 
-    #[test]
-    fn closing_an_account_signs_every_device_out() {
-        let r = rig();
-        let p = person("eva", "Eva", &[]);
-        let a = r.chat.session(&p, None, None).unwrap();
-        let b = r.chat.session(&p, None, None).unwrap();
-        let other = r
-            .chat
-            .session(&person("matus", "M", &[]), None, None)
-            .unwrap();
-        r.chat.close("eva").unwrap();
-        let state = r.hs.state.lock().unwrap();
-        assert!(!state.tokens.contains_key(&a.access_token));
-        assert!(!state.tokens.contains_key(&b.access_token));
-        assert!(state.tokens.contains_key(&other.access_token));
-        drop(state);
-        // Someone who never used chat has nothing to close.
-        r.chat.close("nobody").unwrap();
-    }
-
-    #[test]
-    fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
-        let r = rig();
-        add(&r.people, "eva");
-        add(&r.people, "matus");
-        let eva = r
-            .chat
-            .session(&person("eva", "Eva", &[]), None, None)
-            .unwrap();
-        let matus = r
-            .chat
-            .session(&person("matus", "M", &[]), None, None)
-            .unwrap();
-
-        // No cookie, or LosOS Login does not know it: sign in.
-        let mut no_cookie = asked();
-        no_cookie.cookie = None;
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &no_cookie, Some(&eva.access_token), &|_| false)
-                .unwrap(),
-            Verdict::SignIn
-        );
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
-                .unwrap(),
-            Verdict::SignIn
-        );
-
-        *r.gate.0.lock().unwrap() = Some(("eva".into(), vec![]));
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
-                .unwrap(),
-            Verdict::Allow
-        );
-        // No token at all (the versions, a login flow): the sign-in is enough.
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), None, &|_| false)
-                .unwrap(),
-            Verdict::Allow
-        );
-        // Someone else's token in Eva's browser.
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some(&matus.access_token), &|_| false)
-                .unwrap(),
-            Verdict::Refuse
-        );
-        // A token the homeserver forgot goes on, so it can say so itself.
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some("stale"), &|_| false)
-                .unwrap(),
-            Verdict::Allow
-        );
-
-        // Muted: she keeps reading, and nothing she says reaches a room.
-        let mut say = asked();
-        say.original_method = "PUT".into();
-        say.original_url =
-            "https://mattbox.local/_matrix/client/v3/rooms/!r:mattbox/send/m.room.message/1".into();
-        let muted = |name: &str| name == "eva";
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some(&eva.access_token), &muted)
-                .unwrap(),
-            Verdict::Allow
-        );
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &say, Some(&eva.access_token), &muted)
-                .unwrap(),
-            Verdict::Refuse
-        );
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &say, Some(&eva.access_token), &|_| false)
-                .unwrap(),
-            Verdict::Allow
-        );
-
-        // Held to her own account.
-        *r.gate.0.lock().unwrap() = Some(("eva".into(), vec![crate::people::LOCKED.into()]));
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
-                .unwrap(),
-            Verdict::Refuse
-        );
-
-        // Removed from the box while LosOS Login still had her session.
-        *r.gate.0.lock().unwrap() = Some(("eva".into(), vec![]));
-        r.people.remove("eva", Some("matus")).unwrap();
-        assert_eq!(
-            r.chat
-                .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
-                .unwrap(),
-            Verdict::SignIn
-        );
-    }
-
-    #[test]
-    fn what_a_muted_person_may_not_send() {
-        let base = "/_matrix/client/v3/rooms/!r:mattbox";
-        for (method, url) in [
-            ("PUT", format!("{base}/send/m.room.message/7")),
-            ("PUT", format!("{base}/send/m.reaction/8")),
-            ("PUT", format!("{base}/state/m.room.topic/")),
-            ("PUT", format!("{base}/redact/$e/9")),
-            ("POST", format!("{base}/invite")),
-            ("POST", "/_matrix/client/v3/createRoom".to_string()),
-            (
-                "PUT",
-                "/_matrix/client/v3/profile/@eva:mattbox/displayname".to_string(),
-            ),
-            (
-                "POST",
-                "/_matrix/media/v3/upload?filename=a.png".to_string(),
-            ),
-        ] {
-            assert!(speaks(method, &url), "{method} {url}");
-        }
-        for (method, url) in [
-            ("GET", format!("{base}/messages")),
-            ("GET", "/_matrix/client/v3/sync".to_string()),
-            ("POST", format!("{base}/receipt/m.read/$e")),
-            ("POST", format!("{base}/read_markers")),
-            ("PUT", format!("{base}/typing/@eva:mattbox")),
-            ("POST", "/_matrix/client/v3/keys/upload".to_string()),
-        ] {
-            // Key uploads keep encryption working; typing says nothing.
-            assert!(!speaks(method, &url), "{method} {url}");
-        }
-    }
-
-    #[test]
-    fn a_chat_report_names_its_room_and_event() {
-        assert_eq!(
-            event_ref("!abc:mattbox/$ev_1-x"),
-            Some(("!abc:mattbox", "$ev_1-x"))
-        );
-        assert_eq!(event_ref("$ev"), None);
-        assert_eq!(event_ref("!abc:mattbox/ev"), None);
-        assert_eq!(event_ref("abc/$ev"), None);
-        assert_eq!(event_ref("!abc:mattbox/$a/b"), None);
-    }
-
-    #[test]
-    fn tokens_are_read_from_the_header_or_the_old_query_parameter() {
-        assert_eq!(token_of(Some("Bearer abc"), "/x").as_deref(), Some("abc"));
-        assert_eq!(
-            token_of(
-                None,
-                "https://h/_matrix/media/v3/download/a/b?access_token=xyz&x=1"
-            )
-            .as_deref(),
-            Some("xyz")
-        );
-        assert_eq!(token_of(Some("Basic Zm9v"), "/x"), None);
-        assert_eq!(token_of(None, "/x"), None);
-    }
-
-    #[test]
-    fn encoding_keeps_only_unreserved_bytes() {
-        assert_eq!(encode("@matus:mattbox.local"), "%40matus%3Amattbox.local");
-        assert_eq!(encode("!abc:h"), "%21abc%3Ah");
-        assert_eq!(encode("$ev/../x"), "%24ev%2F..%2Fx");
-    }
+    mod accounts;
 }

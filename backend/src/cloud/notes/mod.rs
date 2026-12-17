@@ -23,7 +23,7 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// A note larger than this is listed but not read.
 const MAX_NOTE: u64 = 2 << 20;
@@ -69,7 +69,7 @@ pub struct Vault {
     pub folders: Vec<String>,
 }
 
-/// Notes read once per version: file id to its ETag and what was read.
+/// Notes read once per version: file id to its `ETag` and what was read.
 #[derive(Default)]
 pub struct Cache {
     read: Mutex<HashMap<i64, (String, Arc<scan::Scanned>)>>,
@@ -87,11 +87,11 @@ fn ends_with(name: &str, ext: &str) -> bool {
 }
 
 /// A note is `.note`, MDX, which new notes are, or `.md` as before.
-pub fn is_note(name: &str) -> bool {
+pub(crate) fn is_note(name: &str) -> bool {
     ends_with(name, ".note") || ends_with(name, ".md")
 }
 
-pub fn is_canvas(name: &str) -> bool {
+pub(crate) fn is_canvas(name: &str) -> bool {
     ends_with(name, ".canvas")
 }
 
@@ -108,7 +108,7 @@ impl Cache {
         if let Some((etag, s)) = self
             .read
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .get(&e.id)
         {
             if *etag == e.etag {
@@ -127,7 +127,7 @@ impl Cache {
             }
         };
         let s = Arc::new(s);
-        let mut read = self.read.lock().unwrap_or_else(|p| p.into_inner());
+        let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
         // A bound on what is kept: a box with many vaults reads again.
         if read.len() > 20_000 {
             read.clear();
@@ -138,7 +138,12 @@ impl Cache {
 }
 
 /// The vault at `root` in `owner`'s files.
-pub fn vault(cloud: &Cloud, cache: &Cache, owner: &str, root: &str) -> Result<Vault, StoreError> {
+pub(crate) fn vault(
+    cloud: &Cloud,
+    cache: &Cache,
+    owner: &str,
+    root: &str,
+) -> Result<Vault, StoreError> {
     let folder = cloud.store.stat(owner, root)?;
     if !folder.dir {
         return Err(StoreError::Conflict);
@@ -267,12 +272,12 @@ fn param(req: &HttpRequest, name: &str) -> Option<String> {
 }
 
 /// The vault's folder from `?path=`, cleaned.
-fn root_param(req: &HttpRequest) -> Result<String, HttpResponse> {
-    clean_path(&param(req, "path").unwrap_or_default()).map_err(|e| store_error(&e))
+fn root_param(req: &HttpRequest) -> Result<String, Box<HttpResponse>> {
+    clean_path(&param(req, "path").unwrap_or_default()).map_err(|e| Box::new(store_error(&e)))
 }
 
 /// Calls under `/cloud/api/notes/`.
-pub async fn api(
+pub fn api(
     req: &HttpRequest,
     cloud: &Cloud,
     who: &Who,
@@ -285,7 +290,7 @@ pub async fn api(
         ("GET", ["vault"]) => {
             let root = match root_param(req) {
                 Ok(r) => r,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             match vault(cloud, cache, login, &root) {
                 Ok(v) => HttpResponse::Ok().json(v),
@@ -295,7 +300,7 @@ pub async fn api(
         ("GET", ["search"]) => {
             let root = match root_param(req) {
                 Ok(r) => r,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             let q = param(req, "q").unwrap_or_default();
             match vault(cloud, cache, login, &root) {
@@ -308,7 +313,7 @@ pub async fn api(
         ("GET", ["root"]) => {
             let path = match root_param(req) {
                 Ok(r) => r,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             HttpResponse::Ok().json(json!({ "root": vault_root(cloud, login, &path) }))
         }
@@ -318,7 +323,7 @@ pub async fn api(
 
 /// A path a client named inside a vault, cleaned, or None when it is the
 /// vault itself, climbs out or is hidden.
-pub fn inside(rel: &str) -> Option<String> {
+pub(crate) fn inside(rel: &str) -> Option<String> {
     let p = clean_path(rel).ok()?;
     (!p.is_empty() && !hidden(&p)).then_some(p)
 }
@@ -342,144 +347,4 @@ pub fn vault_root(cloud: &Cloud, owner: &str, path: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cloud::Config;
-
-    fn cloud() -> (tempfile::TempDir, Cloud) {
-        let dir = tempfile::tempdir().unwrap();
-        let cloud = Cloud::open(dir.path(), Config::default()).unwrap();
-        cloud.store.ensure_home("ann").unwrap();
-        (dir, cloud)
-    }
-
-    fn write(cloud: &Cloud, path: &str, text: &str) {
-        if let Some(parent) = crate::cloud::store::parent_of(path) {
-            if !parent.is_empty() {
-                cloud.store.mkdir_all("ann", parent).unwrap();
-            }
-        }
-        cloud
-            .store
-            .write_bytes("ann", path, text.as_bytes())
-            .unwrap();
-    }
-
-    #[test]
-    fn a_vault_lists_notes_and_files_but_not_dot_folders() {
-        let (_d, cloud) = cloud();
-        write(&cloud, "Vault/Home.md", "# Home\n[[Ideas]] #start\n");
-        write(
-            &cloud,
-            "Vault/Sub/Ideas.md",
-            "---\naliases: [Thoughts]\n---\n![[pic.png]]",
-        );
-        write(
-            &cloud,
-            "Vault/Plan.note",
-            "# Plan\n<Callout>[[Home]]</Callout> #mdx\n",
-        );
-        write(&cloud, "Vault/pic.png", "png");
-        write(&cloud, "Vault/.obsidian/app.json", "{}");
-        write(&cloud, "Vault/.trash/Old.md", "old");
-        write(&cloud, "Elsewhere.md", "not in the vault");
-        let cache = Cache::default();
-        let v = vault(&cloud, &cache, "ann", "Vault").unwrap();
-        let notes: Vec<&str> = v.notes.iter().map(|n| n.path.as_str()).collect();
-        assert_eq!(notes, ["Home.md", "Plan.note", "Sub/Ideas.md"]);
-        assert_eq!(v.files.len(), 1);
-        assert_eq!(v.files[0].path, "pic.png");
-        assert_eq!(v.folders, ["Sub"]);
-        assert_eq!(v.notes[0].scanned.tags, ["start"]);
-        assert_eq!(v.notes[1].scanned.tags, ["mdx"]);
-        assert_eq!(v.notes[1].scanned.links[0].target, "Home");
-        assert_eq!(v.notes[2].scanned.aliases, ["Thoughts"]);
-        // Read again only when the note changes.
-        let first = v.notes[0].scanned.clone();
-        let again = vault(&cloud, &cache, "ann", "Vault").unwrap();
-        assert!(Arc::ptr_eq(&first, &again.notes[0].scanned));
-        write(&cloud, "Vault/Home.md", "#changed");
-        let changed = vault(&cloud, &cache, "ann", "Vault").unwrap();
-        assert_eq!(changed.notes[0].scanned.tags, ["changed"]);
-    }
-
-    #[test]
-    fn canvases_are_listed_with_their_links() {
-        let (_d, cloud) = cloud();
-        write(
-            &cloud,
-            "V/Map.canvas",
-            r#"{"nodes":[{"id":"a","type":"file","file":"Notes/Home.md","x":0,"y":0,"width":1,"height":1},{"id":"b","type":"text","text":"See [[Ideas]]","x":0,"y":0,"width":1,"height":1}],"edges":[]}"#,
-        );
-        let v = vault(&cloud, &Cache::default(), "ann", "V").unwrap();
-        assert!(v.notes.is_empty());
-        let links: Vec<&str> = v.canvases[0]
-            .scanned
-            .links
-            .iter()
-            .map(|l| l.target.as_str())
-            .collect();
-        assert_eq!(links, ["Notes/Home.md", "Ideas"]);
-    }
-
-    #[test]
-    fn the_vault_is_the_folder_holding_dot_obsidian() {
-        let (_d, cloud) = cloud();
-        write(&cloud, "Work/Vault/.obsidian/app.json", "{}");
-        write(&cloud, "Work/Vault/Sub/Note.md", "x");
-        write(&cloud, "Loose/Note.md", "x");
-        assert_eq!(
-            vault_root(&cloud, "ann", "Work/Vault/Sub/Note.md").as_deref(),
-            Some("Work/Vault")
-        );
-        assert_eq!(
-            vault_root(&cloud, "ann", "Work/Vault").as_deref(),
-            Some("Work/Vault")
-        );
-        assert_eq!(vault_root(&cloud, "ann", "Loose/Note.md"), None);
-    }
-
-    #[test]
-    fn paths_inside_a_vault() {
-        assert_eq!(inside("a/b.md").as_deref(), Some("a/b.md"));
-        assert_eq!(inside("/a//b.md/").as_deref(), Some("a/b.md"));
-        assert_eq!(inside("../x.md"), None);
-        assert_eq!(inside(".obsidian/app.json"), None);
-        assert_eq!(inside(""), None);
-    }
-
-    #[test]
-    fn the_whole_home_is_a_vault_too() {
-        let (_d, cloud) = cloud();
-        write(&cloud, "a.md", "x");
-        let v = vault(&cloud, &Cache::default(), "ann", "").unwrap();
-        assert_eq!(v.notes[0].path, "a.md");
-        assert_eq!(v.name, "");
-    }
-
-    #[test]
-    fn a_file_is_no_vault() {
-        let (_d, cloud) = cloud();
-        write(&cloud, "a.md", "x");
-        assert!(matches!(
-            vault(&cloud, &Cache::default(), "ann", "a.md"),
-            Err(StoreError::Conflict)
-        ));
-    }
-
-    #[test]
-    fn search_finds_lines_with_every_word_names_first() {
-        let (_d, cloud) = cloud();
-        write(&cloud, "V/Garden plan.md", "nothing here");
-        write(
-            &cloud,
-            "V/Log.md",
-            "The garden plan is late\nplan\nGarden PLAN again",
-        );
-        let v = vault(&cloud, &Cache::default(), "ann", "V").unwrap();
-        let hits = search(&cloud, &v, "ann", "garden plan");
-        let got: Vec<(&str, usize)> = hits.iter().map(|h| (h.path.as_str(), h.line)).collect();
-        assert_eq!(got, [("Garden plan.md", 0), ("Log.md", 0), ("Log.md", 2)]);
-        assert!(search(&cloud, &v, "ann", "  ").is_empty());
-    }
-}
+mod tests;

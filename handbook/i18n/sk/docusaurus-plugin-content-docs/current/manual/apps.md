@@ -26,7 +26,7 @@ pushuje s vlastným tokenom, ktorý si git pýta ako heslo: vyrobí ho
 zariadenia je súkromný repozitár `notshared/losos-config`
 ([Správa](../in-depth/administration)). Adresy na klonovanie sa riadia
 adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Repos na paneli
-**Aplikácie**.
+**Obchod**.
 
 ## LosOS Sheets
 
@@ -35,16 +35,39 @@ Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Tabuľka
 sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
 ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
 
-## Panel Aplikácie \{#the-apps-pane}
+## Panel Obchod \{#the-apps-pane}
 
 Pri každej aplikácii panel ukazuje, či je zapnutá, a odkaz. Pod nimi majú
 LosOS Cloud aj LosOS Repos vlastnú rozbaľovaciu sekciu, zavretú, kým ju
-neotvoríte. Pod tým **Nájsť ďalšie** hľadá
-Helm charty v [Artifact Hub](https://artifacthub.io). Výsledky sťahuje
-zariadenie, takže vyhľadávanie potrebuje internet. Každý riadok uvádza, kto
-chart zverejnil. Nikto na strane LosOS žiadny z nich neskontroloval.
+neotvoríte. Nové aplikácie prichádzajú z obchodu na tej istej stránke.
 
-![Panel Aplikácie s jednou nainštalovanou aplikáciou nad Nájsť ďalšie a výsledkami vyhľadávania v Artifact Hub, každý s tým, kto ho zverejnil, a tlačidlom Inštalovať alebo Zmeniť.](@site/docs/img/apps-find-more-sk.png)
+![Panel Aplikácie s LosOS Cloud a LosOS Repos, každý s vlastnou rozbaľovacou sekciou.](@site/docs/img/apps-sk.png)
+
+## Doplnky a služby \{#add-ons-and-services}
+
+Panel Aplikácie uvádza aj doplnky pre asistentov (servery MCP) a pre
+správcu aj služby z Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
+sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
+kontajneri, predvolene ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
+priečinkom.
+
+Doplnok nainštalovaný do jedného asistenta je nástrojom tohto asistenta.
+Doplnok nainštalovaný na celý box je nástrojom všetkých asistentov.
+
+Služba sa pýta, pod ktorým účtom beží. **Vy** (`notshared`) je predvolený a
+vždy k dispozícii: jej súbory sú vo vašom vlastnom šifrovanom priečinku.
+**Mesh** (`shared`) sa ponúka, kým box zdieľa úložisko v sieti mesh, a
+**Lokálne brány** (`kindashared`), kým zdieľa s bránami vlastnej siete;
+súbory služby sú potom v priečinku tohto účtu. Stranu, ktorá je vypnutá,
+nemôžete zvoliť a box ju tiež odmietne. Keď sa strana neskôr vypne, jej
+služby sa zastavia a znova sa spustia, keď sa vráti. Služba beží na
+vlastnom [Dockeri](../in-depth/docker.md) daného účtu. Doplnky bežia vždy ako
+`notshared`.
+
+Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
+sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge
+si zoznam môžete prezrieť, ale **Inštalovať** počká a asistenti už
+nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
 
 ## Doplnky a služby \{#add-ons-and-services}
 
@@ -64,7 +87,7 @@ nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
 
 ## Nastavenia pre všetkých \{#settings-for-everyone}
 
-V sekciách LosOS Cloud a LosOS Repos má panel Aplikácie nastavenia, ktoré
+V sekciách LosOS Cloud a LosOS Repos má panel Obchod nastavenia, ktoré
 platia pre každý účet v danej aplikácii.
 
 Pre LosOS Cloud: koľko dní kôš drží vymazaný súbor. Prázdne pole ho drží
@@ -80,69 +103,31 @@ Ako každé iné nastavenie ich použijete tlačidlom **Použiť**. Zariadenie i
 nastaví znova pri každom štarte aplikácie, takže zmena urobená vnútri
 aplikácie nevydrží. Vlastné nastavenia každého účtu zostávajú v aplikácii.
 
-## Inštalácia aplikácie z vyhľadávania \{#installing-an-app-from-the-search}
+## Nainštalované aplikácie \{#installed-apps}
 
-Riadok, ktorý zariadenie dokáže stiahnuť, má tlačidlo **Inštalovať**.
-Otvorí dialóg v dvoch krokoch.
+Každá aplikácia na zariadení beží na rootless Podmane ako sada quadletov,
+jedna systemd jednotka na kontajner, ako používateľ, ktorému patrí, nikdy
+ako root. Aplikácia vo formáte aplikácií LosOS
+([Formát aplikácií](../in-depth/app-format)) beží ako `notshared`, na strane
+disku vlastníka.
 
-Prvý krok prečíta chart a ukáže tri veci.
+- Nedostane žiadne ďalšie práva ani prístup ku klastru.
+- Jej úložisko sú priečinky pod `/home/<user>/data/apps/<name>`.
+- Dostane jeden vlastný port z `losos.apps.ports`, predvolene 30000 až
+  30099, a dosiahne ho len vaša lokálna sieť. Port sa otvorí hneď, ako
+  aplikácia beží, a zavrie sa, keď sa zastaví.
 
-- **Názov na tomto zariadení.** Začína ako názov chartu. Pomenúva aj
-  priečinok aplikácie, takže ho neskôr zmeniť nemôžete.
-- **Spustiť ako.** `notshared` alebo `shared`, dvaja používatelia
-  zariadenia. Aplikácia `notshared` drží svoje dáta na strane disku, ktorá
-  patrí vlastníkovi, vedľa vašich súborov. Aplikácia `shared` ich drží na
-  strane, ktorú zariadenie požičiava do mesh. Kým zariadenie nezdieľa svoj
-  disk, dialóg má `shared` sivé.
-- **Vlastnosti.** Každé nastavenie zo súboru hodnôt chartu s jeho
-  predvolenou hodnotou, zbalené podľa sekcií. Keď chart dodáva schému, každé
-  nastavenie dostane aj svoj opis a možnosti. **Ako text** namiesto toho
-  ukáže na úpravu celý súbor hodnôt. Vlastnosť zmenená vo formulári má
-  prednosť pred tým istým riadkom v texte.
+**Nainštalované aplikácie** uvádza každú aplikáciu s jej stavom.
+**Otvoriť** prejde na port aplikácie na adrese, ktorú používate.
+**Odstrániť** sa najprv opýta a potom aplikáciu zo zariadenia odstráni. Jej
+priečinok s dátami zostane, takže inštalácia pod rovnakým názvom dáta opäť
+nájde. Kým nie je nič nainštalované, zoznam sa nezobrazuje.
 
-![Inštalačný dialóg: názov, voľba medzi notshared a shared so sivým shared a vlastnosti chartu zbalené podľa sekcií.](@site/docs/img/apps-install-sk.png)
-
-Druhý krok sa ešte raz opýta. Hovorí, že zariadenie stiahne a spustí kód,
-ktorý napísal vydavateľ, ako používateľ, ktorého ste vybrali, bez
-administrátorských práv. Kým tam nestlačíte **Inštalovať**, zariadenie nič
-nedostane.
-
-Čo aplikáciu spúšťa, závisí od používateľa. Aplikácia `notshared` beží
-na Podmane bez roota, priamo ako `notshared`, a nepotrebuje žiadny klaster.
-Aplikácia `shared` beží vo vlastnom klastri zariadenia, pretože to je časť
-zariadenia, ktorej sa dotýka sieť. V oboch prípadoch zariadenie chart
-upraví tak, aby bežal rovnako ako LosOS Repos.
-
-- Každá časť aplikácie beží ako vybraný používateľ, nikdy ako root, bez
-  ďalších oprávnení a bez prístupu ku klastru.
-- Úložisko, o ktoré chart žiada, sa stane priečinkami pod
-  `/home/<user>/data/apps/<name>`.
-- Aplikácia dostane jeden vlastný port z `losos.apps.ports`, predvolene 30000
-  až 30099, a dostane sa k nemu iba vaša lokálna sieť. Port sa otvorí, len
-  čo aplikácia beží, a zatvorí sa, keď sa zastaví.
-
-:::note[Charty, ktoré zariadenie odmietne]
-Chart, ktorý potrebuje viac, zariadenie odmietne a povie prečo. Typickými
-dôvodmi sú administrátorské práva, port pod 1024, port, ktorý už používa
-iná aplikácia, alebo systémový priečinok. Služby aplikácie `notshared` sa
-navzájom nájdu menom priamo na zariadení, takže musia počúvať na rôznych
-portoch. Aplikácia `shared` zložená z viacerých služieb, ktoré sa navzájom
-volajú menom, sa nemusí spustiť, pretože vlastný klaster zariadenia nemá
-vnútornú sieť. Plánovaná úloha (CronJob) beží iba ako `shared`.
-:::
-
-**Nainštalované aplikácie**, nad vyhľadávaním, vypisuje každú aplikáciu s jej
-stavom. **Otvoriť** prejde na port aplikácie na adrese, ktorú práve
-používate. **Zmeniť** otvorí ten istý dialóg s aktuálnymi vlastnosťami
-aplikácie. **Odstrániť** sa najprv opýta a potom aplikáciu zo zariadenia
-odstráni. Jej priečinok s dátami zostane, takže inštalácia pod tým istým
-názvom dáta znova nájde.
-
-:::note[Beh ako shared potrebuje mesh]
-Aplikácia `notshared` sa nainštaluje na každom zariadení. `shared` potrebuje
-vlastný klaster zariadenia, ktorý beží iba vtedy, keď zariadenie zdieľa
-disk s mesh ([Kde bežia aplikácie](../types/app-modes)). Inštalovanie vypnete nastavením
-`losos.apps.enable` na false na paneli **Rozšírené**.
+:::note[Aplikácie zo starších zariadení]
+Zariadenie, ktoré kedysi inštalovalo Helm charty, ich tu tiež uvádza. Bežia
+ďalej a **Odstrániť** ich odstráni; znova sa inštalujú cez obchod.
+Ak chcete inštalovanie vypnúť, nastavte `losos.apps.enable` na false v
+paneli **Rozšírené**.
 :::
 
 ## Štatistiky \{#statistics}
@@ -164,7 +149,7 @@ Widget **Štatistiky** ukáže poslednú hodinu na Prehľade. Pridáte ho cez
 Malé vlastné aplikácie, nákupný zoznam, rozpis domácich prác, zoznam kníh,
 ktoré opíšete a AI na zariadení napíše
 ([Vytvoriť s AI](../in-depth/widget-builder)). Sú pod **Vaše aplikácie** na
-stránke Aplikácie. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
+stránke Obchod. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
 karte **Vytvoriť s AI** alebo napíšte jej kód na karte **Kód**. Náhľad vedľa
 je skutočná aplikácia, takže ju môžete používať ešte pred uložením. Čo do
 nej zadáte, zabudne; uložená aplikácia si údaje drží na zariadení.

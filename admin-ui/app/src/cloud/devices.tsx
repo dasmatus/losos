@@ -18,6 +18,7 @@ import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatFull, formatWhen } from "./format";
 import { bump, useRevision } from "./store";
 import { Laptop, Smartphone } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 function phoneLike(name: string): boolean {
   return /android|iphone|ipad|ios|mobile/i.test(name);
@@ -33,7 +34,7 @@ function Address({ label, value }: { label: string; value: string }) {
             <CodeBlockCopyButton value={value} className="size-5 [&_svg]:size-3.5" />
           </CodeBlockActions>
         </CodeBlockHeader>
-        <CodeBlockContent wrap>{value}</CodeBlockContent>
+        <CodeBlockContent wrap data-private="">{value}</CodeBlockContent>
       </CodeBlock>
     </div>
   );
@@ -65,10 +66,11 @@ export function DevicesView() {
 
       <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="cloud-connect-title">
         <div className="flex flex-col gap-1">
-          <h2 id="cloud-connect-title" className="text-sm font-semibold">
-            {t("cloud.devices.addTitle")}
-          </h2>
-          <p className="text-[13px] text-muted">{t("cloud.devices.addBody")}</p>
+          <Hint text={t("cloud.devices.addBody")}>
+            <h2 id="cloud-connect-title" className="text-sm font-semibold">
+              {t("cloud.devices.addTitle")}
+            </h2>
+          </Hint>
         </div>
         <Address label={t("cloud.devices.server")} value={origin} />
         <Address label={t("cloud.devices.webdav")} value={`${origin}/remote.php/webdav/`} />

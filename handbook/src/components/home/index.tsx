@@ -13,6 +13,8 @@ import overviewDarkSk from '@site/docs/img/overview-dark-sk.png';
 import overviewLightDe from '@site/docs/img/overview-de.png';
 import overviewDarkDe from '@site/docs/img/overview-dark-de.png';
 
+import {Hint} from '@/components/hint';
+import {buttonVariants} from '@/components/ui/button';
 import {logoTip, useHalloween} from '@site/src/lib/logo';
 import styles from './home.module.css';
 
@@ -32,20 +34,41 @@ export const RELEASES = 'https://github.com/dasmatus/losos/releases';
 
 export type Action = {label: ReactNode; to?: string; href?: string};
 
+/** `hint` is the small print about the primary action, shown in a tooltip
+ * on it as the web UI does, never as grey text under the buttons. */
 export function Actions({
   primary,
   secondary,
+  hint,
 }: {
   primary: Action;
   secondary?: Action;
+  hint?: ReactNode;
 }): ReactNode {
+  const link = (
+    <Link
+      className={buttonVariants({variant: 'primary', size: 'lg'})}
+      data-variant="primary"
+      to={primary.to}
+      href={primary.href}>
+      {primary.label}
+    </Link>
+  );
   return (
     <div className={styles.actions}>
-      <Link className={styles.primary} to={primary.to} href={primary.href}>
-        {primary.label}
-      </Link>
+      {hint ? (
+        <Hint text={hint} focusable={false}>
+          {link}
+        </Hint>
+      ) : (
+        link
+      )}
       {secondary && (
-        <Link className={styles.secondary} to={secondary.to} href={secondary.href}>
+        <Link
+          className={buttonVariants({variant: 'secondary', size: 'lg'})}
+          data-variant="secondary"
+          to={secondary.to}
+          href={secondary.href}>
           {secondary.label}
         </Link>
       )}
@@ -86,8 +109,7 @@ export function Hero({
       </h1>
       <p className={styles.heroLead}>{lead}</p>
       <p className={styles.heroBody}>{body}</p>
-      <Actions primary={primary} secondary={secondary} />
-      <p className={styles.fine}>{fine}</p>
+      <Actions primary={primary} secondary={secondary} hint={fine} />
     </header>
   );
 }
@@ -103,22 +125,27 @@ export function Screen(): ReactNode {
   const {i18n} = useDocusaurusContext();
   return (
     <figure className={styles.screen}>
-      <ThemedImage
-        className={styles.screenImage}
-        sources={OVERVIEW[i18n.currentLocale] ?? OVERVIEW.en}
-        alt={translate({
-          id: 'losos.home.screen.alt',
-          message:
-            'The admin pages of a box: the app tiles for LosOS Cloud and LosOS Repos, the storage card and a board of widgets.',
-        })}
-        width={1600}
-        height={1125}
-      />
-      <figcaption className={styles.caption}>
-        <Translate id="losos.home.screen.caption">
-          The admin pages, where you set up and look after the box.
-        </Translate>
-      </figcaption>
+      <Hint
+        focusable={false}
+        text={
+          <Translate id="losos.home.screen.caption">
+            The admin pages, where you set up and look after the box.
+          </Translate>
+        }>
+        <div>
+          <ThemedImage
+            className={styles.screenImage}
+            sources={OVERVIEW[i18n.currentLocale] ?? OVERVIEW.en}
+            alt={translate({
+              id: 'losos.home.screen.alt',
+              message:
+                'The admin pages of a box: the app tiles for LosOS Cloud and LosOS Repos, the storage card and a board of widgets.',
+            })}
+            width={1600}
+            height={1125}
+          />
+        </div>
+      </Hint>
     </figure>
   );
 }
@@ -204,9 +231,8 @@ export function Steps({items}: {items: Step[]}): ReactNode {
  * in order with the ones already shipped crossed off. The list is the
  * project page's "What is done and what is planned" plus what the code
  * shows unfinished: nix/gateway/images.nix and payouts.nix are empty, so no box
- * sees an official edge to trade through yet, and nix/keys/secure-boot-db.pem holds no
- * certificate. Longhorn's chart is pinned in modules/options.nix and wired into
- * the edge's rke2 deployment; the remaining pooling gaps are listed in
+ * sees an official edge to trade through yet. Longhorn's chart is pinned in
+ * modules/options.nix and wired into the edge's rke2 deployment; the remaining pooling gaps are listed in
  * nix/demo/edge-lan/CHECKLIST.md. Nothing goes here that is not built or
  * started. Once every part of a card is done, the card says so; move it up to
  * the features then. */
@@ -223,14 +249,6 @@ const SOON: Planned[] = [
       </Translate>
     ),
     parts: [
-      {
-        done: true,
-        text: (
-          <Translate id="losos.home.soon.market.card">
-            Card payments through Stripe, tested in its test mode
-          </Translate>
-        ),
-      },
       {
         done: true,
         text: (
@@ -315,7 +333,7 @@ const SOON: Planned[] = [
         ),
       },
       {
-        done: false,
+        done: true,
         text: (
           <Translate id="losos.home.soon.secureboot.key">
             The LosOS signing key
@@ -323,7 +341,7 @@ const SOON: Planned[] = [
         ),
       },
       {
-        done: false,
+        done: true,
         text: (
           <Translate id="losos.home.soon.secureboot.releases">
             A signature on every release

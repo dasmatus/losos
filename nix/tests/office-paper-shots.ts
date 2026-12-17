@@ -144,7 +144,7 @@ async function opened(p, press: () => Promise<void>) {
 /** Waits for the editor, live with the box and drawn. */
 async function waitPaper(p, name: string) {
   await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name }).waitFor();
+  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
   await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
   await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
   await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
@@ -215,13 +215,30 @@ async function after(s, p, base: string) {
   await p.keyboard.type("Bring a hat if it is sunny.");
   await caretAfter(p, "everyone");
   await p.keyboard.press("End");
-  await p.keyboard.type(".");
+  await p.keyboard.type(". ");
+  // An emoji from the picker LosOS Chat shares, put in as text.
+  await p.getByTestId("paper-toolbar").getByRole("button", { name: "Emoji", exact: true }).first().click();
+  await p.locator("[data-slot=emoji-picker]").getByRole("searchbox").fill("tomato");
+  await s.take(p, "emoji", "the emoji picker on the Home bar", { kind: "none" });
+  await p.keyboard.press("Enter");
 
   // Each component goes in after the block the cursor is in, so they are
   // put in from the end of that paragraph, last first, and the footnote's
   // text stays at the end of the document on its own.
 
+  // A chart from the Insert menu, its values, series and title in the
+  // fields under the bar.
+  await insert(p, "chart");
+  await pm(p).locator("figure.mdx-chart svg").waitFor();
+  const chartFields = p.getByTestId("paper-fields");
+  await chartFields.locator("[data-field=data]").fill("Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5");
+  await chartFields.locator("[data-field=series]").fill("Last year; This year");
+  await chartFields.locator("[data-field=title]").fill("Harvest in kilograms");
+  await pm(p).locator("figure.mdx-chart .mdx-chart-legend").waitFor();
+
   // A callout, its kind picked in the fields under the bar.
+  await caretAfter(p, "everyone");
+  await p.keyboard.press("End");
   await insert(p, "callout");
   await typing(p);
   await p.keyboard.type("Gloves, water and the seed list.");
@@ -284,6 +301,15 @@ async function after(s, p, base: string) {
   await s.take(p, "fields", "the callout's fields under the bar", { kind: "none" }, {
     fields: p.getByTestId("paper-fields"),
     callout: pm(p).locator("aside.callout"),
+  });
+
+  // The chart, drawn from its values, with its fields under the bar.
+  await pm(p).locator("figure.mdx-chart").click();
+  await pm(p).locator("figure.mdx-chart").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await p.locator("figure.mdx-chart[data-chart=drawn]").waitFor();
+  await s.take(p, "chart", "a chart from the Insert menu, drawn from its values, numbered as a figure", { kind: "none" }, {
+    fields: p.getByTestId("paper-fields"),
+    chart: pm(p).locator("figure.mdx-chart"),
   });
 
   // A presentation: slides in the strip, each a 16:9 card on the desk.
@@ -395,6 +421,7 @@ async function before(s, p, base: string) {
   // The files the way this UI opened them: their first opener, if any.
   for (const [name, slug] of [
     [DOC, "document"],
+    [DOC, "chart"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
     [FIGURES, "figures"],
@@ -406,6 +433,17 @@ async function before(s, p, base: string) {
     const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
     if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
     await p.waitForTimeout(1500);
+    // The chart's place, however this UI drew it (a figure, or the
+    // element's text), scrolled to the middle.
+    if (slug === "chart") {
+      await p.evaluate(() => {
+        const root = document.querySelector("[data-testid=paper-editor] .ProseMirror");
+        const all = root === null ? [] : [...root.querySelectorAll("figure.mdx-chart, p, pre, div")];
+        const spot = all.findLast((el) => el.matches("figure.mdx-chart") || /Harvest|Tomatoes/.test(el.textContent ?? ""));
+        spot?.scrollIntoView({ block: "center" });
+      });
+      await p.waitForTimeout(300);
+    }
     await s.take(p, slug, `${name} as it opened before`);
   }
 }

@@ -21,14 +21,14 @@
 //! Unsloth server nothing on the box ran.
 //!
 //! Model choice is **per bot**: a [`crate::tag::Assistant`]'s `model`,
-//! falling back to the box's `losos.tag.model`, falling back to
-//! [`DEFAULT_MODEL`], which matches `losos.tag.model` (Qwen 3.5 0.8B).
+//! falling back to the box's `losos.ai.model`, falling back to
+//! [`DEFAULT_MODEL`], which matches `losos.ai.model` (Qwen 3.5 0.8B).
 //! An assistant saved with an Unsloth repository name before the move is
 //! read as the matching Ollama tag ([`ollama_model`]).
 //!
 //! # Tools
 //!
-//! [`local_tools`] is `losos_search` plus one OpenAI function per tool
+//! [`local_tools`] is `losos_search` plus one `OpenAI` function per tool
 //! advertised by an enabled, registered MCP server
 //! ([`crate::tag::mcps`]). Their names are namespaced `mcp__<slug>__<tool>`
 //! so two servers cannot collide. A model whose `/v1/models` entry says
@@ -45,7 +45,7 @@ use serde_json::{json, Value};
 
 /// The built-in `@LosOS` assistant's default model, and the box-wide
 /// fallback when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
-/// `losos.tag.model` in `modules/options.nix`: Qwen 3.5 0.8B, a small
+/// `losos.ai.model` in `modules/options.nix`: Qwen 3.5 0.8B, a small
 /// model with vision, tools and thinking; the model Build with AI uses too.
 pub const DEFAULT_MODEL: &str = "qwen3.5:0.8b";
 
@@ -94,7 +94,7 @@ pub const MCP_PREFIX: &str = "mcp__";
 pub const MAX_TOOL_NAME_CHARS: usize = 160;
 
 /// Whether `url` is a loopback address: the model never leaves the box.
-pub fn is_loopback(url: &str) -> bool {
+pub(crate) fn is_loopback(url: &str) -> bool {
     let u = url.trim();
     let authority = u
         .trim_start_matches("http://")
@@ -116,14 +116,13 @@ pub fn is_loopback(url: &str) -> bool {
         || host == "0.0.0.0"
         || host
             .parse::<std::net::Ipv4Addr>()
-            .map(|ip| ip.is_loopback())
-            .unwrap_or(false)
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 impl Unsloth {
     /// Build a client. Refuses any non-loopback base URL: nothing
     /// confidential is ever sent to a third party or hosted endpoint.
-    pub fn new(base_url: &str, model: &str) -> Result<Self, String> {
+    pub(crate) fn new(base_url: &str, model: &str) -> Result<Self, String> {
         let base_url = base_url.trim().trim_end_matches('/').to_string();
         if base_url.is_empty() {
             return Err("no model endpoint configured".into());
@@ -146,7 +145,7 @@ impl Unsloth {
     }
 
     /// The endpoint + model from the environment a bot falls back to.
-    pub fn from_env(model: Option<&str>) -> Result<Self, String> {
+    pub(crate) fn from_env(model: Option<&str>) -> Result<Self, String> {
         let url = std::env::var(URL_ENV)
             .or_else(|_| std::env::var("LOSOS_TAG_UNSLOTH_URL"))
             .or_else(|_| std::env::var("LOSOS_UNSLOTH_URL"))
@@ -183,12 +182,12 @@ impl Unsloth {
     }
 
     /// Whether this model accepts native tool calling.
-    pub fn supports_tools(&self) -> bool {
+    pub(crate) fn supports_tools(&self) -> bool {
         self.tools && self.capabilities().tools
     }
 
     /// Whether Ollama already holds the model.
-    pub fn has_model(&self) -> Option<bool> {
+    pub(crate) fn has_model(&self) -> Option<bool> {
         let value = self.api("/api/tags", None, 10)?;
         let models = value.get("models")?.as_array()?;
         Some(models.iter().any(|m| {
@@ -204,7 +203,7 @@ impl Unsloth {
     /// this ask is told to come back: the queue answers one ask at a time,
     /// so it must not wait out a download of gigabytes. With a mesh
     /// configured, the caller's fallback answers this ask meanwhile.
-    pub fn ensure_model(&self, say: &dyn Fn(&str)) -> Result<(), String> {
+    pub(crate) fn ensure_model(&self, say: &dyn Fn(&str)) -> Result<(), String> {
         if self.has_model() != Some(false) {
             return Ok(());
         }
@@ -226,10 +225,10 @@ impl Unsloth {
     /// Start a background pull unless one for this model is running.
     /// Whether this call started it.
     fn start_pull(&self) -> bool {
+        static PULLING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
         if crate::ai::blocked("TAG") {
             return false;
         }
-        static PULLING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
         let key = format!("{} {}", self.base_url, norm_model(&self.model));
         {
             let mut pulling = PULLING
@@ -248,7 +247,7 @@ impl Unsloth {
                     tracing::info!(model = %me.model, "the tag's model is on the box");
                 }
                 other => {
-                    tracing::warn!(model = %me.model, answer = ?other, "the tag's model could not be fetched")
+                    tracing::warn!(model = %me.model, answer = ?other, "the tag's model could not be fetched");
                 }
             }
             PULLING
@@ -281,33 +280,12 @@ impl Unsloth {
         serde_json::from_slice(&out.stdout).ok()
     }
 
-    /// `POST /v1/chat/completions`, streamed. Raw HTTP via `curl`; no
-    /// key. `say` gets progress steps; `thinking` accumulates reasoning.
-    /// `tools` are native OpenAI function defs; `enable_tools` stays
-    /// false server-side so nothing calls out.
-    pub fn chat(
-        &self,
-        system: &str,
-        user: &str,
-        tools: &[Value],
-        say: &dyn Fn(&str),
-    ) -> Result<Reply, String> {
-        self.chat_messages(
-            vec![
-                json!({"role":"system","content":system}),
-                json!({"role":"user","content":user}),
-            ],
-            tools,
-            say,
-        )
-    }
-
     /// One round with the whole message list, so a caller can append the
     /// assistant's `tool_calls` and the `role: "tool"` answers and ask
     /// again. A model without tools never sees a `tools` field.
-    pub fn chat_messages(
+    pub(crate) fn chat_messages(
         &self,
-        messages: Vec<Value>,
+        messages: &[Value],
         tools: &[Value],
         say: &dyn Fn(&str),
     ) -> Result<Reply, String> {
@@ -315,7 +293,7 @@ impl Unsloth {
         // A thin native-tool-calling call over the self-hosted endpoint.
         // Any native tool calls are returned to the caller to execute
         // locally; nothing is invented, nothing routes to a hosted tool.
-        let round = self.round(&messages, tools, &mut acc, say)?;
+        let round = self.round(messages, tools, &mut acc, say)?;
         acc.tool_calls = round.tool_calls;
         Ok(acc)
     }
@@ -403,26 +381,7 @@ impl Unsloth {
             }
             // native tool calls streamed in pieces:
             if let Some(calls) = delta["tool_calls"].as_array() {
-                for call in calls {
-                    let idx = call["index"].as_u64().unwrap_or(0) as usize;
-                    while round.tool_calls.len() <= idx {
-                        round.tool_calls.push(ToolCall {
-                            id: String::new(),
-                            name: String::new(),
-                            arguments: String::new(),
-                        });
-                    }
-                    let slot = &mut round.tool_calls[idx];
-                    if let Some(id) = call["id"].as_str() {
-                        slot.id.push_str(id);
-                    }
-                    if let Some(name) = call["function"]["name"].as_str() {
-                        slot.name.push_str(name);
-                    }
-                    if let Some(a) = call["function"]["arguments"].as_str() {
-                        slot.arguments.push_str(a);
-                    }
-                }
+                round.merge_tool_calls(calls);
             }
         }
         let status = child
@@ -467,7 +426,7 @@ const LEGACY_MODELS: &[(&str, &str)] = &[
 
 /// The Ollama tag for a saved model name: an old Unsloth repository
 /// becomes the model it stood for, anything else is kept as written.
-pub fn ollama_model(saved: &str) -> String {
+pub(crate) fn ollama_model(saved: &str) -> String {
     let saved = saved.trim();
     LEGACY_MODELS
         .iter()
@@ -491,7 +450,7 @@ fn same_model(a: &str, b: &str) -> bool {
 
 /// The streamed chat request: tools and reasoning only for a model that
 /// has them, and nothing Ollama would refuse.
-pub fn request_body(
+pub(crate) fn request_body(
     model: &str,
     messages: &[Value],
     tools: &[Value],
@@ -514,7 +473,38 @@ pub fn request_body(
 /// The native tools the model may ask for: the box's own graded search,
 /// one function per tool of each enabled registered MCP, and the small
 /// read-only view of installed services, Tag config and skills.
-pub fn local_tools() -> Vec<Value> {
+impl Reply {
+    /// Fold streamed pieces of native tool calls into whole calls, by index.
+    fn merge_tool_calls(&mut self, calls: &[Value]) {
+        let slots = &mut self.tool_calls;
+        for call in calls {
+            let idx = call["index"]
+                .as_u64()
+                .and_then(|i| usize::try_from(i).ok())
+                .unwrap_or(0);
+            while slots.len() <= idx {
+                slots.push(ToolCall {
+                    id: String::new(),
+                    name: String::new(),
+                    arguments: String::new(),
+                });
+            }
+            let slot = &mut slots[idx];
+            if let Some(id) = call["id"].as_str() {
+                slot.id.push_str(id);
+            }
+            if let Some(name) = call["function"]["name"].as_str() {
+                slot.name.push_str(name);
+            }
+            if let Some(a) = call["function"]["arguments"].as_str() {
+                slot.arguments.push_str(a);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn local_tools() -> Vec<Value> {
     local_tools_for(&crate::tag::mcps::load())
 }
 
@@ -581,11 +571,12 @@ fn read_only_tools() -> Vec<Value> {
 
 /// A namespaced function name: the slug cannot contain `_`, so the first
 /// `__` after the prefix is the only boundary between server and tool.
-pub fn mcp_tool_name(slug: &str, tool: &str) -> String {
+pub(crate) fn mcp_tool_name(slug: &str, tool: &str) -> String {
     format!("{MCP_PREFIX}{slug}__{tool}")
 }
 
 /// The reverse of [`mcp_tool_name`], for dispatch.
+#[must_use]
 pub fn split_mcp_tool(name: &str) -> Option<(String, String)> {
     let rest = name.strip_prefix(MCP_PREFIX)?;
     let at = rest.find("__")?;
@@ -600,7 +591,7 @@ pub fn split_mcp_tool(name: &str) -> Option<(String, String)> {
     Some((slug.to_string(), tool.to_string()))
 }
 
-/// One MCP tool's `tools/list` schema as an OpenAI function definition.
+/// One MCP tool's `tools/list` schema as an `OpenAI` function definition.
 /// The description and schema are bounded, control-free data from an
 /// untrusted server; nothing here is rendered as HTML or run.
 pub fn openai_function(slug: &str, tool: &Value) -> Option<Value> {
@@ -646,7 +637,7 @@ mod tests {
 
     #[test]
     fn the_fallback_model_matches_the_box_default() {
-        // Must stay in lock-step with `losos.tag.model` in modules/options.nix.
+        // Must stay in lock-step with `losos.ai.model` in modules/options.nix.
         assert_eq!(DEFAULT_MODEL, "qwen3.5:0.8b");
     }
 
