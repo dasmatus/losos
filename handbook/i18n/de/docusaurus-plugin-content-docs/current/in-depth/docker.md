@@ -43,6 +43,20 @@ Dienst läuft im Netz des Hosts, wie es das App-Format schon verlangt.
 rootlesskit gibt dem Daemon über pasta einen eigenen Netzwerk-Namespace. Ein
 Port, den ein Container dort öffnet, wird auch auf der Box geöffnet.
 
+## Dienste aus dem Store
+
+Ein Dienst aus dem Bereich Store läuft auf dem Docker des Kontos, unter dem
+er läuft. Der Sync des Stores schreibt pro Dienst eine Unit,
+`losos-store-service-<id>`, die den Container als `docker-<Konto>` im
+Netzwerk des Hosts startet, ohne Capabilities und ohne neue Privilegien. Die
+Werte des Dienstes erreichen ihn als Credential der Unit, nie im Text der
+Unit. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
+Das Home des Kontos bleibt für seine Gruppe und alle anderen zu: Eine
+Zugriffsliste lässt `docker-<Konto>` durch es hindurch bis zu diesem Ordner,
+ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
+das Konto lesbar. Add-ons laufen weiter auf Podman als
+`notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
+
 ## Swarm
 
 Derselbe Daemon kann Swarm-Manager oder -Worker sein. Die Rolle wird erst zur
