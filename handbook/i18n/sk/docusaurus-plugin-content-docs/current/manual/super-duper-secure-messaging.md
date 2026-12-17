@@ -73,8 +73,9 @@ nedokážu čítať správy; skupiny sú len textové.
 
 Keď sa konverzácia v Matrixe (priama správa alebo miestnosť) dotkne niečoho,
 čo zákon vyžaduje udržať v dôvernosti, nad poľom
-správy sa zobrazí upozornenie. Písať môžete ďalej, no **Odoslať**
-zostane v tejto konverzácii vypnuté, kým ju neprepnete do SDSMM. Jeho nadpis znie
+správy sa zobrazí upozornenie. Písať môžete ďalej, no **Odoslať**,
+priloženie súboru a nahratie hlasovej správy zostanú v tejto konverzácii
+vypnuté, kým ju neprepnete do SDSMM. Jeho nadpis znie
 „Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a zákon, ktorý
 ho určuje. Ponúka jediné tlačidlo, **Prepnúť na SDSMM**. Nedá sa zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
 `losos.superDuperSecureMessaging.suggestions.enable` v **Nastavenia** >
