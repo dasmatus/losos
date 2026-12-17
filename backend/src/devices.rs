@@ -24,9 +24,9 @@ pub const MAX_DEVICE_CHARS: usize = 48;
 /// administer, nothing about other users.
 pub const GIT_SCOPES: [&str; 2] = ["write:repository", "read:user"];
 
-/// Where LosOS Cloud's WebDAV tree for `user` starts, below the box's
+/// Where LosOS Cloud's `WebDAV` tree for `user` starts, below the box's
 /// address (`modules/cloud.nix`).
-pub fn dav_path(user: &str) -> String {
+pub(crate) fn dav_path(user: &str) -> String {
     format!("/remote.php/dav/files/{user}/")
 }
 
@@ -36,7 +36,7 @@ pub const REPOS_PATH: &str = "/repos/";
 /// The name the client gave its computer, checked. Letters, digits, spaces,
 /// dots, dashes and underscores: it is shown in two lists the owner reads
 /// and goes into a URL path when a stale token is removed.
-pub fn validate_device(name: &str) -> Result<String, String> {
+pub(crate) fn validate_device(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() {
         return Err("device must name this computer".to_string());
@@ -59,11 +59,12 @@ pub fn validate_device(name: &str) -> Result<String, String> {
 
 /// What both credentials are called, so the owner recognises them in LosOS
 /// Cloud's Devices and in LosOS Repos's applications.
-pub fn credential_name(device: &str) -> String {
+pub(crate) fn credential_name(device: &str) -> String {
     format!("LosOS on {device}")
 }
 
 /// A whole HTTP/1.x answer split into its status and its body.
+#[must_use]
 pub fn split_response(raw: &[u8]) -> Option<(u16, String)> {
     let status = crate::signin::status_code(raw)?;
     let at = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
@@ -85,7 +86,7 @@ pub enum Minted {
 }
 
 /// LosOS Cloud's answer to `getapppassword`.
-pub fn interpret_app_password(status: u16, body: &str) -> Minted {
+pub(crate) fn interpret_app_password(status: u16, body: &str) -> Minted {
     match status {
         200 => {
             let doc: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
@@ -109,7 +110,7 @@ pub fn interpret_app_password(status: u16, body: &str) -> Minted {
 }
 
 /// LosOS Repos's answer to [`crate::config_repo::GitOp::CreateToken`].
-pub fn interpret_token(status: u16, body: &str) -> Minted {
+pub(crate) fn interpret_token(status: u16, body: &str) -> Minted {
     match status {
         201 => {
             let doc: serde_json::Value = serde_json::from_str(body).unwrap_or_default();

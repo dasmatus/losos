@@ -11,7 +11,7 @@ use crate::shell::{
 use crate::ui::icon;
 
 impl Person {
-    /// components/person.tsx's PersonAvatar at size xs.
+    /// components/person.tsx's `PersonAvatar` at size xs.
     #[must_use]
     pub fn avatar(&self) -> Html {
         let inner: Html = match (&self.picture, &self.initial) {

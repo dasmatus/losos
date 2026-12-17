@@ -8,7 +8,7 @@ use crate::style::{Background, Color, Limit, StyleKey};
 use serde_json::{json, Map, Value};
 
 /// A patch as the page sends it: keys to set, `null` to clear.
-pub struct Patch<'a>(pub &'a Map<String, Value>);
+pub(crate) struct Patch<'a>(pub &'a Map<String, Value>);
 
 impl Patch<'_> {
     /// A colour field: `null` or "" clears it.

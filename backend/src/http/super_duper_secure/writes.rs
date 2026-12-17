@@ -91,7 +91,10 @@ impl SecureChat {
     /// `POST …/invite`: a fresh one-time invitation link.
     pub(super) async fn invite(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         match Caller::of(&api, &req) {
-            Ok(c) => c.run("link", |b, name, shown| b.invite(name, shown)).await,
+            Ok(c) => {
+                c.run("link", crate::super_duper_secure::Bridge::invite)
+                    .await
+            }
             Err(answer) => *answer,
         }
     }

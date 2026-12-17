@@ -13,7 +13,7 @@ use super::db::Repo;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 /// The all-zero id git uses for "no commit".
@@ -89,7 +89,7 @@ pub struct PullRequest {
 impl Event {
     /// The JSON the socket consumers get (the contract in
     /// backend/src/ci/events.rs).
-    pub fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         match self {
             Event::Push {
                 owner,
@@ -196,7 +196,7 @@ fn sockets() -> &'static Mutex<Vec<PathBuf>> {
 pub fn subscribe(f: Consumer) {
     consumers()
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .push(std::sync::Arc::from(f));
 }
 
@@ -204,24 +204,24 @@ pub fn subscribe(f: Consumer) {
 pub fn deliver_to(path: PathBuf) {
     sockets()
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .push(path);
 }
 
 /// Tell everyone.
-pub fn emit(event: Event) {
+pub fn emit(event: &Event) {
     // Called with the list unlocked: a consumer may emit an event of its
     // own (the tracker closes an issue for a push and says so).
     let listeners = consumers()
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .clone();
     for c in listeners {
-        c(&event);
+        c(event);
     }
     let targets = sockets()
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner)
         .clone();
     if targets.is_empty() {
         return;
@@ -262,7 +262,7 @@ pub fn pushed(repo: &Repo, pusher: &str, changes: &[(String, String, String)]) {
         if after == ZERO {
             continue;
         }
-        emit(Event::Push {
+        emit(&Event::Push {
             owner: repo.owner.clone(),
             repo: repo.name.clone(),
             private: repo.private,
@@ -278,7 +278,7 @@ pub fn pushed(repo: &Repo, pusher: &str, changes: &[(String, String, String)]) {
 /// A pull request changed: `action` is opened, reopened, synchronize,
 /// closed or merged.
 pub fn pull_request(action: &str, repo: &Repo, pr: PullRequest) {
-    emit(Event::PullRequest {
+    emit(&Event::PullRequest {
         action: action.to_string(),
         owner: repo.owner.clone(),
         repo: repo.name.clone(),
@@ -290,7 +290,7 @@ pub fn pull_request(action: &str, repo: &Repo, pr: PullRequest) {
 
 /// An issue changed: `action` is opened, closed, reopened or commented.
 pub fn issue(action: &str, repo: &Repo, number: i64, key: Option<&str>, title: &str, author: &str) {
-    emit(Event::Issue {
+    emit(&Event::Issue {
         action: action.to_string(),
         owner: repo.owner.clone(),
         repo: repo.name.clone(),
@@ -309,7 +309,7 @@ pub fn status(repo: &Repo, sha: &str, context: &str, state: &str, description: &
     if !matches!(state, "success" | "failure" | "error") {
         return;
     }
-    emit(Event::Status {
+    emit(&Event::Status {
         owner: repo.owner.clone(),
         repo: repo.name.clone(),
         private: repo.private,

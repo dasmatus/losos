@@ -20,7 +20,7 @@
 //! as it came, and a message seen twice or out of order does no harm.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use tokio::sync::{mpsc, watch};
 use yrs::encoding::read::Cursor;
@@ -28,10 +28,8 @@ use yrs::sync::awareness::AwarenessUpdateEntry;
 use yrs::sync::{AwarenessUpdate, Message, MessageReader, SyncMessage};
 use yrs::updates::decoder::{Decode, DecoderV1};
 use yrs::updates::encoder::Encode;
-use yrs::{
-    ClientID, Doc, GetString, OffsetKind, Options, ReadTxn, StateVector, Text, TextRef, Transact,
-    Update,
-};
+use yrs::{ClientID, Doc, GetString, OffsetKind, Options, ReadTxn, StateVector, Text, TextRef};
+use yrs::{Transact, Update};
 
 /// The name of the one text in every document, the same in the browser.
 pub const TEXT: &str = "content";
@@ -99,6 +97,7 @@ impl Default for Room {
 
 impl Room {
     /// An empty document.
+    #[must_use]
     pub fn new() -> Self {
         // Yjs in the browser counts text positions in UTF-16 code units; the
         // box must count the same way or its own edits land off by a few.
@@ -122,7 +121,7 @@ impl Room {
 
     /// A document from its saved state (`encode_state`), or `None` if the
     /// bytes do not decode.
-    pub fn from_state(state: &[u8]) -> Option<Self> {
+    pub(crate) fn from_state(state: &[u8]) -> Option<Self> {
         let room = Room::new();
         let update = Update::decode_v1(state).ok()?;
         {
@@ -134,7 +133,7 @@ impl Room {
     }
 
     /// A document holding `text` and nothing else.
-    pub fn from_text(text: &str) -> Self {
+    pub(crate) fn from_text(text: &str) -> Self {
         let room = Room::new();
         {
             let inner = room.lock();
@@ -145,7 +144,7 @@ impl Room {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The text as it stands.
@@ -245,6 +244,8 @@ impl Room {
     }
 
     /// Take one frame from a peer: one or more encoded messages.
+    /// # Errors
+    /// When the work it names fails; the error says why.
     pub fn receive(&self, peer: PeerId, frame: &[u8]) -> Result<(), Refused> {
         if frame.len() > MAX_MESSAGE {
             return Err(Refused::TooLarge);
@@ -260,8 +261,7 @@ impl Room {
                     let reply = Message::Sync(SyncMessage::SyncStep2(diff)).encode_v1();
                     Self::send(&mut inner, peer, reply);
                 }
-                Message::Sync(SyncMessage::SyncStep2(update))
-                | Message::Sync(SyncMessage::Update(update)) => {
+                Message::Sync(SyncMessage::SyncStep2(update) | SyncMessage::Update(update)) => {
                     if access == Access::Read {
                         continue;
                     }

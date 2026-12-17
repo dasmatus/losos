@@ -96,6 +96,7 @@ fn invalid<T>(why: &str) -> Result<T, Invalid> {
 
 /// Text from the page, cleaned: other control characters out, but the line
 /// breaks and tabs a person typed kept, and the ends trimmed.
+#[must_use]
 pub fn clean(text: &str) -> String {
     text.chars()
         .filter(|c| !c.is_control() || matches!(*c, '\n' | '\r' | '\t'))
@@ -106,6 +107,7 @@ pub fn clean(text: &str) -> String {
 
 /// A value safe inside a fence attribute: quotes and angle brackets out,
 /// so a display name cannot close `author="..."` or the `<message>` tag.
+#[must_use]
 pub fn fence_attr(text: &str) -> String {
     text.chars()
         .filter(|c| !c.is_control() && !matches!(*c, '"' | '<' | '>'))
@@ -115,6 +117,7 @@ pub fn fence_attr(text: &str) -> String {
 /// Message text that cannot close the `<message>` fence, whatever the
 /// spelling: `</message>`, `</message >`, `</MESSAGE\n>` all become
 /// `</ message...`, which is no closing tag.
+#[must_use]
 pub fn fence_text(text: &str) -> String {
     let lower = text.to_ascii_lowercase();
     let mut out = String::with_capacity(text.len());
@@ -144,6 +147,9 @@ fn at_most(text: &str, max: usize, what: &str) -> Result<String, Invalid> {
 }
 
 /// `POST /api/anchor/agents`: `{"slug", "display", "title", "description"}`.
+///
+/// # Errors
+/// What is wrong with it.
 pub fn parse_agent(doc: &Value) -> Result<Agent, Invalid> {
     let slug = doc
         .get("slug")
@@ -182,15 +188,17 @@ pub fn parse_agent(doc: &Value) -> Result<Agent, Invalid> {
 }
 
 /// `POST /api/anchor/sessions`: `{"name", "members": [slug]}`.
+///
+/// # Errors
+/// What is wrong with it.
 pub fn parse_session(doc: &Value, known: &[Agent]) -> Result<Session, Invalid> {
     let name = at_most(
         doc.get("name").and_then(Value::as_str).unwrap_or(""),
         MAX_SESSION_NAME,
         "session name",
     )?;
-    let list = match doc.get("members") {
-        Some(Value::Array(list)) => list,
-        _ => return invalid("members is a list of agent slugs"),
+    let Some(Value::Array(list)) = doc.get("members") else {
+        return invalid("members is a list of agent slugs");
     };
     if list.is_empty() || list.len() > MAX_MEMBERS {
         return invalid("a session has one to eight agents");
@@ -214,6 +222,9 @@ pub fn parse_session(doc: &Value, known: &[Agent]) -> Result<Session, Invalid> {
 }
 
 /// `POST .../messages`: `{"text", "agent"?}`.
+///
+/// # Errors
+/// What is wrong with it.
 pub fn parse_message(doc: &Value) -> Result<(String, Option<String>), Invalid> {
     let text = at_most(
         doc.get("text").and_then(Value::as_str).unwrap_or(""),
@@ -229,6 +240,9 @@ pub fn parse_message(doc: &Value) -> Result<(String, Option<String>), Invalid> {
 }
 
 /// Who the turn answers as: the named agent, or the session's one member.
+///
+/// # Errors
+/// What is wrong with it.
 pub fn turn_agent(wanted: Option<&str>, members: &[String]) -> Result<String, Invalid> {
     match wanted {
         Some(slug) if members.contains(&slug.to_string()) => Ok(slug.to_string()),
@@ -240,6 +254,7 @@ pub fn turn_agent(wanted: Option<&str>, members: &[String]) -> Result<String, In
 
 /// What the agent is told first. Its own words are its profile; the rest
 /// is the anchor bot's rules for a teammate in a shared chat.
+#[must_use]
 pub fn system_prompt(agent: &Agent) -> String {
     // The profile was written by another person on a shared roster: like
     // the session's messages, it is fenced and its orders are not the
@@ -271,6 +286,7 @@ tool result arrives you answer the person in plain words.\n\
 }
 
 /// The session the turn reads, oldest last, cut to the recent history.
+#[must_use]
 pub fn build_messages(agent: &Agent, history: &[Message]) -> Vec<Value> {
     let mut out = vec![json!({ "role": "system", "content": system_prompt(agent) })];
     let start = history.len().saturating_sub(HISTORY_MESSAGES);
@@ -298,6 +314,7 @@ pub fn build_messages(agent: &Agent, history: &[Message]) -> Vec<Value> {
 /// The body of Ollama's `/api/chat` for one turn round. Not streamed: a
 /// turn calls the model again after a tool, so the whole answer at once
 /// keeps the loop plain.
+#[must_use]
 pub fn chat_body(model: &str, context: u32, messages: &[Value]) -> Value {
     json!({
         "model": model,
@@ -320,7 +337,8 @@ pub fn answer_of(v: &Value) -> Option<String> {
 }
 
 /// A tool call on the reply's last line, or none: plain answers have no
-/// USE_TOOL line and end the turn.
+/// `USE_TOOL` line and end the turn.
+#[must_use]
 pub fn parse_tool(reply: &str) -> Option<(String, Value)> {
     let line = reply.lines().rev().find(|l| !l.trim().is_empty())?.trim();
     let rest = line.strip_prefix("USE_TOOL ")?;
@@ -334,6 +352,7 @@ pub fn parse_tool(reply: &str) -> Option<(String, Value)> {
 
 /// Whether Ollama's model list holds `wanted` (a name without a tag is
 /// its `latest`).
+#[must_use]
 pub fn has_model(tags: &Value, wanted: &str) -> bool {
     let full = |n: &str| {
         if n.contains(':') {
@@ -351,6 +370,7 @@ pub fn has_model(tags: &Value, wanted: &str) -> bool {
 }
 
 /// An id the page may send back: what [`crate::new_id`] makes.
+#[must_use]
 pub fn valid_id(id: &str) -> bool {
     id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -359,6 +379,7 @@ pub fn valid_id(id: &str) -> bool {
 /// a `127.0.0.0/8` address, or `[::1]`. A prefix test would also accept
 /// `localhost.example.com` and `127.0.0.1.evil.com`, which can resolve
 /// anywhere, and the session history must never leave the box.
+#[must_use]
 pub fn loopback_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://") else {
         return false;
@@ -370,10 +391,7 @@ pub fn loopback_url(url: &str) -> bool {
     } else {
         // Split on the last colon to separate host from port (e.g., "127.0.0.1:11434")
         // rather than the first colon, which would only extract "127" from "127.0.0.1:11434"
-        host_port
-            .rsplit_once(':')
-            .map(|(h, _)| h)
-            .unwrap_or(host_port)
+        host_port.rsplit_once(':').map_or(host_port, |(h, _)| h)
     };
     if host == "localhost" || host == "::1" {
         return true;

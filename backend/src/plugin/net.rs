@@ -26,7 +26,7 @@ pub struct Target {
 }
 
 /// Match `url` against the endpoints, or say why not.
-pub fn allow(endpoints: &[String], url: &str) -> Result<Target, Error> {
+pub(crate) fn allow(endpoints: &[String], url: &str) -> Result<Target, Error> {
     if url.contains(|c: char| c.is_whitespace() || c.is_control()) {
         return Err(Error::Denied(
             "the URL has a space or a control character".to_string(),
@@ -89,7 +89,7 @@ pub struct Exchange {
 
 impl Exchange {
     /// Up to `max` more bytes of body; `None` at the end.
-    pub fn read(&mut self, max: usize) -> Result<Option<Vec<u8>>, Error> {
+    pub(crate) fn read(&mut self, max: usize) -> Result<Option<Vec<u8>>, Error> {
         let max = max.clamp(1, 1024 * 1024);
         if !self.pending.is_empty() {
             let n = max.min(self.pending.len());
@@ -121,7 +121,7 @@ impl Exchange {
     }
 
     /// The rest of the body, at most `max` bytes or an error.
-    pub fn read_all(&mut self, max: u64) -> Result<Vec<u8>, Error> {
+    pub(crate) fn read_all(&mut self, max: u64) -> Result<Vec<u8>, Error> {
         let mut out = Vec::new();
         while let Some(chunk) = self.read(256 * 1024)? {
             out.extend_from_slice(&chunk);
@@ -147,7 +147,7 @@ impl Drop for Exchange {
 }
 
 /// Split `HTTP/1.1 200 OK\r\nk: v\r\n…` into a status and headers.
-pub fn parse_head(head: &str) -> Option<(u16, Vec<(String, String)>)> {
+pub(crate) fn parse_head(head: &str) -> Option<(u16, Vec<(String, String)>)> {
     let mut lines = head.split("\r\n");
     let status = lines.next()?.split_whitespace().nth(1)?.parse().ok()?;
     let headers = lines
@@ -158,8 +158,30 @@ pub fn parse_head(head: &str) -> Option<(u16, Vec<(String, String)>)> {
     Some((status, headers))
 }
 
+impl Outgoing {
+    /// Add each header to curl's command, refusing one it cannot send intact.
+    fn add_headers(&self, cmd: &mut std::process::Command) -> Result<(), Error> {
+        for (k, v) in &self.headers {
+            let name_ok = !k.is_empty()
+                && k.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+            if !name_ok || v.contains(['\r', '\n', '\0']) {
+                return Err(Error::Denied(format!(
+                    "{k:?} is not a header curl can send"
+                )));
+            }
+            cmd.arg("--header").arg(format!("{k}: {v}"));
+        }
+        Ok(())
+    }
+}
+
 /// Start `req` and read its head. Interim `1xx` heads are skipped.
-pub fn send(endpoints: &[String], req: &Outgoing, deadline: Instant) -> Result<Exchange, Error> {
+pub(crate) fn send(
+    endpoints: &[String],
+    req: &Outgoing,
+    deadline: Instant,
+) -> Result<Exchange, Error> {
     let target = allow(endpoints, &req.url)?;
     let method = req.method.to_ascii_uppercase();
     if !method.bytes().all(|b| b.is_ascii_uppercase()) || method.is_empty() {
@@ -190,19 +212,7 @@ pub fn send(endpoints: &[String], req: &Outgoing, deadline: Instant) -> Result<E
     if let Some(sock) = &target.socket {
         cmd.arg("--unix-socket").arg(sock);
     }
-    for (k, v) in &req.headers {
-        if k.is_empty()
-            || !k
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-            || v.contains(['\r', '\n', '\0'])
-        {
-            return Err(Error::Denied(format!(
-                "{k:?} is not a header curl can send"
-            )));
-        }
-        cmd.arg("--header").arg(format!("{k}: {v}"));
-    }
+    req.add_headers(&mut cmd)?;
     if !req.body.is_empty() {
         cmd.args(["--data-binary", "@-"]);
     }
@@ -274,66 +284,4 @@ pub fn send(endpoints: &[String], req: &Outgoing, deadline: Instant) -> Result<E
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn eps() -> Vec<String> {
-        vec![
-            "http://127.0.0.1:11434".to_string(),
-            "unix:/run/losos-search/cloud.sock".to_string(),
-        ]
-    }
-
-    #[test]
-    fn urls_are_held_to_the_endpoints() {
-        assert_eq!(
-            allow(&eps(), "http://127.0.0.1:11434/api/chat").unwrap(),
-            Target {
-                url: "http://127.0.0.1:11434/api/chat".to_string(),
-                socket: None
-            }
-        );
-        assert_eq!(
-            allow(&eps(), "unix:/run/losos-search/cloud.sock/search?q=a").unwrap(),
-            Target {
-                url: "http://localhost/search?q=a".to_string(),
-                socket: Some("/run/losos-search/cloud.sock".to_string())
-            }
-        );
-        assert_eq!(
-            allow(&eps(), "unix:/run/losos-search/cloud.sock")
-                .unwrap()
-                .url,
-            "http://localhost/"
-        );
-        for bad in [
-            "http://127.0.0.1:114340/x",
-            "http://127.0.0.1:11434.evil.example/x",
-            "http://127.0.0.1:8082/api/apply",
-            "unix:/run/losos-search/cloud.sockX/y",
-            "unix:/run/other.sock/",
-            "https://example.org/",
-            "http://127.0.0.1:11434/a b",
-            "http://127.0.0.1:11434/a\r\nX: y",
-        ] {
-            assert!(matches!(allow(&eps(), bad), Err(Error::Denied(_))), "{bad}");
-        }
-        let any = vec!["https://*".to_string()];
-        assert!(allow(&any, "https://artifacthub.io/api").is_ok());
-        assert!(allow(&any, "http://artifacthub.io/api").is_err());
-        assert!(allow(&any, "https://user@evil/").is_err());
-    }
-
-    #[test]
-    fn heads_are_parsed() {
-        let (status, headers) =
-            parse_head("HTTP/1.1 201 Created\r\nContent-Type: text/plain\r\nX-A:  b ").unwrap();
-        assert_eq!(status, 201);
-        assert_eq!(
-            headers[0],
-            ("content-type".to_string(), "text/plain".to_string())
-        );
-        assert_eq!(headers[1], ("x-a".to_string(), "b".to_string()));
-        assert!(parse_head("garbage").is_none());
-    }
-}
+mod tests;
