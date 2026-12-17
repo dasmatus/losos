@@ -17,6 +17,8 @@ use crate::chat::{encode, ChatError, Homeserver, Reply};
 pub trait Rooms: Send + Sync {
     /// The people joined to `room`, when `token` is `user`'s and `user` is
     /// one of them.
+    /// # Errors
+    /// A refusal when the token is not `user`'s or `user` is not joined.
     fn joined(&self, room: &str, user: &UserId, token: &str) -> Result<BTreeSet<UserId>, Refusal>;
 }
 

@@ -62,13 +62,13 @@ fn write_json<T: serde::Serialize>(path: &Path, v: &T) {
 
 /// Start an edge whose file is at `dir/server.json`; returns its UDP address
 /// and pin.
-async fn edge(dir: &Path) -> (SocketAddr, String) {
-    edge_with(dir, true).await
+fn edge(dir: &Path) -> (SocketAddr, String) {
+    edge_with(dir, true)
 }
 
 /// An edge that answers on TCP alone, as one behind a network that drops
 /// UDP looks to its boxes.
-async fn edge_with(dir: &Path, quic: bool) -> (SocketAddr, String) {
+fn edge_with(dir: &Path, quic: bool) -> (SocketAddr, String) {
     let id = tunnel::load_or_make_identity(&dir.join("id")).unwrap();
     let pin = id.pin();
     let mut bound = tunnel::bind_server("127.0.0.1:0".parse().unwrap(), &id).unwrap();
@@ -136,7 +136,7 @@ fn client_file(remote: SocketAddr, pin: &str, services: &[(&str, &str, SocketAdd
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn requests_cross_the_tunnel_both_ways_with_half_close() {
     let dir = Dir::new("basic");
-    let (remote, pin) = edge(&dir.0).await;
+    let (remote, pin) = edge(&dir.0);
     let web = echo("web:").await;
     let llm = echo("llm:").await;
     let (pub_web, pub_llm) = (free_port().await, free_port().await);
@@ -172,7 +172,7 @@ async fn requests_cross_the_tunnel_both_ways_with_half_close() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wrong_token_or_pin_gets_nothing() {
     let dir = Dir::new("refuse");
-    let (remote, pin) = edge(&dir.0).await;
+    let (remote, pin) = edge(&dir.0);
     let web = echo("web:").await;
     let public = free_port().await;
     write_json(
@@ -212,7 +212,7 @@ async fn a_wrong_token_or_pin_gets_nothing() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_new_service_in_the_file_is_served_within_seconds_and_a_newer_link_takes_over() {
     let dir = Dir::new("reload");
-    let (remote, pin) = edge(&dir.0).await;
+    let (remote, pin) = edge(&dir.0);
     let first = echo("first:").await;
     let second = echo("second:").await;
     let public = free_port().await;
@@ -250,7 +250,7 @@ async fn a_new_service_in_the_file_is_served_within_seconds_and_a_newer_link_tak
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn without_udp_the_tunnel_falls_back_to_tcp_and_carries_the_same() {
     let dir = Dir::new("tcp");
-    let (remote, pin) = edge_with(&dir.0, false).await;
+    let (remote, pin) = edge_with(&dir.0, false);
     let web = echo("web:").await;
     let public = free_port().await;
     write_json(

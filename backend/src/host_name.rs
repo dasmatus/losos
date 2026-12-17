@@ -38,7 +38,7 @@ impl Adjectives {
 
 impl HostName {
     /// The name every box ships with in the tree (`modules/overrides.nix`).
-    pub fn stock() -> Self {
+    pub(crate) fn stock() -> Self {
         Self("losos".to_string())
     }
 
@@ -49,7 +49,7 @@ impl HostName {
 
     /// A picked name other than this one, so a box that has to give its name
     /// up never draws it again.
-    pub fn pick_besides(&self, rng: &mut impl Rng) -> Self {
+    pub(crate) fn pick_besides(&self, rng: &mut impl Rng) -> Self {
         let words = Adjectives::listed();
         let others: Vec<&str> = words
             .0
@@ -68,7 +68,7 @@ impl HostName {
     /// Whether this is a name the box drew itself: `<listed adjective>-losos`.
     /// Only such a name is ever drawn again; the stock name and any other
     /// name are left alone.
-    pub fn is_picked(&self) -> bool {
+    pub(crate) fn is_picked(&self) -> bool {
         let suffix = format!("-{}", Self::stock().0);
         self.0
             .strip_suffix(&suffix)
@@ -76,7 +76,7 @@ impl HostName {
     }
 
     /// The name `overrides.nix` assigns, or the stock one when it assigns none.
-    pub fn read_from(overrides: &str) -> Self {
+    pub(crate) fn read_from(overrides: &str) -> Self {
         Self(crate::overrides::parse_settings(overrides).host_name)
     }
 
@@ -104,12 +104,12 @@ impl HostName {
 
     /// The settings a mesh shares (`crate::autoprovision`): everything but
     /// the name, which stays each box's own. The stock name stands in for it.
-    pub fn shared_view(overrides: &str) -> String {
+    pub(crate) fn shared_view(overrides: &str) -> String {
         Self::stock().write_into(overrides)
     }
 
     /// The mesh's settings with this box's own name kept.
-    pub fn keep_in(overrides: &str, own: &str) -> String {
+    pub(crate) fn keep_in(overrides: &str, own: &str) -> String {
         Self::read_from(own).write_into(overrides)
     }
 }

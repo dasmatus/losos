@@ -15,7 +15,6 @@ bun install --frozen-lockfile --ignore-scripts
 bun run start                     # live preview at http://localhost:3000
 bun run build                     # the public site, into build/
 LOSOS_HANDBOOK_BASE=/handbook/ bun run build   # what the box serves
-bun run typecheck
 ```
 
 The public site opens on a landing page, `src/pages/index.tsx`, and moves

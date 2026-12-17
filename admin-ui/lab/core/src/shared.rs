@@ -13,7 +13,7 @@ use std::collections::HashSet;
 /// Puts back the commas that two people's edits, merged as text, can lose
 /// or double: one too many before a `]` or `}` or after another comma, or
 /// none between two values. Strings are left as they are.
-pub struct Repair;
+pub(crate) struct Repair;
 
 impl Repair {
     fn ends_value(l: char) -> bool {

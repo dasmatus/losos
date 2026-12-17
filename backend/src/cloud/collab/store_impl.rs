@@ -1,5 +1,5 @@
 //! Live editing over the cloud's own store: the files people see in the web
-//! app, the sync apps and WebDAV. A write from the editor is an ordinary
+//! app, the sync apps and `WebDAV`. A write from the editor is an ordinary
 //! commit with `If-Match`, so it keeps a version and reaches the sync apps
 //! like any other.
 
@@ -7,7 +7,7 @@ use std::io::{self, Write};
 use std::sync::{Arc, Weak};
 
 use super::store::{CollabStore, FileId, FileInfo, Perm, WriteError};
-use crate::cloud::store::{parent_of, Entry, StoreError};
+use crate::cloud::store::{parent_of, Commit, Entry, StoreError};
 use crate::cloud::Cloud;
 
 /// The cloud's store, as live editing sees it. Weak, because the cloud
@@ -123,10 +123,11 @@ impl CollabStore for CloudStore {
             &e.owner,
             &e.path,
             temp,
-            None,
-            Some(if_match),
-            false,
-            Some(format!("SHA1:{sum}")),
+            Commit {
+                if_match: Some(if_match),
+                checksum: Some(format!("SHA1:{sum}").as_str()),
+                ..Commit::default()
+            },
         ) {
             Ok(w) => {
                 cloud.changed(&e.owner, &w.entry);

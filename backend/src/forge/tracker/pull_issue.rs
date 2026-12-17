@@ -4,7 +4,7 @@
 //! repository's project: titled like it, In Review, linked to it and closed
 //! when it merges. So every piece of work shows on the issues and boards.
 
-use super::store::{Actor, NewTicket, Project, Ticket};
+use super::store::{Actor, Mention, NewTicket, Project, Ticket};
 use super::Category;
 use crate::forge::auth::Caller;
 use crate::forge::db::{Issue, Permission, Repo};
@@ -22,7 +22,7 @@ pub struct PullIssue<'a> {
 impl PullIssue<'_> {
     /// Make the issue, unless the author may not write the project's
     /// issues. Returns the issue made.
-    pub fn open(&self) -> anyhow::Result<Option<Ticket>> {
+    pub(crate) fn open(&self) -> anyhow::Result<Option<Ticket>> {
         let Some(project) = self.project()? else {
             return Ok(None);
         };
@@ -48,10 +48,12 @@ impl PullIssue<'_> {
         store.add_link(
             ticket.id,
             self.repo.id,
-            "pull",
-            &number.to_string(),
-            &self.pull.title,
-            true,
+            &Mention {
+                kind: "pull",
+                target: &number.to_string(),
+                title: &self.pull.title,
+                closes: true,
+            },
             self.actor,
         )?;
         super::announce(store, &ticket, "opened", &self.actor.name);

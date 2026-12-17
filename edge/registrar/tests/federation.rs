@@ -5,7 +5,7 @@
 //! the hub is one `Edge`, the spoke another whose `--uplink-file` points at
 //! the hub, and the box is a `/register` call against the spoke.
 
-mod common;
+pub mod common;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::tunnel::{ClientFile, ServerFile};
@@ -17,7 +17,9 @@ const HUB_PIN: &str = "4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4
 const SPOKE_TOKEN: &str = "5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0ke5p0k";
 
 fn relay_body(tenants: serde_json::Value) -> serde_json::Value {
-    json!({ "appliance_id": "acme", "token": SPOKE_TOKEN, "tenants": tenants })
+    let mut body = json!({ "appliance_id": "acme", "token": SPOKE_TOKEN });
+    body["tenants"] = tenants;
+    body
 }
 
 /// The hub side alone: a tenant with a relay zone may list boxes under it,
@@ -155,6 +157,29 @@ async fn narrowing_the_zone_drops_relayed_boxes_on_the_next_tick() {
     hub.shutdown().await;
 }
 
+/// The spoke's uplink to the hub at `hub_base`, whose tunnel is not pinned
+/// yet, so the first pass fetches its pin.
+fn uplink_on(opts: &mut losos_registrar::opts::ServeOpts, dir: &common::TempDir, hub_base: &str) {
+    std::fs::write(dir.join("uplink.token"), SPOKE_TOKEN).unwrap();
+    std::fs::write(
+        dir.join("uplink.json"),
+        serde_json::to_vec(&json!({
+            "registrar_url": hub_base,
+            "tunnel_endpoint": "hub.losos.cfd:2333",
+            "id": "acme",
+            "token_file": dir.path_str("uplink.token"),
+            "pin_file": dir.path_str("pins/hub.pin"),
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    opts.uplink = Some(losos_registrar::relay::UplinkOpts {
+        file: dir.path_str("uplink.json"),
+        tunnel_config: dir.path_str("uplink-tunnel.json"),
+        interval: std::time::Duration::from_millis(100),
+    });
+}
+
 /// Spoke to hub, end to end: a box registers with the spoke, the spoke's
 /// uplink tells the hub, the hub routes `<spoke>.<box>`, and the spoke's
 /// uplink client config carries that service pointed at the box's port on
@@ -176,28 +201,7 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
             // serves it locally and does not put it on the uplink.
             TenantSpec::new("stray", "stray.example.org", OTHER_TOKEN),
         ],
-        move |opts, dir| {
-            std::fs::write(dir.join("uplink.token"), SPOKE_TOKEN).unwrap();
-            // The hub's tunnel is not pinned yet, so the first pass fetches
-            // its pin.
-            std::fs::write(
-                dir.join("uplink.json"),
-                serde_json::to_vec(&json!({
-                    "registrar_url": hub_base,
-                    "tunnel_endpoint": "hub.losos.cfd:2333",
-                    "id": "acme",
-                    "token_file": dir.path_str("uplink.token"),
-                    "pin_file": dir.path_str("pins/hub.pin"),
-                }))
-                .unwrap(),
-            )
-            .unwrap();
-            opts.uplink = Some(losos_registrar::relay::UplinkOpts {
-                file: dir.path_str("uplink.json"),
-                tunnel_config: dir.path_str("uplink-tunnel.json"),
-                interval: std::time::Duration::from_millis(100),
-            });
-        },
+        move |opts, dir| uplink_on(opts, dir, &hub_base),
     )
     .await;
 
@@ -210,9 +214,9 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
     assert_eq!(empty.remote, "hub.losos.cfd:2333");
     assert!(empty.services.is_empty(), "{empty:?}");
     assert_eq!(empty.pin, HUB_PIN);
+    let pinned = std::fs::read_to_string(spoke.dir.join("pins/hub.pin")).unwrap();
     assert_eq!(
-        std::fs::read_to_string(spoke.dir.join("pins/hub.pin")).unwrap(),
-        HUB_PIN,
+        pinned, HUB_PIN,
         "the hub's tunnel is pinned on first contact"
     );
 
@@ -237,10 +241,8 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
         hub.tunnel_json()
     );
     assert!(!hub.tunnel_json().unwrap().contains("stray"));
-    assert!(hub
-        .traefik_yaml()
-        .unwrap()
-        .contains("Host(`mattbox.acme.losos.cfd`)"));
+    let routed = hub.traefik_yaml().unwrap();
+    assert!(routed.contains("Host(`mattbox.acme.losos.cfd`)"));
     assert!(
         spoke
             .wait_for(|| read_uplink().is_some_and(|t| t.contains("acme.mattbox")))
@@ -255,12 +257,8 @@ async fn the_uplink_relays_what_is_live_on_the_spoke() {
     assert_eq!(file.services.len(), 1, "{file:?}");
 
     // The box leaves the spoke: the hub forgets it on the next uplink pass.
-    let (status, _) = spoke
-        .post(
-            "/unregister",
-            json!({ "appliance_id": "mattbox", "token": GOOD_TOKEN }),
-        )
-        .await;
+    let leave = json!({ "appliance_id": "mattbox", "token": GOOD_TOKEN });
+    let (status, _) = spoke.post("/unregister", leave).await;
     assert_eq!(status, 204);
     assert!(
         hub.wait_for(|| hub

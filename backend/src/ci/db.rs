@@ -63,15 +63,14 @@ const MIGRATIONS: &[&str] = &["
 "];
 
 /// Unix seconds.
-pub fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs().cast_signed())
 }
 
 /// A state is over: nothing more will happen to the run or job.
-pub fn finished(state: &str) -> bool {
+pub(crate) fn finished(state: &str) -> bool {
     matches!(
         state,
         "success" | "failure" | "cancelled" | "skipped" | "error"
@@ -181,8 +180,8 @@ fn run_row(r: &Row<'_>) -> rusqlite::Result<Run> {
     })
 }
 
-fn object(text: String) -> Map<String, Value> {
-    match serde_json::from_str(&text) {
+fn object(text: &str) -> Map<String, Value> {
+    match serde_json::from_str(text) {
         Ok(Value::Object(m)) => m,
         _ => Map::new(),
     }
@@ -194,13 +193,13 @@ fn job_row(r: &Row<'_>) -> rusqlite::Result<Job> {
         run_id: r.get(1)?,
         job_key: r.get(2)?,
         name: r.get(3)?,
-        matrix: object(r.get(4)?),
+        matrix: object(&r.get::<_, String>(4)?),
         state: r.get(5)?,
         placement: r.get(6)?,
         edge_id: r.get(7)?,
         runner: r.get(8)?,
         exit_code: r.get(9)?,
-        outputs: object(r.get(10)?),
+        outputs: object(&r.get::<_, String>(10)?),
         payload: serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or(Value::Null),
         continue_on_error: r.get(12)?,
         log_len: r.get(13)?,
@@ -210,24 +209,58 @@ fn job_row(r: &Row<'_>) -> rusqlite::Result<Job> {
     })
 }
 
+/// A job as [`Store::add_job`] records it.
+#[derive(Clone, Copy)]
+pub(crate) struct NewJob<'a> {
+    pub(crate) key: &'a str,
+    pub(crate) name: &'a str,
+    pub(crate) matrix: &'a Map<String, Value>,
+    pub(crate) state: &'a str,
+    pub(crate) placement: &'a str,
+    pub(crate) payload: &'a Value,
+    pub(crate) continue_on_error: bool,
+}
+
+impl<'a> NewJob<'a> {
+    /// A job that never runs: `skipped` or `error`, named by its key.
+    pub(crate) fn bare(key: &'a str, state: &'a str, matrix: &'a Map<String, Value>) -> Self {
+        NewJob {
+            key,
+            name: key,
+            matrix,
+            state,
+            placement: "",
+            payload: &Value::Null,
+            continue_on_error: false,
+        }
+    }
+}
+
 impl Store {
+    /// # Errors
+    /// When the database cannot be opened or migrated.
     pub fn open(path: &Path) -> anyhow::Result<Store> {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         Self::migrate(conn)
     }
 
-    pub fn in_memory() -> anyhow::Result<Store> {
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> anyhow::Result<Store> {
         Self::migrate(Connection::open_in_memory()?)
     }
 
     fn migrate(mut conn: Connection) -> anyhow::Result<Store> {
         conn.pragma_update(None, "foreign_keys", true)?;
         let have: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        for (i, sql) in MIGRATIONS.iter().enumerate().skip(have.max(0) as usize) {
+        for (i, sql) in MIGRATIONS
+            .iter()
+            .enumerate()
+            .skip(usize::try_from(have).unwrap_or(0))
+        {
             let tx = conn.transaction()?;
             tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", i as i64 + 1)?;
+            tx.pragma_update(None, "user_version", i64::try_from(i + 1)?)?;
             tx.commit()?;
         }
         Ok(Store {
@@ -236,11 +269,18 @@ impl Store {
     }
 
     fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(|e| e.into_inner())
+        self.conn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// A new run, numbered after the last one of the same workflow.
-    pub fn create_run(&self, n: &NewRun<'_>, state: &str, message: &str) -> anyhow::Result<i64> {
+    pub(crate) fn create_run(
+        &self,
+        n: &NewRun<'_>,
+        state: &str,
+        message: &str,
+    ) -> anyhow::Result<i64> {
         let conn = self.conn();
         let number: i64 = conn.query_row(
             "SELECT COALESCE(MAX(number), 0) + 1 FROM runs
@@ -277,7 +317,7 @@ impl Store {
         Ok(conn.last_insert_rowid())
     }
 
-    pub fn run(&self, id: i64) -> anyhow::Result<Option<Run>> {
+    pub(crate) fn run(&self, id: i64) -> anyhow::Result<Option<Run>> {
         Ok(self
             .conn()
             .query_row(
@@ -289,7 +329,7 @@ impl Store {
     }
 
     /// The newest runs first, `before` an id for the next page.
-    pub fn runs(
+    pub(crate) fn runs(
         &self,
         repo: Option<(&str, &str)>,
         before: Option<i64>,
@@ -298,30 +338,27 @@ impl Store {
         let conn = self.conn();
         let before = before.unwrap_or(i64::MAX);
         let mut out = Vec::new();
-        match repo {
-            Some((owner, name)) => {
-                let mut stmt = conn.prepare(&format!(
-                    "SELECT {RUN_COLUMNS} FROM runs WHERE owner = ?1 AND repo = ?2 AND id < ?3
-                     ORDER BY id DESC LIMIT ?4"
-                ))?;
-                for r in stmt.query_map(params![owner, name, before, limit], run_row)? {
-                    out.push(r?);
-                }
+        if let Some((owner, name)) = repo {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {RUN_COLUMNS} FROM runs WHERE owner = ?1 AND repo = ?2 AND id < ?3
+                 ORDER BY id DESC LIMIT ?4"
+            ))?;
+            for r in stmt.query_map(params![owner, name, before, limit], run_row)? {
+                out.push(r?);
             }
-            None => {
-                let mut stmt = conn.prepare(&format!(
-                    "SELECT {RUN_COLUMNS} FROM runs WHERE id < ?1 ORDER BY id DESC LIMIT ?2"
-                ))?;
-                for r in stmt.query_map(params![before, limit], run_row)? {
-                    out.push(r?);
-                }
+        } else {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {RUN_COLUMNS} FROM runs WHERE id < ?1 ORDER BY id DESC LIMIT ?2"
+            ))?;
+            for r in stmt.query_map(params![before, limit], run_row)? {
+                out.push(r?);
             }
         }
         Ok(out)
     }
 
     /// Runs that are not over yet, oldest first.
-    pub fn active_runs(&self) -> anyhow::Result<Vec<Run>> {
+    pub(crate) fn active_runs(&self) -> anyhow::Result<Vec<Run>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {RUN_COLUMNS} FROM runs WHERE state IN ('queued', 'running') ORDER BY id"
@@ -330,7 +367,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn set_run_state(&self, id: i64, state: &str, message: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_run_state(&self, id: i64, state: &str, message: &str) -> anyhow::Result<()> {
         let now = now();
         self.conn().execute(
             "UPDATE runs SET state = ?2, message = ?3,
@@ -344,18 +381,16 @@ impl Store {
     }
 
     /// A job of `run`, in the state it starts in.
-    #[allow(clippy::too_many_arguments)]
-    pub fn add_job(
-        &self,
-        run: i64,
-        key: &str,
-        name: &str,
-        matrix: &Map<String, Value>,
-        state: &str,
-        placement: &str,
-        payload: &Value,
-        continue_on_error: bool,
-    ) -> anyhow::Result<i64> {
+    pub(crate) fn add_job(&self, run: i64, job: &NewJob<'_>) -> anyhow::Result<i64> {
+        let NewJob {
+            key,
+            name,
+            matrix,
+            state,
+            placement,
+            payload,
+            continue_on_error,
+        } = *job;
         let conn = self.conn();
         let now = now();
         conn.execute(
@@ -378,7 +413,7 @@ impl Store {
         Ok(conn.last_insert_rowid())
     }
 
-    pub fn job(&self, id: i64) -> anyhow::Result<Option<Job>> {
+    pub(crate) fn job(&self, id: i64) -> anyhow::Result<Option<Job>> {
         Ok(self
             .conn()
             .query_row(
@@ -389,7 +424,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn jobs(&self, run: i64) -> anyhow::Result<Vec<Job>> {
+    pub(crate) fn jobs(&self, run: i64) -> anyhow::Result<Vec<Job>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {JOB_COLUMNS} FROM jobs WHERE run_id = ?1 ORDER BY id"
@@ -400,7 +435,7 @@ impl Store {
 
     /// The oldest job waiting for this box's own runner, marked running in
     /// the same statement so two runners never take one job.
-    pub fn take_box_job(&self, runner: &str) -> anyhow::Result<Option<Job>> {
+    pub(crate) fn take_box_job(&self, runner: &str) -> anyhow::Result<Option<Job>> {
         let conn = self.conn();
         let id: Option<i64> = conn
             .query_row(
@@ -420,7 +455,11 @@ impl Store {
     }
 
     /// The oldest queued job placed `placement`, now running on `runner`.
-    pub fn take_placed_job(&self, placement: &str, runner: &str) -> anyhow::Result<Option<Job>> {
+    pub(crate) fn take_placed_job(
+        &self,
+        placement: &str,
+        runner: &str,
+    ) -> anyhow::Result<Option<Job>> {
         let conn = self.conn();
         let id: Option<i64> = conn
             .query_row(
@@ -440,7 +479,7 @@ impl Store {
     }
 
     /// What the edge or the runner said about a job.
-    pub fn set_job_state(
+    pub(crate) fn set_job_state(
         &self,
         id: i64,
         state: &str,
@@ -464,7 +503,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn set_job_edge_id(&self, id: i64, edge_id: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_job_edge_id(&self, id: i64, edge_id: &str) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE jobs SET edge_id = ?2 WHERE id = ?1",
             params![id, edge_id],
@@ -472,7 +511,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn set_placement(&self, id: i64, placement: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_placement(&self, id: i64, placement: &str) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE jobs SET placement = ?2 WHERE id = ?1",
             params![id, placement],
@@ -481,7 +520,7 @@ impl Store {
     }
 
     /// Jobs on the edge's queue that are not over, whatever their run.
-    pub fn open_mesh_jobs(&self) -> anyhow::Result<Vec<Job>> {
+    pub(crate) fn open_mesh_jobs(&self) -> anyhow::Result<Vec<Job>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {JOB_COLUMNS} FROM jobs WHERE placement = 'mesh' AND edge_id IS NOT NULL
@@ -491,7 +530,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn set_log_len(&self, id: i64, len: i64) -> anyhow::Result<()> {
+    pub(crate) fn set_log_len(&self, id: i64, len: i64) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE jobs SET log_len = ?2 WHERE id = ?1",
             params![id, len],
@@ -499,7 +538,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn setting(&self, key: &str) -> anyhow::Result<Option<String>> {
+    pub(crate) fn setting(&self, key: &str) -> anyhow::Result<Option<String>> {
         Ok(self
             .conn()
             .query_row(
@@ -510,7 +549,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn set_setting(&self, key: &str, value: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_setting(&self, key: &str, value: &str) -> anyhow::Result<()> {
         self.conn().execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2)
              ON CONFLICT (key) DO UPDATE SET value = excluded.value",
@@ -521,7 +560,7 @@ impl Store {
 
     /// Runs over and older than `before`, with their jobs, for the
     /// housekeeping pass. Returns the job ids, whose logs go too.
-    pub fn forget_before(&self, before: i64) -> anyhow::Result<Vec<i64>> {
+    pub(crate) fn forget_before(&self, before: i64) -> anyhow::Result<Vec<i64>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT jobs.id FROM jobs JOIN runs ON runs.id = jobs.run_id
@@ -539,68 +578,4 @@ impl Store {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn new_run<'a>() -> NewRun<'a> {
-        NewRun {
-            owner: "matus",
-            repo: "site",
-            private: false,
-            workflow_file: ".github/workflows/ci.yml",
-            workflow_name: "CI",
-            workflow_text: "",
-            event: "push",
-            event_json: "{}",
-            sha: "a",
-            git_ref: "refs/heads/main",
-            title: "main",
-            actor: "matus",
-        }
-    }
-
-    #[test]
-    fn runs_are_numbered_per_workflow() {
-        let s = Store::in_memory().unwrap();
-        let a = s.create_run(&new_run(), "queued", "").unwrap();
-        let b = s.create_run(&new_run(), "queued", "").unwrap();
-        assert_eq!(s.run(a).unwrap().unwrap().number, 1);
-        assert_eq!(s.run(b).unwrap().unwrap().number, 2);
-        assert_eq!(s.active_runs().unwrap().len(), 2);
-        s.set_run_state(a, "success", "").unwrap();
-        let a = s.run(a).unwrap().unwrap();
-        assert!(a.finished.is_some());
-        assert_eq!(s.active_runs().unwrap().len(), 1);
-        let page = s.runs(Some(("matus", "site")), None, 1).unwrap();
-        assert_eq!(page[0].id, b);
-        assert_eq!(s.runs(None, Some(b), 10).unwrap()[0].id, a.id);
-    }
-
-    #[test]
-    fn a_box_job_is_taken_once() {
-        let s = Store::in_memory().unwrap();
-        let run = s.create_run(&new_run(), "running", "").unwrap();
-        let m = Map::new();
-        s.add_job(run, "a", "a", &m, "queued", "mesh", &Value::Null, false)
-            .unwrap();
-        let j = s
-            .add_job(run, "b", "b", &m, "queued", "box", &Value::Null, false)
-            .unwrap();
-        let taken = s.take_box_job("box-1").unwrap().unwrap();
-        assert_eq!(taken.id, j);
-        assert_eq!(taken.state, "running");
-        assert!(s.take_box_job("box-1").unwrap().is_none());
-        let mut outs = Map::new();
-        outs.insert("v".into(), "1".into());
-        s.set_job_state(j, "success", None, Some(0), Some(&outs))
-            .unwrap();
-        let done = s.job(j).unwrap().unwrap();
-        assert_eq!(done.outputs["v"], "1");
-        assert_eq!(done.runner, "box-1");
-        assert!(done.finished.is_some());
-        s.set_run_state(run, "success", "").unwrap();
-        let gone = s.forget_before(now() + 1).unwrap();
-        assert_eq!(gone.len(), 2);
-        assert!(s.run(run).unwrap().is_none());
-    }
-}
+mod tests;
