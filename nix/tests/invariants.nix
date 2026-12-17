@@ -82,14 +82,14 @@ assert must
 assert must (!config.losos.bios && config.boot.loader.systemd-boot.enable)
   "the published flake is not on the UEFI/systemd-boot path; the README tells owners to boot the installer in UEFI mode";
 assert must
-  (lib.elem "lososPersistentSources" config.system.activationScripts.createPersistentStorageDirs.deps)
-  "impermanence's createPersistentStorageDirs no longer waits for lososPersistentSources: inside nixos-install's chroot there is no passwd file yet (userborn), so impermanence's chown-by-name fails on every persisted directory";
+  (lib.elem "persistentSourcesByNumber" config.system.activationScripts.createPersistentStorageDirs.deps)
+  "impermanence's createPersistentStorageDirs no longer waits for persistentSourcesByNumber: inside nixos-install's chroot there is no passwd file yet (userborn), so impermanence's chown-by-name fails on every persisted directory";
 assert must
   (
-    lib.hasInfix "ensure /persist/home/notshared 1000 1000 700" config.system.activationScripts.lososPersistentSources.text
-    && lib.hasInfix "ensure /persist/etc/rancher 0 0 0755" config.system.activationScripts.lososPersistentSources.text
+    lib.hasInfix "ensure /persist/home/notshared 1000 1000 700" config.system.activationScripts.persistentSourcesByNumber.text
+    && lib.hasInfix "ensure /persist/etc/rancher 0 0 0755" config.system.activationScripts.persistentSourcesByNumber.text
   )
-  "lososPersistentSources does not pre-create the persisted directories by numeric id (a home as its owner with its homeMode, a plain directory as root 0755)";
+  "persistentSourcesByNumber does not pre-create the persisted directories by numeric id (a home as its owner with its homeMode, a plain directory as root 0755)";
 assert must
   (
     lib.head config.nix.settings.substituters

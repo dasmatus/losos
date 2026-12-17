@@ -15,8 +15,8 @@ impl PluginRoute {
         who: Option<&Principal>,
         remote: String,
         section: &str,
-    ) -> crate::plugin::bindings::losos::plugin::types::Caller {
-        use crate::plugin::bindings::losos::plugin::types as t;
+    ) -> crate::plugin::wit::Caller {
+        use crate::plugin::wit as t;
         let principal = match who {
             None => t::Principal::Anonymous,
             Some(Principal::Spare) => t::Principal::Spare,
@@ -63,6 +63,7 @@ impl PluginRoute {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
+        use crate::plugin::wit as t;
         let method = req.method().as_str().to_ascii_uppercase();
         let Some(matched) = api.plugins.route(&method, req.path()) else {
             return err(StatusCode::NOT_FOUND, "not found");
@@ -86,7 +87,7 @@ impl PluginRoute {
                 Err(refused) => return *refused,
             }
         };
-        let request = crate::plugin::bindings::losos::plugin::types::Request {
+        let request = t::Request {
             method,
             path: req.path().to_string(),
             route: pattern.clone(),

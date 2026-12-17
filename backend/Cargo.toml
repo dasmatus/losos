@@ -67,6 +67,11 @@ losos-access = { path = "access" }
 # The path rule, which edge to use (src/edge.rs re-exports it): its own crate
 # so that LosOS Desktop's network machine picks an edge the same way.
 losos-edge-path = { path = "edge-path" }
+# losos-project/common's generic parts, shared with LosOS Desktop:
+losos-trace = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-grow = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-credentials = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
 # Problem reports (src/install_report.rs): the installer writes and sends
 # them with the same crate the box's problems plugin uses, so the two read
 # alike and the same failure is one GitHub issue.
@@ -94,8 +99,8 @@ losos-page = { path = "plugins/page" }
 # sanitizer), and the formula grammar is shared with the browser's wasm.
 losos-mdx = { path = "mdx" }
 losos-sheets-core = { path = "sheets-core" }
-# The log reader's redaction (src/logs/redact.rs). Already in the lock
-# file through other crates.
+losos-logs = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+# The store's launch checks (src/store/launch.rs).
 regex = "1"
 
 # The Monero key check (`monero_key.rs`): the key the owner pasted must be
@@ -184,13 +189,8 @@ if-addrs = "0.16"
 # edge hands the browsers' datagrams down, TLS 1.3 on the post-quantum
 # provider above. rustls is declared with the mesh link.
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
-# The plugin runtime (src/plugin/): lososd's areas are WebAssembly
-# components written against plugins/wit/plugin.wit, loaded from the
-# read-only directory the NixOS module names. Component model for typed
-# imports and exports, Cranelift to compile them once at start. No WASI:
-# a plugin reaches the box only through the host functions in
-# src/plugin/host.rs, each checked against its manifest.
-wasmtime = { version = "51", default-features = false, features = ["anyhow", "runtime", "cranelift", "component-model", "std", "parallel-compilation"] }
+# The plugin runtime (src/plugin/): host and WIT contract are common's.
+losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
 
 # LosOS Repos (src/forge/, the losos-repos binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in

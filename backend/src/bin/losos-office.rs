@@ -35,7 +35,7 @@ struct Cli {
 }
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     let cli = Cli::parse();
 
     if let Some(file) = cli.pack {

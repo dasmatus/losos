@@ -54,7 +54,7 @@ let
       # The system the clone evaluates, as in iso-install.nix: too many
       # inodes for virtiofsd's default descriptor limit.
       (import ./virtiofs.nix pkgs)
-      self.inputs.disko.nixosModules.disko
+      self.inputs.common.nixosModules.disko
       ../../modules/options.nix
       ../../modules/disko.nix
       ../../modules/boot.nix

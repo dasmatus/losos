@@ -34,7 +34,7 @@ impl Plugin for Basic {
         let mut host = Real {
             caller: req.caller.clone(),
         };
-        handle_with(&mut host, &req, losos_plugin::clock::now())
+        handle_with(&mut host, &req, losos_plugin::Clock::now())
     }
 }
 

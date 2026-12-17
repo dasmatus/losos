@@ -72,7 +72,7 @@ impl Script {
 }
 
 impl Units for Script {
-    fn launch(&mut self, _paths: &Paths, job: &str) -> Result<(), String> {
+    fn launch(&mut self, job: &str) -> Result<(), String> {
         let mut tape = self.tape();
         tape.launched.push(job.to_string());
         match &tape.launch_error {

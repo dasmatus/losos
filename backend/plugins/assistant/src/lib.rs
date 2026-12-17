@@ -20,7 +20,7 @@
 
 pub mod model;
 
-use losos_plugin::{cache, clock, config, http, jobs, random, Caller, Plugin, Request, Response};
+use losos_plugin::{http, Cache, Caller, Clock, Config, Jobs, Plugin, Random, Request, Response};
 use model::{Ask, Kept, State};
 use serde_json::{json, Value};
 
@@ -30,18 +30,18 @@ const KEEP_SECS: u32 = 3600;
 const WRITE_EVERY_MS: u64 = 300;
 
 fn base_url() -> Option<String> {
-    let url = config::get_or("url", "");
+    let url = Config::get_or("url", "");
     let url = url.trim().trim_end_matches('/');
     // Loopback only: the material is the person's.
     model::loopback_url(url).then(|| url.to_string())
 }
 
 fn model_name() -> String {
-    config::get_or("model", "qwen3.5:0.8b") // must match losos.ai.model
+    Config::get_or("model", "qwen3.5:0.8b") // must match losos.ai.model
 }
 
 fn context() -> u32 {
-    config::get_or("context", "12288")
+    Config::get_or("context", "12288")
         .trim()
         .parse()
         .unwrap_or(12288)
@@ -65,7 +65,7 @@ fn stop_key(id: &str) -> String {
 }
 
 fn save(kept: &Kept) {
-    cache::set_json(&key(&kept.state.id), kept, KEEP_SECS);
+    Cache::set_json(&key(&kept.state.id), kept, KEEP_SECS);
 }
 
 /// The ask, if `caller` made it.
@@ -75,14 +75,14 @@ fn mine(req: &Request) -> Result<Kept, Response> {
     if !model::valid_id(id) {
         return Err(Response::error(404, "no such question"));
     }
-    match cache::get_json::<Kept>(&key(id)) {
+    match Cache::get_json::<Kept>(&key(id)) {
         Some(kept) if kept.owner == who => Ok(kept),
         _ => Err(Response::error(404, "no such question")),
     }
 }
 
 fn env_flag(name: &str) -> Option<bool> {
-    match config::get_or(name, "").trim() {
+    match Config::get_or(name, "").trim() {
         "1" | "true" | "yes" => Some(true),
         "0" | "false" | "no" => Some(false),
         _ => None,
@@ -158,7 +158,7 @@ fn start(req: &Request) -> Response {
             "Ask AI outside LosOS Office is experimental and off. Turn it on under Settings → AI.",
         );
     }
-    let id = random::hex(12);
+    let id = Random::hex(12);
     let kept = Kept {
         owner: who,
         state: State {
@@ -171,9 +171,9 @@ fn start(req: &Request) -> Response {
     };
     save(&kept);
     let input = serde_json::to_vec(&json!({ "id": id, "ask": ask })).unwrap_or_default();
-    if let Err(e) = jobs::spawn("ask", &input) {
-        cache::remove(&key(&id));
-        losos_plugin::log::info(&format!("an ask waits: {e}"));
+    if let Err(e) = Jobs::spawn("ask", &input) {
+        Cache::remove(&key(&id));
+        losos_plugin::Log::info(&format!("an ask waits: {e}"));
         return Response::json(
             429,
             &json!({ "error": "the box's AI is answering another question", "busy": true }),
@@ -195,7 +195,7 @@ impl Plugin for AssistantPlugin {
             },
             ("DELETE", "/api/assistant/asks/{id}") => match mine(&req) {
                 Ok(mut kept) => {
-                    cache::set(&stop_key(&kept.state.id), b"1", KEEP_SECS);
+                    Cache::set(&stop_key(&kept.state.id), b"1", KEEP_SECS);
                     if kept.state.state == "queued" || kept.state.state == "running" {
                         kept.state.state = "stopped".into();
                         save(&kept);
@@ -219,18 +219,18 @@ impl Plugin for AssistantPlugin {
         let Ok(ask) = serde_json::from_value::<Ask>(doc["ask"].clone()) else {
             return;
         };
-        let Some(mut kept) = cache::get_json::<Kept>(&key(&id)) else {
+        let Some(mut kept) = Cache::get_json::<Kept>(&key(&id)) else {
             return;
         };
         match answer(&mut kept, &ask) {
             Ok(()) => {}
             Err(why) => {
-                losos_plugin::log::warn(&format!("an ask failed: {why}"));
+                losos_plugin::Log::warn(&format!("an ask failed: {why}"));
                 kept.state.state = "failed".into();
                 kept.state.error = Some(why);
             }
         }
-        if cache::get(&stop_key(&id)).is_some() {
+        if Cache::get(&stop_key(&id)).is_some() {
             kept.state.state = "stopped".into();
         }
         save(&kept);
@@ -255,9 +255,9 @@ fn answer(kept: &mut Kept, ask: &Ask) -> Result<(), String> {
         return Err(format!("the model answered {}", stream.status));
     }
     let mut pending: Vec<u8> = Vec::new();
-    let mut written = clock::monotonic_ms();
+    let mut written = Clock::monotonic_ms();
     loop {
-        if cache::get(&stop_key(&id)).is_some() {
+        if Cache::get(&stop_key(&id)).is_some() {
             return Ok(());
         }
         let Some(bytes) = stream
@@ -282,9 +282,9 @@ fn answer(kept: &mut Kept, ask: &Ask) -> Result<(), String> {
                 return Ok(());
             }
         }
-        if clock::monotonic_ms().saturating_sub(written) >= WRITE_EVERY_MS {
+        if Clock::monotonic_ms().saturating_sub(written) >= WRITE_EVERY_MS {
             save(kept);
-            written = clock::monotonic_ms();
+            written = Clock::monotonic_ms();
         }
     }
     Err("the answer ended before the model said it was done".into())

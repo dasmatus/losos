@@ -10,7 +10,7 @@
 
 pub mod model;
 
-use losos_plugin::{config, exec, fs, lock, Plugin, Principal, Request, Response};
+use losos_plugin::{exec, fs, Config, Fs, Lock, Plugin, Principal, Request, Response};
 use model::{Author, Commit, Invalid, NoSuchPage, Store, Write};
 
 /// The repository and the admin UI's directory, from the manifest's config.
@@ -22,8 +22,8 @@ pub struct GitStore {
 impl GitStore {
     fn from_config() -> Self {
         GitStore {
-            repo: config::get_or("repo", "/var/lib/losos/pages"),
-            ui: config::get_or("ui", ""),
+            repo: Config::get_or("repo", "/var/lib/losos/pages"),
+            ui: Config::get_or("ui", ""),
         }
     }
 
@@ -64,7 +64,7 @@ impl GitStore {
     /// Whether anything was ever saved. The host refuses a path below a
     /// root that is not a directory yet, so the root is asked first.
     fn started(&self) -> anyhow::Result<bool> {
-        Ok(fs::exists(&self.repo)? && fs::exists(&fs::join(&self.repo, ".git"))?)
+        Ok(Fs::exists(&self.repo)? && Fs::exists(&Fs::join(&self.repo, ".git"))?)
     }
 
     /// Makes the repository the first time anything is saved.
@@ -72,12 +72,12 @@ impl GitStore {
         if self.started()? {
             return Ok(());
         }
-        if !fs::exists(&self.repo)? {
-            fs::create_dir(&self.repo, Some(0o700))?;
+        if !Fs::exists(&self.repo)? {
+            Fs::create_dir(&self.repo, Some(0o700))?;
         }
         self.git_ok(&["init", "-q"])?;
-        fs::write(
-            &fs::join(&self.repo, "README.md"),
+        Fs::write(
+            &Fs::join(&self.repo, "README.md"),
             model::README.as_bytes(),
             fs::WriteOptions::secret(),
         )?;
@@ -96,36 +96,36 @@ impl Store for GitStore {
         if self.ui.is_empty() {
             anyhow::bail!("no admin UI directory to read blocks.json from");
         }
-        Ok(fs::read_string(&format!("{}/pages/blocks.json", self.ui))?)
+        Ok(Fs::read_string(&format!("{}/pages/blocks.json", self.ui))?)
     }
 
     fn default_source(&mut self, id: &str) -> anyhow::Result<Option<String>> {
         if self.ui.is_empty() {
             return Ok(None);
         }
-        Ok(fs::read_string_optional(&format!(
+        Ok(Fs::read_string_optional(&format!(
             "{}/pages/{id}.mdx",
             self.ui
         ))?)
     }
 
     fn read(&mut self, file: &str) -> anyhow::Result<Option<String>> {
-        if !fs::exists(&self.repo)? {
+        if !Fs::exists(&self.repo)? {
             return Ok(None);
         }
-        Ok(fs::read_string_optional(&self.path(file))?)
+        Ok(Fs::read_string_optional(&self.path(file))?)
     }
 
     fn commit(&mut self, writes: &[Write], author: &Author, message: &str) -> anyhow::Result<()> {
         self.ensure_repo()?;
         for (file, content) in writes {
             match content {
-                Some(text) => fs::write(
+                Some(text) => Fs::write(
                     &self.path(file),
                     text.as_bytes(),
                     fs::WriteOptions::secret(),
                 )?,
-                None => fs::remove_if_present(&self.path(file))?,
+                None => Fs::remove_if_present(&self.path(file))?,
             }
         }
         self.git_ok(&["add", "-A", "--", "."])?;
@@ -167,7 +167,7 @@ impl Store for GitStore {
     }
 
     fn now(&mut self) -> u64 {
-        losos_plugin::clock::now()
+        losos_plugin::Clock::now()
     }
 }
 
@@ -223,7 +223,7 @@ fn write(
         return Response::error(403, "only an administrator may change the pages");
     }
     let who = author(req);
-    match lock::acquire("pages") {
+    match Lock::acquire("pages") {
         Ok(_guard) => answer(f(&mut GitStore::from_config(), &who)),
         Err(e) => Response::failed(&e),
     }

@@ -72,7 +72,7 @@ enum Cmd {
 }
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     let cli = Cli::parse();
     match cli.command {
         Cmd::Serve(args) => args.run(&cli.root),

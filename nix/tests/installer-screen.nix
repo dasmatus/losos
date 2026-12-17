@@ -13,8 +13,7 @@
 # stays on the screen long enough to read.
 {
   pkgs,
-  disko,
-  # losos-project/common, for its branding module.
+  # losos-project/common: its disko layout and branding.
   common,
 }:
 
@@ -28,7 +27,7 @@ let
     in
     {
       imports = [
-        disko.nixosModules.disko
+        common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
         ../../modules/installer.nix

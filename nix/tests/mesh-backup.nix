@@ -33,17 +33,13 @@
 #      files, while the box does (the positive control);
 #   6. a door keyed to another code turns a backup away in plain words;
 #   7. the recovery code brings the files back from the bought volume.
-{ pkgs, impermanence }:
+{ pkgs, common }:
 
 let
   inherit (pkgs) lib;
   lososPkgs = import ../packages.nix { inherit pkgs; };
   registrar = "${lososPkgs.losos-registrar}/bin/losos-registrar";
-  lososPersistence =
-    (import ../../modules/impermanence.nix {
-      config = { };
-      inherit lib pkgs;
-    }).environment.persistence."/persist";
+  lososPersistence = (import ../../modules/impermanence.nix).losos.common.impermanence;
   persistedDirs = builtins.filter (d: d != "/nix") lososPersistence.directories;
 
   order = "ord_0a1b2c3d4e5f60718293a4b5";
@@ -250,7 +246,7 @@ pkgs.testers.nixosTest {
     { lib, pkgs, ... }:
     {
       imports = [
-        impermanence.nixosModules.impermanence
+        common.nixosModules.impermanence
         ../../modules/options.nix
         ../../modules/configuration.nix
         ../../modules/daemon.nix
