@@ -56,6 +56,7 @@ await check('a comment asks for the words, posts them to chat and then marks the
   assert.equal(sent.author, 'Matus');
   assert.match(sent.anchor, /^c-[a-z0-9]+(?:-[a-z0-9]+)*$/, 'the anchor is a plain mark id');
   assert.ok(room.text().includes(`<Comment id="${sent.anchor}" text="Say why it stays" author="Matus"`), room.text());
+  assert.match(room.text(), /author="Matus" date="\d{4}-\d\d-\d\d">/, 'the mark carries the day, as the parser reads it back');
   const pane = page.getByTestId('paper-comments');
   await pane.getByText('Say why it stays').waitFor();
   await pane.getByText('“as it was.”').waitFor();
