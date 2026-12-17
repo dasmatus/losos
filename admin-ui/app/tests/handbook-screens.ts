@@ -2902,8 +2902,7 @@ const SHOTS: Shot[] = [
   },
   {
     name: "chat-super-duper-secure-popup",
-    path: "/chat/",
-    timezoneId: "Europe/Bratislava",
+    path: "/chat/", timezoneId: "Europe/Bratislava",
     me: CHAT_ME,
     chat: chatSuperDuperSecureSensitive(),
     stub: async (page) => {
