@@ -78,9 +78,12 @@ Reihenfolge die Versionen aufeinandertreffen.
 
 Zwei Boxen vertrauen einander erst, wenn ihr Besitzer sie koppelt. Eine Box
 zeigt einen Code aus 20 Zeichen; der Besitzer tippt ihn auf der anderen
-ein. Jede Seite beweist über ihren eigenen öffentlichen Schlüssel, dass
-sie den Code kennt, sodass eine Box dazwischen ohne den Code keinen der
-beiden Schlüssel ersetzen kann. Ein Code gilt einmal, richtig oder falsch,
+ein. Jede Seite beweist über ihren eigenen Namen, ihre Verbindungsadresse und
+ihren öffentlichen Schlüssel, dass sie den Code kennt, sodass eine Box
+dazwischen ohne den Code weder Schlüssel noch Adresse einer Seite ersetzen
+kann. Eine Box schreibt unter einer Kennung, die aus ihrem Schlüssel
+abgeleitet ist, nicht aus ihrem Namen, sodass zwei gleichnamige Boxen nie
+die Änderungen der anderen überschreiben. Ein Code gilt einmal, richtig oder falsch,
 und zehn Minuten lang. Der Kopplungspfad antwortet nur, solange ein Code
 angezeigt wird.
 

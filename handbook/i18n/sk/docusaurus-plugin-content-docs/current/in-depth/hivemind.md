@@ -73,8 +73,10 @@ sa verzie stretnú.
 
 Dva boxy si dôverujú, až keď ich vlastník spáruje. Jeden box ukáže kód z
 20 znakov; vlastník ho napíše na druhom. Každá strana dokáže, že kód pozná,
-nad vlastným verejným kľúčom, takže box uprostred bez kódu nemôže podstrčiť
-svoj kľúč za žiadnu z nich. Kód platí raz, správny či nesprávny, a desať
+nad vlastným menom, adresou spojenia a verejným kľúčom, takže box uprostred
+bez kódu nemôže podstrčiť za žiadnu z nich ani svoj kľúč, ani svoju adresu.
+Box zapisuje pod číslom odvodeným z kľúča, nie z mena, takže dva boxy s
+rovnakým menom si nikdy neprepíšu úpravy. Kód platí raz, správny či nesprávny, a desať
 minút. Cesta párovania odpovedá, len kým sa kód ukazuje.
 
 ## Spojenie
