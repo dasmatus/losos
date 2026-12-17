@@ -24,7 +24,7 @@
         "@codemirror/language": "6.13.1",
         "@codemirror/state": "6.7.6",
         "@codemirror/view": "6.44.3",
-        "@keyline-icons/react": "^3.5.0",
+        "@keyline-icons/react": "^3.7.0",
         "@lezer/highlight": "1.2.5",
         "@mediapipe/tasks-vision": "1.4.0",
         "@noble/curves": "2.5.0",
@@ -106,7 +106,7 @@
         "@docusaurus/core": "3.10.2",
         "@docusaurus/preset-classic": "3.10.2",
         "@easyops-cn/docusaurus-search-local": "^0.55.3",
-        "@keyline-icons/react": "3.3.0",
+        "@keyline-icons/react": "3.7.0",
         "@mdx-js/react": "^3.0.0",
         "class-variance-authority": "0.7.1",
         "clsx": "^2.0.0",
@@ -642,7 +642,7 @@
 
     "@jsonjoy.com/util": ["@jsonjoy.com/util@1.9.0", "", { "dependencies": { "@jsonjoy.com/buffers": "^1.0.0", "@jsonjoy.com/codegen": "^1.0.0" }, "peerDependencies": { "tslib": "2" } }, "sha512-pLuQo+VPRnN8hfPqUTLTHk126wuYdXVxE6aDmjSeV4NCAgyxWbiOIeNJVtID3h1Vzpoi9m4jXezf73I6LgabgQ=="],
 
-    "@keyline-icons/react": ["@keyline-icons/react@3.3.0", "", { "peerDependencies": { "react": ">=18" } }, "sha512-mr/6t3fuEhBT7kQAu1sLRAQ4HX1gJEhFZx2c0184Z5ARQNRzLH5gyjyjbe8X01kaYNyvHOrmi0PmoFQV36L9bg=="],
+    "@keyline-icons/react": ["@keyline-icons/react@3.7.0", "", { "peerDependencies": { "react": ">=18" } }, "sha512-zgNi+YbBpMw2QBvIGzzevYqhw3+9eog16z5gw61MVObDDBeJ6cG73X2YGd+XPQTld62XBOHgIGMXac0IkEvWlg=="],
 
     "@leichtgewicht/ip-codec": ["@leichtgewicht/ip-codec@2.0.5", "", {}, "sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw=="],
 
@@ -2863,8 +2863,6 @@
     "jest-worker/supports-color": ["supports-color@8.1.1", "", { "dependencies": { "has-flag": "^4.0.0" } }, "sha512-MpUEN2OodtUzxvKQl72cUF7RQ5EiHsGvSsVG0ia9c5RbWGL2CI4C7EpPS8UTBIplnlzZiNuV56w+FuNxy3ty2Q=="],
 
     "katex/commander": ["commander@15.1.0", "", {}, "sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ=="],
-
-    "losos-admin-ui/@keyline-icons/react": ["@keyline-icons/react@3.7.0", "", { "peerDependencies": { "react": ">=18" } }, "sha512-zgNi+YbBpMw2QBvIGzzevYqhw3+9eog16z5gw61MVObDDBeJ6cG73X2YGd+XPQTld62XBOHgIGMXac0IkEvWlg=="],
 
     "losos-wallet-check/viem": ["viem@2.58.10", "", { "dependencies": { "@noble/curves": "1.9.1", "@noble/hashes": "1.8.0", "@scure/bip32": "1.7.0", "@scure/bip39": "1.6.0", "abitype": "1.2.3", "isows": "1.0.7", "ox": "0.14.67", "ws": "8.23.1" }, "peerDependencies": { "mppx": ">=0.17.0", "typescript": ">=5.0.4" }, "optionalPeers": ["mppx", "typescript"] }, "sha512-/jbUhu/aKTMT7E//ooGfW1UH2kcGgs42INvx1+HhsY4DHeGFiom/NU5rI/Fzl01GsMuLaMc/TflEX425AGxe4A=="],
 
