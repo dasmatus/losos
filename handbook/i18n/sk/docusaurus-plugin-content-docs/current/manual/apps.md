@@ -48,11 +48,20 @@ neotvoríte. Nové aplikácie prichádzajú z obchodu na tej istej stránke.
 Panel Aplikácie uvádza aj doplnky pre asistentov (servery MCP) a pre
 správcu aj služby z Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
 sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
-kontajneri ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
+kontajneri, predvolene ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
 priečinkom.
 
 Doplnok nainštalovaný do jedného asistenta je nástrojom tohto asistenta.
 Doplnok nainštalovaný na celý box je nástrojom všetkých asistentov.
+
+Služba sa pýta, pod ktorým účtom beží. **Vy** (`notshared`) je predvolený a
+vždy k dispozícii: jej súbory sú vo vašom vlastnom šifrovanom priečinku.
+**Mesh** (`shared`) sa ponúka, kým box zdieľa úložisko v sieti mesh, a
+**Lokálne brány** (`kindashared`), kým zdieľa s bránami vlastnej siete;
+súbory služby sú potom v priečinku tohto účtu. Stranu, ktorá je vypnutá,
+nemôžete zvoliť a box ju tiež odmietne. Keď sa strana neskôr vypne, jej
+služby sa zastavia a znova sa spustia, keď sa vráti. Doplnky bežia vždy ako
+`notshared`.
 
 Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
 sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge

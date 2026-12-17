@@ -534,6 +534,11 @@
       "enum": ["assistant", "box"],
       "description": "Where an install lands: one assistant, or the whole box."
     },
+    "storeRunAs": {
+      "type": "string",
+      "enum": ["notshared", "shared", "kindashared"],
+      "description": "The account a store service runs as: notshared (the owner's, always open), shared (while the box shares its storage in a mesh), kindashared (while it shares with its local gateways). MCPs, skills and configs stay with notshared."
+    },
     "storeShareMode": {
       "type": "string",
       "enum": ["repos", "link"],
@@ -563,7 +568,8 @@
       "properties": {
         "kind": {"$ref": "#/$defs/storeKind"},
         "items": {"type": "array", "items": {"$ref": "#/$defs/storeItem"}},
-        "total": {"type": "integer", "description": "items.length; catalogs are not paged."}
+        "total": {"type": "integer", "description": "items.length; catalogs are not paged."},
+        "runAs": {"type": "array", "items": {"$ref": "#/$defs/storeRunAs"}, "description": "On GET /api/store/services only: the accounts a service may run as now, notshared first."}
       }
     },
     "storeInstallRequest": {
@@ -574,7 +580,8 @@
         "itemId": {"type": "string", "description": "A StoreItem.id from a catalog."},
         "target": {"$ref": "#/$defs/storeInstallTarget"},
         "assistantSlug": {"type": "string", "description": "Required when target is assistant; lowercase letters, digits and dashes."},
-        "values": {"type": "object", "description": "At most 16 KiB, with bounded string keys and values."}
+        "values": {"type": "object", "description": "At most 16 KiB, with bounded string keys and values."},
+        "runAs": {"$ref": "#/$defs/storeRunAs", "description": "A service's account; absent is notshared. 400 for any other word or for a non-service asking for another account than notshared; 409 {error, reason: sharedSideOff|sharingLocallyOff} when the account is not open now."}
       }
     },
     "storeInstalled": {
@@ -593,7 +600,8 @@
         "assistantSlug": {"type": "string"},
         "values": {"type": "object"},
         "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."},
-        "cloudUser": {"type": "string", "description": "A template's LosOS Cloud account; only that person lists it."}
+        "cloudUser": {"type": "string", "description": "A template's LosOS Cloud account; only that person lists it."},
+        "runAs": {"$ref": "#/$defs/storeRunAs", "description": "Present on a service; the sync worker runs its unit as that account's uid with its data under /home/<account>/data/store, and refuses a record for an account whose side is off."}
       }
     },
     "storeInstalledList": {
@@ -1960,7 +1968,7 @@
       "GET /api/store/services": {
         "auth": true,
         "out": "storeList",
-        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=5), one bounded request per curated query, with a checked-in curated fallback. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
+        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=5), one bounded request per curated query, with a checked-in curated fallback, and `runAs`, the accounts a service may run as now. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
       },
       "GET /api/store/skills": {
         "auth": true,
@@ -1977,7 +1985,7 @@
         "auth": true,
         "in": "storeInstallRequest",
         "out": "storeInstalled",
-        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in (403 otherwise); an assistant target cannot take a service. Audited."
+        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in (403 otherwise); an assistant target cannot take a service. A service runs as `runAs` (notshared by default); a closed side answers 409 {error, reason}. Audited."
       },
       "DELETE /api/store/installed/{id}": {
         "auth": true,

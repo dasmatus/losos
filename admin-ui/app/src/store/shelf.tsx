@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import { useMe } from "@/lib/api";
+import { useMe, type AppRunAs } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { useSiteGo } from "@/lib/site";
 import { GroupTitle, PaneSection } from "@/screens/settings/rows";
@@ -32,13 +32,7 @@ import {
 } from "./api";
 import { StoreCompactRow, StoreGrid } from "./compact-row";
 import { StorePills } from "./pills";
-import {
-  parseStoreView,
-  storeHref,
-  storeViewsFor,
-  type StoreView,
-  type StoreViewMeta,
-} from "./views";
+import { parseStoreView, storeHref, storeViewsFor, type StoreView, type StoreViewMeta } from "./views";
 import type { StoreInstalled, StoreItem } from "./types";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert as AlertIcon, Search } from "@keyline-icons/react";
@@ -68,6 +62,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
   const [query, setQuery] = React.useState("");
   const [mcps, setMcps] = React.useState<Listed<StoreItem>>({ state: "loading" });
   const [services, setServices] = React.useState<Listed<StoreItem>>({ state: "loading" });
+  const [runAsOpen, setRunAsOpen] = React.useState<AppRunAs[]>(["notshared"]);
   const [skills, setSkills] = React.useState<Listed<StoreItem>>({ state: "loading" });
   const [installed, setInstalled] = React.useState<Listed<StoreInstalled>>({ state: "loading" });
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -94,6 +89,7 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
     try {
       const list = await listStoreServices();
       setServices({ state: "ready", items: Array.isArray(list.items) ? list.items : [] });
+      setRunAsOpen(list.runAs ?? ["notshared"]);
     } catch {
       setServices({ state: "failed" });
     }
@@ -377,10 +373,9 @@ export function StoreShelf({ active, disabled }: { active: boolean; disabled: bo
       />
       <StoreServiceInstallDialog
         item={installingService}
+        runAsOpen={runAsOpen}
         disabled={disabled}
-        onOpenChange={(open) => {
-          if (!open) setInstallingService(null);
-        }}
+        onOpenChange={(open) => open || setInstallingService(null)}
         onInstalled={() => void loadInstalled()}
       />
     </PaneSection>

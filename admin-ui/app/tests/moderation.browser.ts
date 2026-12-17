@@ -235,13 +235,13 @@ async function open({
     });
   }
 
-  await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
+  await page.addInitScript((name) => {
+    for (const key of ['losos-tour', `losos-tour:${name}`]) window.localStorage.setItem(key, 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
     );
-  });
+  }, you);
   await page.goto(origin + path, { waitUntil: 'networkidle' });
   return { page, context, errors, posts };
 }

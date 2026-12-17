@@ -243,7 +243,7 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
     if let Some(closed) = e.downcast_ref::<crate::store::Closed>() {
         return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
             "error": closed.to_string(),
-            "reason": closed.0.reason.map(losos_gate::Reason::as_str),
+            "reason": closed.reason(),
         }));
     }
     // Store requests the caller can fix, and ids/tokens that are not here.
@@ -8108,9 +8108,7 @@ async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 /// catalogue (sections.json keeps it admin-only).
 async fn get_store_services(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/services", false, || {
-        run(&api, |b| {
-            store_value(Ok(crate::store::services(&mut crate::store::LososWire(b))))
-        })
+        run(&api, |b| store_value(crate::store::ServiceList::of(b)))
     })
 }
 
