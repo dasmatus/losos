@@ -17,15 +17,9 @@
 { pkgs, self }:
 
 let
-  inherit (pkgs) lib;
-
   # Keep the appliance's tmpfs/impermanence model. Only /nix is removed from
   # the persisted set because qemu-vm.nix supplies that store over virtiofs.
-  lososPersistence =
-    (import ../../modules/impermanence.nix {
-      config = { };
-      inherit lib pkgs;
-    }).environment.persistence."/persist";
+  lososPersistence = (import ../../modules/impermanence.nix).losos.common.impermanence;
   persistedDirs = builtins.filter (d: d != "/nix") lososPersistence.directories;
 
   # The pinned NixOS firewall script still calls this historical alias,

@@ -29,7 +29,7 @@
 
 pub mod model;
 
-use losos_plugin::{cache, clock, config, dispatch, exec, fs, http, jobs, lock, log};
+use losos_plugin::{exec, fs, http, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log};
 use losos_plugin::{Plugin, Request, Response};
 use losos_report::problem::{self, Evidence, Kind};
 use losos_report::{
@@ -45,15 +45,15 @@ const NOTE_HEADING: &str = "From the box's owner:";
 const KEEP_SECS: u32 = 3600;
 
 fn state_file() -> String {
-    config::get_or("stateFile", "/var/lib/losos/problems.json")
+    Config::get_or("stateFile", "/var/lib/losos/problems.json")
 }
 
 fn load() -> State {
     let path = state_file();
-    match fs::read_optional(&path) {
+    match Fs::read_optional(&path) {
         Ok(bytes) => State::parse(bytes.as_deref()),
         Err(e) => {
-            log::warn(&format!("cannot read {path}: {e}"));
+            Log::warn(&format!("cannot read {path}: {e}"));
             State::default()
         }
     }
@@ -61,14 +61,14 @@ fn load() -> State {
 
 fn save(state: &State) -> losos_plugin::Result<()> {
     let bytes = serde_json::to_vec_pretty(state).unwrap_or_default();
-    fs::write(&state_file(), &bytes, fs::WriteOptions::secret())
+    Fs::write(&state_file(), &bytes, fs::WriteOptions::secret())
 }
 
 /// Where reports go, when this box has a GitHub App to sign in with: its
 /// client ID is lososd's systemd credential `report-client-id`, read from
 /// the unit's credential directory (modules/problems.nix).
 fn target() -> Option<Target> {
-    let get = |k: &str| config::get(k);
+    let get = |k: &str| Config::get(k);
     Target::from_settings(
         get("repository").as_deref(),
         client_id().as_deref(),
@@ -78,11 +78,11 @@ fn target() -> Option<Target> {
 }
 
 fn client_id() -> Option<String> {
-    let path = config::get("clientIdFile").filter(|p| !p.is_empty())?;
-    match fs::read_string_optional(&path) {
+    let path = Config::get("clientIdFile").filter(|p| !p.is_empty())?;
+    match Fs::read_string_optional(&path) {
         Ok(text) => text.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()),
         Err(e) => {
-            log::warn(&format!("cannot read {path}: {e}"));
+            Log::warn(&format!("cannot read {path}: {e}"));
             None
         }
     }
@@ -97,11 +97,11 @@ fn run(program: &str, args: &[String]) -> Option<String> {
     {
         Ok(out) if out.success() => Some(out.stdout_string()),
         Ok(out) => {
-            log::warn(&format!("{program} failed: {}", out.stderr_last_line()));
+            Log::warn(&format!("{program} failed: {}", out.stderr_last_line()));
             None
         }
         Err(e) => {
-            log::warn(&format!("{program}: {e}"));
+            Log::warn(&format!("{program}: {e}"));
             None
         }
     }
@@ -146,7 +146,7 @@ fn read_journal(cursor: Option<&str>) -> (Vec<Value>, Option<String>) {
 }
 
 fn scan() {
-    let Ok(_guard) = lock::acquire("problems") else {
+    let Ok(_guard) = Lock::acquire("problems") else {
         return;
     };
     let mut state = load();
@@ -163,13 +163,13 @@ fn scan() {
                 kept.documented = documented;
             }
         }
-        log::info(&format!("new problem {id}: {}", problem.title()));
+        Log::info(&format!("new problem {id}: {}", problem.title()));
     }
     let changed = !events.is_empty() || cursor != state.cursor;
     state.cursor = cursor;
     if changed {
         if let Err(e) = save(&state) {
-            log::error(&format!("cannot write {}: {e}", state_file()));
+            Log::error(&format!("cannot write {}: {e}", state_file()));
         }
     }
 }
@@ -243,23 +243,23 @@ fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evid
 }
 
 fn read_text(path: &str) -> String {
-    fs::read_string_optional(path)
+    Fs::read_string_optional(path)
         .ok()
         .flatten()
         .unwrap_or_default()
 }
 
 fn this_system() -> System {
-    let dmi = config::get_or("dmiDir", "/sys/devices/virtual/dmi/id");
+    let dmi = Config::get_or("dmiDir", "/sys/devices/virtual/dmi/id");
     System::from_files(
         &SystemFiles {
-            os_release: format!("IMAGE_VERSION={}", config::get_or("release", "")),
+            os_release: format!("IMAGE_VERSION={}", Config::get_or("release", "")),
             cpuinfo: read_text("/proc/cpuinfo"),
             meminfo: read_text("/proc/meminfo"),
             vendor: read_text(&format!("{dmi}/sys_vendor")),
             product: read_text(&format!("{dmi}/product_name")),
             kernel: read_text("/proc/sys/kernel/osrelease"),
-            efi: fs::exists("/sys/firmware/efi").unwrap_or(false),
+            efi: Fs::exists("/sys/firmware/efi").unwrap_or(false),
         },
         "x86_64",
     )
@@ -279,10 +279,10 @@ fn private_names(req: &Request) -> Vec<String> {
         body: Vec::new(),
         caller: req.caller.clone(),
     };
-    match dispatch::call(ask) {
+    match Dispatch::call(ask) {
         Ok(r) if r.status == 200 => names.extend(model::people_names(&r.json_value())),
-        Ok(r) => log::warn(&format!("GET /api/people answered {}", r.status)),
-        Err(e) => log::warn(&format!("GET /api/people: {e}")),
+        Ok(r) => Log::warn(&format!("GET /api/people answered {}", r.status)),
+        Err(e) => Log::warn(&format!("GET /api/people: {e}")),
     }
     names
 }
@@ -298,7 +298,7 @@ fn report_key(id: &str) -> String {
 }
 
 fn cached_report(id: &str) -> Option<Report> {
-    let v: Value = cache::get_json(&report_key(id))?;
+    let v: Value = Cache::get_json(&report_key(id))?;
     Some(Report {
         title: v["title"].as_str()?.to_owned(),
         body: v["body"].as_str()?.to_owned(),
@@ -317,11 +317,11 @@ fn cancel_key(id: &str) -> String {
 }
 
 fn set_progress(id: &str, value: &Value) {
-    cache::set_json(&progress_key(id), value, KEEP_SECS);
+    Cache::set_json(&progress_key(id), value, KEEP_SECS);
 }
 
 fn progress_of(id: &str) -> Value {
-    cache::get_json(&progress_key(id)).unwrap_or_else(|| json!({ "state": "idle" }))
+    Cache::get_json(&progress_key(id)).unwrap_or_else(|| json!({ "state": "idle" }))
 }
 
 fn sending(id: &str) -> bool {
@@ -365,12 +365,12 @@ impl Transport for HostTransport {
 
     fn wait(&mut self, secs: u64) -> bool {
         for _ in 0..secs {
-            if cache::get(&cancel_key(&self.id)).is_some() {
+            if Cache::get(&cancel_key(&self.id)).is_some() {
                 return false;
             }
-            clock::sleep_ms(1000);
+            Clock::sleep_ms(1000);
         }
-        cache::get(&cancel_key(&self.id)).is_none()
+        Cache::get(&cancel_key(&self.id)).is_none()
     }
 }
 
@@ -402,29 +402,29 @@ fn send_job(input: &[u8]) {
         Progress::SignIn { uri, code, expires } => set_progress(
             id,
             &json!({ "state": "sign-in", "uri": uri, "code": code,
-                     "expires": clock::now() + expires }),
+                     "expires": Clock::now() + expires }),
         ),
         Progress::Sent { url, existing } => {
             set_progress(
                 id,
                 &json!({ "state": "sent", "url": url, "existing": existing }),
             );
-            if let Ok(_guard) = lock::acquire("problems") {
+            if let Ok(_guard) = Lock::acquire("problems") {
                 let mut state = load();
                 if let Some(kept) = state.get_mut(id) {
                     kept.sent = Some(Sent {
                         url,
                         existing,
-                        at: clock::now(),
+                        at: Clock::now(),
                     });
                     if let Err(e) = save(&state) {
-                        log::error(&format!("cannot write {}: {e}", state_file()));
+                        Log::error(&format!("cannot write {}: {e}", state_file()));
                     }
                 }
             }
         }
     });
-    cache::remove(&cancel_key(id));
+    Cache::remove(&cancel_key(id));
     if let Err(refusal) = result {
         let state = if refusal == Refusal::Cancelled {
             "cancelled"
@@ -433,7 +433,7 @@ fn send_job(input: &[u8]) {
         };
         let message = refusal.to_string();
         set_progress(id, &json!({ "state": state, "message": message }));
-        log::info(&format!("problem {id} not sent: {message}"));
+        Log::info(&format!("problem {id} not sent: {message}"));
     }
 }
 
@@ -460,22 +460,22 @@ fn handle_send(req: &Request, id: &str) -> Response {
         "body": body,
         "fingerprint": report.fingerprint,
     });
-    cache::remove(&cancel_key(id));
+    Cache::remove(&cancel_key(id));
     set_progress(id, &json!({ "state": "starting" }));
-    match jobs::spawn("send", input.to_string().as_bytes()) {
+    match Jobs::spawn("send", input.to_string().as_bytes()) {
         Ok(()) => Response::json(
             202,
             &json!({ "state": "starting", "repository": target.repo }),
         ),
         Err(e) => {
-            cache::remove(&progress_key(id));
+            Cache::remove(&progress_key(id));
             Response::failed(&e)
         }
     }
 }
 
 fn handle_dismiss(id: &str) -> Response {
-    let Ok(_guard) = lock::acquire("problems") else {
+    let Ok(_guard) = Lock::acquire("problems") else {
         return Response::error(503, "Busy, try again.");
     };
     let mut state = load();
@@ -506,7 +506,7 @@ impl Plugin for ProblemsPlugin {
                     return Response::error(404, "No such problem.");
                 };
                 let report = write_report(&req, kept);
-                cache::set_json(
+                Cache::set_json(
                     &report_key(&id),
                     &json!({ "title": report.title, "body": report.body,
                              "fingerprint": report.fingerprint }),
@@ -522,7 +522,7 @@ impl Plugin for ProblemsPlugin {
             ("POST", "/api/problems/{id}/send") => handle_send(&req, &id),
             ("GET", "/api/problems/{id}/send") => Response::ok(&progress_of(&id)),
             ("POST", "/api/problems/{id}/cancel") => {
-                cache::set(&cancel_key(&id), b"1", 600);
+                Cache::set(&cancel_key(&id), b"1", 600);
                 Response::ok(&json!({ "state": "cancelling" }))
             }
             ("POST", "/api/problems/{id}/dismiss") => handle_dismiss(&id),
