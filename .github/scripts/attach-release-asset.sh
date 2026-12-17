@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Attach assets to a tag's draft release, without touching its publish
-# state. mobile-release.yml's jobs use this: ci.yml owns a release's life
-# (the github-release action drafts it, attaches the installer ISO, then
-# publishes it immutably), and immutable releases reject asset edits after
-# the publish — so the phone builds must land while the release is still a
-# draft. This script waits for ci.yml's draft to exist, folds its section
-# into the release notes between its own marker comments (the same
-# merge pattern the action's merge_body carries), then uploads.
+# Attach assets to a tag's release, without touching its publish state.
+# desktop-release.yml's and mobile-release.yml's jobs use this: ci.yml owns
+# a release's life (the github-release action drafts it, attaches the
+# installer ISO, then publishes it immutably when the repository has that
+# setting on). An immutable release rejects asset edits after the publish,
+# so a build that finishes first lands in the draft. A release published
+# without immutability (by hand, from the release page) still takes new
+# assets, so the builds attach to it as well. This script waits for the
+# release to exist, folds its section into the release notes between its
+# own marker comments (the same merge pattern the action's merge_body
+# carries), then uploads.
 #
 # Usage: attach-release-asset.sh <section-id> <file> [<file> ...]
 #   RELEASE_BODY  the markdown notes section to fold in (required); each
@@ -53,20 +56,20 @@ api() {
   cat /tmp/api.out
 }
 
-# The release lane's ISO build takes hours; the phone jobs are usually
-# done first. Wait (4-hour budget: 720 × 20s) for the tag's release to
-# appear as a draft. A published immutable release is a hard error: its
-# assets are write-once and the APK cannot be attached afterwards. The
-# draft lives only while ci.yml uploads the ISO, so look every 20 s.
+# The release lane's ISO build takes hours; the app builds are usually
+# done first. Wait (4-hour budget: 720 x 20s) for the tag's release to
+# appear, as a draft or published. Only an immutable release is a hard
+# error: its assets are write-once and nothing can be attached afterwards.
+# The draft lives only while ci.yml uploads the ISO, so look every 20 s.
 found=""
 for attempt in $(seq 1 720); do
   CODE=404
   api GET "$API/releases/tags/$TAG" >/tmp/rel.json || true
   if [ "$CODE" = "200" ]; then
-    if jq -e '(.draft == true)' /tmp/rel.json >/dev/null; then
+    if jq -e '(.draft == true) or (.immutable != true)' /tmp/rel.json >/dev/null; then
       found=yes; break
     fi
-    echo "::error::${TAG} is already published (immutable). Its assets are write-once; the phone builds attach to a release only while ci.yml has it as a draft. Re-run this workflow on a not-yet-published tag, or attach by hand from the release page."
+    echo "::error::${TAG} is published as immutable. Its assets are write-once; the app builds attach to it only while ci.yml has it as a draft. Re-run this workflow on a not-yet-published tag, or make a new release."
     exit 1
   fi
   # A draft is invisible to the by-tag lookup; walk the list for it (the
@@ -80,7 +83,7 @@ for attempt in $(seq 1 720); do
   echo "no release for $TAG yet (attempt ${attempt}/720); the release lane drafts it after its media builds"
   sleep 20
 done
-[ -n "$found" ] || { echo "::error::no draft release for $TAG appeared within the wait budget" >&2; exit 1; }
+[ -n "$found" ] || { echo "::error::no release for $TAG appeared within the wait budget" >&2; exit 1; }
 
 id=$(jq -r '.id // empty' /tmp/rel.json)
 case "$id" in ''|*[!0-9]*) echo "::error::no usable release id" >&2; exit 1;; esac

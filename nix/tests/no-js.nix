@@ -73,7 +73,7 @@ let
   signInPage = {
     selector = "#username";
   };
-  overview = heading hostName;
+  overview.selector = ''[data-testid=overview-box-name]:text-is("${hostName}")'';
   # The sign-in form, as a person fills it: Enter in the password sends it.
   signIn = [
     {
