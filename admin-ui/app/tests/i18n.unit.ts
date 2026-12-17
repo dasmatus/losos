@@ -1,0 +1,51 @@
+/* The catalogue's checks, now that no type checker runs: every entry carries
+ * English, Slovak and German, and every literal key the sources hand to t()
+ * is in the catalogue, so a gap fails here rather than showing a blank. */
+import { Glob } from "bun";
+import assert from "./assert.ts";
+import { MESSAGES } from "../src/i18n/index.ts";
+
+enum Language {
+  English = "en",
+  Slovak = "sk",
+  German = "de",
+}
+
+class CatalogueCheck {
+  readonly gaps: string[] = [];
+  keysSeen = 0;
+
+  textIsWhole(text: unknown): boolean {
+    // An empty string is a real answer: English search words can be none.
+    if (typeof text === "string") return true;
+    return typeof text === "object" && text !== null && typeof (text as { other?: unknown }).other === "string";
+  }
+
+  checkEntries(): void {
+    for (const [key, entry] of Object.entries(MESSAGES)) {
+      for (const language of Object.values(Language)) {
+        const text = (entry as Record<string, unknown>)[language];
+        if (!this.textIsWhole(text)) this.gaps.push(`${key}: no ${language} text`);
+      }
+    }
+  }
+
+  async checkUsedKeys(): Promise<void> {
+    const known = new Set(Object.keys(MESSAGES));
+    for await (const file of new Glob("src/**/*.{ts,tsx}").scan(".")) {
+      const source = await Bun.file(file).text();
+      for (const match of source.matchAll(/\bt\(\s*"([a-z][A-Za-z0-9_.-]*\.[A-Za-z0-9_.-]+)"/g)) {
+        const key = match[1] ?? "";
+        this.keysSeen += 1;
+        if (!known.has(key)) this.gaps.push(`${file}: t("${key}") is not in the catalogue`);
+      }
+    }
+  }
+}
+
+const check = new CatalogueCheck();
+check.checkEntries();
+await check.checkUsedKeys();
+assert.deepEqual(check.gaps, []);
+assert.ok(check.keysSeen > 1000, `only ${check.keysSeen} t("…") keys found in src/`);
+console.log("ok");

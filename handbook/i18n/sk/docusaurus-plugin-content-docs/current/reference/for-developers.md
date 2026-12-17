@@ -25,8 +25,9 @@ spustia kontroly CI pre súbory, ktoré meníte. Zapne ich `devenv shell` aj
 bun nix/hooks/install.ts
 ```
 
-Hook pri commite naformátuje a skontroluje Rust a Nix, ktorých ste sa
-dotkli, overí typy webového rozhrania a vyhodnotí každý výstup flaku. Hook
+Hook pri commite naformátuje a skontroluje Rust, ktorého ste sa dotkli,
+nástrojom Cargo a vyhodnotí každý výstup flaku. Kontroluje sa iba nástrojmi
+Bun a Cargo. Hook
 pri pushi pridá testy Rustu, testy webového rozhrania v prehliadači a VM
 testy zmenených súborov. Záznamy každého behu sú v `.git/losos-hooks/logs/`.
 Všetky kontroly vymenúvajú poznámky pre vývojárov v `docs/development.md`.
