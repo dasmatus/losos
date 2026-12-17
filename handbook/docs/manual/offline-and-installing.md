@@ -62,3 +62,22 @@ browser.
 The installed web app and a browser tab are the same web app, with the same
 offline pages. The LosOS app is for anyone who also wants sync while working:
 it keeps files in step with the box through `losos`.
+
+## The LosOS app on a phone
+
+Each release carries the LosOS app for Android and for iPhone and iPad,
+under **Assets** on the release page.
+
+- **Android.** Download `losos-android-<version>.apk` and open it. Android
+  asks once to allow installs from your browser or file manager.
+- **iPhone and iPad.** The app is not in the App Store. Install
+  [AltStore](https://altstore.io) or SideStore, then add the source
+  `https://losos.dasmat.us/altstore.json` and install **LosOS** from it.
+  AltStore signs the app on your phone with your own Apple ID, and keeps
+  it up to date from the same source. With a free Apple ID, AltStore has
+  to refresh the app every seven days; it does that by itself while your
+  computer running AltServer is on the same network.
+
+The first time the app connects to a box, it shows the fingerprint of the
+box's certificate. Compare it with the one under **Access** in the box's web
+UI before you choose **They match**.

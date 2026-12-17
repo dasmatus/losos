@@ -132,7 +132,19 @@ mod tests {
 
     #[test]
     fn every_route_lososd_serves_is_in_the_table_and_nothing_else_is() {
-        let source = include_str!("http.rs");
+        // http.rs and every route module split out of it under src/http/.
+        let mut source = include_str!("http.rs").to_string();
+        let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http")];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    source.push_str(&std::fs::read_to_string(&path).unwrap());
+                }
+            }
+        }
         let mut served = std::collections::BTreeSet::new();
         // `.route("/api/x", web::get()...` across line breaks.
         let flat: String = source.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -221,7 +233,7 @@ mod tests {
     fn a_section_group_opens_its_section_and_no_other() {
         let p = person(&["losos-backup"]);
         assert!(allows(&p, "POST", section("POST", "/api/backup/run")));
-        assert!(!allows(&p, "POST", section("POST", "/api/apps/install")));
+        assert!(!allows(&p, "POST", section("POST", "/api/apps/compose")));
         assert!(!allows(&p, "POST", section("POST", "/api/backup/restore")));
         assert!(!allows(&p, "GET", section("GET", "/api/recovery")));
         assert_eq!(usable(&p), vec!["backup"]);
@@ -242,7 +254,7 @@ mod tests {
     #[test]
     fn a_managing_edge_reaches_the_apps_and_nothing_admin() {
         assert!(edge_allows("GET", section("GET", "/api/apps")));
-        assert!(edge_allows("POST", section("POST", "/api/apps/install")));
+        assert!(edge_allows("POST", section("POST", "/api/apps/compose")));
         assert!(edge_allows("GET", section("GET", "/api/status")));
         assert!(!edge_allows("POST", section("POST", "/api/set-password")));
         assert!(!edge_allows("POST", section("POST", "/api/edge/manage")));

@@ -75,7 +75,7 @@ in
     # socket changes every test that talks to :8082. An owner match on
     # OUTPUT says it at the kernel instead: a locally generated packet to the
     # port is rejected unless its socket belongs to root (the daemon's own
-    # tooling, the VM tests), nginx or the log reader. nix/tests/admin-vm.nix
+    # tooling, the VM tests), nginx, the log reader or the Forum. nix/tests/admin-vm.nix
     # asserts both halves.
     #
     # `-I`, so it sits ahead of anything appended later; the delete first
@@ -93,6 +93,8 @@ in
           # The log reader (modules/log-reader.nix) asks who is signed in,
           # passing on the person nginx named to it.
           ++ lib.optional (config.users.users ? losos-logs) "-m owner ! --uid-owner losos-logs"
+          # The Forum (modules/forum.nix) asks the same for its sidebar.
+          ++ lib.optional (config.users.users ? losos-forum) "-m owner ! --uid-owner losos-forum"
           ++ [ "-j REJECT --reject-with tcp-reset" ]
         );
       in
@@ -154,7 +156,7 @@ in
         LOSOS_ACCESS_DIR = "/var/lib/losos/access";
         LOSOS_ACCESS_KEYS_FILE = "/etc/losos/access-keys.asc";
         # Traefik's metrics for the statistics plugin
-        # (backend/plugins/statistics, modules/apps.nix). Set on every box,
+        # (backend/plugins/statistics, modules/apps/). Set on every box,
         # apps or not: lososd refuses to start a plugin whose manifest names
         # a variable it lacks, and the plugin answers "unavailable" while
         # nothing listens there.
@@ -294,12 +296,11 @@ in
         # lsblk, wipefs and findmnt: what Add disk on the Storage pane reads
         # before it lets pvcreate near a disk (backend/src/add_disk.rs).
         pkgs.util-linux
-        # What `GET /api/apps/search` shells out to. The admin pages are served
-        # under `connect-src 'self'`, so the browser cannot reach a catalogue
-        # itself and lososd does the search — see backend/src/catalogue.rs for
-        # why that is a subprocess rather than a client crate. Same failure
+        # What the store's Docker Hub and registry lookups shell out to
+        # (io_backend.rs `curl_get_bounded`): the admin pages are served
+        # under `connect-src 'self'`, so lososd asks for them. Same failure
         # shape as the grow binaries above if this line goes: ENOENT at the
-        # exec, reported to the owner as a search that will not come back.
+        # exec, reported to the owner as a lookup that will not come back.
         pkgs.curl
         # delv: the edge scan's validating lookup of an official edge's name
         # (losos.edgeGateway.trust.domain, io_backend.rs `check_domain`).

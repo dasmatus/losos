@@ -25,9 +25,9 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_apps_search, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path,
-    cmd_factory_reset, cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings,
-    cmd_state, cmd_status, cmd_storage,
+    cmd_apply, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path, cmd_factory_reset,
+    cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
+    cmd_storage,
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
@@ -36,6 +36,9 @@ use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use anyhow::Context;
 use std::path::Path;
 use std::time::Instant;
+
+mod chat_sso;
+mod super_duper_secure;
 
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
@@ -87,6 +90,11 @@ struct Api {
     share: crate::cloud_share::Share,
     /// LosOS Chat's homeserver, as far as lososd runs it (`crate::chat`).
     chat: crate::chat::Chat,
+    /// Super duper secure messaging mode: per-person SimpleX profiles
+    /// (`crate::super_duper_secure`); `None` when the mode is off.
+    super_duper_secure: Option<
+        std::sync::Arc<crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>>,
+    >,
     /// The chat rooms lososd made for LosOS Repos repositories
     /// (`crate::repos_rooms`).
     repos_rooms: crate::repos_rooms::Rooms,
@@ -228,6 +236,14 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
             StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_REQUEST),
             &r.message,
         );
+    }
+    // An agent add-on with no accountable edge: 409 with the gate's reason,
+    // which the store pages and the Forum read alike.
+    if let Some(closed) = e.downcast_ref::<crate::store::Closed>() {
+        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
+            "error": closed.to_string(),
+            "reason": closed.0.reason.map(losos_gate::Reason::as_str),
+        }));
     }
     // Store requests the caller can fix, and ids/tokens that are not here.
     if let Some(why) = e
@@ -831,6 +847,12 @@ fn shared_apps(api: &Api) -> Vec<&'static str> {
     if std::env::var_os("LOSOS_CI_SOCKET").is_some() {
         apps.push("ci");
     }
+    // modules/forum.nix names the socket while LosOS Forum runs: the Forum
+    // and the blogs are one service.
+    if std::env::var_os("LOSOS_FORUM_SOCKET").is_some() {
+        apps.push("forum");
+        apps.push("blog");
+    }
     apps
 }
 
@@ -1330,6 +1352,11 @@ async fn post_person_remove(
                 }
                 if let Err(e) = api.profiles.forget(&name) {
                     tracing::warn!(error = ?e, "a removed person's profile stayed");
+                }
+                if let Some(secure) = &api.super_duper_secure {
+                    if let Err(e) = secure.forget(&name) {
+                        tracing::warn!(error = %e, "a removed person's SimpleX profile stayed");
+                    }
                 }
                 // Every chat device they had, signed out (`crate::chat`).
                 match api.chat.close(&name) {
@@ -2864,6 +2891,7 @@ fn windows_answer(api: &Api, name: &str) -> HttpResponse {
         Ok(Some(status)) => HttpResponse::Ok().json(serde_json::json!({
             "on": true,
             "ready": status.ready,
+            "held": status.held,
             "share": status.share,
             "host": host.trim(),
         })),
@@ -4033,9 +4061,35 @@ fn tag_remember(api: &Api, room: &str, sender: &str, text: &str, direct: Option<
     });
     let state = api.tag.state();
     let named: Vec<String> = direct.into_iter().collect();
-    for assistant in state.reached(text, &named) {
-        tag_ask_from(api, room, person, assistant, text);
+    let reached = state.reached(text, &named);
+    if reached.is_empty() {
+        return;
     }
+    // Only a person of this box asks from the box's data: a sender from
+    // another server, or a name LosOS Login does not know, is heard and
+    // never answered.
+    let Some(asker) = tag_local_person(api, sender, person) else {
+        tracing::info!(sender = %sender, "a mention from outside the box's people went unanswered");
+        return;
+    };
+    let reader = tag_reader_of(api, &asker);
+    for assistant in reached {
+        tag_ask_from(api, room, &reader, assistant, text);
+    }
+}
+
+/// The person of this box behind a Matrix sender, when it is one: on this
+/// box's own server, and a name LosOS Login knows.
+fn tag_local_person(api: &Api, sender: &str, name: &str) -> Option<crate::people::Person> {
+    let server = api.chat.server_name()?;
+    let on_this_server = sender
+        .strip_prefix('@')
+        .and_then(|s| s.split_once(':'))
+        .is_some_and(|(_, theirs)| theirs == server);
+    if !on_this_server {
+        return None;
+    }
+    api.people.get(name).ok().flatten()
 }
 
 /// One ask into the queue, from the room's mention: the material gathered
@@ -4044,7 +4098,7 @@ fn tag_remember(api: &Api, room: &str, sender: &str, text: &str, direct: Option<
 fn tag_ask_from(
     api: &Api,
     room: &str,
-    person: &str,
+    reader: &crate::tag::Reader,
     assistant: &crate::tag::Assistant,
     text: &str,
 ) {
@@ -4053,14 +4107,15 @@ fn tag_ask_from(
         .filter(|line| !line.trim_start().starts_with('@'))
         .collect::<Vec<_>>()
         .join("\n");
-    let material = tag_material(api, person, assistant.clearance, &question).ok();
+    let material = tag_material(api, reader, assistant.clearance, &question).ok();
     let mut job = crate::tag::queue::Job::queued(
-        person,
+        &reader.name,
         &format!("{}{}", crate::tag::TAG_PREFIX, assistant.slug),
         crate::tag::queue::Origin::Mention,
         &question,
     );
     job.room = Some(room.to_string());
+    job.rooms = reader.rooms.iter().cloned().collect();
     job.material = material;
     if let Err(e) = api.tag.enqueue(job) {
         tracing::warn!(error = %e, "the tag took no ask");
@@ -4073,7 +4128,7 @@ fn tag_ask_from(
 /// has the person's sessions (`get_search`).
 fn tag_material(
     api: &Api,
-    person: &str,
+    reader: &crate::tag::Reader,
     clearance: crate::tag::Visibility,
     question: &str,
 ) -> Result<serde_json::Value, String> {
@@ -4086,7 +4141,7 @@ fn tag_material(
     let chat = api.tag.events().find(&terms, 8);
     Ok(serde_json::to_value(
         api.tag
-            .search(person, clearance, cloud, git, Vec::new(), chat),
+            .search(reader, clearance, cloud, git, Vec::new(), chat),
     )
     .unwrap_or_else(|_| serde_json::json!([])))
 }
@@ -4168,7 +4223,12 @@ async fn get_chat_authz(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         original_method: header("x-original-method").unwrap_or_default(),
         forwarded_for: header("x-forwarded-for").unwrap_or_default(),
     };
-    let token = crate::chat::token_of(header("authorization").as_deref(), &asked.original_url);
+    let presented =
+        crate::chat::Presented::of(header("authorization").as_deref(), &asked.original_url);
+    if presented == crate::chat::Presented::Ambiguous {
+        return HttpResponse::Forbidden().finish();
+    }
+    let token = presented.token().map(str::to_string);
     let api = api.clone();
     let verdict = web::block(move || {
         let now = crate::login::now();
@@ -5305,48 +5365,10 @@ async fn get_recovery(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// Search the app catalogue: `GET /api/apps/search?q=<query>`.
-///
-/// `GET` with the term in the query string, because that is what
-/// `admin-ui/app/src/screens/settings/catalogue.ts` sends and because the call
-/// is a read — it installs nothing and changes nothing on this box.
-///
-/// A malformed or missing `q` is a 400 with the reason in it, so the screen can
-/// put the sentence next to the field. It must not be a 404: the SPA treats a
-/// 404 as "this box does not serve the route", latches it, and never asks
-/// again for the rest of the session — so answering a bad query that way would
-/// disable the search until a reload.
-///
-/// Everything past validation is [`run`], which means a search that could not
-/// be made is a 500 with `command failed; see the lososd journal` and the real
-/// cause — curl's own diagnosis — in the journal. The screen shows that as a
-/// retryable failure, which is right: no route off the box and a catalogue
-/// having a bad afternoon are both things that come back.
-async fn get_apps_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/search", false, || {
-        get_apps_search_inner(&api, &req)
-    })
-}
-
-fn get_apps_search_inner(api: &Api, req: &HttpRequest) -> HttpResponse {
-    let query =
-        web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-            .ok()
-            .and_then(|q| q.get("q").cloned())
-            .unwrap_or_default();
-    // Validated here as well as in the command, for the same reason
-    // `set-password` is: it turns "too short" into a 400 beside the field
-    // rather than a 500 that says to read the journal.
-    if let Err(e) = crate::catalogue::validate_query(&query) {
-        return err(StatusCode::BAD_REQUEST, &e);
-    }
-    run(api, |b| cmd_apps_search(b, &query))
-}
-
 // ── Text inside files, for the palette ───────────────────────────────────
 // `crate::textsearch` holds the searches; they run in their own units as the
-// apps' own users (modules/search.nix), and lososd only relays. HTTP-only,
-// like /api/apps/search: the palette is the only caller.
+// apps' own users (modules/search.nix), and lososd only relays. HTTP-only:
+// the palette is the only caller.
 
 /// `GET /api/cloud/text?q=` — files in LosOS Cloud whose text matches.
 async fn get_cloud_text(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
@@ -5499,12 +5521,39 @@ fn text_answer<T: serde::de::DeserializeOwned + serde::Serialize>(
 // The rules live in `crate::tag`; these only check who called and shape
 // the wire.
 
-/// Who a tag call is: the person's own name, or "admin" with the admin
-/// bit set, the spare key included.
+/// Who a tag call is: the person's own name and admin bit (the companion
+/// in their AI tools is them), "admin" for the spare key, and anyone else
+/// by their own name with no admin rights.
 fn tag_who(who: &Principal) -> (String, bool) {
     match who {
-        Principal::Person(p) => (p.name.clone(), p.is_admin()),
-        _ => ("admin".into(), true),
+        Principal::Person(p) | Principal::Companion(p) => (p.name.clone(), p.is_admin()),
+        Principal::Spare => ("admin".into(), true),
+        other => (other.audit_name().to_string(), false),
+    }
+}
+
+/// What a tag call may read ([`crate::tag::Reader`]): the spare key the
+/// owner's, a person their own, anyone else nothing.
+fn tag_reader(api: &Api, who: &Principal) -> crate::tag::Reader {
+    match who {
+        Principal::Spare => crate::tag::Reader::spare(),
+        Principal::Person(p) | Principal::Companion(p) => tag_reader_of(api, p),
+        other => crate::tag::Reader {
+            name: other.audit_name().to_string(),
+            ..crate::tag::Reader::default()
+        },
+    }
+}
+
+/// What a person may read: their own repositories (any, as an
+/// administrator), the owner's files only as the owner, and the rooms the
+/// homeserver says they joined (none when it does not answer).
+fn tag_reader_of(api: &Api, person: &crate::people::Person) -> crate::tag::Reader {
+    crate::tag::Reader {
+        name: person.name.clone(),
+        admin: person.is_admin(),
+        owner: person.groups.iter().any(|g| g == crate::people::OWNER),
+        rooms: api.chat.joined_rooms(&person.name).unwrap_or_default(),
     }
 }
 
@@ -5671,6 +5720,7 @@ async fn post_tag_clearance(
 async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/search", false, |who| {
         let (person, _) = tag_who(who);
+        let reader = tag_reader(&api, who);
         let q = query_of(&req, "q").unwrap_or_default();
         if let Err(e) = crate::textsearch::validate_query(&q) {
             return err(StatusCode::BAD_REQUEST, &e);
@@ -5709,7 +5759,7 @@ async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
             }
         }
         let chat = api.tag.events().find(&terms, 8);
-        let hits = api.tag.search(&person, clearance, cloud, git, mail, chat);
+        let hits = api.tag.search(&reader, clearance, cloud, git, mail, chat);
         let _ = q;
         HttpResponse::Ok().json(serde_json::json!({ "hits": hits }))
     })
@@ -5733,6 +5783,7 @@ async fn post_tag_ask(
 ) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag/ask", true, |who| {
         let (person, _admin) = tag_who(who);
+        let reader = tag_reader(&api, who);
         let body = body.into_inner();
         let question = body
             .get("question")
@@ -5776,7 +5827,7 @@ async fn post_tag_ask(
         let material = if voice && !grounded {
             None
         } else {
-            tag_material(&api, &person, clearance, &question)
+            tag_material(&api, &reader, clearance, &question)
                 .map(|hits| serde_json::json!({ "hits": hits, "skills": skills }))
                 .map_err(|e| err(StatusCode::BAD_REQUEST, &e))
                 .ok()
@@ -5797,6 +5848,16 @@ async fn post_tag_ask(
             .and_then(serde_json::Value::as_str)
             .filter(|_| !voice)
             .map(str::to_string);
+        // The answer posts into the room and reads its recent messages:
+        // only a room the asker is in.
+        if job
+            .room
+            .as_deref()
+            .is_some_and(|room| !reader.reads_room(room))
+        {
+            return err(StatusCode::FORBIDDEN, "you are not in that room");
+        }
+        job.rooms = reader.rooms.iter().cloned().collect();
         // The web step is the ask's own opt-in: the composer's pill and
         // the MCP's schema send it, and the query still carries the
         // subject alone.
@@ -5861,10 +5922,12 @@ async fn delete_tag_ask(
 /// questions a person asked and no assistant answered.
 async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/tag/suggest", false, |who| {
-        let _ = tag_who(who);
         let Some(room) = query_of(&req, "room") else {
             return err(StatusCode::BAD_REQUEST, "which room?");
         };
+        if !tag_reader(&api, who).reads_room(&room) {
+            return err(StatusCode::FORBIDDEN, "you are not in that room");
+        }
         let tail = api.tag.events().room(&room, 20);
         let questions = tail
             .iter()
@@ -5887,7 +5950,7 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
     })
 }
 
-// ── Installing an app from the catalogue ─────────────────────────────────
+// ── Installing an app from a Compose file ────────────────────────────────
 // `crate::apps` holds the rules. HTTP-only, like the market: the page is the
 // only caller.
 
@@ -5895,45 +5958,6 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
 async fn get_apps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/apps", false, || {
         run(&api, crate::apps::cmd_apps)
-    })
-}
-
-/// `GET /api/apps/chart?repo=&name=&version=` — the chart's values and
-/// schema, for the install dialog.
-///
-/// Not under the state lock: fetching a chart can take as long as the
-/// network does, and it touches no state. Holding the lock would stall every
-/// other request to the box for that long.
-async fn get_app_chart(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/chart", false, || {
-        let q =
-            web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-                .map(web::Query::into_inner)
-                .unwrap_or_default();
-        let field = |k: &str| q.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
-        let chart = crate::apps::ChartRef {
-            repo: field("repo"),
-            name: field("name"),
-            version: field("version"),
-        };
-        let mut backend = api.backend.clone();
-        match crate::apps::cmd_app_chart(&mut backend, &chart) {
-            Ok(v) => HttpResponse::Ok().json(v),
-            Err(e) => error_response(e),
-        }
-    })
-}
-
-/// `POST /api/apps/install` `{release, chart: {repo, name, version}, runAs,
-/// values?, valuesYaml?}` — install an app, or change one installed under the
-/// same name.
-async fn post_app_install(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    guarded(&api, &req, "/api/apps/install", true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::apps::InstallRequest::parse(&doc) {
-            Ok(request) => run(&api, |b| crate::apps::cmd_app_install(b, &request)),
-            Err(e) => error_response(e),
-        }
     })
 }
 
@@ -8254,7 +8278,9 @@ fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<
 async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/mcps", false, || {
         run(&api, |b| {
-            store_value(Ok(crate::store::mcps(&mut crate::store::LososWire(b))))
+            let mut list = crate::store::mcps(&mut crate::store::LososWire(b));
+            list.gate = Some(crate::losos::Losos::connection_gate(b).view());
+            store_value(Ok(list))
         })
     })
 }
@@ -8417,6 +8443,8 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             login,
             share: crate::cloud_share::Share::default(),
             chat: crate::chat::Chat::from_env(),
+            super_duper_secure: crate::super_duper_secure::Bridge::from_env()
+                .map(std::sync::Arc::new),
             repos_rooms: crate::repos_rooms::Rooms::from_env(),
             office_rooms: crate::office_rooms::Rooms::from_env(),
             tag: std::sync::Arc::new(crate::tag::Tag::from_env()),
@@ -8636,12 +8664,9 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                     web::post().to(post_directory_jobs),
                 )
                 .route("/api/devices/{kind}", web::post().to(post_device))
-                .route("/api/apps/search", web::get().to(get_apps_search))
                 .route("/api/cloud/text", web::get().to(get_cloud_text))
                 .route("/api/repos/text", web::get().to(get_git_text))
                 .route("/api/apps", web::get().to(get_apps))
-                .route("/api/apps/chart", web::get().to(get_app_chart))
-                .route("/api/apps/install", web::post().to(post_app_install))
                 .route("/api/apps/compose", web::post().to(post_app_compose))
                 .route("/api/apps/remove", web::post().to(post_app_remove))
                 .route("/api/market", web::get().to(get_market))
@@ -8758,7 +8783,12 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // (crate::cloud_share, modules/identity.nix).
                 .route("/internal/cloud-share", web::get().to(get_cloud_share))
                 .route("/api/chat", web::get().to(get_chat))
+                .configure(super_duper_secure::SecureChat::routes)
                 .route("/api/chat/session", web::post().to(post_chat_session))
+                .route(
+                    "/api/chat/sso",
+                    web::get().to(chat_sso::SingleSignOn::start),
+                )
                 .route("/api/chat/people", web::get().to(get_chat_people))
                 .route("/api/chat/openid", web::post().to(post_chat_openid))
                 .route("/api/chat/git-room", web::post().to(post_chat_git_room))
@@ -8776,6 +8806,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 )
                 .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
                 .route("/internal/chat/authz", web::get().to(get_chat_authz))
+                .route(
+                    "/internal/chat/cas/proxyValidate",
+                    web::get().to(chat_sso::SingleSignOn::check_ticket),
+                )
                 .route("/api/tag", web::get().to(get_tag))
                 .route("/api/tag/areas", web::post().to(post_tag_area))
                 .route("/api/tag/assistants", web::post().to(post_tag_assistant))

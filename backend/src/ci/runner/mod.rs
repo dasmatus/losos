@@ -4,6 +4,7 @@
 //! starts and stops with Mesh CI's pm plugin ([`pm`]), and reports the log
 //! and the result as it goes.
 
+pub mod beneath;
 pub mod commands;
 pub mod job;
 pub mod pm;

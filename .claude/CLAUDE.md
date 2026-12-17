@@ -309,12 +309,17 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 - `containers.nix`, `cluster.nix`: the box's own k3s server runs only the
   apps of its shared side (sharing on and in a mesh); `services.rke2`
   (agent) joins the edge's mesh. nginx holds 80 and 443: `/cloud/`,
-  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (apps.nix).
+  `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server in place of Forgejo.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
-  accounts and SHA-256-hashed scoped tokens in SQLite. Two listeners: the
+  accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
+  is a speedrun store, `<name>.speedrun` (`forge/store.rs`,
+  `losos.repos.speedrun`, `tools/speedrun/README.md`): it is the truth and
+  the `.git` an export of it with the same SHA-1s; git pushes are taken in
+  by a `reference-transaction` hook, speedrun clients talk to
+  `/<owner>/<name>/speedrun/{refs,upload,receive}`. Two listeners: the
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
   `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,
@@ -349,19 +354,17 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
   `nix/tests/wiki.nix` boots it.
-- `apps.nix` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
-  user picks the runtime. `notshared` apps (a chart from the Apps pane's
-  search, a Compose file in the LosOS app format from `POST
-  /api/apps/compose`, the box's own `losos.apps.builtin`) run on rootless
-  Podman Compose as `notshared`, `losos-podman-app@<name>`, no cluster
-  needed; `compose.rs` turns `helm template` output into Compose and
-  refuses privileges. Each one's Compose file is committed, as `notshared`,
-  to that user's own Git repo `/var/lib/losos-podman/notshared/apps`, apart
-  from `/etc/nixos`. `shared` apps are Helm releases in the box's own k3s,
-  only where that cluster runs. `losos-app-<name>` transient units do the
-  work; the `losos-shape` rules (`losos-app-shape`) put every pod on the
-  host network without root, turn claims into folders in that user's data
-  domain and refuse a chart that needs more. `losos-traefik` (its own
+- `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
+  user picks the account. Apps (a Compose file in the LosOS app format from
+  `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
+  rootless Podman quadlets as `notshared`, `losos-podman-app@<name>`, no
+  cluster needed; Helm and the chart search are gone, and a chart an older
+  box installed is only removable. `losos-app-shape` (`compose.rs`) puts
+  every service on the host network without root, turns volumes into
+  folders in that user's data domain and refuses privileges. Each one's
+  Compose file is committed, as `notshared`, to that user's own Git repo
+  `/var/lib/losos-podman/notshared/apps`, apart from `/etc/nixos`.
+  `losos-app-<name>` transient units do the work. `losos-traefik` (its own
   user) holds `losos.apps.ports`, an entrypoint `port-<n>` each, LAN only
   through the `lan-only@file` ipAllowList (RFC 1918 minus 10.42/16), IPv4
   only (Go listens on both families, so the firewall resets IPv6 to the
@@ -386,7 +389,11 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   application service over every user and the only way in
   (`/api/chat/session`), and nginx asks `/internal/chat/authz` before every
   client and media request (LosOS Login cookie plus a token of that same
-  person). The application service's user namespace is not exclusive:
+  person). Other Matrix apps (Element) sign in by single sign-on: Synapse's
+  CAS server is lososd (`/api/chat/sso` behind LosOS Login makes a one-time
+  ticket; Synapse checks it through nginx's loopback `losos.chat.ssoPort`,
+  since lososd's port refuses Synapse's uid). A token alone passes authz
+  only for a device that is not a page's (`LOSOS_CHAT_PAGE_DEVICES`). The application service's user namespace is not exclusive:
   Synapse leaves an exclusive one's users out of its directory. The client is matrix-js-sdk with its Rust
   crypto under the Lab's CSP arm. `nix/tests/chat.nix` boots it and drives
   two browsers (`chat-browser.ts`); its output holds the screenshots.
@@ -437,8 +444,10 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
-  GitHub Actions workflows of LosOS Repos's repositories, only on a box that
-  shares and is in a mesh. `losos-ci serve` (user `losos-ci`) plans runs
+  mesh's build service: the GitHub Actions workflows of LosOS Repos's
+  repositories on push and Run workflow, only on a box that shares and is
+  in a mesh. No `pull_request` runs and no commit statuses: checks are
+  `speedrun check` in LosOS Repos. `losos-ci serve` (user `losos-ci`) plans runs
   and hands jobs to the edge's `/ci/*` queue; `losos-ci runner` (as
   `shared`) takes them and starts each job's containers through pm
   (`nix/pm.nix`, flake input `pm`, never patched) with Mesh CI's signed pm
@@ -500,22 +509,25 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor`, `malloc`, `nosmt`, `usbguard` opt-in. `nix/tests/hardening.nix`
-  asserts both halves.
+  `apparmor`, `malloc`, `nosmt`, `usbguard` opt-in. The kernel half is
+  losos-project/common's `hardening` module (flake input `common`, shared
+  with LosOS Desktop); this file sets it from `losos.hardening.*` and keeps
+  the appliance's own half. `nix/tests/hardening.nix` asserts both halves.
 - `secure-boot.nix` (iso only): the medium's `EFI/BOOT/BOOTX64.EFI` is a
   signable UKI (ukify: kernel + initrd + cmdline) in place of GRUB, with
   the squashfs's SHA-256 on the signed cmdline and a stage-1 unit that
   checks it. `losos-sign-iso` (`nix/sign-iso.ts`) signs the finished
   ISO in place via the El Torito EFI image; CI and the release job run it
-  with the secret, `nix/tests/secure-boot.nix` under OVMF with a throwaway key.
-  The certificate is `nix/keys/secure-boot-db.pem` (comment-only until the
-  ceremony).
+  with the secret from the `secure-boot` environment (main and `v*` tags only),
+  `nix/tests/secure-boot.nix` under OVMF with a throwaway key. The
+  certificate is `nix/keys/secure-boot-db.pem`.
 - `branding.nix` (both systems) and `live-branding.nix` (iso only): LosOS
   and the release tag from `nix/version.nix` on the boot menus, the boot
-  pictures (`brand-art.nix`, drawn from the salmon), os-release, the console
-  palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
-  file: `version.yml` commits the newest tag to it on main, and the
-  release and `tui` jobs stamp the tag over it before they build.
+  pictures (losos-project/common's `branding` module, drawn from the
+  salmon), os-release, the console palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
+  file: `version.yml` opens a `bot/version-<tag>` pull request that moves it
+  to the newest tag, and the release and `tui` jobs stamp the tag over it
+  before they build.
 - `splash.nix` (both systems, `losos.splash.enable`): Plymouth with the
   LosOS theme in `modules/splash/losos.script`. `console.nix` sends it the
   tty1 rows (`plymouth update --status=losos:…`) and keeps drawing the text
@@ -528,7 +540,8 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   under it. `nix/tests/installer-screen.nix` asserts both modes.
 - `startup-sound.nix` (install only, `losos.startupSound.enable`): the end
   of the launch film's score, synthesised at build time by
-  `modules/startup-sound/render.py` (no recording in the tree), played on
+  losos-project/common (`losos.common.branding.sound`, no recording in
+  either tree), played on
   every ALSA output once `losos-console` is up. A reboot leaves a marker so
   the nightly reboots stay quiet.
 - `builder.nix` + `backend/src/builder.rs` (install only,
@@ -680,6 +693,9 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   days that no open PR uses as head or base, never `channel/*`.
   `failed-runs.yml` deletes, each day, unsuccessful workflow runs whose
   commit is no longer a branch tip or an open PR's head.
+  `branch-update.yml` merges `main` (or the branch below, in a stack)
+  into each open PR that is behind, once its checks have finished, with
+  a subject the scrub keeps; it needs the `BRANCH_UPDATE_TOKEN` secret.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
@@ -1005,7 +1021,8 @@ Login's page ships it byte for byte (as `losos-tokens.css`) and maps its own
 variables onto it — change a colour there and everything moves together.
 Owners see the two apps as **LosOS Cloud** and **LosOS Repos**, and both get
 logos drawn from `admin-ui/themes/brand/` (`marks.py` wraps
-`salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo, into
+`salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo, kept
+in losos-project/common's `modules/branding/art/`, into
 the SVGs and copies it to the SPA and the handbook; every PNG and the
 `.ico` is rendered from those at build time). `plate.png`, the plate of
 salmon from Matus's own photo, is the Halloween logo. The SPA and the
@@ -1071,7 +1088,8 @@ never read bare `config.X`; they read `config.losos.X`.** This is the only
 sanctioned place to add new options — earlier code wrongly declared options
 inside `config` blocks.
 
-**Hardening** (`hardening.nix`, `install` only): `losos.hardening.*` is built from
+**Hardening** (`hardening.nix`, `install` only, its kernel half from
+losos-project/common's `hardening` module): `losos.hardening.*` is built from
 KSPP primitives rather than wrapping an upstream profile, because there is none
 left to wrap — `profiles/hardened.nix` was removed in 26.05 and
 `linux_hardened` is now a `throw`. `hardening.enable` (default true) is the
@@ -1160,7 +1178,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   which *shrinks* a larger volume — under mounted ext4 that destroys it.
   `lososd` needs lvm2/cryptsetup/e2fsprogs on its unit `path` or the first
   step fails with "No such file or directory". The same applies to `curl`,
-  which `GET /api/apps/search` shells out to: `path` **replaces** PATH, so a
+  which the store's lookups shell out to: `path` **replaces** PATH, so a
   binary left off that list is not on it by accident, and the failure surfaces
   to the owner as a feature that quietly never works. `nixos-rebuild` is on
   that list for the same reason: systemd-run resolves a bare command against

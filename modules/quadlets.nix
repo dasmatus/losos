@@ -341,7 +341,7 @@ let
   # sub-id range (never overlapping another's), its own Podman store under
   # /var and its own user manager — linger from boot, because rootless
   # Podman wants one and the box has no login to start it. `notshared`'s
-  # range is the apps module's own (modules/apps.nix), so a converted
+  # range is the apps module's own (modules/apps/), so a converted
   # service and an app of the same account share one range, as one store.
   podmanPkg = config.virtualisation.podman.package;
   sideUser = config.users.users.${cfg.user};
@@ -425,7 +425,10 @@ let
     user="notshared"
     group="notshared"
     dataDir="''${LOSOS_STORE_DATA_DIR:-${storeCfg.dataDir}}"
-    runtimeDir="/run/user/$uid"
+    # A stdio MCP's socket lives under /run/losos-store/<id>, not the
+    # account's /run/user: lososd, which calls the tools, runs with
+    # ProtectHome=true, and that hides every /run/user directory from it.
+    socketRoot="''${LOSOS_STORE_SOCKET_DIR:-/run/losos-store}"
     registries="${lib.concatStringsSep " " storeCfg.allowedRegistries}"
     mcpFrom="${toString storeCfg.mcpPorts.from}"
     mcpTo="${toString storeCfg.mcpPorts.to}"
@@ -514,14 +517,18 @@ let
         def npmeok: test("^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*(@[A-Za-z0-9._+-]+)?$");
         def pipeok: test("^[A-Za-z0-9][A-Za-z0-9._-]*(==[A-Za-z0-9._+!-]+)?$");
         def cargook: test("^[a-z0-9][a-z0-9_-]{0,63}(@[A-Za-z0-9._+-]+)?$");
-        . as $r
+        (if type == "object"
+         then . + { source: (.runtime // .source), installRef: (.package // .installRef) }
+         else . end) as $r
+        | $r
         | if ($r | type) != "object" then error("not an object") else . end
         | if ($r.id | type) != "string" or ($r.id | test("^[a-z0-9][a-z0-9_-]{0,47}$") | not) or $r.id != $id
           then error("bad id") else . end
         | if any($r | keys[]; test("^(privileged|cap_add|capAdd|cap_drop|devices|device|pid|ipc|network_mode|networkMode|volumes|volume|binds|tmpfs|user|runAs|uid|gid|userns|userns_mode|security_opt|securityOpt|cgroup|restart_policy|secrets|env_file|podman_args|PodmanArgs|entrypoint)$"))
           then error("the record asks for a privilege or a mount of its own") else . end
         | if ($r.kind | IN("mcp", "service") | not) then error("bad kind") else . end
-        | if ($r.name | type) != "string" or ($r.name | test("^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$") | not)
+        | if ($r.name | type) != "string" or ($r.name | length) == 0 or ($r.name | length) > 80
+             or ($r.name | explode | any(. < 32 or . == 127 or . == 34 or . == 92))
           then error("bad name") else . end
         | if ($r.target | IN("assistant", "box") | not) then error("bad target") else . end
         | if ($r.source | IN("npm", "pip", "cargo", "oci", "dockerhub") | not) then error("bad source") else . end
@@ -565,7 +572,7 @@ let
         | if ($r.kind == "service" and $v.frontPort != null
                and ($v.frontPort < $appsFrom or $v.frontPort > $appsTo))
           then error("service port is outside losos.apps.ports") else . end
-        | ($v.command // []) as $cmd
+        | ($v.command // $r.command // []) as $cmd
         | if ($cmd | type) != "array"
           or any($cmd[]; (type != "string") or (test("^[A-Za-z0-9_./@:=%+,-]{1,256}$") | not))
           then error("command must be simple shell words") else . end
@@ -574,7 +581,7 @@ let
         | {
             id: $r.id,
             kind: $r.kind,
-            name: $r.name,
+            name: ($r.name | .[0:64]),
             source: $r.source,
             installRef: $r.installRef,
             target: $r.target,
@@ -620,7 +627,8 @@ let
         ${pkgs.coreutils}/bin/install -d -o "$user" -g "$group" -m 0700 "$dataDir/$id"
       fi
       if [[ "$kind" == "mcp" && "$dry" != 1 ]]; then
-        ${pkgs.coreutils}/bin/install -d -o "$user" -g "$group" -m 0700 "$runtimeDir/losos-store/$id"
+        ${pkgs.coreutils}/bin/install -d -m 0755 "$socketRoot"
+        ${pkgs.coreutils}/bin/install -d -o "$user" -g "$group" -m 0700 "$socketRoot/$id"
       fi
 
       # Entry script: npm exec, pip --user, cargo install, or the OCI command.
@@ -634,15 +642,30 @@ let
           printf '#!/bin/sh\nset -eu\nexport HOME=/home/mcp\nexport PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"\n'
           # The launcher expands its own $HOME; shellcheck must not read ours.
           # shellcheck disable=SC2016
-          case $( ${pkgs.jq}/bin/jq -r .source "$tmp/$id.json") in
-            npm) printf 'npm exec --yes --package=%s --\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")" ;;
-            pip) printf 'python -m pip install --no-cache-dir --user %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")" ;;
-            cargo) printf 'cargo install --locked --root "$HOME/.cargo" %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")" ;;
+          src=$( ${pkgs.jq}/bin/jq -r .source "$tmp/$id.json")
+          pkg=$( ${pkgs.jq}/bin/jq -r '.installRef | @sh' "$tmp/$id.json")
+          cmd=$( ${pkgs.jq}/bin/jq -r '.command | map(@sh) | join(" ")' "$tmp/$id.json")
+          # npm runs the server in the same exec: with a command, that program
+          # from the package; without, the package's own bin.
+          case "$src" in
+            npm)
+              if [[ -n "$cmd" ]]; then
+                printf 'exec npm exec --yes --package=%s -- %s\n' "$pkg" "$cmd"
+              else
+                printf 'exec npm exec --yes -- %s\n' "$pkg"
+              fi
+              ;;
+            pip) printf 'python -m pip install --no-cache-dir --user %s\n' "$pkg" ;;
+            cargo) printf 'cargo install --locked --root "$HOME/.cargo" %s\n' "$pkg" ;;
           esac
-          if [[ $( ${pkgs.jq}/bin/jq -r '.command | length' "$tmp/$id.json") -gt 0 ]]; then
-            printf 'exec %s\n' "$( ${pkgs.jq}/bin/jq -r '.command | map(@sh) | join(" ")' "$tmp/$id.json")"
-          else
-            printf 'exec %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | sub("^@[^/]+/"; "") | sub("@[^@]*$"; "") | @sh' "$tmp/$id.json")"
+          if [[ "$src" != npm ]]; then
+            if [[ -n "$cmd" ]]; then
+              printf 'exec %s\n' "$cmd"
+            else
+              # The program a pip or cargo package installs is, by convention,
+              # its own name without the version pin.
+              printf 'exec %s\n' "$( ${pkgs.jq}/bin/jq -r '.installRef | sub("==.*$"; "") | sub("@[^@]*$"; "") | @sh' "$tmp/$id.json")"
+            fi
           fi
         } > "$launcherDir/entry.sh.tmp"
         ${pkgs.coreutils}/bin/chmod 0644 "$launcherDir/entry.sh.tmp"
@@ -662,7 +685,7 @@ let
       # this same socat binary with `UNIX-CONNECT` as a literal argument.
       socket=""
       if [[ "$kind" == "mcp" && $( ${pkgs.jq}/bin/jq -r .transport "$tmp/$id.json") == "stdio" ]]; then
-        socket="$runtimeDir/losos-store/$id/mcp.sock"
+        socket="$socketRoot/$id/mcp.sock"
         printf '#!/bin/sh\nexec %s UNIX-LISTEN:/socket/mcp.sock,fork,reuseaddr EXEC:%s\n' "$socat" "$entry" \
           > "$launcherDir/stdio.sh.tmp"
         ${pkgs.coreutils}/bin/chmod 0644 "$launcherDir/stdio.sh.tmp"
@@ -675,7 +698,7 @@ let
       # hardening fields are literals of this script.
       ${pkgs.jq}/bin/jq -c --arg id "$id" --arg kind "$kind" --arg entry "$entry" --arg uid "$uid" \
         --arg dataDir "$dataDir" --arg launcherDir "$launcherDir" --arg socat "$socat" \
-        --arg socketDir "$runtimeDir/losos-store/$id" '
+        --arg socketDir "$socketRoot/$id" '
         . as $r
         | {
             image: $r.image,
@@ -934,7 +957,7 @@ in
       lososInternal.store.syncScript = storeSync;
 
       # The account every store container runs as. mkDefault: on the
-      # appliance modules/apps.nix declares the same uid/sub-id range, and
+      # appliance modules/apps/ declares the same uid/sub-id range, and
       # its definition must win rather than being concatenated twice.
       users.users.notshared = lib.mkDefault {
         linger = true;
@@ -1013,7 +1036,9 @@ in
         LOSOS_STORE_SYNC_JOB = lib.getExe storeSync;
         LOSOS_STORE_STATE_DIR = storeCfg.stateDir;
         LOSOS_STORE_QUADLET_DIR = storeCfg.quadletDir;
-        LOSOS_STORE_INSTALLED_FILE = "${storeCfg.stateDir}/installed.json";
+        # lososd's own aggregate: `installed` is what an assistant's
+        # store_installed_services tool lists.
+        LOSOS_STORE_INSTALLED_FILE = "${storeCfg.stateDir}/store.json";
         LOSOS_STORE_INSTALLED_DIR = "${storeCfg.stateDir}/installed";
         LOSOS_STORE_MCP_DIR = "${storeCfg.stateDir}/mcp";
         LOSOS_STORE_SERVICES_DIR = "${storeCfg.stateDir}/services";

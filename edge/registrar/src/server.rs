@@ -99,6 +99,7 @@ use crate::zone::{self, ZoneNames};
 mod ci;
 mod llm;
 mod manage;
+mod names;
 mod operator;
 mod provider;
 mod storage;
@@ -1134,14 +1135,14 @@ async fn passport_route(
         )
             .into_response();
     }
-    match gw.hello(&q.nonce) {
+    match gw.hello(&q.nonce).await {
         Ok(Some(hello)) => Json(hello).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(e) => {
-            tracing::error!(target: Action::Passport.target(), "the TPM files: {e}");
+            tracing::error!(target: Action::Passport.target(), "the passport cannot be shown: {e}");
             (
                 StatusCode::SERVICE_UNAVAILABLE,
-                "the TPM identity is not ready",
+                "the gateway's identity is not ready",
             )
                 .into_response()
         }
@@ -1310,6 +1311,13 @@ async fn register(
     // enrolled itself has no operator row; it proved its token just now, so
     // its new name is recorded instead.
     if req.hostname != tenant.hostname {
+        if let Some(holder) = names::holder_besides(&st, &req.appliance_id, &req.hostname).await? {
+            return Err(crate::error::RegistryError::HostnameTaken {
+                hostname: req.hostname.clone(),
+                holder,
+            }
+            .into());
+        }
         let enrolled_here = match &st.enrolment {
             Some(e) if e.owns(Path::new(&tenant.token_file)) => {
                 relay::dns_name(&req.hostname) && e.rehost(&req.appliance_id, &req.hostname).await?
@@ -1337,6 +1345,9 @@ struct ExitReq {
     appliance_id: String,
     token: String,
     public_key: String,
+    /// WireGuard preshared key, standard base64; `crate::exit::preshared`.
+    #[serde(default)]
+    preshared_key: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1359,7 +1370,12 @@ async fn exit_enrol(
         _ => return Err(crate::exit::ExitError::Unconfigured.into()),
     };
     Ok(Json(
-        exit.enrol(&req.appliance_id, req.public_key.trim()).await?,
+        exit.enrol(
+            &req.appliance_id,
+            req.public_key.trim(),
+            req.preshared_key.as_deref().map(str::trim),
+        )
+        .await?,
     ))
 }
 
@@ -1412,6 +1428,19 @@ async fn enrol_on_first_contact(st: &AppState, req: &RegisterReq) -> Result<(), 
             req.appliance_id,
         );
         return Err(ApiError::Unauthorized);
+    }
+    if let Some(holder) = names::holder_besides(st, &req.appliance_id, &req.hostname).await? {
+        tracing::warn!(
+            target: Action::Enrol.target(),
+            "refusing to enrol {:?} as {:?}: {holder} holds that name",
+            req.appliance_id,
+            req.hostname,
+        );
+        return Err(crate::error::RegistryError::HostnameTaken {
+            hostname: req.hostname.clone(),
+            holder,
+        }
+        .into());
     }
     enrolment
         .enrol(&req.appliance_id, &req.hostname, token)

@@ -7,17 +7,12 @@
 #   3. /api/health is reachable without a token (intentionally public),
 #   4. the admin API answers 401 without a Bearer token and 200 with it,
 #   5. lososd mints the admin token (64 hex chars, mode 0600) on first start,
-#   6. /api/apps/search is gated like the rest and refuses a bad query with a
+#   6. /api/apps/compose is gated like the rest and refuses a bad body with a
 #      400 rather than a 404,
 #   7. only root (and nginx, where it runs) may connect to the loopback API:
 #      any other local uid, such as a hostNetwork pod's, is reset at connect,
 #   8. the unauthenticated claim refuses what a web page would send: a
 #      text/plain body, a rebound Host, a foreign Origin.
-#
-# (6) deliberately never runs a search. The VM has no route to a catalogue and
-# should not get one for a test: what would be under test then is the test
-# host's network. The search itself is exercised against a recorded body in
-# backend/src/losos.rs, and the response mapping in backend/src/catalogue.rs.
 #
 # This is the "disko-free variant" the plan calls for: it imports only
 # options.nix + daemon.nix — no disko, impermanence, boot, services, cluster or
@@ -103,22 +98,19 @@ pkgs.testers.nixosTest {
     body = machine.succeed(f"curl -s -H '{hdr}' localhost:8082/api/state")
     assert '"mode"' in body, f"authed state missing mode: {body!r}"
 
-    # 6. The catalogue search: gated like everything else, and a query the box
-    # will not act on is a 400. Never a 404 — the settings screen latches a 404
-    # as "this box does not serve the route" and stops asking for the rest of
-    # the session, so answering that way would disable the field with nothing
-    # to say why.
+    # 6. An install: gated like everything else, and a body the box will
+    # not act on is a 400. Never a 404 — the pages latch a 404 as "this box
+    # does not serve the route" and stop asking for the rest of the session.
     code = machine.succeed(
-      "curl -s -o /dev/null -w '%{http_code}' 'localhost:8082/api/apps/search?q=nextcloud'"
+      "curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "
+      "-d '{}' localhost:8082/api/apps/compose"
     )
-    assert code == "401", f"search answered {code!r} without a token, expected 401"
-
-    for label, query in [("no q", ""), ("one character", "?q=n")]:
-      code = machine.succeed(
-        f"curl -s -o /dev/null -w '%{{http_code}}' -H '{hdr}' "
-        f"'localhost:8082/api/apps/search{query}'"
-      )
-      assert code == "400", f"search with {label} answered {code!r}, expected 400"
+    assert code == "401", f"an install answered {code!r} without a token, expected 401"
+    code = machine.succeed(
+      f"curl -s -o /dev/null -w '%{{http_code}}' -H '{hdr}' -H 'Content-Type: application/json' "
+      "-d '{}' localhost:8082/api/apps/compose"
+    )
+    assert code == "400", f"an install with no app answered {code!r}, expected 400"
 
     # 7. The owner match in modules/daemon.nix. curl prints 000 when the
     # connection itself fails, and `|| true` keeps its non-zero exit from
@@ -167,6 +159,24 @@ pkgs.testers.nixosTest {
     )
     assert code == "400", f"apply with an undeclared key answered {code!r}, expected 400"
     assert "noSuch.option" in machine.succeed("cat /tmp/apply.out")
+    # Any Nix beside the losos.* lines would run as root at the rebuild, so
+    # a body with a NixOS option of its own is refused and nothing is written.
+    rogue = (
+      "{ ... }: {\n"
+      "  losos.hostName = \"mattbox\";\n"
+      "  systemd.services.rogue = { wantedBy = [ \"multi-user.target\" ]; script = \"touch /tmp/rogue\"; };\n"
+      "}\n"
+    )
+    machine.succeed(f"cat > /tmp/rogue.nix <<'EOF'\n{rogue}EOF")
+    code = machine.succeed(
+      f"curl -s -o /tmp/apply.out -w '%{{http_code}}' -H '{hdr}' "
+      "-H 'Content-Type: text/plain' --data-binary @/tmp/rogue.nix localhost:8082/api/apply"
+    )
+    assert code == "400", f"apply with a NixOS service answered {code!r}, expected 400"
+    assert "may only assign losos.* options" in machine.succeed("cat /tmp/apply.out")
+    machine.fail("grep -q rogue /etc/nixos/modules/overrides.nix")
+    out = machine.fail("losos-ctl apply < /tmp/rogue.nix 2>&1")
+    assert "may only assign losos.* options" in out, out
     claim = machine.succeed("curl -fsS 127.0.0.1:8082/api/setup/claim")
     assert '"claimed":false' in claim.replace(" ", ""), f"box got claimed: {claim!r}"
 

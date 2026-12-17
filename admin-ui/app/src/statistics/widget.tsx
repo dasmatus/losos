@@ -64,7 +64,7 @@ export function StatisticsSummary({ state }: { state: StatisticsState }) {
         )}
       </div>
       <p className="text-[12.5px] leading-snug text-muted">
-        {t("statistics.summary", {
+        {t("statistics.lastHour", {
           count: hour.requests,
           bytes: fmt.bytes(hour.bytesOut),
         })}

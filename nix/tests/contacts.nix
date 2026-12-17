@@ -224,6 +224,7 @@ pkgs.testers.nixosTest {
           ../../modules/daemon.nix
           ../../modules/identity.nix
           ../../modules/chat.nix
+          ../../modules/super-duper-secure-messaging.nix
           ../../modules/mail.nix
           ../../modules/cloud.nix
         ];
@@ -508,7 +509,7 @@ pkgs.testers.nixosTest {
             edited = ok(f"{C}/{pid}", matus, method="PUT", data=made)
             assert edited["phones"][0]["value"] == "+421 948 000 111", edited
             pic = ok(f"{C}/{pid}/photo", matus, method="PUT",
-                     extra="-H 'Content-Type: image/png' --data-binary @${../../admin-ui/themes/brand/salmon.png}")
+                     extra="-H 'Content-Type: image/png' --data-binary @${../../admin-ui/app/assets/images/salmon.png}")
             assert pic.get("photo"), pic
             assert ok(f"{C}/{pid}", matus)["phones"] == edited["phones"]
             assert call(f"{C}/{pid}", matus, method="DELETE")[0] == 200

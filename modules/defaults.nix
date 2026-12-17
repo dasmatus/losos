@@ -30,9 +30,16 @@ in
   # SPA the front vhost serves, so the admin endpoint works out of the box.
   losos.backend.package = lib.mkDefault pkgs'.losos-ctl;
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
+  # hivemind, box-to-box sync of people's files (modules/hivemind.nix).
+  losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;
+  # LosOS Forum and the blogs ship inside the backend package too
+  # (modules/forum.nix).
+  losos.forum.enable = lib.mkDefault true;
   losos.ci.pm = lib.mkDefault pkgs'.pm;
+  # LosOS Repos keeps every repository in a speedrun store (modules/repos.nix).
+  losos.repos.speedrun = lib.mkDefault pkgs'.speedrun;
   losos.ci.pmPlugin = lib.mkDefault pkgs'.losos-ci-pm-plugin;
   losos.admin.ui = lib.mkDefault pkgs'.losos-admin-ui;
   # The owner's handbook the same vhost serves at /handbook/.

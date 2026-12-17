@@ -7,11 +7,11 @@ mdx:
 
 # Formát aplikácií
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos, vaše vlastné aplikácie a Nájsť ďalšie.](@site/docs/img/apps-sk.png)
+![Panel Aplikácie: LosOS Cloud, LosOS Repos a vaše vlastné aplikácie.](@site/docs/img/apps-sk.png)
 
 Aplikácia pre zariadenie LosOS je jeden súbor Compose a súbory vedľa neho.
-Zariadenie ju spúšťa ako `notshared` na Podmane bez roota, cez Podman
-Compose, a nepotrebuje na to žiadny klaster. Ten istý formát slúži dvom
+Zariadenie ju spúšťa ako `notshared` na Podmane bez roota, jeden quadlet
+(jednotku systemd) na službu, a nepotrebuje na to žiadny klaster. Ten istý formát slúži dvom
 zdrojom:
 
 - aplikáciám, ktoré zariadeniu pošle vlastník alebo program, ktorý pre neho
@@ -19,9 +19,8 @@ zdrojom:
 - vlastným aplikáciám zariadenia, deklarovaným v Nixe cez
   `losos.apps.builtin`.
 
-Chart z vyhľadávania na paneli **Aplikácie**, nainštalovaný ako
-`notshared`, skončí na tom istom mieste: zariadenie ho vykreslí cez
-`helm template` a z jeho podov urobí projekt Compose tohto tvaru.
+Zariadenie už neinštaluje Helm charty. Chart, ktorý nainštalovalo staršie
+zariadenie, beží ďalej, kým ho neodstránite.
 
 ## Súbor
 
@@ -99,6 +98,13 @@ Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
 zväzok s ovládačom alebo označený ako `external`, port pod 1024 alebo port,
 ktorý si zariadenie necháva, a port, ktorý používa iná aplikácia.
 
+Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v jednotke, ktorú
+zariadenie zapíše pre každú službu: zalomenie riadka alebo iný riadiaci znak
+kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým a hodnoty v
+`environment`, `image`, ktorý nie je odkazom na obraz, `platform`, ktorá nie
+je `os/arch`, a `depends_on`, ktorý nepomenúva službu aplikácie. Skript na
+viac riadkov v `command` je v poriadku.
+
 ## Inštalácia
 
 `POST /api/apps/compose` prijme súbor a súbory vedľa neho:
@@ -165,13 +171,14 @@ formátu.
 |---|---|
 | Záznam aplikácie a súbory, ako prišli | `/var/lib/losos/apps/<app>/` (iba root) |
 | Repozitár aplikácií: súbor Compose a súbory každej aplikácie, jeden commit na inštaláciu, aktualizáciu a odstránenie | `/var/lib/losos-podman/notshared/apps/<app>/` (vlastný Git repozitár používateľa `notshared`) |
-| Projekt, ktorý spúšťa Podman Compose | `/var/lib/losos-podman/notshared/projects/<app>/compose.json` |
+| Upravený projekt, kópia roota | `/var/lib/losos-podman/held/<app>/compose.json` |
+| Jeho quadlety, jeden na službu | `/etc/containers/systemd/losos-apps/<app>/` |
 | Úložisko obrazov | `/var/lib/losos-podman/notshared/storage` |
 | Dáta aplikácie | `/home/notshared/data/apps/<app>/` |
 | Jednotka, ktorá ju spúšťa | `losos-podman-app@<app>.service` (`up` pri štarte, `down` pri zastavení) |
 | Záznam poslednej inštalácie | `/var/lib/losos/apps/<app>/job.log` |
 
-Pravidlá sú v `backend/src/compose.rs`, jednotky v `modules/apps.nix` a
+Pravidlá sú v `backend/src/compose.rs`, jednotky v `modules/apps/` a
 `nix/tests/podman-apps.nix` spustí zariadenie bez klastra a pustí na ňom
 jednu aplikáciu každého druhu.
 

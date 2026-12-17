@@ -378,6 +378,10 @@ pub struct AnnounceOpts {
     /// `--tls-names-file`: where to keep the public names the edge routes to
     /// this box, from each heartbeat's answer, for the certificate unit.
     pub tls_names_file: Option<String>,
+    /// `--refused-file`: where to leave the hostname when `/register` answers
+    /// 409, held by another box. lososd reads it and draws the box a new
+    /// name when the one it has was picked (backend/src/host_name/clash.rs).
+    pub refused_file: Option<String>,
 }
 
 /// `join` options. Runs once per boot on the appliance, from
@@ -563,6 +567,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
                     tcti: arg(&rest, "--gateway-tcti")
                         .unwrap_or("device:/dev/tpm0")
                         .to_string(),
+                    front_addr: arg(&rest, "--gateway-front-addr").map(str::to_string),
                 }),
                 github_api_url: arg(&rest, "--github-api-url")
                     .unwrap_or(GITHUB_API_URL)
@@ -733,6 +738,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             hidden_file: arg(&rest, "--hidden-file").map(str::to_string),
             tls_ready_file: arg(&rest, "--tls-ready-file").map(str::to_string),
             tls_names_file: arg(&rest, "--tls-names-file").map(str::to_string),
+            refused_file: arg(&rest, "--refused-file").map(str::to_string),
         })),
         "ech-key" => Ok(Mode::EchKey(EchOpts {
             key_file: req(&rest, "--key-file")?.to_string(),

@@ -61,7 +61,7 @@ export function AgentPanel(p: AgentPanelProps) {
       {p.phase === "loading" ? <Progress value={Math.round(p.load * 100)} label={t("calls.agentLoading")} /> : null}
 
       <ol ref={log} aria-live="polite" data-agent-captions="" className="flex max-h-56 flex-col gap-2 overflow-y-auto text-[14px]">
-        {p.captions.length === 0 ? <li className="text-muted">{t("calls.agentHint")}</li> : null}
+        {p.captions.length === 0 ? <li className="text-ink">{t("calls.agentHint")}</li> : null}
         {p.captions.map((c, i) => (
           <li key={i} data-agent-caption={c.agent ? "agent" : "person"} className={c.agent ? "text-ink" : "text-muted"}>
             <span className="font-medium">{c.who}:</span> {c.text}

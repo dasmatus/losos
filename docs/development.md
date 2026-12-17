@@ -218,6 +218,15 @@ say so when they did not run.
   Dependabot's included, `dependency-hashes.yml` runs it and pushes the
   result to the branch; on a push to `main` that still carries a stale
   hash, it opens a pull request with the fix.
+- Dependencies are cloned shallow by default. A `git+https` flake input
+  carries `&shallow=1`, and `check-pins` fails on one that does not; write
+  `&shallow=0` only for an input whose history is read (`revCount`, a tag
+  lookup). The tools that fetch a dependency over git themselves (the
+  installer's clone, the box's update fetch, `nix/hooks/flake-inputs.py`,
+  Diagrams' qemu-wasm checkout) fetch with `--depth 1`. Cargo's git
+  dependencies are the exception: Cargo can clone them shallow only on
+  nightly (`-Zgit=shallow-deps`), and Nix vendors them through a
+  fixed-output derivation anyway.
 
 ## Handbook
 
@@ -257,7 +266,7 @@ this is the reasoning behind it.
   *shrinks* a larger volume and destroys a mounted ext4 on it.
   - `lososd` needs lvm2, cryptsetup and e2fsprogs on its unit `path`, or the
     first step fails with "No such file or directory". The same goes for
-    `curl`, which `GET /api/apps/search` shells out to. `path` **replaces**
+    `curl`, which the store's lookups shell out to. `path` **replaces**
     PATH, so no binary is on it by accident, and a missing one reaches the
     owner as a feature that never works and never says why.
   - `nixos-rebuild` is on that list for the same reason. systemd-run

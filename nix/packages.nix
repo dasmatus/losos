@@ -37,8 +37,9 @@
 #   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
 #                tools/speedrun/speedrun-core/ it depends on by path):
 #                clap, tracing and miette over chunked content addressing,
-#                workspace auto-commits and relevant-only checks. A
-#                developer tool, not wired into any system closure.
+#                workspace auto-commits and relevant-only checks. LosOS
+#                Repos keeps every repository in a speedrun store
+#                (losos.repos.speedrun, modules/repos.nix).
 #   losos, losos-static — the terminal client (admin-ui/tui/), a Rust crate
 #                with clap, miette, tracing and ratatui. Its build script
 #                reads the web UI's catalogue, palette, pane keywords and the
@@ -365,6 +366,27 @@ let
     buildAndTestSubdir = "tools/speedrun/speedrun";
   };
 
+  # hivemind's service and the core crate it builds on, with the chunker
+  # the core shares with speedrun.
+  hivemindSource = {
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../backend/hivemind-server/Cargo.toml
+        ./../backend/hivemind-server/Cargo.lock
+        ./../backend/hivemind-server/src
+        ./../backend/hivemind/Cargo.toml
+        ./../backend/hivemind/src
+        # Cargo reads the [[test]] targets the core declares, even unbuilt.
+        ./../backend/hivemind/tests
+        ./../tools/speedrun/speedrun-core/Cargo.toml
+        ./../tools/speedrun/speedrun-core/src
+      ];
+    };
+    cargoRoot = "backend/hivemind-server";
+    buildAndTestSubdir = "backend/hivemind-server";
+  };
+
   # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
   # is the crate alone (losos-tui-wasm's uiSrc): the admin-ui root keeps the
   # app/Themes paths the script reads, so the env var is the checkout's own
@@ -387,7 +409,7 @@ let
   # build a set with the probe in it.
   # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
   # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-jneuQASmOBrFjpOUZX4yTMaPl728l6YpxBKpmMocQys=";
+  pluginsCargoHash = "sha256-spkAlqoJyd0hcme2R6+3aF+0Q7x66Snw/oR20LDh/gI=";
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -535,17 +557,20 @@ images
       ${finalAttrs.passthru.nodeModules.install}
       runHook postConfigure
     '';
-    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
-    # for guests on the relay path, the libvirt client.
-    preConfigure = mdxPkg + sheetsPkg;
-    preBuild =
-      labCorePkg
-      + labVirtPkg
-      + labRenderPkg
+    # The classes of the pages drawn in Rust (/basic/, LosOS Forum) go in
+    # before the build in preConfigure too: the VM tests' UI without the Lab
+    # replaces preBuild, and with the copy there its stylesheet lost every
+    # class only those pages use.
+    preConfigure =
+      mdxPkg
+      + sheetsPkg
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
       '';
+    # LosOS Diagrams (src/lab/) imports the Rust core, the GPU canvas and,
+    # for guests on the relay path, the libvirt client.
+    preBuild = labCorePkg + labVirtPkg + labRenderPkg;
     # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
     # (the guest page too), so unlike the Rust crates (doCheck = off, see
     # below) the typecheck IS part of building the shipping artefact. It
@@ -582,7 +607,7 @@ images
       nodeModules = bunDeps {
         pname = "losos-admin-ui";
         src = ./../admin-ui/app;
-        hash = "sha256-sqlV+/p+ykfGmmurUUfOyomkx79dxQwTfb/cpr0jHZc=";
+        hash = "sha256-d1ZOCYRIXD59wIFrzWwCepRXkggRWfRDQwErk2p9R5I=";
       };
     };
   });
@@ -599,7 +624,26 @@ images
   losos-handbook = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
     pname = "losos-handbook";
     version = "0.1.0";
-    src = ./../handbook;
+    # The handbook draws its frame with the admin UI's own components and
+    # palette (handbook/src/plugins/web-ui.ts), so those files come along;
+    # nothing else of the SPA does, and an edit elsewhere never rebuilds it.
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        (lib.fileset.fromSource (lib.cleanSource ./../handbook))
+        ./../admin-ui/app/src/components/ui
+        ./../admin-ui/app/src/components/hint.tsx
+        ./../admin-ui/app/src/components/hint-tip.tsx
+        (lib.fileset.fileFilter (f: lib.hasPrefix "cursor-salmon" f.name) ./../admin-ui/app/assets/images)
+        ./../admin-ui/app/src/i18n
+        ./../admin-ui/app/src/lib/icon.tsx
+        ./../admin-ui/app/src/lib/utils.ts
+        ./../admin-ui/app/src/styles/tokens.css
+        ./../admin-ui/app/src/styles/theme.css
+        ./../admin-ui/app/src/styles/hint-cursor.css
+      ];
+    };
+    sourceRoot = "source/handbook";
 
     nativeBuildInputs = [ pkgs.bun ];
     env.LOSOS_HANDBOOK_BASE = "/handbook/";
@@ -634,7 +678,7 @@ images
       pname = "losos-handbook";
       src = ./../handbook;
       local = [ "vendor/braces" ];
-      hash = "sha256-YRXOmYkE9v7PZH5yWnQ5Wrr/qeygE8uN60iqmvaofS8=";
+      hash = "sha256-x+WflARxWC2fNWbniTcKorn6vxfR8Ir1z0rz7/LWnC8=";
     };
   });
 
@@ -650,6 +694,9 @@ images
   # The mail server, Stalwart 1.0 (nix/stalwart.nix), for modules/mail.nix.
   losos-stalwart = pkgs.callPackage ./stalwart.nix { };
 
+  # The SimpleX Chat CLI (nix/simplex-chat.nix), for Super duper secure messaging mode.
+  losos-simplex-chat = pkgs.callPackage ./simplex-chat.nix { };
+
   # Photos' face models (nix/face-models.nix), read by losos-cloud-photos.
   # The call agent's speech models and the whisper.cpp engine built to
   # WebAssembly (nix/voice.nix): served at /voice/ by modules/calls.nix, and
@@ -660,6 +707,9 @@ images
   # served at /ai-model/ by modules/on-device-ai.nix; what on-device AI in
   # admin-ui/app/src/ai/on-device runs on. Gemma Terms of Use.
   losos-on-device-ai = import ./on-device-ai.nix { inherit pkgs; };
+  # The sensitive-topic suggestions' in-browser model (nix/sensitive-model.nix):
+  # served at /sensitive/ by modules/super-duper-secure-messaging.nix.
+  losos-sensitive-model = import ./sensitive-model.nix { inherit pkgs; };
 
   losos-face-models = import ./face-models.nix { inherit pkgs; };
   # The TPM makers' certificates boxes check gateways against
@@ -684,7 +734,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-eIixMFjEAZXePORkMh1kTn4OMHzbfvQq+tx3YdNXv8E=";
+    cargoHash = "sha256-1MsF4YmLU9/6HDdo3+I/1dfgp9D2qFzcfGQusD6eQ8Q=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -710,7 +760,7 @@ images
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
+    cargoHash = "sha256-Jwp7td4WO0LKOvWf/rlDFx75Fd07FM+KtvVnPfx1X/0=";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -737,22 +787,33 @@ images
     pname = "losos-registrar-static";
     version = "0.1.0";
     inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-kdeOLvM5YoZSxxtUVZK0b00+Pl+WFd/AofDs7/5ijWo=";
+    cargoHash = "sha256-Jwp7td4WO0LKOvWf/rlDFx75Fd07FM+KtvVnPfx1X/0=";
     doCheck = false;
   };
 
-  # speedrun: a developer's VCS, built for the operator's machine like
-  # losos-static. Its suites run via cargo test in the lint lane (crates.json
-  # lists both speedrun crates), not inside this derivation.
+  # speedrun: the VCS, LosOS Repos's store on every box (modules/repos.nix)
+  # and a developer's tool. Its suites run via cargo test in the lint lane
+  # (crates.json lists both speedrun crates), not inside this derivation.
   speedrun = buildRustPackage {
     pname = "speedrun";
     version = "0.1.0";
     inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#speedrun` will print the new hash to paste here.
-    cargoHash = "sha256-jHzpH/oMM0zcowhQWgj/SvCl7hr35OYMfWvNefF1d4Y=";
+    cargoHash = "sha256-9W5JkFQgjzTS5thpPhzkZ3hNB0L5WGMrl4o7GoRb2WI=";
     doCheck = false;
     meta.mainProgram = "speedrun";
+  };
+
+  # losos-hivemind (modules/hivemind.nix). Its suites run via cargo test
+  # in the lint lane (crates.json lists both hivemind crates).
+  losos-hivemind = buildRustPackage {
+    pname = "losos-hivemind";
+    version = "0.1.0";
+    inherit (hivemindSource) src cargoRoot buildAndTestSubdir;
+    cargoHash = "sha256-fSrMcEPEcJWrNy/9V+fHViVaLyUsMoVMM9ZTwLsSmsI=";
+    doCheck = false;
+    meta.mainProgram = "losos-hivemind";
   };
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
@@ -761,7 +822,7 @@ images
     pname = "losos";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
@@ -780,7 +841,7 @@ images
     pname = "losos-static";
     version = "0.1.0";
     inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
     env.LOSOS_VERSION = version;
     doCheck = false;
     postInstall = ''
@@ -801,7 +862,7 @@ images
     dir = ./../admin-ui/tui;
     wasm = "losos";
     uiSrc = lososUiSrc;
-    cargoHash = "sha256-cX8FvHrCtUMConmtJ0NPPzdNKBSgC9TPQ+kk01B6ht0=";
+    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
   };
 
   losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {

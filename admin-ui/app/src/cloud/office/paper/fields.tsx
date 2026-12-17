@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, SLIDE_LAYOUTS, schema } from "@/mdx/schema";
+import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "@/mdx/schema";
 import { markRange } from "./commands";
 import { STEP } from "./sync";
 
@@ -25,6 +25,7 @@ type Field =
   | { name: string; label: MessageKey; kind: "choice"; choices: readonly string[]; words?: (v: string) => MessageKey; optional?: boolean };
 
 const CALLOUT_WORD = (v: string) => `office.md.callout.${v}` as MessageKey;
+const FIGURE_WORD = (v: string) => `paper.figureKind.${v}` as MessageKey;
 
 const NODE_FIELDS: Record<string, Field[]> = {
   callout: [
@@ -41,16 +42,30 @@ const NODE_FIELDS: Record<string, Field[]> = {
     { name: "src", label: "paper.field.src", kind: "text" },
     { name: "alt", label: "paper.field.alt", kind: "text" },
     { name: "caption", label: "paper.field.caption", kind: "text" },
+    { name: "id", label: "paper.field.id", kind: "text" },
+  ],
+  figure_box: [
+    { name: "caption", label: "paper.field.caption", kind: "text" },
+    { name: "kind", label: "paper.field.figureKind", kind: "choice", choices: FIGURE_KINDS, words: FIGURE_WORD, optional: true },
+    { name: "id", label: "paper.field.id", kind: "text" },
+  ],
+  ref: [{ name: "to", label: "paper.field.refTo", kind: "text" }],
+  lof: [
+    { name: "kind", label: "paper.field.figureKind", kind: "choice", choices: FIGURE_KINDS, words: FIGURE_WORD },
+    { name: "title", label: "paper.field.title", kind: "text" },
   ],
   image: [
     { name: "src", label: "paper.field.src", kind: "text" },
     { name: "alt", label: "paper.field.alt", kind: "text" },
   ],
   chart: [
+    { name: "data", label: "paper.field.data", kind: "text" },
+    { name: "series", label: "paper.field.series", kind: "text" },
     { name: "src", label: "paper.field.src", kind: "text" },
     { name: "range", label: "paper.field.range", kind: "text" },
     { name: "type", label: "paper.field.chartType", kind: "choice", choices: CHART_TYPES, words: (v) => `paper.chart.${v}` as MessageKey },
     { name: "title", label: "paper.field.title", kind: "text" },
+    { name: "id", label: "paper.field.id", kind: "text" },
   ],
   toc: [{ name: "title", label: "paper.field.title", kind: "text" }],
   equation: [{ name: "tex", label: "paper.field.tex", kind: "code" }],
@@ -65,7 +80,10 @@ const NODE_FIELDS: Record<string, Field[]> = {
     { name: "title", label: "paper.field.title", kind: "text" },
   ],
   code_block: [{ name: "language", label: "paper.field.language", kind: "text" }],
-  table: [{ name: "caption", label: "paper.field.caption", kind: "text" }],
+  table: [
+    { name: "caption", label: "paper.field.caption", kind: "text" },
+    { name: "id", label: "paper.field.id", kind: "text" },
+  ],
   raw: [{ name: "source", label: "paper.field.source", kind: "code" }],
   raw_inline: [{ name: "source", label: "paper.field.source", kind: "code" }],
 };

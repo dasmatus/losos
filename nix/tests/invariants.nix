@@ -138,6 +138,8 @@ assert must (!(config.systemd.services.lososd.environment ? LOSOS_EDGE_URL))
   } on the published box: that must be unset so discovery is mDNS only";
 assert must (lib.elem config.system.build.nixos-rebuild config.systemd.services.lososd.path)
   "nixos-rebuild is not on lososd's unit path: systemd-run resolves the rebuild command against the caller's PATH, so every Apply, storage-mode change and factory reset fails before the rebuild unit exists";
+assert must (lib.any (p: lib.getName p == "xz") config.systemd.services.losos-cloud.path)
+  "xz is not on losos-cloud's unit path: packed Office documents are tar.xz made by the xz binary, so New document, New presentation and New template fail with 400";
 assert must (!(config.systemd.services.lososd.serviceConfig.MemoryDenyWriteExecute or false))
   "lososd runs with MemoryDenyWriteExecute: Wasmtime cannot make its compiled plugins executable, lososd exits at start and restarts forever, and every /api/ request on the installed box answers 502";
 assert must ((config.systemd.services.lososd.serviceConfig.ProcSubset or "all") != "pid")

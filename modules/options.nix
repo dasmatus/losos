@@ -1225,12 +1225,10 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Let the owner install apps: charts found in the catalogue search
-        and apps in the LosOS app format, each running as `notshared` or
-        `shared`, without root, with its files in that user's data folder.
-        A `notshared` app runs on rootless Podman as that user; a `shared`
-        one runs in this box's own cluster, so only while the box shares
-        and is in a mesh (lososInternal.sharedSide).
+        Let the owner install apps in the LosOS app format, each run as
+        `notshared` on rootless Podman quadlets, without root, with its
+        files in that user's data folder. Images from Docker Hub for the
+        `shared` and `kindashared` side come from the store instead.
       '';
     };
 
@@ -1313,17 +1311,13 @@ in
       '';
     };
 
+    # Every app runs as quadlets now; the podman-compose fallback is gone.
+    # Kept so an older overrides.nix still evaluates; off the pane.
     apps.quadlets = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = ''
-        Run the installed `notshared` apps as Podman quadlets: one
-        .container file per service of the app's Compose project, generated
-        into /etc/containers/systemd, so every service is a systemd unit of
-        its own — a boot times each container apart, its journal is its
-        own, and an update is a restart of one unit. Off, the project runs
-        as one `podman-compose up`, the way it did before quadlets.
-      '';
+      visible = false;
+      description = "No longer used: every app runs as Podman quadlets.";
     };
 
     # The app store: lososd writes one record per install under `stateDir`,
@@ -1726,7 +1720,12 @@ in
     hostName = lib.mkOption {
       type = lib.types.str;
       default = "losos";
-      description = "System hostname. systemd-resolved publishes <hostName>.local via mDNS.";
+      description = ''
+        System hostname. systemd-resolved publishes <hostName>.local via mDNS.
+        The installer writes a drawn `<adjective>-losos` here, and the box
+        draws another when a different box on its LAN or edge holds it. A
+        name set here is kept.
+      '';
     };
 
     # mDNS and DNS-SD through systemd-resolved (modules/mdns.nix). Set by the
@@ -1790,8 +1789,8 @@ in
         Kokoro, both in WebAssembly there, and asks the box's LosOS Tag
         only for what was said to it. This option serves the two models
         and their engines at /voice/ (about 160 MB of the box's store);
-        the box itself does no speech work. Needs calls, and the master
-        switch off (`ai.disable`).
+        the box itself does no speech work. Turns LosOS Tag on with it.
+        Needs calls, and the master switch off (`ai.disable`).
       '';
     };
 
@@ -1912,6 +1911,33 @@ in
       '';
     };
 
+    # ── hivemind (modules/hivemind.nix) ──────────────────────────────────
+    hivemind.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Keep people's files ready on paired boxes. Their home box keeps
+        them; while it is busy it hands what they need to the paired boxes
+        the edge suggests, and the one they sign in on fetches the rest as
+        they open it. The other boxes delete their copy at once, and that
+        one at the end of the session. Everything is sealed before it
+        leaves: a paired box holds only what it cannot read. Only a box
+        that shares its storage takes in other people's files.
+      '';
+    };
+
+    hivemind.port = lib.mkOption {
+      type = lib.types.port;
+      default = 2334;
+      description = "The LAN port paired boxes reach hivemind on.";
+    };
+
+    hivemind.package = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = "The losos-hivemind service. Null leaves hivemind off.";
+    };
+
     # ── Settings › Logs (modules/log-reader.nix) ─────────────────────────
     logReader.enable = lib.mkOption {
       type = lib.types.bool;
@@ -1968,6 +1994,21 @@ in
         Run LosOS Sheets, the database/spreadsheet hybrid, on a Unix socket
         behind the front vhost at /sheets. Workbooks are SQLite (libSQL)
         files under /var/lib/losos-sheets and travel as .sheets archives.
+      '';
+    };
+
+    # ── LosOS Forum and the blogs (modules/forum.nix) ──────────────────
+    forum.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run LosOS Forum (boards, topics and live channels at /forum/) and
+        everyone's blog (/blog/<name>, on the fediverse through ActivityPub)
+        on a Unix socket behind the front vhost. Anyone may read; people
+        signed in with LosOS Login write, and only while the box reaches an
+        official edge straight or is part of the main cluster. Behind a
+        local gateway or with no edge the pages stay readable and nothing
+        new goes out.
       '';
     };
 
@@ -2356,6 +2397,18 @@ in
       '';
     };
 
+    repos.speedrun = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      internal = true;
+      description = ''
+        speedrun, where LosOS Repos keeps every repository's history: a
+        speedrun store per repository, with the `.git` beside it as its
+        export, SHA-1 for SHA-1 (backend/src/forge/store.rs). Without it
+        LosOS Repos keeps plain git repositories.
+      '';
+    };
+
     # The names an older overrides.nix may still carry. Each keeps
     # evaluating, does nothing, and is off the Advanced pane; the next Apply
     # writes the file without it.
@@ -2455,7 +2508,26 @@ in
         The git URL of the mesh's configuration mirror: reachable without a
         prompt (plain http(s), a bare repository on a file path, or an ssh
         address the daemon's user can use with no key questions). Everything
-        on it is public within the mesh, so it carries no secret.
+        on it is public within the mesh, so it carries no secret, and every
+        configuration on it is signed by the box that pushed it
+        (losos.autoprovision.trustedKeys), so the transport need not be
+        trusted.
+      '';
+    };
+    autoprovision.trustedKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "ed25519:Zm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyMDA=" ];
+      description = ''
+        The keys of the mesh boxes whose signed configuration this box takes
+        from the mirror, as `ed25519:<base64>` (each box shows its own as
+        `mesh.key` in GET /api/config). A box always trusts its own key and
+        signs every push with it; a mirror head that is unsigned, signed by
+        another key, older than what the box has, or that changes a setting
+        only the owner sets on each box (the upgrade source, binary caches,
+        the mirror itself, the edge, the hardening) is refused. This list is
+        the one autoprovision setting a take carries, so enrol a new box once
+        on any trusted box and the others learn it.
       '';
     };
     autoprovision.box = lib.mkOption {
@@ -2795,10 +2867,93 @@ in
       description = "Loopback port the homeserver listens on. nginx serves it at /_matrix/.";
     };
 
+    chat.ssoPort = lib.mkOption {
+      type = lib.types.port;
+      default = 8009;
+      description = ''
+        Loopback port where the homeserver checks a single sign-on ticket
+        when another Matrix app, such as Element, signs in through LosOS
+        Login. nginx answers it and asks lososd.
+      '';
+    };
+
     chat.maxUploadMiB = lib.mkOption {
       type = lib.types.ints.between 1 4096;
       default = 100;
       description = "The largest file one person can send in chat, in MiB.";
+    };
+
+    # ── Super duper secure messaging mode (modules/super-duper-secure-messaging.nix) ──
+    superDuperSecureMessaging.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Run Super duper secure messaging mode: separate, opt-in conversations
+        in chat beside the Matrix rooms, carried by SimpleX relays. No user
+        identifiers at all: no phone number, no username, no ID; contacts are
+        added only by a one-time invitation link (or its QR code) passed out
+        of band. Messages are end-to-end encrypted; relay (SMP) servers
+        cannot read them; nothing touches Synapse or Matrix, and nothing
+        leaves the box except encrypted to SimpleX relays. Opt-in, sits
+        alongside ordinary chat, which is unchanged. Only takes effect with
+        losos.chat.enable. Text only for now.
+      '';
+    };
+
+    superDuperSecureMessaging.port = lib.mkOption {
+      type = lib.types.port;
+      default = 5225;
+      description = ''
+        Loopback port simplex-chat's WebSocket API listens on. Only lososd
+        reaches it; no port is opened on the network.
+      '';
+    };
+
+    superDuperSecureMessaging.smpServers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = ''
+        SimpleX SMP relay servers to use instead of SimpleX's preset ones.
+        Empty keeps the preset servers. Each entry is a server address such
+        as "smp://fingerprint@host". Private message routing stays on
+        ("always") whichever relays are used.
+      '';
+    };
+
+    superDuperSecureMessaging.tor.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Route every connection to SimpleX relays through this box's Tor
+        client, preferring the relays' .onion addresses, so no relay sees
+        this box's IP address. Tor is on by default; turning it off is an
+        explicit choice: with it off the SimpleX relays see this box's IP
+        address. Private message routing stays on either way.
+      '';
+    };
+
+    superDuperSecureMessaging.tor.socksPort = lib.mkOption {
+      type = lib.types.port;
+      default = 9065;
+      description = ''
+        Loopback SOCKS port of the box's Tor client, for simplex-chat
+        alone. An iptables owner rule keeps everything else on the box
+        away from it. Only takes effect with
+        superDuperSecureMessaging.tor.enable.
+      '';
+    };
+
+    superDuperSecureMessaging.suggestions.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Suggest switching a chat to Super duper secure messaging mode when
+        it looks sensitive; a dismissible suggestion on which the person
+        decides, never a switch by itself. The check runs in the person's
+        browser, never on the box: message text is not sent to lososd or
+        anywhere else for it. Sensitive-topic model files are served by
+        this box. Only takes effect with superDuperSecureMessaging.enable.
+      '';
     };
 
     # ── Standalone admin endpoint (lososd HTTP API + static admin UI) ──────
@@ -2961,10 +3116,10 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Mesh CI: the GitHub Actions workflows in LosOS Repos's repositories
-        (.github/workflows/*.yml) run on pushes and pull requests, their
-        jobs spread over the boxes of the mesh, and each job's result is a
-        check on the commit. Like mail, it exists only while the box's
+        Mesh CI, the mesh's build service: the GitHub Actions workflows in
+        LosOS Repos's repositories (.github/workflows/*.yml) build what is
+        pushed, their jobs spread over the boxes of the mesh. Checks are
+        LosOS Repos' own, not Mesh CI's. Like mail, it exists only while the box's
         storage counts as shared: losos.sharingMyStorage on and the box in a
         mesh (losos.cluster.enable). Other boxes' jobs run here as the shared
         user, in rootless Podman, with no way into this box's network.
@@ -5143,6 +5298,40 @@ in
   # Tunnel length of the box's and the edge's I2P services
   # (modules/hidden-lib.nix); null is i2pd's own default. Only a test's
   # private I2P network, with too few routers for three hops, sets it.
+  # LosOS Forum runs: the option and the backend that carries it. Read by
+  # modules/forum.nix, modules/containers.nix (the bundle's reach) and
+  # modules/daemon.nix (the sidebar). Read-only.
+  options.lososInternal.forum.live = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = config.losos.forum.enable && config.losos.backend.package != null;
+    description = "LosOS Forum and the blogs run.";
+  };
+  # Where losos-forum reads the edge path for its gate (losos-gate's
+  # RUN_DIR) and the box's domains, and whether it delivers to private
+  # addresses. Only the VM test (nix/tests/forum.nix) moves them: it sets
+  # the path and the name itself, and its fediverse lives on the test
+  # network.
+  options.lososInternal.forum.gateDir = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    default = "/run/losos";
+    description = "The folder holding edge-path.env and edge-none for the Forum's gate.";
+  };
+  options.lososInternal.forum.publicNames = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    default = "/var/lib/losos-public-names/domains.json";
+    description = "The JSON list of the box's own domains the blogs take their name from.";
+  };
+  options.lososInternal.forum.privateNetwork = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    default = false;
+    description = "Let the blogs deliver to and fetch from private addresses.";
+  };
+
   options.lososInternal.hidden.i2pHops = lib.mkOption {
     type = lib.types.nullOr lib.types.ints.positive;
     internal = true;
@@ -5245,7 +5434,7 @@ in
   # The shared user's apps (mail, Mesh CI, the hosted knowledge bases) exist
   # only while the box's storage counts as shared: sharing on AND the box in a mesh. Sharing switched on
   # without a mesh to share with is not enough. Read-only.
-  # The seam modules/apps.nix hands to modules/quadlets.nix: the SAME
+  # The seam modules/apps/ hands to modules/quadlets.nix: the SAME
   # compose-to-quadlet jq generator and the SAME rootless [Service] stub the
   # installed apps use, so a store service and an app service cannot drift
   # apart in how they are hardened. Internal: nothing outside the modules
@@ -5260,6 +5449,11 @@ in
       type = lib.types.path;
       internal = true;
       description = "The [Service] lines for Podman rootless as `notshared`, appended to every generated .container file.";
+    };
+    quadletServices = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      internal = true;
+      description = "The same [Service] lines for each account an app or a store service may run as.";
     };
     traefikDir = lib.mkOption {
       type = lib.types.str;
@@ -5361,6 +5555,18 @@ in
       && config.losos.admin.enable
       && config.losos.admin.ui != null;
     description = "LosOS Chat runs: losos.chat.enable and LosOS Login with the admin pages.";
+  };
+
+  # Whether LosOS Tag runs: its own switch, or the call agent, which asks
+  # nothing but Tag and failed every question while Tag was off. Both need
+  # the AI master switch off. modules/tag.nix, builder.nix (the model) and
+  # ai.nix read this one value. Read-only.
+  options.lososInternal.tag = lib.mkOption {
+    type = lib.types.bool;
+    internal = true;
+    readOnly = true;
+    default = !config.losos.ai.disable && (config.losos.tag.enable || config.losos.calls.agent.enable);
+    description = "LosOS Tag runs: tag.enable or calls.agent.enable, with the AI master switch off.";
   };
 
   # ── Mesh CI, as it actually runs ────────────────────────────────────────

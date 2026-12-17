@@ -16,6 +16,9 @@ name: handbook
 # this workflow runs again when ci finishes on main and deploys the newest of
 # each under /proxy. The handbook has no page there, so nothing collides.
 #
+# It also carries the AltStore source for the iOS app at /altstore.json
+# (scripts/altstore-source.ts), built from the releases' .ipa assets.
+#
 # The box's own copy at /handbook/ is a separate build of the same source
 # (nix/packages.nix, losos-handbook), built by ci.yml's registrar-and-ui
 # job on every push and pull request, next to the admin UI; this workflow is
@@ -27,15 +30,38 @@ on:
     paths:
       - "handbook/**"
       - ".github/workflows/handbook.yml"
-      # The one file the handbook's checks read from the admin UI: the error
-      # map (check:links). The palette is the desktop's now (handbook's
-      # scripts/derisk-theme.ts), no longer the admin UI's tokens.css.
+      # What the handbook reads from the admin UI: the error map
+      # (check:links), and the components and palette its layout is drawn
+      # with (handbook/src/plugins/web-ui.ts, nix/packages.nix's list).
       - "admin-ui/app/src/lib/handbook.ts"
+      - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/components/hint.tsx"
+      - "admin-ui/app/src/components/hint-tip.tsx"
+      - "admin-ui/app/assets/images/cursor-salmon*.png"
+      - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/icon.tsx"
+      - "admin-ui/app/src/lib/utils.ts"
+      - "admin-ui/app/src/styles/tokens.css"
+      - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/styles/hint-cursor.css"
+      # The app the AltStore source names (scripts/altstore-source.test.ts).
+      - "admin-ui/app/src-tauri/tauri.conf.json"
   pull_request:
     paths:
       - "handbook/**"
       - ".github/workflows/handbook.yml"
       - "admin-ui/app/src/lib/handbook.ts"
+      - "admin-ui/app/src/components/ui/**"
+      - "admin-ui/app/src/components/hint.tsx"
+      - "admin-ui/app/src/components/hint-tip.tsx"
+      - "admin-ui/app/assets/images/cursor-salmon*.png"
+      - "admin-ui/app/src/i18n/**"
+      - "admin-ui/app/src/lib/icon.tsx"
+      - "admin-ui/app/src/lib/utils.ts"
+      - "admin-ui/app/src/styles/tokens.css"
+      - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/styles/hint-cursor.css"
+      - "admin-ui/app/src-tauri/tauri.conf.json"
   # Picks up the cache copy a ci run on main just published.
   workflow_run:
     workflows: [ci]
@@ -70,7 +96,18 @@ jobs:
       - run: bun run typecheck
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
+      - run: bun test scripts
       - run: bun run build
+      # The AltStore source for the iOS app, from the published releases'
+      # .ipa assets (mobile-release.yml attaches them). It is rebuilt with
+      # every deploy, and this workflow runs again whenever ci finishes on
+      # main, which a release's publish always follows.
+      - name: add the AltStore source at /altstore.json
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bun scripts/altstore-source.ts build/altstore.json
       - name: add the cache copy at /proxy
         if: github.event_name != 'pull_request'
         env:

@@ -38,7 +38,7 @@ const BOXES = [
   { id: 'reception', hostname: 'reception', seenAgoSecs: 300, managed: false },
 ];
 const DOC = await Bun.file(Bun.env.LOSOS_OPTIONS_JSON ?? 'tests/fixtures/options.json').json();
-const SITE_NAMES = /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
+const SITE_NAMES = /^(cloud\.trashDays|repos\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const SITE = {
   available: true,
   version: DOC.version,
@@ -48,17 +48,13 @@ const SITE = {
 };
 const APPS = {
   available: true,
-  sharedAvailable: false,
+ 
   apps: [
     {
       release: 'pihole',
-      kind: 'chart',
+      kind: 'compose',
       title: null,
-      runtime: 'podman',
-      chart: { repo: 'https://mojo2600.github.io/pihole-kubernetes/', name: 'pihole', version: '2.27.0' },
       runAs: 'notshared',
-      values: {},
-      valuesYaml: null,
       frontPort: 30080,
       appPort: 80,
       phase: 'running',
@@ -276,7 +272,7 @@ await check('the apps listed from the edge have no port link and no pin', async 
   await page.getByText('pihole', { exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Open' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Pin/ }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: 'Change', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Change', exact: true }).count(), 0, 'a chart change is offered');
   await context.close();
 });
 

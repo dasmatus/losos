@@ -88,6 +88,42 @@ Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, 
 
 In einer Präsentation klickst du mit der rechten Maustaste auf eine Folie im Bereich, um eine neue anzulegen, sie zu duplizieren, nach oben oder unten zu verschieben oder zu löschen. Die Auswahl unter Format ändert die Folie, in der der Cursor steht. **Präsentieren** zeigt die aktuelle Folie vollbild, daneben die nächste Folie, eine Uhr und die Sprechernotizen. Mit **N** zeigst du die Notizen.
 
+### Diagramme
+
+**Einfügen → Diagramm** setzt ein Balkendiagramm mit Beispielwerten auf die Seite. Wähle es aus, und die Leiste unter dem Menüband bearbeitet es: **Werte** sind ein Eintrag pro Beschriftung, `Jan: 4; Feb: 7; Mär: 5`, mit mehreren Zahlen pro Beschriftung für mehrere Reihen (`Jan: 4 6`) und ihren Namen in **Namen der Reihen** (`Laden; Web`). **Diagramm** wählt Balken, Linie, Fläche, Kreis oder Ring. Ein Dezimalkomma gilt wie ein Punkt.
+
+Ein Diagramm zeichnet sich ein, wenn es auf dem Bildschirm erscheint, und in einer Präsentation jedes Mal, wenn seine Folie gezeigt wird. Änderst du seine Werte, bewegt es sich zu den neuen. Wenn dein System weniger Bewegung wünscht, erscheint das Diagramm fertig und nichts bewegt sich. Das HTML des Dokuments von der Box trägt das fertige Diagramm, also erscheint es auch ohne Skripte und im Export.
+
+In der Datei ist es eine Zeile:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Laden; Web" title="Umsatz nach Monat" />
+```
+
+### Nummerierte Abbildungen und Querverweise
+
+Ein Bild, Diagramm oder eine Tabelle mit Beschriftung bekommt eine Nummer: **Abbildung 1**, **Tabelle 1** und bei Code **Listing 1**. Die Nummern folgen der Reihenfolge auf der Seite und ändern sich von selbst, wenn etwas verschoben wird. In einem englischen Dokument heißen sie **Figure 1** und **Table 1**, in einem slowakischen **Obr. 1** und **Tabuľka 1** (die Sprache des Dokuments ist `lang` in seinen Eigenschaften).
+
+**Einfügen → Nummerierte Abbildung** legt eine Beschriftung um die Tabelle oder den Codeblock, in dem der Cursor steht, oder um die markierten Absätze. Die Beschriftung steht unter einem Bild und über einer Tabelle oder Code. Geben Sie ihr in der Leiste unter dem Menüband einen **Namen für Verweise**, und **Einfügen → Querverweis** schreibt ihre Nummer als Link in den Text, immer aktuell. **Einfügen → Abbildungsverzeichnis** und **Tabellenverzeichnis** listen alle nummerierten Einträge mit Beschriftung.
+
+In der Datei sind es Komponenten:
+
+```mdx
+Siehe <Ref to="ports" />.
+
+<Figure caption="Ports, die die Box öffnet" id="ports">
+
+| Port | Dienst |
+| --- | --- |
+| 443 | nginx |
+
+</Figure>
+
+<ListOfFigures kind="table" title="Tabellen" />
+```
+
+GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in
@@ -149,6 +185,9 @@ Dokument wie das einfache `.paper`, `.slides` oder `.tmplt`, mit `xz` in einem
 jedes Bild unter `media/`. Wer die Datei verschiebt, teilt oder sichert,
 nimmt die Bilder mit.
 
+- **Neu**: Neues Dokument, Neue Präsentation und Neue Vorlage in LosOS Cloud
+  legen eine gepackte Datei an, `Unbenanntes Dokument.paperx` und so weiter. Die
+  Box packt den Anfangstext, und jedes später eingefügte Bild kommt in die Datei.
 - **Importieren** einer PowerPoint-, Word- oder OpenDocument-Datei aus LosOS
   Cloud erzeugt eine gepackte Datei. Daneben wird nichts geschrieben, zwei
   Importe mit je einem `image1.png` kommen sich also nicht in die Quere.

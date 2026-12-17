@@ -16,7 +16,10 @@
 #     away;
 #   * private, internal and public repositories read for exactly their
 #     people, through the API, the pages and git, and push for none else;
-#   * the headers that name a person count only on the socket nginx opens.
+#   * the headers that name a person count only on the socket nginx opens;
+#   * every repository, the moved Forgejo one too, has a speedrun store
+#     beside it that exports back to the same SHA-1s, and speedrun clones
+#     and pushes over the same address git uses.
 { pkgs }:
 
 let
@@ -84,6 +87,7 @@ pkgs.testers.nixosTest {
         backend.package = lososPkgs.losos-ctl;
         admin.ui = stubUi;
         git.enable = true;
+        repos.speedrun = lososPkgs.speedrun;
         # No LosOS Login here (nix/tests/identity.nix boots it): nginx then
         # clears the sign-in headers and every call carries a token.
         identity.enable = false;
@@ -123,6 +127,7 @@ pkgs.testers.nixosTest {
         pkgs.gitMinimal
         pkgs.curl
         pkgs.jq
+        lososPkgs.speedrun
       ];
       # A refused clone fails instead of asking for a password.
       environment.variables.GIT_TERMINAL_PROMPT = "0";
@@ -132,6 +137,7 @@ pkgs.testers.nixosTest {
 
   testScript = ''
     import json
+    import time
 
     BOX = "192.168.1.1"
     REPOS = "/var/lib/losos-repos/repositories"
@@ -220,7 +226,7 @@ pkgs.testers.nixosTest {
     with subtest("a commit pushed from a clone comes back to the box"):
         laptop.succeed(
             f"git clone -q {url(owner, 'notshared/losos-config.git')} /tmp/config",
-            "cd /tmp/config && sed -i 's/losos.hostName = \"mattbox\";/losos.hostName = \"otherbox\";/'"
+            "cd /tmp/config && sed -i 's/losos.hostName = \"[^\"]*\";/losos.hostName = \"otherbox\";/'"
             " modules/overrides.nix && grep -q otherbox modules/overrides.nix",
             "cd /tmp/config && git -c user.name=Matus -c user.email=m@x commit -qam 'Rename the box'"
             " && git push -q origin main",
@@ -250,6 +256,42 @@ pkgs.testers.nixosTest {
         assert "noSuch.option" in doc["sync"]["detail"], doc["sync"]
         assert box.succeed("git -C /etc/nixos rev-parse HEAD").strip() == before
 
+    with subtest("a pushed commit that changes more than overrides.nix is refused"):
+        # Only overrides.nix is gated, so nothing else of /etc/nixos may
+        # arrive from LosOS Repos: a module here would be built as root.
+        laptop.succeed(
+            "cd /tmp/config && git reset -q --hard HEAD~1"
+            " && printf '{ ... }: { systemd.services.rogue.script = \"touch /tmp/rogue\"; }\\n' > modules/rogue.nix"
+            " && sed -i 's/losos.hostName = \"otherbox\";/losos.hostName = \"thirdbox\";/' modules/overrides.nix"
+            " && git add modules/rogue.nix"
+            " && git -c user.name=Matus -c user.email=m@x commit -qam 'A module beside the settings'"
+            " && git push -q -f origin main"
+        )
+        before = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()
+        doc = lososd("POST", "/api/config/sync")
+        assert doc["sync"]["state"] == "refused", doc["sync"]
+        assert "modules/rogue.nix" in doc["sync"]["detail"], doc["sync"]
+        assert box.succeed("git -C /etc/nixos rev-parse HEAD").strip() == before
+        box.fail("test -e /etc/nixos/modules/rogue.nix")
+        box.fail("grep -q thirdbox /etc/nixos/modules/overrides.nix")
+
+    with subtest("a pushed overrides.nix holding other Nix is refused"):
+        # The payload rides inside the one file the box does take.
+        laptop.succeed(
+            "cd /tmp/config && git reset -q --hard HEAD~1"
+            " && sed -i 's|^}$|  systemd.services.rogue = { wantedBy = [ \"multi-user.target\" ];"
+            " script = \"touch /tmp/rogue\"; };\\n}|' modules/overrides.nix"
+            " && grep -q systemd.services.rogue modules/overrides.nix"
+            " && git -c user.name=Matus -c user.email=m@x commit -qam 'A service in the settings'"
+            " && git push -q -f origin main"
+        )
+        before = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()
+        doc = lososd("POST", "/api/config/sync")
+        assert doc["sync"]["state"] == "refused", doc["sync"]
+        assert "may only assign losos.* options" in doc["sync"]["detail"], doc["sync"]
+        assert box.succeed("git -C /etc/nixos rev-parse HEAD").strip() == before
+        box.fail("grep -q rogue /etc/nixos/modules/overrides.nix")
+
     with subtest("a large push streams through nginx"):
         code, repo = forge("POST", "/user/repos", {"name": "photos", "private": True}, token=owner)
         assert code == 201, (code, repo)
@@ -262,6 +304,7 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"git clone -q {url(owner, 'notshared/photos.git')} /tmp/photos2")
         laptop.succeed("cmp /tmp/photos/big.bin /tmp/photos2/big.bin")
 
+    ${import ./repos-speedrun.nix { inherit lososPkgs; }}
     with subtest("tokens, private repositories and missing ones are turned away"):
         # No token, and a token this box never made.
         laptop.fail(f"git ls-remote http://{BOX}/git/notshared/losos-config.git 2>/dev/null")

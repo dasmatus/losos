@@ -8,7 +8,7 @@
 # workspace root, and these crates never link into lososd.
 [workspace]
 resolver = "2"
-members = ["sdk", "page", "basic", "widget", "names", "look", "pins", "mail", "ci", "probe", "assistant", "anchor", "pm-ci", "statistics", "hidden", "report", "problems", "pages"]
+members = ["sdk", "page", "basic", "widget", "names", "look", "pins", "mail", "ci", "probe", "assistant", "anchor", "pm-ci", "statistics", "hidden", "report", "problems", "pages", "gate"]
 
 [workspace.package]
 version = "0.1.0"
@@ -23,6 +23,10 @@ losos-widget = { path = "widget" }
 losos-names = { path = "names" }
 losos-page = { path = "page" }
 losos-report = { path = "report" }
+# What LosOS's reports share with LosOS Desktop's: the text, fingerprints,
+# redaction and GitHub's device flow, with no I/O.
+losos-report-core = { git = "https://github.com/losos-project/common", rev = "74d747f0f32f29462072b59824dfc35a1f48d7d1" }
+losos-gate = { path = "gate" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 anyhow = "1"

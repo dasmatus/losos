@@ -11,7 +11,7 @@
 #
 #   * the box holds both files, written by its shared editor: the document
 #     with its page in the front matter, a callout, a table, a figure, a
-#     footnote and a footer with the page number, the presentation with
+#     chart, a footnote and a footer with the page number, the presentation with
 #     three slides and speaker notes;
 #   * the script ran nowhere (the page says so) and the file is unchanged;
 #   * with `beforeUi` given, the box switches to the admin UI as it was
@@ -52,6 +52,44 @@ let
     <a href="javascript:window.__ran = 5">click</a>
 
     export const x = (window.__ran = 6)
+  '';
+
+  # Numbered figures, a table caption, cross-references, a list of
+  # tables and GitHub's Markdown, in a Slovak document.
+  figures = pkgs.writeText "Figures.paper" ''
+    ---
+    lang: sk
+    ---
+
+    # Záhrada
+
+    Na <Ref to="bed" /> je záhon, <Ref to="crops" /> uvádza plodiny a <Ref to="water" /> polievanie.
+
+    <Figure src="bed.png" alt="Paradajka" caption="Záhon s paradajkami" id="bed" />
+
+    <Figure caption="Čo kde rastie" id="crops">
+
+    | Záhon | Plodina | Kedy |
+    | :--- | :--- | ---: |
+    | 1 | Paradajky | máj |
+    | 2 | Fazuľa | jún |
+
+    </Figure>
+
+    <Figure caption="Polievanie" id="water">
+
+    ```sh
+    losos-ctl status
+    ```
+
+    </Figure>
+
+    - [x] ~~kúpiť semená~~
+    - [ ] zasadiť, pozri https://losos.dasmat.us[^1]
+
+    <ListOfFigures kind="table" title="Zoznam tabuliek" />
+
+    [^1]: Príručka LosOS.
   '';
 
   shots = pkgs.writeShellScriptBin "office-paper-shots" ''
@@ -153,6 +191,12 @@ pkgs.testers.nixosTest {
     def dav(name):
         return curl(f"-f -u 'matus:{PASSWORD}' '{BASE}/remote.php/webdav/{Q(name)}'")
 
+    # A packed document is a tar.xz; its text is the member document.mdx.
+    def packed(name):
+        return laptop.succeed(
+            f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' '{BASE}/remote.php/webdav/{Q(name)}' | tar -xJO document.mdx"
+        )
+
     with subtest("the owner claims the box"):
         laptop.wait_until_succeeds(f"getent hosts {HOST}", timeout=120)
         laptop.wait_until_succeeds(
@@ -174,6 +218,8 @@ pkgs.testers.nixosTest {
         )
         # The picture stays on the laptop: the page uploads it.
         laptop.succeed("cp ${picture} /tmp/tomato.png")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
+        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${figures} {BASE}/remote.php/webdav/Figures.paper")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
         laptop.succeed(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
@@ -193,7 +239,7 @@ pkgs.testers.nixosTest {
             laptop.copy_from_machine("/tmp/shots/after", "shots")
 
     with subtest("the box saved the MDX the page wrote"):
-        doc = dav("Untitled document.paper")
+        doc = packed("Untitled document.paperx")
         for want in [
             "size: Letter",
             "# Garden day",
@@ -201,6 +247,7 @@ pkgs.testers.nixosTest {
             '<Callout type="tip">',
             "\n| Bed | Crop |",
             '<Figure src="tomato.png"',
+            '<Chart data="Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5" series="Last year; This year" type="bar" title="Harvest in kilograms" />',
             "[^1]",
             "<Footer>",
             "<PageNumber />",
@@ -211,11 +258,14 @@ pkgs.testers.nixosTest {
         # the footnote's text comes after all of them.
         order = [doc.index(w) for w in ["\n| Bed | Crop |", "<Figure", '<Callout type="tip">', "\n[^1]:"]]
         assert order == sorted(order), doc
-        deck = dav("Untitled presentation.slides")
+        deck = packed("Untitled presentation.slidesx")
         assert deck.startswith('<Slide layout="title">\n# Untitled presentation\n'), deck
         assert deck.count("<Slide") == 3, deck
         assert "## This year" in deck, deck
         assert "<Notes>" in deck, deck
+
+    with subtest("numbered figures are drawn and the file is as it was"):
+        assert dav("Figures.paper") == box.succeed("cat ${figures}")
 
     with subtest("the document full of script and the template are as they were"):
         assert dav("Hostile.paper") == box.succeed("cat ${hostile}")

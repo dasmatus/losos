@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "common": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797366344,
+        "narHash": "sha256-LG0iJ4VZ+5qu+gxwK3XLqTG8vw+Tx10yD+LinYV6dTc=",
+        "ref": "refs/heads/main",
+        "rev": "74d747f0f32f29462072b59824dfc35a1f48d7d1",
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      },
+      "original": {
+        "shallow": true,
+        "type": "git",
+        "url": "https://github.com/losos-project/common"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -85,19 +106,21 @@
         "narHash": "sha256-9BhdpjiifwotgDDY1CxNn711ClGP0k+aT7lSdlrd3jM=",
         "ref": "master",
         "rev": "30abe308587967a71ee9142915d735d784430a9e",
-        "revCount": 214,
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/pm"
       },
       "original": {
         "ref": "master",
         "rev": "30abe308587967a71ee9142915d735d784430a9e",
+        "shallow": true,
         "type": "git",
         "url": "https://github.com/losos-project/pm"
       }
     },
     "root": {
       "inputs": {
+        "common": "common",
         "disko": "disko",
         "impermanence": "impermanence",
         "nixpkgs": "nixpkgs",
