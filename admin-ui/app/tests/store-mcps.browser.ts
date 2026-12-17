@@ -45,7 +45,6 @@ const ME: ShellMe = {
   sections: ['apps'],
   shared: [],
 };
-
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -59,6 +58,7 @@ async function openApps(tag?: unknown): Promise<Opened> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
+    window.localStorage.setItem('losos-tour:matus', 'seen'); // the member tour, already taken
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
