@@ -19,12 +19,12 @@ fn view(id: &str, port: u16, tls: &[&str]) -> TenantView {
     }
 }
 
-fn hive(key: &str, standby: bool, peers: &[&str]) -> Option<Hive> {
-    Some(Hive {
+fn hive(key: &str, standby: bool, peers: &[&str]) -> Hive {
+    Hive {
         key: key.into(),
         standby,
         peers: peers.iter().map(|p| (*p).to_string()).collect(),
-    })
+    }
 }
 
 fn boxes() -> Vec<TenantView> {
@@ -35,9 +35,9 @@ fn boxes() -> Vec<TenantView> {
 }
 
 async fn paired(f: &Failover, home_load: u32, at: Instant) {
-    f.record("home", Some(home_load), hive("H", false, &["S"]), at)
+    f.record("home", Some(home_load), Some(hive("H", false, &["S"])), at)
         .await;
-    f.record("spare", Some(10), hive("S", true, &["H"]), at)
+    f.record("spare", Some(10), Some(hive("S", true, &["H"])), at)
         .await;
 }
 
@@ -82,7 +82,7 @@ async fn a_late_home_moves_too() {
     let t0 = Instant::now();
     paired(&f, 10, t0).await;
     let later = t0 + Duration::from_secs(90);
-    f.record("spare", Some(10), hive("S", true, &["H"]), later)
+    f.record("spare", Some(10), Some(hive("S", true, &["H"])), later)
         .await;
     let mut live = boxes();
     f.apply(&mut live, later).await;
@@ -94,14 +94,14 @@ async fn no_standby_without_both_pairings_sharing_or_the_certificate() {
     let t0 = Instant::now();
     let busy = t0 + Duration::from_secs(61);
     let cases: [(Option<Hive>, &[&str]); 3] = [
-        (hive("S", true, &[]), &["home.edge.test"]),
-        (hive("S", false, &["H"]), &["home.edge.test"]),
-        (hive("S", true, &["H"]), &["spare.edge.test"]),
+        (Some(hive("S", true, &[])), &["home.edge.test"]),
+        (Some(hive("S", false, &["H"])), &["home.edge.test"]),
+        (Some(hive("S", true, &["H"])), &["spare.edge.test"]),
     ];
     for (spare, names) in cases {
         let f = Failover::default();
         for at in [t0, busy] {
-            f.record("home", Some(300), hive("H", false, &["S"]), at)
+            f.record("home", Some(300), Some(hive("H", false, &["S"])), at)
                 .await;
             f.record("spare", Some(10), spare.clone(), at).await;
         }
@@ -119,9 +119,9 @@ async fn a_busy_standby_takes_no_one() {
     let f = Failover::default();
     let t0 = Instant::now();
     for at in [t0, t0 + Duration::from_secs(61)] {
-        f.record("home", Some(300), hive("H", false, &["S"]), at)
+        f.record("home", Some(300), Some(hive("H", false, &["S"])), at)
             .await;
-        f.record("spare", Some(300), hive("S", true, &["H"]), at)
+        f.record("spare", Some(300), Some(hive("S", true, &["H"])), at)
             .await;
     }
     let mut live = boxes();
