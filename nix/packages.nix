@@ -525,8 +525,6 @@ images
   losos-ctl = buildRustPackage {
     pname = "losos-ctl";
     version = "0.1.0";
-    # Since the crates share one workspace and one Cargo.lock, backend/ has no
-    # lock of its own: it builds from the workspace's vendored crates.
     inherit (rustWorkspace) src cargoDeps;
     buildAndTestSubdir = "backend";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
