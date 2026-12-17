@@ -54,9 +54,9 @@ impl Desk {
         ))
     }
 
-    /// "Hello, Matus" and, under it, the box's name and that it answers.
-    /// The box does not know the reader's clock, so it says hello.
-    pub fn greeting(ctx: &Ctx, host_name: &str) -> Html {
+    /// "Hello, Matus" and the day's question; the box's name is the
+    /// sidebar's. The box does not know the reader's clock, so it says hello.
+    pub fn greeting(ctx: &Ctx) -> Html {
         let m = &ctx.m;
         let name = ctx
             .me
@@ -73,13 +73,19 @@ impl Desk {
             .child(
                 el("div")
                     .class("min-w-0 flex-1")
-                    .child(el("h1").attr("data-testid", "overview-greeting").class("text-[26px] leading-tight font-semibold tracking-tight text-ink").text(&hello))
-                    .child(el("p").attr("data-testid", "overview-question").class("mt-1 text-[17px] leading-snug text-ink").text(&m.t("home.greeting.question")))
+                    .child(
+                        el("h1")
+                            .attr("data-testid", "overview-greeting")
+                            .class(
+                                "text-[26px] leading-tight font-semibold tracking-tight text-ink",
+                            )
+                            .text(&hello),
+                    )
                     .child(
                         el("p")
-                            .class("mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted")
-                            .child(el("span").attr("data-testid", "overview-box-name").class("numeric font-medium text-ink").text(host_name))
-                            .child(el("span").class("inline-flex items-center gap-1.5").child(ui::dot("ok")).text(&m.t("home.header.answering"))),
+                            .attr("data-testid", "overview-question")
+                            .class("mt-1 text-[17px] leading-snug text-ink")
+                            .text(&m.t("home.greeting.question")),
                     ),
             )
             .into()

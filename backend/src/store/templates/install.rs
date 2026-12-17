@@ -134,6 +134,7 @@ mod tests {
             target: crate::store::InstallTarget::Box,
             assistant_slug: None,
             values: None,
+            run_as: None,
         };
         f.cloud_answers
             .extend([(201, Vec::new()), (405, Vec::new()), (201, Vec::new())]);
@@ -166,6 +167,7 @@ mod tests {
             target: crate::store::InstallTarget::Box,
             assistant_slug: None,
             values: None,
+            run_as: None,
         };
         f.cloud_answers
             .extend([(201, Vec::new()), (201, Vec::new()), (201, Vec::new())]);
