@@ -241,8 +241,13 @@ os-release, the console banners and `losos --version` show
   fine-grained token for the desktop repository with Contents and Pull
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
+- `appimage.yml` builds the LosOS app for Linux as one AppImage in an
+  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`),
+  starts it in bare containers of five distributions
+  (`.github/scripts/appimage-smoke.sh`) and, on a tag, attaches it the
+  same way as the files below.
 - `desktop-release.yml` and `mobile-release.yml` build the LosOS app for
-  Linux, Windows, macOS, Android and iOS and attach each file with its
+  Windows, macOS, Android and iOS and attach each file with its
   `.sha256` to the tag's release (`.github/scripts/attach-release-asset.sh`).
   They wait for the release to exist and attach to it while it is a draft,
   or after it was published without immutability, as a release published

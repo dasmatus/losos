@@ -63,6 +63,23 @@ The installed web app and a browser tab are the same web app, with the same
 offline pages. The LosOS app is for anyone who also wants sync while working:
 it keeps files in step with the box through `losos`.
 
+## The LosOS app on a computer
+
+Each release carries the LosOS app for Linux, Windows and Mac, under
+**Assets** on the release page.
+
+- **Linux.** Download `losos-app-linux-x86_64-<version>.AppImage`, make it
+  executable (`chmod +x`) and run it. Everything it needs is inside the
+  file, so it starts on any 64-bit Linux with glibc 2.35 or newer (Ubuntu
+  22.04, Debian 12 and later) with nothing else installed. Where FUSE is
+  missing, as in a container, start it with `--appimage-extract-and-run`.
+- **Windows.** Download `losos-app-windows-x86_64-<version>.exe` and run
+  it; there is nothing to install. It is not code-signed yet: if
+  SmartScreen stops it, choose **More info**, then **Run anyway**.
+- **Mac.** Open `losos-app-macos-<version>.dmg` and drag LosOS to
+  Applications. It is not notarised yet: the first time, right-click it,
+  choose **Open**, then **Open** again.
+
 ## The LosOS app on a phone
 
 Each release carries the LosOS app for Android and for iPhone and iPad,
