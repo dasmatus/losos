@@ -18,7 +18,6 @@
 import * as React from "react";
 import { forgetRemembered, remember } from "@/offline/remembered";
 import { forgetOfflineData } from "@/offline/wipe";
-import type { CiJobSummary, CiLend, CiLog, CiOverview, CiRun, CiRunDetail, CiWorkflows } from "@/lib/ci-types";
 
 // ── Wire types (backend/schema.json) ──────────────────────────────────────
 
@@ -617,7 +616,7 @@ export function apiPath(path: string): string {
   return routeBase !== null && path.startsWith("/api/") ? routeBase + path : path;
 }
 
-async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
+export async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
   const { method = "GET", body, contentType, signal, token, anonymous, ifMatch } = options;
   path = apiPath(path);
 
@@ -5130,78 +5129,6 @@ export function postReport(
   options: RequestOptions = {},
 ): Promise<{ id: string }> {
   return postJson("/api/reports", report, options);
-}
-
-// ── Mesh CI (backend/src/ci/, through lososd's ci plugin) ───────────────
-
-// The types are lib/ci-types.ts.
-export type * from "@/lib/ci-types";
-
-export function getCi(options: RequestOptions = {}): Promise<CiOverview> {
-  return call<CiOverview>("/api/ci", options);
-}
-
-/** PUT /api/ci/runner — when this box lends its runner. Administrators. */
-export function setCiLend(lend: CiLend): Promise<{ lend: CiLend }> {
-  return call<{ lend: CiLend }>("/api/ci/runner", {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ lend }),
-  });
-}
-
-/** GET /api/ci/runs — newest first, only repositories this person reads. */
-export function getCiRuns(
-  filter: { owner?: string; repo?: string; before?: number } = {},
-  options: RequestOptions = {},
-): Promise<{ runs: (CiRun & { jobs: CiJobSummary[] })[] }> {
-  const params = new URLSearchParams();
-  if (filter.owner !== undefined && filter.repo !== undefined) {
-    params.set("owner", filter.owner);
-    params.set("repo", filter.repo);
-  }
-  if (filter.before !== undefined) params.set("before", String(filter.before));
-  const query = params.toString();
-  return call(`/api/ci/runs${query === "" ? "" : `?${query}`}`, options);
-}
-
-export function getCiRun(id: number, options: RequestOptions = {}): Promise<CiRunDetail> {
-  return call<CiRunDetail>(`/api/ci/runs/${id}`, options);
-}
-
-/** GET /api/ci/jobs/{id}/log — the log from byte `from` on. */
-export function getCiLog(job: number, from = 0, options: RequestOptions = {}): Promise<CiLog> {
-  return call<CiLog>(`/api/ci/jobs/${job}/log?from=${from}`, options);
-}
-
-export function cancelCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/cancel`, { method: "POST" });
-}
-
-/** POST /api/ci/runs/{id}/rerun — a new run of the same commit. */
-export function rerunCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/rerun`, { method: "POST" });
-}
-
-/** GET /api/ci/workflows — the workflows of a branch that take workflow_dispatch. */
-export function getCiWorkflows(
-  owner: string,
-  repo: string,
-  ref = "",
-  options: RequestOptions = {},
-): Promise<CiWorkflows> {
-  const params = new URLSearchParams({ owner, repo });
-  if (ref !== "") params.set("ref", ref);
-  return call<CiWorkflows>(`/api/ci/workflows?${params.toString()}`, options);
-}
-
-/** POST /api/ci/dispatch — run a workflow by hand. */
-export function dispatchCi(owner: string, repo: string, workflow: string, ref = ""): Promise<{ id: number }> {
-  return call<{ id: number }>("/api/ci/dispatch", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ owner, repo, workflow, ref }),
-  });
 }
 
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */

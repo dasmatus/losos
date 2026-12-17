@@ -74,7 +74,7 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ### Native documents and presentations
 
-LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. Its bar has tabs. **Home** keeps undo and redo, the paragraph style, bold, italic and the other marks, lists and the Insert menu. **Insert** puts a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes straight in. **Format** changes a style or clears the formatting off a selection. **View** zooms the page, hides the slides panel or comments, prints and presents.
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. One strip above the page holds every tool once: undo, redo and find, the paragraph style, bold, italic and the other marks, lists, the **Insert** menu (a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes), page setup or the slide layout, the comments and slides panels, and zoom. Printing and presenting sit beside the document's name. While a document is open, the command palette (**Ctrl Shift P**) lists the same actions, and a few the strip leaves out, such as find and replace or moving a slide.
 
 **Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
 
@@ -98,7 +98,7 @@ In the file it is one line:
 
 A picture, chart or table with a caption is numbered: **Figure 1**, **Table 1**, and **Listing 1** for code. The numbers follow the order on the page and change by themselves when something moves. In a Slovak document they read **Obr. 1** and **Tabuľka 1**, in a German one **Abbildung 1** and **Tabelle 1** (the document's language is `lang` in its properties).
 
-**Insert → Numbered figure** puts a caption around the table or code block the cursor is in, or around the selected paragraphs. A caption goes under a picture and above a table or code. Give it a **Name for references** in the bar under the ribbon, and **Insert → Cross-reference** writes its number into the text as a link, kept up to date. **Insert → List of figures** and **List of tables** list every numbered item with its caption.
+**Insert → Numbered figure** puts a caption around the table or code block the cursor is in, or around the selected paragraphs. A caption goes under a picture and above a table or code. Give it a **Name for references** in the bar under the strip, and **Insert → Cross-reference** writes its number into the text as a link, kept up to date. **Insert → List of figures** and **List of tables** list every numbered item with its caption.
 
 In the file they are components:
 
