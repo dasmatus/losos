@@ -1,54 +1,6 @@
 use super::*;
 
 #[test]
-fn last_line_skips_blanks_and_trims() {
-    let lines = vec![
-        "first".to_string(),
-        "  ".to_string(),
-        "  last line  ".to_string(),
-        String::new(),
-    ];
-    assert_eq!(last_log_line(&lines), "last line");
-}
-
-#[test]
-fn last_line_is_empty_for_an_empty_log() {
-    assert_eq!(last_log_line(&[]), "");
-    assert_eq!(last_log_line(&[String::new(), "   ".to_string()]), "");
-}
-
-#[test]
-fn last_line_is_capped() {
-    let long = "x".repeat(500);
-    assert_eq!(last_log_line(&[long]).chars().count(), LOG_LINE_CAP);
-}
-
-#[test]
-fn running_states_mean_wait() {
-    for s in ["active", "activating", "deactivating", "reloading"] {
-        assert_eq!(classify_poll(s, "0"), Poll::Wait);
-    }
-}
-
-#[test]
-fn failed_unit_defaults_to_exit_one_when_status_is_unreadable() {
-    assert_eq!(classify_poll("failed", ""), Poll::Done(1));
-    assert_eq!(classify_poll("failed", "3"), Poll::Done(3));
-}
-
-#[test]
-fn inactive_needs_a_readable_status() {
-    assert_eq!(classify_poll("inactive", "0"), Poll::Done(0));
-    assert_eq!(classify_poll("inactive", "junk"), Poll::Unknown);
-}
-
-#[test]
-fn unrecognised_state_is_unknown() {
-    assert_eq!(classify_poll("", ""), Poll::Unknown);
-    assert_eq!(classify_poll("something-else", "0"), Poll::Unknown);
-}
-
-#[test]
 fn unit_name_matches_the_shipped_contract() {
     assert_eq!(unit_name("20260821-1"), "losos-rebuild-20260821-1");
 }

@@ -12,48 +12,56 @@
 //!   reports. nginx never forwards it: every request nginx sends carries
 //!   `X-Losos-Front`, and this route refuses those.
 //!
+//! The journal, redaction, search and the two JSON and text routes are
+//! `losos-logs` from losos-project/common; this file is LosOS's sign-in
+//! ([`Spare`], its [`Gate`]), the actix glue and the page without
+//! JavaScript.
+//!
 //! Who may read: the spare key, or a person nginx names whom LosOS Login
 //! puts in `losos-admins` (lososd's answer for `/api/me` when it gives
 //! one). The headers are believed because only nginx and root can open the
 //! socket, and nginx sets them on every request it sends here.
 
-use super::catalogue::{Catalogue, Units};
-use super::journal::{self, Page, Query, Span};
 use super::lososd::{Answer, Lososd};
-use super::redact::Redactor;
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_logs::{Access, Gate, Limit, Logs, Page, Query, Reply, Request};
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Locale, Messages};
-use losos_page::logs::{self as pane, Filter, Source};
+use losos_page::logs::{self as pane, Source};
 use losos_page::nav::{self, Me};
 use losos_page::shell::{self, Assets, Frame, Person, Prefs};
 use losos_page::ui;
-use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+mod shape;
+
 /// The group LosOS Login puts administrators in (`crate::people::ADMINS`).
 const ADMINS: &str = crate::people::ADMINS;
-
-/// The header nginx sets on everything it sends here.
-const FRONT: &str = "x-losos-front";
 
 /// The script page's address of the pane.
 const SCRIPT_PATH: &str = "/settings/logs";
 
-/// Everything the reader knows at start.
-pub struct Reader {
-    pub journalctl: PathBuf,
-    pub catalogue: Catalogue,
+/// The source the pane shows when a request names none.
+pub const DEFAULT_UNIT: &str = "lososd";
+
+/// LosOS's sign-in for the logs: the spare key, or the person nginx names.
+pub struct Spare {
     /// The spare key's credential, read on every request.
     pub token_file: Option<PathBuf>,
+    /// nginx asks LosOS Login and names the person (`modules/identity.nix`).
+    pub identity: bool,
+}
+
+/// Everything the reader knows at start.
+pub struct Reader {
+    /// The journal, its unit list and the spare key as the sign-in.
+    pub logs: Logs<Spare>,
     pub lososd: Option<Lososd>,
     /// The built admin page (losos-admin-ui): its catalogue and stylesheet.
     pub ui_dir: Option<PathBuf>,
-    /// nginx asks LosOS Login and names the person (`modules/identity.nix`).
-    pub identity: bool,
     /// The sidebar has Office (`losos.office.folder`).
     pub office: bool,
 }
@@ -84,22 +92,21 @@ fn header<'a>(req: &'a HttpRequest, name: &str) -> &'a str {
         .map_or("", str::trim)
 }
 
-fn same(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+fn same(given: &[u8], kept: &[u8]) -> bool {
+    given.len() == kept.len()
+        && given
+            .iter()
+            .zip(kept)
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
-impl Reader {
+impl Spare {
     fn token(&self) -> Option<String> {
         let path = self.token_file.as_ref()?;
         let token = std::fs::read_to_string(path).ok()?;
         let token = token.trim();
         (!token.is_empty()).then(|| token.to_string())
-    }
-
-    /// Hides secrets, the spare key among them.
-    #[must_use]
-    pub fn redactor(&self) -> Redactor {
-        Redactor::new(self.token())
     }
 
     fn key_opens(&self, key: &str) -> bool {
@@ -109,8 +116,8 @@ impl Reader {
 
     /// Who `req` is from.
     #[must_use]
-    pub fn caller(&self, req: &HttpRequest) -> Caller {
-        let auth = header(req, "authorization");
+    pub fn caller(&self, req: &Request) -> Caller {
+        let auth = req.header("authorization");
         if let Some(key) = auth
             .split_once(' ')
             .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
@@ -120,14 +127,62 @@ impl Reader {
                 return Caller::Spare;
             }
         }
-        let name = header(req, "remote-user");
+        let name = req.header("remote-user");
         if self.identity && !name.is_empty() {
             return Caller::Person {
                 name: name.to_string(),
-                groups: header(req, "remote-groups").to_string(),
+                groups: req.header("remote-groups").to_string(),
             };
         }
         Caller::Nobody
+    }
+}
+
+impl Gate for Spare {
+    fn access(&self, req: &Request) -> Access {
+        match self.caller(req) {
+            Caller::Nobody => Access::Nobody,
+            c if c.admin_by_groups() => Access::Admin,
+            _ => Access::Refused,
+        }
+    }
+
+    fn secrets(&self) -> Vec<String> {
+        self.token().into_iter().collect()
+    }
+}
+
+/// `f` over the reader on a blocking thread: journalctl runs there.
+async fn blocking<T: Send + 'static>(
+    r: &web::Data<Reader>,
+    work: impl FnOnce(&Reader) -> T + Send + 'static,
+) -> Result<T, String> {
+    let r = Arc::clone(r);
+    web::block(move || work(&r))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// A route of the common reader, answered on a blocking thread.
+async fn answer(
+    r: web::Data<Reader>,
+    req: HttpRequest,
+    route: fn(&Logs<Spare>, &Request) -> Reply,
+) -> HttpResponse {
+    let q = Reader::request_of(&req);
+    match blocking(&r, move |r| route(&r.logs, &q)).await {
+        Ok(reply) => Reader::respond(reply),
+        Err(e) => no_store(HttpResponse::InternalServerError()).body(format!("{e}\n")),
+    }
+}
+
+impl Reader {
+    fn caller(&self, req: &HttpRequest) -> Caller {
+        self.logs.gate().caller(&Self::request_of(req))
+    }
+
+    fn identity(&self) -> bool {
+        self.logs.gate().identity
     }
 
     /// The headers lososd needs to know the same person.
@@ -135,7 +190,7 @@ impl Reader {
         let mut h = vec![("X-Real-IP", header(req, "x-real-ip").to_string())];
         match caller {
             Caller::Spare => {
-                if let Some(t) = self.token() {
+                if let Some(t) = self.logs.gate().token() {
                     h.push(("Authorization", format!("Bearer {t}")));
                 }
             }
@@ -168,7 +223,8 @@ impl Reader {
     }
 
     fn sources(&self, m: Option<&Messages>) -> Vec<Source> {
-        self.catalogue
+        self.logs
+            .catalogue()
             .ids()
             .into_iter()
             .map(|id| Source {
@@ -179,106 +235,14 @@ impl Reader {
     }
 }
 
-/// What a request asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Params {
-    pub filter: Filter,
-    pub before: Option<String>,
-    pub after: Option<String>,
-    pub limit: usize,
-}
-
-/// The filter in `query`; `limit` lines unless it says otherwise, at most
-/// `max`.
-///
-/// # Errors
-///
-/// A value the page never sends, named.
-pub fn params(query: &str, limit: usize, max: usize) -> Result<Params, String> {
-    let mut p = Params {
-        filter: Filter {
-            unit: "lososd".to_string(),
-            priority: 6,
-            span: "boot".to_string(),
-            text: String::new(),
-            follow: false,
-        },
-        before: None,
-        after: None,
-        limit,
-    };
-    for (k, v) in url::form_urlencoded::parse(query.as_bytes()) {
-        match &*k {
-            "unit" if !v.is_empty() => p.filter.unit = v.into_owned(),
-            "priority" => {
-                p.filter.priority = v.parse().ok().filter(|n| *n <= 7).ok_or("priority")?;
-            }
-            "span" => {
-                Span::parse(&v).ok_or("span")?;
-                p.filter.span = v.into_owned();
-            }
-            "q" => {
-                if v.chars().count() > 200 {
-                    return Err("q".into());
-                }
-                p.filter.text = v.trim().to_string();
-            }
-            "follow" => p.filter.follow = v == "1",
-            "before" if !v.is_empty() => {
-                journal::cursor(&v).then_some(()).ok_or("before")?;
-                p.before = Some(v.into_owned());
-            }
-            "after" if !v.is_empty() => {
-                journal::cursor(&v).then_some(()).ok_or("after")?;
-                p.after = Some(v.into_owned());
-            }
-            "limit" => {
-                p.limit = v
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|n| *n >= 1)
-                    .ok_or("limit")?
-                    .min(max);
-            }
-            _ => {}
-        }
-    }
-    Ok(p)
-}
-
-impl Params {
-    fn query(&self, catalogue: &Catalogue) -> Result<Query, String> {
-        Ok(Query {
-            units: catalogue
-                .resolve(&self.filter.unit)
-                .ok_or_else(|| "unit".to_string())?,
-            priority: self.filter.priority,
-            span: Span::parse(&self.filter.span),
-            text: self.filter.text.clone(),
-            // Following always shows the newest lines.
-            before: self.before.clone().filter(|_| !self.filter.follow),
-            after: self.after.clone(),
-            until_usec: None,
-            limit: self.limit,
-        })
-    }
-}
-
 async fn search(r: &web::Data<Reader>, q: Query) -> Result<Page, String> {
-    let r = Arc::clone(r);
-    web::block(move || journal::read(&r.journalctl, &q, &r.redactor()))
-        .await
-        .map_err(|e| e.to_string())?
+    blocking(r, move |r| r.logs.search(&q)).await?
 }
 
 fn no_store(mut b: actix_web::HttpResponseBuilder) -> actix_web::HttpResponseBuilder {
     b.insert_header((header::CACHE_CONTROL, "no-store"))
         .insert_header(("x-content-type-options", "nosniff"));
     b
-}
-
-fn json_error(status: actix_web::http::StatusCode, error: &str) -> HttpResponse {
-    no_store(HttpResponse::build(status)).json(json!({ "error": error }))
 }
 
 /// The routes, for an `App`.
@@ -295,111 +259,27 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
         .route("/health", web::get().to(|| async { "ok" }));
 }
 
-// ── The script page's API ───────────────────────────────────────────────
-
-fn api_refusal(r: &Reader, req: &HttpRequest) -> Option<HttpResponse> {
-    use actix_web::http::StatusCode;
-    match r.caller(req) {
-        Caller::Nobody => Some(json_error(StatusCode::UNAUTHORIZED, "signIn")),
-        c if !c.admin_by_groups() => Some(json_error(StatusCode::FORBIDDEN, "adminOnly")),
-        _ => None,
-    }
-}
+// ── The script page's API and lososd's problem reports ──────────────────
 
 async fn api_lines(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    if let Some(refusal) = api_refusal(&r, &req) {
-        return refusal;
-    }
-    let bad = |what: String| {
-        json_error(
-            actix_web::http::StatusCode::BAD_REQUEST,
-            &format!("bad {what}"),
-        )
-    };
-    let p = match params(req.query_string(), 200, journal::PAGE_MAX) {
-        Ok(p) => p,
-        Err(e) => return bad(e),
-    };
-    let q = match p.query(&r.catalogue) {
-        Ok(q) => q,
-        Err(e) => return bad(e),
-    };
-    let (page, error) = match search(&r, q).await {
-        Ok(page) => (page, None),
-        Err(e) => (Page::default(), Some(e)),
-    };
-    let lines: Vec<Value> = page
-        .entries
-        .iter()
-        .map(|e| {
-            let l = journal::line(e);
-            json!({
-                "cursor": e.cursor,
-                "date": l.date,
-                "time": l.time,
-                "stamp": l.stamp,
-                "unit": l.unit,
-                "pid": l.pid,
-                "priority": l.priority,
-                "message": l.message,
-            })
-        })
-        .collect();
-    no_store(HttpResponse::Ok()).json(json!({
-        "sources": r.catalogue.ids(),
-        "unit": p.filter.unit,
-        "lines": lines,
-        "older": page.older,
-        "newer": page.newer,
-        "error": error,
-    }))
-}
-
-async fn download(r: &web::Data<Reader>, req: &HttpRequest) -> HttpResponse {
-    let p = match params(req.query_string(), 5000, journal::DOWNLOAD_MAX) {
-        Ok(p) => p,
-        Err(e) => return HttpResponse::BadRequest().body(format!("bad {e}\n")),
-    };
-    let q = match p.query(&r.catalogue) {
-        Ok(q) => q,
-        Err(e) => return HttpResponse::BadRequest().body(format!("bad {e}\n")),
-    };
-    match search(r, q).await {
-        Ok(page) => {
-            let body: String = page.entries.iter().map(journal::text).collect();
-            let unit: String = p
-                .filter
-                .unit
-                .chars()
-                .map(|c| {
-                    if c.is_ascii_alphanumeric() || c == '-' {
-                        c
-                    } else {
-                        '_'
-                    }
-                })
-                .collect();
-            let name = format!(
-                "losos-{unit}-{}.log",
-                chrono::Local::now().format("%Y%m%d-%H%M")
-            );
-            no_store(HttpResponse::Ok())
-                .content_type("text/plain; charset=utf-8")
-                .insert_header((
-                    header::CONTENT_DISPOSITION,
-                    format!("attachment; filename=\"{name}\""),
-                ))
-                .body(body)
-        }
-        Err(e) => no_store(HttpResponse::BadGateway()).body(format!("{e}\n")),
-    }
+    answer(r, req, Logs::lines).await
 }
 
 async fn api_download(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    if let Some(refusal) = api_refusal(&r, &req) {
-        return refusal;
+    answer(r, req, Logs::api_download).await
+}
+
+async fn excerpt(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
+    answer(r, req, Logs::excerpt).await
+}
+
+/// The lines as a file, for someone already let in.
+async fn download(r: &web::Data<Reader>, req: &HttpRequest) -> HttpResponse {
+    let query = req.query_string().to_string();
+    match blocking(r, move |r| r.logs.download(&query)).await {
+        Ok(reply) => Reader::respond(reply),
+        Err(e) => no_store(HttpResponse::InternalServerError()).body(format!("{e}\n")),
     }
-    download(&r, &req).await
 }
 
 // ── The page without JavaScript ─────────────────────────────────────────
@@ -536,7 +416,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
     let caller = r.caller(&req);
     let asked = ask_lososd(&r, &req, &caller, &c.m).await;
     if caller == Caller::Nobody {
-        return sign_in_page(&c, asked.up && r.identity, false);
+        return sign_in_page(&c, asked.up && r.identity(), false);
     }
     let me = asked.me;
     if asked.up {
@@ -568,19 +448,21 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         return html(403, shell::page(&frame, header.with(pane::denied(&c.m))));
     }
 
-    let (wanted, mut error) = match params(req.query_string(), 200, journal::PAGE_MAX) {
+    let (wanted, mut error) = match r.logs.params(req.query_string(), Limit::Page) {
         Ok(wanted) => (wanted, None),
         Err(_) => (
-            params("", 200, journal::PAGE_MAX).unwrap_or_else(|_| unreachable!()),
+            r.logs
+                .params("", Limit::Page)
+                .unwrap_or_else(|_| unreachable!()),
             Some(c.m.t("logs.badFilter")),
         ),
     };
     let mut lines = Vec::new();
     let mut older = None;
-    match wanted.query(&r.catalogue) {
+    match wanted.query(r.logs.catalogue()) {
         Ok(query) => match search(&r, query).await {
             Ok(page) => {
-                lines = page.entries.iter().map(journal::line).collect();
+                lines = page.entries.iter().map(Reader::line).collect();
                 older = page.older;
             }
             Err(e) => error = Some(e),
@@ -588,9 +470,10 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         Err(_) => error = Some(c.m.t("logs.badFilter")),
     }
     let sources = r.sources(Some(&c.m));
+    let shown = Reader::shown(&wanted.filter);
     let body = pane::pane(&pane::Pane {
         m: &c.m,
-        filter: &wanted.filter,
+        filter: &shown,
         sources: &sources,
         lines: &lines,
         older: older.as_deref(),
@@ -663,7 +546,7 @@ async fn page_key(r: web::Data<Reader>, req: HttpRequest, body: web::Bytes) -> H
         }
     }
     let next = back(&next);
-    if !key.is_empty() && r.key_opens(&key) {
+    if !key.is_empty() && r.logs.gate().key_opens(&key) {
         // The cookie the other pages without JavaScript read
         // (backend/plugins/basic/src/web.rs, `spare_cookie`).
         return no_store(HttpResponse::SeeOther())
@@ -689,52 +572,14 @@ async fn page_key(r: web::Data<Reader>, req: HttpRequest, body: web::Bytes) -> H
         }
         None => false,
     };
-    sign_in_page(&c, up && r.identity, true)
-}
-
-// ── For lososd's problem reports ────────────────────────────────────────
-
-async fn excerpt(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
-    if req.headers().contains_key(FRONT) {
-        return HttpResponse::NotFound().finish();
-    }
-    let mut unit = None;
-    let mut until = None;
-    let mut lines = 50usize;
-    let mut priority = 6u8;
-    for (k, v) in url::form_urlencoded::parse(req.query_string().as_bytes()) {
-        match &*k {
-            "unit" => unit = r.catalogue.resolve(&v),
-            "until" => until = v.parse::<u64>().ok(),
-            "lines" => lines = v.parse::<usize>().unwrap_or(50).clamp(1, 200),
-            "priority" => priority = v.parse::<u8>().unwrap_or(6).min(7),
-            _ => {}
-        }
-    }
-    let Some(units) = unit.filter(|u| *u != Units::All) else {
-        return HttpResponse::BadRequest().body("bad unit\n");
-    };
-    let q = Query {
-        units,
-        priority,
-        span: None,
-        text: String::new(),
-        before: None,
-        after: None,
-        until_usec: until,
-        limit: lines,
-    };
-    match search(&r, q).await {
-        Ok(page) => no_store(HttpResponse::Ok())
-            .content_type("text/plain; charset=utf-8")
-            .body(page.entries.iter().map(journal::text).collect::<String>()),
-        Err(e) => no_store(HttpResponse::BadGateway()).body(format!("{e}\n")),
-    }
+    sign_in_page(&c, up && r.identity(), true)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{json, Value};
+
     use actix_web::{test, App};
     use std::os::unix::fs::PermissionsExt;
 
@@ -758,12 +603,17 @@ mod tests {
         .unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         web::Data::new(Reader {
-            journalctl: bin,
-            catalogue: Catalogue::default(),
-            token_file: Some(token),
+            logs: Logs::new(
+                losos_logs::Journal::new(bin),
+                losos_logs::Catalogue::single(DEFAULT_UNIT, "lososd.service"),
+                Spare {
+                    token_file: Some(token),
+                    identity: true,
+                },
+                DEFAULT_UNIT,
+            ),
             lososd: None,
             ui_dir: None,
-            identity: true,
             office: false,
         })
     }
@@ -1022,7 +872,7 @@ mod tests {
             &app,
             test::TestRequest::get()
                 .uri("/internal/logs/excerpt?unit=lososd")
-                .insert_header((FRONT, "1"))
+                .insert_header(("x-losos-front", "1"))
                 .to_request(),
         )
         .await;
