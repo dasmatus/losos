@@ -1821,6 +1821,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cargo-losos-rules"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6284,6 +6294,7 @@ dependencies = [
  "hex",
  "losos-access",
  "miette",
+ "num-traits",
  "png 0.17.16",
  "rand 0.8.8",
  "ratatui",
@@ -6532,6 +6543,7 @@ dependencies = [
 name = "losos-plugin"
 version = "0.1.0"
 dependencies = [
+ "losos-wit-bindgen",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6664,6 +6676,7 @@ dependencies = [
 name = "losos-pm-ci-wit"
 version = "0.1.0"
 dependencies = [
+ "losos-wit-bindgen",
  "wit-bindgen 0.63.0",
 ]
 
@@ -6750,6 +6763,16 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-wit-bindgen"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "syn 2.0.119",
+ "wit-bindgen-core",
+ "wit-bindgen-rust",
 ]
 
 [[package]]

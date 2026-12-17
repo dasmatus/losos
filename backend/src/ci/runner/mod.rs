@@ -8,6 +8,7 @@ pub mod beneath;
 pub mod commands;
 pub mod job;
 pub mod pm;
+mod progress;
 pub mod sandbox;
 
 use super::net::{unix_http, Report};
@@ -116,7 +117,7 @@ fn report(socket: &Path, kind: &str, id: &str, r: &Report) -> anyhow::Result<boo
 }
 
 /// Unpack a gzipped tar into `dir`, refusing paths that leave it.
-pub fn unpack(archive: &[u8], dir: &Path, strip_first: bool) -> anyhow::Result<()> {
+pub(crate) fn unpack(archive: &[u8], dir: &Path, strip_first: bool) -> anyhow::Result<()> {
     let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
     tar.set_preserve_permissions(true);
     for entry in tar.entries()? {
@@ -188,35 +189,15 @@ fn image_for(cfg: &Config, payload: &Value) -> String {
 }
 
 /// One job, start to end. The log goes to the daemon every two seconds.
-fn run_one(cfg: &Config, work: Work) {
+fn run_one(cfg: &Config, work: &Work) {
     let buf = Arc::new(Mutex::new(String::new()));
     let stop = Arc::new(AtomicBool::new(false));
     let done = Arc::new(AtomicBool::new(false));
-    let flusher = {
-        let (buf, stop, done) = (buf.clone(), stop.clone(), done.clone());
-        let (socket, kind, id) = (cfg.socket.clone(), work.kind.clone(), work.id.clone());
-        std::thread::spawn(move || {
-            while !done.load(Ordering::Relaxed) {
-                std::thread::sleep(Duration::from_secs(2));
-                let chunk = take_chunk(&buf);
-                match report(
-                    &socket,
-                    &kind,
-                    &id,
-                    &Report {
-                        log: chunk,
-                        ..Report::default()
-                    },
-                ) {
-                    Ok(true) => stop.store(true, Ordering::Relaxed),
-                    Ok(false) => {}
-                    Err(e) => tracing::warn!("reporting the log: {e:#}"),
-                }
-            }
-        })
-    };
+    let flusher = work.flusher(&cfg.socket, &buf, &stop, &done);
     let say = |line: &str| {
-        let mut b = buf.lock().unwrap_or_else(|e| e.into_inner());
+        let mut b = buf
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         b.push_str(line);
         b.push('\n');
     };
@@ -244,13 +225,17 @@ fn run_one(cfg: &Config, work: Work) {
                 .pm
                 .clone()
                 .context("this runner has no pm to start containers with")?;
+            let id = format!("{}-{}", work.kind, work.id);
+            let spec = pm::Spec {
+                id: &id,
+                image: &image,
+                container: &work.payload["container"],
+                services: &work.payload["services"],
+            };
             let p = pm::Pm::start(
                 tool,
-                &format!("{}-{}", work.kind, work.id),
                 &dirs,
-                &image,
-                &work.payload["container"],
-                &work.payload["services"],
+                &spec,
                 cfg.limits.clone(),
                 cfg.node.clone(),
                 &mut log,
@@ -290,35 +275,15 @@ fn run_one(cfg: &Config, work: Work) {
     say(&format!("The job ended: {state}."));
     done.store(true, Ordering::Relaxed);
     let _ = flusher.join();
-    // What is left of the log, then the end.
-    loop {
-        let chunk = take_chunk(&buf);
-        let last = buf.lock().map(|b| b.is_empty()).unwrap_or(true);
-        let r = Report {
-            log: chunk,
-            state: last.then(|| state.to_string()),
-            exit_code: last.then_some(if state == "success" { 0 } else { 1 }),
-            outputs: last.then(|| outputs.clone()),
-        };
-        let mut tries = 0;
-        while let Err(e) = report(&cfg.socket, &work.kind, &work.id, &r) {
-            tries += 1;
-            tracing::warn!("reporting the end: {e:#}");
-            if tries >= 10 {
-                break;
-            }
-            std::thread::sleep(Duration::from_secs(3));
-        }
-        if last {
-            break;
-        }
-    }
+    work.report_end(&cfg.socket, &buf, state, &outputs);
 }
 
 /// Up to [`MAX_CHUNK`] bytes off the front of the buffer, on a character
 /// boundary.
 fn take_chunk(buf: &Mutex<String>) -> String {
-    let mut b = buf.lock().unwrap_or_else(|e| e.into_inner());
+    let mut b = buf
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if b.len() <= MAX_CHUNK {
         return std::mem::take(&mut *b);
     }
@@ -331,14 +296,16 @@ fn take_chunk(buf: &Mutex<String>) -> String {
 }
 
 /// Take jobs one at a time, forever.
-pub fn run(cfg: Config) -> anyhow::Result<()> {
+/// # Errors
+/// When the runner cannot reach the edge at all.
+pub fn run(cfg: &Config) -> anyhow::Result<()> {
     std::fs::create_dir_all(&cfg.work)?;
     if let (Some(pm), true) = (&cfg.pm, cfg.sandbox != "host") {
         pm.sweep();
     }
     loop {
         match claim(&cfg.socket) {
-            Ok(Some(work)) => run_one(&cfg, work),
+            Ok(Some(work)) => run_one(cfg, &work),
             Ok(None) => {}
             Err(e) => {
                 tracing::warn!("asking for work: {e:#}");
@@ -349,70 +316,4 @@ pub fn run(cfg: Config) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn chunks_and_images() {
-        let buf = Mutex::new("é".repeat(MAX_CHUNK));
-        let first = take_chunk(&buf);
-        assert!(first.len() <= MAX_CHUNK);
-        assert_eq!(first.len() + take_chunk(&buf).len(), MAX_CHUNK * 2);
-        let cfg = Config {
-            socket: PathBuf::new(),
-            work: PathBuf::new(),
-            name: "b".into(),
-            sandbox: "host".into(),
-            default_image: "losos-ci-base".into(),
-            pm: None,
-            images: [(
-                "ubuntu-latest".to_string(),
-                "docker.io/library/ubuntu:24.04".to_string(),
-            )]
-            .into_iter()
-            .collect(),
-            limits: Limits {
-                memory: "2g".into(),
-                cpus: "1".into(),
-            },
-            node: None,
-        };
-        assert_eq!(
-            image_for(&cfg, &json!({ "runsOn": ["ubuntu-latest"] })),
-            "docker.io/library/ubuntu:24.04"
-        );
-        assert_eq!(
-            image_for(&cfg, &json!({ "runsOn": ["self-hosted"] })),
-            "losos-ci-base"
-        );
-        assert_eq!(
-            image_for(&cfg, &json!({ "container": "node:20", "runsOn": [] })),
-            "node:20"
-        );
-        assert_eq!(
-            image_for(&cfg, &json!({ "container": { "image": "x:1" } })),
-            "x:1"
-        );
-    }
-
-    #[test]
-    fn unpacking_refuses_escapes() {
-        let mut raw = Vec::new();
-        {
-            let gz = flate2::write::GzEncoder::new(&mut raw, flate2::Compression::fast());
-            let mut tar = tar::Builder::new(gz);
-            let mut h = tar::Header::new_gnu();
-            h.set_size(2);
-            h.set_mode(0o644);
-            // Header::set_path refuses `..`, so write the name by hand.
-            let name = b"top/../../evil";
-            h.as_old_mut().name[..name.len()].copy_from_slice(name);
-            h.set_cksum();
-            tar.append(&h, &b"hi"[..]).unwrap();
-            tar.into_inner().unwrap().finish().unwrap();
-        }
-        let dir = std::env::temp_dir().join(format!("losos-ci-unpack-{}", std::process::id()));
-        assert!(unpack(&raw, &dir, true).is_err());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-}
+mod tests;

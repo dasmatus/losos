@@ -44,7 +44,7 @@ fn main() {
     check_data(&manifest_dir);
 }
 
-/// Generate OUT_DIR/version.rs: `pub const VERSION` is the tag the tree is.
+/// Generate `OUT_DIR/version.rs`: `pub const VERSION` is the tag the tree is.
 fn stamp_version(manifest_dir: &Path, out_dir: &Path) {
     // backend/ is one directory in, so the repo root is one up: ../nix.
     let version_nix = manifest_dir.join("../nix/version.nix");
@@ -101,9 +101,10 @@ fn quoted_first(text: &str, named: &Path) -> String {
 /// is kept: it owns the spelling, the same way its push does.
 fn tag(raw: &str, from: &str) -> String {
     let trimmed = raw.trim().trim_matches('"').trim();
-    if trimmed.is_empty() {
-        panic!("build.rs: {from} names an empty version");
-    }
+    assert!(
+        !trimmed.is_empty(),
+        "build.rs: {from} names an empty version"
+    );
     if trimmed.chars().next().is_some_and(|c| c.is_ascii_digit()) {
         format!("v{trimmed}")
     } else {
@@ -118,9 +119,10 @@ fn check_data(manifest_dir: &Path) {
     let schema = manifest_dir.join("schema.json");
 
     let sections = parse(&sections);
-    if sections.as_object().is_none_or(|o| o.is_empty()) {
-        panic!("build.rs: sections.json is not a populated object; lososd reads it at run time and would fail on a box instead");
-    }
+    assert!(
+        sections.as_object().is_some_and(|m| !m.is_empty()),
+        "build.rs: sections.json is not a populated object; lososd reads it at run time and would fail on a box instead"
+    );
 
     let schema = parse(&schema);
     let namespaces = schema

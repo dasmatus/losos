@@ -1,5 +1,5 @@
 //! The program as the Solana runtime runs it: the `.so` that `cargo
-//! build-sbf` makes, in LiteSVM with the real SPL token program. Every rule
+//! build-sbf` makes, in `LiteSVM` with the real SPL token program. Every rule
 //! `LososEscrow.sol` keeps is checked here, and every way a payer, a seller
 //! or a stranger could take money that is not theirs. The pay-as-you-go
 //! half (balances and taps) is checked the same way, from both sides: a
@@ -235,7 +235,7 @@ impl Edge {
         p.nonce
     }
 
-    fn finish_ix(&self, tag: u8, signer: &Address, nonce: &[u8; 32], to: Finish) -> Instruction {
+    fn finish_ix(&self, tag: u8, signer: &Address, nonce: &[u8; 32], to: &Finish) -> Instruction {
         let (deposit, vault) = self.deposit_of(nonce);
         let payer = to.payer.unwrap_or(self.payer.pubkey());
         let payer_token = to.payer_token.unwrap_or(ata(&self.payer.pubkey()));
@@ -296,7 +296,7 @@ impl Edge {
         tag: u8,
         by: &Keypair,
         nonce: &[u8; 32],
-        to: Finish,
+        to: &Finish,
     ) -> Result<(), TransactionError> {
         // By default the box the decision favours signs it beside `by`: the
         // seller's for a release or a split, the buyer's for a refund. With
@@ -325,11 +325,11 @@ impl Edge {
     }
 
     fn release(&mut self, by: &Keypair, nonce: &[u8; 32]) -> Result<(), TransactionError> {
-        self.finish(ix::RELEASE, by, nonce, Finish::default())
+        self.finish(ix::RELEASE, by, nonce, &Finish::default())
     }
 
     fn refund(&mut self, by: &Keypair, nonce: &[u8; 32]) -> Result<(), TransactionError> {
-        self.finish(ix::REFUND, by, nonce, Finish::default())
+        self.finish(ix::REFUND, by, nonce, &Finish::default())
     }
 
     fn settle(
@@ -342,7 +342,7 @@ impl Edge {
             ix::SETTLE,
             by,
             nonce,
-            Finish {
+            &Finish {
                 refund,
                 ..Finish::default()
             },
@@ -374,7 +374,7 @@ impl Edge {
     }
 }
 
-/// The nonce of payment `n`, made up at run time: CodeQL reads a literal
+/// The nonce of payment `n`, made up at run time: `CodeQL` reads a literal
 /// deposit seed as a hard-coded nonce. The same `n` is the same nonce for
 /// the whole run, so a test can still pay one twice.
 fn a_nonce(n: u8) -> [u8; 32] {
@@ -492,7 +492,7 @@ fn custom(r: Result<(), TransactionError>) -> u32 {
 }
 
 fn refused(r: Result<(), TransactionError>) {
-    assert!(r.is_err(), "expected a refusal");
+    r.expect_err("expected a refusal");
 }
 
 const fn code(e: EscrowError) -> u32 {
@@ -573,7 +573,7 @@ fn one_key_alone_never_moves_a_deposit() {
                 ..Finish::default()
             };
             assert_eq!(
-                custom(e.finish(tag, by, &nonce, to)),
+                custom(e.finish(tag, by, &nonce, &to)),
                 code(EscrowError::NotApproved),
                 "tag {tag} agree {agree:?}"
             );
@@ -585,7 +585,7 @@ fn one_key_alone_never_moves_a_deposit() {
         ..Finish::default()
     };
     assert_eq!(
-        custom(e.finish(ix::RELEASE, &stranger, &nonce, twice)),
+        custom(e.finish(ix::RELEASE, &stranger, &nonce, &twice)),
         code(EscrowError::NotApproved)
     );
     assert!(e.held(&nonce).is_some());
@@ -598,41 +598,41 @@ fn any_two_of_the_three_keys_decide() {
     e.svm.airdrop(&stranger.pubkey(), 1_000_000_000).unwrap();
     let releaser = e.releaser();
     // The two boxes without the edge: whoever sends the transaction.
-    let a = e.paid(1);
+    let n1 = e.paid(1);
     let both = || Finish {
         refund: 5_000_000,
         agree: Some(vec![1, 2]),
         ..Finish::default()
     };
-    e.finish(ix::RELEASE, &stranger, &a, both()).unwrap();
+    e.finish(ix::RELEASE, &stranger, &n1, &both()).unwrap();
     assert_eq!(e.balance(&ata(&e.seller.pubkey())), GROSS - FEE);
-    let b = e.paid(2);
-    e.finish(ix::REFUND, &stranger, &b, both()).unwrap();
+    let n2 = e.paid(2);
+    e.finish(ix::REFUND, &stranger, &n2, &both()).unwrap();
     assert_eq!(e.balance(&ata(&e.payer.pubkey())), 100_000_000 - GROSS);
-    let c = e.paid(3);
-    e.finish(ix::SETTLE, &stranger, &c, both()).unwrap();
-    assert!(e.held(&c).is_none());
+    let n3 = e.paid(3);
+    e.finish(ix::SETTLE, &stranger, &n3, &both()).unwrap();
+    assert!(e.held(&n3).is_none());
     // The edge with either box, the edge's own signature as a check too.
-    let d = e.paid(4);
+    let n4 = e.paid(4);
     let with_buyer = Finish {
         agree: Some(vec![1]),
         ..Finish::default()
     };
-    e.finish(ix::RELEASE, &releaser, &d, with_buyer).unwrap();
-    let f = e.paid(5);
+    e.finish(ix::RELEASE, &releaser, &n4, &with_buyer).unwrap();
+    let n5 = e.paid(5);
     let checks_only = Finish {
         agree: Some(vec![0, 1]),
         ..Finish::default()
     };
-    e.finish(ix::REFUND, &stranger, &f, checks_only).unwrap();
+    e.finish(ix::REFUND, &stranger, &n5, &checks_only).unwrap();
     // All three are fine as well.
-    let g = e.paid(6);
+    let n6 = e.paid(6);
     let all = Finish {
         agree: Some(vec![1, 2]),
         ..Finish::default()
     };
-    e.finish(ix::RELEASE, &releaser, &g, all).unwrap();
-    for n in [&a, &b, &d, &f, &g] {
+    e.finish(ix::RELEASE, &releaser, &n6, &all).unwrap();
+    for n in [&n1, &n2, &n4, &n5, &n6] {
         assert!(e.held(n).is_none());
     }
 }
@@ -652,7 +652,7 @@ fn a_box_signature_counts_only_for_its_own_decision() {
             refund,
             ..Finish::default()
         };
-        let finish = e.finish_ix(tag, &releaser.pubkey(), &nonce, to);
+        let finish = e.finish_ix(tag, &releaser.pubkey(), &nonce, &to);
         custom(e.send(&[check, finish], &[&releaser]))
     };
     let cases = [
@@ -714,7 +714,7 @@ fn a_box_signature_counts_only_for_its_own_decision() {
     // the whole transaction.
     let mut forged = ed25519_ix(&seller_box, &decision_message(&deposit, 0), u16::MAX);
     forged.data[60] ^= 1;
-    let finish = e.finish_ix(ix::RELEASE, &releaser.pubkey(), &nonce, Finish::default());
+    let finish = e.finish_ix(ix::RELEASE, &releaser.pubkey(), &nonce, &Finish::default());
     refused(e.send(&[forged, finish], &[&releaser]));
     assert!(e.held(&nonce).is_some());
     e.release(&releaser, &nonce).unwrap();
@@ -742,7 +742,7 @@ fn a_release_pays_only_the_seller_and_treasury_the_deposit_names() {
         },
     ] {
         assert_eq!(
-            custom(e.finish(ix::RELEASE, &releaser, &nonce, to)),
+            custom(e.finish(ix::RELEASE, &releaser, &nonce, &to)),
             code(EscrowError::WrongOwner)
         );
     }
@@ -752,7 +752,7 @@ fn a_release_pays_only_the_seller_and_treasury_the_deposit_names() {
             ix::RELEASE,
             &releaser,
             &nonce,
-            Finish {
+            &Finish {
                 payer: Some(thief),
                 ..Finish::default()
             }
@@ -767,7 +767,7 @@ fn a_release_pays_only_the_seller_and_treasury_the_deposit_names() {
             ix::RELEASE,
             &releaser,
             &nonce,
-            Finish {
+            &Finish {
                 vault: Some(other_vault),
                 ..Finish::default()
             }
@@ -828,7 +828,7 @@ fn the_edge_and_the_buyers_box_refund_at_any_time_but_only_to_the_payer() {
             ix::REFUND,
             &releaser,
             &nonce,
-            Finish {
+            &Finish {
                 payer_token: Some(seller_token),
                 ..Finish::default()
             }
@@ -935,6 +935,30 @@ fn a_payment_must_fit_the_rules_the_evm_escrow_keeps() {
             },
             code(EscrowError::BadDeadline),
         ),
+    ];
+    all_refused(&mut e, cases);
+    // Exactly half, and the two deadline bounds, are fine.
+    e.pay(&Pay {
+        fee: GROSS / 2,
+        ..Pay::new(2)
+    })
+    .unwrap();
+    e.pay(&Pay {
+        deadline: NOW + 60 * 60,
+        ..Pay::new(3)
+    })
+    .unwrap();
+    e.pay(&Pay {
+        deadline: NOW + 35 * DAY,
+        ..Pay::new(4)
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_payment_names_a_seller_a_deposit_and_two_box_keys_of_its_own() {
+    let mut e = Edge::new();
+    let cases: Vec<(Pay, u32)> = vec![
         (
             Pay {
                 seller: Some(Address::default()),
@@ -1001,6 +1025,11 @@ fn a_payment_must_fit_the_rules_the_evm_escrow_keeps() {
             code(EscrowError::BadBoxes),
         ),
     ];
+    all_refused(&mut e, cases);
+}
+
+/// Every payment of `cases` refused with its error.
+fn all_refused(e: &mut Edge, cases: Vec<(Pay, u32)>) {
     for (p, want) in cases {
         assert_eq!(
             custom(e.pay(&p)),
@@ -1010,22 +1039,6 @@ fn a_payment_must_fit_the_rules_the_evm_escrow_keeps() {
             p.fee
         );
     }
-    // Exactly half, and the two deadline bounds, are fine.
-    e.pay(&Pay {
-        fee: GROSS / 2,
-        ..Pay::new(2)
-    })
-    .unwrap();
-    e.pay(&Pay {
-        deadline: NOW + 60 * 60,
-        ..Pay::new(3)
-    })
-    .unwrap();
-    e.pay(&Pay {
-        deadline: NOW + 35 * DAY,
-        ..Pay::new(4)
-    })
-    .unwrap();
 }
 
 #[test]
@@ -1074,7 +1087,7 @@ fn a_deposit_or_config_of_another_program_or_treasury_is_not_held() {
             ix::RELEASE,
             &releaser,
             &nonce,
-            Finish {
+            &Finish {
                 deposit: Some(fake),
                 ..Finish::default()
             }
@@ -1104,7 +1117,7 @@ fn a_deposit_or_config_of_another_program_or_treasury_is_not_held() {
             ix::RELEASE,
             &stranger,
             &nonce,
-            Finish {
+            &Finish {
                 config: Some(other_config),
                 ..Finish::default()
             }
@@ -1200,7 +1213,7 @@ fn a_payment_fits_one_transaction_with_room_to_spare() {
         ix::SETTLE,
         &releaser.pubkey(),
         &p.nonce,
-        Finish {
+        &Finish {
             refund: 1,
             ..Finish::default()
         },
@@ -1221,256 +1234,10 @@ fn a_payment_fits_one_transaction_with_room_to_spare() {
 
 // Pay as you go: balances and taps.
 
-impl Edge {
-    fn balance_of(&self, buyer: &Address) -> (Address, Address) {
-        let balance = Address::find_program_address(
-            &[BALANCE_SEED, self.config.as_ref(), buyer.as_ref()],
-            &self.program,
-        )
-        .0;
-        let vault = Address::find_program_address(&[VAULT_SEED, balance.as_ref()], &self.program).0;
-        (balance, vault)
-    }
-
-    /// The payer's tap `id`.
-    fn tap_of(&self, id: &[u8; 32]) -> Address {
-        self.tap_by(&self.payer.pubkey(), id)
-    }
-
-    fn tap_by(&self, buyer: &Address, id: &[u8; 32]) -> Address {
-        Address::find_program_address(
-            &[TAP_SEED, self.config.as_ref(), buyer.as_ref(), id],
-            &self.program,
-        )
-        .0
-    }
-
-    /// Another buyer, with SOL and 100 USDC of its own.
-    fn buyer(&mut self) -> Keypair {
-        let k = Keypair::new();
-        self.svm.airdrop(&k.pubkey(), 10_000_000_000).unwrap();
-        self.token_account(&k.pubkey(), 100_000_000);
-        k
-    }
-
-    fn stranger(&mut self) -> Keypair {
-        let k = Keypair::new();
-        self.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
-        k
-    }
-
-    fn top_up_ix(&self, buyer: &Address, amount: u64, t: &TopUp) -> Instruction {
-        let (balance, vault) = self.balance_of(buyer);
-        let mut data = vec![ix::TOP_UP];
-        data.extend_from_slice(&amount.to_le_bytes());
-        Instruction {
-            program_id: self.program,
-            accounts: vec![
-                AccountMeta::new(*buyer, true),
-                AccountMeta::new(ata(buyer), false),
-                AccountMeta::new_readonly(self.config, false),
-                AccountMeta::new(t.balance.unwrap_or(balance), false),
-                AccountMeta::new(t.vault.unwrap_or(vault), false),
-                AccountMeta::new_readonly(t.mint.unwrap_or(self.mint), false),
-                AccountMeta::new_readonly(t.token.unwrap_or(TOKEN), false),
-                AccountMeta::new_readonly(SYSTEM, false),
-            ],
-            data,
-        }
-    }
-
-    fn top_up_with(
-        &mut self,
-        buyer: &Keypair,
-        amount: u64,
-        t: &TopUp,
-    ) -> Result<(), TransactionError> {
-        let ix = self.top_up_ix(&buyer.pubkey(), amount, t);
-        self.send(&[ix], &[buyer])
-    }
-
-    fn top_up(&mut self, buyer: &Keypair, amount: u64) -> Result<(), TransactionError> {
-        self.top_up_with(buyer, amount, &TopUp::default())
-    }
-
-    fn open_tap_ix(&self, buyer: &Address, o: &Open) -> Instruction {
-        let mut data = vec![ix::OPEN_TAP];
-        data.extend_from_slice(&o.id);
-        data.extend_from_slice(&o.rate.to_le_bytes());
-        data.extend_from_slice(&o.fee_bps.to_le_bytes());
-        Instruction {
-            program_id: self.program,
-            accounts: vec![
-                AccountMeta::new(*buyer, true),
-                AccountMeta::new_readonly(self.config, false),
-                AccountMeta::new_readonly(o.balance.unwrap_or(self.balance_of(buyer).0), false),
-                AccountMeta::new(o.tap.unwrap_or(self.tap_by(buyer, &o.id)), false),
-                AccountMeta::new_readonly(o.seller.unwrap_or(self.seller.pubkey()), false),
-                AccountMeta::new_readonly(SYSTEM, false),
-            ],
-            data,
-        }
-    }
-
-    fn open_tap(&mut self, buyer: &Keypair, o: &Open) -> Result<(), TransactionError> {
-        let ix = self.open_tap_ix(&buyer.pubkey(), o);
-        self.send(&[ix], &[buyer])
-    }
-
-    /// The payer tops up `amount` and opens the standard tap `n` at `RATE`.
-    fn tapped(&mut self, n: u8, amount: u64) -> [u8; 32] {
-        let payer = self.payer();
-        if amount > 0 {
-            self.top_up(&payer, amount).unwrap();
-        }
-        let o = Open::new(n);
-        self.open_tap(&payer, &o).unwrap();
-        o.id
-    }
-
-    fn close_tap_ix(&self, by: &Address, id: &[u8; 32], buyer: Address) -> Instruction {
-        Instruction {
-            program_id: self.program,
-            accounts: vec![
-                AccountMeta::new_readonly(*by, true),
-                AccountMeta::new_readonly(self.config, false),
-                AccountMeta::new(self.tap_of(id), false),
-                AccountMeta::new(buyer, false),
-            ],
-            data: vec![ix::CLOSE_TAP],
-        }
-    }
-
-    fn close_tap(&mut self, by: &Keypair, id: &[u8; 32]) -> Result<(), TransactionError> {
-        let ix = self.close_tap_ix(&by.pubkey(), id, self.payer.pubkey());
-        self.send(&[ix], &[by])
-    }
-
-    fn settle_tap_ix(&self, by: &Address, id: &[u8; 32], amount: u64, s: &SettleTo) -> Instruction {
-        let buyer = s.buyer.unwrap_or(self.payer.pubkey());
-        let (balance, vault) = self.balance_of(&s.balance_of.unwrap_or(buyer));
-        let mut data = vec![ix::SETTLE_TAP];
-        data.extend_from_slice(&amount.to_le_bytes());
-        Instruction {
-            program_id: self.program,
-            accounts: vec![
-                AccountMeta::new_readonly(*by, true),
-                AccountMeta::new_readonly(self.config, false),
-                AccountMeta::new(s.tap.unwrap_or(self.tap_by(&buyer, id)), false),
-                AccountMeta::new_readonly(s.balance.unwrap_or(balance), false),
-                AccountMeta::new(s.vault.unwrap_or(vault), false),
-                AccountMeta::new(s.seller_token.unwrap_or(ata(&self.seller.pubkey())), false),
-                AccountMeta::new(
-                    s.treasury_token.unwrap_or(ata(&self.treasury.pubkey())),
-                    false,
-                ),
-                AccountMeta::new(buyer, false),
-                AccountMeta::new_readonly(s.mint.unwrap_or(self.mint), false),
-                AccountMeta::new_readonly(s.token.unwrap_or(TOKEN), false),
-            ],
-            data,
-        }
-    }
-
-    fn settle_tap_with(
-        &mut self,
-        by: &Keypair,
-        id: &[u8; 32],
-        amount: u64,
-        s: &SettleTo,
-    ) -> Result<(), TransactionError> {
-        let ix = self.settle_tap_ix(&by.pubkey(), id, amount, s);
-        self.send(&[ix], &[by])
-    }
-
-    fn settle_tap(&mut self, id: &[u8; 32], amount: u64) -> Result<(), TransactionError> {
-        let releaser = self.releaser();
-        self.settle_tap_with(&releaser, id, amount, &SettleTo::default())
-    }
-
-    fn ask_ix(&self, buyer: &Address, amount: u64, balance: Option<Address>) -> Instruction {
-        let mut data = vec![ix::ASK_WITHDRAWAL];
-        data.extend_from_slice(&amount.to_le_bytes());
-        Instruction {
-            program_id: self.program,
-            accounts: vec![
-                AccountMeta::new_readonly(*buyer, true),
-                AccountMeta::new_readonly(self.config, false),
-                AccountMeta::new(balance.unwrap_or(self.balance_of(buyer).0), false),
-            ],
-            data,
-        }
-    }
-
-    fn ask(&mut self, buyer: &Keypair, amount: u64) -> Result<(), TransactionError> {
-        let ix = self.ask_ix(&buyer.pubkey(), amount, None);
-        self.send(&[ix], &[buyer])
-    }
-
-    fn withdraw_ix(&self, buyer: &Address, w: &Out) -> Instruction {
-        let (balance, vault) = self.balance_of(&w.balance_of.unwrap_or(*buyer));
-        Instruction {
-            program_id: self.program,
-            accounts: vec![
-                AccountMeta::new_readonly(*buyer, true),
-                AccountMeta::new_readonly(self.config, false),
-                AccountMeta::new(balance, false),
-                AccountMeta::new(w.vault.unwrap_or(vault), false),
-                AccountMeta::new(w.buyer_token.unwrap_or(ata(buyer)), false),
-                AccountMeta::new_readonly(self.mint, false),
-                AccountMeta::new_readonly(TOKEN, false),
-            ],
-            data: vec![ix::WITHDRAW],
-        }
-    }
-
-    fn withdraw_with(&mut self, buyer: &Keypair, w: &Out) -> Result<(), TransactionError> {
-        let ix = self.withdraw_ix(&buyer.pubkey(), w);
-        self.send(&[ix], &[buyer])
-    }
-
-    fn withdraw(&mut self, buyer: &Keypair) -> Result<(), TransactionError> {
-        self.withdraw_with(buyer, &Out::default())
-    }
-
-    fn tap(&self, id: &[u8; 32]) -> Option<Tap> {
-        self.tap_for(&self.payer.pubkey(), id)
-    }
-
-    fn tap_for(&self, buyer: &Address, id: &[u8; 32]) -> Option<Tap> {
-        self.svm
-            .get_account(&self.tap_by(buyer, id))
-            .filter(|a| a.owner == self.program && !a.data.is_empty())
-            .and_then(|a| Tap::read(&a.data))
-    }
-
-    fn balance_account(&self, buyer: &Address) -> Option<Balance> {
-        self.svm
-            .get_account(&self.balance_of(buyer).0)
-            .filter(|a| a.owner == self.program)
-            .and_then(|a| Balance::read(&a.data))
-    }
-
-    /// What the buyer has prepaid: the vault's tokens.
-    fn prepaid(&self, buyer: &Address) -> u64 {
-        self.balance(&self.balance_of(buyer).1)
-    }
-
-    /// A mint that is not the config's, and a token account of it.
-    fn lookalike(&mut self, owner: &Address) -> (Address, Address) {
-        let mint = Address::new_unique();
-        let rent = self.svm.minimum_balance_for_rent_exemption(82);
-        self.svm
-            .set_account(mint, account(rent, mint_data(6), TOKEN))
-            .unwrap();
-        let theirs = Address::new_unique();
-        let rent = self.svm.minimum_balance_for_rent_exemption(165);
-        self.svm
-            .set_account(theirs, account(rent, token_data(&mint, owner, 0), TOKEN))
-            .unwrap();
-        (mint, theirs)
-    }
-}
+#[path = "escrow_support/balances.rs"]
+mod balances;
+#[path = "escrow_support/taps.rs"]
+mod taps;
 
 #[derive(Default)]
 struct TopUp {
@@ -1944,50 +1711,9 @@ fn a_settle_pays_only_the_taps_seller_and_the_treasury() {
     let nonce = e.paid(3);
     let (deposit, _) = e.deposit_of(&nonce);
 
-    let cases: Vec<(SettleTo, u32)> = vec![
-        (
-            SettleTo {
-                seller_token: Some(theirs),
-                ..SettleTo::default()
-            },
-            code(EscrowError::WrongOwner),
-        ),
-        (
-            SettleTo {
-                treasury_token: Some(theirs),
-                ..SettleTo::default()
-            },
-            code(EscrowError::WrongOwner),
-        ),
-        (
-            SettleTo {
-                seller_token: Some(ata(&e.treasury.pubkey())),
-                ..SettleTo::default()
-            },
-            code(EscrowError::WrongOwner),
-        ),
-        // Another tap's seller is not this tap's seller.
-        (
-            SettleTo {
-                seller_token: Some(ata(&other_seller)),
-                ..SettleTo::default()
-            },
-            code(EscrowError::WrongOwner),
-        ),
-        (
-            SettleTo {
-                seller_token: Some(sellers_lookalike),
-                ..SettleTo::default()
-            },
-            code(EscrowError::WrongMint),
-        ),
-        (
-            SettleTo {
-                mint: Some(lookalike),
-                ..SettleTo::default()
-            },
-            code(EscrowError::WrongMint),
-        ),
+    let mut cases = wrong_payees(&e, theirs, other_seller, (lookalike, sellers_lookalike));
+    cases.extend(wrong_kinds(&e, &id, deposit));
+    cases.extend([
         // Billing this tap to another buyer's balance.
         (
             SettleTo {
@@ -2013,22 +1739,7 @@ fn a_settle_pays_only_the_taps_seller_and_the_treasury() {
             },
             code(EscrowError::WrongAccount),
         ),
-        // Accounts of the wrong kind.
-        (
-            SettleTo {
-                tap: Some(deposit),
-                ..SettleTo::default()
-            },
-            code(EscrowError::NoTap),
-        ),
-        (
-            SettleTo {
-                balance: Some(e.tap_of(&id)),
-                ..SettleTo::default()
-            },
-            code(EscrowError::NoBalance),
-        ),
-    ];
+    ]);
     for (s, want) in cases {
         assert_eq!(custom(e.settle_tap_with(&releaser, &id, RATE, &s)), want);
     }
@@ -2075,6 +1786,84 @@ fn a_settle_pays_only_the_taps_seller_and_the_treasury() {
     assert_eq!(e.balance(&ata(&other_seller)), 960_000);
 }
 
+/// Settles handed a deposit for the tap, or the tap for the balance.
+fn wrong_kinds(e: &Edge, id: &[u8; 32], deposit: Address) -> Vec<(SettleTo, u32)> {
+    vec![
+        // Accounts of the wrong kind.
+        (
+            SettleTo {
+                tap: Some(deposit),
+                ..SettleTo::default()
+            },
+            code(EscrowError::NoTap),
+        ),
+        (
+            SettleTo {
+                balance: Some(e.tap_of(id)),
+                ..SettleTo::default()
+            },
+            code(EscrowError::NoBalance),
+        ),
+    ]
+}
+
+/// Settles that pay a token account the tap's seller or the treasury does
+/// not own, or of another mint: `lookalike` is a mint and the seller's
+/// account of it.
+fn wrong_payees(
+    e: &Edge,
+    theirs: Address,
+    other_seller: Address,
+    lookalike: (Address, Address),
+) -> Vec<(SettleTo, u32)> {
+    let (lookalike, sellers_lookalike) = lookalike;
+    vec![
+        (
+            SettleTo {
+                seller_token: Some(theirs),
+                ..SettleTo::default()
+            },
+            code(EscrowError::WrongOwner),
+        ),
+        (
+            SettleTo {
+                treasury_token: Some(theirs),
+                ..SettleTo::default()
+            },
+            code(EscrowError::WrongOwner),
+        ),
+        (
+            SettleTo {
+                seller_token: Some(ata(&e.treasury.pubkey())),
+                ..SettleTo::default()
+            },
+            code(EscrowError::WrongOwner),
+        ),
+        // Another tap's seller is not this tap's seller.
+        (
+            SettleTo {
+                seller_token: Some(ata(&other_seller)),
+                ..SettleTo::default()
+            },
+            code(EscrowError::WrongOwner),
+        ),
+        (
+            SettleTo {
+                seller_token: Some(sellers_lookalike),
+                ..SettleTo::default()
+            },
+            code(EscrowError::WrongMint),
+        ),
+        (
+            SettleTo {
+                mint: Some(lookalike),
+                ..SettleTo::default()
+            },
+            code(EscrowError::WrongMint),
+        ),
+    ]
+}
+
 #[test]
 fn a_tap_must_fit_the_rules() {
     let mut e = Edge::new();
@@ -2090,7 +1879,7 @@ fn a_tap_must_fit_the_rules() {
     let tap = e.tap_of(&o.id);
     let other = e.buyer();
     e.top_up(&other, 1).unwrap();
-    let cases: Vec<(Open, u32)> = vec![
+    let mut cases: Vec<(Open, u32)> = vec![
         (
             Open {
                 fee_bps: 5001,
@@ -2114,48 +1903,6 @@ fn a_tap_must_fit_the_rules() {
         ),
         (
             Open {
-                seller: Some(Address::default()),
-                ..o.clone()
-            },
-            code(EscrowError::ZeroSeller),
-        ),
-        (
-            Open {
-                seller: Some(e.treasury.pubkey()),
-                ..o.clone()
-            },
-            code(EscrowError::ZeroSeller),
-        ),
-        (
-            Open {
-                seller: Some(e.config),
-                ..o.clone()
-            },
-            code(EscrowError::ZeroSeller),
-        ),
-        (
-            Open {
-                seller: Some(balance),
-                ..o.clone()
-            },
-            code(EscrowError::ZeroSeller),
-        ),
-        (
-            Open {
-                seller: Some(vault),
-                ..o.clone()
-            },
-            code(EscrowError::ZeroSeller),
-        ),
-        (
-            Open {
-                seller: Some(tap),
-                ..o.clone()
-            },
-            code(EscrowError::ZeroSeller),
-        ),
-        (
-            Open {
                 tap: Some(Address::new_unique()),
                 ..o.clone()
             },
@@ -2170,6 +1917,21 @@ fn a_tap_must_fit_the_rules() {
             code(EscrowError::WrongAccount),
         ),
     ];
+    // No seller, or one of the escrow's own accounts.
+    for seller in [
+        Address::default(),
+        e.treasury.pubkey(),
+        e.config,
+        balance,
+        vault,
+        tap,
+    ] {
+        let bad = Open {
+            seller: Some(seller),
+            ..o.clone()
+        };
+        cases.push((bad, code(EscrowError::ZeroSeller)));
+    }
     for (bad, want) in cases {
         assert_eq!(
             custom(e.open_tap(&payer, &bad)),

@@ -78,7 +78,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
     "admin-ui/lab/*",
-    "tools/speedrun/*",
+    "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json",
     "modules/overrides.nix",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
@@ -102,7 +102,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "!*.mp4",
     "!*.webm",
     "!docs/*",
-    "!crates.json",
+    "!crates.json", "!nix/cargo-rules.json",
     "!handbook/docs/*",
     "!handbook/i18n/*",
     "!.github/*",

@@ -9,6 +9,9 @@ use losos_ctl::losos::Losos;
 use losos_ctl::store::{self, Forbidden, InstallRequest, ShareRequest, StoreKind};
 use serde_json::{json, Value};
 
+#[path = "store/wire_spec.rs"]
+mod wire_spec;
+
 fn paths_in(dir: &TempDir) -> Paths {
     Paths {
         state_dir: dir.path().join("state"),
@@ -103,7 +106,7 @@ fn a_hosted_remote_mcp_entry_is_rejected_by_both_sources() {
     assert_eq!(ids, ["mcp:mcphub:local"]);
 
     // OpenChamber registry: hosted SaaS MCP endpoints, no local command.
-    let registry = r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+    let registry = r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'linear',
     name: 'Linear',
@@ -114,14 +117,14 @@ fn a_hosted_remote_mcp_entry_is_rejected_by_both_sources() {
     name: 'Notion',
     components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
   },
-];"#;
+];";
     let items = store::parse_openchamber(registry, &std::collections::BTreeMap::new());
     assert!(items.is_empty(), "hosted SaaS MCPs must not be offered");
 }
 
 #[test]
 fn a_local_command_and_a_loopback_http_mcp_are_kept() {
-    let registry = r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+    let registry = r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'local-notes',
     name: 'Local Notes',
@@ -140,7 +143,7 @@ fn a_local_command_and_a_loopback_http_mcp_are_kept() {
     publisher: 'Notion',
     components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
   },
-];"#;
+];";
     let items = store::parse_openchamber(registry, &std::collections::BTreeMap::new());
     assert_eq!(items.len(), 2);
     assert!(items
@@ -165,7 +168,7 @@ fn the_served_mcp_list_contains_no_hosted_entry() {
     );
     fake.store_responses.insert(
         store::OPENCHAMBER_REGISTRY_URL.to_string(),
-        r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
+        r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'notion',
     name: 'Notion',
@@ -176,7 +179,7 @@ fn the_served_mcp_list_contains_no_hosted_entry() {
     name: 'Own Service',
     components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
   },
-];"#
+];"
         .into(),
     );
 
@@ -257,9 +260,12 @@ fn sharing_creates_reads_lists_and_removes_one_token() {
 #[test]
 fn an_expired_signed_link_cannot_be_read() {
     let mut fake = FakeLosos::new();
-    fake.clock = chrono::DateTime::parse_from_rfc3339("2031-01-01T00:00:00Z")
-        .unwrap()
-        .timestamp() as u64;
+    fake.clock = u64::try_from(
+        chrono::DateTime::parse_from_rfc3339("2031-01-01T00:00:00Z")
+            .unwrap()
+            .timestamp(),
+    )
+    .unwrap();
     let request = ShareRequest::parse(&json!({
         "itemId": "tag-skill:find", "mode": "link",
         "expiresAt": "2030-01-01T00:00:00Z"
@@ -399,52 +405,4 @@ fn the_file_backend_refuses_a_loopback_or_plain_http_catalog_url() {
         assert!(backend.store_fetch(bad, 1024, 1).is_err(), "{bad}");
     }
     assert!(store::validate_fetch_url(store::MCPHUB_URL).is_ok());
-}
-
-#[test]
-fn the_wire_spec_and_access_map_name_every_store_route() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let schema: Value =
-        serde_json::from_slice(&std::fs::read(root.join("schema.json")).unwrap()).unwrap();
-    let routes = schema["http"]["routes"].as_object().unwrap();
-    for route in [
-        "GET /api/store/mcps",
-        "GET /api/store/services",
-        "GET /api/store/skills",
-        "GET /api/store/installed",
-        "POST /api/store/install",
-        "DELETE /api/store/installed/{id}",
-        "POST /api/store/share",
-        "GET /api/store/share/{token}",
-        "GET /api/store/shares",
-        "DELETE /api/store/share/{token}",
-    ] {
-        assert!(
-            routes.contains_key(route),
-            "{route} is missing from schema.json"
-        );
-    }
-    for def in [
-        "storeItem",
-        "storeList",
-        "storeInstallRequest",
-        "storeInstalled",
-        "storeShare",
-        "storeStateFile",
-    ] {
-        assert!(schema["$defs"].get(def).is_some(), "{def} is missing");
-    }
-
-    let sections: Value =
-        serde_json::from_slice(&std::fs::read(root.join("sections.json")).unwrap()).unwrap();
-    let access = sections["routes"].as_object().unwrap();
-    assert_eq!(access["GET /api/store/mcps"], "signed-in");
-    assert_eq!(access["GET /api/store/skills"], "signed-in");
-    assert_eq!(access["GET /api/store/installed"], "signed-in");
-    assert_eq!(access["POST /api/store/install"], "signed-in");
-    assert_eq!(access["DELETE /api/store/installed/{id}"], "signed-in");
-    assert_eq!(access["GET /api/store/services"], "admin");
-    assert_eq!(access["POST /api/store/share"], "admin");
-    assert_eq!(access["GET /api/store/shares"], "signed-in");
-    assert_eq!(access["DELETE /api/store/share/{token}"], "admin");
 }

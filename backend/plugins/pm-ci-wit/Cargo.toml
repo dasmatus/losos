@@ -8,8 +8,8 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+losos-wit-bindgen = { path = "../../wit-bindgen" }
 wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc", "std"] }
 
-[lints.rust]
-unreachable_pub = "warn"
-unsafe_code = "forbid"
+[lints]
+workspace = true

@@ -9,6 +9,7 @@
 
 use assert_fs::TempDir;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
@@ -16,6 +17,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+#[path = "plugins/bad_directory.rs"]
+mod bad_directory;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -231,7 +235,7 @@ impl Daemon {
             body.len()
         );
         for (k, v) in headers {
-            req.push_str(&format!("{k}: {v}\r\n"));
+            let _ = write!(req, "{k}: {v}\r\n");
         }
         req.push_str("\r\n");
         s.write_all(req.as_bytes()).ok()?;
@@ -257,7 +261,7 @@ impl Daemon {
     }
 
     /// With the spare key.
-    fn admin(&self, method: &str, path: &str, body: Value) -> Answer {
+    fn admin(&self, method: &str, path: &str, body: &Value) -> Answer {
         let bearer = format!("Bearer {TOKEN}");
         let bytes = if body.is_null() {
             Vec::new()
@@ -295,7 +299,7 @@ impl Daemon {
     }
 
     /// The probe's answer to `route` with `body`, as the spare key.
-    fn poke(&self, route: &str, body: Value) -> Value {
+    fn poke(&self, route: &str, body: &Value) -> Value {
         let a = self.admin("POST", route, body);
         assert_eq!(
             a.status,
@@ -328,20 +332,20 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n0000";
 #[test]
 fn the_look_is_served_by_its_plugin() {
     let d = Daemon::start();
-    let a = d.admin("GET", "/api/look", Value::Null);
+    let a = d.admin("GET", "/api/look", &Value::Null);
     assert_eq!(a.status, 200);
     let doc = a.json();
     assert_eq!(doc["background"]["kind"], "none");
     assert_eq!(doc["veil"], 60);
     assert_eq!(doc["shipped"][0], "tide");
 
-    let a = d.admin("POST", "/api/look", json!({"veil": 35}));
+    let a = d.admin("POST", "/api/look", &json!({"veil": 35}));
     assert_eq!(a.status, 200);
     assert_eq!(a.json()["veil"], 35);
-    let a = d.admin("POST", "/api/look", json!({"veil": 5}));
+    let a = d.admin("POST", "/api/look", &json!({"veil": 5}));
     assert_eq!(a.status, 400);
     assert!(a.json()["error"].as_str().unwrap().contains("veil"));
-    let a = d.admin("POST", "/api/look", json!("nonsense"));
+    let a = d.admin("POST", "/api/look", &json!("nonsense"));
     assert_eq!(a.status, 400);
 
     let bearer = format!("Bearer {TOKEN}");
@@ -373,13 +377,13 @@ fn the_look_is_served_by_its_plugin() {
     let a = d.admin(
         "POST",
         "/api/look/widgets",
-        json!({"name": "Clock", "source": "<b>1</b>"}),
+        &json!({"name": "Clock", "source": "<b>1</b>"}),
     );
     assert_eq!(a.status, 200);
     assert_eq!(a.json()["widget"]["id"], "w1");
-    let a = d.admin("DELETE", "/api/look/widgets/w1", Value::Null);
+    let a = d.admin("DELETE", "/api/look/widgets/w1", &Value::Null);
     assert_eq!(a.json()["deleted"], true);
-    let a = d.admin("DELETE", "/api/look/widgets/w1", Value::Null);
+    let a = d.admin("DELETE", "/api/look/widgets/w1", &Value::Null);
     assert_eq!(a.json()["deleted"], false);
 
     // Written where the native look kept it, so a box keeps its look.
@@ -402,7 +406,7 @@ fn the_look_is_served_by_its_plugin() {
     }
 
     // Choosing nothing drops the upload.
-    let a = d.admin("DELETE", "/api/look/background", Value::Null);
+    let a = d.admin("DELETE", "/api/look/background", &Value::Null);
     assert_eq!(a.json()["background"]["kind"], "none");
     assert!(!d.dir.path().join("state/background.img").exists());
     let a = d.call("GET", "/api/look/background", &[], b"");
@@ -466,7 +470,7 @@ fn each_person_keeps_their_own_background() {
         401
     );
     // Bob's choice did not reach the spare key's page.
-    let a = d.admin("GET", "/api/look", Value::Null);
+    let a = d.admin("GET", "/api/look", &Value::Null);
     assert_eq!(a.json()["background"]["kind"], "upload");
     assert_eq!(a.json()["background"]["url"], "/api/look/background?v=1");
 
@@ -512,7 +516,7 @@ fn each_person_keeps_their_own_background() {
 #[test]
 fn the_pins_are_served_by_their_plugin() {
     let d = Daemon::start();
-    let a = d.admin("GET", "/api/pins", Value::Null);
+    let a = d.admin("GET", "/api/pins", &Value::Null);
     assert_eq!(a.status, 200);
     assert_eq!(a.json(), json!({"pins": [], "limit": 24}));
 
@@ -521,11 +525,11 @@ fn the_pins_are_served_by_their_plugin() {
         {"kind": "repo", "owner": "notshared", "name": "site"},
         {"kind": "file", "id": 42, "path": "/Documents/plan.pdf", "folder": false},
     ]});
-    let a = d.admin("PUT", "/api/pins", pins.clone());
+    let a = d.admin("PUT", "/api/pins", &pins);
     assert_eq!(a.status, 200);
     assert_eq!(a.json()["pins"], pins["pins"]);
     assert_eq!(
-        d.admin("GET", "/api/pins", Value::Null).json()["pins"],
+        d.admin("GET", "/api/pins", &Value::Null).json()["pins"],
         pins["pins"]
     );
 
@@ -536,7 +540,7 @@ fn the_pins_are_served_by_their_plugin() {
         json!({"pins": [{"kind": "file", "id": 1, "path": "/a/../etc", "folder": true}]}),
         json!("nonsense"),
     ] {
-        let a = d.admin("PUT", "/api/pins", bad.clone());
+        let a = d.admin("PUT", "/api/pins", &bad);
         assert_eq!(a.status, 400, "{bad}");
         assert!(
             a.json()["error"].as_str().is_some_and(|e| !e.is_empty()),
@@ -544,7 +548,7 @@ fn the_pins_are_served_by_their_plugin() {
         );
     }
     assert_eq!(
-        d.admin("GET", "/api/pins", Value::Null).json()["pins"],
+        d.admin("GET", "/api/pins", &Value::Null).json()["pins"],
         pins["pins"]
     );
 
@@ -580,10 +584,10 @@ fn the_pages_answer_on_a_box_where_nothing_was_saved_yet() {
         ],
     );
 
-    let a = d.admin("GET", "/api/pages", Value::Null);
+    let a = d.admin("GET", "/api/pages", &Value::Null);
     assert_eq!(a.status, 200, "{}", String::from_utf8_lossy(&a.body));
     assert_eq!(a.json(), json!({"pages": {}, "style": null}));
-    let a = d.admin("GET", "/api/pages/overview", Value::Null);
+    let a = d.admin("GET", "/api/pages/overview", &Value::Null);
     assert_eq!(a.status, 200, "{}", String::from_utf8_lossy(&a.body));
     let shipped = std::fs::read_to_string(pages.join("overview.mdx")).unwrap();
     assert_eq!(a.json()["source"], json!(shipped));
@@ -592,10 +596,10 @@ fn the_pages_answer_on_a_box_where_nothing_was_saved_yet() {
     assert!(!repo.exists(), "a read made the repository");
 
     let source = "<BoxName />\n\n## Welcome\n\n<Apps hideStorage />\n";
-    let a = d.admin("PUT", "/api/pages/overview", json!({"source": source}));
+    let a = d.admin("PUT", "/api/pages/overview", &json!({"source": source}));
     assert_eq!(a.status, 200, "{}", String::from_utf8_lossy(&a.body));
     assert!(repo.join(".git").is_dir());
-    let a = d.admin("GET", "/api/pages/overview", Value::Null);
+    let a = d.admin("GET", "/api/pages/overview", &Value::Null);
     assert_eq!(a.json()["source"], json!(source));
     assert_eq!(a.json()["custom"], json!(true));
     assert_eq!(a.json()["history"].as_array().map(Vec::len), Some(1));
@@ -609,7 +613,7 @@ fn the_hidden_addresses_are_served_by_their_plugin() {
     let d = Daemon::start_with(&[("LOSOS_HIDDEN_DIR", hidden.path().to_str().unwrap())]);
     // Neither network on: no files, no names.
     let none = json!({"box": {"tor": null, "i2p": null}, "edge": {"tor": null, "i2p": null}});
-    let a = d.admin("GET", "/api/hidden", Value::Null);
+    let a = d.admin("GET", "/api/hidden", &Value::Null);
     assert_eq!(a.status, 200);
     assert_eq!(a.json(), none);
 
@@ -626,7 +630,7 @@ fn the_hidden_addresses_are_served_by_their_plugin() {
     )
     .unwrap();
     assert_eq!(
-        d.admin("GET", "/api/hidden", Value::Null).json(),
+        d.admin("GET", "/api/hidden", &Value::Null).json(),
         json!({"box": {"tor": ONION, "i2p": null}, "edge": {"tor": null, "i2p": B32}})
     );
 
@@ -665,7 +669,7 @@ fn a_plugin_route_is_held_to_the_same_sign_in_and_sections() {
     assert_eq!(echo["section"], "admin");
     assert_eq!(echo["query"]["y"], "a b");
     // The credentials stay with lososd.
-    let a = d.admin("GET", "/api/probe/echo", Value::Null);
+    let a = d.admin("GET", "/api/probe/echo", &Value::Null);
     assert_eq!(a.json()["caller"], "spare");
     let headers: Vec<String> = serde_json::from_value(a.json()["headers"].clone()).unwrap();
     assert!(!headers.iter().any(|h| h == "authorization"), "{headers:?}");
@@ -675,18 +679,21 @@ fn a_plugin_route_is_held_to_the_same_sign_in_and_sections() {
     let a = d.call("GET", "/api/probe/open", &[], b"");
     assert_eq!((a.status, a.body.as_slice()), (200, b"open".as_slice()));
     // Unknown routes are 404, known ones with the wrong method too.
-    assert_eq!(d.admin("GET", "/api/nothing-here", Value::Null).status, 404);
-    assert_eq!(d.admin("PATCH", "/api/look", Value::Null).status, 404);
+    assert_eq!(
+        d.admin("GET", "/api/nothing-here", &Value::Null).status,
+        404
+    );
+    assert_eq!(d.admin("PATCH", "/api/look", &Value::Null).status, 404);
 }
 
 #[test]
 fn routes_params_and_limits() {
     let d = Daemon::start();
-    let a = d.admin("GET", "/api/probe/items/a%20b", Value::Null);
+    let a = d.admin("GET", "/api/probe/items/a%20b", &Value::Null);
     assert_eq!(a.json()["id"], "a b");
     assert!(a.head.to_ascii_lowercase().contains("x-probe: 1"));
     // The more literal route wins.
-    let a = d.admin("GET", "/api/probe/items/new", Value::Null);
+    let a = d.admin("GET", "/api/probe/items/new", &Value::Null);
     assert_eq!(a.status, 200);
     assert_eq!(a.json()["new"], true);
     // A body over the route's maxBody is refused before the plugin runs.
@@ -706,7 +713,7 @@ fn routes_params_and_limits() {
         &big[..1000],
     );
     assert_eq!(a.json()["bodyBytes"], 1000);
-    let a = d.admin("GET", "/api/probe/time", Value::Null);
+    let a = d.admin("GET", "/api/probe/time", &Value::Null);
     assert!(a.json()["now"].as_u64().unwrap() > 1_700_000_000);
     assert_eq!(a.json()["random"].as_str().unwrap().len(), 16);
 }
@@ -717,11 +724,11 @@ fn files_stay_inside_the_manifest() {
     let probe = d.probe();
     let inside = probe.join("note").display().to_string();
     assert_eq!(
-        d.poke("/api/probe/write", json!({"path": inside, "data": "hi"}))["ok"],
+        d.poke("/api/probe/write", &json!({"path": inside, "data": "hi"}))["ok"],
         true
     );
     assert_eq!(
-        d.poke("/api/probe/read", json!({"path": inside}))["ok"],
+        d.poke("/api/probe/read", &json!({"path": inside}))["ok"],
         "hi"
     );
     let mode = std::fs::metadata(&inside).unwrap().permissions().mode() & 0o777;
@@ -733,7 +740,7 @@ fn files_stay_inside_the_manifest() {
         "/etc/passwd".to_string(),
         format!("{}/../secret", probe.display()),
     ] {
-        let r = d.poke("/api/probe/read", json!({"path": path}));
+        let r = d.poke("/api/probe/read", &json!({"path": path}));
         assert!(
             r["error"].as_str().unwrap().starts_with("denied"),
             "{path}: {r}"
@@ -741,19 +748,19 @@ fn files_stay_inside_the_manifest() {
     }
     // The ro root inside the rw one holds.
     let sealed = probe.join("sealed/x").display().to_string();
-    let r = d.poke("/api/probe/write", json!({"path": sealed, "data": "x"}));
+    let r = d.poke("/api/probe/write", &json!({"path": sealed, "data": "x"}));
     assert!(r["error"].as_str().unwrap().starts_with("denied"), "{r}");
     // A link planted inside the root is not followed.
     std::os::unix::fs::symlink(&secret, probe.join("link")).unwrap();
-    let r = d.poke("/api/probe/read", json!({"path": probe.join("link")}));
+    let r = d.poke("/api/probe/read", &json!({"path": probe.join("link")}));
     assert!(r["error"].as_str().unwrap().starts_with("denied"), "{r}");
     let r = d.poke(
         "/api/probe/write",
-        json!({"path": probe.join("link"), "data": "pwned"}),
+        &json!({"path": probe.join("link"), "data": "pwned"}),
     );
     assert!(r["error"].as_str().unwrap().starts_with("denied"), "{r}");
     assert_eq!(std::fs::read_to_string(&secret).unwrap(), "not yours");
-    let r = d.poke("/api/probe/read", json!({"path": probe.join("missing")}));
+    let r = d.poke("/api/probe/read", &json!({"path": probe.join("missing")}));
     assert_eq!(r["notFound"], true);
 }
 
@@ -762,13 +769,13 @@ fn programs_endpoints_and_locks_need_the_manifest() {
     let d = Daemon::start();
     let r = d.poke(
         "/api/probe/exec",
-        json!({"program": "echo", "args": ["a", "$HOME"]}),
+        &json!({"program": "echo", "args": ["a", "$HOME"]}),
     );
     assert_eq!(r["ok"], "a $HOME\n");
     for program in ["cat", "/bin/sh", "sh"] {
         let r = d.poke(
             "/api/probe/exec",
-            json!({"program": program, "args": ["/etc/passwd"]}),
+            &json!({"program": program, "args": ["/etc/passwd"]}),
         );
         assert!(
             r["error"].as_str().unwrap().starts_with("denied"),
@@ -777,11 +784,11 @@ fn programs_endpoints_and_locks_need_the_manifest() {
     }
     // No endpoint is granted here: lososd's own API is not one either.
     let url = format!("http://127.0.0.1:{}/api/state", d.port);
-    let r = d.poke("/api/probe/http", json!({"url": url}));
+    let r = d.poke("/api/probe/http", &json!({"url": url}));
     assert!(r["error"].as_str().unwrap().starts_with("denied"), "{r}");
-    let r = d.poke("/api/probe/lock", json!({"name": "probe"}));
+    let r = d.poke("/api/probe/lock", &json!({"name": "probe"}));
     assert_eq!(r["ok"], true);
-    let r = d.poke("/api/probe/lock", json!({"name": "state"}));
+    let r = d.poke("/api/probe/lock", &json!({"name": "state"}));
     assert!(r["error"].as_str().unwrap().starts_with("denied"), "{r}");
 }
 
@@ -803,13 +810,13 @@ fn http_reaches_a_granted_endpoint() {
     let d = Daemon::start_with(&[("LOSOS_PROBE_HTTP", &origin)]);
     let r = d.poke(
         "/api/probe/http",
-        json!({"url": format!("{origin}/api/tags")}),
+        &json!({"url": format!("{origin}/api/tags")}),
     );
     assert_eq!(r["ok"]["status"], 200, "{r}");
     assert_eq!(r["ok"]["body"], "hello");
     let r = d.poke(
         "/api/probe/http",
-        json!({"url": format!("{origin}.evil.example/x")}),
+        &json!({"url": format!("{origin}.evil.example/x")}),
     );
     assert!(r["error"].as_str().unwrap().starts_with("denied"), "{r}");
 }
@@ -819,16 +826,16 @@ fn a_runaway_plugin_is_stopped_and_the_daemon_carries_on() {
     let d = Daemon::start();
     for route in ["/api/probe/spin", "/api/probe/grow", "/api/probe/panic"] {
         let started = Instant::now();
-        let a = d.admin("GET", route, Value::Null);
+        let a = d.admin("GET", route, &Value::Null);
         assert_eq!(a.status, 500, "{route}");
         assert_eq!(a.json()["error"], "command failed; see the lososd journal");
         // The spin is cut at the manifest's 2 s.
         assert!(started.elapsed() < Duration::from_secs(10), "{route}");
     }
     // Nothing of a failed call leaks into the next one.
-    assert_eq!(d.admin("GET", "/api/look", Value::Null).status, 200);
+    assert_eq!(d.admin("GET", "/api/look", &Value::Null).status, 200);
     assert_eq!(
-        d.admin("GET", "/api/probe/items/x", Value::Null).json()["id"],
+        d.admin("GET", "/api/probe/items/x", &Value::Null).json()["id"],
         "x"
     );
 }
@@ -838,9 +845,9 @@ fn a_lock_makes_a_second_call_wait() {
     let d = std::sync::Arc::new(Daemon::start());
     let d2 = d.clone();
     let started = Instant::now();
-    let other = std::thread::spawn(move || d2.poke("/api/probe/hold", Value::Null));
+    let other = std::thread::spawn(move || d2.poke("/api/probe/hold", &Value::Null));
     std::thread::sleep(Duration::from_millis(100));
-    let r = d.poke("/api/probe/hold", Value::Null);
+    let r = d.poke("/api/probe/hold", &Value::Null);
     assert_eq!(r["ok"], true);
     assert_eq!(other.join().unwrap()["ok"], true);
     assert!(
@@ -853,13 +860,13 @@ fn a_lock_makes_a_second_call_wait() {
 fn the_cache_jobs_and_timers_outlive_a_call() {
     let d = Daemon::start();
     assert_eq!(
-        d.poke("/api/probe/cache", json!({"set": "kept"}))["value"],
+        d.poke("/api/probe/cache", &json!({"set": "kept"}))["value"],
         "kept"
     );
-    assert_eq!(d.poke("/api/probe/cache", Value::Null)["value"], "kept");
+    assert_eq!(d.poke("/api/probe/cache", &Value::Null)["value"], "kept");
 
     let marker = d.probe().join("job-done");
-    let r = d.poke("/api/probe/job", json!({"path": marker}));
+    let r = d.poke("/api/probe/job", &json!({"path": marker}));
     assert_eq!(r["ok"], true, "{r}");
     let deadline = Instant::now() + Duration::from_secs(10);
     while !marker.exists() && Instant::now() < deadline {
@@ -887,7 +894,10 @@ fn the_cache_jobs_and_timers_outlive_a_call() {
 #[test]
 fn a_dispatched_call_is_checked_as_its_caller() {
     let d = Daemon::start();
-    let r = d.poke("/api/probe/dispatch", json!({"path": "/api/probe/items/z"}));
+    let r = d.poke(
+        "/api/probe/dispatch",
+        &json!({"path": "/api/probe/items/z"}),
+    );
     assert_eq!(r["ok"]["status"], 200, "{r}");
     assert_eq!(r["ok"]["body"]["id"], "z");
     // root may dispatch, but the call keeps root's caller and its checks.
@@ -901,46 +911,4 @@ fn a_dispatched_call_is_checked_as_its_caller() {
     );
     // ada may not reach the dispatch route itself (admin), so 403 first.
     assert_eq!(a.status, 403);
-}
-
-#[test]
-fn a_bad_plugin_directory_stops_the_daemon() {
-    // A writable package: lososd refuses to start rather than run without.
-    let dir = TempDir::new().unwrap();
-    let root = dir.path().join("store");
-    let pkg = root.join("0000-losos-plugins");
-    std::fs::create_dir_all(&pkg).unwrap();
-    let (name, wasm, manifest) = &components()[0];
-    std::fs::write(pkg.join(format!("{name}.wasm")), wasm).unwrap();
-    std::fs::write(pkg.join(format!("{name}.json")), manifest).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_lososd"))
-        .env("LOSOS_NO_DBUS", "1")
-        .env("LOSOS_STATE_DIR", dir.path().join("state"))
-        .env("LOSOS_ADMIN_TOKEN_FILE", dir.path().join("token"))
-        .env("LOSOS_ADMIN_PORT", free_port().to_string())
-        .env("LOSOS_PLUGIN_DIR", &pkg)
-        .env("LOSOS_PLUGIN_TRUST_ROOT", &root)
-        .output()
-        .unwrap();
-    assert!(!out.status.success());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("writable"), "{stderr}");
-
-    // And the same files outside the trusted root. On a box without nix
-    // (where `/nix/store` does not exist) lososd cannot resolve the store
-    // root at all, so the sentence to assert is whichever refusal it hit.
-    let out = Command::new(env!("CARGO_BIN_EXE_lososd"))
-        .env("LOSOS_NO_DBUS", "1")
-        .env("LOSOS_STATE_DIR", dir.path().join("state"))
-        .env("LOSOS_ADMIN_TOKEN_FILE", dir.path().join("token"))
-        .env("LOSOS_ADMIN_PORT", free_port().to_string())
-        .env("LOSOS_PLUGIN_DIR", &pkg)
-        .output()
-        .unwrap();
-    assert!(!out.status.success());
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("outside") || stderr.contains("resolving /nix/store"),
-        "{stderr}"
-    );
 }

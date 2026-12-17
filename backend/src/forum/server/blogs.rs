@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    ap, header, page, store, web, Actor, ArticleView, Error, Forms, Forum, Frames, HttpRequest,
+    HttpResponse, Requests, StatusCode, Value, Views,
+};
+use std::fmt::Write as _;
 
 // ── The blogs ─────────────────────────────────────────────────────────────
 
@@ -107,16 +111,15 @@ impl Blogs {
         let mut cx = c.context();
         cx.closed = closed.as_deref();
         let shown = Views::label(&f, &name);
-        let main = page::Views::blog(
-            &c.m,
-            &cx,
-            &name,
-            &shown,
-            &views,
-            handle.as_deref(),
-            page_n,
-            articles.len() == store::Limit::Page.size(),
-        );
+        let blog = page::BlogPage {
+            name: &name,
+            label: &shown,
+            articles: &views,
+            handle: handle.as_deref(),
+            page: page_n,
+            more: articles.len() == store::Limit::Page.size(),
+        };
+        let main = page::Views::blog(&c.m, &cx, &blog);
         Frames::render(&f, &req, &c, &shown, "blog", StatusCode::OK, main).await
     }
 
@@ -144,18 +147,15 @@ impl Blogs {
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">",
         );
         let home = format!("{base}{}", page::Links::blog(&name));
-        xml.push_str(&format!(
-            "<title>{}</title><id>{}</id><link href=\"{}\"/><link rel=\"self\" href=\"{}/feed.xml\"/><updated>{}</updated>",
+        let _ = write!(xml, "<title>{}</title><id>{}</id><link href=\"{}\"/><link rel=\"self\" href=\"{}/feed.xml\"/><updated>{}</updated>",
             esc(&display),
             esc(&home),
             esc(&home),
             esc(&home),
-            ap::Signatures::rfc3339(articles.iter().map(|a| a.updated.unwrap_or(a.published)).max().unwrap_or(0))
-        ));
+            ap::Signatures::rfc3339(articles.iter().map(|a| a.updated.unwrap_or(a.published)).max().unwrap_or(0)));
         for a in &articles {
             let url = format!("{base}{}", page::Links::article(&name, &a.slug));
-            xml.push_str(&format!(
-                "<entry><title>{}</title><id>{}</id><link href=\"{}\"/><published>{}</published><updated>{}</updated><author><name>{}</name></author><summary>{}</summary><content type=\"html\">{}</content></entry>",
+            let _ = write!(xml, "<entry><title>{}</title><id>{}</id><link href=\"{}\"/><published>{}</published><updated>{}</updated><author><name>{}</name></author><summary>{}</summary><content type=\"html\">{}</content></entry>",
                 esc(&a.title),
                 esc(&url),
                 esc(&url),
@@ -163,8 +163,7 @@ impl Blogs {
                 ap::Signatures::rfc3339(a.updated.unwrap_or(a.published)),
                 esc(&display),
                 esc(&a.summary),
-                esc(&a.html)
-            ));
+                esc(&a.html));
         }
         xml.push_str("</feed>");
         HttpResponse::Ok()

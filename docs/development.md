@@ -34,7 +34,7 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-core`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `cargo losos-rules` on the staged `.rs` files and `Cargo.toml`s (the whole tree when `nix/cargo-rules.json` is staged); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-core`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
@@ -93,6 +93,34 @@ Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
 clippy's default, counting neither blank lines nor comments) are denied.
 No `allow` or `expect` attribute silences them: a function over 100 lines
 is split by purpose and every warning is fixed in the code.
+
+## The code rules clippy cannot check
+
+`cargo losos-rules` (`tools/cargo-losos-rules`, a workspace member; from
+the root, `cargo run -p cargo-losos-rules -- losos-rules`) reads the
+members from `cargo metadata` and checks every `.rs` file in them:
+
+- every function is a method of an `impl` or `trait` block; `main`,
+  `#[test]` functions and `#[cfg(test)]` code (and `tests/`, `benches/`)
+  aside;
+- no `const` or `static` item, associated ones included: use an enum;
+- a doc comment (`///`, `//!`, `#[doc]` or `/** */`) is at most five lines;
+- no one-letter name for a function, type, field or parameter (`i`, `j`,
+  `k`, `n`, `x`, `y`, a `Formatter`'s `f`, generic parameters and test code
+  pass);
+- no `allow` or `expect` attribute, `#![..]` and `cfg_attr` included;
+- no `unsafe` block, function, impl or trait;
+- every member's `Cargo.toml` says `[lints] workspace = true` and has no
+  lint table of its own.
+
+The first four were broken in many files when the rule came in, so their
+counts per file are kept in `nix/cargo-rules.json`; like the line limit,
+a count may fall but never rise, and a file not listed must break none.
+`cargo losos-rules --update` lowers the counts after a cleanup and never
+raises or adds one. The last three hold everywhere, with no baseline.
+Given files, it checks only those. Pre-commit runs it on the staged files,
+devenv's `check-cargo-rules` and CI's clippy job (the `small` shard) on
+the whole workspace.
 
 ## Rust
 

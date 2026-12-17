@@ -19,7 +19,7 @@ pub enum ShapeError {
 
 impl ShapeError {
     /// The sentence the owner reads; part of the HTTP contract.
-    pub fn message(self) -> &'static str {
+    pub(crate) fn message(self) -> &'static str {
         match self {
             Self::Module => "nix config must be one attribute set, under an optional { ... }: or _: header",
             Self::Syntax => "nix config must not use /* */ comments or '' strings",
@@ -144,7 +144,7 @@ pub struct Body<'a>(pub &'a str);
 impl Body<'_> {
     /// Check that the body is only `losos.<key> = <literal>;` statements in
     /// one attribute set, so the line-based readers see all the Nix there is.
-    pub fn check_shape(&self) -> Result<(), ShapeError> {
+    pub(crate) fn check_shape(&self) -> Result<(), ShapeError> {
         let code = Scan { text: self.0 }.without_comments()?;
         let set = Self::strip_header(&code).trim();
         let inner = set

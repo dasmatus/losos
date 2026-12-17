@@ -306,7 +306,7 @@ in
     set -eu
     out=$(command nix build --no-link --print-out-paths -L "$DEVENV_ROOT#losos-static")
     "$out/bin/losos" --version
-    LOSOS_BIN="$out/bin/losos" cargo test --manifest-path "$DEVENV_ROOT/admin-ui/tui/Cargo.toml" --test terminal
+    LOSOS_BIN="$out/bin/losos" cargo test --manifest-path "$DEVENV_ROOT/admin-ui/tui/Cargo.toml" --test suite terminal::
   '';
   scripts.test-tui.description = "Build the static losos and drive it in a pseudo-terminal.";
 
@@ -322,19 +322,11 @@ in
   scripts.check-flake.exec = ''bun "$DEVENV_ROOT/nix/check-flake.ts" "$@"'';
   scripts.check-flake.description = "Evaluate every flake output (builds nothing; see CHECK_FLAKE_JOBS).";
 
-  # devenv runs standalone (see flake.nix), so there are two lock files:
-  # flake.lock pins the nixpkgs that BUILDS the appliance, devenv.lock pins the
-  # nixpkgs that provides the rustc which LINTS and TESTS it. Nothing in either
-  # tool enforces agreement. If they drift, the tree is clippy-clean here and
-  # fails inside `nix build .#losos-ctl`, or the reverse — an expensive and
-  # very confusing failure. This is the whole cost of standalone mode, so it is
-  # checked mechanically rather than left to whoever remembers.
-  # Three files, not two: devenv.yaml names the rev, but devenv.lock is what
-  # devenv actually resolves, and a yaml edit without `devenv update` leaves
-  # the lock on the old tree — which is exactly how the lint toolchain drifted
-  # from the build toolchain for two weeks after dependabot bumped flake.lock
-  # (PR #4) and nobody bumped the other two. CI runs the same comparison in
-  # its `pins` job; keep the two in step by hand, like every other gate here.
+  # devenv runs standalone (see flake.nix): flake.lock pins the nixpkgs that
+  # BUILDS the appliance, devenv.yaml and devenv.lock the one whose rustc LINTS
+  # and TESTS it, and nothing but this comparison keeps them on one tree (after
+  # dependabot bumped flake.lock alone, PR #4, the two drifted for two weeks).
+  # CI runs the same comparison in its `pins` job; keep the two in step by hand.
   scripts.check-pins.exec = ''bun "$DEVENV_ROOT/nix/check-pins.ts"'';
   scripts.check-pins.description = "Assert flake.lock, devenv.yaml and devenv.lock pin the same nixpkgs.";
 
@@ -351,6 +343,11 @@ in
   # job run the same script.
   scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
   scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
+
+  # tools/cargo-losos-rules, the code rules clippy cannot check, ratcheted by
+  # nix/cargo-rules.json; the pre-commit hook and CI's clippy job run it too.
+  scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo run -q -p cargo-losos-rules -- losos-rules "$@"'';
+  scripts.check-cargo-rules.description = "Assert the code rules clippy cannot check (--update after a cleanup).";
 
   # flake check only forces each nixosConfiguration's toplevel *derivation*;
   # these two force the full module merge, which is what actually catches
@@ -477,6 +474,7 @@ in
     check-pins
     check-crates
     check-lines
+    check-cargo-rules
     test-bots
     lint
     lint-nix

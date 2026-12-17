@@ -20,8 +20,6 @@
 //!
 //! Components are compiled once, when lososd starts, with Cranelift.
 
-#![allow(unreachable_pub)]
-
 pub mod bindings;
 pub mod exec;
 pub mod files;
@@ -57,7 +55,9 @@ pub struct Loaded {
 
 impl Loaded {
     fn cache(&self) -> MutexGuard<'_, Cache> {
-        self.cache.lock().unwrap_or_else(|e| e.into_inner())
+        self.cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -116,7 +116,7 @@ fn decode_segment(seg: &str) -> Option<String> {
 }
 
 /// Match `path` against a route pattern; the params on a match.
-pub fn match_route(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
+pub(crate) fn match_route(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
     let mut pat = pattern.split('/');
     let mut got = path.split('/');
     let mut params = Vec::new();
@@ -146,20 +146,21 @@ impl Runtime {
     /// The plugins `LOSOS_PLUGIN_DIR` names, under [`trust::Trust::from_env`].
     /// No directory at all is a daemon with only its own routes, which is
     /// what the binary's tests start; the NixOS module always sets one.
+    /// # Errors
+    /// When a plugin is untrusted, malformed or does not compile.
     pub fn from_env() -> anyhow::Result<Runtime> {
         let env = |var: &str| std::env::var(var).ok();
-        match std::env::var_os("LOSOS_PLUGIN_DIR").filter(|d| !d.is_empty()) {
-            Some(dir) => Runtime::load(Path::new(&dir), &trust::Trust::from_env(), &env)
-                .with_context(|| format!("loading the plugins in {}", dir.to_string_lossy())),
-            None => {
-                tracing::warn!("LOSOS_PLUGIN_DIR is not set; no plugin routes are served");
-                Runtime::with(Vec::new(), None)
-            }
+        if let Some(dir) = std::env::var_os("LOSOS_PLUGIN_DIR").filter(|d| !d.is_empty()) {
+            Runtime::load(Path::new(&dir), &trust::Trust::from_env(), &env)
+                .with_context(|| format!("loading the plugins in {}", dir.to_string_lossy()))
+        } else {
+            tracing::warn!("LOSOS_PLUGIN_DIR is not set; no plugin routes are served");
+            Runtime::with(Vec::new(), None)
         }
     }
 
     /// Load every plugin in `dir` under `trust`, with `${VAR}`s from `env`.
-    pub fn load(
+    pub(crate) fn load(
         dir: &Path,
         trust: &trust::Trust,
         env: manifest::Env<'_>,
@@ -218,7 +219,7 @@ impl Runtime {
             tracing::info!(
                 plugin = %f.name,
                 routes = manifest.routes.len(),
-                ms = started.elapsed().as_millis() as u64,
+                ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
                 "plugin loaded"
             );
             plugins.push(Arc::new(Loaded {
@@ -262,12 +263,8 @@ impl Runtime {
         *self.0.host.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
     }
 
-    pub fn plugins(&self) -> &[Arc<Loaded>] {
-        &self.0.plugins
-    }
-
     /// The largest body any plugin route accepts.
-    pub fn max_body(&self) -> usize {
+    pub(crate) fn max_body(&self) -> usize {
         self.0
             .plugins
             .iter()
@@ -278,7 +275,7 @@ impl Runtime {
 
     /// The route `method path` reaches, if a plugin answers it. The most
     /// literal pattern wins, so `/api/x/new` beats `/api/x/{id}`.
-    pub fn route(&self, method: &str, path: &str) -> Option<Matched> {
+    pub(crate) fn route(&self, method: &str, path: &str) -> Option<Matched> {
         route_in(&self.0, method, path)
     }
 
@@ -357,7 +354,7 @@ fn instantiate(
     };
     let mut store = Store::new(&rt.engine, state);
     store.limiter(|s| &mut s.limits);
-    let ticks = (u64::from(secs) * 1000) / EPOCH.as_millis() as u64;
+    let ticks = (u64::from(secs) * 1000) / u64::try_from(EPOCH.as_millis()).unwrap_or(1);
     store.set_epoch_deadline(ticks.max(1));
     let instance = plugin.pre.instantiate(&mut store)?;
     Ok((store, instance))
@@ -395,7 +392,10 @@ fn handle_in(rt: &Arc<Inner>, plugin: &Arc<Loaded>, request: &Request) -> Respon
 /// One tick of `timer`, unless one is still running.
 fn tick(rt: &Arc<Inner>, plugin: &Arc<Loaded>, timer: &str) {
     {
-        let mut ticking = plugin.ticking.lock().unwrap_or_else(|e| e.into_inner());
+        let mut ticking = plugin
+            .ticking
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !ticking.insert(timer.to_string()) {
             tracing::debug!(plugin = %plugin.manifest.name, timer, "previous tick still running");
             return;
@@ -413,7 +413,7 @@ fn tick(rt: &Arc<Inner>, plugin: &Arc<Loaded>, timer: &str) {
     plugin
         .ticking
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
         .remove(timer);
 }
 
@@ -425,17 +425,24 @@ fn spawn_job(
     input: Vec<u8>,
 ) -> Result<(), Error> {
     let limit = plugin.manifest.limits.jobs;
-    // `fetch_update` is `try_update` on the newest clippy (a 2026 rename);
-    // the flake builds with whatever rustc nixpkgs ships (devenv.nix pins the
-    // policy, never a channel), so the old spelling is kept and the rename
-    // warning is silenced instead of splitting the toolchains.
-    #[allow(deprecated)]
-    let started = plugin
-        .jobs
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
-            (n < limit).then_some(n + 1)
-        });
-    if started.is_err() {
+    // A compare-and-swap loop: `fetch_update` was renamed `try_update`, and
+    // this spelling builds on either toolchain without a deprecation.
+    let mut seen = plugin.jobs.load(Ordering::SeqCst);
+    let started = loop {
+        if seen >= limit {
+            break false;
+        }
+        match (plugin.jobs).compare_exchange_weak(
+            seen,
+            seen + 1,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            Ok(_) => break true,
+            Err(now) => seen = now,
+        }
+    };
+    if !started {
         return Err(Error::Failed(format!(
             "{limit} jobs of this plugin are already running"
         )));
@@ -498,30 +505,4 @@ fn dispatch(rt: &Arc<Inner>, request: Request) -> Result<Response, Error> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn routes_match_by_segment() {
-        assert_eq!(match_route("/api/look", "/api/look"), Some(vec![]));
-        assert_eq!(match_route("/api/look", "/api/look/"), None);
-        assert_eq!(match_route("/api/look", "/api/looks"), None);
-        assert_eq!(
-            match_route("/api/look/widgets/{id}", "/api/look/widgets/w12"),
-            Some(vec![("id".to_string(), "w12".to_string())])
-        );
-        assert_eq!(
-            match_route("/api/look/widgets/{id}", "/api/look/widgets/a%20b"),
-            Some(vec![("id".to_string(), "a b".to_string())])
-        );
-        assert_eq!(
-            match_route("/api/look/widgets/{id}", "/api/look/widgets/"),
-            None
-        );
-        assert_eq!(
-            match_route("/api/look/widgets/{id}", "/api/look/widgets/a/b"),
-            None
-        );
-        assert_eq!(match_route("/api/x/{id}", "/api/x/%ff"), None, "not UTF-8");
-    }
-}
+mod tests;

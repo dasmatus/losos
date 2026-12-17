@@ -41,13 +41,13 @@ impl Open {
 
 impl Dirs {
     /// The job's whole folder: the agent's, the workspace and the rest.
-    pub fn beneath(&self) -> Beneath {
+    pub(crate) fn beneath(&self) -> Beneath {
         Beneath::new(&self.root)
     }
 }
 
 impl Beneath {
-    pub fn new(root: &Path) -> Beneath {
+    pub(crate) fn new(root: &Path) -> Beneath {
         Beneath {
             root: root.to_path_buf(),
         }
@@ -83,28 +83,28 @@ impl Beneath {
     }
 
     /// A file to read, for a log followed as it grows.
-    pub fn file(&self, path: &Path) -> io::Result<File> {
+    pub(crate) fn file(&self, path: &Path) -> io::Result<File> {
         self.open(path, &Open::Read)
     }
 
-    pub fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+    pub(crate) fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         let mut bytes = Vec::new();
         self.file(path)?.read_to_end(&mut bytes)?;
         Ok(bytes)
     }
 
-    pub fn read_to_string(&self, path: &Path) -> io::Result<String> {
+    pub(crate) fn read_to_string(&self, path: &Path) -> io::Result<String> {
         String::from_utf8(self.read(path)?)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
     }
 
-    pub fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+    pub(crate) fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
         self.open(path, &Open::Write)?.write_all(bytes)
     }
 
     /// Make `path` and the folders before it, one name at a time, each
     /// opened without following a link, so none of them can lead outside.
-    pub fn create_dir_all(&self, path: &Path) -> io::Result<()> {
+    pub(crate) fn create_dir_all(&self, path: &Path) -> io::Result<()> {
         let mut at = self.root()?;
         for name in self.inside(path)?.components() {
             match rustix::fs::mkdirat(&at, name.as_os_str(), Mode::from_raw_mode(0o755)) {
@@ -117,7 +117,7 @@ impl Beneath {
         Ok(())
     }
 
-    pub fn set_mode(&self, path: &Path, mode: u32) -> io::Result<()> {
+    pub(crate) fn set_mode(&self, path: &Path, mode: u32) -> io::Result<()> {
         let fd = self.file(path)?;
         Ok(rustix::fs::fchmod(&fd, Mode::from_raw_mode(mode))?)
     }

@@ -1,0 +1,99 @@
+//! Fakes set up for a test: without an edge, with a gateway, a
+//! configuration repository or a mesh mirror.
+
+use super::FakeLosos;
+
+impl FakeLosos {
+    /// A fake whose scan found nothing: the box with no edge in reach.
+    #[must_use]
+    pub fn without_edge(mut self) -> Self {
+        let mut status = crate::edge::EdgeStatus::found(Vec::new(), true, None);
+        status.checked_at = Some(1);
+        self.edge = status;
+        self.set_quirk(super::Quirk::EdgeScanning, false);
+        self
+    }
+
+    /// A browse is in flight and nothing has answered yet.
+    #[must_use]
+    pub fn searching_for_edge(mut self) -> Self {
+        self.edge = crate::edge::EdgeStatus::unknown();
+        self.set_quirk(super::Quirk::EdgeScanning, true);
+        self
+    }
+
+    /// A local edge gateway in reach and nothing else: the edge a box on a
+    /// company network finds, its link secondary.
+    #[must_use]
+    pub fn with_local_gateway(mut self) -> Self {
+        for e in &mut self.edge.edges {
+            e.official = false;
+            e.tier = crate::edge::Tier::Secondary;
+        }
+        self.edge = crate::edge::EdgeStatus::found(self.edge.edges.clone(), true, None);
+        self
+    }
+
+    /// An edge in reach that proved no LosOS identity: a company's own.
+    /// Sharing is allowed through it, trading is not.
+    #[must_use]
+    pub fn with_company_edge(mut self) -> Self {
+        for e in &mut self.edge.edges {
+            e.official = false;
+        }
+        self.edge.official = false;
+        self
+    }
+
+    /// A readable 40-character sha for commit number `number`.
+    pub(crate) fn sha(number: u32) -> String {
+        format!("{number:040x}")
+    }
+
+    /// The configuration repository switched on, pointing at a LosOS Repos
+    /// that answers "exists" for the owner and the repository.
+    #[must_use]
+    pub fn with_config_repo(mut self) -> Self {
+        self.repo = Some(crate::config_repo::RepoConfig {
+            owner: "notshared".to_string(),
+            name: "losos-config".to_string(),
+            git_url: "http://127.0.0.1:3000".to_string(),
+            token_file: "/var/lib/losos-repos/admin-token".to_string(),
+            remote_url: None,
+        });
+        self.git_routes.insert(
+            "PUT /api/v1/admin/users/notshared".to_string(),
+            (200, r#"{"id": 2, "login": "notshared"}"#.to_string()),
+        );
+        self.git_routes.insert(
+            "PUT /api/v1/admin/users/notshared/repos/losos-config".to_string(),
+            (200, r#"{"id": 1, "name": "losos-config"}"#.to_string()),
+        );
+        self
+    }
+
+    /// The signing key of the peer box `with_mesh` trusts.
+    pub(crate) fn peer_key() -> crate::mesh_sign::MeshKey {
+        crate::mesh_sign::MeshKey::from_hex(&"22".repeat(32)).expect("a 32-byte seed")
+    }
+
+    /// Put `text` on the mirror at `head`, signed by the trusted peer at `at`.
+    pub fn mesh_signed(&mut self, head: &str, text: &str, at: i64) {
+        self.mesh_head = Some(head.to_string());
+        self.mesh_text = Some(text.to_string());
+        self.mesh_seal = Some(Self::peer_key().seal(text, "peer", at));
+    }
+
+    /// A box with a mesh configuration mirror; the mirror has no branch
+    /// until a test puts `mesh_head`/`mesh_text` there.
+    #[must_use]
+    pub fn with_mesh(mut self) -> Self {
+        self.mesh = Some(crate::autoprovision::Mesh {
+            url: "/srv/mesh.git".to_string(),
+            box_name: "mattbox".to_string(),
+            trusted: vec![Self::peer_key().public()],
+        });
+        self.mesh_key_hex = Some("11".repeat(32));
+        self
+    }
+}

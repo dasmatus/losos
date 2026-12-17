@@ -22,11 +22,9 @@
 //! One call is one fresh instance: statics start empty every time, so
 //! anything that must outlive a call goes in a file, the [`cache`] or a job.
 
-#![allow(unreachable_pub)]
-
 #[doc(hidden)]
 pub mod bindings {
-    wit_bindgen::generate!({
+    losos_wit_bindgen::generate!({
         world: "plugin",
         path: "../wit",
         pub_export_macro: true,

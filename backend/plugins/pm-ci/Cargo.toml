@@ -13,6 +13,5 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 losos-pm-ci-wit = { path = "../pm-ci-wit" }
 
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+[lints]
+workspace = true

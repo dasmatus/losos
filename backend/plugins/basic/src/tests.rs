@@ -714,11 +714,11 @@ fn login_starting_asks_again() {
 #[test]
 fn a_domain_is_added_and_removed_by_forms_of_its_own() {
     let mut f = Fake::owner();
-    let pane = "/api/basic/settings/network";
+    let at = "/api/basic/settings/network";
     let route = "/api/basic/settings/{pane}";
     // No edge that hands out names: the section says so.
     f.set("/api/domains", json!({"available": false}));
-    let page = html(&get(&mut f, route, pane));
+    let page = html(&get(&mut f, route, at));
     no_script(&page);
     assert!(page.contains("data-testid=\"custom-domains\""));
     assert!(!page.contains("name=\"domain-add\""));
@@ -734,7 +734,7 @@ fn a_domain_is_added_and_removed_by_forms_of_its_own() {
         }]
     });
     f.set("/api/domains", view.clone());
-    let page = html(&get(&mut f, route, pane));
+    let page = html(&get(&mut f, route, at));
     no_script(&page);
     assert!(page.contains("name=\"domain-add\""));
     assert!(page.contains("name=\"domain-remove\" value=\"cloud.example.org\""));
@@ -744,7 +744,7 @@ fn a_domain_is_added_and_removed_by_forms_of_its_own() {
 
     let r = handle_with(
         &mut f,
-        &request("POST", route, pane, "", "domain-add=Shop.Example.org.", &[]),
+        &request("POST", route, at, "", "domain-add=Shop.Example.org.", &[]),
         1000,
     );
     assert_eq!(r.status, 303);
@@ -770,7 +770,7 @@ fn a_domain_is_added_and_removed_by_forms_of_its_own() {
         &request(
             "POST",
             route,
-            pane,
+            at,
             "",
             "domain-remove=cloud.example.org",
             &[],
@@ -788,14 +788,7 @@ fn a_domain_is_added_and_removed_by_forms_of_its_own() {
     assert!(word.starts_with("domfail."), "{word}");
     let after = handle_with(
         &mut f,
-        &request(
-            "GET",
-            route,
-            pane,
-            "",
-            "",
-            &[("x-losos-basic-flash", &word)],
-        ),
+        &request("GET", route, at, "", "", &[("x-losos-basic-flash", &word)]),
         1000,
     );
     assert!(html(&after).contains("That domain is not yours"));
@@ -804,7 +797,7 @@ fn a_domain_is_added_and_removed_by_forms_of_its_own() {
 #[test]
 fn a_problem_is_read_sent_and_dismissed_by_forms() {
     let mut f = Fake::owner();
-    let pane = "/api/basic/settings/problems";
+    let at = "/api/basic/settings/problems";
     let route = "/api/basic/settings/{pane}";
     let problem = json!({
         "id": "0badc0de", "kind": "crashed", "unit": "eva-sync.service",
@@ -817,7 +810,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
         "/api/problems",
         json!({"reporting": {"repository": "dasmatus/losos"}, "problems": [problem.clone()]}),
     );
-    let page = html(&get(&mut f, route, pane));
+    let page = html(&get(&mut f, route, at));
     no_script(&page);
     assert!(page.contains("data-testid=\"problem\""));
     assert!(page.contains("href=\"/basic/settings/problems?read=0badc0de\""));
@@ -833,7 +826,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
     f.set("/api/problems/0badc0de/send", json!({"state": "idle"}));
     let r = handle_with(
         &mut f,
-        &request("GET", route, pane, "read=0badc0de", "", &[]),
+        &request("GET", route, at, "read=0badc0de", "", &[]),
         1000,
     );
     let page = html(&r);
@@ -850,7 +843,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
         &request(
             "POST",
             route,
-            pane,
+            at,
             "",
             "send=0badc0de&note=after+an+update",
             &[],
@@ -871,7 +864,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
     );
     let page = html(&handle_with(
         &mut f,
-        &request("GET", route, pane, "read=0badc0de", "", &[]),
+        &request("GET", route, at, "read=0badc0de", "", &[]),
         1000,
     ));
     no_script(&page);
@@ -882,14 +875,14 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
     // An id that is not one is never put in a path.
     let r = handle_with(
         &mut f,
-        &request("POST", route, pane, "", "dismiss=..%2Fpeople", &[]),
+        &request("POST", route, at, "", "dismiss=..%2Fpeople", &[]),
         1000,
     );
     assert_eq!(location(&r), "/basic/settings/problems");
     assert!(!f.calls.iter().any(|(_, p, _)| p.contains("people")));
     handle_with(
         &mut f,
-        &request("POST", route, pane, "", "dismiss=0badc0de", &[]),
+        &request("POST", route, at, "", "dismiss=0badc0de", &[]),
         1000,
     );
     assert!(f.posted("/api/problems/0badc0de/dismiss").is_some());

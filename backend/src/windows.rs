@@ -33,10 +33,11 @@
 //! every other door (`modules/app-sign-in.nix`).
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::Write;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -119,8 +120,7 @@ impl Windows {
         let var = |k: &str, d: &str| {
             std::env::var_os(k)
                 .filter(|v| !v.is_empty())
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(d))
+                .map_or_else(|| PathBuf::from(d), PathBuf::from)
         };
         Some(Windows::new(
             PathBuf::from(dir),
@@ -130,6 +130,7 @@ impl Windows {
         ))
     }
 
+    #[must_use]
     pub fn new(
         dir: PathBuf,
         userdb: PathBuf,
@@ -157,6 +158,7 @@ impl Windows {
     }
 
     /// The share's name for `name`.
+    #[must_use]
     pub fn share_name(name: &str) -> String {
         if SPECIAL_SECTIONS.contains(&name) {
             format!("{name}-files")
@@ -166,8 +168,8 @@ impl Windows {
     }
 
     /// Where `account` stands.
-    pub fn status(&self, account: &Account) -> Status {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn status(&self, account: &Account) -> Status {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let learned = self.read_learned();
         Status {
             ready: account.may_use()
@@ -183,7 +185,7 @@ impl Windows {
     /// one kept is already for that password. Then [`Windows::sync`].
     pub fn learn(&self, account: &Account, secret: &Secret, everyone: &[Account]) {
         {
-            let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+            let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
             let mut learned = self.read_learned();
             if learned
                 .get(&account.name)
@@ -212,7 +214,7 @@ impl Windows {
     /// Write what Samba reads from `everyone`, and drop what a person no
     /// longer may have.
     pub fn sync(&self, everyone: &[Account]) {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if let Err(e) = self.sync_locked(everyone) {
             tracing::error!(error = ?e, "the Windows shares could not be written");
         }
@@ -244,8 +246,7 @@ impl Windows {
 
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+            .map_or(0, |d| d.as_secs());
         let mut passwd = String::new();
         let mut map = String::new();
         let mut shares =
@@ -253,18 +254,20 @@ impl Windows {
         for (i, (account, l)) in ready.iter().enumerate() {
             let user = format!("{ACCOUNT_PREFIX}{}", account.name);
             let own = account_uid(i);
-            passwd.push_str(&format!(
-                "{user}:{own}:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX:{}:[U          ]:LCT-{now:08X}:\n",
+            let _ = writeln!(
+                passwd,
+                "{user}:{own}:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX:{}:[U          ]:LCT-{now:08X}:",
                 l.nt
-            ));
-            map.push_str(&format!("{user} = {}\n", account.name));
+            );
+            let _ = writeln!(map, "{user} = {}", account.name);
             let files = self.cloud.join(account.login()).join("files");
             self.ensure_files(&files, uid, gid)?;
-            shares.push_str(&format!(
+            let _ = write!(
+                shares,
                 "\n[{}]\n  comment = LosOS Cloud\n  path = {}\n  valid users = +{user}\n  read only = no\n  server smb encrypt = desired\n{SHARE_COMMON}",
                 Self::share_name(&account.name),
                 files.display()
-            ));
+            );
         }
         // smb.conf includes this file from inside [global], and what follows
         // the include would land in the last share. Going back to [global]
@@ -272,9 +275,9 @@ impl Windows {
         // defaults when it is read, so each share carries its own above.
         shares.push_str("\n[global]\n");
         let mut changed = false;
-        changed |= self.replace(&self.dir.join("smbpasswd"), passwd.as_bytes(), 0o600)?;
-        changed |= self.replace(&self.dir.join("users.map"), map.as_bytes(), 0o644)?;
-        changed |= self.replace(&self.dir.join("shares.conf"), shares.as_bytes(), 0o644)?;
+        changed |= Self::replace(&self.dir.join("smbpasswd"), passwd.as_bytes(), 0o600)?;
+        changed |= Self::replace(&self.dir.join("users.map"), map.as_bytes(), 0o644)?;
+        changed |= Self::replace(&self.dir.join("shares.conf"), shares.as_bytes(), 0o644)?;
         changed |= self.write_userdb(&ready)?;
         if changed {
             self.reload();
@@ -285,10 +288,10 @@ impl Windows {
     /// The person's files folder, made for someone who never opened LosOS
     /// Cloud yet; the cloud picks a new home up as it appears.
     fn ensure_files(&self, files: &Path, uid: u32, gid: u32) -> anyhow::Result<()> {
+        use std::os::unix::fs::DirBuilderExt;
         if files.is_dir() {
             return Ok(());
         }
-        use std::os::unix::fs::DirBuilderExt;
         let home = files.parent().unwrap_or(&self.cloud);
         // Made under a dot name and moved into place once they are LosOS
         // Cloud's: the cloud watches a new folder the moment it appears
@@ -333,7 +336,7 @@ impl Windows {
                 "locked": true,
             });
             let file = format!("{user}.user");
-            changed |= self.replace(
+            changed |= Self::replace(
                 &self.userdb.join(&file),
                 &serde_json::to_vec(&record)?,
                 0o644,
@@ -342,7 +345,7 @@ impl Windows {
             // names: Samba's share list matches a person by group, not by
             // user name.
             let group = format!("{user}.group");
-            changed |= self.replace(
+            changed |= Self::replace(
                 &self.userdb.join(&group),
                 &serde_json::to_vec(&serde_json::json!({ "groupName": user, "gid": id }))?,
                 0o644,
@@ -369,7 +372,7 @@ impl Windows {
             let ours = name.starts_with(ACCOUNT_PREFIX)
                 || std::fs::read_link(entry.path())
                     .is_ok_and(|t| t.to_string_lossy().starts_with(ACCOUNT_PREFIX));
-            let record = name.ends_with(".user") || name.ends_with(".group");
+            let record = matches!(name.rsplit_once('.'), Some((_, "user" | "group")));
             if ours && record && !keep.contains(&name) {
                 std::fs::remove_file(entry.path())?;
                 changed = true;
@@ -379,20 +382,20 @@ impl Windows {
     }
 
     /// Replace `path` with `bytes` unless it already holds them.
-    fn replace(&self, path: &Path, bytes: &[u8], mode: u32) -> anyhow::Result<bool> {
+    fn replace(path: &Path, bytes: &[u8], mode: u32) -> anyhow::Result<bool> {
         if std::fs::read(path).is_ok_and(|b| b == bytes) {
             return Ok(false);
         }
-        self.write_file(path, bytes, mode)?;
+        Self::write_file(path, bytes, mode)?;
         Ok(true)
     }
 
     fn write_private(&self, path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
-        self.write_file(path, bytes, 0o600)
+        Self::write_file(path, bytes, 0o600)
     }
 
-    fn write_file(&self, path: &Path, bytes: &[u8], mode: u32) -> anyhow::Result<()> {
+    fn write_file(path: &Path, bytes: &[u8], mode: u32) -> anyhow::Result<()> {
         use std::os::unix::fs::PermissionsExt;
         let name = path
             .file_name()
@@ -437,7 +440,7 @@ impl Windows {
 }
 
 fn hex_upper(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02X}")).collect()
+    crate::io_backend::hex(bytes).to_uppercase()
 }
 
 /// The NT hash: MD4 of the password in UTF-16LE.
@@ -457,85 +460,88 @@ fn md4(input: &[u8]) -> [u8; 16] {
     }
     msg.extend_from_slice(&bit_len.to_le_bytes());
 
-    let mut s: [u32; 4] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
-    let f = |x: u32, y: u32, z: u32| (x & y) | (!x & z);
-    let g = |x: u32, y: u32, z: u32| (x & y) | (x & z) | (y & z);
-    let h = |x: u32, y: u32, z: u32| x ^ y ^ z;
+    let mut state: [u32; 4] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
+    let round1 = |u: u32, v: u32, t: u32| (u & v) | (!u & t);
+    let round2 = |u: u32, v: u32, t: u32| (u & v) | (u & t) | (v & t);
+    let round3 = |u: u32, v: u32, t: u32| u ^ v ^ t;
     for block in msg.as_chunks::<64>().0 {
-        let mut x = [0u32; 16];
-        for (i, w) in block.as_chunks::<4>().0.iter().enumerate() {
-            x[i] = u32::from_le_bytes(*w);
+        let mut words = [0u32; 16];
+        for (base, word) in block.as_chunks::<4>().0.iter().enumerate() {
+            words[base] = u32::from_le_bytes(*word);
         }
-        let [mut a, mut b, mut c, mut d] = s;
-        for &i in &[0usize, 4, 8, 12] {
-            a = a.wrapping_add(f(b, c, d)).wrapping_add(x[i]).rotate_left(3);
+        let [mut a, mut b, mut c, mut d] = state;
+        for &base in &[0usize, 4, 8, 12] {
+            a = a
+                .wrapping_add(round1(b, c, d))
+                .wrapping_add(words[base])
+                .rotate_left(3);
             d = d
-                .wrapping_add(f(a, b, c))
-                .wrapping_add(x[i + 1])
+                .wrapping_add(round1(a, b, c))
+                .wrapping_add(words[base + 1])
                 .rotate_left(7);
             c = c
-                .wrapping_add(f(d, a, b))
-                .wrapping_add(x[i + 2])
+                .wrapping_add(round1(d, a, b))
+                .wrapping_add(words[base + 2])
                 .rotate_left(11);
             b = b
-                .wrapping_add(f(c, d, a))
-                .wrapping_add(x[i + 3])
+                .wrapping_add(round1(c, d, a))
+                .wrapping_add(words[base + 3])
                 .rotate_left(19);
         }
-        for &i in &[0usize, 1, 2, 3] {
-            let k = 0x5a82_7999u32;
+        for &base in &[0usize, 1, 2, 3] {
+            let constant = 0x5a82_7999u32;
             a = a
-                .wrapping_add(g(b, c, d))
-                .wrapping_add(x[i])
-                .wrapping_add(k)
+                .wrapping_add(round2(b, c, d))
+                .wrapping_add(words[base])
+                .wrapping_add(constant)
                 .rotate_left(3);
             d = d
-                .wrapping_add(g(a, b, c))
-                .wrapping_add(x[i + 4])
-                .wrapping_add(k)
+                .wrapping_add(round2(a, b, c))
+                .wrapping_add(words[base + 4])
+                .wrapping_add(constant)
                 .rotate_left(5);
             c = c
-                .wrapping_add(g(d, a, b))
-                .wrapping_add(x[i + 8])
-                .wrapping_add(k)
+                .wrapping_add(round2(d, a, b))
+                .wrapping_add(words[base + 8])
+                .wrapping_add(constant)
                 .rotate_left(9);
             b = b
-                .wrapping_add(g(c, d, a))
-                .wrapping_add(x[i + 12])
-                .wrapping_add(k)
+                .wrapping_add(round2(c, d, a))
+                .wrapping_add(words[base + 12])
+                .wrapping_add(constant)
                 .rotate_left(13);
         }
-        for &i in &[0usize, 2, 1, 3] {
-            let k = 0x6ed9_eba1u32;
+        for &base in &[0usize, 2, 1, 3] {
+            let constant = 0x6ed9_eba1u32;
             a = a
-                .wrapping_add(h(b, c, d))
-                .wrapping_add(x[i])
-                .wrapping_add(k)
+                .wrapping_add(round3(b, c, d))
+                .wrapping_add(words[base])
+                .wrapping_add(constant)
                 .rotate_left(3);
             d = d
-                .wrapping_add(h(a, b, c))
-                .wrapping_add(x[i + 8])
-                .wrapping_add(k)
+                .wrapping_add(round3(a, b, c))
+                .wrapping_add(words[base + 8])
+                .wrapping_add(constant)
                 .rotate_left(9);
             c = c
-                .wrapping_add(h(d, a, b))
-                .wrapping_add(x[i + 4])
-                .wrapping_add(k)
+                .wrapping_add(round3(d, a, b))
+                .wrapping_add(words[base + 4])
+                .wrapping_add(constant)
                 .rotate_left(11);
             b = b
-                .wrapping_add(h(c, d, a))
-                .wrapping_add(x[i + 12])
-                .wrapping_add(k)
+                .wrapping_add(round3(c, d, a))
+                .wrapping_add(words[base + 12])
+                .wrapping_add(constant)
                 .rotate_left(15);
         }
-        s[0] = s[0].wrapping_add(a);
-        s[1] = s[1].wrapping_add(b);
-        s[2] = s[2].wrapping_add(c);
-        s[3] = s[3].wrapping_add(d);
+        state[0] = state[0].wrapping_add(a);
+        state[1] = state[1].wrapping_add(b);
+        state[2] = state[2].wrapping_add(c);
+        state[3] = state[3].wrapping_add(d);
     }
     let mut out = [0u8; 16];
-    for (i, w) in s.iter().enumerate() {
-        out[i * 4..i * 4 + 4].copy_from_slice(&w.to_le_bytes());
+    for (base, word) in state.iter().enumerate() {
+        out[base * 4..base * 4 + 4].copy_from_slice(&word.to_le_bytes());
     }
     out
 }
@@ -563,16 +569,18 @@ const SHARE_COMMON: &str = "  force user = losos-cloud
 /// Below systemd-homed's range (60001 and up), above every account NixOS
 /// makes.
 fn account_uid(i: usize) -> u32 {
-    59000 + i as u32
+    59000 + u32::try_from(i).expect("fewer accounts than fit a uid")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::people::{LOCKED, TWO_FACTOR};
+    #[cfg(test)]
+    mod share_lifecycle;
 
     fn hex(b: &[u8]) -> String {
-        b.iter().map(|b| format!("{b:02x}")).collect()
+        crate::io_backend::hex(b)
     }
 
     #[test]
@@ -623,7 +631,7 @@ mod tests {
         Account {
             name: name.into(),
             display_name: name.to_uppercase(),
-            groups: groups.iter().map(|g| g.to_string()).collect(),
+            groups: groups.iter().map(ToString::to_string).collect(),
             disabled: false,
             hash: hash.into(),
         }
@@ -704,74 +712,5 @@ mod tests {
             .map(|l| l.split(':').nth(1).unwrap().parse().unwrap())
             .collect();
         assert!(uids[0] != uids[1] && !uids.contains(&cloud_uid));
-    }
-
-    #[test]
-    fn a_changed_password_a_lock_or_a_removal_closes_the_share() {
-        let b = setup();
-        let eva = account("eva", "$argon-2", &[]);
-        b.w.learn(&eva, &Secret::new("another"), std::slice::from_ref(&eva));
-        assert!(b.root.join("userdb/losos-win-eva.user").exists());
-
-        // Locked by a rule of LosOS Login: out, but the hash is kept for
-        // when the lock lifts.
-        let locked = account("eva", "$argon-2", &[LOCKED]);
-        b.w.sync(std::slice::from_ref(&locked));
-        assert!(read(b.root.join("windows/smbpasswd")).is_empty());
-        assert!(!b.root.join("userdb/losos-win-eva.user").exists());
-        b.w.sync(std::slice::from_ref(&eva));
-        assert!(b.w.status(&eva).ready);
-
-        // A new password set somewhere this daemon did not see it in the
-        // clear: the old one stops working on Windows too.
-        let changed = account("eva", "$argon-3", &[]);
-        b.w.sync(std::slice::from_ref(&changed));
-        assert!(!b.w.status(&changed).ready);
-        assert!(read(b.root.join("windows/smbpasswd")).is_empty());
-
-        b.w.learn(
-            &changed,
-            &Secret::new("third"),
-            std::slice::from_ref(&changed),
-        );
-        assert!(b.w.status(&changed).ready);
-        b.w.sync(&[]);
-        assert!(!read(b.root.join("windows/learned.json")).contains("eva"));
-        assert!(!b.root.join("userdb/losos-win-eva.user").exists());
-        // Its group and both by-number links went with it.
-        assert_eq!(std::fs::read_dir(b.root.join("userdb")).unwrap().count(), 0);
-    }
-
-    #[test]
-    fn a_second_step_at_sign_in_keeps_the_share_closed() {
-        let b = setup();
-        let eva = account("eva", "$argon-2", &[TWO_FACTOR]);
-        // A password made here, not written in: CodeQL reads a literal
-        // that reaches the hash as a hard-coded secret.
-        let mut rng = rand::thread_rng();
-        let password: String = [b'A'..=b'Z', b'a'..=b'z', b'0'..=b'9', b'!'..=b'/']
-            .iter()
-            .cycle()
-            .take(16)
-            .map(|range| char::from(rand::Rng::gen_range(&mut rng, range.clone())))
-            .collect();
-        b.w.learn(&eva, &Secret::new(&password), std::slice::from_ref(&eva));
-        assert!(read(b.root.join("windows/smbpasswd")).is_empty());
-        assert!(!b.root.join("userdb/losos-win-eva.user").exists());
-        let status = b.w.status(&eva);
-        assert!(!status.ready && status.held, "{status:?}");
-
-        // The hash is kept, so dropping the second step opens it at once.
-        let plain = account("eva", "$argon-2", &[]);
-        b.w.sync(std::slice::from_ref(&plain));
-        let status = b.w.status(&plain);
-        assert!(status.ready && !status.held, "{status:?}");
-    }
-
-    #[test]
-    fn names_smb_conf_keeps_for_itself_get_a_suffix() {
-        assert_eq!(Windows::share_name("homes"), "homes-files");
-        assert_eq!(Windows::share_name("global"), "global-files");
-        assert_eq!(Windows::share_name("eva"), "eva");
     }
 }

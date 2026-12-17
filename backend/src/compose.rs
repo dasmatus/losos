@@ -38,6 +38,7 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod on_disk;
+mod shape;
 mod tree;
 mod unit_text;
 pub use on_disk::OnDisk;
@@ -302,7 +303,7 @@ fn route(
 
 fn finish(
     mut services: Map<String, Value>,
-    ports: Vec<(u16, Option<String>)>,
+    ports: &[(u16, Option<String>)],
     wanted: Option<u16>,
     ctx: &ShapeCtx,
 ) -> Result<(Value, Vec<u16>, Option<u16>), Refusal> {
@@ -386,285 +387,14 @@ const DROPPED: &[&str] = &[
 
 /// Shape a Compose file to run on this box as `ctx.run_as`. `shipped` is
 /// every file the app came with, relative to its folder.
+/// # Errors
+/// When the file does not parse or asks for something refused here.
 pub fn shape_compose(
     doc: Value,
     ctx: &ShapeCtx,
     shipped_files: &[String],
 ) -> Result<Project, Refusal> {
-    let Value::Object(mut top) = doc else {
-        return refuse("The app's compose file is not a map of settings.");
-    };
-    let uid = ctx.run_as.uid();
-    let root = ctx.run_as.data_root(&ctx.release);
-    let files_root = format!("{}/{FILES_DIR}", project_dir(ctx.run_as, &ctx.release));
-
-    let meta = top.remove("x-losos").unwrap_or(Value::Null);
-    let wanted = meta
-        .get("port")
-        .map(|p| port_of(p).ok_or_else(|| Refusal("x-losos.port must be a port number.".into())));
-    let wanted = wanted.transpose()?;
-    let mut images = Vec::new();
-    if let Some(list) = meta.get("images") {
-        let Some(list) = list.as_array() else {
-            return refuse("x-losos.images must be a list of image archives.");
-        };
-        for archive in list {
-            let Some(a) = archive.as_str() else {
-                return refuse("x-losos.images must be a list of image archives.");
-            };
-            if !a.starts_with("/nix/store/") || a.contains("..") || a.contains('\n') {
-                return refuse(format!(
-                    "The image archive {a} is not in the Nix store, which is the only place \
-                     this box loads one from."
-                ));
-            }
-            images.push(a.to_string());
-        }
-    }
-
-    for key in top.keys() {
-        match key.as_str() {
-            "services" | "volumes" | "networks" | "name" | "version" | "secrets" | "configs" => {}
-            k if k.starts_with("x-") => {}
-            k => {
-                return refuse(format!(
-                    "The compose file asks for {k}, which apps on this box cannot have."
-                ))
-            }
-        }
-    }
-
-    // Named volumes: a folder each. Anything with a driver or outside the
-    // file cannot be made a folder.
-    let mut named: BTreeSet<String> = BTreeSet::new();
-    if let Some(Value::Object(volumes)) = top.get("volumes") {
-        for (name, def) in volumes {
-            if !is_volume_name(name) {
-                return refuse(format!("The compose file names a strange volume ({name})."));
-            }
-            if let Value::Object(def) = def {
-                if def.get("external").and_then(Value::as_bool) == Some(true)
-                    || def.get("driver").is_some()
-                    || def.get("driver_opts").is_some()
-                {
-                    return refuse(format!(
-                        "The volume {name} asks for a driver or for something outside the app, \
-                         which apps on this box cannot have."
-                    ));
-                }
-            }
-            named.insert(name.clone());
-        }
-    }
-
-    // Secrets and configs: files the app shipped, mounted read-only.
-    let mut shared_files: BTreeMap<(String, String), String> = BTreeMap::new();
-    for kind in ["secrets", "configs"] {
-        let Some(Value::Object(defs)) = top.get(kind) else {
-            continue;
-        };
-        for (name, def) in defs {
-            let file = def.get("file").and_then(Value::as_str).and_then(relative);
-            match file {
-                Some(f) if !f.is_empty() && shipped(&f, shipped_files) => {
-                    shared_files.insert(
-                        (kind.to_string(), name.clone()),
-                        format!("{files_root}/{f}"),
-                    );
-                }
-                _ => {
-                    return refuse(format!(
-                        "The {} {name} must be a file the app ships beside its compose file.",
-                        &kind[..kind.len() - 1]
-                    ))
-                }
-            }
-        }
-    }
-
-    let Some(Value::Object(services)) = top.remove("services") else {
-        return refuse("The compose file has no services.");
-    };
-    if services.is_empty() {
-        return refuse("The compose file has no services.");
-    }
-    if services.len() > MAX_SERVICES {
-        return refuse(format!(
-            "An app here can have at most {MAX_SERVICES} services."
-        ));
-    }
-    let names: Vec<String> = services.keys().cloned().collect();
-    for n in &names {
-        if !is_service_name(n) {
-            return refuse(format!("The compose file names a strange service ({n})."));
-        }
-    }
-
-    let mut dirs = Vec::new();
-    let mut ports: Vec<(u16, Option<String>)> = Vec::new();
-    let mut out = Map::new();
-    for (name, svc) in services {
-        let Value::Object(svc) = svc else {
-            return refuse(format!("The service {name} is not a map of settings."));
-        };
-        let mut shaped = Map::new();
-        let mut file_mounts = Vec::new();
-        for (key, value) in svc {
-            let k = key.as_str();
-            if KEPT.contains(&k) {
-                shaped.insert(key, value);
-                continue;
-            }
-            if DROPPED.contains(&k) || k.starts_with("x-") {
-                continue;
-            }
-            match k {
-                "network_mode" if value.as_str() == Some("host") => {}
-                "restart" => {
-                    let ok = value.as_str().is_some_and(|r| {
-                        matches!(r, "no" | "always" | "on-failure" | "unless-stopped")
-                    });
-                    if !ok {
-                        return refuse(format!("The service {name} has a strange restart policy."));
-                    }
-                    shaped.insert(key, value);
-                }
-                "ports" | "expose" => {
-                    let Value::Array(list) = value else {
-                        return refuse(format!("The service {name} lists its {k} strangely."));
-                    };
-                    for entry in &list {
-                        if let Some(p) = compose_port(entry) {
-                            ports.push((p, Some(name.clone())));
-                        }
-                    }
-                }
-                "environment" => {
-                    shaped.insert(key, environment(&name, value)?);
-                }
-                "env_file" => {
-                    let list = match value {
-                        Value::Array(l) => l,
-                        one => vec![one],
-                    };
-                    let mut paths = Vec::new();
-                    for entry in list {
-                        let raw = match &entry {
-                            Value::String(s) => Some(s.as_str()),
-                            Value::Object(m) => m.get("path").and_then(Value::as_str),
-                            _ => None,
-                        };
-                        match raw.and_then(relative) {
-                            Some(f) if !f.is_empty() && shipped(&f, shipped_files) => {
-                                paths.push(json!(format!("{files_root}/{f}")));
-                            }
-                            _ => {
-                                return refuse(format!(
-                                    "The service {name} reads settings from a file the app does not ship."
-                                ))
-                            }
-                        }
-                    }
-                    shaped.insert(key, Value::Array(paths));
-                }
-                "tmpfs" => {
-                    shaped.insert(key, value);
-                }
-                "volumes" => {
-                    let Value::Array(list) = value else {
-                        return refuse(format!("The service {name} lists its volumes strangely."));
-                    };
-                    let mut mounts = Vec::new();
-                    for entry in list {
-                        mounts.push(compose_mount(
-                            &name,
-                            &entry,
-                            &named,
-                            &root,
-                            &files_root,
-                            shipped_files,
-                            &mut dirs,
-                        )?);
-                    }
-                    shaped.insert(key, Value::Array(mounts));
-                }
-                "secrets" | "configs" => {
-                    let Value::Array(list) = value else {
-                        return refuse(format!("The service {name} lists its {k} strangely."));
-                    };
-                    for entry in list {
-                        let (source, target) = match &entry {
-                            Value::String(s) => (s.clone(), None),
-                            Value::Object(m) => (
-                                m.get("source")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or("")
-                                    .to_string(),
-                                m.get("target").and_then(Value::as_str).map(str::to_string),
-                            ),
-                            _ => (String::new(), None),
-                        };
-                        let Some(path) = shared_files.get(&(k.to_string(), source.clone())) else {
-                            return refuse(format!(
-                                "The service {name} asks for the {} {source}, which the compose file does not define.",
-                                &k[..k.len() - 1]
-                            ));
-                        };
-                        let target = target.unwrap_or_else(|| {
-                            if k == "secrets" {
-                                format!("/run/secrets/{source}")
-                            } else {
-                                format!("/{source}")
-                            }
-                        });
-                        let target = if target.starts_with('/') {
-                            target
-                        } else {
-                            format!("/run/secrets/{target}")
-                        };
-                        file_mounts.push(json!({
-                            "type": "bind", "source": path, "target": target, "read_only": true,
-                        }));
-                    }
-                }
-                _ => {
-                    return refuse(format!(
-                        "The service {name} asks for {k}, which apps on this box cannot have."
-                    ))
-                }
-            }
-        }
-        if !file_mounts.is_empty() {
-            let mounts = shaped.entry("volumes").or_insert_with(|| json!([]));
-            if let Value::Array(m) = mounts {
-                m.extend(file_mounts);
-            }
-        }
-        if !shaped.get("image").is_some_and(Value::is_string) {
-            return refuse(format!(
-                "The service {name} names no image. Apps here are not built on the box."
-            ));
-        }
-        shaped
-            .entry("restart")
-            .or_insert_with(|| json!("unless-stopped"));
-        harden(&mut shaped, uid, &names);
-        out.insert(name, Value::Object(shaped));
-    }
-
-    UnitText::new(&out).check()?;
-    let (compose, all, primary) = finish(out, ports, wanted, ctx)?;
-    dirs.sort();
-    dirs.dedup();
-    Ok(Project {
-        compose,
-        files: Vec::new(),
-        dirs,
-        scratch: Vec::new(),
-        ports: all,
-        primary,
-        images,
-    })
+    shape::Shaper::shape(doc, ctx, shipped_files)
 }
 
 fn environment(service: &str, value: Value) -> Result<Value, Refusal> {
@@ -820,6 +550,8 @@ fn compose_mount(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod routing_labels;
 
     fn ctx() -> ShapeCtx {
         ShapeCtx {
@@ -1069,42 +801,5 @@ mod tests {
             "board"
         );
         assert_eq!(p.compose["services"]["db"]["labels"]["tier"], "db");
-    }
-
-    #[test]
-    fn an_app_without_a_lan_port_or_a_page_is_left_unrouted() {
-        let own = ShapeCtx {
-            front_port: None,
-            ..ctx()
-        };
-        let p = shape_compose(
-            json!({ "services": { "web": { "image": "a", "ports": ["8080"] } } }),
-            &own,
-            &[],
-        )
-        .unwrap();
-        let l = &p.compose["services"]["web"]["labels"];
-        assert_eq!(l["traefik.enable"], "false");
-        assert_eq!(l["losos.app"], "board");
-        assert!(l.get("traefik.http.routers.app-board.rule").is_none());
-
-        // A worker with no port at all: nothing to route to.
-        let p = compose(json!({ "services": { "worker": { "image": "a" } } })).unwrap();
-        assert_eq!(
-            p.compose["services"]["worker"]["labels"]["traefik.enable"],
-            "false"
-        );
-    }
-
-    #[test]
-    fn labels_that_are_not_text_are_refused() {
-        let e = compose(json!({
-            "services": { "web": { "image": "a", "labels": { "n": { "deep": 1 } } } },
-        }))
-        .unwrap_err();
-        assert!(e.0.contains("label n"), "{e}");
-        let e =
-            compose(json!({ "services": { "web": { "image": "a", "labels": 3 } } })).unwrap_err();
-        assert!(e.0.contains("labels strangely"), "{e}");
     }
 }

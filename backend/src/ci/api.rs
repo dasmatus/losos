@@ -22,11 +22,13 @@ use std::sync::Arc;
 
 type Shared = web::Data<Arc<Ci>>;
 
+mod desktop;
+
 fn say(status: StatusCode, message: &str) -> HttpResponse {
     HttpResponse::build(status).json(json!({ "error": message }))
 }
 
-fn failed(e: anyhow::Error) -> HttpResponse {
+fn failed(e: &anyhow::Error) -> HttpResponse {
     tracing::warn!(target: "ci", "{e:#}");
     say(StatusCode::INTERNAL_SERVER_ERROR, &format!("{e:#}"))
 }
@@ -77,7 +79,7 @@ async fn claim(ci: Shared, body: web::Json<ClaimReq>) -> HttpResponse {
             "archive": base64::engine::general_purpose::STANDARD.encode(&w.archive),
         })),
         Ok(None) => HttpResponse::NoContent().finish(),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -94,70 +96,7 @@ async fn report(ci: Shared, body: web::Json<ReportReq>) -> HttpResponse {
     let body = body.into_inner();
     match blocking(move || ci.report(&body.kind, &body.id, &body.report)).await {
         Ok(stop) => HttpResponse::Ok().json(json!({ "stop": stop })),
-        Err(e) => failed(e),
-    }
-}
-
-// ── joined LosOS Desktop computers ────────────────────────────────────────
-
-/// The computer lososd relays for (`X-Losos-Desktop`, from the directory
-/// token it checked). The ci plugin never sends that header and always
-/// sends `X-Losos-Person`, so a person relayed through `/api/ci/*` is
-/// never taken for a computer.
-fn computer(req: &HttpRequest) -> Option<String> {
-    if req.headers().contains_key("x-losos-person") {
-        return None;
-    }
-    let name = req.headers().get("x-losos-desktop")?.to_str().ok()?.trim();
-    (!name.is_empty()).then(|| name.to_string())
-}
-
-async fn desktop_claim(ci: Shared, req: HttpRequest, body: web::Json<ClaimReq>) -> HttpResponse {
-    let Some(computer) = computer(&req) else {
-        return say(StatusCode::FORBIDDEN, "only lososd asks for a computer");
-    };
-    let ci = ci.get_ref().clone();
-    let wait = body.wait.min(30);
-    match blocking(move || ci.claim_desktop(&computer, wait)).await {
-        Ok(Some(w)) => HttpResponse::Ok().json(json!({
-            "id": w.id,
-            "name": w.name,
-            "payload": w.payload,
-            "timeoutSecs": w.timeout_secs,
-        })),
-        Ok(None) => HttpResponse::NoContent().finish(),
-        Err(e) => failed(e),
-    }
-}
-
-#[derive(Deserialize)]
-struct DesktopReportReq {
-    id: String,
-    #[serde(flatten)]
-    report: Report,
-}
-
-async fn desktop_report(
-    ci: Shared,
-    req: HttpRequest,
-    body: web::Json<DesktopReportReq>,
-) -> HttpResponse {
-    let Some(computer) = computer(&req) else {
-        return say(StatusCode::FORBIDDEN, "only lososd reports for a computer");
-    };
-    let body = body.into_inner();
-    let Some(id) = body
-        .id
-        .parse::<i64>()
-        .ok()
-        .filter(|n| *n > 0 && n.to_string() == body.id)
-    else {
-        return say(StatusCode::BAD_REQUEST, "invalid job id");
-    };
-    let ci = ci.get_ref().clone();
-    match blocking(move || ci.report_desktop(&computer, id, &body.report)).await {
-        Ok(stop) => HttpResponse::Ok().json(json!({ "stop": stop })),
-        Err(e) => say(StatusCode::FORBIDDEN, &format!("{e:#}")),
+        Err(e) => failed(&e),
     }
 }
 
@@ -212,7 +151,7 @@ async fn overview(ci: Shared, req: HttpRequest) -> HttpResponse {
     .await;
     match r {
         Ok(v) => HttpResponse::Ok().json(v),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -235,7 +174,7 @@ async fn set_lend(ci: Shared, req: HttpRequest, body: web::Json<LendReq>) -> Htt
     let name = lend.as_str();
     match blocking(move || ci.set_lend(lend)).await {
         Ok(()) => HttpResponse::Ok().json(json!({ "lend": name })),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -293,7 +232,7 @@ async fn runs(ci: Shared, req: HttpRequest, q: web::Query<RunsQuery>) -> HttpRes
     .await;
     match r {
         Ok(v) => HttpResponse::Ok().json(v),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -319,7 +258,7 @@ async fn run(ci: Shared, req: HttpRequest, path: web::Path<i64>) -> HttpResponse
     match r {
         Ok(Some(v)) => HttpResponse::Ok().json(v),
         Ok(None) => say(StatusCode::NOT_FOUND, "There is no such run."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -363,7 +302,7 @@ async fn log(
     match r {
         Ok(Some(v)) => HttpResponse::Ok().json(v),
         Ok(None) => say(StatusCode::NOT_FOUND, "There is no such job."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -409,7 +348,7 @@ async fn change(ci: Shared, req: HttpRequest, id: i64, again: bool) -> HttpRespo
             "Starting and stopping runs takes write access to the repository.",
         ),
         Ok(Err(s)) => say(s, "There is no such run."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -452,7 +391,7 @@ async fn workflows(ci: Shared, req: HttpRequest, q: web::Query<RepoQuery>) -> Ht
     match r {
         Ok(Some(v)) => HttpResponse::Ok().json(v),
         Ok(None) => say(StatusCode::NOT_FOUND, "There is no such repository."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -512,8 +451,11 @@ fn page_routes(cfg: &mut web::ServiceConfig) {
         .route("/ci/jobs/{id}/log", web::get().to(log))
         .route("/ci/workflows", web::get().to(workflows))
         .route("/ci/dispatch", web::post().to(dispatch))
-        .route("/ci/desktop/claim", web::post().to(desktop_claim))
-        .route("/ci/desktop/report", web::post().to(desktop_report));
+        .route("/ci/desktop/claim", web::post().to(desktop::Desktop::claim))
+        .route(
+            "/ci/desktop/report",
+            web::post().to(desktop::Desktop::report),
+        );
 }
 
 /// Where `serve` listens.
@@ -524,6 +466,8 @@ pub struct Sockets {
 }
 
 /// Serve the three sockets, with the dispatcher ticking beside them.
+/// # Errors
+/// When a socket cannot be bound or the server stops.
 pub fn serve(ci: Arc<Ci>, sockets: Sockets) -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     ci.recover()?;

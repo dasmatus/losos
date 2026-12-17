@@ -17,9 +17,13 @@ use super::app::Key;
 use super::draw::Painter;
 use super::model::{wrap, Line, Span};
 use crate::i18n::t;
+use crate::num::Cells;
 use crate::oidc::{Granted, OauthError};
 use crate::theme::{LogoSize, Theme, C};
-use crate::vault::{group_fingerprint, HostKind, HostRecord};
+use crate::vault::{group_fingerprint, HostKind};
+
+mod picker;
+pub use picker::Picker;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyChoice {
@@ -55,6 +59,7 @@ pub struct Login {
 }
 
 impl Login {
+    #[must_use]
     pub fn new(
         url: String,
         kind: HostKind,
@@ -142,7 +147,7 @@ impl Login {
             Step::Key => match key {
                 Key::Up | Key::Char('k') => self.key_index = self.key_index.saturating_sub(1),
                 Key::Down | Key::Char('j') => {
-                    self.key_index = (self.key_index + 1).min(self.keys.len().saturating_sub(1))
+                    self.key_index = (self.key_index + 1).min(self.keys.len().saturating_sub(1));
                 }
                 Key::Enter => {
                     let k = self.keys.get(self.key_index).map(|k| k.fingerprint.clone());
@@ -240,12 +245,12 @@ impl Login {
         }
         let x = area.x + logo_w;
         for (i, line) in lines.iter().enumerate() {
-            p.line(x, area.y + 1 + i as u16, (text_cols + 4) as u16, line);
+            p.line(x, area.y + 1 + i.cells(), (text_cols + 4).cells(), line);
         }
     }
 }
 
-/// LosOS Login's device sign-in, while the browser approval is pending.
+/// `LosOS` Login's device sign-in, while the browser approval is pending.
 pub struct SignIn {
     pub url: String,
     pub link: String,
@@ -257,6 +262,7 @@ pub struct SignIn {
 }
 
 impl SignIn {
+    #[must_use]
     pub fn new(url: String, link: String, code: String) -> SignIn {
         SignIn {
             url,
@@ -270,6 +276,7 @@ impl SignIn {
     }
 
     /// `rx` is the device-code poll, running on another thread.
+    #[must_use]
     pub fn waiting(
         url: String,
         link: String,
@@ -301,6 +308,7 @@ impl SignIn {
         }
     }
 
+    #[must_use]
     pub fn done(&self) -> bool {
         self.done
     }
@@ -328,11 +336,10 @@ impl SignIn {
         }
         lines.push(pad(vec![]));
         // Break the link before the query, so the code is not split.
-        let (head, query) = self
-            .link
-            .split_once('?')
-            .map(|(head, query)| (head.to_string(), format!("?{query}")))
-            .unwrap_or_else(|| (self.link.clone(), String::new()));
+        let (head, query) = self.link.split_once('?').map_or_else(
+            || (self.link.clone(), String::new()),
+            |(head, query)| (head.to_string(), format!("?{query}")),
+        );
         for text in wrap(&head, text_cols) {
             lines.push(pad(vec![Span::new(text, C::Accent)]));
         }
@@ -349,69 +356,7 @@ impl SignIn {
         lines.push(pad(vec![Span::new(t("tui.login.waiting"), C::Faint)]));
         let x = area.x + logo_w;
         for (i, line) in lines.iter().enumerate() {
-            p.line(x, area.y + 1 + i as u16, (text_cols + 4) as u16, line);
-        }
-    }
-}
-
-/// Which pinned host to open.
-pub struct Picker {
-    pub hosts: Vec<HostRecord>,
-    pub index: usize,
-    pub outcome: Option<Option<usize>>,
-}
-
-impl Picker {
-    pub fn new(hosts: Vec<HostRecord>) -> Picker {
-        Picker {
-            hosts,
-            index: 0,
-            outcome: None,
-        }
-    }
-
-    pub fn key(&mut self, key: Key) {
-        match key {
-            Key::Up | Key::Char('k') => self.index = self.index.saturating_sub(1),
-            Key::Down | Key::Char('j') => {
-                self.index = (self.index + 1).min(self.hosts.len().saturating_sub(1))
-            }
-            Key::Enter => self.outcome = Some(Some(self.index)),
-            Key::Char('q') | Key::Esc | Key::Interrupt => self.outcome = Some(None),
-            _ => {}
-        }
-    }
-
-    pub fn draw(&self, area: Rect, buf: &mut Buffer, theme: Theme) {
-        let mut p = Painter { buf, theme };
-        p.fill(area, C::Ground);
-        let (logo_w, _) = p.logo(area.x, area.y + 1, LogoSize::Small);
-        let w = area.width.saturating_sub(22).max(40);
-        let mut lines = vec![
-            Line::blank(),
-            Line::new(vec![Span::new("  LosOS", C::Ink).bold()], C::Ground),
-            Line::new(
-                vec![Span::new(format!("  {}", t("tui.pick.title")), C::Muted)],
-                C::Ground,
-            ),
-            Line::blank(),
-        ];
-        for (i, h) in self.hosts.iter().enumerate() {
-            let here = i == self.index;
-            let mut url = Span::new(h.url.clone(), if here { C::Accent } else { C::Ink });
-            url.bold = here;
-            lines.push(Line::new(
-                vec![
-                    Span::new(if here { " › " } else { "   " }, C::Accent).bold(),
-                    url,
-                    Span::new(format!("  {}", h.kind.word()), C::Faint),
-                ],
-                if here { C::AccentWash } else { C::Ground },
-            ));
-        }
-        let x = area.x + logo_w;
-        for (i, line) in lines.iter().enumerate() {
-            p.line(x, area.y + i as u16, w, line);
+            p.line(x, area.y + 1 + i.cells(), (text_cols + 4).cells(), line);
         }
     }
 }

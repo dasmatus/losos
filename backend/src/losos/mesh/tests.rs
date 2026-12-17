@@ -46,7 +46,7 @@ fn a_head_signed_by_a_stranger_is_refused_and_named() {
     let stranger = MeshKey::from_hex(&"33".repeat(32)).unwrap();
     let text = mesh_text("evil");
     f.mesh_head = Some("a".repeat(40));
-    f.mesh_seal = Some(stranger.seal(&text, "intruder", f.clock as i64));
+    f.mesh_seal = Some(stranger.seal(&text, "intruder", i64::try_from(f.clock).unwrap()));
     f.mesh_text = Some(text);
     let (state, detail) = state(&mut f);
     assert_eq!(state, "refused", "{detail}");
@@ -60,7 +60,11 @@ fn a_head_signed_by_a_stranger_is_refused_and_named() {
 #[test]
 fn a_text_changed_after_signing_is_refused() {
     let mut f = FakeLosos::new().with_mesh();
-    f.mesh_signed(&"a".repeat(40), &mesh_text("peer"), f.clock as i64);
+    f.mesh_signed(
+        &"a".repeat(40),
+        &mesh_text("peer"),
+        i64::try_from(f.clock).unwrap(),
+    );
     f.mesh_text = Some(mesh_text("evil"));
     let (state, detail) = state(&mut f);
     assert_eq!(state, "refused", "{detail}");
@@ -71,7 +75,7 @@ fn a_text_changed_after_signing_is_refused() {
 #[test]
 fn an_older_signed_text_replayed_is_a_rollback() {
     let mut f = FakeLosos::new().with_mesh();
-    let now = f.clock as i64;
+    let now = i64::try_from(f.clock).unwrap();
     f.mesh_signed(&"a".repeat(40), &mesh_text("new"), now);
     assert_eq!(state(&mut f).0, "ok");
     f.state.rebuild = None;
@@ -86,7 +90,11 @@ fn an_older_signed_text_replayed_is_a_rollback() {
 #[test]
 fn a_signature_from_the_future_is_refused() {
     let mut f = FakeLosos::new().with_mesh();
-    f.mesh_signed(&"a".repeat(40), &mesh_text("peer"), f.clock as i64 + 86_400);
+    f.mesh_signed(
+        &"a".repeat(40),
+        &mesh_text("peer"),
+        i64::try_from(f.clock).unwrap() + 86_400,
+    );
     let (state, detail) = state(&mut f);
     assert_eq!(state, "refused", "{detail}");
     assert!(detail.contains("ahead of this box's clock"), "{detail}");
@@ -100,7 +108,7 @@ fn a_signed_take_never_moves_a_held_setting() {
         "  losos.gpu.enable = false;",
         "  losos.gpu.enable = false;\n  losos.cache.trustedPublicKeys = [ \"evil:AAAA\" ];",
     );
-    f.mesh_signed(&"a".repeat(40), &text, f.clock as i64);
+    f.mesh_signed(&"a".repeat(40), &text, i64::try_from(f.clock).unwrap());
     let (state, detail) = state(&mut f);
     assert_eq!(state, "refused", "{detail}");
     assert!(detail.contains("losos.cache.trustedPublicKeys"), "{detail}");
@@ -111,7 +119,7 @@ fn a_signed_take_never_moves_a_held_setting() {
 fn a_mesh_text_that_drops_a_held_setting_is_refused() {
     let mut f = FakeLosos::new().with_mesh();
     let text = mesh_text("peer").replace("  losos.hardening.usbguard = false;\n", "");
-    f.mesh_signed(&"a".repeat(40), &text, f.clock as i64);
+    f.mesh_signed(&"a".repeat(40), &text, i64::try_from(f.clock).unwrap());
     let (state, detail) = state(&mut f);
     assert_eq!(state, "refused", "{detail}");
     assert!(detail.contains("losos.hardening.usbguard"), "{detail}");

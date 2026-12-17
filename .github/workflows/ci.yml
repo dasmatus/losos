@@ -140,9 +140,8 @@ jobs:
     # Dependabot bumped flake.lock alone (PR #4) and `devenv test` failed
     # on main for two weeks before anyone ran it.
     #
-    # nix/check-crates.ts — crates.json is devenv's and the git hooks' one
-    # crate list (there is no Cargo workspace to derive it from); this
-    # refuses a Cargo.toml the manifest does not name.
+    # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list,
+    # names every Cargo.toml.
     #
     # nix/check-lines.ts — no file is over 200 lines, and the ones that were
     # longer when the rule came in (nix/line-limit.json) do not grow.
@@ -258,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -288,9 +287,10 @@ jobs:
       # judgement; unreviewed code changes have no business landing on main by
       # robot. Contrast fmt-bot below, which only reformats.
       # One shard runs rustfmt for every crate so PRs do not spawn a dozen
-      # identical fmt gates.
+      # identical fmt gates; the small one also runs `cargo losos-rules`.
       - run: |
           nix develop .#ci -c bash -euo pipefail -c '
+            [ "${{ matrix.id }}" != small ] || cargo run -q -p cargo-losos-rules -- losos-rules
             failed=""
             for crate in ${{ matrix.crates }}; do
               [ -f "$crate/Cargo.toml" ] || continue
@@ -375,7 +375,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -1077,7 +1077,7 @@ jobs:
       - name: the published binary in a pseudo-terminal
         run: |
           export LOSOS_BIN="$PWD/result-tui/bin/losos"
-          nix develop .#ci -c cargo test --manifest-path admin-ui/tui/Cargo.toml --test terminal
+          nix develop .#ci -c cargo test --manifest-path admin-ui/tui/Cargo.toml --test suite terminal::
       - name: stage the files the proxy serves
         run: |
           mkdir tui-out

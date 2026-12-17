@@ -26,7 +26,10 @@
 //! Root's requests are refused, so no job runs with the whole system's
 //! privilege.
 
-use losos_pm_ci_wit::*;
+use losos_pm_ci_wit::{
+    ContainerPlace, ContainerRequest, Grant, Guest, Launch, Machine, MachineStep, Manifest,
+    SourceFile, Verdict,
+};
 
 /// Every program the plugin may have pm run.
 pub const LAUNCHERS: [&str; 2] = ["podman", "podman-compose"];
@@ -83,6 +86,9 @@ impl Guest for MeshCi {
 losos_pm_ci_wit::export!(MeshCi);
 
 /// The steps for `request`. `base` is the base image and its archive.
+///
+/// # Errors
+/// Why the request cannot be planned or read.
 pub fn plan(
     request: ContainerRequest,
     rootless: bool,
@@ -202,6 +208,9 @@ fn ours(name: &str) -> Result<&str, String> {
 }
 
 /// What a compose file is, by its name.
+///
+/// # Errors
+/// Why the request cannot be planned or read.
 pub fn compose_kind(file: &str) -> Result<Kind, String> {
     let name = file.rsplit('/').next().unwrap_or(file);
     let refuse =
@@ -211,7 +220,10 @@ pub fn compose_kind(file: &str) -> Result<Kind, String> {
     }
     if name.ends_with(".action.yml") {
         Ok(Kind::Action)
-    } else if name.ends_with(".yml") && !name[..name.len() - 4].contains('.') {
+    } else if name
+        .strip_suffix(".yml")
+        .is_some_and(|stem| !stem.contains('.'))
+    {
         Ok(Kind::Job)
     } else {
         Err(refuse())
@@ -256,126 +268,4 @@ fn launch(program: &str, args: &[&str]) -> Launch {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const BASE: Option<(&str, &str)> = Some((
-        "localhost/losos-ci-base:abc",
-        "/nix/store/x-docker-image-losos-ci-base.tar.gz",
-    ));
-
-    fn lines(request: ContainerRequest) -> Vec<String> {
-        plan(request, true, BASE)
-            .unwrap()
-            .iter()
-            .map(|s| {
-                std::iter::once(s.run.program.as_str())
-                    .chain(s.run.args.iter().map(String::as_str))
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect()
-    }
-
-    #[test]
-    fn root_is_refused() {
-        for request in [
-            ContainerRequest::List,
-            ContainerRequest::Start("lci-1-job".into()),
-            ContainerRequest::Up("/w/lci-1.yml".into()),
-        ] {
-            assert!(plan(request, false, BASE).is_err());
-        }
-    }
-
-    #[test]
-    fn other_containers_and_files_are_refused() {
-        for request in [
-            ContainerRequest::Start("nextcloud".into()),
-            ContainerRequest::Status("web".into()),
-            ContainerRequest::Remove("losos-app-x".into()),
-            ContainerRequest::Up("/home/x/compose.yml".into()),
-            ContainerRequest::Down("/w/lci-1.yaml".into()),
-            ContainerRequest::Up("/w/lci-1.other.yml".into()),
-        ] {
-            assert!(plan(request.clone(), true, BASE).is_err(), "{request:?}");
-        }
-    }
-
-    #[test]
-    fn a_job_loads_the_base_image_unless_it_is_there() {
-        let steps = plan(ContainerRequest::Up("/w/lci-1.yml".into()), true, BASE).unwrap();
-        assert_eq!(steps.len(), 2);
-        assert_eq!(
-            steps[0].run.args,
-            [
-                "load",
-                "--quiet",
-                "--input",
-                "/nix/store/x-docker-image-losos-ci-base.tar.gz"
-            ]
-        );
-        let unless = steps[0].unless.as_ref().unwrap();
-        assert_eq!(
-            unless.args,
-            ["image", "exists", "localhost/losos-ci-base:abc"]
-        );
-        assert_eq!(
-            lines(ContainerRequest::Up("/w/lci-1.yml".into()))[1],
-            "podman-compose --file /w/lci-1.yml up --detach"
-        );
-        let undo = steps[1].undo.as_ref().unwrap();
-        assert_eq!(undo.args, ["--file", "/w/lci-1.yml", "down"]);
-        // Without a base image nothing is loaded.
-        let bare = plan(ContainerRequest::Up("/w/lci-1.yml".into()), true, None).unwrap();
-        assert_eq!(bare.len(), 1);
-    }
-
-    #[test]
-    fn an_action_loads_nothing_and_leaves_no_image() {
-        assert_eq!(
-            lines(ContainerRequest::Up("/w/lci-1-a2.action.yml".into())),
-            ["podman-compose --file /w/lci-1-a2.action.yml up --detach"]
-        );
-        assert_eq!(
-            lines(ContainerRequest::Down("/w/lci-1-a2.action.yml".into())),
-            ["podman-compose --file /w/lci-1-a2.action.yml down --rmi local"]
-        );
-        // The job's own image is the base image: never removed.
-        assert_eq!(
-            lines(ContainerRequest::Down("/w/lci-1.yml".into())),
-            ["podman-compose --file /w/lci-1.yml down"]
-        );
-    }
-
-    #[test]
-    fn status_tells_the_exit_code_and_the_health() {
-        assert_eq!(
-            lines(ContainerRequest::Status("lci-1-s-db".into())),
-            [format!(
-                "podman inspect --type container --format {STATUS} -- lci-1-s-db"
-            )]
-        );
-        assert!(STATUS.contains(".State.ExitCode"));
-        assert!(STATUS.contains("{{if .State.Health}}"));
-    }
-
-    #[test]
-    fn every_program_is_a_launcher() {
-        for request in [
-            ContainerRequest::List,
-            ContainerRequest::Version,
-            ContainerRequest::Up("/w/lci-1.yml".into()),
-            ContainerRequest::Down("/w/lci-1-a1.action.yml".into()),
-            ContainerRequest::Stop("lci-1-job".into()),
-            ContainerRequest::Remove("lci-1-a1".into()),
-        ] {
-            for s in plan(request, true, BASE).unwrap() {
-                assert!(LAUNCHERS.contains(&s.run.program.as_str()));
-                for l in [&s.when, &s.unless, &s.undo].into_iter().flatten() {
-                    assert!(LAUNCHERS.contains(&l.program.as_str()));
-                }
-            }
-        }
-    }
-}
+mod tests;

@@ -17,7 +17,7 @@ mod write;
 /// What a numbered item is: it decides the word before the number and
 /// which count the number comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Figure,
     Table,
     Listing,
@@ -25,7 +25,7 @@ pub enum Kind {
 
 impl Kind {
     /// The kind a `kind` prop names.
-    pub fn named(word: &str) -> Option<Kind> {
+    pub(crate) fn named(word: &str) -> Option<Kind> {
         match word {
             "figure" => Some(Kind::Figure),
             "table" => Some(Kind::Table),
@@ -36,7 +36,7 @@ impl Kind {
 
     /// A `<Figure>` with no `kind` of its own: a table or a code block
     /// alone inside makes it one of those, anything else is a figure.
-    pub fn guessed(node: &Node) -> Kind {
+    pub(crate) fn guessed(node: &Node) -> Kind {
         let body: Vec<&Node> = node
             .children()
             .map(|c| c.iter().filter(|n| !Self::blank(n)).collect())
@@ -54,7 +54,7 @@ impl Kind {
     }
 
     /// The name in classes, ids and `data-kind`.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Kind::Figure => "figure",
             Kind::Table => "table",
@@ -63,7 +63,7 @@ impl Kind {
     }
 
     /// The word before the number, in the document's language.
-    pub fn word(self, lang: &str) -> &'static str {
+    pub(crate) fn word(self, lang: &str) -> &'static str {
         match (self, lang) {
             (Kind::Figure, "sk") => "Obr.",
             (Kind::Figure, "de") => "Abbildung",
@@ -78,7 +78,7 @@ impl Kind {
 
     /// Whether the caption is written above the item: a table's and a
     /// listing's are, a picture's goes under it.
-    pub fn caption_first(self) -> bool {
+    pub(crate) fn caption_first(self) -> bool {
         self != Kind::Figure
     }
 
@@ -93,7 +93,7 @@ impl Kind {
 
 /// One numbered item.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub kind: Kind,
     pub number: usize,
     pub caption: String,
@@ -106,14 +106,14 @@ pub struct Entry {
 
 impl Entry {
     /// `Figure 3`, in the document's language.
-    pub fn label(&self, lang: &str) -> String {
+    pub(crate) fn label(&self, lang: &str) -> String {
         format!("{} {}", self.kind.word(lang), self.number)
     }
 }
 
 /// Every numbered item in a document, by where it starts in the source.
 #[derive(Debug, Default)]
-pub struct Numbering {
+pub(crate) struct Numbering {
     by_offset: BTreeMap<usize, Entry>,
     counts: [usize; 3],
     ids: HashSet<String>,
@@ -121,7 +121,7 @@ pub struct Numbering {
 
 impl Numbering {
     /// Counts the numbered items of a whole document.
-    pub fn count(tree: &Node) -> Numbering {
+    pub(crate) fn count(tree: &Node) -> Numbering {
         let mut numbering = Numbering::default();
         numbering.visit(tree);
         numbering
@@ -179,19 +179,19 @@ impl Numbering {
     }
 
     /// The entry for an element, if it takes a number.
-    pub fn at(&self, node: &Node) -> Option<&Entry> {
+    pub(crate) fn at(&self, node: &Node) -> Option<&Entry> {
         self.by_offset.get(&node.position()?.start.offset)
     }
 
     /// The entry an id names: the one it was given, or the one its author
     /// asked for when that is how a reference spells it.
-    pub fn find(&self, id: &str) -> Option<&Entry> {
+    pub(crate) fn find(&self, id: &str) -> Option<&Entry> {
         let wanted = slug(id);
         self.by_offset.values().find(|e| e.id == wanted)
     }
 
     /// Every entry of one kind, in reading order.
-    pub fn of_kind(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
+    pub(crate) fn of_kind(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
         self.by_offset.values().filter(move |e| e.kind == kind)
     }
 }

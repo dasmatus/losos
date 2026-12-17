@@ -23,7 +23,7 @@ fn base58_decode(text: &str) -> Option<Vec<u8>> {
         if value >> (8 * size) != 0 {
             return None;
         }
-        out.extend_from_slice(&(value as u64).to_be_bytes()[8 - size..]);
+        out.extend_from_slice(&u64::try_from(value).ok()?.to_be_bytes()[8 - size..]);
     }
     Some(out)
 }
@@ -56,7 +56,7 @@ fn hex32(text: &str) -> Option<[u8; 32]> {
 }
 
 /// Why `view_key` is not the private view key of `address`, if it is not.
-pub fn check(address: &str, view_key: &str) -> Result<(), &'static str> {
+pub(crate) fn check(address: &str, view_key: &str) -> Result<(), &'static str> {
     let (spend, view) = public_keys(address).ok_or("That is not a Monero address")?;
     let scalar = hex32(view_key)
         .and_then(|b| Option::<Scalar>::from(Scalar::from_canonical_bytes(b)))
@@ -78,7 +78,7 @@ mod tests {
     use super::*;
 
     fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
+        crate::io_backend::hex(bytes)
     }
 
     /// Monero's base58 of a 69-byte address payload, for a test address

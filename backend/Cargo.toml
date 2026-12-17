@@ -225,9 +225,8 @@ wit-component = "0.264"
 tokio = { version = "1", features = ["test-util"] }
 
 # Crate-wide lint policy, matching edge/registrar/Cargo.toml.
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+[lints]
+workspace = true
 
 # The library is src/lib.rs (losos_ctl) and each binary is
 # src/bin/<name>.rs: Cargo finds them all, so none is listed here.

@@ -4,7 +4,7 @@
 
 #[doc(hidden)]
 pub mod bindings {
-    wit_bindgen::generate!({
+    losos_wit_bindgen::generate!({
         world: "container-plugin",
         path: "../pm-ci/wit",
         pub_export_macro: true,

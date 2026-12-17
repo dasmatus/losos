@@ -6,6 +6,7 @@
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -71,13 +72,23 @@ pub struct Report {
 pub trait Mesh: Send + Sync {
     /// Whether there is an edge to talk to at all.
     fn reachable(&self) -> bool;
+    /// # Errors
+    /// When the edge cannot be reached or refuses the job.
     fn submit(&self, spec: &EdgeSpec, archive: &[u8]) -> anyhow::Result<String>;
     /// The jobs this box submitted, their logs from the offsets given.
+    /// # Errors
+    /// When the edge cannot be reached or answers badly.
     fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>>;
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
     fn cancel(&self, id: &str) -> anyhow::Result<()>;
     /// A job for this box's runner; `foreign`: other boxes' jobs too.
+    /// # Errors
+    /// When the edge cannot be reached or answers badly.
     fn claim(&self, foreign: bool, wait_secs: u32) -> anyhow::Result<Option<Claimed>>;
     /// Returns whether the job's box asked for it to stop.
+    /// # Errors
+    /// When the edge cannot be reached or refuses the report.
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool>;
 }
 
@@ -95,11 +106,11 @@ pub struct RepoInfo {
 }
 
 impl RepoInfo {
-    pub fn can_read(&self) -> bool {
+    pub(crate) fn can_read(&self) -> bool {
         self.permission != "none"
     }
 
-    pub fn can_write(&self) -> bool {
+    pub(crate) fn can_write(&self) -> bool {
         self.permission == "write" || self.permission == "admin"
     }
 }
@@ -107,7 +118,11 @@ impl RepoInfo {
 /// LosOS Repos.
 pub trait Forge: Send + Sync {
     /// `user` may be empty (nobody); `git_ref` empty is the default branch.
+    /// # Errors
+    /// When LosOS Repos cannot be reached or refuses.
     fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo>;
+    /// # Errors
+    /// When LosOS Repos cannot be reached or refuses.
     fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>>;
 }
 
@@ -151,6 +166,7 @@ impl EdgeConfig {
 
     /// From `LOSOS_CI_*`, set by modules/ci.nix. The token is a systemd
     /// credential, so only this service reads it.
+    #[must_use]
     pub fn from_env() -> Option<EdgeConfig> {
         let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
         let token_file = std::env::var_os("CREDENTIALS_DIRECTORY")
@@ -171,7 +187,7 @@ impl EdgeConfig {
     }
 
     /// The registrar to call now, or `None` with no edge in reach.
-    pub fn url(&self) -> Option<String> {
+    pub(crate) fn url(&self) -> Option<String> {
         if self.none_file.exists() || self.token().is_none() {
             return None;
         }
@@ -275,15 +291,15 @@ impl Mesh for Edge {
     }
 
     fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>> {
+        #[derive(Deserialize)]
+        struct Answer {
+            jobs: Vec<EdgeJob>,
+        }
         let jobs: Vec<Value> = wanted
             .iter()
             .map(|(id, from)| json!({ "id": id, "logFrom": from }))
             .collect();
         let raw = self.ok("/ci/jobs", json!({ "jobs": jobs }), 30)?;
-        #[derive(Deserialize)]
-        struct Answer {
-            jobs: Vec<EdgeJob>,
-        }
         Ok(serde_json::from_slice::<Answer>(&raw)?.jobs)
     }
 
@@ -334,7 +350,7 @@ impl Mesh for Edge {
 /// One HTTP/1.0 exchange over a Unix socket: the answer's status and body.
 /// HTTP/1.0, so the server closes the connection at the end of the body
 /// and there is no chunking to undo.
-pub fn unix_http(
+pub(crate) fn unix_http(
     socket: &Path,
     method: &str,
     path: &str,
@@ -351,7 +367,7 @@ pub fn unix_http(
 
 /// [`unix_http`] with headers of the caller's. Names and values must hold
 /// no line break; the callers pass fixed names and checked values.
-pub fn unix_http_with(
+pub(crate) fn unix_http_with(
     socket: &Path,
     method: &str,
     path: &str,
@@ -375,7 +391,7 @@ pub fn unix_http_with(
         body.len()
     );
     for (name, value) in headers {
-        head.push_str(&format!("{name}: {value}\r\n"));
+        let _ = write!(head, "{name}: {value}\r\n");
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
@@ -462,30 +478,4 @@ impl Forge for Git {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The registrar's `JobSpec` (edge/registrar/src/ci.rs) is camelCase and
-    /// refuses a job without `timeoutSecs`.
-    #[test]
-    fn a_job_goes_to_the_edge_in_the_registrar_s_names() {
-        let spec = EdgeSpec {
-            name: "CI / test".into(),
-            payload: json!({}),
-            timeout_secs: 600,
-            repo: "matus/site".into(),
-            commit: "a".repeat(40),
-        };
-        let v = serde_json::to_value(&spec).unwrap();
-        assert_eq!(v["timeoutSecs"], 600);
-        assert!(v.get("timeout_secs").is_none());
-        let claimed: Claimed = serde_json::from_value(json!({
-            "id": "j1",
-            "origin": "boxa",
-            "job": v,
-            "archive": "",
-        }))
-        .unwrap();
-        assert_eq!(claimed.job.timeout_secs, 600);
-    }
-}
+mod tests;

@@ -14,6 +14,7 @@ let
     "edge/contracts/solana"
     "edge/registrar"
     "edge/vercel"
+    "tools/cargo-losos-rules"
     "tools/speedrun"
   ];
 in
@@ -43,6 +44,6 @@ in
         ./../Cargo.lock
       ];
     };
-    hash = "sha256-jmQcCmt4+5rVfjZVKNCbOTBjB5x3Dr1frOzuwiNodBI=";
+    hash = "sha256-lXFtSEw+sgmY7ZqEVE9Osaq2nWBEFrYalKoK2eoYaus=";
   };
 }

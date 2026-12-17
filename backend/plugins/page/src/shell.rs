@@ -245,35 +245,19 @@ pub fn page(f: &Frame<'_>, main: Html) -> Html {
             Sidebar { frame: f }.beside(main)
         })
         .when(!f.nav.is_empty(), |b| b.child(bottom_nav(f)));
-    document(
-        f.m.locale,
-        f.prefs.theme,
-        f.person.and_then(|p| p.page_accent.as_deref()),
-        f.title,
-        f.assets,
-        f.refresh,
-        f.page,
-        body.into(),
-    )
+    document(f, &body.into())
 }
 
 /// The `<html>` around a body: the script page's head, without a script.
 #[must_use]
-#[allow(clippy::too_many_arguments)]
-pub fn document(
-    locale: Locale,
-    theme: Theme,
-    accent: Option<&str>,
-    title: &str,
-    assets: &Assets,
-    refresh: Option<u32>,
-    page: Option<&str>,
-    body: Html,
-) -> Html {
+pub fn document(frame: &Frame<'_>, body: &Html) -> Html {
+    let (locale, theme, title, assets) =
+        (frame.m.locale, frame.prefs.theme, frame.title, frame.assets);
+    let accent = frame.person.and_then(|p| p.page_accent.as_deref());
     let mut head = Html::trusted(
         "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"referrer\" content=\"no-referrer\">",
     );
-    if let Some(seconds) = refresh {
+    if let Some(seconds) = frame.refresh {
         head.push(
             el("meta")
                 .attr("http-equiv", "refresh")
@@ -297,7 +281,8 @@ pub fn document(
         other => format!(" data-theme=\"{}\"", other.code()),
     };
     // Page names are lowercase words joined by dots (blocks.json).
-    let page_attr = page
+    let page_attr = frame
+        .page
         .filter(|p| {
             p.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.')
@@ -520,7 +505,7 @@ fn choice(
         .into()
 }
 
-/// components/preferences-menu.tsx's DisplayMenu: the two rows behind one
+/// components/preferences-menu.tsx's `DisplayMenu`: the two rows behind one
 /// button, for a page nobody is signed in to.
 pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
     let m = f.m;
@@ -547,7 +532,7 @@ pub(crate) fn display_menu(f: &Frame<'_>) -> Html {
         .into()
 }
 
-/// components/person.tsx's PersonAvatar at size xs.
+/// components/person.tsx's `PersonAvatar` at size xs.
 #[must_use]
 pub fn avatar(person: &Person) -> Html {
     let inner: Html = match (&person.picture, &person.initial) {
@@ -689,7 +674,7 @@ pub(crate) fn menu_list(f: &Frame<'_>, side: &str, rail: bool) -> Html {
         .into()
 }
 
-/// app-sidebar.tsx's PinnedSection: the owner's pins under the sections,
+/// app-sidebar.tsx's `PinnedSection`: the owner's pins under the sections,
 /// with the way to change them.
 fn pinned(f: &Frame<'_>, pins: &[NavEntry], rail: bool) -> Html {
     let m = f.m;

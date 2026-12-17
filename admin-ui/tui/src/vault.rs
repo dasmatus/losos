@@ -19,6 +19,7 @@ pub enum HostKind {
 
 impl HostKind {
     /// The word on screen: "box" or "edge".
+    #[must_use]
     pub fn word(self) -> String {
         crate::i18n::t(match self {
             HostKind::Box => "tui.kind.box",
@@ -52,10 +53,10 @@ pub struct HostRecord {
     /// edge carries calls without reading them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edge_url: Option<String>,
-    /// LosOS Login's access token, when this box was signed in that way.
+    /// `LosOS` Login's access token, when this box was signed in that way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub access_token: Option<String>,
-    /// The refresh token that goes with it. LosOS Login rotates it.
+    /// The refresh token that goes with it. `LosOS` Login rotates it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_token: Option<String>,
     /// When the access token runs out, Unix seconds.
@@ -64,12 +65,14 @@ pub struct HostRecord {
 }
 
 impl HostRecord {
-    /// A box signed in through LosOS Login.
+    /// A box signed in through `LosOS` Login.
+    #[must_use]
     pub fn login_session(&self) -> bool {
         self.kind == HostKind::Box && self.access_token.is_some() && self.refresh_token.is_some()
     }
 
-    /// A box still holding the access-token sign-in from before LosOS Login.
+    /// A box still holding the access-token sign-in from before `LosOS` Login.
+    #[must_use]
     pub fn legacy_box(&self) -> bool {
         self.kind == HostKind::Box && !self.login_session() && self.token.starts_with("losos_pat_")
     }
@@ -77,6 +80,8 @@ impl HostRecord {
 
 /// One spelling per host: scheme and host lower case, no trailing slash, no
 /// default port. A bare name gets `https://`.
+/// # Errors
+/// When `raw` is not a URL with a host.
 pub fn normalize_url(raw: &str) -> std::result::Result<String, String> {
     let trimmed = raw.trim();
     let has_scheme = trimmed.split_once("://").is_some_and(|(s, _)| {
@@ -104,6 +109,7 @@ pub fn normalize_url(raw: &str) -> std::result::Result<String, String> {
 }
 
 /// The host part of a stored URL, for titles: `https://box.local` -> `box.local`.
+#[must_use]
 pub fn host_name(url: &str) -> String {
     url::Url::parse(url)
         .ok()
@@ -121,10 +127,13 @@ impl Vault {
         Vault { keychain }
     }
 
+    #[must_use]
     pub fn keychain(&self) -> &dyn Keychain {
         &*self.keychain
     }
 
+    /// # Errors
+    /// When the keychain refuses the item.
     pub fn put_key(&self, fingerprint: &str, armored: &str, label: &str) -> Result<()> {
         self.keychain.store(
             &[
@@ -137,6 +146,8 @@ impl Vault {
         )
     }
 
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn get_key(&self, fingerprint: &str) -> Result<Option<String>> {
         self.keychain.lookup(&[
             ("service", SERVICE),
@@ -146,6 +157,8 @@ impl Vault {
     }
 
     /// Every stored key, armoured.
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn list_keys(&self) -> Result<Vec<String>> {
         Ok(self
             .keychain
@@ -156,6 +169,8 @@ impl Vault {
             .collect())
     }
 
+    /// # Errors
+    /// When the keychain refuses to clear the item.
     pub fn remove_key(&self, fingerprint: &str) -> Result<()> {
         self.keychain.clear(&[
             ("service", SERVICE),
@@ -164,6 +179,10 @@ impl Vault {
         ])
     }
 
+    /// # Errors
+    /// When the keychain refuses the item.
+    /// # Panics
+    /// Never: a host record always serialises.
     pub fn put_host(&self, record: &HostRecord) -> Result<()> {
         let kind = match record.kind {
             HostKind::Box => "box",
@@ -177,6 +196,8 @@ impl Vault {
         )
     }
 
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn get_host(&self, url: &str) -> Result<Option<HostRecord>> {
         Ok(self
             .keychain
@@ -185,6 +206,8 @@ impl Vault {
     }
 
     /// Every pinned host, by URL. An item this client cannot read is skipped.
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn list_hosts(&self) -> Result<Vec<HostRecord>> {
         let mut hosts: Vec<HostRecord> = self
             .keychain
@@ -196,6 +219,8 @@ impl Vault {
         Ok(hosts)
     }
 
+    /// # Errors
+    /// When the keychain refuses to clear the item.
     pub fn remove_host(&self, url: &str) -> Result<()> {
         self.keychain
             .clear(&[("service", SERVICE), ("kind", "host"), ("url", url)])
@@ -203,6 +228,7 @@ impl Vault {
 }
 
 /// "ABCD EF01 2345 ..." for reading aloud and comparing by eye.
+#[must_use]
 pub fn group_fingerprint(fingerprint: &str) -> String {
     let clean: Vec<char> = fingerprint
         .chars()
@@ -216,6 +242,7 @@ pub fn group_fingerprint(fingerprint: &str) -> String {
         .join(" ")
 }
 
+#[must_use]
 pub fn same_fingerprint(a: &str, b: &str) -> bool {
     let clean = |s: &str| -> String {
         s.chars()
@@ -227,50 +254,4 @@ pub fn same_fingerprint(a: &str, b: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn urls_get_one_spelling() {
-        assert_eq!(normalize_url("Box.Local").unwrap(), "https://box.local");
-        assert_eq!(
-            normalize_url("https://BOX.local:443/").unwrap(),
-            "https://box.local"
-        );
-        assert_eq!(
-            normalize_url("http://192.168.1.4:8080/x/").unwrap(),
-            "http://192.168.1.4:8080/x"
-        );
-        assert!(normalize_url("ftp://box").is_err());
-        assert!(normalize_url("https://me:pw@box").is_err());
-    }
-
-    #[test]
-    fn fingerprints_group_and_compare() {
-        assert_eq!(group_fingerprint("3f2a9c1e0b7d"), "3F2A 9C1E 0B7D");
-        assert!(same_fingerprint("3F2A 9C1E", "3f2a9c1e"));
-    }
-
-    #[test]
-    fn a_record_from_before_the_tls_pin_still_reads() {
-        let old = r#"{"url":"https://box.local","kind":"box","fingerprint":"AB","publicKey":"k","token":"t","keyFingerprint":"CD"}"#;
-        let record: HostRecord = serde_json::from_str(old).unwrap();
-        assert_eq!(record.tls_pin, None);
-        assert_eq!(record.access_token, None);
-        assert!(!record.login_session());
-        assert!(!serde_json::to_string(&record).unwrap().contains("tlsPin"));
-    }
-
-    #[test]
-    fn an_old_access_token_is_a_legacy_box_sign_in() {
-        let mut record: HostRecord = serde_json::from_str(
-            r#"{"url":"https://box.local","kind":"box","fingerprint":"AB","publicKey":"k","token":"losos_pat_0123abcd_00112233445566778899aabbccddeeff00112233","keyFingerprint":"CD"}"#,
-        )
-        .unwrap();
-        assert!(record.legacy_box());
-        record.access_token = Some("authelia_at_a.b".into());
-        record.refresh_token = Some("authelia_rt_a.b".into());
-        assert!(record.login_session());
-        assert!(!record.legacy_box());
-    }
-}
+mod tests;

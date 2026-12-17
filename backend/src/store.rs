@@ -4,7 +4,7 @@
 //! document here is field-for-field that contract. The module is deliberately
 //! split in three:
 //!
-//!   * pure parsing of the upstream documents (MCPHub, the OpenChamber
+//!   * pure parsing of the upstream documents (`MCPHub`, the `OpenChamber`
 //!     integration registry, Docker Hub's search API and GitHub's tree/front
 //!     matter), conservative enough that a changed upstream shape costs a
 //!     row rather than a panic;
@@ -48,7 +48,7 @@ pub enum StoreKind {
 }
 
 impl StoreKind {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Mcp => "mcp",
             Self::Service => "service",
@@ -100,6 +100,7 @@ pub enum InstallTarget {
 }
 
 impl InstallTarget {
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Assistant => "assistant",
@@ -140,6 +141,8 @@ pub struct InstallRequest {
 }
 
 impl InstallRequest {
+    /// # Errors
+    /// With [`Invalid`] when a field is missing or wrong.
     pub fn parse(doc: &Value) -> Result<Self, Invalid> {
         let item_id = field_id(doc, "itemId")?;
         let target = match field_str(doc, "target").as_deref() {
@@ -242,10 +245,12 @@ pub struct ShareRequest {
 }
 
 impl ShareRequest {
+    /// # Errors
+    /// With [`Invalid`] when a field is missing or wrong.
     pub fn parse(doc: &Value) -> Result<Self, Invalid> {
         let item_id = field_id(doc, "itemId")?;
         let mode = match field_str(doc, "mode").as_deref() {
-            Some("git") | Some("repos") => ShareMode::Repos,
+            Some("git" | "repos") => ShareMode::Repos,
             Some("link") => ShareMode::Link,
             _ => return Err(Invalid("mode must be repos or link".into())),
         };
@@ -341,12 +346,12 @@ fn field_id(doc: &Value, key: &str) -> Result<String, Invalid> {
 
 /// One bounded, printable string. Control characters are refused everywhere
 /// because these values land in JSON, file names, links and the journal.
-pub fn clean(raw: &str, max_chars: usize) -> Option<String> {
+pub(crate) fn clean(raw: &str, max_chars: usize) -> Option<String> {
     let s = raw.trim();
     if s.is_empty() || s.chars().count() > max_chars {
         return None;
     }
-    if s.chars().any(|c| c.is_control()) {
+    if s.chars().any(char::is_control) {
         return None;
     }
     Some(s.to_string())
@@ -354,7 +359,7 @@ pub fn clean(raw: &str, max_chars: usize) -> Option<String> {
 
 /// Ids are safe in a file name and in one URL segment. A colon/namespace
 /// prefix keeps sources apart; no `/`, `?`, `#`, whitespace or dot segments.
-pub fn validate_id(raw: &str) -> Result<String, Invalid> {
+pub(crate) fn validate_id(raw: &str) -> Result<String, Invalid> {
     let s = clean(raw, 220).ok_or_else(|| Invalid("not a usable id".into()))?;
     if !s
         .chars()
@@ -382,7 +387,7 @@ fn validate_slug(raw: &str) -> Result<String, Invalid> {
 
 /// A caller's settings: bounded, string keys and values only, no control
 /// characters and no hostile depth or fan-out. Numbers stay numbers.
-pub fn validate_values(v: &Value) -> Result<Value, Invalid> {
+pub(crate) fn validate_values(v: &Value) -> Result<Value, Invalid> {
     fn walk(v: &Value, depth: usize) -> Result<(), Invalid> {
         if depth > 6 {
             return Err(Invalid("values are nested too deeply".into()));
@@ -450,15 +455,16 @@ fn parse_expiry(raw: &str) -> Result<String, Invalid> {
 }
 
 fn iso_time(secs: u64) -> String {
-    chrono::DateTime::<chrono::Utc>::from_timestamp(secs as i64, 0)
-        .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
-        .unwrap_or_else(|| "1970-01-01T00:00:00Z".into())
+    chrono::DateTime::<chrono::Utc>::from_timestamp(i64::try_from(secs).unwrap_or(i64::MAX), 0)
+        .map_or_else(
+            || "1970-01-01T00:00:00Z".into(),
+            |d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        )
 }
 
 fn expired(when: &str, now_secs: u64) -> bool {
     chrono::DateTime::parse_from_rfc3339(when)
-        .map(|d| d.timestamp() < now_secs as i64)
-        .unwrap_or(false)
+        .is_ok_and(|d| u64::try_from(d.timestamp()).is_ok_and(|t| t < now_secs))
 }
 
 /// Only an https URL on one of these hosts may be fetched. Everything else —
@@ -471,6 +477,8 @@ pub const FETCH_HOSTS: &[&str] = &[
     "raw.githubusercontent.com",
 ];
 
+/// # Errors
+/// When the address is not one the store may fetch.
 pub fn validate_fetch_url(url: &str) -> Result<(), Invalid> {
     let parsed = url::Url::parse(url).map_err(|_| Invalid("not a catalog URL".into()))?;
     if parsed.scheme() != "https"
@@ -489,6 +497,8 @@ pub fn validate_fetch_url(url: &str) -> Result<(), Invalid> {
 /// One bounded GET. The real backend implements it with one `curl` under the
 /// same discipline as the app catalogue; tests hand back recorded bodies.
 pub trait Wire {
+    /// # Errors
+    /// When the address cannot be reached or answers too much.
     fn get(&mut self, url: &str, max_bytes: usize, timeout_secs: u32) -> Result<String, String>;
 }
 
@@ -544,6 +554,7 @@ pub const COMPANION_MCP_TOOL_NAMES: &[&str] = &[
 
 /// Case and punctuation-insensitive, so a catalog entry called `Box Status`
 /// or `git.repos` is recognised as already implemented too.
+#[must_use]
 pub fn tool_name(name: &str) -> String {
     let mut out = String::new();
     for c in name.chars() {
@@ -556,7 +567,7 @@ pub fn tool_name(name: &str) -> String {
     out.trim_matches('_').to_string()
 }
 
-pub fn implemented_tool_names() -> BTreeSet<String> {
+pub(crate) fn implemented_tool_names() -> BTreeSet<String> {
     LOSOS_MCP_TOOL_NAMES
         .iter()
         .chain(COMPANION_MCP_TOOL_NAMES)
@@ -766,7 +777,7 @@ fn local_host(host: &str) -> bool {
     if h == "localhost"
         || h == "ip6-localhost"
         || h.ends_with(".localhost")
-        || h.ends_with(".local")
+        || h.rsplit_once('.').is_some_and(|(_, tld)| tld == "local")
     {
         return true;
     }
@@ -802,6 +813,7 @@ const LOCAL_RUNNERS: &[&str] = &[
 
 /// Whether one MCP entry is installable here. Only a package-manager ref, a
 /// local command, or an http(s) endpoint on loopback/a private address passes.
+#[must_use]
 pub fn is_local_mcp(item: &StoreItem) -> bool {
     let raw = item.install_ref.trim();
     if raw.is_empty() || has_public_endpoint(raw) {
@@ -829,7 +841,7 @@ pub fn is_local_mcp(item: &StoreItem) -> bool {
     LOCAL_RUNNERS.contains(&runner.as_str())
 }
 
-/// Parse MCPHub's documented array. A row missing an id or a name is dropped;
+/// Parse `MCPHub`'s documented array. A row missing an id or a name is dropped;
 /// a field with a shape nobody expected costs that field, not the row.
 pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
     let doc: Value = match serde_json::from_str(body) {
@@ -849,13 +861,11 @@ pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
         if !entry.is_object() {
             continue;
         }
-        let raw_id = match field(entry, &["id"]) {
-            Some(v) => v,
-            None => continue,
+        let Some(raw_id) = field(entry, &["id"]) else {
+            continue;
         };
-        let name = match clean(field(entry, &["name"]).unwrap_or(""), 80) {
-            Some(v) => v,
-            None => continue,
+        let Some(name) = clean(field(entry, &["name"]).unwrap_or(""), 80) else {
+            continue;
         };
         if is_excluded(&name, &excluded) {
             continue;
@@ -1006,6 +1016,7 @@ fn ts_array<'a>(chunk: &'a str, key: &str) -> Option<&'a str> {
 /// Descriptions of `integrationsCatalog.entry.<id>.description` from the
 /// English message catalog. An unmapped key leaves the caller's fallback
 /// sentence; no locale other than `en` is read.
+#[must_use]
 pub fn parse_descriptions(body: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let Some(start) = body.find("  en: {") else {
@@ -1034,8 +1045,9 @@ pub fn parse_descriptions(body: &str) -> BTreeMap<String, String> {
     out
 }
 
-/// Parse the OpenChamber `CATALOG_ENTRIES` TypeScript array, conservatively:
+/// Parse the `OpenChamber` `CATALOG_ENTRIES` TypeScript array, conservatively:
 /// only entries with an `mcp` component and a readable id become rows.
+#[must_use]
 pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) -> Vec<StoreItem> {
     let Some(start) = body.find("export const CATALOG_ENTRIES") else {
         return Vec::new();
@@ -1045,9 +1057,8 @@ pub fn parse_openchamber(body: &str, descriptions: &BTreeMap<String, String>) ->
     let mut out = Vec::new();
     // Top-level entries are the only objects at two-space indentation.
     for chunk in entries.split("\n  {\n").skip(1) {
-        let id = match ts_quoted(chunk, "    id: '") {
-            Some(v) => v,
-            None => continue,
+        let Some(id) = ts_quoted(chunk, "    id: '") else {
+            continue;
         };
         let name = ts_quoted(chunk, "    name: '").unwrap_or_else(|| id.clone());
         if is_excluded(&id, &excluded) || is_excluded(&name, &excluded) {
@@ -1321,6 +1332,8 @@ pub const DEFAULT_SKILL_SOURCES: &[&str] = &[
 /// A custom source is only ever `owner/repo[subpath][#ref]`: no scheme, no
 /// host, no query, no traversal, no wildcard. It is turned into GitHub's API
 /// and raw URLs here, never fetched as given.
+/// # Errors
+/// When the source is not of that shape.
 pub fn parse_source_spec(raw: &str) -> Result<(String, String, String, String), Invalid> {
     let s = clean(raw, 300).ok_or_else(|| Invalid("not a skill source".into()))?;
     let (path, reference) = match s.split_once('#') {
@@ -1362,7 +1375,7 @@ pub fn parse_source_spec(raw: &str) -> Result<(String, String, String, String), 
 }
 
 fn skill_install_ref(source: &str, reference: &str, path: &str) -> String {
-    let dir = path.rsplit_once('/').map(|(d, _)| d).unwrap_or(path);
+    let dir = path.rsplit_once('/').map_or(path, |(d, _)| d);
     let fragment = if reference == "main" {
         dir.to_string()
     } else {
@@ -1401,6 +1414,7 @@ struct GitHubTreeEntry {
 
 /// YAML frontmatter, one line per key, quoted or bare. A fold marker (`>-`)
 /// is left to the fallback sentence rather than guessed at.
+#[must_use]
 pub fn parse_frontmatter(body: &str) -> Option<(String, String)> {
     let text = body.trim_start_matches('\u{feff}');
     let rest = text.strip_prefix("---\n")?;
@@ -1521,9 +1535,8 @@ pub fn skills(wire: &mut dyn Wire, custom_sources_raw: &str) -> StoreList {
                 Ok(body) => parse_frontmatter(&body),
                 Err(_) => None,
             };
-            let (front_name, description) = match front {
-                Some(v) => v,
-                None => continue,
+            let Some((front_name, description)) = front else {
+                continue;
             };
             if is_excluded(&front_name, &excluded) {
                 continue;
@@ -1588,7 +1601,7 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
         return templates::Template::from_id(id)
             .map(templates::Template::item)
             .ok_or_else(|| Invalid("the catalog no longer offers that item".into()));
-    } else if id.starts_with("config:") || id.starts_with("tag-") || id.contains(":") {
+    } else if id.starts_with("config:") || id.starts_with("tag-") || id.contains(':') {
         return Ok(config_item(id));
     } else {
         return Err(Invalid("unknown catalog item".into()));
@@ -1611,10 +1624,11 @@ fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invali
         .ok_or_else(|| Invalid("the catalog no longer offers that item".into()))
 }
 
-/// `POST /api/store/install`. One call is one record: every accepted call
-/// appends its own id, and the per-item file is written beside the aggregate.
-/// `admin` is checked here for Docker services, whose install is a whole-box
-/// change: a signed-in person who is not an administrator is refused.
+/// `POST /api/store/install`: each accepted call appends one record and
+/// writes the per-item file beside the aggregate. A Docker service changes
+/// the whole box, so it needs `admin`.
+/// # Errors
+/// When the item is refused or the record cannot be written.
 pub fn cmd_install<L: Losos + ?Sized>(
     l: &mut L,
     request: &InstallRequest,
@@ -1624,7 +1638,7 @@ pub fn cmd_install<L: Losos + ?Sized>(
 }
 
 /// [`cmd_install`], recording whose LosOS Cloud the item went into.
-pub fn cmd_install_for<L: Losos + ?Sized>(
+pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
     l: &mut L,
     request: &InstallRequest,
     admin: bool,
@@ -1687,6 +1701,8 @@ pub fn cmd_install_for<L: Losos + ?Sized>(
 
 /// `DELETE /api/store/installed/{id}`. Removing a service is the same
 /// whole-box change as installing one, so it needs an administrator.
+/// # Errors
+/// When the caller is not an administrator or the record cannot be removed.
 pub fn cmd_remove<L: Losos + ?Sized>(
     l: &mut L,
     id: &str,
@@ -1697,7 +1713,7 @@ pub fn cmd_remove<L: Losos + ?Sized>(
 
 /// [`cmd_remove`] for the person whose LosOS Cloud is `viewer`: another
 /// person's template is not theirs to see or remove.
-pub fn cmd_remove_as<L: Losos + ?Sized>(
+pub(crate) fn cmd_remove_as<L: Losos + ?Sized>(
     l: &mut L,
     id: &str,
     admin: bool,
@@ -1725,7 +1741,10 @@ pub fn cmd_remove_as<L: Losos + ?Sized>(
 
 /// `GET /api/store/installed` for the person whose LosOS Cloud is
 /// `viewer`: the box's items and that person's own templates.
-pub fn installed<L: Losos + ?Sized>(l: &mut L, viewer: &str) -> anyhow::Result<StoreInstalledList> {
+pub(crate) fn installed<L: Losos + ?Sized>(
+    l: &mut L,
+    viewer: &str,
+) -> anyhow::Result<StoreInstalledList> {
     let mut items = l.load_store()?.installed;
     items.retain(|r| r.seen_by(viewer));
     Ok(StoreInstalledList {
@@ -1747,18 +1766,13 @@ fn signature(token: &str, item: &StoreItem, expires_at: &str) -> String {
     });
     let canonical = serde_json::to_vec(&material).unwrap_or_default();
     let digest = ring::digest::digest(&ring::digest::SHA256, &canonical);
-    format!(
-        "sha256:{}",
-        digest
-            .as_ref()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
-    )
+    format!("sha256:{}", crate::io_backend::hex(digest.as_ref()))
 }
 
 /// `POST /api/store/share`. A share is recorded on the box, so it needs
 /// an administrator, matching a service install.
+/// # Errors
+/// When the caller is not an administrator or the share cannot be written.
 pub fn cmd_share<L: Losos + ?Sized>(
     l: &mut L,
     request: &ShareRequest,
@@ -1803,6 +1817,8 @@ pub fn cmd_share<L: Losos + ?Sized>(
 }
 
 /// `GET /api/store/shares`.
+/// # Errors
+/// When the shares cannot be read.
 pub fn shares<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<StoreShareList> {
     let shares = l.load_store()?.shares;
     Ok(StoreShareList {
@@ -1813,6 +1829,8 @@ pub fn shares<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<StoreShareList> {
 
 /// `GET /api/store/share/{token}`. The token is the whole check; it is 192
 /// bits from the system random source and never a name someone can guess.
+/// # Errors
+/// When the shares cannot be read.
 pub fn get_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<StoreShare> {
     let token = validate_id(token).map_err(anyhow::Error::new)?;
     let now = l.now();
@@ -1836,6 +1854,8 @@ pub fn get_share<L: Losos + ?Sized>(l: &mut L, token: &str) -> anyhow::Result<St
 
 /// `DELETE /api/store/share/{token}`. Revoking a share is the same
 /// box-wide change as making one.
+/// # Errors
+/// When the caller is not an administrator or the share cannot be removed.
 pub fn remove_share<L: Losos + ?Sized>(
     l: &mut L,
     token: &str,
@@ -1860,196 +1880,4 @@ pub fn remove_share<L: Losos + ?Sized>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_mcphub_row_maps_onto_the_ui_item_and_a_bad_row_is_dropped() {
-        let body = r#"[{
-          "id":"abc-123","name":"Playwright","description":"Browser automation",
-          "iconUrl":null,"authorName":"Automata Labs","repositoryUrl":"https://github.com/Automata-Labs-team/MCP-Server-Playwright",
-          "packageName":"mcp-server-playwright","packageType":"npm","verified":true,
-          "category":"browser-automation","installCommand":""
-        },{"name":"No id","description":"x"}]"#;
-        let items = parse_mcphub(body);
-        assert_eq!(items.len(), 1);
-        assert_eq!(items[0].id, "mcp:mcphub:abc-123");
-        assert_eq!(items[0].install_ref, "npm:mcp-server-playwright");
-        assert_eq!(items[0].publisher, "Automata Labs");
-        assert_eq!(items[0].verified, Some(true));
-        assert_eq!(items[0].category.as_deref(), Some("browser-automation"));
-    }
-
-    #[test]
-    fn the_implemented_tools_are_excluded_from_mcphub() {
-        let body = r#"[
-          {"id":"1","name":"Tag Skill","packageName":"tag-skill"},
-          {"id":"2","name":"mail_search","packageName":"mail-search"},
-          {"id":"3","name":"filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
-        ]"#;
-        let items = parse_mcphub(body);
-        assert_eq!(items.len(), 1);
-        assert_eq!(items[0].name, "filesystem");
-    }
-
-    #[test]
-    fn the_integration_registry_keeps_local_and_self_hosted_mcps_only() {
-        let body = r#"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
-  {
-    id: 'linear',
-    name: 'Linear',
-    publisher: 'Linear',
-    verified: true,
-    descriptionKey: 'integrationsCatalog.entry.linear.description',
-    categories: ['product'],
-    homepage: 'https://linear.app',
-    components: [
-      { kind: 'mcp', auth: 'oauth', remote: { url: 'https://mcp.linear.app/mcp' } },
-      { kind: 'skill', source: 'openai/skills', subpath: 'skills/.curated/linear' },
-    ],
-  },
-  {
-    id: 'own-notes',
-    name: 'Own Notes',
-    publisher: 'Local',
-    components: [{ kind: 'mcp', auth: 'none', local: { command: ['npx', 'own-notes'] } }],
-  },
-  {
-    id: 'own-service',
-    name: 'Own Service',
-    publisher: 'Local',
-    components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
-  },
-  {
-    id: 'me',
-    name: 'Me',
-    publisher: 'X',
-    components: [{ kind: 'mcp', auth: 'none', local: { command: ['npx', 'me'] } }],
-  },
-];"#;
-        let mut descriptions = BTreeMap::new();
-        descriptions.insert(
-            "integrationsCatalog.entry.linear.description".into(),
-            "Track issues and projects.".into(),
-        );
-        let items = parse_openchamber(body, &descriptions);
-        let ids: Vec<_> = items.iter().map(|i| i.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            ["mcp:openchamber:own-notes", "mcp:openchamber:own-service"]
-        );
-        assert_eq!(items[0].install_ref, "local:npx own-notes");
-        assert_eq!(items[1].install_ref, "http://127.0.0.1:8787/mcp");
-    }
-
-    #[test]
-    fn the_english_messages_give_a_real_description() {
-        let body = "  en: {\n    'integrationsCatalog.entry.linear.description': 'Track issues.',\n  },\n  sk: {\n    'integrationsCatalog.entry.linear.description': 'Nezavisle.',\n  },";
-        let got = parse_descriptions(body);
-        assert_eq!(got.len(), 1);
-        assert_eq!(
-            got["integrationsCatalog.entry.linear.description"],
-            "Track issues."
-        );
-    }
-
-    #[test]
-    fn docker_results_become_one_record_per_image() {
-        let body = r#"{"count":2,"results":[
-          {"repo_name":"postgres","short_description":"The database","is_official":true},
-          {"repo_name":"jellyfin/jellyfin","short_description":"Media","is_official":false}
-        ]}"#;
-        let items = parse_docker_results(body);
-        assert_eq!(items.len(), 2);
-        assert_eq!(items[0].install_ref, "postgres:latest");
-        assert_eq!(items[0].verified, Some(true));
-        assert_eq!(items[1].id, "service:dockerhub:jellyfin:jellyfin");
-    }
-
-    #[test]
-    fn frontmatter_names_a_skill_and_a_changed_upstream_costs_no_panic() {
-        let good =
-            "---\nname: architect\ndescription: \"Sketch the shape first.\"\n---\n\n# Architect\n";
-        assert_eq!(
-            parse_frontmatter(good),
-            Some(("architect".into(), "Sketch the shape first.".into()))
-        );
-        assert!(parse_frontmatter("# no frontmatter").is_none());
-        let tree = r#"{"tree":[{"path":"skills/architect/SKILL.md","type":"blob"},{"path":"skills/docx/SKILL.md","type":"blob"}]}"#;
-        let spec = parse_source_spec("backnotprop/pstack").unwrap();
-        assert_eq!(skill_paths(&spec, tree), vec!["skills/architect/SKILL.md"]);
-    }
-
-    #[test]
-    fn a_custom_source_is_only_owner_repo_subpath_and_ref() {
-        assert_eq!(
-            parse_source_spec("owner/repo/skills/nested#v1.2").unwrap(),
-            (
-                "owner".into(),
-                "repo".into(),
-                "skills/nested".into(),
-                "v1.2".into()
-            )
-        );
-        for bad in [
-            "https://evil.example/repo",
-            "owner/repo/../../etc",
-            "owner/repo?x=1",
-            "owner",
-            "owner/repo#http://evil",
-            "../repo",
-        ] {
-            assert!(parse_source_spec(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn only_allowlisted_https_hosts_may_be_fetched() {
-        for good in [MCPHUB_URL, OPENCHAMBER_REGISTRY_URL, DOCKERHUB_SEARCH_URL] {
-            assert!(validate_fetch_url(good).is_ok(), "{good}");
-        }
-        for bad in [
-            "http://www.mcphub.ai/api/servers",
-            "https://127.0.0.1/api",
-            "https://localhost/api",
-            "https://192.168.1.1/api",
-            "https://www.mcphub.ai@evil.example/x",
-            "https://evil.example/x",
-            "file:///etc/passwd",
-        ] {
-            assert!(validate_fetch_url(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn requests_validate_their_shapes_before_anything_is_written() {
-        let good = serde_json::json!({
-            "itemId": "mcp:curated:filesystem", "target": "assistant",
-            "assistantSlug": "main-bot", "values": {"path": "/srv"}
-        });
-        assert!(InstallRequest::parse(&good).is_ok());
-        for bad in [
-            serde_json::json!({"itemId":"x","target":"assistant"}),
-            serde_json::json!({"itemId":"../x","target":"box"}),
-            serde_json::json!({"itemId":"x","target":"cloud"}),
-        ] {
-            assert!(InstallRequest::parse(&bad).is_err(), "{bad}");
-        }
-        assert!(InstallRequest::parse(&serde_json::json!({
-            "itemId": "x", "target": "box", "values": {}
-        }))
-        .is_ok());
-        let link =
-            serde_json::json!({"itemId":"tag-skill:find","mode":"link","values":{"secret":"x"}});
-        assert!(ShareRequest::parse(&link).is_err());
-        let git = serde_json::json!({"itemId":"tag-skill:find","mode":"git","repoUrl":"git@github.com:me/private.git"});
-        assert!(ShareRequest::parse(&git).is_ok());
-    }
-
-    #[test]
-    fn a_state_document_has_exactly_the_aggregate_shape() {
-        let state = State::default();
-        let doc = serde_json::to_value(&state).unwrap();
-        assert_eq!(doc, serde_json::json!({"installed": [], "shares": []}));
-    }
-}
+mod tests;

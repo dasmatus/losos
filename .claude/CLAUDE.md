@@ -801,6 +801,14 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
     `allow` or `expect` attribute. Split by purpose, one job per file with a
     name that says it, then run `bun nix/check-lines.ts --update`. Never
     add to the baseline.
+27. `cargo losos-rules` (`tools/cargo-losos-rules`; pre-commit,
+    `check-cargo-rules`, CI's clippy job) holds the rest: every fn a method
+    (`main` and test code aside), no `const` or `static` (an enum instead),
+    doc comments of five lines at most, no one-letter names, and with no
+    baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
+    workspace = true` in every member. The old findings of the first four
+    are counted in `nix/cargo-rules.json`, which only falls
+    (`cargo losos-rules --update`). Never add to it.
 
 ## Rationalizations to reject
 

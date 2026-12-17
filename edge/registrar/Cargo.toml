@@ -95,11 +95,8 @@ tonic = { version = "0.14", default-features = false, features = ["server", "rou
 # the access crate's pgp.
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "getrandom"] }
 
-# Crate-wide lint policy: forbid unsafe, surface stray pub items and stale
-# extern crates. Per-contributor clippy config is intentionally NOT used.
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+[lints]
+workspace = true
 
 [lib]
 path = "src/lib.rs"

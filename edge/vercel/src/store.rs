@@ -1,13 +1,11 @@
 //! The registry's home between requests: one row in a Postgres.
 //!
-//! A function instance may be created for one request and gone after it, and
-//! several may run at once, so the registry has to live somewhere every
-//! instance can reach. That is a Postgres — Neon, as Vercel's marketplace
-//! provisions it — holding the whole [`Snapshot`] as one `jsonb` row under one
-//! key, read before and upserted after every request. One row rather than a
-//! table per tenant because the registrar's own model is one file: the
-//! reconciler reasons about the whole set at once, and a snapshot that is one
-//! value cannot be half-read.
+//! A function instance may be created for one request and gone after it, and several may run at
+//! once, so the registry has to live somewhere every instance can reach. That is a Postgres —
+//! Neon, as Vercel's marketplace provisions it — holding the whole [`Snapshot`] as one `jsonb` row
+//! under one key, read before and upserted after every request. One row rather than a table per
+//! tenant because the registrar's own model is one file: the reconciler reasons about the whole
+//! set at once, and a snapshot that is one value cannot be half-read.
 //!
 //! Two instances can still interleave a read and a write; the later upsert
 //! wins, which for a registry of a few boxes heartbeating every half minute
@@ -35,13 +33,11 @@ use crate::settings::StoreSettings;
 /// The one table. Created on first connect, idempotently, so a fresh database
 /// from the marketplace needs no migration step.
 ///
-/// Under an advisory lock, because two cold instances answering their first
-/// requests at once both run this, and two concurrent `CREATE TABLE IF NOT
-/// EXISTS` on a table that does not exist yet is a documented Postgres race:
-/// one of them fails on `pg_type`'s unique index instead of seeing the other's
-/// table. The lock serialises them; the second then finds the table and
-/// no-ops — quietly, since the `NOTICE` it would otherwise raise lands in the
-/// function log on every cold start.
+/// Under an advisory lock, because two cold instances answering their first requests at once both
+/// run this, and two concurrent `CREATE TABLE IF NOT EXISTS` on a table that does not exist yet is
+/// a documented Postgres race: one of them fails on `pg_type`'s unique index instead of seeing the
+/// other's table. The lock serialises them; the second then finds the table and no-ops — quietly,
+/// since the `NOTICE` it would otherwise raise lands in the function log on every cold start.
 const SCHEMA: &str = "SET client_min_messages = warning; \
     BEGIN; \
     SELECT pg_advisory_xact_lock(705051); \
@@ -92,6 +88,9 @@ impl PgStore {
     /// store that silently fell back to it elsewhere would send the registry
     /// in the clear. `sslmode=disable` stays honoured so a test can point at a
     /// Postgres on loopback.
+    ///
+    /// # Errors
+    /// When the connection string does not parse.
     pub fn new(settings: &StoreSettings) -> Result<Self, StoreError> {
         let mut config: tokio_postgres::Config = settings.url.parse()?;
         if config.get_ssl_mode() == SslMode::Prefer {
@@ -217,6 +216,7 @@ pub struct MemStore {
 impl MemStore {
     /// What the last `save` left, as the JSON text it was serialised to; for
     /// tests that want to see exactly what a database would be holding.
+    #[must_use]
     pub fn saved_json(&self) -> Option<String> {
         self.cell.lock().map_or(None, |c| c.clone())
     }

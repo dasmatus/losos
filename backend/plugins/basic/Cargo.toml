@@ -21,6 +21,5 @@ serde_json.workspace = true
 # The checks draw a changed page from the HTML the pages plugin makes of it.
 losos-mdx = { path = "../../mdx" }
 
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+[lints]
+workspace = true

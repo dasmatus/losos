@@ -14,6 +14,9 @@
 //   crates                nix/check-crates.ts                 crates.json or a Cargo.toml
 //   line-limit            nix/check-lines.ts: no staged file  any file staged
 //                         over 200 lines, no long file grows
+//   cargo-rules           cargo losos-rules: methods only,    a .rs or Cargo.toml staged
+//                         no constants, short docs, no allow,
+//                         no unsafe, the workspace's lints
 //   hashes                fix-hashes.py --check               a Cargo.lock or bun.lock
 //   typecheck:<package>   bun run typecheck                   admin-ui/app, design-system/react
 //   bend-proofs           bend PROOF.bend (nix/bend.nix)      a *.bend file staged
@@ -109,6 +112,17 @@ if (stagedLines.some((l) => l === "crates.json" || /(^|\/)Cargo\.toml$/.test(l))
 const kept = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).split("\n").filter(Boolean);
 if (kept.length > 0) {
   await run("line-limit", () => hookBun(["nix/check-lines.ts", ...kept]));
+}
+
+// The code rules clippy cannot check (tools/cargo-losos-rules) on the
+// staged Rust files and manifests; a staged baseline is checked whole.
+const ruled = kept.filter((f) => f.endsWith(".rs") || f.endsWith("Cargo.toml"));
+if (stagedLines.includes("nix/cargo-rules.json")) {
+  await run("cargo-rules", () => hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"]));
+} else if (ruled.length > 0) {
+  await run("cargo-rules", () =>
+    hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules", ...ruled]),
+  );
 }
 
 if (stagedLines.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {

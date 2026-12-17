@@ -25,7 +25,7 @@ use head::Head;
 /// report (the daemon's reconciler on the config sync's thread). Every way
 /// it can fail is a *report*: a mirror that is down is the mesh's usual
 /// state, not a fault of the box.
-pub fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let report = mesh_once(l);
     l.save_mesh_report(&report)?;
     let Some(mesh) = l.mesh_mirror() else {
@@ -96,7 +96,7 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
             ))
         }
         MeshPlan::Take => take(l, (&local, &own), head, mark),
-        MeshPlan::Push => push(l, mesh, &local, head.sha),
+        MeshPlan::Push => push(l, mesh, &local, head.sha.as_deref()),
     }
 }
 
@@ -163,7 +163,7 @@ fn push<L: Losos>(
     l: &mut L,
     mesh: &Mesh,
     local: &str,
-    base: Option<String>,
+    base: Option<&str>,
 ) -> anyhow::Result<SyncReport> {
     let Some(key) = l.mesh_key()? else {
         anyhow::bail!(
@@ -179,7 +179,7 @@ fn push<L: Losos>(
         subject,
         body,
     };
-    let pushed = l.mesh_push(&mesh.url, BRANCH, base.as_deref(), &commit)?;
+    let pushed = l.mesh_push(&mesh.url, BRANCH, base, &commit)?;
     let short = pushed.get(..10).unwrap_or(&pushed).to_string();
     l.save_mesh_mark(&Mark {
         sha: pushed,

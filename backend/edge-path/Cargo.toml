@@ -18,6 +18,5 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # without ring's C and assembly for a crate other builds pull in.
 sha2 = "0.10"
 
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+[lints]
+workspace = true

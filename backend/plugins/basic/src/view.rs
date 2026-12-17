@@ -1,11 +1,14 @@
 //! What every page needs before it draws: the catalogue in the reader's
 //! language, the page's cookie, the built stylesheet, who is signed in and
-//! the sidebar they may see (losos_page::nav, which the log reader draws
+//! the sidebar they may see (`losos_page::nav`, which the log reader draws
 //! too).
 
 use crate::host::Host;
 use losos_page::i18n::{Locale, Messages};
 use losos_page::icons;
+use losos_page::nav::{Accent, SignIn};
+
+mod settings_entry;
 use losos_page::shell::{self, Assets, Frame, NavEntry, Person, Prefs};
 use serde_json::Value;
 
@@ -79,11 +82,9 @@ pub struct Me {
     pub sections: Vec<String>,
     pub shared: Vec<String>,
     pub locked: bool,
-    pub standalone: bool,
+    pub sign_in: SignIn,
     pub picture: Option<String>,
-    pub accent: Option<String>,
-    /// Whether they picked `accent` rather than having their name's.
-    pub accent_chosen: bool,
+    pub accent: Option<Accent>,
 }
 
 impl Me {
@@ -113,11 +114,19 @@ impl Me {
             sections: strings("sections"),
             shared: strings("shared"),
             locked: v["locked"].as_array().is_some_and(|a| !a.is_empty()),
-            standalone: v["standalone"].as_bool().unwrap_or(false),
+            sign_in: if v["standalone"].as_bool().unwrap_or(false) {
+                SignIn::ThisBox
+            } else {
+                SignIn::Elsewhere
+            },
             // Only an address on this box: the page's policy loads nothing else.
             picture: text("picture").filter(|p| p.starts_with('/') && !p.starts_with("//")),
-            accent: text("accent").filter(|a| a.bytes().all(|b| b.is_ascii_lowercase())),
-            accent_chosen: v["accentChosen"].as_bool().unwrap_or(false),
+            accent: text("accent")
+                .filter(|a| a.bytes().all(|b| b.is_ascii_lowercase()))
+                .map(|name| Accent {
+                    name,
+                    chosen: v["accentChosen"].as_bool().unwrap_or(false),
+                }),
         }
     }
 
@@ -134,7 +143,7 @@ impl Me {
     /// screens/settings/panes.ts's `paneOpen`.
     #[must_use]
     pub fn pane_open(&self, pane: &str) -> bool {
-        if matches!(pane, "users" | "account" | "moderation") && !self.standalone {
+        if matches!(pane, "users" | "account" | "moderation") && self.sign_in != SignIn::ThisBox {
             return false;
         }
         if pane == "account" {
@@ -150,7 +159,7 @@ impl Me {
         section == "signed-in" || self.can_use(section)
     }
 
-    /// The top bar's person (App.tsx's TopBar).
+    /// The top bar's person (App.tsx's `TopBar`).
     #[must_use]
     pub fn person(&self, m: &Messages) -> Person {
         if self.spare_key {
@@ -175,8 +184,12 @@ impl Me {
             initial: label.chars().next().map(|c| c.to_uppercase().collect()),
             label,
             tip,
-            accent: self.accent.clone(),
-            page_accent: self.accent.clone().filter(|_| self.accent_chosen),
+            accent: self.accent.as_ref().map(|a| a.name.clone()),
+            page_accent: self
+                .accent
+                .as_ref()
+                .filter(|a| a.chosen)
+                .map(|a| a.name.clone()),
             picture: self.picture.clone(),
             account: self.name.is_some(),
             subtitle: self.name.clone(),
@@ -267,38 +280,7 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
             out.push(link(key, to, label, glyph));
         }
     }
-    let settings: Vec<NavEntry> = [
-        "network",
-        "look",
-        "hardware",
-        "security",
-        "account",
-        "users",
-        "moderation",
-        "access",
-        "credentials",
-        "problems",
-        "advanced",
-        "history",
-        "backup",
-        "about",
-        "reset",
-    ]
-    .into_iter()
-    .filter(|id| me.pane_open(id))
-    .map(leaf)
-    .collect();
-    if !settings.is_empty() {
-        out.push(NavEntry {
-            key: "settings".to_string(),
-            href: None,
-            rail_href: Some(shell::href("/settings")),
-            label: m.t("shell.nav.settings"),
-            glyph: icons::SETTINGS_01,
-            current: false,
-            children: settings,
-        });
-    }
+    out.extend(me.settings_entry(m, leaf));
     out
 }
 
