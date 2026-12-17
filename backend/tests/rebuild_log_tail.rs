@@ -126,7 +126,10 @@ fn an_over_long_line_is_capped_before_it_reaches_the_ui() {
     // Nix prints single lines of thousands of characters; the settings page
     // has one row for this.
     let path = log_of(&dir, &format!("{}\n", "x".repeat(2000)));
-    assert_eq!(log_tail(&path).chars().count(), LOG_LINE_CAP);
+    assert_eq!(
+        u64::try_from(log_tail(&path).chars().count()).ok(),
+        Some(LOG_LINE_CAP)
+    );
 }
 
 #[test]
