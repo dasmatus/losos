@@ -24,6 +24,9 @@ def word:
   + (if $r.port != null then ["--env", "PORT=\($r.port)"] else [] end)
   + [
     "--label", "losos.store.id=\($r.id)", "--label", "losos.store.kind=service",
+    # Under krun (modules/docker.nix) the service is a virtual machine:
+    # one vCPU and 512 MiB for a two-core 4 GiB box. runc ignores both.
+    "--annotation", "krun.cpus=1", "--annotation", "krun.ram_mib=512",
     "--volume", "\($data):/data", $r.image
   ]
   + $r.command
