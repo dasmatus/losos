@@ -64,7 +64,8 @@ ihren Speicher in einem Mesh teilt, und **Lokale Gateways** (`kindashared`),
 solange sie mit den Gateways ihres eigenen Netzwerks teilt; die Dateien des
 Dienstes liegen dann im Ordner dieses Kontos. Eine Seite, die aus ist, kannst
 du nicht wählen, und die Box lehnt sie auch ab. Geht eine Seite später aus,
-halten ihre Dienste an und starten wieder, wenn sie zurückkommt. Add-ons
+halten ihre Dienste an und starten wieder, wenn sie zurückkommt. Ein Dienst
+läuft auf dem eigenen [Docker](../in-depth/docker.md) dieses Kontos. Add-ons
 laufen immer als `notshared`.
 
 Add-ons kommen aus der Community, deshalb werden sie nur installiert und
