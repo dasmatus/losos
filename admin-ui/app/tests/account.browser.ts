@@ -17,6 +17,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { toursSeen } from './tours-seen';
 
 declare global {
   interface Window {
@@ -59,7 +60,7 @@ interface OpenOptions {
  * LosOS Login. `locked` is what a rule holds her for; `spareKey` signs in
  * with the spare key instead. */
 async function open({ path = '/settings/account', locked = [], spareKey = false, locale = 'en-US' }: OpenOptions = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale });
+  const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 }, locale }));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -145,7 +146,6 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
   });
 
   await page.addInitScript(() => {
-    for (const key of ['losos-tour', 'losos-tour:eva']) window.localStorage.setItem(key, 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
@@ -286,7 +286,7 @@ await check('a password that ran out is changed from the notice', async () => {
 
 await check('an explanation opens at the cursor with the salmon cursor, and on keyboard focus under the title', async () => {
   const { page, context, errors } = await open();
-  const title = page.locator('h2 [data-slot=accordion-title]').filter({ hasText: /^Password$/ });
+  const title = page.locator('h2[aria-describedby]').filter({ hasText: /^Password$/ });
   await title.scrollIntoViewIfNeeded();
   const box = await title.boundingBox();
   assert.ok(box, 'the group title has no box');
@@ -304,7 +304,7 @@ await check('an explanation opens at the cursor with the salmon cursor, and on k
   assert.doesNotMatch(await title.evaluate((el) => getComputedStyle(el).cursor), /image-set/);
   // A key first, so the focus below counts as the keyboard's (:focus-visible).
   await page.keyboard.press('Shift');
-  await page.locator('h2 [data-slot=accordion-trigger]').filter({ hasText: /^Password$/ }).focus();
+  await title.focus();
   await popup.waitFor({ timeout: 2000 });
   await page.keyboard.press('Escape');
   await popup.waitFor({ state: 'detached', timeout: 2000 });

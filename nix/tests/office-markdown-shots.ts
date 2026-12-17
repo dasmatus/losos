@@ -85,9 +85,7 @@ class Shots {
       console.error("not settled:", JSON.stringify(left));
       throw err;
     });
-    await p.evaluate(() => {
-      document.documentElement.style.caretColor = "transparent";
-    });
+    await p.evaluate(() => void (document.documentElement.style.caretColor = "transparent"));
     await p.waitForTimeout(400);
   }
 
@@ -130,7 +128,7 @@ async function signIn(page, base: string, name: string, password: string) {
 /** Waits for the Markdown editor, live with the box. */
 async function waitOffice(p, name: string) {
   await p.locator("[data-markdown-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name }).waitFor();
+  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
   await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
   await p.locator("[data-testid=md-toolbar] [data-action=bold]:not([disabled])").waitFor();
 }
@@ -302,10 +300,11 @@ const problems: string[] = [];
 let collecting = false;
 page.on("console", (m) => {
   if (m.type() !== "error") return;
-  // A box without the Office host answers Office's list of types with 404.
-  if (/status of 404/.test(m.text()) && /\/cloud\/api\/office\//.test(m.location().url)) return;
+  // A box without the Office host answers Office's list of types with 404, and one without
+  // lososd's plugins the shell's look, pins and assistant routes, whenever the shell asks.
+  if (/status of 404/.test(m.text()) && /\/cloud\/api\/office\/|\/api\/(look|pins|assistant)$/.test(m.location().url)) return;
   if (collecting) {
-    if (!baseline.has(m.text())) problems.push(m.text());
+    if (!baseline.has(m.text())) problems.push(`${m.text()} ${m.location().url}`);
   } else baseline.add(m.text());
 });
 page.on("pageerror", (e) => problems.push(String(e)));

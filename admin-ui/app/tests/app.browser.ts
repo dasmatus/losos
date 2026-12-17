@@ -1270,10 +1270,8 @@ await check('the sidebar names the box and whether it is answering, from the sam
   assert.equal((await page.getByTestId('sidebar-box-health').innerText()).trim(), 'Answering');
   assert.equal(await status.getByText('this box', { exact: true }).count(), 0, 'the old "this box" label is still there');
   assert.equal(await status.getByText(/192\.168/).count(), 0, 'an address is drawn as the name');
-  const home = page.getByTestId('overview-box-name');
-  await home.getByText('mattbox', { exact: true }).waitFor();
-  const homeHealth = home.locator('xpath=..');
-  assert.match(await homeHealth.innerText(), /Answering/);
+  // The Overview leaves the box's name to the sidebar.
+  assert.equal(await page.getByTestId('overview-box-name').count(), 0, 'the Overview repeats the box name');
   assert.deepEqual(errors, []);
   await page.close();
 });

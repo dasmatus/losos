@@ -1,6 +1,5 @@
 import { SetupPrompt } from "@/components/AppGrid";
 import { SETUP_ROUTE } from "@/lib/apps";
-import type { BoxHealth } from "@/lib/box-status";
 import type { BlockMap } from "@/pages/page";
 import { Greeting } from "./greeting";
 import { MyBoards } from "./my-boards";
@@ -10,8 +9,6 @@ import { RecentFiles } from "./recent-files";
 
 /** What the desk's blocks read from the Overview. */
 export interface DeskFacts {
-  hostName: string;
-  health: BoxHealth;
   showThemeSwitch: boolean;
   offerSetup: boolean;
 }
@@ -25,7 +22,7 @@ export function deskBlocks(use: () => DeskFacts): Pick<BlockMap<"overview">, Des
   return {
     Greeting() {
       const o = use();
-      return <Greeting hostName={o.hostName} health={o.health} showThemeSwitch={o.showThemeSwitch} />;
+      return <Greeting showThemeSwitch={o.showThemeSwitch} />;
     },
     Setup() {
       if (!use().offerSetup) return null;
