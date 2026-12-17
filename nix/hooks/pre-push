@@ -17,6 +17,39 @@
 //                         the built SPA (bun.lock, build.ts)
 //                         and its Playwright suite
 //   handbook              nix build .#losos-handbook         handbook/ changed
+//   commits               conventional-commit subjects (or   always
+//                         Revert "…"); no attribution or
+//                         session lines outside `#` comments;
+//                         every non-merge commit in base..pushed
+//                         [CI: history-scrub backstop; Conventional
+//                         Commits repo rule; commit-msg hook]
+//   labeler               bun test, cwd .github/labeler      .github/labeler/ changed
+//                         [CI: label.yml "check the matcher"]
+//   pr-issue-link         bun test pr-issue-link.test.ts,    pr-issue-link.ts,
+//                         cwd .github/scripts                pr-issue-link.test.ts or
+//                                                           pr-issue-link.yml changed
+//                         [CI: pr-issue-link.yml "check the matcher"]
+//   bots                  python3 .github/scripts/           .github/scripts/channels.py,
+//                         test_channels.py -v                test_channels.py,
+//                                                           .github/workflows/channels.yml or
+//                                                           ci.yml changed
+//                         [CI: ci.yml job bots]
+//   handbook-check        bun install --frozen-lockfile      handbook/ changed
+//                         --ignore-scripts when
+//                         handbook/node_modules missing;
+//                         bun run typecheck; bun run check;
+//                         cwd handbook/
+//                         [CI: handbook.yml build job typecheck + check]
+//   hook-proofs-guard     refuse pushed trees containing     always
+//                         anything under .github/hook-proofs/
+//                         [CI: none; keeps scratch hook proofs
+//                         out of pushed trees]
+//   native-app-fmt        cargo fmt --manifest-path          admin-ui/app/src-tauri/
+//                         admin-ui/app/src-tauri/Cargo.toml  changed
+//                         -- --check; sequential with the
+//                         other cargo checks
+//                         [CI: native-app.yml rustfmt; clippy/test
+//                         CI-only, need WebKitGTK]
 //   vm:<check>            the VM tests the change touches,   nix/tests/ changed;
 //                         losos-iso-install too when the      install lane
 //                         installer or the boot path changed
@@ -37,6 +70,9 @@ import { spawnSync } from "node:child_process";
 import * as path from "node:path";
 import {
   addSkipped,
+  attributionLine,
+  type CheckFn,
+  conventionalSubject,
   hookBun,
   hookCargo,
   hookCrates,
@@ -47,12 +83,14 @@ import {
   hookGitEnv,
   hookLanes,
   hookLogdir,
+  hookNix,
   hookRoot,
   hookStart,
   hookSummary,
   laneOn,
   logLine,
   run,
+  runParallel,
   setHookRoot,
   setHookTree,
   spawnForCheck,
@@ -185,9 +223,105 @@ const vmRun = async (check: string): Promise<number> => {
   });
 };
 
+// ── Cheap checks moved from CI, diff-aware, run together ──────────────────
+
+// `commits`: every non-merge commit in base..localSha. Conventional-commit
+// subjects (`type(scope): …`, `type!: …`, or `Revert "…"`), and no
+// attribution or session lines (attributionLine) outside `#` comments in
+// the message. Merge commits are skipped. Each offending commit prints
+// its short sha + subject. CI mirrors Conventional Commits + history-scrub.
+const checkCommits = async (base: string, localSha: string): Promise<number> => {
+  const shas = git(["rev-list", "--no-merges", `${base}..${localSha}`])
+    .split("\n")
+    .filter(Boolean);
+  let offending = 0;
+  for (const sha of shas) {
+    const short = git(["rev-parse", "--short", sha]);
+    const subject = git(["log", "-1", "--format=%s", sha]);
+    const message = git(["log", "-1", "--format=%B", sha]);
+    const problems: string[] = [];
+    if (!conventionalSubject.test(subject) && !subject.startsWith('Revert "'))
+      problems.push('subject is not a conventional commit ("type(scope): …") nor Revert "…"');
+    for (const line of message.split("\n")) {
+      if (line.startsWith("#")) continue;
+      if (attributionLine.test(line)) problems.push(`attribution line: ${line}`);
+    }
+    if (problems.length === 0) continue;
+    offending++;
+    for (const problem of problems) logLine(`${short} ${subject}: ${problem}`);
+  }
+  return offending === 0 ? 0 : 1;
+};
+
+// `hook-proofs-guard`: the pushed tree carries no scratch hook proofs
+// under .github/hook-proofs/. (Proofs are pushed to refs/hook-proofs/,
+// which pre-push skips; nothing under .github/hook-proofs/ is checked in.)
+const checkHookProofsGuard = async (localSha: string): Promise<number> => {
+  const pushed = git(["ls-tree", "-r", "--name-only", localSha])
+    .split("\n")
+    .filter(Boolean);
+  const offending = pushed.filter(
+    (p) => p === ".github/hook-proofs" || p.startsWith(".github/hook-proofs/"),
+  );
+  for (const p of offending) logLine(`pushed tree contains ${p}; remove it (nothing under .github/hook-proofs/ is checked in)`);
+  return offending.length === 0 ? 0 : 1;
+};
+
+// `labeler`: the matcher tests. CI mirrors label.yml's check step.
+const checkLabeler = async (): Promise<number> =>
+  spawnForCheck(["bun", "test"], { cwd: path.join(hookRoot(), ".github/labeler") });
+
+// `pr-issue-link`: the matcher tests. CI mirrors pr-issue-link.yml.
+const checkPrIssueLink = async (): Promise<number> =>
+  spawnForCheck(["bun", "test", "pr-issue-link.test.ts"], { cwd: path.join(hookRoot(), ".github/scripts") });
+
+// `bots`: the release-channels tests. CI mirrors ci.yml's bots job.
+const checkBots = async (): Promise<number> =>
+  spawnForCheck(["python3", ".github/scripts/test_channels.py", "-v"], { cwd: hookRoot() });
+
+// `handbook-check`: typecheck + check in handbook/; install when
+// handbook/node_modules is missing. CI mirrors handbook.yml's build job.
+const checkHandbook = async (): Promise<number> => {
+  const dir = path.join(hookRoot(), "handbook");
+  const bun = (args: string[]): Promise<number> => spawnForCheck(["bun", ...args], { cwd: dir });
+  if (!existsSync(path.join(dir, "node_modules"))) {
+    if ((await bun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
+  }
+  if ((await bun(["run", "typecheck"])) !== 0) return 1;
+  if ((await bun(["run", "check"])) !== 0) return 1;
+  return 0;
+};
+
+const PR_ISSUE_LINK_TRIGGERS = [
+  ".github/scripts/pr-issue-link.ts",
+  ".github/scripts/pr-issue-link.test.ts",
+  ".github/workflows/pr-issue-link.yml",
+];
+
+const BOTS_TRIGGERS = [
+  ".github/scripts/channels.py",
+  ".github/scripts/test_channels.py",
+  ".github/workflows/channels.yml",
+  ".github/workflows/ci.yml",
+];
+
 // pre-commit's gates over the whole change, plus pre-push's own.
 const gates = async (changed: string[], base: string, localSha: string): Promise<void> => {
   await hookLanes(changed.join("\n"));
+
+  // The cheap checks, diff-aware, run together; the cargo and nix checks
+  // below stay sequential. `commits` and `hook-proofs-guard` always run;
+  // the rest only when the push changed what they read.
+  const parallelChecks: Array<[string, string[] | CheckFn, ...string[]]> = [
+    ["commits", () => checkCommits(base, localSha)],
+    ["hook-proofs-guard", () => checkHookProofsGuard(localSha)],
+  ];
+  if (changed.some((l) => l.startsWith(".github/labeler/"))) parallelChecks.push(["labeler", checkLabeler]);
+  if (changed.some((l) => PR_ISSUE_LINK_TRIGGERS.includes(l)))
+    parallelChecks.push(["pr-issue-link", checkPrIssueLink]);
+  if (changed.some((l) => BOTS_TRIGGERS.includes(l))) parallelChecks.push(["bots", checkBots]);
+  if (changed.some((l) => l.startsWith("handbook/"))) parallelChecks.push(["handbook-check", checkHandbook]);
+  await runParallel(parallelChecks);
 
   if (laneOn("rust")) {
     await run("rustfmt", hookFmtAll);
@@ -215,6 +349,14 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
       if (c === "edge/contracts/solana") continue;
       await run(`test:${c}`, (crate: string) => hookCargo(["test", "--manifest-path", `${crate}/Cargo.toml`]), c);
     }
+  }
+
+  // Native app rustfmt, sequential with the other cargo checks; CI's
+  // native-app.yml fmt step. Clippy and test need WebKitGTK; CI-only.
+  if (changed.some((l) => l.startsWith("admin-ui/app/src-tauri/"))) {
+    await run("native-app-fmt", () =>
+      hookCargo(["fmt", "--manifest-path", "admin-ui/app/src-tauri/Cargo.toml", "--", "--check"]),
+    );
   }
 
   if (laneOn("wasm")) {
@@ -253,16 +395,13 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
   }
 
   if (laneOn("ui")) {
-    await run("admin-ui", [
-      "nix",
-      "build",
-      "--no-link",
-      "-L",
-      `${hookFlake()}#checks.x86_64-linux.losos-admin-ui`,
-    ]);
+    await run(
+      "admin-ui",
+      hookNix(["nix", "build", "--no-link", "-L", `${hookFlake()}#checks.x86_64-linux.losos-admin-ui`]),
+    );
   }
   if (changed.some((l) => l.startsWith("handbook/"))) {
-    await run("handbook", ["nix", "build", "--no-link", "-L", `${hookFlake()}#losos-handbook`]);
+    await run("handbook", hookNix(["nix", "build", "--no-link", "-L", `${hookFlake()}#losos-handbook`]));
   }
 
   // The VM tests this change touches.
@@ -301,6 +440,7 @@ for (const update of stdin.split("\n").filter((l) => l.trim().length > 0)) {
   const [localRef, localSha] = update.trim().split(/\s+/);
   if (localSha === zero) continue; // a delete
   if (localRef.startsWith("refs/tags/")) continue;
+  if (localRef.startsWith("refs/hook-proofs/")) continue;
 
   let base = git(["merge-base", localSha, baseRef], true);
   if (!base) {
@@ -308,7 +448,6 @@ for (const update of stdin.split("\n").filter((l) => l.trim().length > 0)) {
     base = git(["rev-list", "--max-parents=0", localSha]).split("\n").pop() ?? "";
   }
   const changed = git(["diff", "--name-only", base, localSha]).split("\n").filter(Boolean);
-  if (changed.length === 0) continue;
 
   // Where to run: here, when what is pushed is what is checked out.
   let workdir = startRoot;

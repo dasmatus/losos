@@ -22,7 +22,9 @@
 // pre-commit already checked does not run the same check twice. A tree id
 // names the exact content, so a change anywhere runs everything again.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   closeSync,
@@ -191,6 +193,7 @@ export function hookStart(name: string): void {
   hookPassed.length = 0;
   hookFailed.length = 0;
   hookSkipped.length = 0;
+  hookRecords.length = 0;
   hookT0 = nowSec();
   console.log(`losos ${name}: logs in ${hookLogDir}`);
 }
@@ -237,11 +240,16 @@ export function hookFinish(): never {
 
 const verbose = process.env.LOSOS_HOOKS_VERBOSE === "1";
 
-// While a check runs, its output goes here. Outside a check (the lane
-// picker, the summary) output goes to the hook's own streams.
-let sink: { log: string } | null = null;
+// While a check runs, its output goes to that check's own log. Outside a
+// check (the lane picker, the summary) output goes to the hook's own
+// streams. AsyncLocalStorage, not a module-global, because checks run
+// concurrently (runParallel); every spawn inside a check writes to that
+// check's log no matter how many checks are in flight. `name` is the
+// check's name as printed.
+const checkSink = new AsyncLocalStorage<{ log: string; name: string }>();
 
 function toLog(line: string): void {
+  const sink = checkSink.getStore();
   if (sink) {
     appendFileSync(sink.log, line + "\n");
     if (verbose) process.stdout.write(line + "\n");
@@ -258,6 +266,7 @@ function spawnC(
   opts: { cwd?: string; input?: string } = {},
 ): Promise<number> {
   return new Promise((resolveP) => {
+    const sink = checkSink.getStore() ?? null;
     const strip = sink !== null;
     const child = spawn(argv[0], argv.slice(1), {
       cwd: opts.cwd,
@@ -294,6 +303,7 @@ function captureC(
   opts: { cwd?: string; input?: string } = {},
 ): Promise<{ status: number; stdout: string } | null> {
   return new Promise((resolveP) => {
+    const sink = checkSink.getStore() ?? null;
     const child = spawn(argv[0], argv.slice(1), {
       cwd: opts.cwd,
       env: sink ? envWithoutGit() : process.env,
@@ -326,7 +336,26 @@ function q(s: string): string {
     : `"${s.replace(/([\\"$`])/g, "\\$1")}"`;
 }
 
-type CheckFn = (...args: string[]) => number | Promise<number>;
+export type CheckFn = (...args: string[]) => number | Promise<number>;
+
+/** One check run() has handled: its name, how it ended, the exit code
+ *  (null when skipped or cached), how long it took in milliseconds, and
+ *  the SHA-256 hex digest of its log file (null when skipped or cached).
+ *  A later step puts these into a signed proof; recorded for now. */
+export type HookRecord = {
+  name: string;
+  status: "passed" | "failed" | "skipped" | "cached";
+  exit: number | null;
+  durationMs: number;
+  outputSha256: string | null;
+};
+
+/** Every check run() has handled since hookStart(), in completion order. */
+export const hookRecords: HookRecord[] = [];
+
+function sha256File(file: string): string {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
 
 /** run <name> <command…>: one check, its output in <logdir>/<name>.log,
  *  without git's repository variables. The command is an argv array, or a
@@ -339,6 +368,7 @@ export async function run(
   if (hookSkipping(name)) {
     console.log(`  - ${name}: SKIPPED (LOSOS_HOOKS_SKIP)`);
     hookSkipped.push(name);
+    hookRecords.push({ name, status: "skipped", exit: null, durationMs: 0, outputSha256: null });
     return;
   }
   const file = name.replaceAll("/", "_");
@@ -351,28 +381,30 @@ export async function run(
         `  ✓ ${name} (passed on this tree before: ${readFileSync(mark, "utf8").trim()})`,
       );
       hookPassed.push(name);
+      hookRecords.push({ name, status: "cached", exit: null, durationMs: 0, outputSha256: null });
       return;
     }
   }
-  const t0 = nowSec();
+  const t0Ms = Date.now();
   console.log(`  … ${name}`);
   const shown = Array.isArray(cmd) ? cmd : [cmd.name, ...args];
   writeFileSync(log, `# ${name}\n# in ${process.cwd()}\n# ${shown.map(q).join(" ")} \n`);
-  sink = { log };
+  const sink = { log, name };
   const rc = Array.isArray(cmd)
-    ? await spawnC(cmd)
-    : await (async () => {
-        try {
-          return await cmd(...args);
-        } finally {
-          sink = null;
-        }
-      })();
-  sink = null;
-  const dt = nowSec() - t0;
+    ? await checkSink.run(sink, () => spawnC(cmd))
+    : await checkSink.run(sink, async () => await cmd(...args));
+  const durationMs = Date.now() - t0Ms;
+  const dt = Math.floor(durationMs / 1000);
   if (rc === 0) {
     console.log(`  ✓ ${name} (${dt}s)`);
     hookPassed.push(name);
+    hookRecords.push({
+      name,
+      status: "passed",
+      exit: 0,
+      durationMs,
+      outputSha256: sha256File(log),
+    });
     if (mark) {
       mkdirSync(path.dirname(mark), { recursive: true });
       writeFileSync(mark, `${log}\n`);
@@ -382,8 +414,36 @@ export async function run(
     const tail = readFileSync(log, "utf8").split("\n").slice(-40);
     for (const line of tail) console.error(`      ${line}`);
     hookFailed.push(name);
+    hookRecords.push({
+      name,
+      status: "failed",
+      exit: rc,
+      durationMs,
+      outputSha256: sha256File(log),
+    });
   }
 }
+
+/** Several checks at once, each in its own log: run() per check, run
+ *  together. Output interleaves on the terminal; the logs and the
+ *  hookRecords stay per check. Order of completion, not of listing. */
+export async function runParallel(
+  checks: Array<[string, string[] | CheckFn, ...string[]]>,
+): Promise<void> {
+  await Promise.all(checks.map(([name, cmd, ...args]) => run(name, cmd, ...args)));
+}
+
+// ── Shapes a commit message must have ─────────────────────────────────────
+
+/** A line that credits an AI session or tool; commit-msg refuses it and
+ *  pre-push's `commits` check scans every commit message for it. */
+export const attributionLine =
+  /^(co-authored-by|generated[- ]with):|claude\.ai\/code\/session_/i;
+
+/** A conventional commit subject: type, optional scope, optional breaking
+ *  marker, colon, then a space and something. `Revert "…"` subjects are
+ *  accepted separately. */
+export const conventionalSubject = /^[a-z0-9][a-z0-9\/._-]*(\([^)]+\))?!?: \S/;
 
 // ── The lanes CI would run ───────────────────────────────────────────────
 
@@ -540,10 +600,37 @@ export function hookBendArgv(args: string[]): string[] | null {
   return found ? [found, ...args] : null;
 }
 
+/** The one message a check prints when nix it builds or evaluates the
+ *  flake with is not on PATH. `check` is the check's name. */
+function nixMissingMessage(check: string): string {
+  return (
+    `nix is not installed: ${check} builds or evaluates the flake; ` +
+    "enter `devenv shell` or `nix develop` (https://nixos.org/download) and push again"
+  );
+}
+
+/** The check currently running, when called from inside one. */
+function currentCheckName(): string {
+  return checkSink.getStore()?.name ?? "check";
+}
+
+/** A check that runs `argv` with nix: when nix is not on PATH it fails
+ *  loudly with exit 127 and the nix-missing message naming this check,
+ *  never silently passes. */
+export function hookNix(argv: string[]): CheckFn {
+  return async () => {
+    if (!findOnPath("nix")) {
+      toLog(nixMissingMessage(currentCheckName()));
+      return 127;
+    }
+    return spawnC(argv);
+  };
+}
+
 /** The eval and build checks need nix itself. */
 export function hookNeedNix(): number {
   if (!findOnPath("nix")) {
-    console.error("nix is not installed; this check evaluates or builds the flake");
+    console.error(nixMissingMessage(currentCheckName()));
     return 127;
   }
   return 0;
@@ -574,20 +661,29 @@ export function hookFmtAll(): Promise<number> {
 /** The eval lane: CI's eval job, every step of it. */
 export async function hookEvalChecks(): Promise<void> {
   await run("flake-inputs", hookInputs);
-  await run("check-flake", () => hookBun([path.join(hookRootDir, "nix/check-flake.ts")]));
+  await run("check-flake", async () => {
+    if (hookNeedNix() !== 0) return 127;
+    return hookBun([path.join(hookRootDir, "nix/check-flake.ts")]);
+  });
   for (const cfg of ["install", "iso", "edge-gateway"]) {
-    await run(`eval-${cfg}`, [
-      "nix",
-      "eval",
-      "--raw",
-      `${hookFlake()}#nixosConfigurations.${cfg}.config.system.build.toplevel.drvPath`,
-    ]);
+    await run(
+      `eval-${cfg}`,
+      hookNix([
+        "nix",
+        "eval",
+        "--raw",
+        `${hookFlake()}#nixosConfigurations.${cfg}.config.system.build.toplevel.drvPath`,
+      ]),
+    );
   }
-  await run("eval-iso-image", [
-    "nix",
-    "path-info",
-    "--derivation",
-    `${hookFlake()}#nixosConfigurations.iso.config.system.build.isoImage`,
-  ]);
-  await run("eval-edge-qcow2", ["nix", "path-info", "--derivation", `${hookFlake()}#losos-disk-edge-qcow2`]);
+  await run(
+    "eval-iso-image",
+    hookNix([
+      "nix",
+      "path-info",
+      "--derivation",
+      `${hookFlake()}#nixosConfigurations.iso.config.system.build.isoImage`,
+    ]),
+  );
+  await run("eval-edge-qcow2", hookNix(["nix", "path-info", "--derivation", `${hookFlake()}#losos-disk-edge-qcow2`]));
 }
