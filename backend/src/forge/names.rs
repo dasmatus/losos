@@ -98,7 +98,7 @@ pub(crate) fn repo(name: &str) -> Result<&str, String> {
 /// Both names of a repository about to be put on disk under
 /// `<owner>/<name>.git`. An account from another box (`eva@kitchenbox.local`,
 /// whose chat address may hold `/` and `..`) owns no folder here.
-pub fn place<'a>(owner_login: &str, name: &'a str) -> Result<&'a str, String> {
+pub(crate) fn place<'a>(owner_login: &str, name: &'a str) -> Result<&'a str, String> {
     owner(owner_login).and_then(|_| repo(name))
 }
 
