@@ -413,7 +413,7 @@ impl Store {
             if !text.starts_with('=') {
                 return Err("a formula must start with =".to_string());
             }
-            losos_sheets_core::to_sql(text, &t)?;
+            losos_sheets_core::Formula::to_sql(text, &t)?;
         }
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         tx.execute(

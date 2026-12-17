@@ -1,14 +1,14 @@
 import DOMPurify from "dompurify";
 import katex from "katex";
 import { parse as parseYaml } from "yaml";
-import { renderNote as crateRenderNote, toNote as crateToNote } from "@/mdx/pkg/losos_mdx.js";
+import { Mdx } from "@/mdx/pkg/losos_mdx.js";
 import { loadMdx } from "@/mdx/wasm";
 import { highlight } from "./highlight";
 import { escapeHtml } from "./html";
 import { slug } from "./links";
 
 /* A note to HTML, the way Obsidian and GitHub read it, by losos-mdx
- * (backend/mdx) in WebAssembly: the parser and allowlist the box itself
+ * (losos-project/common's crates/mdx) in WebAssembly: the parser and allowlist the box itself
  * renders documents with. A `.note` is MDX, a `.md` Markdown, and both
  * carry Obsidian's syntax: properties, [[wikilinks]] and ![[embeds]],
  * #tags, callouts, ==highlights==, %%comments%%, task marks, ^block ids,
@@ -309,7 +309,7 @@ export function renderNote(source: string, resolver: Resolver, flavour: Flavour 
   const { properties, error } = readProperties(yaml);
   const attempt = (f: Flavour): CrateRendered | null => {
     try {
-      return JSON.parse(crateRenderNote(source, f, js)) as CrateRendered;
+      return JSON.parse(Mdx.renderNote(source, f, js)) as CrateRendered;
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e);
       const m = /^line (\d+), column \d+: ([\s\S]*)$/.exec(text);
@@ -338,7 +338,7 @@ export function renderNote(source: string, resolver: Resolver, flavour: Flavour 
  * cannot say the same thing. */
 export async function toNote(source: string): Promise<string> {
   await loadNotes();
-  return crateToNote(source);
+  return Mdx.toNote(source);
 }
 
 /** The id a heading gets, the crate's own slug (render::slug), and the one

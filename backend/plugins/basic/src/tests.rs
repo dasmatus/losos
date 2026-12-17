@@ -346,7 +346,7 @@ fn changed_pages(pages: &[(&str, &str)], style: Option<&str>) -> Value {
     .unwrap();
     let mut out = serde_json::Map::new();
     for (id, source) in pages {
-        let rendered = losos_mdx::page::render_page(source, registry.page(id).unwrap()).unwrap();
+        let rendered = registry.page(id).unwrap().render(source).unwrap();
         assert!(rendered.problems.is_empty(), "{:?}", rendered.problems);
         out.insert(
             (*id).to_string(),
