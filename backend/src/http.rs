@@ -40,6 +40,7 @@ use std::time::Instant;
 mod chat_sso;
 mod plugin_route;
 mod super_duper_secure;
+mod tag_listen;
 
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
@@ -243,7 +244,7 @@ fn error_response(e: anyhow::Error) -> HttpResponse {
     if let Some(closed) = e.downcast_ref::<crate::store::Closed>() {
         return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
             "error": closed.to_string(),
-            "reason": closed.0.reason.map(losos_gate::Reason::as_str),
+            "reason": closed.reason(),
         }));
     }
     // Store requests the caller can fix, and ids/tokens that are not here.
@@ -3697,33 +3698,6 @@ fn listen_for_git_events(api: &web::Data<Api>) {
     });
     if let Err(e) = started {
         tracing::warn!(error = ?e, "LosOS Repos's events will not reach chat rooms");
-    }
-}
-
-/// LosOS Tag's threads, when the tag runs on this box: asks run on the queue
-/// ([`crate::tag::queue::run`]) with LosOS Chat on or off, and while Chat runs
-/// the listener hears every room's unencrypted messages over the application
-/// service's `/sync` ([`listen_tag_events`]); answers post back into rooms.
-fn listen_for_tag(api: &web::Data<Api>) {
-    if std::env::var_os("LOSOS_TAG").is_none() || crate::ai::blocked("TAG") {
-        return;
-    }
-    // One runner thread, sharing the api's own tag through the same Arc:
-    // an ask a page enqueued and the runner's next state agree on the one
-    // instance.
-    let runner = api.tag.clone();
-    let post: std::sync::Arc<dyn crate::tag::queue::Post> =
-        std::sync::Arc::new(TagPost { api: api.clone() });
-    let config = crate::tag::queue::Runner::from_env();
-    let awake = api.tag.signals();
-    let _ = std::thread::spawn(move || {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            crate::tag::queue::run(runner, post, config, awake)
-        }))
-        .ok();
-    });
-    if api.chat.live() {
-        listen_tag_events(api.clone());
     }
 }
 
@@ -8108,9 +8082,7 @@ async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 /// catalogue (sections.json keeps it admin-only).
 async fn get_store_services(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/services", false, || {
-        run(&api, |b| {
-            store_value(Ok(crate::store::services(&mut crate::store::LososWire(b))))
-        })
+        run(&api, |b| store_value(crate::store::ServiceList::of(b)))
     })
 }
 
@@ -8321,7 +8293,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             .max(crate::mail::MAX_REQUEST);
         owner_in_owner_group(&api);
         listen_for_git_events(&api);
-        listen_for_tag(&api);
+        tag_listen::listen_for_tag(&api);
         start_login_marks(api.clone());
         sync_names_later(api.clone(), None);
         let server = HttpServer::new(move || {

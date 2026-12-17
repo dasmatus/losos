@@ -46,6 +46,15 @@ impl AutolinkNotes {
         }
     }
 
+    /// Whether the link was a bare address in the text: its source is as
+    /// long as its address. `<https://a[^1]>` and `[x](x)` are longer and
+    /// mean what they say, so they keep their address whole.
+    fn bare(link: &markdown::mdast::Link) -> bool {
+        link.position
+            .as_ref()
+            .is_some_and(|p| p.end.offset - p.start.offset == link.url.len())
+    }
+
     /// The link at `i` and its next text, split into the link, the
     /// footnote and what is left, or None when there is nothing to split.
     fn parts(&self, children: &[Node], i: usize) -> Option<Vec<Node>> {
@@ -56,7 +65,7 @@ impl AutolinkNotes {
             return None;
         };
         let cut = link.url.find("[^")?;
-        if shown.value != link.url {
+        if shown.value != link.url || !Self::bare(link) {
             return None;
         }
         let after = match children.get(i + 1) {
@@ -128,6 +137,16 @@ mod tests {
         assert!(html.contains(">https://losos.dasmat.us</a>"), "{html}");
         assert!(html.contains("fn-1"), "{html}");
         assert!(html.contains("</sup> now"), "{html}");
+    }
+
+    #[test]
+    fn an_explicit_link_keeps_its_whole_address() {
+        let doc = "see <https://example.com/a[^1]> now\n\n[^1]: Note\n";
+        let html = render(doc, Flavour::Md, &Plain).unwrap().html;
+        assert!(
+            html.contains("href=\"https://example.com/a[^1]\""),
+            "{html}"
+        );
     }
 
     #[test]
