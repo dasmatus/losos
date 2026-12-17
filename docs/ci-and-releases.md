@@ -206,6 +206,26 @@ Contents, Pull requests and Workflows read and write and Checks read. A
 `GITHUB_TOKEN` push starts no CI, so without either secret the bot only
 reports. Run it by hand from the Actions tab for a dry run.
 
+`merge-conflicts.yml` takes the branches `branch-update.yml` leaves with a
+conflict comment. After each history-scrub run, hourly, or by hand for one
+pull request, it merges the base into each conflicting branch of this
+repository and lets OpenCode resolve the conflicted files on its free
+tier, with no account or key. OpenCode gets the tree only: no token in its
+environment, read and edit tools but no shell or web
+(`.github/scripts/merge-conflicts-opencode.json`, installed as the
+machine's managed config), and no plugins. `bun.lock` and `Cargo.lock` are
+not given to it: the base's copy is regenerated from the merged manifests
+and `fix-hashes.py` refreshes the Nix hashes. Nothing is pushed unless no
+conflict marker is left, nothing either side added was lost
+(`merge-conflicts-keep.ts`), and no other file changed. The merge goes up
+as `Merge branch '<base>'` with `LOCKFILE_UPDATE_TOKEN`, so CI runs, and a
+comment names the files OpenCode wrote, for the reviewer. The label
+`no-conflict-bot` keeps it off a pull request.
+
+`dependency-hashes.yml` and `channels.yml` start on `pull_request_target`,
+which GitHub blocks on public repositories until the owner allows it in
+the repository's Actions event policy (Settings, Actions, General).
+
 Runs on `main` are never cancelled by a newer push (`concurrency` in
 `ci.yml`), so every merge gets a finished run. Only a pull request's
 superseded runs are cancelled.
