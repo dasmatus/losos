@@ -64,7 +64,7 @@ async function openApps(tag?: unknown): Promise<Opened> {
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
     );
   });
-  await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
+  await page.addInitScript((t) => [window.sessionStorage.setItem('losos-token', t), window.localStorage.setItem('losos-tour:matus', 'seen')], TOKEN);
 
   await shellRoutes(page, ME);
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));

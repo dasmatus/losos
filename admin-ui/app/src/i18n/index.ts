@@ -68,6 +68,7 @@ import statistics from "./statistics";
 import store from "./store";
 import storeMcps from "./store-mcps";
 import storeServices from "./store-services";
+import storeRunAs from "./store-run-as";
 import storeSkills from "./store-skills";
 import storeTemplates from "./store-templates";
 import storeSharing from "./store-sharing";
@@ -162,6 +163,7 @@ export const MESSAGES = {
   ...store,
   ...storeMcps,
   ...storeServices,
+  ...storeRunAs,
   ...storeSkills,
   ...storeTemplates,
   ...storeSharing,
