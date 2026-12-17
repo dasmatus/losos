@@ -21,7 +21,9 @@ const browser = await launch();
 const { check, finish } = runner();
 const { openPaper, closeRooms } = paperCloud(browser, origin);
 
-const SAMPLE = '# Trip plan\n\nLeave early and take water.\n\nKept as it was.\n';
+enum Sample {
+  Trip = '# Trip plan\n\nLeave early and take water.\n\nKept as it was.\n',
+}
 
 type Sent = { fileId: number; anchor: string; quote: string; text: string; author: string };
 
@@ -38,8 +40,8 @@ async function comment(page: Page, words: string, said: string) {
 console.log('paper comment checks');
 
 await check('a comment asks for the words, posts them to chat and then marks the sentence', async () => {
-  const room = yroom(SAMPLE);
-  const { page, context, errors } = await openPaper('Trip.paper', SAMPLE, { room });
+  const room = yroom(Sample.Trip);
+  const { page, context, errors } = await openPaper('Trip.paper', Sample.Trip, { room });
   const posted: Sent[] = [];
   await page.route('**/api/chat/office-comment', async (route) => {
     posted.push(route.request().postDataJSON() as Sent);
@@ -89,8 +91,8 @@ await check('Resolve takes the comment off the file and out of the pane', async 
 });
 
 await check('a failed comment post says so and leaves no mark', async () => {
-  const room = yroom(SAMPLE);
-  const { page, context, errors } = await openPaper('Trip.paper', SAMPLE, { room });
+  const room = yroom(Sample.Trip);
+  const { page, context, errors } = await openPaper('Trip.paper', Sample.Trip, { room });
   let calls = 0;
   await page.route('**/api/chat/office-comment', async (route) => {
     calls += 1;
