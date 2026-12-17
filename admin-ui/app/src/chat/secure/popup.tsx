@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { reasonKey, type Category } from "../sensitive/detector";
+import type { Category } from "../sensitive/detector";
+import { LawOf } from "../sensitive/jurisdiction";
 import { plainBody, roomName, sendContent, useEmitted } from "../model";
 import { directPartner, directRooms } from "../model";
 import { superDuperSecureApi, useSuperDuperSecure, type SuperDuperSwitched } from "./api";
@@ -151,13 +152,13 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
 
   if (!active || flagged === null) return null;
   const category = flagged;
-  const reasonKeyName = reasonKey(category);
+  const law = LawOf.here();
   return (
     <Alert variant="warn" className="mx-3 mt-2 mb-1.5 shrink-0" data-super-duper-secure-suggestion>
       <KeylineIcon icon={ShieldLock} className="size-4" aria-hidden="true" />
       <AlertDescription className="flex flex-col gap-2" data-law-notice={category}>
-        <span className="font-medium text-ink">{t("superDuperSecureMessaging.lawTitle")}</span>
-        <span>{t(reasonKeyName as MessageKey)}</span>
+        <span className="font-medium text-ink">{t(LawOf.titleKey(law) as MessageKey)}</span>
+        <span>{t(LawOf.reasonKey(category, law) as MessageKey)}</span>
         <span className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={busy} onClick={() => void switchRoom()}>
             {busy && <Spinner size={14} />}

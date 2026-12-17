@@ -1,8 +1,9 @@
 import { defineMessages } from "./define";
 
-/* The card above a chat's input bar when a message touches something Slovak
- * or EU law requires kept confidential (src/chat/secure/popup.tsx): a title,
- * then the ground and the law behind it, one per sensitive/grounds.ts label. */
+/* The card above a chat's input bar when a message touches something the law
+ * requires kept confidential (src/chat/secure/popup.tsx), for a person in
+ * Slovakia: a title, then the ground and the law behind it. The EEA's and
+ * everyone else's wording is in secure-chat-law-{eea,elsewhere}.ts. */
 
 export default defineMessages({
   "superDuperSecureMessaging.lawTitle": {

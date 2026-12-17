@@ -72,14 +72,21 @@ nedokážu čítať správy; skupiny sú len textové.
 ## Upozornenie na dôvernosť
 
 Keď sa konverzácia v Matrixe (priama správa alebo miestnosť) dotkne niečoho,
-čo slovenský zákon alebo právo EÚ vyžaduje udržať v dôvernosti, nad poľom
+čo zákon vyžaduje udržať v dôvernosti, nad poľom
 správy sa zobrazí upozornenie; pole správy funguje ďalej. Jeho nadpis znie
 „Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a zákon, ktorý
 ho určuje. Ponúka jediné tlačidlo, **Prepnúť na SDSMM**. Nedá sa zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
 `losos.superDuperSecureMessaging.suggestions.enable` v **Nastavenia** >
 **Funkcie** alebo **Nastavenia** > **Rozšírené**.
 
-Dôvody, ktoré pozná:
+Čí zákon uvádza, určuje časové pásmo prehliadača. Na Slovensku uvádza
+slovenské zákony nižšie. Inde v EHP (EÚ, Island, Lichtenštajnsko a Nórsko)
+uvádza iba právo EÚ, napríklad GDPR. Kdekoľvek inde, vrátane Švajčiarska,
+nevie, ktorý zákon platí, preto jeho nadpis znie „Toto zákon zvyčajne
+vyžaduje držať v dôvernosti“ a dôvod pomenúva povinnosť (lekárske tajomstvo,
+bankové tajomstvo, obchodné tajomstvo) bez odkazu na konkrétny predpis.
+
+Dôvody, ktoré pozná, a zákon, ktorý uvádza na Slovensku:
 
 | Dôvod | Zákon, ktorý uvedie |
 | --- | --- |
