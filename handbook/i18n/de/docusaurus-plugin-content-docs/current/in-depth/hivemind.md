@@ -106,3 +106,14 @@ Die anderen Kandidaten löschen ihre Kopie sofort; der benutzte löscht sie
 am Ende der Sitzung. Nur eine Box, die ihren Speicher teilt, nimmt Daten
 anderer Personen an, und sie hält nur versiegelte Objekte, für die sie
 keinen Schlüssel hat.
+
+## Geteilte Ordner
+
+Ein geteilter Ordner gehört keiner Person und hat keine Heimatbox: Jede
+gekoppelte Box, die ihn hält, hat ihre eigene Kopie und schreibt hinein.
+Eine Box sammelt den Ordner, indem sie jede gekoppelte Box nach ihrem Kopf
+fragt, nur die Objekte holt, die ihr fehlen, und zusammenführt, sodass
+Schreibvorgänge auf verschiedenen Boxen alle bleiben. Die Konfiguration
+des Netzes ([Autoprovision](autoprovision.md)) ist einer davon: Jede Box
+schreibt nur an ihre eigene Stelle darin, signiert, und die Box, die ihn
+liest, entscheidet anhand der Signaturen, was sie übernimmt.

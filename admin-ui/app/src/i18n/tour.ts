@@ -1,9 +1,9 @@
 import { defineMessages } from "./define";
 
 /* The first-run tour (src/tour/), shown once after setup and again from
- * the About pane. One title and one sentence per step: the scene above
- * them does the showing. The chat step is drawn only on a box that runs
- * chat. */
+ * the About pane and the menu under a person's name. One title and one
+ * sentence per step: the scene above them does the showing. The steps of
+ * the member's tour, and the words of their scenes, are in tour-people.ts. */
 export default defineMessages({
   "tour.count": { en: "{n} of {total}", sk: "{n} z {total}", de: "{n} von {total}" },
   "tour.skip": { en: "Skip the tour", sk: "Preskočiť prehliadku", de: "Tour überspringen" },
@@ -96,23 +96,18 @@ export default defineMessages({
   },
   "tour.about.title": { en: "Find this tour again", sk: "Prehliadku nájdete znova", de: "Diese Tour wiederfinden" },
   "tour.about.body": {
-    en: "It stays under Settings, About, whenever you want another look.",
-    sk: "Je v časti Nastavenia, O zariadení, kedykoľvek si ju budete chcieť pozrieť.",
-    de: "Sie liegt unter Einstellungen, Über, wann immer du sie noch einmal sehen willst.",
+    en: "It stays under Settings, About, and in the menu under your name.",
+    sk: "Nájdete ju v časti Nastavenia, O zariadení, a v ponuke pod vaším menom.",
+    de: "Sie liegt unter Einstellungen, Über, und im Menü unter deinem Namen.",
   },
 
   /* Words inside the scenes that no other screen already has. */
   "tour.scene.documents": { en: "Documents", sk: "Dokumenty", de: "Dokumente" },
   "tour.scene.lending": { en: "Lending", sk: "Požičiava", de: "Verleiht" },
-  "tour.scene.docName": { en: "Plan.docx", sk: "Plán.docx", de: "Plan.docx" },
+  "tour.scene.docName": { en: "Trip.paper", sk: "Výlet.paper", de: "Reise.paper" },
   "tour.scene.docHeading": { en: "The trip in May", sk: "Výlet v máji", de: "Die Reise im Mai" },
   "tour.scene.typedMine": { en: "We leave on Friday at eight.", sk: "Odchádzame v piatok o ôsmej.", de: "Wir fahren Freitag um acht." },
   "tour.scene.typedHers": { en: "I will book the train.", sk: "Vlak zarezervujem ja.", de: "Ich buche den Zug." },
-  "tour.scene.togetherCaption": {
-    en: "Office runs on this box. The document never leaves it.",
-    sk: "Office beží na tomto zariadení. Dokument ho nikdy neopustí.",
-    de: "Office läuft auf dieser Box. Das Dokument verlässt sie nie.",
-  },
   "tour.scene.builderOnBox": {
     en: "The AI runs on this box",
     sk: "AI beží na tomto zariadení",
@@ -131,11 +126,6 @@ export default defineMessages({
   "tour.scene.todo1": { en: "Book the hall", sk: "Zarezervovať sálu", de: "Saal buchen" },
   "tour.scene.todo2": { en: "Print the posters", sk: "Vytlačiť plagáty", de: "Plakate drucken" },
   "tour.scene.todo3": { en: "Tune the guitars", sk: "Naladiť gitary", de: "Gitarren stimmen" },
-  "tour.scene.builderCaption": {
-    en: "The widget runs in its own frame, closed off from the rest of this page.",
-    sk: "Widget beží vo vlastnom rámci, oddelený od zvyšku tejto stránky.",
-    de: "Das Widget läuft in einem eigenen Rahmen, abgeschottet vom Rest dieser Seite.",
-  },
   "tour.scene.thisBoxEarned": { en: "What this box earned", sk: "Čo toto zariadenie zarobilo", de: "Was diese Box verdient hat" },
   "tour.scene.theirWallet": { en: "Someone's wallet", sk: "Niečia peňaženka", de: "Die Wallet von jemandem" },
   "tour.scene.payTo": { en: "Pay to", sk: "Zaplatiť komu", de: "Bezahlen an" },
@@ -164,9 +154,4 @@ export default defineMessages({
   "tour.scene.send": { en: "Send", sk: "Poslať", de: "Senden" },
   "tour.scene.changeBanner": { en: "Change banner", sk: "Zmeniť banner", de: "Banner ändern" },
   "tour.scene.changePicture": { en: "Change picture", sk: "Zmeniť fotku", de: "Bild ändern" },
-  "tour.scene.profileCaption": {
-    en: "Your picture and banner show wherever your name does on this box.",
-    sk: "Vaša fotka a banner sa zobrazia všade, kde je na tomto zariadení vaše meno.",
-    de: "Dein Bild und Banner erscheinen überall, wo dein Name auf dieser Box steht.",
-  },
 });

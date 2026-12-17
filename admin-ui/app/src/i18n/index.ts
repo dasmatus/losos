@@ -77,6 +77,7 @@ import tv from "./tv";
 import native from "./native";
 import together from "./together";
 import tour from "./tour";
+import tourPeople from "./tour-people";
 import userApps from "./user-apps";
 import users from "./users";
 import widgets from "./widgets";
@@ -130,6 +131,7 @@ export const MESSAGES = {
   ...diagramsOrder,
   ...diagramsProps,
   ...tour,
+  ...tourPeople,
   ...pages,
   ...pagesDesk,
   ...palette,

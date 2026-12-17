@@ -116,11 +116,20 @@ small moving picture of the page, with the sidebar entry where that feature
 lives. Every box has six steps: LosOS Cloud's apps, adding more, storage,
 lending the box at night, the nightly update and where to find the tour
 again. The tour asks the box what else it has and adds a step for each:
-Office, lending memory to AI models, a name to be paid at, chat and calls,
-Build with AI and
-profile pictures. A box with none of these sees the six steps.
+Office, LosOS Repos, lending memory to AI models, a name to be paid at,
+chat and calls, Build with AI, profile pictures and adding people.
+A box with none of these sees the six steps.
 **Skip the tour** closes it, and that browser does not open it by
-itself again. **Take the tour** under Settings, About brings it back.
+itself again. **Take the tour** under Settings, About, or in the menu under
+your name, brings it back.
+
+The people you add get a tour of their own the first time they sign in,
+with nothing about running the box: a welcome, then a step for each of
+Office, LosOS Repos, chat and calls, profile pictures and their own
+password that this box has and they can open, and last, where to find
+the tour again. It is kept per person, so one person skipping it does not
+skip it for the next. Without JavaScript, **Take the tour** in the menu
+under your name opens the same steps as a list of links.
 
 ![The tour's first step over the overview: a picture of the page with LosOS Cloud's six apps, "1 of 6", and Skip the tour and Next.](../img/tour-1.png)
 
