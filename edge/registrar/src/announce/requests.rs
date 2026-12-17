@@ -37,4 +37,9 @@ pub(super) struct HeartbeatReq<'a> {
     /// out when it leaves TLS to the edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) tls: Option<Vec<String>>,
+    /// Load per core in hundredths, then hivemind (`crate::failover`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) load: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) hive: Option<crate::failover::Hive>,
 }

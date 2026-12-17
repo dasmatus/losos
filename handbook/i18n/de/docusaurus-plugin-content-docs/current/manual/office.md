@@ -84,6 +84,8 @@ Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box z
 
 Um eine Stelle zu kommentieren, markiere sie, drücke in der Leiste darüber **Kommentar**, schreibe den Kommentar und drücke Enter. In einem Dokument geht der Kommentar auch in den Raum des Dokuments in LosOS Chat, mit einem Link zurück zur Stelle. Der Bereich **Kommentare** neben der Seite listet alle Kommentare; **Erledigt** entfernt einen, sobald er geklärt ist.
 
+**Veröffentlichen** neben dem Namen des Dokuments stellt ein Dokument in deinen Blog oder eröffnet damit ein Thema im Forum. Die erste Überschrift wird zum Titel, den du vorher noch ändern kannst.
+
 **Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, springt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
 
 Markierter Text bekommt eine kleine Leiste wie in Notizen: Formatierung, Links, Erwähnungen, Kopieren und **KI fragen** auf der Box, deren Antwort die Auswahl ersetzen kann. KI fragen in LosOS Office ist die KI-Funktion, die funktioniert; sie erscheint, sobald der Hauptschalter unter [Einstellungen → KI](./ai.md) aus ist. Rechtsklick auf die Seite bietet dieselben Aktionen sowie Suchen, Seiteneinrichtung und Drucken. **Strg /** öffnet die Tastenkürzel. **Strg Alt 1** bis **Strg Alt 4** erzeugen Überschriften, **Strg 0** Fließtext, **Strg Shift 7** und **Strg Shift 8** Listen, **Strg H** Suchen und Ersetzen, **Strg M** eine neue Folie, **Strg Shift D** ihre Kopie und **F** im Folienbereich startet die Präsentation.

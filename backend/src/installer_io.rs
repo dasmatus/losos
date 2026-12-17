@@ -736,11 +736,10 @@ impl Flags {
 /// # Errors
 /// The edge did not answer, or the claim could not be written.
 pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
-    use rand::RngCore;
     use std::os::unix::fs::OpenOptionsExt;
     let base = crate::installer::edge_base(base).map_err(anyhow::Error::msg)?;
     let mut bytes = [0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    rand::fill(&mut bytes[..]);
     let secret: String = crate::io_backend::hex(&bytes);
     let digest = ring::digest::digest(&ring::digest::SHA256, secret.as_bytes());
     let hash: String = crate::io_backend::hex(digest.as_ref());
