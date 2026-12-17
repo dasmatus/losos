@@ -1402,7 +1402,7 @@ in
       default = "/etc/containers/systemd/losos-store";
       description = ''
         Where the generated `.container` files live, one per installed MCP
-        or service. Quadlet reads the directory at every daemon-reload; the
+        (a service runs on Docker, its unit in /run/systemd/system). Quadlet reads the directory at every daemon-reload; the
         sync script reloads after writing, then starts each unit on its own.
       '';
     };

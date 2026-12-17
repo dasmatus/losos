@@ -25,6 +25,7 @@ on:
       - "admin-ui/tui/src/**"
       - "admin-ui/tui/Cargo.*"
       - "backend/access/**"
+      - "Cargo.lock"
       - ".github/scripts/appimage-smoke.sh"
       - ".github/workflows/appimage.yml"
   push:
@@ -99,8 +100,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            admin-ui/app/src-tauri/target
-          key: appimage-${{ hashFiles('admin-ui/app/src-tauri/Cargo.lock') }}
+            target
+          key: appimage-${{ hashFiles('Cargo.lock', 'admin-ui/app/src-tauri/Cargo.lock') }}
           restore-keys: appimage-
       - name: the AppImage
         id: build
