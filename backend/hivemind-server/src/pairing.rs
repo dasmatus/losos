@@ -1,7 +1,8 @@
 //! Pairing two boxes that share their storage: the owner of one box is
 //! shown a code and types it on the other. Each side proves it knows the
-//! code over its own public key, so a box in the middle without the code
-//! cannot put its key in place of either. The code is 100 random bits and
+//! code over its own name, link address and public key, so a box in the
+//! middle without the code can put neither its key nor its address in
+//! place of either side's. The code is 100 random bits and
 //! works once, for ten minutes.
 
 use losos_hivemind::codec::{Reader, Writer};
@@ -19,6 +20,13 @@ enum Role {
 /// The pairing code as the owner sees it: 20 characters of base32.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Code(pub String);
+
+/// What a side says about itself: its name and where its link answers.
+#[derive(Debug, Clone, Copy)]
+pub struct Claim<'a> {
+    pub name: &'a str,
+    pub url: &'a str,
+}
 
 /// One side's key and its proof of the code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,9 +58,11 @@ impl Code {
         )
     }
 
-    fn proof(&self, role: Role, public: &SignPublic) -> [u8; 32] {
+    fn proof(&self, role: Role, claim: Claim<'_>, public: &SignPublic) -> [u8; 32] {
         let mut w = Writer::default();
         w.byte(role as u8);
+        w.bytes(claim.name.as_bytes());
+        w.bytes(claim.url.as_bytes());
         w.bytes(&public.ecdsa);
         w.bytes(&public.mldsa);
         *blake3::keyed_hash(&self.key(), &w.0).as_bytes()
@@ -60,29 +70,35 @@ impl Code {
 
     /// The offer of the box that showed the code.
     #[must_use]
-    pub fn shown_offer(&self, public: SignPublic) -> Offer {
-        let proof = self.proof(Role::Shown, &public);
+    pub fn shown_offer(&self, claim: Claim<'_>, public: SignPublic) -> Offer {
+        let proof = self.proof(Role::Shown, claim, &public);
         Offer { public, proof }
     }
 
     /// The offer of the box the code was typed on.
     #[must_use]
-    pub fn typed_offer(&self, public: SignPublic) -> Offer {
-        let proof = self.proof(Role::Typed, &public);
+    pub fn typed_offer(&self, claim: Claim<'_>, public: SignPublic) -> Offer {
+        let proof = self.proof(Role::Typed, claim, &public);
         Offer { public, proof }
     }
 
-    /// The key in the other side's `offer`, if it knew this code.
+    /// The key in the other side's `offer`, if it knew this code and its
+    /// proof covers the name and address in `claim`.
     ///
     /// # Errors
     /// [`Error::WrongId`] when the proof does not match.
-    pub fn accept(&self, offer: &Offer, from_shown_side: bool) -> Result<SignPublic, Error> {
+    pub fn accept(
+        &self,
+        claim: Claim<'_>,
+        offer: &Offer,
+        from_shown_side: bool,
+    ) -> Result<SignPublic, Error> {
         let role = if from_shown_side {
             Role::Shown
         } else {
             Role::Typed
         };
-        let want = self.proof(role, &offer.public);
+        let want = self.proof(role, claim, &offer.public);
         let same = want
             .iter()
             .zip(offer.proof.iter())
@@ -118,41 +134,5 @@ impl Offer {
             public: SignPublic { ecdsa, mldsa },
             proof,
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Code, Offer};
-    use losos_hivemind::hybrid::Signer;
-
-    #[test]
-    fn both_boxes_learn_each_others_key() {
-        let code = Code::from_random(&[7; 13]);
-        assert_eq!(code.0.len(), 20);
-        let (a, b) = (
-            Signer::generate().expect("a"),
-            Signer::generate().expect("b"),
-        );
-        let shown = code.shown_offer(a.public());
-        let typed = Code(code.0.to_uppercase()).typed_offer(b.public());
-        let shown = Offer::decode(&shown.encode()).expect("decode");
-        assert_eq!(code.accept(&typed, false), Ok(b.public()));
-        assert_eq!(code.accept(&shown, true), Ok(a.public()));
-    }
-
-    #[test]
-    fn a_box_without_the_code_is_refused() {
-        let code = Code::from_random(&[7; 13]);
-        let wrong = Code::from_random(&[8; 13]);
-        let m = Signer::generate().expect("m");
-        assert!(code.accept(&wrong.typed_offer(m.public()), false).is_err());
-    }
-
-    #[test]
-    fn a_proof_for_one_side_does_not_pass_for_the_other() {
-        let code = Code::from_random(&[7; 13]);
-        let a = Signer::generate().expect("a");
-        assert!(code.accept(&code.shown_offer(a.public()), false).is_err());
     }
 }

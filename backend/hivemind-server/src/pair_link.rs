@@ -14,7 +14,7 @@ use tokio::sync::Mutex;
 use tokio_tungstenite::WebSocketStream;
 
 use crate::link::Session;
-use crate::pairing::{Code, Offer};
+use crate::pairing::{Claim, Code, Offer};
 use crate::peers::Peer;
 use crate::public::PublicBytes;
 
@@ -30,6 +30,15 @@ pub struct Card<'a> {
     pub name: &'a str,
     pub url: &'a str,
     pub public: &'a SignPublic,
+}
+
+impl Card<'_> {
+    fn claim(&self) -> Claim<'_> {
+        Claim {
+            name: self.name,
+            url: self.url,
+        }
+    }
 }
 
 /// The code this box is showing, if any.
@@ -73,8 +82,9 @@ impl Pairing {
             return Err(Error::WrongId);
         };
         let (name, url, offer) = Self::read(&asked)?;
-        let public = code.accept(&offer, false)?;
-        let reply = Self::write(me.name, me.url, &code.shown_offer(me.public.clone()));
+        let public = code.accept(Self::claim(&name, &url), &offer, false)?;
+        let mine = code.shown_offer(me.claim(), me.public.clone());
+        let reply = Self::write(me.name, me.url, &mine);
         Session::put(&mut ws, reply).await?;
         Ok(Peer {
             name,
@@ -92,15 +102,23 @@ impl Pairing {
         me: &Card<'_>,
         code: &Code,
     ) -> Result<Peer, Error> {
-        let ask = Self::write(me.name, me.url, &code.typed_offer(me.public.clone()));
+        let ask = Self::write(
+            me.name,
+            me.url,
+            &code.typed_offer(me.claim(), me.public.clone()),
+        );
         Session::put(&mut ws, ask).await?;
         let (name, url, offer) = Self::read(&Session::take(&mut ws).await?)?;
-        let public = code.accept(&offer, true)?;
+        let public = code.accept(Self::claim(&name, &url), &offer, true)?;
         Ok(Peer {
             name,
             public: PublicBytes::encode(&public),
             url,
         })
+    }
+
+    fn claim<'a>(name: &'a str, url: &'a str) -> Claim<'a> {
+        Claim { name, url }
     }
 
     fn write(name: &str, url: &str, offer: &Offer) -> Vec<u8> {
