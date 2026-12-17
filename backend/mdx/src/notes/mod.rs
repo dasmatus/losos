@@ -10,12 +10,16 @@
 
 mod convert;
 mod draw;
+mod highlight;
 mod pass;
 
 use crate::{Error, Flavour, Place, Rendered, Resolver};
 
 /// A note, written out as sanitized HTML. Heading and task lines count
 /// from the top of the file, front matter included.
+///
+/// # Errors
+/// As [`crate::parse`].
 pub fn render_note(
     source: &str,
     flavour: Flavour,
@@ -27,11 +31,11 @@ pub fn render_note(
     Ok(parsed.render_with(resolver, Some(&draw::Draw)))
 }
 
-/// A `.md` note as MDX for a `.note`: braces and angle brackets outside
-/// code escaped, HTML comments as %%comments%%, other HTML as text unless
-/// MDX writes it as itself, `<https://…>` as links and indented code
-/// fenced. Refused, with the line, when the result would not read as
-/// MDX without a problem.
+/// A `.md` note as MDX for a `.note`: code-free braces and angle brackets
+/// escaped, `%%comments%%` for HTML comments, other HTML as text unless
+/// MDX writes it so, `<https://…>` as links, indented code fenced.
+/// # Errors
+/// Refused, with the line, when the result would not read as MDX cleanly.
 pub fn to_note(source: &str) -> Result<String, Error> {
     if source.len() > crate::MAX_SOURCE {
         return Err(Error::TooLarge {

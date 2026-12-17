@@ -23,9 +23,12 @@ use crate::tui::form::{
     build_overrides_nix, extras_of, is_valid_host_name, is_valid_time, nix_string, SettingKey,
     SettingValue, Settings, OWNED_NAMES,
 };
-use crate::tui::panes::describe_value;
+
+mod list;
+pub use list::OptionLines;
 
 /// `losos.` is optional on NAME; strip it.
+#[must_use]
 pub fn normalize_name(name: &str) -> &str {
     name.strip_prefix("losos.").unwrap_or(name)
 }
@@ -61,13 +64,11 @@ pub enum Editor {
 impl Editor {
     pub fn from_json(v: &Value) -> Editor {
         let strings = |v: Option<&Value>| -> Vec<String> {
-            v.and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|s| s.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default()
+            v.and_then(Value::as_array).map_or_default(|a| {
+                a.iter()
+                    .filter_map(|s| s.as_str().map(str::to_string))
+                    .collect()
+            })
         };
         match v.get("kind").and_then(Value::as_str) {
             Some("bool") => Editor::Bool,
@@ -84,15 +85,14 @@ impl Editor {
                 values: strings(v.get("values")),
             },
             Some("list") => Editor::List,
-            Some("nullable") => {
-                Editor::Nullable {
-                    inner: Box::new(v.get("inner").map(Editor::from_json).unwrap_or(
-                        Editor::Opaque {
-                            reason: "unknown".into(),
-                        },
-                    )),
-                }
-            }
+            Some("nullable") => Editor::Nullable {
+                inner: Box::new(v.get("inner").map_or(
+                    Editor::Opaque {
+                        reason: "unknown".into(),
+                    },
+                    Editor::from_json,
+                )),
+            },
             Some("opaque") => Editor::Opaque {
                 reason: v
                     .get("reason")
@@ -107,6 +107,7 @@ impl Editor {
     }
 
     /// The kind word, with bounds or choices.
+    #[must_use]
     pub fn kind_word(&self) -> String {
         match self {
             Editor::Bool => "bool".into(),
@@ -154,6 +155,7 @@ pub enum ValueError {
 }
 
 impl ValueError {
+    #[must_use]
     pub fn message(&self) -> String {
         match self {
             ValueError::Interpolation => tr!("tui.options.interpolation"),
@@ -175,6 +177,7 @@ impl ValueError {
 }
 
 /// Friendly `true/false/on/off/yes/no` (any case) into a bool.
+#[must_use]
 pub fn parse_bool(value: &str) -> Option<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "true" | "on" | "yes" => Some(true),
@@ -198,6 +201,8 @@ fn is_digits(s: &str) -> bool {
 /// A decimal number, written with a point: `1` is accepted and written
 /// `1.0`; `1.50` stays `1.50`; `1.`, `.5`, `1e3`, `nan`, `inf` are refused
 /// (Nix's `isFloat` is false without a point; lososd checks the same shape).
+/// # Errors
+/// When `value` is not a decimal number with a point.
 pub fn normalize_float(value: &str) -> Result<String, ValueError> {
     let s = value.trim();
     let body = s.strip_prefix('-').unwrap_or(s);
@@ -224,6 +229,7 @@ pub fn normalize_float(value: &str) -> Result<String, ValueError> {
 
 /// Comma-separated items; whitespace trimmed, empty items dropped, an
 /// empty string is `[ ]`.
+#[must_use]
 pub fn split_list(value: &str) -> Vec<String> {
     if value.trim().is_empty() {
         return Vec::new();
@@ -236,6 +242,7 @@ pub fn split_list(value: &str) -> Vec<String> {
 }
 
 /// `[ "a" "b" ]`, `[ ]` when empty; items are quoted with `nix_string`.
+#[must_use]
 pub fn list_literal(items: &[String]) -> String {
     if items.is_empty() {
         "[ ]".into()
@@ -253,6 +260,8 @@ pub fn list_literal(items: &[String]) -> String {
 
 /// VALUE, friendly, into one Nix literal of the editor's kind. Any value
 /// containing `${` is refused whatever the kind.
+/// # Errors
+/// When `value` does not fit the editor's kind.
 pub fn value_to_literal(editor: &Editor, value: &str) -> Result<String, ValueError> {
     if value.contains("${") {
         return Err(ValueError::Interpolation);
@@ -385,6 +394,7 @@ pub fn find_option(options: &Value, name: &str) -> Option<OptionDoc> {
 
 /// A `losos.*` name the settings always write; it lives in `Settings`, not
 /// in extras.
+#[must_use]
 pub fn is_owned(name: &str) -> bool {
     OWNED_NAMES.contains(&name)
 }
@@ -429,6 +439,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
+    #[must_use]
     pub fn problem(&self) -> Problem {
         let code = "losos::options";
         match self {
@@ -484,11 +495,13 @@ fn check_writable(name: &str, doc: &OptionDoc) -> Result<(), Refusal> {
 
 /// The `modules/overrides.nix` body as it is now, reconstructed exactly
 /// the way `tui::form` writes it.
+#[must_use]
 pub fn current_body(settings: &Settings, options: &Value) -> String {
     build_overrides_nix(settings, &extras_of(options))
 }
 
 /// Nothing changed: the new body equals the current one.
+#[must_use]
 pub fn body_unchanged(new_body: &str, current: &str) -> bool {
     new_body == current
 }
@@ -505,6 +518,7 @@ pub struct Change {
 }
 
 impl Change {
+    #[must_use]
     pub fn unchanged(&self) -> bool {
         body_unchanged(&self.new_body, &self.current_body)
     }
@@ -521,6 +535,8 @@ fn stray_blocking(options: &Value, name: &str, unset: bool) -> Result<(), Refusa
 }
 
 /// `losos options set NAME VALUE`, everything decided before any POST.
+/// # Errors
+/// Why the option cannot be set to that value.
 pub fn plan_set(
     options: &Value,
     settings: &Settings,
@@ -559,7 +575,7 @@ pub fn plan_set(
         let mut s = settings.clone();
         match kind {
             OwnedKind::Bool => {
-                let editor = doc.as_ref().map(|d| &d.editor).unwrap_or(&Editor::Bool);
+                let editor = doc.as_ref().map_or(&Editor::Bool, |d| &d.editor);
                 let lit = value_to_literal(editor, value).map_err(|e| Refusal::Value {
                     name: name.to_string(),
                     error: e,
@@ -617,6 +633,8 @@ pub fn plan_set(
 
 /// `losos options unset NAME`, everything decided before any POST. Unset
 /// means use the default: remove the line, never write the default value.
+/// # Errors
+/// Why the option cannot be unset.
 pub fn plan_unset(options: &Value, settings: &Settings, name: &str) -> Result<Change, Refusal> {
     let name = normalize_name(name);
     if !available(options) {
@@ -653,186 +671,26 @@ pub fn plan_unset(options: &Value, settings: &Settings, name: &str) -> Result<Ch
     })
 }
 
-// ── list and get ─────────────────────────────────────────────────────────
-
-fn marker(set: bool, danger: bool, fixed: bool) -> String {
-    let mut marks = Vec::new();
-    if set {
-        marks.push(tr!("tui.options.markerSet"));
-    }
-    if danger {
-        marks.push(tr!("tui.options.markerCareful"));
-    }
-    if fixed {
-        marks.push(tr!("tui.options.markerFixed"));
-    }
-    if marks.is_empty() {
-        String::new()
-    } else {
-        format!("  [{}]", marks.join(", "))
-    }
-}
-
-fn matches_filter(name: &str, filter: Option<&str>) -> bool {
-    match filter {
-        None => true,
-        Some(f) => {
-            let f = f.trim().to_ascii_lowercase();
-            name.to_ascii_lowercase().contains(&f)
-                || format!("losos.{name}").to_ascii_lowercase().contains(&f)
-        }
-    }
-}
-
-/// `losos options list`: one line per non-hidden option
-/// `losos.<name> = <current>` plus markers, then the stray lines.
-pub fn list_lines(options: &Value, filter: Option<&str>) -> Vec<String> {
-    let mut out = Vec::new();
-    if available(options) {
-        for v in options
-            .get("options")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            let Some(doc) = OptionDoc::from_json(v) else {
-                continue;
-            };
-            if doc.hidden {
-                continue;
-            }
-            if !matches_filter(&doc.name, filter) {
-                continue;
-            }
-            let editor_json = v.get("editor").cloned().unwrap_or(Value::Null);
-            let value = describe_value(&editor_json, &doc.current);
-            out.push(format!(
-                "losos.{} = {}{}",
-                doc.name,
-                value,
-                marker(doc.set.is_some(), doc.danger, doc.fixed.is_some())
-            ));
-        }
-    }
-    out.extend(stray_lines(options));
-    out
-}
-
-/// The stray lines, `losos.<key> = <literal>`.
-pub fn stray_lines(options: &Value) -> Vec<String> {
-    stray_of(options)
-        .iter()
-        .map(|(key, value)| {
-            format!(
-                "losos.{key} = {value}  [{}]",
-                tr!("tui.options.markerStray")
-            )
-        })
-        .collect()
-}
-
-/// `losos options get NAME`.
-pub fn get_lines(options: &Value, name: &str) -> Result<Vec<String>, Refusal> {
-    let name = normalize_name(name);
-    if !available(options) {
-        return Err(Refusal::Unavailable);
-    }
-    let raw = options
-        .get("options")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .find(|v| v.get("name").and_then(Value::as_str) == Some(name))
-        .cloned();
-    let doc =
-        raw.as_ref()
-            .and_then(OptionDoc::from_json)
-            .ok_or_else(|| Refusal::UnknownOption {
-                name: name.to_string(),
-            })?;
-    let editor_json = raw
-        .as_ref()
-        .and_then(|v| v.get("editor").cloned())
-        .unwrap_or(Value::Null);
-    let mut lines = vec![
-        format!("{} losos.{}", tr!("tui.options.labelName"), doc.name),
-        format!(
-            "{} {}",
-            tr!("tui.options.labelValue"),
-            describe_value(&editor_json, &doc.current)
-        ),
-        format!(
-            "{} {}",
-            tr!("tui.options.labelDefault"),
-            doc.default_text
-                .clone()
-                .unwrap_or_else(|| tr!("tui.options.noDefault"))
-        ),
-        format!(
-            "{} {}",
-            tr!("tui.options.labelKind"),
-            doc.editor.kind_word()
-        ),
-        format!("{} {}", tr!("tui.options.labelType"), doc.nix_type),
-        format!(
-            "{} {}",
-            tr!("tui.options.labelDescription"),
-            doc.description
-        ),
-        format!(
-            "{} {}",
-            tr!("tui.options.labelSet"),
-            match &doc.set {
-                Some(lit) => format!("{} ({lit})", tr!("tui.options.yes")),
-                None => tr!("tui.options.no"),
-            }
-        ),
-    ];
-    if doc.danger {
-        lines.push(format!(
-            "{} {}",
-            tr!("tui.options.labelCareful"),
-            tr!("tui.options.yes")
-        ));
-    }
-    if let Some(owner) = &doc.fixed {
-        lines.push(format!("{} {}", tr!("tui.options.labelFixed"), owner));
-    }
-    if doc.read_only {
-        lines.push(format!(
-            "{} {}",
-            tr!("tui.options.labelReadOnly"),
-            tr!("tui.options.yes")
-        ));
-    }
-    // The exact usage hint.
-    lines.push(format!(
-        "{} losos options set {} <VALUE>",
-        tr!("tui.options.usage"),
-        doc.name
-    ));
-    Ok(lines)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tui::toggle::Toggle;
     use serde_json::json;
 
     fn settings() -> Settings {
         Settings {
-            sharing_my_storage: true,
+            sharing_my_storage: Toggle::On,
             host_name: "mattbox".into(),
-            gpu_enable: false,
-            proxy_enable: false,
-            cluster_enable: true,
-            share_compute: true,
+            gpu_enable: Toggle::Off,
+            proxy_enable: Toggle::Off,
+            cluster_enable: Toggle::On,
+            share_compute: Toggle::On,
             compute_window_start: "23:00".into(),
             compute_window_end: "07:00".into(),
-            hardening_apparmor: false,
-            hardening_malloc: false,
-            hardening_nosmt: false,
-            hardening_usbguard: true,
+            hardening_apparmor: Toggle::Off,
+            hardening_malloc: Toggle::Off,
+            hardening_nosmt: Toggle::Off,
+            hardening_usbguard: Toggle::On,
         }
     }
 
@@ -1247,7 +1105,7 @@ mod tests {
         let opts = options();
         let s = settings();
         // not in the list...
-        let lines = list_lines(&opts, None);
+        let lines = OptionLines::list_lines(&opts, None);
         assert!(!lines.iter().any(|l| l.contains("hiddenThing")));
         assert!(!lines.iter().any(|l| l.contains("secretThing")));
         // ...but can be set.
@@ -1256,7 +1114,7 @@ mod tests {
         // a hidden option that is set still isn't listed.
         let plan = plan_set(&opts, &s, "secretThing", "y").unwrap();
         assert!(plan.new_body.contains("losos.secretThing = \"y\";"));
-        assert!(!list_lines(&opts, None)
+        assert!(!OptionLines::list_lines(&opts, None)
             .iter()
             .any(|l| l.contains("secretThing")));
     }
@@ -1278,7 +1136,7 @@ mod tests {
             Refusal::UnknownOption { .. }
         ));
         assert!(matches!(
-            get_lines(&opts, "nope").unwrap_err(),
+            OptionLines::get_lines(&opts, "nope").unwrap_err(),
             Refusal::UnknownOption { .. }
         ));
     }
@@ -1319,7 +1177,7 @@ mod tests {
             Refusal::Unavailable
         ));
         assert!(matches!(
-            get_lines(&opts, "cloud.trashDays").unwrap_err(),
+            OptionLines::get_lines(&opts, "cloud.trashDays").unwrap_err(),
             Refusal::Unavailable
         ));
     }
@@ -1346,7 +1204,7 @@ mod tests {
         assert!(!plan.new_body.contains("losos.ghost"));
         assert!(plan.new_body.contains("losos.hostName = \"mattbox\";"));
         // list still prints the stray line.
-        assert!(list_lines(&opts, None)
+        assert!(OptionLines::list_lines(&opts, None)
             .iter()
             .any(|l| l.contains("losos.ghost = 1")));
     }
@@ -1382,7 +1240,7 @@ mod tests {
         opts["options"][0]["set"] = json!("14");
         opts["options"][0]["current"] = json!(14);
         opts["stray"] = json!([{ "key": "ghost", "value": "1" }]);
-        let lines = list_lines(&opts, None);
+        let lines = OptionLines::list_lines(&opts, None);
         let line = lines
             .iter()
             .find(|l| l.starts_with("losos.cloud.trashDays"))
@@ -1404,7 +1262,7 @@ mod tests {
             lines.last()
         );
         // filtered by substring.
-        let lines = list_lines(&opts, Some("trash"));
+        let lines = OptionLines::list_lines(&opts, Some("trash"));
         assert!(lines.iter().any(|l| l.starts_with("losos.cloud.trashDays")));
         assert!(!lines.iter().any(|l| l.starts_with("losos.hostName")));
     }
@@ -1412,7 +1270,7 @@ mod tests {
     #[test]
     fn get_shows_value_default_kind_description_set_and_usage() {
         let opts = options();
-        let lines = get_lines(&opts, "cloud.trashDays").unwrap();
+        let lines = OptionLines::get_lines(&opts, "cloud.trashDays").unwrap();
         let text = lines.join("\n");
         assert!(text.contains("losos.cloud.trashDays"));
         assert!(text.contains("90"), "{text}");
@@ -1420,10 +1278,10 @@ mod tests {
         assert!(text.contains("int (min 1, max 365)"), "{text}");
         assert!(text.contains("losos options set cloud.trashDays"), "{text}");
         // enum choices.
-        let lines = get_lines(&opts, "repos.site.defaultPrivate").unwrap();
+        let lines = OptionLines::get_lines(&opts, "repos.site.defaultPrivate").unwrap();
         assert!(lines.join("\n").contains("last, private, public"));
         // `losos.` prefix optional.
-        assert!(get_lines(&opts, "losos.cloud.trashDays").is_ok());
+        assert!(OptionLines::get_lines(&opts, "losos.cloud.trashDays").is_ok());
     }
 
     #[test]

@@ -23,7 +23,7 @@ pub struct Reader {
 
 impl Reader {
     /// The spare key: the box's own owner, with no rooms of its own.
-    pub fn spare() -> Self {
+    pub(crate) fn spare() -> Self {
         Reader {
             name: "admin".into(),
             admin: true,
@@ -33,24 +33,24 @@ impl Reader {
     }
 
     /// Whether the owner's LosOS Cloud files read for them.
-    pub fn reads_cloud(&self) -> bool {
+    pub(crate) fn reads_cloud(&self) -> bool {
         self.owner
     }
 
     /// Whether a repository of `owner` reads for them: their own, or any
     /// for an administrator.
-    pub fn reads_repo(&self, owner: &str) -> bool {
+    pub(crate) fn reads_repo(&self, owner: &str) -> bool {
         self.admin || owner == self.name
     }
 
     /// Whether a room's messages read for them: only a room they joined.
-    pub fn reads_room(&self, room: &str) -> bool {
+    pub(crate) fn reads_room(&self, room: &str) -> bool {
         self.rooms.contains(room)
     }
 
     /// Whether an area's grade lets them in at all: a private area reads
     /// only for its own person, whatever clearance a tag was given.
-    pub fn reads_area(&self, area: Option<&Area>) -> bool {
+    pub(crate) fn reads_area(&self, area: Option<&Area>) -> bool {
         area.is_none_or(|area| {
             area.level != Visibility::Private || area.owner == self.name || area.owner == EVERYONE
         })

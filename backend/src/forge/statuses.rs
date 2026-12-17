@@ -56,7 +56,7 @@ pub struct NewStatus {
 
 impl NewStatus {
     /// Why this status is refused, or `None`.
-    pub fn fault(&self) -> Option<&'static str> {
+    pub(crate) fn fault(&self) -> Option<&'static str> {
         if !STATES.contains(&self.state.as_str()) {
             Some("The state is pending, running, success, failure, error, cancelled or warning.")
         } else if self.context.len() > 255 || self.context.contains('\n') {
@@ -90,12 +90,12 @@ pub struct Status {
 }
 
 /// Whether `sha` is a full commit id.
-pub fn is_sha(sha: &str) -> bool {
+pub(crate) fn is_sha(sha: &str) -> bool {
     sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// Write `status` for `sha` in repository `repo_id`.
-pub fn set(
+pub(crate) fn set(
     store: &Store,
     repo_id: i64,
     sha: &str,
@@ -131,7 +131,7 @@ pub fn set(
 }
 
 /// Every status of `sha`, oldest context first.
-pub fn list(store: &Store, repo_id: i64, sha: &str) -> anyhow::Result<Vec<Status>> {
+pub(crate) fn list(store: &Store, repo_id: i64, sha: &str) -> anyhow::Result<Vec<Status>> {
     let conn = store.conn();
     let mut stmt = conn.prepare(
         "SELECT context, state, description, target_url, creator, created, updated
@@ -153,7 +153,7 @@ pub fn list(store: &Store, repo_id: i64, sha: &str) -> anyhow::Result<Vec<Status
 
 /// One state for many: failure if any failed, pending while any runs,
 /// success when all passed, `none` with nothing to say.
-pub fn combined(statuses: &[Status]) -> &'static str {
+pub(crate) fn combined(statuses: &[Status]) -> &'static str {
     if statuses.is_empty() {
         "none"
     } else if statuses

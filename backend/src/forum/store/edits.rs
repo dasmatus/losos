@@ -1,8 +1,10 @@
-use super::*;
+use super::{
+    params, Builtin, Error, Federated, Flavour, Limit, Person, Post, Result, Store, Text, Topic,
+};
 
 impl Store {
     /// Changes a post's words: its author's, or an administrator's.
-    pub fn edit(&self, who: &Person, post: i64, body: &str) -> Result<Post> {
+    pub(crate) fn edit(&self, who: &Person, post: i64, body: &str) -> Result<Post> {
         let p = self.post(post)?;
         if p.author != who.name && !who.admin {
             return Err(Error::Forbidden);
@@ -23,7 +25,7 @@ impl Store {
 
     /// Removes a post: its author's, or an administrator's. The first post
     /// of a topic is the topic, so that removes the topic.
-    pub fn delete_post(&self, who: &Person, post: i64) -> Result<i64> {
+    pub(crate) fn delete_post(&self, who: &Person, post: i64) -> Result<i64> {
         let p = self.post(post)?;
         if p.author != who.name && !who.admin {
             return Err(Error::Forbidden);
@@ -57,7 +59,7 @@ impl Store {
     /// Removes a reply that came from another server, when the actor whose
     /// signature brought it says it is deleted. Nobody else's note goes; an
     /// unknown note is not an error.
-    pub fn delete_remote(&self, note: &str, actor: &str) -> Result<()> {
+    pub(crate) fn delete_remote(&self, note: &str, actor: &str) -> Result<()> {
         let db = self.db();
         db.execute(
             "DELETE FROM posts WHERE remote = ?1 AND remote_actor = ?2",
@@ -75,7 +77,7 @@ impl Store {
 
     /// The conversation under `reference`, started by `who` with `body`
     /// the first time, answered after that.
-    pub fn comment(
+    pub(crate) fn comment(
         &self,
         who: &Person,
         reference: &str,
@@ -90,33 +92,30 @@ impl Store {
                 "ref is one line of at most 300 bytes".into(),
             ));
         }
-        match self.topic_by_ref(reference)? {
-            Some(t) => {
-                let post = self.reply_as(who, t.id, body, remote)?;
-                Ok((self.topic(t.id)?, post))
-            }
-            None => {
-                let t = self.start_topic_with(
-                    who,
-                    Builtin::BlogComments.slug(),
-                    title,
-                    body,
-                    Some(reference),
-                    Some(url),
+        if let Some(t) = self.topic_by_ref(reference)? {
+            let post = self.reply_as(who, t.id, body, remote)?;
+            Ok((self.topic(t.id)?, post))
+        } else {
+            let t = self.start_topic_with(
+                who,
+                Builtin::BlogComments.slug(),
+                title,
+                body,
+                Some(reference),
+                Some(url),
+            )?;
+            if let Some(remote) = remote {
+                self.db().execute(
+                    "UPDATE posts SET remote = ?2, remote_actor = ?3 WHERE topic_id = ?1",
+                    params![t.id, remote.note, remote.actor],
                 )?;
-                if let Some(remote) = remote {
-                    self.db().execute(
-                        "UPDATE posts SET remote = ?2, remote_actor = ?3 WHERE topic_id = ?1",
-                        params![t.id, remote.note, remote.actor],
-                    )?;
-                }
-                let post = self
-                    .posts(t.id, 0)?
-                    .into_iter()
-                    .next()
-                    .ok_or(Error::NotFound)?;
-                Ok((t, post))
             }
+            let post = self
+                .posts(t.id, 0)?
+                .into_iter()
+                .next()
+                .ok_or(Error::NotFound)?;
+            Ok((t, post))
         }
     }
 

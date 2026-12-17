@@ -1,0 +1,20 @@
+[package]
+name = "losos-wit-bindgen"
+description = "wit-bindgen's generate! for the plugin crates, with lifted lists rebuilt through a boxed slice"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+syn = { version = "2", default-features = false, features = ["parsing", "printing", "proc-macro"] }
+wit-bindgen-core = "0.63"
+wit-bindgen-rust = "0.63"
+
+[lints]
+workspace = true

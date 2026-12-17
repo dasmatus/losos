@@ -59,7 +59,7 @@ fn shape_ok(name: &str, max: usize) -> Result<(), String> {
 }
 
 /// An account name as LosOS Login or an administrator gave it.
-pub fn owner(name: &str) -> Result<&str, String> {
+pub(crate) fn owner(name: &str) -> Result<&str, String> {
     shape_ok(name, MAX_OWNER)?;
     if RESERVED_OWNERS.contains(&name.to_ascii_lowercase().as_str()) {
         return Err(format!(
@@ -71,14 +71,20 @@ pub fn owner(name: &str) -> Result<&str, String> {
 
 /// A repository name, with the `.git` of a clone URL already taken off by
 /// [`strip_git`].
-pub fn repo(name: &str) -> Result<&str, String> {
+pub(crate) fn repo(name: &str) -> Result<&str, String> {
     shape_ok(name, MAX_REPO)?;
     let lower = name.to_ascii_lowercase();
-    if lower.ends_with(".git") {
+    if std::path::Path::new(&lower)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("git"))
+    {
         return Err("a repository name may not end in .git".to_string());
     }
     // `<name>.wiki.git` is the wiki of `<name>`, as on Forgejo and GitHub.
-    if lower.ends_with(".wiki") {
+    if std::path::Path::new(&lower)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("wiki"))
+    {
         return Err("a repository name may not end in .wiki".to_string());
     }
     if RESERVED_REPOS.contains(&lower.as_str()) {
@@ -90,27 +96,29 @@ pub fn repo(name: &str) -> Result<&str, String> {
 }
 
 /// `notes.wiki` → `notes`: the repository whose wiki a clone URL names.
-pub fn wiki_of(name: &str) -> Option<&str> {
+pub(crate) fn wiki_of(name: &str) -> Option<&str> {
     let n = name.len().checked_sub(5)?;
     (name.is_char_boundary(n) && name[n..].eq_ignore_ascii_case(".wiki")).then(|| &name[..n])
 }
 
 /// `losos-config.git` → `losos-config`, as git clients spell a repository.
-pub fn strip_git(name: &str) -> &str {
+pub(crate) fn strip_git(name: &str) -> &str {
     name.strip_suffix(".git").unwrap_or(name)
 }
 
 /// A branch name git would take, checked without running git: what
 /// `git check-ref-format --branch` refuses, near enough to keep a name that
 /// reaches a command line from being an option or a revision expression.
-pub fn branch(name: &str) -> Result<&str, String> {
+pub(crate) fn branch(name: &str) -> Result<&str, String> {
     let bad = name.is_empty()
         || name.len() > 250
         || name.starts_with('-')
         || name.starts_with('/')
         || name.ends_with('/')
         || name.ends_with('.')
-        || name.ends_with(".lock")
+        || std::path::Path::new(name)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("lock"))
         || name.contains("..")
         || name.contains("//")
         || name.contains("@{")

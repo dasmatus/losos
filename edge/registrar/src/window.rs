@@ -54,7 +54,7 @@ pub struct ComputeWindow {
     /// appliance's own `time.timeZone`, sent at join time.
     ///
     /// This is not decoration. The taint that enforces the window is written
-    /// by the edge, because that is the only node the NodeRestriction admission
+    /// by the edge, because that is the only node the `NodeRestriction` admission
     /// plugin lets write it, so the comparison happens on the edge's clock. The
     /// edge is a VPS and runs UTC; the appliance ships `Europe/Berlin`. Without
     /// carrying the zone, a 23:00-07:00 window entered by an owner in Berlin
@@ -137,8 +137,7 @@ pub fn render(
     };
     // Infallible for a struct of String/bool/Vec fields — there is no map with
     // non-string keys and no enum for serde_json to reject.
-    let mut json = serde_json::to_string_pretty(&doc)
-        .expect("serializing ComputeWindows is infallible for String/bool/Vec fields");
+    let mut json = serde_json::to_string_pretty(&doc).unwrap_or_default();
     json.push('\n');
     json
 }
@@ -152,7 +151,7 @@ pub fn render(
 /// slides by the offset with nothing logged, which is the whole bug this field
 /// was added to fix, reintroduced one layer down. And the value reaches a
 /// shell, so anything outside this character class has no business being in it.
-pub fn valid_tz(s: &str) -> bool {
+pub(crate) fn valid_tz(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 64
         && !s.starts_with('/')

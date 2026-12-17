@@ -6,10 +6,14 @@
 
 use assert_fs::TempDir;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "directory/no_mesh_ci.rs"]
+mod no_mesh_ci;
 
 struct Daemon {
     child: Child,
@@ -56,9 +60,10 @@ impl Daemon {
             .unwrap()
             .port();
         std::fs::create_dir_all(dir.path().join("state")).unwrap();
-        let ci_socket = ci_socket
-            .map(|p| p.to_path_buf())
-            .unwrap_or_else(|| dir.path().join("no-ci.sock"));
+        let ci_socket = ci_socket.map_or_else(
+            || dir.path().join("no-ci.sock"),
+            std::path::Path::to_path_buf,
+        );
         let child = Command::new(env!("CARGO_BIN_EXE_lososd"))
             .env("LOSOS_NO_DBUS", "1")
             .env("LOSOS_CI_SOCKET", &ci_socket)
@@ -95,12 +100,13 @@ impl Daemon {
         let mut request =
             format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         for (name, value) in headers {
-            request.push_str(&format!("{name}: {value}\r\n"));
+            let _ = write!(request, "{name}: {value}\r\n");
         }
-        request.push_str(&format!(
+        let _ = write!(
+            request,
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
-        ));
+        );
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
@@ -110,7 +116,7 @@ impl Daemon {
         socket.read_to_end(&mut raw).ok()?;
         let raw = String::from_utf8_lossy(&raw);
         let status = raw.split_whitespace().nth(1)?.parse().ok()?;
-        let body = raw.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+        let body = raw.split_once("\r\n\r\n").map_or("", |(_, b)| b);
         Some((
             status,
             serde_json::from_str(body).unwrap_or(Value::String(body.into())),
@@ -319,13 +325,4 @@ fn a_joined_computer_asks_for_its_own_mesh_ci_jobs_and_nobody_else_does() {
         assert_eq!(status, 403, "{body}");
     }
     assert_eq!(seen.lock().unwrap().len(), 2);
-}
-
-#[test]
-fn without_mesh_ci_a_computer_has_no_work() {
-    let d = Daemon::start();
-    let (_, joined) = join(&d, Who::Person("ada"), "laptop-7");
-    let token = joined["token"].as_str().unwrap().to_string();
-    let (status, _) = d.call("POST", "/api/directory/jobs/claim", Who::Bearer(&token), "");
-    assert_eq!(status, 204);
 }

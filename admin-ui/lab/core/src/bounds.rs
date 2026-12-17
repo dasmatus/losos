@@ -3,7 +3,7 @@
 use crate::model::Node;
 
 /// The box `nodes` span: left, top, right, bottom.
-pub struct Bounds {
+pub(crate) struct Bounds {
     pub left: f64,
     pub top: f64,
     pub right: f64,

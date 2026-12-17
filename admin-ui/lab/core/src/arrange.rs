@@ -8,7 +8,7 @@ use crate::style::Limit;
 use serde_json::{json, Value};
 
 /// Where a stack of cards goes.
-pub enum Stack {
+pub(crate) enum Stack {
     Front,
     Back,
 }

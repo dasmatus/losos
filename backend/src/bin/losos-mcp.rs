@@ -52,6 +52,7 @@
 //! backend owns the installed-records file and this adapter never writes
 //! it. A skill is prose instruction, not a callable tool.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 
 use serde_json::{json, Value};
@@ -130,8 +131,8 @@ fn tools() -> &'static [Tool] {
 
 /// One call to lososd, blocking, capped; the answer's own body came as JSON.
 fn ask(route: &str, method: &str, body: Option<&Value>, token: &str) -> Result<Value, String> {
-    let url = format!("{HOST}{route}");
     use std::process::Command;
+    let url = format!("{HOST}{route}");
     let mut call = Command::new("curl");
     call.arg("-fsS")
         .arg("--max-time")
@@ -216,7 +217,10 @@ fn digest(document: &Value) -> String {
 }
 
 fn hex(bytes: &[u8; 32]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 /// A write's own key values, one at a `verify` name in the args. A tool
@@ -294,10 +298,60 @@ fn verify_document(tool: &Tool, args: &Value, state: &Value, raw: &Value) -> (Va
                         .unwrap_or_else(|| json!({}))
                 }
             };
-            let hit = !document.as_object().map(|o| o.is_empty()).unwrap_or(false);
+            let hit = !document.as_object().is_some_and(serde_json::Map::is_empty);
             (document.clone(), digest(&document), hit)
         }
         _ => (serde_json::json!({}), digest(&json!({})), false),
+    }
+}
+
+/// `mcp_install`: the entry the arguments describe, for the caller.
+struct Install<'a> {
+    args: &'a Value,
+    who: &'a str,
+    admin: bool,
+}
+
+impl Install<'_> {
+    /// Installed, and read back from the registry.
+    fn run(&self) -> Result<(Value, &'static str, Value, bool), String> {
+        let (args, who, admin) = (self.args, self.who, self.admin);
+        let get = |field: &str| {
+            args.get(field)
+                .and_then(Value::as_str)
+                .ok_or_else(|| format!("an MCP needs {field}"))
+        };
+        let slug = get("slug")?.to_string();
+        let display = get("display")?.to_string();
+        let transport: Transport = serde_json::from_value(
+            args.get("transport")
+                .cloned()
+                .ok_or_else(|| "an MCP needs a transport".to_string())?,
+        )
+        .map_err(|e| format!("an MCP transport: {e}"))?;
+        let owner = args
+            .get("owner")
+            .and_then(Value::as_str)
+            .filter(|v| !v.is_empty())
+            .unwrap_or(who)
+            .to_string();
+        let entry = McpEntry {
+            slug: slug.clone(),
+            display,
+            transport,
+            enabled: args.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+            owner,
+            granted: Vec::new(),
+        };
+        mcps::install(who, admin, entry)?;
+        let kept = mcps::load().find(&slug).cloned();
+        let hit = kept.is_some();
+        Ok((
+            json!({ "ok": true, "slug": slug }),
+            "written",
+            json!(kept),
+            hit,
+        ))
     }
 }
 
@@ -335,44 +389,7 @@ fn local_tool_call(tool: &Tool, args: &Value, token: &str) -> Result<Value, Stri
         return failed("the token carries no person to own an MCP".into());
     }
     let outcome: Result<(Value, &str, Value, bool), String> = match tool.name {
-        "mcp_install" => (|| {
-            let get = |field: &str| {
-                args.get(field)
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| format!("an MCP needs {field}"))
-            };
-            let slug = get("slug")?.to_string();
-            let display = get("display")?.to_string();
-            let transport: Transport = serde_json::from_value(
-                args.get("transport")
-                    .cloned()
-                    .ok_or_else(|| "an MCP needs a transport".to_string())?,
-            )
-            .map_err(|e| format!("an MCP transport: {e}"))?;
-            let owner = args
-                .get("owner")
-                .and_then(Value::as_str)
-                .filter(|v| !v.is_empty())
-                .unwrap_or(who)
-                .to_string();
-            let entry = McpEntry {
-                slug: slug.clone(),
-                display,
-                transport,
-                enabled: args.get("enabled").and_then(Value::as_bool).unwrap_or(true),
-                owner,
-                granted: Vec::new(),
-            };
-            mcps::install(who, admin, entry)?;
-            let kept = mcps::load().find(&slug).cloned();
-            let hit = kept.is_some();
-            Ok((
-                json!({ "ok": true, "slug": slug }),
-                "written",
-                json!(kept),
-                hit,
-            ))
-        })(),
+        "mcp_install" => Install { args, who, admin }.run(),
         "mcp_list" => Ok((
             json!({ "entries": mcps::load().list(who, admin) }),
             "read",
@@ -508,7 +525,7 @@ fn serve(input: impl BufRead, output: &mut dyn Write, token: &str) {
         };
         let id = call.get("id").cloned();
         let Some(method) = call.get("method").and_then(Value::as_str) else {
-            let _ = write_one(output, id, -32600, "every call names a method");
+            let _ = write_one(output, id.as_ref(), -32600, "every call names a method");
             continue;
         };
         let answer = match (method, call.get("params")) {
@@ -541,7 +558,12 @@ fn serve(input: impl BufRead, output: &mut dyn Write, token: &str) {
             }
             (_, _) if method.starts_with("notifications/") => None,
             _ => {
-                let _ = write_one(output, id, -32601, &format!("no such method: {method}"));
+                let _ = write_one(
+                    output,
+                    id.as_ref(),
+                    -32601,
+                    &format!("no such method: {method}"),
+                );
                 continue;
             }
         };
@@ -556,7 +578,7 @@ fn serve(input: impl BufRead, output: &mut dyn Write, token: &str) {
 
 fn write_one(
     output: &mut dyn Write,
-    id: Option<Value>,
+    id: Option<&Value>,
     code: i32,
     why: &str,
 ) -> std::io::Result<()> {
@@ -580,113 +602,5 @@ fn main() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_manifest_covers_the_boxs_features() {
-        let names: Vec<&str> = tools().iter().map(|t| t.name).collect();
-        for wanted in [
-            "box_status",
-            "me",
-            "cloud_search",
-            "cloud_files",
-            "repos_list",
-            "repos_search",
-            "mail_mailboxes",
-            "mail_search",
-            "tag_view",
-            "tag_ask",
-            "statistics",
-            "apps_list",
-            "logs_recent",
-            "problems_list",
-            "tag_area",
-            "tag_assistant",
-            "tag_skill",
-            "tag_clearance",
-            "tag_stop",
-            "mcp_install",
-            "mcp_list",
-            "mcp_remove",
-            "store_installed_services",
-            "skill_list",
-        ] {
-            assert!(names.contains(&wanted), "{wanted} missing");
-        }
-        // Writes that verify themselves name at least one key, but the
-        // ask, whose own receipt is the id, is the exception.
-        for tool in tools() {
-            if tool.kind == Kind::Write && tool.name != "tag_ask" {
-                assert!(!tool.verify.is_empty(), "{} verifies nothing", tool.name);
-            }
-        }
-    }
-
-    #[test]
-    fn a_fill_is_one_segment_and_described() {
-        let args = json!({ "q": "tax 2025 ", "mailbox": "INBOX", "id": "0f44e3eb" });
-        assert_eq!(
-            fill("/api/search?q=$q", &args).unwrap(),
-            "/api/search?q=tax%202025%20"
-        );
-        assert_eq!(
-            fill("/api/mail/messages?mailbox=$mailbox&q=$q", &args).unwrap(),
-            "/api/mail/messages?mailbox=INBOX&q=tax%202025%20"
-        );
-        assert!(fill("/api/x/$missing", &args).is_err());
-        let sneaky = json!({ "segment": "../../etc" });
-        assert!(fill("/api/x/$segment", &sneaky).is_err());
-        let fine = json!({ "segment": "inbox" });
-        assert_eq!(
-            fill("/api/mail/messages/$segment", &fine).unwrap(),
-            "/api/mail/messages/inbox"
-        );
-        // tag_stop's id rides its route: it must not change the path's
-        // own segments.kilometers
-        let ids = json!({ "id": "abc123" });
-        assert_eq!(
-            fill("/api/tag/asks/$id", &ids).unwrap(),
-            "/api/tag/asks/abc123"
-        );
-    }
-
-    #[test]
-    fn the_digest_is_canonical_and_short() {
-        let a = json!({ "a": 1 });
-        let b = json!({ "a": 1 });
-        assert_eq!(digest(&a), digest(&b));
-        assert!(digest(&a).starts_with("sha256:"));
-        assert_eq!(digest(&a).len(), 7 + 64);
-        let one = json!({ "a": 1 });
-        let two = json!({ "a": 2 });
-        assert_ne!(digest(&one), digest(&two));
-    }
-
-    #[test]
-    fn matched_takes_the_tools_own_entry() {
-        let list = json!([ { "name": "a" }, { "name": "b" } ]);
-        let keys = vec![("name".to_string(), json!("b"))];
-        assert_eq!(matched(&list, &keys).unwrap(), json!({ "name": "b" }));
-        let keys = vec![("name".to_string(), json!("missing"))];
-        assert!(matched(&list, &keys).is_none());
-        // No keys at all: the first entry, the tool's own whole answer.
-        assert_eq!(matched(&list, &[]).unwrap(), json!({ "name": "a" }));
-    }
-
-    #[test]
-    fn the_tools_list_is_one_answer() {
-        let list = tool_list();
-        assert_eq!(list["tools"].as_array().unwrap().len(), tools().len());
-        assert_eq!(list["tools"][0]["name"], "box_status");
-        assert!(list["tools"][0]["inputSchema"].is_object());
-    }
-
-    #[test]
-    fn an_empty_token_is_a_sentence_not_a_call() {
-        let err = tool_call("box_status", &json!({}), " ").unwrap_err();
-        assert!(err.contains("LOSOS_MCP_TOKEN"));
-        let missing = tool_call("not_a_tool", &json!({}), "x").unwrap_err();
-        assert!(missing.contains("no such tool"));
-    }
-}
+#[path = "losos-mcp/tests.rs"]
+mod tests;

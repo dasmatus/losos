@@ -278,15 +278,16 @@ async fn a_body_of_many_batches_lands_whole() {
     // Two and a half batches and a few bytes, in pieces that never line up
     // with a batch.
     let len = losos_ctl::cloud::dav::BATCH * 5 / 2 + 13;
-    let body: Vec<u8> = (0..len).map(|i| (i * 31 % 251) as u8).collect();
+    let body: Vec<u8> = (0..len)
+        .map(|i| u8::try_from(i * 31 % 251).unwrap())
+        .collect();
     let sum = {
         let mut sha = ring::digest::Context::new(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY);
         sha.update(&body);
         sha.finish()
             .as_ref()
             .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
+            .fold(String::new(), |hex, b| hex + &format!("{b:02x}"))
     };
     let r = call_service(
         &app,
@@ -517,7 +518,10 @@ async fn chunked_upload_v2_joins_in_order() {
         c.store.read_bytes("alice", "big.bin").unwrap(),
         b"hello world!"
     );
-    assert_eq!(c.store.stat("alice", "big.bin").unwrap().mtime, 1600000000);
+    assert_eq!(
+        c.store.stat("alice", "big.bin").unwrap().mtime,
+        1_600_000_000
+    );
 }
 
 #[actix_web::test]
@@ -1056,7 +1060,12 @@ async fn office_opens_and_imports_a_cloud_document() {
     let imported: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
     assert_eq!(imported["kind"], "paper");
     assert!(
-        imported["name"].as_str().unwrap().ends_with(".paper"),
+        imported["name"]
+            .as_str()
+            .unwrap()
+            .rsplit_once('.')
+            .map(|(_, ext)| ext)
+            == Some("paper"),
         "expected .paper import: {imported}"
     );
     let created = c
@@ -1189,59 +1198,5 @@ async fn deleting_a_folder_and_its_content_together_works() {
     assert!(v["entries"].as_array().unwrap().is_empty());
 }
 
-#[actix_web::test]
-async fn a_new_office_document_is_packed_by_the_box() {
-    if std::process::Command::new("xz")
-        .arg("--version")
-        .output()
-        .is_err()
-    {
-        eprintln!("skipping: no xz");
-        return;
-    }
-    let (_d, c) = cloud();
-    let app = app!(c);
-    let put = |path: &str, body: &'static str| {
-        as_alice(TestRequest::put().uri(&format!(
-            "/cloud/api/files/content?path={}&ifNew=1&pack=1",
-            path.replace(' ', "%20")
-        )))
-        .set_payload(body)
-        .to_request()
-    };
-    let r = call_service(
-        &app,
-        put("Untitled document.paperx", "# Untitled document\n"),
-    )
-    .await;
-    assert_eq!(r.status(), 200);
-    let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(v["name"], "Untitled document.paperx");
-    assert_eq!(v["mime"], "application/vnd.losos.paper+tar+xz");
-
-    let r = call_service(
-        &app,
-        as_alice(
-            TestRequest::get().uri("/cloud/api/files/content?path=Untitled%20document.paperx"),
-        )
-        .to_request(),
-    )
-    .await;
-    let bytes = read_body(r).await;
-    let package = losos_ctl::office::archive::unpack(&bytes).unwrap();
-    assert_eq!(package.kind, losos_ctl::office::archive::Kind::Paper);
-    assert_eq!(package.name, "Untitled document");
-    assert_eq!(package.document, "# Untitled document\n");
-
-    // Taken: the page numbers the next name, as for any upload.
-    let r = call_service(&app, put("Untitled document.paperx", "# Again\n")).await;
-    assert_eq!(r.status(), StatusCode::PRECONDITION_FAILED);
-    let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(v["code"], "exists");
-
-    // A presentation packs as one, and only a packed name is packed.
-    let r = call_service(&app, put("Deck.slidesx", "<Slide>\n# Hi\n</Slide>\n")).await;
-    assert_eq!(r.status(), 200);
-    let r = call_service(&app, put("Notes.paper", "# Plain\n")).await;
-    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
-}
+#[path = "cloud_http/office_document.rs"]
+mod office_document;

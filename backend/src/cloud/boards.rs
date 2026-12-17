@@ -3,12 +3,13 @@
 //! the tables, what the Nextcloud import writes into them, and reading a
 //! board back; editing comes with the board page.
 
+use crate::cloud::convert::Signed;
 use crate::cloud::store::{Result, Store, StoreError};
 use crate::cloud::util::now;
-use rusqlite::{params, OptionalExtension};
+use rusqlite::params;
 use serde::Serialize;
 
-pub const SCHEMA: &str = r#"
+pub const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS board (
     id        INTEGER PRIMARY KEY,
     title     TEXT NOT NULL,
@@ -72,9 +73,9 @@ CREATE TABLE IF NOT EXISTS card_comment (
     body      TEXT NOT NULL,
     created   INTEGER NOT NULL
 );
-"#;
+";
 
-pub fn init(store: &Store) -> Result<()> {
+pub(crate) fn init(store: &Store) -> Result<()> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
 
@@ -140,7 +141,7 @@ pub struct Full {
 }
 
 /// The boards a person owns or was given.
-pub fn list(store: &Store, login: &str) -> Result<Vec<Board>> {
+pub(crate) fn list(store: &Store, login: &str) -> Result<Vec<Board>> {
     store.with_db(|db| {
         let mut st = db.prepare(
             "SELECT id, title, color, owner, archived, updated FROM board
@@ -162,7 +163,7 @@ pub fn list(store: &Store, login: &str) -> Result<Vec<Board>> {
 }
 
 /// One board with everything on it, if `login` may see it.
-pub fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
+pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
     let board = list(store, login)?
         .into_iter()
         .find(|b| b.id == id)
@@ -293,7 +294,7 @@ pub struct NewCard {
     pub comments: Vec<(String, String, i64)>,
 }
 
-pub fn insert(store: &Store, b: &NewBoard) -> Result<i64> {
+pub(crate) fn insert(store: &Store, b: &NewBoard) -> Result<i64> {
     let t = now();
     store.with_db(|db| {
         let tx = db.transaction()?;
@@ -323,7 +324,7 @@ pub fn insert(store: &Store, b: &NewBoard) -> Result<i64> {
         for (ci, col) in b.columns.iter().enumerate() {
             tx.execute(
                 "INSERT INTO board_column (board_id, title, position) VALUES (?1, ?2, ?3)",
-                params![board, col.title, ci as i64],
+                params![board, col.title, ci.signed()],
             )?;
             let column = tx.last_insert_rowid();
             for (pi, c) in col.cards.iter().enumerate() {
@@ -333,7 +334,7 @@ pub fn insert(store: &Store, b: &NewBoard) -> Result<i64> {
                     params![
                         board,
                         column,
-                        pi as i64,
+                        pi.signed(),
                         c.title,
                         c.description,
                         c.due,
@@ -372,21 +373,19 @@ pub fn insert(store: &Store, b: &NewBoard) -> Result<i64> {
 }
 
 /// How many boards and cards a person owns, for the import's report.
-pub fn counts(store: &Store, owner: &str) -> Result<(i64, i64)> {
+#[cfg(test)]
+pub(crate) fn counts(store: &Store, owner: &str) -> Result<(i64, i64)> {
     store.with_db(|db| {
         let boards: i64 = db.query_row(
             "SELECT COUNT(*) FROM board WHERE owner = ?1",
             params![owner],
             |r| r.get(0),
         )?;
-        let cards: i64 = db
-            .query_row(
-                "SELECT COUNT(*) FROM card WHERE board_id IN (SELECT id FROM board WHERE owner = ?1)",
-                params![owner],
-                |r| r.get(0),
-            )
-            .optional()?
-            .unwrap_or(0);
+        let cards: i64 = db.query_row(
+            "SELECT COUNT(*) FROM card WHERE board_id IN (SELECT id FROM board WHERE owner = ?1)",
+            params![owner],
+            |r| r.get(0),
+        )?;
         Ok((boards, cards))
     })
 }

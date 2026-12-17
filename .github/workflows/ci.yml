@@ -140,9 +140,8 @@ jobs:
     # Dependabot bumped flake.lock alone (PR #4) and `devenv test` failed
     # on main for two weeks before anyone ran it.
     #
-    # nix/check-crates.ts — crates.json is devenv's and the git hooks' one
-    # crate list (there is no Cargo workspace to derive it from); this
-    # refuses a Cargo.toml the manifest does not name.
+    # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list,
+    # names every Cargo.toml.
     #
     # nix/check-lines.ts — no file is over 200 lines, and the ones that were
     # longer when the rule came in (nix/line-limit.json) do not grow.
@@ -258,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/tui tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -288,11 +287,13 @@ jobs:
       # judgement; unreviewed code changes have no business landing on main by
       # robot. Contrast fmt-bot below, which only reformats.
       # One shard runs rustfmt for every crate so PRs do not spawn a dozen
-      # identical fmt gates.
+      # identical fmt gates; the small one also runs `cargo losos-rules`.
       - run: |
           nix develop .#ci -c bash -euo pipefail -c '
+            [ "${{ matrix.id }}" != small ] || cargo run -q -p cargo-losos-rules -- losos-rules
             failed=""
             for crate in ${{ matrix.crates }}; do
+              [ -f "$crate/Cargo.toml" ] || continue
               if ! cargo clippy --manifest-path "$crate/Cargo.toml" --all-targets -- -D warnings; then
                 failed="$failed $crate"
               fi
@@ -310,23 +311,7 @@ jobs:
         if: github.event_name == 'pull_request' && matrix.id == 'backend'
         run: |
           nix develop .#ci -c bash -euo pipefail -c '
-            cargo fmt --manifest-path backend/Cargo.toml --check
-            cargo fmt --manifest-path backend/access/Cargo.toml --check
-            cargo fmt --manifest-path backend/edge-path/Cargo.toml --check
-            cargo fmt --manifest-path backend/hivemind/Cargo.toml --check
-            cargo fmt --manifest-path backend/hivemind-server/Cargo.toml --check
-            cargo fmt --manifest-path backend/mdx/Cargo.toml --check
-            cargo fmt --manifest-path backend/sheets-core/Cargo.toml --check
-            cargo fmt --manifest-path backend/tear/Cargo.toml --check
-            cargo fmt --manifest-path tools/speedrun/speedrun-core/Cargo.toml --check
-            cargo fmt --manifest-path tools/speedrun/speedrun/Cargo.toml --check
-            cargo fmt --manifest-path tools/speedrun/speedrun-tests/Cargo.toml --check
-            cargo fmt --all --manifest-path backend/plugins/Cargo.toml --check
-            cargo fmt --manifest-path edge/registrar/Cargo.toml --check
-            cargo fmt --manifest-path edge/vercel/Cargo.toml --check
-            cargo fmt --manifest-path admin-ui/lab/core/Cargo.toml --check
-            cargo fmt --manifest-path admin-ui/tui/Cargo.toml --check
-            cargo fmt --manifest-path edge/contracts/solana/Cargo.toml --check
+            cargo fmt --all --check
           '
       # The hit rate, so a cache that stopped being taken is visible in the
       # log rather than as a job that quietly got slower.
@@ -362,7 +347,9 @@ jobs:
                 failed="$failed $name"
               fi
             }
-            check plugins backend/plugins/Cargo.toml --target wasm32-unknown-unknown --all-targets
+            for plugin in backend/plugins/*/Cargo.toml; do
+              check "$plugin" "$plugin" --target wasm32-unknown-unknown --all-targets
+            done
             check mdx backend/mdx/Cargo.toml --target wasm32-unknown-unknown --features wasm
             check sheets-core backend/sheets-core/Cargo.toml --target wasm32-unknown-unknown --features wasm
             check lab-core admin-ui/lab/core/Cargo.toml --target wasm32-unknown-unknown --lib
@@ -388,7 +375,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins admin-ui/lab/core admin-ui/tui
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -437,6 +424,7 @@ jobs:
           nix develop .#ci -c bash -euo pipefail -c '
             failed=""
             for crate in ${{ matrix.crates }}; do
+              [ -f "$crate/Cargo.toml" ] || continue
               if ! cargo test --manifest-path "$crate/Cargo.toml"; then
                 failed="$failed $crate"
               fi
@@ -465,7 +453,7 @@ jobs:
           path: |
             ~/.cache/sccache
             ~/.cache/ccache
-          key: ${{ runner.os }}-tear-compiler-cache-${{ hashFiles('backend/tear/Cargo.lock', 'tools/speedrun/*/Cargo.lock') }}
+          key: ${{ runner.os }}-tear-compiler-cache-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-tear-compiler-cache-
       - run: |
@@ -555,7 +543,7 @@ jobs:
           path: |
             ~/.cache/sccache
             ~/.cache/ccache
-          key: ${{ runner.os }}-solana-compiler-cache-${{ hashFiles('edge/contracts/solana/Cargo.lock', 'edge/registrar/Cargo.lock') }}
+          key: ${{ runner.os }}-solana-compiler-cache-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-solana-compiler-cache-
       - name: install Anza's tool suite
@@ -568,7 +556,7 @@ jobs:
         run: cargo build-sbf --manifest-path edge/contracts/solana/Cargo.toml
       - name: test the program and the registrar against it
         run: |
-          export LOSOS_ESCROW_SO="$PWD/edge/contracts/solana/target/deploy/losos_escrow.so"
+          export LOSOS_ESCROW_SO="$PWD/target/deploy/losos_escrow.so"
           export LOSOS_SOLANA_TEST_VALIDATOR="$(command -v solana-test-validator)"
           nix develop .#ci -c bash -euo pipefail -c '
             cargo test --manifest-path edge/contracts/solana/Cargo.toml
@@ -592,7 +580,7 @@ jobs:
           path: |
             ~/.cache/sccache
             ~/.cache/ccache
-          key: ${{ runner.os }}-evm-compiler-cache-${{ hashFiles('edge/registrar/Cargo.lock') }}
+          key: ${{ runner.os }}-evm-compiler-cache-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-evm-compiler-cache-
       - name: forge suite and the anvil payment run
@@ -1069,7 +1057,7 @@ jobs:
       - name: the published binary in a pseudo-terminal
         run: |
           export LOSOS_BIN="$PWD/result-tui/bin/losos"
-          nix develop .#ci -c cargo test --manifest-path admin-ui/tui/Cargo.toml --test terminal
+          nix develop .#ci -c cargo test --manifest-path admin-ui/tui/Cargo.toml --test suite terminal::
       - name: stage the files the proxy serves
         run: |
           mkdir tui-out
@@ -1204,23 +1192,7 @@ jobs:
       # than CI checks with is how you get a bot that fights its own linter.
       - run: |
           nix develop .#ci -c bash -euo pipefail -c '
-            cargo fmt --manifest-path backend/Cargo.toml
-            cargo fmt --manifest-path backend/access/Cargo.toml
-            cargo fmt --manifest-path backend/edge-path/Cargo.toml
-            cargo fmt --manifest-path backend/hivemind/Cargo.toml
-            cargo fmt --manifest-path backend/hivemind-server/Cargo.toml
-            cargo fmt --manifest-path backend/mdx/Cargo.toml
-            cargo fmt --manifest-path backend/sheets-core/Cargo.toml
-            cargo fmt --manifest-path backend/tear/Cargo.toml
-            cargo fmt --manifest-path tools/speedrun/speedrun-core/Cargo.toml
-            cargo fmt --manifest-path tools/speedrun/speedrun/Cargo.toml
-            cargo fmt --manifest-path tools/speedrun/speedrun-tests/Cargo.toml
-            cargo fmt --all --manifest-path backend/plugins/Cargo.toml
-            cargo fmt --manifest-path edge/registrar/Cargo.toml
-            cargo fmt --manifest-path edge/vercel/Cargo.toml
-            cargo fmt --manifest-path admin-ui/lab/core/Cargo.toml
-            cargo fmt --manifest-path admin-ui/tui/Cargo.toml
-            cargo fmt --manifest-path edge/contracts/solana/Cargo.toml
+            cargo fmt --all
           '
       - name: commit and push if anything changed
         run: |

@@ -133,8 +133,8 @@ impl Deposit {
             nonce: bytes(data, 132),
             gross: u64_le(data, 164),
             fee: u64_le(data, 172),
-            deadline: u64_le(data, 180) as i64,
-            paid_at: u64_le(data, 188) as i64,
+            deadline: u64_le(data, 180).cast_signed(),
+            paid_at: u64_le(data, 188).cast_signed(),
             buyer_box: address(data, 196),
             seller_box: address(data, 228),
         })
@@ -210,7 +210,7 @@ impl Balance {
             config: address(data, 4),
             buyer: address(data, 36),
             asked: u64_le(data, 68),
-            not_before: u64_le(data, 76) as i64,
+            not_before: u64_le(data, 76).cast_signed(),
         })
     }
 
@@ -287,8 +287,8 @@ impl Tap {
             seller: address(data, 68),
             id: bytes(data, 100),
             rate: u64_le(data, 132),
-            settled_at: u64_le(data, 140) as i64,
-            closed_at: (data[2] == 1).then(|| u64_le(data, 148) as i64),
+            settled_at: u64_le(data, 140).cast_signed(),
+            closed_at: (data[2] == 1).then(|| u64_le(data, 148).cast_signed()),
             fee_bps: u16::from_le_bytes([data[156], data[157]]),
         })
     }
