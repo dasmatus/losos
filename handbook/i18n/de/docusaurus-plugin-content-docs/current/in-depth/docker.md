@@ -71,7 +71,10 @@ ihr eine Seite erst, wenn die Maschine sie benutzt.
 
 Eine Box ohne `/dev/kvm` (ein alter Prozessor oder eine virtuelle Maschine
 ohne verschachtelte Virtualisierung) startet ihre Container wie bisher mit
-runc. `losos.docker.kvm = false` behält überall runc. `docker info` zeigt,
+runc, ebenso eine Box in einem Emulator wie QEMU ohne KVM, dessen
+`/dev/kvm` die Maschine von libkrun nicht ausführen kann. Das KVM-Modul des
+Prozessors kann kurz nach dem Daemon laden; der Daemon wartet darauf und
+startet einmal neu, um es zu übernehmen. `losos.docker.kvm = false` behält überall runc. `docker info` zeigt,
 welche Runtime ein Daemon gewählt hat.
 
 Der VMM, den libkrun startet, ist der eigene Prozess des Containers. Er

@@ -66,7 +66,10 @@ addresses. A store service's machine gets one virtual CPU and at most
 touches it.
 
 A box without `/dev/kvm` (an old processor, or a virtual machine without
-nested virtualisation) runs its containers with runc as before.
+nested virtualisation) runs its containers with runc as before, and so does
+a box inside an emulator such as QEMU without KVM, whose `/dev/kvm` cannot
+run libkrun's machine. The processor's KVM module can load a little after
+the daemon starts; the daemon waits for it and restarts once to take it.
 `losos.docker.kvm = false` keeps runc everywhere. `docker info` shows which
 runtime a daemon picked.
 

@@ -67,7 +67,10 @@ jeden virtuálny procesor a najviac 512 MiB pamäte a box mu stránku pridelí,
 až keď ju stroj použije.
 
 Box bez `/dev/kvm` (starší procesor alebo virtuálny stroj bez vnorenej
-virtualizácie) spúšťa kontajnery cez runc ako doteraz.
+virtualizácie) spúšťa kontajnery cez runc ako doteraz, rovnako ako box v
+emulátore, napríklad v QEMU bez KVM, ktorého `/dev/kvm` stroj libkrun
+nespustí. Modul KVM procesora sa môže načítať chvíľu po štarte démona;
+démon naň počká a raz sa reštartuje, aby ho prevzal.
 `losos.docker.kvm = false` ponechá runc všade. `docker info` ukáže, ktorý
 runtime démon zvolil.
 
