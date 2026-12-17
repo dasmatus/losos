@@ -1,9 +1,8 @@
-//! Pairing two boxes that share their storage: the owner of one box is
-//! shown a code and types it on the other. Each side proves it knows the
-//! code over its own name, link address and public key, so a box in the
-//! middle without the code can put neither its key nor its address in
-//! place of either side's. The code is 100 random bits and
-//! works once, for ten minutes.
+//! Pairing two boxes that share their storage: one shows a code, its owner
+//! types it on the other. Each side proves the code over its own name, link
+//! address and public key, so a box in the middle without the code can swap
+//! neither key nor address. The code is 100 random bits, good once for ten
+//! minutes.
 
 use losos_hivemind::codec::{Reader, Writer};
 use losos_hivemind::hybrid::SignPublic;
