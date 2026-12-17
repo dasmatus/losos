@@ -893,8 +893,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
             if nonce.is_empty() {
                 return None;
             }
-            let (gateway, changed) =
-                vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rngs::OsRng);
+            let (gateway, changed) = vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rng());
             ledger_changed |= changed;
             if domain_check_on() {
                 crate::edge::hold_to_domain(url, gateway, check_domain)

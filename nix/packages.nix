@@ -525,10 +525,10 @@ images
   losos-ctl = buildRustPackage {
     pname = "losos-ctl";
     version = "0.1.0";
-    src = lib.cleanSource ./../backend;
-    # SHA256 of the vendored crate tarball. If deps change, `nix build
-    # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-SeUfZ9IW0TIZz9yVhA9gH+ZGAmt8qyeD4Kk/0kd6qkM=";
+    # Since the crates share one workspace and one Cargo.lock, backend/ has no
+    # lock of its own: it builds from the workspace's vendored crates.
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "backend";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in

@@ -12,7 +12,7 @@ fn an_honest_hello_is_introduced() {
     .unwrap();
     assert_eq!(intro.owner.user_id, "Ada Gateway <ada@example.net>");
     assert_eq!(intro.ek_id.len(), 68);
-    let (_, req) = challenge(&intro, test_nonce(), &mut rand::thread_rng()).unwrap();
+    let (_, req) = challenge(&intro, test_nonce(), &mut rand::rng()).unwrap();
     assert!(tpm::parse_credential_file(&hex::decode(req.credential).unwrap()).is_ok());
 }
 
