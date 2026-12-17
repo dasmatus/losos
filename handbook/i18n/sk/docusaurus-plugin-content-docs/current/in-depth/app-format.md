@@ -98,6 +98,14 @@ Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
 zväzok s ovládačom alebo označený ako `external`, port pod 1024 alebo port,
 ktorý si zariadenie necháva, a port, ktorý používa iná aplikácia.
 
+Ešte predtým zariadenie prečíta každý kľúč a hodnotu súboru, v akejkoľvek
+hĺbke, a odmietne ten, ktorý pomenúva cestu ku kontajnerovému enginu: socket
+Dockeru, Podmanu alebo containerd (`docker.sock`, `/run/podman`,
+`/run/containerd`), porty démona 2375 a 2376, alebo `DOCKER_HOST`,
+`CONTAINER_HOST` či `PODMAN_HOST`. Kontajner, ktorý sa k nemu dostane, môže
+spustiť ďalší s pripojeným celým zariadením, preto to nesmie žiadna
+aplikácia, ani v štítku či príkaze.
+
 Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v jednotke, ktorú
 zariadenie zapíše pre každú službu: zalomenie riadka alebo iný riadiaci znak
 kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým a hodnoty v

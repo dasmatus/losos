@@ -98,6 +98,14 @@ außer `host`, `build` (Apps werden nicht auf der Box gebaut), `extends`,
 ein benanntes Volume mit Treiber oder mit `external`, einen Port unter 1024
 oder einen, den die Box behält, und einen Port, den eine andere App nutzt.
 
+Davor liest die Box jeden Schlüssel und Wert der Datei, in jeder Tiefe, und
+lehnt einen ab, der einen Weg zu einer Container-Engine nennt: einen Socket
+von Docker, Podman oder containerd (`docker.sock`, `/run/podman`,
+`/run/containerd`), die Daemon-Ports 2375 und 2376, oder `DOCKER_HOST`,
+`CONTAINER_HOST` oder `PODMAN_HOST`. Ein Container, der eine erreicht, kann
+einen weiteren mit der ganzen Box eingehängt starten, also darf das keine App,
+auch nicht in einem Label oder einem Befehl.
+
 Sie lehnt auch Text ab, der über seinen eigenen Wert in der Unit hinausreichen
 könnte, die die Box für jeden Dienst schreibt: einen Zeilenumbruch oder ein
 anderes Steuerzeichen außer in einem Wort von `command`, einem Wort von
