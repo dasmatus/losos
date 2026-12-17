@@ -66,6 +66,26 @@ denselben Offline-Seiten. Die LosOS-App ist für alle, die beim Arbeiten
 auch synchronisieren möchten: Sie hält Dateien über `losos` mit der Box
 im Gleichschritt.
 
+## Die LosOS-App auf dem Computer \{#the-losos-app-on-a-computer}
+
+Jedes Release enthält die LosOS-App für Linux, Windows und Mac, auf der
+Release-Seite unter **Assets**.
+
+- **Linux.** Lade `losos-app-linux-x86_64-<version>.AppImage` herunter,
+  mach die Datei ausführbar (`chmod +x`) und starte sie. Alles, was sie
+  braucht, steckt in der Datei, also startet sie auf jedem 64-Bit-Linux mit
+  glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12 und später), ohne dass du
+  etwas installierst. Wo FUSE fehlt, etwa in einem Container, starte sie
+  mit `--appimage-extract-and-run`.
+- **Windows.** Lade `losos-app-windows-x86_64-<version>.exe` herunter und
+  starte sie; installiert wird nichts. Sie ist noch nicht codesigniert:
+  Wenn SmartScreen sie stoppt, wähle **Weitere Informationen**, dann
+  **Trotzdem ausführen**.
+- **Mac.** Öffne `losos-app-macos-<version>.dmg` und zieh LosOS in den
+  Ordner Programme. Sie ist noch nicht notarisiert: Klicke beim ersten Mal
+  mit der rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal
+  **Öffnen**.
+
 ## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
 
 Jedes Release enthält die LosOS-App für Android und für iPhone und iPad,
