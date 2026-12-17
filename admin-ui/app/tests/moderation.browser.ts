@@ -20,6 +20,7 @@
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
 import type { Page, Route } from 'playwright';
+import { toursSeen } from './tours-seen';
 
 declare global {
   interface Window {
@@ -172,7 +173,7 @@ async function open({
   admin = false,
   reports = REPORTS,
 }: { path?: string; locale?: string; you?: string; admin?: boolean; reports?: Report[] } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale });
+  const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 }, locale }));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -235,13 +236,12 @@ async function open({
     });
   }
 
-  await page.addInitScript((name) => {
-    for (const key of ['losos-tour', `losos-tour:${name}`]) window.localStorage.setItem(key, 'seen');
+  await page.addInitScript(() => {
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
     );
-  }, you);
+  });
   await page.goto(origin + path, { waitUntil: 'networkidle' });
   return { page, context, errors, posts };
 }

@@ -12,7 +12,7 @@ export type Group = readonly [MessageKey, Row[]];
 
 const GROUPS: ReadonlyArray<Group> = [
   [
-    "paper.tab.home",
+    "paper.keys.general",
     [
       ["office.tool.undo", "Ctrl Z"],
       ["office.tool.redo", "Ctrl Y"],
@@ -24,7 +24,7 @@ const GROUPS: ReadonlyArray<Group> = [
     ],
   ],
   [
-    "paper.tab.format",
+    "paper.keys.format",
     [
       ["office.tool.bold", "Ctrl B"],
       ["office.tool.italic", "Ctrl I"],
