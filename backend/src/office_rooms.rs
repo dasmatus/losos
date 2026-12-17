@@ -13,7 +13,6 @@
 //! shared document, so the anchor does not move when other people edit.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -24,8 +23,9 @@ pub fn cloud_root() -> PathBuf {
         .map_or_else(|| PathBuf::from("/var/lib/losos-cloud"), PathBuf::from)
 }
 
-use serde::Deserialize;
-use serde_json::{json, Value};
+mod comment;
+
+pub use comment::Comment;
 
 use crate::cloud::collab::store::Perm;
 use crate::cloud::mesh::db::Outgoing;
@@ -93,77 +93,6 @@ impl Rooms {
         std::fs::rename(&tmp, &self.path)?;
         Ok(())
     }
-}
-
-/// A comment event, as the page sends it and as Chat draws it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Comment {
-    pub file_id: i64,
-    pub name: String,
-    /// The stable id of the mark in the document.
-    pub anchor: String,
-    pub quote: String,
-    /// Who made the comment, as a display name.
-    #[serde(default)]
-    pub author: String,
-}
-
-impl Comment {
-    /// The event body, including what other Matrix clients show without
-    /// knowing this event type.
-    #[must_use]
-    pub(crate) fn body(&self) -> String {
-        let quote = self.quote.trim();
-        if quote.is_empty() {
-            format!("Comment on {}", self.name)
-        } else {
-            format!("Comment on “{quote}”")
-        }
-    }
-
-    #[must_use]
-    pub fn html(&self, permalink: &str) -> String {
-        format!(
-            "Comment on <a href=\"{}\">{}</a>: “{}”",
-            escape(permalink),
-            escape(&self.name),
-            escape(&self.quote)
-        )
-    }
-
-    /// The permalink's hash, also the mark's id.
-    #[must_use]
-    pub fn fragment(&self) -> String {
-        format!("comment-{}", self.anchor)
-    }
-}
-
-/// The link into the document at the marked sentence.
-#[must_use]
-pub fn permalink(base: &str, file_id: i64, fragment: &str) -> String {
-    format!(
-        "{base}/cloud/office/{file_id}#{}",
-        encode_component(fragment)
-    )
-}
-
-/// The content of the custom event. The `m.notice`-shaped fields let other
-/// clients show something readable; the rest is for LosOS Chat's timeline.
-#[must_use]
-pub fn event_content(comment: &Comment, link: &str) -> Value {
-    json!({
-        "msgtype": "m.notice",
-        "body": comment.body(),
-        "format": "org.matrix.custom.html",
-        "formatted_body": comment.html(link),
-        "fileId": comment.file_id,
-        "name": comment.name,
-        "anchor": comment.anchor,
-        "quote": comment.quote,
-        "author": comment.author,
-        "permalink": link,
-    })
 }
 
 /// A share that might give someone access to a document.
@@ -309,26 +238,6 @@ pub(crate) fn plain_anchor(anchor: &str) -> bool {
         && anchor
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-}
-
-/// Percent-encode a URL fragment component (RFC 3986 unreserved set).
-fn encode_component(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
-            out.push(char::from(b));
-        } else {
-            let _ = write!(out, "%{b:02X}");
-        }
-    }
-    out
-}
-
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 #[cfg(test)]

@@ -1,0 +1,193 @@
+name: Linux AppImage
+
+# The LosOS app for Linux as one AppImage that starts with nothing but
+# glibc 2.35 or newer on the machine (admin-ui/app/scripts/linux-appimage.sh
+# carries the how). It is built in an Ubuntu 22.04 container, so the file
+# starts on that and on everything newer, then started in bare containers
+# of five distributions with nothing installed on top
+# (.github/scripts/appimage-smoke.sh), and each one's screen is kept.
+#
+# On a version tag, or a Run workflow with a tag, the file is attached to
+# that tag's release with its .sha256, like desktop-release.yml's Windows
+# and Mac files. The build scripts come from the workflow's own commit, so
+# an older tag gets today's AppImage of its own tree. dry_run builds and
+# tests only.
+
+on:
+  pull_request:
+    paths:
+      - "admin-ui/app/src-tauri/**"
+      - "admin-ui/app/src/native/**"
+      - "admin-ui/app/native.html"
+      - "admin-ui/app/scripts/build-native.ts"
+      - "admin-ui/app/scripts/linux-appimage.sh"
+      - "admin-ui/app/scripts/appimage-hook.sh"
+      - "admin-ui/tui/src/**"
+      - "admin-ui/tui/Cargo.*"
+      - "backend/access/**"
+      - ".github/scripts/appimage-smoke.sh"
+      - ".github/workflows/appimage.yml"
+  push:
+    branches: [main]
+    paths:
+      - "admin-ui/app/src-tauri/**"
+      - "admin-ui/app/scripts/linux-appimage.sh"
+      - "admin-ui/app/scripts/appimage-hook.sh"
+      - ".github/scripts/appimage-smoke.sh"
+      - ".github/workflows/appimage.yml"
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and attach to, e.g. v0.8.0 (its release a draft, or published but not immutable). Omit to build this branch's tree."
+        type: string
+        required: false
+      dry_run:
+        description: "Build and test only; never touch the tag's release."
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appimage-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+jobs:
+  build:
+    name: "AppImage: build on Ubuntu 22.04"
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: the tools the actions need in a bare container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils zstd
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      - uses: actions/checkout@v7
+        with:
+          path: .ci
+          sparse-checkout: |
+            .github/scripts
+            admin-ui/app/scripts
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: admin-ui/app/package.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: WebKitGTK, its GL stack, a font and squashfs
+        run: |
+          apt-get install -y --no-install-recommends build-essential pkg-config file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev patchelf xdg-utils binutils squashfs-tools \
+            libegl-mesa0 libgl1-mesa-dri libgles2 libopengl0 fonts-dejavu-core
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            admin-ui/app/src-tauri/target
+          key: appimage-${{ hashFiles('admin-ui/app/src-tauri/Cargo.lock') }}
+          restore-keys: appimage-
+      - name: the AppImage
+        id: build
+        working-directory: admin-ui/app
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          config=""
+          name="losos-app-linux-x86_64.AppImage"
+          if [ -n "$TAG" ]; then
+            config=$(LOSOS_VERSION="${TAG#v}" bun -e 'const { lososSemver } = require("./losos-version.cjs"); process.stdout.write(JSON.stringify({ version: lososSemver() }));')
+            name="losos-app-linux-x86_64-${TAG}.AppImage"
+          fi
+          bash "$GITHUB_WORKSPACE/.ci/admin-ui/app/scripts/linux-appimage.sh" "$GITHUB_WORKSPACE/out/$name" "$config"
+          cd "$GITHUB_WORKSPACE/out"
+          sha256sum "$name" > "$name.sha256"
+          cat "$name.sha256"
+          echo "file=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: losos-app-appimage
+          path: out
+          if-no-files-found: error
+          retention-days: 14
+    outputs:
+      file: ${{ steps.build.outputs.file }}
+
+  smoke:
+    name: "AppImage: starts on bare ${{ matrix.image }}"
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12-slim", "ubuntu:24.04", "fedora:41", "archlinux:latest", "opensuse/tumbleweed"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-appimage
+          path: out
+      - name: an X server and a screenshot tool on the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb imagemagick
+      - name: start it in the bare container
+        env:
+          IMAGE: ${{ matrix.image }}
+          FILE: ${{ needs.build.outputs.file }}
+        run: |
+          mkdir -p shots
+          chmod +x "out/$FILE"
+          .github/scripts/appimage-smoke.sh "out/$FILE" "$IMAGE" "shots/${IMAGE//[:\/]/-}.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: appimage-screen-${{ strategy.job-index }}
+          path: shots
+          retention-days: 7
+
+  release:
+    name: "AppImage: attach to ${{ inputs.tag || github.ref_name }}"
+    needs: [build, smoke]
+    if: ${{ (inputs.tag || github.ref_type == 'tag') && !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: losos-app-appimage
+          path: out
+      - name: attach it to the tag's release
+        env:
+          FILE: ${{ needs.build.outputs.file }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(cut -d' ' -f1 < "out/$FILE.sha256")
+          link="**[$FILE](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE)**, \`sha256 $sha\`"
+          how="One file with everything it needs inside: make it executable (\`chmod +x\`) and run it. It starts on any 64-bit Linux from 2022 on (glibc 2.35, as in Ubuntu 22.04 and Debian 12) with nothing else installed. Where FUSE is missing, as in a container, run it with \`--appimage-extract-and-run\`."
+          export RELEASE_BODY="### LosOS for Linux"$'\n\n'"$link"$'\n\n'"$how"
+          cd out
+          ../.github/scripts/attach-release-asset.sh desktop-linux "$FILE" "$FILE.sha256"

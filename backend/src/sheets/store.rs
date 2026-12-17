@@ -14,6 +14,9 @@ use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
+#[path = "store_query_tests.rs"]
+mod query_tests;
 
 /// How many rows the query view shows in one answer.
 pub const QUERY_LIMIT: usize = 500;
@@ -956,7 +959,9 @@ impl Store {
         if first != "select" && first != "with" {
             return Err("only SELECT is allowed".to_string());
         }
-        for token in lower.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+        // `pragma_writable_schema` is a pragma too: each part of a name counts.
+        let words = lower.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+        for token in words.flat_map(|w| std::iter::once(w).chain(w.split('_'))) {
             if Self::token_is_forbidden(token) {
                 return Err(format!("{token} is not allowed in a query"));
             }
@@ -972,8 +977,7 @@ impl Store {
     pub fn query(&self, sql: &str) -> Result<Value, String> {
         let text = sql.trim();
         Self::is_safe_readonly_query(text)?;
-        // db_path validates the id at the use site; no caller-controlled
-        // string is ever joined into a filesystem path here.
+        // db_path checks the id: nothing the caller sent becomes a path.
         let conn = Connection::open_with_flags(
             db_path(&self.root, &self.id)?,
             OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -981,11 +985,7 @@ impl Store {
         .map_err(|e| e.to_string())?;
         conn.execute_batch("PRAGMA query_only=ON;")
             .map_err(|e| e.to_string())?;
-        // Preparing the owner's SELECT is inherent to a user-facing query
-        // view. It is constrained by the read-only connection, query_only,
-        // the single-statement/comment checks and the keyword deny-list
-        // above, and asserted again on the prepared statement itself.
-        // lgtm[rust/sql-injection] validated user SQL on a read-only connection
+        // The owner's SELECT: checked above, read-only, checked once prepared.
         let mut stmt = conn.prepare(text).map_err(|e| e.to_string())?;
         if !stmt.readonly() {
             return Err("only a read-only query is allowed".to_string());
