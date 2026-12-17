@@ -11,20 +11,22 @@
 //! chain; a third lies, with a forged payment of its own, and a fourth is on
 //! the wrong network. The seller's key is made up for this test.
 
-mod common;
+pub mod common;
+#[path = "zcash/order.rs"]
+mod order;
 
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
 
-use common::coins::{auth, order, parse, pay, prices, start_coin_edge};
-use common::{Edge, GOOD_TOKEN, OTHER_TOKEN};
+use common::coins::{auth, order, pay, prices, start_coin_edge};
+use common::{Edge, GOOD_TOKEN};
 use losos_registrar::coins::PriceSource;
 use losos_registrar::zcash::proto::{
     BlockId, BlockRange, ChainSpec, CompactBlock, CompactOrchardAction, CompactTx, Empty,
     GetMempoolTxRequest, LightdInfo,
 };
 use losos_registrar::zcash::{Network, ZecOpts};
-use orchard::keys::{FullViewingKey, Scope, SpendingKey};
+use orchard::keys::{FullViewingKey, SpendingKey};
 use orchard::note::{ExtractedNoteCommitment, NoteVersion, Nullifier, RandomSeed, Rho};
 use orchard::note_encryption::{IronwoodNoteEncryption, OrchardDomain, OrchardNoteEncryption};
 use orchard::value::NoteValue;
@@ -341,186 +343,6 @@ fn receiver(address: &str) -> orchard::Address {
     Option::from(orchard::Address::from_raw_address_bytes(&raw)).expect("a valid receiver")
 }
 
-#[tokio::test]
-async fn a_zcash_order_is_paid_to_a_fresh_shielded_address_two_servers_agree_on() {
-    // The seller's wallet, made up here; nobody holds it.
-    let sk = Option::<SpendingKey>::from(SpendingKey::from_bytes([0x42; 32])).expect("a key");
-    let fvk = FullViewingKey::from(&sk);
-    let seller_key = ufvk(&fvk, NetworkType::Regtest);
-    let wallet_ivk = fvk.to_ivk(Scope::External);
-
-    let honest = Arc::new(Mutex::new(Chain::new(100)));
-    let lying = Arc::new(Mutex::new(Chain::new(100)));
-    let elsewhere = Arc::new(Mutex::new(Chain::new(100)));
-    let servers = vec![
-        serve("regtest", Arc::clone(&honest)).await,
-        serve("regtest", Arc::clone(&honest)).await,
-        serve("regtest", Arc::clone(&lying)).await,
-        serve("main", Arc::clone(&elsewhere)).await,
-    ];
-    let edge = start_edge(servers, prices("40.00").await).await;
-
-    // A spending key and a seed are refused by name; a mainnet key on a
-    // regtest edge for its network; an address for not being a key.
-    for (secret, says) in [
-        (
-            "secret-orchard-sk-regtest1notarealkeyonlyitsshape".to_string(),
-            "spending key",
-        ),
-        (["zoo"; 24].join(" "), "seed phrase"),
-        (ufvk(&fvk, NetworkType::Main), "another network"),
-    ] {
-        let (status, body) = set_key(&edge, &secret).await;
-        assert_eq!(status, 400, "{body}");
-        assert!(body.contains(says), "{body}");
-    }
-    let (status, body) = set_key(&edge, &seller_key).await;
-    assert_eq!(status, 204, "{body}");
-
-    let (status, body) = edge
-        .post(
-            "/market/listings",
-            auth(
-                "seller-box",
-                GOOD_TOKEN,
-                json!({"kind": "storage", "unit_price": 5, "capacity": 300}),
-            ),
-        )
-        .await;
-    assert_eq!(status, 201, "{body}");
-    let listing = parse(&body)["listing_id"].as_str().unwrap().to_string();
-    let checkout = order(&edge, &listing).await;
-    assert_eq!(
-        checkout["stablecoin"]["coins"],
-        json!(["zec"]),
-        "{checkout}"
-    );
-    let order_id = checkout["order_id"].as_str().unwrap().to_string();
-
-    // $5.00 at $40 is 0.125 ZEC; three blocks for an order this size.
-    let invoice = pay(&edge, &order_id, "zec").await;
-    assert_eq!(invoice["amount"], "0.12500000", "{invoice}");
-    assert_eq!(invoice["state"], "waiting");
-    assert_eq!(invoice["required"], 3);
-    let address = invoice["address"].as_str().unwrap().to_string();
-    assert!(address.starts_with("uregtest1"), "{address}");
-    assert!(invoice["uri"]
-        .as_str()
-        .unwrap()
-        .starts_with(&format!("zcash:{address}?amount=0.125&label=")));
-    // The address is the seller's own: their key finds it, at an index of
-    // its own far above the ones a wallet hands out.
-    let to = receiver(&address);
-    let index = wallet_ivk
-        .diversifier_index(&to)
-        .expect("the seller's address");
-    assert_eq!(index.as_bytes()[10], 1);
-    assert_ne!(to, wallet_ivk.address_at(0u32));
-    assert_eq!(pay(&edge, &order_id, "zec").await["address"], address);
-
-    // One server shows the whole amount paid, in its mempool and in a block
-    // of its own. Nobody else does, so it does not count.
-    {
-        let mut liar = lying.lock().unwrap();
-        liar.mempool.push(payment(1, to, 12_500_000, true));
-        liar.mine_pool();
-        liar.mempool.push(payment(2, to, 12_500_000, true));
-    }
-    assert_eq!(pay(&edge, &order_id, "zec").await["state"], "waiting");
-
-    // Part of it reaches the address as an Ironwood note: underpaid.
-    honest
-        .lock()
-        .unwrap()
-        .mempool
-        .push(payment(3, to, 5_000_000, true));
-    let short = pay(&edge, &order_id, "zec").await;
-    assert_eq!(short["state"], "underpaid", "{short}");
-    assert_eq!(short["paid"], "0.05000000");
-
-    // The rest as an Orchard note: enough, in the mempool.
-    honest
-        .lock()
-        .unwrap()
-        .mempool
-        .push(payment(4, to, 7_500_000, false));
-    let seen = pay(&edge, &order_id, "zec").await;
-    assert_eq!(seen["state"], "seen", "{seen}");
-    assert_eq!(seen["paid"], "0.12500000");
-    let mut txs: Vec<String> = seen["txs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t.as_str().unwrap().to_string())
-        .collect();
-    txs.sort();
-    let mut want = vec![txid_shown(3), txid_shown(4)];
-    want.sort();
-    assert_eq!(txs, want);
-
-    // Mined, then two blocks on top: paid. The liar keeps up, on its own
-    // chain, so the agreed tip moves.
-    let mine = |n: usize| {
-        for _ in 0..n {
-            honest.lock().unwrap().mine(Vec::new());
-            lying.lock().unwrap().mine(Vec::new());
-        }
-    };
-    {
-        let mut chain = honest.lock().unwrap();
-        chain.mine_pool();
-        assert!(chain.mempool.is_empty());
-    }
-    lying.lock().unwrap().mine(Vec::new());
-    let confirming = pay(&edge, &order_id, "zec").await;
-    assert_eq!(confirming["state"], "confirming", "{confirming}");
-    assert_eq!(confirming["confirmations"], 1);
-    mine(2);
-    let paid = pay(&edge, &order_id, "zec").await;
-    assert_eq!(paid["state"], "paid", "{paid}");
-
-    let (_, body) = edge
-        .post("/market/account", auth("buyer-box", OTHER_TOKEN, json!({})))
-        .await;
-    let account = parse(&body);
-    assert_eq!(account["purchases"][0]["status"], "paid");
-    let (_, body) = edge
-        .post("/market/account", auth("seller-box", GOOD_TOKEN, json!({})))
-        .await;
-    let seller_view = parse(&body);
-    // The coins went to the seller; the 4% is owed apart.
-    assert_eq!(seller_view["coin_fees_owed"], 20, "{seller_view}");
-    // The wallet's first address is shown back; the key never is, in either
-    // the form the seller sent or the one the edge keeps.
-    let shown = seller_view["coin_keys"]["zec"].as_str().unwrap();
-    assert_eq!(receiver(shown), wallet_ivk.address_at(0u32));
-    assert!(!body.contains(&seller_key));
-    assert!(!body.contains("uivk"), "{body}");
-
-    // A payment to the next address before it was anyone's order does not
-    // count for the order that gets it.
-    let next_to = {
-        let parsed = losos_registrar::zcash::parse_key(&seller_key).unwrap();
-        receiver(&parsed.order_address(1))
-    };
-    {
-        let mut chain = honest.lock().unwrap();
-        chain.mine(vec![payment(5, next_to, 12_500_000, true)]);
-    }
-    lying.lock().unwrap().mine(Vec::new());
-    let second = order(&edge, &listing).await;
-    let next = pay(&edge, second["order_id"].as_str().unwrap(), "zec").await;
-    assert_ne!(next["address"], address);
-    assert_eq!(receiver(next["address"].as_str().unwrap()), next_to);
-    mine(3);
-    assert_eq!(
-        pay(&edge, second["order_id"].as_str().unwrap(), "zec").await["state"],
-        "waiting"
-    );
-
-    edge.shutdown().await;
-}
-
 /// The chain a server is on is checked before anything else is asked: with
 /// only one server on the edge's network, nothing is quoted.
 #[tokio::test]
@@ -538,4 +360,40 @@ async fn servers_on_the_wrong_network_are_not_asked() {
     assert_eq!(status, 409, "{body}");
     assert!(body.contains("fewer than two"), "{body}");
     edge.shutdown().await;
+}
+
+type Shared = Arc<Mutex<Chain>>;
+
+/// `n` empty blocks on both chains: the liar keeps up on its own.
+fn mine(honest: &Shared, lying: &Shared, n: usize) {
+    for _ in 0..n {
+        honest.lock().unwrap().mine(Vec::new());
+        lying.lock().unwrap().mine(Vec::new());
+    }
+}
+
+/// A payment to the next address before it was anyone's order does not
+/// count for the order that gets it.
+async fn paid_before_it_was_an_order(
+    edge: &Edge,
+    listing: &str,
+    address: &str,
+    seller_key: &str,
+    honest: &Shared,
+    lying: &Shared,
+) {
+    let parsed = losos_registrar::zcash::parse_key(seller_key).unwrap();
+    let next_to = receiver(&parsed.order_address(1));
+    honest
+        .lock()
+        .unwrap()
+        .mine(vec![payment(5, next_to, 12_500_000, true)]);
+    lying.lock().unwrap().mine(Vec::new());
+    let second = order(edge, listing).await;
+    let second_id = second["order_id"].as_str().unwrap();
+    let next = pay(edge, second_id, "zec").await;
+    assert_ne!(next["address"], address);
+    assert_eq!(receiver(next["address"].as_str().unwrap()), next_to);
+    mine(honest, lying, 3);
+    assert_eq!(pay(edge, second_id, "zec").await["state"], "waiting");
 }

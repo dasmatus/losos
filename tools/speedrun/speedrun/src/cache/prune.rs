@@ -10,7 +10,7 @@ use crate::error::Result;
 use crate::repo::Repo;
 
 impl Repo {
-    pub fn cache_prune(&self, max_age_days: u64) -> Result<()> {
+    pub(crate) fn cache_prune(&self, max_age_days: u64) -> Result<()> {
         let cutoff_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis())

@@ -83,13 +83,12 @@ impl Live {
             account: String::new(),
         };
         let key = format!("account:{}", person.name);
-        live.account = match cache::get(&key) {
-            Some(a) => String::from_utf8_lossy(&a).into_owned(),
-            None => {
-                let a = live.session()?;
-                cache::set(&key, a.as_bytes(), ACCOUNT_SECS);
-                a
-            }
+        live.account = if let Some(a) = cache::get(&key) {
+            String::from_utf8_lossy(&a).into_owned()
+        } else {
+            let a = live.session()?;
+            cache::set(&key, a.as_bytes(), ACCOUNT_SECS);
+            a
         };
         Ok(live)
     }
@@ -101,7 +100,7 @@ impl Live {
             .timeout_ms(20_000)
     }
 
-    fn fetch(&self, req: http::Request) -> Result<http::Response, Refused> {
+    fn fetch(req: &http::Request) -> Result<http::Response, Refused> {
         let resp = req.fetch(MAX_ANSWER).map_err(|e| Refused {
             detail: Some(format!("reaching the mail server: {e}")),
             ..not_up()
@@ -117,7 +116,7 @@ impl Live {
 
     /// The person's mail account id.
     fn session(&self) -> Result<String, Refused> {
-        let resp = self.fetch(self.request("GET", "/jmap/session"))?;
+        let resp = Self::fetch(&self.request("GET", "/jmap/session"))?;
         let doc: Value = resp.json().ok_or_else(|| odd("session JSON"))?;
         doc.pointer("/primaryAccounts/urn:ietf:params:jmap:mail")
             .and_then(Value::as_str)
@@ -133,7 +132,7 @@ impl Server for Live {
 
     fn jmap(&mut self, calls: Vec<Value>) -> Result<Value, Refused> {
         let body = json!({ "using": USING, "methodCalls": calls });
-        let resp = self.fetch(self.request("POST", "/jmap/").json(&body))?;
+        let resp = Self::fetch(&self.request("POST", "/jmap/").json(&body))?;
         resp.json().ok_or_else(|| odd("JMAP JSON"))
     }
 
@@ -143,7 +142,8 @@ impl Server for Live {
             .request("POST", &path)
             .header("content-type", kind)
             .body(bytes.to_vec());
-        let doc: Value = self.fetch(req)?.json().ok_or_else(|| odd("upload JSON"))?;
+        let resp = Self::fetch(&req)?;
+        let doc: Value = resp.json().ok_or_else(|| odd("upload JSON"))?;
         doc.get("blobId")
             .and_then(Value::as_str)
             .map(str::to_string)
@@ -159,7 +159,7 @@ impl Server for Live {
             self.account,
             sieve::SCRIPT_NAME
         );
-        Ok(self.fetch(self.request("GET", &path))?.body)
+        Ok(Self::fetch(&self.request("GET", &path))?.body)
     }
 }
 

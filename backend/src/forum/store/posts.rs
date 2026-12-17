@@ -1,8 +1,12 @@
-use super::*;
+use super::{
+    params, Columns, Error, Federated, Flavour, Limit, OptionalExtension, Person, Post, Result,
+    Rows, Store, Text,
+};
+use crate::cloud::convert::Signed;
 
 impl Store {
     /// A topic's posts in order, a page at a time.
-    pub fn posts(&self, topic: i64, page: usize) -> Result<Vec<Post>> {
+    pub(crate) fn posts(&self, topic: i64, page: usize) -> Result<Vec<Post>> {
         let db = self.db();
         let mut stmt = db.prepare(
             &Columns::Post.select("FROM posts WHERE topic_id = ?1 ORDER BY id LIMIT ?2 OFFSET ?3"),
@@ -11,8 +15,8 @@ impl Store {
             .query_map(
                 params![
                     topic,
-                    Limit::Page.size() as i64,
-                    (page * Limit::Page.size()) as i64
+                    Limit::Page.size().signed(),
+                    (page * Limit::Page.size()).signed()
                 ],
                 Rows::post_row,
             )?
@@ -20,7 +24,7 @@ impl Store {
         Ok(rows)
     }
 
-    pub fn post(&self, id: i64) -> Result<Post> {
+    pub(crate) fn post(&self, id: i64) -> Result<Post> {
         self.db()
             .query_row(
                 &Columns::Post.select("FROM posts WHERE id = ?1"),
@@ -32,13 +36,13 @@ impl Store {
     }
 
     /// A reply at the end of a topic, which moves the topic to the top.
-    pub fn reply(&self, who: &Person, topic: i64, body: &str) -> Result<Post> {
+    pub(crate) fn reply(&self, who: &Person, topic: i64, body: &str) -> Result<Post> {
         self.reply_as(who, topic, body, None)
     }
 
     /// A reply, from another server when `remote` names the note it was.
     /// Such a reply is kept once however often it arrives.
-    pub fn reply_as(
+    pub(crate) fn reply_as(
         &self,
         who: &Person,
         topic: i64,
@@ -93,13 +97,13 @@ impl Store {
     }
 
     /// A channel's message: a reply in the one topic the channel keeps.
-    pub fn say(&self, who: &Person, channel: &str, body: &str) -> Result<Post> {
+    pub(crate) fn say(&self, who: &Person, channel: &str, body: &str) -> Result<Post> {
         let topic = self.channel_topic(channel)?;
         self.reply(who, topic, body)
     }
 
     /// The topic a channel's messages are in, made the first time.
-    pub fn channel_topic(&self, channel: &str) -> Result<i64> {
+    pub(crate) fn channel_topic(&self, channel: &str) -> Result<i64> {
         let reference = format!("channel:{channel}");
         let db = self.db();
         let (category_id, kind, name): (i64, String, String) = db
@@ -130,7 +134,12 @@ impl Store {
     }
 
     /// A channel's newest messages, oldest first, after `after` when given.
-    pub fn messages(&self, channel: &str, after: Option<i64>, limit: usize) -> Result<Vec<Post>> {
+    pub(crate) fn messages(
+        &self,
+        channel: &str,
+        after: Option<i64>,
+        limit: usize,
+    ) -> Result<Vec<Post>> {
         let topic = self.channel_topic(channel)?;
         let db = self.db();
         let mut stmt = db.prepare(
@@ -139,7 +148,7 @@ impl Store {
         )?;
         let mut rows: Vec<Post> = stmt
             .query_map(
-                params![topic, after.unwrap_or(0), limit as i64],
+                params![topic, after.unwrap_or(0), limit.signed()],
                 Rows::post_row,
             )?
             .collect::<rusqlite::Result<_>>()?;

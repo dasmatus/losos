@@ -21,7 +21,7 @@ use super::{Lock, Mirror, Report};
 impl Mirror<'_> {
     /// Write every object git lacks (one pack), then set its refs and
     /// HEAD to the store's. A missing `git_dir` is created bare.
-    pub fn export(&self, git_dir: &Path) -> Result<Report> {
+    pub(crate) fn export(&self, git_dir: &Path) -> Result<Report> {
         if !self.common.join("objects").is_dir() {
             let what = format!("{} is not a speedrun store", self.common.display());
             return Err(Area::Mirror.fail(what));
@@ -36,7 +36,7 @@ impl Mirror<'_> {
     }
 
     /// [`Mirror::export`] for a caller that holds the lock.
-    pub fn export_locked(&self, _held: &Lock, git_dir: &Path) -> Result<Report> {
+    pub(crate) fn export_locked(&self, _held: &Lock, git_dir: &Path) -> Result<Report> {
         Workspaces::new(self.common).fold()?;
         let git = GitDir(git_dir);
         if !git.exists() {

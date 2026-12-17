@@ -1,4 +1,4 @@
-//! The bridge: one simplex-chat, one SimpleX profile per person, every
+//! The bridge: one simplex-chat, one `SimpleX` profile per person, every
 //! operation serialised on one lock.
 
 use std::collections::BTreeMap;
@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{json, Value};
 
-use super::*;
+use super::{Answer, Chat, Contact, Error, Reply, Transport, Typed};
 
 /// What every chat operation on one person's own profile does.
 pub struct Bridge<T: Transport> {
@@ -27,16 +27,16 @@ impl<T: Transport> Bridge<T> {
         }
     }
 
-    /// The person's contacts in their own SimpleX profile.
-    pub fn contacts(&self, person: &str, shown_name: &str) -> Result<Vec<Contact>, Error> {
+    /// The person's contacts in their own `SimpleX` profile.
+    pub(crate) fn contacts(&self, person: &str, shown_name: &str) -> Result<Vec<Contact>, Error> {
         let _guard = self.lock.held();
         let user_id = self.active_user(person, shown_name)?;
         let resp = self.user_cmd(user_id, &format!("/_contacts {user_id}"), &["contactsList"])?;
         Reply(&resp).contacts()
     }
 
-    /// The person's contacts and groups in their own SimpleX profile.
-    pub fn chats(&self, person: &str, shown_name: &str) -> Result<Vec<Chat>, Error> {
+    /// The person's contacts and groups in their own `SimpleX` profile.
+    pub(crate) fn chats(&self, person: &str, shown_name: &str) -> Result<Vec<Chat>, Error> {
         let _guard = self.lock.held();
         let user_id = self.active_user(person, shown_name)?;
         let contacts_resp =
@@ -60,8 +60,8 @@ impl<T: Transport> Bridge<T> {
     /// Create a group named `name` in the person's profile; returns
     /// its id and a group link members can join with (`member` role).
     /// `name` is checked first: 1..=64 characters, no control
-    /// characters. The profile sent to SimpleX is JSON-escaped.
-    pub fn create_group(
+    /// characters. The profile sent to `SimpleX` is JSON-escaped.
+    pub(crate) fn create_group(
         &self,
         person: &str,
         shown_name: &str,
@@ -109,7 +109,7 @@ impl<T: Transport> Bridge<T> {
 }
 
 impl<T: Transport> Bridge<T> {
-    /// Under `lock`. The person's SimpleX user id (the user is made
+    /// Under `lock`. The person's `SimpleX` user id (the user is made
     /// first if the map has none; the profile's display name is
     /// `shown_name`, JSON-escaped); the caller then runs per-user
     /// commands, each preceded by `/_user`.
@@ -119,25 +119,24 @@ impl<T: Transport> Bridge<T> {
         }
         let users_file = UsersFile(&self.users_file);
         let mut users = users_file.read()?;
-        match users.get(person).copied() {
-            Some(user_id) => Ok(user_id),
-            None => {
-                let payload = serde_json::to_string(&json!({
-                    "profile": { "displayName": shown_name, "fullName": "" },
-                    "pastTimestamp": false,
-                }))
-                .map_err(|_| Error::SimpleX("json".into()))?;
-                let resp = Answer(self.transport.call(&format!("/_create user {payload}"))?)
-                    .expect(&["activeUser"])?;
-                let user_id = resp
-                    .get("user")
-                    .and_then(|u| u.get("userId"))
-                    .and_then(Value::as_i64)
-                    .ok_or_else(|| Error::SimpleX("no user id in answer".into()))?;
-                users.insert(person.to_string(), user_id);
-                users_file.save(&users)?;
-                Ok(user_id)
-            }
+        if let Some(user_id) = users.get(person).copied() {
+            Ok(user_id)
+        } else {
+            let payload = serde_json::to_string(&json!({
+                "profile": { "displayName": shown_name, "fullName": "" },
+                "pastTimestamp": false,
+            }))
+            .map_err(|_| Error::SimpleX("json".into()))?;
+            let resp = Answer(self.transport.call(&format!("/_create user {payload}"))?)
+                .expect(&["activeUser"])?;
+            let user_id = resp
+                .get("user")
+                .and_then(|u| u.get("userId"))
+                .and_then(Value::as_i64)
+                .ok_or_else(|| Error::SimpleX("no user id in answer".into()))?;
+            users.insert(person.to_string(), user_id);
+            users_file.save(&users)?;
+            Ok(user_id)
         }
     }
 
@@ -153,7 +152,7 @@ impl<T: Transport> Bridge<T> {
     }
 }
 
-/// The person to SimpleX user id map, kept in one file.
+/// The person to `SimpleX` user id map, kept in one file.
 pub(super) struct UsersFile<'path>(pub(super) &'path Path);
 
 impl UsersFile<'_> {

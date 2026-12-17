@@ -103,12 +103,12 @@ not a sample
         assert_eq!(s[0].name, "traefik_router_requests_total");
         assert_eq!(s[0].label("router"), "app-notes@docker");
         assert_eq!(s[0].label("code"), "200");
-        assert_eq!(s[0].value, 12.0);
+        assert_eq!(s[0].value.to_bits(), 12.0_f64.to_bits());
         assert_eq!(s[1].label("le"), "+Inf");
         assert_eq!(s[3].name, "process_start_time_seconds");
         assert!(s[3].labels.is_empty());
-        assert_eq!(s[3].value, 1.76113e9);
+        assert_eq!(s[3].value.to_bits(), 1.76113e9_f64.to_bits());
         assert_eq!(s[4].label("a"), "quote \" and \\ slash");
-        assert_eq!(s[4].value, 3.0);
+        assert_eq!(s[4].value.to_bits(), 3.0_f64.to_bits());
     }
 }

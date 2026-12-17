@@ -101,7 +101,7 @@ pub(crate) fn wire_tx_ok(params: &Value) -> bool {
 /// Check that the sealed endpoint is the cluster this edge settles on. The
 /// genesis hash is what tells devnet from mainnet, the way a chain id does
 /// on an EVM chain.
-pub async fn check_genesis(rpc_url: &str, want: &str) -> Result<(), MarketError> {
+pub(crate) async fn check_genesis(rpc_url: &str, want: &str) -> Result<(), MarketError> {
     let got = call_result(rpc_url, Relay::Solana, "getGenesisHash", json!([])).await?;
     if got.as_str() != Some(want) {
         return Err(MarketError::Conflict(
@@ -113,7 +113,10 @@ pub async fn check_genesis(rpc_url: &str, want: &str) -> Result<(), MarketError>
 
 /// The transaction at the `confirmed` commitment, or a conflict while it is
 /// not there yet.
-pub async fn fetch_transaction(rpc_url: &str, signature: &str) -> Result<Value, MarketError> {
+pub(crate) async fn fetch_transaction(
+    rpc_url: &str,
+    signature: &str,
+) -> Result<Value, MarketError> {
     let reply = crate::stablecoin::forward_rpc(
         rpc_url,
         Relay::Solana,
@@ -143,7 +146,10 @@ pub async fn fetch_transaction(rpc_url: &str, signature: &str) -> Result<Value, 
 /// Whether `tx` (a `getTransaction` result, `jsonParsed`) succeeded, names
 /// the order in a memo and moved exactly the order's USDC to the seller and
 /// the treasury. A static sentence on failure, safe to show the owner.
-pub fn transfer_matches(tx: &Value, expected: &ExpectedTransfer) -> Result<(), &'static str> {
+pub(crate) fn transfer_matches(
+    tx: &Value,
+    expected: &ExpectedTransfer,
+) -> Result<(), &'static str> {
     let meta = tx
         .get("meta")
         .filter(|m| m.is_object())
@@ -163,7 +169,9 @@ pub fn transfer_matches(tx: &Value, expected: &ExpectedTransfer) -> Result<(), &
     }
     let seller = received(meta, &expected.mint, &expected.seller)?;
     let treasury = received(meta, &expected.mint, &expected.treasury)?;
-    if seller != expected.seller_amount as i128 || treasury != expected.fee as i128 {
+    if u128::try_from(seller).ok() != Some(expected.seller_amount)
+        || u128::try_from(treasury).ok() != Some(expected.fee)
+    {
         return Err("the payment amount is not the order's");
     }
     Ok(())
@@ -249,7 +257,7 @@ pub fn base58_decode(raw: &str) -> Option<Vec<u8>> {
     let zeros = raw.bytes().take_while(|b| *b == b'1').count();
     let mut bytes: Vec<u8> = Vec::with_capacity(raw.len());
     for c in raw.bytes().skip(zeros) {
-        let mut carry = ALPHABET.iter().position(|a| *a == c)? as u32;
+        let mut carry = u32::try_from(ALPHABET.iter().position(|a| *a == c)?).ok()?;
         for b in &mut bytes {
             carry += u32::from(*b) * 58;
             *b = (carry & 0xff) as u8;
@@ -266,161 +274,4 @@ pub fn base58_decode(raw: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const MINT: &str = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
-    const SELLER: &str = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
-    const TREASURY: &str = "5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG";
-    const BUYER: &str = "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH";
-    const MEMO: &str = "0x6b0e8e7b0d3b1b8a1c0ef4a7d0b5a3b38f0f74d7fd2c3b3a6f3b1c0e9d8f7a6b";
-
-    #[test]
-    fn base58_round_trips_and_keeps_leading_zeros() {
-        for raw in ["11111111111111111111111111111111", MINT, SELLER, "1112"] {
-            let bytes = base58_decode(raw).unwrap();
-            assert_eq!(base58_encode(&bytes), raw);
-        }
-        assert_eq!(
-            base58_decode("11111111111111111111111111111111").unwrap(),
-            vec![0; 32]
-        );
-        assert_eq!(base58_decode("0OIl"), None);
-        assert_eq!(normalize_address(MINT).as_deref(), Some(MINT));
-        assert_eq!(normalize_address("1112"), None);
-    }
-
-    #[test]
-    fn a_payout_signature_is_the_addresses_ed25519_signature() {
-        use ring::signature::{Ed25519KeyPair, KeyPair};
-        let pair = Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
-        let address = base58_encode(pair.public_key().as_ref());
-        let message = crate::stablecoin::payout_message("solana-devnet", &address);
-        let signature = base58_encode(pair.sign(message.as_bytes()).as_ref());
-        assert!(verify_message(message.as_bytes(), &address, &signature));
-        // The live network is a different message.
-        let live = crate::stablecoin::payout_message("solana", &address);
-        assert!(!verify_message(live.as_bytes(), &address, &signature));
-        assert!(!verify_message(message.as_bytes(), SELLER, &signature));
-    }
-
-    #[test]
-    fn only_a_signed_transaction_is_sent() {
-        let wire = "A".repeat(400);
-        assert!(wire_tx_ok(&json!([wire, { "encoding": "base64" }])));
-        assert!(!wire_tx_ok(&json!([])));
-        assert!(!wire_tx_ok(&json!(["AAAA"])));
-        assert!(!wire_tx_ok(&json!(["A".repeat(2000)])));
-        assert!(!wire_tx_ok(&json!([format!("{wire}\"")])));
-        assert!(!wire_tx_ok(&json!([wire, "base64"])));
-    }
-
-    fn balance(index: u64, owner: &str, amount: u64) -> Value {
-        json!({
-            "accountIndex": index,
-            "mint": MINT,
-            "owner": owner,
-            "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-            "uiTokenAmount": { "amount": amount.to_string(), "decimals": 6 }
-        })
-    }
-
-    fn paid_tx(memo: &str, seller_gets: u64, fee: u64) -> Value {
-        json!({
-            "slot": 120,
-            "meta": {
-                "err": null,
-                "preTokenBalances": [balance(1, BUYER, 50_000_000)],
-                "postTokenBalances": [
-                    balance(1, BUYER, 50_000_000 - seller_gets - fee),
-                    balance(2, SELLER, seller_gets),
-                    balance(3, TREASURY, fee)
-                ]
-            },
-            "transaction": { "message": { "instructions": [
-                { "program": "spl-associated-token-account", "parsed": { "type": "createIdempotent" } },
-                { "program": "spl-token", "parsed": { "type": "transferChecked" } },
-                { "program": "spl-memo", "programId": MEMO_PROGRAM, "parsed": memo }
-            ] } }
-        })
-    }
-
-    fn expected() -> ExpectedTransfer {
-        ExpectedTransfer {
-            mint: MINT.to_string(),
-            seller: SELLER.to_string(),
-            treasury: TREASURY.to_string(),
-            seller_amount: 5_760_000,
-            fee: 240_000,
-            memo: MEMO.to_string(),
-        }
-    }
-
-    #[test]
-    fn a_transfer_counts_only_with_the_memo_and_the_exact_split() {
-        assert_eq!(
-            transfer_matches(&paid_tx(MEMO, 5_760_000, 240_000), &expected()),
-            Ok(())
-        );
-        let other_memo = MEMO.replace("6b0e", "0000");
-        assert_eq!(
-            transfer_matches(&paid_tx(&other_memo, 5_760_000, 240_000), &expected()),
-            Err("the transaction does not pay this order")
-        );
-        assert_eq!(
-            transfer_matches(&paid_tx(MEMO, 6_000_000, 0), &expected()),
-            Err("the payment amount is not the order's")
-        );
-        assert_eq!(
-            transfer_matches(&paid_tx(MEMO, 5_760_000, 200_000), &expected()),
-            Err("the payment amount is not the order's")
-        );
-        let mut failed = paid_tx(MEMO, 5_760_000, 240_000);
-        failed["meta"]["err"] = json!({ "InstructionError": [1, "Custom"] });
-        assert_eq!(
-            transfer_matches(&failed, &expected()),
-            Err("the transaction failed")
-        );
-        // Some other token than Circle's USDC does not count.
-        let mut fake = paid_tx(MEMO, 5_760_000, 240_000);
-        for b in fake["meta"]["postTokenBalances"].as_array_mut().unwrap() {
-            b["mint"] = json!(TREASURY);
-        }
-        assert_eq!(
-            transfer_matches(&fake, &expected()),
-            Err("the payment amount is not the order's")
-        );
-    }
-
-    #[test]
-    fn a_seller_account_with_money_in_it_counts_only_the_increase() {
-        let mut tx = paid_tx(MEMO, 5_760_000, 240_000);
-        tx["meta"]["preTokenBalances"]
-            .as_array_mut()
-            .unwrap()
-            .push(balance(2, SELLER, 1_000_000));
-        tx["meta"]["postTokenBalances"][1] = balance(2, SELLER, 6_760_000);
-        assert_eq!(transfer_matches(&tx, &expected()), Ok(()));
-    }
-
-    /// A real devnet-shaped transaction the admin page's payer sent to a
-    /// local validator. Unset, the test does nothing, so `cargo test` stays
-    /// offline.
-    #[test]
-    fn a_validator_transaction_pays_the_order_it_names() {
-        let Ok(path) = std::env::var("LOSOS_SOLANA_TX") else {
-            return;
-        };
-        let meta: Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).expect("tx file")).unwrap();
-        let expected = ExpectedTransfer {
-            mint: meta["mint"].as_str().unwrap().to_string(),
-            seller: meta["seller"].as_str().unwrap().to_string(),
-            treasury: meta["treasury"].as_str().unwrap().to_string(),
-            seller_amount: meta["seller_amount"].as_str().unwrap().parse().unwrap(),
-            fee: meta["fee"].as_str().unwrap().parse().unwrap(),
-            memo: meta["memo"].as_str().unwrap().to_string(),
-        };
-        transfer_matches(&meta["tx"], &expected).unwrap();
-    }
-}
+mod tests;

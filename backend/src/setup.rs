@@ -57,7 +57,7 @@ impl Secret {
     }
 
     /// The plaintext, for hashing it or putting it in a Basic header.
-    pub fn expose(&self) -> &str {
+    pub(crate) fn expose(&self) -> &str {
         &self.0
     }
 }
@@ -70,6 +70,8 @@ impl std::fmt::Debug for Secret {
 
 /// Reject a user name that could be read as a flag, or that could not be an
 /// account name.
+/// # Errors
+/// With a sentence that says why the name is refused.
 pub fn validate_user(user: &str) -> Result<&str, String> {
     if user.is_empty() {
         return Err("user must not be empty".to_string());
@@ -93,10 +95,10 @@ pub fn validate_user(user: &str) -> Result<&str, String> {
     Ok(user)
 }
 
-/// Check a candidate password and wrap it.
-///
-/// No error here ever quotes the password: these messages travel to the
-/// journal, to the D-Bus error name and to the SPA.
+/// Check a candidate password and wrap it. No error here ever quotes the
+/// password: these messages travel to the journal, D-Bus and the SPA.
+/// # Errors
+/// With a sentence that says why the password is refused.
 pub fn validate_password(password: &str) -> Result<Secret, String> {
     // Characters, not bytes, so a passphrase in a non-Latin script is measured
     // the way its owner would count it.
@@ -142,7 +144,7 @@ pub fn validate_password(password: &str) -> Result<Secret, String> {
 /// not whitespace. Punctuation and symbols in any script, so `-`, `!`, `€`
 /// and `…` all count, and a space does not — a space separates the words
 /// the hint recommends and should not satisfy a rule about symbols.
-pub fn is_symbol(c: char) -> bool {
+pub(crate) fn is_symbol(c: char) -> bool {
     !c.is_alphanumeric() && !c.is_whitespace()
 }
 

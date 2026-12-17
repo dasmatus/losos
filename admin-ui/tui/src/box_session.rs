@@ -1,19 +1,16 @@
-//! A box signed in through LosOS Login.
+//! A box signed in through `LosOS` Login.
 //!
 //! `losos login` keeps the access token and the refresh token in the host
 //! record. Calls go out as `Authorization: Bearer`, over the certificate
 //! pinned at login. An access token close to running out, or one the box
-//! refuses, is exchanged for a new pair. LosOS Login ends the whole sign-in
+//! refuses, is exchanged for a new pair. `LosOS` Login ends the whole sign-in
 //! when a used refresh token is shown twice, so a refresh takes a lock and
 //! reads the keychain again first.
 
-use std::fs::OpenOptions;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::agents::companion::http_for;
 use crate::envelope::{unreachable, Answer, Transport};
@@ -22,6 +19,9 @@ use crate::oidc::{self, Granted};
 use crate::problem::{Problem, Result};
 use crate::tr;
 use crate::vault::{HostRecord, Vault};
+
+mod lock;
+pub use lock::Lock;
 
 const CLIENT_ID: &str = losos_access::TUI_CLIENT_ID;
 /// An access token this close to running out is refreshed first.
@@ -34,7 +34,7 @@ struct Held {
     tls_pin: Option<String>,
 }
 
-/// The calls `losos` makes to a box it signed in to with LosOS Login.
+/// The calls `losos` makes to a box it signed in to with `LosOS` Login.
 pub struct BoxLink {
     keychain: Arc<dyn Keychain + Send + Sync>,
     url: String,
@@ -65,7 +65,10 @@ impl BoxLink {
     }
 
     fn current(&self, force: bool) -> Result<Held> {
-        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let mut held = self
+            .held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let fresh = |h: &Held| h.expires_at - EARLY_SECS > (self.now)();
         if let Some(h) = held.as_ref() {
             if !force && fresh(h) {
@@ -76,7 +79,7 @@ impl BoxLink {
         let vault = Vault::new(self.keychain.clone());
         let record = vault
             .get_host(&self.url)?
-            .filter(|h| h.login_session())
+            .filter(super::vault::HostRecord::login_session)
             .ok_or_else(|| self.ended())?;
         let kept = held_of(&record).ok_or_else(|| self.ended())?;
         let stale = held
@@ -86,7 +89,7 @@ impl BoxLink {
             kept
         } else {
             let http = http_for(kept.tls_pin.as_deref());
-            let granted = oidc::refresh(
+            let granted = oidc::Granted::refresh(
                 &http,
                 &self.url,
                 CLIENT_ID,
@@ -173,70 +176,4 @@ impl Transport for BoxLink {
             sealed: true,
         })
     }
-}
-
-/// Where two `losos` processes wait their turn to refresh one box.
-pub fn refresh_lock(env: &std::collections::HashMap<String, String>, url: &str) -> PathBuf {
-    let base = env
-        .get("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            env.get("HOME")
-                .filter(|v| !v.is_empty())
-                .map(|home| PathBuf::from(home).join(".local/share"))
-        })
-        .unwrap_or_else(std::env::temp_dir);
-    let name = hex::encode(Sha256::digest(url.as_bytes()));
-    base.join("losos").join(format!("login-{name}.lock"))
-}
-
-/// A lock file. Removed when dropped, including after a panic in the refresh.
-struct Lock {
-    path: PathBuf,
-}
-
-impl Lock {
-    fn acquire(path: &Path) -> Result<Lock> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| Problem::new("losos::login", e.to_string()))?;
-        }
-        let deadline = Instant::now() + Duration::from_secs(30);
-        loop {
-            match OpenOptions::new().write(true).create_new(true).open(path) {
-                Ok(_) => {
-                    return Ok(Lock {
-                        path: path.to_path_buf(),
-                    })
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    if stale(path) {
-                        let _ = std::fs::remove_file(path);
-                        continue;
-                    }
-                    if Instant::now() > deadline {
-                        return Err(Problem::new("losos::login", tr!("tui.login.refreshBusy")));
-                    }
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(e) => return Err(Problem::new("losos::login", e.to_string())),
-            }
-        }
-    }
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
-    }
-}
-
-/// A lock left by a crashed process, older than a minute, is not a live one.
-fn stale(path: &Path) -> bool {
-    std::fs::metadata(path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.elapsed().ok())
-        .is_some_and(|age| age > Duration::from_secs(60))
 }

@@ -32,13 +32,13 @@ use head::Head;
 use refs::StoreRefs;
 
 /// A bare store that mirrors a git repository.
-pub struct Mirror<'a> {
+pub(crate) struct Mirror<'a> {
     common: &'a Path,
 }
 
 /// What a run did, for the caller's log line.
 #[derive(Debug, Default)]
-pub struct Report {
+pub(crate) struct Report {
     pub refs: usize,
     pub objects: usize,
     pub refs_changed: usize,
@@ -46,7 +46,7 @@ pub struct Report {
 
 impl Report {
     /// One line for a person and one for the log.
-    pub fn tell(&self, verb: &str) {
+    pub(crate) fn tell(&self, verb: &str) {
         tracing::info!(
             refs = self.refs,
             objects = self.objects,
@@ -63,7 +63,7 @@ impl Report {
 }
 
 /// Proof that `git/lock` is held, for the life of the value.
-pub struct Lock(fs::File);
+pub(crate) struct Lock(fs::File);
 
 impl Drop for Lock {
     fn drop(&mut self) {
@@ -72,12 +72,12 @@ impl Drop for Lock {
 }
 
 impl<'a> Mirror<'a> {
-    pub fn new(common: &'a Path) -> Mirror<'a> {
+    pub(crate) fn new(common: &'a Path) -> Mirror<'a> {
         Mirror { common }
     }
 
     /// Create the bare store (idempotent).
-    pub fn init(&self) -> Result<()> {
+    pub(crate) fn init(&self) -> Result<()> {
         self.common.init_common()?;
         fs::create_dir_all(self.common.join("refs/git"))?;
         fs::create_dir_all(self.common.join("git"))?;
@@ -85,7 +85,7 @@ impl<'a> Mirror<'a> {
     }
 
     /// Wait for and hold `git/lock`.
-    pub fn lock(&self) -> Result<Lock> {
+    pub(crate) fn lock(&self) -> Result<Lock> {
         fs::create_dir_all(self.common.join("git"))?;
         let file = fs::OpenOptions::new()
             .create(true)
@@ -98,7 +98,7 @@ impl<'a> Mirror<'a> {
 
     /// Every speedrun id the mirror's refs and HEAD hold, as gc and
     /// verify roots.
-    pub fn roots(&self) -> Result<Vec<ObjectId>> {
+    pub(crate) fn roots(&self) -> Result<Vec<ObjectId>> {
         let mut out: Vec<ObjectId> = StoreRefs::new(self.common).all()?.into_values().collect();
         if let Some(Head::Detached(id)) = Head::read(self.common) {
             out.push(id);

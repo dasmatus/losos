@@ -116,8 +116,7 @@ impl Redactor {
                     && hay[whole.end..].starts_with(|ch: char| ch.is_alphanumeric()));
             if a_value
                 || a_key
-                || (c[1].eq_ignore_ascii_case("token")
-                    && value.chars().all(|ch| ch.is_alphabetic()))
+                || (c[1].eq_ignore_ascii_case("token") && value.chars().all(char::is_alphabetic))
             {
                 c[0].to_string()
             } else {

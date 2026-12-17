@@ -26,6 +26,7 @@ use super::beneath::Beneath;
 use super::sandbox::{stream, words, Dirs, Exec, Exit, Inside, Limits, Sandbox};
 use anyhow::Context;
 use serde_json::{json, Map, Value};
+use std::fmt::Write as _;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -41,7 +42,7 @@ pub struct Tool {
 
 impl Tool {
     /// pm with `config` as its configuration directory.
-    pub fn command(&self, config: &Path) -> Command {
+    pub(crate) fn command(&self, config: &Path) -> Command {
         let mut c = Command::new(&self.bin);
         c.env("XDG_CONFIG_HOME", config)
             .env("RUST_LOG", "warn")
@@ -50,7 +51,7 @@ impl Tool {
     }
 
     /// `pm container <args>`, answered by Mesh CI's plugin.
-    pub fn container(&self, args: &[&str]) -> Command {
+    pub(crate) fn container(&self, args: &[&str]) -> Command {
         let mut c = self.command(&self.config);
         c.arg("container").args(args);
         c
@@ -124,7 +125,7 @@ done
 const AGENT_DIR: &str = "/github/losos-ci";
 
 /// A short, stable name for a job: `lci-` and ten hex digits of its id.
-pub fn job_name(id: &str) -> String {
+pub(crate) fn job_name(id: &str) -> String {
     // FNV-1a: no dependency, and the same id always gives the same name.
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in id.bytes() {
@@ -267,13 +268,13 @@ fn is_var(k: &str) -> bool {
 }
 
 /// The script the agent runs for one step.
-pub fn step_script(e: &Exec<'_>) -> String {
+pub(crate) fn step_script(e: &Exec<'_>) -> String {
     let mut s = String::from("cd -- ");
     s.push_str(&quote(e.cwd));
     s.push_str(" || exit 1\n");
     for (k, v) in e.env {
         if is_var(k) {
-            s.push_str(&format!("export {k}={}\n", quote(v)));
+            let _ = writeln!(s, "export {k}={}", quote(v));
         }
     }
     s.push_str("exec");
@@ -324,21 +325,33 @@ pub struct Pm {
     pending: Option<(String, PathBuf, String)>,
 }
 
+/// The job a [`Pm`] starts: its id, image, and the workflow's
+/// `container` and `services`.
+#[derive(Clone, Copy)]
+pub struct Spec<'a> {
+    pub id: &'a str,
+    pub image: &'a str,
+    pub container: &'a Value,
+    pub services: &'a Value,
+}
+
 impl Pm {
     /// The job's containers: its own and its services', up and healthy,
     /// with the agent waiting for the first step.
-    #[allow(clippy::too_many_arguments)]
-    pub fn start(
+    pub(crate) fn start(
         tool: Tool,
-        id: &str,
         dirs: &Dirs,
-        image: &str,
-        container: &Value,
-        services: &Value,
+        spec: &Spec<'_>,
         limits: Limits,
         node: Option<String>,
         log: &mut dyn FnMut(&str),
     ) -> anyhow::Result<Pm> {
+        let Spec {
+            id,
+            image,
+            container,
+            services,
+        } = *spec;
         let name = job_name(id);
         let agent = dirs.root.join("agent");
         let files = dirs.root.join("lci");
@@ -375,11 +388,11 @@ impl Pm {
         up.arg(&file);
         let quiet = |l: &str| {
             if !noise(l) {
-                log(l)
+                log(l);
             }
         };
         let mut quiet = quiet;
-        match stream(up, Duration::from_secs(1800), &|| false, &mut quiet)? {
+        match stream(up, Duration::from_mins(30), &|| false, &mut quiet)? {
             Exit::Code(0) => {}
             _ => anyhow::bail!("the job's containers did not start"),
         }
@@ -787,10 +800,10 @@ impl Sandbox for Pm {
         up.arg(&file);
         let mut quiet = |l: &str| {
             if !noise(l) {
-                out(l)
+                out(l);
             }
         };
-        let started = stream(up, Duration::from_secs(1800), stop, &mut quiet)?;
+        let started = stream(up, Duration::from_mins(30), stop, &mut quiet)?;
         let result = (|| -> anyhow::Result<Exit> {
             match started {
                 Exit::Code(0) => {}
@@ -878,7 +891,7 @@ pub struct Recipe<'a> {
 
 impl Recipe<'_> {
     /// Run it; the exit and the archives it made, relative to the workspace.
-    pub fn run(
+    pub(crate) fn run(
         &self,
         timeout: Duration,
         stop: &dyn Fn() -> bool,
@@ -1029,174 +1042,5 @@ mod tests {
         assert_eq!(said.len(), 2, "{said:?}");
     }
 
-    #[test]
-    fn the_job_and_its_services_share_a_network() {
-        let root = temp("compose");
-        let p = pm(&root);
-        let services = json!({
-            "postgres": {
-                "image": "postgres:16",
-                "env": { "POSTGRES_PASSWORD": "x" },
-                "options": "--health-cmd pg_isready --health-retries 5"
-            },
-            "nothing": { "image": "" }
-        });
-        let c = p.job_compose(
-            "localhost/losos-ci-base:abc",
-            &json!({ "env": { "CI": true } }),
-            &services,
-            &mut |_| {},
-        );
-        let name = job_name("job-1");
-        assert_eq!(c["name"], json!(name));
-        assert_eq!(c["x-podman"]["in_pod"], false);
-        let job = &c["services"]["job"];
-        assert_eq!(job["container_name"], json!(format!("{name}-job")));
-        assert_eq!(
-            job["entrypoint"],
-            json!(["/bin/sh", "/github/losos-ci/agent.sh"])
-        );
-        assert_eq!(job["environment"]["CI"], "true");
-        assert_eq!(job["environment"]["HOME"], "/github/home");
-        assert_eq!(job["extra_hosts"], json!(["postgres:127.0.0.1"]));
-        assert_eq!(job["mem_limit"], "2g");
-        assert!(job["volumes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|v| v.as_str().unwrap().ends_with(":/github/losos-ci")));
-        let db = &c["services"]["s-postgres"];
-        assert_eq!(db["network_mode"], "service:job");
-        assert_eq!(db["container_name"], json!(format!("{name}-s-postgres")));
-        assert_eq!(db["healthcheck"]["retries"], 5);
-        assert_eq!(db["environment"]["POSTGRES_PASSWORD"], "x");
-        assert!(c["services"].get("s-nothing").is_none());
-        let _ = std::fs::remove_dir_all(root);
-    }
-
-    #[test]
-    fn a_step_is_a_script_with_its_env_quoted() {
-        let env: BTreeMap<String, String> = [
-            ("A".to_string(), "it's".to_string()),
-            ("bad name".to_string(), "x".to_string()),
-        ]
-        .into_iter()
-        .collect();
-        let argv = vec![
-            "bash".to_string(),
-            "-e".to_string(),
-            "/x/step 1.sh".to_string(),
-        ];
-        let s = step_script(&Exec {
-            argv: &argv,
-            env: &env,
-            cwd: "/github/workspace",
-            timeout: Duration::from_secs(1),
-        });
-        assert_eq!(
-            s,
-            "cd -- '/github/workspace' || exit 1\nexport A='it'\\''s'\nexec 'bash' '-e' '/x/step 1.sh'\n"
-        );
-    }
-
-    #[test]
-    fn k8s_file_lines_join_their_parts() {
-        let mut got = Vec::new();
-        let mut partial = String::new();
-        k8s_lines(
-            "2026-10-21T10:00:00Z stdout P hel\n2026-10-21T10:00:00Z stdout F lo\n2026-10-21T10:00:01Z stderr F two words",
-            &mut partial,
-            &mut |l| got.push(l.to_string()),
-        );
-        assert_eq!(got, ["hello", "two words"]);
-        assert!(noise(&"a".repeat(64)));
-        assert!(!noise("Pulling postgres:16"));
-    }
-
-    /// The agent, run by a real sh against a real directory: steps in order,
-    /// output and codes beside them, a cancelled step ended.
-    #[test]
-    fn the_agent_runs_steps_and_cancels_them() {
-        let root = temp("agent");
-        let d = root.join("losos-ci");
-        std::fs::create_dir_all(d.join("steps/1")).unwrap();
-        std::fs::create_dir_all(d.join("steps/2")).unwrap();
-        let script = AGENT.replace("d=/github/losos-ci", &format!("d={}", d.display()));
-        // `kill -1` would reach every process of the test's user; the agent
-        // is pid 1 of its container only in a container.
-        let script = script
-            .replace("kill -TERM -1", "kill -TERM \"$pid\"")
-            .replace("kill -KILL -1", "kill -KILL \"$pid\"");
-        std::fs::write(d.join("agent.sh"), script).unwrap();
-        let mut agent = Command::new("sh").arg(d.join("agent.sh")).spawn().unwrap();
-        std::fs::write(d.join("steps/1/run.sh"), "echo one; echo two >&2; exit 3\n").unwrap();
-        std::fs::write(d.join("steps/1/ready"), "").unwrap();
-        let wait = |p: PathBuf| {
-            let t = Instant::now();
-            while !p.exists() {
-                assert!(t.elapsed() < Duration::from_secs(20), "{}", p.display());
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        };
-        wait(d.join("steps/1/code"));
-        assert_eq!(
-            std::fs::read_to_string(d.join("steps/1/code")).unwrap(),
-            "3"
-        );
-        assert_eq!(
-            std::fs::read_to_string(d.join("steps/1/log")).unwrap(),
-            "one\ntwo\n"
-        );
-        assert!(d.join("path").exists());
-        std::fs::write(d.join("steps/2/run.sh"), "exec sleep 30\n").unwrap();
-        std::fs::write(d.join("steps/2/ready"), "").unwrap();
-        std::thread::sleep(Duration::from_millis(500));
-        std::fs::write(d.join("steps/2/cancel"), "").unwrap();
-        wait(d.join("steps/2/code"));
-        assert_ne!(
-            std::fs::read_to_string(d.join("steps/2/code")).unwrap(),
-            "0"
-        );
-        std::fs::write(d.join("done"), "").unwrap();
-        let t = Instant::now();
-        while agent.try_wait().unwrap().is_none() {
-            assert!(t.elapsed() < Duration::from_secs(10));
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        let _ = std::fs::remove_dir_all(root);
-    }
-
-    #[test]
-    fn recipes_stay_in_the_workspace_and_keys_are_hex() {
-        let root = temp("recipe");
-        let dirs = Dirs::new(&root).unwrap();
-        let tool = Tool {
-            bin: "/nonexistent/pm".into(),
-            config: root.clone(),
-        };
-        let r = |recipe: &str, trust: &[&str], command: &str| Recipe {
-            tool: &tool,
-            dirs: &dirs,
-            command: command.into(),
-            recipe: recipe.into(),
-            permissive: false,
-            trust: trust.iter().map(|s| s.to_string()).collect(),
-        };
-        let go = |x: Recipe<'_>| x.run(Duration::from_secs(1), &|| false, &mut |_| {});
-        assert!(go(r("../etc/x.rhai", &[], "build")).is_err());
-        assert!(go(r("/etc/x.rhai", &[], "build")).is_err());
-        assert!(go(r("x.rhai", &["zz"], "build")).is_err());
-        assert!(go(r("x.rhai", &[], "install")).is_err());
-        // A good request gets as far as starting pm.
-        let key = "ab".repeat(32);
-        let e = go(r("pkg/build.rhai", &[&key], "build")).unwrap_err();
-        assert!(format!("{e:#}").contains("starting the step"), "{e:#}");
-        assert!(root
-            .join("pm-config/pm/trusted")
-            .join(format!("{key}.pub"))
-            .exists());
-        std::fs::write(dirs.workspace.join("a.cpkg"), "").unwrap();
-        assert_eq!(archives(&dirs.workspace), ["a.cpkg"]);
-        let _ = std::fs::remove_dir_all(root);
-    }
+    mod jobs;
 }

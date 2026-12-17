@@ -23,6 +23,8 @@ pub const MEASURED: [&str; 14] = [
 /// PCR 11 after systemd-stub measured `uki`, from zero. An image with
 /// profiles (`.profile` sections) is refused: the stub would measure the
 /// base and one chosen profile, and the gateway image has none.
+/// # Errors
+/// Why the image does not read.
 pub fn pcr11(uki: &[u8]) -> Result<[u8; 32], PeError> {
     let sections = pe::sections(uki)?;
     if sections.iter().filter(|s| s.name == ".profile").count() > 0 {

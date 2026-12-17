@@ -11,10 +11,8 @@ name: native-app
 #
 # What each platform produces (PLAN: "single-file executables"):
 #   linux    losos-app, one binary with the frontend inside (WebKitGTK 4.1)
-#   windows  losos-app.exe, one portable executable (WebView2 ships with
-#            Windows 10 and 11)
-#   macos    LosOS.app in a .dmg: the native title bar, vibrancy and, later,
-#            the Keychain want a bundle, so the .dmg is the one file
+#   windows  losos-app.exe, one portable executable (WebView2 is in Windows)
+#   macos    LosOS.app in a .dmg (title bar, vibrancy, Keychain want a bundle)
 # iOS and Android (Tauri 2 mobile) build here too, as an .ipa or .apk.
 
 on:
@@ -72,6 +70,8 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       MANIFEST: admin-ui/app/src-tauri/Cargo.toml
+      CARGO_PROFILE_RELEASE_LTO: "true" # the app alone: full LTO, and abort
+      CARGO_PROFILE_RELEASE_PANIC: abort
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -92,8 +92,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            admin-ui/app/src-tauri/target
-          key: native-app-${{ matrix.platform }}-${{ hashFiles('admin-ui/app/src-tauri/Cargo.lock') }}
+            target
+          key: native-app-${{ matrix.platform }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: native-app-${{ matrix.platform }}-
       - name: the frontend (scripts/build-native.ts -> dist-native/)
         working-directory: admin-ui/app
@@ -127,9 +127,9 @@ jobs:
           set -euo pipefail
           mkdir out
           case "${{ matrix.platform }}" in
-            linux) cp admin-ui/app/src-tauri/target/release/losos-app out/ ;;
-            windows) cp admin-ui/app/src-tauri/target/release/losos-app.exe out/ ;;
-            macos) cp admin-ui/app/src-tauri/target/release/bundle/dmg/*.dmg out/ ;;
+            linux) cp target/release/losos-app out/ ;;
+            windows) cp target/release/losos-app.exe out/ ;;
+            macos) cp target/release/bundle/dmg/*.dmg out/ ;;
           esac
           ls -la out
       - uses: actions/upload-artifact@v7

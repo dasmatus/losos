@@ -243,8 +243,7 @@ async fn overview(st: &AppState) -> serde_json::Value {
         Some(e) => e
             .list()
             .await
-            .map(|l| serde_json::json!(l.len()))
-            .unwrap_or(serde_json::Value::Null),
+            .map_or(serde_json::Value::Null, |l| serde_json::json!(l.len())),
     };
     let routes = st
         .routes
@@ -334,15 +333,14 @@ pub(super) async fn create_token(
         }
     };
     gated(&st, &headers, "token create", |op, login| {
-        match op.tokens.create(
-            &op.ring,
-            &req.name,
-            &req.fingerprint,
-            req.scope,
-            req.expires_in_days,
-            None,
-            losos_access::now_secs(),
-        ) {
+        let new = losos_access::NewToken {
+            name: &req.name,
+            fingerprint: &req.fingerprint,
+            scope: req.scope,
+            expires_in_days: req.expires_in_days,
+            owner: None,
+        };
+        match op.tokens.create(&op.ring, &new, losos_access::now_secs()) {
             Ok((token, record)) => {
                 tracing::info!(
                     target: Action::Authenticate.target(),

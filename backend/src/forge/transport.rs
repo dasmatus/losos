@@ -21,11 +21,14 @@ use super::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
 use std::path::PathBuf;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use std::sync::PoisonError;
+use tokio::io::AsyncReadExt;
 
 mod speedrun;
 mod speedrun_pipe;
 use speedrun::SpeedrunCalls;
+mod rpc;
+use rpc::Rpc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Service {
@@ -34,7 +37,7 @@ pub enum Service {
 }
 
 impl Service {
-    pub fn parse(s: &str) -> Option<Service> {
+    pub(crate) fn parse(s: &str) -> Option<Service> {
         match s {
             "git-upload-pack" => Some(Service::UploadPack),
             "git-receive-pack" => Some(Service::ReceivePack),
@@ -43,7 +46,7 @@ impl Service {
     }
 
     /// The git subcommand.
-    pub fn command(self) -> &'static str {
+    pub(crate) fn command(self) -> &'static str {
         match self {
             Service::UploadPack => "upload-pack",
             Service::ReceivePack => "receive-pack",
@@ -59,7 +62,7 @@ impl Service {
 }
 
 /// One pkt-line: four hex digits of length, then the payload.
-pub fn pkt_line(payload: &str) -> Vec<u8> {
+pub(crate) fn pkt_line(payload: &str) -> Vec<u8> {
     format!("{:04x}{payload}", payload.len() + 4).into_bytes()
 }
 
@@ -71,13 +74,13 @@ const PREAMBLE_LIMIT: usize = 64 * 1024;
 pub const FLUSH: &[u8] = b"0000";
 
 /// Whether the client asked for protocol version 2.
-pub fn wants_v2(protocol: Option<&str>) -> bool {
+pub(crate) fn wants_v2(protocol: Option<&str>) -> bool {
     protocol.is_some_and(|p| p.split(':').any(|kv| kv.trim() == "version=2"))
 }
 
 /// A `Git-Protocol` value safe to hand git in its environment: what clients
 /// send is `key=value` pairs joined by colons.
-pub fn clean_protocol(value: &str) -> Option<String> {
+pub(crate) fn clean_protocol(value: &str) -> Option<String> {
     let ok = !value.is_empty()
         && value.len() < 256
         && value
@@ -143,38 +146,37 @@ fn authorize(
         return Err(Fail::unauthorized("Sign in to use LosOS Repos."));
     }
     let found = state.store.repo(owner, name)?;
-    let repo = match found {
-        Some(r) => r,
-        None => {
-            let own_namespace = caller
+    let repo = if let Some(r) = found {
+        r
+    } else {
+        let own_namespace = caller
+            .user()
+            .is_some_and(|u| u.login.eq_ignore_ascii_case(owner));
+        if may_create
+            && state.config.push_create
+            && own_namespace
+            && caller.allows("repository", true)
+        {
+            let user = caller
                 .user()
-                .is_some_and(|u| u.login.eq_ignore_ascii_case(owner));
-            if may_create
-                && state.config.push_create
-                && own_namespace
-                && caller.allows("repository", true)
-            {
-                let user = caller
-                    .user()
-                    .cloned()
-                    .ok_or_else(|| Fail::unauthorized("Sign in to push."))?;
-                super::api::create_repo(
-                    state,
-                    &user,
-                    name,
-                    "",
-                    super::db::Visibility::from_private(state.config.default_private),
-                    "main",
-                    false,
-                )
-                .map_err(|e| Fail::bad(e.to_string()))?
-            } else if caller.user().is_none() && !caller.is_site_admin() {
-                // Nobody: maybe a private repository; ask who they are
-                // rather than say whether it exists.
-                return Err(Fail::unauthorized("Sign in to see this repository."));
-            } else {
-                return Err(Fail::not_found("repository"));
-            }
+                .cloned()
+                .ok_or_else(|| Fail::unauthorized("Sign in to push."))?;
+            super::api::create_repo(
+                state,
+                &user,
+                name,
+                "",
+                super::db::Visibility::from_private(state.config.default_private),
+                "main",
+                false,
+            )
+            .map_err(|e| Fail::bad(e.to_string()))?
+        } else if caller.user().is_none() && !caller.is_site_admin() {
+            // Nobody: maybe a private repository; ask who they are
+            // rather than say whether it exists.
+            return Err(Fail::unauthorized("Sign in to see this repository."));
+        } else {
+            return Err(Fail::not_found("repository"));
         }
     };
     let access = caller.repo_access(&state.store, &repo)?;
@@ -235,7 +237,7 @@ const OWN_BRANCHES_LIMIT: usize = 64 * 1024 * 1024;
 
 /// The refs a push's command list names, or `None` when the request does
 /// not start with one.
-pub fn pushed_refs(body: &[u8]) -> Option<Vec<String>> {
+pub(crate) fn pushed_refs(body: &[u8]) -> Option<Vec<String>> {
     let mut refs = Vec::new();
     let mut at = 0;
     loop {
@@ -291,7 +293,7 @@ pub fn push_capabilities(body: &[u8]) -> Vec<String> {
 /// ref `ng` with the reason, so `git push` prints the reason beside each
 /// ref instead of a bare HTTP status. Inside the side band when the client
 /// asked for it, with the reason once more as a `remote:` line.
-pub fn refused_push(refs: &[String], caps: &[String], reason: &str) -> Vec<u8> {
+pub(crate) fn refused_push(refs: &[String], caps: &[String], reason: &str) -> Vec<u8> {
     let reason = reason.replace(['\n', '\r'], " ");
     let mut report = pkt_line("unpack ok\n");
     for r in refs {
@@ -436,49 +438,12 @@ async fn rpc(
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.eq_ignore_ascii_case("gzip") || v.eq_ignore_ascii_case("x-gzip"));
 
-    // A push kept to its author's own branches is read whole and its
-    // commands checked before git sees any of it.
     let mut whole: Option<Vec<u8>> = None;
     if let Some(prefix) = &own_branches {
-        let mut raw = Vec::new();
-        while let Some(chunk) = payload.next().await {
-            let Ok(chunk) = chunk else {
-                return HttpResponse::BadRequest().json(server::message("The push broke off."));
-            };
-            raw.extend_from_slice(&chunk);
-            if raw.len() > OWN_BRANCHES_LIMIT {
-                return HttpResponse::PayloadTooLarge()
-                    .json(server::message("The push is too large."));
-            }
+        match Rpc::own_branches(&mut payload, gzip, prefix).await {
+            Ok(raw) => whole = Some(raw),
+            Err(answer) => return *answer,
         }
-        if gzip {
-            use std::io::Read;
-            let mut out = Vec::new();
-            let mut d = flate2::read::GzDecoder::new(&raw[..]).take(OWN_BRANCHES_LIMIT as u64 + 1);
-            if d.read_to_end(&mut out).is_err() || out.len() > OWN_BRANCHES_LIMIT {
-                return HttpResponse::BadRequest().json(server::message("The push is not gzip."));
-            }
-            raw = out;
-        }
-        let refs = pushed_refs(&raw).filter(|refs| !refs.is_empty());
-        let ok = refs.as_ref().is_some_and(|refs| {
-            refs.iter()
-                .all(|r| r.starts_with(prefix.as_str()) && r.len() > prefix.len())
-        });
-        if !ok {
-            let branch = prefix.trim_start_matches("refs/heads/");
-            let reason = format!(
-                "You may push only to branches under {branch} here: name yours {branch}<name>."
-            );
-            return match refs {
-                Some(refs) => HttpResponse::Ok()
-                    .content_type("application/x-git-receive-pack-result")
-                    .insert_header(("Cache-Control", "no-cache"))
-                    .body(refused_push(&refs, &push_capabilities(&raw), &reason)),
-                None => HttpResponse::Forbidden().json(server::message(&reason)),
-            };
-        }
-        whole = Some(raw);
     }
 
     // A wiki's push has none of a repository's bookkeeping: no events, no
@@ -507,7 +472,7 @@ async fn rpc(
         Ok(c) => c,
         Err(e) => return internal(e),
     };
-    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
         return internal("git has no pipes");
     };
 
@@ -516,48 +481,7 @@ async fn rpc(
     let preamble = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let keep = (service == Service::ReceivePack).then(|| preamble.clone());
 
-    // The request body into git, unzipped on the way when it came gzipped.
-    actix_web::rt::spawn(async move {
-        if let Some(whole) = whole {
-            if let Some(keep) = &keep {
-                let mut k = keep.lock().unwrap_or_else(|p| p.into_inner());
-                k.extend_from_slice(&whole[..whole.len().min(PREAMBLE_LIMIT)]);
-            }
-            let _ = stdin.write_all(&whole).await;
-            let _ = stdin.shutdown().await;
-            return;
-        }
-        let mut decoder = gzip.then(|| flate2::write::GzDecoder::new(Vec::new()));
-        while let Some(chunk) = payload.next().await {
-            let Ok(chunk) = chunk else { return };
-            let bytes = match decoder.as_mut() {
-                Some(d) => {
-                    use std::io::Write;
-                    if d.write_all(&chunk).is_err() {
-                        return;
-                    }
-                    std::mem::take(d.get_mut())
-                }
-                None => chunk.to_vec(),
-            };
-            if let Some(keep) = &keep {
-                let mut k = keep.lock().unwrap_or_else(|p| p.into_inner());
-                if k.len() < PREAMBLE_LIMIT {
-                    let room = PREAMBLE_LIMIT - k.len();
-                    k.extend_from_slice(&bytes[..bytes.len().min(room)]);
-                }
-            }
-            if stdin.write_all(&bytes).await.is_err() {
-                return;
-            }
-        }
-        if let Some(d) = decoder {
-            if let Ok(rest) = d.finish() {
-                let _ = stdin.write_all(&rest).await;
-            }
-        }
-        let _ = stdin.shutdown().await;
-    });
+    actix_web::rt::spawn(Rpc::feed(stdin, payload, whole, gzip, keep));
 
     // No answer before git has one. git reads the whole request before it
     // writes a byte, and nginx stops sending a request body once the
@@ -580,8 +504,8 @@ async fn rpc(
             // Into the speedrun store (wikis too), beside the answer.
             super::store::Stores(&state.config).import_later(&dir);
             if let Some(before) = before {
-                let preamble = preamble.lock().unwrap_or_else(|p| p.into_inner());
-                pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble)
+                let preamble = preamble.lock().unwrap_or_else(PoisonError::into_inner);
+                pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble);
             }
         }
     });
@@ -618,7 +542,7 @@ impl Answer {
                     if let Some(mut child) = answer.child.take() {
                         match child.wait().await {
                             Ok(status) if !status.success() => {
-                                tracing::warn!(%status, "git ended with an error")
+                                tracing::warn!(%status, "git ended with an error");
                             }
                             Err(e) => tracing::warn!(error = ?e, "could not wait for git"),
                             _ => {}
@@ -673,7 +597,7 @@ pub fn pushed(
     if !after.iter().any(|r| r.name == default) {
         if let Some(first) = after.iter().find(|r| r.name.starts_with("refs/heads/")) {
             let branch = first.name.trim_start_matches("refs/heads/").to_string();
-            let set = state.git.set_head(dir, &branch).and_then(|_| {
+            let set = state.git.set_head(dir, &branch).and_then(|()| {
                 state
                     .store
                     .update_repo(repo.id, None, None, None, Some(&branch))

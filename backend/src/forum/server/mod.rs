@@ -1,6 +1,6 @@
 //! The HTTP side on the Unix socket only nginx's group may open: the pages
-//! under `/forum/` and `/blog/` (a changing form answers 303), ActivityPub
-//! and WebFinger for the blogs, and `/api/forum/…` as JSON, the comment
+//! under `/forum/` and `/blog/` (a changing form answers 303), `ActivityPub`
+//! and `WebFinger` for the blogs, and `/api/forum/…` as JSON, the comment
 //! contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
 //! headers; a form another site sent is refused.
 
@@ -122,21 +122,21 @@ mod routes;
 mod save;
 mod views;
 mod write;
-use api::*;
-use articles::*;
-use blogs::*;
-use board::*;
-use comments::*;
-use ctx::*;
+use api::Api;
+use articles::Articles;
+use blogs::Blogs;
+use board::Board;
+use comments::Comments;
+use ctx::Ctx;
 pub use deliver::*;
-use forms::*;
-use frame::*;
-use inbox::*;
+use forms::{ArticleForm, BodyForm, CategoryForm, Forms, ModerateForm, TopicForm};
+use frame::Frames;
+use inbox::Inbox;
 pub use request::*;
 pub use routes::*;
-use save::*;
-use views::*;
-use write::*;
+use save::Saving;
+use views::Views;
+use write::Writing;
 
 #[cfg(test)]
 mod tests;

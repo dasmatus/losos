@@ -1,5 +1,5 @@
-//! CalDAV and CardDAV, at the addresses Nextcloud gives them, so a phone
-//! that synced calendars and contacts with Nextcloud (DAVx5, iOS, the
+//! `CalDAV` and `CardDAV`, at the addresses Nextcloud gives them, so a phone
+//! that synced calendars and contacts with Nextcloud (`DAVx5`, iOS, the
 //! Nextcloud apps' account setup, Thunderbird) finds them in the same place:
 //!
 //! - `/remote.php/dav/principals/users/<login>/`, the person;
@@ -23,6 +23,7 @@ use crate::cloud::xml::{
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use std::fmt::Write as _;
 
 const MAX_XML: usize = 1 << 20;
 const MAX_OBJECT: usize = 10 << 20;
@@ -40,8 +41,8 @@ pub enum Place {
     Object(Kind, String, String, String),
 }
 
-/// `None`: not a calendar or contacts path; the files' WebDAV takes it.
-pub fn route(raw: &str) -> Option<Result<Place, ()>> {
+/// `None`: not a calendar or contacts path; the files' `WebDAV` takes it.
+pub(crate) fn route(raw: &str) -> Option<Result<Place, ()>> {
     let path = decode_path(raw)?;
     let rest = path.strip_prefix("/remote.php/dav/")?.trim_end_matches('/');
     let parts: Vec<&str> = rest.split('/').collect();
@@ -72,11 +73,11 @@ pub fn route(raw: &str) -> Option<Result<Place, ()>> {
     Some(Ok(place))
 }
 
-pub fn principal_href(login: &str) -> String {
+pub(crate) fn principal_href(login: &str) -> String {
     format!("/remote.php/dav/principals/users/{}/", encode_path(login))
 }
 
-pub fn home_href(kind: Kind, login: &str) -> String {
+pub(crate) fn home_href(kind: Kind, login: &str) -> String {
     match kind {
         Kind::Calendar => format!("/remote.php/dav/calendars/{}/", encode_path(login)),
         Kind::AddressBook => format!("/remote.php/dav/addressbooks/users/{}/", encode_path(login)),
@@ -127,9 +128,10 @@ fn privileges(read_only: bool) -> String {
             "<cal:read-free-busy/>",
         ]
     };
-    all.iter()
-        .map(|p| format!("<d:privilege>{p}</d:privilege>"))
-        .collect()
+    all.iter().fold(String::new(), |mut out, p| {
+        let _ = write!(out, "<d:privilege>{p}</d:privilege>");
+        out
+    })
 }
 
 fn reports(kind: Kind) -> String {
@@ -145,9 +147,13 @@ fn reports(kind: Kind) -> String {
             "<d:sync-collection/>",
         ],
     };
-    list.iter()
-        .map(|r| format!("<d:supported-report><d:report>{r}</d:report></d:supported-report>"))
-        .collect()
+    list.iter().fold(String::new(), |mut out, r| {
+        let _ = write!(
+            out,
+            "<d:supported-report><d:report>{r}</d:report></d:supported-report>"
+        );
+        out
+    })
 }
 
 /// The answer for one resource: what it has, picked by what was asked.
@@ -269,8 +275,10 @@ fn collection_props(cloud: &Cloud, who: &Who, c: &Collection) -> Vec<(Name, Stri
                 .components
                 .split(',')
                 .filter(|s| !s.trim().is_empty())
-                .map(|s| format!("<cal:comp name=\"{}\"/>", xml_escape(s.trim())))
-                .collect();
+                .fold(String::new(), |mut out, s| {
+                    let _ = write!(out, "<cal:comp name=\"{}\"/>", xml_escape(s.trim()));
+                    out
+                });
             p.push((n(CALDAV, "supported-calendar-component-set"), comps));
             p.push((
                 n(CALDAV, "supported-calendar-data"),
@@ -385,26 +393,30 @@ fn depth0(req: &HttpRequest) -> bool {
         == Some("0")
 }
 
-/// An ETag precondition as stored: quoted, never weak.
+/// An `ETag` precondition as stored: quoted, never weak.
 fn etag_header(req: &HttpRequest, name: &str) -> Option<String> {
     let v = req.headers().get(name)?.to_str().ok()?.trim();
     let v = v.strip_prefix("W/").unwrap_or(v);
     Some(v.to_owned())
 }
 
-async fn xml_body(body: web::Payload) -> Result<Option<Element>, HttpResponse> {
-    let bytes = read_body(body, MAX_XML).await?;
-    let text = String::from_utf8_lossy(&bytes);
-    if text.trim().is_empty() {
-        return Ok(None);
+struct Body;
+
+impl Body {
+    async fn xml_body(body: web::Payload) -> Result<Option<Element>, Box<HttpResponse>> {
+        let bytes = read_body(body, MAX_XML).await?;
+        let text = String::from_utf8_lossy(&bytes);
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        xml::parse(&text).map(Some).map_err(|e| {
+            Box::new(dav_error(
+                StatusCode::BAD_REQUEST,
+                "Sabre\\DAV\\Exception\\BadRequest",
+                &e.to_string(),
+            ))
+        })
     }
-    xml::parse(&text).map(Some).map_err(|e| {
-        dav_error(
-            StatusCode::BAD_REQUEST,
-            "Sabre\\DAV\\Exception\\BadRequest",
-            &e.to_string(),
-        )
-    })
 }
 
 fn prop_request(root: &Element) -> PropRequest {
@@ -418,16 +430,15 @@ fn prop_request(root: &Element) -> PropRequest {
 }
 
 /// Handle a calendar or contacts request, or `None` to leave it to the
-/// files' WebDAV.
+/// files' `WebDAV`.
 pub async fn handle(
     cloud: &Cloud,
     who: &Who,
     req: &HttpRequest,
     body: web::Payload,
 ) -> Option<HttpResponse> {
-    let place = match route(req.path())? {
-        Ok(p) => p,
-        Err(()) => return Some(not_found()),
+    let Ok(place) = route(req.path())? else {
+        return Some(not_found());
     };
     let owner = match &place {
         Place::Top(_) => who.login.clone(),
@@ -458,7 +469,7 @@ pub async fn handle(
                 Ok(()) => HttpResponse::NoContent().finish(),
                 Err(e) => store_error(&e),
             },
-            Err(r) => r,
+            Err(r) => *r,
         },
         (Place::Object(..), "GET" | "HEAD") => get(cloud, &place, method == "HEAD"),
         (Place::Object(..), "PUT") => put(cloud, &place, req, body).await,
@@ -467,15 +478,31 @@ pub async fn handle(
     })
 }
 
-fn collection_of(cloud: &Cloud, place: &Place) -> Result<Collection, HttpResponse> {
+fn collection_of(cloud: &Cloud, place: &Place) -> Result<Collection, Box<HttpResponse>> {
     let (kind, owner, uri) = match place {
         Place::Collection(k, o, c) | Place::Object(k, o, c, _) => (*k, o, c),
-        _ => return Err(not_found()),
+        _ => return Err(Box::new(not_found())),
     };
-    pim::collection(&cloud.store, owner, kind, uri).map_err(|e| match e {
-        StoreError::NotFound => not_found(),
-        e => store_error(&e),
+    pim::collection(&cloud.store, owner, kind, uri).map_err(|e| {
+        Box::new(match e {
+            StoreError::NotFound => not_found(),
+            e => store_error(&e),
+        })
     })
+}
+
+impl Body {
+    /// A PROPFIND's body: which properties the client asks for.
+    async fn propfind_body(body: web::Payload) -> Result<PropRequest, Box<HttpResponse>> {
+        let bytes = read_body(body, MAX_XML).await?;
+        xml::parse_propfind(&String::from_utf8_lossy(&bytes)).map_err(|e| {
+            Box::new(dav_error(
+                StatusCode::BAD_REQUEST,
+                "Sabre\\DAV\\Exception\\BadRequest",
+                &e.to_string(),
+            ))
+        })
+    }
 }
 
 async fn propfind(
@@ -485,19 +512,9 @@ async fn propfind(
     place: &Place,
     body: web::Payload,
 ) -> HttpResponse {
-    let bytes = match read_body(body, MAX_XML).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let preq = match xml::parse_propfind(&String::from_utf8_lossy(&bytes)) {
+    let preq = match Body::propfind_body(body).await {
         Ok(p) => p,
-        Err(e) => {
-            return dav_error(
-                StatusCode::BAD_REQUEST,
-                "Sabre\\DAV\\Exception\\BadRequest",
-                &e.to_string(),
-            )
-        }
+        Err(r) => return *r,
     };
     let deep = !depth0(req);
     let none = |_: &Name| None;
@@ -507,38 +524,22 @@ async fn propfind(
             let at = format!("/remote.php/dav/{what}/");
             out.push(answer(at, plain_collection_props(who, what), &preq, none));
             if deep {
-                match *what {
-                    "principals" => out.push(answer(
-                        "/remote.php/dav/principals/users/".into(),
+                let (href, props) = match *what {
+                    "principals" | "addressbooks" => (
+                        format!("/remote.php/dav/{what}/users/"),
                         plain_collection_props(who, "users"),
-                        &preq,
-                        none,
-                    )),
-                    "addressbooks" => out.push(answer(
-                        "/remote.php/dav/addressbooks/users/".into(),
-                        plain_collection_props(who, "users"),
-                        &preq,
-                        none,
-                    )),
-                    "principals/users" => out.push(answer(
-                        principal_href(&who.login),
-                        principal_props(who),
-                        &preq,
-                        none,
-                    )),
-                    "calendars" => out.push(answer(
+                    ),
+                    "principals/users" => (principal_href(&who.login), principal_props(who)),
+                    "calendars" => (
                         home_href(Kind::Calendar, &who.login),
                         plain_collection_props(who, &who.login),
-                        &preq,
-                        none,
-                    )),
-                    _ => out.push(answer(
+                    ),
+                    _ => (
                         home_href(Kind::AddressBook, &who.login),
                         plain_collection_props(who, &who.login),
-                        &preq,
-                        none,
-                    )),
-                }
+                    ),
+                };
+                out.push(answer(href, props, &preq, none));
             }
         }
         Place::Principal(_) => {
@@ -575,7 +576,7 @@ async fn propfind(
         Place::Collection(..) => {
             let c = match collection_of(cloud, place) {
                 Ok(c) => c,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             out.push(answer(
                 collection_href(&c),
@@ -593,7 +594,7 @@ async fn propfind(
         Place::Object(_, _, _, uri) => {
             let c = match collection_of(cloud, place) {
                 Ok(c) => c,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             match pim::object(&cloud.store, &c, uri) {
                 Ok(o) => out.push(object_response(&c, &o, &preq)),
@@ -667,9 +668,9 @@ fn in_window(o: &Object, start: Option<i64>, end: Option<i64>) -> bool {
 async fn report(cloud: &Cloud, _who: &Who, place: &Place, body: web::Payload) -> HttpResponse {
     let c = match collection_of(cloud, place) {
         Ok(c) => c,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
-    let root = match xml_body(body).await {
+    let root = match Body::xml_body(body).await {
         Ok(Some(r)) => r,
         Ok(None) => {
             return dav_error(
@@ -678,7 +679,7 @@ async fn report(cloud: &Cloud, _who: &Who, place: &Place, body: web::Payload) ->
                 "an empty report",
             )
         }
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let preq = prop_request(&root);
     let name = (root.name.ns.as_str(), root.name.local.as_str());
@@ -687,13 +688,12 @@ async fn report(cloud: &Cloud, _who: &Who, place: &Place, body: web::Payload) ->
             let mut out = Vec::new();
             for (raw, uri) in hrefs_in(&root, &c) {
                 let found = uri.and_then(|u| pim::object(&cloud.store, &c, &u).ok());
-                match found {
-                    Some(o) => out.push(object_response(&c, &o, &preq)),
-                    None => {
-                        let mut r = Response::new(raw);
-                        r.status = Some("404 Not Found");
-                        out.push(r);
-                    }
+                if let Some(o) = found {
+                    out.push(object_response(&c, &o, &preq));
+                } else {
+                    let mut r = Response::new(raw);
+                    r.status = Some("404 Not Found");
+                    out.push(r);
                 }
             }
             multistatus(&out, None)
@@ -719,7 +719,7 @@ async fn report(cloud: &Cloud, _who: &Who, place: &Place, body: web::Payload) ->
         (DAV, "sync-collection") => {
             let token = root
                 .child(DAV, "sync-token")
-                .map(|t| t.deep_text())
+                .map(super::xml::Element::deep_text)
                 .unwrap_or_default();
             let mut out = Vec::new();
             if token.is_empty() {
@@ -766,7 +766,7 @@ fn fields_from(prop: &Element) -> (CollectionFields, Vec<Name>) {
         match (el.name.ns.as_str(), el.name.local.as_str()) {
             (DAV, "displayname") => f.name = Some(text),
             (CALDAV, "calendar-description") | (CARDDAV, "addressbook-description") => {
-                f.description = Some(text)
+                f.description = Some(text);
             }
             (APPLE, "calendar-color") => f.color = Some(text),
             (APPLE, "calendar-order") => f.position = text.parse().ok(),
@@ -796,9 +796,9 @@ async fn mkcol(cloud: &Cloud, place: &Place, body: web::Payload) -> HttpResponse
     let Place::Collection(kind, owner, uri) = place else {
         return method_not_allowed();
     };
-    let root = match xml_body(body).await {
+    let root = match Body::xml_body(body).await {
         Ok(r) => r,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let mut fields = CollectionFields::default();
     if let Some(root) = &root {
@@ -833,11 +833,11 @@ async fn proppatch(
 ) -> HttpResponse {
     let c = match collection_of(cloud, place) {
         Ok(c) => c,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let bytes = match read_body(body, MAX_XML).await {
         Ok(b) => b,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let changes = match xml::parse_proppatch(&String::from_utf8_lossy(&bytes)) {
         Ok(c) => c,
@@ -868,7 +868,7 @@ async fn proppatch(
         match (name.ns.as_str(), name.local.as_str()) {
             (APPLE, "calendar-color") => fields.color = Some(String::new()),
             (CALDAV, "calendar-description") | (CARDDAV, "addressbook-description") => {
-                fields.description = Some(String::new())
+                fields.description = Some(String::new());
             }
             _ => {}
         }
@@ -904,7 +904,7 @@ fn get(cloud: &Cloud, place: &Place, head: bool) -> HttpResponse {
     };
     let c = match collection_of(cloud, place) {
         Ok(c) => c,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     match pim::object(&cloud.store, &c, uri) {
         Ok(o) => {
@@ -930,14 +930,14 @@ async fn put(cloud: &Cloud, place: &Place, req: &HttpRequest, body: web::Payload
     };
     let c = match collection_of(cloud, place) {
         Ok(c) => c,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     if crate::cloud::calendar::read_only(&cloud.store, c.id) {
         return subscribed();
     }
     let bytes = match read_body(body, MAX_OBJECT).await {
         Ok(b) => b,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let Ok(text) = String::from_utf8(bytes) else {
         return invalid(*kind);
@@ -998,7 +998,7 @@ fn delete(cloud: &Cloud, place: &Place, req: &HttpRequest) -> HttpResponse {
     };
     let c = match collection_of(cloud, place) {
         Ok(c) => c,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     if crate::cloud::calendar::read_only(&cloud.store, c.id) {
         return subscribed();
@@ -1017,7 +1017,7 @@ mod tests {
 
     #[test]
     fn nextcloud_addresses_route_to_the_right_place() {
-        let r = |p: &str| route(p).map(|x| x.ok());
+        let r = |p: &str| route(p).map(std::result::Result::ok);
         assert_eq!(
             r("/remote.php/dav/principals/users/eva/"),
             Some(Some(Place::Principal("eva".into())))
