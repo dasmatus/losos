@@ -76,6 +76,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      # The release script from the workflow's own commit, not the tag's:
+      # an older tag's copy would not know today's release rules.
+      - uses: actions/checkout@v7
+        with:
+          path: .ci
+          sparse-checkout: .github/scripts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: admin-ui/app/package.json
@@ -160,4 +166,4 @@ jobs:
           esac
           export RELEASE_BODY="$head"$'\n\n'"$link"$'\n\n'"$how"
           cd out
-          ../.github/scripts/attach-release-asset.sh "desktop-$PLATFORM" "$FILE" "$FILE.sha256"
+          ../.ci/.github/scripts/attach-release-asset.sh "desktop-$PLATFORM" "$FILE" "$FILE.sha256"
