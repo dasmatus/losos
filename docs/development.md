@@ -230,10 +230,10 @@ say so when they did not run.
 
 - `flake.lock` pins the nixpkgs that builds the appliance; `devenv.lock` the
   one that lints and tests it. Update them together.
-- A `Cargo.lock` or `bun.lock` is vendored by a fixed-output
-  derivation whose hash (`cargoHash`, `pluginsCargoHash`, or the `hash` of a
-  workspace's `nodeModules`) is
-  written in `nix/packages.nix` or a test under `nix/tests/`. After changing
+- A `Cargo.lock` or the root `bun.lock` is vendored by a fixed-output
+  derivation whose hash (`cargoHash`, `pluginsCargoHash`, or the Bun
+  workspace's `outputHash` in `nix/bun-deps.nix`) is
+  written in `nix/packages.nix`, `nix/bun-deps.nix` or a test under `nix/tests/`. After changing
   a lock file, `.github/scripts/fix-hashes.py` rewrites the hashes of the
   lock files that differ from `origin/main` (`--all` for every one, `--check`
   to only report). On a pull request from a branch of this repository,

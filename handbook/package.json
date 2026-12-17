@@ -55,12 +55,5 @@
       "last 5 safari version"
     ]
   },
-  "overrides": {
-    "tinypool": "^2.2.0",
-    "serialize-javascript": "^7.0.5",
-    "uuid": "^11.1.1",
-    "postcss-selector-parser": "^7.1.6",
-    "braces": "file:./vendor/braces"
-  },
   "packageManager": "bun@1.4.2"
 }

@@ -52,7 +52,7 @@ let
     (builtins.fromJSON (builtins.readFile ../../admin-ui/app/package.json)).devDependencies.playwright;
 in
 assert lib.assertMsg (pinnedPlaywright == pkgs.playwright-driver.version)
-  "losos-admin-ui-browser: admin-ui/app/package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash in nix/packages.nix";
+  "losos-admin-ui-browser: admin-ui/app/package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash in nix/bun-deps.nix";
 ui.overrideAttrs (old: {
   pname = "losos-admin-ui-browser";
 
