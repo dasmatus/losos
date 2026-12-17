@@ -66,8 +66,11 @@ impl Store {
 
     /// Where `name` of `job` is, if it is kept.
     pub fn path(&self, job: i64, name: &str) -> Option<PathBuf> {
+        if !Artifact::valid_name(name) {
+            return None;
+        }
         let p = self.job_dir(job).join(format!("{name}.tar.gz"));
-        (Artifact::valid_name(name) && p.is_file()).then_some(p)
+        p.is_file().then_some(p)
     }
 
     /// Keep `data` as `name` of `job`. `taken` is every name the run
@@ -172,3 +175,6 @@ impl Bundle {
         (out, left_out)
     }
 }
+
+#[cfg(test)]
+mod tests;
