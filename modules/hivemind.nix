@@ -24,6 +24,7 @@ let
   name = "${config.losos.hostName}.local";
 in
 {
+  imports = [ ./hivemind-tls.nix ];
   config = lib.mkIf (cfg.enable && cfg.package != null) {
     users.users.losos-hivemind = {
       isSystemUser = true;
