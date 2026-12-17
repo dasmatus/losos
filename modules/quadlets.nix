@@ -398,9 +398,9 @@ let
   # ── The app store ───────────────────────────────────────────────────────
   # lososd writes `store.json` and one `installed/<id>.json` per install.
   # This unit (a systemd path unit watches the directory too) turns each
-  # MCP and each Docker Hub service into its OWN rootless .container file,
-  # using the same jq generator and the same rootless [Service] stub the
-  # installed apps use. Every field of a record is revalidated by the sync
+  # MCP into its OWN rootless .container file, using the same jq generator
+  # and rootless [Service] stub the installed apps use, and each Docker Hub
+  # service into a unit on its account's Docker (store/docker-service.nix). Every field of a record is revalidated by the sync
   # script: a record is data, never a unit directive.
   storeCfg = config.losos.store;
   # The accounts a store service may run as on this build: the owner's, and
@@ -416,6 +416,7 @@ let
       config.lososInternal.apps.quadletServices.${u}
     } data=${if u == "notshared" then ''"$dataDir"'' else ''"$homeRoot/${u}/data/store"''} ;;
   '';
+  dockerService = import ./store/docker-service.nix { inherit pkgs; };
   storeSync = pkgs.writeShellScriptBin "losos-store-sync" ''
     # losos-store-sync, inline here so every external command is an absolute
     # store path (no assembled PATH) and this box's paths and limits are
@@ -431,6 +432,7 @@ let
 
     state="''${LOSOS_STORE_DIR:-${storeCfg.stateDir}}"
     qdir="''${LOSOS_STORE_QUADLET_DIR:-${storeCfg.quadletDir}}"
+    udir="''${LOSOS_STORE_UNIT_DIR:-/run/systemd/system}"
     dry="''${LOSOS_STORE_DRY_RUN:-0}"
     trustUid="''${LOSOS_STORE_TRUST_UID:-0}"
     dataDir="''${LOSOS_STORE_DATA_DIR:-${storeCfg.dataDir}}"
@@ -473,7 +475,7 @@ let
       fi
     }
 
-    ${pkgs.coreutils}/bin/mkdir -p "$qdir" "$state/credentials" "$state/mcp" "$state/services" "$state/launchers"
+    ${pkgs.coreutils}/bin/mkdir -p "$qdir" "$udir" "$state/credentials" "$state/mcp" "$state/services" "$state/launchers"
     registriesJson=$( ${pkgs.jq}/bin/jq -nc --arg r "$registries" '$r | split(" ") | map(select(. != ""))')
 
     # The ids come from every shape lososd may write: `store.json` with an
@@ -530,7 +532,9 @@ let
       esac
       user="$runAs" group="$runAs"
       unit="losos-store-$kind-$id"
-      expected+=("$unit.container")
+      # A service runs on its account's Docker, an MCP as a Podman quadlet.
+      file="$unit.container"; [[ "$kind" == service ]] && file="$unit.service"
+      expected+=("$file")
       envDir="$state/credentials/$id"
       envFile="$envDir/env"
       launcherDir="$state/launchers/$id"
@@ -620,6 +624,10 @@ let
         entry=/entry/stdio.sh
       fi
 
+      if [[ "$kind" == service ]]; then
+        ${lib.getExe dockerService} "$tmp/$id.json" "$runAs" "$data/$id" "$envFile" \
+          "$udir/$file" "$traefikDir/losos-store-$id.yml"
+      else
       # One shaped Compose service per install, rendered by the SAME jq
       # generator the installed apps use. No record can add a key here: the
       # hardening fields are literals of this script.
@@ -671,6 +679,7 @@ let
         printf '[Install]\nWantedBy=losos-store-quadlets.target\n'
       } >> "$tmp/$unit.container"
       ${pkgs.coreutils}/bin/mv -f "$tmp/$unit.container" "$qdir/$unit.container"
+      fi
 
       # Discovery manifest: no values, no secrets. `registry` is shaped exactly
       # as backend/src/tag/mcps.rs::McpEntry expects, so the other worker can
@@ -693,36 +702,14 @@ let
       ${pkgs.coreutils}/bin/chmod 0644 "$tmp/$id.manifest.tmp"
       ${pkgs.coreutils}/bin/mv -f "$tmp/$id.manifest.tmp" "$manifestDir/$id.json"
 
-      # A service's LAN port is opened the way an app's is: a Traefik route file
-      # behind the same lan-only middleware, on a port of the apps' range.
-      if [[ "$kind" == "service" ]]; then
-        front=$( ${pkgs.jq}/bin/jq -r '.frontPort // empty' "$tmp/$id.json")
-        port=$( ${pkgs.jq}/bin/jq -r '.port // empty' "$tmp/$id.json")
-        route="$traefikDir/losos-store-$id.yml"
-        if [[ -n "$front" && -n "$port" ]]; then
-          ${pkgs.jq}/bin/jq -n --arg name "losos-store-$id" --arg ep "port-$front" --arg url "http://127.0.0.1:$port" '{
-            http: {
-              routers: { ($name): {
-                entryPoints: [$ep], rule: "PathPrefix(`/`)",
-                middlewares: ["lan-only@file"], service: $name
-              } },
-              services: { ($name): { loadBalancer: { servers: [{ url: $url }] } } }
-            }
-          }' > "$route.tmp"
-          ${pkgs.coreutils}/bin/chmod 0644 "$route.tmp"
-          ${pkgs.coreutils}/bin/mv -f "$route.tmp" "$route"
-        else
-          ${pkgs.coreutils}/bin/rm -f "$route"
-        fi
-      fi
     done
 
     # Anything whose record went away loses its unit, its credentials and its
     # manifest. A removed unit is stopped before its file is unlinked.
-    for f in "$qdir"/*.container; do
+    for f in "$qdir"/*.container "$udir"/losos-store-service-*.service; do
       [[ -e "$f" ]] || continue
-      base=$( ${pkgs.coreutils}/bin/basename "$f" .container)
-      if ! printf '%s\n' "''${expected[@]}" | ${pkgs.gnugrep}/bin/grep -Fxq "$base.container"; then
+      file=$( ${pkgs.coreutils}/bin/basename "$f") base=''${file%.*}
+      if ! printf '%s\n' "''${expected[@]}" | ${pkgs.gnugrep}/bin/grep -Fxq "$file"; then
         if [[ "$dry" != 1 ]]; then
           ${config.systemd.package}/bin/systemctl stop "$base.service" >/dev/null 2>&1 || ${pkgs.coreutils}/bin/true
         fi
@@ -738,7 +725,7 @@ let
     if [[ "$dry" != 1 ]]; then
       ${config.systemd.package}/bin/systemctl daemon-reload
       for unit in "''${expected[@]}"; do
-        ${config.systemd.package}/bin/systemctl restart "''${unit%.container}.service"
+        ${config.systemd.package}/bin/systemctl restart "''${unit%.*}.service"
       done
     fi
     printf 'losos-store-sync: %s unit(s) generated\n' "''${#expected[@]}"
@@ -995,6 +982,11 @@ in
         {
           assertion = lib.hasPrefix "/home/notshared/data/" storeCfg.dataDir;
           message = "losos.store.dataDir must be under notshared's persisted data domain.";
+        }
+        {
+          # A store service runs on its account's Docker (store/docker-service.nix).
+          assertion = config.losos.docker.enable;
+          message = "losos.store needs losos.docker: store services run on Docker.";
         }
         {
           assertion =

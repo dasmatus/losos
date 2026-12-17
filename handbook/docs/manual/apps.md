@@ -59,6 +59,7 @@ and **Local gateways** (`kindashared`) while it shares with the gateways of
 its own network; the service's files are then in that account's folder. A
 side that is off cannot be chosen, and the box refuses it too. When a side
 goes off later, its services stop and start again when it comes back.
+A service runs on that account's own [Docker](../in-depth/docker.md).
 Add-ons always run as `notshared`.
 
 Add-ons come from the community, so they install and run only while the box

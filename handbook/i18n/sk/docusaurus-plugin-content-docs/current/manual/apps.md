@@ -60,7 +60,8 @@ vždy k dispozícii: jej súbory sú vo vašom vlastnom šifrovanom priečinku.
 **Lokálne brány** (`kindashared`), kým zdieľa s bránami vlastnej siete;
 súbory služby sú potom v priečinku tohto účtu. Stranu, ktorá je vypnutá,
 nemôžete zvoliť a box ju tiež odmietne. Keď sa strana neskôr vypne, jej
-služby sa zastavia a znova sa spustia, keď sa vráti. Doplnky bežia vždy ako
+služby sa zastavia a znova sa spustia, keď sa vráti. Služba beží na
+vlastnom [Dockeri](../in-depth/docker.md) daného účtu. Doplnky bežia vždy ako
 `notshared`.
 
 Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
