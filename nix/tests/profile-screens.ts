@@ -4,8 +4,8 @@
  *
  * `after` walks the whole thing: Your account with no picture, the crop
  * dialog for a picture and for a banner, the colour, pronouns and line typed
- * in, the finished profile, the picture in the top bar and in the Users
- * pane. `before` is a box without profiles: Your account and the Users pane
+ * in, the finished profile, the person card at the foot of the sidebar with
+ * the banner behind it and its menu, and the picture in the Users pane. `before` is a box without profiles: Your account and the Users pane
  * as they were, at the same size and in the same state, for a pull
  * request's Before column. */
 
@@ -134,6 +134,25 @@ if (MODE === 'before') {
   await shots.take(page, 'profile', 'the finished profile, and the picture in the top bar', {
     targets: { card: page.getByTestId('profile-card'), avatar: page.getByTestId('signed-in-as') },
   });
+
+  // The person card at the foot of the sidebar: the banner blurred behind
+  // it, and the whole card opening the menu.
+  const card = page.getByTestId('signed-in-as');
+  await card.locator('img').evaluateAll((imgs) =>
+    Promise.all(imgs.map((img) => (img as HTMLImageElement).decode().catch(() => undefined))),
+  );
+  await shots.take(page, 'sidebar-card', 'the person card at the foot of the sidebar', {
+    action: { kind: 'click', target: 'card' },
+    targets: { card },
+  });
+  await card.click();
+  const personMenu = page.locator('[data-slot=person-menu]');
+  await personMenu.waitFor();
+  await shots.take(page, 'sidebar-menu', 'the person menu, opened from the card', {
+    targets: { card, menu: personMenu },
+  });
+  await page.keyboard.press('Escape');
+  await personMenu.waitFor({ state: 'hidden' });
 
   await users(page);
   await shots.take(page, 'users', "everyone's picture on the Users pane", {

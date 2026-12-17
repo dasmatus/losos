@@ -129,11 +129,21 @@ Seitenleiste, unter dem die jeweilige Funktion liegt. Jede Box hat sechs
 Schritte: die Apps von LosOS Cloud, weitere Apps hinzufügen, den Speicher,
 das Verleihen der Box in der Nacht, das nächtliche Update und wo du die Tour
 wiederfindest. Die Tour fragt die Box, was sie sonst noch hat, und fügt für
-jedes einen Schritt hinzu: Office, Arbeitsspeicher für KI-Modelle verleihen,
-einen Namen, über den man sie bezahlt, Chat und Anrufe,
-Mit KI bauen und Profilbilder. Eine Box
+jedes einen Schritt hinzu: Office, LosOS Repos, Arbeitsspeicher für
+KI-Modelle verleihen, einen Namen, über den man sie bezahlt, Chat und
+Anrufe, Mit KI bauen, Profilbilder und Leute hinzufügen. Eine Box
 ohne all das zeigt die sechs Schritte.
 **Tour überspringen** schließt sie, und dieser Browser öffnet sie nicht
-mehr von selbst. **Tour starten** unter Einstellungen, Über holt sie zurück.
+mehr von selbst. **Tour starten** unter Einstellungen, Über oder im Menü
+unter deinem Namen holt sie zurück.
+
+Die Leute, die du hinzufügst, bekommen bei ihrer ersten Anmeldung eine
+eigene Tour, in der es nicht um den Betrieb der Box geht: eine Begrüßung,
+dann einen Schritt für alles von Office, LosOS Repos, Chat und Anrufen,
+Profilbildern und dem eigenen Passwort, was diese Box hat und sie öffnen
+dürfen, und zuletzt, wo sie die Tour wiederfinden. Sie gilt für jede
+Person einzeln, wer sie überspringt, überspringt sie also nicht für die
+nächste. Ohne JavaScript öffnet **Tour starten** im Menü unter deinem
+Namen dieselben Schritte als Liste von Links.
 
 ![Der erste Schritt der Tour über der Übersicht: ein Bild der Seite mit den sechs Apps von LosOS Cloud, „1 von 6“ sowie Tour überspringen und Weiter.](@site/docs/img/tour-de.png)

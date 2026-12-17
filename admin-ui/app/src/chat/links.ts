@@ -1,3 +1,5 @@
+import type { MatrixClient } from "matrix-js-sdk";
+
 /** Links other screens make into chat. Contacts, Mail and Cloud send a
  *  person as `/chat/?with=<name>`, either a whole Matrix ID or a box
  *  sign-in name, since a page outside chat does not know the server name.
@@ -54,4 +56,12 @@ export function linkedRoom(search: string): { room: string; via: string[] } | nu
   if (room === null || !/^![^:\s]+:[^\s]+$/.test(room)) return null;
   const via = q.get("via");
   return { room, via: via !== null && via !== "" ? [via] : [room.slice(room.indexOf(":") + 1)] };
+}
+
+/** Opens the room a `?join=` link names: at once when already in it, else
+ *  once joined through the servers the link lists. */
+export function joinLinkedRoom(client: MatrixClient, joining: { room: string; via: string[] }, open: (roomId: string) => void, fail: (error: unknown) => void): void {
+  const there = client.getRoom(joining.room);
+  if (there !== null && there.getMyMembership() === "join") return open(joining.room);
+  client.joinRoom(joining.room, { viaServers: joining.via }).then((room) => open(room.roomId)).catch(fail);
 }

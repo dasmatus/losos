@@ -3,7 +3,6 @@
   lib,
   pkgs,
   config,
-  options,
   ...
 }:
 
@@ -391,7 +390,8 @@ in
         "uplink"
         "noisePublicKeyFile"
       ]
-    ];
+    ]
+    ++ [ ./options-ai.nix ];
 
   options.losos = {
     targetDrives = lib.mkOption {
@@ -2505,42 +2505,42 @@ in
       description = "The name of the configuration repository on LosOS Repos.";
     };
     # ── autoprovision (backend/src/autoprovision.rs, backend/src/bin/losos-ctl.rs) ──
-    # The mesh keeps its modified box configuration in one git mirror: the
-    # `provision` branch carries the shared `modules/overrides.nix`, and each
-    # provisioned box's own facts under `boxes/<name>/`. A netbooted machine
-    # installs with the mesh's configuration (`losos-ctl provision`), and
-    # every box with this on pushes its own `modules/overrides.nix` there and
-    # takes newer ones, so the boxes of a local mesh run the same settings.
+    # The mesh keeps its modified box configuration in a hivemind folder
+    # every autoprovision box holds (backend/src/mesh_folder.rs): each box
+    # writes its own signed `modules/overrides.nix` there and takes newer
+    # signed ones from the boxes it is paired with, so the boxes of a local
+    # mesh run the same settings.
     #
-    # The installer medium needs nothing: a netboot flavor of it built from
-    # the same module set (`nixosConfigurations.netboot` in flake.nix) ends
-    # its autorun in `losos-ctl provision` instead of `losos-ctl install`,
-    # and the mirror can also be named by hand (`losos-autoprovision
-    # --mirror URL`).
+    # A netbooted machine has no paired box yet, so it installs from a git
+    # mirror (`losos-ctl provision`, the `provision` branch: shared overrides
+    # and each box's facts under `boxes/<name>/`). The netboot installer
+    # (`nixosConfigurations.netboot`) ends its autorun there; the mirror can
+    # also be named by hand (`losos-autoprovision --mirror URL`).
     autoprovision.enable = lib.mkOption {
       type = lib.types.bool;
       default = config.losos.autoprovision.mirror != null;
       defaultText = lib.literalExpression "config.losos.autoprovision.mirror != null";
       description = ''
         Keep this box's modified configuration (modules/overrides.nix, the
-        one file lososd writes for its owner) in step with the mesh's mirror
-        repository, so every box of the local mesh runs the same settings.
-        Take the mirror's text after the gates every Apply goes through, and
-        push this box's text when it is newer; on a clash, the newest push
-        wins. Needs losos.autoprovision.mirror; on by default once it is set.
+        one file lososd writes for its owner) in step with the boxes of the
+        mesh it is paired with in hivemind, so every box of the local mesh
+        runs the same settings. Take the newest signed configuration after
+        the gates every Apply goes through, and write this box's own when it
+        is newer; on a clash, the later signature wins. Needs hivemind; on
+        by default for a box provisioned from a mirror.
       '';
     };
     autoprovision.mirror = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = ''
-        The git URL of the mesh's configuration mirror: reachable without a
-        prompt (plain http(s), a bare repository on a file path, or an ssh
-        address the daemon's user can use with no key questions). Everything
-        on it is public within the mesh, so it carries no secret, and every
-        configuration on it is signed by the box that pushed it
-        (losos.autoprovision.trustedKeys), so the transport need not be
-        trusted.
+        The git URL a netbooted machine of this mesh is provisioned from:
+        reachable without a prompt (plain http(s), a bare repository on a
+        file path, or an ssh address with no key questions). Everything on
+        it is public within the mesh, so it carries no secret, and its
+        configuration must be signed by a key in
+        losos.autoprovision.trustedKeys. Installed boxes keep in step over
+        hivemind, not through it.
       '';
     };
     autoprovision.trustedKeys = lib.mkOption {
@@ -2548,11 +2548,11 @@ in
       default = [ ];
       example = [ "ed25519:Zm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyZm9vYmFyMDA=" ];
       description = ''
-        The keys of the mesh boxes whose signed configuration this box takes
-        from the mirror, as `ed25519:<base64>` (each box shows its own as
-        `mesh.key` in GET /api/config). A box always trusts its own key and
-        signs every push with it; a mirror head that is unsigned, signed by
-        another key, older than what the box has, or that changes a setting
+        The keys of the mesh boxes whose signed configuration this box takes,
+        as `ed25519:<base64>` (each box shows its own as `mesh.key` in
+        GET /api/config). A box always trusts its own key and signs its own
+        copy with it; a copy that is unsigned, signed by another key, older
+        than what the box has, or that changes a setting
         only the owner sets on each box (the upgrade source, binary caches,
         the mirror itself, the edge, the hardening) is refused. This list is
         the one autoprovision setting a take carries, so enrol a new box once
@@ -2564,8 +2564,8 @@ in
       default = config.losos.hostName;
       defaultText = lib.literalExpression "config.losos.hostName";
       description = ''
-        The name this box pushes and registers under on the mirror's
-        boxes/ directory, and what a provisioned box calls itself by
+        The name of this box's copy in the mesh's folder and of its record on
+        the mirror's boxes/ directory, and what a provisioned box calls itself by
         default (losos-ctl provision --name). Lowercase letters, digits
         and dashes, at most 32 characters.
       '';
@@ -2976,12 +2976,12 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Suggest switching a chat to Super duper secure messaging mode when
-        it looks sensitive; a dismissible suggestion on which the person
-        decides, never a switch by itself. The check runs in the person's
-        browser, never on the box: message text is not sent to lososd or
-        anywhere else for it. Sensitive-topic model files are served by
-        this box. Only takes effect with superDuperSecureMessaging.enable.
+        Show a notice above a chat's input bar, which cannot be dismissed,
+        when a conversation touches secrecy Slovak or EU law requires, naming
+        the ground and offering the switch to Super duper secure messaging
+        mode. The decision runs in the person's browser, never on the box,
+        and the model files are served by this box. Only takes effect with
+        superDuperSecureMessaging.enable.
       '';
     };
 
@@ -5459,47 +5459,6 @@ in
       && config.losos.admin.enable
       && config.losos.admin.ui != null;
     description = "LosOS Chat runs: losos.chat.enable and LosOS Login with the admin pages.";
-  };
-
-  # The box's one model and window, as the modules use them: `ai.model`,
-  # or, while that is at its default, the first older per-feature name an
-  # overrides.nix still sets, so a box that named a model keeps it.
-  options.lososInternal.ai = {
-    model = lib.mkOption {
-      type = lib.types.str;
-      internal = true;
-      readOnly = true;
-      default =
-        let
-          older = lib.filter (m: m != null) [
-            config.losos.builder.model
-            config.losos.tag.model
-            config.losos.assistant.model
-          ];
-        in
-        if config.losos.ai.model != options.losos.ai.model.default || older == [ ] then
-          config.losos.ai.model
-        else
-          lib.head older;
-      description = "The model every AI feature asks (ai.model, or an older per-feature name).";
-    };
-    contextTokens = lib.mkOption {
-      type = lib.types.int;
-      internal = true;
-      readOnly = true;
-      default =
-        let
-          older = lib.filter (n: n != null) [
-            config.losos.builder.contextTokens
-            config.losos.assistant.contextTokens
-          ];
-        in
-        if config.losos.ai.contextTokens != options.losos.ai.contextTokens.default || older == [ ] then
-          config.losos.ai.contextTokens
-        else
-          lib.foldl' lib.max 0 older;
-      description = "The one context window (ai.contextTokens, or the largest older per-feature one).";
-    };
   };
 
   # Whether LosOS Tag runs: its own switch, or the call agent, which asks

@@ -76,3 +76,11 @@
   max-width: 100%;
   height: auto;
 }
+
+/* On the Overview the blocks sit in a two-column grid (screens/Home.tsx):
+ * an administrator's own text takes the whole row, like every block that
+ * is not one of the desk's cards. */
+.losos-overview > .mdx-page-text,
+.losos-overview > .mdx-button {
+  grid-column: 1 / -1;
+}
