@@ -9,7 +9,7 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, MergeKind, Repo};
 
 impl Repo {
-    pub fn pull(&self, store: &mut FsStore, jobs: usize, remote_path: &Path) -> Result<()> {
+    pub(crate) fn pull(&self, store: &mut FsStore, jobs: usize, remote_path: &Path) -> Result<()> {
         let snap = self.ensure_snapshot(store, jobs)?;
         let Some(common) = remote_path.resolve_remote() else {
             return Err(Fail::new(

@@ -837,7 +837,7 @@ mod tests {
         }
     }
 
-    fn spec<'a>(payees: &'a [Payee], spend: u64) -> QuoteSpec<'a> {
+    fn spec(payees: &[Payee], spend: u64) -> QuoteSpec<'_> {
         QuoteSpec {
             buyer: "buyer",
             model: "big",

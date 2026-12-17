@@ -151,12 +151,11 @@ fn visible(line: &str, open: &mut bool) -> String {
                 out.push_str(&rest[..b]);
                 let ticks = rest[b..].chars().take_while(|&c| c == '`').count();
                 let fence = &rest[b..b + ticks];
-                match rest[b + ticks..].find(fence) {
-                    Some(end) => rest = &rest[b + ticks + end + ticks..],
-                    None => {
-                        out.push_str(&rest[b..]);
-                        return out;
-                    }
+                if let Some(end) = rest[b + ticks..].find(fence) {
+                    rest = &rest[b + ticks + end + ticks..];
+                } else {
+                    out.push_str(&rest[b..]);
+                    return out;
                 }
             }
             _ => {
@@ -245,7 +244,7 @@ fn markdown_links_in(line: &str, out: &mut Vec<Link>) {
 }
 
 /// Read a note.
-pub fn scan(text: &str) -> Scanned {
+pub(crate) fn scan(text: &str) -> Scanned {
     let mut out = Scanned::default();
     let (yaml, start) = front_matter(text);
     if let Some(y) = yaml {
@@ -306,7 +305,7 @@ pub fn scan(text: &str) -> Scanned {
 
 /// Read a JSON Canvas file: its file nodes link the files they show, and
 /// its text nodes are Markdown with links of their own.
-pub fn scan_canvas(text: &str) -> Scanned {
+pub(crate) fn scan_canvas(text: &str) -> Scanned {
     let mut out = Scanned::default();
     let Ok(doc) = serde_json::from_str::<serde_json::Value>(text) else {
         return out;

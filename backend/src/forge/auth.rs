@@ -34,42 +34,42 @@ pub struct Caller {
 }
 
 impl Caller {
-    pub fn nobody() -> Caller {
+    pub(crate) fn nobody() -> Caller {
         Caller {
             who: Who::Nobody,
             scopes: None,
         }
     }
 
-    pub fn person(user: User) -> Caller {
+    pub(crate) fn person(user: User) -> Caller {
         Caller {
             who: Who::Person(user),
             scopes: None,
         }
     }
 
-    pub fn with_token(user: User, token: &Token) -> Caller {
+    pub(crate) fn with_token(user: User, token: &Token) -> Caller {
         Caller {
             who: Who::Person(user),
             scopes: Some(token.scopes.clone()),
         }
     }
 
-    pub fn admin() -> Caller {
+    pub(crate) fn admin() -> Caller {
         Caller {
             who: Who::Admin,
             scopes: None,
         }
     }
 
-    pub fn user(&self) -> Option<&User> {
+    pub(crate) fn user(&self) -> Option<&User> {
         match &self.who {
             Who::Person(u) => Some(u),
             _ => None,
         }
     }
 
-    pub fn is_site_admin(&self) -> bool {
+    pub(crate) fn is_site_admin(&self) -> bool {
         match &self.who {
             Who::Admin => true,
             Who::Person(u) => u.is_admin && self.allows("admin", true),
@@ -78,7 +78,7 @@ impl Caller {
     }
 
     /// Whether the token (if any) lets this caller read or write `family`.
-    pub fn allows(&self, family: &str, write: bool) -> bool {
+    pub(crate) fn allows(&self, family: &str, write: bool) -> bool {
         match &self.scopes {
             None => true,
             Some(scopes) => scopes_allow(scopes, family, write),
@@ -88,7 +88,7 @@ impl Caller {
     /// What this caller may do in `repo`, before the token's scopes. A
     /// public repository reads for anyone, an internal one for every
     /// account on the box; past that it is ownership and collaboration.
-    pub fn permission(&self, store: &Store, repo: &Repo) -> anyhow::Result<Permission> {
+    pub(crate) fn permission(&self, store: &Store, repo: &Repo) -> anyhow::Result<Permission> {
         let read_if = |open: bool| {
             if open {
                 Permission::Read
@@ -114,7 +114,11 @@ impl Caller {
     /// The branches a person from another box may push to in a repository
     /// they may only read: `refs/heads/<their login>/`, where they keep
     /// what their pull requests ask for. `None` for everyone else.
-    pub fn own_branches(&self, store: &Store, repo: &Repo) -> anyhow::Result<Option<String>> {
+    pub(crate) fn own_branches(
+        &self,
+        store: &Store,
+        repo: &Repo,
+    ) -> anyhow::Result<Option<String>> {
         let Some(u) = self.user().filter(|u| u.is_remote()) else {
             return Ok(None);
         };
@@ -126,7 +130,7 @@ impl Caller {
 
     /// What this caller may do in `repo` with the code (clone, push,
     /// settings), the token's scopes applied.
-    pub fn repo_access(&self, store: &Store, repo: &Repo) -> anyhow::Result<Permission> {
+    pub(crate) fn repo_access(&self, store: &Store, repo: &Repo) -> anyhow::Result<Permission> {
         let p = self.permission(store, repo)?;
         Ok(
             if p >= Permission::Write && !self.allows("repository", true) {
@@ -145,14 +149,14 @@ impl Caller {
 }
 
 /// Whether `scopes` grant `family` (writing implies reading).
-pub fn scopes_allow(scopes: &[String], family: &str, write: bool) -> bool {
+pub(crate) fn scopes_allow(scopes: &[String], family: &str, write: bool) -> bool {
     scopes.iter().any(|s| {
         s == "all" || *s == format!("write:{family}") || (!write && *s == format!("read:{family}"))
     })
 }
 
 /// A scope list as a person asked for it, checked.
-pub fn validate_scopes(scopes: &[String]) -> Result<Vec<String>, String> {
+pub(crate) fn validate_scopes(scopes: &[String]) -> Result<Vec<String>, String> {
     if scopes.is_empty() {
         return Err("a token needs at least one scope".to_string());
     }
@@ -181,7 +185,7 @@ pub enum Credential {
     Token(String),
 }
 
-pub fn parse_authorization(header: &str) -> Option<Credential> {
+pub(crate) fn parse_authorization(header: &str) -> Option<Credential> {
     let (scheme, rest) = header.trim().split_once(' ')?;
     let rest = rest.trim();
     match scheme.to_ascii_lowercase().as_str() {
@@ -219,7 +223,7 @@ pub enum Refused {
 /// (the request came in on the socket only nginx opens). `admin_hash` is
 /// the hash of the admin token. `act_as` is `X-Losos-As`, which only the
 /// administrator may use, to act as a person.
-pub fn resolve(
+pub(crate) fn resolve(
     store: &Store,
     admin_hash: &str,
     trusted: bool,
@@ -266,192 +270,4 @@ pub fn resolve(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn basic(user: &str, password: &str) -> String {
-        use base64::Engine;
-        format!(
-            "Basic {}",
-            base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"))
-        )
-    }
-
-    #[test]
-    fn scopes_are_families_and_write_implies_read() {
-        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        assert!(scopes_allow(&s(&["write:repository"]), "repository", false));
-        assert!(scopes_allow(&s(&["write:repository"]), "repository", true));
-        assert!(!scopes_allow(&s(&["read:repository"]), "repository", true));
-        assert!(!scopes_allow(&s(&["read:user"]), "repository", false));
-        assert!(scopes_allow(&s(&["all"]), "admin", true));
-        assert!(validate_scopes(&s(&["write:repository", "read:user"])).is_ok());
-        assert!(validate_scopes(&s(&[])).is_err());
-        assert!(validate_scopes(&s(&["write:everything"])).is_err());
-        assert!(validate_scopes(&s(&["sudo"])).is_err());
-    }
-
-    #[test]
-    fn headers_parse_both_ways_git_and_tools_send_them() {
-        assert_eq!(
-            parse_authorization(&basic("notshared", "abc")),
-            Some(Credential::Basic {
-                user: "notshared".into(),
-                password: "abc".into()
-            })
-        );
-        assert_eq!(
-            parse_authorization("token abc"),
-            Some(Credential::Token("abc".into()))
-        );
-        assert_eq!(
-            parse_authorization("Bearer abc"),
-            Some(Credential::Token("abc".into()))
-        );
-        assert_eq!(parse_authorization("Digest x"), None);
-        assert_eq!(parse_authorization("Basic !!!"), None);
-    }
-
-    #[test]
-    fn callers_resolve_by_token_header_or_nothing() {
-        let store = Store::in_memory().unwrap();
-        let admin = super::super::db::token_hash("admintoken");
-        let u = store.ensure_user("notshared", "", "").unwrap();
-        let (_, value) = store
-            .create_token(u.id, "laptop", &["read:repository".into()])
-            .unwrap();
-
-        let c = resolve(
-            &store,
-            &admin,
-            false,
-            None,
-            Some(&basic("notshared", &value)),
-            None,
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(c.user().unwrap().login, "notshared");
-        assert!(c.allows("repository", false) && !c.allows("repository", true));
-
-        let c = resolve(
-            &store,
-            &admin,
-            false,
-            None,
-            Some(&basic(&value, "x-oauth-basic")),
-            None,
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(c.user().unwrap().login, "notshared");
-
-        assert_eq!(
-            resolve(
-                &store,
-                &admin,
-                false,
-                None,
-                Some(&basic("notshared", "wrong")),
-                None
-            )
-            .unwrap(),
-            Err(Refused::BadCredentials)
-        );
-
-        let c = resolve(&store, &admin, false, None, Some("token admintoken"), None)
-            .unwrap()
-            .unwrap();
-        assert!(c.is_site_admin());
-        let c = resolve(
-            &store,
-            &admin,
-            false,
-            None,
-            Some("token admintoken"),
-            Some("notshared"),
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(c.user().unwrap().login, "notshared");
-
-        // The header counts only where nginx is the one who sent it.
-        let header = Some(("jana", "Jana Novak", "jana@example.org"));
-        assert_eq!(
-            resolve(&store, &admin, false, header, None, None)
-                .unwrap()
-                .unwrap(),
-            Caller::nobody()
-        );
-        let c = resolve(&store, &admin, true, header, None, None)
-            .unwrap()
-            .unwrap();
-        assert_eq!(c.user().unwrap().full_name, "Jana Novak");
-        assert!(
-            store.user("jana").unwrap().is_some(),
-            "the first sign-in makes the account"
-        );
-        assert_eq!(
-            resolve(&store, &admin, true, None, None, None)
-                .unwrap()
-                .unwrap(),
-            Caller::nobody()
-        );
-    }
-
-    #[test]
-    fn permission_follows_ownership_collaboration_and_visibility() {
-        let store = Store::in_memory().unwrap();
-        let owner = store.ensure_user("notshared", "", "").unwrap();
-        let jana = store.ensure_user("jana", "", "").unwrap();
-        let repo = store
-            .create_repo(owner.id, "r", "", Visibility::Private, "main", None)
-            .unwrap();
-        let p = |c: &Caller| c.permission(&store, &repo).unwrap();
-        assert_eq!(p(&Caller::person(owner.clone())), Permission::Admin);
-        assert_eq!(p(&Caller::person(jana.clone())), Permission::None);
-        assert_eq!(p(&Caller::nobody()), Permission::None);
-        store
-            .set_collaborator(repo.id, jana.id, Permission::Write)
-            .unwrap();
-        assert_eq!(p(&Caller::person(jana.clone())), Permission::Write);
-        let public = store
-            .create_repo(owner.id, "p", "", Visibility::Public, "main", None)
-            .unwrap();
-        assert_eq!(
-            Caller::nobody().permission(&store, &public).unwrap(),
-            Permission::Read
-        );
-        // A read-only token cannot push even to the caller's own repository.
-        let (t, _) = store
-            .create_token(owner.id, "t", &["read:repository".into()])
-            .unwrap();
-        let c = Caller::with_token(owner.clone(), &t);
-        assert_eq!(c.repo_access(&store, &repo).unwrap(), Permission::Read);
-        let (t, _) = store
-            .create_token(jana.id, "u", &["read:user".into()])
-            .unwrap();
-        let c = Caller::with_token(jana.clone(), &t);
-        assert_eq!(c.repo_access(&store, &public).unwrap(), Permission::None);
-        // Internal: every account on the box reads it, nobody else does.
-        let ours = store
-            .create_repo(owner.id, "i", "", Visibility::Internal, "main", None)
-            .unwrap();
-        let eva = store.ensure_user("eva", "", "").unwrap();
-        assert_eq!(
-            Caller::person(eva).permission(&store, &ours).unwrap(),
-            Permission::Read
-        );
-        assert_eq!(
-            Caller::nobody().permission(&store, &ours).unwrap(),
-            Permission::None
-        );
-        store
-            .set_collaborator(ours.id, jana.id, Permission::Write)
-            .unwrap();
-        assert_eq!(
-            Caller::person(jana).permission(&store, &ours).unwrap(),
-            Permission::Write
-        );
-    }
-}
+mod tests;

@@ -16,7 +16,7 @@
 use super::{inside, vault, Vault};
 use crate::cloud::api::{error, store_error};
 use crate::cloud::auth::Who;
-use crate::cloud::dav::{read_body, serve_file};
+use crate::cloud::dav::{read_body, serve_file, Served};
 use crate::cloud::store::{join, Store, StoreError};
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
@@ -25,7 +25,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-const SCHEMA: &str = r#"
+const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS knowledge_bases (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   owner     TEXT    NOT NULL,
@@ -36,9 +36,9 @@ CREATE TABLE IF NOT EXISTS knowledge_bases (
   created   INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS knowledge_bases_owner ON knowledge_bases (owner);
-"#;
+";
 
-pub fn init(store: &Store) -> Result<(), StoreError> {
+pub(crate) fn init(store: &Store) -> Result<(), StoreError> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
 
@@ -155,7 +155,7 @@ impl Site {
     }
 }
 
-pub fn list(store: &Store, owner: &str) -> Result<Vec<Site>, StoreError> {
+pub(crate) fn list(store: &Store, owner: &str) -> Result<Vec<Site>, StoreError> {
     let sites = store.with_db(|db| {
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM knowledge_bases WHERE owner = ?1 ORDER BY title COLLATE NOCASE"
@@ -167,7 +167,7 @@ pub fn list(store: &Store, owner: &str) -> Result<Vec<Site>, StoreError> {
 }
 
 /// Every site on the box, by title, for the directory of wikis.
-pub fn all(store: &Store) -> Result<Vec<Site>, StoreError> {
+pub(crate) fn all(store: &Store) -> Result<Vec<Site>, StoreError> {
     let sites = store.with_db(|db| {
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM knowledge_bases ORDER BY title COLLATE NOCASE"
@@ -219,7 +219,7 @@ pub fn index(cloud: &Cloud, who: Option<&Who>, q: &str) -> serde_json::Value {
     json!({ "sites": list, "hits": hits })
 }
 
-pub fn by_slug(store: &Store, slug: &str) -> Result<Option<Site>, StoreError> {
+pub(crate) fn by_slug(store: &Store, slug: &str) -> Result<Option<Site>, StoreError> {
     let site = store.with_db(|db| {
         Ok(db
             .query_row(
@@ -248,7 +248,7 @@ fn by_id(store: &Store, owner: &str, id: i64) -> Result<Site, StoreError> {
 
 /// Publish `folder`. A folder is one site at most; a title already taken
 /// by another site gets a number on its address.
-pub fn create(
+pub(crate) fn create(
     store: &Store,
     owner: &str,
     folder: &str,
@@ -308,7 +308,7 @@ pub fn create(
     by_id(store, owner, id)
 }
 
-pub fn update(
+pub(crate) fn update(
     store: &Store,
     owner: &str,
     id: i64,
@@ -332,7 +332,7 @@ pub fn update(
     by_id(store, owner, id)
 }
 
-pub fn remove(store: &Store, owner: &str, id: i64) -> Result<(), StoreError> {
+pub(crate) fn remove(store: &Store, owner: &str, id: i64) -> Result<(), StoreError> {
     let n = store.with_db(|db| {
         Ok(db.execute(
             "DELETE FROM knowledge_bases WHERE id = ?1 AND owner = ?2",
@@ -348,12 +348,12 @@ pub fn remove(store: &Store, owner: &str, id: i64) -> Result<(), StoreError> {
 
 /// What the site shows: the folder's vault without its private notes and
 /// without the owner's folder names above it.
-pub fn published(cloud: &Cloud, site: &Site) -> Result<Vault, StoreError> {
+pub(crate) fn published(cloud: &Cloud, site: &Site) -> Result<Vault, StoreError> {
     let folder = site.folder.as_deref().ok_or(StoreError::NotFound)?;
     let mut v = vault(cloud, &cloud.notes, &site.owner, folder)?;
     v.notes.retain(|n| !n.scanned.private);
     v.root = String::new();
-    v.name = site.title.clone();
+    v.name.clone_from(&site.title);
     Ok(v)
 }
 
@@ -415,7 +415,7 @@ pub async fn api(
             }
             let bytes = match read_body(body, 1 << 16).await {
                 Ok(b) => b,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             let Ok(b) = serde_json::from_slice::<NewSite>(&bytes) else {
                 return error(
@@ -442,7 +442,7 @@ pub async fn api(
             };
             let bytes = match read_body(body, 1 << 16).await {
                 Ok(b) => b,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             let Ok(b) = serde_json::from_slice::<Change>(&bytes) else {
                 return error(StatusCode::BAD_REQUEST, "badRequest", "title or audience");
@@ -470,12 +470,7 @@ fn not_found() -> HttpResponse {
 
 /// The site's own calls, `/kb/api/<slug>/…`, for whoever it is open to.
 /// `who` is the person nginx names when they are signed in, else None.
-pub async fn public(
-    req: &HttpRequest,
-    cloud: &Cloud,
-    who: Option<&Who>,
-    path: &str,
-) -> HttpResponse {
+pub fn public(req: &HttpRequest, cloud: &Cloud, who: Option<&Who>, path: &str) -> HttpResponse {
     if !cloud.config.knowledge_bases || !matches!(req.method().as_str(), "GET" | "HEAD") {
         return not_found();
     }
@@ -506,9 +501,8 @@ pub async fn public(
             "this knowledge base is for people signed in to the box",
         );
     }
-    let v = match published(cloud, &site) {
-        Ok(v) => v,
-        Err(_) => return not_found(),
+    let Ok(v) = published(cloud, &site) else {
+        return not_found();
     };
     let folder = site.folder.clone().unwrap_or_default();
     let mut r = match call {
@@ -543,12 +537,13 @@ pub async fn public(
             serve_file(
                 req,
                 &cloud.store.disk_path(&site.owner, &full),
-                &e.name,
-                mime,
-                Some(&e.etag),
-                e.mtime,
-                None,
-                false,
+                Served {
+                    name: &e.name,
+                    content_type: mime,
+                    etag: Some(&e.etag),
+                    mtime: e.mtime,
+                    ..Served::default()
+                },
             )
         }
         "search" => {
@@ -758,7 +753,7 @@ mod tests {
         async fn get(cloud: &Cloud, who: Option<&Who>, uri: &str) -> (u16, String) {
             let req = TestRequest::get().uri(uri).to_http_request();
             let path = req.path().to_owned();
-            let r = public(&req, cloud, who, &path).await;
+            let r = public(&req, cloud, who, &path);
             let status = r.status().as_u16();
             let body = actix_web::body::to_bytes(r.into_body())
                 .await

@@ -3,7 +3,7 @@
 //! (`GET /api/contacts/suggest`).
 //!
 //! The contacts themselves live in LosOS Cloud's address books
-//! ([`crate::cloud::contacts`], served to phones over CardDAV and to the
+//! ([`crate::cloud::contacts`], served to phones over `CardDAV` and to the
 //! Contacts page under `/cloud/api/contacts/`). lososd asks LosOS Cloud for
 //! the book's matches over its socket, as the person
 //! ([`crate::pins::CloudRequest::ContactMatches`]), and adds the people on
@@ -76,8 +76,8 @@ pub fn suggest(
         book.known_matrix_ids.iter().map(String::as_str).collect();
     let mut ranked: Vec<(u8, Suggestion)> = book
         .matches
-        .iter()
-        .map(|r| (r.rank, r.suggestion.clone()))
+        .into_iter()
+        .map(|r| (r.rank, r.suggestion))
         .collect();
     for n in neighbours {
         if n.name == me

@@ -9,6 +9,7 @@ use super::pass::{
 use crate::mdast::{AttributeContent, Node};
 use crate::render::{escape, slug};
 use crate::{Hook, Writer};
+use std::fmt::Write as _;
 
 pub(crate) struct Draw;
 
@@ -63,10 +64,10 @@ fn anchor(sub: &str) -> String {
 }
 
 fn attrs(pairs: &[(&str, &str)]) -> String {
-    pairs
-        .iter()
-        .map(|(k, v)| format!(" {k}=\"{}\"", escape(v)))
-        .collect()
+    pairs.iter().fold(String::new(), |mut out, (k, v)| {
+        let _ = write!(out, " {k}=\"{}\"", escape(v));
+        out
+    })
 }
 
 fn ext(target: &str) -> String {
@@ -236,20 +237,19 @@ fn embed(w: &mut Writer<'_>, link: &LinkParts) {
             return;
         }
     }
-    match resolver.note(&link.target) {
-        // Filled in by the page, which has the other note's text.
-        Some(path) => w.raw(&format!(
+    // Filled in by the page, which has the other note's text.
+    if let Some(path) = resolver.note(&link.target) {
+        w.raw(&format!(
             "<span class=\"note-embed\"{}></span>",
             attrs(&[("data-embed-path", &path), ("data-sub", &link.sub)])
-        )),
-        None => {
-            w.raw(&format!(
-                "<span class=\"embed-missing\"{}>",
-                attrs(&[("data-note-target", &link.target)])
-            ));
-            w.text(&link.target);
-            w.raw("</span>");
-        }
+        ));
+    } else {
+        w.raw(&format!(
+            "<span class=\"embed-missing\"{}>",
+            attrs(&[("data-note-target", &link.target)])
+        ));
+        w.text(&link.target);
+        w.raw("</span>");
     }
 }
 

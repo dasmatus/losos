@@ -33,7 +33,7 @@ impl CacheNames for str {
     }
 }
 
-pub trait FileKey {
+pub(crate) trait FileKey {
     /// `cache key [FILE...]`: hash stdin, or the named files with their
     /// paths, so scripts can build a lockfile-identity key.
     fn key_from_files(&self) -> Result<String>;
@@ -80,7 +80,7 @@ impl Repo {
         self.common.join("refs/artifacts").join(name)
     }
 
-    pub fn artifact_trees(&self) -> Vec<(String, String, speedrun_core::ObjectId)> {
+    pub(crate) fn artifact_trees(&self) -> Vec<(String, String, speedrun_core::ObjectId)> {
         let mut out = Vec::new();
         let root = self.common.join("refs/artifacts");
         let Ok(names) = fs::read_dir(&root) else {

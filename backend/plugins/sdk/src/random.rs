@@ -1,5 +1,7 @@
 //! The kernel's random numbers.
 
+use std::fmt::Write as _;
+
 /// `N` random bytes.
 #[must_use]
 pub fn array<const N: usize>() -> [u8; N] {
@@ -11,7 +13,7 @@ pub fn array<const N: usize>() -> [u8; N] {
 /// Fill `buf` with random bytes.
 pub fn fill(buf: &mut [u8]) {
     for chunk in buf.chunks_mut(64 * 1024) {
-        let bytes = crate::wit::random::bytes(chunk.len() as u32);
+        let bytes = crate::wit::random::bytes(u32::try_from(chunk.len()).unwrap_or(u32::MAX));
         chunk.copy_from_slice(&bytes[..chunk.len()]);
     }
 }
@@ -21,5 +23,10 @@ pub fn fill(buf: &mut [u8]) {
 pub fn hex(n: usize) -> String {
     let mut bytes = vec![0u8; n];
     fill(&mut bytes);
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes
+        .iter()
+        .fold(String::with_capacity(2 * n), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
 }

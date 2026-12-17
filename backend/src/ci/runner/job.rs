@@ -14,9 +14,9 @@ use super::beneath::Beneath;
 use super::commands::{self, Command};
 use super::sandbox::{Dirs, Exec, Exit, Sandbox};
 use crate::ci::expr::{self, Scope};
-use crate::ci::workflow::yaml_to_json;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -116,8 +116,10 @@ fn hash_files(workspace: &Path, patterns: &[String]) -> String {
     all.finish()
         .as_ref()
         .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+        .fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
 }
 
 /// `name<<DELIMITER` pairs and plain ones, from a file command's file.
@@ -155,7 +157,7 @@ fn split_uses(uses: &str) -> Option<(String, String, String)> {
     Some((format!("{owner}/{repo}"), r.to_string(), sub.to_string()))
 }
 
-impl<'j, 'a> Engine<'j, 'a> {
+impl Engine<'_, '_> {
     fn log(&mut self, line: &str) {
         let masked = commands::mask(line, &self.masks);
         (self.job.log)(&masked);
@@ -295,17 +297,17 @@ impl<'j, 'a> Engine<'j, 'a> {
     }
 
     /// Run a program for a step, read its workflow and file commands.
-    #[allow(clippy::too_many_arguments)]
+    /// `kept` is where the step's outputs and saved state go.
     fn exec(
         &mut self,
-        argv: Vec<String>,
+        argv: &[String],
         env: &BTreeMap<String, String>,
         cwd: &str,
         timeout: Duration,
         image: Option<(&str, Option<&str>)>,
-        outputs: &mut Map<String, Value>,
-        state: &mut Map<String, Value>,
+        kept: (&mut Map<String, Value>, &mut Map<String, Value>),
     ) -> Result<Exit, String> {
+        let (outputs, state) = kept;
         self.counter += 1;
         let n = self.counter;
         let (env_host, env_in) = self.file(&format!("_env_{n}"));
@@ -346,16 +348,15 @@ impl<'j, 'a> Engine<'j, 'a> {
                     Command::Group(g) => (log)(&format!("##[group]{}", commands::mask(g, masks))),
                     Command::EndGroup => (log)("##[endgroup]"),
                     Command::Annotation(kind, m) => {
-                        (log)(&format!("##[{kind}]{}", commands::mask(m, masks)))
+                        (log)(&format!("##[{kind}]{}", commands::mask(m, masks)));
                     }
-                    Command::Debug(_) => {}
                     Command::Ignored(why) if !why.is_empty() => (log)(&format!("##[warning]{why}")),
                     _ => {}
                 }
                 lines.push(c);
             };
             let e = Exec {
-                argv: &argv,
+                argv,
                 env: &env,
                 cwd,
                 timeout,
@@ -394,24 +395,34 @@ impl<'j, 'a> Engine<'j, 'a> {
         for (k, v) in read_pairs(&jail, &state_host, &mut log) {
             state.insert(k, json!(v));
         }
-        let added = jail.read_to_string(&path_host).unwrap_or_default();
-        for p in added.lines().map(str::trim).filter(|p| !p.is_empty()) {
-            self.path.insert(0, p.to_string());
+        self.take_path_and_summary(&path_host, &sum_host);
+        Ok(exit)
+    }
+
+    /// `$GITHUB_PATH`'s new entries, first in the path, and the step's
+    /// summary into the log.
+    fn take_path_and_summary(&mut self, path_host: &Path, sum_host: &Path) {
+        let jail = self.job.dirs.beneath();
+        let added = jail.read_to_string(path_host).unwrap_or_default();
+        for entry in added
+            .lines()
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+        {
+            self.path.insert(0, entry.to_string());
         }
-        let summary = jail.read_to_string(&sum_host).unwrap_or_default();
+        let summary = jail.read_to_string(sum_host).unwrap_or_default();
         if !summary.trim().is_empty() {
             self.log("##[group]Step summary");
-            for l in summary.lines() {
-                self.log(l);
+            for line in summary.lines() {
+                self.log(line);
             }
             self.log("##[endgroup]");
         }
-        Ok(exit)
     }
 
     /// The steps of the job or of a composite action. `steps` is the
     /// `steps` context they fill.
-    #[allow(clippy::too_many_arguments)]
     fn run_steps(
         &mut self,
         list: &[Value],
@@ -425,8 +436,7 @@ impl<'j, 'a> Engine<'j, 'a> {
         for (i, step) in list.iter().enumerate() {
             let id = step
                 .get("id")
-                .map(expr::to_text)
-                .unwrap_or_else(|| format!("__{i}"));
+                .map_or_else(|| format!("__{i}"), expr::to_text);
             let mut c = ctx.clone();
             c.insert("steps".into(), Value::Object(steps.clone()));
             if !composite {
@@ -487,14 +497,9 @@ impl<'j, 'a> Engine<'j, 'a> {
             self.log(&format!("##[group]{name}"));
             let started = std::time::Instant::now();
             let result = self.run_step(step, &c, &env, defaults, &scope_owned(&scope));
-            let continue_on_error = step
-                .get("continue-on-error")
-                .map(|v| {
-                    expr::interpolate_value(v, &scope)
-                        .map(|v| expr::truthy(&v))
-                        .unwrap_or(false)
-                })
-                .unwrap_or(false);
+            let continue_on_error = step.get("continue-on-error").is_some_and(|v| {
+                expr::interpolate_value(v, &scope).is_ok_and(|v| expr::truthy(&v))
+            });
             let conclusion = if result.outcome == "failure" && continue_on_error {
                 "success"
             } else {
@@ -544,8 +549,9 @@ impl<'j, 'a> Engine<'j, 'a> {
             .get("timeout-minutes")
             .and_then(|v| expr::interpolate_value(v, &scope).ok())
             .and_then(|v| expr::to_text(&v).trim().parse::<f64>().ok())
-            .map(|m| Duration::from_secs_f64((m * 60.0).clamp(1.0, 6.0 * 3600.0)))
-            .unwrap_or(Duration::from_secs(6 * 3600));
+            .map_or(Duration::from_hours(6), |m| {
+                Duration::from_secs_f64((m * 60.0).clamp(1.0, 6.0 * 3600.0))
+            });
         let inside_ws = self.job.sandbox.inside().workspace.clone();
         let wd = step
             .get("working-directory")
@@ -604,8 +610,8 @@ impl<'j, 'a> Engine<'j, 'a> {
                 .collect();
             let mut outputs = Map::new();
             let mut state = Map::new();
-            return match self.exec(argv, env, &cwd, timeout, None, &mut outputs, &mut state) {
-                Ok(exit) => self.finish(exit, outputs),
+            return match self.exec(&argv, env, &cwd, timeout, None, (&mut outputs, &mut state)) {
+                Ok(code) => self.finish(code, outputs),
                 Err(e) => {
                     self.log(&format!("##[error]{e}"));
                     fail("failure")
@@ -704,322 +710,6 @@ impl<'j, 'a> Engine<'j, 'a> {
         };
         StepResult { outcome, outputs }
     }
-
-    #[allow(clippy::too_many_arguments)]
-    fn uses(
-        &mut self,
-        uses: &str,
-        with: &Map<String, Value>,
-        ctx: &Map<String, Value>,
-        env: &BTreeMap<String, String>,
-        cwd: &str,
-        timeout: Duration,
-    ) -> StepResult {
-        let ok = StepResult {
-            outcome: "success",
-            outputs: Map::new(),
-        };
-        let fail = StepResult {
-            outcome: "failure",
-            outputs: Map::new(),
-        };
-        if let Some(image) = uses.strip_prefix("docker://") {
-            let args = super::sandbox::words(&text(with.get("args")));
-            let entry = with.get("entrypoint").map(expr::to_text);
-            let mut env = env.clone();
-            for (k, v) in with {
-                if k != "args" && k != "entrypoint" {
-                    env.insert(input_var(k), expr::to_text(v));
-                }
-            }
-            let ws = self.job.sandbox.inside().workspace.clone();
-            let mut outputs = Map::new();
-            let mut state = Map::new();
-            return match self.exec(
-                args,
-                &env,
-                &ws,
-                timeout,
-                Some((image, entry.as_deref())),
-                &mut outputs,
-                &mut state,
-            ) {
-                Ok(exit) => self.finish(exit, outputs),
-                Err(e) => {
-                    self.log(&format!("##[error]{e}"));
-                    fail
-                }
-            };
-        }
-
-        // The actions that stand for GitHub's own services.
-        let name = uses.split('@').next().unwrap_or("").to_ascii_lowercase();
-        match name.as_str() {
-            "actions/checkout" => {
-                if with
-                    .get("repository")
-                    .is_some_and(|r| !expr::to_text(r).is_empty())
-                {
-                    self.log("##[warning]actions/checkout of another repository is not supported here; the job's own commit is in the workspace.");
-                } else {
-                    self.log("The commit's files are already in the workspace.");
-                }
-                return ok;
-            }
-            "actions/cache" | "actions/cache/restore" | "actions/cache/save" => {
-                self.log("There is no cache store on the mesh, so nothing is restored or saved.");
-                let mut outputs = Map::new();
-                outputs.insert("cache-hit".into(), json!("false"));
-                return StepResult {
-                    outcome: "success",
-                    outputs,
-                };
-            }
-            "actions/upload-artifact" => return self.upload_artifact(with),
-            "actions/download-artifact" => return self.download_artifact(with),
-            "losos-project/pm" => return self.pm_recipe(with, timeout),
-            "losos/nix-build" => return self.nix_build(with, env, cwd, timeout),
-            _ => {}
-        }
-
-        // Find the action's directory, on the host and inside.
-        let inside = self.job.sandbox.inside().clone();
-        let (host_dir, inside_dir) = if let Some(rel) = uses.strip_prefix("./") {
-            if rel.split('/').any(|s| s == "..") {
-                self.log("##[error]A local action stays inside the workspace.");
-                return fail;
-            }
-            // Relative to the workspace, inside a composite action too.
-            (
-                self.job.dirs.workspace.join(rel),
-                format!("{}/{}", inside.workspace, rel.trim_end_matches('/')),
-            )
-        } else {
-            let Some((repo, git_ref, sub)) = split_uses(uses) else {
-                self.log(&format!(
-                    "##[error]{uses} is not owner/repo@ref, ./path or docker://image."
-                ));
-                return fail;
-            };
-            let dir = format!("{repo}/{git_ref}");
-            let host = self.job.dirs.actions.join(&dir);
-            if !host.exists() {
-                self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
-                let jail = self.job.dirs.beneath();
-                let made = jail.create_dir_all(&host).map_err(Into::into);
-                let fetched = made.and_then(|()| (self.job.fetch)(&repo, &git_ref));
-                if let Err(e) = fetched.and_then(|tarball| jail.unpack(&tarball, &host, true)) {
-                    let _ = std::fs::remove_dir_all(&host);
-                    self.log(&format!(
-                        "##[error]Could not download {repo}@{git_ref}: {e:#}"
-                    ));
-                    return fail;
-                }
-            }
-            let (h, i) = if sub.is_empty() {
-                (host, format!("{}/{dir}", inside.actions))
-            } else {
-                (host.join(&sub), format!("{}/{dir}/{sub}", inside.actions))
-            };
-            (h, i)
-        };
-        let manifest = ["action.yml", "action.yaml"]
-            .iter()
-            .map(|f| host_dir.join(f))
-            .find(|p| p.is_file());
-        let Some(manifest) = manifest else {
-            self.log(&format!("##[error]{uses} has no action.yml."));
-            return fail;
-        };
-        let action = match self
-            .job
-            .dirs
-            .beneath()
-            .read_to_string(&manifest)
-            .map_err(|e| e.to_string())
-            .and_then(|t| serde_yaml::from_str::<serde_yaml::Value>(&t).map_err(|e| e.to_string()))
-        {
-            Ok(y) => yaml_to_json(&y),
-            Err(e) => {
-                self.log(&format!("##[error]{}: {e}", manifest.display()));
-                return fail;
-            }
-        };
-
-        // Inputs: what `with` says, else the action's defaults.
-        let mut inputs = Map::new();
-        let scope_ctx = ctx.clone();
-        let scope = Scope::new(&scope_ctx);
-        if let Some(declared) = action.get("inputs").and_then(Value::as_object) {
-            for (k, spec) in declared {
-                let value = match with.get(k) {
-                    Some(v) => expr::to_text(v),
-                    None => match spec.get("default") {
-                        Some(d) => expr::interpolate(&expr::to_text(d), &scope).unwrap_or_default(),
-                        None => {
-                            if spec.get("required").is_some_and(expr::truthy) {
-                                self.log(&format!(
-                                    "##[warning]Input required and not supplied: {k}"
-                                ));
-                            }
-                            String::new()
-                        }
-                    },
-                };
-                inputs.insert(k.clone(), json!(value));
-            }
-        }
-        for (k, v) in with {
-            inputs
-                .entry(k.clone())
-                .or_insert_with(|| json!(expr::to_text(v)));
-        }
-        let mut env = env.clone();
-        for (k, v) in &inputs {
-            env.insert(input_var(k), expr::to_text(v));
-        }
-        env.insert("GITHUB_ACTION_PATH".into(), inside_dir.clone());
-        env.insert(
-            "GITHUB_ACTION_REPOSITORY".into(),
-            uses.split('@').next().unwrap_or("").into(),
-        );
-        env.insert(
-            "GITHUB_ACTION_REF".into(),
-            uses.split('@').nth(1).unwrap_or("").into(),
-        );
-
-        let runs = action.get("runs").cloned().unwrap_or(Value::Null);
-        let using = text(runs.get("using")).to_ascii_lowercase();
-        if using.starts_with("node") {
-            let Some(node) = self.job.sandbox.node() else {
-                self.log("##[error]JavaScript actions need node, and this runner has none.");
-                return fail;
-            };
-            let main = text(runs.get("main"));
-            let mut outputs = Map::new();
-            let mut state = Map::new();
-            if let Some(pre) = runs.get("pre").map(expr::to_text) {
-                let argv = vec![node.clone(), format!("{inside_dir}/{pre}")];
-                match self.exec(argv, &env, cwd, timeout, None, &mut Map::new(), &mut state) {
-                    Ok(Exit::Code(0)) => {}
-                    Ok(exit) => return self.finish(exit, Map::new()),
-                    Err(e) => {
-                        self.log(&format!("##[error]{e}"));
-                        return fail;
-                    }
-                }
-            }
-            let argv = vec![node.clone(), format!("{inside_dir}/{main}")];
-            let result = match self.exec(argv, &env, cwd, timeout, None, &mut outputs, &mut state) {
-                Ok(exit) => self.finish(exit, outputs),
-                Err(e) => {
-                    self.log(&format!("##[error]{e}"));
-                    fail
-                }
-            };
-            if let Some(post) = runs.get("post").map(expr::to_text) {
-                self.posts.push(Post {
-                    name: format!("Post {uses}"),
-                    argv: vec![node, format!("{inside_dir}/{post}")],
-                    env,
-                    condition: runs
-                        .get("post-if")
-                        .map(expr::to_text)
-                        .unwrap_or_else(|| "always()".into()),
-                    state,
-                });
-            }
-            return result;
-        }
-        if using == "composite" {
-            let list = runs
-                .get("steps")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
-            let mut c = ctx.clone();
-            c.insert("inputs".into(), Value::Object(inputs));
-            let mut inner = Map::new();
-            let mut outer_env = env.clone();
-            outer_env.retain(|k, _| !k.starts_with("INPUT_"));
-            let failed = self.run_steps(&list, &c, &outer_env, &json!({}), &mut inner, true);
-            c.insert("steps".into(), Value::Object(inner));
-            let scope = Scope::new(&c);
-            let mut outputs = Map::new();
-            if let Some(decl) = action.get("outputs").and_then(Value::as_object) {
-                for (k, spec) in decl {
-                    let v = spec
-                        .get("value")
-                        .map(|v| expr::interpolate(&expr::to_text(v), &scope).unwrap_or_default())
-                        .unwrap_or_default();
-                    outputs.insert(k.clone(), json!(v));
-                }
-            }
-            return StepResult {
-                outcome: if failed { "failure" } else { "success" },
-                outputs,
-            };
-        }
-        if using == "docker" {
-            let image = text(runs.get("image"));
-            let image = match image.strip_prefix("docker://") {
-                Some(i) => i.to_string(),
-                None => {
-                    let mut out = |l: &str| (self.job.log)(l);
-                    match self.job.sandbox.build_image(&host_dir, &image, &mut out) {
-                        Ok(tag) => tag,
-                        Err(e) => {
-                            self.log(&format!("##[error]{e:#}"));
-                            return fail;
-                        }
-                    }
-                }
-            };
-            let mut c = ctx.clone();
-            c.insert("inputs".into(), Value::Object(inputs));
-            let scope = Scope::new(&c);
-            let args: Vec<String> = runs
-                .get("args")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .map(|v| expr::interpolate(&expr::to_text(v), &scope).unwrap_or_default())
-                        .collect()
-                })
-                .unwrap_or_default();
-            if let Some(Value::Object(extra)) = runs.get("env") {
-                for (k, v) in extra {
-                    env.insert(
-                        k.clone(),
-                        expr::interpolate(&expr::to_text(v), &scope).unwrap_or_default(),
-                    );
-                }
-            }
-            let entry = runs.get("entrypoint").map(expr::to_text);
-            let ws = self.job.sandbox.inside().workspace.clone();
-            let mut outputs = Map::new();
-            let mut state = Map::new();
-            return match self.exec(
-                args,
-                &env,
-                &ws,
-                timeout,
-                Some((&image, entry.as_deref())),
-                &mut outputs,
-                &mut state,
-            ) {
-                Ok(exit) => self.finish(exit, outputs),
-                Err(e) => {
-                    self.log(&format!("##[error]{e}"));
-                    fail
-                }
-            };
-        }
-        self.log(&format!(
-            "##[error]{uses}: runs.using {using} is not supported."
-        ));
-        fail
-    }
 }
 
 /// `INPUT_<NAME>`, as GitHub names an input's variable.
@@ -1111,13 +801,12 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
         let ws = e.job.sandbox.inside().workspace.clone();
         let mut state = Map::new();
         let exit = e.exec(
-            post.argv,
+            &post.argv,
             &env,
             &ws,
             Duration::from_secs(3600),
             None,
-            &mut Map::new(),
-            &mut state,
+            (&mut Map::new(), &mut state),
         );
         if !matches!(exit, Ok(Exit::Code(0))) {
             e.log("##[warning]The post step did not succeed.");
@@ -1146,204 +835,13 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
     Outcome { state, outputs }
 }
 
+mod actions;
+mod find;
+mod uses;
+
+/// Tells the tests' job directories apart.
 #[cfg(test)]
-mod tests {
-    use super::super::sandbox::Host;
-    use super::*;
+static TEST_DIRS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-    fn temp() -> PathBuf {
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static N: AtomicU64 = AtomicU64::new(0);
-        let d = std::env::temp_dir().join(format!(
-            "losos-ci-job-{}-{}",
-            std::process::id(),
-            N.fetch_add(1, Ordering::Relaxed)
-        ));
-        let _ = std::fs::remove_dir_all(&d);
-        d
-    }
-
-    fn payload(steps: &str, outputs: Value) -> Value {
-        let steps: serde_yaml::Value = serde_yaml::from_str(steps).unwrap();
-        json!({
-            "name": "t",
-            "env": { "GREETING": "hi ${{ matrix.n }}" },
-            "defaults": { "run": {} },
-            "steps": yaml_to_json(&steps),
-            "outputs": outputs,
-            "contexts": {
-                "github": { "sha": "a", "event": {}, "repository": "matus/site" },
-                "matrix": { "n": 2 },
-                "needs": {},
-                "secrets": {},
-                "vars": {},
-                "inputs": {},
-            },
-        })
-    }
-
-    fn go(p: &Value, setup: impl FnOnce(&Dirs)) -> (Outcome, String) {
-        let root = temp();
-        let dirs = Dirs::new(&root).unwrap();
-        setup(&dirs);
-        let mut host = Host::new(&dirs);
-        let mut lines = Vec::new();
-        let mut log = |l: &str| lines.push(l.to_string());
-        let fetch = |_: &str, _: &str| -> anyhow::Result<Vec<u8>> { anyhow::bail!("offline") };
-        let mut job = Job {
-            payload: p,
-            dirs: &dirs,
-            runner_name: "box-1",
-            sandbox: &mut host,
-            fetch: &fetch,
-            pm: None,
-            keep: &|_, _| Ok(()),
-            stop: &|| false,
-            log: &mut log,
-        };
-        let out = run(&mut job);
-        let _ = std::fs::remove_dir_all(root);
-        (out, lines.join("\n"))
-    }
-
-    #[test]
-    fn steps_env_outputs_and_masks() {
-        let p = payload(
-            r#"
-- id: one
-  run: |
-    echo "$GREETING"
-    echo "word=hello" >> "$GITHUB_OUTPUT"
-    echo "LATER=from-env" >> "$GITHUB_ENV"
-    echo "::add-mask::s3cret"
-    echo "the s3cret is safe"
-- id: two
-  if: steps.one.outputs.word == 'hello'
-  run: echo "$LATER ${{ steps.one.outputs.word }}"
-- run: exit 3
-  continue-on-error: true
-- name: never
-  if: failure()
-  run: echo should not run
-- run: echo "after"
-"#,
-            json!({ "word": "${{ steps.one.outputs.word }}" }),
-        );
-        let (out, log) = go(&p, |_| {});
-        assert_eq!(out.state, "success", "{log}");
-        assert_eq!(out.outputs["word"], "hello");
-        assert!(log.contains("hi 2"), "{log}");
-        assert!(log.contains("from-env hello"), "{log}");
-        assert!(log.contains("the *** is safe"), "{log}");
-        assert!(!log.contains("should not run"));
-        assert!(log.contains("##[group]never\n##[skipped]"), "{log}");
-    }
-
-    #[test]
-    fn a_failure_skips_the_rest_but_always_runs() {
-        let p = payload(
-            r#"
-- run: "false"
-- run: echo skipped
-- if: always()
-  run: echo cleanup
-- if: failure()
-  run: echo "status ${{ job.status }}"
-"#,
-            json!({}),
-        );
-        let (out, log) = go(&p, |_| {});
-        assert_eq!(out.state, "failure");
-        assert!(log.contains("cleanup"));
-        assert!(log.contains("status failure"), "{log}");
-        assert!(!log.contains("\nskipped"));
-    }
-
-    #[test]
-    fn composite_and_local_actions() {
-        let p = payload(
-            r#"
-- uses: actions/checkout@v4
-- id: greet
-  uses: ./.github/actions/greet
-  with:
-    who: mesh
-- run: echo "said ${{ steps.greet.outputs.said }}"
-- uses: actions/cache@v4
-  id: cache
-- run: echo "hit ${{ steps.cache.outputs.cache-hit }}"
-"#,
-            json!({}),
-        );
-        let (out, log) = go(&p, |d| {
-            let a = d.workspace.join(".github/actions/greet");
-            std::fs::create_dir_all(&a).unwrap();
-            std::fs::write(
-                a.join("action.yml"),
-                r#"
-name: greet
-inputs:
-  who: { required: true }
-  how: { default: hello }
-outputs:
-  said: { value: "${{ steps.s.outputs.text }}" }
-runs:
-  using: composite
-  steps:
-    - id: s
-      shell: bash
-      run: |
-        echo "${{ inputs.how }} $INPUT_WHO"
-        echo "text=${{ inputs.how }} ${{ inputs.who }}" >> "$GITHUB_OUTPUT"
-"#,
-            )
-            .unwrap();
-        });
-        assert_eq!(out.state, "success", "{log}");
-        assert!(log.contains("hello mesh"), "{log}");
-        assert!(log.contains("said hello mesh"), "{log}");
-        assert!(log.contains("hit false"), "{log}");
-        assert!(log.contains("already in the workspace"));
-    }
-
-    #[test]
-    fn path_and_timeouts() {
-        let p = payload(
-            r#"
-- run: |
-    mkdir -p "$HOME/bin"
-    printf '#!/bin/sh\necho tool ran\n' > "$HOME/bin/mytool"
-    chmod +x "$HOME/bin/mytool"
-    echo "$HOME/bin" >> "$GITHUB_PATH"
-- run: mytool
-- run: sleep 5
-  timeout-minutes: 0.01
-"#,
-            json!({}),
-        );
-        let (out, log) = go(&p, |_| {});
-        assert!(log.contains("tool ran"), "{log}");
-        assert!(log.contains("past its timeout-minutes"), "{log}");
-        assert_eq!(out.state, "failure");
-    }
-
-    #[test]
-    fn hashing_files() {
-        let root = temp();
-        std::fs::create_dir_all(root.join("a")).unwrap();
-        std::fs::write(root.join("a/Cargo.lock"), "x").unwrap();
-        let h = hash_files(&root, &["**/Cargo.lock".into()]);
-        assert_eq!(h.len(), 64);
-        assert_eq!(hash_files(&root, &["*.none".into()]), "");
-        let _ = std::fs::remove_dir_all(root);
-        assert_eq!(
-            split_uses("actions/setup-node@v4"),
-            Some(("actions/setup-node".into(), "v4".into(), String::new()))
-        );
-        assert_eq!(
-            split_uses("github/codeql-action/init@v3"),
-            Some(("github/codeql-action".into(), "v3".into(), "init".into()))
-        );
-        assert!(split_uses("../x@v1").is_none());
-    }
-}
+#[cfg(test)]
+mod tests;

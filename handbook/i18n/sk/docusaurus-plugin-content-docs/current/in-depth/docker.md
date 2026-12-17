@@ -1,0 +1,61 @@
+---
+title: Docker pre každý účet
+sidebar_position: 11
+mdx:
+  format: md
+---
+
+# Docker pre každý účet
+
+Každý účet na zariadení, ktorý spúšťa kontajnery, má vlastného démona Docker.
+Démon beží bez roota, ako systémový používateľ vytvorený len preň:
+
+| Účet | Používateľ démona | Beží, keď |
+| --- | --- | --- |
+| `notshared` | `docker-notshared` | vždy |
+| `shared` | `docker-shared` | zariadenie zdieľa úložisko v sieti |
+| `kindashared` | `docker-kindashared` | zariadenie zdieľa so svojimi lokálnymi bránami |
+
+## Prečo samostatný používateľ
+
+Používateľ démona nie je účet. Nemá domovský priečinok, heslo ani
+prihlasovací shell a nevlastní nič okrem úložiska obrazov v
+`/var/lib/losos-docker/<účet>`. Kontajner beží ako tento používateľ alebo ako
+jedno z jeho sub-id (od 500000, 600000 a 700000), nikdy ako root. Proces,
+ktorý unikne z kontajnera, skončí u používateľa, ktorý nemôže čítať súbory
+účtu.
+
+## Hovorí s ním len lososd
+
+Socket je `/run/losos-docker/<účet>/docker.sock`, v priečinku s právami 700,
+ktorý patrí používateľovi démona. Otvoriť ho môže len tento používateľ a root.
+lososd beží ako root, takže je jedinou cestou dnu. K démonovi sa nedostane
+žiadna aplikácia, skupina ani port TCP a nedostane sa k nemu ani samotný účet.
+[Formát aplikácií](app-format.md) odmietne každý súbor Compose, ktorý
+menuje socket alebo adresu kontajnerového nástroja, takže aplikácia oň
+nemôže požiadať.
+
+## Sieť
+
+Docker bez roota nemá na zariadení mosty ani prekryvné siete. Každá služba
+beží na sieti hostiteľa, ako to formát aplikácií už vyžaduje. rootlesskit dá
+démonovi vlastný sieťový menný priestor cez pasta. Port, ktorý tam kontajner
+otvorí, sa otvorí aj na zariadení.
+
+## Swarm
+
+Ten istý démon môže byť správcom alebo pracovníkom Swarmu. Rola sa volí až za
+behu, takže každé zariadenie štartuje ten istý obraz. Swarm počúva na
+všetkých adresách v mennom priestore a ohlasuje adresu zariadenia v LAN. Port
+2377 potom vedie k správcovi rovnako ako ktorýkoľvek port kontajnera.
+
+`nix/tests/docker-accounts.nix` spustí dve zariadenia. Overí, ktoré démony
+bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démonov
+`notshared` do Swarmu a spustí službu, ktorá odpovedá na oboch zariadeniach.
+
+## Obmedzenia
+
+Démon nemá používateľského správcu systemd, ktorého by požiadal o scope, preto
+umiestňuje kontajnery ovládačom `cgroupfs` do vlastnej cgroup jednotky.
+Limity pamäte a CPU pre jednotlivé kontajnery sa zatiaľ neuplatňujú. Limity
+jednotky platia pre všetky kontajnery účtu spolu.
