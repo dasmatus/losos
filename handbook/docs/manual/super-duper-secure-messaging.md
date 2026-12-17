@@ -41,7 +41,7 @@ The Nix options, which can also be set under **Settings** > **Advanced**:
 - `losos.superDuperSecureMessaging.tor.enable` sends every connection to SimpleX relays through Tor, preferring `.onion` addresses; it is on by default.
 - `losos.superDuperSecureMessaging.tor.socksPort` sets the box's Tor SOCKS port on the loopback interface, for simplex-chat alone; it is `9065`.
 - `losos.superDuperSecureMessaging.smpServers` lists SimpleX SMP relay servers to use instead of SimpleX's preset servers; an empty list keeps the presets.
-- `losos.superDuperSecureMessaging.suggestions.enable` shows a sensitive-topic suggestion when a conversation looks sensitive; it is on by default.
+- `losos.superDuperSecureMessaging.suggestions.enable` shows the confidentiality notice when a conversation touches something the law requires kept confidential; it is on by default.
 - `losos.superDuperSecureMessaging.port` sets simplex-chat's WebSocket API port on the loopback interface; it is `5225`.
 
 ## Turning Tor off
@@ -69,33 +69,41 @@ and share its invitation link with the people you want in; messages are
 end-to-end encrypted for every member; relay servers cannot read them;
 groups are text only.
 
-## Sensitive-topic popup
+## Confidentiality notice
 
-When a Matrix conversation (a direct message or a room) looks sensitive,
-a card appears above the message box; the message box still works. It names
-the reason, such as "This looks like it contains tax details". One button,
-**Switch to SDSMM**, is all it offers. It
-cannot be dismissed, only switched. The only way to turn it off is
-`losos.superDuperSecureMessaging.suggestions.enable`, under **Settings** >
-**Features** or **Settings** > **Advanced**.
+When a Matrix conversation (a direct message or a room) touches something
+Slovak or EU law requires kept confidential, a notice appears above the
+message box; the message box still works. Its title says
+"The law requires this to stay confidential", and below it the ground and
+the law behind it. One button, **Switch to SDSMM**, is all it offers. It cannot be dismissed, only switched. The only
+way to turn it off is `losos.superDuperSecureMessaging.suggestions.enable`,
+under **Settings** > **Features** or **Settings** > **Advanced**.
 
-It suggests switching when a conversation looks to contain:
+The grounds it knows:
 
-- taxes;
-- banking or salary;
-- personal data;
-- employment or HR;
-- health;
-- passwords;
-- legally confidential matters such as NDAs, trade secrets, insider
-  information, legal advice, criminal records, family matters and the
-  GDPR special categories.
+| Ground | The law it names |
+| --- | --- |
+| Health | GDPR Art. 9; medical records under Act No. 576/2004 Coll. |
+| Orientation, religion, politics, union, ethnicity, genetics | GDPR Art. 9 |
+| Criminal records | GDPR Art. 10; Act No. 330/2007 Coll. on the criminal register |
+| ID numbers, the birth number | GDPR Art. 87; § 78 of Act No. 18/2018 Coll. |
+| Card and account details | GDPR; banking secrecy, § 91 of Act No. 483/2001 Coll. |
+| Tax matters | Tax secrecy, § 11 of Act No. 563/2009 Coll. |
+| Attorney's secrecy, trade secrets, NDAs | § 23 of Act No. 586/2003 Coll.; § 17 of the Commercial Code; EU Directive 2016/943 |
+| Inside information | EU Market Abuse Regulation No. 596/2014 |
+| Passwords and access codes | GDPR Art. 32; Cybersecurity Act No. 69/2018 Coll. |
 
-The check runs in your browser, never on the box; what you type or receive
-is not sent anywhere to check it. A small multilingual model,
-**multilingual-e5-small** (MIT licence, 118 MB), is fetched once from the
-box and kept by the browser. With AI switched off on the box, a word list
-decides instead.
+The decision runs in your browser, never on the box; what you type or
+receive is not sent anywhere to check it. Strong signals decide first: a
+card number or IBAN that passes its check digits, a valid birth number, a
+password given with its value, a named NDA. Anything else goes to a small
+multilingual model, **multilingual-e5-small** (MIT licence, 118 MB),
+fetched once from the box and kept by the browser. It compares the message
+with labelled examples in English, German and Slovak and stays quiet unless
+the message is clearly nearer a ground than everyday chat. On two cores
+it takes about 20 ms a message. On the project's test set it caught 98 of
+108 grounded messages and flagged 1 of 33 everyday ones. With AI switched
+off on the box, only the strong signals decide.
 
 Switching happens only when you click. Clicking posts one message into
 the Matrix conversation with an invitation link for the others; nothing is

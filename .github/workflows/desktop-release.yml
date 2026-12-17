@@ -3,8 +3,9 @@ name: Desktop release
 # The LosOS app's desktop builds on every version tag, beside the ISO and
 # the phone builds (mobile-release.yml). Like that workflow, this one never
 # creates or publishes the release: ci.yml drafts it, and the jobs here wait
-# for the draft and attach their files to it before ci.yml's one-way
-# publish (attach-release-asset.sh carries the how).
+# for it and attach their files, to the draft before ci.yml's one-way
+# publish or to a release published without immutability
+# (attach-release-asset.sh carries the how).
 #
 # What each platform attaches, with a .sha256 beside it:
 #   linux    losos-app-linux-x86_64-<tag>, one binary with the interface
@@ -29,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to build, e.g. v0.7.0 (a tag whose release is still a draft, or has none yet). Omit to build this branch's tree instead."
+        description: "Tag to build, e.g. v0.7.0 (its release a draft, published but not immutable, or not made yet). Omit to build this branch's tree instead."
         type: string
         required: false
       dry_run:
@@ -49,7 +50,7 @@ jobs:
   release:
     name: "LosOS app: ${{ matrix.platform }}"
     runs-on: ${{ matrix.runner }}
-    # Waits up to four hours for ci.yml's draft release, like the phones.
+    # Waits up to four hours for the tag's release, like the phones.
     timeout-minutes: 330
     strategy:
       fail-fast: false
@@ -75,6 +76,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      # The release script from the workflow's own commit, not the tag's:
+      # an older tag's copy would not know today's release rules.
+      - uses: actions/checkout@v7
+        with:
+          path: .ci
+          sparse-checkout: .github/scripts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: admin-ui/app/package.json
@@ -139,7 +146,7 @@ jobs:
           path: out
           if-no-files-found: error
           retention-days: 14
-      - name: attach it to the tag's draft release
+      - name: attach it to the tag's release
         if: ${{ !inputs.dry_run }}
         env:
           FILE: ${{ steps.stage.outputs.file }}
@@ -159,4 +166,4 @@ jobs:
           esac
           export RELEASE_BODY="$head"$'\n\n'"$link"$'\n\n'"$how"
           cd out
-          ../.github/scripts/attach-release-asset.sh "desktop-$PLATFORM" "$FILE" "$FILE.sha256"
+          ../.ci/.github/scripts/attach-release-asset.sh "desktop-$PLATFORM" "$FILE" "$FILE.sha256"
