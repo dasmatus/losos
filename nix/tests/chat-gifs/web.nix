@@ -65,7 +65,7 @@ in
         root = stands;
         locations."~ ^/embed/[0-9]+$".extraConfig = ''
           default_type text/html;
-          alias ${stands}/embed.html;
+          try_files /embed.html =404;
         '';
       };
     };

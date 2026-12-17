@@ -80,6 +80,7 @@ with subtest("on: the key, the rating and Tenor reach the page, and its policy l
     assert "img-src 'self' data: blob: https://*.giphy.com" in policy, policy
     assert "connect-src 'self' https://api.giphy.com" in policy, policy
     assert "frame-src https://tenor.com" in policy, policy
+    web.succeed("curl -skf https://tenor.com/embed/15689004941277764080 | grep -q tenor.webp")
 
 with subtest("after: the picker, a GIF sent, the Tenor tab and a Tenor link"):
     capture("after", [

@@ -28,9 +28,9 @@ function TenorFrame({ id }: { id: string }) {
   const t = useT();
   return (
     <iframe
-      // Set before the frame loads: React writes attributes before it
-      // puts the element in the page. Not in React's types yet.
-      {...({ credentialless: "" } as Record<string, string>)}
+      // A boolean attribute to React, which drops an empty string, and
+      // not in React's types yet. Set before the frame is in the page.
+      {...({ credentialless: true } as Record<string, boolean>)}
       src={tenorEmbed(id)}
       title={t("gifs.tenorFrame")}
       sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
