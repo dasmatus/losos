@@ -9,8 +9,12 @@
 
 use losos_plugin::{http, Config, Plugin, Request, Response};
 
-/// The most a page asks for at once: a log is read in pieces.
-const MAX_ANSWER: u64 = 8 * 1024 * 1024;
+/// The bounds of a relayed answer.
+#[derive(Clone, Copy)]
+enum Answer {
+    /// The largest answer relayed: an artifact is up to 24 MiB.
+    MaxBytes = 26 * 1024 * 1024,
+}
 
 pub struct CiPlugin;
 
@@ -53,7 +57,7 @@ impl Plugin for CiPlugin {
                 .header("content-type", "application/json")
                 .body(req.body.clone());
         }
-        match out.fetch(MAX_ANSWER) {
+        match out.fetch(Answer::MaxBytes as u64) {
             Ok(answer) => {
                 let kind = answer
                     .header("content-type")

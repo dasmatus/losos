@@ -8,12 +8,13 @@
     { "method": "GET", "path": "/api/ci/runs/{id}" },
     { "method": "POST", "path": "/api/ci/runs/{id}/cancel" },
     { "method": "POST", "path": "/api/ci/runs/{id}/rerun" },
+    { "method": "GET", "path": "/api/ci/runs/{id}/artifacts/{name}" },
     { "method": "GET", "path": "/api/ci/jobs/{id}/log" },
     { "method": "GET", "path": "/api/ci/workflows" },
     { "method": "POST", "path": "/api/ci/dispatch" }
   ],
   "http": ["unix:${LOSOS_CI_SOCKET:-/run/losos-ci/api.sock}"],
-  "limits": { "memoryMiB": 32, "timeoutSecs": 60 },
+  "limits": { "memoryMiB": 96, "timeoutSecs": 60 },
   "config": {
     "socket": "${LOSOS_CI_SOCKET:-/run/losos-ci/api.sock}"
   }
