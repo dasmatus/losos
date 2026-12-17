@@ -627,7 +627,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-1MsF4YmLU9/6HDdo3+I/1dfgp9D2qFzcfGQusD6eQ8Q=";
+    cargoHash = "sha256-SeUfZ9IW0TIZz9yVhA9gH+ZGAmt8qyeD4Kk/0kd6qkM=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
