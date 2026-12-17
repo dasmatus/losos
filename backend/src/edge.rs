@@ -2529,7 +2529,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             disabled: vec![disabled_entry()],
         };
         let mut v = Vetter::new(Some(Anchors::default()), ledger.clone());
-        let (g, changed) = v.vet(GW, &wire, "00", 5, &mut rng());
+        let (g, changed) = v.vet(GW, &wire, &random::<u64>().to_string(), 5, &mut rng());
         assert!(!changed);
         assert_eq!(wire.asked.get(), 0);
         assert!(matches!(g, Some(Gateway::Disabled { ref code, .. }) if code == "tainted"));
