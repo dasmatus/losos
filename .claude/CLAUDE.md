@@ -95,8 +95,10 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   at the root: every box keeps its own `modules/install-target.nix` and
   `modules/overrides.nix` there (`config_repo::BOX_FILES`).
 - `modules/autoprovision.nix` (`backend/src/autoprovision.rs`): the mesh's
-  configuration mirror — `losos.autoprovision.enable` keeps every local-mesh
-  box's `modules/overrides.nix` in step through lososd's reconciler, and
+  configuration — `losos.autoprovision.enable` keeps every local-mesh
+  box's `modules/overrides.nix` in step through lososd's reconciler over a
+  hivemind folder of paired boxes (`backend/src/mesh_folder.rs`, each box
+  writes its own signed copy, `mesh_sign` gates a take), and
   `nixosConfigurations.netboot` (flake.nix) is the install medium for
   machines the mesh netboots: its autorun runs `losos-ctl provision`,
   `losos-ctl install` with the mesh's configuration fetched first.

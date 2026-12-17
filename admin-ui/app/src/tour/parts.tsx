@@ -1,7 +1,7 @@
-/* The pieces every scene draws with: the heading, the caption, wrapped
- * lines, a card, a button and a person's round picture.
+/* The pieces every scene draws with: the heading, the caption, a card, a
+ * button and a person's round picture.
  *
- * Shared by scenes.tsx and more-scenes.tsx, so a heading or a card looks the
+ * Shared by every scene file, so a heading or a card looks the
  * same in every step. Like the rest of the tour, all of it is SVG
  * presentation attributes and palette classes; see mini-page.tsx for why
  * there is no style attribute. */
@@ -22,20 +22,6 @@ export function Heading({ children, mono = false }: { children: React.ReactNode;
       {children}
     </text>
   );
-}
-
-/** Lines of at most about `width` characters, broken at spaces: SVG text does not wrap. */
-export function wrap(text: string, width: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    if (line.length > 0 && line.length + 1 + word.length > width) {
-      lines.push(line);
-      line = word;
-    } else line = line.length > 0 ? `${line} ${word}` : word;
-  }
-  if (line.length > 0) lines.push(line);
-  return lines;
 }
 
 export function Caption({ y, children }: { y: number; children: React.ReactNode }) {

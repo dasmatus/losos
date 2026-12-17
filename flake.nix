@@ -827,8 +827,8 @@
         # The local copy of the binary caches on /persist (modules/cache.nix).
         losos-nix-cache = import ./nix/tests/nix-cache.nix { inherit pkgs; };
         losos-tour = import ./nix/tests/tour.nix { inherit pkgs; };
-        # The wizard's last step: signed in by the page itself, the desktop
-        # behind the card, and "Let's go" (nix/tests/setup-desktop.nix).
+        losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
+        # The wizard's last step, "Let's go" included (nix/tests/setup-desktop.nix).
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };
         # The game a long wait offers, played during a real wizard wait and a
         # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
@@ -870,11 +870,11 @@
         # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
+        losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,
         # light, dark and without JavaScript (nix/tests/handbook.nix).
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
-        # The explanations that open at the cursor, before and after
-        # (nix/tests/hints.nix).
+        # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
         # The banner a box off the mesh shows over every page, both states
@@ -962,9 +962,9 @@
         # One file through Mail, LosOS Cloud, Notes and the box's AI on one
         # box, with the pull request's pictures (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
-        # Every AI feature asks the box's one model, loaded once and kept
-        # loaded on a 4 GiB box (nix/tests/assistant-models.nix).
+        # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
+        losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
