@@ -7,7 +7,7 @@
 //! is the committed one, so this also pins that Matus's id is on it and
 //! that a stranger's is not.
 
-mod common;
+pub mod common;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -259,7 +259,7 @@ async fn a_refused_sign_in_exits_3() {
         "Iv1.test",
     ]
     .iter()
-    .map(|s| s.to_string())
+    .map(std::string::ToString::to_string)
     .collect();
     let Mode::Provision(opts) = parse(args).unwrap() else {
         panic!("parse")
@@ -301,7 +301,7 @@ fn the_binary_has_the_committed_client_id_or_says_where_it_goes() {
 
 #[test]
 fn provision_parsing_requires_what_each_verb_needs() {
-    let p = |a: &[&str]| parse(a.iter().map(|s| s.to_string()).collect());
+    let p = |a: &[&str]| parse(a.iter().map(std::string::ToString::to_string).collect());
     assert!(matches!(
         p(&["provision", "whoami"]),
         Ok(Mode::Provision(ProvisionOpts::Whoami { .. }))

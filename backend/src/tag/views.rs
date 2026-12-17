@@ -26,7 +26,7 @@ pub(super) fn dispatch_search(args: &Value, ctx: &Dispatch<'_>) -> Result<String
     };
     let found = ctx
         .tag
-        .search(&reader, ctx.clearance, vec![], vec![], vec![], hits);
+        .search(&reader, ctx.clearance, &[], &[], vec![], hits);
     serde_json::to_string(&json!({ "hits": found })).map_err(|e| format!("the search answer: {e}"))
 }
 

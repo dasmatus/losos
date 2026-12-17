@@ -1,12 +1,16 @@
 //! What every page needs before it draws: the catalogue in the reader's
 //! language, the page's cookie, the built stylesheet, who is signed in and
-//! the sidebar they may see (losos_page::nav, which the log reader draws
+//! the sidebar they may see (`losos_page::nav`, which the log reader draws
 //! too).
 
 use crate::host::Host;
 use losos_page::i18n::{Locale, Messages};
 use losos_page::icons;
+
+mod me;
+mod settings_entry;
 use losos_page::shell::{self, Assets, Frame, NavEntry, Person, Prefs};
+pub use me::Me;
 use serde_json::Value;
 
 /// The panes in the script page's order (screens/settings/panes.ts), with
@@ -68,9 +72,6 @@ pub fn pane_glyph(pane: &str) -> &'static str {
         .find(|(id, _, _)| *id == pane)
         .map_or(icons::SETTINGS_01, |p| p.1)
 }
-
-mod me;
-pub use me::Me;
 
 /// The sidebar this person sees, with `path` (a script page's address) as
 /// the page on screen.
@@ -155,38 +156,7 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
             out.push(link(key, to, label, glyph));
         }
     }
-    let settings: Vec<NavEntry> = [
-        "network",
-        "look",
-        "hardware",
-        "security",
-        "account",
-        "users",
-        "moderation",
-        "access",
-        "credentials",
-        "problems",
-        "advanced",
-        "history",
-        "backup",
-        "about",
-        "reset",
-    ]
-    .into_iter()
-    .filter(|id| me.pane_open(id))
-    .map(leaf)
-    .collect();
-    if !settings.is_empty() {
-        out.push(NavEntry {
-            key: "settings".to_string(),
-            href: None,
-            rail_href: Some(shell::href("/settings")),
-            label: m.t("shell.nav.settings"),
-            glyph: icons::SETTINGS_01,
-            current: false,
-            children: settings,
-        });
-    }
+    out.extend(me.settings_entry(m, leaf));
     out
 }
 

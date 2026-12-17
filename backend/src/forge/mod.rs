@@ -81,40 +81,41 @@ pub struct Config {
 }
 
 impl Config {
-    pub fn repositories(&self) -> PathBuf {
+    pub(crate) fn repositories(&self) -> PathBuf {
         self.state_dir.join("repositories")
     }
 
-    pub fn database(&self) -> PathBuf {
+    pub(crate) fn database(&self) -> PathBuf {
         self.state_dir.join("git.db")
     }
 
     /// The token that makes a caller the site administrator, written on the
     /// first start (`server::ensure_admin_token`). lososd reads it.
-    pub fn admin_token_file(&self) -> PathBuf {
+    pub(crate) fn admin_token_file(&self) -> PathBuf {
         self.state_dir.join("admin-token")
     }
 
     /// Where one repository is on disk. Both names must have passed
     /// [`names`]' checks: that is what keeps the path inside the tree.
-    pub fn repo_path(&self, owner: &str, name: &str) -> PathBuf {
+    pub(crate) fn repo_path(&self, owner: &str, name: &str) -> PathBuf {
         repo_path(&self.repositories(), owner, name)
     }
 
     /// Where a repository's wiki is: `<name>.wiki.git` beside it, as
     /// Forgejo kept them.
-    pub fn wiki_path(&self, owner: &str, name: &str) -> PathBuf {
+    pub(crate) fn wiki_path(&self, owner: &str, name: &str) -> PathBuf {
         repo_path(&self.repositories(), owner, &format!("{name}.wiki"))
     }
 }
 
 /// `<root>/<owner>/<name>.git`, lower case, Forgejo's layout.
-pub fn repo_path(root: &Path, owner: &str, name: &str) -> PathBuf {
+pub(crate) fn repo_path(root: &Path, owner: &str, name: &str) -> PathBuf {
     root.join(owner.to_lowercase())
         .join(format!("{}.git", name.to_lowercase()))
 }
 
 /// The current time, RFC 3339 to the second, as every record keeps it.
+#[must_use]
 pub fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }

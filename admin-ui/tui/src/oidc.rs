@@ -1,4 +1,4 @@
-//! LosOS Login's device-code sign-in (RFC 8628), the way the companion and
+//! `LosOS` Login's device-code sign-in (RFC 8628), the way the companion and
 //! the terminal both use it: a public client, a link and a code, then an
 //! access token and a refresh token.
 //!
@@ -11,6 +11,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::http::{Http, HttpError, Response};
+
+mod renew;
 
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
@@ -38,6 +40,7 @@ fn ten_minutes() -> u64 {
 
 impl DeviceCode {
     /// The link to open: with the code in it, when the box gives one.
+    #[must_use]
     pub fn link(&self) -> &str {
         self.verification_uri_complete
             .as_deref()
@@ -45,7 +48,7 @@ impl DeviceCode {
     }
 }
 
-/// The two tokens LosOS Login handed out.
+/// The two tokens `LosOS` Login handed out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Granted {
     pub access_token: String,
@@ -117,7 +120,9 @@ fn granted(body: &str, now: i64, previous: Option<&str>) -> Result<Granted, Oaut
     })
 }
 
-/// Ask LosOS Login for a device code for `client_id`.
+/// Ask `LosOS` Login for a device code for `client_id`.
+/// # Errors
+/// When `LosOS` Login cannot be reached or refuses.
 pub fn start(
     http: &Http,
     url: &str,
@@ -136,6 +141,8 @@ pub fn start(
 }
 
 /// Wait until the person approves `code`. `now` is Unix seconds.
+/// # Errors
+/// When the code expires, is denied, or `LosOS` Login cannot be reached.
 pub fn finish(
     http: &Http,
     url: &str,
@@ -175,45 +182,4 @@ pub fn finish(
         }
         std::thread::sleep(Duration::from_secs(interval));
     }
-}
-
-/// A new pair from `refresh_token`. LosOS Login rotates it.
-pub fn refresh(
-    http: &Http,
-    url: &str,
-    client_id: &str,
-    refresh_token: &str,
-    now: i64,
-) -> Result<Granted, OauthError> {
-    let r = post_form(
-        http,
-        &format!("{url}/auth/api/oidc/token"),
-        &[
-            ("grant_type", "refresh_token"),
-            ("refresh_token", refresh_token),
-            ("client_id", client_id),
-        ],
-    )?;
-    if r.status != 200 {
-        return Err(OauthError::Refresh);
-    }
-    granted(&r.body, now, Some(refresh_token))
-}
-
-/// Hand both tokens back (RFC 7009). False when LosOS Login did not answer.
-pub fn revoke(http: &Http, url: &str, client_id: &str, access: &str, refresh_token: &str) -> bool {
-    let mut ended = true;
-    for (token, hint) in [(refresh_token, "refresh_token"), (access, "access_token")] {
-        let answer = post_form(
-            http,
-            &format!("{url}/auth/api/oidc/revocation"),
-            &[
-                ("token", token),
-                ("token_type_hint", hint),
-                ("client_id", client_id),
-            ],
-        );
-        ended &= answer.is_ok_and(|r| r.status == 200);
-    }
-    ended
 }

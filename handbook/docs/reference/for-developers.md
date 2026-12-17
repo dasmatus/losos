@@ -26,8 +26,8 @@ in your clone:
 bun nix/hooks/install.ts
 ```
 
-The commit hook formats and lints the Rust and Nix you touched, typechecks
-the admin UI and evaluates every flake output. The push hook adds the Rust
+The commit hook formats and lints the Rust you touched with Cargo and
+evaluates every flake output. Linting uses Bun and Cargo alone. The push hook adds the Rust
 tests, the admin UI's browser tests and the VM tests of the files you
 changed. Each run's logs are in `.git/losos-hooks/logs/`. The developer
 notes in `docs/development.md` list every check.

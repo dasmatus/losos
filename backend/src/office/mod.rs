@@ -9,16 +9,11 @@
 pub mod actix;
 pub mod archive;
 pub mod capabilities;
-pub mod discovery;
 pub mod import;
 pub mod store;
-pub mod token;
-pub mod utf7;
 
 pub use capabilities::{Capabilities, OfficeMode, OfficeType};
-pub use discovery::{Action, Discovery};
 pub use store::{FileInfo, OfficeStore, StoreError};
-pub use token::{AccessToken, TokenKey};
 
 use serde::{Deserialize, Serialize};
 
@@ -68,7 +63,7 @@ pub struct Person {
 }
 
 /// Resolve how `file_id` should be opened for `person`.
-pub fn open(
+pub(crate) fn open(
     store: &dyn OfficeStore,
     capabilities: &Capabilities,
     person: &Person,
@@ -101,19 +96,13 @@ pub fn open(
 }
 
 /// The extension of a file name, lower case, without the dot.
+#[must_use]
 pub fn extension(name: &str) -> Option<String> {
     let (stem, ext) = name.rsplit_once('.')?;
     if stem.is_empty() || ext.is_empty() {
         return None;
     }
     Some(ext.to_ascii_lowercase())
-}
-
-pub fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
 }
 
 #[cfg(test)]

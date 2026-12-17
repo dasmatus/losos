@@ -1,0 +1,103 @@
+//! nix/cargo-rules.json: the findings of the ratcheted rules that were in
+//! the tree when the rules came in, counted per file and rule. A count may
+//! fall or stay but never rise, and an unlisted file must have none.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::rule::Rule;
+
+/// Counts per rule name, for one file.
+pub(crate) type Counts = BTreeMap<String, usize>;
+
+/// The file as it is kept.
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub(crate) struct Baseline {
+    #[serde(default)]
+    pub(crate) exclude: Vec<String>,
+    #[serde(default)]
+    pub(crate) baseline: BTreeMap<String, Counts>,
+}
+
+/// How a file's count of one rule compares with the baseline.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Verdict {
+    /// Not listed, and it breaks the rule.
+    New,
+    /// Listed, and it breaks the rule more often than recorded.
+    Grew { was: usize },
+    /// Listed, and it breaks the rule less often: `--update` lowers it.
+    Fell { was: usize },
+    /// Unchanged, or not broken at all.
+    Kept,
+}
+
+impl Baseline {
+    pub(crate) fn path(root: &Path) -> PathBuf {
+        root.join("nix").join("cargo-rules.json")
+    }
+
+    /// The first baseline: nothing recorded, generated code left out.
+    pub(crate) fn fresh() -> Baseline {
+        Baseline {
+            exclude: vec!["backend/src/plugin/bindings.rs".to_owned()],
+            baseline: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn load(root: &Path) -> Result<Baseline> {
+        let path = Self::path(root);
+        let text = std::fs::read_to_string(&path)
+            .with_context(|| format!("cannot read {}", path.display()))?;
+        serde_json::from_str(&text).with_context(|| format!("{} is not valid", path.display()))
+    }
+
+    pub(crate) fn save(&self, root: &Path) -> Result<()> {
+        let path = Self::path(root);
+        let text = serde_json::to_string_pretty(self)? + "\n";
+        std::fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
+    }
+
+    /// Compares `now` findings of `rule` in `file` with the record.
+    pub(crate) fn verdict(&self, file: &str, rule: Rule, now: usize) -> Verdict {
+        let Some(recorded) = self.baseline.get(file) else {
+            return if now > 0 { Verdict::New } else { Verdict::Kept };
+        };
+        let was = recorded.get(rule.name()).copied().unwrap_or(0);
+        match now.cmp(&was) {
+            std::cmp::Ordering::Greater => Verdict::Grew { was },
+            std::cmp::Ordering::Less => Verdict::Fell { was },
+            std::cmp::Ordering::Equal => Verdict::Kept,
+        }
+    }
+
+    /// Lowers every count to what `found` holds; a file missing from
+    /// `found` counts nothing. Never raises a count or adds a file.
+    pub(crate) fn lower(&mut self, found: &BTreeMap<String, Counts>) -> usize {
+        let before = self.baseline.len();
+        let empty = Counts::new();
+        for (file, recorded) in &mut self.baseline {
+            let now = found.get(file).unwrap_or(&empty);
+            for (rule, count) in recorded.iter_mut() {
+                *count = (*count).min(now.get(rule).copied().unwrap_or(0));
+            }
+            recorded.retain(|_, count| *count > 0);
+        }
+        self.baseline.retain(|_, recorded| !recorded.is_empty());
+        before - self.baseline.len()
+    }
+
+    /// Total findings recorded per rule.
+    pub(crate) fn totals(&self) -> Counts {
+        let mut totals = Counts::new();
+        for recorded in self.baseline.values() {
+            for (rule, count) in recorded {
+                *totals.entry(rule.clone()).or_default() += count;
+            }
+        }
+        totals
+    }
+}

@@ -108,7 +108,7 @@ fn five_thousand_nested_sum_calls_are_rejected() {
 #[test]
 fn flat_plus_chains_with_100000_terms_are_rejected_without_stack_overflow() {
     on_small_stack(|| {
-        let source = flat_chain(100000, "+");
+        let source = flat_chain(100_000, "+");
         assert_everything_too_many(&source);
     });
 }
@@ -152,6 +152,6 @@ fn thirty_nested_parentheses_still_parse_and_evaluate() {
         let source = nested_parens(30);
         parse(&source).unwrap();
         let value = evaluate(&source, "{}", "[]").unwrap();
-        assert_eq!(value.parse::<f64>().unwrap(), 1.0);
+        assert_eq!(value, "1.0");
     });
 }
