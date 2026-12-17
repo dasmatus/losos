@@ -20,7 +20,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use rand::RngCore;
 use serde::{Deserialize, Serialize};
 
 /// Most computers one box keeps a directory token for.
@@ -113,7 +112,7 @@ fn sha256_hex(s: &str) -> String {
 
 fn random_hex(n: usize) -> String {
     let mut bytes = vec![0u8; n / 2];
-    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    rand::fill(&mut bytes[..]);
     crate::io_backend::hex(&bytes)
 }
 
