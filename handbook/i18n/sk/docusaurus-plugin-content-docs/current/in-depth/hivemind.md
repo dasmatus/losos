@@ -118,3 +118,13 @@ objekty, ktoré ešte nemá, a zlúči ich, takže zostanú všetky zápisy urob
 na rôznych boxoch. Konfigurácia siete ([Autoprovision](autoprovision.md))
 je jedným z nich: každý box zapisuje iba na svoje miesto v ňom, podpísané,
 a box, ktorý ho číta, rozhoduje podľa podpisov, čo prevezme.
+
+## V administrácii
+
+**Mesh** má sekciu **Úľ**. Vypíše boxy, s ktorými je tento spárovaný, a
+adresu, na ktorej odpovedá spojenie každého z nich, a označí box, na ktorý
+edge presunul ľudí tohto boxu, kým je vyťažený. Povie aj, či tento box
+zaskakuje za iné, čo robí, len kým zdieľa svoje úložisko. Pod zoznamom
+**Zobraziť kód** ukáže párovací kód tohto boxu a formulár vedľa spáruje s
+boxom, ktorý kód ukazuje: napíšte názov toho boxu, napríklad
+`other-box.local`, a jeho kód. Sekciu vidia len administrátori.

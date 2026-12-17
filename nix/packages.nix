@@ -314,10 +314,8 @@ let
   # component, each beside its manifest. lososd loads this directory and
   # nothing else (losos.backend.plugins). Plain rustPlatform like the Lab's
   # crates: rustc links wasm32 with rust-lld, not mold. `names` lets a test
-  # build a set with the probe in it.
-  # backend/plugins' vendored crates: lososd's plugins and Mesh CI's pm
-  # plugin are built from the one workspace.
-  pluginsCargoHash = "sha256-spkAlqoJyd0hcme2R6+3aF+0Q7x66Snw/oR20LDh/gI=";
+  # build a set with the probe in it. Mesh CI's pm plugin shares the vendor.
+  pluginsCargoHash = "sha256-gbnfvqPjVGUggg267tiyKLls33XDsWzwOREz2Yeaf+0=";
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -331,6 +329,7 @@ let
         "statistics"
         "problems"
         "hidden"
+        "hive"
         "basic"
         "pages"
       ],

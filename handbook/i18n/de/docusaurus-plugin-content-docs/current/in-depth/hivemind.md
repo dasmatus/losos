@@ -132,3 +132,15 @@ Schreibvorgänge auf verschiedenen Boxen alle bleiben. Die Konfiguration
 des Netzes ([Autoprovision](autoprovision.md)) ist einer davon: Jede Box
 schreibt nur an ihre eigene Stelle darin, signiert, und die Box, die ihn
 liest, entscheidet anhand der Signaturen, was sie übernimmt.
+
+## In den Admin-Seiten
+
+**Mesh** hat einen Abschnitt **Schwarm**. Er listet die Boxen, mit denen
+diese gekoppelt ist, und die Adresse, auf der die Verbindung jeder davon
+antwortet, und er markiert die Box, auf die der Edge die Personen dieser
+Box verlegt hat, solange sie ausgelastet ist. Er sagt auch, ob diese Box
+für andere einspringt, was sie nur tut, solange sie ihren Speicher teilt.
+Unter der Liste zeigt **Code anzeigen** den Kopplungscode dieser Box, und
+das Formular daneben koppelt mit einer Box, die einen zeigt: Geben Sie
+deren Namen ein, etwa `other-box.local`, und ihren Code. Nur
+Administratoren sehen den Abschnitt.
