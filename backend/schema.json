@@ -2342,6 +2342,22 @@
         "out": "{\"box\": {\"tor\": \"<56>.onion\"|null, \"i2p\": \"<52>.b32.i2p\"|null}, \"edge\": {\"tor\": ...|null, \"i2p\": ...|null}}",
         "note": "This box's addresses on Tor and I2P (backend/plugins/hidden): `box` those its own Tor and I2P made for its front door (losos.hidden.tor.enable, losos.hidden.i2p.enable, read from /var/lib/losos-hidden/addresses.json), `edge` those the edge it heartbeats to made for it (losos.edgeGateway.hidden.*, /var/lib/losos-hidden/edge.json). A name is null while its network is off or its daemon has not made it yet, and when it does not have the shape of one. Section network."
       },
+      "GET /api/chat/keys": {
+        "auth": true,
+        "out": "{\"seals\": [{\"version\": 1, \"rpId\": \"<host>\", \"credentialId\", \"salt\", \"iv\", \"ciphertext\"}]}",
+        "note": "The signed-in person's LosOS Chat secret storage key, sealed in their own browser (backend/plugins/chatkeys): a passkey made by the chat page for this host gives 32 bytes through the WebAuthn PRF extension with `salt` as its input, HKDF-SHA-256 turns them into an AES-GCM key, and that key seals the recovery key. The box keeps only these fields, in /var/lib/losos/chat-keys/<name>.json, and cannot open them. One seal per passkey (a passkey works on the host it was made on, `rpId`), byte fields in base64url. Only a person reaches it, and only their own: 403 for the spare key, the edge and anyone not signed in."
+      },
+      "PUT /api/chat/keys": {
+        "auth": true,
+        "in": "{\"seal\": {version, rpId, credentialId, salt, iv, ciphertext}, \"fresh\": bool (optional: drop every other seal, for a new recovery key)}",
+        "out": "{\"seals\": [...]}",
+        "note": "Keep a seal in place of the one with the same credentialId. 400 with the reason for a version other than 1, an rpId that is not a lower-case host name, a credentialId of 16 to 1364 base64url characters, a salt that is not 32 bytes, an iv that is not 12 bytes, a ciphertext outside 32 to 512 bytes, or a 17th passkey. 403 as for GET."
+      },
+      "DELETE /api/chat/keys": {
+        "auth": true,
+        "out": "{\"deleted\": true|false}",
+        "note": "Forget every seal of the person's; false when there were none. 403 as for GET."
+      },
       "GET /api/pins": {
         "auth": true,
         "out": "{\"pins\": [<pin>], \"limit\": 24}",

@@ -44,18 +44,18 @@ const network: string[] = [];
 const start = performance.now();
 
 /** A browser of its own for one person, signed in through LosOS Login. */
-async function person(name: string) {
+async function person(name: string, colorScheme = "dark", locale = "en-US") {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 2,
-    colorScheme: "dark",
-    locale: "en-US",
+    colorScheme,
+    locale,
     timezoneId: "Europe/Bratislava",
     reducedMotion: "reduce",
     ignoreHTTPSErrors: true,
     acceptDownloads: true,
   });
-  const page = await context.newPage();
+  const page = await passkeys(context);
   // The box runs under emulation in the test, so first loads are slow.
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
@@ -80,6 +80,17 @@ async function person(name: string) {
     data: { username: name, password: PEOPLE[name] },
   });
   if (!answer.ok()) throw new Error(`${name} could not sign in: ${answer.status()} ${await answer.text()}`);
+  return page;
+}
+
+/** A page with a passkey authenticator that has PRF, as a phone or a
+ *  password manager offers: chat seals its keys with it (src/chat/keys/). */
+async function passkeys(context) {
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const options = { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true };
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { ...options, hasPrf: true, automaticPresenceSimulation: true } });
   return page;
 }
 
@@ -114,47 +125,39 @@ async function shot(page, name: string) {
 }
 
 /** The handbook's picture of the conversation (handbook/docs/img/chat*.png),
- *  light, in each of its languages, on a device of Matus's unlocked with the
- *  recovery key. The labels are src/i18n/chat.ts's. */
+ *  light, in each of its languages, on a device of Matus's without his
+ *  passkey, unlocked with the recovery key. The labels are src/i18n/chat.ts's. */
 const UNLOCK: Record<string, [string, string, string, string]> = {
-  en: ["Unlock this device to read encrypted messages", "Recovery key", "Unlock", "This device is unlocked"],
-  sk: ["Odomknite toto zariadenie na čítanie šifrovaných správ", "Kľúč na obnovenie", "Odomknúť", "Toto zariadenie je odomknuté"],
-  de: ["Entsperre dieses Gerät, um verschlüsselte Nachrichten zu lesen", "Wiederherstellungsschlüssel", "Entsperren", "Dieses Gerät ist entsperrt"],
+  en: ["Unlock messages", "Recovery key", "Unlock", "This device is unlocked"],
+  sk: ["Odomknúť správy", "Kľúč na obnovenie", "Odomknúť", "Toto zariadenie je odomknuté"],
+  de: ["Nachrichten entsperren", "Wiederherstellungsschlüssel", "Entsperren", "Dieses Gerät ist entsperrt"],
 };
+
+/** A device without the passkey: the button asks for it once more, then
+ *  opens the recovery key. */
+async function unlockWithKey(page, [unlock, field, button]: string[], key: string) {
+  await page.locator('[data-chat-keys="needsClick"]').getByRole("button", { name: unlock }).click();
+  await page.locator('[data-chat-keys="fallback"]').getByRole("button", { name: unlock }).click();
+  await page.getByRole("textbox", { name: field }).fill(key);
+  await page.getByRole("button", { name: button, exact: true }).click();
+}
 async function handbook(key: string) {
   for (const [lang, locale] of [["en", "en-US"], ["sk", "sk-SK"], ["de", "de-DE"]]) {
-    const [unlock, field, button, unlocked] = UNLOCK[lang];
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 900 },
-      deviceScaleFactor: 2,
-      colorScheme: "light",
-      locale,
-      timezoneId: "Europe/Bratislava",
-      reducedMotion: "reduce",
-      ignoreHTTPSErrors: true,
-    });
-    const page = await context.newPage();
-    page.setDefaultTimeout(120_000);
-    const answer = await context.request.post(`${ORIGIN}/auth/api/firstfactor`, {
-      data: { username: "matus", password: PEOPLE.matus },
-    });
-    if (!answer.ok()) throw new Error(`matus could not sign in: ${answer.status()}`);
+    const page = await person("matus", "light", locale);
     await page.goto(`${ORIGIN}/chat/`);
     await page.getByRole("button", { name: /Eva/ }).first().click();
-    await page.getByRole("button", { name: unlock }).click();
-    await page.getByRole("textbox", { name: field }).fill(key);
-    await page.getByRole("button", { name: button, exact: true }).click();
+    await unlockWithKey(page, UNLOCK[lang], key);
     await page.getByRole("log").getByText("Hi Eva, chat is up on mattbox.").waitFor();
     await page.getByRole("log").getByText("Nice. Can we plan the holiday here?").waitFor();
     Bun.spawnSync(["mkdir", "-p", `${out}/handbook/${lang}`]);
     // The unlock's toast, which can come after the messages, would sit
     // over the top bar in the picture.
-    const toast = page.locator("[data-toast]").filter({ hasText: unlocked });
+    const toast = page.locator("[data-toast]").filter({ hasText: UNLOCK[lang][3] });
     await toast.waitFor();
     await toast.waitFor({ state: "hidden" });
     await settle(page);
     await page.screenshot({ path: `${out}/handbook/${lang}/chat.png`, timeout: 300_000 });
-    await context.close();
+    await page.context().close();
   }
 }
 
@@ -180,17 +183,16 @@ async function on() {
   await owner.waitForURL(`${ORIGIN}/chat/**`);
   await owner.getByRole("heading", { name: "Conversations" }).waitFor();
 
-  // Secure messages: a recovery key on the first device.
-  await owner.getByRole("button", { name: "Set up secure messages" }).click();
-  await owner.getByRole("button", { name: "Make my recovery key" }).click();
+  // The message keys set themselves up, sealed with the passkey; the box
+  // got a seal, and the recovery key behind it is shown on request.
+  await owner.locator('[data-trust="ready"]').waitFor();
+  if ((await (await owner.request.get(`${ORIGIN}/api/chat/keys`)).json()).seals?.length !== 1) throw new Error("no seal on the box");
+  await owner.getByRole("button", { name: "Message keys" }).click();
+  await owner.getByRole("button", { name: "Show recovery key" }).click();
   const key = ((await owner.getByTestId("recovery-key").textContent()) ?? "").trim();
   if (key.split(/\s+/).length < 10) throw new Error(`not a recovery key: ${key}`);
   await shot(owner, "recovery-key");
-  const download = owner.waitForEvent("download");
-  await owner.getByRole("button", { name: "Download" }).click();
-  await download;
-  await owner.getByRole("button", { name: "I saved it" }).click();
-  await owner.getByRole("button", { name: "Set up secure messages" }).waitFor({ state: "detached" });
+  await owner.keyboard.press("Escape");
 
   // Matus writes to Eva; the room is end to end encrypted.
   const eva = await person("eva");
@@ -341,15 +343,13 @@ async function on() {
   await eva.waitForTimeout(2000);
   await shot(eva, "picture-and-edit");
 
-  // A second device reads the past with the recovery key.
+  // A second device, without that passkey, reads the past with the recovery key.
   const second = await person("matus");
   await second.goto(`${ORIGIN}/chat/`);
   await second.getByRole("heading", { name: "Conversations" }).waitFor();
   await second.getByRole("button", { name: /Eva/ }).first().click();
   await second.getByRole("log").getByText(/no key for this message/).first().waitFor();
-  await second.getByRole("button", { name: "Unlock this device to read encrypted messages" }).click();
-  await second.getByRole("textbox", { name: "Recovery key" }).fill(key);
-  await second.getByRole("button", { name: "Unlock", exact: true }).click();
+  await unlockWithKey(second, UNLOCK.en, key);
   await second.getByRole("log").getByText("Hi Eva, chat is up on mattbox.").waitFor();
   await shot(second, "second-device");
   // A picture the handbook lacks is no reason to fail the test.
