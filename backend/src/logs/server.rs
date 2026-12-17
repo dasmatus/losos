@@ -25,10 +25,10 @@
 use super::lososd::{Answer, Lososd};
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse};
-use losos_logs::{Access, Entry, Gate, Limit, Logs, Page, Query, Reply, Request};
+use losos_logs::{Access, Gate, Limit, Logs, Page, Query, Reply, Request};
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Locale, Messages};
-use losos_page::logs::{self as pane, Filter, Line, Source};
+use losos_page::logs::{self as pane, Source};
 use losos_page::nav::{self, Me};
 use losos_page::shell::{self, Assets, Frame, Person, Prefs};
 use losos_page::ui;
@@ -36,7 +36,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// The group LosOS Login puts administrators in (crate::people::ADMINS).
+mod shape;
+
+/// The group LosOS Login puts administrators in (`crate::people::ADMINS`).
 const ADMINS: &str = crate::people::ADMINS;
 
 /// The script page's address of the pane.
@@ -90,8 +92,13 @@ fn header<'a>(req: &'a HttpRequest, name: &str) -> &'a str {
         .map_or("", str::trim)
 }
 
-fn same(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+fn same(given: &[u8], kept: &[u8]) -> bool {
+    given.len() == kept.len()
+        && given
+            .iter()
+            .zip(kept)
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
 impl Spare {
@@ -145,45 +152,15 @@ impl Gate for Spare {
     }
 }
 
-/// `req` as the common reader reads it.
-fn request(req: &HttpRequest) -> Request {
-    req.headers().iter().fold(
-        Request::new(req.query_string()),
-        |r, (name, value)| match value.to_str() {
-            Ok(v) => r.with_header(name.as_str(), v),
-            Err(_) => r,
-        },
-    )
-}
-
-/// `reply` as actix sends it.
-fn respond(reply: Reply) -> HttpResponse {
-    let status = actix_web::http::StatusCode::from_u16(reply.status)
-        .unwrap_or(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR);
-    let mut b = HttpResponse::build(status);
-    if reply.no_store {
-        b.insert_header((header::CACHE_CONTROL, "no-store"))
-            .insert_header(("x-content-type-options", "nosniff"));
-    }
-    if let Some(kind) = reply.content_type {
-        b.content_type(kind);
-    }
-    if let Some(name) = reply.attachment {
-        b.insert_header((
-            header::CONTENT_DISPOSITION,
-            format!("attachment; filename=\"{name}\""),
-        ));
-    }
-    b.body(reply.body)
-}
-
 /// `f` over the reader on a blocking thread: journalctl runs there.
 async fn blocking<T: Send + 'static>(
     r: &web::Data<Reader>,
-    f: impl FnOnce(&Reader) -> T + Send + 'static,
+    work: impl FnOnce(&Reader) -> T + Send + 'static,
 ) -> Result<T, String> {
     let r = Arc::clone(r);
-    web::block(move || f(&r)).await.map_err(|e| e.to_string())
+    web::block(move || work(&r))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// A route of the common reader, answered on a blocking thread.
@@ -192,16 +169,16 @@ async fn answer(
     req: HttpRequest,
     route: fn(&Logs<Spare>, &Request) -> Reply,
 ) -> HttpResponse {
-    let q = request(&req);
+    let q = Reader::request_of(&req);
     match blocking(&r, move |r| route(&r.logs, &q)).await {
-        Ok(reply) => respond(reply),
+        Ok(reply) => Reader::respond(reply),
         Err(e) => no_store(HttpResponse::InternalServerError()).body(format!("{e}\n")),
     }
 }
 
 impl Reader {
     fn caller(&self, req: &HttpRequest) -> Caller {
-        self.logs.gate().caller(&request(req))
+        self.logs.gate().caller(&Self::request_of(req))
     }
 
     fn identity(&self) -> bool {
@@ -258,31 +235,6 @@ impl Reader {
     }
 }
 
-/// The common reader's filter as the pane draws it.
-fn filter(f: &losos_logs::Filter) -> Filter {
-    Filter {
-        unit: f.unit.clone(),
-        priority: f.priority,
-        span: f.span.clone(),
-        text: f.text.clone(),
-        follow: f.follow,
-    }
-}
-
-/// An entry as the pane draws it, in the box's own time zone.
-fn line(e: &Entry) -> Line {
-    let at = e.stamp();
-    Line {
-        date: at.date,
-        time: at.time,
-        stamp: at.rfc3339,
-        unit: e.unit.clone(),
-        pid: e.pid,
-        priority: e.priority,
-        message: e.message.clone(),
-    }
-}
-
 async fn search(r: &web::Data<Reader>, q: Query) -> Result<Page, String> {
     blocking(r, move |r| r.logs.search(&q)).await?
 }
@@ -325,7 +277,7 @@ async fn excerpt(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
 async fn download(r: &web::Data<Reader>, req: &HttpRequest) -> HttpResponse {
     let query = req.query_string().to_string();
     match blocking(r, move |r| r.logs.download(&query)).await {
-        Ok(reply) => respond(reply),
+        Ok(reply) => Reader::respond(reply),
         Err(e) => no_store(HttpResponse::InternalServerError()).body(format!("{e}\n")),
     }
 }
@@ -382,7 +334,7 @@ async fn ask_lososd(
                 me: if known { me } else { fallback() },
                 pins: match pins {
                     Some(Answer::Json(p))
-                        if known && !v["locked"].as_array().is_some_and(|a| !a.is_empty()) =>
+                        if known && v["locked"].as_array().is_none_or(std::vec::Vec::is_empty) =>
                     {
                         Some(nav::pins(&p, m))
                     }
@@ -496,8 +448,8 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         return html(403, shell::page(&frame, header.with(pane::denied(&c.m))));
     }
 
-    let (p, mut error) = match r.logs.params(req.query_string(), Limit::Page) {
-        Ok(p) => (p, None),
+    let (wanted, mut error) = match r.logs.params(req.query_string(), Limit::Page) {
+        Ok(wanted) => (wanted, None),
         Err(_) => (
             r.logs
                 .params("", Limit::Page)
@@ -507,10 +459,10 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
     };
     let mut lines = Vec::new();
     let mut older = None;
-    match p.query(r.logs.catalogue()) {
-        Ok(q) => match search(&r, q).await {
+    match wanted.query(r.logs.catalogue()) {
+        Ok(query) => match search(&r, query).await {
             Ok(page) => {
-                lines = page.entries.iter().map(line).collect();
+                lines = page.entries.iter().map(Reader::line).collect();
                 older = page.older;
             }
             Err(e) => error = Some(e),
@@ -518,7 +470,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         Err(_) => error = Some(c.m.t("logs.badFilter")),
     }
     let sources = r.sources(Some(&c.m));
-    let shown = filter(&p.filter);
+    let shown = Reader::shown(&wanted.filter);
     let body = pane::pane(&pane::Pane {
         m: &c.m,
         filter: &shown,
@@ -538,7 +490,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         nav: &nav,
         tabs: nav::TABS,
         rail_moved: false,
-        refresh: p.filter.follow.then_some(5),
+        refresh: wanted.filter.follow.then_some(5),
         pins: asked.pins.as_deref(),
         page: None,
         box_name: None,
@@ -628,8 +580,6 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
-    /// The header nginx sets on everything it sends here.
-    const FRONT: &str = "x-losos-front";
     use actix_web::{test, App};
     use std::os::unix::fs::PermissionsExt;
 
@@ -922,7 +872,7 @@ mod tests {
             &app,
             test::TestRequest::get()
                 .uri("/internal/logs/excerpt?unit=lososd")
-                .insert_header((FRONT, "1"))
+                .insert_header(("x-losos-front", "1"))
                 .to_request(),
         )
         .await;

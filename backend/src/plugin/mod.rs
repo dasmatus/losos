@@ -1,20 +1,8 @@
-//! lososd's plugins: WebAssembly components that do the daemon's work.
-//!
-//! The host itself is `losos-plugin-host` from losos-project/common, shared
-//! with LosOS Desktop: loading, trust, manifests, the checked imports and
-//! the limits. Each area of the admin API (the look, people, storage, apps,
-//! the market, …) is a plugin: a component written against common's `wit/`
-//! (with its SDK, `losos-plugin`) and a manifest that lists its routes and
-//! everything its imports may touch. What is lososd's own lives here and in
-//! `crate::http`: where the plugins load from, and the section checks and
-//! routes a plugin's `dispatch.call` reaches (`crate::http`'s host).
-//!
-//! * **Where from.** Only a read-only directory in the Nix store;
-//!   `LOSOS_PLUGIN_DIR` names it and the NixOS module sets it to
-//!   `losos.backend.plugins`. Anything writable, anything outside the
-//!   store, and lososd refuses to start.
-//! * **What with.** No WASI: a plugin has no files, clock or sockets of its
-//!   own. Every import checks the manifest first.
+//! lososd's plugins: WebAssembly components that do the daemon's work, run
+//! by `losos-plugin-host` from losos-project/common. What is lososd's own
+//! lives here: where the plugins load from (only a read-only directory in
+//! the Nix store, `LOSOS_PLUGIN_DIR`), and the section checks and routes a
+//! plugin's `dispatch.call` reaches (`host_side`).
 
 pub use losos_plugin_host::wit;
 pub use losos_plugin_host::{Host, Loaded, Matched, Runtime, Trust};
@@ -29,18 +17,19 @@ use std::path::Path;
 /// call sends a person to the lososd journal.
 pub const HOST_NAME: &str = "lososd";
 
-/// The plugins `LOSOS_PLUGIN_DIR` names, under [`trust_from_env`]. No
-/// directory at all is a daemon with only its own routes, which is what the
-/// binary's tests start; the NixOS module always sets one.
+/// The plugins `LOSOS_PLUGIN_DIR` names, under [`trust_from_env`]; none
+/// is a daemon with only its own routes, as the binary's tests start.
+///
+/// # Errors
+/// When a plugin in the directory does not load.
 pub fn from_env() -> anyhow::Result<Runtime> {
     let env = |var: &str| std::env::var(var).ok();
-    match std::env::var_os("LOSOS_PLUGIN_DIR").filter(|d| !d.is_empty()) {
-        Some(dir) => Runtime::load(Path::new(&dir), &trust_from_env(), &env, HOST_NAME)
-            .with_context(|| format!("loading the plugins in {}", dir.to_string_lossy())),
-        None => {
-            tracing::warn!("LOSOS_PLUGIN_DIR is not set; no plugin routes are served");
-            Ok(Runtime::empty(HOST_NAME)?)
-        }
+    if let Some(dir) = std::env::var_os("LOSOS_PLUGIN_DIR").filter(|d| !d.is_empty()) {
+        Runtime::load(Path::new(&dir), &trust_from_env(), &env, HOST_NAME)
+            .with_context(|| format!("loading the plugins in {}", dir.to_string_lossy()))
+    } else {
+        tracing::warn!("LOSOS_PLUGIN_DIR is not set; no plugin routes are served");
+        Ok(Runtime::empty(HOST_NAME)?)
     }
 }
 

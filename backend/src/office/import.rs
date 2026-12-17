@@ -96,7 +96,7 @@ pub enum CreateError {
 /// Check the body before anything is written. The browser has already run
 /// `parseMdx`; the server repeats the limits and refuses the old lossy output
 /// so a bug in the page cannot create a broken document.
-pub fn validate_body(body: &str) -> Result<(), ImportError> {
+pub(crate) fn validate_body(body: &str) -> Result<(), ImportError> {
     if body.len() > MAX_MDX {
         return Err(ImportError::BodyTooLarge);
     }
@@ -118,7 +118,7 @@ pub fn validate_body(body: &str) -> Result<(), ImportError> {
 /// and a single `.paperx`/`.slidesx` file is created with
 /// [`CreateMode::Unique`]. No sibling picture files are written. Returns the
 /// new file id and name.
-pub fn create_imported(
+pub(crate) fn create_imported(
     store: &dyn OfficeStore,
     user: &str,
     file_id: &str,
@@ -205,7 +205,10 @@ struct Budget {
 }
 
 /// One consolidated HTML document for `name`, with no side effects.
-pub fn prepare_office_import(name: &str, bytes: &[u8]) -> Result<PreparedOffice, ImportError> {
+pub(crate) fn prepare_office_import(
+    name: &str,
+    bytes: &[u8],
+) -> Result<PreparedOffice, ImportError> {
     if bytes.len() > MAX_PACKAGE {
         return Err(ImportError::PackageTooLarge);
     }
@@ -216,7 +219,7 @@ pub fn prepare_office_import(name: &str, bytes: &[u8]) -> Result<PreparedOffice,
         .unwrap_or("paper")
         .to_string();
     let mut selection = select_parts(&ext, bytes)?;
-    let html = render_html(name, &ext, &target, &mut selection)?;
+    let html = render_html(name, &ext, &target, &mut selection);
     if html.len() > MAX_HTML {
         return Err(ImportError::HtmlTooLarge);
     }
@@ -230,8 +233,8 @@ pub fn prepare_office_import(name: &str, bytes: &[u8]) -> Result<PreparedOffice,
 /// The packed name a converted document gets: `<stem>.paperx`, or
 /// `<stem>.slidesx` for `target == "slides"`. A taken name is numbered by
 /// the store's `CreateMode::Unique`.
-pub fn native_name(name: &str, target: &str) -> String {
-    let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
+pub(crate) fn native_name(name: &str, target: &str) -> String {
+    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
     let ext = if target == "slides" {
         crate::office::archive::Kind::Slides.packed_ext()
     } else {
@@ -242,11 +245,11 @@ pub fn native_name(name: &str, target: &str) -> String {
 
 /// `name` without its last extension, if any.
 fn stem_without_extension(name: &str) -> &str {
-    name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name)
+    name.rsplit_once('.').map_or(name, |(s, _)| s)
 }
 
 /// Decode and validate the media map the browser sends with a converted body.
-pub fn decode_media(
+pub(crate) fn decode_media(
     media: &BTreeMap<String, String>,
 ) -> Result<Vec<(String, Vec<u8>)>, ImportError> {
     let mut out = Vec::with_capacity(media.len());
@@ -333,7 +336,7 @@ fn select_docx(
         })
         .cloned()
         .collect();
-    headers.sort_by_key(|n| n.clone());
+    headers.sort_by_key(std::clone::Clone::clone);
     for path in headers {
         add_template(zip, &mut out, &path, budget)?;
     }
@@ -367,7 +370,11 @@ fn select_xlsx(
         let Some(path) = resolve_relative("xl", target) else {
             continue;
         };
-        if !path.starts_with("xl/worksheets/") || !path.ends_with(".xml") {
+        if !path.starts_with("xl/worksheets/")
+            || !std::path::Path::new(&path)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("xml"))
+        {
             continue;
         }
         let content =
@@ -383,7 +390,13 @@ fn select_xlsx(
     let names = entry_names(zip)?;
     let mut drawings: Vec<String> = names
         .iter()
-        .filter(|n| n.starts_with("xl/drawings/") && n.ends_with(".xml") && safe_zip_path(n))
+        .filter(|n| {
+            n.starts_with("xl/drawings/")
+                && std::path::Path::new(n)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("xml"))
+                && safe_zip_path(n)
+        })
         .cloned()
         .collect();
     drawings.sort();
@@ -416,7 +429,11 @@ fn select_pptx(
         let Some(path) = resolve_relative("ppt", target) else {
             continue;
         };
-        if !path.starts_with("ppt/slides/") || !path.ends_with(".xml") {
+        if !path.starts_with("ppt/slides/")
+            || !std::path::Path::new(&path)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("xml"))
+        {
             continue;
         }
         slides.push(path);
@@ -445,7 +462,13 @@ fn select_pptx(
     ] {
         let mut paths: Vec<String> = names
             .iter()
-            .filter(|n| n.starts_with(prefix) && n.ends_with(".xml") && safe_zip_path(n))
+            .filter(|n| {
+                n.starts_with(prefix)
+                    && std::path::Path::new(n)
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("xml"))
+                    && safe_zip_path(n)
+            })
             .cloned()
             .collect();
         paths.sort();
@@ -647,8 +670,7 @@ fn slide_rels_path(slide: &str) -> String {
 fn mime_for(name: &str) -> String {
     let ext = name
         .rsplit_once('.')
-        .map(|(_, e)| e)
-        .unwrap_or("")
+        .map_or("", |(_, e)| e)
         .to_ascii_lowercase();
     match ext.as_str() {
         "png" => "image/png",
@@ -753,12 +775,7 @@ fn escape_attr(text: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn render_html(
-    name: &str,
-    ext: &str,
-    target: &str,
-    selection: &mut Selection,
-) -> Result<String, ImportError> {
+fn render_html(name: &str, ext: &str, target: &str, selection: &mut Selection) -> String {
     let mut html = String::with_capacity(64 * 1024);
     html.push_str("<section id=\"office\" data-name=\"");
     html.push_str(&escape_attr(name));
@@ -806,13 +823,13 @@ fn render_html(
         html.push_str("</template>");
     }
     html.push_str("</section>");
-    Ok(html)
+    html
 }
 
 /// XML declarations, doctypes and processing instructions are dropped; a
 /// `prefix:` in an element name becomes `prefix-` so `DOMParser` keeps the
 /// structure as an HTML custom element. Entities are left for it to decode.
-pub fn normalize_xml(xml: &str) -> String {
+pub(crate) fn normalize_xml(xml: &str) -> String {
     let bytes = xml.as_bytes();
     let mut out = String::with_capacity(xml.len());
     let mut i = 0;
@@ -948,446 +965,4 @@ fn embedded(xml: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::office::store::DirStore;
-    use std::io::{Cursor, Write};
-
-    fn package(entries: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        let opts = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
-        for (name, bytes) in entries {
-            zip.start_file(*name, opts).unwrap();
-            zip.write_all(bytes).unwrap();
-        }
-        zip.finish().unwrap().into_inner()
-    }
-
-    fn prepared(name: &str, entries: &[(&str, &[u8])]) -> String {
-        prepare_office_import(name, &package(entries)).unwrap().html
-    }
-
-    #[test]
-    fn normalization_turns_xml_namespaces_into_html_custom_elements() {
-        let xml = concat!(
-            "<?xml version=\"1.0\"?><!DOCTYPE w:document>",
-            "<w:document xmlns:w=\"urn:example\"><w:p><w:r>",
-            "<w:b/><w:t r:id=\"rId7\" r:embed=\"rId8\">Fish &amp; chips</w:t>",
-            "</w:r></w:p></w:document>"
-        );
-        let html = normalize_xml(xml);
-        assert!(html.contains("<w-document"), "{html}");
-        assert!(html.contains("<w-p>"), "{html}");
-        assert!(html.contains("<w-b></w-b>"), "{html}");
-        assert!(html.contains("data-r-id=\"rId7\""), "{html}");
-        assert!(html.contains("data-r-embed=\"rId8\""), "{html}");
-        assert!(html.contains("Fish &amp; chips"), "{html}");
-        assert!(!html.contains("<?xml"), "{html}");
-        assert!(!html.contains("DOCTYPE"), "{html}");
-        assert!(!html.contains("<w:b/>"), "{html}");
-    }
-
-    #[test]
-    fn docx_parts_are_selected_before_notes_and_headers() {
-        let html = prepared(
-            "Trip.docx",
-            &[
-                (
-                    "word/document.xml",
-                    b"<w:document><w:t>Trip</w:t></w:document>",
-                ),
-                ("word/styles.xml", b"<w:styles/>"),
-                ("word/numbering.xml", b"<w:numbering/>"),
-                ("word/_rels/document.xml.rels", b"<Relationships/>"),
-                ("word/footnotes.xml", b"<w:footnotes/>"),
-                ("word/header2.xml", b"<w:hdr>Header</w:hdr>"),
-                ("word/media/tent.png", b"\x89PNG"),
-            ],
-        );
-        let order = [
-            "data-losos-part=\"word/styles.xml\"",
-            "data-losos-part=\"word/numbering.xml\"",
-            "data-losos-part=\"word/_rels/document.xml.rels\"",
-            "data-losos-part=\"word/document.xml\"",
-            "data-losos-part=\"word/footnotes.xml\"",
-            "data-losos-part=\"word/header2.xml\"",
-            "data-losos-media=\"word/media/tent.png\"",
-        ];
-        let mut last = 0;
-        for part in order {
-            let at = html
-                .find(part)
-                .unwrap_or_else(|| panic!("missing {part}: {html}"));
-            assert!(at > last, "{part} came too early: {html}");
-            last = at;
-        }
-        assert!(html.contains("<w-t>Trip</w-t>"), "{html}");
-        assert!(html.contains("data-mime=\"image/png\""), "{html}");
-    }
-
-    #[test]
-    fn xlsx_sheets_follow_workbook_order_and_keep_shared_strings() {
-        let workbook = concat!(
-            "<workbook><sheets>",
-            "<sheet name=\"Budget\" sheetId=\"1\" r:id=\"rId7\"/>",
-            "<sheet name=\"Trip\" sheetId=\"2\" r:id=\"rId3\"/>",
-            "</sheets></workbook>"
-        );
-        let rels = concat!(
-            "<Relationships>",
-            "<Relationship Id=\"rId7\" Target=\"worksheets/sheet2.xml\"/>",
-            "<Relationship Id=\"rId3\" Target=\"worksheets/sheet1.xml\"/>",
-            "</Relationships>"
-        );
-        let html = prepared(
-            "Trip.xlsx",
-            &[
-                ("xl/workbook.xml", workbook.as_bytes()),
-                ("xl/_rels/workbook.xml.rels", rels.as_bytes()),
-                ("xl/sharedStrings.xml", b"<sst><si><t>Tent</t></si></sst>"),
-                ("xl/styles.xml", b"<styleSheet/>"),
-                (
-                    "xl/worksheets/sheet1.xml",
-                    b"<worksheet><c r=\"A1\">1</c></worksheet>",
-                ),
-                (
-                    "xl/worksheets/sheet2.xml",
-                    b"<worksheet><c r=\"A1\">2</c></worksheet>",
-                ),
-            ],
-        );
-        let budget = html.find("data-losos-sheet=\"Budget\"").unwrap();
-        let trip = html.find("data-losos-sheet=\"Trip\"").unwrap();
-        assert!(budget < trip, "{html}");
-        assert!(
-            html.contains("data-losos-part=\"xl/sharedStrings.xml\""),
-            "{html}"
-        );
-        assert!(
-            html.contains("data-losos-part=\"xl/worksheets/sheet2.xml\""),
-            "{html}"
-        );
-    }
-
-    #[test]
-    fn pptx_slides_follow_presentation_order_not_filename_order() {
-        let presentation = concat!(
-            "<p:presentation><p:sldIdLst>",
-            "<p:sldId id=\"256\" r:id=\"rId9\"/>",
-            "<p:sldId id=\"257\" r:id=\"rId2\"/>",
-            "<p:sldId id=\"258\" r:id=\"rId5\"/>",
-            "</p:sldIdLst></p:presentation>"
-        );
-        let rels = concat!(
-            "<Relationships>",
-            "<Relationship Id=\"rId9\" Target=\"slides/slide3.xml\"/>",
-            "<Relationship Id=\"rId2\" Target=\"slides/slide1.xml\"/>",
-            "<Relationship Id=\"rId5\" Target=\"slides/slide2.xml\"/>",
-            "</Relationships>"
-        );
-        let html = prepared(
-            "Trip.pptx",
-            &[
-                ("ppt/presentation.xml", presentation.as_bytes()),
-                ("ppt/_rels/presentation.xml.rels", rels.as_bytes()),
-                ("ppt/slides/slide1.xml", b"<p:sld><a:t>One</a:t></p:sld>"),
-                ("ppt/slides/slide2.xml", b"<p:sld><a:t>Two</a:t></p:sld>"),
-                ("ppt/slides/slide3.xml", b"<p:sld><a:t>Three</a:t></p:sld>"),
-                (
-                    "ppt/notesSlides/notesSlide1.xml",
-                    b"<p:notes><a:t>Note</a:t></p:notes>",
-                ),
-                ("ppt/slideLayouts/slideLayout1.xml", b"<p:sldLayout/>"),
-                ("ppt/media/hero.jpg", b"jpeg"),
-            ],
-        );
-        let parts = [
-            "data-losos-part=\"ppt/slides/slide3.xml\"",
-            "data-losos-part=\"ppt/slides/slide1.xml\"",
-            "data-losos-part=\"ppt/slides/slide2.xml\"",
-        ];
-        let mut last = 0;
-        for part in parts {
-            let at = html
-                .find(part)
-                .unwrap_or_else(|| panic!("missing {part}: {html}"));
-            assert!(at > last, "{part} came too early: {html}");
-            last = at;
-        }
-        assert!(
-            html.contains("data-losos-part=\"ppt/notesSlides/notesSlide1.xml\""),
-            "{html}"
-        );
-        assert!(
-            html.contains("data-losos-media=\"ppt/media/hero.jpg\""),
-            "{html}"
-        );
-    }
-
-    #[test]
-    fn odf_parts_and_pictures_are_selected() {
-        let html = prepared(
-            "Trip.odt",
-            &[
-                (
-                    "content.xml",
-                    b"<office:text><text:p>Trip</text:p></office:text>",
-                ),
-                ("styles.xml", b"<office:styles/>"),
-                ("meta.xml", b"<office:meta/>"),
-                ("META-INF/manifest.xml", b"<manifest:manifest/>"),
-                ("Pictures/tent.png", b"\x89PNG"),
-            ],
-        );
-        assert!(html.contains("data-losos-part=\"content.xml\""), "{html}");
-        assert!(html.contains("data-losos-part=\"styles.xml\""), "{html}");
-        assert!(
-            html.contains("data-losos-media=\"Pictures/tent.png\""),
-            "{html}"
-        );
-    }
-
-    #[test]
-    fn packages_over_the_compressed_limit_are_rejected() {
-        // The size check runs before the ZIP is opened, so the bytes need not
-        // be a package. Deflate compresses a run of one byte to a few KiB,
-        // which is what made this fixture pass the limit it means to cross.
-        let bytes = vec![b'x'; MAX_PACKAGE + 1];
-        assert!(matches!(
-            prepare_office_import("Huge.docx", &bytes),
-            Err(ImportError::PackageTooLarge)
-        ));
-    }
-
-    /// Pseudo-random bytes a simple xorshift produces, so deflate cannot shrink
-    /// them and a large honest picture stays large on disk.
-    fn xorshift_bytes(len: usize) -> Vec<u8> {
-        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
-        let mut out = Vec::with_capacity(len);
-        while out.len() < len {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            out.extend_from_slice(&state.to_le_bytes());
-        }
-        out.truncate(len);
-        out
-    }
-
-    /// A minimal one-slide pptx: presentation, relationships and one slide.
-    fn one_slide_deck() -> Vec<(String, Vec<u8>)> {
-        vec![
-            (
-                "ppt/presentation.xml".to_string(),
-                b"<p:presentation><p:sldIdLst><p:sldId r:id=\"rId1\"/></p:sldIdLst></p:presentation>"
-                    .to_vec(),
-            ),
-            (
-                "ppt/_rels/presentation.xml.rels".to_string(),
-                b"<Relationship Id=\"rId1\" Target=\"slides/slide1.xml\"/>".to_vec(),
-            ),
-            ("ppt/slides/slide1.xml".to_string(), b"<p:sld/>".to_vec()),
-        ]
-    }
-
-    #[test]
-    fn a_large_but_honest_deck_is_accepted() {
-        let media_len = 4 * 1024 * 1024;
-        let mut entries: Vec<(String, Vec<u8>)> = one_slide_deck();
-        for n in 1..=3 {
-            entries.push((format!("ppt/media/image{n}.png"), xorshift_bytes(media_len)));
-        }
-        let borrowed: Vec<(&str, &[u8])> = entries
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect();
-        let package = package(&borrowed);
-        // Uncompressed total is well past the old 8 MiB limit.
-        assert!(entries.iter().map(|(_, b)| b.len()).sum::<usize>() > 8 * 1024 * 1024);
-        let prepared = prepare_office_import("Deck.pptx", &package).unwrap();
-        assert_eq!(prepared.target, "slides");
-        assert!(
-            prepared
-                .html
-                .contains("data-losos-media=\"ppt/media/image3.png\""),
-            "{}",
-            prepared.html
-        );
-    }
-
-    #[test]
-    fn a_zip_bomb_part_is_refused() {
-        let mut slide = b"<p:sld>".to_vec();
-        slide.extend(std::iter::repeat_n(b' ', 20 * 1024 * 1024));
-        slide.extend_from_slice(b"</p:sld>");
-        let mut entries = one_slide_deck();
-        // Replace the slide with a highly compressible 20 MiB part.
-        entries.retain(|(name, _)| name != "ppt/slides/slide1.xml");
-        entries.push(("ppt/slides/slide1.xml".to_string(), slide));
-        let borrowed: Vec<(&str, &[u8])> = entries
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect();
-        assert!(matches!(
-            prepare_office_import("Bomb.pptx", &package(&borrowed)),
-            Err(ImportError::PartTooLarge(_)) | Err(ImportError::SuspiciousRatio(_))
-        ));
-    }
-
-    #[test]
-    fn a_compressible_media_bomb_is_refused() {
-        let mut entries = one_slide_deck();
-        entries.push(("ppt/media/a.png".to_string(), vec![0u8; 8 * 1024 * 1024]));
-        let borrowed: Vec<(&str, &[u8])> = entries
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect();
-        assert!(matches!(
-            prepare_office_import("Bomb.pptx", &package(&borrowed)),
-            Err(ImportError::SuspiciousRatio(_))
-        ));
-    }
-
-    #[test]
-    fn too_many_entries_are_refused() {
-        let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("entry{i}.txt")).collect();
-        let borrowed: Vec<(&str, &[u8])> = names
-            .iter()
-            .map(|name| (name.as_str(), b"x".as_slice()))
-            .collect();
-        assert!(matches!(
-            prepare_office_import("Many.docx", &package(&borrowed)),
-            Err(ImportError::TooManyEntries)
-        ));
-    }
-
-    #[test]
-    fn traversal_media_names_are_not_selected() {
-        let html = prepared(
-            "Trip.docx",
-            &[
-                ("word/document.xml", b"<w:document/>"),
-                ("word/media/../evil.png", b"evil"),
-                ("word/media/safe.png", b"safe"),
-            ],
-        );
-        assert!(!html.contains("evil.png"), "{html}");
-        assert!(html.contains("word/media/safe.png"), "{html}");
-    }
-
-    fn source_store() -> (tempfile::TempDir, DirStore, String) {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir(dir.path().join("Trips")).unwrap();
-        std::fs::write(dir.path().join("Trips/Trip.docx"), b"source").unwrap();
-        let id = DirStore::id_for("Trips/Trip.docx");
-        let store = DirStore::new(dir.path());
-        (dir, store, id)
-    }
-
-    #[test]
-    fn an_import_packs_its_pictures_and_leaves_no_sibling_files() {
-        if std::process::Command::new("xz")
-            .arg("--version")
-            .output()
-            .is_err()
-        {
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir(dir.path().join("Trips")).unwrap();
-        std::fs::write(dir.path().join("Trips/Trip.pptx"), b"source").unwrap();
-        let store = DirStore::new(dir.path());
-        let id = DirStore::id_for("Trips/Trip.pptx");
-        let media = BTreeMap::from([("image1.png".to_string(), "aGVsbG8=".to_string())]);
-        let body = "# Trip\n\n<img src=\"image1.png\"/>\n";
-        // Two imports with the same picture name both succeed.
-        let first = create_imported(&store, "u", &id, "Trip.pptx", body, &media).unwrap();
-        let second = create_imported(&store, "u", &id, "Trip.pptx", body, &media).unwrap();
-        assert!(first.1.ends_with(".slidesx"), "{}", first.1);
-        assert!(second.1.ends_with(".slidesx"), "{}", second.1);
-        // The folder holds only the source and two `.slidesx` files; no
-        // sibling `image1.png`.
-        let mut names: Vec<String> = std::fs::read_dir(dir.path().join("Trips"))
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        names.sort();
-        assert_eq!(names.len(), 3, "{names:?}");
-        assert!(names.contains(&"Trip.pptx".to_string()), "{names:?}");
-        assert_eq!(
-            names.iter().filter(|n| n.ends_with(".slidesx")).count(),
-            2,
-            "{names:?}"
-        );
-        assert!(!names.iter().any(|n| n == "image1.png"), "{names:?}");
-        // Unpacking the second shows media `image1.png` and the document
-        // unchanged.
-        let packed = store.read("u", &second.0).unwrap();
-        let package = crate::office::archive::unpack(&packed).unwrap();
-        assert_eq!(
-            package.media,
-            vec![("image1.png".to_string(), b"hello".to_vec())],
-            "{package:?}"
-        );
-        assert_eq!(package.document, body);
-    }
-
-    #[test]
-    fn create_refuses_untrusted_media_without_a_native_file() {
-        let (dir, store, id) = source_store();
-        let media = BTreeMap::from([("../evil.png".to_string(), "aGVsbG8=".to_string())]);
-        assert!(matches!(
-            create_imported(&store, "u", &id, "Trip.docx", "# Trip\n", &media),
-            Err(CreateError::Import(ImportError::InvalidMediaName(_)))
-        ));
-        assert!(!dir.path().join("Trips/Trip.paperx").exists());
-    }
-
-    #[test]
-    fn validate_body_refuses_empty_raw_and_lossy_documents() {
-        assert!(validate_body("# Trip\n").is_ok());
-        assert!(matches!(validate_body(" \n"), Err(ImportError::EmptyBody)));
-        assert!(matches!(
-            validate_body("<w-t>Trip</w-t>"),
-            Err(ImportError::RawMarkup)
-        ));
-        assert!(matches!(
-            validate_body("Imported from Trip.docx. Formatting was not preserved."),
-            Err(ImportError::LossyNotice)
-        ));
-        assert!(matches!(
-            validate_body(&"x".repeat(MAX_MDX + 1)),
-            Err(ImportError::BodyTooLarge)
-        ));
-    }
-
-    #[test]
-    fn a_real_powerpoint_deck_is_prepared_with_every_slide_and_picture() {
-        let bytes = include_bytes!("fixtures/deck.pptx");
-        let prepared = prepare_office_import("Udalosti zo zivota itakov IV_OST.pptx", bytes)
-            .expect("a real python-pptx deck must prepare");
-        assert_eq!(prepared.target, "slides");
-        let html = &prepared.html;
-        let mut last = 0usize;
-        for n in 1..=4 {
-            let needle = format!("data-losos-slide=\"{n}\"");
-            let at = html
-                .find(&needle)
-                .unwrap_or_else(|| panic!("missing {needle}: {html}"));
-            assert!(at > last, "{needle} came too early: {html}");
-            last = at;
-        }
-        for media in [
-            "data-losos-media=\"ppt/media/image1.png\"",
-            "data-losos-media=\"ppt/media/image2.png\"",
-            "data-losos-media=\"ppt/media/image3.png\"",
-        ] {
-            assert!(html.contains(media), "missing {media}: {html}");
-        }
-        assert!(
-            html.contains("data-losos-part=\"ppt/notesSlides/notesSlide1.xml\""),
-            "{html}"
-        );
-    }
-}
+mod tests;

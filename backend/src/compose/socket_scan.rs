@@ -92,8 +92,7 @@ pub struct SocketScan<'a>(pub &'a Value);
 impl SocketScan<'_> {
     /// Refuse the document if any key or text in it, at any depth, names a
     /// container engine's socket, run folder or daemon port, or sets the
-    /// address a container engine's client would dial.
-    ///
+    /// address its client would dial.
     /// # Errors
     /// A [`Refusal`] naming where the document reaches for the engine.
     pub fn check(&self) -> Result<(), Refusal> {

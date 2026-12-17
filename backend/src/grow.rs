@@ -24,6 +24,7 @@ pub const LV: &str = "persist";
 pub const LUKS_NAME: &str = "persist";
 
 /// The persistent volume, as `modules/disko.nix` lays it out.
+#[must_use]
 pub fn volume() -> Volume {
     Volume {
         group: VG.to_string(),
@@ -36,6 +37,9 @@ pub fn volume() -> Volume {
 ///
 /// `Err` when there is nothing to do, rather than an empty plan, in words
 /// that name this box's own setting.
+///
+/// # Errors
+/// When the volume group has no free extents.
 pub fn plan_grow(vg: VgFree, key_file: Option<&str>) -> Result<Vec<GrowAction>, String> {
     GrowAction::plan(&volume(), vg, key_file).map_err(|_| {
         format!(
@@ -47,6 +51,7 @@ pub fn plan_grow(vg: VgFree, key_file: Option<&str>) -> Result<Vec<GrowAction>, 
 }
 
 /// Render an action as the argv it becomes on this box's volume.
+#[must_use]
 pub fn action_argv(a: &GrowAction) -> Vec<String> {
     a.argv(&volume())
 }

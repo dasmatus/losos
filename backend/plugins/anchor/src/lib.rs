@@ -98,7 +98,10 @@ fn path(name: &str) -> String {
 
 /// A person's name as a file name: its bytes in hex, so any name is safe.
 fn owner_file(who: &str) -> String {
-    who.bytes().map(|b| format!("{b:02x}")).collect()
+    who.bytes().fold(String::new(), |mut out, b| {
+        let _ = std::fmt::Write::write_fmt(&mut out, format_args!("{b:02x}"));
+        out
+    })
 }
 
 fn session_file(id: &str) -> String {
@@ -595,7 +598,7 @@ fn ask_model(messages: &[Value], deadline: u64, turn_id: &str) -> Result<String,
     let answer = http::Request::post(&format!("{url}/api/chat"))
         .json(&model::chat_body(&model_name(), context(), messages))
         // The rest of the turn's budget, less a margin to save the failure.
-        .timeout_ms(left.saturating_sub(5_000).min(u32::MAX as u64) as u32)
+        .timeout_ms(u32::try_from(left.saturating_sub(5_000)).unwrap_or(u32::MAX))
         .send()
         .map_err(|e| format!("the model did not answer: {e}"))?;
     if !(200..300).contains(&answer.status) {
@@ -782,40 +785,37 @@ fn run_turn(kept: &mut Kept) -> Result<(), String> {
         if stopped(&kept.turn.id) {
             return Ok(());
         }
-        match model::parse_tool(&reply) {
-            Some((name, args)) => {
-                kept.turn.tool = Some(name.clone());
-                Cache::set_json(&turn_key(&kept.turn.id), kept, TURN_SECS);
-                let result = run_tool(
-                    &agent,
-                    &kept.owner,
-                    &name,
-                    &args,
-                    &session_id,
-                    &kept.turn.id,
-                )?;
-                messages.push(json!({ "role": "assistant", "content": reply }));
-                messages.push(json!({
-                    "role": "tool",
-                    "content": format!("Tool {name} returned: {result}"),
-                }));
-                kept.turn.tool = None;
-            }
-            None => {
-                kept.turn.state = "done".into();
-                kept.turn.reply = model::clean(&reply);
-                append_message(
-                    &session_id,
-                    &Message {
-                        id: new_id(),
-                        kind: "agent".into(),
-                        author: agent.display.clone(),
-                        text: kept.turn.reply.clone(),
-                        at: Clock::now(),
-                    },
-                )?;
-                return Ok(());
-            }
+        if let Some((name, args)) = model::parse_tool(&reply) {
+            kept.turn.tool = Some(name.clone());
+            Cache::set_json(&turn_key(&kept.turn.id), kept, TURN_SECS);
+            let result = run_tool(
+                &agent,
+                &kept.owner,
+                &name,
+                &args,
+                &session_id,
+                &kept.turn.id,
+            )?;
+            messages.push(json!({ "role": "assistant", "content": reply }));
+            messages.push(json!({
+                "role": "tool",
+                "content": format!("Tool {name} returned: {result}"),
+            }));
+            kept.turn.tool = None;
+        } else {
+            kept.turn.state = "done".into();
+            kept.turn.reply = model::clean(&reply);
+            append_message(
+                &session_id,
+                &Message {
+                    id: new_id(),
+                    kind: "agent".into(),
+                    author: agent.display.clone(),
+                    text: kept.turn.reply.clone(),
+                    at: Clock::now(),
+                },
+            )?;
+            return Ok(());
         }
     }
     Err("the turn used its tools and still did not answer".into())

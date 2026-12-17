@@ -25,7 +25,7 @@ use std::thread::JoinHandle;
 pub use losos_unit_watch::{Poll, Units};
 
 /// How long a log line may be before the UI gets an unreadable wall of text.
-pub const LOG_LINE_CAP: usize = LogBound::LineChars.value() as usize;
+pub const LOG_LINE_CAP: u64 = LogBound::LineChars.value();
 /// Bytes of the tail of the rebuild log to consider.
 pub const LOG_WINDOW: u64 = LogBound::WindowBytes.value();
 /// Consecutive unreadable polls tolerated before the unit counts as gone.
@@ -35,28 +35,33 @@ pub const MAX_UNKNOWN_POLLS: u32 = Patience::UnknownPolls.count();
 const UNIT_PREFIX: &str = "losos-rebuild-";
 
 /// The transient unit name for a job.
+#[must_use]
 pub fn unit_name(job: &str) -> String {
     format!("{UNIT_PREFIX}{job}")
 }
 
 /// Last non-empty line of `lines`, trimmed and capped.
+#[must_use]
 pub fn last_log_line(lines: &[String]) -> String {
     Tail::last_line(lines)
 }
 
 /// Last non-empty line of the rebuild log, reading only its end.
+#[must_use]
 pub fn log_tail(path: &Path) -> String {
     Tail::of_file(path)
 }
 
 /// Interpret one `systemctl show --value -p ActiveState -p ExecMainStatus`
 /// invocation. `None` is an invocation that could not be run at all.
+#[must_use]
 pub fn classify_show(stdout: Option<&str>) -> Poll {
     Poll::of_show(stdout)
 }
 
 /// Ask `systemctl` what the unit called `unit` is doing. Also how lososd
 /// follows a backup or restore (`crate::backup`).
+#[must_use]
 pub fn poll_named(unit: &str) -> Poll {
     Poll::of_unit(unit)
 }
@@ -69,12 +74,13 @@ pub fn poll_named(unit: &str) -> Poll {
 /// firmware mode, unlock mode and settings. The nightly upgrade passes the
 /// same flag (modules/updates.nix). Under the default local `flake_ref` both
 /// files are in-tree and the flag changes nothing.
-pub fn rebuild_command(flake_ref: &str) -> [&str; 5] {
+pub(crate) fn rebuild_command(flake_ref: &str) -> [&str; 5] {
     ["nixos-rebuild", "switch", "--flake", flake_ref, "--impure"]
 }
 
 /// The shipped [`Units`] for rebuilds: `losos-rebuild-<job>` running
 /// [`rebuild_command`], its output appended to the rebuild log.
+#[must_use]
 pub fn rebuilds(paths: &Paths) -> Systemd {
     Systemd {
         prefix: UNIT_PREFIX.to_string(),
@@ -92,6 +98,7 @@ pub fn rebuilds(paths: &Paths) -> Systemd {
 /// systemd-run resolves `nixos-rebuild` against lososd's PATH
 /// (modules/daemon.nix puts it there), and PID 1's compiled-in PATH holds
 /// neither `nix` nor `git`.
+#[must_use]
 pub fn launch_args(paths: &Paths, job: &str) -> Vec<String> {
     rebuilds(paths).transient(job).args()
 }
@@ -176,7 +183,7 @@ pub fn watch_unit(backend: &IoLosos, job: &str, units: &mut dyn Units) {
 /// If `systemd-run` cannot be started at all, the tracked rebuild is flipped
 /// straight to failed; otherwise the UI would sit at "building" forever with
 /// no watcher on the way.
-pub fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
+pub(crate) fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
     // The handle is dropped, which detaches the watcher: it outlives the
     // command that queued the rebuild by design.
     spawn_rebuild_with(backend, job, rebuilds(&backend.paths)).map(|_| ())
@@ -184,6 +191,9 @@ pub fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
 
 /// [`spawn_rebuild`] over an explicit [`Units`]. Returns the watcher's
 /// handle, so a caller that wants the outcome can join it.
+///
+/// # Errors
+/// When the watcher thread cannot be started.
 pub fn spawn_rebuild_with<U: Units>(
     backend: &IoLosos,
     job: &str,
@@ -212,52 +222,4 @@ pub fn start_supervisor_with<U: Units>(backend: &IoLosos, units: U) -> Option<Jo
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn unit_name_matches_the_shipped_contract() {
-        assert_eq!(unit_name("20260821-1"), "losos-rebuild-20260821-1");
-    }
-
-    #[test]
-    fn the_rebuild_unit_inherits_the_daemons_path() {
-        // Without it PID 1 starts nixos-rebuild with systemd's compiled-in
-        // PATH, which has no nix and no git on NixOS.
-        let paths = Paths {
-            state_dir: "/var/lib/losos".into(),
-            overrides_file: "/etc/nixos/modules/overrides.nix".into(),
-            flake_ref: "/etc/nixos#install".to_string(),
-            config_dir: "/etc/nixos".into(),
-            options_file: "/etc/losos/options.json".into(),
-        };
-        let args = launch_args(&paths, "20260821-1");
-        assert!(args.contains(&"--setenv=PATH".to_string()), "{args:?}");
-        // Every systemd-run option comes before the command, or systemd-run
-        // would hand it to nixos-rebuild as an argument instead.
-        let command_at = args.iter().position(|a| a == "nixos-rebuild").unwrap();
-        assert!(
-            args[..command_at].iter().all(|a| a.starts_with("--")),
-            "{args:?}"
-        );
-        assert_eq!(args[command_at..], rebuild_command("/etc/nixos#install"));
-        assert!(args.contains(&"--unit=losos-rebuild-20260821-1".to_string()));
-    }
-
-    #[test]
-    fn the_rebuild_is_impure_so_the_box_keeps_its_own_files() {
-        // flake.nix reads install-target.nix and overrides.nix from
-        // /etc/nixos only under --impure; drop the flag and a remote flake
-        // ref resets the box to the published defaults.
-        assert_eq!(
-            rebuild_command("/etc/nixos#install"),
-            [
-                "nixos-rebuild",
-                "switch",
-                "--flake",
-                "/etc/nixos#install",
-                "--impure"
-            ]
-        );
-    }
-}
+mod tests;

@@ -155,8 +155,8 @@ with `cargo test` and no lososd.
 ## Build and test
 
 ```sh
-cargo build --release --target wasm32-unknown-unknown --manifest-path backend/plugins/Cargo.toml
-cargo test --manifest-path backend/plugins/Cargo.toml              # plugin logic, on the host
+cargo build --release --target wasm32-unknown-unknown -p losos-plugin-look   # one plugin, for the box
+cargo test -p losos-plugin-look                                    # plugin logic, on the host
 cargo test --manifest-path backend/Cargo.toml --test plugins       # the real lososd, both plugins
 nix build .#losos-plugins                                          # what the box loads
 nix build .#checks.x86_64-linux.losos-plugins                      # booted: store, sign-in, the look pane

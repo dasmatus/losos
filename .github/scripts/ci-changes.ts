@@ -36,10 +36,9 @@ const fullPatterns = [
   ".github/scripts/ci-changes.ts",
   "tools/losos-ghcr-cache.py",
   "flake.lock",
-  "devenv.nix",
-  "devenv.yaml",
-  "devenv.lock",
+  "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",
+  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", // the Rust workspace
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
@@ -60,7 +59,6 @@ const installer = [
   "backend/plugins/report/*",
   "backend/src/bin/losos-ctl.rs",
   "backend/Cargo.toml",
-  "backend/Cargo.lock",
   "modules/options.nix",
   "modules/disko.nix",
   "modules/installer.nix",
@@ -80,7 +78,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
     "admin-ui/lab/*",
-    "tools/speedrun/*",
+    "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json",
     "modules/overrides.nix",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
@@ -104,7 +102,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "!*.mp4",
     "!*.webm",
     "!docs/*",
-    "!crates.json",
+    "!crates.json", "!nix/cargo-rules.json",
     "!handbook/docs/*",
     "!handbook/i18n/*",
     "!.github/*",
@@ -191,7 +189,6 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/src/bin/lososd.rs",
     "backend/src/bin/losos-cloud.rs",
     "backend/Cargo.toml",
-    "backend/Cargo.lock",
     ...pkgs,
   ],
 };
@@ -201,7 +198,7 @@ const lanePatterns: Record<Lane, string[]> = {
 // still runs on main, tags, merge groups, schedule, workflow_dispatch and
 // on a pull request labelled `ci: full`. Lanes not listed are unchanged.
 const prLanePatterns: Partial<Record<Lane, string[]>> = {
-  ctl: ["backend/Cargo.toml", "backend/Cargo.lock", "modules/overrides.nix", ...pkgs],
+  ctl: ["backend/Cargo.toml", "modules/overrides.nix", ...pkgs],
   ui: [
     "admin-ui/*",
     "!admin-ui/design-system/*",

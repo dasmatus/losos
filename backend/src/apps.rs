@@ -50,7 +50,7 @@ fn record_json(r: &Record) -> Value {
 }
 
 /// `GET /api/apps`: what is installed, and whether anything can be.
-pub fn cmd_apps<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_apps<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     if l.apps_config().is_none() {
         return Ok(json!({ "available": false, "reason": "off", "apps": [] }));
     }
@@ -66,7 +66,7 @@ pub fn cmd_apps<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// one installed that way under the same name. It runs as `notshared`, on
 /// Podman (`crate::compose`); the job checks the file and says what it
 /// refused.
-pub fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyhow::Result<Value> {
+pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyhow::Result<Value> {
     let Some(config) = l.apps_config() else {
         return conflict("This box runs no apps of its own, so it cannot install one.");
     };
@@ -111,7 +111,7 @@ pub fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyhow::Res
 
 /// `POST /api/apps/remove`: take an app off the box. Its files stay in the
 /// user's data domain, so installing it again under the same name finds them.
-pub fn cmd_app_remove<L: Losos>(l: &mut L, release: &str) -> anyhow::Result<Value> {
+pub(crate) fn cmd_app_remove<L: Losos>(l: &mut L, release: &str) -> anyhow::Result<Value> {
     validate_release(release)?;
     let Some(config) = l.apps_config() else {
         return conflict("This box runs no apps of its own.");
@@ -147,7 +147,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Action::Install => "install",
             Action::Remove => "remove",

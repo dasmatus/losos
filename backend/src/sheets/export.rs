@@ -1,5 +1,6 @@
-//! Export a whole workbook as .xlsx (OOXML) or .ods (OpenDocument), by hand.
+//! Export a whole workbook as .xlsx (OOXML) or .ods (`OpenDocument`), by hand.
 
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 
@@ -47,11 +48,11 @@ pub(crate) fn tables(root: &Path, id: &str) -> Result<Vec<Table>, String> {
                     .get("cells")
                     .and_then(|c| c.get(&field.column))
                     .and_then(|c| c.get("value").or_else(|| c.get("raw")));
-                vals.push(cell_value(cell, &field.kind));
+                vals.push(cell_value(cell, field.kind));
             }
             table_rows.push(vals);
         }
-        total_cells += table_rows.iter().map(|r| r.len()).sum::<usize>();
+        total_cells += table_rows.iter().map(std::vec::Vec::len).sum::<usize>();
         out.push(Table {
             name,
             rows: table_rows,
@@ -63,6 +64,8 @@ pub(crate) fn tables(root: &Path, id: &str) -> Result<Vec<Table>, String> {
     Ok(out)
 }
 
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn workbook_to_xlsx(root: &Path, id: &str) -> Result<Vec<u8>, String> {
     let tables = tables(root, id)?;
     let parts = build_xlsx_parts(&tables);
@@ -81,6 +84,8 @@ pub fn workbook_to_xlsx(root: &Path, id: &str) -> Result<Vec<u8>, String> {
     Ok(cursor.into_inner())
 }
 
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn workbook_to_ods(root: &Path, id: &str) -> Result<Vec<u8>, String> {
     let tables = tables(root, id)?;
     let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::<u8>::new()));
@@ -139,19 +144,15 @@ pub(crate) fn col_letter(index: usize) -> String {
     let mut buf: Vec<char> = Vec::new();
     while n > 0 {
         n -= 1;
-        buf.push((b'A' + (n % 26) as u8) as char);
+        buf.push(char::from(b'A' + u8::try_from(n % 26).unwrap_or(0)));
         n /= 26;
     }
     buf.iter().rev().collect()
 }
 
-fn cell_value(cell: Option<&serde_json::Value>, kind: &FieldKind) -> Val {
-    let value = match cell {
-        Some(v) => v,
-        None => return Val::Empty,
-    };
+fn cell_value(cell: Option<&serde_json::Value>, kind: FieldKind) -> Val {
+    let Some(value) = cell else { return Val::Empty };
     let val = match value {
-        serde_json::Value::Null => Val::Empty,
         serde_json::Value::String(s) => {
             if matches!(kind, FieldKind::Number) {
                 if let Ok(n) = s.parse::<f64>() {
@@ -197,10 +198,10 @@ fn sanitize_sheet_name(raw: &str, used: &[String]) -> String {
     }
     let mut n: u32 = 2;
     loop {
-        let suffix = format!(" {}", n);
+        let suffix = format!(" {n}");
         let keep = MAX_SHEET_NAME.saturating_sub(suffix.chars().count());
         let stem: String = base.chars().take(keep).collect();
-        let candidate = format!("{}{}", stem, suffix);
+        let candidate = format!("{stem}{suffix}");
         if !name_is_used(used, &candidate) {
             return candidate;
         }
@@ -214,7 +215,7 @@ fn name_is_used(used: &[String], name: &str) -> bool {
 }
 
 fn fmt_num(n: f64) -> String {
-    format!("{}", n)
+    format!("{n}")
 }
 
 fn zip_add(
@@ -235,10 +236,10 @@ fn ods_manifest_xml() -> String {
     let mut s = String::new();
     s.push_str(XML_DECL);
     s.push_str("<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\">\n");
-    s.push_str(&format!(
-        "<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"{}\"/>\n",
-        ODS_MIMETYPE
-    ));
+    let _ = writeln!(
+        s,
+        "<manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"{ODS_MIMETYPE}\"/>"
+    );
     s.push_str("<manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>\n");
     s.push_str("<manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/>\n");
     s.push_str(
@@ -254,10 +255,7 @@ fn ods_content_xml(tables: &[Table]) -> String {
     s.push_str("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1.3\">\n");
     s.push_str("<office:body>\n<office:spreadsheet>\n");
     for t in tables {
-        s.push_str(&format!(
-            "<table:table table:name=\"{}\">\n",
-            xml_escape(&t.name)
-        ));
+        let _ = writeln!(s, "<table:table table:name=\"{}\">", xml_escape(&t.name));
         for row in &t.rows {
             s.push_str("<table:table-row>");
             for cell in row {
@@ -287,8 +285,7 @@ fn ods_cell(cell: &Val) -> String {
         Val::Num(n) => {
             let num = xml_escape(&fmt_num(*n));
             format!(
-                "<table:table-cell office:value-type=\"float\" office:value=\"{}\"><text:p>{}</text:p></table:table-cell>",
-                num, num
+                "<table:table-cell office:value-type=\"float\" office:value=\"{num}\"><text:p>{num}</text:p></table:table-cell>"
             )
         }
         Val::Bool(b) => {
@@ -298,8 +295,7 @@ fn ods_cell(cell: &Val) -> String {
                 ("false", "FALSE")
             };
             format!(
-                "<table:table-cell office:value-type=\"boolean\" office:boolean-value=\"{}\"><text:p>{}</text:p></table:table-cell>",
-                v, t
+                "<table:table-cell office:value-type=\"boolean\" office:boolean-value=\"{v}\"><text:p>{t}</text:p></table:table-cell>"
             )
         }
     }
@@ -307,15 +303,13 @@ fn ods_cell(cell: &Val) -> String {
 
 fn ods_styles_xml() -> String {
     format!(
-        "{}<office:document-styles xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" office:version=\"1.3\"><office:styles/></office:document-styles>",
-        XML_DECL
+        "{XML_DECL}<office:document-styles xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" office:version=\"1.3\"><office:styles/></office:document-styles>"
     )
 }
 
 fn ods_meta_xml() -> String {
     format!(
-        "{}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" office:version=\"1.3\"><office:meta/></office:document-meta>",
-        XML_DECL
+        "{XML_DECL}<office:document-meta xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" office:version=\"1.3\"><office:meta/></office:document-meta>"
     )
 }
 
@@ -325,31 +319,29 @@ fn sheet_xml(table: &Table) -> String {
     s.push_str("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">\n<sheetData>\n");
     for (ri, row) in table.rows.iter().enumerate() {
         let r = ri + 1;
-        s.push_str(&format!("<row r=\"{}\">", r));
+        let _ = write!(s, "<row r=\"{r}\">");
         for (ci, cell) in row.iter().enumerate() {
             let reference = format!("{}{}", col_letter(ci), r);
             match cell {
                 Val::Empty => {}
                 Val::Text(t) => {
-                    s.push_str(&format!(
+                    let _ = write!(
+                        s,
                         "<c r=\"{}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>",
                         reference,
                         xml_escape(t)
-                    ));
+                    );
                 }
                 Val::Num(n) => {
-                    s.push_str(&format!(
-                        "<c r=\"{}\"><v>{}</v></c>",
-                        reference,
-                        fmt_num(*n)
-                    ));
+                    let _ = write!(s, "<c r=\"{}\"><v>{}</v></c>", reference, fmt_num(*n));
                 }
                 Val::Bool(b) => {
-                    s.push_str(&format!(
+                    let _ = write!(
+                        s,
                         "<c r=\"{}\" t=\"b\"><v>{}</v></c>",
                         reference,
-                        if *b { 1 } else { 0 }
-                    ));
+                        i32::from(*b)
+                    );
                 }
             }
         }
@@ -373,17 +365,13 @@ fn build_xlsx_parts(tables: &[Table]) -> Vec<(String, String)> {
     ct.push_str("<Override PartName=\"/xl/_rels/workbook.xml.rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\n");
     ct.push_str("<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>\n");
     for i in 1..=n {
-        ct.push_str(&format!(
-            "<Override PartName=\"/xl/worksheets/sheet{}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>\n",
-            i
-        ));
+        let _ = writeln!(ct, "<Override PartName=\"/xl/worksheets/sheet{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
     }
     ct.push_str("</Types>");
     parts.push(("[Content_Types].xml".to_string(), ct));
 
     let root_rels = format!(
-        "{}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>\n</Relationships>",
-        XML_DECL
+        "{XML_DECL}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>\n</Relationships>"
     );
     parts.push(("_rels/.rels".to_string(), root_rels));
 
@@ -391,12 +379,13 @@ fn build_xlsx_parts(tables: &[Table]) -> Vec<(String, String)> {
     wb.push_str(XML_DECL);
     wb.push_str("<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\n<sheets>\n");
     for (i, t) in tables.iter().enumerate() {
-        wb.push_str(&format!(
-            "<sheet name=\"{}\" sheetId=\"{}\" r:id=\"rId{}\"/>\n",
+        let _ = writeln!(
+            wb,
+            "<sheet name=\"{}\" sheetId=\"{}\" r:id=\"rId{}\"/>",
             xml_escape(&t.name),
             i + 1,
             i + 1
-        ));
+        );
     }
     wb.push_str("</sheets>\n</workbook>");
     parts.push(("xl/workbook.xml".to_string(), wb));
@@ -407,21 +396,15 @@ fn build_xlsx_parts(tables: &[Table]) -> Vec<(String, String)> {
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n",
     );
     for i in 1..=n {
-        rels.push_str(&format!(
-            "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{}.xml\"/>\n",
-            i, i
-        ));
+        let _ = writeln!(rels, "<Relationship Id=\"rId{i}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{i}.xml\"/>");
     }
-    rels.push_str(&format!(
-        "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\n",
-        n + 1
-    ));
+    let _ = writeln!(rels, "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>",
+        n + 1);
     rels.push_str("</Relationships>");
     parts.push(("xl/_rels/workbook.xml.rels".to_string(), rels));
 
     let styles = format!(
-        "{}<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">\n<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>\n<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>\n<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\n<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>\n<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/></cellXfs>\n</styleSheet>",
-        XML_DECL
+        "{XML_DECL}<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">\n<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>\n<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>\n<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\n<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>\n<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/></cellXfs>\n</styleSheet>"
     );
     parts.push(("xl/styles.xml".to_string(), styles));
 

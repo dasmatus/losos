@@ -38,18 +38,17 @@
 //! The store backend owns the installed-records file; [`store_installed`]
 //! reads it tolerantly and never writes it.
 
-use std::io::{BufRead, BufReader, Write};
 use std::net::{IpAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
-use std::time::Duration;
+use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::tag::grant::Grant;
 use crate::tag::EVERYONE;
+
+mod stdio;
 
 /// Where the registry lives unless the environment moves it.
 pub const DEFAULT_FILE: &str = "/var/lib/losos/tag/mcps.json";
@@ -130,6 +129,8 @@ impl McpEntry {
     /// exclusively local — loopback, private or link-local, or a name
     /// whose DNS-resolved addresses are all local; public hosted
     /// endpoints are refused.
+    /// # Errors
+    /// The reason, when the entry is refused.
     pub fn checked(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
         let most = usize::from(Self::most_granted());
@@ -182,8 +183,8 @@ impl McpEntry {
     }
 
     /// Whether `who` may change or remove this entry.
-    pub fn editable_by(&self, who: &str, admin: bool) -> bool {
-        admin || self.owner == who || self.owner == EVERYONE && admin
+    pub(crate) fn editable_by(&self, who: &str, admin: bool) -> bool {
+        admin || self.owner == who
     }
 }
 
@@ -194,7 +195,7 @@ pub fn has_control(s: &str) -> bool {
 
 /// Strings that look like a credential, refused in a persisted entry.
 /// A server that needs a secret reads it from its own credential file.
-pub fn secretish(s: &str) -> bool {
+pub(crate) fn secretish(s: &str) -> bool {
     let lower = s.to_ascii_lowercase();
     [
         "token=",
@@ -219,7 +220,7 @@ pub fn secretish(s: &str) -> bool {
 /// public, unspecified, multicast, broadcast, documentation and other
 /// non-local addresses are not. An IPv4-mapped IPv6 address is judged
 /// as the IPv4 address it wraps.
-pub fn local_ip(ip: IpAddr) -> bool {
+pub(crate) fn local_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
         IpAddr::V6(v6) => {
@@ -239,6 +240,7 @@ pub fn local_ip(ip: IpAddr) -> bool {
 /// (any `127/8`), `::1`, or an IPv4-mapped loopback. `*.localhost` is
 /// reserved to be loopback (RFC 6761); DNS, if any, is still checked
 /// and pinned before a request.
+#[must_use]
 pub fn loopback_literal(host: &str) -> bool {
     let lower = host.to_ascii_lowercase();
     let bare = lower.trim_start_matches('[').trim_end_matches(']');
@@ -264,7 +266,7 @@ fn loopback_name(host: &str) -> bool {
 /// refused. `localhost` / `*.localhost` are accepted as loopback names.
 /// This check does no network I/O; [`resolve_local`] proves DNS-resolved
 /// addresses are exclusively local and pins one for the request.
-pub fn validate_http_url(raw: &str) -> Result<(), String> {
+pub(crate) fn validate_http_url(raw: &str) -> Result<(), String> {
     if raw.chars().count() > MAX_URL_CHARS || raw.trim() != raw || has_control(raw) {
         return Err("an MCP url is one short control-free string".into());
     }
@@ -316,6 +318,8 @@ pub fn validate_http_url(raw: &str) -> Result<(), String> {
 /// OS resolver has no answer; any answer it does give must still be
 /// local. Pinning keeps curl from resolving a second, different address
 /// (`curl --resolve`), so DNS cannot rebind between check and connect.
+/// # Errors
+/// The reason, when the url is not local or does not resolve.
 pub fn resolve_local(url: &str) -> Result<String, String> {
     validate_http_url(url)?;
     let url = url::Url::parse(url).map_err(|e| format!("an MCP url is not a url: {e}"))?;
@@ -369,6 +373,7 @@ pub struct Registry {
 
 impl Registry {
     /// Entries a person may see: their own and the box's own.
+    #[must_use]
     pub fn list(&self, who: &str, admin: bool) -> Vec<&McpEntry> {
         self.entries
             .iter()
@@ -377,12 +382,15 @@ impl Registry {
     }
 
     /// One enabled entry by slug.
+    #[must_use]
     pub fn find(&self, slug: &str) -> Option<&McpEntry> {
         self.entries.iter().find(|e| e.slug == slug && e.enabled)
     }
 
     /// Install or replace one entry. The caller's own entry is theirs;
     /// the box's own only an administrator's.
+    /// # Errors
+    /// The reason, when the entry is refused or not the caller's.
     pub fn install(&mut self, who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, String> {
         entry.checked()?;
         if let Some(kept) = self.entries.iter().find(|e| e.slug == entry.slug) {
@@ -411,6 +419,8 @@ impl Registry {
     }
 
     /// Remove one entry, with the same ownership rule.
+    /// # Errors
+    /// The reason, when the entry is missing or not the caller's.
     pub fn remove(&mut self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
         let Some(kept) = self.entries.iter().find(|e| e.slug == slug) else {
             return Err(format!("no such MCP: {slug}"));
@@ -423,23 +433,15 @@ impl Registry {
     }
 }
 
-/// The registry file beside a tag file.
-pub fn sibling_of(tag_file: &Path) -> PathBuf {
-    tag_file
-        .parent()
-        .unwrap_or_else(|| Path::new("/var/lib/losos"))
-        .join("mcps.json")
-}
-
 /// The file from the environment, else the appliance's default.
 pub fn file() -> PathBuf {
     std::env::var_os(FILE_ENV)
         .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(DEFAULT_FILE))
+        .map_or_else(|| PathBuf::from(DEFAULT_FILE), PathBuf::from)
 }
 
 /// Load from `file()`. An absent, unreadable or malformed file is empty.
+#[must_use]
 pub fn load() -> Registry {
     load_from(&file())
 }
@@ -468,11 +470,13 @@ pub fn load_from(path: &Path) -> Registry {
 }
 
 /// Write to `file()`, atomically beside it.
-pub fn save(registry: &Registry) -> Result<(), String> {
+pub(crate) fn save(registry: &Registry) -> Result<(), String> {
     save_to(registry, &file())
 }
 
 /// Write to one path through a temporary file and a rename.
+/// # Errors
+/// The reason, when the file cannot be written.
 pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
     for entry in &registry.entries {
         entry.checked()?;
@@ -492,6 +496,8 @@ pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
 
 /// Install through the persisted registry, for the store backend to call
 /// once its route exists.
+/// # Errors
+/// The reason, when the entry is refused or not the caller's.
 pub fn install(who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, String> {
     let mut registry = load();
     let stored = registry.install(who, admin, entry)?;
@@ -500,6 +506,8 @@ pub fn install(who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, Stri
 }
 
 /// Remove through the persisted registry.
+/// # Errors
+/// The reason, when the entry is missing or not the caller's.
 pub fn remove(who: &str, admin: bool, slug: &str) -> Result<(), String> {
     let mut registry = load();
     registry.remove(who, admin, slug)?;
@@ -508,104 +516,8 @@ pub fn remove(who: &str, admin: bool, slug: &str) -> Result<(), String> {
 
 // ── The client ─────────────────────────────────────────────────────────────
 
-fn rpc(id: u64, method: &str, params: Value) -> Value {
+fn rpc(id: u64, method: &str, params: &Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
-}
-
-/// A stdio MCP session: the child, its stdin and a reader that turns the
-/// child's JSON lines into values. The reader stops at a size cap, and a
-/// request waits at most [`IO_TIMEOUT_MS`].
-struct StdioSession {
-    child: Child,
-    input: ChildStdin,
-    answers: Receiver<Value>,
-}
-
-impl StdioSession {
-    fn open(entry: &McpEntry) -> Result<Self, String> {
-        entry.checked()?;
-        let Transport::Stdio { command, args } = &entry.transport else {
-            return Err("this MCP is not a local command".into());
-        };
-        let mut call = Command::new(command);
-        call.args(args)
-            // A registered entry is data, not an environment: nothing in
-            // lososd's credential directory reaches a server by accident.
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        let mut child = call
-            .spawn()
-            .map_err(|e| format!("the MCP {} did not start: {e}", entry.slug))?;
-        let input = child
-            .stdin
-            .take()
-            .ok_or_else(|| "no MCP stdin".to_string())?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "no MCP stdout".to_string())?;
-        let (send, answers) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut reader = BufReader::new(stdout);
-            let mut seen = 0usize;
-            loop {
-                let mut line = Vec::new();
-                match reader.read_until(b'\n', &mut line) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {}
-                }
-                if line.len() > MAX_LINE_BYTES || seen + line.len() > MAX_RESPONSE_BYTES {
-                    break;
-                }
-                seen += line.len();
-                if let Ok(value) = serde_json::from_slice::<Value>(&line) {
-                    if send.send(value).is_err() {
-                        break;
-                    }
-                }
-            }
-        });
-        Ok(StdioSession {
-            child,
-            input,
-            answers,
-        })
-    }
-
-    fn request(&mut self, message: &Value) -> Result<Value, String> {
-        let mut line = serde_json::to_vec(message).map_err(|e| format!("the MCP call: {e}"))?;
-        line.push(b'\n');
-        self.input
-            .write_all(&line)
-            .and_then(|()| self.input.flush())
-            .map_err(|e| format!("the MCP did not read the call: {e}"))?;
-        let wanted = message.get("id").cloned();
-        loop {
-            let answer = self
-                .answers
-                .recv_timeout(Duration::from_millis(IO_TIMEOUT_MS))
-                .map_err(|_| "the MCP did not answer".to_string())?;
-            // Notifications and another request's answer are not ours.
-            if answer.get("id").is_some() && answer.get("id") == wanted.as_ref() {
-                return answer.get("result").cloned().ok_or_else(|| {
-                    answer
-                        .get("error")
-                        .map(|e| format!("the MCP refused the call: {e}"))
-                        .unwrap_or_else(|| "the MCP answered nothing".into())
-                });
-            }
-        }
-    }
-}
-
-impl Drop for StdioSession {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
 }
 
 /// The JSON-RPC answer to one POST, and the session id a server handed us.
@@ -696,12 +608,12 @@ fn http_request(
 
 /// One JSON-RPC session, then one method. Both transports answer the
 /// same shape; a failure is one call's error, not a turn's.
-fn exchange(entry: &McpEntry, method: &str, params: Value) -> Result<Value, String> {
+fn exchange(entry: &McpEntry, method: &str, params: &Value) -> Result<Value, String> {
     entry.checked()?;
     let init = rpc(
         1,
         "initialize",
-        json!({
+        &json!({
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
             "clientInfo": { "name": "losos-tag", "version": crate::version::VERSION },
@@ -709,7 +621,7 @@ fn exchange(entry: &McpEntry, method: &str, params: Value) -> Result<Value, Stri
     );
     match &entry.transport {
         Transport::Stdio { .. } => {
-            let mut session = StdioSession::open(entry)?;
+            let mut session = stdio::StdioSession::open(entry)?;
             let _ = session.request(&init)?;
             let _ = session.request(&json!({
                 "jsonrpc": "2.0", "method": "notifications/initialized"
@@ -731,7 +643,7 @@ fn exchange(entry: &McpEntry, method: &str, params: Value) -> Result<Value, Stri
 
 /// A bounded, control-free string from an untrusted server. Never HTML,
 /// never passed to a shell, never more than `max` characters.
-pub fn clean_string(raw: &str, max: usize) -> String {
+pub(crate) fn clean_string(raw: &str, max: usize) -> String {
     raw.chars()
         .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
         .take(max)
@@ -739,8 +651,10 @@ pub fn clean_string(raw: &str, max: usize) -> String {
 }
 
 /// The tools an MCP advertises, as `{name, description, inputSchema}`.
+/// # Errors
+/// The reason, when the MCP cannot be reached or answers badly.
 pub fn list_tools(entry: &McpEntry) -> Result<Vec<Value>, String> {
-    let answer = exchange(entry, "tools/list", json!({}))?;
+    let answer = exchange(entry, "tools/list", &json!({}))?;
     let tools = answer
         .get("tools")
         .and_then(Value::as_array)
@@ -772,6 +686,8 @@ pub fn list_tools(entry: &McpEntry) -> Result<Vec<Value>, String> {
 
 /// Call one tool and return its bounded text. `isError` is an error to
 /// the caller, not a result to show the model as fact.
+/// # Errors
+/// The reason, when the call fails or the tool says `isError`.
 pub fn call_tool(entry: &McpEntry, name: &str, arguments: &Value) -> Result<String, String> {
     if name.is_empty() || name.chars().count() > 128 || has_control(name) {
         return Err("no such MCP tool".into());
@@ -784,7 +700,7 @@ pub fn call_tool(entry: &McpEntry, name: &str, arguments: &Value) -> Result<Stri
     let answer = exchange(
         entry,
         "tools/call",
-        json!({ "name": name, "arguments": args }),
+        &json!({ "name": name, "arguments": args }),
     )?;
     if answer.get("isError") == Some(&Value::Bool(true)) {
         return Err("the MCP tool failed".into());
@@ -851,8 +767,7 @@ pub fn store_installed() -> Value {
             let field = |name: &str| {
                 item.get(name)
                     .and_then(Value::as_str)
-                    .map(|s| Value::from(clean_string(s, 255)))
-                    .unwrap_or(Value::Null)
+                    .map_or(Value::Null, |s| Value::from(clean_string(s, 255)))
             };
             Some(json!({
                 "id": field("id"), "itemId": field("itemId"), "kind": kind,

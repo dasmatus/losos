@@ -63,7 +63,7 @@ impl WriteParts for std::fs::File {
 
 // Writing objects: fanout dirs, temp files, the rename that publishes.
 impl FsStore {
-    pub fn path_for(&self, id: &ObjectId) -> PathBuf {
+    pub(crate) fn path_for(&self, id: &ObjectId) -> PathBuf {
         self.objects_dir.object_path(id)
     }
 
@@ -161,7 +161,11 @@ impl FsStore {
     /// Store an object whose id the caller already computed (scan
     /// workers and tree plans know theirs; re-hashing it here was
     /// pure waste). Chunks never materialize an encoded copy.
-    pub fn put_known(&mut self, id: ObjectId, object: &Object) -> speedrun_core::Result<ObjectId> {
+    pub(crate) fn put_known(
+        &mut self,
+        id: ObjectId,
+        object: &Object,
+    ) -> speedrun_core::Result<ObjectId> {
         if self.is_present(&id) {
             return Ok(id);
         }

@@ -38,7 +38,15 @@ use std::path::Path;
 use std::time::Instant;
 
 mod chat_sso;
+mod edge_refusal;
 mod plugin_route;
+mod reach;
+mod refusal;
+mod routes_box;
+mod routes_chat;
+mod routes_market;
+mod routes_people;
+mod routes_store;
 mod super_duper_secure;
 mod tag_listen;
 
@@ -92,7 +100,7 @@ struct Api {
     share: crate::cloud_share::Share,
     /// LosOS Chat's homeserver, as far as lososd runs it (`crate::chat`).
     chat: crate::chat::Chat,
-    /// Super duper secure messaging mode: per-person SimpleX profiles
+    /// Super duper secure messaging mode: per-person `SimpleX` profiles
     /// (`crate::super_duper_secure`); `None` when the mode is off.
     super_duper_secure: Option<
         std::sync::Arc<crate::super_duper_secure::Bridge<crate::super_duper_secure::WsTransport>>,
@@ -108,7 +116,7 @@ struct Api {
     contacts: bool,
     /// LosOS Mail (`crate::mail`).
     mail: crate::mail::Mail,
-    /// People's OpenPGP keys for LosOS Mail (`crate::mail_pgp`), while mail
+    /// People's `OpenPGP` keys for LosOS Mail (`crate::mail_pgp`), while mail
     /// is live.
     mail_keys: Option<crate::mail_pgp::Keys>,
     /// The box's credential store (`crate::credentials`).
@@ -205,225 +213,14 @@ fn run(
 ) -> HttpResponse {
     match api.backend.serialized(f) {
         Ok(v) => HttpResponse::Ok().json(v),
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
 /// The answer to a command that failed: a typed refusal keeps its words and
 /// its status, anything else is a 500 whose detail goes to the journal.
-fn error_response(e: anyhow::Error) -> HttpResponse {
-    // A market answer the owner can act on keeps its words; it is the
-    // registrar's own sentence, vetted by `market::classify`.
-    // A change to the people the Users pane cannot make: who and why.
-    if let Some(r) = e.downcast_ref::<crate::people::Refused>() {
-        return err(
-            StatusCode::from_u16(r.status()).unwrap_or(StatusCode::CONFLICT),
-            &r.to_string(),
-        );
-    }
-    if let Some(r) = e.downcast_ref::<crate::schizo::Refused>() {
-        return err(
-            StatusCode::from_u16(r.status()).unwrap_or(StatusCode::BAD_REQUEST),
-            &r.to_string(),
-        );
-    }
-    if let Some(r) = e.downcast_ref::<crate::moderation::Refused>() {
-        return err(
-            StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_REQUEST),
-            &r.message,
-        );
-    }
-    if let Some(r) = e.downcast_ref::<crate::market::Refused>() {
-        return err(
-            StatusCode::from_u16(r.status).unwrap_or(StatusCode::BAD_REQUEST),
-            &r.message,
-        );
-    }
-    // An agent add-on with no accountable edge: 409 with the gate's reason,
-    // which the store pages and the Forum read alike.
-    if let Some(closed) = e.downcast_ref::<crate::store::Closed>() {
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": closed.to_string(),
-            "reason": closed.reason(),
-        }));
-    }
-    // Store requests the caller can fix, and ids/tokens that are not here.
-    if let Some(why) = e
-        .downcast_ref::<crate::store::Forbidden>()
-        .map(ToString::to_string)
-    {
-        return err(StatusCode::FORBIDDEN, &why);
-    }
-    if let Some(why) = e
-        .downcast_ref::<crate::store::Invalid>()
-        .map(ToString::to_string)
-    {
-        return err(StatusCode::BAD_REQUEST, &why);
-    }
-    if let Some(why) = e
-        .downcast_ref::<crate::store::Missing>()
-        .map(ToString::to_string)
-    {
-        return err(StatusCode::NOT_FOUND, &why);
-    }
-    // Sentences the owner can act on, as 400s: an apply the option document
-    // turned down (the pane puts it beside the field), a look request that is
-    // not one, an install with a bad name or a chart the box will not run, a
-    // bucket or recovery code that is not one.
-    if let Some(why) = e
-        .downcast_ref::<crate::options::Rejected>()
-        .map(ToString::to_string)
-        .or_else(|| {
-            e.downcast_ref::<crate::apps::Invalid>()
-                .map(ToString::to_string)
-        })
-        .or_else(|| {
-            e.downcast_ref::<crate::add_disk::Invalid>()
-                .map(ToString::to_string)
-        })
-        .or_else(|| {
-            e.downcast_ref::<crate::pins::Invalid>()
-                .map(ToString::to_string)
-        })
-        .or_else(|| {
-            e.downcast_ref::<crate::user_apps::Invalid>()
-                .map(ToString::to_string)
-        })
-        .or_else(|| {
-            e.downcast_ref::<crate::backup::Invalid>()
-                .map(ToString::to_string)
-        })
-        .or_else(|| {
-            e.downcast_ref::<crate::people::BadDetails>()
-                .map(ToString::to_string)
-        })
-    {
-        return err(StatusCode::BAD_REQUEST, &why);
-    }
-    // Things that cannot happen right now, as 409s: an install while the
-    // shared side is locked or a job still runs, a backup, restore or erase
-    // that would collide with one running.
-    if let Some(why) = e
-        .downcast_ref::<crate::apps::Conflict>()
-        .map(ToString::to_string)
-        .or_else(|| {
-            e.downcast_ref::<crate::backup::Busy>()
-                .map(ToString::to_string)
-        })
-    {
-        return err(StatusCode::CONFLICT, &why);
-    }
-    // Something the request needs is still starting (LosOS Cloud, LosOS
-    // Git). 503 with the reason and a Retry-After, so the page waits and
-    // says why, instead of an opaque 500.
-    if let Some(crate::setup::NotReady(why)) = e.downcast_ref() {
-        tracing::info!(reason = why.as_str(), "refused: not ready yet");
-        return HttpResponse::build(StatusCode::SERVICE_UNAVAILABLE)
-            .insert_header(("Retry-After", "10"))
-            .json(serde_json::json!({ "error": why, "ready": false, "waitingFor": why }));
-    }
-    // A password sign-in that LosOS Cloud turned down: 401, which the
-    // dialog shows as "try again" and the caller counts as a failure for
-    // the per-address throttle, exactly like a wrong token.
-    if let Some(why) = e.downcast_ref::<crate::signin::WrongPassword>() {
-        tracing::info!("sign-in refused: wrong password");
-        return err(StatusCode::UNAUTHORIZED, &why.to_string());
-    }
-    // Too many wrong passwords from this address; the page says "wait"
-    // rather than "wrong".
-    if let Some(why) = e.downcast_ref::<crate::signin::Throttled>() {
-        tracing::warn!("password refused: this address is waiting out its wrong guesses");
-        let mut resp = err(StatusCode::TOO_MANY_REQUESTS, &why.to_string());
-        resp.headers_mut().insert(
-            actix_web::http::header::RETRY_AFTER,
-            "30".parse().expect("digits"),
-        );
-        return resp;
-    }
-    // Sharing turned on with no edge gateway in reach (`crate::edge`):
-    // 409 with the reason and a flag the Mesh pane keys on, so the switch
-    // can say why it did not take rather than "command failed".
-    if let Some(why) = e.downcast_ref::<crate::edge::EdgeRequired>() {
-        tracing::warn!(setting = why.setting, "refused: no edge gateway reachable");
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "edgeRequired": true,
-            "setting": why.setting,
-        }));
-    }
-    // A setting only an edge serves, on a box built edgeless.
-    if let Some(why) = e.downcast_ref::<crate::edge::EdgelessRefusal>() {
-        tracing::warn!(setting = why.setting, "refused: this box is edgeless");
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "edgeless": true,
-            "setting": why.setting,
-        }));
-    }
-    // Sharing with this network turned on with no local edge gateway in reach.
-    if let Some(why) = e.downcast_ref::<crate::edge::LocalGatewayRequired>() {
-        tracing::warn!("refused: no local edge gateway reachable");
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "localGatewayRequired": true,
-            "setting": "losos.sharingLocally",
-        }));
-    }
-    // The mesh join on a box the edge cannot enrol (`crate::edge::
-    // check_mesh`): the sentence, as a 409 with its own flag, rather than a
-    // rebuild that fails on the same rule.
-    if let Some(why) = e.downcast_ref::<crate::edge::MeshNotReady>() {
-        tracing::warn!(reason = %why, "refused: the mesh join cannot enrol");
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "meshNotReady": true,
-        }));
-    }
-    // Trading asked of a box whose edges are all a company's own: the
-    // sentence, as a 409, with a flag the Market pane can key on.
-    if let Some(why) = e.downcast_ref::<crate::edge::OfficialEdgeRequired>() {
-        tracing::warn!("refused: no official edge reachable, trading is off");
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "officialEdgeRequired": true,
-        }));
-    }
-    // A move to a secondary cluster with no gateway in reach, or one a
-    // custom domain holds the box against.
-    if let Some(why) = e.downcast_ref::<crate::edge::ClusterNotInReach>() {
-        return err(StatusCode::CONFLICT, &why.to_string());
-    }
-    if let Some(why) = e.downcast_ref::<crate::edge::PathNotInReach>() {
-        return err(StatusCode::CONFLICT, &why.to_string());
-    }
-    if let Some(why) = e.downcast_ref::<crate::edge::PathNotUsable>() {
-        return err(StatusCode::CONFLICT, &why.to_string());
-    }
-    if let Some(why) = e.downcast_ref::<crate::edge::HeldByDomain>() {
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "heldByDomain": true,
-        }));
-    }
-    // Management switched on with no company edge in use (`crate::edge::
-    // manageable`): the sentence, as a 409.
-    if let Some(why) = e.downcast_ref::<crate::edge::NotManageable>() {
-        return HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
-            "error": why.to_string(),
-            "notManageable": true,
-        }));
-    }
-    // A second owner, or the first one again after the grace window:
-    // the sentence, as a 409 the wizard already knows how to show.
-    if let Some(why) = e.downcast_ref::<crate::setup::AlreadyClaimed>() {
-        tracing::warn!("claim refused: the box already has an owner");
-        return err(StatusCode::CONFLICT, &why.to_string());
-    }
-    tracing::error!(error = ?e, "admin API command failed");
-    err(
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "command failed; see the lososd journal",
-    )
+fn error_response(e: &anyhow::Error) -> HttpResponse {
+    refusal::Refusal(e).response()
 }
 
 /// Compare two secrets without an early exit on the first differing byte.
@@ -722,104 +519,16 @@ fn gate_at(
         .or_else(|| req.match_pattern())
         .unwrap_or_else(|| req.path().to_string());
     let section = crate::sections::section(method, &pattern);
-    if let Principal::Companion(person) = &who {
-        let asked = match req.query_string() {
-            "" => req.path().to_string(),
-            q => format!("{}?{q}", req.path()),
-        };
-        if !losos_access::companion_route(method, &asked) {
-            audit("forbidden", Some(&person.name));
-            return Err(Box::new(HttpResponse::Forbidden().json(
-                serde_json::json!({
-                    "error": "the LosOS companion reads files, repositories, mail and the box's health, nothing else",
-                    "section": section,
-                }),
-            )));
-        }
-    }
-    if let Principal::Backups(person) = &who {
-        if !losos_access::backups_route(method, req.path()) {
-            audit("forbidden", Some(&person.name));
-            return Err(Box::new(HttpResponse::Forbidden().json(
-                serde_json::json!({
-                    "error": "a computer's backups only fetch their own credentials",
-                    "section": section,
-                }),
-            )));
-        }
-    }
-    if let Principal::Directory(computer) = &who {
-        if !crate::directory::route_allowed(method, req.path()) {
-            audit("forbidden", Some(&computer.device));
-            return Err(Box::new(HttpResponse::Forbidden().json(
-                serde_json::json!({
-                    "error": "a joined computer only reads the people list",
-                    "section": section,
-                }),
-            )));
-        }
-    }
-    if let Principal::Person(person) | Principal::Companion(person) | Principal::Backups(person) =
-        &who
-    {
-        // A rule of LosOS Login holds them to their own account until they
-        // comply (`crate::login`): that, and what every signed-in page
-        // reads, is all they reach.
-        if person.groups.iter().any(|g| g == crate::people::LOCKED)
-            && !matches!(section, "account" | "signed-in" | "public")
-        {
-            audit("locked", Some(&person.name));
-            return Err(Box::new(HttpResponse::Forbidden().json(
-                serde_json::json!({
-                    "error": "finish what LosOS Login asks of your account first",
-                    "locked": true,
-                    "section": section,
-                }),
-            )));
-        }
-        let locked_to_account =
-            section == "account" && person.groups.iter().any(|g| g == crate::people::LOCKED);
-        if !locked_to_account && !crate::sections::allows(person, method, section) {
-            audit("forbidden", Some(&person.name));
-            return Err(Box::new(HttpResponse::Forbidden().json(
-                serde_json::json!({
-                    "error": "your account cannot use this part of the box",
-                    "section": section,
-                }),
-            )));
-        }
-        if person.groups.iter().any(|g| g == crate::roles::GUESTS)
-            && !crate::sections::guest_allows(method, &pattern, section)
-        {
-            audit("forbidden", Some(&person.name));
-            return Err(Box::new(HttpResponse::Forbidden().json(
-                serde_json::json!({
-                    "error": "guests cannot do this on this box",
-                    "guest": true,
-                    "section": section,
-                }),
-            )));
-        }
-        if crate::sections::speech(method, &pattern) {
-            if let Some(hold) = api.moderation.muted(&person.name, crate::login::now()) {
-                audit("muted", Some(&person.name));
-                return Err(Box::new(HttpResponse::Forbidden().json(
-                    serde_json::json!({
-                        "error": "a moderator has muted you",
-                        "muted": hold,
-                    }),
-                )));
-            }
-        }
-    }
-    if matches!(who, Principal::Edge) && !crate::sections::edge_allows(method, section) {
-        audit("forbidden", Some("edge"));
-        return Err(Box::new(HttpResponse::Forbidden().json(
-            serde_json::json!({
-                "error": "the edge may manage only LosOS Cloud, LosOS Repos and the apps on this box",
-                "section": section,
-            }),
-        )));
+    let asked = reach::Asked {
+        api,
+        req,
+        method,
+        pattern: &pattern,
+        section,
+    };
+    if let Some(refused) = who.refusal(&asked) {
+        audit(refused.outcome, Some(&refused.name));
+        return Err(Box::new(refused.answer));
     }
     Ok(who)
 }
@@ -1036,7 +745,7 @@ async fn get_people(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         let people = if api.people.headers {
             match api.people.list() {
                 Ok(p) => p,
-                Err(e) => return error_response(e),
+                Err(e) => return error_response(&e),
             }
         } else {
             Vec::new()
@@ -1130,7 +839,7 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
                 note_password(&api, name);
                 HttpResponse::Ok().json(serde_json::json!({ "name": name }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1171,14 +880,11 @@ async fn post_people_vouch(
             };
             err(status, why.detail())
         };
-        let raw_keys = match std::env::var(crate::vouched::KEYS_ENV) {
-            Ok(keys) => keys,
-            Err(_) => {
-                return err(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "this box accepts no vouched issuers",
-                )
-            }
+        let Ok(raw_keys) = std::env::var(crate::vouched::KEYS_ENV) else {
+            return err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "this box accepts no vouched issuers",
+            );
         };
         let keys = match crate::vouched::keys_from_json(&raw_keys) {
             Ok(keys) => keys,
@@ -1196,7 +902,7 @@ async fn post_people_vouch(
         };
         let existing = match api.people.vouched() {
             Ok(existing) => existing,
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         };
         let now = crate::login::now();
         let checked = match crate::vouched::verify_with_existing(wire, key, now, &existing) {
@@ -1212,7 +918,7 @@ async fn post_people_vouch(
             checked.claims.sequence,
             by,
         ) {
-            return error_response(e);
+            return error_response(&e);
         }
         api.moderation.note(
             now,
@@ -1279,7 +985,7 @@ async fn post_person_access(
                 }
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "groups": groups }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1318,14 +1024,14 @@ async fn post_person_password(
             .and_then(|all| all.into_iter().find(|p| p.name == name))
             .is_some_and(|p| p.groups.iter().any(|g| g == crate::people::OWNER));
         if owner {
-            return error_response(crate::people::Refused::Owner(name).into());
+            return error_response(&crate::people::Refused::Owner(name).into());
         }
         match api.people.set_password(&name, &secret) {
             Ok(()) => {
                 note_password(&api, &name);
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "changed": true }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1365,7 +1071,7 @@ async fn post_person_remove(
                 match api.chat.close(&name) {
                     Ok(()) | Err(crate::chat::ChatError::Off) => {}
                     Err(e) => {
-                        tracing::warn!(error = %e, person = %name, "a removed person's chat devices stayed signed in")
+                        tracing::warn!(error = %e, person = %name, "a removed person's chat devices stayed signed in");
                     }
                 }
                 // Their access to shared documents is gone too, so they
@@ -1396,7 +1102,7 @@ async fn post_person_remove(
                 );
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "removed": true }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1408,7 +1114,7 @@ async fn post_person_remove(
 fn owner_of<'a>(api: &Api, who: &'a Principal) -> Option<&'a crate::people::Person> {
     use crate::losos::Losos;
     let person = who.person()?;
-    let owner = api.backend.serialized(|l| l.load_state()).ok()?.owner?;
+    let owner = api.backend.serialized(Losos::load_state).ok()?.owner?;
     (person.name == owner && person.groups.iter().any(|g| g == crate::people::OWNER))
         .then_some(person)
 }
@@ -1422,7 +1128,7 @@ async fn get_schizo(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         }
         match api.schizo.status() {
             Ok(v) => HttpResponse::Ok().json(v),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1464,23 +1170,23 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             .schizo
             .set(on, full, duress.as_ref(), is_password, crate::login::now())
         {
-            return error_response(e);
+            return error_response(&e);
         }
         if on && !was_on {
             close_listings(&api);
             match api.backend.serialized(crate::losos::cmd_schizo_tor) {
                 Ok(Some(job)) => {
-                    tracing::info!(job = %job, "schizo mode: giving the box a Tor address")
+                    tracing::info!(job = %job, "schizo mode: giving the box a Tor address");
                 }
                 Ok(None) => {}
                 Err(e) => {
-                    tracing::warn!(error = %e, "schizo mode could not give the box a Tor address")
+                    tracing::warn!(error = %e, "schizo mode could not give the box a Tor address");
                 }
             }
         }
         match api.schizo.status() {
             Ok(v) => HttpResponse::Ok().json(v),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1496,7 +1202,7 @@ fn close_listings(api: &web::Data<Api>) {
         match closed {
             Ok((n, true)) => tracing::info!(closed = n, "schizo mode closed the box's listings"),
             Ok((n, false)) => {
-                tracing::warn!(closed = n, "schizo mode could not close every listing")
+                tracing::warn!(closed = n, "schizo mode could not close every listing");
             }
             Err(e) => tracing::warn!(error = %e, "schizo mode could not close the listings"),
         }
@@ -1528,15 +1234,12 @@ fn device_call(api: &Api, req: &HttpRequest) -> Result<(String, String), Box<Htt
         .and_then(bearer_credentials)
         .filter(|t| crate::directory::is_directory_token(t));
     let now = i64::try_from(crate::login::now()).unwrap_or(i64::MAX);
-    match token.and_then(|t| api.directory.check(t, now)) {
-        Some(computer) => {
-            api.throttle.record_success(&remote);
-            Ok((computer.id, computer.device))
-        }
-        None => {
-            api.throttle.record_failure(&remote, Instant::now());
-            Err(Box::new(err(StatusCode::UNAUTHORIZED, "unauthorized")))
-        }
+    if let Some(computer) = token.and_then(|t| api.directory.check(t, now)) {
+        api.throttle.record_success(&remote);
+        Ok((computer.id, computer.device))
+    } else {
+        api.throttle.record_failure(&remote, Instant::now());
+        Err(Box::new(err(StatusCode::UNAUTHORIZED, "unauthorized")))
     }
 }
 
@@ -1566,7 +1269,7 @@ async fn post_login_device_self(
         crate::login::now(),
     ) {
         Ok(p) => HttpResponse::Ok().json(p),
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -1595,7 +1298,7 @@ async fn post_login_device_ack(
     };
     match api.schizo.ack(&id, &wipe, crate::login::now()) {
         Ok(known) => HttpResponse::Ok().json(serde_json::json!({ "wipe": wipe, "known": known })),
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -1639,7 +1342,7 @@ async fn post_login_device_duress(
                 .record_failure(&remote_addr(&req), Instant::now());
             HttpResponse::Ok().json(serde_json::json!({ "wipe": false }))
         }
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -1781,10 +1484,10 @@ async fn get_account(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         reconcile_login(&api);
         let listed = match api.people.list() {
             Ok(all) => all.into_iter().find(|p| p.name == person.name),
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         };
         let Some(listed) = listed else {
-            return error_response(crate::people::Refused::Unknown(person.name.clone()).into());
+            return error_response(&crate::people::Refused::Unknown(person.name.clone()).into());
         };
         let rules = api.login.rules();
         let (factors, set_at, reasons) =
@@ -1831,7 +1534,7 @@ async fn post_account(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -
                 "email": email.trim(),
                 }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1890,7 +1593,7 @@ async fn get_profiles(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/profiles", false, || {
         match shown_people(&api) {
             Ok(people) => HttpResponse::Ok().json(serde_json::json!({ "people": people })),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1908,7 +1611,7 @@ async fn get_profile(
                 Some(p) => HttpResponse::Ok().json(p),
                 None => err(StatusCode::NOT_FOUND, &format!("{name} has no account")),
             },
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1953,7 +1656,7 @@ async fn get_profile_image(
                 .insert_header(("X-Content-Type-Options", "nosniff"))
                 .body(bytes),
             Ok(None) => err(StatusCode::NOT_FOUND, "no picture"),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -1962,14 +1665,14 @@ async fn get_profile_image(
 fn own_profile(api: &Api, person: &crate::people::Person) -> HttpResponse {
     let listed = match api.people.list() {
         Ok(all) => all.into_iter().find(|p| p.name == person.name),
-        Err(e) => return error_response(e),
+        Err(e) => return error_response(&e),
     };
     let Some(listed) = listed else {
-        return error_response(crate::people::Refused::Unknown(person.name.clone()).into());
+        return error_response(&crate::people::Refused::Unknown(person.name.clone()).into());
     };
     match api.profiles.get(&person.name) {
         Ok(profile) => HttpResponse::Ok().json(crate::profiles::render(&listed, &profile)),
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -2000,7 +1703,7 @@ async fn post_account_profile(
             .set_details(&person.name, &details, || still_listed(&api, &person.name))
         {
             Ok(_) => own_profile(&api, person),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2056,7 +1759,7 @@ async fn put_own_image(
         };
         match web::block(move || crate::profiles::normalize(kind, &body)).await {
             Ok(done) => done,
-            Err(e) => return error_response(anyhow::anyhow!("decoding the picture: {e}")),
+            Err(e) => return error_response(&anyhow::anyhow!("decoding the picture: {e}")),
         }
     };
     let stored = normalized.and_then(|picture| {
@@ -2067,7 +1770,7 @@ async fn put_own_image(
     });
     match stored {
         Ok(_) => own_profile(&api, &person),
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -2085,7 +1788,7 @@ fn delete_own_image(api: &Api, req: &HttpRequest, kind: crate::profiles::Kind) -
         }
         match api.profiles.remove_image(&person.name, kind) {
             Ok(_) => own_profile(api, person),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2119,7 +1822,7 @@ async fn delete_account_banner(api: web::Data<Api>, req: HttpRequest) -> HttpRes
 // person's browser; these routes only keep and answer the settings.
 
 /// A refusal from the picture settings, with the word the page keys on.
-fn pictures_error(e: anyhow::Error) -> HttpResponse {
+fn pictures_error(e: &anyhow::Error) -> HttpResponse {
     match e.downcast_ref::<crate::pictures::Refused>() {
         Some(r) => HttpResponse::Forbidden()
             .json(serde_json::json!({ "error": r.to_string(), "code": r.code() })),
@@ -2141,7 +1844,7 @@ fn own_pictures(
         Ok(s) => HttpResponse::Ok()
             .insert_header(("Cache-Control", "no-store"))
             .json(crate::pictures::render(&s)),
-        Err(e) => pictures_error(e),
+        Err(e) => pictures_error(&e),
     }
 }
 
@@ -2235,7 +1938,7 @@ async fn get_pictures_sender(api: web::Data<Api>, req: HttpRequest) -> HttpRespo
         Ok(Ok(v)) => HttpResponse::Ok()
             .insert_header(("Cache-Control", "no-store"))
             .json(v),
-        Ok(Err(e)) => error_response(e),
+        Ok(Err(e)) => error_response(&e),
         Err(_) => HttpResponse::ServiceUnavailable().finish(),
     }
 }
@@ -2291,13 +1994,13 @@ async fn post_people_age(api: web::Data<Api>, req: HttpRequest, body: web::Bytes
         match api.people.get(name) {
             Ok(Some(_)) => {}
             Ok(None) => {
-                return error_response(crate::people::Refused::Unknown(name.to_string()).into())
+                return error_response(&crate::people::Refused::Unknown(name.to_string()).into())
             }
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         }
         match api.pictures.set_age(name, age) {
             Ok(s) => HttpResponse::Ok().json(serde_json::json!({ "name": name, "age": s.age })),
-            Err(e) => pictures_error(e),
+            Err(e) => pictures_error(&e),
         }
     })
 }
@@ -2327,9 +2030,9 @@ async fn post_people_profile_clear(
         match api.people.list() {
             Ok(all) if all.iter().any(|p| p.name == name) => {}
             Ok(_) => {
-                return error_response(crate::people::Refused::Unknown(name.to_string()).into())
+                return error_response(&crate::people::Refused::Unknown(name.to_string()).into())
             }
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         }
         match api.profiles.remove_image(name, kind) {
             Ok(_) => {
@@ -2344,7 +2047,7 @@ async fn post_people_profile_clear(
                     serde_json::json!({ "name": name, "kind": kind.as_str(), "cleared": true }),
                 )
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2400,12 +2103,12 @@ async fn post_roles(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> 
         let id = doc.get("id").and_then(|v| v.as_str());
         let id = match api.roles.put(id, name, &sections) {
             Ok(id) => id,
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         };
         let presets = api.roles.all();
         if let Some(preset) = presets.get(&id) {
             if let Err(e) = regroup(&api, &id, &crate::roles::preset_groups(&id, preset)) {
-                return error_response(e);
+                return error_response(&e);
             }
             api.moderation.note(
                 crate::login::now(),
@@ -2438,13 +2141,13 @@ async fn post_roles_remove(
             );
         };
         let Some(preset) = api.roles.all().remove(id) else {
-            return error_response(crate::people::Refused::Unknown(id.to_string()).into());
+            return error_response(&crate::people::Refused::Unknown(id.to_string()).into());
         };
         if let Err(e) = regroup(&api, id, &["losos-account".to_string()]) {
-            return error_response(e);
+            return error_response(&e);
         }
         if let Err(e) = api.roles.remove(id) {
-            return error_response(e);
+            return error_response(&e);
         }
         api.moderation.note(
             crate::login::now(),
@@ -2470,14 +2173,14 @@ async fn post_report(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         let new = match crate::moderation::parse_report(&doc) {
             Ok(n) => n,
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         };
         match api
             .moderation
             .report(&person.name, new, crate::login::now())
         {
             Ok(id) => HttpResponse::Ok().json(serde_json::json!({ "id": id })),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2502,11 +2205,11 @@ fn moderated(
     }
     let listed = match api.people.list() {
         Ok(all) => all.into_iter().find(|p| p.name == name),
-        Err(e) => return Err(Box::new(error_response(e))),
+        Err(e) => return Err(Box::new(error_response(&e))),
     };
     let Some(listed) = listed else {
         return Err(Box::new(error_response(
-            crate::people::Refused::Unknown(name.to_string()).into(),
+            &crate::people::Refused::Unknown(name.to_string()).into(),
         )));
     };
     if who.person().is_some_and(|p| p.name == name) {
@@ -2605,7 +2308,7 @@ async fn post_moderation_report(
             return err(StatusCode::NOT_FOUND, "no such report");
         };
         if let Err(r) = crate::moderation::check_act(&report, act) {
-            return error_response(r.into());
+            return error_response(&r.into());
         }
         match (report.app, act) {
             (App::Mail, Act::Hide | Act::Release) => {
@@ -2628,7 +2331,7 @@ async fn post_moderation_report(
                     .moderation
                     .hold_mail(&owner.name, &report.reference, hold)
                 {
-                    return error_response(e);
+                    return error_response(&e);
                 }
             }
             (App::Chat, Act::Hide) => {
@@ -2665,7 +2368,7 @@ async fn post_moderation_report(
                     return *resp;
                 }
                 if let Err(e) = api.profiles.remove_image(about, kind) {
-                    return error_response(e);
+                    return error_response(&e);
                 }
             }
             _ => {}
@@ -2675,7 +2378,7 @@ async fn post_moderation_report(
             .settle(&report.id, act, who.audit_name(), crate::login::now())
         {
             Ok(done) => HttpResponse::Ok().json(done),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2739,7 +2442,7 @@ async fn post_moderation_mute(
         };
         match api.moderation.mute(&name, hold.clone()) {
             Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "name": name, "muted": hold })),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2760,7 +2463,7 @@ async fn post_moderation_unmute(
             .unmute(&name, who.audit_name(), crate::login::now())
         {
             Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "name": name, "muted": null })),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2784,13 +2487,13 @@ async fn post_moderation_suspend(
         };
         let by = who.person().map(|p| p.name.as_str());
         if let Err(e) = api.people.set_disabled(&name, true, by) {
-            return error_response(e);
+            return error_response(&e);
         }
         match api.moderation.suspend(&name, hold.clone()) {
             Ok(()) => {
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "suspended": hold }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2807,7 +2510,7 @@ async fn post_moderation_unsuspend(
             Err(resp) => return *resp,
         };
         if let Err(e) = api.people.set_disabled(&name, false, None) {
-            return error_response(e);
+            return error_response(&e);
         }
         match api
             .moderation
@@ -2816,7 +2519,7 @@ async fn post_moderation_unsuspend(
             Ok(()) => {
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "suspended": null }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -2867,7 +2570,7 @@ async fn post_account_code(
                     "wrongPassword": true,
                 }));
             }
-            Err(e) => return error_response(e),
+            Err(e) => return error_response(&e),
         }
         let email = api
             .people
@@ -2898,7 +2601,7 @@ fn windows_answer(api: &Api, name: &str) -> HttpResponse {
             "share": status.share,
             "host": host.trim(),
         })),
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -2955,7 +2658,7 @@ async fn post_windows(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -
                     "wrongPassword": true,
                 }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -3004,7 +2707,7 @@ async fn post_people_rules(
                 reconcile_login(&api);
                 HttpResponse::Ok().json(rules)
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -3031,14 +2734,14 @@ async fn post_person_factors_reset(
             .list()
             .is_ok_and(|all| all.iter().any(|p| p.name == name));
         if !known {
-            return error_response(crate::people::Refused::Unknown(name).into());
+            return error_response(&crate::people::Refused::Unknown(name).into());
         }
         match api.login.reset_factors(&name) {
             Ok(()) => {
                 reconcile_login(&api);
                 HttpResponse::Ok().json(serde_json::json!({ "name": name, "reset": true }))
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -3350,7 +3053,7 @@ fn git_room(
 
 // ── Chat rooms of LosOS Office documents (`crate::office_rooms`) ───────────
 
-fn office_error(e: crate::chat::ChatError) -> (StatusCode, String) {
+fn office_error(e: &crate::chat::ChatError) -> (StatusCode, String) {
     (
         StatusCode::from_u16(e.status()).unwrap_or(StatusCode::BAD_GATEWAY),
         e.to_string(),
@@ -3363,11 +3066,11 @@ fn office_owner_id(api: &Api) -> Result<String, (StatusCode, String)> {
     use crate::losos::Losos;
     let owner = api
         .backend
-        .serialized(|l| l.load_state())
+        .serialized(Losos::load_state)
         .ok()
         .and_then(|state| state.owner)
         .unwrap_or_else(|| crate::app_names::OWNER_ACCOUNT.to_string());
-    api.chat.user_id(&owner).map_err(office_error)
+    api.chat.user_id(&owner).map_err(|e| office_error(&e))
 }
 
 /// Keep a stale mesh share from bringing back someone who was removed from
@@ -3434,39 +3137,41 @@ fn office_room_for(
     file_id: i64,
 ) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
     if !api.chat.live() {
-        return Err(office_error(crate::chat::ChatError::Off));
+        return Err(office_error(&crate::chat::ChatError::Off));
     }
     let owner = office_owner_id(api)?;
     let (name, _path, members) = office_access(api, file_id)?;
     let want = office_want(api, &owner, &members);
-    let caller = api.chat.user_id(&person.name).map_err(office_error)?;
+    let caller = api
+        .chat
+        .user_id(&person.name)
+        .map_err(|e| office_error(&e))?;
     if !members.contains(&caller) {
         return Err((
             StatusCode::FORBIDDEN,
             "You do not have access to this document.".to_string(),
         ));
     }
-    let room = match api.office_rooms.get(file_id) {
-        Some(room) => room,
-        None => {
-            let invite = want
-                .iter()
-                .filter(|id| *id != &owner)
-                .cloned()
-                .collect::<Vec<_>>();
-            let made = api
-                .chat
-                .office_room(&owner, &name, &format!("LosOS Office: {name}"), &invite)
-                .map_err(office_error)?;
-            api.office_rooms.set(file_id, &made).map_err(|e| {
-                tracing::warn!(error = ?e, "the chat room of a document was not kept");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "The room was made but could not be kept.".to_string(),
-                )
-            })?;
-            made
-        }
+    let room = if let Some(room) = api.office_rooms.get(file_id) {
+        room
+    } else {
+        let invite = want
+            .iter()
+            .filter(|id| *id != &owner)
+            .cloned()
+            .collect::<Vec<_>>();
+        let made = api
+            .chat
+            .office_room(&owner, &name, &format!("LosOS Office: {name}"), &invite)
+            .map_err(|e| office_error(&e))?;
+        api.office_rooms.set(file_id, &made).map_err(|e| {
+            tracing::warn!(error = ?e, "the chat room of a document was not kept");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "The room was made but could not be kept.".to_string(),
+            )
+        })?;
+        made
     };
     office_sync_room(api, &room, &owner, &want)?;
     Ok((room, name, want))
@@ -3484,11 +3189,14 @@ fn office_sync_room(
         .chat
         .user_id(crate::office_rooms::OFFICE_BOT)
         .unwrap_or_default();
-    let have = api.chat.office_members(room, owner).map_err(office_error)?;
+    let have = api
+        .chat
+        .office_members(room, owner)
+        .map_err(|e| office_error(&e))?;
     for member in want.difference(&have) {
         api.chat
             .office_member(room, owner, member, false)
-            .map_err(office_error)?;
+            .map_err(|e| office_error(&e))?;
     }
     for member in have.difference(want) {
         if member == owner || member == &bot {
@@ -3496,7 +3204,7 @@ fn office_sync_room(
         }
         api.chat
             .office_member(room, owner, member, true)
-            .map_err(office_error)?;
+            .map_err(|e| office_error(&e))?;
     }
     Ok(())
 }
@@ -3506,7 +3214,7 @@ fn office_sync_room(
 /// is left alone: its room stays for the messages already in it.
 fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
     if !api.chat.live() {
-        return Err(office_error(crate::chat::ChatError::Off));
+        return Err(office_error(&crate::chat::ChatError::Off));
     }
     let owner = office_owner_id(api)?;
     let server = api.chat.server_name().unwrap_or_default();
@@ -3533,20 +3241,20 @@ fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
 /// signed out just before this runs (`post_person_remove`).
 fn office_remove_person(api: &Api, name: &str) -> Result<usize, (StatusCode, String)> {
     if !api.chat.live() {
-        return Err(office_error(crate::chat::ChatError::Off));
+        return Err(office_error(&crate::chat::ChatError::Off));
     }
     let owner = office_owner_id(api)?;
-    let who = api.chat.user_id(name).map_err(office_error)?;
+    let who = api.chat.user_id(name).map_err(|e| office_error(&e))?;
     let mut kicked = 0;
     for (_, room) in api.office_rooms.all() {
         let have = api
             .chat
             .office_members(&room, &owner)
-            .map_err(office_error)?;
+            .map_err(|e| office_error(&e))?;
         if have.contains(&who) {
             api.chat
                 .office_member(&room, &owner, &who, true)
-                .map_err(office_error)?;
+                .map_err(|e| office_error(&e))?;
             kicked += 1;
         }
     }
@@ -3608,41 +3316,21 @@ async fn post_chat_office_comment(
         Ok(p) => p,
         Err(refused) => return *refused,
     };
-    let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-    let field = |k: &str| {
-        doc.get(k)
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("")
-            .to_string()
-    };
-    let (anchor, quote) = (field("anchor"), field("quote"));
-    let Some(file_id) = doc.get("fileId").and_then(serde_json::Value::as_i64) else {
+    let Ok(mut comment) = serde_json::from_slice::<crate::office_rooms::Comment>(&body) else {
         return err(
             StatusCode::BAD_REQUEST,
-            r#"body must be JSON: {"fileId": 42, "anchor": "...", "quote": "..."}"#,
+            r#"body must be JSON: {"fileId": 42, "anchor": "...", "quote": "...", "text": "..."}"#,
         );
     };
-    if !crate::office_rooms::plain_anchor(&anchor) || quote.trim().is_empty() {
+    if !comment.complete() {
         return err(
             StatusCode::BAD_REQUEST,
-            "a comment needs a mark id and the text it is on",
+            "a comment needs a mark id, the text it is on and what it says",
         );
     }
-    let author = {
-        let shown = field("author");
-        let shown = if shown.trim().is_empty() {
-            person.display_name.trim()
-        } else {
-            shown.trim()
-        };
-        if shown.is_empty() {
-            person.name.clone()
-        } else {
-            shown.to_string()
-        }
-    };
+    comment.sign(&person.display_name, &person.name);
     let api = api.clone();
-    match web::block(move || office_comment(&api, &person, file_id, anchor, quote, author)).await {
+    match web::block(move || office_comment(&api, &person, comment)).await {
         Ok(Ok(posted)) => HttpResponse::Ok().json(posted),
         Ok(Err((status, message))) => err(status, &message),
         Err(_) => HttpResponse::ServiceUnavailable().finish(),
@@ -3652,27 +3340,20 @@ async fn post_chat_office_comment(
 fn office_comment(
     api: &Api,
     person: &crate::people::Person,
-    file_id: i64,
-    anchor: String,
-    quote: String,
-    author: String,
+    mut comment: crate::office_rooms::Comment,
 ) -> Result<serde_json::Value, (StatusCode, String)> {
-    let (room, name, _) = office_room_for(api, person, file_id)?;
-    let comment = crate::office_rooms::Comment {
-        file_id,
-        name,
-        anchor,
-        quote,
-        author,
-    };
+    let (room, name, _) = office_room_for(api, person, comment.file_id)?;
+    comment.name = name;
     let server = api.chat.server_name().unwrap_or_default();
-    let link =
-        crate::office_rooms::permalink(&format!("https://{server}"), file_id, &comment.fragment());
-    let content = crate::office_rooms::event_content(&comment, &link);
+    let link = comment.permalink(&format!("https://{server}"));
     let event = api
         .chat
-        .office_event(&room, crate::office_rooms::COMMENT_EVENT, &content)
-        .map_err(office_error)?;
+        .office_event(
+            &room,
+            crate::office_rooms::COMMENT_EVENT,
+            &comment.event(&link),
+        )
+        .map_err(|e| office_error(&e))?;
     Ok(serde_json::json!({
         "room": room,
         "eventId": event,
@@ -3720,8 +3401,7 @@ impl TagPost {
             .assistants
             .iter()
             .find(|a| a.slug == slug)
-            .map(|a| a.display.clone())
-            .unwrap_or_else(|| slug.to_string());
+            .map_or_else(|| slug.to_string(), |a| a.display.clone());
         (crate::tag::matrix_localpart(slug), display)
     }
 
@@ -3957,10 +3637,10 @@ fn tag_accept_invites(api: &Api, body: &serde_json::Value) {
                 .unwrap_or_default();
             match api.chat.agent_join(room, localpart, &display) {
                 Ok(()) => {
-                    tracing::info!(room = %room, agent = %agent, "an assistant joined the chat that invited it")
+                    tracing::info!(room = %room, agent = %agent, "an assistant joined the chat that invited it");
                 }
                 Err(e) => {
-                    tracing::warn!(error = %e, room = %room, agent = %agent, "an invited assistant could not join")
+                    tracing::warn!(error = %e, room = %room, agent = %agent, "an invited assistant could not join");
                 }
             }
         }
@@ -4116,7 +3796,7 @@ fn tag_material(
     let chat = api.tag.events().find(&terms, 8);
     Ok(serde_json::to_value(
         api.tag
-            .search(reader, clearance, cloud, git, Vec::new(), chat),
+            .search(reader, clearance, &cloud, &git, Vec::new(), chat),
     )
     .unwrap_or_else(|_| serde_json::json!([])))
 }
@@ -4353,7 +4033,7 @@ async fn get_edge_watch(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
                             return None;
                         }
                     }
-                    _ = tokio::time::sleep(std::time::Duration::from_secs(15)) => {
+                    () = tokio::time::sleep(std::time::Duration::from_secs(15)) => {
                         return Some((
                             Ok::<_, std::io::Error>(web::Bytes::from_static(b": keepalive\n\n")),
                             (backend, rx, false),
@@ -4793,7 +4473,7 @@ async fn post_claim(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> 
                     Ok(serde_json::json!({ "name": name }))
                 })
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         };
     }
     let token = api.token.clone();
@@ -4804,7 +4484,7 @@ async fn post_claim(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> 
         let mut receipts = claims
             .claims
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut out = crate::losos::cmd_claim(l, &user, password, &token, &mut receipts)?;
         if out.get("replayed").is_none() {
             // The first person on a box is its administrator. The password
@@ -5057,7 +4737,7 @@ async fn post_device_backups(
             .serialized(|l| crate::losos::cmd_device_backups(l, person, &device))
         {
             Ok(v) => HttpResponse::Ok().json(v),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -5068,7 +4748,7 @@ fn directory_error(e: crate::directory::DirectoryError) -> HttpResponse {
         E::Invalid(why) => err(StatusCode::BAD_REQUEST, &why),
         E::Full => err(StatusCode::CONFLICT, &E::Full.to_string()),
         E::NotFound => err(StatusCode::NOT_FOUND, &E::NotFound.to_string()),
-        E::Io(e) => error_response(e),
+        E::Io(e) => error_response(&e),
     }
 }
 
@@ -5146,17 +4826,15 @@ async fn get_directory_people(api: web::Data<Api>, req: HttpRequest) -> HttpResp
             );
         }
         match api.people.list() {
-            Ok(people) => HttpResponse::Ok().json(crate::directory::people(people)),
-            Err(e) => error_response(e),
+            Ok(people) => HttpResponse::Ok().json(crate::directory::people(&people)),
+            Err(e) => error_response(&e),
         }
     })
 }
 
 /// Where `losos-ci` answers lososd (`backend/src/ci/api.rs`'s page socket).
 fn ci_socket() -> std::path::PathBuf {
-    std::env::var_os("LOSOS_CI_SOCKET")
-        .map(Into::into)
-        .unwrap_or_else(|| "/run/losos-ci/api.sock".into())
+    std::env::var_os("LOSOS_CI_SOCKET").map_or_else(|| "/run/losos-ci/api.sock".into(), Into::into)
 }
 
 /// `POST /api/directory/jobs/claim` and `/report`: a joined computer's
@@ -5265,11 +4943,11 @@ fn post_device_inner(api: &Api, kind: &str, client: &str, body: &[u8]) -> HttpRe
     // the address's window ends.
     let now = std::time::Instant::now();
     if api.passwords.check(client, now).is_err() {
-        return error_response(crate::signin::Throttled.into());
+        return error_response(&crate::signin::Throttled.into());
     }
     let password_ok = match owner_password_ok(api, password) {
         Ok(ok) => ok,
-        Err(e) => return error_response(e),
+        Err(e) => return error_response(&e),
     };
     if password_ok {
         api.passwords.record_success(client);
@@ -5302,7 +4980,7 @@ fn post_device_inner(api: &Api, kind: &str, client: &str, body: &[u8]) -> HttpRe
                 "reposOff": true,
             }))
         }
-        Err(e) => error_response(e),
+        Err(e) => error_response(&e),
     }
 }
 
@@ -5312,7 +4990,7 @@ fn post_device_inner(api: &Api, kind: &str, client: &str, body: &[u8]) -> HttpRe
 fn owner_password_ok(api: &Api, password: &str) -> anyhow::Result<bool> {
     use crate::losos::Losos;
     let secret = crate::signin::validate_candidate(password).map_err(|e| anyhow::anyhow!(e))?;
-    let owner = api.backend.serialized(|l| l.load_state())?.owner;
+    let owner = api.backend.serialized(Losos::load_state)?.owner;
     let Some(owner) = owner else {
         return Err(crate::setup::NotReady(
             "Nobody signs in to this box yet. Make the first account on the Users pane with the spare key."
@@ -5434,7 +5112,7 @@ fn graded_text<T: serde::de::DeserializeOwned + serde::Serialize>(
                 )
             });
             let area = graded_area(&state, kind, path, repo.as_deref());
-            state.allowed(clearance, area.as_ref())
+            crate::tag::State::allowed(clearance, area.as_ref())
         });
     }
     HttpResponse::Ok().json(answer)
@@ -5682,10 +5360,8 @@ async fn post_tag_clearance(
                 "which visibility? private, internal or public",
             );
         };
-        match api.tag.put_clearance(&person, level) {
-            Ok(()) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
-            Err(e) => err(StatusCode::BAD_REQUEST, &e),
-        }
+        api.tag.put_clearance(&person, level);
+        HttpResponse::Ok().json(serde_json::json!({ "ok": true }))
     })
 }
 
@@ -5734,7 +5410,7 @@ async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
             }
         }
         let chat = api.tag.events().find(&terms, 8);
-        let hits = api.tag.search(&reader, clearance, cloud, git, mail, chat);
+        let hits = api.tag.search(&reader, clearance, &cloud, &git, mail, chat);
         let _ = q;
         HttpResponse::Ok().json(serde_json::json!({ "hits": hits }))
     })
@@ -5744,7 +5420,7 @@ async fn get_search(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 fn query_of(req: &HttpRequest, name: &str) -> Option<String> {
     web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
         .ok()
-        .map(|q| q.into_inner())
+        .map(actix_web::web::Query::into_inner)
         .and_then(|params| params.get(name).cloned())
 }
 
@@ -5944,7 +5620,7 @@ async fn post_app_compose(api: web::Data<Api>, req: HttpRequest, body: web::Byte
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::apps::ComposeRequest::parse(&doc) {
             Ok(request) => run(&api, |b| crate::apps::cmd_app_compose(b, &request)),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -6071,7 +5747,7 @@ async fn relayed_then(
             then(api, &who, &v);
             HttpResponse::Ok().json(v)
         }
-        Ok(Err(e)) => error_response(e),
+        Ok(Err(e)) => error_response(&e),
         Err(e) => {
             tracing::error!(error = %e, "the edge call did not finish");
             err(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
@@ -6497,7 +6173,7 @@ async fn post_market_llm_chat(
             .await;
             match answer {
                 Ok(Ok(v)) => HttpResponse::Ok().json(v),
-                Ok(Err(e)) => error_response(e),
+                Ok(Err(e)) => error_response(&e),
                 Err(e) => {
                     tracing::error!(error = %e, "the model request did not finish");
                     err(StatusCode::INTERNAL_SERVER_ERROR, "internal error")
@@ -7105,17 +6781,17 @@ async fn get_vms(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-async fn post_vm(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
+fn post_vm(
+    api: &Api,
+    req: &HttpRequest,
+    body: &[u8],
     route: &'static str,
     build: fn(&serde_json::Value) -> Option<crate::market::Op>,
 ) -> HttpResponse {
-    guarded(&api, &req, route, true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    guarded(api, req, route, true, || {
+        let doc = serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default();
         match build(&doc) {
-            Some(op) => run(&api, |b| crate::losos::cmd_vm_op(b, &op)),
+            Some(op) => run(api, |b| crate::losos::cmd_vm_op(b, &op)),
             None => err(
                 StatusCode::BAD_REQUEST,
                 "the request body is missing a required field",
@@ -7126,7 +6802,7 @@ async fn post_vm(
 
 /// `POST /api/vms/orders` `{listing_id, quantity, image, name, user_data?}`.
 async fn post_vm_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_vm(api, req, body, "/api/vms/orders", |d| {
+    post_vm(&api, &req, &body, "/api/vms/orders", |d| {
         Some(crate::market::Op::VmOrder {
             listing_id: field_str(d, "listing_id")?,
             quantity: field_u64(d, "quantity")?,
@@ -7135,20 +6811,18 @@ async fn post_vm_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) 
             user_data: field_str(d, "user_data").filter(|u| !u.trim().is_empty()),
         })
     })
-    .await
 }
 
 /// `POST /api/vms/listings` `{unit_price, capacity}`: offer replicas of
 /// machines on this box, priced per replica-month.
 async fn post_vm_listing(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_vm(api, req, body, "/api/vms/listings", |d| {
+    post_vm(&api, &req, &body, "/api/vms/listings", |d| {
         Some(crate::market::Op::List {
             kind: "vm".to_string(),
             unit_price: field_u64(d, "unit_price")?,
             capacity: field_u64(d, "capacity")?,
         })
     })
-    .await
 }
 
 async fn post_vm_listing_close(
@@ -7156,12 +6830,11 @@ async fn post_vm_listing_close(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    post_vm(api, req, body, "/api/vms/listings/close", |d| {
+    post_vm(&api, &req, &body, "/api/vms/listings/close", |d| {
         Some(crate::market::Op::Close {
             listing_id: field_str(d, "listing_id")?,
         })
     })
-    .await
 }
 
 /// `POST /api/vms/images/remove` `{upload_id}`.
@@ -7170,12 +6843,11 @@ async fn post_vm_image_remove(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    post_vm(api, req, body, "/api/vms/images/remove", |d| {
+    post_vm(&api, &req, &body, "/api/vms/images/remove", |d| {
         Some(crate::market::Op::VmRemove {
             upload_id: field_str(d, "upload_id")?,
         })
     })
-    .await
 }
 
 #[derive(serde::Deserialize)]
@@ -7208,7 +6880,7 @@ async fn put_vm_image(
                 ticket = Some(v);
                 HttpResponse::Ok().finish()
             }
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     });
     let Some(ticket) = ticket else {
@@ -7260,21 +6932,21 @@ async fn get_domains(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-async fn post_domain(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
+fn post_domain(
+    api: &Api,
+    req: &HttpRequest,
+    body: &[u8],
     route: &'static str,
     build: fn(String) -> crate::market::Op,
 ) -> HttpResponse {
-    guarded(&api, &req, route, true, || {
-        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+    guarded(api, req, route, true, || {
+        let doc = serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default();
         // Lowercased and trimmed here so "Cloud.Example.org " is not a 400.
         match field_str(&doc, "domain") {
             Some(d) => {
                 let d = d.trim().trim_end_matches('.').to_ascii_lowercase();
                 let op = build(d);
-                run(&api, |b| crate::losos::cmd_domain_op(b, &op))
+                run(api, |b| crate::losos::cmd_domain_op(b, &op))
             }
             None => err(
                 StatusCode::BAD_REQUEST,
@@ -7286,10 +6958,9 @@ async fn post_domain(
 
 /// `POST /api/domains` `{"domain": ...}` — claim a domain for this box.
 async fn post_domain_add(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    post_domain(api, req, body, "/api/domains", |domain| {
+    post_domain(&api, &req, &body, "/api/domains", |domain| {
         crate::market::Op::DomainAdd { domain }
     })
-    .await
 }
 
 /// `POST /api/domains/remove` `{"domain": ...}` — give one up.
@@ -7298,10 +6969,9 @@ async fn post_domain_remove(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    post_domain(api, req, body, "/api/domains/remove", |domain| {
+    post_domain(&api, &req, &body, "/api/domains/remove", |domain| {
         crate::market::Op::DomainRemove { domain }
     })
-    .await
 }
 
 /// `POST /api/domains/wallet` `{"address": "0x…", "signature": "0x…"}` —
@@ -7374,7 +7044,7 @@ async fn get_user_app(
         {
             Ok(Some(v)) => HttpResponse::Ok().json(v),
             Ok(None) => user_app_missing(),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -7412,7 +7082,7 @@ async fn post_user_app_check(
         match doc.get("source").and_then(serde_json::Value::as_str) {
             Some(source) => match crate::user_apps::cmd_check(source) {
                 Ok(v) => HttpResponse::Ok().json(v),
-                Err(e) => error_response(e),
+                Err(e) => error_response(&e),
             },
             None => err(
                 StatusCode::BAD_REQUEST,
@@ -7446,7 +7116,7 @@ async fn get_user_app_data(
         {
             Ok(Some(v)) => HttpResponse::Ok().json(v),
             Ok(None) => user_app_missing(),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -7472,7 +7142,7 @@ async fn post_user_app_data(
         {
             Ok(Some(v)) => HttpResponse::Ok().json(v),
             Ok(None) => user_app_missing(),
-            Err(e) => error_response(e),
+            Err(e) => error_response(&e),
         }
     })
 }
@@ -7618,7 +7288,7 @@ async fn get_access(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
                     }
                     HttpResponse::Ok().json(v)
                 }
-                Err(e) => error_response(e),
+                Err(e) => error_response(&e),
             },
             Err(why) => access_off(why),
         }
@@ -7640,7 +7310,7 @@ fn token_error(e: losos_access::TokenError) -> HttpResponse {
         TokenError::Invalid(why) => err(StatusCode::BAD_REQUEST, &why),
         TokenError::Full => err(StatusCode::CONFLICT, &TokenError::Full.to_string()),
         TokenError::NotFound => err(StatusCode::NOT_FOUND, &TokenError::NotFound.to_string()),
-        e @ TokenError::Io { .. } => error_response(anyhow::Error::new(e)),
+        e @ TokenError::Io { .. } => error_response(&anyhow::Error::new(e)),
     }
 }
 
@@ -7665,16 +7335,18 @@ async fn post_access_token(
                 )
             }
         };
-        match ready.tokens.create(
-            &ready.ring,
-            &new.name,
-            &new.fingerprint,
-            new.scope,
-            new.expires_in_days,
+        let made = losos_access::NewToken {
+            name: &new.name,
+            fingerprint: &new.fingerprint,
+            scope: new.scope,
+            expires_in_days: new.expires_in_days,
             // The token acts as whoever made it.
-            who.person().map(|p| p.name.as_str()),
-            losos_access::now_secs(),
-        ) {
+            owner: who.person().map(|p| p.name.as_str()),
+        };
+        match ready
+            .tokens
+            .create(&ready.ring, &made, losos_access::now_secs())
+        {
             Ok((token, record)) => {
                 HttpResponse::Ok().json(serde_json::json!({ "token": token, "record": record }))
             }
@@ -7709,8 +7381,7 @@ async fn post_access_revoke(
             let theirs = ready
                 .tokens
                 .list()
-                .map(|all| all.iter().any(|t| t.id == id && t.owner == me))
-                .unwrap_or(false);
+                .is_ok_and(|all| all.iter().any(|t| t.id == id && t.owner == me));
             if !theirs {
                 return token_error(losos_access::TokenError::NotFound);
             }
@@ -7892,6 +7563,8 @@ fn is_well_formed(candidate: &str) -> bool {
 /// interrupted by the nightly reboot could leave exactly that. Validating costs
 /// nothing and the failure mode it removes is remote root — `POST /api/apply`
 /// writes Nix and runs `nixos-rebuild switch`.
+/// # Errors
+/// When the token file cannot be read or written.
 pub fn ensure_token(path: &Path) -> anyhow::Result<String> {
     match std::fs::read_to_string(path) {
         Ok(existing) => {
@@ -7949,7 +7622,7 @@ fn admin_port() -> anyhow::Result<u16> {
 /// A box with nobody yet, or no people file, has nothing to do.
 fn owner_in_owner_group(api: &Api) {
     use crate::losos::Losos;
-    let owner = match api.backend.serialized(|l| l.load_state()) {
+    let owner = match api.backend.serialized(Losos::load_state) {
         Ok(state) => state.owner,
         Err(e) => {
             tracing::warn!(error = %e, "could not read the owner from state.json");
@@ -8065,7 +7738,7 @@ async fn post_store_install(
                     store_value(crate::store::cmd_install(b, &request, admin))
                 })
             }
-            Err(e) => error_response(e.into()),
+            Err(e) => error_response(&e.into()),
         }
     })
 }
@@ -8097,7 +7770,7 @@ async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Byte
                     store_value(crate::store::cmd_share(b, &request, admin))
                 })
             }
-            Err(e) => error_response(e.into()),
+            Err(e) => error_response(&e.into()),
         }
     })
 }
@@ -8135,11 +7808,14 @@ async fn delete_store_share(
     })
 }
 
-/// Serve the API. Blocking: runs its own actix `System` on the calling thread.
-///
-/// Returns only on failure or on the server stopping, and the caller is
-/// expected to treat either as fatal: an admin API that failed to bind while
-/// the daemon stays up is invisible to systemd.
+/// lososd's routes, registered in groups by what they serve.
+struct Routes;
+
+/// Serve the API, blocking: its own actix `System` on the calling thread.
+/// An admin API that failed to bind while the daemon stays up is invisible
+/// to systemd, so the caller treats any return as fatal.
+/// # Errors
+/// When the listener cannot bind or the server stops.
 pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Result<()> {
     let port = admin_port()?;
     let token_file =
@@ -8204,7 +7880,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             .max(crate::mail::MAX_REQUEST);
         owner_in_owner_group(&api);
         listen_for_git_events(&api);
-        tag_listen::listen_for_tag(&api);
+        tag_listen::TagThreads::start(&api);
         start_login_marks(api.clone());
         sync_names_later(api.clone(), None);
         let server = HttpServer::new(move || {
@@ -8216,338 +7892,12 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
                 // checked in `PluginRoute::serve`, and profiles.rs refuses a
                 // picture over its limit with a sentence.
                 .app_data(web::PayloadConfig::new(payload_cap))
-                .route("/api/health", web::get().to(health))
-                .route("/api/store/mcps", web::get().to(get_store_mcps))
-                .route("/api/store/services", web::get().to(get_store_services))
-                .route("/api/store/skills", web::get().to(get_store_skills))
-                .route("/api/store/templates", web::get().to(get_store_templates))
-                .route("/api/store/installed", web::get().to(get_store_installed))
-                .route("/api/store/install", web::post().to(post_store_install))
-                .route(
-                    "/api/store/installed/{id}",
-                    web::delete().to(delete_store_installed),
-                )
-                .route("/api/store/share", web::post().to(post_store_share))
-                .route("/api/store/shares", web::get().to(get_store_shares))
-                .route("/api/store/share/{token}", web::get().to(get_store_share))
-                .route(
-                    "/api/store/share/{token}",
-                    web::delete().to(delete_store_share),
-                )
-                .route("/api/mail", web::get().to(get_mail))
-                // A message carries its attachments, so this one route takes
-                // more than the cap above.
-                .service(
-                    web::resource("/api/mail/send")
-                        .app_data(web::PayloadConfig::new(crate::mail::MAX_SEND_BYTES))
-                        .route(web::post().to(post_mail_send)),
-                )
-                .route("/api/mail/messages", web::get().to(get_mail_messages))
-                .route("/api/mail/messages/{id}", web::get().to(get_mail_message))
-                .route("/api/mail/messages/{id}", web::post().to(post_mail_message))
-                .route(
-                    "/api/mail/messages/{id}",
-                    web::delete().to(delete_mail_message),
-                )
-                .route("/api/mail/messages/{id}/html", web::get().to(get_mail_html))
-                .route("/api/mail/messages/{id}/raw", web::get().to(get_mail_raw))
-                .route("/api/mail/keys", web::get().to(get_mail_keys))
-                .route("/api/mail/keys", web::put().to(put_mail_keys))
-                .route("/api/mail/keys", web::delete().to(delete_mail_keys))
-                .route("/api/mail/keys/find", web::get().to(find_mail_keys))
-                .route(
-                    "/api/mail/attachments/{blob}",
-                    web::get().to(get_mail_attachment),
-                )
-                .route("/api/me", web::get().to(get_me))
-                .route("/api/state", web::get().to(get_state))
-                .route("/api/settings", web::get().to(get_settings))
-                .route("/api/status", web::get().to(get_status))
-                .route("/api/edge", web::get().to(get_edge))
-                .route("/api/edge/watch", web::get().to(get_edge_watch))
-                .route("/api/edge/manage", web::post().to(post_edge_manage))
-                .route("/api/edge/cluster", web::post().to(post_edge_cluster))
-                .route("/api/edge/path", web::post().to(post_edge_path))
-                .route("/api/change", web::post().to(post_change))
-                .route("/api/apply", web::post().to(post_apply))
-                .route("/api/factory-reset", web::post().to(post_factory_reset))
-                .route("/api/backup", web::get().to(get_backup))
-                .route("/api/credentials", web::get().to(get_credentials))
-                .route(
-                    "/api/credentials/{name}/rotate",
-                    web::post().to(post_credential_rotate),
-                )
-                .route("/api/backup/target", web::post().to(post_backup_target))
-                .route("/api/backup/target", web::delete().to(delete_backup_target))
-                .route(
-                    "/api/backup/target/bought",
-                    web::post().to(post_backup_target_bought),
-                )
-                .route("/api/backup/run", web::post().to(post_backup_run))
-                .route("/api/backup/restore", web::post().to(post_backup_restore))
-                .route("/api/erase", web::post().to(post_erase))
-                .route("/api/erase/cancel", web::post().to(post_erase_cancel))
-                .route("/api/storage", web::get().to(get_storage))
-                .route("/api/grow", web::post().to(post_grow))
-                .route("/api/storage/disks", web::get().to(get_storage_disks))
-                .route("/api/storage/disks", web::post().to(post_storage_disks))
-                .route("/api/set-password", web::post().to(post_set_password))
-                .route("/api/people", web::get().to(get_people))
-                .route("/api/people", web::post().to(post_person))
-                .route("/api/people/vouch", web::post().to(post_people_vouch))
-                .route("/api/people/access", web::post().to(post_person_access))
-                .route("/api/people/password", web::post().to(post_person_password))
-                .route("/api/people/remove", web::post().to(post_person_remove))
-                .route("/api/people/rules", web::post().to(post_people_rules))
-                .route("/api/roles", web::post().to(post_roles))
-                .route("/api/roles/remove", web::post().to(post_roles_remove))
-                .route("/api/reports", web::post().to(post_report))
-                .route("/api/moderation", web::get().to(get_moderation))
-                .route(
-                    "/api/moderation/reports/{id}",
-                    web::post().to(post_moderation_report),
-                )
-                .route("/api/moderation/mute", web::post().to(post_moderation_mute))
-                .route(
-                    "/api/moderation/unmute",
-                    web::post().to(post_moderation_unmute),
-                )
-                .route(
-                    "/api/moderation/suspend",
-                    web::post().to(post_moderation_suspend),
-                )
-                .route(
-                    "/api/moderation/unsuspend",
-                    web::post().to(post_moderation_unsuspend),
-                )
-                .route(
-                    "/api/people/two-factor/reset",
-                    web::post().to(post_person_factors_reset),
-                )
-                .route("/api/account", web::get().to(get_account))
-                .route("/api/account", web::post().to(post_account))
-                .route("/api/account/code", web::post().to(post_account_code))
-                .route("/api/windows", web::get().to(get_windows))
-                .route("/api/windows", web::post().to(post_windows))
-                .route("/api/account/profile", web::post().to(post_account_profile))
-                .route("/api/pictures", web::get().to(get_pictures))
-                .route("/api/pictures", web::post().to(post_pictures))
-                .route("/api/pictures/trust", web::post().to(post_pictures_trust))
-                .route("/api/pictures/sender", web::get().to(get_pictures_sender))
-                .route("/api/people/age", web::post().to(post_people_age))
-                .route("/api/account/picture", web::put().to(put_account_picture))
-                .route(
-                    "/api/account/picture",
-                    web::delete().to(delete_account_picture),
-                )
-                .route("/api/account/banner", web::put().to(put_account_banner))
-                .route(
-                    "/api/account/banner",
-                    web::delete().to(delete_account_banner),
-                )
-                .route("/api/profiles", web::get().to(get_profiles))
-                .route("/api/profiles/{name}", web::get().to(get_profile))
-                .route(
-                    "/api/profiles/{name}/{kind}",
-                    web::get().to(get_profile_image),
-                )
-                .route(
-                    "/api/people/profile/clear",
-                    web::post().to(post_people_profile_clear),
-                )
-                .route("/api/recovery", web::get().to(get_recovery))
-                .route("/api/schizo", web::get().to(get_schizo))
-                .route("/api/schizo", web::post().to(post_schizo))
-                .route(
-                    "/api/login-devices/self",
-                    web::post().to(post_login_device_self),
-                )
-                .route(
-                    "/api/login-devices/self/ack",
-                    web::post().to(post_login_device_ack),
-                )
-                .route(
-                    "/api/login-devices/self/duress",
-                    web::post().to(post_login_device_duress),
-                )
-                .route("/api/devices/backups", web::post().to(post_device_backups))
-                .route(
-                    "/api/devices/directory",
-                    web::get().to(get_device_directory),
-                )
-                .route(
-                    "/api/devices/directory",
-                    web::post().to(post_device_directory),
-                )
-                .route(
-                    "/api/devices/directory/{id}",
-                    web::delete().to(delete_device_directory),
-                )
-                .route("/api/directory/people", web::get().to(get_directory_people))
-                // Written out, as every route here is, so the sections test
-                // reads them; `directory::JOBS_*_ROUTE` are the same strings.
-                .route(
-                    "/api/directory/jobs/claim",
-                    web::post().to(post_directory_jobs),
-                )
-                .route(
-                    "/api/directory/jobs/report",
-                    web::post().to(post_directory_jobs),
-                )
-                .route("/api/devices/{kind}", web::post().to(post_device))
-                .route("/api/cloud/text", web::get().to(get_cloud_text))
-                .route("/api/repos/text", web::get().to(get_git_text))
-                .route("/api/apps", web::get().to(get_apps))
-                .route("/api/apps/compose", web::post().to(post_app_compose))
-                .route("/api/apps/remove", web::post().to(post_app_remove))
-                .route("/api/market", web::get().to(get_market))
-                .route("/api/market/listings", web::post().to(post_market_listing))
-                .route(
-                    "/api/market/listings/close",
-                    web::post().to(post_market_close),
-                )
-                .route("/api/market/orders", web::post().to(post_market_order))
-                .route("/api/market/payout", web::post().to(post_market_payout))
-                .route("/api/market/release", web::post().to(post_market_release))
-                .route("/api/market/confirm", web::post().to(post_market_confirm))
-                .route("/api/market/fees/pay", web::post().to(post_market_fees_pay))
-                .route(
-                    "/api/market/coins/key",
-                    web::post().to(post_market_coin_key),
-                )
-                .route(
-                    "/api/market/coins/pay",
-                    web::post().to(post_market_coin_pay),
-                )
-                .route("/api/market/rpc", web::post().to(post_market_rpc))
-                .route("/api/user-apps", web::get().to(get_user_apps))
-                .route("/api/user-apps", web::post().to(post_user_app))
-                .route("/api/user-apps/check", web::post().to(post_user_app_check))
-                .route("/api/user-apps/{id}", web::get().to(get_user_app))
-                .route("/api/user-apps/{id}", web::delete().to(delete_user_app))
-                .route("/api/user-apps/{id}/data", web::get().to(get_user_app_data))
-                .route(
-                    "/api/user-apps/{id}/data",
-                    web::post().to(post_user_app_data),
-                )
-                .route("/api/market/onramp", web::post().to(post_market_onramp))
-                .route(
-                    "/api/market/onramp/status",
-                    web::post().to(post_market_onramp_status),
-                )
-                .route(
-                    "/api/market/llm/models",
-                    web::post().to(post_market_llm_models),
-                )
-                .route("/api/market/llm/chat", web::post().to(post_market_llm_chat))
-                .route("/api/market/taps", web::post().to(post_market_taps))
-                .route(
-                    "/api/market/taps/confirm",
-                    web::post().to(post_market_taps_confirm),
-                )
-                .route(
-                    "/api/market/taps/stop",
-                    web::post().to(post_market_taps_stop),
-                )
-                .route("/api/ai", web::get().to(get_ai))
-                .route("/api/builder", web::get().to(get_builder))
-                .route("/api/builder/builds", web::post().to(post_builder_start))
-                .route("/api/builder/builds/{id}", web::get().to(get_builder_build))
-                .route(
-                    "/api/builder/builds/{id}",
-                    web::delete().to(delete_builder_build),
-                )
-                .route(
-                    "/api/builder/builds/{id}/tried",
-                    web::post().to(post_builder_tried),
-                )
-                .route("/api/vms", web::get().to(get_vms))
-                .route("/api/vms/orders", web::post().to(post_vm_order))
-                .route("/api/vms/listings", web::post().to(post_vm_listing))
-                .route(
-                    "/api/vms/listings/close",
-                    web::post().to(post_vm_listing_close),
-                )
-                .route("/api/vms/images", web::put().to(put_vm_image))
-                .route(
-                    "/api/vms/images/remove",
-                    web::post().to(post_vm_image_remove),
-                )
-                .route("/api/lab/order", web::get().to(get_lab_order))
-                .route("/api/lab/order", web::post().to(post_lab_order))
-                .route("/api/lab/order/pay", web::post().to(post_lab_order_pay))
-                .route("/api/domains", web::get().to(get_domains))
-                .route("/api/domains", web::post().to(post_domain_add))
-                .route("/api/domains/remove", web::post().to(post_domain_remove))
-                .route("/api/domains/wallet", web::post().to(post_domain_wallet))
-                .route("/api/options", web::get().to(get_options))
-                .route("/api/site", web::get().to(get_site))
-                .route("/api/site", web::post().to(post_site))
-                .route("/api/config", web::get().to(get_config))
-                .route("/api/config/sync", web::post().to(post_config_sync))
-                .route("/api/config/update", web::post().to(post_config_update))
-                .route("/api/cloud/files", web::get().to(get_cloud_files))
-                .route("/api/repos/repos", web::get().to(get_git_repos))
-                // The web UI's side of terminal access (crate::access):
-                // Bearer-authed like every route above.
-                .route("/api/access", web::get().to(get_access))
-                .route("/api/access/tokens", web::post().to(post_access_token))
-                .route(
-                    "/api/access/tokens/revoke",
-                    web::post().to(post_access_revoke),
-                )
-                // The terminal's side: no Bearer, by nature. The host key is
-                // public, and a call carries its own two credentials inside
-                // the envelope (crate::access, docs/terminal-access.md).
-                .route("/api/access/host-key", web::get().to(get_access_host_key))
-                .route("/api/access/call", web::post().to(post_access_call))
-                // The unauthenticated routes besides /api/health. These two
-                // are first-run only: the state read is a single bit, and
-                // the claim refuses once the box has an owner.
-                .route("/api/setup/claim", web::get().to(get_claim_state))
-                .route("/api/setup/claim", web::post().to(post_claim))
-                // Asked by nginx alone, never proxied to a client
-                // (crate::cloud_share, modules/identity.nix).
-                .route("/internal/cloud-share", web::get().to(get_cloud_share))
-                .route("/api/chat", web::get().to(get_chat))
-                .configure(super_duper_secure::SecureChat::routes)
-                .route("/api/chat/session", web::post().to(post_chat_session))
-                .route(
-                    "/api/chat/sso",
-                    web::get().to(chat_sso::SingleSignOn::start),
-                )
-                .route("/api/chat/people", web::get().to(get_chat_people))
-                .route("/api/chat/openid", web::post().to(post_chat_openid))
-                .route("/api/chat/git-room", web::post().to(post_chat_git_room))
-                .route(
-                    "/api/chat/office-room",
-                    web::post().to(post_chat_office_room),
-                )
-                .route(
-                    "/api/chat/office-room/sync",
-                    web::post().to(post_chat_office_room_sync),
-                )
-                .route(
-                    "/api/chat/office-comment",
-                    web::post().to(post_chat_office_comment),
-                )
-                .route("/api/contacts/suggest", web::get().to(get_contacts_suggest))
-                .route("/internal/chat/authz", web::get().to(get_chat_authz))
-                .route(
-                    "/internal/chat/cas/proxyValidate",
-                    web::get().to(chat_sso::SingleSignOn::check_ticket),
-                )
-                .route("/api/tag", web::get().to(get_tag))
-                .route("/api/tag/areas", web::post().to(post_tag_area))
-                .route("/api/tag/assistants", web::post().to(post_tag_assistant))
-                .route("/api/tag/skills", web::post().to(post_tag_skill))
-                .route("/api/tag/skills/{slug}", web::delete().to(delete_tag_skill))
-                .route("/api/tag/clearance", web::post().to(post_tag_clearance))
-                .route("/api/search", web::get().to(get_search))
-                .route("/api/tag/ask", web::post().to(post_tag_ask))
-                .route("/api/tag/asks/{id}", web::get().to(get_tag_ask))
-                .route("/api/tag/asks/{id}", web::delete().to(delete_tag_ask))
-                .route("/api/tag/suggest", web::get().to(get_tag_suggest))
+                .configure(Routes::store)
+                .configure(Routes::box_settings)
+                .configure(Routes::people)
+                .configure(Routes::devices)
+                .configure(Routes::market)
+                .configure(Routes::chat)
                 // Everything else is a plugin's, or nobody's (crate::plugin).
                 .default_service(web::route().to(plugin_route::PluginRoute::serve))
         })

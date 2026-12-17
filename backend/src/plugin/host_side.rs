@@ -21,7 +21,7 @@ impl crate::plugin::Host for PluginHost {
     }
 
     fn call(&self, request: &crate::plugin::wit::Request) -> Option<crate::plugin::wit::Response> {
-        self.forward(request)
+        Some(self.forward(request))
     }
 }
 
@@ -51,7 +51,7 @@ impl PluginHost {
                 if locked && !matches!(section, "account" | "signed-in" | "public") {
                     return Err("finish what LosOS Login asks of your account first".to_string());
                 }
-                if !(locked && section == "account")
+                if (!locked || section != "account")
                     && !crate::sections::allows(&person, method, section)
                 {
                     return Err("your account cannot use this part of the box".to_string());
@@ -61,18 +61,14 @@ impl PluginHost {
         }
     }
 
-    /// A plugin's `dispatch.call` to one of this daemon's own routes: replayed
-    /// on the loopback API as the caller, the way a terminal call is
-    /// ([`crate::access::forward_raw`]). A person goes as `X-Losos-As` under the
-    /// admin token, the spare key and the host as the spare key, and nobody
-    /// with no credential at all, so the route's own checks decide as they
-    /// would for the page. The edge never reaches the host this way.
-    fn forward(
-        &self,
-        request: &crate::plugin::wit::Request,
-    ) -> Option<crate::plugin::wit::Response> {
-        let (port, token) = (self.port, self.token.as_str());
+    /// A plugin's `dispatch.call` to one of this daemon's own routes, replayed
+    /// on the loopback API as the caller ([`crate::access::Hop`]): a person
+    /// as `X-Losos-As` under the admin token, the spare key and the host as
+    /// the spare key, nobody with no credential. The route's own checks
+    /// decide as for the page; the edge never reaches the host this way.
+    fn forward(&self, request: &crate::plugin::wit::Request) -> crate::plugin::wit::Response {
         use crate::plugin::wit::{Principal as P, Response};
+        let (port, token) = (self.port, self.token.as_str());
         let refused = |status: u16, why: &str| Response {
             status,
             headers: vec![("content-type".to_string(), "application/json".to_string())],
@@ -82,7 +78,7 @@ impl PluginHost {
             P::Anonymous => (None, None),
             P::Spare | P::Host => (Some(token), None),
             P::Person(p) => (Some(token), Some(p.name.as_str())),
-            P::Edge => return Some(refused(403, "the edge may not use this part of the box")),
+            P::Edge => return refused(403, "the edge may not use this part of the box"),
         };
         let path = if request.query.is_empty() {
             request.path.clone()
@@ -94,27 +90,29 @@ impl PluginHost {
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
             .map(|(_, v)| v.as_str());
-        match crate::access::forward_raw(
+        let hop = crate::access::Hop {
             port,
-            credential,
-            &request.caller.remote,
+            admin_token: credential,
+            remote: &request.caller.remote,
             person,
-            &request.method,
-            &path,
+        };
+        match hop.send(&crate::access::RawCall {
+            method: &request.method,
+            path: &path,
             content_type,
-            &request.body,
-        ) {
-            Ok(answer) => Some(Response {
+            payload: &request.body,
+        }) {
+            Ok(answer) => Response {
                 status: answer.status,
                 headers: answer
                     .content_type
                     .map(|v| vec![("content-type".to_string(), v)])
                     .unwrap_or_default(),
                 body: answer.body,
-            }),
+            },
             Err(e) => {
                 tracing::error!(error = %e, path = %request.path, "a plugin's call to the host failed");
-                Some(refused(502, "the call failed on the box"))
+                refused(502, "the call failed on the box")
             }
         }
     }

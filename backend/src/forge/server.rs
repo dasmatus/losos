@@ -6,6 +6,7 @@ use super::gitcmd::Git;
 use super::Config;
 use actix_web::http::StatusCode;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// The request headers nginx names the person in (`modules/app-sign-in.nix`).
@@ -68,7 +69,7 @@ impl Fail {
             message: message.into(),
         }
     }
-    pub fn not_found(what: &str) -> Fail {
+    pub(crate) fn not_found(what: &str) -> Fail {
         Fail::new(StatusCode::NOT_FOUND, format!("No such {what}."))
     }
     pub fn bad(message: impl Into<String>) -> Fail {
@@ -124,11 +125,10 @@ impl From<std::io::Error> for Fail {
 }
 
 /// Who sent `req`, or why they are turned away.
-pub fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
+pub(crate) fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
     let trusted = req
         .app_data::<web::Data<Listener>>()
-        .map(|l| l.trusted)
-        .unwrap_or(false);
+        .is_some_and(|l| l.trusted);
     let user = header(req, HEADER_USER);
     let name = header(req, HEADER_NAME);
     let email = header(req, HEADER_EMAIL);
@@ -168,7 +168,7 @@ pub fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
 /// A browser request from another site: an unsafe method that the browser
 /// says came from elsewhere (`Sec-Fetch-Site`), or, from a browser too old
 /// to say, whose `Origin` is not this host. git and scripts send neither.
-pub fn cross_site(req: &HttpRequest) -> bool {
+pub(crate) fn cross_site(req: &HttpRequest) -> bool {
     if matches!(req.method().as_str(), "GET" | "HEAD" | "OPTIONS") {
         return false;
     }
@@ -182,13 +182,12 @@ pub fn cross_site(req: &HttpRequest) -> bool {
     let origin: &str = &origin;
     let origin_host = origin
         .split_once("://")
-        .map(|(_, h)| h)
-        .unwrap_or(origin)
+        .map_or(origin, |(_, h)| h)
         .trim_end_matches('/');
     origin == "null" || !origin_host.eq_ignore_ascii_case(&host)
 }
 
-pub fn message(text: &str) -> serde_json::Value {
+pub(crate) fn message(text: &str) -> serde_json::Value {
     serde_json::json!({ "message": text })
 }
 
@@ -199,7 +198,7 @@ pub fn message(text: &str) -> serde_json::Value {
 /// deliberately: at least 32 characters of letters, digits and `_-.`,
 /// nothing else. Anything looser (a config dump, a note, a copied file)
 /// is not trusted as the administrator's secret; a fresh one is made.
-pub fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
+pub(crate) fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
     if let Ok(existing) = std::fs::read_to_string(path) {
         let t = existing.trim();
         let shaped = t.len() >= 32
@@ -234,7 +233,7 @@ pub fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
 /// Take in every repository on disk that has no record: one moved over
 /// from Forgejo's tree, or one restored from a backup. Each becomes a
 /// private repository of the account its folder names, made if missing.
-pub fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
+pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
     let root = state.config.repositories();
     let Ok(owners) = std::fs::read_dir(&root) else {
         return Ok(0);
@@ -274,8 +273,7 @@ pub fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
             let branch = state
                 .git
                 .run(&repo_dir.path(), &["symbolic-ref", "--short", "HEAD"])
-                .map(|s| s.trim().to_string())
-                .unwrap_or_else(|_| "main".to_string());
+                .map_or_else(|_| "main".to_string(), |s| s.trim().to_string());
             state.store.create_repo(
                 user.id,
                 name,
@@ -304,7 +302,7 @@ pub fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
 /// Take out every hook a repository came with but git's own `*.sample`
 /// files. Forgejo's call a `forgejo` binary that is not here, and would
 /// refuse every push.
-pub fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
     let Ok(entries) = std::fs::read_dir(repo.join("hooks")) else {
         return Ok(());
     };
@@ -329,6 +327,8 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
 }
 
 /// Open the state, then serve until stopped.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
     std::fs::create_dir_all(config.repositories())?;
     let store = Store::open(&config.database())?;
@@ -387,7 +387,6 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
             .bind_uds(&path)?;
             // nginx is in this service's group (modules/repos.nix); nobody
             // else may open the socket that believes the person header.
-            use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o660))?;
             tracing::info!(socket = %path.display(), "listening for nginx");
             servers.push(server.run());
@@ -416,7 +415,6 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
             .bind_uds(&path)?;
             // Anyone who can enter the directory may connect: modules/repos.nix
             // makes it 0750 for losos-repos and the losos-repos-peers group.
-            use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666))?;
             tracing::info!(socket = %path.display(), "listening for services on the box");
             servers.push(server.run());

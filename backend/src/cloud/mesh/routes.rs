@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 
 use super::dial::MAX_FRAME;
 use super::link::Frame;
-use super::{Mesh, MeshError, Person};
+use super::{Mesh, Person};
 use crate::cloud::auth::{Via, Who};
 use crate::cloud::collab::routes::error;
 use crate::cloud::collab::store::{FileId, Perm};
@@ -281,11 +281,4 @@ async fn link(req: HttpRequest, body: web::Payload, mesh: web::Data<Arc<Mesh>>) 
 /// `/mesh/v1`, at the vhost root. Needs `web::Data<Arc<Mesh>>`.
 pub fn link_scope() -> Scope {
     web::scope("/mesh/v1").route("/link", web::get().to(link))
-}
-
-impl MeshError {
-    /// For handlers outside this module.
-    pub fn response(&self) -> HttpResponse {
-        error(self)
-    }
 }
