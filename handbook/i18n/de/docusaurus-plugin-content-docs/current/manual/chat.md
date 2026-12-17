@@ -199,6 +199,13 @@ beschränkt oder stummgeschaltet ist, ist es auch in der App.
 
 In LosOS Chat gestartete Anrufe klingeln nur in LosOS Chat.
 
+Fragt eine angemeldete App plötzlich erneut nach der
+Anmeldung, melde dich noch einmal über LosOS Login an. Die Box führt eine
+Liste, welche Chat-Geräte zur Chat-Seite gehören; lässt sich diese Liste
+nicht lesen, legt die Box sie neu an, und eine vorher angemeldete App zählt
+dann als Chat-Seite und muss sich neu anmelden. LosOS Chat selbst ist davon
+nicht betroffen.
+
 ## Andere LosOS-Boxen \{#other-losos-boxes}
 
 Der Chat erreicht die LosOS-Boxen in deinem Netz. Schreib von

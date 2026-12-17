@@ -155,7 +155,7 @@ pub fn distinct(events: Vec<Event>) -> Vec<Event> {
         .filter_map(|e| Some((e.problem.unit.clone()?, e.at)))
         .collect();
     events
-        .iter()
+        .into_iter()
         .filter(|e| match (&e.problem.kind, &e.problem.unit) {
             (Kind::Failed, Some(unit)) => {
                 let echo = matches!(e.problem.result.as_deref(), Some("core-dump" | "signal"));
@@ -164,7 +164,6 @@ pub fn distinct(events: Vec<Event>) -> Vec<Event> {
             (Kind::Crashed, None) => !crashed.iter().any(|(_, at)| at.abs_diff(e.at) <= 5),
             _ => true,
         })
-        .cloned()
         .collect()
 }
 
@@ -258,34 +257,31 @@ impl State {
         let mut new = Vec::new();
         for e in events {
             let id = e.problem.fingerprint();
-            match self.get_mut(&id) {
-                Some(kept) => {
-                    kept.count += 1;
-                    kept.first = kept.first.min(e.at);
-                    kept.last = kept.last.max(e.at);
-                    // The latest instance names it: the page links the unit
-                    // that is there now.
-                    if e.problem.unit.is_some() {
-                        kept.unit.clone_from(&e.problem.unit);
-                    }
+            if let Some(kept) = self.get_mut(&id) {
+                kept.count += 1;
+                kept.first = kept.first.min(e.at);
+                kept.last = kept.last.max(e.at);
+                // The latest instance names it: the page links the unit
+                // that is there now.
+                if e.problem.unit.is_some() {
+                    kept.unit.clone_from(&e.problem.unit);
                 }
-                None => {
-                    self.problems.push(Kept {
-                        id: id.clone(),
-                        kind: e.problem.kind.as_str().to_owned(),
-                        unit: e.problem.unit.clone(),
-                        process: e.problem.process.clone(),
-                        signal: e.problem.signal.clone(),
-                        result: e.problem.result.clone(),
-                        first: e.at,
-                        last: e.at,
-                        count: 1,
-                        dismissed_at_count: None,
-                        documented: None,
-                        sent: None,
-                    });
-                    new.push(id);
-                }
+            } else {
+                self.problems.push(Kept {
+                    id: id.clone(),
+                    kind: e.problem.kind.as_str().to_owned(),
+                    unit: e.problem.unit.clone(),
+                    process: e.problem.process.clone(),
+                    signal: e.problem.signal.clone(),
+                    result: e.problem.result.clone(),
+                    first: e.at,
+                    last: e.at,
+                    count: 1,
+                    dismissed_at_count: None,
+                    documented: None,
+                    sent: None,
+                });
+                new.push(id);
             }
         }
         if self.problems.len() > KEEP {

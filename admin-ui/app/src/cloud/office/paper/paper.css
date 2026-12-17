@@ -170,12 +170,6 @@
 .paper-text .mdx-page-header, .paper-text .mdx-page-footer { color: var(--muted); font-size: 0.85em; border: 1px dashed var(--line); border-radius: 4px; padding: 0.2em 0.6em; }
 .paper-text .mdx-page-header { margin-bottom: 1.5em; }
 .paper-text .mdx-page-footer { margin-top: 2em; }
-/* Notes sit under one short solid rule, as on a printed page, so they never
- * read as the full-width dashed line of a page break. */
-.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; padding-top: 0.2em; }
-.paper-text > :not(.paper-footnote) + .paper-footnote { margin-top: 1.5em; padding-top: 0.6em; background: linear-gradient(currentColor, currentColor) no-repeat left top / 5em 1px; }
-.paper-footnote-label { user-select: none; }
-.paper-footnote-ref { color: var(--accent); font-size: 0.75em; }
 .paper-text .mdx-comment { background: color-mix(in srgb, var(--person-amber) 22%, transparent); border-bottom: 2px solid var(--person-amber); }
 .paper-text .paper-comment-target { background: color-mix(in srgb, var(--person-amber) 48%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--person-amber) 60%, transparent); }
 .paper-raw { font: 12px/1.5 var(--font-code); color: var(--muted); background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--control-radius); padding: 0.4em 0.7em; }
@@ -263,26 +257,6 @@
   pointer-events: none;
   z-index: 10;
 }
-
-/* The ribbon's tabs. The row of buttons under them is the one that changes
- * with the tab; Home is what opens, so the familiar tools stay put. */
-.paper-ribbon-tabs {
-  display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--hair);
-  background: var(--surface);
-  padding: 4px 8px 0;
-}
-.paper-ribbon-tab {
-  border-radius: 6px 6px 0 0;
-  padding: 5px 12px;
-  color: var(--muted);
-  font: 500 13px/18px var(--font-ui);
-  white-space: nowrap;
-}
-.paper-ribbon-tab:hover { background: var(--sunk); color: var(--ink); }
-.paper-ribbon-tab[aria-selected="true"] { background: var(--accent-wash); color: var(--accent); }
 
 /* The desk scales as one piece, so the page and its text keep their
  * proportions at any zoom. Set through the CSSOM (setCssVar). */

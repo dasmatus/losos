@@ -48,17 +48,13 @@ const SITE = {
 };
 const APPS = {
   available: true,
-  sharedAvailable: false,
+ 
   apps: [
     {
       release: 'pihole',
-      kind: 'chart',
+      kind: 'compose',
       title: null,
-      runtime: 'podman',
-      chart: { repo: 'https://mojo2600.github.io/pihole-kubernetes/', name: 'pihole', version: '2.27.0' },
       runAs: 'notshared',
-      values: {},
-      valuesYaml: null,
       frontPort: 30080,
       appPort: 80,
       phase: 'running',
@@ -276,7 +272,7 @@ await check('the apps listed from the edge have no port link and no pin', async 
   await page.getByText('pihole', { exact: true }).waitFor();
   assert.equal(await page.getByRole('link', { name: 'Open' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Pin/ }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: 'Change', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Change', exact: true }).count(), 0, 'a chart change is offered');
   await context.close();
 });
 
@@ -381,7 +377,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
         coin_fee_limit_bps: 1000,
         offline_refund_after_secs: 86400,
         currency: 'eur',
-        return_url: 'https://example.test/market',
         direct_pay: false,
       },
     },
@@ -400,7 +395,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
   const currency = section.getByLabel('Currency (three lower-case letters)');
   const coinFeeLimit = section.getByLabel('Coin fee limit (basis points)');
   const offlineRefund = section.getByLabel('Refund an offline buyer after (seconds)');
-  const returnUrl = section.getByLabel('Return address after checkout (https://…)');
   const directPay = section.getByLabel('Pay sellers directly');
 
   assert.equal(await heartbeat.inputValue(), '300');
@@ -409,7 +403,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
   assert.equal(await currency.inputValue(), 'eur');
   assert.equal(await coinFeeLimit.inputValue(), '');
   assert.equal(await offlineRefund.inputValue(), '');
-  assert.equal(await returnUrl.inputValue(), '');
   assert.equal(await directPay.inputValue(), '');
 
   await heartbeat.fill('600');
@@ -418,7 +411,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
   await currency.fill('usd');
   await coinFeeLimit.fill('2500');
   await offlineRefund.fill('7200');
-  await returnUrl.fill('https://shop.example/m');
   await directPay.selectOption('true');
   await section.getByRole('button', { name: 'Draft the settings' }).click();
   const draft = page.getByTestId('edge-settings-draft');
@@ -435,7 +427,6 @@ await check('edge settings are drafted on the page for the owner to sign', async
         coin_fee_limit_bps: 2500,
         offline_refund_after_secs: 7200,
         currency: 'usd',
-        return_url: 'https://shop.example/m',
         direct_pay: true,
       },
     },

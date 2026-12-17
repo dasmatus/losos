@@ -13,7 +13,7 @@
 
 import type { Mark, Node as PMNode } from "prosemirror-model";
 import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "./schema";
-import type { MdNode } from "./wasm";
+import { rawNumber, type MdNode } from "./raw-number";
 
 const sources = new WeakMap<PMNode, string>();
 
@@ -42,7 +42,7 @@ const INLINE = new Set(["text", "emphasis", "strong", "delete", "inlineCode", "l
 
 /** Components that are blocks even when written on one line inside a
  * paragraph, as losos-mdx draws them (render.rs, `only_blocks`). */
-const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures"]);
+const BLOCKS = new Set(["Callout", "Details", "Columns", "Tabs", "Slide", "Notes", "Header", "Footer", "LetterPart", "Table", "Figure", "Chart", "PageBreak", "TableOfContents", "ListOfFigures"]);
 
 /** The element's props, or null when one is an expression or a spread. */
 function propsOf(node: MdNode): Attrs | null {
@@ -81,7 +81,7 @@ class Reader {
   }
 
   raw(node: MdNode): PMNode {
-    return schema.nodes["raw"]!.create({ source: this.slice(node) });
+    return schema.nodes["raw"]!.create({ source: this.slice(node), number: rawNumber(node) });
   }
 
   rawInline(node: MdNode): PMNode {
@@ -255,6 +255,9 @@ class Reader {
       case "Footer":
         if (!fits(props, {})) break;
         return [n[node.name === "Header" ? "page_header" : "page_footer"]!.create(null, this.flatInline(node.children))];
+      case "LetterPart":
+        if (!fits(props, { part: ["return", "address", "info", "reference", "date", "head", "signature"] }, ["part"])) break;
+        return container("letter_part", { part: props["part"] });
       case "Figure":
         if ("src" in props) {
           if (!fits(props, { src: "text", alt: "text", caption: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
@@ -263,8 +266,8 @@ class Reader {
         if (!fits(props, { caption: "text", id: "text", kind: FIGURE_KINDS }) || (node.children ?? []).length === 0) break;
         return container("figure_box", { caption: p("caption"), id: p("id"), kind: p("kind") });
       case "Chart":
-        if (!fits(props, { src: "text", range: "text", type: CHART_TYPES, title: "text", id: "text" }, ["src"]) || (node.children ?? []).length > 0) break;
-        return [n["chart"]!.create({ src: p("src"), range: p("range"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
+        if (!fits(props, { src: "text", range: "text", data: "text", series: "text", type: CHART_TYPES, title: "text", id: "text" }, []) || (node.children ?? []).length > 0) break;
+        return [n["chart"]!.create({ src: p("src"), range: p("range"), data: p("data"), series: p("series"), type: props["type"] ?? "bar", title: p("title"), id: p("id") })];
       case "ListOfFigures":
         if (!fits(props, { kind: FIGURE_KINDS, title: "text" }) || (node.children ?? []).length > 0) break;
         return [n["lof"]!.create({ kind: props["kind"] ?? "figure", title: p("title") })];
@@ -317,7 +320,7 @@ class Reader {
       case "Equation":
         return empty && fits(props, { tex: "text", inline: "flag" }, ["tex"]) ? atom("math", { tex: props["tex"], form: "component" }) : null;
       case "Comment":
-        return fits(props, { id: "text", text: "text", author: "text", date: "date" }, ["text"])
+        return fits(props, { id: "text", text: "text", author: "text", date: "text" }, ["text"])
           ? mark("comment", {
               id: props["id"] ?? null,
               text: props["text"],

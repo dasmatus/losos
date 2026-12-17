@@ -1,18 +1,19 @@
 # A unit test for modules/quadlets.nix's store half: the sync script the
 # appliance runs, against fixtures on disk (no VM, no pulls). It proves: one
-# MCP gives one .container unit; a Docker Hub service gives a separate unit
-# routed through Traefik's lan-only middleware; every unit keeps the app
-# invariants (host network, keep-id, unprivileged uid, no new privileges or
-# capabilities, volumes under the data dir); secrets sit in a 0600
+# MCP gives one .container unit; a Docker Hub service gives a unit on its
+# account's Docker, routed through Traefik's lan-only middleware; every unit
+# keeps the app invariants (host network, unprivileged user, no new
+# privileges or capabilities, volumes under the data dir); secrets sit in a 0600
 # LoadCredential file; group-writable or escalating records are refused; and
-# adding or removing a record adds or removes exactly one unit.
+# adding or removing a record adds or removes exactly one unit; a service
+# runs as the account its record names only while that side is open.
 { pkgs }:
 
 let
   machine = pkgs.nixos {
     imports = [
       ../../modules/options.nix
-      ../../modules/apps.nix
+      ../../modules/apps
       ../../modules/quadlets.nix
     ];
     users.users.notshared = {
@@ -22,10 +23,15 @@ let
     };
     users.groups.notshared.gid = 1000;
     losos.store.enable = true;
+    losos.docker.enable = true;
   };
   cfg = machine.config;
   sync = cfg.lososInternal.store.syncScript;
   lososd = import ./store-quadlets-lososd.nix { inherit cfg; };
+  runas = import ./store-quadlets-runas.nix {
+    inherit pkgs;
+    inherit (pkgs) lib;
+  };
 in
 
 pkgs.runCommand "losos-store-quadlets-test"
@@ -43,10 +49,12 @@ pkgs.runCommand "losos-store-quadlets-test"
     work="$(mktemp -d)"
     state="$work/store"
     qdir="$work/quadlets"
-    mkdir -p "$state/installed" "$qdir" "$work/traefik"
+    udir="$work/units"
+    mkdir -p "$state/installed" "$qdir" "$udir" "$work/traefik"
 
     export LOSOS_STORE_DIR="$state"
     export LOSOS_STORE_QUADLET_DIR="$qdir"
+    export LOSOS_STORE_UNIT_DIR="$udir"
     export LOSOS_STORE_DATA_DIR="$work/data"
     export LOSOS_STORE_TRAEFIK_DIR="$work/traefik"
     export LOSOS_STORE_DRY_RUN=1
@@ -109,38 +117,43 @@ pkgs.runCommand "losos-store-quadlets-test"
     chmod 0644 "$state/installed/evil-escalate.json"
 
     ${lososd.records}
+    ${runas.records}
     echo '=== sync 1: two MCPs, two services, two refusals ==='
     ${sync}/bin/losos-store-sync
-    count() { find "$qdir" -maxdepth 1 -name '*.container' | wc -l; }
+    count() { find "$qdir" "$udir" -maxdepth 1 -name 'losos-store-*' | wc -l; }
     [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units, got $(count)"; exit 1; }
     ${lososd.checks}
+    ${runas.checks}
     [[ -e "$qdir/losos-store-mcp-mcp-search.container" ]] || { echo "FAIL: MCP unit missing"; exit 1; }
-    [[ -e "$qdir/losos-store-service-svc-notes.container" ]] || { echo "FAIL: service unit missing"; exit 1; }
+    [[ -e "$udir/losos-store-service-svc-notes.service" ]] || { echo "FAIL: service unit missing"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-evil-install.container" ]] || { echo "FAIL: writable record got a unit"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-evil-escalate.container" ]] || { echo "FAIL: escalation record got a unit"; exit 1; }
 
     mcp="$qdir/losos-store-mcp-mcp-search.container"
-    svc="$qdir/losos-store-service-svc-notes.container"
-    for f in "$mcp" "$svc"; do
-      for line in 'Network=host' 'UserNS=keep-id' 'User=1000:1000' \
-                   'NoNewPrivileges=true' 'CapabilityBoundingSet=' \
-                   'LoadCredential=store-values.env:' 'EnvironmentFile=%d/store-values.env'; do
-        grep -Fq "$line" "$f" || { echo "FAIL: $f lacks $line"; exit 1; }
-      done
-      if grep -Eqi 'rancher|kubeconfig|serviceaccount|privileged|cap_add|/etc:|/tmp/pwned' "$f"; then
-        echo "FAIL: $f carries an escalation directive"; exit 1
-      fi
-      if grep -Fq 'swordfish' "$f" || grep -Fq 'hunter2' "$f"; then
-        echo "FAIL: $f carries a secret"; exit 1
-      fi
-      grep -Fq "Volume=$work/data/" "$f" || { echo "FAIL: $f has no data volume"; exit 1; }
+    svc="$udir/losos-store-service-svc-notes.service"
+    for line in 'Network=host' 'UserNS=keep-id' 'User=1000:1000' \
+                 'NoNewPrivileges=true' 'DropCapability=all' \
+                 'LoadCredential=store-values.env:' 'EnvironmentFile=%d/store-values.env'; do
+      grep -Fq "$line" "$mcp" || { echo "FAIL: $mcp lacks $line"; exit 1; }
     done
-    grep -Fq 'ContainerName=losos-store-mcp-mcp-search' "$mcp" || { echo "FAIL: MCP container name"; exit 1; }
-    grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$mcp" || { echo "FAIL: MCP runtime image"; exit 1; }
-    grep -Fq 'ContainerName=losos-store-service-svc-notes' "$svc" || { echo "FAIL: service container name"; exit 1; }
-    grep -Fq 'Image=docker.io/library/nginx:1.27-alpine' "$svc" || { echo "FAIL: service image"; exit 1; }
+    for line in 'User=docker-notshared' 'Requires=losos-docker-notshared.service' \
+                 'DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock' \
+                 '"--network" "host"' '"--cap-drop" "ALL"' '"--security-opt" "no-new-privileges"' \
+                 'LoadCredential=store-values.env:' '"--env-file" "%d/store-values.env"' \
+                 '"--name" "losos-store-service-svc-notes"' '"docker.io/library/nginx:1.27-alpine"' \
+                 "\"--volume\" \"$work/data/svc-notes:/data\""; do
+      grep -Fq -- "$line" "$svc" || { echo "FAIL: $svc lacks $line"; cat "$svc"; exit 1; }
+    done
+    for f in "$mcp" "$svc"; do
+      ! grep -Eqi 'rancher|kubeconfig|serviceaccount|privileged|cap_add|/etc:|/tmp/pwned' "$f" \
+        || { echo "FAIL: $f carries an escalation directive"; exit 1; }
+      ! grep -Eq 'swordfish|hunter2' "$f" || { echo "FAIL: $f carries a secret"; exit 1; }
+    done
+    for line in "Volume=$work/data/" 'ContainerName=losos-store-mcp-mcp-search' 'Image=${cfg.losos.store.mcpRuntimes.npm}'; do
+      grep -Fq "$line" "$mcp" || { echo "FAIL: $mcp lacks $line"; exit 1; }
+    done
     [[ "$(grep -c '^\[Container\]' "$mcp")" == 1 ]] || { echo "FAIL: MCP is not one container"; exit 1; }
-    [[ "$(grep -c '^\[Container\]' "$svc")" == 1 ]] || { echo "FAIL: service is not one container"; exit 1; }
+    [[ "$(grep -c '^ExecStart=' "$svc")" == 1 ]] || { echo "FAIL: service is not one container"; exit 1; }
 
     [[ "$(stat -c %a "$state/credentials/mcp-search/env")" == 600 ]] || { echo "FAIL: credential mode"; exit 1; }
     grep -Fq 'API_TOKEN=swordfish' "$state/credentials/mcp-search/env" || { echo "FAIL: secret not in credential file"; exit 1; }
@@ -179,13 +192,5 @@ pkgs.runCommand "losos-store-quadlets-test"
     [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units after removal, got $(count)"; exit 1; }
     [[ ! -e "$qdir/losos-store-mcp-mcp-echo.container" ]] || { echo "FAIL: removed unit still there"; exit 1; }
 
-    {
-      echo "targeted store quadlet test: PASS"
-      echo "units: $(count)"
-      ls -1 "$qdir"
-      echo "-- MCP unit --"
-      cat "$mcp"
-      echo "-- service unit --"
-      cat "$svc"
-    } > "$out"
+    { echo "targeted store quadlet test: PASS, $(count) units"; ls -1 "$qdir" "$udir"; cat "$mcp" "$svc"; } > "$out"
   ''

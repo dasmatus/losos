@@ -44,16 +44,15 @@ let
   screens = import ./screens { inherit pkgs; };
   before = beforeSrc != null;
 
-  # The admin UI as it ships, without LosOS Diagrams' three WebAssembly
-  # packages (stand-ins, as nix/tests/contacts.nix), so the bundle builds
-  # without Bevy; only /diagrams, never opened here, would fail.
+  # The admin UI as it ships, without LosOS Diagrams' WebAssembly core
+  # (a stand-in, as nix/tests/contacts.nix), so the bundle builds without
+  # Rust; only /diagrams, never opened here, would fail.
   ui = lososPkgs.losos-admin-ui.overrideAttrs (
     _:
     {
       pname = "losos-admin-ui-without-lab";
       preBuild = ''
-        for f in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-                 render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+        for f in core-pkg/losos_lab_core; do
           mkdir -p "src/lab/$(dirname "$f")"
           echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
           : > "src/lab/''${f}_bg.wasm"

@@ -5,8 +5,8 @@
 //! * plain text, markup and source code (a long list of extensions, below),
 //!   and any file with another name whose first 8 KiB are UTF-8 without a NUL
 //!   byte;
-//! * OpenDocument text, spreadsheets, presentations and drawings, and Word,
-//!   Excel and PowerPoint files in their XML formats: the XML inside the zip,
+//! * `OpenDocument` text, spreadsheets, presentations and drawings, and Word,
+//!   Excel and `PowerPoint` files in their XML formats: the XML inside the zip,
 //!   with the tags taken out;
 //! * PDF, through poppler's `pdftotext`, when the unit has it.
 //!
@@ -153,7 +153,7 @@ const SKIP: &[&str] = &[
 ];
 
 /// What to do with a file, by its name alone.
-pub fn kind(name: &str) -> Kind {
+pub(crate) fn kind(name: &str) -> Kind {
     let lower = name.to_ascii_lowercase();
     let ext = match lower.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => ext,
@@ -184,6 +184,7 @@ pub fn kind(name: &str) -> Kind {
 
 /// The text of the file at `path`, or `None` when it has none worth keeping.
 /// `pdftotext` is the binary PDFs go through; `None` skips PDFs.
+#[must_use]
 pub fn extract(path: &Path, size: u64, pdftotext: Option<&Path>) -> Option<String> {
     let name = path.file_name()?.to_str()?;
     let text = match kind(name) {
@@ -426,15 +427,12 @@ fn decode_into(out: &mut String, text: &str) {
                 .or_else(|| e.strip_prefix('#').and_then(|d| d.parse().ok()))
                 .and_then(char::from_u32),
         };
-        match decoded {
-            Some(c) => {
-                out.push(c);
-                rest = &rest[semi + 1..];
-            }
-            None => {
-                out.push('&');
-                rest = &rest[1..];
-            }
+        if let Some(c) = decoded {
+            out.push(c);
+            rest = &rest[semi + 1..];
+        } else {
+            out.push('&');
+            rest = &rest[1..];
         }
     }
     out.push_str(rest);

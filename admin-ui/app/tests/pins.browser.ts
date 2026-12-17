@@ -10,6 +10,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { APPS, FOLDERS, ISSUES, type Pin, PINNED, PROJECTS, REPOS, SETTINGS } from './pins-fixtures.ts';
 
 declare global {
   interface Window {
@@ -22,89 +23,8 @@ const { origin, close: closeServer } = await serve();
 const browser = await launch();
 const { check, finish } = runner();
 
-const SETTINGS = {
-  sharingMyStorage: false,
-  hostName: 'mattbox',
-  gpuEnable: false,
-  proxyEnable: false,
-  clusterEnable: false,
-  shareCompute: false,
-  computeWindowStart: '23:00',
-  computeWindowEnd: '07:00',
-  hardeningApparmor: false,
-  hardeningMalloc: false,
-  hardeningNosmt: false,
-  hardeningUsbguard: false,
-};
-
-const PINNED: Pin[] = [
-  { kind: 'tile', app: 'photos' },
-  { kind: 'file', id: 42, path: '/Documents/plan.pdf', folder: false },
-  { kind: 'repo', owner: 'notshared', name: 'site' },
-  { kind: 'app', release: 'jellyfin' },
-];
-
-const APPS = {
-  available: true,
-  sharedAvailable: false,
-  apps: [
-    {
-      release: 'jellyfin',
-      kind: 'chart',
-      title: null,
-      runtime: 'podman',
-      chart: { repo: 'jellyfin', name: 'jellyfin', version: '2.1.0' },
-      runAs: 'notshared',
-      values: {},
-      valuesYaml: null,
-      frontPort: 30001,
-      appPort: 8096,
-      phase: 'running',
-      message: null,
-      updatedAt: 0,
-    },
-  ],
-};
-
-const FOLDERS: Record<string, { name: string; path: string; id: number; folder: boolean; size: number }[]> = {
-  '/': [
-    { name: 'Documents', path: '/Documents', id: 10, folder: true, size: 4096 },
-    { name: 'Photos', path: '/Photos', id: 11, folder: true, size: 900000 },
-    { name: 'notes.md', path: '/notes.md', id: 12, folder: false, size: 812 },
-  ],
-  '/Documents': [
-    { name: 'Tax', path: '/Documents/Tax', id: 20, folder: true, size: 1000 },
-    { name: 'plan.pdf', path: '/Documents/plan.pdf', id: 42, folder: false, size: 120000 },
-    { name: 'budget.ods', path: '/Documents/budget.ods', id: 43, folder: false, size: 9000 },
-  ],
-};
-
-const REPOS = {
-  available: true,
-  repos: [
-    { owner: 'notshared', name: 'losos-config', private: true, description: "This box's NixOS configuration." },
-    { owner: 'notshared', name: 'site', private: false, description: 'My web page' },
-  ],
-};
-
-// LosOS Repos's tracker, which the page asks as the person signed in, not
-// through lososd: names for issue and project pins, and the issue search.
-const ISSUES = [
-  { key: 'WEB-12', title: 'Dark mode for the photo grid', state: { name: 'In progress', category: 'started' } },
-  { key: 'WEB-7', title: 'Share links expire', state: { name: 'Todo', category: 'unstarted' } },
-];
-const PROJECTS = [{ key: 'WEB', name: 'Website' }];
-
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-type Pin =
-  | { kind: 'tile'; app: string }
-  | { kind: 'app'; release: string }
-  | { kind: 'file'; id: number; path: string; folder: boolean }
-  | { kind: 'repo'; owner: string; name: string }
-  | { kind: 'issue'; key: string }
-  | { kind: 'project'; key: string };
 
 interface OpenOptions {
   path?: string;
@@ -152,6 +72,14 @@ async function open({
   );
   await page.route('**/api/apps', (route) =>
     authed(route) ? json(route, 200, APPS) : json(route, 401, { error: 'unauthorized' }),
+  );
+  // The tiles pin their apps. They are a block an administrator places
+  // on the Overview, not the default, so this box's Overview places them.
+  await page.route('**/api/pages', (route) =>
+    json(route, 200, {
+      pages: { overview: { html: '<losos-block data-block="Apps" data-props="{}"></losos-block>', at: '2026-12-15T08:00:00Z', by: 'matus' } },
+      style: null,
+    }),
   );
   await page.route('**/api/pins', (route) => {
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
@@ -375,7 +303,7 @@ await check('right-clicking a file or a repository in the palette pins it, and t
   await menu(page).getByRole('menuitem', { name: 'Pin to sidebar' }).click();
   await pinned(page).getByRole('link', { name: 'notes.md' }).waitFor();
   assert.deepEqual(box.puts.at(-1), [{ kind: 'file', id: 12, path: '/notes.md', folder: false }]);
-  assert.equal(await field.isVisible(), true);
+  await field.waitFor();
 
   await field.fill('site');
   const repo = palette
@@ -392,7 +320,7 @@ await check('right-clicking a file or a repository in the palette pins it, and t
   await menu(page).getByRole('menuitem', { name: 'Unpin from sidebar' }).waitFor();
   await page.keyboard.press('Escape');
   await menu(page).waitFor({ state: 'detached' });
-  assert.equal(await field.isVisible(), true);
+  await field.waitFor();
   await page.close();
 });
 

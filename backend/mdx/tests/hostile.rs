@@ -2,64 +2,16 @@
 //! no script, no handler, no style, no frame or form, no script-scheme URL,
 //! and no class the page's own layout uses.
 
+use std::fmt::Write as _;
+
 use losos_mdx::{parse, render, Error, Flavour, Hook, Plain, Rendered, Writer};
+
+#[path = "support/html_tags.rs"]
+mod html_tags;
+use html_tags::tags;
 
 fn html(source: &str, flavour: Flavour) -> Rendered {
     render(source, flavour, &Plain).unwrap_or_else(|e| panic!("{source:?} did not parse: {e}"))
-}
-
-/// A tag in the output: its name and its attributes, values unescaped.
-struct Tag {
-    name: String,
-    attrs: Vec<(String, String)>,
-}
-
-/// The output's tags. render.rs and ammonia write every attribute as
-/// `name="value"` with `"` escaped, so this is enough to read them back.
-fn tags(html: &str) -> Vec<Tag> {
-    let mut out = Vec::new();
-    for chunk in html.split('<').skip(1) {
-        if chunk.starts_with('/') {
-            continue;
-        }
-        let inside = chunk.split('>').next().unwrap_or("");
-        let name: String = inside
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric())
-            .collect();
-        let mut attrs = Vec::new();
-        let mut rest = &inside[name.len()..];
-        loop {
-            rest = rest.trim_start();
-            if rest.is_empty() {
-                break;
-            }
-            let key: String = rest
-                .chars()
-                .take_while(|c| !c.is_whitespace() && *c != '=')
-                .collect();
-            rest = &rest[key.len()..];
-            let mut value = String::new();
-            if let Some(r) = rest.strip_prefix("=\"") {
-                let end = r.find('"').expect("a closed attribute");
-                value = r[..end]
-                    .replace("&quot;", "\"")
-                    .replace("&lt;", "<")
-                    .replace("&gt;", ">")
-                    .replace("&amp;", "&");
-                rest = &r[end + 1..];
-            }
-            if key.is_empty() {
-                break;
-            }
-            attrs.push((key.to_ascii_lowercase(), value));
-        }
-        out.push(Tag {
-            name: name.to_ascii_lowercase(),
-            attrs,
-        });
-    }
-    out
 }
 
 /// The things no output may hold, whatever went in.
@@ -142,6 +94,16 @@ fn assert_inert(r: &Rendered, source: &str) {
         "munder",
         "munderover",
         "semantics",
+        // The inline SVG charts are drawn as: geometry only, no link, no
+        // style and no element that holds HTML.
+        "svg",
+        "g",
+        "rect",
+        "path",
+        "circle",
+        "line",
+        "text",
+        "title",
     ];
     for tag in tags(&r.html) {
         assert!(
@@ -151,48 +113,54 @@ fn assert_inert(r: &Rendered, source: &str) {
             r.html
         );
         for (key, value) in &tag.attrs {
+            assert_attr_inert(key, value, r, source);
+        }
+    }
+}
+
+/// One attribute of the output: no handler, no style, no script scheme,
+/// no class the page uses.
+fn assert_attr_inert(key: &str, value: &str, r: &Rendered, source: &str) {
+    assert!(
+        !key.starts_with("on")
+            && !["style", "srcset", "formaction", "background"].contains(&key)
+            && !key.contains(':'),
+        "{key} survived in {source:?}: {}",
+        r.html
+    );
+    if ["href", "src", "data-src"].contains(&key) {
+        let squashed: String = value
+            .chars()
+            .filter(|c| !c.is_whitespace() && !c.is_control())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        for scheme in ["javascript:", "vbscript:", "data:"] {
             assert!(
-                !key.starts_with("on")
-                    && !["style", "srcset", "formaction", "background"].contains(&key.as_str())
-                    && !key.contains(':'),
-                "{key} survived in {source:?}: {}",
-                r.html
+                !squashed.starts_with(scheme),
+                "{key}={value} survived in {source:?}"
             );
-            if ["href", "src", "data-src"].contains(&key.as_str()) {
-                let squashed: String = value
-                    .chars()
-                    .filter(|c| !c.is_whitespace() && !c.is_control())
-                    .collect::<String>()
-                    .to_ascii_lowercase();
-                for scheme in ["javascript:", "vbscript:", "data:"] {
-                    assert!(
-                        !squashed.starts_with(scheme),
-                        "{key}={value} survived in {source:?}"
-                    );
-                }
-            }
-            if key == "class" {
-                for token in value.split_whitespace() {
-                    assert!(
-                        [
-                            "callout",
-                            "contains-task-list",
-                            "footnote",
-                            "language-",
-                            "math-",
-                            "mdx-",
-                            "menclose-",
-                            "page-break",
-                            "task-",
-                            "losos-",
-                            "is-"
-                        ]
-                        .iter()
-                        .any(|p| token.starts_with(p)),
-                        "class {token} survived in {source:?}"
-                    );
-                }
-            }
+        }
+    }
+    if key == "class" {
+        for token in value.split_whitespace() {
+            assert!(
+                [
+                    "callout",
+                    "contains-task-list",
+                    "footnote",
+                    "language-",
+                    "math-",
+                    "mdx-",
+                    "menclose-",
+                    "page-break",
+                    "task-",
+                    "losos-",
+                    "is-"
+                ]
+                .iter()
+                .any(|p| token.starts_with(p)),
+                "class {token} survived in {source:?}"
+            );
         }
     }
 }
@@ -388,9 +356,10 @@ fn deep_nesting_is_refused_before_it_can_overflow_the_stack() {
             ),
             ("*".repeat(50_000) + "x" + &"*".repeat(50_000), Flavour::Md),
             (
-                (0..1_500)
-                    .map(|i| format!("{}- x\n", "  ".repeat(i)))
-                    .collect::<String>(),
+                (0..1_500).fold(String::new(), |mut out, i| {
+                    let _ = writeln!(out, "{}- x", "  ".repeat(i));
+                    out
+                }),
                 Flavour::Md,
             ),
             // Under the scan's limits, over the tree's.

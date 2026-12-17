@@ -56,7 +56,7 @@ pub enum Network {
 }
 
 impl Network {
-    pub fn parse(text: &str) -> Option<Network> {
+    pub(crate) fn parse(text: &str) -> Option<Network> {
         match text {
             "main" | "mainnet" => Some(Network::Main),
             "test" | "testnet" => Some(Network::Test),
@@ -66,7 +66,7 @@ impl Network {
     }
 
     /// The `chainName` a lightwalletd server reports for this network.
-    pub fn chain_name(self) -> &'static str {
+    pub(crate) fn chain_name(self) -> &'static str {
         match self {
             Network::Main => "main",
             Network::Test => "test",
@@ -74,7 +74,7 @@ impl Network {
         }
     }
 
-    pub fn network_type(self) -> NetworkType {
+    pub(crate) fn network_type(self) -> NetworkType {
         match self {
             Network::Main => NetworkType::Main,
             Network::Test => NetworkType::Test,
@@ -83,10 +83,10 @@ impl Network {
     }
 }
 
-/// Whether an edge whose Stripe key is in test mode (`test`) may settle on
+/// Whether an edge whose USDC networks are test networks (`test`) may settle on
 /// `network`: a live edge on mainnet only, a test edge never on mainnet, so
 /// test orders cannot take real coins.
-pub fn network_fits(network: Network, test: bool) -> bool {
+pub(crate) fn network_fits(network: Network, test: bool) -> bool {
     if test {
         network != Network::Main
     } else {
@@ -125,7 +125,7 @@ const SECRET_PREFIXES: [&str; 2] = ["secret-", "zxsk"];
 
 /// Why `text` is plainly not a viewing key a seller should send, before it
 /// is decoded: a spending key, a seed phrase, a transparent private key.
-pub fn refuse_secret(text: &str) -> Result<(), &'static str> {
+pub(crate) fn refuse_secret(text: &str) -> Result<(), &'static str> {
     let lower = text.trim().to_ascii_lowercase();
     if SECRET_PREFIXES.iter().any(|p| lower.starts_with(p)) {
         return Err(SPENDING);
@@ -161,6 +161,8 @@ fn is_wif(text: &str) -> bool {
 }
 
 /// The seller's key in `text`, or why it is not one the edge can watch.
+/// # Errors
+/// Why `text` is not a key the edge can watch.
 pub fn parse_key(text: &str) -> Result<ViewingKey, &'static str> {
     let text = text.trim();
     if text.is_empty() || text.len() > 2_000 {
@@ -234,7 +236,7 @@ fn encode_address(address: &orchard::Address, network: NetworkType) -> String {
 impl ViewingKey {
     /// The key as the edge stores it: an incoming viewing key with the
     /// Orchard part alone (`uivk…`), whatever the seller pasted.
-    pub fn encode(&self) -> String {
+    pub(crate) fn encode(&self) -> String {
         unified::Uivk::try_from_items(
             REVISION,
             vec![unified::Uitem::Data(unified::Ivk::Orchard(
@@ -246,13 +248,14 @@ impl ViewingKey {
     }
 
     /// The Orchard-only unified address of order number `n`.
+    #[must_use]
     pub fn order_address(&self, n: u32) -> String {
         encode_address(&self.ivk.address_at(order_index(n)), self.network)
     }
 
     /// The wallet's own first address, diversifier index 0, shown back to
     /// the seller so they can tell which wallet the edge pays to.
-    pub fn wallet_address(&self) -> String {
+    pub(crate) fn wallet_address(&self) -> String {
         encode_address(&self.ivk.address_at(0u32), self.network)
     }
 
@@ -360,7 +363,7 @@ pub mod proto {
 /// The registrable part of a server's host, which stands for its operator:
 /// `na.zec.rocks` and `eu.zec.rocks` are one operator. An IP address is its
 /// own operator with its port, which is what a test's local servers are.
-pub fn operator(url: &str) -> String {
+pub(crate) fn operator(url: &str) -> String {
     let rest = url
         .split_once("://")
         .map_or(url, |(_, r)| r)
@@ -380,7 +383,7 @@ pub fn operator(url: &str) -> String {
 }
 
 /// Whether `servers` name at least two operators.
-pub fn operators_enough(servers: &[String]) -> bool {
+pub(crate) fn operators_enough(servers: &[String]) -> bool {
     servers
         .iter()
         .map(|s| operator(s))
@@ -422,7 +425,7 @@ pub struct Found {
     pub time: u64,
 }
 
-const GRPC_TIMEOUT: Duration = Duration::from_secs(60);
+const GRPC_TIMEOUT: Duration = Duration::from_mins(1);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// A compact block of a full block of actions runs to a few megabytes.
 const MAX_MESSAGE: usize = 64 * 1024 * 1024;
@@ -434,7 +437,7 @@ fn unreachable_err() -> MarketError {
 impl Server {
     /// A server at `url`, connected on first use. https is checked against
     /// the webpki roots, as everything else the registrar reaches.
-    pub fn new(url: &str) -> Result<Server, MarketError> {
+    pub(crate) fn new(url: &str) -> Result<Server, MarketError> {
         if !crate::stablecoin::rpc_url_ok(url) {
             return Err(MarketError::Unconfigured);
         }
@@ -452,14 +455,14 @@ impl Server {
 
     /// A server reached over a channel the caller built, for a connection
     /// the registrar does not make itself (a proxy, in a probe).
-    pub fn with_channel(url: &str, channel: tonic::transport::Channel) -> Server {
+    pub(crate) fn with_channel(url: &str, channel: tonic::transport::Channel) -> Server {
         Server {
             url: url.to_string(),
             channel,
         }
     }
 
-    pub fn url(&self) -> &str {
+    pub(crate) fn url(&self) -> &str {
         &self.url
     }
 
@@ -486,7 +489,7 @@ impl Server {
 
     /// The network the server follows (`main`, `test`, `regtest`) and its
     /// best block.
-    pub async fn info(&self) -> Result<(String, u64), MarketError> {
+    pub(crate) async fn info(&self) -> Result<(String, u64), MarketError> {
         let mut grpc = self.grpc().await?;
         let reply: tonic::Response<proto::LightdInfo> = grpc
             .unary(
@@ -512,7 +515,7 @@ impl Server {
     }
 
     /// The compact blocks from `start` to `end`, both included.
-    pub async fn blocks(
+    pub(crate) async fn blocks(
         &self,
         start: u64,
         end: u64,
@@ -549,7 +552,7 @@ impl Server {
     }
 
     /// The shielded parts of the transactions in the server's mempool.
-    pub async fn mempool(&self) -> Result<Vec<proto::CompactTx>, MarketError> {
+    pub(crate) async fn mempool(&self) -> Result<Vec<proto::CompactTx>, MarketError> {
         let mut grpc = self.grpc().await?;
         let mut stream = grpc
             .server_streaming(
@@ -589,8 +592,10 @@ pub struct Watch {
 
 /// The txid of a compact transaction as it is shown: protocol order reversed,
 /// in hex.
+#[must_use]
 pub fn txid_hex(txid: &[u8]) -> String {
-    txid.iter().rev().map(|b| format!("{b:02x}")).collect()
+    let reversed: Vec<u8> = txid.iter().rev().copied().collect();
+    crate::identity::to_hex(&reversed)
 }
 
 fn compact_action(a: &proto::CompactOrchardAction) -> Option<CompactAction> {
@@ -707,7 +712,7 @@ fn agreed_tip(views: &[View]) -> Option<u64> {
 /// the agreed tip; a payment in the mempool counts as seen when two
 /// operators showed it there and it is not counted from a block. A server
 /// that showed something no other operator confirms is simply outvoted.
-pub fn agree(views: &[View], now: u64) -> Option<Agreed> {
+pub(crate) fn agree(views: &[View], now: u64) -> Option<Agreed> {
     let tip = agreed_tip(views)?;
     // Each operator's vote for a payment, keyed with the block hash it gave.
     let mut votes: BTreeMap<(Found, Vec<u8>), BTreeSet<&str>> = BTreeMap::new();
@@ -796,7 +801,7 @@ pub struct Scanner {
 }
 
 impl Scanner {
-    pub fn new(opts: ZecOpts) -> Scanner {
+    pub(crate) fn new(opts: ZecOpts) -> Scanner {
         let remotes = opts
             .servers
             .iter()
@@ -810,13 +815,13 @@ impl Scanner {
         Scanner { opts, remotes }
     }
 
-    pub fn opts(&self) -> &ZecOpts {
+    pub(crate) fn opts(&self) -> &ZecOpts {
         &self.opts
     }
 
     /// The best block servers of two operators have reached, after checking
     /// they follow the edge's network.
-    pub async fn tip(&self) -> Result<u64, MarketError> {
+    pub(crate) async fn tip(&self) -> Result<u64, MarketError> {
         let mut set = tokio::task::JoinSet::new();
         for remote in &self.remotes {
             let (remote, network) = (std::sync::Arc::clone(remote), self.opts.network);
@@ -842,7 +847,7 @@ impl Scanner {
     /// What reached each watched order's address, as two operators agree.
     /// `watches` should be every order the edge is waiting on, each pass:
     /// a server's memory is kept to them.
-    pub async fn scan(&self, watches: Vec<Watch>, now: u64) -> Result<Agreed, MarketError> {
+    pub(crate) async fn scan(&self, watches: Vec<Watch>, now: u64) -> Result<Agreed, MarketError> {
         let watches = std::sync::Arc::new(watches);
         let mut set = tokio::task::JoinSet::new();
         for remote in &self.remotes {
@@ -976,221 +981,4 @@ const TOO_FEW: MarketError =
     MarketError::Conflict("fewer than two Zcash servers of different operators are answering");
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A key made for these tests from a made-up spending key; nobody's
-    /// wallet holds it.
-    fn key(seed: u8, network: NetworkType) -> (FullViewingKey, ViewingKey) {
-        let sk = Option::<orchard::keys::SpendingKey>::from(
-            orchard::keys::SpendingKey::from_bytes([seed; 32]),
-        )
-        .expect("a spending key");
-        let fvk = FullViewingKey::from(&sk);
-        let vk = ViewingKey {
-            network,
-            ivk: fvk.to_ivk(Scope::External),
-        };
-        (fvk, vk)
-    }
-
-    fn ufvk(fvk: &FullViewingKey, network: NetworkType) -> String {
-        unified::Ufvk::try_from_items(
-            unified::Revision::R0,
-            vec![unified::Uitem::Data(unified::Fvk::Orchard(fvk.to_bytes()))],
-        )
-        .unwrap()
-        .encode(&network)
-    }
-
-    #[test]
-    fn a_full_viewing_key_is_kept_as_its_incoming_part() {
-        let (fvk, vk) = key(7, NetworkType::Main);
-        let text = ufvk(&fvk, NetworkType::Main);
-        assert!(text.starts_with("uview1"), "{text}");
-        let parsed = parse_key(&text).expect("parses");
-        assert_eq!(parsed.network, NetworkType::Main);
-        let kept = parsed.encode();
-        assert!(kept.starts_with("uivk1"), "{kept}");
-        // The kept key reads back as the same key, and gives the same
-        // addresses as the one the full key makes.
-        let again = parse_key(&kept).expect("the kept key parses");
-        assert_eq!(again.order_address(5), vk.order_address(5));
-        assert_eq!(again.wallet_address(), vk.wallet_address());
-    }
-
-    #[test]
-    fn order_addresses_are_the_sellers_and_their_own() {
-        let (_, vk) = key(7, NetworkType::Main);
-        let a = vk.order_address(0);
-        let b = vk.order_address(1);
-        assert!(a.starts_with("u1"), "{a}");
-        assert_ne!(a, b);
-        assert_ne!(a, vk.wallet_address());
-        assert_eq!(vk.order_address(1), b);
-        // Only order addresses map back to an order number.
-        let addr = vk.ivk.address_at(order_index(41));
-        assert_eq!(vk.order_of(&addr), Some(41));
-        assert_eq!(vk.order_of(&vk.ivk.address_at(41u32)), None);
-        let (_, other) = key(8, NetworkType::Main);
-        assert_eq!(other.order_of(&addr), None);
-        let (_, test) = key(7, NetworkType::Test);
-        assert!(test.order_address(0).starts_with("utest1"));
-    }
-
-    #[test]
-    fn spending_keys_seeds_and_addresses_are_refused_by_name() {
-        // Made-up strings in the shape of secrets; none is a real key.
-        for secret in [
-            "secret-extended-key-main1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
-            "secret-orchard-sk-main1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
-            "zxsk1notarealkeyonlytheshapeofone",
-        ] {
-            assert_eq!(parse_key(secret).err(), Some(SPENDING), "{secret}");
-        }
-        let seed = ["abandon"; 23].join(" ") + " art";
-        assert_eq!(parse_key(&seed).err(), Some(SEED));
-        // A WIF private key: base58check of 0x80 and 32 bytes of 0x01.
-        let mut raw = vec![0x80u8];
-        raw.extend([1u8; 32]);
-        raw.push(1);
-        let once = ring::digest::digest(&ring::digest::SHA256, &raw);
-        let twice = ring::digest::digest(&ring::digest::SHA256, once.as_ref());
-        raw.extend_from_slice(&twice.as_ref()[..4]);
-        let wif = crate::solana::base58_encode(&raw);
-        assert_eq!(parse_key(&wif).err(), Some(SPENDING));
-        let (_, vk) = key(7, NetworkType::Main);
-        assert!(parse_key(&vk.order_address(0))
-            .err()
-            .unwrap()
-            .contains("that is an address"));
-        assert!(parse_key("zxviews1qqqq").err().unwrap().contains("Sapling"));
-        assert!(parse_key("").is_err());
-        assert!(parse_key("uview1garbage").is_err());
-    }
-
-    #[test]
-    fn live_edges_settle_on_mainnet_and_test_edges_never_do() {
-        assert!(network_fits(Network::Main, false));
-        assert!(!network_fits(Network::Test, false));
-        assert!(!network_fits(Network::Regtest, false));
-        assert!(!network_fits(Network::Main, true));
-        assert!(network_fits(Network::Test, true));
-        assert!(network_fits(Network::Regtest, true));
-        assert_eq!(Network::parse("mainnet"), Some(Network::Main));
-        assert_eq!(Network::parse("main"), Some(Network::Main));
-        assert_eq!(Network::parse("devnet"), None);
-    }
-
-    #[test]
-    fn operators_are_registrable_domains() {
-        assert_eq!(operator("https://na.zec.rocks:443"), "zec.rocks");
-        assert_eq!(operator("https://eu.zec.rocks:443/"), "zec.rocks");
-        assert_eq!(
-            operator("https://zec-node.cakewallet.com:443"),
-            "cakewallet.com"
-        );
-        assert_eq!(operator("http://127.0.0.1:9067"), "127.0.0.1:9067");
-        let urls = |u: &[&str]| u.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert!(!operators_enough(&urls(&[
-            "https://na.zec.rocks:443",
-            "https://eu.zec.rocks:443"
-        ])));
-        assert!(operators_enough(&urls(&DEFAULT_SERVERS)));
-        assert_eq!(
-            DEFAULT_SERVERS
-                .iter()
-                .map(|s| operator(s))
-                .collect::<BTreeSet<_>>()
-                .len(),
-            DEFAULT_SERVERS.len()
-        );
-    }
-
-    fn found(order: &str, tx: &str, amount: u64, height: Option<u64>) -> Found {
-        Found {
-            order: order.to_string(),
-            tx: tx.to_string(),
-            amount,
-            height,
-            time: 1_000,
-        }
-    }
-
-    fn view(op: &str, tip: u64, hashes: &[(u64, u8)], found: Vec<Found>) -> View {
-        View {
-            operator: op.to_string(),
-            tip,
-            hashes: hashes.iter().map(|(h, b)| (*h, vec![*b; 32])).collect(),
-            found,
-        }
-    }
-
-    #[test]
-    fn a_payment_counts_only_when_two_operators_agree() {
-        let paid = found("o1", "aa", 500, Some(100));
-        let honest_a = view("a", 105, &[(100, 1)], vec![paid.clone()]);
-        let honest_b = view("b", 104, &[(100, 1)], vec![paid.clone()]);
-        let got = agree(&[honest_a.clone(), honest_b.clone()], 2_000).expect("two operators");
-        assert_eq!(got.tip, 104);
-        assert_eq!(got.received["o1"][0].confirmations, 5);
-        assert_eq!(got.received["o1"][0].amount, 500);
-
-        // A liar alone is outvoted, whatever it shows.
-        let liar = view(
-            "c",
-            200,
-            &[(100, 1), (150, 9)],
-            vec![
-                paid.clone(),
-                found("o1", "forged", 9_999, Some(150)),
-                found("o2", "forged", 1, None),
-            ],
-        );
-        let got = agree(&[honest_a.clone(), honest_b.clone(), liar.clone()], 2_000).unwrap();
-        assert_eq!(got.tip, 105);
-        assert_eq!(got.received["o1"].len(), 1);
-        assert!(!got.received.contains_key("o2"));
-
-        // Two servers of one operator are one vote.
-        let same_op = view("a", 105, &[(100, 1)], vec![paid.clone()]);
-        assert!(agree(&[honest_a.clone(), same_op], 2_000).is_none());
-
-        // The same payment in blocks of different hashes is not agreed on.
-        let fork = view("b", 104, &[(100, 2)], vec![paid.clone()]);
-        let got = agree(&[honest_a.clone(), fork], 2_000).unwrap();
-        assert!(got.received.is_empty());
-
-        // A different amount in the same block is not the same payment.
-        let other_amount = view(
-            "b",
-            104,
-            &[(100, 1)],
-            vec![found("o1", "aa", 400, Some(100))],
-        );
-        assert!(agree(&[honest_a, other_amount], 2_000)
-            .unwrap()
-            .received
-            .is_empty());
-    }
-
-    #[test]
-    fn a_mempool_payment_is_seen_once_two_operators_show_it() {
-        let pending = found("o1", "bb", 700, None);
-        let a = view("a", 10, &[], vec![pending.clone()]);
-        let b = view("b", 10, &[], vec![pending.clone()]);
-        let got = agree(&[a.clone(), b], 5_000).unwrap();
-        let r = &got.received["o1"][0];
-        assert_eq!((r.confirmations, r.first_seen), (0, 5_000));
-        // Mined on one, still pooled on the other: the block does not count
-        // alone, the pool still shows it.
-        let mined = view("b", 11, &[(11, 3)], vec![found("o1", "bb", 700, Some(11))]);
-        let got = agree(&[a, mined], 5_000).unwrap();
-        assert!(got.received.is_empty());
-    }
-
-    #[test]
-    fn txids_show_reversed() {
-        assert_eq!(txid_hex(&[0x01, 0x02, 0xab]), "ab0201");
-    }
-}
+mod tests;

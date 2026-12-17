@@ -12,7 +12,7 @@
 //! off. Only names of the right shape are passed on: the page shows them
 //! as links.
 
-use losos_plugin::{config, fs, Plugin, Request, Response};
+use losos_plugin::{Config, Fs, Plugin, Request, Response};
 use serde_json::{json, Value};
 
 /// A v3 onion name.
@@ -57,11 +57,11 @@ pub fn view(addresses: Option<&[u8]>, edge: Option<&[u8]>) -> Value {
 }
 
 fn read(key: &str, default: &str) -> Option<Vec<u8>> {
-    let path = config::get_or(key, default);
-    match fs::read_optional(&path) {
+    let path = Config::get_or(key, default);
+    match Fs::read_optional(&path) {
         Ok(bytes) => bytes,
         Err(e) => {
-            losos_plugin::log::warn(&format!("cannot read {path}: {e}"));
+            losos_plugin::Log::warn(&format!("cannot read {path}: {e}"));
             None
         }
     }

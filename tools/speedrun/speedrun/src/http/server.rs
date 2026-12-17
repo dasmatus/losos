@@ -18,13 +18,13 @@ use super::heads::Heads;
 use super::pack::Pack;
 
 /// A bare store, and the git repository it mirrors if there is one.
-pub struct Server<'a> {
+pub(crate) struct Server<'a> {
     pub(super) common: &'a Path,
     pub(super) git_dir: Option<&'a Path>,
 }
 
 impl<'a> Server<'a> {
-    pub fn new(common: &'a Path, git_dir: Option<&'a Path>) -> Server<'a> {
+    pub(crate) fn new(common: &'a Path, git_dir: Option<&'a Path>) -> Server<'a> {
         Server { common, git_dir }
     }
 
@@ -37,7 +37,7 @@ impl<'a> Server<'a> {
     }
 
     /// List the workspaces and their heads.
-    pub fn refs(&self) -> Result<()> {
+    pub(crate) fn refs(&self) -> Result<()> {
         self.catch_up()?;
         let mut out = BufWriter::new(std::io::stdout().lock());
         Heads::of_store(self.common).write(&mut out)?;
@@ -48,7 +48,7 @@ impl<'a> Server<'a> {
     /// Send what the "want" lines reach and the "have" lines do not. Only
     /// a workspace's head may be wanted, as git's upload-pack does, so a
     /// history a force push dropped is not fetchable by its id.
-    pub fn upload(&self) -> Result<()> {
+    pub(crate) fn upload(&self) -> Result<()> {
         self.catch_up()?;
         let heads = Heads::of_store(self.common);
         let mut store = FsStore::new(self.common);

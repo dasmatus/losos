@@ -1,37 +1,26 @@
-/* Keyword and regex lists, EN/DE/SK, matched without case or diacritics on
- * word boundaries; cards and IBANs count as finance, other details personal.
- * Precedence: credentials, legal, health, personal, finance, employment, tax. */
+/* The decision without the model: the strong signals in patterns.ts, EN/DE/SK,
+ * plus the identifiers lib/sensitive.ts proves by check digits (cards and
+ * IBANs are banking, the rest identity). The first ground in PRECEDENCE wins. */
 
 import { findDetails } from "../../lib/sensitive";
-import type { Category } from "./detector";
+import { CATEGORY_NAMES, type Category } from "./grounds";
 import { PATTERNS } from "./patterns";
-import de from "./words-de";
-import en from "./words-en";
-import sk from "./words-sk";
 
-const WORDS = [en, de, sk];
-const LANGS = ["en", "de", "sk"] as const;
+export const CATEGORIES: readonly Category[] = CATEGORY_NAMES;
 
-export const CATEGORIES: Category[] = [
-  "tax",
-  "finance",
-  "personal",
-  "employment",
-  "health",
+export const PRECEDENCE: readonly Category[] = [
   "credentials",
-  "legal",
-];
-
-export const PRECEDENCE: Category[] = [
-  "credentials",
-  "legal",
+  "identity",
+  "banking",
   "health",
-  "personal",
-  "finance",
-  "employment",
+  "beliefs",
+  "criminal",
+  "secrecy",
+  "insider",
   "tax",
 ];
 
+/** Lowercased, diacritics stripped, whitespace folded. */
 export function normalizeText(text: string): string {
   return text
     .normalize("NFD")
@@ -41,57 +30,30 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-/* ------------------------------------------------------------- matching */
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** A word boundary that knows letters beyond ASCII. */
 enum Boundary {
   Before = "(?<![\\p{L}\\p{N}_])",
   After = "(?![\\p{L}\\p{N}_])",
 }
 
-function keywordRegex(kw: string): RegExp | null {
-  const n = normalizeText(kw);
-  if (n === "") return null;
-  const body = escapeRegExp(n).replace(/ /g, "\\s+");
-  return new RegExp(`${Boundary.Before}${body}${Boundary.After}`, "iu");
-}
-
-function patternRegex(source: string): RegExp | null {
-  if (source.trim() === "") return null;
+function patternRegex(source: string): RegExp {
   return new RegExp(`${Boundary.Before}(?:${source})${Boundary.After}`, "iu");
 }
 
-const keywordMatchers: Record<Category, RegExp[]> = {} as Record<Category, RegExp[]>;
-const patternMatchers: Record<Category, RegExp[]> = {} as Record<Category, RegExp[]>;
+const MATCHERS = new Map<Category, RegExp[]>(
+  CATEGORIES.map((category) => [category, Object.values(PATTERNS[category]).flat().map(patternRegex)]),
+);
 
-for (const category of CATEGORIES) {
-  keywordMatchers[category] = WORDS.flatMap((words) => words[category].map(keywordRegex)).filter((r): r is RegExp => r !== null);
-  patternMatchers[category] = LANGS.flatMap((lang) => PATTERNS[category][lang].map(patternRegex)).filter((r): r is RegExp => r !== null);
-}
-
-function categoryMatches(category: Category, normalized: string): boolean {
-  for (const re of keywordMatchers[category]) if (re.test(normalized)) return true;
-  for (const re of patternMatchers[category]) if (re.test(normalized)) return true;
-  return false;
-}
-
-/** The strongest matching category, or null. */
+/** The ground that `text` touches first in PRECEDENCE, or null. */
 export function ruleMatch(text: string): Category | null {
   if (text.trim() === "") return null;
   const normalized = normalizeText(text);
   const found = new Set<Category>();
-
-  for (const category of CATEGORIES) if (categoryMatches(category, normalized)) found.add(category);
-
-  for (const detail of findDetails(text)) {
-    if (detail.kind === "card" || detail.kind === "iban") found.add("finance");
-    else found.add("personal");
+  for (const [category, matchers] of MATCHERS) {
+    if (matchers.some((re) => re.test(normalized))) found.add(category);
   }
-
-  for (const category of PRECEDENCE) if (found.has(category)) return category;
-  return null;
+  for (const detail of findDetails(text)) {
+    found.add(detail.kind === "card" || detail.kind === "iban" ? "banking" : "identity");
+  }
+  return PRECEDENCE.find((category) => found.has(category)) ?? null;
 }

@@ -6,6 +6,7 @@ import * as React from "react";
 import type { EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { layoutOf, setTemplate } from "./layout";
+import { letterPrintRule, type Letter } from "./letter";
 import type { Kind } from "./new";
 import { DEFAULT_PAGE, printRule, properties } from "./page";
 import { setsLook, setupOf, templateOf, type Setup } from "./setup";
@@ -38,13 +39,21 @@ export function yamlOf(state: EditorState | null): string | null {
   return first?.type.name === "front_matter" ? String(first.attrs["yaml"]) : null;
 }
 
-export function useLook(
-  view: EditorView | null,
-  state: EditorState | null,
-  kind: Kind,
-  folder: string,
-  page: React.RefObject<HTMLElement | null>,
-): { look: Setup; rule: string; print: (copy: HTMLElement) => void } {
+export function useLook({
+  view,
+  state,
+  kind,
+  folder,
+  page,
+  letter,
+}: {
+  view: EditorView | null;
+  state: EditorState | null;
+  kind: Kind;
+  folder: string;
+  page: React.RefObject<HTMLElement | null>;
+  letter: Letter | null;
+}): { look: Setup; rule: string; print: (copy: HTMLElement) => void } {
   const yaml = yamlOf(state);
   const own = React.useMemo(() => properties(yaml), [yaml]);
   const named = templateOf(own);
@@ -72,8 +81,11 @@ export function useLook(
   }, [page, shown]);
 
   const edges = state === null ? { header: null, footer: null } : edgesOf(state);
+  // A letter prints inside its own margins (letter.ts), before any template's rule.
   const rule =
-    kind === "slides"
+    letter !== null
+      ? letterPrintRule(letter)
+      : kind === "slides"
       ? printRule({ ...DEFAULT_PAGE, orientation: "landscape", margin: "narrow" }, edges.header, edges.footer)
       : setupPrintRule(look, edges.header, edges.footer);
   React.useEffect(() => {

@@ -49,6 +49,7 @@
 //!     difference.
 
 use serde::Deserialize;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 /// Smallest disk worth installing onto (1 GB).
@@ -127,7 +128,7 @@ fn has_mountpoint(b: &BlockDev) -> bool {
 ///
 /// Names come back `/dev/`-prefixed, which is the form written into
 /// `install-target.nix`.
-pub fn detect_candidates(devs: &[BlockDev]) -> Vec<String> {
+pub(crate) fn detect_candidates(devs: &[BlockDev]) -> Vec<String> {
     devs.iter()
         .filter(|b| b.dev_type == "disk" && !b.rm && b.size > MIN_BYTES && !has_mountpoint(b))
         .map(|b| format!("/dev/{}", b.name))
@@ -139,11 +140,12 @@ pub fn detect_candidates(devs: &[BlockDev]) -> Vec<String> {
 /// Render `modules/install-target.nix`.
 ///
 /// The format is asserted on by the installer VM test, so it is exact.
+#[must_use]
 pub fn render_target(
     drives: &[String],
     tpm: bool,
     tang: &[Tang],
-    bios: bool,
+    firmware: Firmware,
     gpg_keys: &[String],
 ) -> String {
     let list = drives
@@ -167,29 +169,36 @@ pub fn render_target(
         s.push_str(line);
         s.push('\n');
     }
-    s.push_str(&format!("  losos.targetDrives = [ {list} ];\n"));
-    s.push_str(&format!(
-        "  losos.tpm.enable = {};\n",
+    let _ = writeln!(s, "  losos.targetDrives = [ {list} ];");
+    let _ = writeln!(
+        s,
+        "  losos.tpm.enable = {};",
         if tpm { "true" } else { "false" }
-    ));
+    );
     // Only when there are any, like the keys below. parse_tang has already
     // refused anything that could end the string.
     if !tang.is_empty() {
         s.push_str("  losos.tpm.tang = [\n");
         for t in tang {
-            s.push_str(&format!(
-                "    {{ url = \"{}\"; thumbprint = \"{}\";{} }}\n",
+            let _ = writeln!(
+                s,
+                "    {{ url = \"{}\"; thumbprint = \"{}\";{} }}",
                 t.url,
                 t.thumbprint,
                 if t.edge { " edge = true;" } else { "" }
-            ));
+            );
         }
         s.push_str("  ];\n");
     }
-    s.push_str(&format!(
-        "  losos.bios = {};\n",
-        if bios { "true" } else { "false" }
-    ));
+    let _ = writeln!(
+        s,
+        "  losos.bios = {};",
+        if firmware == Firmware::Bios {
+            "true"
+        } else {
+            "false"
+        }
+    );
     // Only when there are any, so the file a stock medium writes is the one
     // the installer VM test asserts on, byte for byte.
     if !gpg_keys.is_empty() {
@@ -217,6 +226,7 @@ pub const EDGELESS_TANG_EDGE: &str =
 /// The target with `losos.edgeless = true;` as its last setting. A separate
 /// step rather than another [`render_target`] argument, so the file a stock
 /// medium writes stays byte for byte the one the installer VM test asserts.
+#[must_use]
 pub fn mark_edgeless(target: &str) -> String {
     let body = target.strip_suffix("}\n").unwrap_or(target);
     format!(
@@ -226,6 +236,7 @@ pub fn mark_edgeless(target: &str) -> String {
 
 /// Why an armoured key cannot go into a Nix indented string, if it cannot.
 /// Armour is base64 and header lines, so neither ever appears in a real one.
+#[must_use]
 pub fn gpg_key_fault(armored: &str) -> Option<&'static str> {
     if armored.contains("''") || armored.contains("${") {
         Some("it holds '' or ${, which no armoured key does")
@@ -253,6 +264,8 @@ pub struct Tang {
 /// Parse `URL#THUMBPRINT`. The same shapes `losos.tpm.tang` accepts
 /// (modules/options.nix), checked here so a typo stops the install before any
 /// disk is touched rather than at the rebuild.
+/// # Errors
+/// When the text is not of that shape.
 pub fn parse_tang(arg: &str) -> Result<Tang, String> {
     let (url, thumbprint) = arg
         .rsplit_once('#')
@@ -286,6 +299,8 @@ pub fn parse_tang(arg: &str) -> Result<Tang, String> {
 
 /// An edge address for `--tang-edge`: http(s), no characters that could end
 /// a Nix string or a shell word, no trailing slash.
+/// # Errors
+/// When the address is not of that shape.
 pub fn edge_base(url: &str) -> Result<String, String> {
     let url = url.trim().trim_end_matches('/');
     let rest = url
@@ -307,6 +322,8 @@ pub fn edge_base(url: &str) -> Result<String, String> {
 /// The edge's answer to `POST /tang/keys`: this box's id there and the
 /// thumbprint of its new signing key. Both are checked for shape, since they
 /// go into install-target.nix.
+/// # Errors
+/// When the answer is not of that shape.
 pub fn edge_tang(base: &str, answer: &str) -> Result<Tang, String> {
     #[derive(Deserialize)]
     struct Answer {
@@ -327,6 +344,7 @@ pub fn edge_tang(base: &str, answer: &str) -> Result<Tang, String> {
 /// edge, each of the last two only when there is one. The edge is a pin of
 /// its own: as one of "any one will do" it would answer anywhere and make
 /// the home servers pointless.
+#[must_use]
 pub fn clevis_policy(tang: &[Tang]) -> String {
     let pin = |t: &Tang| serde_json::json!({ "url": t.url, "thp": t.thumbprint });
     let home: Vec<serde_json::Value> = tang.iter().filter(|t| !t.edge).map(pin).collect();
@@ -348,6 +366,15 @@ pub fn clevis_policy(tang: &[Tang]) -> String {
 
 // ── Options and the plan ─────────────────────────────────────────────────────
 
+/// The firmware the installed box boots with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Firmware {
+    /// systemd-boot on the ESP.
+    Uefi,
+    /// GRUB, with an EF02 partition on the first drive.
+    Bios,
+}
+
 /// Everything the planner needs. The path and URL fields are environment
 /// overridable and filled in by the CLI layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -355,9 +382,9 @@ pub struct Options {
     pub tpm: bool,
     /// Tang servers the TPM2 shares the key with. Empty: the TPM2 alone.
     pub tang: Vec<Tang>,
-    /// Install for legacy BIOS (GRUB) rather than UEFI (systemd-boot). Resolved
-    /// by the CLI layer from the running firmware unless forced.
-    pub bios: bool,
+    /// Install for legacy BIOS (GRUB) or UEFI (systemd-boot). Resolved by the
+    /// CLI layer from the running firmware unless forced.
+    pub firmware: Firmware,
     pub drives: Option<Vec<String>>,
     pub no_install: bool,
     pub disko_script: Option<PathBuf>,
@@ -394,6 +421,10 @@ pub struct Options {
     /// modules/edgeless.nix): written into install-target.nix so every later
     /// rebuild of `#install` keeps it. Never with an edge's Tang key.
     pub edgeless: bool,
+    /// What the box is called (`losos.hostName`), written into the clone's
+    /// `modules/overrides.nix` so the first boot already answers to it. Empty:
+    /// the clone's own, which the plan leaves alone.
+    pub host_name: String,
 }
 
 /// Where the installer leaves the report client ID for the installed box:
@@ -431,6 +462,9 @@ pub enum InstallAction {
     /// clone already has the configuration to record (`files written by the
     /// plan so far`); the push never makes an install fail.
     RegisterProvision(PathBuf, PathBuf, String, String),
+    /// Name the box: set `losos.hostName` in the clone's overrides (clone,
+    /// name), after any mesh configuration was laid there.
+    NameBox(PathBuf, String),
 }
 
 /// What a keyfile install costs, in one line the owner sees on the console. The
@@ -444,6 +478,8 @@ pub const NO_TPM_WARNING: &str = "losos-install: warning: no TPM, so the disk ke
 /// wherever it exists, the keyfile is what a box without one gets. `--tpm` on
 /// a machine with no chip is an error rather than a silent keyfile install,
 /// because the owner asked for a property the result would not have.
+/// # Errors
+/// With `--tpm` on a machine with no chip.
 pub fn resolve_tpm(explicit: Option<bool>, present: bool) -> Result<bool, String> {
     match explicit {
         Some(true) if !present => Err(
@@ -455,11 +491,11 @@ pub fn resolve_tpm(explicit: Option<bool>, present: bool) -> Result<bool, String
     }
 }
 
-/// Turn options plus detected devices into an ordered action list.
-///
-/// Three flows, in the order the flags are checked: `--emit-target` (write the
-/// file and stop), `--disko-script` (format and mount with a prebuilt script,
-/// used by the VM test), and the real install.
+/// Turn options plus detected devices into an ordered action list, in one
+/// of three flows checked in order: `--emit-target` (write the file, stop),
+/// `--disko-script` (a prebuilt script, for the VM test), the real install.
+/// # Errors
+/// When the options and the devices do not make an install.
 pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Vec<InstallAction>, String> {
     if opts.tang.iter().filter(|t| t.edge).count() > 1 {
         return Err("--tang-edge names one edge".to_string());
@@ -493,7 +529,7 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Vec<InstallActi
         return Err(EDGELESS_TANG_EDGE.to_string());
     }
     let drives = resolve_drives(opts, devs)?;
-    let target = render_target(&drives, opts.tpm, &opts.tang, opts.bios, &opts.gpg_keys);
+    let target = render_target(&drives, opts.tpm, &opts.tang, opts.firmware, &opts.gpg_keys);
     let target = if opts.edgeless {
         mark_edgeless(&target)
     } else {
@@ -559,10 +595,16 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Vec<InstallActi
             opts.box_name.as_deref().unwrap_or_default(),
         );
         acts.push(InstallAction::Log(format!(
-            "autoprovision: installing the mesh's configuration ({}) as {name}",
-            mirror,
+            "autoprovision: installing the mesh's configuration ({mirror}) as {name}",
         )));
         acts.push(InstallAction::LayProvision(stage.clone(), work.clone()));
+    }
+    if !opts.host_name.is_empty() {
+        acts.push(InstallAction::Log(format!(
+            "losos-install: this box is called {} ({0}.local)",
+            opts.host_name
+        )));
+        acts.push(InstallAction::NameBox(work.clone(), opts.host_name.clone()));
     }
     acts.push(InstallAction::RunDisko(work.clone()));
     acts.extend(enroll(opts));
@@ -571,6 +613,7 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Vec<InstallActi
 }
 
 /// Where the Clevis JWE is staged on the medium: beside the keyfile.
+#[must_use]
 pub fn staged_jwe(opts: &Options) -> PathBuf {
     opts.keyfile.with_file_name("persist.jwe")
 }
@@ -579,6 +622,7 @@ pub fn staged_jwe(opts: &Options) -> PathBuf {
 /// address and the secret that names this box's owner to it. Beside the
 /// keyfile, and kept beside it inside `/persist`, where
 /// `losos-tang-edge-owner` (modules/network-unlock.nix) reads it.
+#[must_use]
 pub fn staged_claim(keyfile: &Path) -> PathBuf {
     keyfile.with_file_name("tang-edge.json")
 }
@@ -707,6 +751,8 @@ fn install_tail(opts: &Options, work: &Path) -> Vec<InstallAction> {
 }
 
 /// The explicit drive list, or auto-detection.
+/// # Errors
+/// When no drive is named or found.
 pub fn resolve_drives(opts: &Options, devs: &[BlockDev]) -> Result<Vec<String>, String> {
     match &opts.drives {
         Some(ds) if !ds.is_empty() => Ok(ds.clone()),
@@ -729,27 +775,57 @@ pub fn resolve_drives(opts: &Options, devs: &[BlockDev]) -> Result<Vec<String>, 
 /// There is deliberately no `read_block_devices` method: enumeration is an
 /// input to the pure planner, not something the fake should have to simulate.
 pub trait Install {
+    /// # Errors
+    /// When the file cannot be written.
     fn write_file_atomic(&mut self, path: &Path, text: &str) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the key file cannot be made.
     fn ensure_keyfile(&mut self, path: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the script fails.
     fn run_disko_script(&mut self, path: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the clone fails.
     fn clone_flake(&mut self, url: &str, branch: Option<&str>, work: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When disko fails.
     fn run_disko(&mut self, work: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the mount fails.
     fn bind_mount(&mut self, src: &Path, dst: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When `nixos-install` fails.
     fn run_nixos_install(&mut self, work: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the files cannot be copied.
     fn lay_flake(&mut self, work: &Path, dest: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When the key file cannot be copied.
     fn copy_keyfile(&mut self, src: &Path, dst: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When `systemd-cryptenroll` fails.
     fn enroll_tpm(&mut self, device: &Path, keyfile: &Path) -> anyhow::Result<()>;
+    /// # Errors
+    /// When `clevis` fails.
     fn bind_tang(&mut self, keyfile: &Path, jwe: &Path, policy: &str) -> anyhow::Result<()>;
     /// Copy the mesh's staged configuration into the clone.
+    /// # Errors
+    /// When the files cannot be copied.
     fn lay_provision(&mut self, stage: &Path, work: &Path) -> anyhow::Result<()>;
     /// Push the box's record onto the mirror. Best effort: what cannot be
     /// pushed is logged, and the box's own mesh sync catches up at its first
     /// run.
     fn register_provision(&mut self, stage: &Path, work: &Path, mirror: &str, name: &str);
+    /// Set `losos.hostName` in the clone's `modules/overrides.nix`.
+    /// # Errors
+    /// When the file cannot be read or written.
+    fn name_box(&mut self, work: &Path, name: &str) -> anyhow::Result<()>;
     fn log_info(&mut self, msg: &str);
 }
 
 /// Walk an action list through the trait.
+/// # Errors
+/// When a step fails; the steps after it do not run.
 pub fn execute<I: Install>(installer: &mut I, acts: &[InstallAction]) -> anyhow::Result<()> {
     for a in acts {
         match a {
@@ -767,8 +843,9 @@ pub fn execute<I: Install>(installer: &mut I, acts: &[InstallAction]) -> anyhow:
             InstallAction::BindTang(key, jwe, policy) => installer.bind_tang(key, jwe, policy)?,
             InstallAction::LayProvision(stage, work) => installer.lay_provision(stage, work)?,
             InstallAction::RegisterProvision(stage, work, mirror, name) => {
-                installer.register_provision(stage, work, mirror, name)
+                installer.register_provision(stage, work, mirror, name);
             }
+            InstallAction::NameBox(work, name) => installer.name_box(work, name)?,
         }
     }
     Ok(())
@@ -777,12 +854,14 @@ pub fn execute<I: Install>(installer: &mut I, acts: &[InstallAction]) -> anyhow:
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod drives_and_enrolment;
 
     fn opts() -> Options {
         Options {
             tpm: false,
             tang: Vec::new(),
-            bios: false,
+            firmware: Firmware::Uefi,
             drives: None,
             no_install: false,
             disko_script: None,
@@ -799,6 +878,7 @@ mod tests {
             mirror: None,
             box_name: None,
             edgeless: false,
+            host_name: String::new(),
         }
     }
 
@@ -828,7 +908,7 @@ mod tests {
 
     #[test]
     fn mark_edgeless_keeps_the_rest_of_the_file() {
-        let t = render_target(&["/dev/vdb".into()], true, &[], false, &[]);
+        let t = render_target(&["/dev/vdb".into()], true, &[], Firmware::Uefi, &[]);
         let m = mark_edgeless(&t);
         assert!(m.starts_with(t.strip_suffix("}\n").unwrap()));
         assert!(m.contains("  losos.tpm.enable = true;\n"));
@@ -873,6 +953,26 @@ mod tests {
         assert!(REPORT_CLIENT_ID_HANDOVER.starts_with("/mnt/persist/"));
     }
 
+    #[test]
+    fn the_box_is_named_in_the_clone_before_anything_builds_it() {
+        let unnamed = plan_install(&opts(), &targets()).unwrap();
+        assert!(!unnamed
+            .iter()
+            .any(|a| matches!(a, InstallAction::NameBox(..))));
+        let o = Options {
+            host_name: "calm-losos".into(),
+            ..opts()
+        };
+        let acts = plan_install(&o, &targets()).unwrap();
+        let at = |f: &dyn Fn(&InstallAction) -> bool| acts.iter().position(f).unwrap();
+        let named = at(
+            &|a| matches!(a, InstallAction::NameBox(w, n) if *w == o.flake_work && n == "calm-losos"),
+        );
+        assert!(at(&|a| matches!(a, InstallAction::CloneFlake(..))) < named);
+        assert!(named < at(&|a| matches!(a, InstallAction::RunDisko(_))));
+        assert!(named < at(&|a| matches!(a, InstallAction::RunNixosInstall(_))));
+    }
+
     fn disk(name: &str, size: u64, children: Vec<BlockDev>) -> BlockDev {
         BlockDev {
             name: name.into(),
@@ -890,7 +990,7 @@ mod tests {
             size: GI,
             rm: false,
             dev_type: "part".into(),
-            mountpoints: mps.iter().map(|s| s.to_string()).collect(),
+            mountpoints: mps.iter().map(ToString::to_string).collect(),
             children: vec![],
         }
     }
@@ -968,13 +1068,22 @@ mod tests {
     #[test]
     fn seeded_keys_go_in_as_indented_strings() {
         let key = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEZ\n=abcd\n-----END PGP PUBLIC KEY BLOCK-----\n";
-        let t = render_target(&["/dev/vdb".into()], true, &[], false, &[key.into()]);
+        let t = render_target(
+            &["/dev/vdb".into()],
+            true,
+            &[],
+            Firmware::Uefi,
+            &[key.into()],
+        );
         assert!(t.contains(
             "  losos.access.gpgKeys = [\n    ''\n      -----BEGIN PGP PUBLIC KEY BLOCK-----\n"
         ));
         assert!(t.contains("      -----END PGP PUBLIC KEY BLOCK-----\n    ''\n  ];\n}\n"));
         // No keys, no line: a stock medium's file is unchanged.
-        assert!(!render_target(&["/dev/vdb".into()], true, &[], false, &[]).contains("gpgKeys"));
+        assert!(
+            !render_target(&["/dev/vdb".into()], true, &[], Firmware::Uefi, &[])
+                .contains("gpgKeys")
+        );
         assert!(gpg_key_fault(key).is_none());
         assert!(gpg_key_fault("${builtins.exec}").is_some());
         assert!(gpg_key_fault("-----BEGIN PGP PUBLIC KEY BLOCK----- ''").is_some());
@@ -987,7 +1096,7 @@ mod tests {
             &["/dev/vdb".into(), "/dev/vdc".into()],
             false,
             &[],
-            false,
+            Firmware::Uefi,
             &[],
         );
         assert!(t.contains(r#"  losos.targetDrives = [ "/dev/vdb" "/dev/vdc" ];"#));
@@ -996,11 +1105,13 @@ mod tests {
         assert!(t.ends_with("}\n"));
         assert!(t.contains("  losos.bios = false;"));
         assert!(
-            render_target(&["/dev/nvme0n1".into()], true, &[], false, &[])
+            render_target(&["/dev/nvme0n1".into()], true, &[], Firmware::Uefi, &[])
                 .contains("losos.tpm.enable = true;")
         );
-        assert!(render_target(&["/dev/vdb".into()], false, &[], true, &[])
-            .contains("  losos.bios = true;"));
+        assert!(
+            render_target(&["/dev/vdb".into()], false, &[], Firmware::Bios, &[])
+                .contains("  losos.bios = true;")
+        );
     }
 
     #[test]
@@ -1013,7 +1124,7 @@ mod tests {
         assert!(acts
             .iter()
             .any(|a| matches!(a, InstallAction::WriteTarget(..))));
-        for bad in acts.iter() {
+        for bad in &acts {
             assert!(!matches!(
                 bad,
                 InstallAction::RunDisko(_)
@@ -1266,7 +1377,9 @@ mod tests {
 
     #[test]
     fn a_stock_target_file_says_nothing_about_tang() {
-        assert!(!render_target(&["/dev/vdb".into()], true, &[], false, &[]).contains("tang"));
+        assert!(
+            !render_target(&["/dev/vdb".into()], true, &[], Firmware::Uefi, &[]).contains("tang")
+        );
     }
 
     #[test]
@@ -1512,98 +1625,5 @@ mod tests {
             "the chrooted bootloader install reads this path"
         );
         assert!(persist_key < install);
-    }
-
-    #[test]
-    fn no_install_still_binds_so_mnt_is_really_ready() {
-        let o = Options {
-            no_install: true,
-            ..opts()
-        };
-        let acts = plan_install(&o, &targets()).unwrap();
-        assert!(acts.iter().any(|a| matches!(a, InstallAction::RunDisko(_))));
-        assert!(acts
-            .iter()
-            .any(|a| matches!(a, InstallAction::BindMount(..))));
-        assert!(!acts
-            .iter()
-            .any(|a| matches!(a, InstallAction::RunNixosInstall(_))));
-        assert!(!acts
-            .iter()
-            .any(|a| matches!(a, InstallAction::LayFlake(..))));
-    }
-
-    #[test]
-    fn no_run_ends_with_a_manual_enrolment_hint() {
-        // The old TPM path told the owner to run systemd-cryptenroll by hand
-        // after the first boot, on a box with no shell. Nothing may say that
-        // any more: enrolment is an action in the plan, not a chore.
-        for tpm in [false, true] {
-            let acts = plan_install(&Options { tpm, ..opts() }, &targets()).unwrap();
-            let logs: Vec<&String> = acts
-                .iter()
-                .filter_map(|a| match a {
-                    InstallAction::Log(t) => Some(t),
-                    _ => None,
-                })
-                .collect();
-            assert!(logs.iter().any(|l| l.contains("done")));
-            assert!(!logs.iter().any(|l| l.contains("passphrase")), "{logs:?}");
-            assert_eq!(
-                logs.iter().any(|l| l.contains("unlock: TPM2")),
-                tpm,
-                "{logs:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_keyfile_install_warns_and_the_warning_is_the_last_line_before_done() {
-        for tpm in [false, true] {
-            let acts = plan_install(&Options { tpm, ..opts() }, &targets()).unwrap();
-            let logs: Vec<&String> = acts
-                .iter()
-                .filter_map(|a| match a {
-                    InstallAction::Log(t) => Some(t),
-                    _ => None,
-                })
-                .collect();
-            let warned = logs.iter().filter(|l| l.as_str() == NO_TPM_WARNING).count();
-            assert_eq!(warned, if tpm { 0 } else { 2 }, "{logs:?}");
-            if !tpm {
-                let n = logs.len();
-                assert_eq!(logs[n - 2].as_str(), NO_TPM_WARNING, "{logs:?}");
-                assert!(logs[n - 1].contains("done"), "{logs:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn no_candidates_is_an_error_not_an_empty_wipe() {
-        let mounted = vec![disk("vda", 8 * GI, vec![part("vda1", &["/"])])];
-        assert!(plan_install(&opts(), &mounted).is_err());
-    }
-
-    #[test]
-    fn explicit_drives_bypass_detection() {
-        let o = Options {
-            drives: Some(vec!["/dev/nvme0n1".into()]),
-            ..opts()
-        };
-        let acts = plan_install(&o, &targets()).unwrap();
-        let rendered = acts.iter().find_map(|a| match a {
-            InstallAction::WriteTarget(_, t) => Some(t.clone()),
-            _ => None,
-        });
-        assert!(rendered.unwrap().contains("/dev/nvme0n1"));
-    }
-
-    #[test]
-    fn empty_drives_list_is_rejected() {
-        let o = Options {
-            drives: Some(vec![]),
-            ..opts()
-        };
-        assert!(plan_install(&o, &targets()).is_err());
     }
 }

@@ -25,11 +25,11 @@ const text$ = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMir
 const aligns = (page: Page) =>
   text$(page).evaluate((root) => [...root.children].filter((e) => e.tagName === 'P').map((e) => `${e.textContent}:${getComputedStyle(e).textAlign}`));
 
-const TEMPLATE = `---
+const stnTemplate = `---
 template: stn-01-6910
 ---
 
-School
+Institute
 
 # Topic
 
@@ -51,10 +51,10 @@ Body two.
 console.log('office templates checks');
 
 await check('a template keeps its title page and its body apart while it is edited', async () => {
-  const { page, context, errors, room } = await openPaper('Thesis.tmplt', TEMPLATE);
+  const { page, context, errors, room } = await openPaper('Thesis.tmplt', stnTemplate);
   try {
     await page.locator('.paper-title-block').first().waitFor();
-    assert.deepEqual(await aligns(page), ['School:center', 'Author:center', 'Body one.:justify', 'Body two.:justify']);
+    assert.deepEqual(await aligns(page), ['Institute:center', 'Author:center', 'Body one.:justify', 'Body two.:justify']);
     await caretAfter(page, 'Author');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Year');
@@ -62,7 +62,7 @@ await check('a template keeps its title page and its body apart while it is edit
     await page.keyboard.press('Enter');
     await page.keyboard.type('More body.');
     await page.waitForFunction(() => document.querySelectorAll('.paper-title-block').length === 4, null, { timeout: 5000 });
-    assert.deepEqual(await aligns(page), ['School:center', 'Author:center', 'Year:center', 'Body one.:justify', 'More body.:justify', 'Body two.:justify']);
+    assert.deepEqual(await aligns(page), ['Institute:center', 'Author:center', 'Year:center', 'Body one.:justify', 'More body.:justify', 'Body two.:justify']);
     const font = await text$(page).evaluate((e) => getComputedStyle(e).fontFamily);
     assert.ok(font.startsWith('"Times New Roman"'), font);
     const pad = await page.locator('[data-testid=paper-page]').evaluate((e) => getComputedStyle(e).paddingRight);
@@ -75,7 +75,7 @@ await check('a template keeps its title page and its body apart while it is edit
   }
 });
 
-const LOOK = `---
+const lookTemplate = `---
 page:
   margins: { top: 30mm, right: 20mm, bottom: 30mm, left: 35mm }
   font: Georgia
@@ -88,7 +88,7 @@ page:
 await check("a document takes its template's look from LosOS Cloud, its own keys first", async () => {
   const doc = `---\ntemplate: ../Templates/Look.tmplt\npage:\n  align: left\n---\n\n# Report\n\nText.\n`;
   const files = [entry(90, 'Templates/Look.tmplt', 'text/vnd.losos.tmplt')];
-  const { page, context, errors, room } = await openPaper('Work/Report.paper', doc, { files, templates: { 90: LOOK } });
+  const { page, context, errors, room } = await openPaper('Work/Report.paper', doc, { files, templates: { 90: lookTemplate } });
   try {
     const pageEl = page.locator('[data-testid=paper-page]');
     await page.waitForFunction(() => document.querySelector('[data-testid=paper-page]')?.getAttribute('data-paper-look') === 'true', null, { timeout: 5000 });
@@ -108,7 +108,7 @@ await check('"New document from template" makes a document that names the templa
   const template = entry(91, 'Templates/Letter.tmplt', 'text/vnd.losos.tmplt');
   const { page, context, errors, made } = await openCloud('/cloud/office/new?template=91', {
     byId: { 91: template },
-    templates: { 91: LOOK },
+    templates: { 91: lookTemplate },
   });
   try {
     await page.waitForFunction(() => location.pathname.startsWith('/cloud/office/5'), null, { timeout: 5000 });

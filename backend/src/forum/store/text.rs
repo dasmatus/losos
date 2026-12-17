@@ -1,4 +1,4 @@
-use super::*;
+use super::{Article, Error, Flavour, Limit, Plain, Post, Result, Row, Topic};
 
 /// The columns each row reader above expects, in its order.
 #[derive(Clone, Copy)]
@@ -40,7 +40,7 @@ impl Text {
 
     /// A person's words as the box shows them. Raw HTML in Markdown is allowed
     /// and goes through losos-mdx's sanitizer with everything else.
-    pub fn render(body: &str, flavour: Flavour) -> Result<String> {
+    pub(crate) fn render(body: &str, flavour: Flavour) -> Result<String> {
         losos_mdx::render(body, flavour, &Plain)
             .map(|r| r.html)
             .map_err(|e| Error::Invalid(format!("the text could not be read: {e:?}")))

@@ -17,10 +17,10 @@ vyplácať peniaze môže iba trh tohto edge gateway.
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Vzdialený prístup**  | `https://<vaše-meno>.<doména edge>` sa dostane k LosOS Cloud a LosOS Repos cez šifrovaný tunel, ktorý zariadenie otvára smerom von. Admin stránky zariadenie nikdy nezverejní, zostávajú dostupné iba z LAN, aj cez tunel. |
 | **Mesh**               | Zariadenie sa pripojí ku Kubernetes klastru, ktorý prevádzkuje edge. Jeho voľný disk sa stane súčasťou spoločného replikovaného priestoru a jeho voľné CPU spúšťa prácu iných ľudí v hodinách, ktoré povolíte, a iba vtedy, keď je zariadenie nečinné. |
-| **Trh**                | Dostanete zaplatené za disk a CPU, ktoré zdieľate, a môžete si ich kúpiť od iných. Kupujúci platia v USDC, Bitcoine alebo Monere, alebo kartou cez Stripe, ak edge karty prijíma, a edge si ponechá poplatok 4 %. Edge môže prijímať iba mince bez platieb kartou, takže na prevádzku trhu netreba firemný účet u spracovateľa kariet. Panel Trh je v bočnom paneli pod Mesh. |
+| **Trh**                | Dostanete zaplatené za disk a CPU, ktoré zdieľate, a môžete si ich kúpiť od iných. Kupujúci platia v USDC, Bitcoine, Monere alebo Zcashi a edge si ponechá poplatok 4 %. Panel Trh je v bočnom paneli pod Mesh. |
 | **Nájsť moje zariadenie** | Edge hostí stránku, ktorá z prehliadača nájde zariadenie vo vašej LAN.                                  |
 
-![Panel Trh: čo toto zariadenie kúpilo, úložisko a výpočtový výkon na kúpu od iných zariadení a výplaty cez Stripe.](@site/docs/img/market-open-sk.png)
+![Panel Trh: čo toto zariadenie kúpilo, úložisko a výpočtový výkon na kúpu od iných zariadení a kam sa tomuto zariadeniu vypláca.](@site/docs/img/market-open-sk.png)
 
 ## Ako zariadenie nájde svoj edge \{#how-a-box-finds-its-edge}
 
@@ -105,15 +105,14 @@ má, napríklad `cloud.novak-family.eu`. Prácu, ktorá potrebuje internet, rob�
 edge. Prevádzkuje malý DNS server pre vlastnú zónu, dá v nej zariadeniu
 názov, skontroluje záznamy vlastníka a získa certifikát.
 
-Domény prideľuje iba oficiálny edge a iba zariadeniu, ktorého účet Stripe
-Stripe úplne overil. Na tento účet trh vypláca peniaze. Viaže zariadenie na
-osobu, ktorú Stripe overil, a cudzí človek si bez takého účtu nemôže
-požičať certifikáty edge. Kým zariadenie taký účet nemá, časť na paneli Sieť
+Domény prideľuje iba oficiálny edge a iba zariadeniu, ktorému trh môže
+zaplatiť: takému, ktoré má na paneli Trh nastavenú adresu na výplatu v USDC
+alebo kľúč mince. Kým ho zariadenie nemá, časť na paneli Sieť
 uvádza, čo chýba, a neponúka nič na vyplnenie.
 
 ![Časť Vlastná doména na paneli Sieť: názov zariadenia na edge, jedna funkčná doména, jedna čakajúca na svoj CNAME s dvoma záznamami na zverejnenie a pole na pridanie ďalšej.](@site/docs/img/custom-domain-sk.png)
 
-Keď je účet pripravený, panel Sieť ukáže **Názov tohto zariadenia na
+Keď ho má, panel Sieť ukáže **Názov tohto zariadenia na
 okrajovom serveri**, niečo ako `3f9a1c0e7b2d4a55.boxes.losos.dasmat.us`.
 Názov vzniká z identity zariadenia, ale neprezrádza ju. Doménu pridáte takto:
 
@@ -123,7 +122,7 @@ Názov vzniká z identity zariadenia, ale neprezrádza ju. Doménu pridáte takt
    ukáže pod ňou. Jeden je **CNAME** z vašej domény na názov zariadenia na
    edge. Druhý je záznam **TXT** na `_losos-challenge.<vaša doména>`
    s uvedenou hodnotou. Táto hodnota dokazuje, že doména je vaša. Vzniká
-   z domény, identity zariadenia a jeho účtu Stripe a neprezrádza nič z toho.
+   z domény a identity zariadenia a neprezrádza nič z toho.
 3. Počkajte. Edge si záznamy každú pol minútu sám vyhľadá a každý, ktorý
    nájde, označí **✓ nájdené**. Keď sú oba správne, doména sa zmení na
    **Funguje**, edge pre ňu získa certifikát a LosOS Cloud odpovedá na
@@ -138,8 +137,8 @@ Zariadenie môže mať najviac päť domén a doména patrí naraz iba jednému
 zariadeniu. Keď ju na paneli odstránite, edge ju pri ďalšom prechode prestane
 obsluhovať. Funkčnú doménu edge znova kontroluje každú hodinu. Ak záznamy
 zmiznú, prestane doménu obsluhovať po troch neúspešných kontrolách za sebou,
-takže jeden výpadok DNS stránku neodstaví. Ak účet Stripe prestane byť
-pripravený, prestane okamžite. V oboch prípadoch panel uvedie prečo.
+takže jeden výpadok DNS stránku neodstaví. Ak zariadenie už nemá adresu
+na výplatu, prestane okamžite. V oboch prípadoch panel uvedie prečo.
 
 Ak je vaše zariadenie doma za vaším vlastným edge, vaše domény fungujú aj
 tak, pokiaľ sa zariadenie pripojilo k mesh. Edge LosOS pošle prevádzku na váš
@@ -190,7 +189,7 @@ Panel ukazuje, čo z toho edge našiel.
 | Panel      | Nastavenie                             | Čo robí                                                                 |
 | ---------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Sieť       | Dostupné aj mimo domova                | otvorí tunel k edge                                                     |
-| Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a účet Stripe, ktorý Stripe overil |
+| Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a adresu na výplatu na paneli Trh |
 | Rozšírené  | `losos.edgeGateway.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
 | Mesh       | Pripojiť sa k sieti mesh               | zaregistruje toto zariadenie v klastri edge; vyžaduje dostupný edge, zapnutý tunel a vlastný názov |
 | Mesh       | Požičiavať toto zariadenie, kým spím   | požičiava CPU v hodinách nižšie, keď je nečinné; vyžaduje pripojenie k mesh |

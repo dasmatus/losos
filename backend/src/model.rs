@@ -8,6 +8,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod switch;
+pub use switch::Switch;
+
 /// Sharing posture. `local` keeps storage private; `mesh` contributes it to the
 /// Longhorn pool on the edge's rke2 cluster (and is the sole source of truth
 /// for `sharingMyStorage`). It used to mean the Tahoe-LAFS grid; Tahoe is gone,
@@ -22,6 +25,7 @@ pub enum Mode {
 
 impl Mode {
     /// The wire spelling (`"local"` / `"mesh"`).
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Mode::Local => "local",
@@ -32,6 +36,7 @@ impl Mode {
     /// Exact-match parse; anything else is `None`. Callers at every transport
     /// boundary reject `None` with the message
     /// `mode must be 'local' or 'mesh'`.
+    #[must_use]
     pub fn parse(s: &str) -> Option<Mode> {
         match s {
             "local" => Some(Mode::Local),
@@ -52,7 +57,7 @@ pub enum RebuildState {
 }
 
 impl RebuildState {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             RebuildState::Idle => "idle",
             RebuildState::Building => "building",
@@ -146,18 +151,42 @@ pub struct State {
     /// or once it turned sharing back on or the owner switched it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sharing_paused_at: Option<u64>,
-    /// An edge has answered since sharing was last turned on. Only then can
-    /// an outage pause sharing.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub sharing_edge_seen: bool,
+    /// Whether an edge answered since each kind of sharing was turned on.
+    #[serde(flatten)]
+    pub edge_seen: EdgeSeen,
     /// The same as `sharing_paused_at`, for `losos.sharingLocally`: when the
     /// box turned sharing with its local edge gateways off because none answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_sharing_paused_at: Option<u64>,
-    /// A local edge gateway has answered since `losos.sharingLocally` was last
-    /// turned on.
+    /// An admin set `losos.hostName`: the box never draws its name again
+    /// (`crate::host_name::clash`), even one that looks picked.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub local_sharing_edge_seen: bool,
+    pub host_name_chosen: bool,
+    /// When the box last drew its name again on a clash (unix seconds): at
+    /// most one a day, so a device answering for every name cannot keep the
+    /// box rebuilding (`crate::host_name::clash`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_name_redrawn_at: Option<u64>,
+}
+
+/// Whether an edge answered since each kind of sharing was last turned on;
+/// only then can an outage pause it. Two keys of `state.json`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EdgeSeen {
+    /// An edge, since `losos.sharingMyStorage` was last turned on.
+    #[serde(
+        rename = "sharing_edge_seen",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub sharing: bool,
+    /// A local edge gateway, since `losos.sharingLocally` was last turned on.
+    #[serde(
+        rename = "local_sharing_edge_seen",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub local: bool,
 }
 
 /// See [`State::claimed`]: a state file without the field predates it.
@@ -194,9 +223,10 @@ impl Default for State {
             owner: None,
             managed_by: None,
             sharing_paused_at: None,
-            sharing_edge_seen: false,
+            edge_seen: EdgeSeen::default(),
             local_sharing_paused_at: None,
-            local_sharing_edge_seen: false,
+            host_name_chosen: false,
+            host_name_redrawn_at: None,
         }
     }
 }
@@ -222,10 +252,10 @@ pub struct Settings {
     /// gateways of this box's own network only.
     pub sharing_locally: bool,
     pub host_name: String,
-    pub gpu_enable: bool,
-    pub proxy_enable: bool,
+    pub gpu_enable: Switch,
+    pub proxy_enable: Switch,
     pub cluster_enable: bool,
-    pub share_compute: bool,
+    pub share_compute: Switch,
     /// The nightly compute window, as two separate `HH:MM` fields rather than
     /// one `"23:00-07:00"` range. `options.nix` declares
     /// `losos.cluster.computeWindow.start` and `.end` as two options, and
@@ -248,8 +278,8 @@ pub struct Settings {
     /// which made them dead options on every box anyone installed.
     ///
     /// They are four fields rather than one set because each carries a
-    /// different and unrelated cost, spelled out in `options.nix`: AppArmor
-    /// confines less than it appears to, hardened_malloc costs throughput,
+    /// different and unrelated cost, spelled out in `options.nix`: `AppArmor`
+    /// confines less than it appears to, `hardened_malloc` costs throughput,
     /// nosmt halves the core count of a box that transcodes video, and
     /// usbguard can lock out a keyboard attached for console recovery. A
     /// single "harden more" switch would hide all four behind one word.
@@ -257,10 +287,10 @@ pub struct Settings {
     /// `losos.hardening.enable` — the baseline that costs nothing — is
     /// deliberately NOT here. Turning the whole layer off from a web form is
     /// not a setting, and nothing about it needs tuning per box.
-    pub hardening_apparmor: bool,
-    pub hardening_malloc: bool,
-    pub hardening_nosmt: bool,
-    pub hardening_usbguard: bool,
+    pub hardening_apparmor: Switch,
+    pub hardening_malloc: Switch,
+    pub hardening_nosmt: Switch,
+    pub hardening_usbguard: Switch,
 }
 
 impl Default for Settings {
@@ -271,16 +301,16 @@ impl Default for Settings {
             sharing_my_storage: false,
             sharing_locally: false,
             host_name: "losos".to_string(),
-            gpu_enable: false,
-            proxy_enable: false,
+            gpu_enable: Switch::Off,
+            proxy_enable: Switch::Off,
             cluster_enable: false,
-            share_compute: false,
+            share_compute: Switch::Off,
             compute_window_start: "23:00".to_string(),
             compute_window_end: "07:00".to_string(),
-            hardening_apparmor: false,
-            hardening_malloc: false,
-            hardening_nosmt: false,
-            hardening_usbguard: false,
+            hardening_apparmor: Switch::Off,
+            hardening_malloc: Switch::Off,
+            hardening_nosmt: Switch::Off,
+            hardening_usbguard: Switch::Off,
         }
     }
 }
@@ -288,81 +318,24 @@ impl Default for Settings {
 impl Settings {
     /// The settings response, with the camelCase key names and the exact field
     /// order `schema.json` fixes.
-    pub fn to_json(&self) -> serde_json::Value {
+    pub(crate) fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "sharingMyStorage": self.sharing_my_storage,
             "sharingLocally": self.sharing_locally,
             "hostName": self.host_name,
-            "gpuEnable": self.gpu_enable,
-            "proxyEnable": self.proxy_enable,
+            "gpuEnable": self.gpu_enable.on(),
+            "proxyEnable": self.proxy_enable.on(),
             "clusterEnable": self.cluster_enable,
-            "shareCompute": self.share_compute,
+            "shareCompute": self.share_compute.on(),
             "computeWindowStart": self.compute_window_start,
             "computeWindowEnd": self.compute_window_end,
-            "hardeningApparmor": self.hardening_apparmor,
-            "hardeningMalloc": self.hardening_malloc,
-            "hardeningNosmt": self.hardening_nosmt,
-            "hardeningUsbguard": self.hardening_usbguard,
+            "hardeningApparmor": self.hardening_apparmor.on(),
+            "hardeningMalloc": self.hardening_malloc.on(),
+            "hardeningNosmt": self.hardening_nosmt.on(),
+            "hardeningUsbguard": self.hardening_usbguard.on(),
         })
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mode_round_trips_and_rejects_junk() {
-        assert_eq!(Mode::parse("local"), Some(Mode::Local));
-        assert_eq!(Mode::parse("mesh"), Some(Mode::Mesh));
-        assert_eq!(Mode::parse("Mesh"), None);
-        assert_eq!(Mode::parse(""), None);
-        assert_eq!(Mode::Mesh.as_str(), "mesh");
-    }
-
-    #[test]
-    fn default_state_is_local_not_sharing_no_rebuild() {
-        let s = State::default();
-        assert_eq!(s.mode, Mode::Local);
-        assert!(!s.sharing);
-        assert!(s.rebuild.is_none());
-    }
-
-    #[test]
-    fn state_decode_falls_back_to_local_on_unknown_mode() {
-        let s: State = serde_json::from_str(r#"{"mode":"wat","sharing":true}"#).unwrap();
-        assert_eq!(s.mode, Mode::Local);
-        assert!(s.sharing);
-    }
-
-    #[test]
-    fn rebuild_decode_defaults_progress_and_message() {
-        let r: Rebuild = serde_json::from_str(r#"{"job":"j","state":"building"}"#).unwrap();
-        assert_eq!(r.progress, 0);
-        assert_eq!(r.message, "");
-    }
-
-    #[test]
-    fn settings_json_uses_camel_case_keys() {
-        let out = Settings::default().to_json().to_string();
-        for key in [
-            "sharingMyStorage",
-            "hostName",
-            "gpuEnable",
-            "proxyEnable",
-            "clusterEnable",
-            "shareCompute",
-            "computeWindowStart",
-            "computeWindowEnd",
-            "hardeningApparmor",
-            "hardeningMalloc",
-            "hardeningNosmt",
-            "hardeningUsbguard",
-        ] {
-            assert!(out.contains(key), "missing {key} in {out}");
-        }
-        // Legacy internal spellings must never leak onto the wire.
-        assert!(!out.contains("aioApachePort"));
-        assert!(!out.contains("aioInterfacePort"));
-    }
-}
+mod tests;

@@ -25,12 +25,23 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
         .chat
         .session(&person("eva", "Eva", &[]), None, None)
         .unwrap();
-    let app = r.app_token("eva");
     let mut none = asked();
     none.cookie = None;
     let ask = |a: &Asked, t: Option<&str>, muted: &dyn Fn(&str) -> bool| {
         r.chat.authorize(&r.people, a, t, muted).unwrap()
     };
+    // Before any single sign-on every device is a page's, Element's too.
+    let early = r.app_token("eva");
+    assert_eq!(ask(&none, Some(&early), &|_| false), Verdict::SignIn);
+    r.chat
+        .sso_ticket(
+            &r.people,
+            &person("eva", "Eva", &[]),
+            "http://element.test/",
+        )
+        .unwrap();
+    assert_eq!(ask(&none, Some(&early), &|_| false), Verdict::SignIn);
+    let app = r.app_token("eva");
 
     assert_eq!(ask(&none, Some(&app), &|_| false), Verdict::Allow);
     // The page's own device still wants LosOS Login.
@@ -38,8 +49,8 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
         ask(&none, Some(&page.access_token), &|_| false),
         Verdict::SignIn
     );
-    // Unknown tokens reach the homeserver, which says so itself.
-    assert_eq!(ask(&none, Some("stale"), &|_| false), Verdict::Allow);
+    // Unknown tokens never reach the homeserver unchecked.
+    assert_eq!(ask(&none, Some("stale"), &|_| false), Verdict::SignIn);
     // No token: the steps of signing in, nothing else.
     assert_eq!(ask(&none, None, &|_| false), Verdict::SignIn);
     for (method, url) in [
@@ -84,6 +95,11 @@ fn another_matrix_app_needs_only_its_token_and_a_live_person() {
 fn page_devices_are_kept_across_a_restart() {
     let r = rig();
     add(&r.people, "eva");
+    let eva = person("eva", "Eva", &[]);
+    r.chat
+        .sso_ticket(&r.people, &eva, "http://element.test/")
+        .unwrap();
+    let app = r.app_token("eva");
     let page = r
         .chat
         .session(&person("eva", "Eva", &[]), None, None)
@@ -91,10 +107,10 @@ fn page_devices_are_kept_across_a_restart() {
     let config = Config {
         homeserver: "127.0.0.1:8008".into(),
         server_name: SERVER.into(),
-        as_token_file: r._dir.path().join("as_token"),
+        as_token_file: r.dir.path().join("as_token"),
         login: "127.0.0.1:9091".into(),
         federation: false,
-        page_devices: Some(r._dir.path().join("page-devices.json")),
+        page_devices: Some(r.dir.path().join("page-devices.json")),
     };
     let again = Chat::new(config, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
     let mut none = asked();
@@ -105,74 +121,49 @@ fn page_devices_are_kept_across_a_restart() {
             .unwrap(),
         Verdict::SignIn
     );
+    assert_eq!(
+        again
+            .authorize(&r.people, &none, Some(&app), &|_| false)
+            .unwrap(),
+        Verdict::Allow
+    );
+    // A list that does not read: every device is a page's again.
+    std::fs::write(r.dir.path().join("page-devices.json"), "not json").unwrap();
+    let broken = Config {
+        homeserver: "127.0.0.1:8008".into(),
+        server_name: SERVER.into(),
+        as_token_file: r.dir.path().join("as_token"),
+        login: "127.0.0.1:9091".into(),
+        federation: false,
+        page_devices: Some(r.dir.path().join("page-devices.json")),
+    };
+    let broken = Chat::new(broken, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
+    assert_eq!(
+        broken
+            .authorize(&r.people, &none, Some(&app), &|_| false)
+            .unwrap(),
+        Verdict::SignIn
+    );
 }
 
 #[test]
-fn a_single_sign_on_ticket_opens_one_sign_in_for_its_app() {
+fn one_person_holds_only_a_few_waiting_tickets() {
     let r = rig();
     add(&r.people, "eva");
-    let eva = person("eva", "Eva <&>", &[]);
-    let app = "https://app.example/#/login?x=1&y=2";
-    let next = r.chat.sso_ticket(&eva, app).unwrap();
-    let next = url::Url::parse(&format!("https://{SERVER}{next}")).unwrap();
-    assert_eq!(next.path(), "/_matrix/client/r0/login/cas/ticket");
-    let arg = |k: &str| {
-        next.query_pairs()
-            .find(|(n, _)| n == k)
-            .map(|(_, v)| v.into_owned())
-            .unwrap()
-    };
-    assert_eq!(arg("redirectUrl"), app);
-    let ticket = arg("ticket");
-    // The account is there before Synapse maps the name to it.
-    assert!(r.hs.state.lock().unwrap().accounts.contains_key("eva"));
-
-    // Synapse's service: its ticket address with the app's redirect,
-    // encoded its own way (Python's urlencode).
-    let service = format!(
-        "https://{SERVER}/_matrix/client/r0/login/cas/ticket?redirectUrl=https%3A%2F%2Fapp.example%2F%23%2Flogin%3Fx%3D1%26y%3D2"
-    );
-    let wrong = service.replace("app.example", "evil.example");
+    add(&r.people, "matus");
+    let eva = person("eva", "Eva", &[]);
+    for _ in 0..4 {
+        r.chat
+            .sso_ticket(&r.people, &eva, "http://element.test/")
+            .unwrap();
+    }
     assert!(r
         .chat
-        .cas_validate(&ticket, &wrong)
-        .unwrap()
-        .contains("INVALID_SERVICE"));
-    // A refused check spends the ticket too.
-    assert!(r
-        .chat
-        .cas_validate(&ticket, &service)
-        .unwrap()
-        .contains("INVALID_TICKET"));
-
-    let again = r.chat.sso_ticket(&eva, app).unwrap();
-    let again = url::Url::parse(&format!("https://{SERVER}{again}")).unwrap();
-    let ticket = again
-        .query_pairs()
-        .find(|(n, _)| n == "ticket")
-        .map(|(_, v)| v.into_owned())
-        .unwrap();
-    let yes = r.chat.cas_validate(&ticket, &service).unwrap();
-    assert!(yes.contains("<cas:user>eva</cas:user>"), "{yes}");
-    assert!(
-        yes.contains("<cas:displayname>Eva &lt;&amp;&gt;</cas:displayname>"),
-        "{yes}"
-    );
-    assert!(r
-        .chat
-        .cas_validate(&ticket, &service)
-        .unwrap()
-        .contains("INVALID_TICKET"));
-    assert!(r
-        .chat
-        .cas_validate("ST-nothing", &service)
-        .unwrap()
-        .contains("INVALID_TICKET"));
-
-    // Held: no ticket.
-    assert!(r
-        .chat
-        .sso_ticket(&person("eva", "Eva", &[crate::people::LOCKED]), app)
+        .sso_ticket(&r.people, &eva, "http://element.test/")
         .is_err());
-    assert!(r.chat.sso_ticket(&eva, "").is_err());
+    let matus = person("matus", "Matus", &[]);
+    assert!(r
+        .chat
+        .sso_ticket(&r.people, &matus, "http://element.test/")
+        .is_ok());
 }

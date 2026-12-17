@@ -11,36 +11,35 @@
 # configuration the runner uses trusts nothing else. A different build gets a
 # different key; nothing outside this output needs to know it.
 #
-# The plugin is built from lososd's plugin workspace (same Cargo.lock, same
-# cargoHash as losos-plugins) against pm's own WIT, kept beside it in
-# pm-ci/wit/. The build fails when that copy and the pinned pm's differ.
+# The plugin is built from the Rust workspace (nix/rust-workspace.nix, like
+# losos-plugins) against pm's own WIT, kept beside it in
+# backend/plugins/pm-ci/wit/. The build fails when that copy and the pinned
+# pm's differ.
 {
   pkgs,
   pm,
   pmSrc,
   baseImage,
-  cargoHash,
+  rustWorkspace,
+  # The plugins' opt-level and strip (nix/packages.nix).
+  pluginProfile,
 }:
 
-let
-  inherit (pkgs) lib;
-in
 pkgs.rustPlatform.buildRustPackage {
   pname = "losos-ci-pm-plugin";
   version = "0.1.0";
-  inherit (import ./plugins-src.nix { inherit lib; }) src sourceRoot;
-  inherit cargoHash;
+  inherit (rustWorkspace) src cargoDeps;
   nativeBuildInputs = [
     pkgs.wasm-tools
     pkgs.lld
     pm
   ];
-  env = {
+  env = pluginProfile // {
     LOSOS_CI_BASE_IMAGE = "localhost/${baseImage.imageName}:${baseImage.imageTag}";
     LOSOS_CI_BASE_ARCHIVE = "${baseImage}";
   };
   postPatch = ''
-    if ! cmp -s ${pmSrc}/wit/plugin.wit pm-ci/wit/plugin.wit; then
+    if ! cmp -s ${pmSrc}/wit/plugin.wit backend/plugins/pm-ci/wit/plugin.wit; then
       echo "backend/plugins/pm-ci/wit/plugin.wit is not the pinned pm's wit/plugin.wit; copy it over" >&2
       exit 1
     fi

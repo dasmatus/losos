@@ -71,7 +71,7 @@ impl RepoConfig {
     /// `None` when neither `$LOSOS_CONFIG_REPO` nor `$LOSOS_CONFIG_REMOTE_URL`
     /// is set: the feature is off (`losos.configRepo.enable = false`, or
     /// LosOS Repos is off), and the daemon still commits locally.
-    pub fn from_env() -> Option<RepoConfig> {
+    pub(crate) fn from_env() -> Option<RepoConfig> {
         let remote_url = std::env::var("LOSOS_CONFIG_REMOTE_URL")
             .ok()
             .filter(|s| !s.trim().is_empty());
@@ -96,20 +96,20 @@ impl RepoConfig {
 
     /// Whether LosOS Repos is in the picture at all, or the remote is used as
     /// is.
-    pub fn via_server(&self) -> bool {
+    pub(crate) fn via_server(&self) -> bool {
         self.remote_url.is_none()
     }
 
     /// The URL git fetches from and pushes to. No credentials in it: those
     /// come from the credential store the daemon writes beside its state.
-    pub fn remote(&self) -> String {
+    pub(crate) fn remote(&self) -> String {
         self.remote_url
             .clone()
             .unwrap_or_else(|| format!("{}/{}/{}.git", self.git_url, self.owner, self.name))
     }
 
     /// The repository's page on the box, relative to the front vhost.
-    pub fn page_url(&self) -> String {
+    pub(crate) fn page_url(&self) -> String {
         format!("/repos/{}/{}", self.owner, self.name)
     }
 }
@@ -172,7 +172,7 @@ pub enum GitOp {
 
 impl GitOp {
     /// Method and path under LosOS Repos's origin.
-    pub fn route(&self) -> (&'static str, String) {
+    pub(crate) fn route(&self) -> (&'static str, String) {
         match self {
             GitOp::EnsureUser { login, .. } => ("PUT", format!("/api/v1/admin/users/{login}")),
             GitOp::EnsureRepo { owner, name, .. } | GitOp::EnsureAppRepo { owner, name } => {
@@ -183,7 +183,7 @@ impl GitOp {
                 "GET",
                 format!(
                     "/api/v1/repos/search?q={}&limit={limit}",
-                    crate::catalogue::percent_encode(query)
+                    crate::percent::PercentEncode::percent_encoded(query.as_str())
                 ),
             ),
             GitOp::CreateToken { login, .. } => {
@@ -198,7 +198,7 @@ impl GitOp {
 
     /// The person LosOS Repos should answer as, when not the administrator.
     /// `None` also for a login that could not travel in a header.
-    pub fn acting_as(&self) -> Option<&str> {
+    pub(crate) fn acting_as(&self) -> Option<&str> {
         match self {
             GitOp::SearchRepos { login, .. }
             | GitOp::RepoAs { login, .. }
@@ -215,6 +215,7 @@ impl GitOp {
     }
 
     /// The JSON body, or `None` for a read.
+    #[must_use]
     pub fn body(&self) -> Option<String> {
         let doc = match self {
             GitOp::ListRepos { .. } | GitOp::SearchRepos { .. } | GitOp::RepoAs { .. } => {
@@ -317,7 +318,7 @@ pub enum SyncPlan {
 ///
 /// `local_in_remote` is "is the local head an ancestor of the remote head";
 /// `remote_in_local` the reverse. Both are asked only when the heads differ.
-pub fn plan_sync(
+pub(crate) fn plan_sync(
     local: Option<&str>,
     remote: Option<&str>,
     local_in_remote: bool,
@@ -410,7 +411,7 @@ pub struct Upstream {
 impl Upstream {
     /// `None` when `$LOSOS_UPSTREAM_URL` is unset or empty: following is off
     /// (losos.configRepo.upstream.enable = false).
-    pub fn from_env() -> Option<Upstream> {
+    pub(crate) fn from_env() -> Option<Upstream> {
         let url = std::env::var("LOSOS_UPSTREAM_URL")
             .ok()
             .map(|s| s.trim().to_string())
@@ -425,7 +426,7 @@ impl Upstream {
 
     /// `dasmatus/losos main`, for the commit subject and the pane: the last
     /// two path segments of the URL without `.git`, then the branch.
-    pub fn label(&self) -> String {
+    pub(crate) fn label(&self) -> String {
         let trimmed = self.url.trim_end_matches('/').trim_end_matches(".git");
         let mut parts = trimmed.rsplit(['/', ':']);
         let repo = parts.next().unwrap_or(trimmed);
@@ -467,7 +468,7 @@ pub enum FollowPlan {
 /// edited outside its own files since that mark (or since the install, when
 /// there is no mark yet), and whether the fetched head is older than the
 /// marked one by [`base_of`].
-pub fn plan_follow(
+pub(crate) fn plan_follow(
     fetched: &str,
     mark: Option<&FollowMark>,
     edited_outside: bool,
@@ -500,7 +501,7 @@ pub const CHANNEL_BASE: &str = "Channel-Base:";
 
 /// When the main a published commit was cut from was made, in unix seconds:
 /// the last `Channel-Base:` trailer of `message`, else `committed_at`.
-pub fn base_of(committed_at: i64, message: &str) -> i64 {
+pub(crate) fn base_of(committed_at: i64, message: &str) -> i64 {
     message
         .lines()
         .rev()
@@ -510,7 +511,7 @@ pub fn base_of(committed_at: i64, message: &str) -> i64 {
 }
 
 /// The current time, RFC 3339 to the second.
-pub fn now() -> String {
+pub(crate) fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
@@ -600,6 +601,8 @@ pub fn start_reconciler(backend: &crate::io_backend::IoLosos) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod answers;
 
     #[test]
     fn the_plan_follows_the_heads() {
@@ -783,59 +786,5 @@ mod tests {
         };
         assert_eq!(smuggled.acting_as(), None, "a header break never travels");
         assert_eq!(GitOp::ListRepos { login: "x".into() }.acting_as(), None);
-    }
-
-    #[test]
-    fn answers_are_read_by_status() {
-        assert_eq!(classify(200, r#"{"id": 1}"#), Answer::Ok(json!({"id": 1})));
-        assert_eq!(classify(201, "not json"), Answer::Ok(Value::Null));
-        assert_eq!(
-            classify(404, r#"{"message":"user does not exist"}"#),
-            Answer::Missing
-        );
-        assert_eq!(
-            classify(
-                409,
-                r#"{"message":"The repository with the same name already exists."}"#
-            ),
-            Answer::Exists
-        );
-        assert_eq!(
-            classify(422, r#"{"message":"password is too short"}"#),
-            Answer::Refused {
-                status: 422,
-                message: "password is too short".into()
-            }
-        );
-        assert_eq!(
-            classify(500, ""),
-            Answer::Refused {
-                status: 500,
-                message: "LosOS Repos answered 500".into()
-            }
-        );
-    }
-
-    #[test]
-    fn the_repo_config_derives_its_urls() {
-        let c = RepoConfig {
-            owner: "notshared".into(),
-            name: "losos-config".into(),
-            git_url: "http://127.0.0.1:3000".into(),
-            token_file: "/var/lib/losos-repos/admin-token".into(),
-            remote_url: None,
-        };
-        assert_eq!(
-            c.remote(),
-            "http://127.0.0.1:3000/notshared/losos-config.git"
-        );
-        assert_eq!(c.page_url(), "/repos/notshared/losos-config");
-        assert!(c.via_server());
-        let seam = RepoConfig {
-            remote_url: Some("/tmp/bare.git".into()),
-            ..c
-        };
-        assert_eq!(seam.remote(), "/tmp/bare.git");
-        assert!(!seam.via_server());
     }
 }

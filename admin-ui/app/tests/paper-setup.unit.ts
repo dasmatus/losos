@@ -87,13 +87,13 @@ check("the document's own keys win over the template's", () => {
   assert.equal(s.margins!.right, '15mm');
 });
 
-const DOC = `---
+const thesis = `---
 template: stn-01-6910
 headings:
   numbered: true
 ---
 
-School
+Institute
 
 # Topic
 
@@ -111,7 +111,7 @@ Text.
 `;
 
 check('the title page ends at the first page break, not at the last', () => {
-  let state = stateOf(DOC);
+  let state = stateOf(thesis);
   assert.equal(layoutOf(state)!.titleEnd, null, 'no title page before the template arrives');
   state = state.apply(setTemplate(state.tr, builtIn('stn-01-6910')!));
   const layout = layoutOf(state)!;
@@ -121,11 +121,11 @@ check('the title page ends at the first page break, not at the last', () => {
     const spec = (d as unknown as { type: { attrs: Record<string, string> } }).type.attrs;
     if (spec.class?.includes('paper-title-block')) titled.push(state.doc.nodeAt(d.from)!.textContent);
   });
-  assert.deepEqual(titled, ['School', 'Topic']);
+  assert.deepEqual(titled, ['Institute', 'Topic']);
 });
 
 check('chapters number from the level the document writes them at, past the title page', () => {
-  let state = stateOf(DOC);
+  let state = stateOf(thesis);
   state = state.apply(setTemplate(state.tr, builtIn('stn-01-6910')!));
   const heads = layoutOf(state)!.headings.map((h) => `${h.number} ${h.text} ${h.depth}`);
   assert.deepEqual(heads, ['1 One 1', '1.1 One point one 2', '2 Two 1']);

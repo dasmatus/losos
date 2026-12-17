@@ -30,8 +30,12 @@ in
   # SPA the front vhost serves, so the admin endpoint works out of the box.
   losos.backend.package = lib.mkDefault pkgs'.losos-ctl;
   losos.backend.plugins = lib.mkDefault pkgs'.losos-plugins;
+  # hivemind, box-to-box sync of people's files (modules/hivemind.nix).
+  losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;
+  # Rootless Docker per account (modules/docker.nix).
+  losos.docker.enable = lib.mkDefault true;
   # LosOS Forum and the blogs ship inside the backend package too
   # (modules/forum.nix).
   losos.forum.enable = lib.mkDefault true;
@@ -45,9 +49,6 @@ in
   # The box's coding agent CLI (modules/configuration.nix), in place of the
   # Node-based agent stack.
   losos.admin.handbook = lib.mkDefault pkgs'.losos-handbook;
-  # Its guests run under libvirt only when the owner asks for it: libvirtd is
-  # a daemon the appliance otherwise has no use for (modules/lab.nix).
-  losos.lab.libvirt.enable = lib.mkDefault false;
   losos.lab.ordering.enable = lib.mkDefault false;
 
   # The appliance side of the master proxy.

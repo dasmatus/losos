@@ -22,16 +22,16 @@
       "kind": "service", "name": "redis", "source": "Docker Hub", "publisher": "bitnami",
       "installRef": "bitnami/redis:latest", "target": "box",
       "installedAt": "2026-12-13T21:00:00Z",
-      "runtime": "dockerhub", "package": "docker.io/bitnami/redis:latest" }
+      "runtime": "dockerhub", "package": "docker.io/bitnami/redis:latest", "runAs": "notshared" }
     JSON
   '';
 
   checks = ''
     lmcp="$qdir/losos-store-mcp-ins-0000000000000001.container"
-    lsvc="$qdir/losos-store-service-ins-0000000000000002.container"
+    lsvc="$udir/losos-store-service-ins-0000000000000002.service"
     [[ -e "$lmcp" ]] || { echo "FAIL: lososd's MCP record got no unit"; exit 1; }
     [[ -e "$lsvc" ]] || { echo "FAIL: lososd's service record got no unit"; exit 1; }
-    grep -Fq 'Image=docker.io/bitnami/redis:latest' "$lsvc" || { echo "FAIL: lososd's service image"; exit 1; }
+    grep -Fq '"docker.io/bitnami/redis:latest"' "$lsvc" || { echo "FAIL: lososd's service image"; exit 1; }
     grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$lmcp" || { echo "FAIL: lososd's MCP runtime image"; exit 1; }
     launcher="$state/launchers/ins-0000000000000001/entry.sh"
     grep -Fxq "exec npm exec --yes --package='@modelcontextprotocol/server-sequential-thinking' -- 'mcp-server-sequential-thinking'" "$launcher" \

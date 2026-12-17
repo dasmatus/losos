@@ -17,15 +17,14 @@
 // files bar, a .paper file's menu, and the files the way that UI opened
 // them.
 
+import { figures, pm, Sample, templates, waitPaper } from "./office-paper-opened.ts";
+
 const join = (...parts: string[]): string => parts.join("/");
 
 const VIEW = { width: 1280, height: 900 };
 const DOC = "Untitled document.paperx";
 const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
-const FIGURES = "Figures.paper";
-const REPORT = "Report.paper";
-const LETTERHEAD = "Letterhead.tmplt";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -143,16 +142,6 @@ async function opened(p, press: () => Promise<void>) {
   await p.waitForURL(/\/cloud\/office\/\d+$/);
 }
 
-/** Waits for the editor, live with the box and drawn. */
-async function waitPaper(p, name: string) {
-  await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name }).waitFor();
-  await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
-  await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
-  await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
-}
-
-const pm = (p) => p.locator("[data-testid=paper-editor] .ProseMirror");
 const act = (p, key: string) => p.locator(`[data-testid=paper-toolbar] [data-action="${key}"]`);
 
 async function insert(p, id: string) {
@@ -217,13 +206,30 @@ async function after(s, p, base: string) {
   await p.keyboard.type("Bring a hat if it is sunny.");
   await caretAfter(p, "everyone");
   await p.keyboard.press("End");
-  await p.keyboard.type(".");
+  await p.keyboard.type(". ");
+  // An emoji from the picker LosOS Chat shares, put in as text.
+  await p.getByTestId("paper-toolbar").getByRole("button", { name: "Emoji", exact: true }).first().click();
+  await p.locator("[data-slot=emoji-picker]").getByRole("searchbox").fill("tomato");
+  await s.take(p, "emoji", "the emoji picker on the Home bar", { kind: "none" });
+  await p.keyboard.press("Enter");
 
   // Each component goes in after the block the cursor is in, so they are
   // put in from the end of that paragraph, last first, and the footnote's
   // text stays at the end of the document on its own.
 
+  // A chart from the Insert menu, its values, series and title in the
+  // fields under the bar.
+  await insert(p, "chart");
+  await pm(p).locator("figure.mdx-chart svg").waitFor();
+  const chartFields = p.getByTestId("paper-fields");
+  await chartFields.locator("[data-field=data]").fill("Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5");
+  await chartFields.locator("[data-field=series]").fill("Last year; This year");
+  await chartFields.locator("[data-field=title]").fill("Harvest in kilograms");
+  await pm(p).locator("figure.mdx-chart .mdx-chart-legend").waitFor();
+
   // A callout, its kind picked in the fields under the bar.
+  await caretAfter(p, "everyone");
+  await p.keyboard.press("End");
   await insert(p, "callout");
   await typing(p);
   await p.keyboard.type("Gloves, water and the seed list.");
@@ -288,6 +294,15 @@ async function after(s, p, base: string) {
     callout: pm(p).locator("aside.callout"),
   });
 
+  // The chart, drawn from its values, with its fields under the bar.
+  await pm(p).locator("figure.mdx-chart").click();
+  await pm(p).locator("figure.mdx-chart").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await p.locator("figure.mdx-chart[data-chart=drawn]").waitFor();
+  await s.take(p, "chart", "a chart from the Insert menu, drawn from its values, numbered as a figure", { kind: "none" }, {
+    fields: p.getByTestId("paper-fields"),
+    chart: pm(p).locator("figure.mdx-chart"),
+  });
+
   // A presentation: slides in the strip, each a 16:9 card on the desk.
   await p.goto(`${base}/cloud/files`);
   await opened(p, () => p.getByRole("button", { name: "New presentation" }).click());
@@ -347,74 +362,7 @@ async function after(s, p, base: string) {
   await files(s, p, false);
 }
 
-/** A document in the STN 01 6910 look, its title page and its numbered
- * chapters, and a template's menu; after, a document made from it. */
-async function templates(s, p, base: string, old: boolean) {
-  await openFile(p, base, REPORT);
-  await p.locator("[data-testid=paper-editor] .ProseMirror").waitFor();
-  if (!old) await pm(p).locator(".paper-title-block").first().waitFor();
-  await p.waitForTimeout(1500);
-  await s.take(p, "template", old ? "a document naming the STN 01 6910 template" : "a document in the STN 01 6910 look: its title page and the sheet's end", { kind: "none" }, {
-    page: p.getByTestId("paper-page"),
-  });
-  await pm(p).getByText("The beds", { exact: true }).last().evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await p.waitForTimeout(500);
-  await s.take(p, "template-chapters", old ? "its chapters" : "numbered chapters, the contents without the title page, and a footnote's short rule", { kind: "none" }, {
-    page: p.getByTestId("paper-page"),
-  });
 
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${LETTERHEAD}"]`);
-  await row.waitFor();
-  await row.click({ button: "right" });
-  const menu = p.locator('[data-slot="context-menu"], [data-row-menu]').first();
-  await menu.waitFor();
-  const item = menu.getByRole("menuitem", { name: "New document from template" });
-  await s.take(p, "template-menu", old ? "a right click on a template" : "a right click on a template: New document from template", { kind: old ? "none" : "click", target: "item" }, {
-    open: menu.getByRole("menuitem", { name: "Open", exact: true }),
-    ...(old ? {} : { item }),
-  });
-  if (old) {
-    await p.keyboard.press("Escape");
-    return;
-  }
-  await item.click();
-  await p.waitForURL(/\/cloud\/office\/\d+$/);
-  await waitPaper(p, "Letterhead.paperx");
-  await pm(p).locator(".paper-title-block").first().waitFor();
-  await p.waitForTimeout(1000);
-  await s.take(p, "from-template", "a new packed document beside the template, in its look, its text ready to fill in", { kind: "none" }, {
-    page: p.getByTestId("paper-page"),
-  });
-}
-
-/** Opens a file from the files bar's list in whatever opens it. */
-async function openFile(p, base: string, name: string) {
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${name}"]`);
-  await row.waitFor();
-  const link = row.locator("a[href]").first();
-  const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-  if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
-}
-
-/** A Slovak document with numbered figures, references to them, a list of
- * tables and GitHub's Markdown: the captions carry their numbers. */
-async function figures(s, p, base: string) {
-  await openFile(p, base, FIGURES);
-  await waitPaper(p, FIGURES);
-  await pm(p).locator("figure[data-label] .mdx-caption-label").first().waitFor();
-  const labels = await pm(p).locator("figure[data-label] > :is(figcaption, .paper-figure-caption) > .mdx-caption-label").allTextContents();
-  if (labels.join(" ") !== "Obr. 1: Tabuľka 1: Výpis 1:") throw new Error(`the captions read ${labels.join(" ")}`);
-  await s.take(p, "figures", "numbered figures, a list of tables and references to them, in Slovak", { kind: "none" }, {
-    caption: pm(p).locator("figure[data-label]").nth(1),
-    ref: pm(p).locator(".mdx-ref").first(),
-  });
-  await pm(p).locator(".paper-lof-list").scrollIntoViewIfNeeded();
-  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
-    list: pm(p).locator(".mdx-lof"),
-  });
-}
 
 /** The files bar with the files in it, and the document's menu. */
 async function files(s, p, old: boolean) {
@@ -439,9 +387,10 @@ async function before(s, p, base: string) {
   // The files the way this UI opened them: their first opener, if any.
   for (const [name, slug] of [
     [DOC, "document"],
+    [DOC, "chart"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
-    [FIGURES, "figures"],
+    [Sample.Figures, "figures"],
   ]) {
     await p.goto(`${base}/cloud/files`);
     const row = p.locator(`[data-entry="${name}"]`);
@@ -450,6 +399,17 @@ async function before(s, p, base: string) {
     const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
     if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
     await p.waitForTimeout(1500);
+    // The chart's place, however this UI drew it (a figure, or the
+    // element's text), scrolled to the middle.
+    if (slug === "chart") {
+      await p.evaluate(() => {
+        const root = document.querySelector("[data-testid=paper-editor] .ProseMirror");
+        const all = root === null ? [] : [...root.querySelectorAll("figure.mdx-chart, p, pre, div")];
+        const spot = all.findLast((el) => el.matches("figure.mdx-chart") || /Harvest|Tomatoes/.test(el.textContent ?? ""));
+        spot?.scrollIntoView({ block: "center" });
+      });
+      await p.waitForTimeout(300);
+    }
     await s.take(p, slug, `${name} as it opened before`);
   }
   await templates(s, p, base, true);

@@ -40,14 +40,13 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
   # The admin UI as it ships, without LosOS Diagrams' WebAssembly (as
-  # nix/tests/chat.nix): stand-ins take the place of the three packages, so
-  # the bundle builds without Bevy, and only /diagrams, which no step here
+  # nix/tests/chat.nix): a stand-in takes the place of its core, so
+  # the bundle builds without Rust, and only /diagrams, which no step here
   # opens, would fail.
   ui = lososPkgs.losos-admin-ui.overrideAttrs (_: {
     pname = "losos-admin-ui-without-lab";
     preBuild = ''
-      for f in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-               render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+      for f in core-pkg/losos_lab_core; do
         mkdir -p "src/lab/$(dirname "$f")"
         echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
         : > "src/lab/''${f}_bg.wasm"
@@ -1171,7 +1170,9 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"${pkgs.ffmpeg-headless}/bin/ffmpeg -v error -ss {duration / 2:.2f} -i /tmp/podcast.flv "
                        "-frames:v 1 -y /tmp/podcast.png")
         laptop.copy_from_machine("/tmp/podcast.png", "")
-        os.replace(os.path.join(OUT, "podcast.png"), f"{SHOTS}/podcast-stream.png")
+        # copy_from_machine writes to the driver's output directory, which is
+        # $out under nix build and not the working directory elsewhere.
+        os.replace(laptop.out_dir / "podcast.png", f"{SHOTS}/podcast-stream.png")
         panel.get_by_role("button", name="Close").click()
 
     with subtest("a guest link from the edge lets one guest into this call"):
@@ -1238,7 +1239,7 @@ pkgs.testers.nixosTest {
         box.succeed("ls ${tap}/video-*.ivf ${tap}/audio-*.bin")
         box.succeed("tar -C ${tap} -cf /tmp/tap.tar .")
         box.copy_from_machine("/tmp/tap.tar", "")
-        here = os.path.join(OUT, "tap.tar")
+        here = box.out_dir / "tap.tar"
         tapdir = os.path.join(os.environ.get("TMPDIR", "/tmp"), "tap")
         os.makedirs(tapdir, exist_ok=True)
         with tarfile.open(here) as t:

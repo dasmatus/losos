@@ -52,7 +52,7 @@ let
     (builtins.fromJSON (builtins.readFile ../../admin-ui/app/package.json)).devDependencies.playwright;
 in
 assert lib.assertMsg (pinnedPlaywright == pkgs.playwright-driver.version)
-  "losos-admin-ui-browser: admin-ui/app/package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash in nix/packages.nix";
+  "losos-admin-ui-browser: admin-ui/app/package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash in nix/bun-deps.nix";
 ui.overrideAttrs (old: {
   pname = "losos-admin-ui-browser";
 
@@ -81,6 +81,9 @@ ui.overrideAttrs (old: {
       # The sandbox has only loopback; Chromium takes a loopback candidate.
       LOSOS_CALLS_ADDRESS = "127.0.0.1";
       LOSOS_VOICE_DIR = voice;
+      # tests/office-templates.unit.ts reads the store's templates, which
+      # live beside lososd, outside this package's source.
+      LOSOS_STORE_TEMPLATES = "${../../backend/src/store/templates}";
     }
     // lib.optionalAttrs (optionsJson != null) {
       LOSOS_OPTIONS_JSON = optionsJson;

@@ -12,7 +12,7 @@ use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-pub fn init(store: &Store) -> Result<(), StoreError> {
+pub(crate) fn init(store: &Store) -> Result<(), StoreError> {
     crate::cloud::share::init(store)?;
     crate::cloud::notes::kb::init(store)?;
     crate::cloud::photos::init(store)?;
@@ -30,8 +30,9 @@ pub fn scopes(cfg: &mut web::ServiceConfig, cloud: &std::sync::Arc<Cloud>) {
             },
         )))
     });
-    cfg.app_data(web::Data::from(office_sessions))
-        .service(crate::cloud::office::scope());
+    cfg.app_data(web::Data::from(office_sessions)).service(
+        crate::cloud::office_text::TemplateText::route(crate::cloud::office::scope()),
+    );
     // Editing together once `mesh::start` ran, and sharing across boxes
     // when the box talks to other boxes.
     if let Some(mesh) = cloud.mesh.get() {
@@ -54,7 +55,7 @@ pub async fn api(
 ) -> HttpResponse {
     let store = &cloud.store;
     match (req.method().as_str(), segs) {
-        (_, ["notes", rest @ ..]) => crate::cloud::notes::api(req, cloud, who, rest, body).await,
+        (_, ["notes", rest @ ..]) => crate::cloud::notes::api(req, cloud, who, rest, body),
         (_, ["kb", rest @ ..]) => crate::cloud::notes::kb::api(req, cloud, who, rest, body).await,
         (_, ["photos", rest @ ..]) => crate::cloud::photos::api(req, cloud, who, rest, body).await,
         (_, ["contacts", rest @ ..]) => {

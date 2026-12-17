@@ -38,6 +38,8 @@ use serde::Deserialize;
 use super::{off, plain, unauthorized, AppState};
 use crate::action::Action;
 use crate::fsutil;
+
+mod show;
 use crate::relay::{dns_label, UplinkFile};
 use crate::secondary::{plain_url, ClusterFile};
 
@@ -177,28 +179,7 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
             })),
         })
     });
-    let uplink = match &st.opts.uplink {
-        None => serde_json::Value::Null,
-        Some(u) => {
-            let file = tokio::fs::read(&u.file)
-                .await
-                .ok()
-                .and_then(|b| serde_json::from_slice::<UplinkFile>(&b).ok());
-            let relaying = tokio::fs::read(&u.tunnel_config)
-                .await
-                .ok()
-                .and_then(|b| serde_json::from_slice::<crate::tunnel::ClientFile>(&b).ok())
-                .map_or(0, |f| f.services.len());
-            serde_json::json!({
-                "set": file.as_ref().map(|f| serde_json::json!({
-                    "id": f.id,
-                    "registrarUrl": f.registrar_url,
-                    "tunnelEndpoint": f.tunnel_endpoint,
-                })),
-                "relaying": relaying,
-            })
-        }
-    };
+    let uplink = st.uplink_view().await;
     let enrolled = match &st.enrolment {
         None => Vec::new(),
         Some(e) => e
@@ -209,35 +190,7 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
             .map(|(id, _)| id)
             .collect(),
     };
-    // The secondary cluster, secret included: this page is the only place
-    // the owner reads it to join another gateway.
-    let cluster = match &st.secondary {
-        None => serde_json::Value::Null,
-        Some(sec) => {
-            let file = crate::server::read_cluster_file(&sec.opts.file).await;
-            serde_json::json!({
-                "joined": file.as_ref().map(|f| {
-                    let mut gateways = vec![serde_json::json!({
-                        "member": f.member,
-                        "url": sec.opts.self_url,
-                    })];
-                    gateways.extend(
-                        sec.peers
-                            .alive(sec.opts.interval * 3, std::time::Instant::now())
-                            .into_iter()
-                            .map(|g| serde_json::json!({ "member": g.member, "url": g.url })),
-                    );
-                    serde_json::json!({
-                        "name": f.name,
-                        "member": f.member,
-                        "secret": f.secret,
-                        "url": sec.opts.self_url,
-                        "gateways": gateways,
-                    })
-                }),
-            })
-        }
-    };
+    let cluster = st.cluster_view().await;
     // The main cluster as the hub last answered: the gateways on primary
     // links, this one among them once the uplink is set.
     let main =
@@ -664,6 +617,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_uplink_is_written_with_its_tokens_beside_it_and_a_new_hub_drops_the_old_pin() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("losos-uplink-form-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let file = dir.join("uplink.json");
@@ -678,7 +632,6 @@ mod tests {
         assert_eq!(u.tunnel_endpoint, "relay.example.test:2333");
         assert_eq!(Path::new(&u.pin_file), dir.join(PIN_FILE));
         assert!(!dir.join(PIN_FILE).exists(), "the old hub's pin was kept");
-        use std::os::unix::fs::PermissionsExt;
         for name in ["uplink.json", TOKEN_FILE] {
             let mode = std::fs::metadata(dir.join(name))
                 .unwrap()

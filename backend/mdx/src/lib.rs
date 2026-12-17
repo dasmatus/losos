@@ -22,17 +22,20 @@
 mod autolink_notes;
 mod components;
 mod date;
+mod error;
 mod figures;
 mod math;
 pub mod notes;
 pub mod page;
 mod render;
 mod sanitize;
+mod svg;
 #[cfg(feature = "wasm")]
-mod wasm;
+pub mod wasm;
 
 pub use components::{Component, Prop, COMPONENTS, INTRINSIC};
 pub use date::{format as format_date, LANGS};
+pub use error::Error;
 pub use markdown::mdast;
 pub use math::{mathml, MAX_TEX, MAX_TEX_NESTING};
 pub use render::{Hook, Writer, RESERVED};
@@ -65,6 +68,7 @@ pub enum Flavour {
 
 impl Flavour {
     /// The flavour a file name says, or None for a file that is neither.
+    #[must_use]
     pub fn for_name(name: &str) -> Option<Flavour> {
         let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
         match ext.as_str() {
@@ -114,46 +118,6 @@ pub struct Problem {
     pub place: Place,
     pub message: String,
 }
-
-/// A document that could not be read at all.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub enum Error {
-    /// Not valid MDX (an unclosed `<`, an unbalanced `{`). The editor shows
-    /// it where it is.
-    Syntax { place: Place, message: String },
-    /// Over [`MAX_SOURCE`].
-    TooLarge { bytes: usize },
-    /// Nested deeper than [`MAX_NESTING`]: quotes in quotes, elements in
-    /// elements. The parser recurses, and a stack (1 MiB in WebAssembly)
-    /// is finite.
-    TooDeep { place: Place },
-    /// An export was asked for, and the document has these problems.
-    Refused(Vec<Problem>),
-}
-
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Error::Syntax { place, message } => {
-                write!(f, "line {}, column {}: {message}", place.line, place.column)
-            }
-            Error::TooLarge { bytes } => {
-                write!(f, "the document is {bytes} bytes, over {MAX_SOURCE}")
-            }
-            Error::TooDeep { place } => write!(
-                f,
-                "line {}: nested more than {MAX_NESTING} levels deep",
-                place.line
-            ),
-            Error::Refused(problems) => {
-                let first = problems.first().map(|p| p.message.as_str()).unwrap_or("");
-                write!(f, "{} problem(s), first: {first}", problems.len())
-            }
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 /// A heading, for the outline and for links to it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -213,7 +177,10 @@ pub struct Rendered {
 }
 
 impl Rendered {
-    /// The document for an export: refused when anything in it was.
+    /// The document for an export.
+    ///
+    /// # Errors
+    /// [`Error::Refused`] when anything in it was refused.
     pub fn strict(self) -> Result<Rendered, Error> {
         if self.problems.is_empty() {
             Ok(self)
@@ -252,6 +219,9 @@ fn options(flavour: Flavour) -> ParseOptions {
 }
 
 /// Reads a document.
+///
+/// # Errors
+/// [`Error::TooLarge`], [`Error::TooDeep`] or [`Error::Syntax`].
 pub fn parse(source: &str, flavour: Flavour) -> Result<Parsed, Error> {
     if source.len() > MAX_SOURCE {
         return Err(Error::TooLarge {
@@ -343,6 +313,9 @@ impl Parsed {
 }
 
 /// Reads and writes out a document in one go.
+///
+/// # Errors
+/// As [`parse`].
 pub fn render(source: &str, flavour: Flavour, resolver: &dyn Resolver) -> Result<Rendered, Error> {
     Ok(parse(source, flavour)?.render(resolver))
 }
@@ -432,6 +405,7 @@ fn properties(yaml: Option<&str>) -> (Option<serde_json::Value>, Option<String>)
 
 /// The mdast as JSON (unist's shape, `type` on every node, positions
 /// kept), for the browser's editor.
+#[must_use]
 pub fn tree_json(node: &Node) -> serde_json::Value {
     serde_json::to_value(node).unwrap_or(serde_json::Value::Null)
 }

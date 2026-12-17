@@ -11,7 +11,7 @@
 #
 #   * the box holds both files, written by its shared editor: the document
 #     with its page in the front matter, a callout, a table, a figure, a
-#     footnote and a footer with the page number, the presentation with
+#     chart, a footnote and a footer with the page number, the presentation with
 #     three slides and speaker notes;
 #   * the script ran nowhere (the page says so) and the file is unchanged;
 #   * with `beforeUi` given, the box switches to the admin UI as it was
@@ -37,117 +37,22 @@ let
     ${pkgs.librsvg}/bin/rsvg-convert -w 640 ${../../admin-ui/app/tests/fixtures/vault/attachments/tomato.svg} -o $out
   '';
 
-  # A document with script in every place MDX and HTML could carry it.
-  hostile = pkgs.writeText "Hostile.paper" ''
-    # Hello
+  # The files the laptop uploads (office-paper-docs.nix).
+  inherit (import ./office-paper-docs.nix { inherit pkgs; })
+    hostile
+    figures
+    report
+    letterhead
+    ;
 
-    <script>window.__ran = 1</script>
-
-    <img src="x" onerror="window.__ran = 2" />
-
-    {window.__ran = 3}
-
-    <Callout type="note" onClick="window.__ran = 4">Boo</Callout>
-
-    <a href="javascript:window.__ran = 5">click</a>
-
-    export const x = (window.__ran = 6)
-  '';
-
-  # Numbered figures, a table caption, cross-references, a list of
-  # tables and GitHub's Markdown, in a Slovak document.
-  figures = pkgs.writeText "Figures.paper" ''
-    ---
-    lang: sk
-    ---
-
-    # Záhrada
-
-    Na <Ref to="bed" /> je záhon, <Ref to="crops" /> uvádza plodiny a <Ref to="water" /> polievanie.
-
-    <Figure src="bed.png" alt="Paradajka" caption="Záhon s paradajkami" id="bed" />
-
-    <Figure caption="Čo kde rastie" id="crops">
-
-    | Záhon | Plodina | Kedy |
-    | :--- | :--- | ---: |
-    | 1 | Paradajky | máj |
-    | 2 | Fazuľa | jún |
-
-    </Figure>
-
-    <Figure caption="Polievanie" id="water">
-
-    ```sh
-    losos-ctl status
-    ```
-
-    </Figure>
-
-    - [x] ~~kúpiť semená~~
-    - [ ] zasadiť, pozri https://losos.dasmat.us[^1]
-
-    <ListOfFigures kind="table" title="Zoznam tabuliek" />
-
-    [^1]: Príručka LosOS.
-  '';
-
-  # A document in the built-in STN 01 6910 look: the blocks before the
-  # first page break are its title page, the chapters are numbered.
-  report = pkgs.writeText "Report.paper" ''
-    ---
-    template: stn-01-6910
-    headings:
-      numbered: true
-    ---
-
-    # Garden report
-
-    Allotment association
-
-    Bratislava, 2026
-
-    <PageBreak />
-
-    <TableOfContents />
-
-    ## The beds
-
-    Each bed was dug twice and planted in May. The tomatoes did best by the south fence.[^1]
-
-    ## The water
-
-    One barrel per bed was enough for the whole summer.
-
-    [^1]: Measured in kilograms of fruit per bed.
-  '';
-
-  # A template of the owner's own: a look and a title page to fill in.
-  letterhead = pkgs.writeText "Letterhead.tmplt" ''
-    ---
-    page:
-      margins: { top: 30mm, right: 20mm, bottom: 25mm, left: 30mm }
-      font: DejaVu Serif
-      fontSize: 11pt
-      lineSpacing: 1.5
-      align: justify
-      numbers: bottom-right
-      titlePage: true
-    headings:
-      numbered: true
-    lang: en
-    ---
-
-    # Title of the report
-
-    Author
-
-    <PageBreak />
-
-    ## Introduction
-
-    Write here.
-  '';
+  # The script and the module of pictures it imports.
+  shotsSrc = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./office-paper-shots.ts
+      ./office-paper-opened.ts
+    ];
+  };
 
   shots = pkgs.writeShellScriptBin "office-paper-shots" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
@@ -158,7 +63,7 @@ let
       }
     }
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
-    exec ${pkgs.bun}/bin/bun ${./office-paper-shots.ts} "$@"
+    exec ${pkgs.bun}/bin/bun ${shotsSrc}/office-paper-shots.ts "$@"
   '';
 in
 
@@ -210,7 +115,10 @@ pkgs.testers.nixosTest {
         pkgs.jq
         shots
       ];
-      fonts.packages = [ pkgs.dejavu_fonts ];
+      fonts.packages = [
+        pkgs.dejavu_fonts
+        pkgs.noto-fonts-color-emoji
+      ];
       virtualisation = {
         memorySize = 3072;
         cores = 2;
@@ -303,9 +211,11 @@ pkgs.testers.nixosTest {
             "size: Letter",
             "# Garden day",
             "with **everyone**",
+            "🍅",
             '<Callout type="tip">',
             "\n| Bed | Crop |",
             '<Figure src="tomato.png"',
+            '<Chart data="Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5" series="Last year; This year" type="bar" title="Harvest in kilograms" />',
             "[^1]",
             "<Footer>",
             "<PageNumber />",

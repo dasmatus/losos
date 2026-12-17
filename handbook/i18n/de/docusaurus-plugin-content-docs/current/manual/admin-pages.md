@@ -31,13 +31,13 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 
 | Bereich           | Was dort ist                                                                                                                       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Übersicht**     | Ob die Box antwortet und seit wann, die Speicherkarte, die App-Kacheln und dein Board mit Widgets.                                  |
-| **Apps**          | Die Apps auf dieser Box mit ihren Einstellungen, eine Suche in Artifact Hub und die von dort installierten Apps.                     |
+| **Übersicht**     | Eine Begrüßung, deine zuletzt geänderten Dateien, eine schnelle Nachricht, deine Repositorys mit offenen Pull-Requests, die dir zugewiesenen Aufgaben und deine Widgets. |
+| **Store**         | Die Apps auf dieser Box mit ihren Einstellungen, den Store und die von dort installierten Apps.                                      |
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
 | **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                                        |
 | **Mesh**          | Anderen Boxen beitreten, die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
-| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten, dazu das Netzwerk dieser Box gezeichnet und simuliert.                      |
+| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten auf einer endlosen Fläche, gemeinsam bearbeitet.                             |
 | **Wiki**          | LosOS Wiki, jedes Wiki auf dieser Box.                                                                                              |
 | **Chat**          | LosOS Chat, solange Chat auf der Box läuft.                                                                                         |
 | **Mail**          | LosOS Mail, solange die Box ihren Speicher teilt.                                                                                   |
@@ -75,8 +75,6 @@ Textfelds tippst. Sie findet:
 - Text in Dateien, sobald du drei Buchstaben tippst: in deinen Dateien in
   LosOS Cloud und im Hauptzweig jedes Repositorys in LosOS Repos
 - deine angehefteten Einträge
-- Apps zum Installieren aus Artifact Hub; wählst du eine, öffnet sich der
-  Bereich Apps mit ihrem Installationsdialog
 - ein paar Aktionen: helles oder dunkles Design, die Sprache, die Tour,
   dieses Handbuch und das Abmelden
 
@@ -159,9 +157,9 @@ Nächstes tust, damit du es nicht in der Werkzeugleiste suchen musst.
 - **Eine Notiz, die du liest**: **KI fragen**, Kopieren und den Link auf
   den Abschnitt kopieren, in dem die Wörter stehen.
 - **Karten und Pfeile in Diagrams**: **KI fragen**, wenn die Karten Text
-  haben, eine Farbe, den Text einer Karte bearbeiten, mehrere ausrichten,
-  ein Pfeil zwischen zwei Karten, gruppieren, duplizieren und löschen.
-  Jeder Knopf tut dasselbe wie der im Inspektor, also nimmt ein
+  haben, eine Farbe, den Text einer Karte bearbeiten, ein Pfeil zwischen
+  zwei Karten, gruppieren, duplizieren und löschen. Jeder Knopf tut
+  dasselbe wie die Tasten und Leisten der Fläche, also nimmt ein
   Rückgängig ihn zurück.
 
 Laufen Mail oder Chat auf der Box, schickt die Leiste über Text die Wörter
@@ -189,7 +187,7 @@ anmeldest, dieselben Einträge zeigt.
 
 - Zeige auf der Übersicht auf eine App-Kachel und klicke auf die Pinnnadel
   in ihrer Ecke. Eine angeheftete Kachel behält die Nadel, in Farbe.
-- Auf der Seite Apps steht **Anheften** neben jeder installierten App.
+- Auf der Seite Store steht **Anheften** neben jeder installierten App.
 - Der Stift neben **Angeheftet** öffnet die ganze Liste. Dort schiebst du
   einen Eintrag nach oben oder unten, löst ihn und heftest aus vier Tabs an:
   **Apps**, **Dateien**, das durch die Ordner von LosOS Cloud führt,
@@ -226,10 +224,11 @@ wird, über den Weg mit dem Ersatzschlüssel unter
 Wenn du diese Seiten nach der Einrichtung zum ersten Mal öffnest, startet
 über der Übersicht eine kurze Tour: sechs Schritte auf jeder Box und einer
 mehr für jede Funktion, die diese Box hat ([Der erste Start](../start/first-run)
-zählt sie auf). **Tour starten**
-unter Einstellungen, Über öffnet sie erneut. Ist in deinem System „Bewegung
-reduzieren“ eingestellt, zeigt jeder Schritt ein Standbild statt eines
-bewegten.
+zählt sie auf). Wen du hinzugefügt hast, bekommt bei der ersten Anmeldung
+eine kürzere eigene Tour mit nur dem, was er nutzen kann. **Tour starten**
+unter Einstellungen, Über oder im Menü unter deinem Namen öffnet sie
+erneut. Ist in deinem System „Bewegung reduzieren“ eingestellt, zeigt jeder
+Schritt ein Standbild statt eines bewegten.
 
 ## Der Hinweis zum Mesh \{#the-mesh-banner}
 

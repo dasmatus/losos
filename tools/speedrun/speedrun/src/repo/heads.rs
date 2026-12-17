@@ -9,11 +9,11 @@ use std::fs;
 
 // Workspace heads: reading and moving each workspace's ref.
 impl Repo {
-    pub fn head_id(&self) -> Result<Option<ObjectId>> {
+    pub(crate) fn head_id(&self) -> Result<Option<ObjectId>> {
         self.workspace_head(&self.workspace)
     }
 
-    pub fn workspace_head(&self, name: &str) -> Result<Option<ObjectId>> {
+    pub(crate) fn workspace_head(&self, name: &str) -> Result<Option<ObjectId>> {
         let path = self.ref_path(name);
         match fs::read_to_string(&path) {
             Ok(text) => Ok(Some(ObjectId::from_hex(text.trim()).map_err(Fail::from)?)),
@@ -22,18 +22,18 @@ impl Repo {
         }
     }
 
-    pub fn set_workspace_head(&self, name: &str, id: ObjectId) -> Result<()> {
+    pub(crate) fn set_workspace_head(&self, name: &str, id: ObjectId) -> Result<()> {
         self.ref_path(name).write_ref(id)
     }
 
-    pub fn set_head(&self, id: ObjectId) -> Result<()> {
+    pub(crate) fn set_head(&self, id: ObjectId) -> Result<()> {
         self.set_workspace_head(&self.workspace, id)
     }
 
     /// Every workspace name known here: `main`, linked worktree
     /// directories and ref files, unioned (a workspace whose
     /// worktree was deleted by hand still has a ref worth keeping).
-    pub fn workspace_names(&self) -> BTreeSet<String> {
+    pub(crate) fn workspace_names(&self) -> BTreeSet<String> {
         let mut names: BTreeSet<String> = BTreeSet::from(["main".to_string()]);
         let linked = self.main_root.join(".workspaces");
         if let Ok(rd) = fs::read_dir(&linked) {
@@ -64,7 +64,7 @@ impl Repo {
     /// (`name<TAB>path-or-url` per line). A name may point at a
     /// bare speedrun directory on mesh-shared storage, or at a
     /// `LosOS` Repos URL for `sync push-git`.
-    pub fn remotes(&self) -> std::collections::BTreeMap<String, String> {
+    pub(crate) fn remotes(&self) -> std::collections::BTreeMap<String, String> {
         let mut out = std::collections::BTreeMap::new();
         if let Ok(text) = fs::read_to_string(self.common.join("remotes")) {
             for line in text.lines() {
@@ -81,7 +81,10 @@ impl Repo {
         out
     }
 
-    pub fn save_remotes(&self, remotes: &std::collections::BTreeMap<String, String>) -> Result<()> {
+    pub(crate) fn save_remotes(
+        &self,
+        remotes: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()> {
         let mut text = String::new();
         for (name, target) in remotes {
             let _ = writeln!(text, "{name}\t{target}");
@@ -95,7 +98,7 @@ impl Repo {
 
     /// Resolve a sync target argument: `mesh:<name>`, a bare remote
     /// name, or the argument itself as a path/URL.
-    pub fn resolve_target(&self, arg: &str) -> String {
+    pub(crate) fn resolve_target(&self, arg: &str) -> String {
         let remotes = self.remotes();
         if let Some(name) = arg.strip_prefix("mesh:") {
             if let Some(t) = remotes.get(name) {
@@ -109,7 +112,7 @@ impl Repo {
     }
 }
 
-pub trait RefFile {
+pub(crate) trait RefFile {
     /// Write a ref file: `<hex>\n` via a sibling temp + rename. The
     /// parent almost always exists (`init_common` made it), so only a
     /// `NotFound` pays for `create_dir_all`.
@@ -136,7 +139,7 @@ impl RefFile for std::path::Path {
     }
 }
 
-pub trait WorkspaceName {
+pub(crate) trait WorkspaceName {
     fn valid_workspace_name(&self) -> Result<()>;
 }
 

@@ -15,6 +15,7 @@
 //! * [`dispatch`]: from an event to runs and jobs.
 
 pub mod api;
+pub mod artifacts;
 pub mod db;
 pub mod dispatch;
 pub mod expr;
@@ -26,6 +27,6 @@ pub mod workflow;
 pub use dispatch::MAX_ARCHIVE_BYTES;
 
 /// Whether `s` is a full commit id.
-pub fn is_sha(s: &str) -> bool {
+pub(crate) fn is_sha(s: &str) -> bool {
     s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }

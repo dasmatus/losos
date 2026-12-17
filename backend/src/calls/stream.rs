@@ -4,7 +4,7 @@
 //! The picture is put together in the streaming member's browser, from
 //! frames that browser decrypted (`admin-ui/app/src/calls/podcast.ts`),
 //! because a live stream is public and the box must not hold a key to the
-//! call. Browsers cannot speak RTMP, so the browser sends its WebM
+//! call. Browsers cannot speak RTMP, so the browser sends its `WebM`
 //! recording here over a websocket and ffmpeg turns it into H.264 and AAC
 //! in FLV for the address. The box sees what is about to be public anyway
 //! and nothing else.
@@ -35,7 +35,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::sync::oneshot;
 
 /// One chunk of half a second at the bitrate the page records at fits in a
-/// fraction of this; the first chunk carries the WebM header too.
+/// fraction of this; the first chunk carries the `WebM` header too.
 pub const MAX_CHUNK: usize = 4 * 1024 * 1024;
 const HELLO_WITHIN: Duration = Duration::from_secs(15);
 /// How far ffmpeg may fall behind the page, about three minutes of the
@@ -54,7 +54,7 @@ struct Hello {
 
 /// An address ffmpeg is allowed to send to: `rtmp://` or `rtmps://`, a
 /// host, a path, nothing ffmpeg would read as an option or a second URL.
-pub fn valid_rtmp(url: &str) -> bool {
+pub(crate) fn valid_rtmp(url: &str) -> bool {
     let Some(rest) = url
         .strip_prefix("rtmp://")
         .or_else(|| url.strip_prefix("rtmps://"))
@@ -71,7 +71,7 @@ pub fn valid_rtmp(url: &str) -> bool {
         && !url.contains('|')
 }
 
-/// The ffmpeg command line: WebM from stdin, FLV to `rtmp`.
+/// The ffmpeg command line: `WebM` from stdin, FLV to `rtmp`.
 pub fn ffmpeg_args(rtmp: &str) -> Vec<String> {
     [
         "-hide_banner",
@@ -134,7 +134,7 @@ fn redact(line: &str, secret: &str) -> String {
     line.replace(secret, "<address>")
 }
 
-pub async fn ws(
+pub(crate) async fn ws(
     state: web::Data<State>,
     req: HttpRequest,
     body: web::Payload,
@@ -303,10 +303,9 @@ async fn pipe(
                 Some(Ok(AggregatedMessage::Pong(_))) => {}
                 // A text frame is the page saying stop; a close or a
                 // dropped socket ends the stream the same way.
-                Some(Ok(AggregatedMessage::Text(_)))
-                | Some(Ok(AggregatedMessage::Close(_)))
-                | Some(Err(_))
-                | None => break None,
+                Some(Ok(AggregatedMessage::Text(_) | AggregatedMessage::Close(_)) | Err(_)) | None => {
+                    break None
+                }
             },
         }
     };

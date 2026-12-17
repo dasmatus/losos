@@ -126,7 +126,7 @@ sagt, und nehmen die Antwortzeit aus der letzten Stunde.
 
 ![Die Seite einer Box: Einstellungen von LosOS Cloud und LosOS Repos, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)
 
-Die Seite einer Box hat drei Teile, dieselben wie der Bereich Apps auf der
+Die Seite einer Box hat drei Teile, dieselben wie der Bereich Store auf der
 Box selbst:
 
 - **Einstellungen von LosOS Cloud und LosOS Repos.** Standardsprache,

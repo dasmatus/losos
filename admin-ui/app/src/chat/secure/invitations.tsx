@@ -1,5 +1,6 @@
 /* Making a one-time invitation, and using one someone else made. */
 
+import { HintMark } from "@/components/hint";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,7 @@ export function MakeInvitation({ active }: { active: boolean }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.invitationLead")}</p>
+      <HintMark text={t("superDuperSecureMessaging.invitationLead")} />
       {link === null ? (
         failed ? (
           <>
@@ -61,7 +62,7 @@ export function MakeInvitation({ active }: { active: boolean }) {
           <div className="flex flex-wrap items-start gap-4">
             <QrCode text={link} label={t("superDuperSecureMessaging.qr")} />
             <div className="min-w-[12rem] flex-1 space-y-3">
-              <code className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">
+              <code data-private="" className="block rounded-control border border-line bg-sunk px-3 py-2 font-mono text-[12px] break-all select-all">
                 {link}
               </code>
               <Button
@@ -120,8 +121,9 @@ export function UseInvitation({ active, initialLink, onConnected }: { active: bo
         void connect();
       }}
     >
-      <p className="text-[13px] leading-snug text-muted">{t("superDuperSecureMessaging.useInvitationLead")}</p>
+      <HintMark text={t("superDuperSecureMessaging.useInvitationLead")} />
       <Input
+        data-private=""
         value={link}
         onChange={(event) => setLink(event.target.value)}
         placeholder={t("superDuperSecureMessaging.pasteLink")}

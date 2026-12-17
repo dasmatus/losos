@@ -17,10 +17,10 @@ kann auch auf dem Markt des Edge-Gateways handeln. Das Projekt betreibt das
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Fernzugriff**        | `https://<your-name>.<edge domain>` erreicht LosOS Cloud und LosOS Repos über einen verschlüsselten Tunnel, den die Box nach außen öffnet. Die Admin-Seiten veröffentlicht die Box nie; sie bleiben nur im LAN erreichbar, auch über den Tunnel. |
 | **Das Mesh**           | Die Box tritt einem Kubernetes-Cluster bei, den die Edge betreibt. Ihre freie Festplatte wird Teil eines gemeinsamen, replizierten Pools; ihre freie CPU führt innerhalb der Stunden, die du erlaubst, Arbeit anderer Leute aus, und nur, solange die Box untätig ist. |
-| **Der Markt**          | Du wirst für die Festplatte und die CPU bezahlt, die du teilst, und du kannst welche von anderen kaufen. Käufer zahlen in USDC, Bitcoin oder Monero, oder per Karte über Stripe, wo die Edge Karten annimmt, und die Edge behält eine Gebühr von 4 %. Eine Edge kann auch nur Coins annehmen, ohne Kartenzahlungen; dann braucht es für den Betrieb des Markts kein Geschäftskonto bei einem Kartenzahlungsanbieter. Der Bereich Markt liegt in der Seitenleiste unter Mesh. |
+| **Der Markt**          | Du wirst für die Festplatte und die CPU bezahlt, die du teilst, und du kannst welche von anderen kaufen. Käufer zahlen in USDC, Bitcoin, Monero oder Zcash, und die Edge behält eine Gebühr von 4 %. Der Bereich Markt liegt in der Seitenleiste unter Mesh. |
 | **Box finden**         | Die Edge stellt die Seite bereit, die eine Box in deinem LAN aus einem Browser heraus findet.              |
 
-![Der Bereich Markt: was diese Box gekauft hat, Speicher und Rechenleistung zum Kauf von anderen Boxen und Auszahlungen über Stripe.](@site/docs/img/market-open-de.png)
+![Der Bereich Markt: was diese Box gekauft hat, Speicher und Rechenleistung zum Kauf von anderen Boxen und wohin diese Box ausgezahlt wird.](@site/docs/img/market-open-de.png)
 
 ## Wie eine Box ihre Edge findet \{#how-a-box-finds-its-edge}
 
@@ -115,16 +115,14 @@ Arbeit, die das Internet braucht. Sie betreibt einen kleinen DNS-Server für
 ihre eigene Zone, gibt der Box dort einen Namen, prüft die Einträge des
 Besitzers und besorgt das Zertifikat.
 
-Nur eine offizielle Edge vergibt Domains, und nur an eine Box, deren
-Stripe-Konto Stripe vollständig geprüft hat. Das ist das Konto, an das der
-Markt auszahlt. Es bindet die Box an eine Person, die Stripe verifiziert
-hat, und ohne ein solches Konto kann sich kein Fremder die Zertifikate der
-Edge ausleihen. Solange die Box kein solches Konto hat, sagt der Abschnitt
+Nur eine offizielle Edge vergibt Domains, und nur an eine Box, die der
+Markt bezahlen kann: eine mit einer USDC-Auszahlungsadresse oder einem
+Coin-Schlüssel im Bereich Markt. Solange die Box keines davon hat, sagt der Abschnitt
 im Bereich Netzwerk, was fehlt, und bietet nichts zum Ausfüllen an.
 
 ![Der Abschnitt Eigene Domain im Bereich Netzwerk: der Name der Box auf der Edge, eine Domain aktiv, eine, die auf ihren CNAME wartet, mit den zwei zu veröffentlichenden Einträgen, und das Feld, um eine weitere hinzuzufügen.](@site/docs/img/custom-domain-de.png)
 
-Sobald das Konto bereit ist, zeigt der Bereich Netzwerk **Name dieser Box
+Sobald sie eines hat, zeigt der Bereich Netzwerk **Name dieser Box
 auf dem Edge**, etwa `3f9a1c0e7b2d4a55.boxes.losos.dasmat.us`. Der Name wird
 aus der Identität der Box gebildet, verrät sie aber nicht. So fügst du eine
 Domain hinzu:
@@ -136,7 +134,7 @@ Domain hinzu:
    von deiner Domain auf den Namen der Box auf der Edge. Der andere ist ein
    **TXT**-Eintrag unter `_losos-challenge.<your domain>` mit dem angezeigten
    Wert. Dieser Wert beweist, dass die Domain dir gehört. Er wird aus der
-   Domain, der Identität der Box und ihrem Stripe-Konto gebildet und verrät
+   Domain und der Identität der Box gebildet und verrät
    nichts davon.
 3. Warte. Die Edge schlägt die Einträge jede halbe Minute selbst nach und
    markiert jeden mit **✓ gefunden**, sobald sie ihn findet. Wenn beide
@@ -154,8 +152,8 @@ einer Box. Entfernst du sie im Bereich, hört die Edge beim nächsten Durchlauf
 auf, sie auszuliefern. Die Edge prüft eine aktive Domain jede Stunde erneut.
 Verschwinden die Einträge, liefert sie die Domain nach drei fehlgeschlagenen
 Prüfungen in Folge nicht mehr aus, damit ein einzelner DNS-Aussetzer keine
-Website lahmlegt. Ist das Stripe-Konto nicht mehr bereit, hört sie sofort
-auf. In beiden Fällen sagt der Bereich, warum.
+Website lahmlegt. Hat die Box keine Auszahlungsadresse mehr, hört
+sie sofort auf. In beiden Fällen sagt der Bereich, warum.
 
 Steht deine Box zu Hause hinter deiner eigenen Edge, funktionieren deine
 Domains trotzdem, solange die Box dem Mesh beigetreten ist. Die LosOS-Edge
@@ -213,7 +211,7 @@ Edge gefunden hat.
 | Bereich   | Einstellung                            | Was sie bewirkt                                                         |
 | --------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | Netzwerk  | Auch von außerhalb erreichbar          | öffnet den Tunnel zur Edge                                              |
-| Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und ein Stripe-Konto, das Stripe geprüft hat |
+| Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und eine Auszahlungsadresse im Bereich Markt |
 | Erweitert | `losos.edgeGateway.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
 | Mesh      | Dem Mesh beitreten                     | nimmt diese Box in den Cluster der Edge auf; braucht eine erreichbare Edge, den Tunnel an und einen eigenen Namen |
 | Mesh      | Diese Box verleihen, während ich schlafe | verleiht CPU innerhalb der Stunden darunter, bei Leerlauf; braucht den Beitritt zum Mesh |

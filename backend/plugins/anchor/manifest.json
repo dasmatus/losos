@@ -21,8 +21,8 @@
   "limits": { "memoryMiB": 32, "timeoutSecs": 10, "jobSecs": 1800, "jobs": 1 },
   "config": {
     "url": "${LOSOS_ASSISTANT_URL:-}",
-    "model": "${LOSOS_ASSISTANT_MODEL:-gemma3:4b}",
-    "context": "${LOSOS_ASSISTANT_CONTEXT:-8192}",
+    "model": "${LOSOS_ASSISTANT_MODEL:-qwen3.5:0.8b}",
+    "context": "${LOSOS_ASSISTANT_CONTEXT:-12288}",
     "state": "${LOSOS_STATE_DIR:-/var/lib/losos}/anchor",
     "disable": "${LOSOS_AI_DISABLE:-}",
     "assistant": "${LOSOS_AI_ASSISTANT:-}"

@@ -11,9 +11,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "hivemind's core: encrypted content-addressed objects, delta sync planning and conflict-free folder merge"
 license = "AGPL-3.0-or-later"
 
-# Its own workspace, like every crate here (crates.json).
-[workspace]
-
 [features]
 # Sealing with AES-256-GCM from aws-lc-rs, which lososd already links for
 # TLS. Off, the crate is no_std + alloc and takes any `Seal`.
@@ -27,16 +24,27 @@ speedrun-core = { path = "../../tools/speedrun/speedrun-core" }
 blake3 = { version = "1", default-features = false }
 aws-lc-rs = { version = "1.19", optional = true }
 
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+# The tests seal with AES-256-GCM, so they need it; the featureless
+# library is checked with `cargo check --no-default-features`.
+[[test]]
+name = "keys"
+required-features = ["aws"]
 
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[[test]]
+name = "merge"
+required-features = ["aws"]
 
-[profile.release]
-codegen-units = 1
-lto = "thin"
+[[test]]
+name = "merge_order"
+required-features = ["aws"]
+
+[[test]]
+name = "sync"
+required-features = ["aws"]
+
+[[test]]
+name = "walk"
+required-features = ["aws"]
+
+[lints]
+workspace = true

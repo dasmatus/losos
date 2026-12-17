@@ -63,6 +63,24 @@ aplikácia s tými istými offline stránkami. Aplikácia LosOS je pre tých,
 ktorí chcú pri práci aj synchronizáciu: udržiava súbory zosúladené so
 zariadením cez `losos`.
 
+## Aplikácia LosOS v počítači \{#the-losos-app-on-a-computer}
+
+Každé vydanie obsahuje aplikáciu LosOS pre Linux, Windows aj Mac, na
+stránke vydania v časti **Assets**.
+
+- **Linux.** Stiahni `losos-app-linux-x86_64-<version>.AppImage`, nastav
+  mu spustiteľnosť (`chmod +x`) a spusti ho. Všetko, čo potrebuje, je
+  v súbore, takže sa spustí na každom 64-bitovom Linuxe s glibc 2.35 alebo
+  novším (Ubuntu 22.04, Debian 12 a novšie) bez toho, aby si čokoľvek
+  inštaloval. Kde chýba FUSE, napríklad v kontajneri, spusti ho
+  s `--appimage-extract-and-run`.
+- **Windows.** Stiahni `losos-app-windows-x86_64-<version>.exe` a spusti
+  ho; nič sa neinštaluje. Zatiaľ nie je podpísaný: ak ho SmartScreen
+  zastaví, vyber **Ďalšie informácie** a potom **Spustiť aj tak**.
+- **Mac.** Otvor `losos-app-macos-<version>.dmg` a presuň LosOS do
+  priečinka Aplikácie. Zatiaľ nie je notarizovaný: pri prvom spustení naň
+  klikni pravým tlačidlom, vyber **Otvoriť** a potom znova **Otvoriť**.
+
 ## Aplikácia LosOS v telefóne \{#the-losos-app-on-a-phone}
 
 Každé vydanie obsahuje aplikáciu LosOS pre Android aj pre iPhone a iPad,

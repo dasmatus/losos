@@ -3,7 +3,7 @@ import { defineMessages } from "./define";
 /* The shell (App.tsx) and the shared ui/ primitives. */
 export default defineMessages({
   "shell.nav.overview": { en: "Overview", sk: "Prehľad", de: "Übersicht" },
-  "shell.nav.apps": { en: "Apps", sk: "Aplikácie", de: "Apps" },
+  "shell.nav.apps": { en: "Store", sk: "Obchod", de: "Store" },
   "shell.nav.storage": { en: "Storage", sk: "Úložisko", de: "Speicher" },
   "shell.nav.mesh": { en: "Mesh", sk: "Mesh", de: "Mesh" },
   /* LosOS Diagrams at /diagrams/ (admin-ui/app/diagrams/, admin-ui/lab/). */
@@ -131,9 +131,9 @@ export default defineMessages({
     de: "Diese Seiten, LosOS Cloud, LosOS Repos und LosOS Login nehmen ihre Farben aus einer einzigen Datei.",
   },
   "shell.facts.8": {
-    en: "LosOS Diagrams draws your network with Bevy, a game engine, compiled to WebAssembly.",
-    sk: "LosOS Diagrams kreslí vašu sieť pomocou Bevy, herného enginu skompilovaného do WebAssembly.",
-    de: "LosOS Diagrams zeichnet dein Netzwerk mit Bevy, einer Spiele-Engine, kompiliert zu WebAssembly.",
+    en: "LosOS Diagrams opens and saves the same .canvas files as Obsidian.",
+    sk: "LosOS Diagrams otvára a ukladá rovnaké súbory .canvas ako Obsidian.",
+    de: "LosOS Diagrams öffnet und speichert dieselben .canvas-Dateien wie Obsidian.",
   },
   "shell.facts.9": {
     en: "When the box boots, the salmon swims in beside the name, and that screen stays on as the box's face.",

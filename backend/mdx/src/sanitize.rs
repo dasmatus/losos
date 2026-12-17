@@ -9,6 +9,7 @@
 //! https and mailto, and any class but LosOS's own document classes, so a
 //! note cannot borrow the page's layout classes to cover the page.
 
+use crate::svg::Svg;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -93,7 +94,7 @@ const TAGS: &[&str] = &[
     "semantics",
 ];
 
-/// MathML's layout attributes: words, numbers and lengths, nothing that
+/// `MathML`'s layout attributes: words, numbers and lengths, nothing that
 /// names a URL or a script.
 const MATH_ATTRIBUTES: &[&str] = &[
     "accent",
@@ -153,6 +154,7 @@ const CLASSES: &[&str] = &[
     "mdx-",
     "menclose-",
     "page-break",
+    "letter-",
     "task-box",
     "task-list-item",
     // Notes' own syntax (its pass in this crate).
@@ -201,51 +203,59 @@ fn page_builder() -> &'static ammonia::Builder<'static> {
 }
 
 fn make(extra: &[&'static str]) -> ammonia::Builder<'static> {
-    {
-        let mut b = ammonia::Builder::empty();
-        b.tags(TAGS.iter().chain(extra).copied().collect::<HashSet<_>>())
-            .tag_attributes({
-                let mut map = TAG_ATTRIBUTES
-                    .iter()
-                    .map(|(t, a)| (*t, a.iter().copied().collect::<HashSet<_>>()))
-                    .collect::<HashMap<_, _>>();
-                for tag in TAGS.iter().filter(|t| is_math(t)) {
-                    map.entry(*tag)
-                        .or_default()
-                        .extend(MATH_ATTRIBUTES.iter().copied());
-                }
-                map
-            })
-            .generic_attributes(["class", "id"].into_iter().collect())
-            .generic_attribute_prefixes(["data-"].into_iter().collect())
-            .url_schemes(["http", "https", "mailto"].into_iter().collect())
-            .url_relative(ammonia::UrlRelative::PassThrough)
-            .link_rel(Some("noopener noreferrer"))
-            .strip_comments(true)
-            .attribute_filter(|element, attribute, value| match attribute {
-                "encoding" => (value == "application/x-tex").then(|| value.into()),
-                a if is_math(element) && MATH_ATTRIBUTES.contains(&a) => {
-                    math_value_ok(value).then(|| value.into())
-                }
-                "class" => {
-                    let kept: Vec<&str> =
-                        value.split_whitespace().filter(|t| class_ok(t)).collect();
-                    (!kept.is_empty()).then(|| kept.join(" ").into())
-                }
-                "id" => id_ok(value).then(|| value.into()),
-                "align" => matches!(value, "left" | "center" | "right").then(|| value.into()),
-                "colspan" | "rowspan" | "start" => (value.len() <= 6
-                    && value.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| value.into()),
-                a if a.starts_with("data-") => {
-                    let name_ok = a.len() <= 40
-                        && a[5..].bytes().all(|b| b.is_ascii_lowercase() || b == b'-');
-                    (name_ok && value.len() <= 4096).then(|| value.into())
-                }
-                _ => Some(value.into()),
-            });
-        b
-    }
+    let mut b = ammonia::Builder::empty();
+    let svg = Svg::tags();
+    b.tags(
+        TAGS.iter()
+            .chain(extra)
+            .chain(&svg)
+            .copied()
+            .collect::<HashSet<_>>(),
+    )
+    .tag_attributes({
+        let mut map = TAG_ATTRIBUTES
+            .iter()
+            .map(|(t, a)| (*t, a.iter().copied().collect::<HashSet<_>>()))
+            .collect::<HashMap<_, _>>();
+        for tag in TAGS.iter().filter(|t| is_math(t)) {
+            map.entry(*tag)
+                .or_default()
+                .extend(MATH_ATTRIBUTES.iter().copied());
+        }
+        for tag in svg {
+            map.entry(tag).or_default().extend(Svg::attributes(tag));
+        }
+        map
+    })
+    .generic_attributes(["class", "id"].into_iter().collect())
+    .generic_attribute_prefixes(["data-"].into_iter().collect())
+    .url_schemes(["http", "https", "mailto"].into_iter().collect())
+    .url_relative(ammonia::UrlRelative::PassThrough)
+    .link_rel(Some("noopener noreferrer"))
+    .strip_comments(true)
+    .attribute_filter(|element, attribute, value| match attribute {
+        "encoding" => (value == "application/x-tex").then(|| value.into()),
+        a if is_math(element) && MATH_ATTRIBUTES.contains(&a) => {
+            math_value_ok(value).then(|| value.into())
+        }
+        "class" => {
+            let kept: Vec<&str> = value.split_whitespace().filter(|t| class_ok(t)).collect();
+            (!kept.is_empty()).then(|| kept.join(" ").into())
+        }
+        "id" => id_ok(value).then(|| value.into()),
+        "align" => matches!(value, "left" | "center" | "right").then(|| value.into()),
+        "colspan" | "rowspan" | "start" => {
+            (value.len() <= 6 && value.bytes().all(|b| b.is_ascii_digit())).then(|| value.into())
+        }
+        a if a.starts_with("data-") => {
+            let name_ok =
+                a.len() <= 40 && a[5..].bytes().all(|b| b.is_ascii_lowercase() || b == b'-');
+            (name_ok && value.len() <= 4096).then(|| value.into())
+        }
+        a if Svg::has(element) => Svg::value(a, value).map(Into::into),
+        _ => Some(value.into()),
+    });
+    b
 }
 
 fn is_math(tag: &str) -> bool {

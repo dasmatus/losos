@@ -8,7 +8,7 @@ use crate::cloud::auth::Who;
 use crate::office::actix::Sessions;
 use crate::office::archive;
 use crate::office::store::StoreError;
-use actix_web::{web, HttpResponse};
+use actix_web::{web, HttpResponse, Scope};
 
 /// The route's handler and the checks it makes.
 pub struct TemplateText;
@@ -20,10 +20,16 @@ enum Found {
 }
 
 impl TemplateText {
+    /// `scope` (the office scope, `office::scope`) with this route in it.
+    pub fn route(scope: Scope) -> Scope {
+        scope.route("/template/{id}", web::get().to(Self::get))
+    }
+
     /// Whether `name` is a template, plain or packed.
     fn is_template(name: &str) -> bool {
-        let lower = name.to_ascii_lowercase();
-        lower.ends_with(".tmplt") || lower.ends_with(".tmpltx")
+        std::path::Path::new(name).extension().is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("tmplt") || ext.eq_ignore_ascii_case("tmpltx")
+        })
     }
 
     /// The template's text, or `NotTemplate` for any other file or a

@@ -1,0 +1,39 @@
+# losos-hivemind: the service that keeps people's hives on a box and
+# talks to other boxes. Its own crate and its own unit and user, so
+# lososd's build and process carry none of it (Turso alone is ~300 crates).
+[package]
+name = "losos-hivemind-server"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The losos-hivemind service: sealed object files, the Turso index and the box-to-box link"
+license = "AGPL-3.0-or-later"
+
+[lib]
+name = "losos_hivemind_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "losos-hivemind"
+path = "src/main.rs"
+
+[dependencies]
+losos-hivemind = { path = "../hivemind" }
+blake3 = "1"
+aws-lc-rs = "1.19"
+# The index: embedded, a local file, never Turso Cloud.
+turso = "=0.8.4"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "net", "sync", "time", "io-util"] }
+# The link between boxes: a WebSocket, as lososd's mesh link, over rustls
+# on aws-lc-rs. The handshake's signatures say who is at the other end.
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std", "async-await"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util"] }
+
+[lints]
+workspace = true

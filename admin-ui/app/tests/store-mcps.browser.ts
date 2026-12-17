@@ -9,11 +9,10 @@ import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, shellRoutes, type ShellMe } from './harness.ts';
 import { stubStoreApi, type StoreStub } from './store-stub.ts';
+import { toursSeen } from './tours-seen';
 
 declare global {
-  interface Window {
-    __violations: string[];
-  }
+  interface Window { __violations: string[] }
 }
 
 const TOKEN = 'a'.repeat(64);
@@ -56,6 +55,7 @@ interface Opened {
 
 async function openApps(tag?: unknown): Promise<Opened> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+  await toursSeen(page);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -70,7 +70,7 @@ async function openApps(tag?: unknown): Promise<Opened> {
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  await page.route('**/api/apps', (route) => json(route, 200, { available: true, sharedAvailable: false, apps: [] }));
+  await page.route('**/api/apps', (route) => json(route, 200, { available: true, apps: [] }));
   await page.route('**/api/user-apps', (route) =>
     json(route, 200, { apps: [], limits: { apps: 100, nameChars: 64, sourceBytes: 1, dataBytes: 1 } }),
   );
