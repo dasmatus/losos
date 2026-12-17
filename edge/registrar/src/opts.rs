@@ -12,6 +12,12 @@ use crate::market::{
 };
 use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 
+mod serve;
+mod serve_links;
+mod serve_parts;
+mod usdc;
+mod usdc_chain;
+
 fn arg<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
         .position(|a| a == flag)
@@ -120,7 +126,7 @@ pub struct ServeOpts {
     /// default: the registrar runs on the same host as `rke2-server`.
     pub kube_api: String,
     /// Bearer token for `kube_api`, extracted from the `losos-registrar`
-    /// ServiceAccount by `losos-mesh-rbac.service`.
+    /// `ServiceAccount` by `losos-mesh-rbac.service`.
     pub kube_token_file: Option<String>,
     /// The mesh cluster CA. The cleanup client pins its root store to this
     /// file and disables the built-in webpki roots, so a public CA cannot
@@ -286,7 +292,7 @@ pub struct AnnounceOpts {
     pub heartbeat_interval: Duration,
     /// One-minute load average per core, below which this box calls itself
     /// idle and lets the mesh schedule onto it inside its compute window
-    /// (crate::idle says why the default is 0.25, not near zero).
+    /// (`crate::idle` says why the default is 0.25, not near zero).
     pub idle_load_threshold: f64,
     /// `--relay-pass-file`: where lososd keeps the relay pass its official
     /// edge issued (`crate::routes`), re-read on every register and
@@ -297,7 +303,9 @@ pub struct AnnounceOpts {
     /// manage the box (present means yes), re-read on every heartbeat.
     pub managed_file: Option<String>,
     /// `--llm-lend-file`: the MiB this box lends to AI models, as decimal
-    /// text, re-read on every heartbeat; anything else lends nothing.
+    /// text, present only while its llama.cpp RPC server runs
+    /// (`losos.inference.lend`). Re-read on every heartbeat; missing,
+    /// unreadable or not a number lends nothing.
     pub llm_lend_file: Option<String>,
     /// `--hidden-file`: where to keep the Tor and I2P addresses the edge
     /// made for this box (`crate::hidden`), from each heartbeat's answer.
@@ -311,13 +319,11 @@ pub struct AnnounceOpts {
     /// `--tls-names-file`: where to keep the public names the edge routes to
     /// this box, from each heartbeat's answer, for the certificate unit.
     pub tls_names_file: Option<String>,
-    /// `--hive-file`, `--candidates-file`: hivemind's own facts, and the
-    /// standbys the edge names while this box is busy (`crate::hive_beat`).
+    /// `--hive-file`, `--candidates-file`: hivemind's facts, its standbys (`crate::hive_beat`).
     pub hive_file: Option<String>,
     pub candidates_file: Option<String>,
-    /// `--refused-file`: where to leave the hostname when `/register` answers
-    /// 409, held by another box. lososd reads it and draws the box a new
-    /// name when the one it has was picked (backend/src/host_name/clash.rs).
+    /// `--refused-file`: the hostname `/register` refused (409), for lososd to draw
+    /// another (`backend/src/host_name/clash.rs`).
     pub refused_file: Option<String>,
 }
 
@@ -390,11 +396,10 @@ pub enum TokenVerb {
     },
 }
 
-// Parsed once at startup and matched once; the size spread between the
-// serve options and the one-shot subcommands costs nothing worth a Box.
-#[allow(clippy::large_enum_variant)]
+/// The subcommand and its options. The serve options are boxed: they are
+/// many times the size of every other subcommand's.
 pub enum Mode {
-    Serve(ServeOpts),
+    Serve(Box<ServeOpts>),
     Announce(AnnounceOpts),
     TunnelServer(crate::tunnel::ServerOpts),
     TunnelClient {
@@ -406,7 +411,7 @@ pub enum Mode {
     Enrol(EnrolOpts),
     ExitSocks(crate::exit::SocksOpts),
     /// `ech-key --key-file FILE --public-name NAME`: make the ECH key if
-    /// missing (`crate::ech`) and print its ECHConfigList, before the TLS
+    /// missing (`crate::ech`) and print its `ECHConfigList`, before the TLS
     /// front starts.
     EchKey(EchOpts),
 }
@@ -424,16 +429,17 @@ pub enum EnrolOpts {
     Forget { dir: String, id: String },
 }
 
+/// The command line as a [`Mode`].
+/// # Errors
+/// When the subcommand is unknown or a flag is missing or malformed.
 pub fn parse(args: Vec<String>) -> Result<Mode> {
     if args.is_empty() {
         return Err(miette!(
             "usage: losos-registrar serve|announce|tunnel-server|tunnel-client|join|passport|provision|enrol|lab|exit-socks ..."
         ));
     }
-    let mode = &args[0];
-    let rest = &args[1..];
-    // Convert slice to Vec<String> for the helper closures.
-    let rest: Vec<String> = rest.to_vec();
+    let mut rest = args;
+    let mode = rest.remove(0);
     // The owner's measured edge settings replace the image's flags.
     let rest = if mode == "serve" {
         crate::edge_settings::for_serve(rest)
@@ -441,188 +447,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
         rest
     };
     match mode.as_str() {
-        "serve" => {
-            let range =
-                arg(&rest, "--port-range").ok_or_else(|| miette!("missing --port-range"))?;
-            let (lo, hi) = parse_range(range)?;
-            Ok(Mode::Serve(ServeOpts {
-                listen: arg(&rest, "--listen")
-                    .unwrap_or("127.0.0.1:8443")
-                    .to_string(),
-                registry_path: req(&rest, "--registry")?.to_string(),
-                traefik_provider_listen: arg(&rest, "--traefik-provider-listen")
-                    .unwrap_or("127.0.0.1:8090")
-                    .to_string(),
-                tunnel_config: req(&rest, "--tunnel-config")?.to_string(),
-                port_range: (lo, hi),
-                tunnel_pin_file: arg(&rest, "--tunnel-pin-file").map(str::to_string),
-                tenants_file: req(&rest, "--tenants-file")?.to_string(),
-                reconcile_interval: parse_dur(arg(&rest, "--reconcile-interval").unwrap_or("15s"))?,
-                heartbeat_ttl: parse_dur(arg(&rest, "--heartbeat-ttl").unwrap_or("120s"))?,
-                mesh_agent_token_file: arg(&rest, "--mesh-agent-token-file").map(str::to_string),
-                mesh_server_addr: arg(&rest, "--mesh-server-addr").map(str::to_string),
-                kube_api: arg(&rest, "--kube-api")
-                    .unwrap_or("https://127.0.0.1:6443")
-                    .trim_end_matches('/')
-                    .to_string(),
-                kube_token_file: arg(&rest, "--kube-token-file").map(str::to_string),
-                kube_ca_file: arg(&rest, "--kube-ca-file").map(str::to_string),
-                compute_windows_file: arg(&rest, "--compute-windows-file")
-                    .unwrap_or("/var/lib/losos-registrar/compute-windows.json")
-                    .to_string(),
-                market: parse_market(&rest)?,
-                onramp: parse_onramp(&rest)?,
-                inference: match arg(&rest, "--inference-models") {
-                    None => None,
-                    Some(file) => Some(crate::inference::InferenceOpts {
-                        models_file: file.to_string(),
-                        port_range: parse_range(arg(&rest, "--llm-port-range").ok_or_else(
-                            || miette!("--inference-models needs --llm-port-range"),
-                        )?)?,
-                        env_dir: arg(&rest, "--llm-env-dir")
-                            .unwrap_or("/run/losos-llm-env")
-                            .to_string(),
-                        socket_dir: arg(&rest, "--llm-socket-dir")
-                            .unwrap_or("/run/losos-llm-heads")
-                            .to_string(),
-                        skypilot_api: arg(&rest, "--skypilot-api").map(str::to_string),
-                    }),
-                },
-                gateway: arg(&rest, "--gateway-key-file").map(|key| crate::gateway::GatewayOpts {
-                    key_file: key.to_string(),
-                    settings_file: arg(&rest, "--gateway-settings-file")
-                        .unwrap_or("/var/lib/losos-gateway/settings.json")
-                        .to_string(),
-                    measured_file: arg(&rest, "--gateway-measured-file")
-                        .unwrap_or("/run/losos-gateway/settings.json")
-                        .to_string(),
-                    tpm_dir: arg(&rest, "--gateway-tpm-dir")
-                        .unwrap_or("/run/losos-gateway/tpm")
-                        .to_string(),
-                    tcti: arg(&rest, "--gateway-tcti")
-                        .unwrap_or("device:/dev/tpm0")
-                        .to_string(),
-                    front_addr: arg(&rest, "--gateway-front-addr").map(str::to_string),
-                }),
-                github_api_url: arg(&rest, "--github-api-url")
-                    .unwrap_or(GITHUB_API_URL)
-                    .trim_end_matches('/')
-                    .to_string(),
-                domains: parse_domains(&rest)?,
-                routes: parse_routes(&rest)?,
-                enrol_dir: arg(&rest, "--enrol-dir").map(str::to_string),
-                ci_dir: arg(&rest, "--ci-dir").map(str::to_string),
-                hidden: match arg(&rest, "--hidden-dir") {
-                    None => None,
-                    Some(dir) => Some(crate::hidden::HiddenOpts {
-                        dir: dir.to_string(),
-                        addresses_file: arg(&rest, "--hidden-addresses")
-                            .unwrap_or("/var/lib/losos-hidden/addresses.json")
-                            .to_string(),
-                        http_port: arg(&rest, "--hidden-http-port")
-                            .unwrap_or("8480")
-                            .parse()
-                            .map_err(|_| miette!("bad --hidden-http-port"))?,
-                        https_port: arg(&rest, "--hidden-https-port")
-                            .unwrap_or("8444")
-                            .parse()
-                            .map_err(|_| miette!("bad --hidden-https-port"))?,
-                    }),
-                },
-                exit: match arg(&rest, "--exit-dir") {
-                    None => None,
-                    Some(dir) => Some(crate::exit::ExitOpts {
-                        dir: dir.to_string(),
-                        subnet: crate::exit::parse_subnet(
-                            arg(&rest, "--exit-subnet").unwrap_or("10.153.0.0/16"),
-                        )
-                        .ok_or_else(|| miette!("bad --exit-subnet"))?,
-                        endpoint: req(&rest, "--exit-endpoint")?.to_string(),
-                        public_key_file: req(&rest, "--exit-public-key-file")?.to_string(),
-                        onion_file: arg(&rest, "--exit-onion-file").map(str::to_string),
-                        onion_port: arg(&rest, "--exit-onion-port")
-                            .unwrap_or("1080")
-                            .parse()
-                            .map_err(|_| miette!("bad --exit-onion-port"))?,
-                    }),
-                },
-                tang: arg(&rest, "--tang-dir").map(|dir| crate::tang::TangOpts {
-                    dir: dir.into(),
-                    tangd: arg(&rest, "--tangd").unwrap_or("tangd").into(),
-                    keygen: arg(&rest, "--tangd-keygen")
-                        .unwrap_or("tangd-keygen")
-                        .into(),
-                }),
-                operator: arg(&rest, "--access-dir").map(|dir| crate::operator::OperatorOpts {
-                    access_dir: dir.to_string(),
-                    keys_file: arg(&rest, "--access-keys-file")
-                        .unwrap_or("/etc/losos/edge-access-keys.asc")
-                        .to_string(),
-                    seal_script: arg(&rest, "--seal-credential").map(str::to_string),
-                    systemd_run: arg(&rest, "--systemd-run").map(str::to_string),
-                }),
-                manage: arg(&rest, "--manage-key-file").map(|file| ManageOpts {
-                    key_file: file.to_string(),
-                    ui_dir: arg(&rest, "--manage-ui").map(str::to_string),
-                    traefik_metrics: arg(&rest, "--manage-traefik-metrics").map(str::to_string),
-                }),
-                calls_relay: parse_calls_relay(&rest)?,
-                ech: match (
-                    arg(&rest, "--ech-key-file"),
-                    arg(&rest, "--ech-public-name"),
-                ) {
-                    (None, None) => None,
-                    (Some(key_file), Some(public_name)) => Some(EchOpts {
-                        key_file: key_file.to_string(),
-                        public_name: public_name.to_string(),
-                    }),
-                    _ => return Err(miette!("--ech-key-file and --ech-public-name go together")),
-                },
-                secondary: match arg(&rest, "--secondary-file") {
-                    None => None,
-                    Some(file) => Some(crate::secondary::SecondaryOpts {
-                        file: file.to_string(),
-                        self_url: req(&rest, "--secondary-self-url")?
-                            .trim_end_matches('/')
-                            .to_string(),
-                        self_tunnel: req(&rest, "--secondary-self-tunnel")?.to_string(),
-                        interval: parse_dur(arg(&rest, "--secondary-interval").unwrap_or("10s"))?,
-                    }),
-                },
-                official_cluster: match arg(&rest, "--official-cluster") {
-                    None => None,
-                    Some(c) if crate::relay::dns_label(c) => Some(c.to_string()),
-                    Some(c) => return Err(miette!("--official-cluster {c:?} is not a DNS label")),
-                },
-                official_peers: {
-                    let peers = args_all(&rest, "--official-peer")
-                        .into_iter()
-                        .map(|p| {
-                            crate::official::OfficialPeer::parse(p)
-                                .map_err(|e| miette!("--official-peer {e}"))
-                        })
-                        .collect::<Result<Vec<_>>>()?;
-                    if peers.len() > crate::official::MAX_OFFICIALS {
-                        return Err(miette!(
-                            "more than {} --official-peer flags",
-                            crate::official::MAX_OFFICIALS
-                        ));
-                    }
-                    peers
-                },
-                bans_file: arg(&rest, "--bans-file").map(str::to_string),
-                uplink: match arg(&rest, "--uplink-file") {
-                    None => None,
-                    Some(file) => Some(crate::relay::UplinkOpts {
-                        file: file.to_string(),
-                        tunnel_config: arg(&rest, "--uplink-tunnel-config")
-                            .unwrap_or("/etc/losos-tunnel/uplink.json")
-                            .to_string(),
-                        interval: parse_dur(arg(&rest, "--uplink-interval").unwrap_or("30s"))?,
-                    }),
-                },
-            }))
-        }
+        "serve" => ServeOpts::parse(&rest).map(|opts| Mode::Serve(Box::new(opts))),
         "passport" => parse_passport(&rest).map(Mode::Passport),
         "provision" => parse_provision(&rest),
         "exit-socks" => Ok(Mode::ExitSocks(crate::exit::SocksOpts {
@@ -632,7 +457,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             peers_file: req(&rest, "--peers")?.to_string(),
         })),
         "enrol" => {
-            let verb = rest.first().map(String::as_str).unwrap_or("");
+            let verb = rest.first().map_or("", String::as_str);
             let rest: Vec<String> = rest.iter().skip(1).cloned().collect();
             match verb {
                 "list" => Ok(Mode::Enrol(EnrolOpts::List {
@@ -776,7 +601,7 @@ fn valid_currency(c: &str) -> bool {
 }
 
 fn parse_passport(args: &[String]) -> Result<PassportOpts> {
-    let verb = args.first().map(String::as_str).unwrap_or("");
+    let verb = args.first().map_or("", String::as_str);
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
     Ok(match verb {
         "statement" => PassportOpts::Statement {
@@ -832,7 +657,7 @@ fn parse_passport(args: &[String]) -> Result<PassportOpts> {
 }
 
 fn parse_provision(args: &[String]) -> Result<Mode> {
-    let verb = args.first().map(String::as_str).unwrap_or("");
+    let verb = args.first().map_or("", String::as_str);
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
     let github = ProvisionGithub {
         oauth_url: arg(&rest, "--github-oauth-url")
@@ -915,14 +740,15 @@ fn parse_onramp(args: &[String]) -> Result<Option<crate::onramp::OnrampOpts>> {
             "--onramp-binance-api needs --market-usdc network=base: Binance delivers USDC on Base mainnet"
         ));
     }
-    let state_file = arg(args, "--market-state-file")
-        .map(|m| {
+    let state_file = arg(args, "--market-state-file").map_or_else(
+        || "/var/lib/losos-registrar/onramp.json".to_string(),
+        |m| {
             std::path::Path::new(m)
                 .with_file_name("onramp.json")
                 .to_string_lossy()
                 .into_owned()
-        })
-        .unwrap_or_else(|| "/var/lib/losos-registrar/onramp.json".to_string());
+        },
+    );
     Ok(Some(crate::onramp::OnrampOpts {
         api_url: api_url.to_string(),
         client_id: client_id.to_string(),
@@ -1196,202 +1022,7 @@ fn parse_zec(args: &[String], currency: &str) -> Result<Option<crate::zcash::Zec
 /// `losos-escrow` program. A Solana network without `pay` is paid straight
 /// to the seller, which only a direct-pay edge offers.
 fn parse_usdc(args: &[String], currency: &str) -> Result<Option<crate::stablecoin::UsdcOpts>> {
-    use crate::stablecoin::{Family, UsdcChain, UsdcOpts};
-    let specs = args_all(args, "--market-usdc");
-    let ens = arg(args, "--market-ens-rpc-file");
-    let releaser = arg(args, "--market-usdc-releaser-file");
-    if specs.is_empty() {
-        if ens.is_some() {
-            return Err(miette!(
-                "--market-ens-rpc-file needs at least one --market-usdc"
-            ));
-        }
-        if releaser.is_some() {
-            return Err(miette!(
-                "--market-usdc-releaser-file needs at least one --market-usdc"
-            ));
-        }
-        return Ok(None);
-    }
-    if currency != "usd" {
-        return Err(miette!(
-            "USDC settlement needs --market-currency usd; prices are USDC cents"
-        ));
-    }
-    let credential = |flag: &str, path: &str| -> Result<String> {
-        if path.is_empty()
-            || path.starts_with("http://")
-            || path.starts_with("https://")
-            || path.contains('\n')
-        {
-            return Err(miette!(
-                "{flag} must be a credential file path, not the URL"
-            ));
-        }
-        Ok(path.to_string())
-    };
-    let mut chains: Vec<UsdcChain> = Vec::new();
-    for spec in specs {
-        let mut fields = std::collections::BTreeMap::new();
-        for part in spec.split(',') {
-            let Some((k, v)) = part.split_once('=') else {
-                return Err(miette!(
-                    "bad --market-usdc {spec:?}; expected key=value pairs"
-                ));
-            };
-            if fields.insert(k, v).is_some() {
-                return Err(miette!("--market-usdc {spec:?} names {k} twice"));
-            }
-        }
-        let field = |k: &str| fields.get(k).copied();
-        if let Some(unknown) = fields
-            .keys()
-            .find(|k| !matches!(**k, "network" | "rpc" | "pay" | "treasury" | "genesis"))
-        {
-            return Err(miette!("--market-usdc does not take {unknown}"));
-        }
-        let key =
-            field("network").ok_or_else(|| miette!("--market-usdc {spec:?} has no network"))?;
-        let names: Vec<&str> = crate::stablecoin::NETWORKS.iter().map(|n| n.key).collect();
-        let network = crate::stablecoin::network(key).ok_or_else(|| {
-            miette!(
-                "--market-usdc network {key:?} is not one of {}",
-                names.join(", ")
-            )
-        })?;
-        if chains.iter().any(|c| c.network.key == key) {
-            return Err(miette!("--market-usdc names {key} twice"));
-        }
-        if chains
-            .first()
-            .is_some_and(|c| c.network.test != network.test)
-        {
-            return Err(miette!(
-                "--market-usdc mixes test and live networks; one edge settles in one mode"
-            ));
-        }
-        let rpc = credential(
-            "--market-usdc rpc",
-            field("rpc").ok_or_else(|| miette!("--market-usdc {key} has no rpc"))?,
-        )?;
-        let treasury =
-            field("treasury").ok_or_else(|| miette!("--market-usdc {key} has no treasury"))?;
-        let chain = match network.family {
-            Family::Evm => {
-                let pay = field("pay").ok_or_else(|| miette!("--market-usdc {key} has no pay"))?;
-                let Some(pay) = crate::stablecoin::normalize_address(pay) else {
-                    return Err(miette!("--market-usdc {key} pay is not an 0x address"));
-                };
-                let Some(treasury) = crate::stablecoin::normalize_address(treasury) else {
-                    return Err(miette!("--market-usdc {key} treasury is not an 0x address"));
-                };
-                if pay == treasury {
-                    return Err(miette!("--market-usdc {key} pay and treasury must differ"));
-                }
-                if field("genesis").is_some() {
-                    return Err(miette!("--market-usdc genesis is for Solana networks"));
-                }
-                UsdcChain {
-                    network,
-                    rpc_file: rpc,
-                    pay: Some(pay),
-                    treasury,
-                    genesis: None,
-                }
-            }
-            Family::Solana => {
-                let pay = field("pay")
-                    .map(|p| {
-                        crate::solana::normalize_address(p).ok_or_else(|| {
-                            miette!("--market-usdc {key} pay is not the escrow program's address")
-                        })
-                    })
-                    .transpose()?;
-                let Some(treasury) = crate::solana::normalize_address(treasury) else {
-                    return Err(miette!(
-                        "--market-usdc {key} treasury is not a Solana address"
-                    ));
-                };
-                // A local validator has its own genesis. Only a test network
-                // may name one, so a live edge always checks mainnet's.
-                let genesis = match field("genesis") {
-                    None => None,
-                    Some(_) if !network.test => {
-                        return Err(miette!(
-                            "--market-usdc {key} genesis is only for test networks"
-                        ));
-                    }
-                    Some(g) => Some(
-                        crate::solana::normalize_address(g)
-                            .ok_or_else(|| miette!("--market-usdc {key} genesis is not a hash"))?,
-                    ),
-                };
-                if pay.as_deref() == Some(treasury.as_str()) {
-                    return Err(miette!("--market-usdc {key} pay and treasury must differ"));
-                }
-                UsdcChain {
-                    network,
-                    rpc_file: rpc,
-                    pay,
-                    treasury,
-                    genesis,
-                }
-            }
-        };
-        chains.push(chain);
-    }
-    // The table's order, not the flags': Nix passes an attribute set in
-    // name order, and the first network is the one a page offers first.
-    chains.sort_by_key(|c| {
-        crate::stablecoin::NETWORKS
-            .iter()
-            .position(|n| n.key == c.network.key)
-    });
-    let ens_rpc_file = ens
-        .map(|path| credential("--market-ens-rpc-file", path))
-        .transpose()?;
-    let price_sources = match arg(args, "--market-price-sources") {
-        None => [
-            crate::coins::PriceSource::kraken(),
-            crate::coins::PriceSource::coingecko(),
-        ],
-        Some(spec) => {
-            let (kraken, gecko) = spec.split_once(',').ok_or_else(|| {
-                miette!("--market-price-sources is <kraken base URL>,<CoinGecko base URL>")
-            })?;
-            for url in [kraken, gecko] {
-                if !(url.starts_with("https://") || url.starts_with("http://127.0.0.1")) {
-                    return Err(miette!(
-                        "--market-price-sources takes https URLs, or http on 127.0.0.1"
-                    ));
-                }
-            }
-            [
-                crate::coins::PriceSource::Kraken {
-                    base: kraken.to_string(),
-                },
-                crate::coins::PriceSource::CoinGecko {
-                    base: gecko.to_string(),
-                },
-            ]
-        }
-    };
-    let releaser_file = releaser
-        .map(|path| credential("--market-usdc-releaser-file", path))
-        .transpose()?;
-    // An escrow holds each payment until the edge releases it, so an edge
-    // without the key would take payments it can never pay out.
-    if releaser_file.is_none() && chains.iter().any(|c| c.pay.is_some()) {
-        return Err(miette!(
-            "a --market-usdc with an escrow needs --market-usdc-releaser-file: the escrow's releaser key"
-        ));
-    }
-    Ok(Some(UsdcOpts {
-        chains,
-        ens_rpc_file,
-        price_sources,
-        releaser_file,
-    }))
+    crate::stablecoin::UsdcOpts::parse(args, currency)
 }
 
 /// The `--vm-*` flags: virtual machines on the mesh (`crate::vms`), turned on

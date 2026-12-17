@@ -8,6 +8,7 @@
 //! native formats.
 
 use crate::cloud::auth::Who;
+use crate::cloud::convert::{Index, Unsigned};
 use crate::cloud::store::{self, Entry, StoreError as CloudError};
 use crate::cloud::Cloud;
 use crate::office::actix::{extensions_answer, open_answer, Sessions};
@@ -27,7 +28,7 @@ use std::time::{Duration, UNIX_EPOCH};
 /// of loosening the whole API.
 const MAX_CREATE_JSON: usize = 96 * 1024 * 1024;
 
-pub(crate) fn import_error(e: ImportError) -> HttpResponse {
+pub(crate) fn import_error(e: &ImportError) -> HttpResponse {
     let status = match e {
         ImportError::PackageTooLarge
         | ImportError::TooManyEntries
@@ -53,7 +54,7 @@ pub(crate) fn import_error(e: ImportError) -> HttpResponse {
 
 pub(crate) fn create_error(e: CreateError) -> HttpResponse {
     match e {
-        CreateError::Import(e) => import_error(e),
+        CreateError::Import(e) => import_error(&e),
         CreateError::Store(StoreError::NotFound | StoreError::Forbidden) => {
             HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
         }
@@ -93,7 +94,7 @@ fn info(e: &Entry) -> FileInfo {
         name: e.name.clone(),
         size: e.size,
         version: e.etag.clone(),
-        modified: UNIX_EPOCH + Duration::from_secs(e.mtime.max(0) as u64),
+        modified: UNIX_EPOCH + Duration::from_secs(e.mtime.max(0).unsigned()),
         owner: e.owner.clone(),
         writable: true,
     }
@@ -162,9 +163,8 @@ impl OfficeStore for CloudFiles {
         let taken = |path: &str| self.cloud.store.stat(user, path).is_ok();
         let mut path = store::join(&dir, name);
         match mode {
-            CreateMode::Overwrite => {}
             CreateMode::Exact if taken(&path) => return Err(StoreError::Exists),
-            CreateMode::Exact => {}
+            CreateMode::Overwrite | CreateMode::Exact => {}
             CreateMode::Unique => {
                 let mut n = 2;
                 while taken(&path) {
@@ -333,7 +333,7 @@ fn extract_text(name: &str, bytes: &[u8]) -> String {
 }
 
 fn native_body(name: &str, text: &str, target: &str) -> (String, String) {
-    let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(name);
+    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
     let safe = escape_mdx(text);
     let title = escape_mdx(stem);
     if target == "slides" {
@@ -451,7 +451,7 @@ async fn create(
     }
     let bytes = match crate::cloud::dav::read_body(body, MAX_CREATE_JSON).await {
         Ok(bytes) => bytes,
-        Err(response) => return response,
+        Err(response) => return *response,
     };
     let input: CreateBody = match serde_json::from_slice(&bytes) {
         Ok(input) => input,
@@ -460,7 +460,7 @@ async fn create(
         }
     };
     if input.body.len() > MAX_MDX {
-        return import_error(ImportError::BodyTooLarge);
+        return import_error(&ImportError::BodyTooLarge);
     }
     let sessions = sessions.into_inner();
     let login = who.login.clone();
@@ -548,12 +548,10 @@ async fn media_get(
         let Some((_, data)) = package.media.iter().find(|entry| entry.0 == name) else {
             return Ok(None);
         };
-        let mime = manifest
-            .media
-            .iter()
-            .find(|m| m.name == name)
-            .map(|m| m.mime.clone())
-            .unwrap_or_else(|| "application/octet-stream".to_string());
+        let mime = manifest.media.iter().find(|m| m.name == name).map_or_else(
+            || "application/octet-stream".to_string(),
+            |m| m.mime.clone(),
+        );
         Ok(Some(MediaAnswer {
             bytes: data.clone(),
             mime,
@@ -595,11 +593,11 @@ async fn media_put(
         return HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}));
     }
     let body =
-        match crate::cloud::dav::read_body(body, crate::office::archive::MAX_MEDIA as usize + 1)
+        match crate::cloud::dav::read_body(body, crate::office::archive::MAX_MEDIA.index() + 1)
             .await
         {
             Ok(bytes) => bytes,
-            Err(response) => return response,
+            Err(response) => return *response,
         };
     if body.len() as u64 > crate::office::archive::MAX_MEDIA {
         return HttpResponse::PayloadTooLarge().json(serde_json::json!({"error":"tooLarge"}));
@@ -678,8 +676,7 @@ async fn convert(
                     .as_deref()
                     .unwrap_or_default(),
             )
-            .map(|k| k.as_str())
-            .unwrap_or("paper");
+            .map_or("paper", super::super::office::archive::Kind::as_str);
             HttpResponse::Ok()
                 .json(serde_json::json!({ "id": id, "name": info.name, "kind": kind }))
         }
@@ -704,7 +701,7 @@ pub enum ConvertError {
 /// Convert plain `.paper`/`.slides`/`.tmplt` `file_id` into a packed sibling
 /// with `CreateMode::Unique`, pulling in every referenced sibling picture;
 /// the original is unchanged. Returns the new id and [`FileInfo`].
-pub fn convert_plain(
+pub(crate) fn convert_plain(
     store: &dyn OfficeStore,
     user: &str,
     file_id: &str,
@@ -718,8 +715,7 @@ pub fn convert_plain(
     let stem = info
         .name
         .rsplit_once('.')
-        .map(|(s, _)| s)
-        .unwrap_or(&info.name)
+        .map_or(info.name.as_str(), |(s, _)| s)
         .to_string();
     let created_name = format!("{stem}.{}", kind.packed_ext());
     let store_ref = store;

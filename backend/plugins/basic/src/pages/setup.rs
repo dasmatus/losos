@@ -1,4 +1,4 @@
-//! AppGrid.tsx's SetupPrompt, on the Overview while LosOS Cloud is not
+//! AppGrid.tsx's `SetupPrompt`, on the Overview while LosOS Cloud is not
 //! set up yet, and in the card of apps.
 
 use losos_page::html::{el, Html};
@@ -13,7 +13,9 @@ pub struct SetupPrompt;
 impl SetupPrompt {
     /// The prompt. The first-run wizard is a script page, so this one says
     /// so on the page it opens.
-    pub fn draw(m: &Messages) -> Html {
+    #[must_use]
+    pub fn draw(messages: &Messages) -> Html {
+        let m = messages;
         el("div")
             .class("flex flex-col items-start gap-3 rounded-card border border-dashed border-line bg-sunk/60 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 animate-rise [animation-delay:70ms]")
             .child(
@@ -40,10 +42,14 @@ impl SetupPrompt {
 
     /// The Overview's Setup block: the prompt across the grid, or nothing
     /// once LosOS Cloud has files.
-    pub fn block(m: &Messages, files: bool) -> Html {
+    #[must_use]
+    pub fn block(messages: &Messages, files: bool) -> Html {
         if files {
             return Html::new();
         }
-        el("div").class("lg:col-span-2").child(Self::draw(m)).into()
+        el("div")
+            .class("lg:col-span-2")
+            .child(Self::draw(messages))
+            .into()
     }
 }

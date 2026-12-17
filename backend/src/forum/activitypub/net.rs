@@ -1,12 +1,19 @@
-use super::*;
+use super::{
+    Command, Document, Duration, Error, IpAddr, Result, Stdio, ToSocketAddrs, Value, Vocabulary,
+    Write,
+};
 
 // ── other servers ─────────────────────────────────────────────────────────
 
 /// How the box reaches other servers. Tests replace it.
 pub trait Net: Send + Sync {
-    /// `GET url` asking for ActivityPub JSON.
+    /// `GET url` asking for `ActivityPub` JSON.
+    /// # Errors
+    /// When the work it names fails; the error says why.
     fn fetch(&self, url: &str) -> Result<Value>;
     /// `POST body` to `url` with `headers`; Ok when the server took it.
+    /// # Errors
+    /// When the work it names fails; the error says why.
     fn post(&self, url: &str, headers: &[(String, String)], body: &[u8]) -> Result<()>;
 }
 

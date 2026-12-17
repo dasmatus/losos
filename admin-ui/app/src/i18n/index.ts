@@ -16,6 +16,8 @@ import emoji from "./emoji";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import secureChatLaw from "./secure-chat-law";
+import secureChatLawEea from "./secure-chat-law-eea";
+import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
 import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
@@ -50,6 +52,7 @@ import notifications from "./notifications";
 import privacy from "./privacy";
 import office from "./office";
 import paper from "./paper";
+import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
@@ -142,9 +145,12 @@ export const MESSAGES = {
   ...emoji,
   ...secureChat,
   ...secureChatLaw,
+  ...secureChatLawEea,
+  ...secureChatLawElsewhere,
   ...chatTags,
   ...office,
   ...paper,
+  ...paperComments,
   ...paperFigures,
   ...mail,
   ...contacts,

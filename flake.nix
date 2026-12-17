@@ -969,9 +969,8 @@
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
-        # Apps run as notshared on rootless Podman, with no cluster: the
-        # box's own, one in the LosOS app format and a chart from the
-        # search (nix/tests/podman-apps.nix).
+        # Apps run as notshared on rootless Podman, with no cluster: the box's
+        # own and one in the LosOS app format (nix/tests/podman-apps.nix).
         losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
         # What an app may write into the units root makes of it: a line
         # break, a quote or a flag stays inside its value, and root makes
@@ -997,9 +996,10 @@
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
-        # hivemind: three boxes pair, a candidate reads lazily and drops
-        # its copy (nix/tests/hivemind.nix).
+        # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
+        # Rootless Docker per account, and a Swarm of two boxes.
+        losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs impermanence; };
         # Backups on storage bought on the mesh: through the edge's backup
         # door to a rest-server per order, ciphertext only on the volume and

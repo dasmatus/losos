@@ -64,6 +64,8 @@ pub struct Operator {
 
 impl Operators {
     /// The list compiled into this binary.
+    /// # Errors
+    /// When the list does not parse, is empty or names an operator twice.
     pub fn committed() -> Result<Self> {
         Self::parse(OPERATORS_JSON).wrap_err("operators.json compiled into this binary")
     }
@@ -71,7 +73,7 @@ impl Operators {
     /// Parse and validate: at least one operator, every id non-zero and
     /// unique, every login non-empty. A malformed list is an error, never an
     /// empty list that admits nobody by accident (or everybody by a bug).
-    pub fn parse(json: &str) -> Result<Self> {
+    pub(crate) fn parse(json: &str) -> Result<Self> {
         let list: Self = serde_json::from_str(json).into_diagnostic()?;
         if list.operators.is_empty() {
             return Err(miette!("the operator list is empty"));
@@ -111,6 +113,8 @@ pub struct Github {
 impl Github {
     /// The client id from the flag, else the environment, else the committed
     /// list; an empty one is an error that says where to put it.
+    /// # Errors
+    /// When no client id is found in any of the three.
     pub fn resolve(
         oauth_url: &str,
         api_url: &str,
@@ -171,7 +175,7 @@ pub enum Refused {
 }
 
 #[derive(Debug, Deserialize)]
-struct DeviceCode {
+struct DeviceGrant {
     device_code: String,
     user_code: String,
     verification_uri: String,
@@ -201,8 +205,12 @@ fn http_client() -> Result<reqwest::Client> {
 /// type it, poll until GitHub answers with a token. `scope` is empty for a
 /// plain sign-in (public profile only) and `public_repo` when the token has
 /// to open the pull request too.
-pub async fn device_flow(client: &reqwest::Client, gh: &Github, scope: &str) -> Result<String> {
-    let code: DeviceCode = client
+pub(crate) async fn device_flow(
+    client: &reqwest::Client,
+    gh: &Github,
+    scope: &str,
+) -> Result<String> {
+    let code: DeviceGrant = client
         .post(format!("{}/login/device/code", gh.oauth_url))
         .header("Accept", "application/json")
         .form(&[("client_id", gh.client_id.as_str()), ("scope", scope)])
@@ -281,7 +289,11 @@ pub async fn device_flow(client: &reqwest::Client, gh: &Github, scope: &str) -> 
 }
 
 /// Who a token belongs to, from `GET /user`.
-pub async fn whoami(client: &reqwest::Client, gh: &Github, token: &str) -> Result<GithubUser> {
+pub(crate) async fn whoami(
+    client: &reqwest::Client,
+    gh: &Github,
+    token: &str,
+) -> Result<GithubUser> {
     client
         .get(format!("{}/user", gh.api_url))
         .bearer_auth(token)
@@ -302,6 +314,8 @@ pub async fn whoami(client: &reqwest::Client, gh: &Github, token: &str) -> Resul
 
 /// The gate: a token (given, or from the device flow), the account behind
 /// it, and the allowlist row for that account's id, or [`Refused`].
+/// # Errors
+/// When GitHub cannot be asked, or the account is not on the list.
 pub async fn sign_in(
     client: &reqwest::Client,
     gh: &Github,
@@ -431,6 +445,8 @@ fn report(session: &Session) {
 /// `losos-registrar provision …`. Stdout carries the one thing a script
 /// would want (the public key, the PR URL, the verdict); everything said to
 /// the operator goes to stderr.
+/// # Errors
+/// When the operator list, GitHub or a step of the subcommand fails.
 pub async fn run(opts: ProvisionOpts) -> Result<ExitCode> {
     let client = http_client()?;
     let operators = Operators::committed()?;
@@ -498,32 +514,4 @@ impl Default for ProvisionGithub {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_committed_list_parses_and_names_the_owner_by_id() {
-        let list = Operators::committed().expect("operators.json");
-        let matus = list.find(330_471_626).expect("Matus is listed");
-        assert_eq!(matus.github_login, "dasmatus");
-        assert!(list.find(1).is_none());
-    }
-
-    #[test]
-    fn a_malformed_list_is_refused_rather_than_admitting_nobody() {
-        assert!(Operators::parse(r#"{"operators": []}"#).is_err());
-        assert!(
-            Operators::parse(r#"{"operators": [{"github_id": 0, "github_login": "x"}]}"#).is_err()
-        );
-        assert!(Operators::parse(
-            r#"{"operators": [{"github_id": 7, "github_login": "a"}, {"github_id": 7, "github_login": "b"}]}"#
-        )
-        .is_err());
-        assert!(
-            Operators::parse(r#"{"operators": [{"github_id": 7, "github_login": " "}]}"#).is_err()
-        );
-        let ok =
-            Operators::parse(r#"{"operators": [{"github_id": 7, "github_login": "a"}]}"#).unwrap();
-        assert_eq!(ok.github_oauth_client_id, "");
-    }
-}
+mod tests;

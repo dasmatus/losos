@@ -27,8 +27,7 @@ impl HiveBeat {
     }
 
     /// Keep the edge's `candidates` from a heartbeat's `body` in `file` for
-    /// hivemind, as one key per line; an empty file when there are none.
-    /// Written only when it changes.
+    /// hivemind, one key per line, rewritten only when it changes.
     ///
     /// # Errors
     /// The file system's.
@@ -38,11 +37,11 @@ impl HiveBeat {
             .and_then(|v| v.get("candidates").cloned())
             .and_then(|c| serde_json::from_value(c).ok())
             .unwrap_or_default();
-        let text: String = keys
-            .iter()
-            .filter(|k| !k.is_empty() && !k.contains(['\n', '\r']))
-            .map(|k| format!("{k}\n"))
-            .collect();
+        let mut text = String::new();
+        for key in keys.iter().filter(|k| !k.is_empty() && !k.contains(['\n', '\r'])) {
+            text.push_str(key);
+            text.push('\n');
+        }
         let path = Path::new(file);
         if tokio::fs::read_to_string(path).await.ok().as_deref() == Some(text.as_str()) {
             return Ok(());
@@ -53,5 +52,14 @@ impl HiveBeat {
         let tmp = path.with_extension("tmp");
         tokio::fs::write(&tmp, text).await?;
         tokio::fs::rename(&tmp, path).await
+    }
+
+    /// Keep the candidates in the answer where `file` says, if anywhere,
+    /// and say so in the log when the file system refuses.
+    pub async fn keep_candidates(file: Option<&str>, body: Option<&str>) {
+        let Some(file) = file else { return };
+        if let Err(e) = Self::record_candidates(file, body).await {
+            tracing::warn!(target: crate::action::Action::Heartbeat.target(), "could not keep candidates in {file}: {e}");
+        }
     }
 }

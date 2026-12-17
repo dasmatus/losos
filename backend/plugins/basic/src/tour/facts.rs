@@ -3,6 +3,7 @@
 
 use crate::host::Host;
 use crate::view::Me;
+use losos_page::nav::SignIn;
 
 /// Whose tour it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,10 +91,13 @@ impl Facts {
                     && me.pane_open("look"),
             ),
             (Feature::Profile, person && me.pane_open("account")),
-            (Feature::People, me.standalone && me.pane_open("users")),
+            (
+                Feature::People,
+                (me.sign_in == SignIn::ThisBox) && me.pane_open("users"),
+            ),
             (
                 Feature::SignIn,
-                person && me.standalone && me.pane_open("account"),
+                person && (me.sign_in == SignIn::ThisBox) && me.pane_open("account"),
             ),
         ];
         Facts {

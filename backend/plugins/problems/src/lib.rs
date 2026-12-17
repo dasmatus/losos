@@ -215,15 +215,12 @@ fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evid
     .map(str::to_owned)
     .collect();
     args.push(format!("--lines={}", problem::JOURNAL_LINES));
-    let (since, until) = match &problem.unit {
-        Some(unit) => {
-            args.push(format!("--unit={unit}"));
-            (first.saturating_sub(300), last + 30)
-        }
-        None => {
-            args.push("--dmesg".to_owned());
-            (last.saturating_sub(60), last + 5)
-        }
+    let (since, until) = if let Some(unit) = &problem.unit {
+        args.push(format!("--unit={unit}"));
+        (first.saturating_sub(300), last + 30)
+    } else {
+        args.push("--dmesg".to_owned());
+        (last.saturating_sub(60), last + 5)
     };
     args.push(format!("--since=@{since}"));
     args.push(format!("--until=@{until}"));

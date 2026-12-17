@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 /// Ids: sixteen hex digits, as Obsidian writes them, from a counter mixed
 /// with a seed (splitmix64), skipping any already in the canvas.
 #[derive(Clone, Debug)]
-pub struct Ids {
+pub(crate) struct Ids {
     seed: u64,
     n: u64,
 }
@@ -40,7 +40,7 @@ impl Ids {
 /// Undo and redo, as whole canvases. The steps of one drag share a gesture
 /// number and make one step.
 #[derive(Clone, Debug, Default)]
-pub struct History {
+pub(crate) struct History {
     undo: Vec<Canvas>,
     redo: Vec<Canvas>,
     gesture: Option<u64>,
@@ -91,7 +91,7 @@ impl History {
     }
 }
 
-pub struct Diagram {
+pub(crate) struct Diagram {
     pub canvas: Canvas,
     pub history: History,
     pub ids: Ids,
@@ -145,7 +145,7 @@ impl Diagram {
 }
 
 /// Text helpers.
-pub struct Text;
+pub(crate) struct Text;
 
 impl Text {
     /// The first `max` characters of `s`.

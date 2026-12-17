@@ -1,4 +1,4 @@
-//! Unit tests of the bridge against recorded SimpleX answers.
+//! Unit tests of the bridge against recorded `SimpleX` answers.
 
 mod answers;
 mod forget;

@@ -32,7 +32,7 @@ pub struct BoxKeys {
 
 impl BoxKeys {
     /// Both keys in their one written form, or why not.
-    pub fn parse(evm: &str, solana: Option<&str>) -> Result<Self, &'static str> {
+    pub(crate) fn parse(evm: &str, solana: Option<&str>) -> Result<Self, &'static str> {
         let evm = crate::stablecoin::address_bytes(evm)
             .filter(|a| a.iter().any(|b| *b != 0))
             .ok_or("evm is not an address")?;

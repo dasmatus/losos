@@ -14,7 +14,12 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo};
 
 impl Repo {
-    pub fn import_git(&self, store: &mut FsStore, jobs: usize, git_path: &Path) -> Result<()> {
+    pub(crate) fn import_git(
+        &self,
+        store: &mut FsStore,
+        jobs: usize,
+        git_path: &Path,
+    ) -> Result<()> {
         if !self.is_main {
             return Err(Fail::new(
                 "speedrun::import-git",

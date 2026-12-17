@@ -1,13 +1,8 @@
-//! A home box's own certificates, held by its paired boxes so a standby
-//! can answer at the home's names while the edge sends them its people.
-//! The edge only passes TLS through, so it never holds either key.
-//!
-//! Root copies this box's certificates into `tls-own/<name>/` beside the
-//! objects (`modules/hivemind-tls.nix`); this side sends each to every
-//! paired box over the sealed link once per change. A standby keeps what
-//! it gets in `tls-held/<name>/`, and root checks each one there (a valid
-//! certificate for that name, the key that matches it) before nginx may
-//! use it. A box that does not share its storage keeps nothing.
+//! A home box's certificates, held by its paired standbys so one can answer
+//! at the home's names (the edge only passes TLS through). Root copies them
+//! into `tls-own/<name>/` (`modules/hivemind-tls.nix`); this sends each to
+//! every paired box once per change, kept in `tls-held/<name>/` for root to
+//! check before nginx uses it. A box that does not share storage keeps none.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

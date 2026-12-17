@@ -45,7 +45,7 @@ pub struct Name {
 }
 
 impl Name {
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         [
             &self.family,
             &self.given,
@@ -58,7 +58,7 @@ impl Name {
     }
 
     /// "Prefix Given Additional Family Suffix", skipping empty parts.
-    pub fn joined(&self) -> String {
+    pub(crate) fn joined(&self) -> String {
         [
             &self.prefix,
             &self.given,
@@ -97,7 +97,7 @@ pub struct Address {
 }
 
 impl Address {
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         [
             &self.street,
             &self.locality,
@@ -251,7 +251,7 @@ pub struct Parsed {
 }
 
 /// The cards in a file, in order.
-pub fn parse(bytes: &[u8]) -> Parsed {
+pub(crate) fn parse(bytes: &[u8]) -> Parsed {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let text = String::from_utf8_lossy(bytes);
     let mut out = Parsed::default();
@@ -331,13 +331,14 @@ impl Line {
             return None;
         }
         let params: Vec<(String, String)> = parts
-            .map(|p| match p.split_once('=') {
-                Some((k, v)) => (
-                    k.trim().to_ascii_uppercase(),
-                    v.trim().trim_matches('"').to_string(),
-                ),
-                // 2.1: a bare parameter is a TYPE, or an ENCODING.
-                None => {
+            .map(|p| {
+                if let Some((k, v)) = p.split_once('=') {
+                    (
+                        k.trim().to_ascii_uppercase(),
+                        v.trim().trim_matches('"').to_string(),
+                    )
+                } else {
+                    // 2.1: a bare parameter is a TYPE, or an ENCODING.
                     let p = p.trim().to_ascii_uppercase();
                     if p == "QUOTED-PRINTABLE" || p == "BASE64" {
                         ("ENCODING".to_string(), p)
@@ -407,7 +408,7 @@ fn unfold(text: &str) -> Vec<String> {
         match out.last_mut() {
             Some(last) if soft => last.push_str(line),
             Some(last) if line.starts_with(' ') || line.starts_with('\t') => {
-                last.push_str(&line[1..])
+                last.push_str(&line[1..]);
             }
             _ if line.trim().is_empty() => {
                 soft = false;
@@ -451,7 +452,7 @@ fn quoted_printable(s: &str) -> Vec<u8> {
 }
 
 fn hex(c: u8) -> Option<u8> {
-    (c as char).to_digit(16).map(|d| d as u8)
+    (c as char).to_digit(16).and_then(|d| u8::try_from(d).ok())
 }
 
 fn latin1(bytes: &[u8]) -> String {
@@ -569,6 +570,7 @@ fn label_word(s: &str) -> String {
 /// The label of a line: its group's `X-ABLabel` if it has one, else the
 /// first TYPE that names a kind rather than a format.
 fn label_of(line: &Line, labels: &[(String, String)]) -> String {
+    const KINDS: [&str; 7] = ["cell", "mobile", "work", "home", "fax", "pager", "main"];
     if !line.group.is_empty() {
         if let Some((_, l)) = labels
             .iter()
@@ -577,7 +579,6 @@ fn label_of(line: &Line, labels: &[(String, String)]) -> String {
             return label_word(l);
         }
     }
-    const KINDS: [&str; 7] = ["cell", "mobile", "work", "home", "fax", "pager", "main"];
     let types = line.types();
     for k in KINDS {
         if types.iter().any(|t| t == k) {
@@ -596,109 +597,15 @@ fn card(lines: &[Line]) -> Option<Card> {
         .filter(|l| l.name == "X-ABLABEL" && !l.group.is_empty())
         .map(|l| (l.group.clone(), l.text()))
         .collect();
-    let mut c = Contact::default();
+    let mut contact = Contact::default();
     let mut photo = None;
     for line in lines {
         match line.name.as_str() {
-            "FN" => c.name = line.text(),
-            "N" => {
-                let p = line.parts();
-                let at = |i: usize| p.get(i).cloned().unwrap_or_default().replace(',', " ");
-                c.n = Name {
-                    family: at(0),
-                    given: at(1),
-                    additional: at(2),
-                    prefix: at(3),
-                    suffix: at(4),
-                };
-            }
-            "NICKNAME" => {
-                if c.nickname.is_empty() {
-                    c.nickname = split_escaped(&line.raw, ',')
-                        .first()
-                        .map(|s| unescape(s))
-                        .unwrap_or_default();
-                }
-            }
-            "ORG" => {
-                if c.org.is_empty() {
-                    let p = line.parts();
-                    c.org = p
-                        .iter()
-                        .map(|s| s.trim())
-                        .filter(|s| !s.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                }
-            }
-            "TITLE" => c.title = line.text(),
-            "EMAIL" => c.emails.push(Labelled {
-                value: line.text(),
-                label: label_of(line, &labels),
-            }),
-            "TEL" => c.phones.push(Labelled {
-                value: line.text(),
-                label: label_of(line, &labels),
-            }),
-            "ADR" => {
-                let p = line.parts();
-                let at = |i: usize| p.get(i).cloned().unwrap_or_default();
-                let street = [at(2), at(1)]
-                    .into_iter()
-                    .map(|s| s.trim().to_string())
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                c.addresses.push(Address {
-                    street,
-                    locality: at(3),
-                    region: at(4),
-                    code: at(5),
-                    country: at(6),
-                    label: label_of(line, &labels),
-                });
-            }
-            "CATEGORIES" => {
-                for tag in split_escaped(&line.raw, ',') {
-                    let tag = unescape(&tag);
-                    if !tag.trim().is_empty() {
-                        c.tags.push(tag);
-                    }
-                }
-            }
-            "URL" => {
-                let v = line.text();
-                if let Some(m) = matrix_from_uri(&v) {
-                    if c.matrix.is_empty() {
-                        c.matrix = m;
-                    }
-                } else {
-                    c.urls.push(Labelled {
-                        value: v,
-                        label: label_of(line, &labels),
-                    });
-                }
-            }
-            "IMPP" | "X-MATRIX" => {
-                if let Some(m) = matrix_from_uri(&line.text()) {
-                    if c.matrix.is_empty() {
-                        c.matrix = m;
-                    }
-                }
-            }
-            "X-LOSOS-MESH" => c.mesh = line.text(),
-            "BDAY" => c.birthday = line.text(),
-            "NOTE" => {
-                if c.note.is_empty() {
-                    c.note = line.text();
-                }
-            }
-            "UID" => c.uid = line.text(),
             "PHOTO" if photo.is_none() => photo = photo_of(line),
-            _ => {}
+            _ => contact.read(line, &labels),
         }
     }
-    c.tidy().then_some(Card { contact: c, photo })
+    contact.tidy().then_some(Card { contact, photo })
 }
 
 /// The picture bytes of a `PHOTO` line: base64 inline (3.0's `ENCODING=b`,
@@ -731,7 +638,7 @@ fn photo_of(line: &Line) -> Option<Vec<u8>> {
 
 /// A Matrix user ID, `@local:server`, when `s` is one: lower-case local
 /// part of the characters Matrix allows, a server name with no spaces.
-pub fn matrix_id(s: &str) -> Option<String> {
+pub(crate) fn matrix_id(s: &str) -> Option<String> {
     let s = s.trim();
     let rest = s.strip_prefix('@')?;
     let (local, server) = rest.split_once(':')?;
@@ -749,7 +656,7 @@ pub fn matrix_id(s: &str) -> Option<String> {
 /// A Matrix user ID from the ways a card may write one: `matrix:u/name:server`
 /// (RFC 9420-era `matrix:` URIs), `matrix:@name:server`, an
 /// `https://matrix.to/#/@name:server` link, or the bare ID.
-pub fn matrix_from_uri(s: &str) -> Option<String> {
+pub(crate) fn matrix_from_uri(s: &str) -> Option<String> {
     let s = s.trim();
     let id = if let Some(rest) = s.strip_prefix("matrix:") {
         let rest = rest.split(['?', '#']).next().unwrap_or("");
@@ -773,7 +680,7 @@ pub fn matrix_from_uri(s: &str) -> Option<String> {
 }
 
 /// A mesh address, `name@box`, as LosOS Cloud's mesh sharing takes it.
-pub fn mesh_address(s: &str) -> Option<String> {
+pub(crate) fn mesh_address(s: &str) -> Option<String> {
     let s = s.trim();
     let (name, host) = s.split_once('@')?;
     let name_ok = !name.is_empty()
@@ -862,121 +769,11 @@ fn fold(line: &str, out: &mut String) {
 }
 
 /// The cards for `contacts`, as one file.
-pub fn write(contacts: &[Out<'_>], v: Version) -> String {
+pub(crate) fn write(contacts: &[Out<'_>], v: Version) -> String {
     let mut out = String::new();
-    for o in contacts {
-        let c = o.contact;
-        let mut lines: Vec<String> = vec![
-            "BEGIN:VCARD".into(),
-            match v {
-                Version::V3 => "VERSION:3.0".into(),
-                Version::V4 => "VERSION:4.0".into(),
-            },
-        ];
-        if v == Version::V4 {
-            lines.push("KIND:individual".into());
-        }
-        lines.push(format!("FN:{}", escape(&c.name)));
-        let n = &c.n;
-        lines.push(format!(
-            "N:{};{};{};{};{}",
-            escape(&n.family),
-            escape(&n.given),
-            escape(&n.additional),
-            escape(&n.prefix),
-            escape(&n.suffix)
-        ));
-        if !c.nickname.is_empty() {
-            lines.push(format!("NICKNAME:{}", escape(&c.nickname)));
-        }
-        if !c.org.is_empty() {
-            lines.push(format!("ORG:{}", escape(&c.org)));
-        }
-        if !c.title.is_empty() {
-            lines.push(format!("TITLE:{}", escape(&c.title)));
-        }
-        for e in &c.emails {
-            let t = match v {
-                Version::V3 => format!(
-                    ";TYPE=INTERNET{}",
-                    type_of(&e.label, v).replacen(";TYPE=", ",", 1)
-                ),
-                Version::V4 => type_of(&e.label, v),
-            };
-            lines.push(format!("EMAIL{t}:{}", escape(&e.value)));
-        }
-        for p in &c.phones {
-            lines.push(format!("TEL{}:{}", type_of(&p.label, v), escape(&p.value)));
-        }
-        for a in &c.addresses {
-            let mut street = a.street.splitn(2, '\n');
-            let (first, second) = (street.next().unwrap_or(""), street.next().unwrap_or(""));
-            lines.push(format!(
-                "ADR{}:;{};{};{};{};{};{}",
-                type_of(&a.label, v),
-                escape(second),
-                escape(first),
-                escape(&a.locality),
-                escape(&a.region),
-                escape(&a.code),
-                escape(&a.country)
-            ));
-        }
-        for u in &c.urls {
-            lines.push(format!("URL{}:{}", type_of(&u.label, v), u.value));
-        }
-        if !c.tags.is_empty() {
-            lines.push(format!(
-                "CATEGORIES:{}",
-                c.tags
-                    .iter()
-                    .map(|t| escape(t))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            ));
-        }
-        if !c.birthday.is_empty() {
-            let b = match (v, c.birthday.strip_prefix("--")) {
-                // 3.0 has no year-less date: leave it out rather than
-                // write one a phone reads as the year 0.
-                (Version::V3, Some(_)) => String::new(),
-                (Version::V4, Some(md)) => format!("--{}", md.replace('-', "")),
-                (_, None) => c.birthday.clone(),
-            };
-            if !b.is_empty() {
-                lines.push(format!("BDAY:{b}"));
-            }
-        }
-        if !c.matrix.is_empty() {
-            let uri = format!("matrix:u/{}", c.matrix.trim_start_matches('@'));
-            match v {
-                Version::V4 => lines.push(format!("IMPP;PREF=1:{uri}")),
-                Version::V3 => {
-                    lines.push(format!("IMPP;X-SERVICE-TYPE=Matrix:{uri}"));
-                    lines.push(format!("X-MATRIX:{}", c.matrix));
-                }
-            }
-        }
-        if !c.mesh.is_empty() {
-            lines.push(format!("X-LOSOS-MESH:{}", c.mesh));
-        }
-        if !c.note.is_empty() {
-            lines.push(format!("NOTE:{}", escape(&c.note)));
-        }
-        if let Some(jpeg) = o.photo {
-            let b64 = base64::engine::general_purpose::STANDARD.encode(jpeg);
-            match v {
-                Version::V4 => lines.push(format!("PHOTO:data:image/jpeg;base64,{b64}")),
-                Version::V3 => lines.push(format!("PHOTO;ENCODING=b;TYPE=JPEG:{b64}")),
-            }
-        }
-        lines.push(format!("UID:{}", o.uid));
-        if let Some(rev) = chrono::DateTime::from_timestamp_millis(o.updated_ms) {
-            lines.push(format!("REV:{}", rev.format("%Y%m%dT%H%M%SZ")));
-        }
-        lines.push("END:VCARD".into());
-        for l in lines {
-            fold(&l, &mut out);
+    for card in contacts {
+        for line in card.lines(v) {
+            fold(&line, &mut out);
         }
     }
     out
@@ -1004,7 +801,7 @@ fn is_read(l: &Line) -> bool {
 /// With `keep_photo` the original `PHOTO` line stays too and `o.photo` is
 /// not written; quoted-printable lines (2.1, which 3.0 and 4.0 forbid) are
 /// dropped.
-pub fn rewrite(original: &str, o: &Out<'_>, v: Version, keep_photo: bool) -> String {
+pub(crate) fn rewrite(original: &str, o: &Out<'_>, v: Version, keep_photo: bool) -> String {
     let mut lines: Vec<(String, Line)> = Vec::new();
     let mut depth = 0usize;
     for raw in unfold(original.strip_prefix('\u{feff}').unwrap_or(original)) {
@@ -1051,7 +848,7 @@ pub fn rewrite(original: &str, o: &Out<'_>, v: Version, keep_photo: bool) -> Str
 
 /// The version a stored card is written in: 4.0 when it says so, 3.0
 /// for everything else (2.1 is not kept as it was).
-pub fn version_of(text: &str) -> Version {
+pub(crate) fn version_of(text: &str) -> Version {
     let four = unfold(text).iter().any(|l| {
         let l = l.trim().to_ascii_uppercase();
         l == "VERSION:4.0"
@@ -1063,9 +860,15 @@ pub fn version_of(text: &str) -> Version {
     }
 }
 
+mod read;
+mod write;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
+    #[cfg(test)]
+    mod matrix_mesh;
 
     fn one(s: &str) -> Card {
         let p = parse(s.as_bytes());
@@ -1208,7 +1011,7 @@ mod tests {
             tags: vec![
                 "  Family  ".into(),
                 "family".into(),
-                "".into(),
+                String::new(),
                 "Book\nclub".into(),
                 "x".repeat(MAX_TAG + 10),
             ],
@@ -1227,7 +1030,7 @@ mod tests {
         let long = "x".repeat(10_000);
         let mut file = format!("BEGIN:VCARD\nVERSION:4.0\nFN:{long}\nNOTE:{long}\n");
         for i in 0..100 {
-            file.push_str(&format!("EMAIL:a{i}@example.org\n"));
+            let _ = writeln!(file, "EMAIL:a{i}@example.org");
         }
         file.push_str("EMAIL:not an address\nURL:javascript:alert(1)\nIMPP:matrix:u/Bad Name:x\nBDAY:2020-13-40\nEND:VCARD\n");
         let c = one(&file).contact;
@@ -1297,39 +1100,5 @@ mod tests {
         assert!(!out(Version::V3).contains("BDAY"));
         assert!(out(Version::V4).contains("BDAY:--0412"));
         assert_eq!(one(&out(Version::V4)).contact.birthday, "--04-12");
-    }
-
-    #[test]
-    fn matrix_ids_from_every_spelling() {
-        for s in [
-            "@eva:box.local",
-            "matrix:u/eva:box.local",
-            "matrix:u/eva:box.local?action=chat",
-            "https://matrix.to/#/@eva:box.local",
-            "https://matrix.to/#/%40eva%3Abox.local",
-        ] {
-            assert_eq!(matrix_from_uri(s).as_deref(), Some("@eva:box.local"), "{s}");
-        }
-        for s in [
-            "eva:box.local",
-            "@Eva:box",
-            "@eva",
-            "@:box",
-            "xmpp:eva@box",
-            "@eva:box local",
-        ] {
-            assert_eq!(matrix_from_uri(s), None, "{s}");
-        }
-    }
-
-    #[test]
-    fn mesh_addresses() {
-        assert_eq!(mesh_address(" Eva@KitchenBox.local ").as_deref(), None);
-        assert_eq!(
-            mesh_address("eva@KitchenBox.local").as_deref(),
-            Some("eva@kitchenbox.local")
-        );
-        assert_eq!(mesh_address("eva@"), None);
-        assert_eq!(mesh_address("e va@box"), None);
     }
 }

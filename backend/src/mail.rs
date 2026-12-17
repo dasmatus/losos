@@ -36,6 +36,7 @@
 //! [`Transport`].
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -72,7 +73,7 @@ const MAX_RECIPIENTS: usize = 50;
 const MAX_SUBJECT: usize = 900;
 /// The largest body a person may write.
 const MAX_BODY: usize = 1024 * 1024;
-/// The largest OpenPGP body: an encrypted 1 MiB message, armoured, with
+/// The largest `OpenPGP` body: an encrypted 1 MiB message, armoured, with
 /// room to spare.
 const MAX_ARMORED: usize = 3 * 1024 * 1024;
 /// The largest request body the mail routes take.
@@ -97,7 +98,7 @@ impl Config {
     /// `$LOSOS_MAIL_ADDR`, `$LOSOS_MAIL_SECRET_FILE` and
     /// `$LOSOS_MAIL_DOMAIN`, which `modules/mail.nix` sets only while mail
     /// is live; `None` otherwise.
-    pub fn from_env() -> Option<Config> {
+    pub(crate) fn from_env() -> Option<Config> {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
         Some(Config {
             addr: var("LOSOS_MAIL_ADDR")?,
@@ -181,6 +182,8 @@ pub struct Response {
 /// Where requests go: the server over loopback, or a fake in the tests.
 pub trait Transport: Send + Sync {
     /// `Err` only when nothing answered.
+    /// # Errors
+    /// `Refused` when nothing answered.
     fn send(&self, req: &Request) -> Result<Response, Refused>;
 }
 
@@ -217,7 +220,7 @@ impl Transport for Loopback {
 }
 
 /// The bytes of `req`. The credentials go in a header, never a URL.
-pub fn request_bytes(host: &str, req: &Request) -> Vec<u8> {
+pub(crate) fn request_bytes(host: &str, req: &Request) -> Vec<u8> {
     let auth = base64(format!("{}:{}", req.user, req.secret).as_bytes());
     let mut out = format!(
         "{} {} HTTP/1.0\r\nHost: {host}\r\nAuthorization: Basic {auth}\r\nAccept: application/json\r\n",
@@ -242,7 +245,7 @@ pub fn request_bytes(host: &str, req: &Request) -> Vec<u8> {
 }
 
 /// Status, content type and body of a whole HTTP/1.x answer.
-pub fn parse_response(raw: &[u8]) -> Option<Response> {
+pub(crate) fn parse_response(raw: &[u8]) -> Option<Response> {
     let at = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..at]).ok()?;
     let mut lines = head.split("\r\n");
@@ -261,7 +264,7 @@ pub fn parse_response(raw: &[u8]) -> Option<Response> {
 
 /// Standard base64 with padding, for one Basic header. The crate does not
 /// otherwise need an encoder.
-pub fn base64(input: &[u8]) -> String {
+pub(crate) fn base64(input: &[u8]) -> String {
     const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
@@ -320,7 +323,7 @@ pub struct Summary {
     pub seen: bool,
     pub flagged: bool,
     pub has_attachment: bool,
-    /// `encrypted` or `signed` for OpenPGP mail (PGP/MIME, or an armoured
+    /// `encrypted` or `signed` for `OpenPGP` mail (PGP/MIME, or an armoured
     /// block in the text), `null` for anything else.
     pub pgp: Option<&'static str>,
 }
@@ -420,7 +423,7 @@ impl std::fmt::Debug for Upload {
 /// a signed part without the signature failing.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PgpBody {
-    /// `multipart/encrypted`: the armoured OpenPGP message.
+    /// `multipart/encrypted`: the armoured `OpenPGP` message.
     Encrypted { armored: String },
     /// `multipart/signed`: the MIME part as it was signed, CRLF line ends,
     /// the armoured detached signature over it, and the hash it used as
@@ -445,7 +448,7 @@ pub struct Change {
 
 /// Whether `addr` is an address mail can be sent to: one `@`, a local part,
 /// a dotted domain, nothing that could break a header.
-pub fn valid_address(addr: &str) -> bool {
+pub(crate) fn valid_address(addr: &str) -> bool {
     let Some((local, domain)) = addr.split_once('@') else {
         return false;
     };
@@ -484,7 +487,7 @@ fn strings(doc: &Value, key: &str) -> Vec<String> {
 
 /// `POST /api/mail/send`'s body: `to`, `cc` (lists or comma-separated
 /// strings), `subject`, `text`, `inReplyTo`.
-pub fn parse_draft(doc: &Value) -> Result<Draft, Refused> {
+pub(crate) fn parse_draft(doc: &Value) -> Result<Draft, Refused> {
     let to = strings(doc, "to");
     let cc = strings(doc, "cc");
     if to.is_empty() {
@@ -549,7 +552,7 @@ pub fn parse_draft(doc: &Value) -> Result<Draft, Refused> {
 
 /// A file name that cannot break a header or name a path: no control
 /// characters, quotes, slashes or backslashes, at most 200 characters.
-pub fn clean_file_name(name: &str) -> String {
+pub(crate) fn clean_file_name(name: &str) -> String {
     let name: String = name
         .chars()
         .filter(|c| !c.is_control() && !matches!(c, '"' | '\\' | '/'))
@@ -564,7 +567,7 @@ pub fn clean_file_name(name: &str) -> String {
 }
 
 /// A media type as a header may carry it, else `application/octet-stream`.
-pub fn clean_media_type(kind: &str) -> String {
+pub(crate) fn clean_media_type(kind: &str) -> String {
     let token = |s: &str| {
         !s.is_empty()
             && s.len() <= 100
@@ -622,7 +625,7 @@ fn parse_files(doc: &Value) -> Result<Vec<Upload>, Refused> {
 }
 
 /// What the server answered an upload with: the blob the message points at.
-pub fn parse_uploaded(resp: &Response, file: &Upload) -> Result<Attachment, Refused> {
+pub(crate) fn parse_uploaded(resp: &Response, file: &Upload) -> Result<Attachment, Refused> {
     if !(200..300).contains(&resp.status) {
         tracing::warn!(status = resp.status, "the mail server refused an upload");
         return Err(odd("upload"));
@@ -657,7 +660,7 @@ fn crlf_only(text: &str) -> bool {
 /// `pgp`: `{"mime": "encrypted", "armored"}` or `{"mime": "signed",
 /// "part", "signature"}`. Armour and a signed part are 7-bit text; nothing
 /// else is taken, so nothing here can add a header or a part.
-pub fn parse_pgp(doc: &Value) -> Result<PgpBody, Refused> {
+pub(crate) fn parse_pgp(doc: &Value) -> Result<PgpBody, Refused> {
     let field = |k: &str| doc.get(k).and_then(Value::as_str).unwrap_or("");
     let armor = |text: &str, label: &str| -> Result<String, Refused> {
         let text = text.trim().replace("\r\n", "\n").replace('\n', "\r\n");
@@ -708,7 +711,7 @@ pub fn parse_pgp(doc: &Value) -> Result<PgpBody, Refused> {
 /// Mail leaves the box only once an edge carries it (the edge's port 25
 /// and its reputation, not a home connection's), so for now every
 /// recipient has to be someone here.
-pub fn local_only(domain: &str, draft: &Draft) -> Result<(), Refused> {
+pub(crate) fn local_only(domain: &str, draft: &Draft) -> Result<(), Refused> {
     let suffix = format!("@{domain}");
     match draft
         .to
@@ -725,7 +728,7 @@ pub fn local_only(domain: &str, draft: &Draft) -> Result<(), Refused> {
 }
 
 /// `POST /api/mail/messages/{id}`'s body: `seen`, `flagged`, `mailbox`.
-pub fn parse_change(doc: &Value) -> Result<Change, Refused> {
+pub(crate) fn parse_change(doc: &Value) -> Result<Change, Refused> {
     let change = Change {
         seen: doc.get("seen").and_then(Value::as_bool),
         flagged: doc.get("flagged").and_then(Value::as_bool),
@@ -745,7 +748,7 @@ pub fn parse_change(doc: &Value) -> Result<Change, Refused> {
 
 /// A JMAP id as Stalwart makes them: short, letters and digits. Anything
 /// else is refused before it reaches a request.
-pub fn check_id(id: &str) -> Result<&str, Refused> {
+pub(crate) fn check_id(id: &str) -> Result<&str, Refused> {
     if !id.is_empty()
         && id.len() <= 255
         && id
@@ -761,7 +764,7 @@ pub fn check_id(id: &str) -> Result<&str, Refused> {
 // ── JMAP: building calls and reading answers ───────────────────────────────
 
 /// A JMAP request body.
-pub fn envelope(calls: Vec<Value>) -> Value {
+pub(crate) fn envelope(calls: &[Value]) -> Value {
     json!({ "using": USING, "methodCalls": calls })
 }
 
@@ -837,13 +840,13 @@ const SUMMARY_PROPS: [&str; 11] = [
     "header:Content-Type:asRaw",
 ];
 
-pub fn mailboxes_call(account: &str) -> Vec<Value> {
+pub(crate) fn mailboxes_call(account: &str) -> Vec<Value> {
     vec![json!(["Mailbox/get", { "accountId": account, "properties": MAILBOX_PROPS }, "m"])]
 }
 
 /// Stalwart makes no Archive of its own: make one, then read the folders
 /// again in the same request.
-pub fn archive_calls(account: &str) -> Vec<Value> {
+pub(crate) fn archive_calls(account: &str) -> Vec<Value> {
     vec![
         json!(["Mailbox/set", {
             "accountId": account,
@@ -858,7 +861,7 @@ pub fn archive_calls(account: &str) -> Vec<Value> {
 pub const QUARANTINE: &str = "Quarantine";
 
 /// Make the Quarantine folder, then read the folders again.
-pub fn quarantine_calls(account: &str) -> Vec<Value> {
+pub(crate) fn quarantine_calls(account: &str) -> Vec<Value> {
     vec![
         json!(["Mailbox/set", {
             "accountId": account,
@@ -869,7 +872,7 @@ pub fn quarantine_calls(account: &str) -> Vec<Value> {
 }
 
 /// The id of the Quarantine folder.
-pub fn quarantine_of(boxes: &[Mailbox]) -> Option<&str> {
+pub(crate) fn quarantine_of(boxes: &[Mailbox]) -> Option<&str> {
     boxes
         .iter()
         .find(|m| m.role.is_none() && m.name == QUARANTINE)
@@ -883,14 +886,13 @@ fn role_rank(role: Option<&str>) -> u8 {
         Some("drafts") => 1,
         Some("sent") => 2,
         Some("archive") => 3,
-        None => 4,
         Some("junk") => 5,
         Some("trash") => 6,
-        Some(_) => 4,
+        _ => 4,
     }
 }
 
-pub fn parse_mailboxes(resp: &Value) -> Result<Vec<Mailbox>, Refused> {
+pub(crate) fn parse_mailboxes(resp: &Value) -> Result<Vec<Mailbox>, Refused> {
     let list = answer(resp, "Mailbox/get", "m")?
         .get("list")
         .and_then(Value::as_array)
@@ -920,7 +922,7 @@ pub fn parse_mailboxes(resp: &Value) -> Result<Vec<Mailbox>, Refused> {
 }
 
 /// The id of the mailbox with `role`.
-pub fn with_role<'a>(boxes: &'a [Mailbox], role: &str) -> Option<&'a str> {
+pub(crate) fn with_role<'a>(boxes: &'a [Mailbox], role: &str) -> Option<&'a str> {
     boxes
         .iter()
         .find(|m| m.role.as_deref() == Some(role))
@@ -1025,9 +1027,9 @@ fn raw_header<'a>(m: &'a Value, name: &str) -> Option<&'a str> {
         .and_then(Value::as_str)
 }
 
-/// Whether a message is OpenPGP mail, from its top-level `Content-Type` and
+/// Whether a message is `OpenPGP` mail, from its top-level `Content-Type` and
 /// the start of its text: PGP/MIME (RFC 3156), or an armoured block.
-pub fn pgp_kind(content_type: &str, text: &str) -> Option<&'static str> {
+pub(crate) fn pgp_kind(content_type: &str, text: &str) -> Option<&'static str> {
     let ct = content_type.to_ascii_lowercase();
     if ct.contains("multipart/encrypted") && ct.contains("application/pgp-encrypted") {
         return Some("encrypted");
@@ -1044,7 +1046,7 @@ pub fn pgp_kind(content_type: &str, text: &str) -> Option<&'static str> {
     None
 }
 
-pub fn parse_list(resp: &Value, position: usize) -> Result<Page, Refused> {
+pub(crate) fn parse_list(resp: &Value, position: usize) -> Result<Page, Refused> {
     let query = answer(resp, "Email/query", "q")?;
     let order: Vec<&str> = query
         .get("ids")
@@ -1076,7 +1078,7 @@ pub fn parse_list(resp: &Value, position: usize) -> Result<Page, Refused> {
 /// The calls that open message `id`: its parts, and with `mark_read`, the
 /// `$seen` keyword. The LosOS companion opens without marking, so a message
 /// an AI tool read still waits for its person.
-pub fn message_calls(account: &str, id: &str, mark_read: bool) -> Vec<Value> {
+pub(crate) fn message_calls(account: &str, id: &str, mark_read: bool) -> Vec<Value> {
     let mut props: Vec<&str> = SUMMARY_PROPS.to_vec();
     props.extend([
         "cc",
@@ -1105,7 +1107,7 @@ pub fn message_calls(account: &str, id: &str, mark_read: bool) -> Vec<Value> {
 }
 
 /// Read only the mailbox membership needed to decide how to delete a message.
-pub fn delete_check_calls(account: &str, id: &str) -> Vec<Value> {
+pub(crate) fn delete_check_calls(account: &str, id: &str) -> Vec<Value> {
     vec![json!(["Email/get", {
         "accountId": account,
         "ids": [id],
@@ -1113,7 +1115,7 @@ pub fn delete_check_calls(account: &str, id: &str) -> Vec<Value> {
     }, "g"])]
 }
 
-pub fn parse_delete_mailbox_ids(resp: &Value) -> Result<Vec<String>, Refused> {
+pub(crate) fn parse_delete_mailbox_ids(resp: &Value) -> Result<Vec<String>, Refused> {
     let m = answer(resp, "Email/get", "g")?
         .get("list")
         .and_then(Value::as_array)
@@ -1147,7 +1149,7 @@ fn joined(m: &Value, key: &str) -> String {
         .unwrap_or_default()
 }
 
-pub fn parse_message(resp: &Value, marked_read: bool) -> Result<Message, Refused> {
+pub(crate) fn parse_message(resp: &Value, marked_read: bool) -> Result<Message, Refused> {
     let m = answer(resp, "Email/get", "g")?
         .get("list")
         .and_then(Value::as_array)
@@ -1215,7 +1217,7 @@ pub fn parse_message(resp: &Value, marked_read: bool) -> Result<Message, Refused
     })
 }
 
-pub fn html_calls(account: &str, id: &str) -> Vec<Value> {
+pub(crate) fn html_calls(account: &str, id: &str) -> Vec<Value> {
     vec![json!(["Email/get", {
         "accountId": account,
         "ids": [id],
@@ -1227,7 +1229,7 @@ pub fn html_calls(account: &str, id: &str) -> Vec<Value> {
 
 /// The message's HTML, ready for the frame: links open in a new tab,
 /// because a sandboxed frame cannot navigate itself or the page.
-pub fn parse_html(resp: &Value) -> Result<String, Refused> {
+pub(crate) fn parse_html(resp: &Value) -> Result<String, Refused> {
     let m = answer(resp, "Email/get", "g")?
         .get("list")
         .and_then(Value::as_array)
@@ -1244,7 +1246,7 @@ pub fn parse_html(resp: &Value) -> Result<String, Refused> {
 
 /// What sending needs to know first: the person's identities, the
 /// folders, and (for a reply) the message answered.
-pub fn send_prepare_calls(account: &str, in_reply_to: Option<&str>) -> Vec<Value> {
+pub(crate) fn send_prepare_calls(account: &str, in_reply_to: Option<&str>) -> Vec<Value> {
     let mut calls = vec![
         json!(["Identity/get", { "accountId": account }, "i"]),
         mailboxes_call(account).remove(0),
@@ -1270,7 +1272,7 @@ pub struct Prepared {
     pub references: Vec<String>,
 }
 
-pub fn parse_prepared(resp: &Value, address: &str) -> Result<Prepared, Refused> {
+pub(crate) fn parse_prepared(resp: &Value, address: &str) -> Result<Prepared, Refused> {
     let identity = answer(resp, "Identity/get", "i")?
         .get("list")
         .and_then(Value::as_array)
@@ -1317,17 +1319,21 @@ pub fn parse_prepared(resp: &Value, address: &str) -> Result<Prepared, Refused> 
 
 /// Write the message into Drafts and submit it; on success the server
 /// moves it to Sent. A missing identity is made in the same request.
-pub fn send_calls(account: &str, from: &Address, prep: &Prepared, draft: &Draft) -> Vec<Value> {
+pub(crate) fn send_calls(
+    account: &str,
+    from: &Address,
+    prep: &Prepared,
+    draft: &Draft,
+) -> Vec<Value> {
     let mut calls = Vec::new();
-    let identity = match &prep.identity {
-        Some(id) => id.clone(),
-        None => {
-            calls.push(json!(["Identity/set", {
-                "accountId": account,
-                "create": { "me": { "name": from.name.clone().unwrap_or_default(), "email": from.email } },
-            }, "i"]));
-            "#me".to_string()
-        }
+    let identity = if let Some(id) = &prep.identity {
+        id.clone()
+    } else {
+        calls.push(json!(["Identity/set", {
+            "accountId": account,
+            "create": { "me": { "name": from.name.clone().unwrap_or_default(), "email": from.email } },
+        }, "i"]));
+        "#me".to_string()
     };
     let to: Vec<Value> = draft.to.iter().map(|e| json!({ "email": e })).collect();
     let cc: Vec<Value> = draft.cc.iter().map(|e| json!({ "email": e })).collect();
@@ -1381,7 +1387,7 @@ fn with_header(calls: &mut [Value], name: &str, value: &str) {
 }
 
 /// Whether the message went: every step's `/set` succeeded.
-pub fn parse_sent(resp: &Value, made_identity: bool) -> Result<(), Refused> {
+pub(crate) fn parse_sent(resp: &Value, made_identity: bool) -> Result<(), Refused> {
     let mut steps = vec![("Email/set", "e"), ("EmailSubmission/set", "s")];
     if made_identity {
         steps.insert(0, ("Identity/set", "i"));
@@ -1398,7 +1404,7 @@ pub fn parse_sent(resp: &Value, made_identity: bool) -> Result<(), Refused> {
 // ── OpenPGP/MIME: the whole message, built here ────────────────────────────
 
 /// A header value as RFC 2047 encoded words when it is not plain ASCII.
-pub fn encoded(text: &str) -> String {
+pub(crate) fn encoded(text: &str) -> String {
     if text.chars().all(|c| c.is_ascii() && !c.is_ascii_control()) {
         return text.to_string();
     }
@@ -1459,7 +1465,7 @@ pub struct Envelope<'a> {
 /// `multipart/encrypted` with the version part and the armour, or a
 /// `multipart/signed` with the part as it was signed and the signature.
 /// `boundary` must not occur in the body.
-pub fn raw_message(env: &Envelope<'_>, body: &PgpBody, boundary: &str) -> Vec<u8> {
+pub(crate) fn raw_message(env: &Envelope<'_>, body: &PgpBody, boundary: &str) -> Vec<u8> {
     let ids = |list: &[String]| {
         list.iter()
             .map(|id| format!("<{}>", id.trim_matches(['<', '>'])))
@@ -1467,68 +1473,71 @@ pub fn raw_message(env: &Envelope<'_>, body: &PgpBody, boundary: &str) -> Vec<u8
             .join(" ")
     };
     let mut out = String::new();
-    out.push_str(&format!(
+    let _ = write!(
+        out,
         "From: {}\r\n",
         mailbox(env.from.name.as_deref(), &env.from.email)
-    ));
-    out.push_str(&format!("To: {}\r\n", env.to.join(", ")));
+    );
+    let _ = write!(out, "To: {}\r\n", env.to.join(", "));
     if !env.cc.is_empty() {
-        out.push_str(&format!("Cc: {}\r\n", env.cc.join(", ")));
+        let _ = write!(out, "Cc: {}\r\n", env.cc.join(", "));
     }
-    out.push_str(&format!("Subject: {}\r\n", encoded(env.subject)));
-    out.push_str(&format!("Date: {}\r\n", env.date));
-    out.push_str(&format!("Message-ID: {}\r\n", env.message_id));
+    let _ = write!(out, "Subject: {}\r\n", encoded(env.subject));
+    let _ = write!(out, "Date: {}\r\n", env.date);
+    let _ = write!(out, "Message-ID: {}\r\n", env.message_id);
     if !env.in_reply_to.is_empty() {
-        out.push_str(&format!("In-Reply-To: {}\r\n", ids(env.in_reply_to)));
-        out.push_str(&format!("References: {}\r\n", ids(env.references)));
+        let _ = write!(out, "In-Reply-To: {}\r\n", ids(env.in_reply_to));
+        let _ = write!(out, "References: {}\r\n", ids(env.references));
     }
     if let Some(a) = env.autocrypt {
-        out.push_str(&format!("Autocrypt:{a}\r\n"));
+        let _ = write!(out, "Autocrypt:{a}\r\n");
     }
     out.push_str("MIME-Version: 1.0\r\n");
     match body {
         PgpBody::Encrypted { armored } => {
-            out.push_str(&format!(
+            let _ = write!(
+                out,
                 "Content-Type: multipart/encrypted;\r\n protocol=\"application/pgp-encrypted\";\r\n boundary=\"{boundary}\"\r\n\r\n"
-            ));
+            );
             out.push_str("This is an OpenPGP/MIME encrypted message (RFC 4880 and 3156)\r\n");
-            out.push_str(&format!("--{boundary}\r\n"));
+            let _ = write!(out, "--{boundary}\r\n");
             out.push_str("Content-Type: application/pgp-encrypted\r\n");
             out.push_str("Content-Description: PGP/MIME version identification\r\n\r\n");
             out.push_str("Version: 1\r\n\r\n");
-            out.push_str(&format!("--{boundary}\r\n"));
+            let _ = write!(out, "--{boundary}\r\n");
             out.push_str("Content-Type: application/octet-stream; name=\"encrypted.asc\"\r\n");
             out.push_str("Content-Description: OpenPGP encrypted message\r\n");
             out.push_str("Content-Disposition: inline; filename=\"encrypted.asc\"\r\n\r\n");
             out.push_str(armored);
-            out.push_str(&format!("\r\n\r\n--{boundary}--\r\n"));
+            let _ = write!(out, "\r\n\r\n--{boundary}--\r\n");
         }
         PgpBody::Signed {
             part,
             signature,
             micalg,
         } => {
-            out.push_str(&format!(
+            let _ = write!(
+                out,
                 "Content-Type: multipart/signed; micalg={micalg};\r\n protocol=\"application/pgp-signature\";\r\n boundary=\"{boundary}\"\r\n\r\n"
-            ));
+            );
             out.push_str("This is an OpenPGP/MIME signed message (RFC 4880 and 3156)\r\n");
-            out.push_str(&format!("--{boundary}\r\n"));
+            let _ = write!(out, "--{boundary}\r\n");
             // Byte for byte: the CRLF before the next delimiter belongs to
             // the delimiter, not to the part (RFC 2046 5.1.1).
             out.push_str(part);
-            out.push_str(&format!("\r\n--{boundary}\r\n"));
+            let _ = write!(out, "\r\n--{boundary}\r\n");
             out.push_str("Content-Type: application/pgp-signature; name=\"signature.asc\"\r\n");
             out.push_str("Content-Description: OpenPGP digital signature\r\n");
             out.push_str("Content-Disposition: attachment; filename=\"signature.asc\"\r\n\r\n");
             out.push_str(signature);
-            out.push_str(&format!("\r\n\r\n--{boundary}--\r\n"));
+            let _ = write!(out, "\r\n\r\n--{boundary}--\r\n");
         }
     }
     out.into_bytes()
 }
 
 /// Import an uploaded message into Drafts, as sending a written one does.
-pub fn import_calls(account: &str, blob: &str, drafts: &str) -> Vec<Value> {
+pub(crate) fn import_calls(account: &str, blob: &str, drafts: &str) -> Vec<Value> {
     vec![json!(["Email/import", {
         "accountId": account,
         "emails": { "m": {
@@ -1539,7 +1548,7 @@ pub fn import_calls(account: &str, blob: &str, drafts: &str) -> Vec<Value> {
     }, "e"])]
 }
 
-pub fn parse_imported(resp: &Value) -> Result<String, Refused> {
+pub(crate) fn parse_imported(resp: &Value) -> Result<String, Refused> {
     let args = answer(resp, "Email/import", "e")?;
     if let Some(why) = args.pointer("/notCreated/m").map(|e| {
         e.get("description")
@@ -1558,7 +1567,12 @@ pub fn parse_imported(resp: &Value) -> Result<String, Refused> {
 }
 
 /// Submit an email already in Drafts, and move it to Sent once it went.
-pub fn submit_calls(account: &str, identity: &str, email: &str, prep: &Prepared) -> Vec<Value> {
+pub(crate) fn submit_calls(
+    account: &str,
+    identity: &str,
+    email: &str,
+    prep: &Prepared,
+) -> Vec<Value> {
     let mut moved = serde_json::Map::new();
     moved.insert(format!("mailboxIds/{}", prep.drafts), Value::Null);
     moved.insert(format!("mailboxIds/{}", prep.sent), Value::Bool(true));
@@ -1571,14 +1585,14 @@ pub fn submit_calls(account: &str, identity: &str, email: &str, prep: &Prepared)
 }
 
 /// Make the identity sending needs, on its own.
-pub fn identity_calls(account: &str, from: &Address) -> Vec<Value> {
+pub(crate) fn identity_calls(account: &str, from: &Address) -> Vec<Value> {
     vec![json!(["Identity/set", {
         "accountId": account,
         "create": { "me": { "name": from.name.clone().unwrap_or_default(), "email": from.email } },
     }, "i"])]
 }
 
-pub fn parse_identity(resp: &Value) -> Result<String, Refused> {
+pub(crate) fn parse_identity(resp: &Value) -> Result<String, Refused> {
     let args = answer(resp, "Identity/set", "i")?;
     if let Some(why) = set_failure(args) {
         return refuse(422, format!("the message was not sent: {why}"));
@@ -1589,7 +1603,7 @@ pub fn parse_identity(resp: &Value) -> Result<String, Refused> {
         .ok_or_else(|| odd("Identity/set created"))
 }
 
-pub fn parse_submitted(resp: &Value) -> Result<(), Refused> {
+pub(crate) fn parse_submitted(resp: &Value) -> Result<(), Refused> {
     if let Some(why) = set_failure(answer(resp, "EmailSubmission/set", "s")?) {
         tracing::warn!(why, "the mail server would not send a message");
         return refuse(422, format!("the message was not sent: {why}"));
@@ -1598,7 +1612,7 @@ pub fn parse_submitted(resp: &Value) -> Result<(), Refused> {
 }
 
 /// The blob of the whole message, for [`Mail::raw`].
-pub fn blob_calls(account: &str, id: &str) -> Vec<Value> {
+pub(crate) fn blob_calls(account: &str, id: &str) -> Vec<Value> {
     vec![json!(["Email/get", {
         "accountId": account,
         "ids": [id],
@@ -1606,7 +1620,7 @@ pub fn blob_calls(account: &str, id: &str) -> Vec<Value> {
     }, "g"])]
 }
 
-pub fn parse_blob(resp: &Value) -> Result<String, Refused> {
+pub(crate) fn parse_blob(resp: &Value) -> Result<String, Refused> {
     answer(resp, "Email/get", "g")?
         .pointer("/list/0/blobId")
         .and_then(Value::as_str)
@@ -1622,10 +1636,13 @@ fn random_hex() -> String {
     use ring::rand::SecureRandom;
     let mut bytes = [0u8; 16];
     let _ = ring::rand::SystemRandom::new().fill(&mut bytes);
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
-pub fn change_calls(account: &str, id: &str, change: &Change) -> Vec<Value> {
+pub(crate) fn change_calls(account: &str, id: &str, change: &Change) -> Vec<Value> {
     let mut patch = serde_json::Map::new();
     if let Some(seen) = change.seen {
         patch.insert(
@@ -1650,11 +1667,11 @@ pub fn change_calls(account: &str, id: &str, change: &Change) -> Vec<Value> {
     vec![json!(["Email/set", { "accountId": account, "update": { id: patch } }, "s"])]
 }
 
-pub fn destroy_calls(account: &str, id: &str) -> Vec<Value> {
+pub(crate) fn destroy_calls(account: &str, id: &str) -> Vec<Value> {
     vec![json!(["Email/set", { "accountId": account, "destroy": [id] }, "s"])]
 }
 
-pub fn parse_changed(resp: &Value) -> Result<(), Refused> {
+pub(crate) fn parse_changed(resp: &Value) -> Result<(), Refused> {
     let args = answer(resp, "Email/set", "s")?;
     match set_failure(args) {
         Some(why) if why.contains("not found") || why == "notFound" => {
@@ -1687,7 +1704,7 @@ pub struct Mail {
 }
 
 impl Mail {
-    pub fn new(config: Option<Config>, transport: Box<dyn Transport>) -> Mail {
+    pub(crate) fn new(config: Option<Config>, transport: Box<dyn Transport>) -> Mail {
         Mail {
             config,
             transport,
@@ -1697,7 +1714,7 @@ impl Mail {
         }
     }
 
-    pub fn from_env() -> Mail {
+    pub(crate) fn from_env() -> Mail {
         let config = Config::from_env();
         let addr = config.as_ref().map(|c| c.addr.clone()).unwrap_or_default();
         Mail::new(config, Box::new(Loopback { addr }))
@@ -1716,7 +1733,10 @@ impl Mail {
     }
 
     fn secret(&self, config: &Config) -> Result<String, Refused> {
-        let mut slot = self.secret.lock().unwrap_or_else(|e| e.into_inner());
+        let mut slot = self
+            .secret
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(s) = slot.as_ref() {
             return Ok(s.clone());
         }
@@ -1754,7 +1774,7 @@ impl Mail {
         if let Some(id) = self
             .accounts
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(&person.name)
         {
             return Ok(id.clone());
@@ -1762,18 +1782,20 @@ impl Mail {
         // The domain is the server's own setting (modules/mail.nix); only
         // its id is looked up, once.
         let domain_id = {
-            let mut slot = self.domain_id.lock().unwrap_or_else(|e| e.into_inner());
-            match slot.as_ref() {
-                Some(id) => id.clone(),
-                None => {
-                    let resp = self.admin(config, vec![crate::mail_setup::domains_call()])?;
-                    let id = crate::mail_setup::domain_id(&resp, &config.domain).map_err(|e| {
-                        tracing::warn!(error = %e, "no mail domain");
-                        odd("x:Domain")
-                    })?;
-                    *slot = Some(id.clone());
-                    id
-                }
+            let mut slot = self
+                .domain_id
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(id) = slot.as_ref() {
+                id.clone()
+            } else {
+                let resp = self.admin(config, vec![crate::mail_setup::domains_call()])?;
+                let id = crate::mail_setup::domain_id(&resp, &config.domain).map_err(|e| {
+                    tracing::warn!(error = %e, "no mail domain");
+                    odd("x:Domain")
+                })?;
+                *slot = Some(id.clone());
+                id
             }
         };
         let resp = self.admin(
@@ -1807,7 +1829,7 @@ impl Mail {
             .to_string();
         self.accounts
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(person.name.clone(), id.clone());
         Ok(id)
     }
@@ -1825,7 +1847,7 @@ impl Mail {
             path: "/jmap/".into(),
             user: login(config, person),
             secret: self.secret(config)?,
-            body: Some(serde_json::to_vec(&envelope(calls(&account))).unwrap_or_default()),
+            body: Some(serde_json::to_vec(&envelope(&calls(&account))).unwrap_or_default()),
             content_type: None,
         })?;
         if resp.status != 200 {
@@ -1840,7 +1862,10 @@ impl Mail {
     }
 
     /// The folders the page lists: every one but Quarantine.
-    pub fn mailboxes(&self, person: &crate::people::Person) -> Result<Vec<Mailbox>, Refused> {
+    pub(crate) fn mailboxes(
+        &self,
+        person: &crate::people::Person,
+    ) -> Result<Vec<Mailbox>, Refused> {
         let mut boxes = self.all_mailboxes(person)?;
         boxes.retain(|m| !(m.role.is_none() && m.name == QUARANTINE));
         Ok(boxes)
@@ -1858,18 +1883,17 @@ impl Mail {
 
     /// Move `person`'s message `id` into Quarantine, making the folder the
     /// first time. Nothing of the message is read.
-    pub fn hold(&self, person: &crate::people::Person, id: &str) -> Result<(), Refused> {
+    pub(crate) fn hold(&self, person: &crate::people::Person, id: &str) -> Result<(), Refused> {
         check_id(id)?;
         let boxes = self.all_mailboxes(person)?;
-        let quarantine = match quarantine_of(&boxes) {
-            Some(q) => q.to_string(),
-            None => {
-                let (_, resp) = self.jmap(person, quarantine_calls)?;
-                let boxes = parse_mailboxes(&resp)?;
-                quarantine_of(&boxes)
-                    .ok_or_else(|| odd("no Quarantine"))?
-                    .to_string()
-            }
+        let quarantine = if let Some(q) = quarantine_of(&boxes) {
+            q.to_string()
+        } else {
+            let (_, resp) = self.jmap(person, quarantine_calls)?;
+            let boxes = parse_mailboxes(&resp)?;
+            quarantine_of(&boxes)
+                .ok_or_else(|| odd("no Quarantine"))?
+                .to_string()
         };
         self.change(
             person,
@@ -1882,7 +1906,7 @@ impl Mail {
     }
 
     /// Move a held message back to `person`'s inbox.
-    pub fn release(&self, person: &crate::people::Person, id: &str) -> Result<(), Refused> {
+    pub(crate) fn release(&self, person: &crate::people::Person, id: &str) -> Result<(), Refused> {
         check_id(id)?;
         let boxes = self.all_mailboxes(person)?;
         let inbox = with_role(&boxes, "inbox").ok_or_else(|| odd("no Inbox"))?;
@@ -1896,7 +1920,7 @@ impl Mail {
         )
     }
 
-    pub fn list(
+    pub(crate) fn list(
         &self,
         person: &crate::people::Person,
         mailbox: &str,
@@ -1908,7 +1932,7 @@ impl Mail {
         parse_list(&resp, position)
     }
 
-    pub fn message(
+    pub(crate) fn message(
         &self,
         person: &crate::people::Person,
         id: &str,
@@ -1919,7 +1943,7 @@ impl Mail {
         parse_message(&resp, mark_read)
     }
 
-    pub fn html(&self, person: &crate::people::Person, id: &str) -> Result<String, Refused> {
+    pub(crate) fn html(&self, person: &crate::people::Person, id: &str) -> Result<String, Refused> {
         check_id(id)?;
         let (_, resp) = self.jmap(person, |a| html_calls(a, id))?;
         parse_html(&resp)
@@ -1927,7 +1951,7 @@ impl Mail {
 
     /// Send `draft`. `autocrypt` is the person's `Autocrypt:` header value
     /// when they have a key (`crate::mail_pgp::autocrypt_header`).
-    pub fn send(
+    pub(crate) fn send(
         &self,
         person: &crate::people::Person,
         draft: &Draft,
@@ -1966,12 +1990,11 @@ impl Mail {
             })?;
             return parse_sent(&resp, prep.identity.is_none());
         };
-        let identity = match &prep.identity {
-            Some(id) => id.clone(),
-            None => {
-                let (_, resp) = self.jmap(person, |a| identity_calls(a, &from))?;
-                parse_identity(&resp)?
-            }
+        let identity = if let Some(id) = &prep.identity {
+            id.clone()
+        } else {
+            let (_, resp) = self.jmap(person, |a| identity_calls(a, &from))?;
+            parse_identity(&resp)?
         };
         let boundary = format!("losos-{}", random_hex());
         if matches!(&body, PgpBody::Signed { part, .. } if part.contains(&boundary)) {
@@ -2032,14 +2055,14 @@ impl Mail {
 
     /// The whole message as it arrived, for the browser to decrypt or check
     /// a signature on.
-    pub fn raw(&self, person: &crate::people::Person, id: &str) -> Result<Vec<u8>, Refused> {
+    pub(crate) fn raw(&self, person: &crate::people::Person, id: &str) -> Result<Vec<u8>, Refused> {
         check_id(id)?;
         let (_, resp) = self.jmap(person, |a| blob_calls(a, id))?;
         let blob = parse_blob(&resp)?;
         self.download(person, &blob).map(|(_, bytes)| bytes)
     }
 
-    pub fn change(
+    pub(crate) fn change(
         &self,
         person: &crate::people::Person,
         id: &str,
@@ -2051,7 +2074,7 @@ impl Mail {
     }
 
     /// Move to the bin, or, from the bin, delete for good.
-    pub fn delete(&self, person: &crate::people::Person, id: &str) -> Result<(), Refused> {
+    pub(crate) fn delete(&self, person: &crate::people::Person, id: &str) -> Result<(), Refused> {
         check_id(id)?;
         let (_, resp) = self.jmap(person, |a| delete_check_calls(a, id))?;
         let mailbox_ids = parse_delete_mailbox_ids(&resp)?;
@@ -2070,7 +2093,7 @@ impl Mail {
     }
 
     /// An attachment's bytes and type.
-    pub fn download(
+    pub(crate) fn download(
         &self,
         person: &crate::people::Person,
         blob: &str,
@@ -2131,11 +2154,11 @@ mod tests {
         answers: Mutex<Vec<Response>>,
     }
 
-    fn ok(body: Value) -> Response {
+    fn ok(body: &Value) -> Response {
         Response {
             status: 200,
             content_type: "application/json".into(),
-            body: serde_json::to_vec(&body).unwrap(),
+            body: serde_json::to_vec(body).unwrap(),
         }
     }
 
@@ -2499,6 +2522,7 @@ mod tests {
 
     #[test]
     fn attachments_arrive_as_base64_and_are_kept_to_what_a_header_takes() {
+        use base64::Engine;
         let d = parse_draft(&json!({
             "to": "eva@mattbox.home.arpa",
             "attachments": [
@@ -2529,7 +2553,6 @@ mod tests {
                 .status,
             400
         );
-        use base64::Engine;
         let big =
             base64::engine::general_purpose::STANDARD
                 .encode(vec![0u8; MAX_ATTACHMENT_BYTES / 2 + 1]);
@@ -2709,14 +2732,14 @@ mod tests {
         let fake = Fake::default();
         let seen = fake.seen.clone();
         *fake.answers.lock().unwrap() = vec![
-            ok(json!({ "methodResponses": [["x:Domain/get",
+            ok(&json!({ "methodResponses": [["x:Domain/get",
                 { "list": [{ "id": "dom", "name": "mattbox.home.arpa" }] }, "d"]] })),
-            ok(json!({ "methodResponses": [["x:Account/set",
+            ok(&json!({ "methodResponses": [["x:Account/set",
                 { "notCreated": { "a": { "type": "alreadyExists" } } }, "a"]] })),
-            ok(json!({ "primaryAccounts": { "urn:ietf:params:jmap:mail": "d" } })),
-            ok(mailboxes_answer()),
-            ok(archived_answer()),
-            ok(archived_answer()),
+            ok(&json!({ "primaryAccounts": { "urn:ietf:params:jmap:mail": "d" } })),
+            ok(&mailboxes_answer()),
+            ok(&archived_answer()),
+            ok(&archived_answer()),
         ];
         let mail = Mail::new(Some(config(&dir)), Box::new(fake));
         let boxes = mail.mailboxes(&person("eva")).unwrap();
@@ -2773,24 +2796,24 @@ mod tests {
         let moved =
             json!({ "methodResponses": [["Email/set", { "updated": { "m1": null } }, "s"]] });
         *fake.answers.lock().unwrap() = vec![
-            ok(json!({ "methodResponses": [["x:Domain/get",
+            ok(&json!({ "methodResponses": [["x:Domain/get",
                 { "list": [{ "id": "dom", "name": "mattbox.home.arpa" }] }, "d"]] })),
-            ok(json!({ "methodResponses": [["x:Account/set",
+            ok(&json!({ "methodResponses": [["x:Account/set",
                 { "created": { "a": { "id": "e" } } }, "a"]] })),
-            ok(json!({ "primaryAccounts": { "urn:ietf:params:jmap:mail": "d" } })),
-            ok(json!({ "methodResponses": [["Mailbox/get", { "list": folders(&[]) }, "m"]] })),
-            ok(json!({ "methodResponses": [
+            ok(&json!({ "primaryAccounts": { "urn:ietf:params:jmap:mail": "d" } })),
+            ok(&json!({ "methodResponses": [["Mailbox/get", { "list": folders(&[]) }, "m"]] })),
+            ok(&json!({ "methodResponses": [
                 ["Mailbox/set", { "created": { "q": { "id": "q" } } }, "s"],
                 ["Mailbox/get", { "list": folders(std::slice::from_ref(&quarantine)) }, "m"],
             ]})),
-            ok(moved.clone()),
+            ok(&moved.clone()),
             ok(
-                json!({ "methodResponses": [["Mailbox/get", { "list": folders(std::slice::from_ref(&quarantine)) }, "m"]] }),
+                &json!({ "methodResponses": [["Mailbox/get", { "list": folders(std::slice::from_ref(&quarantine)) }, "m"]] }),
             ),
             ok(
-                json!({ "methodResponses": [["Mailbox/get", { "list": folders(&[quarantine]) }, "m"]] }),
+                &json!({ "methodResponses": [["Mailbox/get", { "list": folders(&[quarantine]) }, "m"]] }),
             ),
-            ok(moved),
+            ok(&moved),
         ];
         let mail = Mail::new(Some(config(&dir)), Box::new(fake));
         mail.hold(&person("eva"), "m1").unwrap();
@@ -2910,166 +2933,5 @@ mod tests {
         assert_eq!(pgp_kind("text/plain", "hello"), None);
     }
 
-    #[test]
-    fn a_pgp_body_is_armour_or_a_7bit_part_and_nothing_else() {
-        let armored = "-----BEGIN PGP MESSAGE-----\n\nwV4D\n-----END PGP MESSAGE-----\n";
-        let body = parse_pgp(&json!({ "mime": "encrypted", "armored": armored })).unwrap();
-        assert_eq!(
-            body,
-            PgpBody::Encrypted {
-                armored: "-----BEGIN PGP MESSAGE-----\r\n\r\nwV4D\r\n-----END PGP MESSAGE-----"
-                    .into()
-            }
-        );
-        // Anything after the armour could be a header or a part of its own.
-        for bad in [
-            "-----BEGIN PGP MESSAGE-----\nx\n-----END PGP MESSAGE-----\n--b\nContent-Type: text/html",
-            "hello",
-            "-----BEGIN PGP MESSAGE-----\nž\n-----END PGP MESSAGE-----",
-        ] {
-            assert!(parse_pgp(&json!({ "mime": "encrypted", "armored": bad })).is_err(), "{bad}");
-        }
-        let sig = "-----BEGIN PGP SIGNATURE-----\n\niHUE\n-----END PGP SIGNATURE-----";
-        let part = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nAhoj=\r\n";
-        let body = parse_pgp(&json!({ "mime": "signed", "part": part, "signature": sig })).unwrap();
-        assert!(matches!(&body, PgpBody::Signed { part: p, .. } if p == part));
-        // A signed part is kept byte for byte, so it must already be CRLF.
-        let lf = part.replace("\r\n", "\n");
-        assert!(parse_pgp(&json!({ "mime": "signed", "part": lf, "signature": sig })).is_err());
-        assert!(
-            parse_pgp(&json!({ "mime": "signed", "part": "hello\r\n\r\n", "signature": sig }))
-                .is_err()
-        );
-        assert!(parse_pgp(&json!({ "mime": "other" })).is_err());
-        let draft = parse_draft(&json!({ "to": "eva@x.org", "text": "", "pgp": { "mime": "encrypted", "armored": armored } })).unwrap();
-        assert!(draft.pgp.is_some());
-        assert!(parse_draft(&json!({ "to": "eva@x.org", "text": "" }))
-            .unwrap()
-            .pgp
-            .is_none());
-    }
-
-    #[test]
-    fn names_and_subjects_outside_ascii_are_encoded_words() {
-        assert_eq!(encoded("Plan"), "Plan");
-        let e = encoded("Plán na štvrtok");
-        assert!(e.starts_with("=?UTF-8?B?") && e.ends_with("?="), "{e}");
-        let long = encoded(&"ľ".repeat(80));
-        assert!(long.split("\r\n ").all(|w| w.len() <= 75), "{long}");
-        assert_eq!(mailbox(Some("Eva"), "eva@x.org"), "Eva <eva@x.org>");
-        assert_eq!(
-            mailbox(Some("Eva, M."), "eva@x.org"),
-            "\"Eva, M.\" <eva@x.org>"
-        );
-        assert_eq!(mailbox(None, "eva@x.org"), "eva@x.org");
-        assert!(mailbox(Some("Éva"), "eva@x.org").starts_with("=?UTF-8?B?"));
-    }
-
-    #[test]
-    fn an_encrypted_message_is_rfc_3156_with_the_armour_untouched() {
-        let from = Address {
-            name: Some("Matúš".into()),
-            email: "matus@mattbox.home.arpa".into(),
-        };
-        let to = vec!["eva@mattbox.home.arpa".to_string()];
-        let env = Envelope {
-            from: &from,
-            to: &to,
-            cc: &[],
-            subject: "Plan",
-            date: "Thu, 22 Oct 2026 10:00:00 +0000",
-            message_id: "<abc@mattbox.home.arpa>",
-            in_reply_to: &["m1@x".to_string()],
-            references: &["m0@x".to_string(), "m1@x".to_string()],
-            autocrypt: Some(
-                " addr=matus@mattbox.home.arpa; prefer-encrypt=mutual; keydata=\r\n AAAA",
-            ),
-        };
-        let armored = "-----BEGIN PGP MESSAGE-----\r\n\r\nwV4D\r\n-----END PGP MESSAGE-----";
-        let raw = String::from_utf8(raw_message(
-            &env,
-            &PgpBody::Encrypted {
-                armored: armored.into(),
-            },
-            "B1",
-        ))
-        .unwrap();
-        assert!(raw.contains("\r\nTo: eva@mattbox.home.arpa\r\n"));
-        assert!(raw.contains("In-Reply-To: <m1@x>\r\nReferences: <m0@x> <m1@x>\r\n"));
-        assert!(raw.contains(
-            "Autocrypt: addr=matus@mattbox.home.arpa; prefer-encrypt=mutual; keydata=\r\n AAAA\r\n"
-        ));
-        assert!(raw.contains("Content-Type: multipart/encrypted;\r\n protocol=\"application/pgp-encrypted\";\r\n boundary=\"B1\""));
-        assert!(raw.contains("--B1\r\nContent-Type: application/pgp-encrypted\r\n"));
-        assert!(raw.contains("Version: 1\r\n"));
-        assert!(raw.contains(&format!("\r\n\r\n{armored}\r\n\r\n--B1--\r\n")));
-        assert!(raw.lines().all(|l| l.len() <= 998));
-        assert!(!raw.replace("\r\n", "").contains('\n'), "bare LF");
-
-        let part = "Content-Type: text/plain; charset=utf-8\r\n\r\nAhoj";
-        let raw = String::from_utf8(raw_message(
-            &env,
-            &PgpBody::Signed {
-                part: part.into(),
-                signature: "SIG".into(),
-                micalg: "pgp-sha256",
-            },
-            "B2",
-        ))
-        .unwrap();
-        assert!(raw.contains("multipart/signed; micalg=pgp-sha256;"));
-        // Exactly the bytes signed, between the delimiter and the next one.
-        assert!(raw.contains(&format!(
-            "--B2\r\n{part}\r\n--B2\r\nContent-Type: application/pgp-signature"
-        )));
-    }
-
-    #[test]
-    fn an_imported_message_is_submitted_and_moved_to_sent() {
-        let prep = Prepared {
-            identity: Some("i7".into()),
-            drafts: "d".into(),
-            sent: "s".into(),
-            message_id: vec![],
-            references: vec![],
-        };
-        let calls = import_calls("c", "blob1", "d");
-        assert_eq!(calls[0][1]["emails"]["m"]["blobId"], "blob1");
-        assert_eq!(
-            calls[0][1]["emails"]["m"]["mailboxIds"],
-            json!({ "d": true })
-        );
-        let resp = json!({ "methodResponses": [["Email/import", { "created": { "m": { "id": "e9" } } }, "e"]] });
-        assert_eq!(parse_imported(&resp).unwrap(), "e9");
-        let resp = json!({ "methodResponses": [["Email/import", { "notCreated": { "m": { "type": "invalidEmail" } } }, "e"]] });
-        assert_eq!(parse_imported(&resp).unwrap_err().status, 422);
-        let calls = submit_calls("c", "i7", "e9", &prep);
-        assert_eq!(calls[0][1]["create"]["send"]["emailId"], "e9");
-        assert_eq!(
-            calls[0][1]["onSuccessUpdateEmail"]["#send"]["mailboxIds/s"],
-            true
-        );
-    }
-
-    #[test]
-    fn a_plain_message_carries_the_autocrypt_header() {
-        let prep = Prepared {
-            identity: Some("i7".into()),
-            drafts: "d".into(),
-            sent: "s".into(),
-            message_id: vec![],
-            references: vec![],
-        };
-        let from = Address {
-            name: None,
-            email: "matus@mattbox.home.arpa".into(),
-        };
-        let draft = parse_draft(&json!({ "to": "eva@mattbox.home.arpa", "text": "hi" })).unwrap();
-        let mut calls = send_calls("c", &from, &prep, &draft);
-        with_header(&mut calls, "header:Autocrypt:asRaw", " addr=x");
-        assert_eq!(
-            calls[0][1]["create"]["draft"]["header:Autocrypt:asRaw"],
-            " addr=x"
-        );
-    }
+    mod messages;
 }

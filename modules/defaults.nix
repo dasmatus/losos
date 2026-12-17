@@ -34,6 +34,8 @@ in
   losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;
+  # Rootless Docker per account (modules/docker.nix).
+  losos.docker.enable = lib.mkDefault true;
   # LosOS Forum and the blogs ship inside the backend package too
   # (modules/forum.nix).
   losos.forum.enable = lib.mkDefault true;
