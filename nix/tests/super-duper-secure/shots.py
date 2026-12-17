@@ -58,9 +58,12 @@ with subtest("after: the mode in LosOS Chat"):
         {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
         {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
     ])
-    # The notice names Slovak law in Slovakia and no statute outside the EEA.
+    # The notice names Slovak law in Slovakia and no statute outside the EEA,
+    # and Send and attaching stay disabled until the conversation moves to SDSMM.
     for zone, suffix, title in [("Europe/Bratislava", None, "The law requires this to stay confidential"),
                                 ("America/New_York", "elsewhere", "This is usually kept confidential by law")]:
         capture("after", [{"live": True, "name": "law-notice", "path": "/chat/", "waitFor": ROOMS, "steps": NOTICE + [
-            {"waitFor": {"text": title}, "timeout": 300000}, {"sleep": 800}]}],
+            {"waitFor": {"text": title}, "timeout": 300000},
+            {"waitFor": {"selector": "button[data-send-locked]:disabled"}},
+            {"waitFor": {"selector": "button[data-attach-locked]:disabled"}}, {"sleep": 800}]}],
             variants=[{"suffix": suffix, "timezoneId": zone}])

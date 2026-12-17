@@ -703,6 +703,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `branch-update.yml` merges `main` (or the branch below, in a stack)
   into each open PR that is behind, once its checks have finished, with
   a subject the scrub keeps; it needs the `BRANCH_UPDATE_TOKEN` secret.
+  `merge-conflicts.yml` takes the branches it leaves with a conflict: it
+  merges the base in, lets OpenCode's free tier (no key, no token, no
+  shell) resolve the conflicted files, regenerates lock files, refuses a
+  resolution that loses anything either side added
+  (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
@@ -818,6 +823,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
     (`cargo losos-rules --update`). Never add to it.
+28. Two of them hold for TypeScript too: doc comments of five lines at
+    most, and enums instead of SCREAMING_CASE top-level constants.
+    `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
+    on a new break and on any count in `nix/code-rules.json` that rises;
+    `bun nix/check-rules.ts --update` after a cleanup. Never add to it.
 
 ## Rationalizations to reject
 

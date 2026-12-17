@@ -1,0 +1,1286 @@
+{
+  "exclude": [
+    "^handbook/vendor/",
+    "(^|/)node_modules/",
+    "^tools/speedrun/vendor/"
+  ],
+  "baseline": {
+    ".github/scripts/pr-issue-link.ts": {
+      "constant": 7
+    },
+    ".github/scripts/sync-version.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/bundler.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/dev.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/pages.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/precache.ts": {
+      "constant": 8
+    },
+    "admin-ui/app/scripts/basic-icons.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/scripts/bundler.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/scripts/dev.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/scripts/pages.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/App.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/ai/on-device/ask.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/ai/on-device/engine.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/ai/on-device/generate.ts": {
+      "constant": 9
+    },
+    "admin-ui/app/src/ai/on-device/placement.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/ai/on-device/prompt.ts": {
+      "constant": 15
+    },
+    "admin-ui/app/src/ai/on-device/route.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/ai/on-device/tokenizer.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/ai/on-device/use-ai-route.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/ai/on-device/worker.ts": {
+      "constant": 8
+    },
+    "admin-ui/app/src/app-frame/data.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/app-frame/runtime.tsx": {
+      "long-doc-comment": 1
+    },
+    "admin-ui/app/src/app-frame/ui.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/apps/app-frame.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/apps/names.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/apps/screens.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/bots/bot-dialog.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/calendar/app.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/calendar/colors.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/calendar/event.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/calendar/reminders.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/calendar/settings.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/calendar/time.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/calls/background.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/calls/e2ee.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/src/calls/guest-page.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/calls/podcast.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/calls/quality.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/calls/session.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/calls/voice-changer.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/chat/calls.tsx": {
+      "constant": 6
+    },
+    "admin-ui/app/src/chat/dialogs.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/chat/links.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/chat/markdown-body.tsx": {
+      "constant": 11
+    },
+    "admin-ui/app/src/chat/message-body.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/chat/model.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/chat/room-list.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/chat/rtc.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/src/chat/sensitive/grounds.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/chat/sensitive/model.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/chat/sensitive/patterns.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/chat/sensitive/rules.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/chat/timeline.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/chat/typing.ts": {
+      "long-doc-comment": 1,
+      "constant": 2
+    },
+    "admin-ui/app/src/chat/unsloth-models.ts": {
+      "long-doc-comment": 2,
+      "constant": 3
+    },
+    "admin-ui/app/src/chat/vouch.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/ci/app.tsx": {
+      "constant": 7
+    },
+    "admin-ui/app/src/cloud/api.ts": {
+      "long-doc-comment": 1,
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/collab/editor.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/collab/faces.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/entry-menu.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/lists.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/mesh/share-dialog.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/mesh/shared.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/notes/page.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/cloud/office/api.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/html-to-mdx.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/office/markdown/context.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/cloud/office/markdown/editor.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/markdown/format.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/cloud/office/markdown/shortcuts.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/markdown/slides.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/office/markdown/toolbar.tsx": {
+      "constant": 7
+    },
+    "admin-ui/app/src/cloud/office/paper/commands.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/office/paper/editor.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/paper/fields.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/cloud/office/paper/figure-commands.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/paper/page.ts": {
+      "long-doc-comment": 1,
+      "constant": 7
+    },
+    "admin-ui/app/src/cloud/office/paper/selection-bar.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/paper/shortcuts.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/paper/strip-actions.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/office/paper/strip.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/office/paper/sync.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/photos.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/quick-text.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/cloud/store.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/cloud/together.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/AppTile.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/app-sidebar.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/components/ask-ai.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/context-menu.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/components/live-markdown.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/markdown-field.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/mention-chip.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/mesh-notice.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/notification-center.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/person.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/preferences-menu.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/quick-actions.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/components/report-dialog.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/rich-composer.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/send-check.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/ui/bottom-nav-apple.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/ui/bottom-nav.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/ui/opaline/glass-refraction.ts": {
+      "long-doc-comment": 3,
+      "constant": 4
+    },
+    "admin-ui/app/src/components/ui/sheet.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/ui/sidebar.tsx": {
+      "constant": 8
+    },
+    "admin-ui/app/src/components/ui/theme-toggle.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/ui/toast.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/ui/toaster.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/components/ui/use-toast.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/components/visibility.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/contacts/editor.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/games/arcade.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/games/bricks.ts": {
+      "constant": 16
+    },
+    "admin-ui/app/src/games/cabinet.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/games/eel.ts": {
+      "constant": 10
+    },
+    "admin-ui/app/src/games/merge.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/games/pairs.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/src/games/types.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/games/upstream.ts": {
+      "constant": 11
+    },
+    "admin-ui/app/src/i18n/index.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/kb/app.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lab/order.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/api.ts": {
+      "constant": 19
+    },
+    "admin-ui/app/src/lib/apps.ts": {
+      "constant": 9
+    },
+    "admin-ui/app/src/lib/blurhash.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/box-status.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/cloud-files.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/context-menu.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/defer.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/file-icons.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/handbook.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/highlighter.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/lib/i18n-react.tsx": {
+      "long-doc-comment": 1
+    },
+    "admin-ui/app/src/lib/i18n.ts": {
+      "long-doc-comment": 1,
+      "constant": 4
+    },
+    "admin-ui/app/src/lib/issues.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/look.ts": {
+      "constant": 8
+    },
+    "admin-ui/app/src/lib/mentions.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/src/lib/notification-center.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/lib/nudity.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/lib/option-value.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/person-accent.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/pictures.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/pins.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/lib/quick-actions.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/routes.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/sensitive.ts": {
+      "constant": 9
+    },
+    "admin-ui/app/src/lib/shell-hint.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/site.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/theme.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/lib/tv.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/lib/web-platform.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/lib/widgets.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/mail/app.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/mail/encryption.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/mail/filters.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/mail/folders.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/mail/pgp.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/manage/gateway.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/manage/use-site-form.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/mdx/from-mdast.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/mdx/schema.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/src/native/platform.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/native/settings.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/notes/canvas-view.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/notes/highlight.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/notes/links.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/notes/markdown.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/notes/mindmap.tsx": {
+      "constant": 6
+    },
+    "admin-ui/app/src/notes/note-view.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/notes/vault.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/offline/db.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/src/offline/install.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/offline/reachability.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/offline/remembered.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/offline/sync-status.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/offline/warm.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/pages/editor.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/pages/page.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/pages/store.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/palette/command-palette.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/palette/host.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/palette/items.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/palette/sources.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/palette/store.ts": {
+      "long-doc-comment": 1,
+      "constant": 1
+    },
+    "admin-ui/app/src/repos/api.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/repos/diff.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/repos/markdown-html.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/repos/paths.ts": {
+      "long-doc-comment": 1,
+      "constant": 1
+    },
+    "admin-ui/app/src/repos/pull.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/repos/tracker/api.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/repos/tracker/board.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/repos/tracker/inbox.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/repos/tracker/parts.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/repos/tracker/reader.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/repos/tracker/screen.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/repos/tracker/shortcuts.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/Home.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/Office.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/Sheets.tsx": {
+      "constant": 11
+    },
+    "admin-ui/app/src/screens/settings/ai-models.tsx": {
+      "constant": 7
+    },
+    "admin-ui/app/src/screens/settings/apply-bar.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/coin-pay.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/domains-section.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/settings/erase-section.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/format.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/settings/hidden-section.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/holds.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/hour-strip.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/installed-row.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/machines.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/market.ts": {
+      "long-doc-comment": 1,
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/onramp-topup.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/pane-about.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/pane-access.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pane-account.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/pane-ai.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pane-backup.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/screens/settings/pane-credentials-words.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pane-history.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pane-logs.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/screens/settings/pane-look.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/pane-machines.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/settings/pane-market.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pane-mesh.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/pane-moderation.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pane-storage.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/pane-users.tsx": {
+      "constant": 17
+    },
+    "admin-ui/app/src/screens/settings/panes.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/screens/settings/pictures-section.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/profile-crop.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/screens/settings/site-settings.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/usdc-wallet.tsx": {
+      "long-doc-comment": 1,
+      "constant": 9
+    },
+    "admin-ui/app/src/screens/settings/use-backup.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/use-domains.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/use-installed-apps.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/use-problems.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/settings/use-settings-form.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/screens/settings/use-storage.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/settings/window.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/screens/wizard/StepDesktop.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/wizard/StepSignIn.tsx": {
+      "constant": 6
+    },
+    "admin-ui/app/src/screens/wizard/TrustCommand.tsx": {
+      "long-doc-comment": 1
+    },
+    "admin-ui/app/src/screens/wizard/api.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/screens/wizard/passkey.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/wizard/progress.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/screens/wizard/steps.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/sheets/api.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/sheets/chart.tsx": {
+      "constant": 7
+    },
+    "admin-ui/app/src/sheets/types.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/src/statistics/chart.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/statistics/types.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/statistics/use-statistics.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/statistics/view.tsx": {
+      "constant": 5
+    },
+    "admin-ui/app/src/statistics/widget.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/src/store/fixtures.ts": {
+      "constant": 12
+    },
+    "admin-ui/app/src/store/gate.tsx": {
+      "long-doc-comment": 1
+    },
+    "admin-ui/app/src/store/mcps-section.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/store/sections.ts": {
+      "constant": 9
+    },
+    "admin-ui/app/src/store/services-section.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/store/sharing-section.tsx": {
+      "constant": 7
+    },
+    "admin-ui/app/src/store/shelf.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/store/skills-section.tsx": {
+      "constant": 8
+    },
+    "admin-ui/app/src/store/views.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/tour/clock.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/tour/more-scenes.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/tour/motion.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/tour/parts.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/tour/scenes.tsx": {
+      "constant": 8
+    },
+    "admin-ui/app/src/tour/store.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/tv/apps-model.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/src/tv/apps-view.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/tv/view.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/voice/agent.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/voice/avatar.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/voice/dialog.ts": {
+      "constant": 11
+    },
+    "admin-ui/app/src/voice/ears.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/voice/files.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/voice/kokoro.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/voice/mouth.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/voice/sentences.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/voice/vad.ts": {
+      "constant": 10
+    },
+    "admin-ui/app/src/wallet/chains.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/wallet/fees.ts": {
+      "constant": 14
+    },
+    "admin-ui/app/src/wallet/hot.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/wallet/onramp.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/src/wallet/solana.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/src/wallet/taps.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/widgets/builder-panel.tsx": {
+      "constant": 7
+    },
+    "admin-ui/app/src/widgets/catalogue.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/widgets/completions.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/src/widgets/custom-editor.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/widgets/expr.ts": {
+      "constant": 8
+    },
+    "admin-ui/app/src/widgets/files.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/src/widgets/format.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/src/widgets/hand-frame.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/widgets/metrics.ts": {
+      "constant": 10
+    },
+    "admin-ui/app/src/widgets/render/bar.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/widgets/render/heatmap.tsx": {
+      "constant": 4
+    },
+    "admin-ui/app/src/widgets/render/list.tsx": {
+      "constant": 3
+    },
+    "admin-ui/app/src/widgets/render/number.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/widgets/sandbox.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/src/widgets/spec.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/src/widgets/types.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/src/wiki/site.tsx": {
+      "constant": 1
+    },
+    "admin-ui/app/src/wikis/app.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/access.browser.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/tests/account.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/add-disk.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/advanced.browser.ts": {
+      "constant": 10
+    },
+    "admin-ui/app/tests/app.browser.ts": {
+      "constant": 39
+    },
+    "admin-ui/app/tests/apps.browser.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/tests/calendar.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/calls.browser.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/chat-composer-server.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/chat-composer.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/chat-markdown.unit.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/chat-rtc.unit.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/chat-typing.unit.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/context-menu-page.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/credentials.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/edge-tiers.browser.ts": {
+      "constant": 11
+    },
+    "admin-ui/app/tests/features.browser.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/fixtures/chat-composer/harness.tsx": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/foldable.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/games.browser.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/handbook-screens.ts": {
+      "constant": 93
+    },
+    "admin-ui/app/tests/harness.ts": {
+      "constant": 14
+    },
+    "admin-ui/app/tests/logs.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/look.browser.ts": {
+      "constant": 9
+    },
+    "admin-ui/app/tests/mail-pgp.unit.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/mail.browser.ts": {
+      "constant": 12
+    },
+    "admin-ui/app/tests/manage.browser.ts": {
+      "constant": 10
+    },
+    "admin-ui/app/tests/mdx-editor.unit.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/moderation.browser.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/native.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/notes.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/notification-center.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/office-charts.browser.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/office-figures.browser.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/office-figures.unit.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/office-import.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/office-markdown.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/office-slides.unit.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/office.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/on-device-ai.unit.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/pages.browser.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/tests/palette.browser.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/paper.browser.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/pins-fixtures.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/tests/pins.browser.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/problems.browser.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/tests/profile.browser.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/quick-actions.browser.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/repos-mdx.browser.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/repos.browser.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/tests/sensitive-detector.unit.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/sensitive-rules.unit.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/sensitive-tokenizer.unit.ts": {
+      "constant": 1
+    },
+    "admin-ui/app/tests/solana.unit.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/spa-code-blocks.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/store-mcps.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/store-services.browser.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/tests/store-sharing.browser.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/tests/store-skills.browser.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/tests/store.browser.ts": {
+      "constant": 7
+    },
+    "admin-ui/app/tests/toasts.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/tour-fixtures.ts": {
+      "constant": 9
+    },
+    "admin-ui/app/tests/tracker.browser.ts": {
+      "constant": 3
+    },
+    "admin-ui/app/tests/tv-fixtures.ts": {
+      "constant": 8
+    },
+    "admin-ui/app/tests/tv.browser.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/ui-primitives.browser.ts": {
+      "constant": 2
+    },
+    "admin-ui/app/tests/user-apps.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/users.browser.ts": {
+      "constant": 5
+    },
+    "admin-ui/app/tests/welcome-latency.ts": {
+      "constant": 6
+    },
+    "admin-ui/app/tests/wiki.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/wizard.browser.ts": {
+      "constant": 4
+    },
+    "admin-ui/app/tests/yroom.ts": {
+      "constant": 2
+    },
+    "admin-ui/tui/install.ts": {
+      "constant": 2
+    },
+    "edge/contracts/test-payment.ts": {
+      "constant": 11
+    },
+    "edge/contracts/wallet/check.ts": {
+      "constant": 3
+    },
+    "handbook/scripts/altstore-source.ts": {
+      "constant": 2
+    },
+    "handbook/scripts/check-braces.ts": {
+      "constant": 1
+    },
+    "handbook/src/components/home/index.tsx": {
+      "constant": 4
+    },
+    "handbook/src/pages/companies.tsx": {
+      "constant": 2
+    },
+    "handbook/src/pages/index.tsx": {
+      "constant": 2
+    },
+    "handbook/src/web-ui/i18n.ts": {
+      "constant": 2
+    },
+    "modules/setup/trust.ts": {
+      "constant": 4
+    },
+    "nix/demo/box-edge-box/bootstrap.ts": {
+      "constant": 3
+    },
+    "nix/demo/edge-lan/compose.ts": {
+      "constant": 1
+    },
+    "nix/demo/edgeless/bootstrap.ts": {
+      "constant": 3
+    },
+    "nix/hooks/lib.ts": {
+      "long-doc-comment": 1
+    },
+    "nix/tests/app-builder/shots.ts": {
+      "constant": 9
+    },
+    "nix/tests/binance-onramp.ts": {
+      "constant": 7
+    },
+    "nix/tests/box-wallet-name.ts": {
+      "constant": 7
+    },
+    "nix/tests/calendar-browser.ts": {
+      "constant": 7
+    },
+    "nix/tests/chat-browser.ts": {
+      "constant": 8
+    },
+    "nix/tests/cloud-shell.ts": {
+      "constant": 1
+    },
+    "nix/tests/cloud-shots.ts": {
+      "constant": 1
+    },
+    "nix/tests/contacts-browser.ts": {
+      "constant": 5
+    },
+    "nix/tests/context-menu-shots.ts": {
+      "constant": 2
+    },
+    "nix/tests/diagrams-together.ts": {
+      "constant": 2
+    },
+    "nix/tests/inference-payg-shots.ts": {
+      "constant": 6
+    },
+    "nix/tests/issue-shots.ts": {
+      "constant": 1
+    },
+    "nix/tests/mail-pgp.ts": {
+      "constant": 6
+    },
+    "nix/tests/mail-screens.ts": {
+      "constant": 8
+    },
+    "nix/tests/mesh-collab-shots.ts": {
+      "constant": 2
+    },
+    "nix/tests/moderation-screens.ts": {
+      "constant": 2
+    },
+    "nix/tests/notes-shots.ts": {
+      "constant": 2
+    },
+    "nix/tests/office-markdown-shots.ts": {
+      "constant": 3
+    },
+    "nix/tests/office-paper-shots.ts": {
+      "constant": 6
+    },
+    "nix/tests/profile-screens.ts": {
+      "constant": 2
+    },
+    "nix/tests/quick-actions-shots.ts": {
+      "long-doc-comment": 1,
+      "constant": 1
+    },
+    "nix/tests/repos-federation-shots.ts": {
+      "constant": 6
+    },
+    "nix/tests/repos-shots.ts": {
+      "constant": 2
+    },
+    "nix/tests/screens.ts": {
+      "constant": 5
+    },
+    "nix/tests/setup-desktop-browser.ts": {
+      "constant": 3
+    },
+    "nix/tests/shoot.ts": {
+      "constant": 1
+    },
+    "nix/tests/together-shots.ts": {
+      "constant": 3
+    },
+    "nix/tests/tour-browser.ts": {
+      "constant": 2
+    },
+    "nix/tests/wait-game-browser.ts": {
+      "constant": 1
+    }
+  }
+}

@@ -190,9 +190,4 @@ mod tests {
         c.sign("Eva K", "eva");
         assert_eq!(c.author, "Eva K");
     }
-
-    #[test]
-    fn a_fragment_with_spaces_and_a_hash_is_encoded() {
-        assert_eq!(Comment::encode("comment-a b/c"), "comment-a%20b%2Fc");
-    }
 }

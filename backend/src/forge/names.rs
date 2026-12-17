@@ -95,14 +95,14 @@ pub(crate) fn repo(name: &str) -> Result<&str, String> {
     Ok(name)
 }
 
-/// Both names of a repository about to be put on disk under
-/// `<owner>/<name>.git`. An account from another box (`eva@kitchenbox.local`,
-/// whose chat address may hold `/` and `..`) owns no folder here.
-pub struct Place;
+/// Where a repository goes on disk, `<owner>/<name>.git`. An account from
+/// another box (`eva@kitchenbox.local`) owns no folder here.
+pub(crate) struct Place;
+
 impl Place {
     /// # Errors
-    /// Says which name this box keeps no folder for.
-    pub fn check<'a>(owner_login: &str, name: &'a str) -> Result<&'a str, String> {
+    /// Why the owner or the repository name is refused.
+    pub(crate) fn check<'a>(owner_login: &str, name: &'a str) -> Result<&'a str, String> {
         owner(owner_login).and_then(|_| repo(name))
     }
 }

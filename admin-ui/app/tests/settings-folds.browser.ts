@@ -13,7 +13,7 @@ const { origin, close: closeServer } = await serve();
 const browser = await launch();
 const { check, finish } = runner();
 
-const SETTINGS = { hostName: 'mattbox', sharingMyStorage: false, proxyEnable: false, clusterEnable: false };
+const boxSettings = { hostName: 'mattbox', sharingMyStorage: false, proxyEnable: false, clusterEnable: false };
 
 /** A signed-in page with the folds as shipped, not the checks' "Open all". */
 async function open(path: string): Promise<Page> {
@@ -27,7 +27,7 @@ async function open(path: string): Promise<Page> {
   await shellRoutes(page);
   const json = (route: Route, body: unknown) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  await page.route('**/api/settings', (route) => json(route, SETTINGS));
+  await page.route('**/api/settings', (route) => json(route, boxSettings));
   await page.goto(origin + path, { waitUntil: 'networkidle' });
   return page;
 }

@@ -52,8 +52,8 @@ async function person(name: string) {
     locale: "en-US",
     timezoneId: "Europe/Bratislava",
     reducedMotion: "reduce", ignoreHTTPSErrors: true, acceptDownloads: true,
-    // Every settings fold open, so a setting is reachable without its section's click.
-    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: "losos-settings-folds", value: "open" }] }] },
+    // Settings folds open and the member tour seen, so neither covers a page.
+    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: Object.entries({ "losos-settings-folds": "open", "losos-tour": "seen", [`losos-tour:${name}`]: "seen" }).map(([key, value]) => ({ name: key, value })) }] },
   });
   const page = await context.newPage();
   // The box runs under emulation in the test, so first loads are slow.
