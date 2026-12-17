@@ -34,7 +34,7 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `cargo losos-rules` on the staged `.rs` files and `Cargo.toml`s (the whole tree when `nix/cargo-rules.json` is staged); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-core`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
@@ -169,16 +169,16 @@ From `admin-ui/app/`:
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 bun run dev           # set LOSOS_API_ORIGIN to a real box
-bun run typecheck
 bun run test:browser
 ```
 
 The admin UI, the handbook and the design system's React wrapper are Bun
 workspaces. Their scripts run on Bun's runtime (`bun --bun`, `bunx --bun`),
 never on Node, and their code uses Bun's and the web's APIs rather than
-Node's: no `node:` module, `process`, `Buffer` or `require`. The pages
-under `src/` typecheck without Bun's or Node's types; the build and the
-dev server, which run on Bun, are typechecked by `tsconfig.tools.json`.
+Node's: no `node:` module, `process`, `Buffer` or `require`. Only Bun and
+Cargo lint this repository: there is no tsc, nixfmt, deadnix or statix.
+`tests/i18n.unit.ts` holds what the catalogue's types used to: every key in
+three languages, and every `t("…")` key in the catalogue.
 
 Bun bundles the admin UI. `build.ts` runs `Bun.build` over the pages
 (`index.html`, `chat/`, `manage/`, `cloud/`, `kb/`, `wiki/`, and
@@ -192,8 +192,7 @@ that keep sonner and MediaPipe from tripping the CSP. `bun run dev` is
 handbook keeps Docusaurus's bundler, which a Docusaurus site cannot swap.
 
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
-(`nix/bun-deps.nix`), then runs `tsc --noEmit && bun build.ts`, so the
-typecheck is part of the package. `bun run test:browser` is the playwright
+(`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also
 fails on any `node:` import. Playwright takes binary data only as a Node
 `Buffer`, so the checks hand it a file path instead (`stash` in

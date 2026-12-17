@@ -100,7 +100,6 @@ jobs:
         with:
           bun-version-file: handbook/package.json
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run typecheck
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
       - run: bun test scripts

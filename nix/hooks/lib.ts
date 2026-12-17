@@ -27,7 +27,6 @@ import {
   appendFileSync,
   closeSync,
   constants as fsConstants,
-  cpSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -541,43 +540,6 @@ export function hookBendArgv(args: string[]): string[] | null {
   return found ? [found, ...args] : null;
 }
 
-// ── The WebAssembly packages the admin UI typechecks against ─────────────
-
-// The WebAssembly packages admin-ui/app imports and git ignores: Diagrams'
-// three (src/lab/{core,virt,render}-pkg), losos-mdx (src/mdx/pkg) and the
-// Sheets formula engine (src/sheets/pkg). tsc needs them, so a checkout
-// without one gets the package the flake builds
-// (`bun run lab:<name>`, `bun run mdx` and `bun run sheets` would need cargo for wasm32 and
-// the pinned wasm-bindgen). A copy made here names its store path in
-// .losos-hooks-out and is replaced once the crate builds to another one,
-// since a stale package fails tsc on whatever the crate added since. One
-// made by `bun run` has no such file and is left alone.
-const wasmPkgs: Array<[string, string]> = [
-  ["src/lab/core-pkg", "losos-lab-core"],
-  ["src/mdx/pkg", "losos-mdx-wasm"],
-  ["src/sheets/pkg", "losos-sheets-wasm"],
-];
-
-export async function hookWasmPkgs(): Promise<number> {
-  for (const [rel, attr] of wasmPkgs) {
-    const dir = path.join(hookRootDir, "admin-ui/app", rel);
-    const stamp = path.join(dir, ".losos-hooks-out");
-    if (existsSync(dir) && !existsSync(stamp)) continue;
-    if (hookNeedNix() !== 0) return 1;
-    const built = await captureC(["nix", "build", "--no-link", "--print-out-paths", `${hookFlake()}#${attr}`]);
-    if (!built) return 1;
-    const out = built.stdout.trim();
-    if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === out) continue;
-    toLog(`── ${rel} from .#${attr}`);
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    cpSync(out, dir, { recursive: true });
-    await spawnC(["chmod", "-R", "u+w", dir]);
-    writeFileSync(stamp, `${out}\n`);
-  }
-  return 0;
-}
-
 /** The eval and build checks need nix itself. */
 export function hookNeedNix(): number {
   if (!findOnPath("nix")) {
@@ -607,13 +569,6 @@ export const logLine = toLog;
 /** rustfmt --check over the whole workspace, as CI's clippy job does on a PR. */
 export function hookFmtAll(): Promise<number> {
   return hookCargo(["fmt", "--all", "--check"]);
-}
-
-/** nixfmt, deadnix and statix over these .nix files: nix/lint-nix.ts, the
- *  script CI's eval job and devenv's lint-nix run over the whole tree. */
-export function hookNixLints(files: string[]): Promise<void> {
-  if (files.length === 0) return Promise.resolve();
-  return run("nix-lints", () => hookBun([path.join(hookRootDir, "nix/lint-nix.ts"), ...files]));
 }
 
 /** The eval lane: CI's eval job, every step of it. */

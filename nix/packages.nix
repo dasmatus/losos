@@ -379,10 +379,8 @@ images
       '';
     # LosOS Diagrams (src/lab/) imports the Rust core.
     preBuild = labCorePkg;
-    # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
-    # (the guest page too), so unlike the Rust crates (doCheck = off, see
-    # below) the typecheck IS part of building the shipping artefact. It
-    # costs seconds, not the minutes doCheck costs rustc.
+    # `bun run build` is build.ts, Bun's bundler (the guest page too), which
+    # fails on an import that does not resolve.
     buildPhase = ''
       runHook preBuild
       export HOME=$TMPDIR

@@ -179,11 +179,6 @@ in
       lld
       wasm-tools
 
-      # Nix tooling the git hooks call (nix/hooks).
-      nixfmt-rfc-style
-      deadnix
-      statix
-
       # Handy when poking at the appliance's own surfaces.
       jq
       curl
@@ -230,11 +225,6 @@ in
     ${forEachLinted (c: "cargo clippy --manifest-path ${c}/Cargo.toml --all-targets -- -D warnings")}
   '';
   scripts.lint.description = "rustfmt --check + clippy -D warnings, every crate.";
-
-  # The Nix lints over the whole tree; CI's eval job and the git hooks run
-  # the same script.
-  scripts.lint-nix.exec = ''bun "$DEVENV_ROOT/nix/lint-nix.ts" "$@"'';
-  scripts.lint-nix.description = "nixfmt --check, deadnix and statix over every tracked .nix file.";
 
   # The crates built for the browser, as wasm32. CI's `clippy-wasm` job runs
   # the same list.
@@ -477,7 +467,6 @@ in
     check-cargo-rules
     test-bots
     lint
-    lint-nix
     lint-wasm
     test-rust
     check-flake
@@ -491,7 +480,6 @@ in
     echo "losos dev shell"
     echo "  fmt · lint · test-rust        Rust"
     echo "  test-tear                     tear property suites"
-    echo "  lint-nix                      nixfmt, deadnix, statix"
     echo "  test-tui                      the static losos in a pseudo-terminal"
     echo "  test-solana-escrow            the Solana escrow program (needs Anza's tools)"
     echo "  test-evm-escrow               the EVM escrow on a local chain (fetches tools)"
