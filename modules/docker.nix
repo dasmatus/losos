@@ -101,6 +101,14 @@ let
     account:
     pkgs.writeShellScript "losos-docker-${account}" ''
       runtime=runc
+      # A processor with VT-x or AMD-V gets /dev/kvm once udev has loaded
+      # kvm-intel or kvm-amd, which can be after this unit starts: wait.
+      if ${lib.boolToString cfg.kvm} && ${pkgs.gnugrep}/bin/grep -qwE 'vmx|svm' /proc/cpuinfo; then
+        for _ in $(${pkgs.coreutils}/bin/seq 30); do
+          [ -c /dev/kvm ] && break
+          ${pkgs.coreutils}/bin/sleep 1
+        done
+      fi
       if ${lib.boolToString cfg.kvm} && [ -c /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
         runtime=krun
       fi
