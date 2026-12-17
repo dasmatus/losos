@@ -74,7 +74,7 @@ súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový
 
 ### Vlastné dokumenty a prezentácie
 
-Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jeho lišta má karty. **Domov** drží späť a znova, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy a ponuku Vložiť. **Vložiť** rovno vloží tabuľku, obrázok, graf, rovnicu, zvýraznený blok, zalomenie strany, poznámku pod čiarou, komentár alebo poznámky rečníka. **Formát** zmení štýl alebo odstráni formátovanie z označeného textu. **Zobrazenie** priblíži stranu, skryje panel snímok alebo komentáre, tlačí a prezentuje.
+Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jedna lišta nad stranou má každý nástroj raz: späť, znova a hľadanie, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy, ponuku **Vložiť** (tabuľka, obrázok, graf, rovnica, zvýraznený blok, zalomenie strany, poznámka pod čiarou, komentár alebo poznámky rečníka), nastavenie strany alebo rozloženie snímky, panely komentárov a snímok a lupu. Tlač a prezentácia sú pri názve dokumentu. Kým je dokument otvorený, paleta príkazov (**Ctrl Shift P**) ponúka tie isté akcie aj niekoľko ďalších, ktoré lišta vynecháva, napríklad hľadanie a nahrádzanie alebo presun snímky.
 
 **Ctrl F** hľadá slová na strane. Lišta spočíta výsledky, prejde na predchádzajúci alebo ďalší a nahradí jeden alebo všetky. Výsledky sú na strane zvýraznené, ale nezapisujú sa do súboru. Lišta dole počíta slová, znaky a strany alebo snímky a ukazuje aktuálne priblíženie. Priblíženie je od 50 % do 200 % a strana si zachová rozmery.
 
@@ -98,7 +98,7 @@ V súbore je to jeden riadok:
 
 Obrázok, graf alebo tabuľka s popisom dostane číslo: **Obr. 1**, **Tabuľka 1** a pri kóde **Výpis 1**. Čísla idú v poradí na strane a zmenia sa samy, keď sa niečo presunie. V anglickom dokumente sú to **Figure 1** a **Table 1**, v nemeckom **Abbildung 1** a **Tabelle 1** (jazyk dokumentu je `lang` v jeho vlastnostiach).
 
-**Vložiť → Číslovaný obrázok** dá popis okolo tabuľky alebo bloku kódu, v ktorom je kurzor, alebo okolo vybraných odsekov. Popis je pod obrázkom a nad tabuľkou či kódom. V lište pod pásom mu dajte **Názov pre odkazy** a **Vložiť → Krížový odkaz** napíše jeho číslo do textu ako odkaz, ktorý sa sám aktualizuje. **Vložiť → Zoznam obrázkov** a **Zoznam tabuliek** vypíšu všetky číslované položky s popismi.
+**Vložiť → Číslovaný obrázok** dá popis okolo tabuľky alebo bloku kódu, v ktorom je kurzor, alebo okolo vybraných odsekov. Popis je pod obrázkom a nad tabuľkou či kódom. V lište pod hlavnou lištou mu dajte **Názov pre odkazy** a **Vložiť → Krížový odkaz** napíše jeho číslo do textu ako odkaz, ktorý sa sám aktualizuje. **Vložiť → Zoznam obrázkov** a **Zoznam tabuliek** vypíšu všetky číslované položky s popismi.
 
 V súbore sú to komponenty:
 

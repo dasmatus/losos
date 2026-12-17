@@ -5,11 +5,10 @@
 //! `timeout-minutes`, the file commands and the workflow commands, post
 //! steps, and the job's `outputs` at the end.
 //!
-//! Three actions need GitHub's own services and are answered here instead:
-//! `actions/checkout` (the commit's files are in the workspace already),
-//! `actions/cache` and `actions/upload-artifact` / `download-artifact`
-//! (there is no cache or artifact store on the mesh, so they do nothing
-//! and say so).
+//! Actions that need GitHub's services are answered here: `actions/checkout`
+//! (the files are there), `actions/cache` (no cache: it says so), artifacts, nix-build.
+mod artifact_steps;
+mod nix_build;
 
 use super::beneath::Beneath;
 use super::commands::{self, Command};
@@ -22,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Fetch `owner/repo` at `ref` from GitHub into a directory.
-pub type Fetch<'a> = &'a dyn Fn(&str, &str, &Path) -> anyhow::Result<()>;
+pub type Fetch<'a> = &'a dyn Fn(&str, &str) -> anyhow::Result<Vec<u8>>;
 
 pub struct Job<'a> {
     pub payload: &'a Value,
@@ -33,6 +32,8 @@ pub struct Job<'a> {
     pub fetch: Fetch<'a>,
     /// pm, for `uses: losos-project/pm`.
     pub pm: Option<&'a super::pm::Tool>,
+    /// Keeps an artifact with the run: its name and gzipped tar.
+    pub keep: &'a dyn Fn(&str, &[u8]) -> anyhow::Result<()>,
     pub stop: &'a dyn Fn() -> bool,
     pub log: &'a mut dyn FnMut(&str),
 }
@@ -774,11 +775,10 @@ impl<'j, 'a> Engine<'j, 'a> {
                     outputs,
                 };
             }
-            "actions/upload-artifact" | "actions/download-artifact" => {
-                self.log("There is no artifact store on the mesh; this step does nothing.");
-                return ok;
-            }
+            "actions/upload-artifact" => return self.upload_artifact(with),
+            "actions/download-artifact" => return self.download_artifact(with),
             "losos-project/pm" => return self.pm_recipe(with, timeout),
+            "losos/nix-build" => return self.nix_build(with, env, cwd, timeout),
             _ => {}
         }
 
@@ -805,11 +805,10 @@ impl<'j, 'a> Engine<'j, 'a> {
             let host = self.job.dirs.actions.join(&dir);
             if !host.exists() {
                 self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
-                let made = self.job.dirs.beneath().create_dir_all(&host);
-                if let Err(e) = made
-                    .map_err(Into::into)
-                    .and_then(|()| (self.job.fetch)(&repo, &git_ref, &host))
-                {
+                let jail = self.job.dirs.beneath();
+                let made = jail.create_dir_all(&host).map_err(Into::into);
+                let fetched = made.and_then(|()| (self.job.fetch)(&repo, &git_ref));
+                if let Err(e) = fetched.and_then(|tarball| jail.unpack(&tarball, &host, true)) {
                     let _ = std::fs::remove_dir_all(&host);
                     self.log(&format!(
                         "##[error]Could not download {repo}@{git_ref}: {e:#}"
@@ -1190,7 +1189,7 @@ mod tests {
         let mut host = Host::new(&dirs);
         let mut lines = Vec::new();
         let mut log = |l: &str| lines.push(l.to_string());
-        let fetch = |_: &str, _: &str, _: &Path| -> anyhow::Result<()> { anyhow::bail!("offline") };
+        let fetch = |_: &str, _: &str| -> anyhow::Result<Vec<u8>> { anyhow::bail!("offline") };
         let mut job = Job {
             payload: p,
             dirs: &dirs,
@@ -1198,6 +1197,7 @@ mod tests {
             sandbox: &mut host,
             fetch: &fetch,
             pm: None,
+            keep: &|_, _| Ok(()),
             stop: &|| false,
             log: &mut log,
         };

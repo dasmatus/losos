@@ -17,6 +17,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { toursSeen } from './tours-seen';
 
 declare global {
   interface Window {
@@ -59,7 +60,7 @@ interface OpenOptions {
  * LosOS Login. `locked` is what a rule holds her for; `spareKey` signs in
  * with the spare key instead. */
 async function open({ path = '/settings/account', locked = [], spareKey = false, locale = 'en-US' }: OpenOptions = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale });
+  const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 }, locale }));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -145,7 +146,6 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
   });
 
   await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
