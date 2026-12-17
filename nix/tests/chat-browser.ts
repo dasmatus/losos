@@ -55,7 +55,7 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
     ignoreHTTPSErrors: true,
     acceptDownloads: true,
   });
-  const page = await passkeys(context);
+  const page = await passkeys(context, name);
   // The box runs under emulation in the test, so first loads are slow.
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
@@ -84,8 +84,10 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
 }
 
 /** A page with a passkey authenticator that has PRF, as a phone or a
- *  password manager offers: chat seals its keys with it (src/chat/keys/). */
-async function passkeys(context) {
+ *  password manager offers: chat seals its keys with it (src/chat/keys/).
+ *  The first-run tours stay shut, so they cover nothing (src/tour/store.ts). */
+async function passkeys(context, name: string) {
+  await context.addInitScript((who) => ["", `:${who}`].forEach((key) => localStorage.setItem(`losos-tour${key}`, "seen")), name);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
@@ -96,9 +98,7 @@ async function passkeys(context) {
 
 async function settle(page) {
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => {
-    document.documentElement.style.caretColor = "transparent";
-  });
+  await page.evaluate(() => (document.documentElement.style.caretColor = "transparent"));
   await page.waitForFunction(() => !document.querySelector(".animate-spin"), null, { timeout: 30_000 });
   await page.waitForTimeout(1000);
 }
