@@ -18,12 +18,15 @@ every box of the local mesh. The three pieces:
   kernel, initrd and squashfs store for a PXE/iPXE client, whose autorun ends
   in `losos-ctl provision`.
 * `losos.autoprovision.enable` — the box-side sync: lososd keeps this box's
-  `modules/overrides.nix` in step with the same mirror, so a change applied
-  on one box reaches the others.
+  `modules/overrides.nix` in step with the boxes it is paired with in
+  [hivemind](hivemind.md), so a change applied on one box reaches the others.
 
 ## The mirror
 
-One branch of one git URL, reachable without a prompt from every box of the
+The mirror is only for machines that have no system yet: a netbooted
+machine has no paired box to ask. Installed boxes keep in step over
+hivemind ([How the boxes stay in step](#how-the-boxes-stay-in-step)).
+It is one branch of one git URL, reachable without a prompt from every box of the
 mesh (plain http(s), a bare repository on a file path, or an ssh address the
 daemon opens with no key questions). Everything on it is shared within the
 mesh and nothing on it is secret: LUKS keys and tokens never leave the box
@@ -46,20 +49,20 @@ git remote the mesh reaches.
 
 ## Signatures
 
-Nobody's word on the mirror is taken unchecked, so the transport does not
-have to be trusted: plain `git://` or `http://` is as safe as ssh. Every box
+Nobody's word is taken unchecked, so neither the mirror nor a paired box
+has to be trusted: plain `git://` or `http://` is as safe as ssh. Every box
 with the sync on has its own Ed25519 key (the `mesh-config-key` credential,
-on the Credentials pane), and every configuration it pushes carries a
+on the Credentials pane), and every configuration it writes carries a
 signature beside it, `modules/overrides.nix.sig`, over the text, the box's
-name and the moment it pushed.
+name and the moment it wrote it.
 
-A box takes the mirror's configuration only when all of these hold:
+A box takes the mesh's configuration only when all of these hold:
 
 * the signature is by a key in `losos.autoprovision.trustedKeys`, or the
   box's own;
 * it is not dated more than five minutes ahead of the box's clock, nor
   before the configuration the box already has (an older signed text put
-  back on the mirror is refused, not rolled back to);
+  back is refused, not rolled back to);
 * it leaves the settings that decide what the box trusts as they are on
   this box: `upgradeFlakeUri`, `cache.*`, `autoprovision.*` (except
   `trustedKeys`), `configRepo.*`, `admin.*`, `backend.*`, `hardening.*`,
@@ -80,7 +83,7 @@ losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:�
 ```
 
 `trustedKeys` is the one autoprovision setting a take carries, so the
-other boxes learn the list from that box's next push. The first time, each
+other boxes learn the list from that box's next write. The first time, each
 box trusts only itself, so set the list on every box once, or provision the
 others from a mirror that already lists it.
 
@@ -130,36 +133,42 @@ and every other typed flag still outranks the prefill.
 
 ## How the boxes stay in step
 
-Give each box the mirror on **Settings → Advanced**
-(`losos.autoprovision.mirror`), or from a terminal:
+Every box with `losos.autoprovision.enable` runs hivemind and holds the
+mesh's configuration folder in it. Pair the boxes once, as any two hivemind
+boxes pair (one shows a code, the other types it); from then on each box
+gathers the folder from the boxes it is paired with over their sealed
+link. A box provisioned from a mirror has the sync on by default; on any
+other box turn it on on **Settings → Advanced**, or from a terminal:
 
 ```sh
-losos options set autoprovision.mirror '<the mesh's git URL>'
-# optional: the box's own name on the mirror, otherwise its host name
+losos options set autoprovision.enable true
+# optional: the box's own name in the folder, otherwise its host name
 losos options set autoprovision.box mattbox
 ```
 
-With `mirror` set, the sync is on by default, so `autoprovision.enable`
-needs no change (`modules/autoprovision.nix`).
+Each box writes only its own copy, `<box>/modules/overrides.nix` beside its
+signature, so two boxes never write the same file and the folder merges the
+same way on every box. The folder's key is the same on every box and no
+secret: it holds what `/etc/nixos` of any mesh box holds, and the signatures,
+not the key, decide what is taken.
 
 lososd's configuration reconciler — the same thread that keeps the
-configuration repository on the box's own LosOS Repos — then also looks at the
-mirror every half minute, and decides with two facts: the box's text and the
-mirror head's text, against what it last recorded of both. Both moved → the
-newest writer wins (the time in the head's signature against the moment
-this box last pushed; a head whose signature does not verify loses). Only
-one side moved → that side is the truth; the box pushes or takes.
+configuration repository on the box's own LosOS Repos — gathers the folder
+every half minute and picks the newest copy whose signature holds (by its
+signed time, then box name, so every box picks the same one). It decides
+with two facts: the box's text and that copy, against what it last recorded
+of both. Both moved → the later signature wins. Only one side moved → that
+side is the truth; the box writes its own copy or takes. A copy whose
+signature does not hold never hides one that does: it is left alone, and
+named in the report.
 
 A take goes through the checks under [Signatures](#signatures) and then the
 gates every Apply does — the shape check, the option document, and the edge
 gate — and if anything is refused it stays refused with the reason in the
-History pane's mesh line (`GET /api/config`, field `mesh`). No box ever force-pushes. When the mirror has no branch yet, the
-first box to check pushes its own configuration to seed it. And when a
+History pane's mesh line (`GET /api/config`, field `mesh`). When the folder
+holds no signed copy yet, the first box to check writes its own. And when a
 provisioned box installs a configuration that later moves on, the next sync
-pushes it back and every box rebuilds with it; that is precisely the point.
-
-The History pane carries the mirror's answer beside
-the LosOS Repos sync's and the published branch's (`mesh.sync.state`).
+writes it and every box rebuilds with it; that is precisely the point.
 
 ## The interplay
 
@@ -169,10 +178,9 @@ state lock, so they cannot write at the same time:
 * LosOS Repos — this *box's own* configuration, private (`losos.configRepo.
   enable`), covering every file it holds.
 * the published branch — new LosOS versions ([Install in depth](install.md)).
-* the mirror — the *mesh's* `modules/overrides.nix` only, machine facts
-  never coming back from a `boxes/` record.
+* the mesh's folder — the *mesh's* `modules/overrides.nix` only; machine
+  facts never travel there.
 
-Publishing to a mesh mirror that is public to strangers is exactly as
-deliberate as lending storage: `losos.autoprovision.enable` is on by default
-once `losos.autoprovision.mirror` is configured, and off while it is not;
-taking a mesh's configuration means running what the boxes you trust sign.
+Taking a mesh's configuration means running what the boxes you trust sign:
+`losos.autoprovision.enable` is off unless the box was provisioned from a
+mirror or you turn it on, and it reaches only the boxes you paired.
