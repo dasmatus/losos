@@ -26,7 +26,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -37,7 +37,7 @@ use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::db::Store;
+use super::db::{hex, Store};
 use super::server::{self, Fail, State};
 
 type Answer = Result<HttpResponse, Fail>;
@@ -66,7 +66,7 @@ pub struct MatrixConfig {
 
 /// `@eva:kitchenbox.local` → (`eva`, `kitchenbox.local`), or `None` when
 /// it is not a user ID of the shape Matrix allows.
-pub fn split_id(id: &str) -> Option<(&str, &str)> {
+pub(crate) fn split_id(id: &str) -> Option<(&str, &str)> {
     let rest = id.strip_prefix('@')?;
     let (local, server) = rest.split_once(':')?;
     let local_ok = !local.is_empty()
@@ -78,7 +78,7 @@ pub fn split_id(id: &str) -> Option<(&str, &str)> {
 }
 
 /// A server name: a host name, an IPv4 address, or either with a port.
-pub fn server_name_ok(name: &str) -> bool {
+pub(crate) fn server_name_ok(name: &str) -> bool {
     let (host, port) = match name.rsplit_once(':') {
         Some((h, p)) => (h, Some(p)),
         None => (name, None),
@@ -98,7 +98,7 @@ pub fn server_name_ok(name: &str) -> bool {
 
 /// The login of the account a person from another box gets here:
 /// `@eva:kitchenbox.local` → `eva@kitchenbox.local`.
-pub fn login_of(id: &str) -> Option<String> {
+pub(crate) fn login_of(id: &str) -> Option<String> {
     let (local, server) = split_id(id)?;
     Some(format!("{local}@{server}"))
 }
@@ -117,13 +117,13 @@ pub enum AskError {
 /// Ask `server` whose OpenID token `token` is, and return the user ID,
 /// which is always on `server`. `Ok(None)`: the server does not know the
 /// token (expired, made up, or for another server).
-pub fn whose_token(
+pub(crate) fn whose_token(
     store: &Store,
     config: &MatrixConfig,
     server: &str,
     token: &str,
 ) -> Result<Option<String>, AskError> {
-    let base = base_url(store, config, server)?;
+    let base = base_url(store, config, server);
     let url = format!(
         "{base}/_matrix/federation/v1/openid/userinfo?access_token={}",
         encode(token)
@@ -145,12 +145,12 @@ pub fn whose_token(
 /// Where a server's federation API is: a test's address, the server name
 /// itself when it carries a port, what `/.well-known/matrix/server` says,
 /// or port 8448.
-fn base_url(store: &Store, config: &MatrixConfig, server: &str) -> Result<String, AskError> {
+fn base_url(store: &Store, config: &MatrixConfig, server: &str) -> String {
     if let Some(url) = config.urls.get(server) {
-        return Ok(url.trim_end_matches('/').to_string());
+        return url.trim_end_matches('/').to_string();
     }
     if server.contains(':') {
-        return Ok(format!("https://{server}"));
+        return format!("https://{server}");
     }
     let known = get(
         store,
@@ -166,11 +166,11 @@ fn base_url(store: &Store, config: &MatrixConfig, server: &str) -> Result<String
                 } else {
                     format!("{to}:8448")
                 };
-                return Ok(format!("https://{to}"));
+                return format!("https://{to}");
             }
         }
     }
-    Ok(format!("https://{server}:8448"))
+    format!("https://{server}:8448")
 }
 
 /// Whether an address may be another box: not this one (loopback, the
@@ -252,7 +252,7 @@ fn get(
         if config.self_signed {
             let key = seen
                 .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .unwrap_or_else(PoisonError::into_inner)
                 .clone()
                 .ok_or_else(unreachable)?;
             keep_key(store, server, &key)?;
@@ -359,10 +359,7 @@ impl ServerCertVerifier for KeepKey {
             rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding),
         )?;
         let digest = ring::digest::digest(&ring::digest::SHA256, spki);
-        *self
-            .seen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(hex(digest.as_ref()));
+        *self.seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(hex(digest.as_ref()));
         Ok(ServerCertVerified::assertion())
     }
 
@@ -423,7 +420,7 @@ fn der_element(der: &[u8]) -> Option<(u8, &[u8], usize)> {
     Some((tag, der.get(head..end)?, end))
 }
 
-/// The SubjectPublicKeyInfo of an X.509 certificate, as DER: the seventh
+/// The `SubjectPublicKeyInfo` of an X.509 certificate, as DER: the seventh
 /// element of the to-be-signed part, or the sixth when it has no version.
 fn public_key_info(cert: &[u8]) -> Option<&[u8]> {
     let (_, certificate, _) = der_element(cert)?;
@@ -442,10 +439,6 @@ fn public_key_info(cert: &[u8]) -> Option<&[u8]> {
         }
         rest = &rest[len..];
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Percent-encoding for a query value.
@@ -531,7 +524,7 @@ async fn session(req: HttpRequest, body: web::Json<NewSession>, state: web::Data
         }
     };
     let user = state.store.ensure_remote_user(&id, &display)?;
-    let scopes: Vec<String> = SCOPES.iter().map(|s| s.to_string()).collect();
+    let scopes: Vec<String> = SCOPES.iter().copied().map(String::from).collect();
     let name = format!("Signed in from {server} {}", super::now());
     let (_, value) = state.store.create_token(user.id, &name, &scopes)?;
     tracing::info!(person = %id, "a person from another box signed in");
@@ -600,7 +593,7 @@ mod tests {
         // A minimal certificate shape: SEQ { SEQ tbs { [0] v, serial,
         // alg, issuer, validity, subject, spki }, alg, sig }.
         fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
-            let mut v = vec![tag, body.len() as u8];
+            let mut v = vec![tag, u8::try_from(body.len()).unwrap_or(u8::MAX)];
             v.extend_from_slice(body);
             v
         }

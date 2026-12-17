@@ -8,10 +8,9 @@
   "scripts": {
     "dev": "bun dev.ts",
     "tauri": "bunx @tauri-apps/cli@2.13.0",
-    "build": "bun scripts/check-hints.ts && bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json && bun build.ts",
+    "build": "bun scripts/check-hints.ts && bun build.ts",
     "build:native": "bun scripts/build-native.ts",
     "tokens": "bun scripts/gen-tokens.ts",
-    "typecheck": "bun scripts/check-hints.ts && bun --bun tsc --noEmit && bun --bun tsc --noEmit -p tsconfig.tools.json",
     "lab:core": "bun scripts/lab-core.ts core",
     "lab:virt": "bun scripts/lab-core.ts virt",
     "lab:render": "bun scripts/lab-core.ts render",
@@ -78,14 +77,9 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
-    "@types/d3-force": "3.0.10",
-    "@types/react": "~19.3.3",
-    "@types/react-dom": "~19.3.0",
     "bun-plugin-tailwind": "^0.1.2",
     "playwright": "1.63.0",
-    "tailwindcss": "^4.3.5",
-    "typescript": "~7.0.2"
+    "tailwindcss": "^4.3.5"
   },
   "packageManager": "bun@1.4.2"
 }

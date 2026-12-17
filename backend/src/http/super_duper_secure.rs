@@ -1,4 +1,4 @@
-//! Super duper secure messaging's routes: a signed-in person's own SimpleX
+//! Super duper secure messaging's routes: a signed-in person's own `SimpleX`
 //! profile. Every route answers 404 `off` while the mode is off.
 
 #![forbid(unsafe_code)]
@@ -26,7 +26,9 @@ impl SecureChat {
     pub(super) fn routes(cfg: &mut web::ServiceConfig) {
         cfg.route(
             "/api/chat/super-duper-secure",
-            web::get().to(SecureChat::state),
+            web::get().to(|api: web::Data<Api>, req: HttpRequest| async move {
+                SecureChat::state(&api, &req)
+            }),
         )
         .route(
             "/api/chat/super-duper-secure/contacts",
@@ -62,8 +64,8 @@ impl SecureChat {
     }
 
     /// `GET`: the mode is on; `suggestions` when those are on too.
-    async fn state(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-        if let Err(answer) = Caller::of(&api, &req) {
+    fn state(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
+        if let Err(answer) = Caller::of(api, req) {
             return *answer;
         }
         let suggestions =
@@ -71,12 +73,15 @@ impl SecureChat {
         HttpResponse::Ok().json(json!({ "on": true, "suggestions": suggestions }))
     }
 
-    /// `GET …/contacts`: the person's own SimpleX contacts.
+    /// `GET …/contacts`: the person's own `SimpleX` contacts.
     async fn contacts(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         match Caller::of(&api, &req) {
             Ok(c) => {
-                c.run("contacts", |b, name, shown| b.contacts(name, shown))
-                    .await
+                c.run(
+                    "contacts",
+                    super::super::super_duper_secure::Bridge::contacts,
+                )
+                .await
             }
             Err(answer) => *answer,
         }
@@ -85,7 +90,10 @@ impl SecureChat {
     /// `GET …/chats`: the person's own contacts and groups.
     async fn chats(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         match Caller::of(&api, &req) {
-            Ok(c) => c.run("chats", |b, name, shown| b.chats(name, shown)).await,
+            Ok(c) => {
+                c.run("chats", super::super::super_duper_secure::Bridge::chats)
+                    .await
+            }
             Err(answer) => *answer,
         }
     }
@@ -118,7 +126,7 @@ impl SecureChat {
     }
 }
 
-/// Who asks, the name their SimpleX profile shows, and the bridge.
+/// Who asks, the name their `SimpleX` profile shows, and the bridge.
 pub(super) struct Caller {
     name: String,
     shown: String,

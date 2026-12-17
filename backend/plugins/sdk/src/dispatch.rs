@@ -4,6 +4,9 @@
 use crate::{Request, Response};
 
 /// Route `request` as if it had arrived, its caller included.
+///
+/// # Errors
+/// The host's [`crate::Error`] when it refuses or fails.
 pub fn call(request: Request) -> crate::Result<Response> {
     crate::wit::dispatch::call(&request.into_wit())
         .map(Response::from_wit)

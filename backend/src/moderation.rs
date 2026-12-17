@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -42,7 +42,7 @@ const MAX_REASON: usize = 300;
 pub const LOG_SHOWN: usize = 200;
 
 /// Write `bytes` to `path` through a temporary file and a rename.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
     let dir = path.parent().unwrap_or(Path::new("/"));
     std::fs::create_dir_all(dir)?;
@@ -230,7 +230,7 @@ pub struct NewReport {
 }
 
 /// `POST /api/reports`'s body: `{"app", "ref", "reason", "about"?, "note"?}`.
-pub fn parse_report(doc: &serde_json::Value) -> anyhow::Result<NewReport> {
+pub(crate) fn parse_report(doc: &serde_json::Value) -> anyhow::Result<NewReport> {
     let text = |k: &str| doc.get(k).and_then(|v| v.as_str()).map(str::trim);
     let Some(app) = text("app").and_then(App::parse) else {
         return refuse(400, "app must be one of the box's apps");
@@ -280,7 +280,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub fn parse(s: &str) -> Option<Act> {
+    pub(crate) fn parse(s: &str) -> Option<Act> {
         match s {
             "hide" => Some(Act::Hide),
             "release" => Some(Act::Release),
@@ -290,7 +290,7 @@ impl Act {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Act::Hide => "hide",
             Act::Release => "release",
@@ -302,7 +302,7 @@ impl Act {
 
 /// Whether a moderator can hide something in `app` from the queue: hold
 /// a mail, take a picture down.
-pub fn can_hide(app: App) -> bool {
+pub(crate) fn can_hide(app: App) -> bool {
     matches!(app, App::Mail | App::Chat | App::Profile)
 }
 
@@ -310,7 +310,7 @@ pub fn can_hide(app: App) -> bool {
 /// harmed is hidden without opening where the app can hide it, and
 /// otherwise only closed once it has gone to the police; it is never
 /// dismissed, and held mail of that kind is never let go.
-pub fn check_act(report: &Report, act: Act) -> Result<(), Refused> {
+pub(crate) fn check_act(report: &Report, act: Act) -> Result<(), Refused> {
     let no = |m: &str| {
         Err(Refused {
             status: 409,
@@ -358,7 +358,7 @@ impl Moderation {
         }
     }
 
-    pub fn from_env() -> Moderation {
+    pub(crate) fn from_env() -> Moderation {
         let env = |k: &str, d: &str| {
             std::env::var_os(k)
                 .filter(|v| !v.is_empty())
@@ -419,8 +419,8 @@ impl Moderation {
     }
 
     /// File a report. Returns its id.
-    pub fn report(&self, by: &str, new: NewReport, now: u64) -> anyhow::Result<String> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn report(&self, by: &str, new: NewReport, now: u64) -> anyhow::Result<String> {
+        let guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let open_by = doc
             .reports
@@ -466,7 +466,7 @@ impl Moderation {
             handled_at: None,
         });
         self.write(&doc)?;
-        drop(_g);
+        drop(guard);
         let reason = serde_json::to_value(reason).unwrap_or_default();
         let app = serde_json::to_value(app).unwrap_or_default();
         self.note(
@@ -485,7 +485,7 @@ impl Moderation {
 
     /// Every report, in queue order.
     pub fn reports(&self) -> Vec<Report> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut all = self.read().map(|d| d.reports).unwrap_or_default();
         queue_order(&mut all);
         all
@@ -493,14 +493,14 @@ impl Moderation {
 
     /// One report.
     pub fn find(&self, id: &str) -> Option<Report> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.read().ok()?.reports.into_iter().find(|r| r.id == id)
     }
 
     /// Record what a moderator did with report `id`. The caller has done
     /// the hiding or letting go in the app first.
-    pub fn settle(&self, id: &str, act: Act, by: &str, now: u64) -> anyhow::Result<Report> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn settle(&self, id: &str, act: Act, by: &str, now: u64) -> anyhow::Result<Report> {
+        let guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let Some(report) = doc.reports.iter_mut().find(|r| r.id == id) else {
             return refuse(404, "no such report");
@@ -508,15 +508,14 @@ impl Moderation {
         check_act(report, act)?;
         report.state = match act {
             Act::Hide => State::Hidden,
-            Act::Release => State::Resolved,
+            Act::Release | Act::Resolve => State::Resolved,
             Act::Dismiss => State::Dismissed,
-            Act::Resolve => State::Resolved,
         };
         report.handled_by = Some(by.to_string());
         report.handled_at = Some(now);
         let done = report.clone();
         self.write(&doc)?;
-        drop(_g);
+        drop(guard);
         self.note(now, by, act.as_str(), done.about.as_deref(), &done.id);
         Ok(done)
     }
@@ -524,7 +523,7 @@ impl Moderation {
     /// What holds everyone, as stored (ended holds included until
     /// [`Moderation::lift_due`] clears them).
     pub fn holds(&self) -> BTreeMap<String, Holds> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.read().map(|d| d.people).unwrap_or_default()
     }
 
@@ -545,49 +544,39 @@ impl Moderation {
     }
 
     /// Mute `name`, or change how long for.
-    pub fn mute(&self, name: &str, hold: Hold) -> anyhow::Result<()> {
-        self.set(name, |h| h.muted = Some(hold.clone()))?;
-        let until = until_words(hold.until);
-        self.note(
-            hold.at,
-            &hold.by,
-            "mute",
-            Some(name),
-            &with_reason(&until, &hold.reason),
-        );
+    pub(crate) fn mute(&self, name: &str, hold: Hold) -> anyhow::Result<()> {
+        let note = with_reason(&until_words(hold.until), &hold.reason);
+        let (at, by) = (hold.at, hold.by.clone());
+        self.set(name, |h| h.muted = Some(hold))?;
+        self.note(at, &by, "mute", Some(name), &note);
         Ok(())
     }
 
     /// Let `name` speak again.
-    pub fn unmute(&self, name: &str, by: &str, now: u64) -> anyhow::Result<()> {
+    pub(crate) fn unmute(&self, name: &str, by: &str, now: u64) -> anyhow::Result<()> {
         self.set(name, |h| h.muted = None)?;
         self.note(now, by, "unmute", Some(name), "");
         Ok(())
     }
 
     /// Record a suspension; the caller has disabled the account.
-    pub fn suspend(&self, name: &str, hold: Hold) -> anyhow::Result<()> {
-        self.set(name, |h| h.suspended = Some(hold.clone()))?;
-        let until = until_words(hold.until);
-        self.note(
-            hold.at,
-            &hold.by,
-            "suspend",
-            Some(name),
-            &with_reason(&until, &hold.reason),
-        );
+    pub(crate) fn suspend(&self, name: &str, hold: Hold) -> anyhow::Result<()> {
+        let note = with_reason(&until_words(hold.until), &hold.reason);
+        let (at, by) = (hold.at, hold.by.clone());
+        self.set(name, |h| h.suspended = Some(hold))?;
+        self.note(at, &by, "suspend", Some(name), &note);
         Ok(())
     }
 
     /// Record the end of a suspension; the caller enables the account.
-    pub fn unsuspend(&self, name: &str, by: &str, now: u64) -> anyhow::Result<()> {
+    pub(crate) fn unsuspend(&self, name: &str, by: &str, now: u64) -> anyhow::Result<()> {
         self.set(name, |h| h.suspended = None)?;
         self.note(now, by, "unsuspend", Some(name), "");
         Ok(())
     }
 
     fn set(&self, name: &str, change: impl FnOnce(&mut Holds)) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let holds = doc.people.entry(name.to_string()).or_default();
         change(holds);
@@ -600,12 +589,12 @@ impl Moderation {
     /// End the holds whose time has come: mutes are dropped, and each
     /// suspension that ended is handed to `enable` and dropped once it
     /// says the account is open again. Returns the names let back in.
-    pub fn lift_due(
+    pub(crate) fn lift_due(
         &self,
         now: u64,
         mut enable: impl FnMut(&str) -> anyhow::Result<()>,
     ) -> anyhow::Result<Vec<String>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let mut changed = false;
         let mut back = Vec::new();
@@ -632,7 +621,7 @@ impl Moderation {
         if changed {
             self.write(&doc)?;
         }
-        drop(_g);
+        drop(guard);
         for name in &unmuted {
             self.note(now, "box", "mute ended", Some(name), "");
         }
@@ -644,7 +633,7 @@ impl Moderation {
 
     /// Whether mail `id` of `name`'s is held.
     pub fn is_held(&self, name: &str, id: &str) -> bool {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.read().is_ok_and(|d| {
             d.held
                 .get(name)
@@ -653,8 +642,8 @@ impl Moderation {
     }
 
     /// Mark mail `id` of `name`'s held, or let it go.
-    pub fn hold_mail(&self, name: &str, id: &str, held: bool) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn hold_mail(&self, name: &str, id: &str, held: bool) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let ids = doc.held.entry(name.to_string()).or_default();
         ids.retain(|i| i != id);
@@ -669,8 +658,8 @@ impl Moderation {
 
     /// Forget everything about a removed person but the log and the
     /// reports they made or were the subject of.
-    pub fn forget(&self, name: &str) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn forget(&self, name: &str) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let had = doc.people.remove(name).is_some() | doc.held.remove(name).is_some();
         if had {
@@ -696,7 +685,7 @@ fn with_reason(until: &str, reason: &str) -> String {
 }
 
 /// A moderator's reason, one line and not too long.
-pub fn clean_reason(reason: &str) -> String {
+pub(crate) fn clean_reason(reason: &str) -> String {
     reason
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })

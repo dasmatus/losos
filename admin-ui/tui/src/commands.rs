@@ -2,6 +2,7 @@
 //! docs/edge-terminal.md are the contract behind each one.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::{Command as Process, Stdio};
 use std::sync::Arc;
@@ -12,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::agents::companion::{self, Companion};
 use crate::agents::{self, Desk, Found, Launch};
-use crate::box_session::{refresh_lock, BoxLink};
+use crate::box_session::{BoxLink, Lock};
 use crate::cli::{
     self, AgentsCommand, CiCommand, Cli, CloudCommand, Command, CredentialsCommand, EdgeCommand,
     EscrowCommand, KeyCommand, OptionsCommand, ReposCommand, SecretCommand,
@@ -34,11 +35,17 @@ use crate::tr;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tui::app::App;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::tui::login::{KeyChoice, Login, Picker, SignIn};
+use crate::tui::login::Picker;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tui::panes::account_held;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tui::term;
+#[cfg(not(target_arch = "wasm32"))]
+mod login_box;
+#[cfg(not(target_arch = "wasm32"))]
+mod login_edge;
+#[cfg(not(target_arch = "wasm32"))]
+mod login_token;
 use crate::vault::{
     group_fingerprint, normalize_url, same_fingerprint, HostKind, HostRecord, Vault,
 };
@@ -58,6 +65,7 @@ pub struct Io {
 
 impl Io {
     /// The process's own terminal, environment and Secret Service.
+    #[must_use]
     pub fn real() -> Io {
         let env: HashMap<String, String> = std::env::vars().collect();
         let tool = env
@@ -227,7 +235,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     url,
                     key,
                     fingerprint,
-                }) => login(io, &url, key.as_deref(), fingerprint.as_deref(), theme),
+                }) => io.login(&url, key.as_deref(), fingerprint.as_deref(), theme),
                 Some(Command::Logout { url }) => logout(io, &url),
                 Some(Command::Hosts) => hosts(io),
                 Some(Command::Key { command }) => key(io, command),
@@ -285,7 +293,7 @@ fn stored_keys(vault: &Vault) -> Result<Vec<UserKey>> {
         .collect())
 }
 
-fn key_problem(e: losos_access::KeyError) -> Problem {
+fn key_problem(e: &losos_access::KeyError) -> Problem {
     Problem::new("losos::key", e.to_string())
 }
 
@@ -299,7 +307,7 @@ fn import_key(io: &mut Io, armored: &str) -> Result<()> {
             .cloned()
             .unwrap_or_else(|| fingerprint.clone())
     );
-    let secret = key.armored_secret().map_err(key_problem)?;
+    let secret = key.armored_secret().map_err(|e| key_problem(&e))?;
     io.vault().put_key(&fingerprint, &secret, &label)?;
     tracing::info!(%fingerprint, "stored the key");
     io.line(tr!(
@@ -423,7 +431,7 @@ fn edge_url(kind: HostKind, doc: &Value) -> Option<String> {
         .flatten()
 }
 
-/// The certificate a box shows, learned from one plain GET before LosOS
+/// The certificate a box shows, learned from one plain GET before `LosOS`
 /// Login starts. A box needs no GPG host key for the terminal any more.
 #[cfg(not(target_arch = "wasm32"))]
 fn probe_box(url: &str) -> Result<Option<String>> {
@@ -435,7 +443,7 @@ fn probe_box(url: &str) -> Result<Option<String>> {
             "losos::unreachable",
             tr!("tui.login.unreachable", url = url, detail = detail),
         ),
-        other => unreachable(url, other),
+        other @ crate::http::HttpError::CertificateChanged => unreachable(url, other),
     })?;
     Ok(http.taken_certificate())
 }
@@ -452,7 +460,7 @@ fn fetch_host_key(url: &str) -> Result<Option<Served>> {
                 "losos::unreachable",
                 tr!("tui.login.unreachable", url = url, detail = detail),
             ),
-            other => unreachable(url, other),
+            other @ crate::http::HttpError::CertificateChanged => unreachable(url, other),
         })?;
         if response.status != 200 {
             continue;
@@ -569,7 +577,7 @@ fn transport_for(io: &mut Io, host: &HostRecord) -> Result<Arc<dyn Transport>> {
     Ok(Arc::new(BoxLink::new(
         io.keychain.clone(),
         &host.url,
-        refresh_lock(&io.env, &host.url),
+        Lock::path_for(&io.env, &host.url),
         losos_access::now_secs,
     )))
 }
@@ -648,7 +656,7 @@ fn group_pin(pin: &str) -> String {
 fn same_pin(a: &str, b: &str) -> bool {
     let clean = |s: &str| {
         s.chars()
-            .filter(|c| c.is_ascii_hexdigit())
+            .filter(char::is_ascii_hexdigit)
             .collect::<String>()
             .to_ascii_lowercase()
     };
@@ -682,339 +690,22 @@ fn oauth_problem(url: &str, error: OauthError) -> Problem {
     }
 }
 
-/// Compare a box's certificate with the one pinned before, then sign in
-/// with LosOS Login's device code.
-#[cfg(not(target_arch = "wasm32"))]
-fn login_box(
-    io: &mut Io,
-    url: String,
-    tls_pin: Option<String>,
-    expected: Option<&str>,
-    theme: Theme,
-) -> Result<u8> {
-    let vault = io.vault();
-    let pinned = vault.get_host(&url)?;
-    if let (Some(old), Some(new)) = (
-        pinned.as_ref().and_then(|host| host.tls_pin.as_deref()),
-        tls_pin.as_deref(),
-    ) {
-        if !same_pin(old, new) {
-            let text = [
-                String::new(),
-                tr!("tui.login.certChanged1"),
-                tr!("tui.login.certChanged2", url = &url),
-                String::new(),
-                format!("  {}  {}", tr!("tui.login.pinned"), colon_hex(old)),
-                format!("  {}  {}", tr!("tui.login.served"), colon_hex(new)),
-                String::new(),
-                tr!("tui.login.changed3"),
-                tr!("tui.login.changed4", url = &url),
-                String::new(),
-            ]
-            .join("\n");
-            let _ = writeln!(io.err, "{text}");
-            return Err(
-                Problem::new("losos::certificate_changed", tr!("tui.login.refused")).exit(2),
-            );
-        }
-    }
-    let already = pinned
-        .as_ref()
-        .and_then(|host| host.tls_pin.as_deref())
-        .is_some_and(|old| tls_pin.as_deref().is_some_and(|new| same_pin(old, new)));
-    if let Some(pin) = tls_pin.as_deref() {
-        if !already {
-            confirm_certificate(io, &url, pin, expected)?;
-        }
-    }
-    let http = match &tls_pin {
-        Some(pin) => Http::new(Trust::Pinned(pin.clone())),
-        None => Http::new(Trust::Public),
-    };
-    let code = oidc::start(
-        &http,
-        &url,
-        losos_access::TUI_CLIENT_ID,
-        "openid profile offline_access",
-    )
-    .map_err(|e| oauth_problem(&url, e))?;
-    let granted = if io.terminal() {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let http = http.clone();
-        let target = url.clone();
-        let pending = code.clone();
-        std::thread::spawn(move || {
-            let _ = tx.send(oidc::finish(
-                &http,
-                &target,
-                losos_access::TUI_CLIENT_ID,
-                &pending,
-                losos_access::now_secs,
-            ));
-        });
-        let mut screen = SignIn::waiting(
-            url.clone(),
-            code.link().to_string(),
-            code.user_code.clone(),
-            rx,
-        );
-        term::run(&mut screen, theme)?;
-        if screen.cancelled || screen.granted.is_none() {
-            return Err(Problem::cancelled());
-        }
-        screen
-            .granted
-            .unwrap()
-            .map_err(|e| oauth_problem(&url, e))?
-    } else {
-        io.line(tr!("tui.login.signIn", url = &url));
-        io.line(format!("  {}", code.link()));
-        io.line(tr!("tui.agents.signInCode", code = &code.user_code));
-        oidc::finish(
-            &http,
-            &url,
-            losos_access::TUI_CLIENT_ID,
-            &code,
-            losos_access::now_secs,
-        )
-        .map_err(|e| oauth_problem(&url, e))?
-    };
-    vault.put_host(&HostRecord {
-        url: url.clone(),
-        kind: HostKind::Box,
-        fingerprint: String::new(),
-        public_key: String::new(),
-        token: String::new(),
-        key_fingerprint: String::new(),
-        tls_pin: tls_pin.clone(),
-        edge_url: None,
-        access_token: Some(granted.access_token),
-        refresh_token: Some(granted.refresh_token),
-        expires_at: Some(granted.expires_at),
-    })?;
-    let transport = transport_for(io, &vault.get_host(&url)?.expect("just stored"))?;
-    match transport.get("/api/me") {
-        Ok(me) => {
-            let name = me.get("name").and_then(Value::as_str).unwrap_or("");
-            let role = me.get("role").and_then(Value::as_str).unwrap_or("");
-            if name.is_empty() {
-                io.line(tr!("tui.login.boxDonePlain", url = &url));
-            } else {
-                io.line(tr!(
-                    "tui.login.boxDone",
-                    url = &url,
-                    name = name,
-                    role = role
-                ));
-            }
-            if account_held(&me) {
-                io.line(tr!("tui.login.held"));
-            }
-        }
-        Err(_) => io.line(tr!("tui.login.boxDonePlain", url = &url)),
-    }
-    if let Some(pin) = &tls_pin {
-        io.line(tr!("tui.login.certificatePinned", pin = group_pin(pin)));
-    }
-    Ok(0)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn confirm_certificate(io: &mut Io, url: &str, pin: &str, expected: Option<&str>) -> Result<()> {
-    let shown = colon_hex(pin);
-    if let Some(expected) = expected {
-        if !same_pin(expected, pin) {
-            return Err(Problem::new(
-                "losos::certificate",
-                tr!("tui.login.certMismatch", pin = &shown),
-            )
-            .exit(2));
-        }
-        return Ok(());
-    }
-    if io.terminal() {
-        io.line(tr!("tui.agents.certificate", url = url, pin = &shown));
-        if !io.ask(&tr!("tui.login.askCertificate"))? {
-            return Err(Problem::new(
-                "losos::certificate",
-                tr!("tui.agents.certificateRefused"),
-            ));
-        }
-        return Ok(());
-    }
-    Err(Problem::new(
-        "losos::certificate",
-        tr!("tui.login.needsCertificate", pin = &shown),
-    ))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn login(
-    io: &mut Io,
-    raw: &str,
-    wanted_key: Option<&str>,
-    expected: Option<&str>,
-    theme: Theme,
-) -> Result<u8> {
-    let url = parse_url(raw)?;
-    let Some(served) = fetch_host_key(&url)? else {
-        let tls_pin = probe_box(&url)?;
-        return login_box(io, url, tls_pin, expected, theme);
-    };
-    let vault = io.vault();
-    let pinned = vault.get_host(&url)?;
-    if let Some(pinned) = &pinned {
-        if !same_fingerprint(&pinned.fingerprint, &served.fingerprint) {
-            let text = [
-                String::new(),
-                tr!("tui.login.changed1"),
-                tr!("tui.login.changed2", url = &url),
-                String::new(),
-                format!(
-                    "  {}  {}",
-                    tr!("tui.login.pinned"),
-                    group_fingerprint(&pinned.fingerprint)
-                ),
-                format!(
-                    "  {}  {}",
-                    tr!("tui.login.served"),
-                    group_fingerprint(&served.fingerprint)
-                ),
-                String::new(),
-                tr!("tui.login.changed3"),
-                tr!("tui.login.changed4", url = &url),
-                String::new(),
-            ]
-            .join("\n");
-            let _ = writeln!(io.err, "{text}");
-            return Err(Problem::new("losos::host_key_changed", tr!("tui.login.refused")).exit(2));
-        }
-    }
-
-    let keys = stored_keys(&vault)?;
-    if keys.is_empty() {
-        return Err(Problem::new("losos::key", tr!("tui.login.noKeys")));
-    }
-    let mut key_fingerprint = match wanted_key {
-        Some(wanted) => {
-            let compact: String = wanted
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect::<String>()
-                .to_ascii_uppercase();
-            let found = keys.iter().find(|k| {
-                same_fingerprint(k.fingerprint(), wanted)
-                    || (!compact.is_empty() && k.fingerprint().ends_with(&compact))
-            });
-            let Some(found) = found else {
-                return Err(Problem::new(
-                    "losos::key",
-                    tr!("tui.login.keyNotStored", fingerprint = wanted),
-                ));
-            };
-            Some(found.fingerprint().to_string())
-        }
-        None => None,
-    };
-    if let Some(expected) = expected {
-        if !same_fingerprint(expected, &served.fingerprint) {
-            return Err(Problem::new(
-                "losos::host_key",
-                tr!(
-                    "tui.login.flagMismatch",
-                    served = group_fingerprint(&served.fingerprint)
-                ),
-            )
-            .exit(2));
-        }
-    }
-    let confirmed = expected.is_some()
-        || pinned
-            .as_ref()
-            .is_some_and(|p| same_fingerprint(&p.fingerprint, &served.fingerprint));
-
-    let token = if io.terminal() {
-        let choices = keys
-            .iter()
-            .map(|k| KeyChoice {
-                fingerprint: k.fingerprint().to_string(),
-                user_ids: k.user_ids().to_vec(),
-            })
-            .collect();
-        let mut screen = Login::new(
-            url.clone(),
-            served.kind,
-            served.fingerprint.clone(),
-            choices,
-            confirmed,
-            key_fingerprint.clone(),
-        );
-        term::run(&mut screen, theme)?;
-        let Some(Some(answer)) = screen.outcome else {
-            return Err(Problem::cancelled());
-        };
-        key_fingerprint = Some(answer.key_fingerprint);
-        answer.token
-    } else {
-        // A script: the fingerprint is confirmed on the command line, the
-        // token comes on stdin, the key is named or is the only one.
-        if !confirmed {
-            return Err(Problem::new(
-                "losos::host_key",
-                tr!(
-                    "tui.login.needsFingerprint",
-                    served = group_fingerprint(&served.fingerprint)
-                ),
-            ));
-        }
-        let token = read_piped(&mut io.stdin)?;
-        if key_fingerprint.is_none() {
-            if keys.len() > 1 {
-                return Err(Problem::new("losos::key", tr!("tui.login.whichKeyFlag")));
-            }
-            key_fingerprint = Some(keys[0].fingerprint().to_string());
-        }
-        token
-    };
-    let token = token.trim().to_string();
-    if !is_token(&token) {
-        return Err(Problem::new("losos::token", tr!("tui.login.badToken")));
-    }
-    vault.put_host(&HostRecord {
-        url: url.clone(),
-        kind: served.kind,
-        fingerprint: served.fingerprint,
-        public_key: served.public_key,
-        token,
-        key_fingerprint: key_fingerprint.expect("a key was chosen"),
-        tls_pin: served.tls_pin.clone(),
-        edge_url: served.edge_url.clone(),
-        access_token: None,
-        refresh_token: None,
-        expires_at: None,
-    })?;
-    io.line(tr!("tui.login.done", url = &url, kind = served.kind.word()));
-    if let Some(pin) = served.tls_pin {
-        io.line(tr!("tui.login.certificatePinned", pin = group_pin(&pin)));
-    }
-    if let Some(edge) = served.edge_url {
-        io.line(tr!("tui.login.edgeUrl", url = &edge));
-    }
-    Ok(0)
-}
-
 #[cfg(target_arch = "wasm32")]
-fn login(
-    _io: &mut Io,
-    _raw: &str,
-    _wanted_key: Option<&str>,
-    _expected: Option<&str>,
-    _theme: Theme,
-) -> Result<u8> {
-    Err(Problem::new(
-        "losos::terminal",
-        crate::tr!("tui.open.needsTerminal"),
-    ))
+impl Io {
+    fn login(
+        &mut self,
+        _raw: &str,
+        _wanted_key: Option<&str>,
+        _expected: Option<&str>,
+        _theme: Theme,
+    ) -> Result<u8> {
+        // The browser build has no terminal to sign in from.
+        let _ = self;
+        Err(Problem::new(
+            "losos::terminal",
+            crate::tr!("tui.open.needsTerminal"),
+        ))
+    }
 }
 
 fn logout(io: &mut Io, raw: &str) -> Result<u8> {
@@ -1028,7 +719,7 @@ fn logout(io: &mut Io, raw: &str) -> Result<u8> {
     };
     if host.login_session() {
         let http = companion::http_for(host.tls_pin.as_deref());
-        let told = oidc::revoke(
+        let told = oidc::Granted::revoke(
             &http,
             &url,
             losos_access::TUI_CLIENT_ID,
@@ -1100,20 +791,19 @@ fn open(io: &mut Io, named: Option<&str>, theme: Theme) -> Result<u8> {
         ));
     }
     let vault = io.vault();
-    let host = match named {
-        Some(named) => pick_host(&vault, Some(named), None)?,
-        None => {
-            let mut hosts = vault.list_hosts()?;
-            match hosts.len() {
-                0 => return Err(Problem::new("losos::host", tr!("tui.host.none"))),
-                1 => hosts.remove(0),
-                _ => {
-                    let mut picker = Picker::new(hosts.clone());
-                    term::run(&mut picker, theme)?;
-                    match picker.outcome {
-                        Some(Some(i)) => hosts.remove(i),
-                        _ => return Ok(0),
-                    }
+    let host = if let Some(named) = named {
+        pick_host(&vault, Some(named), None)?
+    } else {
+        let mut hosts = vault.list_hosts()?;
+        match hosts.len() {
+            0 => return Err(Problem::new("losos::host", tr!("tui.host.none"))),
+            1 => hosts.remove(0),
+            _ => {
+                let mut picker = Picker::new(hosts.clone());
+                term::run(&mut picker, theme)?;
+                match picker.outcome {
+                    Some(Some(i)) => hosts.remove(i),
+                    _ => return Ok(0),
                 }
             }
         }
@@ -1175,7 +865,7 @@ fn call(
     };
     let _ = writeln!(io.err, "{}{note}", answer.status);
     io.line(show(&answer.body));
-    Ok(if answer.ok() { 0 } else { 1 })
+    Ok(u8::from(!answer.ok()))
 }
 
 fn show(body: &Value) -> String {
@@ -1217,9 +907,12 @@ fn edge(io: &mut Io, host: Option<&str>, command: EdgeCommand) -> Result<u8> {
                 let when = match s.get("updated") {
                     Some(Value::Number(n)) => n
                         .as_f64()
-                        .and_then(|secs| chrono::DateTime::from_timestamp(secs as i64, 0))
-                        .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
-                        .unwrap_or_else(|| "-".into()),
+                        .and_then(|secs| num_traits::ToPrimitive::to_i64(&secs))
+                        .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
+                        .map_or_else(
+                            || "-".into(),
+                            |d| d.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+                        ),
                     Some(Value::String(s)) => s.clone(),
                     _ => "-".into(),
                 };
@@ -1253,6 +946,7 @@ fn edge(io: &mut Io, host: Option<&str>, command: EdgeCommand) -> Result<u8> {
 }
 
 /// Lamports as SOL with up to six decimals, without floating point.
+#[must_use]
 pub fn format_sol(lamports: &str) -> String {
     let Ok(n) = lamports.trim().parse::<u64>() else {
         return format!("{lamports} lamports");
@@ -1268,6 +962,7 @@ pub fn format_sol(lamports: &str) -> String {
 }
 
 /// Wei as ETH with up to six decimals, without floating point.
+#[must_use]
 pub fn format_eth(wei: &str) -> String {
     let Ok(n) = wei.trim().parse::<u128>() else {
         return format!("{wei} wei");
@@ -1318,30 +1013,29 @@ fn releaser(io: &mut Io, host: Option<&str>, make: bool, replace: bool) -> Resul
         .flatten()
     {
         let field = |k: &str| n.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        let state = match n.get("error").and_then(Value::as_str) {
-            Some(error) => error.to_string(),
-            None => {
-                let solana = n.get("balanceLamports").and_then(Value::as_str);
-                let balance = match solana {
-                    Some(lamports) => format_sol(lamports),
-                    None => format_eth(
-                        &n.get("balanceWei")
-                            .and_then(Value::as_str)
-                            .map_or("0".into(), str::to_string),
-                    ),
-                };
-                let agrees = match (n.get("escrowAgrees").and_then(Value::as_bool), solana) {
-                    (Some(true), _) => tr!("tui.edge.releaserAgrees"),
-                    (None, Some(_)) => {
-                        tr!("tui.edge.releaserNoConfig", escrow = field("escrow"))
-                    }
-                    (_, Some(_)) => {
-                        tr!("tui.edge.releaserSolanaDisagrees", escrow = field("escrow"))
-                    }
-                    (_, None) => tr!("tui.edge.releaserDisagrees", escrow = field("escrow")),
-                };
-                format!("{balance}  {agrees}")
-            }
+        let state = if let Some(error) = n.get("error").and_then(Value::as_str) {
+            error.to_string()
+        } else {
+            let solana = n.get("balanceLamports").and_then(Value::as_str);
+            let balance = match solana {
+                Some(lamports) => format_sol(lamports),
+                None => format_eth(
+                    &n.get("balanceWei")
+                        .and_then(Value::as_str)
+                        .map_or("0".into(), str::to_string),
+                ),
+            };
+            let agrees = match (n.get("escrowAgrees").and_then(Value::as_bool), solana) {
+                (Some(true), _) => tr!("tui.edge.releaserAgrees"),
+                (None, Some(_)) => {
+                    tr!("tui.edge.releaserNoConfig", escrow = field("escrow"))
+                }
+                (_, Some(_)) => {
+                    tr!("tui.edge.releaserSolanaDisagrees", escrow = field("escrow"))
+                }
+                (_, None) => tr!("tui.edge.releaserDisagrees", escrow = field("escrow")),
+            };
+            format!("{balance}  {agrees}")
         };
         io.line(format!("  {:<20} {state}", field("network")));
     }
@@ -1491,21 +1185,21 @@ pub fn credential_lines(view: &Value) -> Vec<String> {
             .get("updated")
             .and_then(Value::as_i64)
             .and_then(|secs| chrono::DateTime::from_timestamp(secs, 0))
-            .map(|d| d.format("%Y-%m-%d").to_string())
-            .unwrap_or_else(|| "-".into());
+            .map_or_else(|| "-".into(), |d| d.format("%Y-%m-%d").to_string());
         let mut row = format!("{name:<width$}  {state}  {when}");
         let services = strings(c.get("services"));
         if !services.is_empty() {
-            row.push_str(&format!(
+            let _ = write!(
+                row,
                 "  {}",
                 tr!("tui.credentials.readBy", units = services.join(", "))
-            ));
+            );
         }
         if flag("adopted") {
-            row.push_str(&format!("  ({})", tr!("tui.credentials.adopted")));
+            let _ = write!(row, "  ({})", tr!("tui.credentials.adopted"));
         }
         if flag("remade") {
-            row.push_str(&format!("  ({})", tr!("tui.credentials.remade")));
+            let _ = write!(row, "  ({})", tr!("tui.credentials.remade"));
         }
         out.push(row);
         if flag("rotate") {
@@ -1549,13 +1243,13 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
     match command {
         OptionsCommand::List { filter } => {
             let view = session.get("/api/options")?;
-            for line in options_cli::list_lines(&view, filter.as_deref()) {
+            for line in options_cli::OptionLines::list_lines(&view, filter.as_deref()) {
                 io.line(line);
             }
         }
         OptionsCommand::Get { name } => {
             let view = session.get("/api/options")?;
-            match options_cli::get_lines(&view, &name) {
+            match options_cli::OptionLines::get_lines(&view, &name) {
                 Ok(lines) => {
                     for line in lines {
                         io.line(line);
@@ -1569,13 +1263,13 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
             let settings = read_settings(&session)?;
             let plan =
                 options_cli::plan_set(&view, &settings, &name, &value).map_err(|r| r.problem())?;
-            apply_change(io, &session, plan, yes)?;
+            apply_change(io, &session, &plan, yes)?;
         }
         OptionsCommand::Unset { name, yes } => {
             let view = session.get("/api/options")?;
             let settings = read_settings(&session)?;
             let plan = options_cli::plan_unset(&view, &settings, &name).map_err(|r| r.problem())?;
-            apply_change(io, &session, plan, yes)?;
+            apply_change(io, &session, &plan, yes)?;
         }
     }
     Ok(0)
@@ -1600,7 +1294,7 @@ fn read_settings(
 fn apply_change(
     io: &mut Io,
     session: &std::sync::Arc<dyn crate::envelope::Transport>,
-    change: crate::options_cli::Change,
+    change: &crate::options_cli::Change,
     yes: bool,
 ) -> Result<()> {
     // Nothing to send: say so, exit 0.
@@ -1707,9 +1401,9 @@ fn ci_setup(io: &mut Io, edge: &str, repo: &str, print: bool) -> Result<u8> {
 
     // A key for CI alone, never the owner's own, and never one the edge made.
     let user_id = format!("LosOS CI <{repo}>");
-    let ci_key = HostKey::generate(&user_id).map_err(key_problem)?;
+    let ci_key = HostKey::generate(&user_id).map_err(|e| key_problem(&e))?;
     let fingerprint = ci_key.fingerprint().to_string();
-    let secret_armor = ci_key.armored_secret().map_err(key_problem)?;
+    let secret_armor = ci_key.armored_secret().map_err(|e| key_problem(&e))?;
     vault.put_key(
         &fingerprint,
         &secret_armor,
@@ -1845,9 +1539,7 @@ impl Io {
     /// This program, by its full path, for the tools to start.
     fn own_path(&self) -> String {
         self.var("LOSOS_SELF").unwrap_or_else(|| {
-            std::env::current_exe()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|_| "losos".into())
+            std::env::current_exe().map_or_else(|_| "losos".into(), |p| p.display().to_string())
         })
     }
 }
@@ -2017,7 +1709,7 @@ fn colon_hex(hex: &str) -> String {
 }
 
 /// The companion for `host`: the one kept, when the box still takes it,
-/// else a new sign-in to LosOS Login, approved in a browser.
+/// else a new sign-in to `LosOS` Login, approved in a browser.
 fn companion_for(io: &mut Io, host: &Target) -> Result<Companion> {
     if let Some(kept) = companion::get(io.keychain.as_ref(), &host.url)? {
         if kept.tls_pin == host.tls_pin && link(io, &host.url)?.get("/api/me").is_ok() {
@@ -2189,7 +1881,7 @@ fn agents_call(io: &mut Io, host: Option<&str>, method: &str, path: &str) -> Res
     let answer = link(io, &url)?.request(method, path, Value::Null)?;
     let _ = writeln!(io.err, "{}", answer.status);
     io.line(show(&answer.body));
-    Ok(if answer.ok() { 0 } else { 1 })
+    Ok(u8::from(!answer.ok()))
 }
 
 /// Where the session bus is when nothing says: `$XDG_RUNTIME_DIR/bus`, or
@@ -2197,12 +1889,11 @@ fn agents_call(io: &mut Io, host: Option<&str>, method: &str, path: &str) -> Res
 #[cfg(unix)]
 fn session_bus(env: &HashMap<String, String>) -> Option<String> {
     use std::os::unix::fs::MetadataExt;
-    let dir = match env.get("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
-        Some(dir) => std::path::PathBuf::from(dir),
-        None => {
-            let uid = std::fs::metadata("/proc/self").ok()?.uid();
-            std::path::PathBuf::from(format!("/run/user/{uid}"))
-        }
+    let dir = if let Some(dir) = env.get("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
+        std::path::PathBuf::from(dir)
+    } else {
+        let uid = std::fs::metadata("/proc/self").ok()?.uid();
+        std::path::PathBuf::from(format!("/run/user/{uid}"))
     };
     let bus = dir.join("bus");
     bus.exists().then(|| format!("unix:path={}", bus.display()))

@@ -34,7 +34,7 @@ pub struct BtcOpts {
 pub const DEFAULT_WALLET: &str = "losos-watch";
 
 /// The chains a test edge may watch, and the one a live edge must.
-pub fn chain_fits(chain: &str, test: bool) -> bool {
+pub(crate) fn chain_fits(chain: &str, test: bool) -> bool {
     if test {
         matches!(chain, "test" | "testnet4" | "signet" | "regtest")
     } else {
@@ -49,7 +49,7 @@ const TPUB: [u8; 4] = [0x04, 0x35, 0x87, 0xcf];
 
 /// The extended-key prefixes wallets export, the version `bitcoind` reads in
 /// their place, and the script they stand for. An xpub or tpub is read as
-/// native SegWit, which is what wallets make by default now.
+/// native `SegWit`, which is what wallets make by default now.
 const PREFIXES: [([u8; 4], [u8; 4], &str); 6] = [
     (XPUB, XPUB, "wpkh"),
     (TPUB, TPUB, "wpkh"),
@@ -88,9 +88,9 @@ fn base58check_encode(body: &[u8]) -> String {
 /// The ranged descriptor for what the seller pasted, before the node checks
 /// it: a descriptor as given (without its checksum), or the receive chain of
 /// an extended public key. `None` for anything else, a private key included.
-pub fn descriptor_for(key: &str) -> Option<String> {
+pub(crate) fn descriptor_for(key: &str) -> Option<String> {
     let key = key.trim();
-    if key.is_empty() || key.len() > 1024 || key.chars().any(|c| c.is_whitespace()) {
+    if key.is_empty() || key.len() > 1024 || key.chars().any(char::is_whitespace) {
         return None;
     }
     if names_a_private_key(key) {
@@ -145,11 +145,11 @@ fn sats(value: &Value) -> Option<u128> {
     if !(0.0..=21e6).contains(&btc) {
         return None;
     }
-    Some((btc * 1e8).round() as u128)
+    format!("{:.0}", (btc * 1e8).round().abs()).parse().ok()
 }
 
 impl<'a> Node<'a> {
-    pub fn new(opts: &'a BtcOpts) -> Self {
+    pub(crate) fn new(opts: &'a BtcOpts) -> Self {
         Node { opts }
     }
 
@@ -257,7 +257,7 @@ impl<'a> Node<'a> {
 
     /// Which chain the node follows: `main`, `test`, `testnet4`, `signet` or
     /// `regtest`.
-    pub async fn chain(&self) -> Result<String, MarketError> {
+    pub(crate) async fn chain(&self) -> Result<String, MarketError> {
         let info = self.call("getblockchaininfo", json!([])).await?;
         info.get("chain")
             .and_then(Value::as_str)
@@ -270,20 +270,17 @@ impl<'a> Node<'a> {
     /// The node's checked form of a seller's key: the descriptor with its
     /// checksum. Refused when it is not ranged, carries a private key, or
     /// names another network's keys (the node will not parse those).
-    pub async fn check_key(&self, key: &str) -> Result<String, MarketError> {
+    pub(crate) async fn check_key(&self, key: &str) -> Result<String, MarketError> {
         let desc = descriptor_for(key).ok_or(MarketError::Invalid(
             "that is not an extended public key or a ranged descriptor",
         ))?;
-        let info = match self
+        let Ok(info) = self
             .call_at(false, "getdescriptorinfo", json!([desc]))
             .await?
-        {
-            Ok(info) => info,
-            Err(_) => {
-                return Err(MarketError::Invalid(
-                    "that key is not for the network this edge uses",
-                ))
-            }
+        else {
+            return Err(MarketError::Invalid(
+                "that key is not for the network this edge uses",
+            ));
         };
         if info.get("hasprivatekeys").and_then(Value::as_bool) != Some(false) {
             return Err(MarketError::Invalid(
@@ -304,7 +301,7 @@ impl<'a> Node<'a> {
     }
 
     /// The address at `index` of a checked descriptor.
-    pub async fn derive(&self, descriptor: &str, index: u32) -> Result<String, MarketError> {
+    pub(crate) async fn derive(&self, descriptor: &str, index: u32) -> Result<String, MarketError> {
         let found = self
             .call("deriveaddresses", json!([descriptor, [index, index]]))
             .await?;
@@ -318,7 +315,7 @@ impl<'a> Node<'a> {
     }
 
     /// Watch `address` from now on, labelled with the order.
-    pub async fn watch(&self, address: &str, label: &str) -> Result<(), MarketError> {
+    pub(crate) async fn watch(&self, address: &str, label: &str) -> Result<(), MarketError> {
         let info = self
             .call("getdescriptorinfo", json!([format!("addr({address})")]))
             .await?;
@@ -350,7 +347,7 @@ impl<'a> Node<'a> {
 
     /// Every payment `address` received, mempool included. A transaction the
     /// chain dropped for a conflicting one is left out.
-    pub async fn received(&self, address: &str) -> Result<Vec<Received>, MarketError> {
+    pub(crate) async fn received(&self, address: &str) -> Result<Vec<Received>, MarketError> {
         let rows = self
             .wallet_call("listreceivedbyaddress", json!([0, true, true, address]))
             .await?;
@@ -393,7 +390,7 @@ impl<'a> Node<'a> {
             out.push(Received {
                 tx: txid,
                 amount,
-                confirmations: confirmations as u64,
+                confirmations: confirmations.unsigned_abs(),
                 first_seen: tx.get("timereceived").and_then(Value::as_u64).unwrap_or(0),
             });
         }
@@ -467,9 +464,9 @@ mod tests {
 
     #[test]
     fn amounts_turn_into_satoshis() {
-        assert_eq!(sats(&json!(0.00012345)), Some(12_345));
+        assert_eq!(sats(&json!(0.000_123_45)), Some(12_345));
         assert_eq!(sats(&json!(1e-8)), Some(1));
-        assert_eq!(sats(&json!(20999999.9769)), Some(2_099_999_997_690_000));
+        assert_eq!(sats(&json!(20_999_999.976_9)), Some(2_099_999_997_690_000));
         assert_eq!(sats(&json!(-0.1)), None);
     }
 }

@@ -14,6 +14,10 @@ pub struct Spec {
     pub log: Option<String>,
 }
 
+/// Start the unit.
+///
+/// # Errors
+/// The host's [`crate::Error`] when it refuses or fails.
 pub fn start(spec: &Spec) -> crate::Result<()> {
     w::start(&w::Spec {
         name: spec.name.clone(),
@@ -25,10 +29,18 @@ pub fn start(spec: &Spec) -> crate::Result<()> {
     .map_err(Into::into)
 }
 
+/// Where the unit is now.
+///
+/// # Errors
+/// The host's [`crate::Error`] when it refuses or fails.
 pub fn state(name: &str) -> crate::Result<State> {
     w::state(name).map_err(Into::into)
 }
 
+/// Stop the unit.
+///
+/// # Errors
+/// The host's [`crate::Error`] when it refuses or fails.
 pub fn stop(name: &str) -> crate::Result<()> {
     w::stop(name).map_err(Into::into)
 }

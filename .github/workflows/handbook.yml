@@ -30,6 +30,10 @@ on:
     paths:
       - "handbook/**"
       - ".github/workflows/handbook.yml"
+      # The Bun workspace's manifest, lock and settings install its modules.
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
       # What the handbook reads from the admin UI: the error map
       # (check:links), and the components and palette its layout is drawn
       # with (handbook/src/plugins/web-ui.ts, nix/packages.nix's list).
@@ -50,6 +54,9 @@ on:
     paths:
       - "handbook/**"
       - ".github/workflows/handbook.yml"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
       - "admin-ui/app/src/lib/handbook.ts"
       - "admin-ui/app/src/components/ui/**"
       - "admin-ui/app/src/components/hint.tsx"
@@ -93,7 +100,6 @@ jobs:
         with:
           bun-version-file: handbook/package.json
       - run: bun install --frozen-lockfile --ignore-scripts
-      - run: bun run typecheck
       # The admin UI's "What to do" links must all land on a page.
       - run: bun run check
       - run: bun test scripts

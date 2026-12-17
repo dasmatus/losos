@@ -52,7 +52,7 @@ const DE: [&str; 12] = [
 ];
 
 /// `en`, `sk` or `de` for a language tag such as `de-AT`, else `en`.
-pub fn lang(tag: &str) -> &'static str {
+pub(crate) fn lang(tag: &str) -> &'static str {
     let primary = tag
         .split(['-', '_'])
         .next()
@@ -78,6 +78,7 @@ fn days_in(year: u32, month: u32) -> u32 {
 
 /// `value` (YYYY-MM-DD) in words; `long` spells the month out. A date that
 /// does not exist is written as it was given.
+#[must_use]
 pub fn format(value: &str, long: bool, lang_tag: &str) -> String {
     let parts: Vec<&str> = value.split('-').collect();
     let [y, m, d] = parts[..] else {

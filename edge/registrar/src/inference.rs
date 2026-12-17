@@ -19,6 +19,7 @@
 //! model answers a few tokens a second.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -32,6 +33,8 @@ use tokio::sync::Mutex;
 
 use crate::market::MarketError;
 use crate::meter::{EndReason, MAX_TAPS};
+
+mod upkeep;
 
 /// How long a box in a group may be gone before the group breaks. Long
 /// enough for the boxes' nightly reboot.
@@ -112,7 +115,7 @@ pub struct InferenceOpts {
     pub env_dir: String,
     /// Where the heads' sockets are.
     pub socket_dir: String,
-    /// SkyPilot API server base URL. When set, heads are managed as SkyPilot
+    /// `SkyPilot` API server base URL. When set, heads are managed as `SkyPilot`
     /// serving jobs (endpoint-based) instead of legacy systemd units.
     pub skypilot_api: Option<String>,
 }
@@ -195,12 +198,12 @@ pub struct HeadSpec {
     pub model_file: String,
     pub model_id: String,
     pub ports: Vec<u16>,
-    /// RPC addresses for each member (host:port over cluster fabric for SkyPilot).
+    /// RPC addresses for each member (host:port over cluster fabric for `SkyPilot`).
     pub rpc_addrs: Vec<String>,
     /// Each member's share of the layers, in the order of `ports`.
     pub split: Vec<u64>,
     pub context: u32,
-    /// Longhorn volume name holding the seeded model file (SkyPilot path).
+    /// Longhorn volume name holding the seeded model file (`SkyPilot` path).
     pub volume: Option<String>,
 }
 
@@ -311,7 +314,7 @@ impl Heads for SystemdHeads {
     ) -> HeadFuture<'a, (u16, Vec<u8>)> {
         Box::pin(async move {
             let socket = self.socket_dir.join(format!("{group}.sock"));
-            tokio::time::timeout(timeout, unix_http(&socket, method, path, body))
+            tokio::time::timeout(timeout, Box::pin(unix_http(&socket, method, path, body)))
                 .await
                 .map_err(|_| "the model took too long to answer".to_string())?
         })
@@ -350,7 +353,7 @@ async fn http_request(
     Ok((status, bytes))
 }
 
-/// The llama.cpp server image a SkyPilot head runs in, pinned by digest
+/// The llama.cpp server image a `SkyPilot` head runs in, pinned by digest
 /// (the `server` tag on 2026-12-03). The legacy systemd head uses the
 /// store's llama.cpp instead.
 pub const HEAD_IMAGE: &str = "ghcr.io/ggml-org/llama.cpp@sha256:df64ba4823d816624f4e14e6e79da6d1f876925905a7a4fb72a1ec868d5b5959";
@@ -358,12 +361,12 @@ pub const HEAD_IMAGE: &str = "ghcr.io/ggml-org/llama.cpp@sha256:df64ba4823d81662
 /// The port the head listens on inside its pod.
 const HEAD_PORT: u16 = 8080;
 
-/// The SkyPilot service name of a group.
+/// The `SkyPilot` service name of a group.
 fn service_name(group: &str) -> String {
     format!("llm-{group}")
 }
 
-/// The SkyPilot task (with its `service` section) that runs one group's
+/// The `SkyPilot` task (with its `service` section) that runs one group's
 /// head: llama.cpp's server on the model volume, asking the lending boxes'
 /// RPC tunnels. The tunnels are bound on the edge's own loopback, so the pod
 /// runs on the edge (the control-plane node) on the host's network. JSON is
@@ -386,10 +389,11 @@ pub fn serve_task(group: &str, spec: &HeadSpec) -> String {
         spec.context
     );
     if !spec.rpc_addrs.is_empty() {
-        run.push_str(&format!(
+        let _ = write!(
+            run,
             " --rpc {} --tensor-split {split} -ngl 999",
             spec.rpc_addrs.join(",")
-        ));
+        );
     }
     let task = json!({
         "name": service_name(group),
@@ -436,7 +440,7 @@ fn skypilot_client(secs: u64) -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Submit one request to SkyPilot's API server. Every lifecycle call is
+/// Submit one request to `SkyPilot`'s API server. Every lifecycle call is
 /// asynchronous there: the reply carries only the request's id
 /// (`X-Skypilot-Request-ID`), which `/api/get` answers once it finishes.
 async fn skypilot_submit(
@@ -464,7 +468,7 @@ async fn skypilot_submit(
         .ok_or_else(|| format!("SkyPilot {path} gave no request id"))
 }
 
-/// Start a group's head as a SkyPilot service. Returns once the API server
+/// Start a group's head as a `SkyPilot` service. Returns once the API server
 /// has taken the request; the endpoint comes later, from
 /// [`skypilot_serve_endpoint`], when the service is ready.
 async fn skypilot_serve_up(api: &str, group: &str, spec: &HeadSpec) -> Result<(), String> {
@@ -484,7 +488,7 @@ async fn skypilot_serve_down(api: &str, group: &str) -> Result<(), String> {
 }
 
 /// Replace a group's existing service: tear any same-named service down
-/// (waiting for it to leave `/serve/status`), then start it again. SkyPilot
+/// (waiting for it to leave `/serve/status`), then start it again. `SkyPilot`
 /// `/serve/up` refuses a name that is still taken, and a `Down` head can
 /// leave its service behind.
 async fn skypilot_serve_restart(api: &str, group: &str, spec: &HeadSpec) -> Result<(), String> {
@@ -961,143 +965,6 @@ impl Inference {
             .cloned()
     }
 
-    /// Look after the groups once: note boxes gone and back, start heads
-    /// again, mark loaded heads ready, and let go of groups that broke or that
-    /// nobody uses. `in_use` says whether a group still has buyers. Returns
-    /// the groups that broke, whose buyers' meters end.
-    pub async fn pass(
-        &self,
-        lenders: &[(String, u16, u64)],
-        in_use: impl Fn(&str) -> bool,
-    ) -> Vec<Broken> {
-        let now = now_secs();
-        let lent: BTreeMap<&str, u64> = lenders
-            .iter()
-            .map(|(id, _, mib)| (id.as_str(), *mib))
-            .collect();
-        let groups: Vec<Group> = self.saved.lock().await.groups.values().cloned().collect();
-        let mut broken = Vec::new();
-        let mut gone = Vec::new();
-        let mut updated = Vec::new();
-        for mut g in groups {
-            let before = g.clone();
-            for m in &g.members {
-                if lent.get(m.tenant.as_str()).is_some_and(|mib| *mib >= m.mib) {
-                    g.missing.remove(&m.tenant);
-                } else {
-                    g.missing.entry(m.tenant.clone()).or_insert(now);
-                }
-            }
-            if g.missing
-                .values()
-                .any(|since| now.saturating_sub(*since) >= GRACE_SECS)
-            {
-                broken.push(Broken {
-                    group: g.id.clone(),
-                    reason: EndReason::GroupLeft,
-                });
-                gone.push((g.id.clone(), Vec::new()));
-                continue;
-            }
-            if in_use(&g.id) {
-                g.idle_since = None;
-            } else if now.saturating_sub(*g.idle_since.get_or_insert(now)) >= IDLE_SECS {
-                gone.push((g.id.clone(), Vec::new()));
-                continue;
-            }
-            let health = self.health(&g.id).await;
-            let since_start = now.saturating_sub(g.started_at);
-            match (g.state, health) {
-                (GroupState::Loading | GroupState::Down, Health::Up) => {
-                    g.state = GroupState::Ready;
-                    g.restarts = 0;
-                }
-                (GroupState::Loading, Health::Dead) if since_start >= START_SECS => {
-                    g.state = GroupState::Down;
-                }
-                (GroupState::Loading, _) if since_start >= LOAD_SECS && g.missing.is_empty() => {
-                    g.state = GroupState::Down;
-                    g.restarts = MAX_RESTARTS;
-                }
-                (GroupState::Ready, Health::Dead | Health::Loading) => g.state = GroupState::Down,
-                _ => {}
-            }
-            if g.state == GroupState::Down && g.restarts >= MAX_RESTARTS {
-                // It never came up, or keeps falling over: some box in it is
-                // not serving what it claims. Its boxes sit out a while.
-                broken.push(Broken {
-                    group: g.id.clone(),
-                    reason: EndReason::GroupFailed,
-                });
-                let members = g.members.iter().map(|m| m.tenant.clone()).collect();
-                gone.push((g.id.clone(), members));
-                continue;
-            }
-            if g.state == GroupState::Down && g.missing.is_empty() {
-                // Every box is back: start the head/serve job again.
-                if let Some(model) = self.model(&g.model) {
-                    let spec = Self::spec(model, &g.members);
-                    let restarted = if let Some(api) = &self.opts.skypilot_api {
-                        let up = skypilot_serve_restart(api, &g.id, &spec).await;
-                        if up.is_ok() {
-                            g.endpoint = None;
-                        }
-                        up
-                    } else {
-                        self.heads.start(&g.id, &spec).await
-                    };
-                    match restarted {
-                        Ok(()) => {
-                            g.state = GroupState::Loading;
-                            g.started_at = now;
-                            g.restarts += 1;
-                        }
-                        Err(e) => tracing::warn!("restarting group {}: {e}", g.id),
-                    }
-                }
-            }
-            // Best-effort endpoint discovery for SkyPilot-managed groups.
-            if let Some(api) = &self.opts.skypilot_api {
-                if g.endpoint.is_none() || g.state != GroupState::Ready {
-                    let discovered = skypilot_serve_endpoint(api, &g.id).await;
-                    if g.endpoint != discovered {
-                        g.endpoint = discovered;
-                    }
-                }
-            }
-            if g != before {
-                updated.push(g);
-            }
-        }
-        if gone.is_empty() && updated.is_empty() {
-            return broken;
-        }
-        for (id, _) in &gone {
-            if let Some(api) = &self.opts.skypilot_api {
-                if let Err(e) = skypilot_serve_down(api, id).await {
-                    tracing::warn!("stopping SkyPilot serve job for group {id}: {e}");
-                }
-            } else if let Err(e) = self.heads.stop(id).await {
-                tracing::warn!("stopping group {id}: {e}");
-            }
-        }
-        let mut saved = self.saved.lock().await;
-        for (id, cool) in gone {
-            saved.groups.remove(&id);
-            for tenant in cool {
-                saved.cooldown.insert(tenant, now + COOLDOWN_SECS);
-            }
-        }
-        for g in updated {
-            if let Some(slot) = saved.groups.get_mut(&g.id) {
-                // A group a quote just reused keeps its newest state.
-                *slot = g;
-            }
-        }
-        self.save(&saved).await;
-        broken
-    }
-
     async fn health(&self, group: &str) -> Health {
         let endpoint = self
             .saved
@@ -1280,12 +1147,12 @@ pub fn chat_ask(req: &Value, context: u32) -> Result<ChatAsk, MarketError> {
                 "a message's role is system, user or assistant",
             ));
         }
-        let content = m
+        let text = m
             .get("content")
             .and_then(Value::as_str)
             .ok_or(MarketError::Invalid("a message's content is text"))?;
-        bytes += content.len();
-        clean.push(json!({ "role": role, "content": content }));
+        bytes += text.len();
+        clean.push(json!({ "role": role, "content": text }));
     }
     if bytes > MAX_PROMPT_BYTES {
         return Err(MarketError::Invalid("the messages are too long"));

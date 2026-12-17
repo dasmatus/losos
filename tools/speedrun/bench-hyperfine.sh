@@ -18,7 +18,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-sr=${1:-${SPEEDRUN:-$here/speedrun/target/release/speedrun}}
+sr=${1:-${SPEEDRUN:-$here/../../target/release/speedrun}}
 [ -x "$sr" ] || sr=$(command -v speedrun) || {
 	echo "speedrun not found: cargo build --release in tools/speedrun/speedrun, or pass the binary" >&2
 	exit 1

@@ -1,7 +1,7 @@
 //! Terminal access: the box's half of `losos`, the terminal client
 //! (`docs/terminal-access.md`).
 //!
-//! Three things live here. The box's own OpenPGP key, made on first start
+//! Three things live here. The box's own `OpenPGP` key, made on first start
 //! under `$LOSOS_ACCESS_DIR` (`/var/lib/losos/access`, persisted through
 //! `/var`), which every request is encrypted to and every answer is signed
 //! with. The owner's seeded GPG keys, read from `$LOSOS_ACCESS_KEYS_FILE`,
@@ -21,6 +21,7 @@
 //! and none of `/api/access` (a token cannot mint, list or revoke tokens)
 //! or `/api/setup`.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -67,11 +68,9 @@ pub struct Ready {
 impl Access {
     pub fn from_env() -> Access {
         let dir = std::env::var_os("LOSOS_ACCESS_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_DIR));
+            .map_or_else(|| PathBuf::from(DEFAULT_DIR), PathBuf::from);
         let keys = std::env::var_os("LOSOS_ACCESS_KEYS_FILE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_KEYS_FILE));
+            .map_or_else(|| PathBuf::from(DEFAULT_KEYS_FILE), PathBuf::from);
         let hostname = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
         let user_id = format!("LosOS box {}", hostname.trim());
         let host = match HostKey::load_or_create(&dir.join("host-key.asc"), &user_id) {
@@ -108,6 +107,8 @@ impl Access {
 /// The checks after the envelope opened: the token, its scope, the path.
 /// Answers the token, whose id goes on the audit line and whose owner the
 /// call runs as.
+/// # Errors
+/// With the [`Refusal`] that stops the call.
 pub fn authorize(
     ready: &Ready,
     opened: &Opened,
@@ -136,7 +137,7 @@ pub struct Inner {
 /// would: the admin token in the header, `remote` as the address the
 /// throttle and the audit log see, and `person`, when the token has an
 /// owner, as the one the call runs as.
-pub fn forward(
+pub(crate) fn forward(
     port: u16,
     admin_token: &str,
     remote: &str,
@@ -152,23 +153,26 @@ pub fn forward(
         serde_json::Value::String(text) => (text.as_bytes().to_vec(), Some("text/plain")),
         other => (serde_json::to_vec(other)?, Some("application/json")),
     };
-    let raw = forward_raw(
+    let hop = Hop {
         port,
-        Some(admin_token),
+        admin_token: Some(admin_token),
         remote,
         person,
+    };
+    let call = RawCall {
         method,
         path,
         content_type,
-        &payload,
-    )?;
+        payload: &payload,
+    };
+    let raw = hop.send(&call)?;
     Ok(Inner {
         status: raw.status,
         body: json_or_text(&raw.body),
     })
 }
 
-/// What [`forward_raw`] got back: the status, the content type and the
+/// What [`Hop::send`] got back: the status, the content type and the
 /// body as bytes.
 pub struct RawAnswer {
     pub status: u16,
@@ -176,59 +180,81 @@ pub struct RawAnswer {
     pub body: Vec<u8>,
 }
 
-/// [`forward`] with the body as bytes, and with no token at all for a
-/// caller who has none (a public route). A plugin's `dispatch.call` to one
-/// of this daemon's own routes goes this way (`crate::plugin`), so it is
-/// held to the same sign-in and section checks as a call from the page.
-#[allow(clippy::too_many_arguments)]
-pub fn forward_raw(
-    port: u16,
-    admin_token: Option<&str>,
-    remote: &str,
-    person: Option<&str>,
-    method: &str,
-    path: &str,
-    content_type: Option<&str>,
-    payload: &[u8],
-) -> std::io::Result<RawAnswer> {
-    // The request line and every header below are written by hand: refuse
-    // anything that could end a line.
-    let clean = |v: &str| !v.bytes().any(|b| b == b'\r' || b == b'\n');
-    if ![method, path, remote, content_type.unwrap_or("")]
-        .iter()
-        .all(|v| clean(v))
-        || !path.starts_with('/')
-        || path.contains(' ')
-    {
-        return Err(invalid("a request line or header with a line break"));
-    }
-    let mut stream = TcpStream::connect(("127.0.0.1", port))?;
-    stream.set_read_timeout(Some(INNER_TIMEOUT))?;
-    stream.set_write_timeout(Some(INNER_TIMEOUT))?;
-    let mut head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\
-         X-Real-IP: {remote}\r\nConnection: close\r\nContent-Length: {}\r\n",
-        payload.len()
-    );
-    if let Some(token) = admin_token {
-        head.push_str(&format!("Authorization: Bearer {token}\r\n"));
-    }
-    if let Some(content_type) = content_type {
-        head.push_str(&format!("Content-Type: {content_type}\r\n"));
-    }
-    if let Some(person) = person {
-        // A sign-in name is lower-case letters, digits and `.-_`
-        // (`crate::people::validate_name`), so it cannot break the header.
-        if crate::people::validate_name(person).is_err() {
-            return Err(invalid("a token's owner is not a sign-in name"));
+/// Who a [`Hop::send`] call reaches and goes as: the daemon's port, the
+/// admin token (none for a public route), the caller's address and the
+/// person it acts for.
+pub(crate) struct Hop<'a> {
+    pub(crate) port: u16,
+    pub(crate) admin_token: Option<&'a str>,
+    pub(crate) remote: &'a str,
+    pub(crate) person: Option<&'a str>,
+}
+
+/// The request a [`Hop::send`] call makes.
+pub(crate) struct RawCall<'a> {
+    pub(crate) method: &'a str,
+    pub(crate) path: &'a str,
+    pub(crate) content_type: Option<&'a str>,
+    pub(crate) payload: &'a [u8],
+}
+
+impl Hop<'_> {
+    /// [`forward`] with the body as bytes, and with no token at all for a
+    /// caller who has none (a public route). A plugin's `dispatch.call` to one
+    /// of this daemon's own routes goes this way (`crate::plugin`), so it is
+    /// held to the same sign-in and section checks as a call from the page.
+    pub(crate) fn send(&self, call: &RawCall<'_>) -> std::io::Result<RawAnswer> {
+        let Hop {
+            port,
+            admin_token,
+            remote,
+            person,
+        } = *self;
+        let RawCall {
+            method,
+            path,
+            content_type,
+            payload,
+        } = *call;
+        // The request line and every header below are written by hand: refuse
+        // anything that could end a line.
+        let clean = |v: &str| !v.bytes().any(|b| b == b'\r' || b == b'\n');
+        if ![method, path, remote, content_type.unwrap_or("")]
+            .iter()
+            .all(|v| clean(v))
+            || !path.starts_with('/')
+            || path.contains(' ')
+        {
+            return Err(invalid("a request line or header with a line break"));
         }
-        head.push_str(&format!("X-Losos-As: {person}\r\n"));
+        let mut stream = TcpStream::connect(("127.0.0.1", port))?;
+        stream.set_read_timeout(Some(INNER_TIMEOUT))?;
+        stream.set_write_timeout(Some(INNER_TIMEOUT))?;
+        let mut head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\
+             X-Real-IP: {remote}\r\nConnection: close\r\nContent-Length: {}\r\n",
+            payload.len()
+        );
+        if let Some(token) = admin_token {
+            let _ = write!(head, "Authorization: Bearer {token}\r\n");
+        }
+        if let Some(content_type) = content_type {
+            let _ = write!(head, "Content-Type: {content_type}\r\n");
+        }
+        if let Some(person) = person {
+            // A sign-in name is lower-case letters, digits and `.-_`
+            // (`crate::people::validate_name`), so it cannot break the header.
+            if crate::people::validate_name(person).is_err() {
+                return Err(invalid("a token's owner is not a sign-in name"));
+            }
+            let _ = write!(head, "X-Losos-As: {person}\r\n");
+        }
+        head.push_str("\r\n");
+        stream.write_all(head.as_bytes())?;
+        stream.write_all(payload)?;
+        stream.flush()?;
+        read_raw(BufReader::new(stream))
     }
-    head.push_str("\r\n");
-    stream.write_all(head.as_bytes())?;
-    stream.write_all(payload)?;
-    stream.flush()?;
-    read_raw(BufReader::new(stream))
 }
 
 fn invalid(what: &str) -> std::io::Error {
@@ -321,6 +347,8 @@ fn read_raw(mut r: impl BufRead) -> std::io::Result<RawAnswer> {
 }
 
 /// `GET /api/access` for the web UI.
+/// # Errors
+/// When the token file cannot be read.
 pub fn overview(ready: &Ready) -> anyhow::Result<serde_json::Value> {
     let keys: Vec<_> = ready
         .ring
@@ -342,128 +370,4 @@ pub fn overview(ready: &Ready) -> anyhow::Result<serde_json::Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_plain_answer_is_read_by_length() {
-        let raw = b"HTTP/1.1 200 OK\r\ncontent-length: 11\r\ncontent-type: application/json\r\n\r\n{\"ok\":true}";
-        let got = read_response(&raw[..]).unwrap();
-        assert_eq!(got.status, 200);
-        assert_eq!(got.body, serde_json::json!({"ok": true}));
-    }
-
-    #[test]
-    fn a_chunked_answer_is_put_back_together() {
-        let raw = b"HTTP/1.1 409 Conflict\r\nTransfer-Encoding: chunked\r\n\r\n6\r\n{\"a\":1\r\n1\r\n}\r\n0\r\n\r\n";
-        let got = read_response(&raw[..]).unwrap();
-        assert_eq!(got.status, 409);
-        assert_eq!(got.body, serde_json::json!({"a": 1}));
-    }
-
-    #[test]
-    fn a_body_that_is_not_json_comes_back_as_text() {
-        let raw = b"HTTP/1.1 404 Not Found\r\n\r\nnot here";
-        let got = read_response(&raw[..]).unwrap();
-        assert_eq!(got.body, serde_json::json!("not here"));
-    }
-
-    fn ready(tag: &str) -> (Ready, HostKey) {
-        let dir =
-            std::env::temp_dir().join(format!("losos-access-box-{}-{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let owner = HostKey::generate("Owner").unwrap();
-        (
-            Ready {
-                host: HostKey::generate("LosOS box test").unwrap(),
-                ring: Keyring::parse(owner.armored_public()).unwrap(),
-                tokens: Tokens::new(dir.join("tokens.json")),
-                replay: Replay::default(),
-                edge_url: None,
-            },
-            owner,
-        )
-    }
-
-    fn opened(ready: &Ready, owner: &HostKey, token: &str, method: &str, path: &str) -> Opened {
-        let req = losos_access::Request {
-            v: 1,
-            host: ready.host.fingerprint().into(),
-            token: token.into(),
-            method: method.into(),
-            path: path.into(),
-            ts: 1000,
-            nonce: format!("{:032x}", rand_nonce(path, method)),
-            body: serde_json::Value::Null,
-        };
-        let sealed =
-            losos_access::seal_request(owner, &ready.host.as_seeded().unwrap(), &req).unwrap();
-        losos_access::open(
-            &ready.host,
-            &ready.ring,
-            sealed.as_bytes(),
-            &ready.replay,
-            1000,
-        )
-        .unwrap()
-    }
-
-    fn rand_nonce(a: &str, b: &str) -> u128 {
-        a.bytes()
-            .chain(b.bytes())
-            .fold(7u128, |h, x| h.wrapping_mul(31).wrapping_add(u128::from(x)))
-    }
-
-    #[test]
-    fn a_token_never_reaches_the_token_routes() {
-        let (ready, owner) = ready("routes");
-        let (token, _) = ready
-            .tokens
-            .create(
-                &ready.ring,
-                "laptop",
-                owner.fingerprint(),
-                losos_access::Scope::Full,
-                None,
-                None,
-                1000,
-            )
-            .unwrap();
-        for path in [
-            "/api/access/tokens",
-            "/api/setup/claim",
-            "/api/access",
-            "/handbook/",
-        ] {
-            let o = opened(&ready, &owner, &token, "POST", path);
-            assert_eq!(
-                authorize(&ready, &o, 1000).unwrap_err(),
-                Refusal::Path,
-                "{path}"
-            );
-        }
-        let o = opened(&ready, &owner, &token, "POST", "/api/change");
-        assert!(authorize(&ready, &o, 1000).is_ok());
-    }
-
-    #[test]
-    fn a_read_token_cannot_change_anything() {
-        let (ready, owner) = ready("read");
-        let (token, _) = ready
-            .tokens
-            .create(
-                &ready.ring,
-                "phone",
-                owner.fingerprint(),
-                losos_access::Scope::Read,
-                None,
-                None,
-                1000,
-            )
-            .unwrap();
-        let o = opened(&ready, &owner, &token, "GET", "/api/state");
-        assert!(authorize(&ready, &o, 1000).is_ok());
-        let o = opened(&ready, &owner, &token, "POST", "/api/apply");
-        assert_eq!(authorize(&ready, &o, 1000).unwrap_err(), Refusal::Scope);
-    }
-}
+mod tests;

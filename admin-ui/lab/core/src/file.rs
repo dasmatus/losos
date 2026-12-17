@@ -10,7 +10,7 @@ use crate::style::{Color, End, Limit, Side};
 use serde_json::{Map, Value};
 
 /// A parsed document: its cards and arrows as JSON, before any is checked.
-pub struct Parsed {
+pub(crate) struct Parsed {
     pub nodes: Vec<Value>,
     pub edges: Vec<Value>,
     pub extra: Map<String, Value>,
