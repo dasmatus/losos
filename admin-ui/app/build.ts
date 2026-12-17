@@ -119,8 +119,8 @@ export function classicScripts(html: Response | string): Response {
  *
  * Each is [served path, source file]; dev.ts serves the same list. */
 export function copiedFiles(): [string, string][] {
-  const wasm = `${root}/node_modules/@mediapipe/tasks-vision/wasm`;
-  const ort = `${root}/node_modules/onnxruntime-web/dist`;
+  const wasm = Bun.resolveSync("@mediapipe/tasks-vision/package.json", root).replace(/package\.json$/, "wasm");
+  const ort = Bun.resolveSync("onnxruntime-web/package.json", root).replace(/package\.json$/, "dist");
   const list: [string, string][] = [
     ["chat/calls-ml/vision_wasm_internal.js", `${wasm}/vision_wasm_internal.js`],
     ["chat/calls-ml/vision_wasm_internal.wasm", `${wasm}/vision_wasm_internal.wasm`],

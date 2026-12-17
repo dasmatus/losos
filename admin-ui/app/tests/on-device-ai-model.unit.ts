@@ -56,7 +56,7 @@ const ort = await import("onnxruntime-web/wasm");
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 // In Bun there is no /ort/ server; read the runtime from node_modules.
-const ortRoot = `${import.meta.dirname}/../node_modules/onnxruntime-web/dist`;
+const ortRoot = Bun.resolveSync("onnxruntime-web/package.json", import.meta.dir).replace(/package\.json$/, "dist");
 ort.env.wasm.wasmPaths = `${ortRoot}/`;
 
 const session = await ort.InferenceSession.create(new Uint8Array(await Bun.file(modelFile).arrayBuffer()), {
