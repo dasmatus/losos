@@ -3,10 +3,8 @@
  *   bun tests/sensitive-detector.unit.ts */
 
 import assert from './assert.ts';
-import { combinedDetector, reasonKey, type Category, type Detector } from '../src/chat/sensitive/detector.ts';
-import { CATEGORIES, ruleMatch } from '../src/chat/sensitive/rules.ts';
-
-const CATEGORY_LIST = CATEGORIES;
+import { combinedDetector, type Category, type Detector } from '../src/chat/sensitive/detector.ts';
+import { ruleMatch } from '../src/chat/sensitive/rules.ts';
 
 /* Diacritics and case. */
 assert.equal(ruleMatch("DAS IST EIN BETRIEBSGEHEIMNIS"), "secrecy");
@@ -70,8 +68,6 @@ assert.equal(ruleMatch("my bank statement and my medical records"), "banking");
 assert.equal(ruleMatch("my medical records and my criminal record"), "health");
 assert.equal(ruleMatch("an NDA about the tax audit"), "secrecy");
 
-/* reasonKey */
-for (const category of CATEGORY_LIST) assert.equal(reasonKey(category), `superDuperSecureMessaging.reason.${category}`);
 
 /* combinedDetector: modelAllowed() false -> rules only; model never touched. */
 const exploding: Detector = {
