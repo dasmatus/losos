@@ -1,6 +1,6 @@
 # lososInternal.ai: the one model and context window every AI feature
 # reads, resolved from losos.ai.* and the older per-feature names.
-# Imported by modules/options.nix, beside the options it reads.
+# Imported by modules/options-split.nix, beside the options it reads.
 {
   config,
   options,

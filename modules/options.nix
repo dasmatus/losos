@@ -391,10 +391,7 @@ in
         "noisePublicKeyFile"
       ]
     ]
-    ++ [
-      ./options-ai.nix
-      ./apps/internal-options.nix
-    ];
+    ++ [ ./options-split.nix ];
 
   options.losos = {
     targetDrives = lib.mkOption {
