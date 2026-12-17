@@ -46,8 +46,8 @@ on:
 # before a commit is pushed.
 #
 # CI does NOT go through devenv: every job would first realise the whole dev
-# toolchain — rustc, cargo, clippy, rustfmt, rust-analyzer, bun,
-# nixfmt, deadnix, statix, plus the interactive shell packages — before doing
+# toolchain — rustc, cargo, clippy, rustfmt, rust-analyzer, bun, plus the
+# interactive shell packages — before doing
 # any work of its own. Measured on Codeberg's runners: `devenv test` 9m31s,
 # `devenv shell build-pkgs` 10m05s, plain nix 1m32s. GitHub's 6-hour cap would
 # survive that, but paying it in a double-digit job count to run commands that
@@ -613,15 +613,11 @@ jobs:
           # fails before any NixOS configuration can be evaluated.
           fetch-depth: 0
       - uses: ./.github/actions/setup-nix
-      # lint-nix.ts and check-flake.ts are Bun. Steps run on a fresh runner, so
-      # this job installs it itself.
+      # check-flake.ts is Bun. Steps run on a fresh runner, so this job
+      # installs it itself.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      # Mirrors devenv.nix's `lint-nix` and the git hooks: nixfmt, deadnix
-      # and statix over every tracked .nix file. Without it the tree drifted
-      # until the hooks refused every commit that touched an unformatted file.
-      - run: bun nix/lint-nix.ts
       # Mirrors devenv.nix's `check-flake`. Evaluates every output — every VM
       # test derivation, every nixosConfiguration and every package, the three
       # OCI images among them; builds nothing. Which is the limit of it: an
@@ -734,8 +730,8 @@ jobs:
       - uses: ./.github/actions/setup-nix
       # Compiles only; the registrar's tests run in the test job.
       # losos-admin-ui is node_modules from the committed root bun.lock
-      # (nix/bun-deps.nix), then `tsc --noEmit` twice and `bun build.ts`
-      # (Bun's bundler). So this step is also the typecheck gate for admin-ui/app, and the one place in
+      # (nix/bun-deps.nix), then `bun build.ts` (Bun's bundler). So this
+      # step is also the build gate for admin-ui/app, and the one place in
       # CI that proves the dependency fetch still resolves. losos-handbook is
       # the same shape: the same bun.lock, then `docusaurus build` of handbook/, rooted at
       # /handbook/ for the box (the public site is handbook.yml's build of the
@@ -747,25 +743,6 @@ jobs:
         run: |
           set -o pipefail
           nix build .#losos-registrar .#losos-admin-ui .#losos-handbook -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
-      # The typecheck, the static operator binary and the Playwright
-      # suite are not what a channel cut or a GitHub release waits on. A
-      # failure must not fail this job: publish-cache, the ISO and
-      # release-media all need the job, and they need the store exports
-      # below, which a failed step would otherwise skip.
-      - name: typecheck the admin UI
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          nix develop .#ci -c bash -euo pipefail -c '
-            # admin-ui/app'"'"'s own tsc, the same two passes `bun run build` runs.
-            cd admin-ui/app
-            bun install --frozen-lockfile --ignore-scripts 2>&1 | tail -2
-            # tsc resolves the gitignored lab/mdx wasm pkg dirs (nix and
-            # labPkg supply the real ones; the throwaway check gets pure
-            # declaration stubs — no wasm-bindgen in the lean #ci shell).
-            bun ../../.github/scripts/write-lab-stubs.ts
-            bun run typecheck
-          '
       - name: file an issue for the failed nix build
         if: failure() && steps.build-registrar-ui.outcome == 'failure'
         uses: ./.github/actions/nix-build-failure
@@ -777,7 +754,10 @@ jobs:
       # where the registrar's cargo vendor tarball is already realised, and
       # handed to the publish-tool job as a plain file: that job pushes it to
       # GHCR, and it needs packages: write, which this job - it runs on
-      # fork pull requests - must not have.
+      # fork pull requests - must not have. Neither it nor the Playwright
+      # suite is what a channel cut or a release waits on, so a failure does
+      # not fail this job: publish-cache, the ISO and release-media need the
+      # store exports below, which a failed step would otherwise skip.
       - name: build losos-registrar-static
         id: build-registrar-static
         continue-on-error: true

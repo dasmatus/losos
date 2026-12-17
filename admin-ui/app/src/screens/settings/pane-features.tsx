@@ -26,7 +26,7 @@ import { Info } from "@keyline-icons/react";
  * gate in lososd, the same commit in the box's history.
  *
  * A row's text is a catalogue override under panes.features.<the name
- * without .enable>.* when one exists (three languages, checked by tsc),
+ * without .enable>.* when one exists (three languages, checked by tests/i18n.unit.ts),
  * else the prettified name and the description the declaring module
  * carries — so a feature added to modules/options.nix needs no UI change
  * to be switchable, and gets its polished line when someone writes one.
