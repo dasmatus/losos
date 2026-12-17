@@ -8,6 +8,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -33,6 +34,8 @@ in
       description = "Native LosOS Office folder host";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
+      # Packed documents are tar.xz, compressed by the xz binary.
+      path = [ pkgs.xz ];
       serviceConfig = {
         User = "losos-office";
         Group = "losos-office";

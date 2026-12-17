@@ -64,7 +64,7 @@ impl Component {
 
 const CALLOUT_TYPES: &[&str] = &["note", "tip", "important", "warning", "caution"];
 const SLIDE_LAYOUTS: &[&str] = &["title", "content", "two-columns", "picture"];
-const CHART_TYPES: &[&str] = &["bar", "line", "area", "pie"];
+const CHART_TYPES: &[&str] = &["bar", "line", "area", "pie", "donut"];
 const ALIGN: &[&str] = &["left", "center", "right"];
 const DATE_FORMATS: &[&str] = &["short", "long"];
 const BUTTON_VARIANTS: &[&str] = &["primary", "secondary", "outline", "ghost", "link"];
@@ -108,8 +108,10 @@ pub const COMPONENTS: &[Component] = &[
             ("src", Prop::File),
             ("alt", Prop::Text),
             ("caption", Prop::Text),
+            ("id", Prop::Text),
+            ("kind", Prop::Choice(&["figure", "table", "listing"])),
         ],
-        required: &["src"],
+        required: &[],
     },
     Component {
         name: "Embed",
@@ -146,6 +148,19 @@ pub const COMPONENTS: &[Component] = &[
         required: &[],
     },
     Component {
+        name: "ListOfFigures",
+        props: &[
+            ("kind", Prop::Choice(&["figure", "table", "listing"])),
+            ("title", Prop::Text),
+        ],
+        required: &[],
+    },
+    Component {
+        name: "Ref",
+        props: &[("to", Prop::Text)],
+        required: &["to"],
+    },
+    Component {
         name: "Header",
         props: &[],
         required: &[],
@@ -162,7 +177,7 @@ pub const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "Table",
-        props: &[("caption", Prop::Text)],
+        props: &[("caption", Prop::Text), ("id", Prop::Text)],
         required: &[],
     },
     Component {
@@ -199,10 +214,13 @@ pub const COMPONENTS: &[Component] = &[
         props: &[
             ("src", Prop::File),
             ("range", Prop::Text),
+            ("data", Prop::Text),
+            ("series", Prop::Text),
             ("type", Prop::Choice(CHART_TYPES)),
             ("title", Prop::Text),
+            ("id", Prop::Text),
         ],
-        required: &["src"],
+        required: &[],
     },
     Component {
         name: "Mention",

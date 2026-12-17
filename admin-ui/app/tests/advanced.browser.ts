@@ -65,7 +65,7 @@ const OWNED: Record<string, string> = {
  * links there, to the app's fold on the Apps pane. */
 const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
   DOC.options.flatMap((option) =>
-    option.name === 'cloud.trashDays' || /^git\.site\./.test(option.name)
+    option.name === 'cloud.trashDays' || /^repos\.site\./.test(option.name)
       ? [[option.name, 'apps']]
       : /^inference\.lend\.(enable|memoryMiB)$/.test(option.name)
         ? [[option.name, 'market']]
@@ -105,7 +105,7 @@ const ON_PANE: Record<string, string> = {
   ...ON_PANE_OTHER,
   ...Object.fromEntries(FEATURE_OPTIONS.map((option) => [option.name, 'features'])),
 };
-const fold = (name: string): string | null => (name.startsWith('cloud.') ? 'cloud' : name.startsWith('git.') ? 'git' : null);
+const fold = (name: string): string | null => (name.startsWith('cloud.') ? 'cloud' : name.startsWith('repos.') ? 'repos' : null);
 const ON_APPS = Object.keys(ON_PANE).filter((name) => ON_PANE[name] === 'apps');
 const KINDS = new Set(['bool', 'str', 'int', 'float', 'enum', 'list', 'nullable', 'opaque']);
 
@@ -444,7 +444,7 @@ await check('History shows the repository, the sync state and the commits, and S
   const { page, syncs, errors, atLoad } = await open({ path: '/settings/history' });
   const link = main(page).getByTestId('history-repo-link');
   assert.equal(await link.getAttribute('href'), '/repos/notshared/losos-config');
-  await main(page).getByText(`${origin}/git/notshared/losos-config.git`).waitFor();
+  await main(page).getByText(`${origin}/repos/notshared/losos-config.git`).waitFor();
   assert.equal(await main(page).getByTestId('history-sync-state').innerText(), 'In sync');
   await main(page).getByText('Change hostName, cluster.enable').waitFor();
   assert.equal(await page.locator('[data-commit]').count(), 2);
@@ -674,9 +674,9 @@ await check('the Advanced pane links each box-wide setting to the Apps pane', as
   await r.getByText('public', { exact: true }).waitFor();
   await r.getByText('Set here').waitFor();
   const link = r.getByRole('link', { name: 'Change under Apps' });
-  assert.equal(await link.getAttribute('href'), '/apps#git');
+  assert.equal(await link.getAttribute('href'), '/apps#repos');
   await link.click();
-  await page.waitForURL(origin + '/apps#git');
+  await page.waitForURL(origin + '/apps#repos');
   // The link opens the LosOS Repos fold and leaves LosOS Cloud's shut.
   await main(page).getByTestId('site-repos').waitFor();
   assert.equal(await main(page).getByTestId('site-cloud').isVisible(), false);

@@ -20,8 +20,11 @@ export function featureForAskContext(context: AskContext): AiFeature {
   return context === "office" ? "office-ask-ai" : "ask-ai";
 }
 
+/* AI is on only when the box said so. The page ships with the box, so a
+ * box without /api/ai does not exist; an answer that failed reads as the
+ * box's default, the master switch on and every feature off. */
 export function aiOnFromView(view: Partial<AiView> | null | undefined): boolean {
-  return !view?.disable;
+  return view !== null && view !== undefined && view.disable !== true;
 }
 
 export function featureOnFromView(view: Partial<AiView> | null | undefined, feature: AiFeature): boolean {

@@ -223,6 +223,11 @@ spustí `nixos-rebuild switch`. Teda:
 - Zariadenie sa dá prestavať z tohto repozitára a toho jedného súboru.
 - `apply` nahradí `overrides.nix` celý. Nastavenie, ktoré UI nezapíše, sa
   pri ďalšom uložení vráti na predvolené.
+- Súbor sa zostavuje ako root, preto obsahuje iba nastavenia: jednu množinu
+  atribútov z riadkov `losos.<názov> = <hodnota>;`, každý na jednom riadku,
+  kde hodnota je `true`, `false`, `null`, číslo, reťazec alebo zoznam
+  reťazcov. Akýkoľvek iný Nix v apply (iná voľba NixOS, `import`, volanie
+  funkcie, `${`) sa odmietne skôr, než sa čokoľvek zapíše.
 
 ### Rozšírené {#advanced}
 
@@ -282,10 +287,11 @@ každých 30 s:
 - commitne všetko necommitnuté a pushne vetvu zariadenia, keď LosOS Repos
   zaostáva;
 - keď je LosOS Repos napred, lebo ste repozitár naklonovali, upravili
-  `modules/overrides.nix` a pushli, posunie sa naň fast-forwardom, skontroluje
-  nové `overrides.nix` riadok po riadku tak, ako sa kontroluje Použiť, a
-  spustí prestavbu. Odmietnutý push sa ohlási v Histórii a zariadenie zostane
-  na vlastnom commite;
+  `modules/overrides.nix` a pushli, skontroluje nové `overrides.nix` tak, ako
+  sa kontroluje Použiť, posunie sa naň fast-forwardom a spustí prestavbu.
+  Push, ktorý mení akýkoľvek iný súbor (flake, modul), sa odmietne, lebo
+  kontroluje sa iba `overrides.nix`. Odmietnutý push sa ohlási v Histórii a
+  zariadenie zostane na vlastnom commite;
 - keď sa obe rozišli (prepísaná história), neurobí nič a povie to. Vyriešte
   to z klonu;
 - kým beží prestavba, push čaká na ďalší tik.
@@ -425,10 +431,17 @@ fázach uložených v `state.json`, takže pokračuje aj bez otvorenej karty:
    značku na `/persist` a reštartuje;
 5. `losos-factory-wipe.service` beží skoro pri ďalšom štarte, pred
    `sysinit.target` a pred akoukoľvek službou, ktorá vlastní dáta, a vymaže
-   dáta aplikácií, databázy, stav oboch inštancií Kubernetes, súbor ľudí a
-   stav LosOS Login, tajomstvá, journal a metadáta fscrypt. Vyprázdni oba
-   dátové domovy. Značka ide posledná, takže prerušené mazanie sa spustí
-   znova.
+   všetko pod `/var` na `/persist`: dáta a databázy každej aplikácie, stav
+   oboch inštancií Kubernetes, súbor ľudí, hashe hesiel zdieľaní pre
+   Windows, kľúče onion adries, tajomstvá, logy a cache. Ponechá iba to, čo
+   nič od vlastníka neobsahuje: UID účtov, správu o vymazaní, ktorý slot
+   kľúča disku drží kód na obnovenie (aby sa starý kód odstránil, keď
+   pribudne nový) a stiahnuté váhy modelov. Vymaže metadáta fscrypt,
+   vyprázdni dátové domovy a úložisko poverení a históriu `/etc/nixos`
+   začne odznova jedným commitom, tak ako ju necháva inštalátor. Potom
+   raz zaplní voľné miesto disku, aby sa vymazané súbory nedali vytiahnuť
+   z voľných blokov. Na veľkom disku to môže trvať niekoľko minút. Značka
+   ide posledná, takže prerušené mazanie sa spustí znova.
 
 :::danger[Zrušiť sa dajú iba prvé dva kroky]
 Zrušiť sa dá iba v krokoch 1 a 2. `/nix`, `/etc/nixos` a kľúčový súbor

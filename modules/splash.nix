@@ -35,42 +35,7 @@
 let
   enable = config.losos.splash.enable;
   plymouth = config.boot.plymouth.package;
-
-  art = import ./brand-art.nix {
-    inherit pkgs;
-    version = import ../nix/version.nix;
-  };
-  inherit (art.palette)
-    ground
-    ink
-    muted
-    accent
-    sunk
-    line
-    ;
-
-  # The theme's colours as the 0..1 fractions Plymouth's script wants:
-  # tokens.css (art.palette), plus the warning yellow from
-  # modules/branding.nix's console palette. The panel is a picture in the
-  # blue that palette puts behind the tty1 banner.
-  colour =
-    name: hex:
-    lib.concatMapStrings
-      (c: "${name}.${c.n} = ${toString ((lib.fromHexString (builtins.substring c.i 2 hex)) / 255.0)};\n")
-      [
-        {
-          n = "r";
-          i = 1;
-        }
-        {
-          n = "g";
-          i = 3;
-        }
-        {
-          n = "b";
-          i = 5;
-        }
-      ];
+  inherit (config.losos.common.branding) art palette;
 
   # The caption: "LosOS <tag> is starting", or on the installer medium
   # "LosOS <tag> installer is starting".
@@ -79,69 +44,51 @@ let
     ++ lib.optional (config.system.image.version != null) config.system.image.version
     ++ lib.optional config.losos.installer.autorun "installer"
   );
-
-  theme = pkgs.runCommand "losos-plymouth-theme" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-    dir=$out/share/plymouth/themes/losos
-    mkdir -p $dir
-    cp ${art}/splash-fish.png $dir/fish.png
-    cp ${art}/splash-fish-square.png $dir/fish-square.png
-    cp ${art}/splash-hatch.png $dir/hatch.png
-    magick -size 8x8 xc:'#0d2a2f' PNG24:$dir/panel.png
-    magick -size 8x8 xc:'${accent}' PNG24:$dir/accent.png
-    magick -size 8x8 xc:'${muted}' PNG24:$dir/muted.png
-    magick -size 8x8 xc:'${sunk}' PNG24:$dir/sunk.png
-    magick -size 8x8 xc:'${line}' PNG24:$dir/line.png
-    cat > $dir/losos.script <<'EOF'
-    ${colour "ground" ground}${colour "ink" ink}${colour "muted" muted}${colour "accent" accent}${colour "warn" "#dbb35e"}name = "${name}";
-    EOF
-    cat ${./splash/losos.script} >> $dir/losos.script
-    cat > $dir/losos.plymouth <<EOF
-    [Plymouth Theme]
-    Name=LosOS
-    Description=The LosOS logo and the box's status
-    ModuleName=script
-
-    [script]
-    ImageDir=$dir
-    ScriptFile=$dir/losos.script
-    EOF
-  '';
-
-  # The theme asks for DejaVu Sans and DejaVu Sans Bold by name. The NixOS
-  # module copies one font file into the initrd; this folder has both, and
-  # the running system carries it at the same path, because plymouthd moves
-  # into the real root with the rest of the boot and draws the status rows
-  # from there.
-  fonts = pkgs.runCommand "losos-plymouth-fonts" { } ''
-    mkdir -p $out
-    cp ${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans{,-Bold}.ttf $out
-  '';
 in
 lib.mkIf enable {
-  boot.plymouth = {
+  # Plymouth, the theme's fonts and a quiet console come with
+  # losos-project/common's boot screen; the drawing code is LosOS's own.
+  losos.common.branding.splash = {
     enable = true;
-    theme = "losos";
-    themePackages = [ theme ];
-    logo = "${art}/splash-logo.png";
+    script = ./splash/losos.script;
+    description = "The LosOS logo and the box's status";
+    # The palette, plus the warning yellow from modules/branding.nix's
+    # console palette.
+    colours = {
+      inherit (palette)
+        ground
+        ink
+        muted
+        accent
+        ;
+      warn = "#dbb35e";
+    };
+    variables = { inherit name; };
+    images = {
+      "fish.png" = "${art.fish}/fish.png";
+      "fish-square.png" = "${art.fish}/fish-square.png";
+      "hatch.png" = art.hatch;
+    };
+    # The panel is the blue that palette puts behind the tty1 banner.
+    swatches = {
+      panel = "#0d2a2f";
+      inherit (palette)
+        accent
+        muted
+        sunk
+        line
+        ;
+    };
   };
 
   # GRUB already draws in this mode (modules/branding.nix); "keep" leaves it
   # to the kernel as a framebuffer Plymouth can draw on from stage 1.
   boot.loader.grub.gfxpayloadBios = "keep";
 
-  boot.initrd.systemd.contents."/etc/plymouth/fonts".source = lib.mkForce fonts;
-  environment.etc."plymouth/fonts".source = fonts;
-
   # The firmware's framebuffer shows the kernel's messages until Plymouth
   # takes the screen in stage 1. Errors still print, and every message is in
   # the journal and behind Esc.
-  boot.kernelParams = [
-    "quiet"
-    # A serial console on the command line would otherwise turn the local
-    # screen's splash into the text log, and the status is for that screen.
-    "plymouth.ignore-serial-consoles"
-  ];
-  boot.consoleLogLevel = lib.mkDefault 3;
+  boot.kernelParams = [ "quiet" ];
 
   # Nothing quits the splash at the end of the boot.
   systemd.services.plymouth-quit.wantedBy = lib.mkForce [ ];

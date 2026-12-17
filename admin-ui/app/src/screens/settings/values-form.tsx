@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { ArrowRight, Search } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* An app's properties, as a form.
  *
@@ -245,7 +246,13 @@ function Property({
     <div className="flex flex-col gap-1.5 border-t border-hair py-2.5 first:border-t-0">
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-mono text-[12.5px] text-ink">{label}</span>
+          {hint.description !== null ? (
+            <Hint text={hint.description} id={`${id}-hint`} silent focusable={false}>
+              <span className="truncate font-mono text-[12.5px] text-ink">{label}</span>
+            </Hint>
+          ) : (
+            <span className="truncate font-mono text-[12.5px] text-ink">{label}</span>
+          )}
           {changed && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent" />}
         </label>
         {changed && (
@@ -261,7 +268,9 @@ function Property({
       </div>
       <Editor id={id} value={value} fallback={fallback} hint={hint} disabled={disabled} onChange={(v) => onChange(path, v)} />
       {hint.description !== null && (
-        <p className="text-[12px] leading-snug text-muted">{hint.description}</p>
+        <p id={`${id}-hint`} className="sr-only">
+          {hint.description}
+        </p>
       )}
     </div>
   );
@@ -290,6 +299,7 @@ function Editor({
     return (
       <NativeSelect
         id={id}
+        aria-describedby={hint.description !== null ? `${id}-hint` : undefined}
         value={options.includes(current) ? current : ""}
         disabled={disabled}
         onChange={(event) => onChange(JSON.parse(event.target.value))}
@@ -315,7 +325,14 @@ function Editor({
 
   if (kind === "boolean") {
     return (
-      <Switch id={id} size="sm" isSelected={value === true} isDisabled={disabled} onChange={(on) => onChange(on)} />
+      <Switch
+        id={id}
+        aria-describedby={hint.description !== null ? `${id}-hint` : undefined}
+        size="sm"
+        isSelected={value === true}
+        isDisabled={disabled}
+        onChange={(on) => onChange(on)}
+      />
     );
   }
 
@@ -323,6 +340,7 @@ function Editor({
     return (
       <Input
         id={id}
+        aria-describedby={hint.description !== null ? `${id}-hint` : undefined}
         type="number"
         inputMode="decimal"
         className="numeric h-8 max-w-48"
@@ -344,6 +362,7 @@ function Editor({
   return (
     <Input
       id={id}
+      aria-describedby={hint.description !== null ? `${id}-hint` : undefined}
       className="h-8 font-mono text-[12.5px]"
       spellCheck={false}
       autoComplete="off"

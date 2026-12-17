@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { block } from "@/mdx/to-mdx";
 import { renderMdx, type Resolver } from "@/mdx/wasm";
+import { SlideFace } from "./slide-face";
 
 export interface SlideShown {
   /** Where the slide starts in the page, for going to it. */
@@ -39,16 +40,6 @@ export function slidesOf(doc: PMNode, resolver: Resolver): SlideShown[] {
     out.push({ pos: offset, layout: String(node.attrs["layout"]), html, title });
   });
   return out;
-}
-
-function SlideFace({ slide, className }: { slide: SlideShown; className?: string }) {
-  return (
-    <div
-      className={cn("paper-show mdx-document", `paper-slide-${slide.layout}`, className)}
-      // losos-mdx's output: sanitized by its allowlist, nothing runs.
-      dangerouslySetInnerHTML={{ __html: slide.html }}
-    />
-  );
 }
 
 export type SlideCommand = "new" | "duplicate" | "delete" | "up" | "down";
@@ -185,7 +176,7 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
       }}
       onClick={(e) => go(e.clientX > window.innerWidth / 3 ? 1 : -1)}
     >
-      {slide !== undefined && <SlideFace slide={slide} className="paper-show-full" />}
+      {slide !== undefined && <SlideFace slide={slide} className="paper-show-full" moving />}
       <div className="paper-present-side" data-testid="paper-present-next" onClick={(e) => e.stopPropagation()}>
         <p className="paper-present-side-label">{t("paper.present.next")}</p>
         <div className="paper-thumb">

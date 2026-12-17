@@ -6,24 +6,10 @@
 //! that comes close to the edge is worth hearing about even when the
 //! install finished, because the next box, a little smaller, will not.
 
-use crate::{details, fingerprint, known, redact, Known, Report, System, BODY_LIMIT};
+use crate::{known, Failure, Known, Limit, LogLines, Report, ReportText, Section, Source, System};
 
 /// What the person adds is quoted under this, before the report.
 pub const NOTE_HEADING: &str = "From the person installing:";
-
-/// What an install that failed left to report.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Failure {
-    /// The step's title, as the screen showed it.
-    pub step: String,
-    /// Which step it was, from 1, and how many there are.
-    pub position: (usize, usize),
-    pub message: String,
-    /// The tools' output, oldest first.
-    pub log: Vec<String>,
-    /// The disks it was installing onto.
-    pub disks: String,
-}
 
 /// Memory or processor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,22 +79,28 @@ impl Spike {
         if self.step.is_empty() {
             "before the first step".to_owned()
         } else {
-            format!("while {}", lower_first(&self.step))
+            format!("while {}", self.step.lower_first())
         }
     }
 
     /// Same resource, same step: the same spike on every machine.
     #[must_use]
     pub fn fingerprint(&self) -> String {
-        fingerprint(&format!("spike {}", self.resource.word()), &self.step)
+        self.step
+            .fingerprint_in(&format!("spike {}", self.resource.word()))
     }
 }
 
-fn lower_first(text: &str) -> String {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(c) => c.to_lowercase().chain(chars).collect(),
-        None => String::new(),
+/// The spikes of a failed install, as its report's section after the
+/// System table.
+struct WhileItRan<'a>(&'a [Spike]);
+
+impl Section for WhileItRan<'_> {
+    fn render(&self, budget: usize) -> String {
+        if self.0.is_empty() {
+            return String::new();
+        }
+        format!("\nWhile it ran:\n{}", spikes_section(self.0, budget))
     }
 }
 
@@ -161,73 +153,26 @@ fn spikes_section(spikes: &[Spike], budget: usize) -> String {
                     .join(" "),
             );
         }
-        out.push_str(&details(
+        out.push_str(&lines.details(
             &format!("{} spike {}", spike.resource.word(), spike.during()),
-            &lines,
             budget / spikes.len().max(1),
         ));
     }
     out
 }
 
-/// The report for a failed install on `system`: the step, the error, the
-/// tools' output, the boot's warnings in `journal`, and any `spikes`.
+/// The report for a failed install onto `disks` on `system`: the step, the
+/// error, any `spikes`, the tools' output and the boot's warnings in
+/// `journal`.
 #[must_use]
 pub fn failure_report(
     failure: &Failure,
+    disks: &str,
     system: &System,
     journal: &[String],
     spikes: &[Spike],
 ) -> Report {
-    let fingerprint = fingerprint(&failure.step, &failure.message);
-    let short = crate::short(&failure.message, 72);
-    let title = format!("Installer: {short} [{fingerprint}]");
-    let mut body = if failure.position.1 > 0 {
-        format!(
-            "The install stopped at **{}** (step {} of {}):\n\n",
-            failure.step, failure.position.0, failure.position.1
-        )
-    } else {
-        "The install stopped before its first step:\n\n".to_owned()
-    };
-    body.push_str(
-        &failure
-            .message
-            .lines()
-            .map(|l| format!("> {l}"))
-            .collect::<Vec<_>>()
-            .join("\n"),
-    );
-    body.push_str("\n\n");
-    body.push_str(&system.table(&[("Disks", &failure.disks)]));
-    let remaining = BODY_LIMIT.saturating_sub(body.len() + 600);
-    let spikes_block = spikes_section(spikes, remaining / 4);
-    let remaining = remaining.saturating_sub(spikes_block.len());
-    if !spikes.is_empty() {
-        body.push_str("\nWhile it ran:\n");
-        body.push_str(&spikes_block);
-    }
-    let log = details(
-        &format!("Install output ({})", crate::lines_word(failure.log.len())),
-        &failure.log,
-        remaining * 2 / 3,
-    );
-    let remaining = remaining.saturating_sub(log.len());
-    body.push_str(&log);
-    body.push_str(&details(
-        "Journal warnings and errors from this boot",
-        journal,
-        remaining,
-    ));
-    body.push_str(&format!(
-        "\n<sub>Sent by the LosOS installer. Fingerprint {fingerprint}: reports of the same \
-         failure are added here as comments.</sub>\n"
-    ));
-    Report {
-        title: redact(&title, &[]),
-        body: redact(&body, &[]),
-        fingerprint,
-    }
+    failure.report(system, &[("Disks", disks)], &WhileItRan(spikes), journal)
 }
 
 /// The report for spikes in an install that finished, or the one spike a
@@ -250,16 +195,13 @@ pub fn spike_report(spikes: &[Spike], system: &System, finished: bool) -> Option
             "did not finish"
         }
     );
-    body.push_str(&spikes_section(spikes, BODY_LIMIT / 2));
+    body.push_str(&spikes_section(spikes, Limit::Body.chars() / 2));
     body.push('\n');
     body.push_str(&system.table(&[]));
-    body.push_str(&format!(
-        "\n<sub>Sent by the LosOS installer. Fingerprint {fingerprint}: reports of the same \
-         spike are added here as comments.</sub>\n"
-    ));
+    body.push_str(&Source::Installer.footer(&fingerprint, "spike"));
     Some(Report {
-        title: redact(&title, &[]),
-        body: redact(&body, &[]),
+        title: title.redacted(&[]),
+        body: body.redacted(&[]),
         fingerprint,
     })
 }
@@ -293,7 +235,6 @@ mod tests {
             log: (0..300)
                 .map(|i| format!("line {i} {}", "x".repeat(400)))
                 .collect(),
-            disks: "/dev/vda".into(),
         };
         let system = System {
             release: "v0.6.1, x86_64".into(),
@@ -301,7 +242,7 @@ mod tests {
             ..System::default()
         };
         let journal: Vec<String> = (0..200).map(|i| format!("journal {i}")).collect();
-        let report = failure_report(&failure, &system, &journal, &[spike()]);
+        let report = failure_report(&failure, "/dev/vda", &system, &journal, &[spike()]);
         assert!(report
             .title
             .starts_with("Installer: disko failed (exit status: 1) ["));

@@ -19,6 +19,7 @@ import { parseSecret } from "./guests";
 import { LocalMedia, type Background } from "./local";
 import { CallSession, canEncrypt, type Member } from "./session";
 import { CallView, type Screen, type Tile } from "./view";
+import { Hint } from "@/components/hint";
 
 export interface GuestLink {
   call: string;
@@ -103,11 +104,12 @@ function Shell({ children }: { children: React.ReactNode }) {
     <main className="flex min-h-dvh items-center justify-center bg-ground p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-row items-start justify-between gap-3">
-          <CardTitle>{t("calls.guestTitle")}</CardTitle>
+          <Hint text={t("calls.guestIntro")} forward>
+            <CardTitle>{t("calls.guestTitle")}</CardTitle>
+          </Hint>
           <LanguagePicker />
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <p className="text-[13px] text-muted">{t("calls.guestIntro")}</p>
           {children}
         </CardContent>
       </Card>

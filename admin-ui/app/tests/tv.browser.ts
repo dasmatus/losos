@@ -114,7 +114,7 @@ async function stub(page: Page, signedIn = true) {
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
 
   // Explicit app routes, after the shell's catch-all: the last route wins.
-  await page.route('**/git/api/v1/version', (route) => json(route, 200, { version: '1.0.0' }));
+  await page.route('**/repos/api/v1/version', (route) => json(route, 200, { version: '1.0.0' }));
   await page.route('**/cloud/api/files?*', (route) =>
     json(route, 200, { folder: FILE_ENTRIES[0], entries: FILE_ENTRIES }),
   );
@@ -124,8 +124,8 @@ async function stub(page: Page, signedIn = true) {
   await page.route(/\/cloud\/api\/preview\//, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', path: THUMB }),
   );
-  await page.route('**/git/api/v1/user/repos', (route) => json(route, 200, REPOS));
-  await page.route('**/git/api/v1/tracker', (route) =>
+  await page.route('**/repos/api/v1/user/repos', (route) => json(route, 200, REPOS));
+  await page.route('**/repos/api/v1/tracker', (route) =>
     json(route, 200, {
       me: 'matus',
       projects: [{ id: 1, key: 'LOS', name: 'LosOS', states: STATES, labels: LABELS, cycles: [] }],
@@ -140,7 +140,7 @@ async function stub(page: Page, signedIn = true) {
       today: '2026-11-29',
     }),
   );
-  await page.route('**/git/api/v1/tracker/issues*', (route) => json(route, 200, { issues: ISSUES }));
+  await page.route('**/repos/api/v1/tracker/issues*', (route) => json(route, 200, { issues: ISSUES }));
 
   if (!signedIn) await page.route('**/api/me', (route) => json(route, 401, { error: 'unauthorized' }));
 }
@@ -359,7 +359,7 @@ await check('a board without workflow states falls back to translated categories
   await stub(page);
   // Registered last: no project carries states, so the model's category
   // fallback names the columns from the existing CATEGORY_NAME map.
-  await page.route('**/git/api/v1/tracker', (route) =>
+  await page.route('**/repos/api/v1/tracker', (route) =>
     json(route, 200, { me: 'matus', projects: [], views: [], people: [], ai: false }),
   );
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
@@ -367,6 +367,9 @@ await check('a board without workflow states falls back to translated categories
   await page.locator('[data-tv-item="app-issues"]').focus();
   await page.keyboard.press('Enter');
   await page.getByTestId('tv-app-issues').waitFor();
+  // The screen shows before the board's tracker answer is drawn: wait for
+  // the last column rather than reading the titles at once.
+  await page.locator('.tv-column-title').nth(4).waitFor();
   const names = await page.locator('.tv-column-title').allTextContents();
   assert.equal(names.length, 5, 'all five category buckets are on the board');
   assert.match(names[0] ?? '', /Backlog|Zásobník/);

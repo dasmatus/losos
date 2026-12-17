@@ -29,7 +29,7 @@ start while its server is unreachable, and the box restarts every night at
 
 ## Where the apps are
 
-![The Apps pane: LosOS Cloud, LosOS Repos, an installed app, and Find more below.](../img/apps.png)
+![The Apps pane: LosOS Cloud, LosOS Repos, and the box's installed apps.](../img/apps.png)
 
 | App          | Address             | Note                                                                                      |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |

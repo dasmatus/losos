@@ -14,6 +14,8 @@
 {
   pkgs,
   disko,
+  # losos-project/common, for its branding module.
+  common,
 }:
 
 let
@@ -30,6 +32,7 @@ let
         ../../modules/options.nix
         ../../modules/disko.nix
         ../../modules/installer.nix
+        common.nixosModules.branding
         ../../modules/branding.nix
         ../../modules/splash.nix
       ];

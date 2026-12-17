@@ -125,6 +125,17 @@ export function callOfMembership(room: Room, eventId: string): { call: string; v
   return said === null ? null : { call: said.transport.call, video: said.video };
 }
 
+/** The call and kind a call notification names. matrix-js-sdk copies the
+ *  caller's intent onto the notification only for `m.call`, so for this
+ *  slot the membership it refers to says whether it is a video call. The
+ *  call is `""` while that membership is not loaded. */
+export function callOfNotification(room: Room, content: Record<string, unknown>): { call: string; video: boolean } {
+  const relation = record(content["m.relates_to"]);
+  const parent = relation?.["event_id"];
+  const said = typeof parent === "string" ? callOfMembership(room, parent) : null;
+  return { call: said?.call ?? "", video: said?.video ?? content["m.call.intent"] === "video" };
+}
+
 /** What `user` needs to take part: the open slot, and the right to send a
  *  membership, which any member has by default. */
 export function mayCall(room: Room, user: string): boolean {

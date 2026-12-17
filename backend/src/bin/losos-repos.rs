@@ -37,6 +37,10 @@ enum Cmd {
         /// The git binary.
         #[arg(long, default_value = "git")]
         git: PathBuf,
+        /// The speedrun binary: keep every repository in a speedrun store
+        /// and serve git from its export.
+        #[arg(long)]
+        speedrun: Option<PathBuf>,
         /// Nobody sees anything, public repositories included, without
         /// signing in.
         #[arg(long)]
@@ -199,6 +203,7 @@ fn main() -> anyhow::Result<()> {
             socket,
             listen,
             git,
+            speedrun,
             require_sign_in,
             public_by_default,
             push_create,
@@ -216,6 +221,7 @@ fn main() -> anyhow::Result<()> {
                 Config {
                     state_dir,
                     git,
+                    speedrun,
                     require_sign_in,
                     default_private: !public_by_default,
                     push_create,

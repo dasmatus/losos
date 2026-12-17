@@ -1,0 +1,17 @@
+[package]
+name = "losos-gate"
+description = "Whether this box has a primary or tertiary connection, read from the edge path lososd writes on /run"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

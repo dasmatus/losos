@@ -23,6 +23,10 @@ use futures_util::StreamExt;
 use std::path::PathBuf;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+mod speedrun;
+mod speedrun_pipe;
+use speedrun::SpeedrunCalls;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Service {
     UploadPack,
@@ -91,7 +95,8 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
         .route(
             "/{owner}/{repo}/git-receive-pack",
             web::post().to(receive_pack),
-        );
+        )
+        .configure(SpeedrunCalls::routes);
 }
 
 #[derive(serde::Deserialize)]
@@ -568,12 +573,16 @@ async fn rpc(
 
     // git's answer out as it is written, then the bookkeeping of a push.
     let state = state.into_inner();
-    let after_push = before.map(|before| {
+    let after_push = (service == Service::ReceivePack).then(|| {
         let state = state.clone();
         let dir = dir.clone();
         move || {
-            let preamble = preamble.lock().unwrap_or_else(|p| p.into_inner());
-            pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble)
+            // Into the speedrun store (wikis too), beside the answer.
+            super::store::Stores(&state.config).import_later(&dir);
+            if let Some(before) = before {
+                let preamble = preamble.lock().unwrap_or_else(|p| p.into_inner());
+                pushed(&state, &repo, &dir, &before, pusher.as_ref(), &preamble)
+            }
         }
     });
     let rest = Answer {

@@ -19,6 +19,24 @@ fn paths_in(dir: &TempDir) -> Paths {
     }
 }
 
+/// The file backend reads the connection gate from the edge path files;
+/// point every test at one tertiary path, written once, so an MCP install
+/// on the file backend meets an open gate.
+fn open_gate() {
+    static ONCE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    ONCE.get_or_init(|| {
+        let path =
+            std::env::temp_dir().join(format!("losos-store-tests-{}.env", std::process::id()));
+        std::fs::write(
+            &path,
+            "LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=tertiary\n",
+        )
+        .unwrap();
+        std::env::set_var("LOSOS_EDGE_PATH_FILE", &path);
+        std::env::set_var("LOSOS_EDGE_NONE_FILE", path.with_extension("none"));
+    });
+}
+
 fn install_doc(item: &str, target: &str) -> Value {
     json!({ "itemId": item, "target": target })
 }
@@ -163,7 +181,13 @@ fn the_served_mcp_list_contains_no_hosted_entry() {
     );
 
     let list = store::mcps(&mut store::LososWire(&mut fake));
-    assert_eq!(list.total, 2);
+    // The loopback service is not hosted, but it is not something the box
+    // installs either (nothing to run), so only the package is listed.
+    assert_eq!(list.total, 1);
+    assert_eq!(
+        list.items[0].install_ref,
+        "npm:@modelcontextprotocol/server-filesystem"
+    );
     assert!(list.items.iter().all(|i| {
         !i.install_ref.contains("mcp.linear.app") && !i.install_ref.contains("mcp.notion.com")
     }));
@@ -287,6 +311,7 @@ fn share_routes_are_pinned_administrator_in_sections_json() {
 
 #[test]
 fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
+    open_gate();
     let dir = TempDir::new().unwrap();
     let paths = paths_in(&dir);
     let backend = IoLosos::new(paths.clone());
@@ -317,6 +342,10 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
     assert!(one.get("assistantSlug").is_none());
     assert!(one.get("values").is_none());
     assert!(one["installedAt"].as_str().unwrap().ends_with('Z'));
+    // What the sync worker (modules/quadlets.nix) runs, resolved here.
+    assert_eq!(one["runtime"], "npm");
+    assert_eq!(one["package"], "@modelcontextprotocol/server-memory");
+    assert_eq!(one["command"], json!(["mcp-server-memory"]));
 
     // A remove takes both the aggregate entry and the item's own file.
     backend
@@ -329,6 +358,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
 
 #[test]
 fn concurrent_installs_each_keep_their_own_record() {
+    open_gate();
     let dir = TempDir::new().unwrap();
     let paths = paths_in(&dir);
     let backend = IoLosos::new(paths.clone());

@@ -71,6 +71,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/tear/*",
     "backend/edge-path/*",
     "backend/sheets-core/*",
+    "tools/speedrun/*",
   ],
   rust: [
     "backend/*",
@@ -79,6 +80,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
     "admin-ui/lab/*",
+    "tools/speedrun/*",
     "modules/overrides.nix",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
@@ -113,7 +115,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "!edge/contracts/solana/*",
     "backend/src/cloud/boards.rs",
   ],
-  ctl: ["backend/*", "!backend/plugins/*", "backend/plugins/report/*", "modules/overrides.nix", ...pkgs],
+  ctl: ["backend/*", "!backend/plugins/*", "backend/plugins/report/*", "backend/plugins/gate/*", "modules/overrides.nix", ...pkgs],
   ui: [
     "admin-ui/*",
     "!admin-ui/design-system/*",
@@ -141,7 +143,6 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/branding.nix",
     "modules/live-branding.nix",
     "modules/splash.nix",
-    "modules/brand-art.nix",
     "modules/splash/*",
     "admin-ui/themes/brand/*",
     "nix/sign-iso.ts",
@@ -227,7 +228,6 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "modules/branding.nix",
     "modules/live-branding.nix",
     "modules/splash.nix",
-    "modules/brand-art.nix",
     "modules/splash/*",
     "admin-ui/themes/brand/*",
     "nix/sign-iso.ts",

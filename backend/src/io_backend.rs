@@ -391,37 +391,9 @@ impl FileCodeStore {
     }
 }
 
-/// Fetch a catalogue URL with one `curl` and hand back its body.
-///
-/// A subprocess rather than a client crate, for the reasons in the header of
-/// `catalogue.rs` — chiefly that `nix/packages.nix` pins `cargoHash`, so a
-/// new dependency needs a hash only a `nix build` can produce.
-///
-/// The flags are the interesting part, and each one closes something:
-///
-///   * `--proto =https` and `--proto-redir =https` — this may speak nothing
-///     but HTTPS, and a redirect may not downgrade it. `search_url` only ever
-///     builds an `https://` URL, so today these are belt and braces; they are
-///     here so that stays true if the endpoint is ever made configurable.
-///   * `--fail` — a non-2xx exits non-zero instead of handing back an error
-///     page for `parse_results` to reject less legibly.
-///   * `--max-time` — bounds how long "no network" takes to say so. Without it
-///     a black-holed route holds the request until the browser gives up.
-///   * `--max-filesize` — a catalogue that answers with something enormous is
-///     not going to be rendered; refuse it rather than buffer it.
-///   * no `--insecure`, ever. The appliance's own certificate is self-signed
-///     (`modules/tls.nix`), which tempts that flag; this is an outbound call to
-///     a public host and the system trust store is correct for it.
-///
-/// Nothing is passed through a shell: the argument vector goes to `execve`, so
-/// the query needs no quoting to be safe. [`crate::catalogue::validate_query`]
-/// still refuses control characters, so the property does not rest on that.
-fn curl_get(url: &str) -> anyhow::Result<String> {
-    // Bytes of response body accepted. The screen renders twenty rows.
-    curl_get_bounded(url, 2 * 1024 * 1024, crate::catalogue::TIMEOUT_SECS)
-}
-
-/// [`curl_get`] with its two bounds given.
+/// Fetch an HTTPS URL with one `curl`, at most `max_bytes` of body within
+/// `timeout_secs`. Nothing goes through a shell, no `--insecure`, and a
+/// redirect may not leave HTTPS. `curl` must be on lososd's unit `path`.
 fn curl_get_bounded(url: &str, max_bytes: usize, timeout_secs: u32) -> anyhow::Result<String> {
     let out = std::process::Command::new("curl")
         .args(["--silent", "--show-error", "--fail", "--location"])
@@ -442,14 +414,14 @@ fn curl_get_bounded(url: &str, max_bytes: usize, timeout_secs: u32) -> anyhow::R
         // back", because an HTTP client's stderr is not something to put
         // in front of the owner.
         let why = String::from_utf8_lossy(&out.stderr);
-        anyhow::bail!("the catalogue search failed: {}", why.trim());
+        anyhow::bail!("the fetch failed: {}", why.trim());
     }
     if out.stdout.len() > max_bytes {
         // --max-filesize only acts on a declared Content-Length, so a
         // chunked response can still overrun it.
-        anyhow::bail!("the catalogue returned more than {max_bytes} bytes");
+        anyhow::bail!("the answer was more than {max_bytes} bytes");
     }
-    String::from_utf8(out.stdout).context("the catalogue returned a body that is not UTF-8")
+    String::from_utf8(out.stdout).context("the answer is not UTF-8")
 }
 
 /// Browse the LAN for `_losos-edge._tcp` once, through systemd-resolved.
@@ -759,10 +731,13 @@ impl crate::edge::Wire for CurlWire {
         }
     }
 
-    fn attest(&self, url: &str, body: &str) -> Result<String, String> {
+    fn attest(&self, url: &str, body: &str, tls_key: &str) -> Result<String, String> {
         let target = format!("{url}/passport/attest");
+        let pin = format!("sha256//{tls_key}");
         match Self::run(
             &[
+                "--pinnedpubkey",
+                &pin,
                 "--max-time",
                 "60",
                 "--header",
@@ -1218,6 +1193,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
             let mut clock = crate::edge::OutageClock::default();
             // Sharing as kindashared counts only the local edge gateways.
             let mut local_clock = crate::edge::OutageClock::default();
+            let mut look = crate::host_name::look::Look::from_env();
             loop {
                 let status = backend.scan_edge();
                 let now = std::time::SystemTime::now()
@@ -1252,6 +1228,20 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     Err(e) => {
                         tracing::warn!(error = ?e, "could not pause or resume sharing with this network");
                     }
+                }
+                let seen = look.sight();
+                match backend.serialized(|l| seen.settle(l)) {
+                    Ok(Some(next)) => {
+                        tracing::warn!(
+                            running = %seen.running,
+                            next = %next.0,
+                            "another box holds this name: the box is renamed and rebuilt"
+                        );
+                        look.forget_refusal();
+                    }
+                    Ok(None) if seen.refused.is_some() && !seen.clashes() => look.forget_refusal(),
+                    Ok(None) => {}
+                    Err(e) => tracing::warn!(error = ?e, "could not draw a new name for the box"),
                 }
                 std::thread::sleep(crate::edge::SCAN_INTERVAL);
             }
@@ -1362,6 +1352,7 @@ pub fn start_erase_driver(backend: &IoLosos) {
 fn curl_market(
     config: &crate::market::Config,
     op: &crate::market::Op,
+    tls_key: &str,
 ) -> anyhow::Result<(u16, String)> {
     // A listing page is small, and most routes answer in seconds; an answer
     // from an AI model is longer and slower (`Op::max_reply_bytes`,
@@ -1383,6 +1374,7 @@ fn curl_market(
             "--max-redirs",
             "0",
         ])
+        .args(["--pinnedpubkey", &format!("sha256//{tls_key}")])
         .args(["--max-time", &op.timeout_secs().to_string()])
         .args(["--max-filesize", &max_bytes.to_string()])
         .args(["--header", "Accept: application/json"])
@@ -1960,106 +1952,6 @@ pub fn app_launch_args(
     ]
 }
 
-/// Helm's own state, kept with lososd's: a repository index, a pulled chart.
-fn helm_command() -> std::process::Command {
-    let home = PathBuf::from(env_or("LOSOS_HELM_HOME", "/var/lib/losos/helm"));
-    let mut cmd = std::process::Command::new("timeout");
-    cmd.arg("120")
-        .arg("helm")
-        .env("HELM_CACHE_HOME", home.join("cache"))
-        .env("HELM_CONFIG_HOME", home.join("config"))
-        .env("HELM_DATA_HOME", home.join("data"));
-    cmd
-}
-
-/// The last non-empty line a command wrote to stderr, for the journal.
-fn last_line(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes)
-        .lines()
-        .rev()
-        .find(|l| !l.trim().is_empty())
-        .unwrap_or("")
-        .trim()
-        .to_string()
-}
-
-/// Pull the chart into a scratch directory and read its values and schema.
-///
-/// `helm pull` rather than a catalogue's copy of the values: the chart is
-/// what gets installed, so its own `values.yaml` is what the form should
-/// start from. The YAML becomes JSON through `yq`, the same tool the install
-/// job's shaping uses, because this crate has no YAML parser and a new
-/// dependency is a new `cargoHash` (see `crate::catalogue`).
-fn fetch_chart_files(chart: &crate::apps::ChartRef) -> anyhow::Result<crate::apps::ChartFiles> {
-    let seq = JOB_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = std::env::temp_dir().join(format!("losos-chart-{}-{seq}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).context("making a scratch directory for the chart")?;
-    let result = (|| {
-        let (reference, repo) = chart.helm_ref();
-        let mut cmd = helm_command();
-        cmd.args(["pull", "--untar", "--untardir"])
-            .arg(&tmp)
-            .args(["--version", &chart.version]);
-        if let Some(repo) = &repo {
-            cmd.args(["--repo", repo]);
-        }
-        let out = cmd
-            .arg("--")
-            .arg(&reference)
-            .output()
-            .context("running helm pull")?;
-        anyhow::ensure!(
-            out.status.success(),
-            "helm pull {reference} failed: {}",
-            last_line(&out.stderr)
-        );
-        let dir = std::fs::read_dir(&tmp)?
-            .filter_map(Result::ok)
-            .map(|e| e.path())
-            .find(|p| p.is_dir())
-            .context("the chart archive held no chart")?;
-        let values_path = dir.join("values.yaml");
-        let values_yaml = match std::fs::read_to_string(&values_path) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(e).context("reading the chart's values"),
-        };
-        anyhow::ensure!(
-            values_yaml.len() <= crate::apps::MAX_VALUES_YAML_BYTES,
-            "the chart's values.yaml is larger than this box will edit"
-        );
-        let values = if values_yaml.trim().is_empty() {
-            serde_json::json!({})
-        } else {
-            let out = std::process::Command::new("yq")
-                .args(["-o=json", "-I=0", "."])
-                .arg(&values_path)
-                .output()
-                .context("running yq")?;
-            anyhow::ensure!(
-                out.status.success(),
-                "yq could not read the chart's values: {}",
-                last_line(&out.stderr)
-            );
-            match serde_json::from_slice::<serde_json::Value>(&out.stdout)? {
-                serde_json::Value::Null => serde_json::json!({}),
-                v => v,
-            }
-        };
-        let schema = std::fs::read(dir.join("values.schema.json"))
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok());
-        Ok(crate::apps::ChartFiles {
-            values_yaml,
-            values,
-            schema,
-        })
-    })();
-    let _ = std::fs::remove_dir_all(&tmp);
-    result
-}
-
 /// Read a file; one that is not there reads as `None`, any other failure is
 /// an error carrying `what`.
 fn read_if_present(path: impl AsRef<Path>, what: &str) -> anyhow::Result<Option<String>> {
@@ -2597,6 +2489,10 @@ impl Losos for IoLosos {
         Ok(hex(&random_bytes::<24>()?))
     }
 
+    fn connection_gate(&mut self) -> losos_gate::Gate {
+        crate::store::GateFile::read_gate()
+    }
+
     fn app_repo_head(&mut self, id: &str) -> anyhow::Result<Option<String>> {
         if !self.paths.app_repo_dir(id).exists() {
             return Ok(None);
@@ -2955,18 +2851,10 @@ impl Losos for IoLosos {
         crate::recovery::ensure_code(&mut FileCodeStore::from_env())
     }
 
-    fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>> {
-        let body = curl_get(&crate::catalogue::search_url(query))?;
-        crate::catalogue::parse_results(&body)
-    }
-
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
-        // The job is wired by modules/apps.nix only on a box that runs its
-        // own cluster; without it there is nothing to install into.
+        // modules/apps/ wires the job only while apps are on.
         std::env::var_os("LOSOS_APPS_JOB")?;
         let ports = crate::apps::parse_port_range(&std::env::var("LOSOS_APPS_PORTS").ok()?)?;
-        // modules/apps.nix sets it only on a box that runs its own cluster.
-        let kube = std::env::var("LOSOS_APPS_KUBE").is_ok_and(|v| v == "1");
         let builtin = std::env::var("LOSOS_APPS_BUILTIN")
             .unwrap_or_default()
             .split(',')
@@ -2974,18 +2862,7 @@ impl Losos for IoLosos {
             .filter(|n| !n.is_empty())
             .map(str::to_string)
             .collect();
-        Some(crate::apps::Config {
-            ports,
-            kube,
-            builtin,
-        })
-    }
-
-    fn chart_files(
-        &mut self,
-        chart: &crate::apps::ChartRef,
-    ) -> anyhow::Result<crate::apps::ChartFiles> {
-        fetch_chart_files(chart)
+        Some(crate::apps::Config { ports, builtin })
     }
 
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
@@ -3114,7 +2991,11 @@ impl Losos for IoLosos {
         let Some(config) = crate::market::Config::from_env() else {
             return Ok(crate::market::Outcome::Unavailable);
         };
-        let (status, body) = curl_market(&config, op)?;
+        // Only the edge that proved itself, over the TLS key it signed.
+        let Some(pin) = crate::edge::market_pin(&self.edge_cached(), &config.registrar_url) else {
+            return Ok(crate::market::Outcome::Unavailable);
+        };
+        let (status, body) = curl_market(&config, op, &pin)?;
         op.classify(status, &body)
     }
 
@@ -3244,6 +3125,30 @@ impl Losos for IoLosos {
             return Ok(None);
         }
         anyhow::bail!("git show {spec}: {why}");
+    }
+
+    fn config_changed_paths(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes> {
+        let out = git(
+            &self.paths,
+            false,
+            &[
+                "diff",
+                "--raw",
+                "--no-renames",
+                "--no-abbrev",
+                "-z",
+                from,
+                to,
+            ],
+        )?;
+        if !out.status.success() {
+            anyhow::bail!("git diff {from} {to}: {}", first_line(&out.stderr));
+        }
+        crate::config_repo::Changes::from_raw_z(&String::from_utf8_lossy(&out.stdout))
     }
 
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
@@ -3496,17 +3401,15 @@ impl Losos for IoLosos {
         )?))
     }
 
-    fn mesh_head_time(&mut self, sha: &str) -> anyhow::Result<Option<i64>> {
-        // A shallow fetch keeps the commit itself, so its time is here.
-        let out = git(
-            &self.paths,
-            false,
-            &["log", "-1", "--no-walk", "--format=%ct", sha],
-        )?;
-        if !out.status.success() {
+    fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
+        let Some(path) = std::env::var_os("LOSOS_MESH_KEY_FILE") else {
             return Ok(None);
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => crate::mesh_sign::MeshKey::from_hex(&text).map(Some),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(anyhow::Error::new(e).context("reading the mesh signing key")),
         }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().parse().ok())
     }
 
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {
@@ -3535,14 +3438,12 @@ impl Losos for IoLosos {
         url: &str,
         branch: &str,
         base: Option<&str>,
-        text: &str,
-        subject: &str,
-        body: &str,
+        commit: &crate::autoprovision::MeshCommit,
     ) -> anyhow::Result<String> {
         // One commit the box makes in its own object store and pushes: the
         // tree is the mirror head's (or nothing, seeding), with only
-        // modules/overrides.nix replaced — a registration record untouched,
-        // the branch fast-forward only.
+        // modules/overrides.nix and its signature replaced — a registration
+        // record untouched, the branch fast-forward only.
         let empty = EMPTY_TREE;
         let base_tree = match base {
             Some(b) => format!("{b}^{{tree}}"),
@@ -3553,30 +3454,37 @@ impl Losos for IoLosos {
         let index = self.paths.state_dir.join("mesh.push.index");
         let _ = std::fs::remove_file(&index);
         let staging = self.paths.state_dir.join("mesh-push-overrides.nix");
-        atomic_write_secret(&staging, text.as_bytes())?;
+        let files = [
+            (crate::autoprovision::OVERRIDES_PATH, commit.text.as_str()),
+            (crate::mesh_sign::Seal::path(), commit.seal.as_str()),
+        ];
         let tree = (|| -> anyhow::Result<String> {
             git_scratch(&self.paths, &index, &["read-tree", &base_tree])?;
-            let blob = git_ok(
-                &self.paths,
-                false,
-                &["hash-object", "-w", "--", &staging.to_string_lossy()],
-            )?;
-            git_scratch(
-                &self.paths,
-                &index,
-                &[
-                    "update-index",
-                    "--add",
-                    "--cacheinfo",
-                    &format!("100644,{blob},{}", crate::autoprovision::OVERRIDES_PATH),
-                ],
-            )?;
+            for (path, text) in files {
+                atomic_write_secret(&staging, text.as_bytes())?;
+                let blob = git_ok(
+                    &self.paths,
+                    false,
+                    &["hash-object", "-w", "--", &staging.to_string_lossy()],
+                )?;
+                git_scratch(
+                    &self.paths,
+                    &index,
+                    &[
+                        "update-index",
+                        "--add",
+                        "--cacheinfo",
+                        &format!("100644,{blob},{path}"),
+                    ],
+                )?;
+            }
             git_scratch(&self.paths, &index, &["write-tree"])
         })();
         let _ = std::fs::remove_file(&index);
         let _ = std::fs::remove_file(&staging);
         let tree = tree?;
-        let commit = match base {
+        let (subject, body) = (commit.subject.as_str(), commit.body.as_str());
+        let sha = match base {
             Some(b) => git_ok(
                 &self.paths,
                 false,
@@ -3588,10 +3496,10 @@ impl Losos for IoLosos {
                 &["commit-tree", &tree, "-m", subject, "-m", body],
             )?,
         };
-        let refspec = format!("{commit}:refs/heads/{branch}");
+        let refspec = format!("{sha}:refs/heads/{branch}");
         git_ok(&self.paths, false, &["push", "-q", url, &refspec])?;
-        tracing::info!(sha = %commit, branch, "pushed to the mesh mirror");
-        Ok(commit)
+        tracing::info!(sha = %sha, branch, "pushed to the mesh mirror");
+        Ok(sha)
     }
 
     fn load_mesh_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {
@@ -4097,6 +4005,7 @@ mod tests {
             sharing_edge_seen: true,
             local_sharing_paused_at: Some(1_700_000_100),
             local_sharing_edge_seen: true,
+            host_name_chosen: true,
         };
         write_state(&p, &s).unwrap();
         assert_eq!(read_state(&p), s);

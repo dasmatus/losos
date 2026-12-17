@@ -41,6 +41,9 @@ let
   # modules/identity.nix for the questions nginx asks it).
   signIn = import ./app-sign-in.nix { inherit lib; };
   signInRepos = config.lososInternal.appSignIn.repos;
+  # LosOS Forum's pages are public (modules/forum.nix) and use the bundle's
+  # stylesheet and fonts.
+  forumPublic = config.lososInternal.forum.live;
   # Whatever a client sent, the apps never see these headers from it.
   clearSignIn = ''
     proxy_set_header ${signIn.header.user} "";
@@ -313,6 +316,21 @@ let
     "base-uri 'none'"
   ];
 
+  # LosOS Forum and the blogs (modules/forum.nix): the same pages as
+  # /basic/, drawn by the server, plus one script of the box's own for a
+  # channel's newer messages (`/forum/live.js`) and the fetches it makes.
+  forumCsp = lib.concatStringsSep "; " [
+    "default-src 'none'"
+    "script-src 'self'"
+    "style-src 'self'"
+    "img-src 'self' data:"
+    "font-src 'self'"
+    "connect-src 'self'"
+    "form-action 'self'"
+    "frame-ancestors 'none'"
+    "base-uri 'none'"
+  ];
+
   # ── The widget frame ──────────────────────────────────────────────────
   # Widgets the owner writes by hand (backend/src/look.rs) are HTML with
   # their own script, and the admin CSP above refuses inline script for
@@ -403,10 +421,12 @@ let
   # a mail message's under its HTML route, and the pages without
   # JavaScript under /basic/.
   adminHeaderMap =
-    variable: value: handbookValue: chatValue: frameValue: appFrameValue: mailValue: basicValue: ''
+    variable: value: handbookValue: chatValue: frameValue: appFrameValue: mailValue: basicValue: forumValue: ''
       map $uri ${variable} {
           default          "${value}";
           ~^/basic/        "${basicValue}";
+          ~^/forum/        "${forumValue}";
+          ~^/blog/         "${forumValue}";
           ~^/auth/         "";
           ~^/handbook/     "${handbookValue}";
           ~^/chat/         "${chatValue}";
@@ -428,6 +448,7 @@ let
       appFrameValue = appFrameCsp;
       mailValue = mailFrameCsp;
       basicValue = basicCsp;
+      forumValue = forumCsp;
     }
     {
       name = "X-Frame-Options";
@@ -482,8 +503,11 @@ let
 
   adminHeaderMaps = lib.concatMapStrings (
     h:
-    adminHeaderMap h.variable h.value (h.handbookValue or h.value) (h.chatValue or h.value
-    ) h.frameValue (h.appFrameValue or h.frameValue) (h.mailValue or h.value) (h.basicValue or h.value)
+    adminHeaderMap h.variable h.value (h.handbookValue or h.value) (h.chatValue or h.value) h.frameValue
+      (h.appFrameValue or h.frameValue)
+      (h.mailValue or h.value)
+      (h.basicValue or h.value)
+      (h.forumValue or h.basicValue or h.value)
   ) adminHeaders;
 
   # `always` so the headers ride on the 403s the lanOnly guard emits too.
@@ -604,14 +628,17 @@ in
           # theme-boot.js is deliberately NOT covered: it is the one unhashed
           # file in the bundle (admin-ui/app/build.ts says why), so it
           # has to keep revalidating against its ETag.
-          # Not LAN-only while LosOS Cloud or LosOS Repos signs people in:
-          # their pages at /cloud/ (modules/cloud.nix) and /git/ are reached
-          # through the tunnel too and load the same bundle. The files are
+          # Not LAN-only while LosOS Cloud or LosOS Repos signs people in, or
+          # LosOS Forum runs: their pages at /cloud/ (modules/cloud.nix),
+          # /git/ and /forum/ (modules/forum.nix) are reached through the
+          # tunnel too and load the same bundle. The files are
           # the app's code, the same on every box, and hold nothing of the
           # owner's.
           "/assets/" = {
             extraConfig = ''
-              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInRepos)) lanOnly}
+              ${lib.optionalString (
+                !(config.lososInternal.appSignIn.cloud || signInRepos || forumPublic)
+              ) lanOnly}
               expires 1y;
             '';
           };
@@ -621,7 +648,9 @@ in
           # app's own file and holds nothing of the owner's.
           "= /manifest.webmanifest" = {
             extraConfig = ''
-              ${lib.optionalString (!(config.lososInternal.appSignIn.cloud || signInRepos)) lanOnly}
+              ${lib.optionalString (
+                !(config.lososInternal.appSignIn.cloud || signInRepos || forumPublic)
+              ) lanOnly}
               default_type application/manifest+json;
             '';
           };
@@ -890,14 +919,16 @@ in
               extraConfig = toGit;
             };
             # What git asks for: /git/<owner>/<repo>[.git]/info/refs and the
-            # two service calls. Regex, so it wins over the pages' prefix.
-            "~ ^/git/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack)$" = {
-              proxyPass = "http://unix:${gitSocket}";
-              extraConfig = ''
-                rewrite ^/git(/.*)$ $1 break;
-                ${toGit}
-              '';
-            };
+            # two service calls, and speedrun's three. Regex, so it wins over
+            # the pages' prefix.
+            "~ ^/git/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack|speedrun/(?:refs|upload|receive))$" =
+              {
+                proxyPass = "http://unix:${gitSocket}";
+                extraConfig = ''
+                  rewrite ^/git(/.*)$ $1 break;
+                  ${toGit}
+                '';
+              };
             # The pages: LosOS Repos is a screen of the admin SPA at /git
             # (admin-ui/app/src/repos/, one document), so every /git/*
             # address falls back to the SPA's own index.html; nginx matches
@@ -949,13 +980,14 @@ in
             };
             # What git asks for: /repos/<owner>/<repo>[.git]/info/refs and the
             # two service calls. Regex, so it wins over the pages' prefix.
-            "~ ^/repos/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack)$" = {
-              proxyPass = "http://unix:${gitSocket}";
-              extraConfig = ''
-                rewrite ^/repos(/.*)$ $1 break;
-                ${toGit}
-              '';
-            };
+            "~ ^/repos/[^/]+/[^/]+/(?:info/refs|git-upload-pack|git-receive-pack|speedrun/(?:refs|upload|receive))$" =
+              {
+                proxyPass = "http://unix:${gitSocket}";
+                extraConfig = ''
+                  rewrite ^/repos(/.*)$ $1 break;
+                  ${toGit}
+                '';
+              };
             # The pages: LosOS Repos is a screen of the admin SPA at /repos
             # (admin-ui/app/src/repos/, one document), so every /git/*
             # address falls back to the SPA's own index.html; nginx matches

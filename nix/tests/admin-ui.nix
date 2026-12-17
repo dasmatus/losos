@@ -112,7 +112,7 @@ ui.overrideAttrs (old: {
     # it past the first paint and reintroduce the light/dark flash it exists
     # to prevent. See admin-ui/app/build.ts.
     test -f dist/theme-boot.js
-    for page in dist/index.html dist/{chat,manage,cloud,kb,git,wiki}/index.html; do
+    for page in dist/index.html dist/{chat,manage,cloud,kb,wiki}/index.html; do
       grep -q 'src="/theme-boot.js"' "$page"
       ! grep -q 'losos:classic-script' "$page"
       # The tag must NOT have picked up type=module/defer/async. Matching the

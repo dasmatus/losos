@@ -14,6 +14,7 @@ import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
 import { bump, useRevision } from "./store";
 import { Delete, Undo } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 export function TrashView() {
   const t = useT();
@@ -51,14 +52,15 @@ export function TrashView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex min-h-9 flex-wrap items-center gap-3">
-        <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.trash")}</h1>
+        <Hint text={t("cloud.trash.summary", { days })}>
+          <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.trash")}</h1>
+        </Hint>
         {items !== null && items.length > 0 && (
           <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setEmptying(true)}>
             {t("cloud.trash.empty")}
           </Button>
         )}
       </div>
-      <p className="text-[13px] text-muted">{t("cloud.trash.summary", { days })}</p>
       {error !== null ? (
         <Alert variant="crit">
           <AlertDescription>{error}</AlertDescription>

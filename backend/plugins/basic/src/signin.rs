@@ -63,6 +63,7 @@ pub fn render(p: &SignInPage<'_>) -> Html {
         refresh: p.starting.then_some(3),
         pins: None,
         page: None,
+        box_name: None,
     };
     let (title, hint) = match p.mode {
         Mode::Password => (m.t("shell.signIn.title"), m.t("basic.signIn.hint")),

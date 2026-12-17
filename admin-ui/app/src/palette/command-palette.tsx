@@ -18,7 +18,6 @@ import {
   gitTextHref,
   issueHref,
   repoHref,
-  searchApps,
   searchCloudText,
   searchFiles,
   searchGitText,
@@ -33,11 +32,11 @@ import { closePalette, paletteState, subscribePalette } from "./store";
 import { boxPeople } from "@/chat/session";
 import { getTag } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
-import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Search } from "@keyline-icons/react";
+import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Search } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
- * in LosOS Cloud, a repository in LosOS Repos, one of the owner's pins or an
- * app to install, and opens it. Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it
+ * in LosOS Cloud, a repository in LosOS Repos or one of the owner's pins,
+ * and opens it. Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it
  * from anywhere on the page (Ctrl+K yields to a rich-text/code editor
  * binding it for links, and on the LosOS Repos issues tracker to its own
  * Ctrl/Cmd+K palette; host.tsx), a colon typed outside a text field does
@@ -54,9 +53,7 @@ import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Package, Searc
  *
  * Results open where they live: a page here by the router, LosOS Cloud and
  * LosOS Repos by a real navigation (Ctrl/Cmd+Enter or a Ctrl/Cmd-click opens
- * those in a new tab), and an app from the catalogue on the Apps pane with
- * its install dialog already open, so installing still goes through the two
- * steps that pane asks for. */
+ * those in a new tab). */
 
 const GROUP_TITLE: Record<GroupId, MessageKey> = {
   pins: "pins.title",
@@ -68,12 +65,11 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
   repos: "palette.group.repos",
   issues: "palette.group.issues",
   text: "palette.group.text",
-  install: "palette.group.install",
   actions: "palette.group.actions",
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, install: 5, actions: 8 };
+const LIMIT: Record<GroupId, number> = { pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
@@ -149,7 +145,6 @@ function PaletteBody({ initial }: { initial: string }) {
   const workbooks = useRemote(true, query, 2, searchWorkbooks);
   const repos = useRemote(true, query, 0, searchRepos);
   const issues = useRemote(true, query, 0, searchIssues);
-  const install = useRemote(true, query, 2, searchApps);
   const cloudText = useRemote(true, query, TEXT_MIN, searchCloudText);
   const gitText = useRemote(true, query, TEXT_MIN, searchGitText);
   const pins = React.useSyncExternalStore(subscribePins, getPinsState, getServerPinsState);
@@ -312,20 +307,6 @@ function PaletteBody({ initial }: { initial: string }) {
     ],
     textNote(cloudText, gitText, t),
   );
-  push(
-    "install",
-    // A hit with nowhere to fetch it from has no Install button on the pane
-    // either (install-dialog.tsx), so it is not offered here.
-    remoteItems(install, query, (app) => ({
-      id: `install-${app.id}`,
-      group: "install",
-      title: app.name,
-      detail: [app.source, app.version].filter((part) => part !== null).join(" · "),
-      icon: Package,
-      target: { kind: "route", to: "/apps", state: { install: app, query: query.trim() } },
-    }), (app) => app.chart !== null),
-    remoteNote(install, { busy: "palette.install.looking", failed: "palette.install.failed" }, t),
-  );
   push("actions", typed ? rank(actionItems(), query) : actionItems());
 
   const options = groups.flatMap((group) => group.items);
@@ -369,6 +350,12 @@ function PaletteBody({ initial }: { initial: string }) {
       case "Enter":
         event.preventDefault();
         if (active !== null) choose(active, event.ctrlKey || event.metaKey);
+        break;
+      case "Escape":
+        // Closed here as well as by the dialog's own cancel, which a
+        // dialog shown again just after it closed can miss.
+        event.preventDefault();
+        closePalette();
         break;
     }
   };

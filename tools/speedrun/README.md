@@ -12,7 +12,11 @@ tools/speedrun/
                    planning, check detection, git fast-export parser
   speedrun/        the CLI: clap commands, tracing (info), miette
                    diagnostics, filesystem store, threads, subprocesses
-  bench.py         median benchmark vs git (see below)
+  speedrun-tests/  every test: tear-pbt properties over both crates
+                   (see its README)
+  bench-hyperfine.sh          every command against git under hyperfine,
+                              warm and cold (see BENCHMARKS.md)
+  bench-hyperfine-summary.py  its p25/p50/p98/p99 table
 ```
 
 ## How it works
@@ -28,10 +32,25 @@ same workspace, plus a second parent for merges.
 
 **Workspaces** are linked worktrees over one shared object store —
 `.speedrun/workspaces/<name>/` state, `.workspaces/<name>/` trees — and
-each one **auto-commits**: the next speedrun invocation in a workspace
-snapshots whatever changed since its head. There is no staging area,
-no branch bookkeeping, and no watcher daemon burning cycles for the
-laziness: a stat-cache makes the unchanged check a `stat` walk.
+each one **auto-commits**: the next speedrun command that looks at the
+worktree (status, snapshot, merge, sync) snapshots whatever changed
+since its head; `log` and `diff` only read the history already recorded,
+the way `git log` and `git show` do.
+There is no staging area, no branch bookkeeping, and no watcher daemon
+by default: a stat-cache makes the unchanged check a parallel `stat`
+walk, and it keeps the tree it last recorded, so an unchanged worktree
+is never rehashed.
+
+**The watcher** is opt-in. `speedrun watch --background` watches the
+worktree with inotify, and each command asks it over a socket which
+paths changed since that command's last run, so it reads only the
+folders around them instead of every file's inode; on a cold disk that
+is most of a command's time. Each answer is ordered after the asking
+command's own writes by a cookie file the watcher writes and sees come
+back. A watcher that is stopped, restarted, too slow, or lost events
+(a queue overflow) makes the next command walk everything, as without
+one. `speedrun watch --stop` stops it, and `SPEEDRUN_WATCH=off` skips it
+for one command.
 
 **Merges** are three-way at path, chunk and line granularity. Disjoint
 edits merge by construction, identical edits merge once, and only
@@ -62,8 +81,9 @@ there). Git is needed only for these commands.
 
 ## LosOS integration
 
-speedrun is two more crates in `crates.json`, so `devenv`'s fmt/lint/test
-lanes cover it like every other crate, and `speedrun check` inside this
+speedrun is three more crates in `crates.json`, so `devenv`'s fmt/lint/test
+lanes cover it like every other crate (the suite is `speedrun-tests`,
+which CI runs in its tear job), and `speedrun check` inside this
 tree detects the package a change belongs to and runs that package's
 suite in its own directory.
 
@@ -74,6 +94,60 @@ publish where LosOS Repos and Mesh CI can see it, `speedrun sync
 push-git <target>` exports and pushes with git — a push to LosOS Repos
 is what triggers Mesh CI. Remote targets may be URLs in the remotes
 file, e.g. `remote add lososrepos https://<box>.local/repos/<owner>/<repo>`.
+
+LosOS Repos keeps every repository as a speedrun store,
+`<owner>/<name>.speedrun` beside `<owner>/<name>.git`, and the store is
+the copy that counts: the `.git` is served from an export of it.
+
+- `speedrun mirror import --store S G` takes in what is new in the git
+  repository `G`, object by object from `git cat-file --batch`. Commits keep
+  their raw git header (`Commit.git`) and annotated tags are their own
+  object, so `speedrun mirror export --store S G` writes them back as one
+  pack through `git index-pack` with the same SHA-1s, signatures included.
+  Refs live under `refs/git/<full ref>`; `git/s2g` and `git/g2s` map ids
+  both ways, so a pass that finds nothing new costs milliseconds.
+- A push with git runs a `reference-transaction` hook that imports in the
+  background; a push with speedrun lands in the store and is exported before
+  the answer, under one lock, and a push that is not a fast-forward is
+  refused.
+- `speedrun serve refs|upload|receive --store S [--git-dir G]` is the
+  server half of sync over HTTP, stdin to stdout, which LosOS Repos pipes
+  at `/<owner>/<name>/speedrun/{refs,upload,receive}`. `speedrun clone`,
+  `sync push` and `sync pull` take that address, with the token in
+  `SPEEDRUN_TOKEN` or from `git credential`.
+
+### The git mirror
+
+Inside a mirror store, beside speedrun's own `objects/`:
+
+```text
+refs/workspaces/    one workspace per git branch (HEAD's is main)
+refs/git/<ref>      every git ref, full name, as a speedrun id
+git-head            HEAD: "ref: refs/heads/main" or a speedrun id
+git-map             branch <TAB> workspace
+git/s2g/ab/cd…      speedrun id -> git SHA-1
+git/g2s/ab/cd…      git SHA-1 -> speedrun id
+git/lock            held while importing or exporting
+```
+
+`refs/git` is the truth. An import makes it match the git repository; an
+export first folds workspaces that a speedrun push moved into it, then makes
+the git repository match it.
+
+### Sync over HTTP
+
+```text
+GET  …/speedrun/refs     "<workspace> <id>" per line
+POST …/speedrun/upload   "want <id>" and "have <id>" lines in, a pack out
+POST …/speedrun/receive  "update <workspace> <old|-> <new>" lines, a blank
+                         line and a pack in; "ok <ws>" or "ng <ws> <reason>"
+                         per update out
+```
+
+A pack is `SRP1`, then per object its 32-byte id, a big-endian u32 length
+and the object's stored bytes, then 32 zero bytes. The receiver hashes every
+object before keeping it. The client runs curl, so TLS, proxies and
+certificates are curl's.
 
 ## Artifact caching
 
@@ -133,78 +207,16 @@ speedrun log [-n N]           speedrun check [--all] [--force]
 speedrun workspace list|new|switch|remove
 speedrun import-git <repo>    speedrun verify
 speedrun export-git <target>  speedrun gc
+speedrun watch [--background|--stop]
 speedrun cache key|put|get|list|stats|prune
+speedrun mirror init|import|export --store <store> <git-dir>
+speedrun serve refs|upload|receive --store <store> [--git-dir <git-dir>]
 ```
 
 ## Benchmark
 
-`bench.py` (300 files × ~16 KiB of varied text, median over fresh
-copies, release build). Both scripts take the binary as their first
-argument or in `$SPEEDRUN`, else use `speedrun/target/release/speedrun`;
-`BENCH_REPS` sets the rep count, and `bench-recreate.py` recreates the
-repository it sits in unless `BENCH_SRC` names another:
-
-```
-git_initial_ms: 78.2 ms         sr_initial_ms: 43.4 ms
-git_noop_status_ms: 4.1 ms      sr_noop_status_ms: 4.1 ms
-git_edit_push_ms: 22.6 ms       sr_edit_push_ms: 11.3 ms
-speedrun one-line push: 4 object(s), 20390 byte(s)
-```
-
-Percentiles from a 100-rep run of the same script (`BENCH_REPS=100`)
-under machine load (load average ~13/16 cores, so absolute values are
-inflated; the git/speedrun ratios are the signal):
-
-| phase | p25 | p50 | p98 | p99 |
-|---|---|---|---|---|
-| git initial | 110.4 ms | 112.0 ms | 252.4 ms | 252.6 ms |
-| speedrun initial | 67.4 ms | 68.8 ms | 240.2 ms | 296.8 ms |
-| git no-op status | 5.1 ms | 5.5 ms | 12.9 ms | 15.9 ms |
-| speedrun no-op status | 5.8 ms | 6.1 ms | 25.1 ms | 30.7 ms |
-| git edit+push | 34.3 ms | 35.2 ms | 105.2 ms | 107.1 ms |
-| speedrun edit+push | 15.9 ms | 16.5 ms | 50.8 ms | 57.4 ms |
-
-Cold runs (`BENCH_REPS=25`; application caches cold — speedrun's
-stat-cache deleted so every file is re-read and re-hashed, git's
-index invalidated by touching every mtime; cold push = bare remote
-wiped and full history re-sent):
-
-| phase | git p50 | speedrun p50 |
-|---|---|---|
-| cold status | 35.0 ms | 19.4 ms |
-| cold push (full history) | 337.1 ms | 25.6 ms |
-
-Full-history recreation (`bench-recreate.py`, 13 cold reps each,
-destinations wiped between reps; percentiles nearest-rank, p95/p99
-are the max at this n; the run straddled a load drop, hence the
-bimodal tails):
-
-| recreation | git p25/p50/p95/p99 | speedrun p25/p50/p95/p99 |
-|---|---|---|
-| full (all refs) | 23.1 / 35.2 / 35.8 / 35.8 s | 102.4 / 163.5 / 181.6 / 181.6 s |
-| single branch + worktree | 24.1 / 25.0 / 38.6 / 38.6 s | 73.0 / 123.3 / 131.4 / 131.4 s |
-
-The outputs differ: git's full recreation is a bare mirror
-(1.46 GB, no worktrees), speedrun's materialises all 16 branch
-worktrees (13.3 GB). Single-branch sizes are comparable
-(git 2.09 GB, speedrun 2.27 GB). Recreation is where git's
-decades of pack machinery wins outright — speedrun's import goes
-through the fast-export text stream and writes one file per chunk;
-its wins are steady-state (status, check, incremental sync), not
-bulk history transfer.
-
-
-Honest reading: the initial snapshot is ~45% faster than
-`git add`+`commit` (parallel hashing, no index lock, no delta
-plumbing); a no-op `status` is at parity within noise (both ~4 ms —
-process start dominates at this tree size); and the one-line edit
-push is ~2x faster in wall time (kind-directed planning plus a
-parallel raw copy), while git's delta-compressed pack for the edit
-is under 1 KiB — still smaller than speedrun's raw chunks.
-speedrun's sync win is not per-edit bytes against a delta encoder;
-it is dedup (unchanged content is never resent, across files,
-workspaces and clones), predictable transfer with no pack
-generation, and an unchanged tree costing zero objects at all. The
-second push of an unchanged snapshot is `0 object(s), 0 byte(s)` —
-try it: the test suite asserts a one-line edit after a 256 KiB file
-syncs in at most a dozen objects.
+`bench-hyperfine.sh` times every command against its git counterpart
+under hyperfine, warm and with the page cache dropped, and
+`bench-hyperfine-summary.py` prints p25, p50, p98 and p99 of each.
+A command where speedrun is slower than git at any percentile is a
+bug. The latest numbers are in [BENCHMARKS.md](BENCHMARKS.md).

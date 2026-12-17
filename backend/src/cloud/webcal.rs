@@ -5,9 +5,10 @@
 //! `losos-cloud webcal-fetch`, one process per feed read, started by a
 //! socket systemd holds (`losos-webcal.socket`, `Accept=yes`). The fetcher
 //! runs under its own sandbox with the network but no files, and systemd's
-//! address filter keeps it off loopback and link-local, so a feed address
-//! cannot reach the box's own services whatever its name resolves to. It
-//! reads one request line from the socket and answers with one header line
+//! address filter keeps it off loopback, link-local and the private ranges
+//! (RFC 1918, carrier-grade NAT, IPv6 unique local), so a feed address
+//! cannot reach the box's own services, or anything else on its network,
+//! whatever its name resolves to. It reads one request line from the socket and answers with one header line
 //! and the body ([`Request`], [`Answer`]); [`fetch`] is the cloud's side.
 //!
 //! The fetch itself is curl ([`curl`]): http and https only, redirects
@@ -199,8 +200,9 @@ pub fn curl(curl: &str, req: &Request) -> Answer {
 }
 
 fn curl_error(code: i32, stderr: &str) -> String {
-    // The box's address filter (loopback, link-local) refuses the
-    // connect itself.
+    // The box's address filter (the box, its link, private networks)
+    // drops the packets: a datagram's send fails at once, a TCP connect
+    // retries until --connect-timeout and lands on 28 below.
     if stderr.contains("Permission denied") || stderr.contains("not permitted") {
         return "the box does not read calendars from that address".into();
     }

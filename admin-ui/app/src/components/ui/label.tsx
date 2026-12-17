@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { HintScopeWords } from "@/components/hint-scope";
 import { cn } from "@/lib/utils";
 
 export function Label({ className, ...props }: React.ComponentPropsWithoutRef<"label">) {
@@ -15,7 +16,8 @@ export function Label({ className, ...props }: React.ComponentPropsWithoutRef<"l
   );
 }
 
-/** The explanatory line under a label. Not a placeholder, not a tooltip. */
-export function LabelHint({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
-  return <p className={cn("text-[12.5px] leading-snug text-muted", className)} {...props} />;
+/** The explanation of a label: visually hidden, with a hint mark beside the
+ *  label for everyone else (components/hint-scope.tsx). Not a placeholder. */
+export function LabelHint(props: React.ComponentPropsWithoutRef<"p">) {
+  return <HintScopeWords slot="label-hint" {...props} />;
 }

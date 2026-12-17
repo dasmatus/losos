@@ -56,6 +56,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 /* How often a run that is not over, and its open log, are read again. */
 const RUN_REFRESH_MS = 3_000;
@@ -122,14 +123,14 @@ function StateBadge({ state }: { state: CiState }) {
 }
 
 function eventName(event: string, t: ReturnType<typeof useT>): string {
-  if (event === "push" || event === "pull_request" || event === "workflow_dispatch") {
+  if (event === "push" || event === "workflow_dispatch") {
     return t(`ci.event.${event}` as MessageKey);
   }
   return event;
 }
 
 function refName(ref: string): string {
-  return ref.replace(/^refs\/(heads|tags)\//, "").replace(/^refs\/pull\/(\d+)\/merge$/, "#$1");
+  return ref.replace(/^refs\/(heads|tags)\//, "");
 }
 
 function duration(seconds: number, t: ReturnType<typeof useT>): string {
@@ -421,9 +422,7 @@ function RunnerCard({ overview, onOverview }: { overview: CiOverview; onOverview
             ))}
           </ToggleGroup>
           {overview.window !== null && (
-            <p className="text-[12.5px] text-muted">
-              {t("ci.lend.windowHint", { start: overview.window.start, end: overview.window.end })}
-            </p>
+            <HintMark text={t("ci.lend.windowHint", { start: overview.window.start, end: overview.window.end })} />
           )}
           {error !== null && <p className="text-[12.5px] text-crit">{error}</p>}
         </div>

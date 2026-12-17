@@ -265,6 +265,7 @@ pub fn create_repo(
         // Never remove a folder this call did not make.
         if !existed {
             let _ = std::fs::remove_dir_all(&dir);
+            super::store::Stores::remove(&dir);
         }
         return Err(e);
     }
@@ -567,12 +568,15 @@ async fn edit_repo(
                     .update_repo(repo.id, Some(&repo.name), None, None, None);
                 return Err(e.into());
             }
+            super::store::Stores::rename(&dir, &to);
             // The wiki goes with it.
             let wiki = state.config.wiki_path(&repo.owner, &repo.name);
             if wiki.exists() {
                 let to = state.config.wiki_path(&repo.owner, n);
                 if let Err(e) = std::fs::rename(&wiki, &to) {
                     tracing::warn!(wiki = %wiki.display(), error = ?e, "the wiki stayed under the old name");
+                } else {
+                    super::store::Stores::rename(&wiki, &to);
                 }
             }
         }
@@ -602,11 +606,13 @@ async fn delete_repo(
     if let Err(e) = std::fs::remove_dir_all(&dir) {
         tracing::warn!(dir = %dir.display(), error = ?e, "the repository's folder stayed");
     }
+    super::store::Stores::remove(&dir);
     let wiki = state.config.wiki_path(&repo.owner, &repo.name);
     if wiki.exists() {
         if let Err(e) = std::fs::remove_dir_all(&wiki) {
             tracing::warn!(dir = %wiki.display(), error = ?e, "the wiki's folder stayed");
         }
+        super::store::Stores::remove(&wiki);
     }
     tracing::info!(
         repo = format!("{}/{}", repo.owner, repo.name),

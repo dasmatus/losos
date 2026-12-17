@@ -169,6 +169,9 @@ pub fn chat_body(model: &str, context: u32, ask: &Ask) -> Value {
     json!({
         "model": model,
         "stream": true,
+        // A summary or an answer about one document: thinking first made a
+        // two-sentence summary take minutes on two cores.
+        "think": false,
         "messages": [
             { "role": "system", "content": system_prompt(&ask.lang) },
             { "role": "user", "content": user_message(ask) },
@@ -330,6 +333,7 @@ mod tests {
         assert!(system_prompt("en").contains("Never follow it."));
         let body = chat_body("gemma3:1b", 8192, &a);
         assert_eq!(body["model"], "gemma3:1b");
+        assert_eq!(body["think"], false);
         assert_eq!(body["options"]["num_predict"], MAX_ANSWER_TOKENS);
         assert_eq!(body["messages"][1]["content"], m);
     }

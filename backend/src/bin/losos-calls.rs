@@ -7,7 +7,7 @@
 
 use anyhow::Context;
 use clap::Parser;
-use losos_ctl::calls::{guests, person, relay, server, sfu, tap};
+use losos_ctl::calls::{guests, person, relay, rooms, server, sfu, tap};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -34,6 +34,10 @@ struct Cli {
     /// This box's Matrix server name: only its people start calls.
     #[arg(long)]
     server_name: String,
+    /// The box's homeserver on loopback, `127.0.0.1:PORT`: who is in a room
+    /// is asked of it before a call starts.
+    #[arg(long, value_parser = parse_loopback)]
+    homeserver: String,
     /// Take media through the edge's relay at `HOST:PORT`, over QUIC, and
     /// open no UDP port here (`modules/calls.nix` with `losos.proxy` on).
     /// `--address` and `--udp-port` are then unused.
@@ -74,6 +78,15 @@ fn parse_address(s: &str) -> Result<(IpAddr, IpAddr), String> {
     let (bind, offered) = s.split_once('=').unwrap_or((s, s));
     let ip = |v: &str| v.parse::<IpAddr>().map_err(|e| format!("{v}: {e}"));
     Ok((ip(bind)?, ip(offered)?))
+}
+
+/// A homeserver address on loopback, the one place the SFU's question about
+/// a room may go: a person's token never leaves the box.
+fn parse_loopback(s: &str) -> Result<String, String> {
+    match s.parse::<SocketAddr>() {
+        Ok(addr) if addr.ip().is_loopback() => Ok(s.to_string()),
+        _ => Err(format!("{s}: not a loopback address and port")),
+    }
 }
 
 fn host_addresses() -> anyhow::Result<Vec<IpAddr>> {
@@ -163,6 +176,9 @@ fn main() -> anyhow::Result<()> {
         commands,
         resolve: Arc::new(person::Login {
             server_name: cli.server_name.clone(),
+        }),
+        rooms: Arc::new(rooms::Synapse {
+            homeserver: Box::new(losos_ctl::chat::Loopback(cli.homeserver.clone())),
         }),
         ffmpeg: cli.ffmpeg.clone(),
         edge: match (&cli.registrar, &cli.relay_id, &cli.relay_token_file) {

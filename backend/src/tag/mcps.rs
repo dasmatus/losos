@@ -48,6 +48,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::tag::grant::Grant;
 use crate::tag::EVERYONE;
 
 /// Where the registry lives unless the environment moves it.
@@ -110,6 +111,11 @@ pub struct McpEntry {
     /// Who registered it; [`EVERYONE`] is the box's own.
     #[serde(default)]
     pub owner: String,
+    /// Assistants that may call it without naming it in their own `mcps`:
+    /// the one a store add-on was installed into, or `*` for an add-on
+    /// installed on the whole box. Only store manifests set it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub granted: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -126,6 +132,15 @@ impl McpEntry {
     /// endpoints are refused.
     pub fn checked(&self) -> Result<(), String> {
         crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
+        let most = usize::from(Self::most_granted());
+        if self.granted.len() > most {
+            return Err(format!("an MCP names at most {most} assistants"));
+        }
+        for assistant in &self.granted {
+            if assistant != Grant::EveryAssistant.as_str() {
+                crate::tag::validate_slug(assistant, "an assistant granted an MCP")?;
+            }
+        }
         if self.display.trim().is_empty() || self.display.chars().count() > MAX_LABEL_CHARS {
             return Err(format!(
                 "an MCP shows one name, at most {MAX_LABEL_CHARS} characters"
@@ -807,10 +822,9 @@ pub fn store_installed() -> Value {
     // and neither existing is the normal case on a fresh box.
     let candidates = override_path.map_or_else(
         || {
-            vec![
-                PathBuf::from("/var/lib/losos/store/installed.json"),
-                PathBuf::from("/var/lib/losos/store.json"),
-            ]
+            vec![super::store_mcps::StoreDir::on_box()
+                .path()
+                .join("store.json")]
         },
         |path| vec![path],
     );
@@ -819,9 +833,11 @@ pub fn store_installed() -> Value {
         .find_map(|path| std::fs::read_to_string(path).ok())
         .unwrap_or_default();
     let value = serde_json::from_str::<Value>(&raw).unwrap_or_else(|_| json!({ "items": [] }));
+    // lososd's `store.json` keeps the records under `installed`.
     let list = value
-        .get("items")
+        .get("installed")
         .and_then(Value::as_array)
+        .or_else(|| value.get("items").and_then(Value::as_array))
         .or_else(|| value.as_array())
         .cloned()
         .unwrap_or_default();

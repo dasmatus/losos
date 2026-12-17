@@ -36,6 +36,13 @@ vlastné oprávnenie (to, čo značka a spoločník vo vašich AI nástrojoch
 stránke. Značka je vždy čitateľ, nikdy vydavateľ: nič neposiela,
 neklonuje ani nezverejňuje.
 
+Nech je viditeľnosť akákoľvek, bot nikdy nečíta viac, než by ste otvorili
+sami: súbory v LosOS Cloud len pre vlastníka boxu, ktorému patria; vaše
+vlastné repozitáre, alebo všetky repozitáre pre správcu; vašu vlastnú
+poštu; a len miestnosti, do ktorých ste sa pripojili. Súkromná oblasť,
+ktorú ohodnotil niekto iný, zostáva jeho. Na zmienku z iného servera box
+neodpovedá zo svojich údajov.
+
 ## Boti
 
 Každý bot je skutočný účastník chatu — `@LosOS` je ten vstavaný —

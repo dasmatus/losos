@@ -67,7 +67,7 @@ let
         # pages are opened with the box's spare key, as its sign-in allows.
         identity.enable = false;
         # The plain second edge: see the header.
-        proxy.registrarUrl = "http://edge.local:8444";
+        edgeGateway.registrarUrl = "http://edge.local:8444";
       };
       # What modules/configuration.nix gives the real box: mDNS through
       # resolved (modules/mdns.nix).

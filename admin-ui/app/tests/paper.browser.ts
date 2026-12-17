@@ -3,9 +3,9 @@
  * `.tmplt`, MDX edited as it looks.
  *
  * What is checked: the files bar's New document, New presentation and New
- * template make "Untitled document.paper" (the next free name when it is
- * taken), "Untitled presentation.slides" and "Untitled template.tmplt" with
- * the text the editor itself would write, and open them at
+ * template make "Untitled document.paperx" (the next free name when it is
+ * taken), "Untitled presentation.slidesx" and "Untitled template.tmpltx",
+ * packed by the box from the text the editor itself would write, and open them at
  * /cloud/office/<id> in the editor, never in an embedded legacy editor; the
  * page draws a document's headings, marks, lists, table, callout and
  * footnote, with the bar above it; the bar's buttons and the Insert menu
@@ -27,207 +27,23 @@
  * harness's routeWebSocket on the whole context, so a tab an opener opens
  * reaches it too; the HTTP routes are stubbed with page.route(). */
 
-import { type BrowserContext, type Page, type Route } from 'playwright';
-
-declare global {
-  interface Window {
-    __violations: string[];
-    __ran?: string | number;
-  }
-}
+import type { Page } from 'playwright';
 
 import assert from './assert.ts';
-import { launch, routeWebSocket, runner, serve } from './harness.ts';
+import { launch, runner, serve } from './harness.ts';
+import { entry, json, paperCloud } from './paper-cloud.ts';
+import { caretAfter, roomHas, select } from './paper-place.ts';
 import { yroom } from './yroom.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
-
-type Room = ReturnType<typeof yroom>;
-
-const json = (route: Route, status: number, body: unknown) =>
-  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-interface Entry {
-  id: number;
-  path: string;
-  name: string;
-  dir: boolean;
-  size: number;
-  mtime: number;
-  etag: string;
-  mime: string;
-  favorite: boolean;
-}
-
-const mimeOf = (name: string): string =>
-  name.endsWith('.slides') ? 'text/vnd.losos.slides' : name.endsWith('.tmplt') ? 'text/vnd.losos.tmplt' : 'text/vnd.losos.paper';
-
-const entry = (id: number, path: string, mime = 'text/vnd.losos.paper'): Entry => ({
-  id,
-  path,
-  name: path.split('/').pop()!,
-  dir: false,
-  size: 1,
-  mtime: 1,
-  etag: 'x',
-  mime,
-  favorite: false,
-});
-
-interface Made {
-  path: string;
-  ifNew: string | null;
-  body: string | null;
-  entry: Entry;
-}
-
-/* LosOS Cloud for one person, with a folder holding `taken` names already
- * and `files` listed. Every PUT is kept in `made`, with its body. A room
- * named in `room` answers the live-editing socket. */
-async function openCloud(
-  path: string,
-  {
-    files = [],
-    taken = [],
-    byId = {},
-    room = null,
-    login = 'matus',
-    name = 'Matus',
-    perm = 'edit',
-  }: { files?: Entry[]; taken?: string[]; byId?: Record<string, Entry>; room?: Room | null; login?: string; name?: string; perm?: string } = {},
-): Promise<{ page: Page; context: BrowserContext; errors: string[]; made: Made[] }> {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', colorScheme: 'light' });
-  const errors: string[] = [];
-  // Every tab of the context, the ones an opener opens included.
-  context.on('page', (p) => {
-    p.on('pageerror', (e) => errors.push(String(e)));
-    p.on('dialog', (d) => {
-      errors.push(`dialog: ${d.message()}`);
-      void d.dismiss();
-    });
-  });
-  const page = await context.newPage();
-  const made: Made[] = [];
-  let next = 500;
-  await context.route('**/cloud/api/**', async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    const p = url.pathname.slice('/cloud/api'.length);
-    if (p === '/me') return json(route, 200, { login, name, email: '', used: 1e9, free: 9e9, product: 'LosOS Cloud' });
-    if (p === '/files') return json(route, 200, { folder: { ...entry(1, ''), dir: true }, entries: files });
-    if (p === '/files/content' && req.method() === 'PUT') {
-      const at = url.searchParams.get('path') ?? '';
-      if (taken.includes(at)) return json(route, 409, { code: 'exists', error: 'exists' });
-      const e = entry(next++, at, mimeOf(at));
-      made.push({ path: at, ifNew: url.searchParams.get('ifNew'), body: req.postData(), entry: e });
-      byId[e.id] = e;
-      return json(route, 201, e);
-    }
-    const m = /^\/files\/by-id\/(\d+)$/.exec(p);
-    if (m) {
-      const id = Number(m[1]);
-      return byId[id] ? json(route, 200, byId[id]) : json(route, 404, { code: 'notFound', error: 'no' });
-    }
-    if (p === '/collab/doc') {
-      const id = url.searchParams.get('file');
-      return json(route, 200, {
-        name: byId[id ?? '']?.name ?? 'x',
-        owner: 'matus',
-        box: 'mattbox.local',
-        perm,
-        remote: false,
-        me: { name, address: `${login}@mattbox.local` },
-      });
-    }
-    if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
-    return json(route, 200, {});
-  });
-  if (room !== null) await routeWebSocket(context as unknown as Page, /\/cloud\/api\/collab\/ws/, (ws) => room.connect(ws, login));
-  await context.addInitScript(() => {
-    window.__violations = [];
-    document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
-  });
-  await page.goto(origin + path);
-  return { page, context, errors, made };
-}
+const { openCloud, openPaper, closeRooms } = paperCloud(browser, origin);
 
 const violations = (page: Page) => page.evaluate(() => [...new Set(window.__violations)].sort());
 const text = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMirror');
 const bar = (page: Page) => page.getByTestId('paper-toolbar');
 const action = (page: Page, key: string) => bar(page).locator(`[data-action="${key}"]`);
-
-/** Opens `name` from a room holding `source`, and waits until the page is
- * live and drawn. */
-async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
-  const room = extra.room ?? yroom(source);
-  const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };
-  const opened = await openCloud('/cloud/office/77', { byId, room, ...extra });
-  await opened.page.locator('[data-paper-office]').waitFor();
-  await opened.page.locator('[data-testid=paper-editor][data-ready]').waitFor();
-  await opened.page.locator('[data-testid=office-saved][data-connection=live]').waitFor();
-  return { ...opened, room };
-}
-
-/** Selects `words` in the page, or with `caret` puts the cursor right after
- * them, and waits until the editor has taken that selection in. Focusing the
- * page first and then waiting matters on a slow machine: the editor puts its
- * own selection back a moment after it gets focus, and a keystroke before it
- * reads the new one lands where the old one was. */
-async function place(page: Page, words: string, caret?: boolean) {
-  for (let tries = 0; tries < 25; tries++) {
-    const held = await page.evaluate(
-      async ([w, caret]: [string, boolean | undefined]) => {
-        const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
-        const root = document.querySelector<HTMLElement>('[data-testid=paper-editor] .ProseMirror')!;
-        if (document.activeElement !== root) {
-          root.focus();
-          await frame();
-          await new Promise<void>((r) => setTimeout(r, 150));
-        }
-        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let n = walk.nextNode(); n !== null; n = walk.nextNode()) {
-          const at = (n as Text).data.indexOf(w);
-          if (at < 0) continue;
-          const r = document.createRange();
-          r.setStart(n, caret ? at + w.length : at);
-          r.setEnd(n, at + w.length);
-          const changed = new Promise<void>((done) => document.addEventListener('selectionchange', () => done(), { once: true }));
-          const s = getSelection()!;
-          s.removeAllRanges();
-          s.addRange(r);
-          await changed;
-          await frame();
-          await new Promise<void>((done) => setTimeout(done, 150));
-          // Still ours once the editor has had its turn.
-          const now = getSelection()!;
-          return now.rangeCount === 1 && now.getRangeAt(0).startContainer === n && now.toString() === (caret ? '' : w);
-        }
-        throw new Error(`no "${w}" on the page`);
-      },
-      [words, caret] as [string, boolean | undefined],
-    );
-    if (held) return;
-  }
-  throw new Error(`the editor kept its own selection over "${words}"`);
-}
-
-/** Puts the cursor right after `words` in the page. */
-const caretAfter = (page: Page, words: string) => place(page, words, true);
-
-/** Selects `words` in the page, as a person drags over them. */
-const select = (page: Page, words: string) => place(page, words, false);
-
-/** Waits until the room's text passes `test`. */
-async function roomHas(room: Room, test: (t: string) => boolean, what: string) {
-  const until = Date.now() + 5000;
-  while (Date.now() < until) {
-    if (test(room.text())) return;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  assert.fail(`${what}; the room holds:\n${room.text()}`);
-}
 
 const SAMPLE = `# Trip plan
 
@@ -259,16 +75,17 @@ let BASELINE: string[] = [];
 
 console.log('paper checks');
 
-await check('New document makes the next free Untitled document.paper and opens it in Office', async () => {
-  const { page, context, errors, made } = await openCloud('/cloud/files', { taken: ['Untitled document.paper'] });
+await check('New document makes the next free Untitled document.paperx, packed by the box, and opens it in Office', async () => {
+  const { page, context, errors, made } = await openCloud('/cloud/files', { taken: ['Untitled document.paperx'] });
   await page.getByRole('button', { name: 'New document' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made.length, 1, JSON.stringify(made));
-  assert.equal(made[0]!.path, 'Untitled document 2.paper');
+  assert.equal(made[0]!.path, 'Untitled document 2.paperx');
   assert.equal(made[0]!.ifNew, '1');
+  assert.equal(made[0]!.pack, '1', 'the box packs the starter text');
   assert.equal(made[0]!.body, '# Untitled document\n');
   await page.locator('[data-paper-office=paper]').waitFor();
-  await page.getByRole('heading', { level: 1, name: 'Untitled document 2.paper' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'Untitled document 2.paperx' }).waitFor();
   await page.getByTestId('office-bar').getByText('Document', { exact: true }).waitFor();
   assert.equal(await page.locator('iframe').count(), 0, 'never an embedded editor');
   assert.deepEqual(errors, []);
@@ -279,7 +96,8 @@ await check('New presentation starts with a title slide and one more', async () 
   const { page, context, made } = await openCloud('/cloud/files');
   await page.getByRole('button', { name: 'New presentation' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
-  assert.equal(made[0]!.path, 'Untitled presentation.slides');
+  assert.equal(made[0]!.path, 'Untitled presentation.slidesx');
+  assert.equal(made[0]!.pack, '1');
   assert.match(made[0]!.body!, /^<Slide layout="title">\n# Untitled presentation\n\n.+\n<\/Slide>\n\n<Slide layout="content">\n## .+\n\n- .+\n<\/Slide>\n$/);
   await page.locator('[data-paper-office=slides]').waitFor();
   await context.close();
@@ -289,7 +107,8 @@ await check('New template starts with a title page in the STN stylesheet', async
   const { page, context, made } = await openCloud('/cloud/files');
   await page.getByRole('button', { name: 'New template' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
-  assert.equal(made[0]!.path, 'Untitled template.tmplt');
+  assert.equal(made[0]!.path, 'Untitled template.tmpltx');
+  assert.equal(made[0]!.pack, '1');
   assert.equal(
     made[0]!.body,
     '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
@@ -958,4 +777,5 @@ await check('presentation keys make, duplicate and present a slide', async () =>
 
 await browser.close();
 await closeServer();
+closeRooms();
 finish();

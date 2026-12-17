@@ -38,6 +38,13 @@ deinem Namen lesen) benutzt dieselben drei Wörter und steht auf
 derselben Seite. Eine Tag ist immer lesend, nie veröffentlichend: Sie
 pusht, klont und publiziert nichts.
 
+Egal welche Sichtbarkeit, ein Bot liest nie mehr, als du selbst öffnen
+könntest: die Dateien in LosOS Cloud nur für den Eigentümer der Box, dem
+sie gehören; deine eigenen Repositorys, oder als Administrator alle; deine
+eigene Mail; und nur die Räume, denen du beigetreten bist. Einen privaten
+Bereich, den jemand anderes eingestuft hat, behält diese Person. Auf eine
+Erwähnung von einem anderen Server antwortet die Box nicht mit ihren Daten.
+
 ## Bots
 
 Jeder Bot ist ein echter Chat-Beteiligter — `@LosOS` ist der eingebaute

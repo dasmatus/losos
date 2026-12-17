@@ -15,6 +15,7 @@ import { explain } from "../dialogs";
 import { kb, siteUrl, type Audience } from "./api";
 import { reloadSites, siteFor, useSites } from "./sites";
 import { Copy, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 /* A folder as a knowledge base: the right click's dialog. Unpublished, it
  * asks for a title and who may read it and publishes; published, it shows
@@ -131,7 +132,7 @@ export function PublishDialog({ folder, open, onOpenChange }: FolderDialogProps)
             </ToggleGroup>
             <FieldDescription>{audience === "anyone" ? t("notes.publish.anyoneHint") : t("notes.publish.boxHint")}</FieldDescription>
           </Field>
-          <p className="text-[12.5px] text-muted">{t("notes.publish.private")}</p>
+          <HintMark text={t("notes.publish.private")} />
           {error !== null && (
             <Alert variant="crit">
               <AlertDescription>{error}</AlertDescription>

@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n-react";
 import { savePictureSettings, trustSender, usePictureSettings } from "@/lib/pictures";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import { X } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 /* Pictures and private details in Chat and Mail (lib/pictures.ts,
  * backend/src/pictures.rs): which pictures arrive blurred, the senders
@@ -83,18 +84,18 @@ export function PicturesSection({ disabled }: { disabled: boolean }) {
               data-testid="pictures-blur"
             >
               {BLURS.map((b) => (
-                <ToggleGroupItem
-                  key={b}
-                  value={b}
-                  disabled={off || (b === "nobody" && !settings.mayShowAll)}
-                  className="px-2.5"
-                >
-                  {t(`pictures.settings.blur.${b}`)}
-                </ToggleGroupItem>
+                <Hint key={b} text={t(`pictures.settings.blur.${b}.detail`)} focusable={false} forward>
+                  <ToggleGroupItem
+                    value={b}
+                    disabled={off || (b === "nobody" && !settings.mayShowAll)}
+                    className="px-2.5"
+                  >
+                    {t(`pictures.settings.blur.${b}`)}
+                  </ToggleGroupItem>
+                </Hint>
               ))}
             </ToggleGroup>
           </div>
-          <p className="text-[12.5px] leading-snug text-muted">{t(`pictures.settings.blur.${settings.blur}.detail`)}</p>
         </StackRow>
         <SwitchRow
           id={warningId}

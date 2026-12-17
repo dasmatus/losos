@@ -17,6 +17,8 @@
 # take the same pictures from an older console.nix.
 {
   pkgs,
+  # losos-project/common, for its branding module.
+  common,
   before ? false,
 }:
 
@@ -33,6 +35,7 @@ let
     {
       imports = [
         ../../modules/options.nix
+        common.nixosModules.branding
         ../../modules/branding.nix
         ../../modules/console.nix
         ../../modules/splash.nix

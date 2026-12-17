@@ -258,6 +258,18 @@ pkgs.testers.nixosTest {
     )
     assert landing.startswith("HTTP/2 302"), landing
     assert "location: https://losos.dasmat.us" in landing.lower(), landing
+
+    # 4d. Traefik's handshake is post-quantum (tls-options.yml in
+    #     modules/edge.nix): the X25519MLKEM768 hybrid when the client offers
+    #     it, plain X25519 for one that does not.
+    hello = (
+        "${pkgs.openssl.bin}/bin/openssl s_client -brief -connect 127.0.0.1:443 "
+        "-servername edge.losos.cfd </dev/null 2>&1 -groups "
+    )
+    pq = edge.succeed(hello + "X25519MLKEM768:X25519")
+    assert "Negotiated TLS1.3 group: X25519MLKEM768" in pq, pq
+    old = edge.succeed(hello + "X25519")
+    assert "Peer Temp Key: X25519" in old, old
     edge_v4 = appliance.succeed("getent ahostsv4 edge | awk 'NR==1{print $1}'").strip()
     edge_addr = edge_v4 or "[" + appliance.succeed("getent ahostsv6 edge | awk 'NR==1{print $1}'").strip() + "]"
     h3 = (

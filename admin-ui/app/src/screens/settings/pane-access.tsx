@@ -437,7 +437,7 @@ function NewTokenSection({
               ))}
             </NativeSelect>
           </FieldRow>
-          <FieldRow id={ids.scope} title={t("access.form.access")} detail={t(scopeDetail)}>
+          <FieldRow id={ids.scope} title={t("access.form.access")} hint={t(scopeDetail)}>
             <NativeSelect
               id={ids.scope}
               className="w-full"
@@ -501,16 +501,18 @@ function FieldRow({
   id,
   title,
   detail,
+  hint,
   children,
 }: {
   id: string;
   title: string;
   detail?: string | undefined;
+  hint?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
     <Row>
-      <RowText htmlFor={id} title={title} detail={detail} />
+      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
       <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
     </Row>
   );

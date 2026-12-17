@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { Copy, KeyRound, X } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 export interface InvitePanelProps {
   link: string | null;
@@ -39,8 +40,9 @@ export function InvitePanel(p: InvitePanelProps) {
     >
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-medium text-ink">{t("calls.invite")}</h3>
-          <p className="text-[13px] text-muted">{t("calls.inviteIntro")}</p>
+          <Hint text={t("calls.inviteIntro")}>
+            <h3 className="font-medium text-ink">{t("calls.invite")}</h3>
+          </Hint>
         </div>
         <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("calls.close")} onClick={p.onClose}>
           <KeylineIcon icon={X} size={16} />

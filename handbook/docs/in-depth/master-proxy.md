@@ -260,6 +260,13 @@ What a box asks of an edge:
   exactly the settings the edge sent. The edge measures its settings at boot,
   before the registrar starts, and PCR 15 cannot be reset, so the quote shows
   the settings that boot started with.
+- **Its own TLS key.** The edge signs, with the key the quote is bound to,
+  the TLS key its front door serves for its URL. The box sends the
+  attestation and every market request with that key pinned, so a machine
+  in between that ends TLS with any other key and passes the checks on to a
+  real gateway gets no answer, and the market goes only to the edge at the
+  box's configured URL. A renewed certificate with a new key holds the
+  market until the next scan checks the edge again.
 
 Two round trips carry it: `GET /passport?nonce=<hex>` and
 `POST /passport/attest`. The box's half is `backend/access/src/gateway/check.rs`,

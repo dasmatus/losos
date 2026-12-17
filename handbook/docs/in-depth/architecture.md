@@ -259,13 +259,13 @@ matter here. `overrides.rs`'s `parse_line` cuts a value at the first `#`
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
 systemd-nspawn is gone, and so are the app modes. LosOS Cloud and LosOS Repos
 run on the host, each as its own user, and the box's own local k3s cluster
-runs only the apps installed as `shared`. nginx holds the web ports, 80
+runs only the charts an older box installed as `shared`, until they are removed. nginx holds the web ports, 80
 and 443. It routes by path on the appliance's mDNS name
 (`<hostName>.local/cloud/` and the addresses the Nextcloud apps call,
 `/repos/`) and serves the admin SPA on the same vhost. Apps an owner installs
 as `notshared`, and the box's
-own apps, run on rootless Podman with Podman Compose instead
-(`modules/apps.nix`, [App format](app-format.md)), so a box that shares
+own apps, run on rootless Podman quadlets instead
+(`modules/apps/`, [App format](app-format.md)), so a box that shares
 nothing needs no cluster for them. Each installed app is opened on a LAN
 port of `losos.apps.ports` by Traefik (`losos-traefik`, as its own user).
 Traefik reads the routes from the labels the box puts on the app's
@@ -318,7 +318,8 @@ variables onto it, so a colour changed there moves all of them.
 
 Owners see the two apps as **LosOS Cloud** and **LosOS Repos**. Both get logos
 drawn from `admin-ui/themes/brand/`. `marks.py` wraps
-`salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo, into the
+`salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo that
+losos-project/common keeps for LosOS and LosOS Desktop alike, into the
 SVGs and copies it to the SPA and the handbook. The build renders every PNG
 and the `.ico` from those. On 31 October, by the viewer's own date, the admin
 pages and the handbook show `plate.png` instead, a plate of salmon from
@@ -425,8 +426,8 @@ BIOS, GRUB's graphics mode is kept for the kernel (`gfxpayloadBios =
 "keep"`) so Plymouth has a framebuffer from stage 1.
 `startup-sound.nix` (`losos.startupSound.enable`, on by default) plays the
 last seven seconds of the launch film's score once the banner service is
-up, on every playback device ALSA finds. `modules/startup-sound/render.py`
-synthesises it at build time, so the repository holds no recording. The
+up, on every playback device ALSA finds. losos-project/common's
+`modules/branding/sound/` synthesises it at build time, so the repository holds no recording. The
 nightly reboot and the reboot after an update stay quiet: going down for a
 reboot leaves a marker in `/var/lib/losos-startup-sound`, and the next start
 removes it instead of playing.

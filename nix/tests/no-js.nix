@@ -53,6 +53,17 @@ let
 
   user = "matus";
   password = "Correct-Horse-Battery-9";
+  hostName = "mattbox";
+
+  # The box's own settings, the tree's file as the installer leaves it in
+  # /etc/nixos with this box's name. The overview's title is the name it
+  # holds (GET /api/settings reads it), not the running one: without the
+  # file the page says "losos".
+  overrides = pkgs.writeText "overrides.nix" (
+    builtins.replaceStrings [ ''losos.hostName = "losos";'' ] [ ''losos.hostName = "${hostName}";'' ] (
+      builtins.readFile ../../modules/overrides.nix
+    )
+  );
 
   heading = name: {
     role = "heading";
@@ -62,7 +73,7 @@ let
   signInPage = {
     selector = "#username";
   };
-  overview = heading "mattbox";
+  overview = heading hostName;
   # The sign-in form, as a person fills it: Enter in the password sends it.
   signIn = [
     {
@@ -119,56 +130,66 @@ let
   gpuSwitch = {
     selector = "label[data-slot=switch]:has(#f-gpuEnable)";
   };
+  # The person sits at the sidebar's foot and again in the phone's More
+  # sheet; only one of the two is on screen.
   personMenu = {
-    selector = "details:has([data-slot=person-menu]) > summary";
+    selector = "details:has([data-slot=person-menu]) > summary >> visible=true";
+  };
+  # The phone's bottom bar has no person: it is in the More sheet.
+  openMore = {
+    click = {
+      selector = "label[data-more]";
+    };
   };
 
   # JavaScript off: from the first address to signing out.
-  withoutScript = [
-    {
-      name = "sign-in";
-      path = "/";
-      waitFor = signInPage;
-    }
-    {
-      name = "signed-in";
-      path = "/";
-      waitFor = signInPage;
-      steps = signIn;
-    }
-  ]
-  ++ pages
-  ++ [
-    {
-      name = "apply-bar";
-      path = "/settings/hardware";
-      waitFor = gpu;
-      steps = [
-        { click = gpuSwitch; }
-        # The count is the stylesheet's own text (a counter), which
-        # no locator reads; the bar showing is what the change did.
-        {
-          waitFor = {
-            selector = "[data-basic-apply]";
-          };
-        }
-      ];
-    }
-    {
-      name = "menu";
-      path = "/";
-      waitFor = overview;
-      steps = [
-        { click = personMenu; }
-        {
-          waitFor = {
-            role = "menuitem";
-            name = "Sign out";
-          };
-        }
-      ];
-    }
-  ];
+  withoutScript =
+    onPhone:
+    [
+      {
+        name = "sign-in";
+        path = "/";
+        waitFor = signInPage;
+      }
+      {
+        name = "signed-in";
+        path = "/";
+        waitFor = signInPage;
+        steps = signIn;
+      }
+    ]
+    ++ pages
+    ++ [
+      {
+        name = "apply-bar";
+        path = "/settings/hardware";
+        waitFor = gpu;
+        steps = [
+          { click = gpuSwitch; }
+          # The count is the stylesheet's own text (a counter), which
+          # no locator reads; the bar showing is what the change did.
+          {
+            waitFor = {
+              selector = "[data-basic-apply]";
+            };
+          }
+        ];
+      }
+      {
+        name = "menu";
+        path = "/";
+        waitFor = overview;
+        steps = lib.optional onPhone openMore ++ [
+          { click = personMenu; }
+          {
+            waitFor = {
+              role = "menuitem";
+              name = "Sign out";
+            };
+          }
+        ];
+      }
+    ];
 
   # Applying a change, its rebuild and its end, then signing out.
   applying = [
@@ -242,13 +263,13 @@ let
       {
         off-desktop = plan "off-desktop" {
           script = false;
-          shots = withoutScript;
+          shots = withoutScript false;
         };
         off-phone = plan "off-phone" (
           phone
           // {
             script = false;
-            shots = withoutScript;
+            shots = withoutScript true;
           }
         );
         off-apply = plan "off-apply" {
@@ -328,7 +349,7 @@ pkgs.testers.nixosTest {
           ../../modules/config-repo.nix
         ];
         losos = {
-          hostName = "mattbox";
+          inherit hostName;
           backend.package = lososPkgs.losos-ctl;
           backend.plugins = lososPkgs.losos-plugins;
           admin.ui = ui;
@@ -371,6 +392,7 @@ pkgs.testers.nixosTest {
     )
 
     start_all()
+    box.succeed("install -D -m 644 ${overrides} /etc/nixos/modules/overrides.nix")
     box.wait_for_unit("lososd.service")
     # lososd's unit is up before its API: under emulation loading the
     # plugins takes it a minute, and the claim would meet nginx's 502.
@@ -451,7 +473,10 @@ pkgs.testers.nixosTest {
 
         with subtest("without JavaScript: apply a change, watch the rebuild, sign out"):
             capture("off-apply")
-            box.succeed("grep -q 'losos.gpu.enable = false' /etc/nixos/modules/overrides.nix")
+            # The switch was off and the plan turned it on.
+            settings = box.succeed("cat /etc/nixos/modules/overrides.nix")
+            assert "losos.gpu.enable = true;" in settings, settings
+            assert 'losos.hostName = "${hostName}";' in settings, settings
 
         with subtest("the handbook's picture in English, Slovak and German"):
             capture("handbook")

@@ -72,6 +72,17 @@ git fragt nach einem Namen und einem Token. `losos repos setup` aus dem
 macht ein Token für einen Rechner und gibt es git, sodass Klonen und
 Pushen danach kein Passwort mehr brauchen.
 
+Jedes Repository liegt außerdem als [speedrun](https://github.com/dasmatus/losos/tree/main/tools/speedrun)-Speicher
+neben seiner Git-Kopie, und beide halten dieselbe Geschichte: Ein Commit hat
+dieselbe SHA-1, egal auf welchem Weg er kam. speedrun klont und pusht über
+dieselbe Adresse, nur ohne `.git`, und nimmt denselben Token oder den
+Credential-Helper von Git:
+
+```sh
+speedrun clone https://<name>.local/repos/notshared/notes
+speedrun sync push https://<name>.local/repos/notshared/notes
+```
+
 ## Issues \{#issues}
 
 Fehler, Aufgaben und Ideen zu einem Repository und zu Arbeit, die kein

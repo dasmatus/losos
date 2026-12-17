@@ -20,7 +20,7 @@ without saying so.
   DNS query for `github.com`. On timeout, the job uploads a screenshot.
 - discovery: a netboot test box (`nix/tests/discovery/box.nix`, LosOS Cloud
   and the Windows share) built once, then booted in QEMU on an Ubuntu, a
-  macOS (Intel) and a Windows Server runner, on a tap, vmnet-host and a TAP
+  macOS (Apple silicon) and a Windows Server runner, on a tap, vmnet-host and a TAP
   adapter. `nix/tests/discovery/check.py` claims it and asks each system
   with its own tools whether it lists the box once (Avahi, Bonjour, File
   Explorer's Network view), mounts the owner's SMB share and LosOS Cloud's
@@ -186,7 +186,25 @@ under Settings, Rules, Rulesets, New branch ruleset:
 With many pull requests open, "up to date" means merging `main` into each
 before it can land. A merge queue does that merging itself: tick "Require
 merge queue" instead. `ci.yml` already runs on `merge_group`, every lane,
-so the queue's runs report `result`.
+so the queue's runs report `result`. GitHub offers merge queues only to
+repositories an organization owns, so on a personal repository
+`branch-update.yml` does the merging instead.
+
+`branch-update.yml` merges `main` into every open pull request that has
+fallen behind, after each history-scrub run (so after every push to
+`main`), after each `ci` run and hourly. It leaves a branch alone while
+any check on its head commit is still running, because the update would
+cancel that run, and it skips drafts and forks. A branch that conflicts
+gets one comment per head commit. Stacked pull requests are visited
+bottom up and get the branch below merged in, not `main`. The merge is
+made on GitHub's side with the subject `Merge branch '<base>'`, which the
+history scrub leaves alone; the Update branch button's subject names the
+`claude/` head, so the scrub rewrites it and restarts the branch's CI.
+It merges with the `BRANCH_UPDATE_TOKEN` secret (or
+`LOCKFILE_UPDATE_TOKEN`): a fine-grained token for this repository with
+Contents, Pull requests and Workflows read and write and Checks read. A
+`GITHUB_TOKEN` push starts no CI, so without either secret the bot only
+reports. Run it by hand from the Actions tab for a dry run.
 
 Runs on `main` are never cancelled by a newer push (`concurrency` in
 `ci.yml`), so every merge gets a finished run. Only a pull request's
@@ -199,13 +217,16 @@ The version needs no bump first. The boot menus, the boot pictures,
 os-release, the console banners and `losos --version` show
 `nix/version.nix`, and CI keeps that file on the newest tag:
 
-- `version.yml` commits the newest `v*` tag to `nix/version.nix` on
-  main when a tag is pushed, and again on any push to main that finds the
-  file behind. Installed boxes build from their release channel, so they
-  show the new version once the channel takes that commit. The commit goes through the
-  GitHub API with `GITHUB_TOKEN`, so GitHub signs it, and it only
-  fast-forwards. A file already ahead of every tag is left alone.
-  `.github/scripts/sync-version.ts --dry-run` shows what it would commit.
+- `version.yml` opens a pull request that moves `nix/version.nix` to the
+  newest `v*` tag when a tag is pushed, and again on any push to main that
+  finds the file behind. The branch is `bot/version-<tag>`, auto-merge lands
+  it once main's ruleset is satisfied (`result`, CodeQL), and a newer tag's
+  pull request closes an older one. Installed boxes build from their release
+  channel, so they show the new version once the channel takes that merge.
+  A file already ahead of every tag is left alone. A commit straight onto
+  main cannot carry the status check and the CodeQL result the ruleset asks
+  for, which is why the bot does not commit there.
+  `.github/scripts/sync-version.ts --dry-run` shows the change it would open.
 - The `tui` job writes the tag over the file before it builds `losos`, so
   the client published for the tag names it.
 - `desktop-pin.yml` opens a pull request on LosOS Desktop

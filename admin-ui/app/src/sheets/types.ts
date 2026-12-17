@@ -3,13 +3,14 @@
  * commands all speak about the same cell. A style is a small, bounded set
  * of display options; the value of a cell stays in the typed column. */
 
-/* The chart vocabulary is the MDX chart node's own set of types: a Sheets
- * chart is the same figure, fed by this workbook instead of an external src. */
-import { CHART_TYPES } from "@/mdx/schema";
+/* The chart vocabulary is the MDX chart node's own set of types, all but
+ * the ring: a Sheets chart is the same figure, fed by this workbook
+ * instead of an external src. */
+import { CHART_TYPES as DOCUMENT_CHART_TYPES } from "@/mdx/schema";
 
-export { CHART_TYPES };
+export type ChartType = Exclude<(typeof DOCUMENT_CHART_TYPES)[number], "donut">;
 
-export type ChartType = (typeof CHART_TYPES)[number];
+export const CHART_TYPES = DOCUMENT_CHART_TYPES.filter((t): t is ChartType => t !== "donut");
 
 export const KINDS = ["text", "number", "boolean", "date", "formula", "mdx"] as const;
 export type Kind = (typeof KINDS)[number];

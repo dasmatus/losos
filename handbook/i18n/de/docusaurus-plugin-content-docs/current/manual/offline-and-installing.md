@@ -65,3 +65,23 @@ Die installierte Web-App und ein Browser-Tab sind dieselbe Web-App mit
 denselben Offline-Seiten. Die LosOS-App ist für alle, die beim Arbeiten
 auch synchronisieren möchten: Sie hält Dateien über `losos` mit der Box
 im Gleichschritt.
+
+## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
+
+Jedes Release enthält die LosOS-App für Android und für iPhone und iPad,
+auf der Release-Seite unter **Assets**.
+
+- **Android.** Lade `losos-android-<version>.apk` herunter und öffne es.
+  Android fragt einmal, ob du Installationen aus deinem Browser oder
+  Dateimanager erlaubst.
+- **iPhone und iPad.** Die App ist nicht im App Store. Installiere
+  [AltStore](https://altstore.io) oder SideStore, füge die Quelle
+  `https://losos.dasmat.us/altstore.json` hinzu und installiere daraus
+  **LosOS**. AltStore signiert die App auf deinem Handy mit deiner eigenen
+  Apple-ID und hält sie aus derselben Quelle aktuell. Mit einer kostenlosen
+  Apple-ID muss AltStore die App alle sieben Tage erneuern; das macht es
+  selbst, solange dein Computer mit AltServer im selben Netz ist.
+
+Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
+Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in
+der Weboberfläche der Box, bevor du **Sie stimmen überein** wählst.

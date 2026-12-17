@@ -11,11 +11,12 @@ export default defineMessages({
   "shell.nav.cloud": { en: "Cloud", sk: "Cloud", de: "Cloud" },
   "shell.nav.chat": { en: "Chat", sk: "Chat", de: "Chat" },
   "shell.nav.mail": { en: "Mail", sk: "Pošta", de: "Mail" },
-  "shell.nav.git": { en: "Git", sk: "Git", de: "Git" },
+  "shell.nav.git": { en: "Repos", sk: "Repos", de: "Repos" },
   "shell.nav.wiki": { en: "Wiki", sk: "Wiki", de: "Wiki" },
   "shell.nav.contacts": { en: "Contacts", sk: "Kontakty", de: "Kontakte" },
   "shell.nav.calendar": { en: "Calendar", sk: "Kalendár", de: "Kalender" },
   "shell.nav.ci": { en: "Mesh CI", sk: "Mesh CI", de: "Mesh CI" },
+  "shell.nav.forum": { en: "Forum", sk: "Fórum", de: "Forum" },
   "shell.nav.settings": { en: "Settings", sk: "Nastavenia", de: "Einstellungen" },
   "shell.nav.label": { en: "Sections", sk: "Sekcie", de: "Bereiche" },
   "shell.nav.collapse": { en: "Collapse the sidebar", sk: "Zbaliť bočný panel", de: "Seitenleiste einklappen" },
@@ -234,6 +235,8 @@ export default defineMessages({
   "ui.bottomNav.label": { en: "Main places", sk: "Hlavné miesta", de: "Wichtigste Orte" },
   "ui.bottomNav.more": { en: "More", sk: "Viac", de: "Mehr" },
   "ui.whatToDo": { en: "What to do", sk: "Čo robiť", de: "Was tun" },
+  // The mark a hint hangs on where there is no title to hold it (components/hint.tsx).
+  "ui.hint.more": { en: "More about this", sk: "Viac o tomto", de: "Mehr dazu" },
   // The warning a box installed without a TPM shows (components/no-tpm-notice.tsx).
   "ui.noTpm.title": {
     en: "This box has no TPM chip",

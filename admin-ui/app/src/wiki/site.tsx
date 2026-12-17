@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { pageAt, pageHref } from "./links";
 import { PageTree, useInPageLinks, WikiArticle } from "./parts";
 import { LibraryBig, PanelLeft, Pen, Search } from "@keyline-icons/react";
+import { Hint } from "@/components/hint";
 
 const ROOT = "/wiki";
 
@@ -168,8 +169,9 @@ function Directory({ go }: { go: (url: string) => void }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 sm:px-6" data-wiki-directory>
       <div className="flex flex-col gap-1">
-        <h1 className="text-[22px] font-semibold tracking-tight">{t("wiki.site.title")}</h1>
-        <p className="text-[13.5px] text-muted">{t("wiki.site.summary")}</p>
+        <Hint text={t("wiki.site.summary")}>
+          <h1 className="w-fit text-[22px] font-semibold tracking-tight">{t("wiki.site.title")}</h1>
+        </Hint>
       </div>
       {list.error !== null ? (
         <Missing error={list.error} signedIn />
@@ -193,9 +195,14 @@ function Directory({ go }: { go: (url: string) => void }) {
               >
                 <span className="flex items-center gap-2 text-[14px] font-medium">
                   <KeylineIcon icon={LibraryBig} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  {s.repo}
+                  {s.description !== "" ? (
+                    <Hint text={s.description} focusable={false}>
+                      <span>{s.repo}</span>
+                    </Hint>
+                  ) : (
+                    s.repo
+                  )}
                 </span>
-                {s.description !== "" && <span className="line-clamp-2 text-[13px] text-muted">{s.description}</span>}
                 <span className="text-[12px] text-faint">
                   {s.owner} · {t("wiki.pages", { count: s.pages })}
                 </span>

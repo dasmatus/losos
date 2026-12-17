@@ -607,10 +607,10 @@ test("featureForAskContext: office -> office-ask-ai; every other context -> ask-
   }
 });
 
-test("getAi flag defaults: an older box that fails or lacks a flag counts as on", () => {
+test("getAi flag defaults: no answer is the switch's default, off; a missing feature flag counts as on", () => {
   const features = ["ask-ai", "office-ask-ai", "issue-breakdown", "issue-summary"] satisfies AiFeature[];
-  assert.ok(aiOnFromView(null));
-  assert.ok(aiOnFromView(undefined));
+  assert.ok(!aiOnFromView(null));
+  assert.ok(!aiOnFromView(undefined));
   assert.ok(aiOnFromView({}));
   assert.ok(aiOnFromView({ disable: false }));
   assert.ok(!aiOnFromView({ disable: true }));

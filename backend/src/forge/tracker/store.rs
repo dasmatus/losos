@@ -574,7 +574,7 @@ impl Store {
         );
         match inserted {
             Err(rusqlite::Error::SqliteFailure(f, _))
-                if f.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+                if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
             {
                 return Err(
                     crate::forge::db::Exists(format!("a project with the key {key}")).into(),
@@ -1638,7 +1638,7 @@ fn view_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<View> {
 fn unique(e: rusqlite::Error, what: &str) -> anyhow::Error {
     match &e {
         rusqlite::Error::SqliteFailure(f, _)
-            if f.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
+            if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE =>
         {
             crate::forge::db::Exists(what.to_string()).into()
         }

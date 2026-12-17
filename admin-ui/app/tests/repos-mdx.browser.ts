@@ -9,7 +9,7 @@
  *
  * The Git renderer needs the browser: it loads the WASM parser and reads the
  * sanitized HTML with DOMParser, neither of which exists in the Bun process.
- * So the page-level checks use the same /git/api/v1/ stand-in as git.browser.ts,
+ * So the page-level checks use the same /repos/api/v1/ stand-in as git.browser.ts,
  * and only the ref/chip shapes (a pure React function with no DOMParser) are
  * rendered statically, the way spa-code-blocks.browser.ts renders components. */
 
@@ -151,7 +151,7 @@ const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 /* The same stand-in shape git.browser.ts walks: the shell's side channels,
- * then the Git API under /git/api/v1. A check that used paths the app never
+ * then the Git API under /repos/api/v1. A check that used paths the app never
  * asks for (/me, /projects, /pulls/3/diff) loads an error page and waits on a
  * comment that is never rendered. */
 async function open(path: string): Promise<{ page: Page; m: ReturnType<typeof model>; settle: () => Promise<void> }> {

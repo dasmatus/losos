@@ -9,7 +9,7 @@
 
 import assert from './assert.mjs';
 import { launch } from './harness.ts';
-import { startFront } from './fixtures/calls/front.ts';
+import { matrixToken, startFront } from './fixtures/calls/front.ts';
 
 const here = (p) => `${import.meta.dir}/${p}`;
 const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../backend/target/debug/losos-calls');
@@ -38,7 +38,7 @@ const pages = Bun.serve({
   },
 });
 
-const { sfu, nginx, front } = await startFront({ bin: BIN, address: ADDRESS, serverName: 'calls.test', tmp: TMP });
+const { sfu, nginx, front } = await startFront({ bin: BIN, address: ADDRESS, serverName: 'calls.test', tmp: TMP, rooms: { '!room:calls.test': ['jan', 'eva'] } });
 const api = (name) => `http://${front}/as/${name}/calls/api`;
 const socket = (name) => `ws://${front}/as/${name}/calls/api/ws`;
 const browser = await launch({ args: ['--autoplay-policy=no-user-gesture-required', '--allow-loopback-in-peer-connection'] });
@@ -77,7 +77,7 @@ const { call } = await (
   await fetch(`${api('jan')}/calls`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: '!room:calls.test', invited: ['@eva:calls.test'], video: false }),
+    body: JSON.stringify({ room: '!room:calls.test', token: matrixToken('jan'), video: false }),
   })
 ).json();
 const JAN = { user: '@jan:calls.test', device: 'JAN1' };

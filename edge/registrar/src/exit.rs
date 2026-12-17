@@ -17,7 +17,8 @@
 //! The registrar keeps no WireGuard state. It writes the enrolled peers to
 //! `<dir>/peers.json`; `losos-exit-sync` (root) puts them on the interface,
 //! and `exit-socks` reads the same file for the passwords, which are kept as
-//! SHA-256 digests only.
+//! SHA-256 digests only. A preshared key, when the computer sends one, is
+//! kept apart from both (`preshared`).
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -34,6 +35,9 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Mutex;
 
 use crate::action::Action;
+
+mod preshared;
+use preshared::Preshared;
 
 /// The file the registrar writes in `--exit-dir`.
 pub const PEERS_FILE: &str = "peers.json";
@@ -114,12 +118,18 @@ pub struct Enrolled {
     pub onion_port: u16,
     pub socks_username: String,
     pub socks_password: String,
+    /// Whether the edge put the preshared key the computer sent on its
+    /// peer. An older edge leaves it out, and the computer then must not
+    /// set one either, or no handshake completes.
+    #[serde(default)]
+    pub preshared: bool,
 }
 
 /// The exit's store: one writer at a time, through the registrar.
 #[derive(Debug)]
 pub struct Exit {
     opts: ExitOpts,
+    preshared: Preshared,
     lock: Mutex<()>,
 }
 
@@ -127,6 +137,7 @@ impl Exit {
     #[must_use]
     pub fn new(opts: ExitOpts) -> Arc<Self> {
         Arc::new(Exit {
+            preshared: Preshared::new(&opts.dir),
             opts,
             lock: Mutex::new(()),
         })
@@ -138,11 +149,17 @@ impl Exit {
 
     /// Enrols `id`'s key, or moves it to a new key, keeping its address. A
     /// new SOCKS password every time: the one it had is gone with the
-    /// computer that asked again.
-    pub async fn enrol(&self, id: &str, public_key: &str) -> Result<Enrolled, ExitError> {
+    /// computer that asked again. `preshared_key` goes on the peer too.
+    pub async fn enrol(
+        &self,
+        id: &str,
+        public_key: &str,
+        preshared_key: Option<&str>,
+    ) -> Result<Enrolled, ExitError> {
         if !wireguard_key(public_key) {
             return Err(ExitError::Invalid("public_key is not a WireGuard key"));
         }
+        Preshared::check(preshared_key)?;
         let server_public_key = tokio::fs::read_to_string(&self.opts.public_key_file)
             .await
             .map_err(|e| ExitError::Store(format!("{}: {e}", self.opts.public_key_file)))?
@@ -183,6 +200,8 @@ impl Exit {
             Some(p) => p.address,
             None => allocate(&peers, self.opts.subnet).ok_or(ExitError::Full)?,
         };
+        // Before peers.json: its change is what puts the peer on the interface.
+        let preshared = self.preshared.set(id, preshared_key).await?;
         peers.insert(
             id.to_string(),
             Peer {
@@ -202,6 +221,7 @@ impl Exit {
             onion_port: self.opts.onion_port,
             socks_username: id.to_string(),
             socks_password: password,
+            preshared,
         })
     }
 
@@ -211,6 +231,7 @@ impl Exit {
         let mut peers = load(&self.peers_path()).await?;
         if peers.remove(id).is_some() {
             store(&self.peers_path(), &peers).await?;
+            self.preshared.forget(id).await?;
             tracing::info!(target: Action::Exit.target(), "{id} left");
         }
         Ok(())
@@ -563,18 +584,18 @@ mod tests {
     async fn enrols_keeps_an_address_and_runs_out() {
         let dir = scratch();
         let exit = Exit::new(opts(&dir));
-        let a = exit.enrol("desk-a", KEY_A).await.unwrap();
+        let a = exit.enrol("desk-a", KEY_A, None).await.unwrap();
         assert_eq!(a.address, "10.153.0.2/32");
         assert_eq!(a.server_public_key, KEY_B);
         assert_eq!(a.socks_username, "desk-a");
 
         // The same id again, a new key: the same address, a new password.
-        let again = exit.enrol("desk-a", KEY_B).await.unwrap();
+        let again = exit.enrol("desk-a", KEY_B, None).await.unwrap();
         assert_eq!(again.address, a.address);
         assert_ne!(again.socks_password, a.socks_password);
         // Another id may not take that key.
         assert!(matches!(
-            exit.enrol("desk-b", KEY_B).await,
+            exit.enrol("desk-b", KEY_B, None).await,
             Err(ExitError::Invalid(_))
         ));
 
@@ -583,19 +604,50 @@ mod tests {
             let mut key = [0u8; 32];
             key[0] = i as u8 + 1;
             let key = base64::engine::general_purpose::STANDARD.encode(key);
-            exit.enrol(id, &key).await.unwrap();
+            exit.enrol(id, &key, None).await.unwrap();
         }
         let mut key = [7u8; 32];
         key[1] = 9;
         let key = base64::engine::general_purpose::STANDARD.encode(key);
-        assert!(matches!(exit.enrol("f", &key).await, Err(ExitError::Full)));
+        assert!(matches!(
+            exit.enrol("f", &key, None).await,
+            Err(ExitError::Full)
+        ));
 
         exit.leave("c").await.unwrap();
         exit.leave("c").await.unwrap();
         assert_eq!(
-            exit.enrol("f", &key).await.unwrap().address,
+            exit.enrol("f", &key, None).await.unwrap().address,
             "10.153.0.4/32"
         );
+    }
+
+    #[tokio::test]
+    async fn keeps_a_preshared_key_for_root_alone_and_forgets_it() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = scratch();
+        let exit = Exit::new(opts(&dir));
+        let psk = dir.join("preshared").join("desk-a");
+        let bad = exit.enrol("desk-a", KEY_A, Some("short")).await;
+        assert!(matches!(bad, Err(ExitError::Invalid(_))));
+        assert!(!psk.exists());
+
+        let a = exit.enrol("desk-a", KEY_A, Some(KEY_B)).await.unwrap();
+        assert!(a.preshared);
+        assert_eq!(std::fs::read_to_string(&psk).unwrap(), format!("{KEY_B}\n"));
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&psk), 0o600);
+        assert_eq!(mode(psk.parent().unwrap()), 0o700);
+        // peers.json, which exit-socks reads, never holds it.
+        let peers = std::fs::read_to_string(dir.join(PEERS_FILE)).unwrap();
+        assert!(!peers.contains(KEY_B));
+
+        // Enrolling again without one drops it, and so does leaving.
+        assert!(!exit.enrol("desk-a", KEY_A, None).await.unwrap().preshared);
+        assert!(!psk.exists());
+        exit.enrol("desk-a", KEY_A, Some(KEY_B)).await.unwrap();
+        exit.leave("desk-a").await.unwrap();
+        assert!(!psk.exists());
     }
 
     #[test]
@@ -629,7 +681,7 @@ mod tests {
     async fn socks_lets_an_enrolled_peer_out() {
         let dir = scratch();
         let exit = Exit::new(opts(&dir));
-        let enrolled = exit.enrol("desk-a", KEY_A).await.unwrap();
+        let enrolled = exit.enrol("desk-a", KEY_A, None).await.unwrap();
         let peers = dir.join(PEERS_FILE);
 
         let site = TcpListener::bind("127.0.0.1:0").await.unwrap();

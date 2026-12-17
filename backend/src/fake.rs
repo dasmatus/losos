@@ -50,20 +50,9 @@ pub struct FakeLosos {
     /// count its `writes` to prove the code is minted exactly once.
     pub recovery: crate::recovery::MemoryStore,
 
-    // ── Searching the app catalogue ─────────────────────────────────────
-    /// Body a fake catalogue hands back. `None` models the fetch not happening
-    /// at all — no route off the box, DNS unanswered, the catalogue down —
-    /// which is the case the screen has to keep working through.
-    pub catalogue_body: Option<String>,
-    /// Every query the fake was asked for, in order. A test reads this to
-    /// prove the command trimmed before searching rather than after.
-    pub catalogue_queries: Vec<String>,
-
     // ── Installing an app ───────────────────────────────────────────────
-    /// `None` models a box with no local cluster.
+    /// `None` models a box built without the install job.
     pub apps: Option<crate::apps::Config>,
-    /// What a chart fetch hands back; `None` is a chart that cannot be had.
-    pub chart_files: Option<crate::apps::ChartFiles>,
     pub app_records: Vec<crate::apps::Record>,
     /// What `save_app_source` was handed, by app.
     pub app_sources: std::collections::BTreeMap<String, (String, Vec<(String, String)>)>,
@@ -145,6 +134,9 @@ pub struct FakeLosos {
     pub remote_commits: Vec<String>,
     /// What `git show <remote head>:modules/overrides.nix` prints.
     pub remote_overrides: Option<String>,
+    /// Paths a pushed commit changes besides `modules/overrides.nix`, which
+    /// counts as changed whenever `remote_overrides` is set.
+    pub remote_changes: Vec<crate::config_repo::ChangedPath>,
     /// Model a remote that cannot be reached.
     pub fetch_fails: bool,
     /// Model a configuration repository that has stopped being one
@@ -182,8 +174,10 @@ pub struct FakeLosos {
     pub mesh_head: Option<String>,
     /// What `git show <head>:modules/overrides.nix` prints on the mirror.
     pub mesh_text: Option<String>,
-    /// The mirror's head committer time, by sha.
-    pub mesh_times: std::collections::BTreeMap<String, i64>,
+    /// What `git show <head>:modules/overrides.nix.sig` prints on the mirror.
+    pub mesh_seal: Option<String>,
+    /// This box's mesh signing key, as the credential holds it (hex seed).
+    pub mesh_key_hex: Option<String>,
     /// Model a mirror that cannot be reached.
     pub mesh_down: bool,
     /// Every push the fake made to the mirror — base, text, order.
@@ -225,6 +219,9 @@ pub struct FakeLosos {
     pub store_fetches: Vec<String>,
     /// Numbers the deterministic tokens the fake mints.
     pub store_token_seq: u64,
+    /// What `connection_gate` answers: open on a tertiary path unless a test
+    /// closes it.
+    pub gate: losos_gate::Gate,
 }
 
 /// One commit in the fake's history.
@@ -322,24 +319,11 @@ impl FakeLosos {
             // Empty, so the default fake is a fresh appliance that has never
             // minted a code — the state the first-run wizard actually meets.
             recovery: crate::recovery::MemoryStore::empty(),
-            // One row, so the happy path is the default. Deliberately carries
-            // an organisation rather than only a repository name, because that
-            // is the field the row must be attributable by.
-            catalogue_body: Some(
-                r#"{"packages":[{"package_id":"a1b2","name":"nextcloud",
-                   "normalized_name":"nextcloud","display_name":"Nextcloud",
-                   "description":"A safe home for all your data","version":"6.6.10",
-                   "repository":{"name":"nextcloud","organization_display_name":"Nextcloud GmbH"}}]}"#
-                    .to_string(),
-            ),
-            catalogue_queries: Vec::new(),
             apps: Some(crate::apps::Config {
                 ports: (30000, 30099),
-                kube: true,
                 builtin: Vec::new(),
             }),
             app_sources: std::collections::BTreeMap::new(),
-            chart_files: None,
             app_records: Vec::new(),
             app_jobs: Vec::new(),
             app_jobs_active: Vec::new(),
@@ -397,6 +381,7 @@ impl FakeLosos {
             dirty: false,
             remote_commits: Vec::new(),
             remote_overrides: None,
+            remote_changes: Vec::new(),
             fetch_fails: false,
             broken: false,
             pushed: Vec::new(),
@@ -414,7 +399,8 @@ impl FakeLosos {
             mesh: None,
             mesh_head: None,
             mesh_text: None,
-            mesh_times: std::collections::BTreeMap::new(),
+            mesh_seal: None,
+            mesh_key_hex: None,
             mesh_down: false,
             mesh_pushes: Vec::new(),
             mesh_mark: None,
@@ -435,6 +421,10 @@ impl FakeLosos {
             store_responses: std::collections::BTreeMap::new(),
             store_fetches: Vec::new(),
             store_token_seq: 1,
+            gate: losos_gate::Gate::decide(
+                Some("LOSOS_EDGE_PATH_URL=https://edge.example\nLOSOS_EDGE_PATH_TIER=tertiary\n"),
+                false,
+            ),
         }
     }
 
@@ -517,13 +507,27 @@ impl FakeLosos {
         self
     }
 
+    /// The signing key of the peer box `with_mesh` trusts.
+    pub fn peer_key() -> crate::mesh_sign::MeshKey {
+        crate::mesh_sign::MeshKey::from_hex(&"22".repeat(32)).expect("a 32-byte seed")
+    }
+
+    /// Put `text` on the mirror at `head`, signed by the trusted peer at `at`.
+    pub fn mesh_signed(&mut self, head: &str, text: &str, at: i64) {
+        self.mesh_head = Some(head.to_string());
+        self.mesh_text = Some(text.to_string());
+        self.mesh_seal = Some(Self::peer_key().seal(text, "peer", at));
+    }
+
     /// A box with a mesh configuration mirror; the mirror has no branch
     /// until a test puts `mesh_head`/`mesh_text` there.
     pub fn with_mesh(mut self) -> Self {
         self.mesh = Some(crate::autoprovision::Mesh {
             url: "/srv/mesh.git".to_string(),
             box_name: "mattbox".to_string(),
+            trusted: vec![Self::peer_key().public()],
         });
+        self.mesh_key_hex = Some("11".repeat(32));
         self
     }
 }
@@ -587,29 +591,8 @@ impl Losos for FakeLosos {
         crate::recovery::ensure_code(&mut self.recovery)
     }
 
-    /// The real parser, run against a recorded body — same reasoning as
-    /// `recovery_code` above: a fake that reimplemented the mapping would
-    /// prove only that the fake agrees with itself.
-    fn search_apps(&mut self, query: &str) -> anyhow::Result<Vec<crate::catalogue::App>> {
-        self.catalogue_queries.push(query.to_string());
-        let body = self
-            .catalogue_body
-            .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("the catalogue could not be reached"))?;
-        crate::catalogue::parse_results(body)
-    }
-
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
         self.apps.clone()
-    }
-
-    fn chart_files(
-        &mut self,
-        _chart: &crate::apps::ChartRef,
-    ) -> anyhow::Result<crate::apps::ChartFiles> {
-        self.chart_files
-            .clone()
-            .ok_or_else(|| anyhow::anyhow!("the chart could not be fetched"))
     }
 
     fn load_app_records(&mut self) -> anyhow::Result<Vec<crate::apps::Record>> {
@@ -1026,6 +1009,9 @@ impl Losos for FakeLosos {
     }
 
     fn config_show(&mut self, rev: &str, path: &str) -> anyhow::Result<Option<String>> {
+        if path == crate::mesh_sign::Seal::path() && self.mesh_head.as_deref() == Some(rev) {
+            return Ok(self.mesh_seal.clone());
+        }
         if path != "modules/overrides.nix" {
             return Ok(None);
         }
@@ -1038,6 +1024,27 @@ impl Losos for FakeLosos {
             return Ok(self.remote_overrides.clone());
         }
         Ok(None)
+    }
+
+    fn config_changed_paths(
+        &mut self,
+        _from: &str,
+        _to: &str,
+    ) -> anyhow::Result<crate::config_repo::Changes> {
+        let taken = crate::config_repo::Taken::Overrides;
+        let overrides = self
+            .remote_overrides
+            .as_ref()
+            .map(|_| crate::config_repo::ChangedPath {
+                path: taken.path().to_string(),
+                mode: taken.mode().to_string(),
+            });
+        Ok(crate::config_repo::Changes(
+            overrides
+                .into_iter()
+                .chain(self.remote_changes.iter().cloned())
+                .collect(),
+        ))
     }
 
     fn config_log(&mut self, n: usize) -> anyhow::Result<Vec<crate::config_repo::LogEntry>> {
@@ -1140,8 +1147,11 @@ impl Losos for FakeLosos {
         Ok(self.mesh_head.clone())
     }
 
-    fn mesh_head_time(&mut self, sha: &str) -> anyhow::Result<Option<i64>> {
-        Ok(self.mesh_times.get(sha).copied())
+    fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
+        self.mesh_key_hex
+            .as_deref()
+            .map(crate::mesh_sign::MeshKey::from_hex)
+            .transpose()
     }
 
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {
@@ -1158,16 +1168,14 @@ impl Losos for FakeLosos {
         _url: &str,
         _branch: &str,
         base: Option<&str>,
-        text: &str,
-        _subject: &str,
-        _body: &str,
+        commit: &crate::autoprovision::MeshCommit,
     ) -> anyhow::Result<String> {
         let sha = format!("{:040x}", 0xb000_0000_u64 + self.mesh_pushes.len() as u64);
         self.mesh_pushes
-            .push((base.map(str::to_string), text.to_string()));
+            .push((base.map(str::to_string), commit.text.clone()));
         self.mesh_head = Some(sha.clone());
-        self.mesh_text = Some(text.to_string());
-        self.mesh_times.insert(sha.clone(), self.clock as i64);
+        self.mesh_text = Some(commit.text.clone());
+        self.mesh_seal = Some(commit.seal.clone());
         Ok(sha)
     }
 
@@ -1290,5 +1298,9 @@ impl Losos for FakeLosos {
         let token = format!("{:016x}{:032x}", self.store_token_seq, 0);
         self.store_token_seq += 1;
         Ok(token)
+    }
+
+    fn connection_gate(&mut self) -> losos_gate::Gate {
+        self.gate
     }
 }

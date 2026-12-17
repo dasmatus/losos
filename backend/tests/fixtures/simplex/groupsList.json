@@ -1,0 +1,253 @@
+{
+ "corrId": "15226-g2",
+ "resp": {
+  "type": "groupsList",
+  "user": {
+   "userId": 1,
+   "agentUserId": "1",
+   "userContactId": 1,
+   "localDisplayName": "bob",
+   "profile": {
+    "profileId": 1,
+    "displayName": "bob",
+    "fullName": "",
+    "localAlias": ""
+   },
+   "fullPreferences": {
+    "timedMessages": {
+     "allow": "yes"
+    },
+    "fullDelete": {
+     "allow": "no"
+    },
+    "reactions": {
+     "allow": "yes"
+    },
+    "voice": {
+     "allow": "yes"
+    },
+    "files": {
+     "allow": "always"
+    },
+    "calls": {
+     "allow": "yes"
+    },
+    "sessions": {
+     "allow": "no"
+    },
+    "commands": []
+   },
+   "activeUser": true,
+   "activeOrder": 1,
+   "showNtfs": true,
+   "sendRcptsContacts": true,
+   "sendRcptsSmallGroups": true,
+   "autoAcceptMemberContacts": false,
+   "autoAcceptGroupInvitations": false,
+   "userChatRelay": false,
+   "clientService": false
+  },
+  "groups": [
+   {
+    "groupId": 1,
+    "useRelays": false,
+    "localDisplayName": "tax talk",
+    "groupProfile": {
+     "displayName": "tax talk",
+     "fullName": ""
+    },
+    "localAlias": "",
+    "fullGroupPreferences": {
+     "timedMessages": {
+      "enable": "off",
+      "ttl": 86400
+     },
+     "directMessages": {
+      "enable": "off"
+     },
+     "fullDelete": {
+      "enable": "off"
+     },
+     "reactions": {
+      "enable": "on"
+     },
+     "voice": {
+      "enable": "on"
+     },
+     "files": {
+      "enable": "on"
+     },
+     "simplexLinks": {
+      "enable": "on"
+     },
+     "reports": {
+      "enable": "on"
+     },
+     "history": {
+      "enable": "off"
+     },
+     "support": {
+      "enable": "on"
+     },
+     "sessions": {
+      "enable": "off"
+     },
+     "comments": {
+      "enable": "off"
+     },
+     "signMessages": {
+      "enable": "off"
+     },
+     "commands": []
+    },
+    "membership": {
+     "groupMemberId": 2,
+     "groupId": 1,
+     "indexInGroup": 1,
+     "memberId": "ellLa3dMNHM5VE15L2Z6Nw==",
+     "memberRole": "member",
+     "memberCategory": "user",
+     "memberStatus": "connected",
+     "memberSettings": {
+      "showMessages": true
+     },
+     "blockedByAdmin": false,
+     "invitedBy": {
+      "type": "unknown"
+     },
+     "invitedByGroupMemberId": 1,
+     "localDisplayName": "bob",
+     "memberProfile": {
+      "profileId": 1,
+      "displayName": "bob",
+      "fullName": "",
+      "localAlias": ""
+     },
+     "memberContactId": 1,
+     "memberContactProfileId": 1,
+     "memberChatVRange": {
+      "minVersion": 9,
+      "maxVersion": 22
+     },
+     "createdAt": "2026-12-11T10:19:37.814556167Z",
+     "updatedAt": "2026-12-11T10:19:38.228498119Z",
+     "memberPubKey": "MCowBQYDK2VwAyEAgDrnRP_OaEMARx4W-xDNPH-C_GaGUWH8buRRg6gQ0dw="
+    },
+    "chatSettings": {
+     "enableNtfs": "all",
+     "favorite": false
+    },
+    "createdAt": "2026-12-11T10:19:37.814556167Z",
+    "updatedAt": "2026-12-11T10:19:37.814556167Z",
+    "chatTs": "2026-12-11T10:19:57.153945873Z",
+    "userMemberProfileSentAt": "2026-12-11T10:19:37.814556167Z",
+    "chatTags": [],
+    "groupSummary": {
+     "currentMembers": 2
+    },
+    "membersRequireAttention": 0,
+    "viaGroupLinkUri": "simplex:/contact#/?v=6-8&smp=smp%3A%2F%2FPQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo%3D%40smp6.simplex.im%2FtU_iXmviAD3OQuFFN_OwSHpnDwX6GDL-%23%2F%3Fv%3D1-4%26dh%3DMCowBQYDK2VuAyEAQf7CnJUybBVO1bengGZh1228XiodRRGnFDtToKc2W2Y%253D%26q%3Dc%26srv%3Dbylepyau3ty4czmn77q4fglvperknl4bi2eb2fdy2bh4jxtf32kf73yd.onion&data=%7B%22groupLinkId%22%3A%22Bbx-dL1903X2PbJvXTatrw%3D%3D%22%7D"
+   },
+   {
+    "groupId": 2,
+    "useRelays": false,
+    "localDisplayName": "tax talk_1",
+    "groupProfile": {
+     "displayName": "tax talk",
+     "fullName": ""
+    },
+    "localAlias": "",
+    "fullGroupPreferences": {
+     "timedMessages": {
+      "enable": "off",
+      "ttl": 86400
+     },
+     "directMessages": {
+      "enable": "off"
+     },
+     "fullDelete": {
+      "enable": "off"
+     },
+     "reactions": {
+      "enable": "on"
+     },
+     "voice": {
+      "enable": "on"
+     },
+     "files": {
+      "enable": "on"
+     },
+     "simplexLinks": {
+      "enable": "on"
+     },
+     "reports": {
+      "enable": "on"
+     },
+     "history": {
+      "enable": "off"
+     },
+     "support": {
+      "enable": "on"
+     },
+     "sessions": {
+      "enable": "off"
+     },
+     "comments": {
+      "enable": "off"
+     },
+     "signMessages": {
+      "enable": "off"
+     },
+     "commands": []
+    },
+    "membership": {
+     "groupMemberId": 4,
+     "groupId": 2,
+     "indexInGroup": 1,
+     "memberId": "RnVRdGJqb2JPbThzOHNOUw==",
+     "memberRole": "member",
+     "memberCategory": "user",
+     "memberStatus": "connected",
+     "memberSettings": {
+      "showMessages": true
+     },
+     "blockedByAdmin": false,
+     "invitedBy": {
+      "type": "unknown"
+     },
+     "invitedByGroupMemberId": 3,
+     "localDisplayName": "bob",
+     "memberProfile": {
+      "profileId": 1,
+      "displayName": "bob",
+      "fullName": "",
+      "localAlias": ""
+     },
+     "memberContactId": 1,
+     "memberContactProfileId": 1,
+     "memberChatVRange": {
+      "minVersion": 9,
+      "maxVersion": 22
+     },
+     "createdAt": "2026-12-11T10:23:04.535241469Z",
+     "updatedAt": "2026-12-11T10:23:04.951482215Z",
+     "memberPubKey": "MCowBQYDK2VwAyEAhnCY9B7lbxifrBFgbEFW-HRSS3jYP8e4MNFNc0fswM4="
+    },
+    "chatSettings": {
+     "enableNtfs": "all",
+     "favorite": false
+    },
+    "createdAt": "2026-12-11T10:23:04.535241469Z",
+    "updatedAt": "2026-12-11T10:23:04.535241469Z",
+    "chatTs": "2026-12-11T10:23:04.535241469Z",
+    "userMemberProfileSentAt": "2026-12-11T10:23:04.535241469Z",
+    "chatTags": [],
+    "groupSummary": {
+     "currentMembers": 2
+    },
+    "membersRequireAttention": 0,
+    "viaGroupLinkUri": "simplex:/contact#/?v=6-8&smp=smp%3A%2F%2FPQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo%3D%40smp6.simplex.im%2FiGFvFvRyScX5XYaEdxIKBU0wNvyos-r1%23%2F%3Fv%3D1-4%26dh%3DMCowBQYDK2VuAyEAGK2bBlHHiAKvWtPy2Su5VOcxrzVlmVy-AWATWRdzMT0%253D%26q%3Dc%26srv%3Dbylepyau3ty4czmn77q4fglvperknl4bi2eb2fdy2bh4jxtf32kf73yd.onion&data=%7B%22groupLinkId%22%3A%22GY6nrO4dhVQPrCL7NfoFwA%3D%3D%22%7D"
+   }
+  ]
+ }
+}

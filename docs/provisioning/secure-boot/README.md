@@ -10,8 +10,8 @@ page is the owner-facing half; this is the operator's.
 The private key follows the same rule as the official-edge root key
 (`../edge-identity/`): it is made **on the operator's own computer**, never
 on a box or in CI, and it leaves that computer exactly once,
-into the repository secret CI signs with. There is no sign-in gate here,
-because GitHub itself is the gate: only someone who can set the repository
+into the secret CI signs with. There is no sign-in gate here,
+because GitHub itself is the gate: only someone who can set the environment
 secret and merge the certificate into `main` can make a key count.
 
 ## The ceremony, once
@@ -32,10 +32,16 @@ That makes, and refuses to ever overwrite:
 
 Then:
 
-1. **The secret.** `gh secret set SECURE_BOOT_DB_KEY --repo dasmatus/losos
-   < ~/losos-secure-boot/losos-secure-boot-db.key`. CI writes it to a
-   temporary file for the length of one `losos-sign-iso` call and deletes
-   it. Pull requests from forks never see it and ship unsigned.
+1. **The secret.** `gh secret set SECURE_BOOT_DB_KEY --env secure-boot
+   --repo dasmatus/losos < ~/losos-secure-boot/losos-secure-boot-db.key`.
+   It is a secret of the `secure-boot` environment, never a repository
+   secret: GitHub hands repository secrets to pull requests from this
+   repository's own branches, and the environment admits only `main` and
+   tags `v*` (Settings > Environments > secure-boot > Deployment branches
+   and tags). The `iso` and `release-media` jobs name that environment on
+   those refs alone. CI writes the key to a temporary file for the length
+   of one `losos-sign-iso` call and deletes it. Pull requests never see it
+   and ship unsigned.
 2. **The certificate.** Append the `.pem` below the comment in
    `nix/keys/secure-boot-db.pem` and open a pull request. From the merge on:
    - the `iso` job on `main` signs the ISO's loader and boots it under OVMF
@@ -83,6 +89,14 @@ booting on machines that still hold the old certificate; machines enrol the
 new one from the next release's stick. There is no revocation list (dbx
 updates need a KEK the owner holds, which LosOS deliberately does not ask
 for), so a rotation is an announcement, not a mechanism.
+
+Rotate whenever the key may have been readable outside the environment,
+for example while it was still a repository secret. Overwrite the
+environment secret with the new key, then delete the old copy everywhere
+else (`gh secret delete SECURE_BOOT_DB_KEY --repo dasmatus/losos` for a
+repository-level one). While `nix/keys/secure-boot-db.pem` carries no
+certificate, no firmware trusts any LosOS key, so a rotation then needs no
+announcement and no machine notices it.
 
 ## Verifying what CI published
 

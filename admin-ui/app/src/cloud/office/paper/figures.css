@@ -1,0 +1,27 @@
+/* Numbered captions, cross-references and lists of figures on the page
+ * (figures.ts): the labels are `data-label`s the editor decorates the
+ * nodes with, never text in the document. */
+
+.paper-text figure[data-label] .mdx-caption-label,
+.paper-table-caption > .mdx-caption-label,
+.paper-lof-item > .mdx-caption-label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.paper-figure-box { display: flex; flex-direction: column; border-left: 2px solid var(--line); padding-left: 0.75em; text-align: left; }
+.paper-figure-box > .paper-figure-caption { color: var(--muted); font-size: 0.85em; margin-bottom: 0.4em; user-select: none; }
+/* A picture's caption goes under it; a table's and a listing's above. */
+.paper-figure-box.is-figure > .paper-figure-caption { order: 2; margin: 0.4em 0 0; }
+
+.paper-table-caption { color: var(--muted); font-size: 0.85em; margin: 0.6em 0 0.3em; user-select: none; }
+
+.paper-text .mdx-ref { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: default; }
+.paper-text .mdx-ref::after { content: attr(data-label); }
+.paper-text .mdx-ref.is-missing { color: var(--warn); border-bottom-color: var(--warn); }
+
+.paper-text .mdx-lof { border: 1px solid var(--line); border-radius: var(--control-radius); padding: 0.75em 1em; }
+.paper-text .mdx-lof-title { font-weight: 650; margin-bottom: 0.3em; }
+.paper-lof-list { list-style: none !important; padding-left: 0 !important; }
+
+.paper-text li.paper-task::before { cursor: pointer; }

@@ -2,9 +2,11 @@ import { escapeText } from "@/mdx/escape";
 import { CloudError, joinPath, upload, type Entry } from "../../api";
 
 /* LosOS Office's own files: a document is `.paper`, a presentation
- * `.slides`, a letterhead template `.tmplt`, all MDX (src/mdx/). A new one
- * lands in the folder as "Untitled document.paper" (then "Untitled
- * document 2.paper" and on) and opens in the editor, where its name is one
+ * `.slides`, a letterhead template `.tmplt`, all MDX (src/mdx/), or the
+ * packed `.paperx`, `.slidesx` and `.tmpltx`, one tar.xz that carries the
+ * MDX and its pictures. A new one is packed: it lands in the folder as
+ * "Untitled document.paperx" (then "Untitled document 2.paperx" and on),
+ * the box packing the starter text, and opens in the editor, where its name is one
  * click from changing. A presentation starts with a title slide and one
  * more; a template starts with its title page.
  *
@@ -60,11 +62,11 @@ function line(text: string): string {
 /** Makes the file, under the first free name, and answers with it. */
 export async function createPaper(folder: string, kind: Kind, s: Starter): Promise<Entry> {
   const body = new Blob([starterText(kind, s)], { type: "text/plain" });
-  const ext = kind === "slides" ? "slides" : kind === "tmplt" ? "tmplt" : "paper";
+  const ext = `${kind}x`;
   for (let n = 1; n < 100; n++) {
     const name = n === 1 ? `${s.name}.${ext}` : `${s.name} ${n}.${ext}`;
     try {
-      return await upload(joinPath(folder, name), body, { ifNew: true }).done;
+      return await upload(joinPath(folder, name), body, { ifNew: true, pack: true }).done;
     } catch (err) {
       if (err instanceof CloudError && err.code === "exists") continue;
       throw err;

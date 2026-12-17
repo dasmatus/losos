@@ -82,6 +82,42 @@ Marked text gets a small bar like the one in Notes: formatting, links, mentions,
 
 In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** shows the current slide full screen, with the next slide, a timer and the speaker notes in a side console. Press **N** to show the notes.
 
+### Charts
+
+**Insert → Chart** puts a bar chart with sample values on the page. Select it and the bar under the ribbon edits it: **Values** are one entry per label, `Jan: 4; Feb: 7; Mar: 5`, with several numbers per label for several series (`Jan: 4 6`) and their names in **Series names** (`Shop; Web`). **Chart** picks bars, a line, an area, a pie or a ring. A decimal comma works like a point.
+
+A chart draws itself in when it comes on screen, and in a presentation each time its slide is shown. When you change its values it moves to the new ones. If your system asks for reduced motion, the chart appears finished and nothing moves. The box's own HTML of the document carries the finished chart, so it shows with scripts off and in an export.
+
+In the file it is one line:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Shop; Web" title="Sales by month" />
+```
+
+### Numbered figures and cross-references
+
+A picture, chart or table with a caption is numbered: **Figure 1**, **Table 1**, and **Listing 1** for code. The numbers follow the order on the page and change by themselves when something moves. In a Slovak document they read **Obr. 1** and **Tabuľka 1**, in a German one **Abbildung 1** and **Tabelle 1** (the document's language is `lang` in its properties).
+
+**Insert → Numbered figure** puts a caption around the table or code block the cursor is in, or around the selected paragraphs. A caption goes under a picture and above a table or code. Give it a **Name for references** in the bar under the ribbon, and **Insert → Cross-reference** writes its number into the text as a link, kept up to date. **Insert → List of figures** and **List of tables** list every numbered item with its caption.
+
+In the file they are components:
+
+```mdx
+See <Ref to="ports" />.
+
+<Figure caption="Ports the box opens" id="ports">
+
+| Port | Service |
+| --- | --- |
+| 443 | nginx |
+
+</Figure>
+
+<ListOfFigures kind="table" title="Tables" />
+```
+
+GitHub's Markdown works as written: tables, task lists (click a box to tick it), ~~strikethrough~~, footnotes, fenced code, and addresses like `https://…` or `name@host` that become links as you type them.
+
 ## Working together
 
 When a second person opens the same document, both of you are in the same
@@ -138,6 +174,9 @@ archive, and it carries everything with it: the text (`document.mdx`), a
 picture under `media/`. Move it, share it or back it up and the pictures
 come along.
 
+- **New**: New document, New presentation and New template in LosOS Cloud
+  make a packed file, `Untitled document.paperx` and so on. The box packs
+  the starting text, and every picture added later goes inside the file.
 - **Importing** a PowerPoint, Word or OpenDocument file from LosOS Cloud
   makes a packed file. Nothing else is written next to it, so two imports
   that both have an `image1.png` cannot get in each other's way.

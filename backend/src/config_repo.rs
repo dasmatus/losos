@@ -30,6 +30,9 @@
 //! and computers with the tokens [`GitOp::CreateToken`] mints.
 
 use serde::{Deserialize, Serialize};
+
+mod changed;
+pub use changed::{ChangedPath, Changes, Taken};
 use serde_json::{json, Value};
 
 /// Where the flake the box rebuilds from lives.
@@ -180,7 +183,7 @@ impl GitOp {
                 "GET",
                 format!(
                     "/api/v1/repos/search?q={}&limit={limit}",
-                    crate::catalogue::percent_encode(query)
+                    crate::percent::PercentEncode::percent_encoded(query.as_str())
                 ),
             ),
             GitOp::CreateToken { login, .. } => {

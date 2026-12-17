@@ -142,6 +142,16 @@ fn assert_inert(r: &Rendered, source: &str) {
         "munder",
         "munderover",
         "semantics",
+        // The inline SVG charts are drawn as: geometry only, no link, no
+        // style and no element that holds HTML.
+        "svg",
+        "g",
+        "rect",
+        "path",
+        "circle",
+        "line",
+        "text",
+        "title",
     ];
     for tag in tags(&r.html) {
         assert!(

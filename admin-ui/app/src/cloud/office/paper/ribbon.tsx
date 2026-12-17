@@ -54,6 +54,7 @@ import {
 } from "./commands";
 import type { Command } from "prosemirror-state";
 import type { Kind } from "./new";
+import { insertFigureBox, insertList, insertRef } from "./figure-commands";
 import { STEP } from "./sync";
 import { ArrowDown, ArrowUp, Bold, Code, Copy, Delete, File, Highlighter, Italic, Keyboard, Link, List, ListChecks, ListIndentDecrease, ListIndentIncrease, ListOrdered, Maximize, Minimize, Play, Plus, Printer, Quote, Redo, Search, SquareCode, Strikethrough, Subscript, Superscript, Underline, Undo } from "@keyline-icons/react";
 
@@ -197,7 +198,7 @@ export function Ribbon({
   const inserts: InsertItem[] = [
     { id: "table", label: "paper.insert.table", run: () => run(insertTable()) },
     { id: "picture", label: "paper.insert.picture", run: onPicture },
-    { id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ src: "", type: "bar" }))) },
+    { id: "chart", label: "paper.insert.chart", run: () => run(insertBlock(nodes["chart"]!.create({ type: "bar", data: t("paper.chart.sample") }))) },
     { id: "equation", label: "paper.insert.equation", run: () => run(insertBlock(nodes["equation"]!.create({ tex: "", form: "dollar" }))) },
     { id: "math", label: "paper.insert.math", run: () => run(insertNode(nodes["math"]!.create({ tex: "", form: "dollar" }))) },
     { id: "rule", label: "paper.insert.rule", run: () => run(insertBlock(nodes["horizontal_rule"]!.create())), sep: true },
@@ -206,7 +207,11 @@ export function Ribbon({
     { id: "columns", label: "paper.insert.columns", run: () => run(insertColumns()) },
     { id: "tabs", label: "paper.insert.tabs", run: () => run(insertTabs(t("paper.word.tab", { n: 1 }), t("paper.word.tab", { n: 2 }))) },
     { id: "codeBlock", label: "office.md.codeBlock", run: () => run(codeBlock), sep: true },
+    { id: "figureBox", label: "paper.insert.figureBox", run: () => run(insertFigureBox(word("paper.view.caption"))) },
+    { id: "ref", label: "paper.insert.ref", run: () => run(insertRef), sep: true },
     { id: "toc", label: "paper.insert.toc", run: () => run(insertBlock(nodes["toc"]!.create({ title: "" }))), paperOnly: true },
+    { id: "lof", label: "paper.insert.lof", run: () => run(insertList("figure")), paperOnly: true },
+    { id: "lot", label: "paper.insert.lot", run: () => run(insertList("table")), paperOnly: true },
     { id: "pageBreak", label: "paper.insert.pageBreak", run: () => run(insertBlock(nodes["page_break"]!.create())), paperOnly: true },
     { id: "header", label: "paper.insert.header", run: () => run(insertPageEdge("page_header")), paperOnly: true },
     {

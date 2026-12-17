@@ -33,6 +33,7 @@ import { useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { CALENDAR_COLORS, accentOf, nextColor } from "./colors";
 import { Alert as AlertIcon, Check, Copy, Delete, RefreshCw, Upload } from "@keyline-icons/react";
+import { HintMark } from "@/components/hint";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -452,8 +453,10 @@ export function CalendarSettings({
             </Field>
             {calendar.published !== undefined && (
               <>
-                <Copyable value={feedAddress(calendar.published, "webcal")} label={t("calendar.settings.webcal")} />
-                <p className="text-[12.5px] text-muted">{t("calendar.settings.publishedNote")}</p>
+                <div className="flex items-start gap-2">
+                  <Copyable value={feedAddress(calendar.published, "webcal")} label={t("calendar.settings.webcal")} />
+                  <HintMark text={t("calendar.settings.publishedNote")} className="mt-2" />
+                </div>
               </>
             )}
           </div>

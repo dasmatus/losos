@@ -146,7 +146,7 @@ fn expect(pane: PaneId) -> &'static [&'static str] {
         PaneId::Overview => &["mattbox", "jellyfin", "131 GB"],
         PaneId::Storage => &["466 GB", "Use reserve"],
         PaneId::Mesh => &["register.losos.dasmat.us", "23:00", "07:00"],
-        PaneId::Apps => &["jellyfin", "vaultwarden", "Search for apps"],
+        PaneId::Apps => &["jellyfin", "vaultwarden", "Installed apps"],
         PaneId::Network => &["mattbox.local", "Reachable from outside your home"],
         PaneId::Security => &["Stricter memory handling", "Ignore USB devices"],
         PaneId::Ai => &["Turn off all AI", "Experimental", "Ask AI in LosOS Office"],

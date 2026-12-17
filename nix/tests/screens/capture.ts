@@ -59,7 +59,7 @@
 // is there now), `fill` ({label, value}), `select` ({label, value}, an
 // option of a native select), `upload` ({selector, file}),
 // `press` (a key), `type` (text typed at the focus), `hold` (the mouse pressed on a control and left
-// down), `waitText` (exact text), `sleep` (milliseconds), `goto` (a path),
+// down), `hover` (the mouse resting on it, for what a pointer opens), `waitText` (exact text), `sleep` (milliseconds), `goto` (a path),
 // `scroll` ("end": the page scrolled to its foot; a locator: that brought
 // into view), `stay` (the page's own reloads answered 204, so it holds
 // still for its picture)
@@ -122,6 +122,7 @@ async function step(page, s, { force = false } = {}) {
   else if (s.goto) await page.goto(base + s.goto, { waitUntil: 'networkidle', timeout: 120000 });
   else if (s.scroll === 'end') await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   else if (s.scroll) await locate(page, s.scroll).scrollIntoViewIfNeeded();
+  else if (s.hover) await locate(page, s.hover).hover({ force });
   else if (s.hold) {
     // The mouse pressed on it and left down, for what a held control shows.
     await locate(page, s.hold).hover({ force });
@@ -328,7 +329,7 @@ try {
           if (/Content Security Policy/.test(m.text())) refused.push(m.text());
         });
       }
-      await page.goto(base + shot.path, { waitUntil: 'networkidle', timeout: 120000 });
+      await page.goto(base + shot.path, { waitUntil: shot.live ? 'load' : 'networkidle', timeout: 120000 });
       if (shot.waitFor) await locate(page, shot.waitFor).waitFor({ timeout: 120000 });
       for (const s of shot.steps ?? []) await step(page, s);
       // A CSSOM write, which the page's style-src 'self' allows; caret-color
@@ -337,8 +338,8 @@ try {
       // Fonts and pictures, then a moment for the layout to settle.
       await page.evaluate(() => document.fonts.ready);
       // A `live` page keeps a connection busy for as long as it is open (an
-      // editor in a frame), so the network never goes quiet; its `settle`
-      // stands in.
+      // editor in a frame, a chat's sync), so the network never goes quiet;
+      // it loads to `load`, and its `settle` stands in.
       if (!shot.live) await page.waitForLoadState('networkidle');
       await page.waitForTimeout(shot.settle ?? 500);
       if (errors.length > 0) throw new Error(`${name}: the page threw: ${errors.join('; ')}`);

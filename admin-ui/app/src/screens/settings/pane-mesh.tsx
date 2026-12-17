@@ -211,7 +211,7 @@ function PausedRow({ at, reachable }: { at: number; reachable: boolean }) {
     <Row data-sharing="paused">
       <RowText
         title={t("panes.mesh.edge.paused", { date: fmt.date(at * 1000), time: fmt.time(at * 1000) })}
-        detail={t("panes.mesh.edge.pausedDetail")}
+        hint={t("panes.mesh.edge.pausedDetail")}
       />
       <RowValue className={reachable ? "text-ok" : "text-warn"}>
         {t(reachable ? "panes.mesh.edge.resuming" : "panes.mesh.edge.waiting")}
@@ -709,7 +709,7 @@ export function LocalShareGroup({ view, form }: { view: EdgeView; form: Settings
           <Row data-local-sharing="paused">
             <RowText
               title={t("panes.mesh.local.paused", { date: fmt.date(paused * 1000), time: fmt.time(paused * 1000) })}
-              detail={t("panes.mesh.local.pausedDetail")}
+              hint={t("panes.mesh.local.pausedDetail")}
             />
             <RowValue className={gateways.length > 0 ? "text-ok" : "text-warn"}>
               {t(gateways.length > 0 ? "panes.mesh.edge.resuming" : "panes.mesh.local.waiting")}

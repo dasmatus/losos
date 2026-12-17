@@ -14,7 +14,8 @@
 #   losos-factory-wipe.service
 #                    runs early in the boot after an erase, when lososd has
 #                    left a marker on /persist, and deletes the owner's data
-#                    before any service that owns it has started.
+#                    before any service that owns it has started
+#                    (modules/factory-wipe.nix).
 #
 # WHY TRANSIENT UNITS AND NOT lososd ITSELF. lososd runs with ProtectHome=true
 # (modules/daemon.nix) so a compromised request handler cannot read either
@@ -62,10 +63,10 @@ let
   # staging directories. The wipe deletes it with the rest, since a staging
   # copy of the databases is the owner's data.
   workDir = "/var/lib/losos-backup";
-  # What an erase gave up outside the box, as counts. The one directory the
-  # wipe keeps, so the next owner (or the same one) can see it happened.
+  # What an erase gave up outside the box, as counts. The wipe keeps it
+  # (modules/factory-wipe.nix), so the next owner (or the same one) can see
+  # it happened.
   eraseDir = "/var/lib/losos-erase";
-  marker = "/persist/.losos-factory-wipe";
 
   # The local cluster's containerd (modules/cluster.nix, `localCriSocket`),
   # not rke2's: the box's own pods are the ones holding the app data.
@@ -77,6 +78,7 @@ let
     "/var/lib/losos-cloud"
     "/var/lib/losos-repos"
     "/var/lib/losos-sheets"
+    "/var/lib/losos-forum"
   ];
   # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
   # file is copied with SQLite's own backup into the staging folder, and the
@@ -84,6 +86,8 @@ let
   cloudDb = "/var/lib/losos-cloud/cloud.db";
   # LosOS Repos's records (modules/repos.nix), copied whole the same way.
   gitDb = "/var/lib/losos-repos/git.db";
+  # LosOS Forum's boards, blogs and their keys (modules/forum.nix).
+  forumDb = "/var/lib/losos-forum/forum.sqlite";
   proxyToken = toString config.losos.edgeGateway.tokenFile;
   # LosOS Mail's store (modules/mail.nix), when mail runs here. It sits
   # beside the shared folder, not inside it, so the folder's copy misses
@@ -279,6 +283,13 @@ let
         done
       fi
 
+      # LosOS Forum (modules/forum.nix), one SQLite file in WAL mode.
+      if [ -f ${forumDb} ]; then
+        echo "backup: copying LosOS Forum and the blogs"
+        mkdir -p "$stage/forum"
+        sqlite3 ${forumDb} ".backup '$stage/forum/forum.sqlite'"
+      fi
+
       if [ -f /etc/nixos/modules/overrides.nix ]; then
         cp /etc/nixos/modules/overrides.nix "$stage/settings/overrides.nix"
       fi
@@ -329,6 +340,7 @@ let
         --exclude '/var/lib/losos-cloud/.previews' --exclude '/var/lib/losos-cloud/*/uploads' \
         --exclude '/var/lib/losos-sheets/*.db' --exclude '/var/lib/losos-sheets/*.db-wal' \
         --exclude '/var/lib/losos-sheets/*.db-shm' \
+        --exclude '${forumDb}' --exclude '${forumDb}-wal' --exclude '${forumDb}-shm' \
         "''${paths[@]}" | jq -c 'select(.message_type == "summary")')
       close_domains
       rm -rf "$stage"
@@ -389,7 +401,7 @@ let
       staged="$out$dir/stage"
 
       echo "restore: stopping the apps"
-      for unit in losos-cloud.service losos-repos.service losos-sheets.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
+      for unit in losos-cloud.service losos-repos.service losos-sheets.service losos-forum.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
         if systemctl is-active --quiet "$unit"; then
           systemctl stop "$unit" || true
           stopped+=("$unit")
@@ -440,6 +452,14 @@ let
           install -m 0600 "$db" "/var/lib/losos-sheets/$name"
           chown --reference=/var/lib/losos-sheets "/var/lib/losos-sheets/$name"
         done
+      fi
+
+      if [ -s "$staged/forum/forum.sqlite" ]; then
+        echo "restore: putting back LosOS Forum and the blogs"
+        mkdir -p /var/lib/losos-forum
+        rm -f ${forumDb}-wal ${forumDb}-shm
+        install -m 0600 "$staged/forum/forum.sqlite" ${forumDb}
+        chown --reference=/var/lib/losos-forum ${forumDb}
       fi
 
       # A backup from before LosOS Repos holds Forgejo's folder and database
@@ -535,87 +555,13 @@ let
     '';
   };
 
-  # The owner's data, as /persist paths: what impermanence bind-mounts back
-  # (modules/impermanence.nix). Everything the apps, the clusters and lososd
-  # made, and the secrets they minted; not /nix, not /etc/nixos (the flake
-  # the box builds from), not /etc/keys (what unlocks the disk).
-  wipeDirs = [
-    "/persist/var/lib/losos-cloud"
-    # What a box's Nextcloud left behind once LosOS Cloud took its files in.
-    "/persist/var/lib/nextcloud"
-    "/persist/var/lib/losos-repos"
-    # LosOS Git's name for the same state, until every box has moved
-    # (modules/repos.nix's migrate unit); a reset must not leave the
-    # stranded original behind.
-    "/persist/var/lib/losos-git"
-    # LosOS Sheets' workbooks (modules/sheets.nix).
-    "/persist/var/lib/losos-sheets"
-    # What LosOS Repos's import leaves of Forgejo on an upgraded box
-    # (modules/repos.nix keeps it). Without it the old owner's database and
-    # attachments outlive the reset, and the import runs again next boot.
-    "/persist/var/lib/forgejo"
-    "/persist/var/lib/postgresql"
-    "/persist/var/lib/redis-nextcloud"
-    "/persist/var/lib/losos"
-    # The text of the owner's cloud files, for the palette (modules/search.nix).
-    "/persist/var/lib/losos-search"
-    "/persist/var/lib/losos-backup"
-    "/persist/var/lib/losos-public-names"
-    # Who can sign in, and Authelia's sessions (modules/identity.nix).
-    "/persist/var/lib/losos-identity"
-    "/persist/var/lib/authelia-losos"
-    "/persist/var/lib/redis-losos-login"
-    "/persist/var/lib/rancher"
-    "/persist/var/lib/kubelet"
-    "/persist/var/lib/longhorn"
-    "/persist/var/secrets"
-    "/persist/var/log/journal"
-    # fscrypt's protector metadata: the old protector's key is in
-    # /var/secrets and goes with it, so losos-fscrypt-setup makes new ones.
-    "/persist/.fscrypt"
-  ];
-  # Emptied, not removed. impermanence bind-mounts each of these on its own
-  # (modules/impermanence.nix), and a source deleted under a live bind
-  # mount leaves the mount on a directory nothing can create files in: the
-  # credential store came back like that, the admin token could not be
-  # sealed, and lososd stopped on every start. The three data domains'
-  # modes are the isolation model too.
-  emptyDirs = [
-    "/persist/home/notshared/data"
-    "/persist/home/shared/data"
-    "/persist/home/kindashared/data"
-    # Every credential the box sealed (modules/credentials.nix).
-    "/persist/etc/credstore.encrypted"
-    "/persist/etc/rancher"
-  ];
-
-  wipeScript = pkgs.writeShellApplication {
-    name = "losos-factory-wipe";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.findutils
-    ];
-    text = ''
-      echo "erase: deleting the owner's data"
-      for d in ${lib.escapeShellArgs wipeDirs}; do
-        rm -rf --one-file-system "$d"
-      done
-      for d in ${lib.escapeShellArgs emptyDirs}; do
-        if [ -d "$d" ]; then
-          find "$d" -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system {} +
-        fi
-      done
-      # Last, so an interrupted wipe runs again on the next boot.
-      sync
-      rm -f ${marker}
-      sync
-      echo "erase: done; the box starts as on its first boot"
-    '';
-  };
 in
 {
-  # The credential store every secret here lives in.
-  imports = [ ./credentials.nix ];
+  # The credential store every secret here lives in, and the wipe.
+  imports = [
+    ./credentials.nix
+    ./factory-wipe.nix
+  ];
 
   config = lib.mkIf enabled {
     systemd.services.lososd.environment = {
@@ -624,7 +570,6 @@ in
       LOSOS_BACKUP_DIR = workDir;
       LOSOS_ERASE_GRACE_SECS = toString (config.losos.reset.graceMinutes * 60);
       LOSOS_ERASE_REPORT = "${eraseDir}/report.json";
-      LOSOS_WIPE_MARKER = marker;
     };
 
     # The bucket's keys, set by the owner on the Backups pane and sealed by
@@ -640,25 +585,5 @@ in
       "d ${workDir} 0700 root root -"
       "d ${eraseDir} 0700 root root -"
     ];
-
-    systemd.services.losos-factory-wipe = {
-      description = "Delete the owner's data after an erase";
-      wantedBy = [ "sysinit.target" ];
-      before = [
-        "sysinit.target"
-        "systemd-tmpfiles-setup.service"
-        "systemd-journal-flush.service"
-      ];
-      after = [ "local-fs.target" ];
-      unitConfig = {
-        DefaultDependencies = false;
-        ConditionPathExists = marker;
-        RequiresMountsFor = [ "/persist" ];
-      };
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = lib.getExe wipeScript;
-      };
-    };
   };
 }

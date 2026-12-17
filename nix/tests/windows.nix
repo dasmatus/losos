@@ -207,7 +207,7 @@ pkgs.testers.nixosTest {
         )
         assert out.rsplit("\n", 1)[1] == "200", out
         me = json.loads(curl(f"-f {BASE}/api/windows -H 'Cookie: {cookie}'"))
-        assert me == {"on": True, "ready": True, "share": "matus", "host": "mattbox"}, me
+        assert me == {"on": True, "ready": True, "held": False, "share": "matus", "host": "mattbox"}, me
 
     with subtest("WS-Discovery: the probe File Explorer sends finds the box"):
         laptop.succeed("wsdd --discovery --no-host --listen /run/wsdd.socket >/tmp/wsdd.log 2>&1 &")
@@ -389,6 +389,43 @@ pkgs.testers.nixosTest {
              "waitFor": {"selector": "[data-testid=account-windows-address]"},
              "steps": [{"scroll": {"selector": "[data-testid=account-windows-address]"}}]},
         ])
+
+    with subtest("a password alone opens neither share for someone a rule holds"):
+        # Passwords run out after 30 days, and Eva's was set 31 days ago:
+        # LosOS Login holds her to her own account until she sets a new one.
+        cookie = sign_in("matus", PASSWORD)
+        out = curl(
+            f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people/rules -H 'Cookie: {cookie}'"
+            " -H 'Content-Type: application/json' -d '{\"twoFactor\": false, \"passwordDays\": 30}'"
+        )
+        assert out.rsplit("\n", 1)[1] == "200", out
+        box.succeed(
+            "jq '.eva = (now | floor) - 31 * 86400' /var/lib/losos-identity/passwords.json"
+            " > /tmp/p.json && install -m 0600 /tmp/p.json /var/lib/losos-identity/passwords.json"
+        )
+        box.wait_until_succeeds(
+            "jq -e '.users.eva.groups | index(\"losos-locked\") != null' /var/lib/losos-identity/users.yml",
+            timeout=120,
+        )
+        # Samba drops her line, and the LAN WebDAV share no longer takes
+        # her LosOS password for her files.
+        retry(lambda _: smb(f"//{box_ip}/eva -c ls", "eva", EVA_NEW)[0] != 0, timeout_seconds=120)
+        assert code(f"-u 'eva:{EVA_NEW}' -X PROPFIND -H 'Depth: 0' '{DAV}'") == 401
+        # The owner's is untouched.
+        assert code(f"-u 'matus:{PASSWORD}' -X PROPFIND -H 'Depth: 0' '{DAV}'") == 207
+        eva = sign_in("eva", EVA_NEW)
+        me = json.loads(curl(f"-f {BASE}/api/windows -H 'Cookie: {eva}'"))
+        assert me["ready"] is False and me["held"] is True, me
+        laptop.succeed(
+            f"losos-capture --base {BASE} --plan ${plan "eva-held" [ account ]}"
+            f" --out /tmp/shots/after-eva-held --user eva --password '{EVA_NEW}'"
+        )
+        laptop.copy_from_machine("/tmp/shots/after-eva-held", "shots")
+        out = curl(
+            f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people/rules -H 'Cookie: {cookie}'"
+            " -H 'Content-Type: application/json' -d '{\"twoFactor\": false, \"passwordDays\": 0}'"
+        )
+        assert out.rsplit("\n", 1)[1] == "200", out
 
     with subtest("off: no share, no discovery, no NT hashes, the WebDAV entry back"):
         box.succeed("/run/current-system/specialisation/off/bin/switch-to-configuration test")

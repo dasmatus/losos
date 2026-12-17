@@ -98,7 +98,7 @@ export function EarningsSection({
       <GroupTitle>{t("panes.market.earnings.title")}</GroupTitle>
       <Group data-testid="market-earnings">
         <Row>
-          <RowText title={t("panes.market.earnings.held")} detail={t("panes.market.earnings.heldDetail", { hours })} />
+          <RowText title={t("panes.market.earnings.held")} hint={t("panes.market.earnings.heldDetail", { hours })} />
           <RowValue className="numeric">{formatMoney(payouts.held, currency)}</RowValue>
         </Row>
         <Row last={payouts.paying === 0}>

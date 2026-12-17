@@ -35,6 +35,18 @@
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too. Its own workspace for the same reason as the envelope."
     },
     {
+      "path": "backend/hivemind",
+      "fmt": true,
+      "test": true,
+      "why": "hivemind's core: encrypted content-addressed objects, the lazy walk, the delta push and the folder merge that let a standby box serve a busy box's people. no_std + alloc; depends on speedrun-core's chunker by path."
+    },
+    {
+      "path": "backend/hivemind-server",
+      "fmt": true,
+      "test": true,
+      "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
+    },
+    {
       "path": "backend/mdx",
       "fmt": true,
       "test": true,
@@ -74,14 +86,20 @@
     {
       "path": "tools/speedrun/speedrun-core",
       "fmt": true,
-      "test": true,
-      "why": "speedrun's no_std core: chunked BLAKE3 object model, three-way merge, sync planning, check detection and the git fast-export parser. Own workspace like every crate here."
+      "test": false,
+      "why": "speedrun's no_std core: chunked BLAKE3 object model, three-way merge, sync planning, check detection and the git fast-export parser. Own workspace like every crate here. Its suite is speedrun-tests'."
     },
     {
       "path": "tools/speedrun/speedrun",
       "fmt": true,
+      "test": false,
+      "why": "The speedrun CLI (clap, tracing, miette): workspaces with auto-commits, chunk-only sync, git import/export, the artifact cache and relevant-only checks. Own workspace like every crate here. Its suite is speedrun-tests'."
+    },
+    {
+      "path": "tools/speedrun/speedrun-tests",
+      "fmt": true,
       "test": true,
-      "why": "The speedrun CLI (clap, tracing, miette): workspaces with auto-commits, chunk-only sync, git import/export, the artifact cache and relevant-only checks. Own workspace like every crate here."
+      "why": "speedrun's tests, as tear-pbt properties over speedrun-core's API and the speedrun binary (built from ../speedrun unless SPEEDRUN_BIN names one). A test-only crate with its own lock, like backend/tear."
     },
     {
       "path": "edge/contracts/solana",

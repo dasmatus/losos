@@ -810,6 +810,32 @@ fn a_pull_request_from_a_marked_worktree_is_reviewed_and_merged() {
     let n = pr["number"].as_i64().unwrap();
     assert_eq!(pr["mergeable"], true);
     assert_eq!(pr["ahead_by"], 1);
+    // It names no issue, so an issue is made for it, In Review.
+    let made = |category: &str| {
+        for _ in 0..100 {
+            let (_, list) = http(
+                s.port,
+                "GET",
+                "/api/v1/tracker/issues?q=Back",
+                Some(&owner),
+                None,
+            );
+            let list = json(&list);
+            let found = list["issues"].as_array().and_then(|all| {
+                all.iter()
+                    .find(|i| {
+                        i["title"] == "Back up every night" && i["state"]["category"] == category
+                    })
+                    .cloned()
+            });
+            if let Some(issue) = found {
+                return issue;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        panic!("no {category} issue for the pull request");
+    };
+    assert_eq!(made("started")["state"]["name"], "In Review");
     assert_eq!(pr["worktree"]["name"], "backup fix");
     let (status, _) = api("POST", "/pulls", &jana, Some(new_pr));
     assert_eq!(status, 409);
@@ -944,6 +970,8 @@ fn a_pull_request_from_a_marked_worktree_is_reviewed_and_merged() {
     assert_eq!(merged["merged"], true);
     assert_eq!(merged["state"], "closed");
     assert_eq!(merged["merged_by"]["login"], "notshared");
+    // The merge closes the issue made for it.
+    made("done");
     let bare = s.state.join("repositories/notshared/app.git");
     let parents = ok(git(&bare, &["log", "-1", "--format=%P", "main"]));
     assert_eq!(parents.split_whitespace().count(), 2);

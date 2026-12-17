@@ -1,4 +1,4 @@
-//! The dispatcher: from a push or a pull request to runs, jobs and checks.
+//! The dispatcher: from a push or the Run button to runs and jobs.
 //!
 //! An event names a commit. The dispatcher asks LosOS Repos for the commit's
 //! files, reads `.github/workflows/`, makes a run of every workflow the
@@ -7,8 +7,8 @@
 //! may take it, or stays on this box (`box`): when it says `self-hosted`,
 //! when the repository is private and private repositories stay home, and
 //! when there is no edge in reach. [`Ci::tick`] then follows the jobs,
-//! copies their logs, plans what their outputs unblock and writes each
-//! job's state to the commit as a status, the pull request's Checks box.
+//! copies their logs and plans what their outputs unblock. Nothing is
+//! written on the commit: checks are LosOS Repos' own (`speedrun check`).
 
 use super::db::{self, Job, NewRun, Run, Store};
 use super::net::{Claimed, EdgeSpec, Forge, Mesh, Report};
@@ -96,21 +96,6 @@ pub fn parse_event(v: &Value) -> Option<Incoming> {
                 pusher: s("pusher"),
             }
         }
-        "pull_request" => {
-            let head_sha = s("headSha");
-            if !super::is_sha(&head_sha) {
-                return None;
-            }
-            Event::PullRequest {
-                action: s("action"),
-                number: v.get("number")?.as_i64()?,
-                title: s("title"),
-                head_ref: s("headRef"),
-                head_sha,
-                base_ref: s("baseRef"),
-                author: s("author"),
-            }
-        }
         _ => return None,
     };
     let (owner, repo) = (s("owner"), s("repo"));
@@ -135,18 +120,6 @@ fn event_to_json(e: &Event) -> Value {
         } => {
             json!({ "kind": "push", "ref": r#ref, "before": before, "after": after, "pusher": pusher })
         }
-        Event::PullRequest {
-            action,
-            number,
-            title,
-            head_ref,
-            head_sha,
-            base_ref,
-            author,
-        } => json!({
-            "kind": "pull_request", "action": action, "number": number, "title": title,
-            "headRef": head_ref, "headSha": head_sha, "baseRef": base_ref, "author": author,
-        }),
         Event::Dispatch { r#ref, sha, actor } => {
             json!({ "kind": "workflow_dispatch", "ref": r#ref, "sha": sha, "actor": actor })
         }
@@ -162,15 +135,6 @@ fn event_from_json(v: &Value) -> Option<Event> {
             after: s("after"),
             pusher: s("pusher"),
         },
-        "pull_request" => Event::PullRequest {
-            action: s("action"),
-            number: v.get("number")?.as_i64()?,
-            title: s("title"),
-            head_ref: s("headRef"),
-            head_sha: s("headSha"),
-            base_ref: s("baseRef"),
-            author: s("author"),
-        },
         "workflow_dispatch" => Event::Dispatch {
             r#ref: s("ref"),
             sha: s("sha"),
@@ -178,6 +142,11 @@ fn event_from_json(v: &Value) -> Option<Event> {
         },
         _ => return None,
     })
+}
+
+/// A run saved before the upgrade that left pull requests to LosOS Repos.
+fn retired_pull_request(v: &Value) -> bool {
+    v.get("kind").and_then(Value::as_str) == Some("pull_request")
 }
 
 /// The words a new run is made of, borrowed while it is written.
@@ -242,8 +211,6 @@ pub struct Ci {
     cancel: Mutex<HashSet<i64>>,
     /// When each running desktop job's computer last reported.
     heard: Mutex<HashMap<i64, std::time::Instant>>,
-    /// The status last written for each job, so a tick writes only changes.
-    posted: Mutex<HashMap<i64, String>>,
     /// One tick at a time.
     ticking: Mutex<()>,
     /// One planner at a time: two that both find a job unplanned both add it,
@@ -264,30 +231,6 @@ pub fn desktop_placement(computer: &str) -> String {
 /// The computer a `desktop:` placement names.
 pub fn desktop_of(placement: &str) -> Option<&str> {
     placement.strip_prefix("desktop:")
-}
-
-/// The state a job's status takes on the commit.
-fn status_state(job_state: &str) -> &'static str {
-    match job_state {
-        "running" => "running",
-        "success" | "skipped" => "success",
-        "failure" => "failure",
-        "cancelled" => "cancelled",
-        "error" => "error",
-        _ => "pending",
-    }
-}
-
-fn duration(job: &Job) -> String {
-    let (Some(a), Some(b)) = (job.started, job.finished) else {
-        return String::new();
-    };
-    let secs = (b - a).max(0);
-    if secs < 60 {
-        format!("{secs}s")
-    } else {
-        format!("{}m {}s", secs / 60, secs % 60)
-    }
 }
 
 impl Ci {
@@ -313,7 +256,6 @@ impl Ci {
             window,
             cancel: Mutex::new(HashSet::new()),
             heard: Mutex::new(HashMap::new()),
-            posted: Mutex::new(HashMap::new()),
             ticking: Mutex::new(()),
             advancing: Mutex::new(()),
         }
@@ -398,13 +340,8 @@ impl Ci {
 
     // ── events ────────────────────────────────────────────────────────────
 
-    /// A push or a pull request: a run for every workflow it starts.
+    /// A push: a run for every workflow it starts.
     pub fn on_event(&self, inc: &Incoming) -> anyhow::Result<Vec<i64>> {
-        if let Event::PullRequest { action, .. } = &inc.event {
-            if !matches!(action.as_str(), "opened" | "synchronize" | "reopened") {
-                return Ok(Vec::new());
-            }
-        }
         let sha = inc.event.sha().to_string();
         let archive = self.forge.archive(&inc.owner, &inc.repo, &sha)?;
         self.start_runs(inc, &archive, None)
@@ -481,22 +418,10 @@ impl Ci {
             let wf = match workflow::parse(&file, &text) {
                 Ok(wf) => wf,
                 Err(why) => {
-                    // A broken workflow is said once, on the commit, the way
-                    // GitHub fails a run that never started.
+                    // A broken workflow is a run that never started, the way
+                    // GitHub shows one.
                     let name = file.rsplit('/').next().unwrap_or(&file).to_string();
-                    let run = self.store.create_run(&new(&name), "error", &why)?;
-                    let _ = self.forge.status(
-                        &inc.owner,
-                        &inc.repo,
-                        inc.event.sha(),
-                        &json!({
-                            "state": "error",
-                            "context": format!("{name} ({})", inc.event.name()),
-                            "description": why.chars().take(900).collect::<String>(),
-                            "targetUrl": format!("/ci/runs/{run}"),
-                        }),
-                    );
-                    runs.push(run);
+                    runs.push(self.store.create_run(&new(&name), "error", &why)?);
                     continue;
                 }
             };
@@ -529,6 +454,9 @@ impl Ci {
             .run(id)?
             .ok_or_else(|| anyhow::anyhow!("there is no run {id}"))?;
         let event: Value = serde_json::from_str(&run.event_json)?;
+        if retired_pull_request(&event) {
+            anyhow::bail!("run {id} built a pull request, and LosOS Repos checks those now");
+        }
         let mut event = event_from_json(&event)
             .ok_or_else(|| anyhow::anyhow!("run {id}'s event cannot be read"))?;
         if let Event::Dispatch { actor: a, .. } = &mut event {
@@ -628,7 +556,6 @@ impl Ci {
         }
         self.store
             .set_run_state(id, "cancelled", &format!("Cancelled by {by}."))?;
-        self.post_statuses(&run)?;
         Ok(())
     }
 
@@ -668,6 +595,10 @@ impl Ci {
         let wf = workflow::parse(&run.workflow_file, &run.workflow_text)
             .map_err(|e| anyhow::anyhow!(e))?;
         let event: Value = serde_json::from_str(&run.event_json)?;
+        if retired_pull_request(&event) {
+            // Saved before Mesh CI left pull requests to LosOS Repos' checks.
+            return self.cancel_run(run_id, "the upgrade: LosOS Repos checks pull requests now");
+        }
         let event = event_from_json(&event).ok_or_else(|| anyhow::anyhow!("unreadable event"))?;
         let github = self.github(&run, &wf, &event);
 
@@ -798,7 +729,6 @@ impl Ci {
         } else if jobs.iter().any(|j| j.state == "running") && run.state == "queued" {
             self.store.set_run_state(run_id, "running", "")?;
         }
-        self.post_statuses(&run)?;
         Ok(())
     }
 
@@ -945,51 +875,6 @@ impl Ci {
         Ok(())
     }
 
-    /// Write each job's state to the commit, where it changed.
-    fn post_statuses(&self, run: &Run) -> anyhow::Result<()> {
-        let event = run.event.as_str();
-        for job in self.store.jobs(run.id)? {
-            let state = status_state(&job.state);
-            let description = match job.state.as_str() {
-                "queued" if job.placement == "mesh" => "Waiting for a box of the mesh".to_string(),
-                "queued" if desktop_of(&job.placement).is_some() => format!(
-                    "Waiting for {}",
-                    desktop_of(&job.placement).unwrap_or_default()
-                ),
-                "queued" => "Waiting for this box's runner".to_string(),
-                "running" if !job.runner.is_empty() => format!("Running on {}", job.runner),
-                "running" => "Running".to_string(),
-                "success" => format!("Passed in {} on {}", duration(&job), job.runner),
-                "failure" => format!("Failed after {} on {}", duration(&job), job.runner),
-                "skipped" => "Skipped".to_string(),
-                "cancelled" => "Cancelled".to_string(),
-                _ => "Could not run".to_string(),
-            };
-            let key = format!("{state}|{description}");
-            {
-                let mut posted = self.posted.lock().unwrap_or_else(|e| e.into_inner());
-                if posted.get(&job.id) == Some(&key) {
-                    continue;
-                }
-                posted.insert(job.id, key);
-            }
-            let body = json!({
-                "state": state,
-                "context": format!("{} / {} ({event})", run.workflow_name, job.name),
-                "description": description,
-                "targetUrl": format!("/ci/runs/{}#job-{}", run.id, job.id),
-            });
-            if let Err(e) = self.forge.status(&run.owner, &run.repo, &run.sha, &body) {
-                tracing::warn!(target: "ci", "status for job {}: {e:#}", job.id);
-                self.posted
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .remove(&job.id);
-            }
-        }
-        Ok(())
-    }
-
     // ── this box's runner ─────────────────────────────────────────────────
 
     /// Work for the runner: this box's queue first, then the edge's, for up
@@ -1004,7 +889,6 @@ impl Ci {
                     .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id))?;
                 let archive = std::fs::read(self.archive_path(&run)).unwrap_or_default();
                 self.append_log(job.id, &format!("Taken by this box ({}).\n", self.box_id));
-                let _ = self.post_statuses(&run);
                 let timeout = job
                     .payload
                     .get("timeoutMinutes")
@@ -1124,7 +1008,6 @@ impl Ci {
                     .unwrap_or_else(|e| e.into_inner())
                     .insert(job.id, std::time::Instant::now());
                 self.append_log(job.id, &format!("Taken by {computer}.\n"));
-                let _ = self.post_statuses(&run);
                 let timeout = job
                     .payload
                     .get("timeoutMinutes")
@@ -1348,7 +1231,6 @@ mod tests {
 
     struct FakeForge {
         archive: Vec<u8>,
-        statuses: Mutex<Vec<Value>>,
     }
 
     impl Forge for Arc<FakeForge> {
@@ -1367,10 +1249,6 @@ mod tests {
         }
         fn archive(&self, _o: &str, _r: &str, _s: &str) -> anyhow::Result<Vec<u8>> {
             Ok(self.archive.clone())
-        }
-        fn status(&self, _o: &str, _r: &str, _s: &str, status: &Value) -> anyhow::Result<()> {
-            self.statuses.lock().unwrap().push(status.clone());
-            Ok(())
         }
     }
 
@@ -1391,7 +1269,7 @@ mod tests {
 
     const WF: &str = "
 name: CI
-on: [push, pull_request, workflow_dispatch]
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -1431,7 +1309,6 @@ jobs:
         });
         let forge = Arc::new(FakeForge {
             archive: archive(&[(".github/workflows/ci.yml", wf), ("README", "hi")]),
-            statuses: Mutex::new(Vec::new()),
         });
         let ci = Ci::new(
             Store::in_memory().unwrap(),
@@ -1574,7 +1451,7 @@ jobs:
 
     #[test]
     fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
-        let (ci, mesh, forge, dir) = setup(true);
+        let (ci, mesh, _forge, dir) = setup(true);
         let runs = ci.on_event(&push()).unwrap();
         assert_eq!(runs.len(), 1);
         let run = runs[0];
@@ -1625,13 +1502,6 @@ jobs:
         ci.tick().unwrap();
         let run = ci.store.run(run).unwrap().unwrap();
         assert_eq!(run.state, "success");
-        let statuses = forge.statuses.lock().unwrap();
-        assert!(statuses
-            .iter()
-            .any(|s| s["context"] == "CI / test (2) (push)" && s["state"] == "success"));
-        assert!(statuses
-            .iter()
-            .any(|s| s["context"] == "CI / build (push)" && s["state"] == "pending"));
         assert!(ci.read_log(local.id, 0).contains("here"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1687,31 +1557,71 @@ jobs:
     }
 
     #[test]
-    fn a_broken_workflow_is_said_on_the_commit() {
+    fn a_broken_workflow_is_a_run_that_never_started() {
         let (mut ci, _mesh, _forge, dir) = setup(false);
         let forge = Arc::new(FakeForge {
             archive: archive(&[(".github/workflows/bad.yml", "on: push\njobs: {}\n")]),
-            statuses: Mutex::new(Vec::new()),
         });
         ci.forge = Box::new(forge.clone());
         let run = ci.on_event(&push()).unwrap()[0];
         let run = ci.store.run(run).unwrap().unwrap();
         assert_eq!(run.state, "error");
-        assert_eq!(forge.statuses.lock().unwrap()[0]["state"], "error");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
+        let (ci, _mesh, _forge, dir) = setup(true);
+        let event = json!({ "kind": "pull_request", "number": 3, "headSha": "b".repeat(40) });
+        let run = ci
+            .store
+            .create_run(
+                &NewRun {
+                    owner: "matus",
+                    repo: "site",
+                    private: false,
+                    workflow_file: ".github/workflows/ci.yml",
+                    workflow_name: "ci",
+                    workflow_text: WF,
+                    event: "pull_request",
+                    event_json: &event.to_string(),
+                    sha: &"b".repeat(40),
+                    git_ref: "refs/pull/3/head",
+                    title: "old",
+                    actor: "eva",
+                },
+                "queued",
+                "",
+            )
+            .unwrap();
+        ci.advance(run).unwrap();
+        let saved = ci.store.run(run).unwrap().unwrap();
+        assert_eq!(saved.state, "cancelled");
+        assert!(saved.message.contains("LosOS Repos checks pull requests"));
+        let again = ci.rerun(run, "matus").unwrap_err().to_string();
+        assert!(again.contains("pull request"), "{again}");
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn events_and_windows() {
         let ev = json!({
-            "kind": "pull_request", "action": "opened", "owner": "matus", "repo": "site",
-            "private": true, "number": 3, "title": "T", "headRef": "refs/heads/x",
-            "headSha": "b".repeat(40), "baseRef": "refs/heads/main", "author": "eva",
+            "kind": "push", "owner": "matus", "repo": "site", "private": true,
+            "ref": "refs/tags/v1", "before": "0".repeat(40), "after": "b".repeat(40),
+            "pusher": "eva",
         });
         let inc = parse_event(&ev).unwrap();
         assert!(inc.private);
-        assert_eq!(inc.event.git_ref(), "refs/pull/3/head");
+        assert_eq!(inc.event.git_ref(), "refs/tags/v1");
         assert_eq!(event_from_json(&event_to_json(&inc.event)), Some(inc.event));
+        let pr = json!({
+            "kind": "pull_request", "action": "opened", "owner": "matus", "repo": "site",
+            "number": 3, "headSha": "b".repeat(40),
+        });
+        assert!(
+            parse_event(&pr).is_none(),
+            "checks are speedrun's, not Mesh CI's"
+        );
         let deleted = json!({ "kind": "push", "owner": "a", "repo": "b", "after": "0".repeat(40) });
         assert!(parse_event(&deleted).is_none());
         assert!(in_window("23:00", "07:00", 23 * 60 + 30));

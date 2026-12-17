@@ -82,6 +82,42 @@ Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, z
 
 V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
 
+### Grafy
+
+**Vložiť → Graf** vloží na stranu stĺpcový graf s ukážkovými hodnotami. Označte ho a lišta pod pásom ho upravuje: **Hodnoty** sú jedna položka na označenie, `Jan: 4; Feb: 7; Mar: 5`, s viacerými číslami na označenie pre viac radov (`Jan: 4 6`) a ich mená v **Názvy radov** (`Obchod; Web`). **Graf** vyberie stĺpce, čiaru, plochu, koláč alebo prstenec. Desatinná čiarka funguje ako bodka.
+
+Graf sa nakreslí, keď sa objaví na obrazovke, a v prezentácii vždy, keď sa ukáže jeho snímka. Keď zmeníte jeho hodnoty, presunie sa na nové. Ak váš systém žiada obmedzený pohyb, graf sa ukáže hotový a nič sa nehýbe. HTML dokumentu zo zariadenia nesie hotový graf, takže sa ukáže aj bez skriptov a v exporte.
+
+V súbore je to jeden riadok:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Obchod; Web" title="Predaj po mesiacoch" />
+```
+
+### Číslované obrázky a krížové odkazy
+
+Obrázok, graf alebo tabuľka s popisom dostane číslo: **Obr. 1**, **Tabuľka 1** a pri kóde **Výpis 1**. Čísla idú v poradí na strane a zmenia sa samy, keď sa niečo presunie. V anglickom dokumente sú to **Figure 1** a **Table 1**, v nemeckom **Abbildung 1** a **Tabelle 1** (jazyk dokumentu je `lang` v jeho vlastnostiach).
+
+**Vložiť → Číslovaný obrázok** dá popis okolo tabuľky alebo bloku kódu, v ktorom je kurzor, alebo okolo vybraných odsekov. Popis je pod obrázkom a nad tabuľkou či kódom. V lište pod pásom mu dajte **Názov pre odkazy** a **Vložiť → Krížový odkaz** napíše jeho číslo do textu ako odkaz, ktorý sa sám aktualizuje. **Vložiť → Zoznam obrázkov** a **Zoznam tabuliek** vypíšu všetky číslované položky s popismi.
+
+V súbore sú to komponenty:
+
+```mdx
+Pozri <Ref to="ports" />.
+
+<Figure caption="Porty, ktoré box otvára" id="ports">
+
+| Port | Služba |
+| --- | --- |
+| 443 | nginx |
+
+</Figure>
+
+<ListOfFigures kind="table" title="Tabuľky" />
+```
+
+Markdown z GitHubu funguje tak, ako je napísaný: tabuľky, zoznamy úloh (políčko sa zaškrtne kliknutím), ~~prečiarknutie~~, poznámky pod čiarou, bloky kódu a adresy ako `https://…` alebo `meno@server`, z ktorých sa pri písaní stanú odkazy.
+
 ## Spoločná práca \{#working-together}
 
 Keď ten istý dokument otvorí druhý človek, ste obaja v tej istej kópii.
@@ -138,6 +174,9 @@ v archíve `tar`, a nesie so sebou všetko: text (`document.mdx`), súbory
 `manifest.json` a `mimetype`, ktoré hovoria, o čo ide, a každý obrázok
 v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky idú s ním.
 
+- **Nový**: Nový dokument, Nová prezentácia a Nová šablóna v LosOS Cloud
+  vytvoria zbalený súbor, `Dokument bez názvu.paperx` a podobne. Box zbalí
+  úvodný text a každý neskôr pridaný obrázok ide dovnútra súboru.
 - **Import** súboru PowerPoint, Word alebo OpenDocument z LosOS Cloud
   vytvorí zbalený súbor. Vedľa neho sa nezapíše nič ďalšie, takže dva
   importy s rovnakým `image1.png` si neprekážajú.

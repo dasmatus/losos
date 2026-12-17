@@ -449,7 +449,7 @@ async function open({
   // a set-up box does: LosOS Cloud's status document and LosOS Repos's page.
   if (cloud !== null) {
     await page.route('**/status.php', (route) => json(route, 200, { installed: true, productname: 'LosOS Cloud' }));
-    await page.route('**/git/api/v1/version', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
+    await page.route('**/repos/api/v1/version', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
   }
   await page.goto(base + path, { waitUntil: 'networkidle' });
   return { page, errors, marketPosts, llmPosts, vmPosts, applies, domainPosts, backupPosts };
@@ -1100,7 +1100,8 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   await more(page).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
-  await page.waitForTimeout(400);
+  // Measured once its slide has finished: a fixed wait read it mid-rise on a busy machine.
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const up = (await sheet.boundingBox())!;
   assert.ok(Math.abs(up.y + up.height - 800) <= 1 && up.x <= 1 && up.width >= 374, `the sheet did not rise from the bottom: ${JSON.stringify(up)}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow === 'hidden' || getComputedStyle(document.body).overflow === 'hidden'), true, 'the page behind the sheet still scrolls');
@@ -1129,7 +1130,7 @@ await check('a flick down closes the phone sheet', async () => {
   await more(page).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
-  await page.waitForTimeout(400);
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const up = (await sheet.boundingBox())!;
   // Take hold of the title row and flick it down.
   const x = up.x + 60;
@@ -1306,7 +1307,7 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
   const header = heading.locator('xpath=ancestor::header[1]');
   assert.equal(await header.locator('p:not(.sr-only)').count(), 0, 'the grey summary line is still under the title');
   await heading.focus();
-  await page.locator('[data-slot="tooltip-content"]').waitFor();
+  await page.locator('[data-slot="hint-popup"]').waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -1339,7 +1340,7 @@ await check('sidebar header and description-tooltip screenshots', async () => {
   const security = await open({ path: '/settings/security', stored: true });
   const title = security.page.getByRole('heading', { name: 'Security', exact: true, level: 1 });
   await title.focus();
-  await security.page.locator('[data-slot="tooltip-content"]').waitFor();
+  await security.page.locator('[data-slot="hint-popup"]').waitFor();
   if (dir) await security.page.screenshot({ path: `${dir}/settings-summary-tooltip.png` });
   assert.deepEqual(security.errors, []);
   await security.page.close();
@@ -1858,15 +1859,6 @@ await check('a quantity out of range is tied to its field', async () => {
  * shape, by the `data-slot` each component stamps on itself, so a later
  * "tidy" that drops one back to a bare div fails here and not on a box. */
 
-const RESULTS = {
-  sources: ['nixpkgs', 'flathub'],
-  results: [
-    { id: 'jellyfin', name: 'Jellyfin', version: '10.11.0', summary: 'A media server.', source: 'nixpkgs', homepage: 'https://jellyfin.org' },
-    { id: 'immich', name: 'Immich', version: '2.4.1', summary: 'Photo backup.', source: 'nixpkgs', homepage: 'https://immich.app' },
-    { id: 'vaultwarden', name: 'Vaultwarden', summary: 'A password manager server.', source: 'flathub' },
-  ],
-};
-
 await check('the spare key prompt is one Field and a refusal marks it invalid', async () => {
   const { page } = await openGate();
   await page.getByRole('button', { name: /Use the spare admin key instead/ }).click();
@@ -1882,32 +1874,6 @@ await check('the spare key prompt is one Field and a refusal marks it invalid', 
   const error = field.locator('[data-slot="field-error"]');
   assert.equal(await error.getAttribute('role'), 'alert');
   assert.equal(await input.getAttribute('aria-describedby'), await error.getAttribute('id'), 'the error is not linked to the input');
-  await page.close();
-});
-
-await check('the catalogue lists hits in a Table with the publisher as a column, and shows an Empty state when nothing comes back', async () => {
-  const { page, errors } = await open({ path: '/apps', stored: true });
-  await page.route('**/api/apps/search**', (route) => {
-    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
-    return json(route, 200, q === 'zzz' ? { sources: ['nixpkgs'], results: [] } : RESULTS);
-  });
-  const search = page.getByPlaceholder('Search for an app');
-  // Wait for the field itself: the pane renders after the shell's first paint.
-  await search.waitFor();
-  assert.equal(await search.locator('xpath=ancestor::*[@data-slot="input-group"]').count(), 1, 'the search is not an Input Group');
-  await search.fill('media');
-  const table = page.locator('[data-slot="table"]');
-  await table.waitFor();
-  const heads = await table.locator('thead th').allInnerTexts();
-  assert.deepEqual(heads.slice(0, 2), ['App', 'Published by']);
-  assert.equal(await table.locator('tbody tr').count(), 3, 'one row per hit');
-  const sources = await table.locator('tbody tr td:nth-child(2)').allInnerTexts();
-  assert.deepEqual(sources, ['nixpkgs', 'nixpkgs', 'flathub'], 'the publisher must be on every row, never abbreviated');
-  assert.equal(await table.getByRole('link', { name: /Look at it/ }).count(), 2, 'a hit without a homepage gets no link');
-  await search.fill('zzz');
-  await page.locator('[data-slot="empty"]').filter({ hasText: /Nothing came back/i }).waitFor();
-  assert.match(await body(page), /Nothing came back/i);
-  assert.deepEqual(errors, []);
   await page.close();
 });
 

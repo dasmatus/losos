@@ -39,6 +39,13 @@
 # .local one, so boxes on one network talk to each other and nothing else
 # reaches them; from anywhere for a name other servers can reach.
 #
+# Other Matrix apps (Element and the rest) sign in with single sign-on
+# through LosOS Login. Synapse takes lososd as its CAS server: the app's
+# /login/sso/redirect reaches lososd's /api/chat/sso behind LosOS Login,
+# which hands the browser a one-time ticket for Synapse, and Synapse checks
+# the ticket on a loopback listener of nginx's own (losos.chat.ssoPort).
+# nginx's side of it is modules/chat-sso.nix, lososd's backend/src/chat/sso.rs.
+#
 # LosOS Repos rooms (backend/src/repos_rooms.rs): lososd takes LosOS Repos's
 # events on a socket in /run/losos-repos-chat, a directory only LosOS Repos's
 # group may enter, and posts those of a repository with a room into it.
@@ -138,8 +145,23 @@ let
     report_stats = false;
     enable_metrics = false;
     enable_registration = false;
-    # Accounts and devices come from lososd alone.
+    # Accounts and devices come from lososd alone: its application service
+    # for LosOS Chat, its CAS tickets for other Matrix apps.
     password_config.enabled = false;
+    cas_config = {
+      enabled = true;
+      server_url = "http://127.0.0.1:${toString cfg.ssoPort}";
+      protocol_version = 2;
+      displayname_attribute = "displayname";
+      idp_name = "LosOS Login";
+      idp_brand = "losos";
+    };
+    # The person's account is there before Synapse asks (lososd makes it
+    # with the ticket), so a CAS name always lands on it through CAS's
+    # grandfathering. sso.update_profile_information stays off: with it,
+    # Synapse runs CAS's attribute mapper for a known account, finds the
+    # name taken and gives up ("CAS is not expected to de-duplicate").
+    # lososd keeps the display name itself.
     allow_guest_access = false;
     # No identity servers: there is no mail or phone number to look up.
     enable_3pid_lookup = false;
@@ -304,6 +326,8 @@ let
   '';
 in
 {
+  imports = [ ./chat-sso.nix ];
+
   config = lib.mkMerge [
     # Off: the page is still in the admin UI's bundle, so nginx sends
     # /chat/ home rather than serve a page with nothing behind it, and
@@ -415,6 +439,7 @@ in
               LOSOS_CHAT_AS_TOKEN_FILE = asTokenFile;
               LOSOS_CHAT_LOGIN = "127.0.0.1:${toString identityPort}";
               LOSOS_CHAT_FEDERATION = if federation then "1" else "0";
+              LOSOS_CHAT_PAGE_DEVICES = "/var/lib/losos/chat-page-devices.json";
             }
             // lib.optionalAttrs gitEvents {
               LOSOS_REPOS_CHAT_EVENTS_SOCKET = "${gitEventsDir}/events.sock";

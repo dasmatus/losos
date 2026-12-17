@@ -11,20 +11,23 @@ on:
 # nix/version.nix is the release a tree is: the boot menus, the boot screen,
 # os-release, the console banners and `losos --version` show it, and boxes
 # build from main. This keeps it on the newest `v*` tag without anyone bumping
-# it by hand. A tag push commits the tag to main; a push to main checks the
-# file again, so a tag pushed while this workflow was missing, failing or
-# disabled is caught up by the next merge. A file already ahead of every tag
-# is left alone, and so is one that matches.
+# it by hand. A tag push opens the pull request that moves the file; a push
+# to main checks the file again, so a tag pushed while this workflow was
+# missing, failing or disabled is caught up by the next merge. A file already
+# ahead of every tag is left alone, and so is one that matches.
 #
 # The tag's own media do not wait for this: the release and terminal client
 # jobs in ci.yml write the tag over the file before they build.
 #
-# The commit is made through the GitHub API with GITHUB_TOKEN, which GitHub
-# signs and which fast-forwards only (see .github/scripts/sync-version.ts).
-# Like every GITHUB_TOKEN push it starts no workflow run on its own, so it
-# cannot loop. The job then starts ci.yml on main through
-# workflow_dispatch, which a GITHUB_TOKEN may do: main's new head is built,
-# its binary cache pushed and the terminal client republished.
+# A pull request from `bot/version-<tag>`, not a commit to main: main's
+# ruleset asks every commit for the `result` status check and a CodeQL
+# result, which a commit made straight onto main can never carry, so GitHub
+# refused the bot's direct commit for weeks while the job reported success.
+# The pull request gets both and auto-merge lands it (.github/scripts/
+# sync-version.ts). With GITHUB_TOKEN the push starts no workflow, so the
+# script dispatches ci.yml on the branch; with LOCKFILE_UPDATE_TOKEN, the
+# personal token dependency-hashes.yml also uses, the push starts CI and
+# CodeQL by itself.
 
 concurrency:
   group: version
@@ -36,7 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # Starting ci.yml on main after a commit.
+      pull-requests: write
+      # Starting ci.yml on the bot's branch.
       actions: write
     steps:
       # main, whatever ref started the run: a tag push checks out the tag.
@@ -44,15 +48,12 @@ jobs:
         with:
           ref: main
       - uses: oven-sh/setup-bun@v2
-      - name: commit the newest tag to main if the file is behind
-        id: sync
+      - name: open the pull request that moves the file to the newest tag
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN || github.token }}
+          HAS_PUSH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN != '' }}
+          # The fallback when the personal token is refused.
+          WORKFLOW_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: bun .github/scripts/sync-version.ts
-      - name: run ci on main's new head
-        if: steps.sync.outputs.committed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh workflow run ci.yml --repo "$REPO" --ref main

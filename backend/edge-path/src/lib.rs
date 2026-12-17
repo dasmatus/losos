@@ -905,6 +905,10 @@ pub enum Gateway {
         fingerprint: String,
         /// The published image it runs.
         image: String,
+        /// The pin of the TLS key it signed (`losos_access::gateway::pin`):
+        /// every later request to it is made with that key pinned.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        tls_key: String,
     },
     /// Not trusted now; asked again next time. `code` is the code of
     /// `losos_access`'s gateway check refusal.

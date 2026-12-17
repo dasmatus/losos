@@ -45,6 +45,8 @@ until you fix it. Nothing reaches the box until you press Apply.
 - **Name**: the box answers to `<name>.local`, and the apps hand out links on
   that name. After a rename, reach the box at the new name or at its IP
   address, which does not change.
+  A new box comes with a drawn name such as `quiet-losos`; one you set
+  here is kept for good.
 - **Encrypt the connection**: turned off, the box speaks plain HTTP only, and
   the certificate step and passkeys go with it.
 
