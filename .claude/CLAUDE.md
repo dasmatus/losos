@@ -823,6 +823,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
     (`cargo losos-rules --update`). Never add to it.
+28. Two of them hold for TypeScript too: doc comments of five lines at
+    most, and enums instead of SCREAMING_CASE top-level constants.
+    `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
+    on a new break and on any count in `nix/code-rules.json` that rises;
+    `bun nix/check-rules.ts --update` after a cleanup. Never add to it.
 
 ## Rationalizations to reject
 
