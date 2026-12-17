@@ -78,6 +78,8 @@ async fn main() -> ExitCode {
         standby: Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1",
     });
     tokio::spawn(service.clone().desk(desk));
+    let edge = Config::var("LOSOS_HIVEMIND_EDGE_DIR", "/run/losos-hivemind");
+    tokio::spawn(service.clone().follow_edge(PathBuf::from(edge)));
     service.run(links).await;
     ExitCode::SUCCESS
 }

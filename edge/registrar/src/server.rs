@@ -97,6 +97,8 @@ use crate::zone::{self, ZoneNames};
 
 mod ci;
 mod hardware;
+mod heartbeat;
+use heartbeat::HeartbeatReq;
 mod llm;
 mod manage;
 mod names;
@@ -221,6 +223,8 @@ struct AppState {
     /// within one `heartbeat_ttl`, [`reconcile_once`] does not prune: see
     /// there.
     last_shed: Arc<std::sync::Mutex<Option<std::time::Instant>>>,
+    /// Who stands in for whom (`crate::failover`).
+    failover: Arc<crate::failover::Failover>,
     /// `None` unless `--market-usdc` was given.
     market: Option<Arc<Market>>,
     /// Binance's on-ramp (`crate::onramp`); `None` without
@@ -319,33 +323,6 @@ struct RegisterReq {
     /// (`crate::routes`). Optional: most boxes have none.
     #[serde(default)]
     relay_pass: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct HeartbeatReq {
-    appliance_id: String,
-    token: String,
-    /// Whether the appliance was idle when it sent this.
-    ///
-    /// Optional so an appliance that predates idle reporting still heartbeats;
-    /// absent is recorded as BUSY, never as idle. The failure that costs an
-    /// owner is lending their box out while they are using it, so every
-    /// unknown resolves that way.
-    #[serde(default)]
-    idle: Option<bool>,
-    /// The memory the box lends to AI models now, MiB. Absent is none.
-    #[serde(default)]
-    llm_mib: Option<u64>,
-    /// As on [`RegisterReq`].
-    #[serde(default)]
-    relay_pass: Option<String>,
-    /// The box's owner lets this edge manage it (`manage`). Absent is no.
-    #[serde(default)]
-    managed: bool,
-    /// The names the box ends TLS for itself (`crate::passthrough`); absent
-    /// leaves its TLS to this edge, as before.
-    #[serde(default)]
-    tls: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -771,6 +748,7 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         tenants: Arc::new(TenantCache::default()),
         limiter: Arc::new(Semaphore::new(MAX_INFLIGHT)),
         last_shed: Arc::new(std::sync::Mutex::new(None)),
+        failover: Arc::default(),
         market,
         onramp,
         inference,
@@ -1457,6 +1435,10 @@ async fn heartbeat(
     st.reg
         .record_llm(&req.appliance_id, req.llm_mib.unwrap_or(0))
         .await;
+    let now = std::time::Instant::now();
+    st.failover
+        .record(&req.appliance_id, req.load, req.hive.clone(), now)
+        .await;
     if st.reg.heartbeat(&req.appliance_id).await {
         remember_pass(&st, &req.appliance_id, req.relay_pass.as_deref());
         if let Some(manage) = &st.manage {
@@ -1482,6 +1464,11 @@ async fn heartbeat(
             if let Some(a) = addresses.get(&req.appliance_id) {
                 answer.insert("hidden".into(), serde_json::json!(a));
             }
+        }
+        // The paired standbys it could be moved to (crate::failover).
+        let candidates = st.failover.candidates(&req.appliance_id).await;
+        if !candidates.is_empty() {
+            answer.insert("candidates".into(), serde_json::json!(candidates));
         }
         // Every public name this edge routes to a box that ends TLS itself,
         // so it can get a certificate for each (crate::passthrough).
@@ -3798,6 +3785,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
             token: token.to_string(),
             llm_port: None,
             tls: v.tls.clone(),
+            serve_port: None,
         });
     }
     // The relayed half (crate::relay): a `<spoke>.<box>` tenant stays only
@@ -3866,6 +3854,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
             token,
             llm_port: None,
             tls: r.tls,
+            serve_port: None,
         });
     }
     for id in &stale {
@@ -3945,6 +3934,9 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
             }
         }
     }
+    st.failover
+        .apply(&mut enriched, std::time::Instant::now())
+        .await;
     let files = desired_config_with_hosts(&enriched, &extra_hosts);
 
     // Traefik polls the provider listener and picks this up within its poll

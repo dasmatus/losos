@@ -44,13 +44,8 @@ struct RegisterReq<'a> {
 struct HeartbeatReq<'a> {
     appliance_id: &'a str,
     token: &'a str,
-    /// Whether this box is free right now. See crate::idle for why it is a
-    /// load average and not something cleverer.
-    ///
-    /// Sent on every heartbeat rather than only on change, because the edge
-    /// ages it out: a report older than the heartbeat TTL counts as busy, so a
-    /// box that goes quiet stops being scheduled onto without anyone having to
-    /// notice it went quiet.
+    /// Whether this box is free right now (crate::idle). Sent every time:
+    /// the edge ages it out, so a box that goes quiet counts as busy.
     idle: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     relay_pass: Option<&'a str>,
@@ -67,6 +62,11 @@ struct HeartbeatReq<'a> {
     /// out when it leaves TLS to the edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     tls: Option<Vec<String>>,
+    /// Load per core in hundredths, then hivemind (`crate::failover`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    load: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hive: Option<crate::failover::Hive>,
 }
 
 /// The MiB in the lend file, re-read every heartbeat: the file is there only
@@ -204,6 +204,8 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
                 },
                 llm_mib: read_lend(opts.llm_lend_file.as_deref()).await,
                 tls: crate::passthrough::read_ready(opts.tls_ready_file.as_deref()).await,
+                load: crate::hive_beat::HiveBeat::load(),
+                hive: crate::hive_beat::HiveBeat::hive(opts.hive_file.as_deref()).await,
             };
             match client.post(&heartbeat_url).json(&req).send().await {
                 Ok(r) if r.status().is_success() => {
@@ -220,6 +222,13 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
                                 target: Action::Heartbeat.target(),
                                 "could not keep this box's Tor and I2P addresses in {file}: {e}",
                             );
+                        }
+                    }
+                    if let Some(file) = opts.candidates_file.as_deref() {
+                        let kept =
+                            crate::hive_beat::HiveBeat::record_candidates(file, body.as_deref());
+                        if let Err(e) = kept.await {
+                            warn!(target: Action::Heartbeat.target(), "could not keep candidates in {file}: {e}");
                         }
                     }
                     if let Some(file) = opts.tls_names_file.as_deref() {
@@ -320,17 +329,8 @@ async fn record_hidden(file: &str, body: Option<&str>) -> std::io::Result<()> {
     }
 }
 
-/// Spread a retry delay over `[75%, 125%]` of `base` so a fleet that failed
-/// together does not retry together.
-///
-/// The source is the clock's sub-second component rather than a PRNG: it costs
-/// no dependency, and it differs across appliances (which boot at different
-/// times) and across successive retries (which happen at different instants),
-/// which is the entire requirement. Nothing here is security-relevant.
-///
-/// Shared with [`crate::join`], whose backoff wants the same anti-lockstep
-/// property for the same reason: a rack of appliances rebooted together would
-/// otherwise hit `/cluster/join` in unison.
+/// Spread a retry delay over `[75%, 125%]` of `base` so a fleet that failed together does
+/// not retry together; the clock's sub-second part is enough. Shared with [`crate::join`].
 pub(crate) fn jitter(base: Duration) -> Duration {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

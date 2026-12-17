@@ -657,10 +657,10 @@ impl Registry {
                 id: id.clone(),
                 hostname: t.hostname.clone(),
                 tunnel_port: t.tunnel_port,
-                // Token is enriched by the reconciler; placeholder here.
-                token: String::new(),
+                token: String::new(), // the reconciler fills it in
                 llm_port: None,
                 tls: t.tls.clone(),
+                serve_port: None,
             })
             .collect();
         v.sort_by(|a, b| a.id.cmp(&b.id));
