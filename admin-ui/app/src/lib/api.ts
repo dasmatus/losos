@@ -2888,7 +2888,7 @@ export interface Account {
   name: string;
   displayName: string;
   email: string;
-  factors: { app: boolean; passkeys: string[] };
+  factors: { app: boolean; passkeys: string[]; service?: "authelia" | "lososLogin" };
   /** Seconds since 1970. */
   passwordSetAt: number;
   /** When the password runs out, or null when it does not. */

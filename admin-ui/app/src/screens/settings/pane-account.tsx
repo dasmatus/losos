@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
+import { OwnFactorsSection } from "./own-factors";
 import { PicturesSection } from "./pictures-section";
 import { ProfileImageRow } from "./profile-image-row";
 import { MAX_PROFILE_SOURCE_BYTES, PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
@@ -37,17 +38,11 @@ import { useProfile, type ProfileData } from "./use-profile";
 import { KeylineIcon } from "@/lib/icon";
 import { Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
 
-/* Your account: a person's own name, email address, password and second
- * factors on LosOS Login.
- *
- * LosOS Login (Authelia) draws its own page for adding an authenticator app
- * or a passkey, and asks for a one-time code first. This box sends no email:
- * Authelia writes the code to a file only lososd reads, and the One-time
- * code row hands it over behind the person's password
- * (`POST /api/account/code`).
- *
- * Someone a rule holds (backend/src/login.rs) sees only this pane, from
- * every address, with a notice saying what to do (App.tsx). */
+/* Your account: name, email address, password and second factors. On a box
+ * that runs losos-login the factors are changed right here (own-factors.tsx);
+ * on Authelia its own page does it, after a one-time code this box hands over
+ * behind the password (`POST /api/account/code`), since it sends no email.
+ * Someone a rule holds (backend/src/login.rs) sees only this pane (App.tsx). */
 
 function when(seconds: number): string {
   return new Intl.DateTimeFormat(intlTag(), { dateStyle: "long" }).format(new Date(seconds * 1000));
@@ -103,7 +98,11 @@ export function AccountPane({ locked }: { locked: boolean }) {
       <ProfileSection name={state.account.name} displayName={state.account.displayName} disabled={disabled} />
       <DetailsSection account={state.account} data={account} disabled={disabled} />
       <PasswordSection account={state.account} data={account} disabled={disabled} />
-      <FactorsSection account={state.account} disabled={disabled} />
+      {state.account.factors.service === "lososLogin" ? (
+        <OwnFactorsSection required={state.account.rules.twoFactor} disabled={disabled} onChanged={account.refresh} />
+      ) : (
+        <FactorsSection account={state.account} disabled={disabled} />
+      )}
       <PicturesSection disabled={disabled} />
       <WindowsSection disabled={disabled} gate={shareGate(state.account)} />
     </>
