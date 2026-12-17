@@ -776,7 +776,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     opts.host_name = args
         .host_name
         .clone()
-        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::thread_rng()).0);
+        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::rng()).0);
     if let Some(edge) = &choice.tang_edge {
         if !opts.tpm {
             return install_failed(
