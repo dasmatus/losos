@@ -103,8 +103,8 @@ impl Comment {
     }
 
     /// Percent-encodes a URL fragment (RFC 3986 unreserved set).
-    fn encode(s: &str) -> String {
-        s.bytes()
+    fn encode(text: &str) -> String {
+        text.bytes()
             .map(|b| {
                 if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
                     char::from(b).to_string()
@@ -115,8 +115,8 @@ impl Comment {
             .collect()
     }
 
-    fn escape(s: &str) -> String {
-        s.replace('&', "&amp;")
+    fn escape(text: &str) -> String {
+        text.replace('&', "&amp;")
             .replace('<', "&lt;")
             .replace('>', "&gt;")
             .replace('"', "&quot;")
