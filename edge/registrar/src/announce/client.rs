@@ -185,7 +185,8 @@ impl<'a> Announcer<'a> {
                 );
             }
         }
-        crate::hive_beat::HiveBeat::keep_candidates(self.opts.candidates_file.as_deref(), body).await;
+        crate::hive_beat::HiveBeat::keep_candidates(self.opts.candidates_file.as_deref(), body)
+            .await;
         if let Some(file) = self.opts.tls_names_file.as_deref() {
             if let Err(e) = crate::passthrough::record_names(file, body).await {
                 warn!(
