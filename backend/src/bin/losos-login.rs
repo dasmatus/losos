@@ -8,6 +8,10 @@ use actix_web::{web, App, HttpServer};
 use clap::Parser;
 use losos_ctl::people::People;
 use losos_ctl::signon::http::{Asked, Route};
+use losos_ctl::signon::oauth::clients::Clients;
+use losos_ctl::signon::oauth::http::OauthRoute;
+use losos_ctl::signon::oauth::store::Grants;
+use losos_ctl::signon::oauth::Oauth;
 use losos_ctl::signon::page::{Assets, SignInPage};
 use losos_ctl::signon::service::Service;
 use losos_ctl::signon::store::Store;
@@ -32,6 +36,12 @@ struct Cli {
     /// The salmon shown beside the name on the page.
     #[arg(long)]
     logo: Option<PathBuf>,
+    /// The OAuth clients (JSON); with it, the device code endpoints answer.
+    #[arg(long, requires = "grants")]
+    oauth_clients: Option<PathBuf>,
+    /// The OAuth tokens file, made if missing.
+    #[arg(long, requires = "oauth_clients")]
+    grants: Option<PathBuf>,
 }
 
 /// How often expired sessions are swept, in seconds.
@@ -47,10 +57,13 @@ impl Sweep {
         }
     }
 
-    fn start(self, service: web::Data<Service>) {
+    fn start(self, service: web::Data<Service>, oauth: Option<web::Data<Oauth>>) {
         std::thread::spawn(move || loop {
             std::thread::sleep(std::time::Duration::from_secs(self.seconds()));
             service.sweep(Asked::now());
+            if let Some(oauth) = &oauth {
+                oauth.sweep(Asked::now());
+            }
         });
     }
 }
@@ -58,11 +71,19 @@ impl Sweep {
 fn main() -> anyhow::Result<()> {
     losos_trace::Stderr::init("info");
     let cli = Cli::parse();
+    let oauth = match (&cli.oauth_clients, &cli.grants) {
+        (Some(clients), Some(grants)) => Some(web::Data::new(Oauth::new(
+            Clients::load(clients)?,
+            Grants::open(grants)?,
+            People::new(cli.people.clone(), None),
+        ))),
+        _ => None,
+    };
     let service = web::Data::new(Service::new(
         People::new(cli.people, None),
         Store::open(&cli.sessions)?,
     ));
-    Sweep::Every.start(service.clone());
+    Sweep::Every.start(service.clone(), oauth.clone());
     let assets = Assets {
         tokens: cli.tokens,
         logo: cli.logo,
@@ -73,6 +94,11 @@ fn main() -> anyhow::Result<()> {
             App::new()
                 .configure(|cfg| Route::register(cfg, service.clone()))
                 .configure(|cfg| SignInPage::register(cfg, assets.clone()))
+                .configure(|cfg| {
+                    if let Some(oauth) = &oauth {
+                        OauthRoute::register(cfg, oauth.clone());
+                    }
+                })
         })
         .workers(2)
         .bind_uds(&cli.socket)?;
