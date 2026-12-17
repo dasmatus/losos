@@ -29,7 +29,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 
 | Section       | What is there                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**  | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.                        |
+| **Overview**  | A greeting, your recent files, a quick message, your repositories with pull requests open, the issues assigned to you, and your widgets. |
 | **Store**     | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
@@ -203,9 +203,11 @@ again, through the spare-key route in
 
 The first time you reach these pages after setup, a short tour opens over
 the Overview: six steps on every box, and one more for each feature this
-box has ([The first run](../start/first-run) lists them). **Take the tour** under Settings, About opens it
-again. With "reduce motion" set in your system, each step shows a still
-picture instead of a moving one.
+box has ([The first run](../start/first-run) lists them). Someone you added
+gets a shorter tour of their own the first time they sign in, with only
+what they can use. **Take the tour** under Settings, About, or in the menu
+under your name, opens it again. With "reduce motion" set in your system,
+each step shows a still picture instead of a moving one.
 
 ## The mesh banner
 
