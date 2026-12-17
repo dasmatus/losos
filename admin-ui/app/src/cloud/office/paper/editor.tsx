@@ -619,7 +619,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         id: anchor,
         text,
         author: author === "" ? null : author,
-        date: new Date().toISOString(),
+        date: today(),
       });
       view.focus();
       view.dispatch(
