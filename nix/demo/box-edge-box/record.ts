@@ -22,7 +22,7 @@ async function append(path: string, line: string): Promise<void> {
 }
 
 const appDir = Bun.env.LOSOS_APP_DIR || join(import.meta.dir, '..', '..', '..', 'admin-ui', 'app');
-const { chromium } = await import(join(appDir, 'node_modules', 'playwright', 'index.mjs'));
+const { chromium } = await import(Bun.resolveSync('playwright', appDir));
 const dir = Bun.env.LOSOS_RECORD_DIR;
 if (!dir) throw new Error('set LOSOS_RECORD_DIR');
 const theme = Bun.env.THEME || 'light';

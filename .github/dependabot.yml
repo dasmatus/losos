@@ -47,9 +47,9 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "bun"
+    # One workspace: the root package.json and its one bun.lock.
     directories:
-      - "/admin-ui/app"
-      - "/admin-ui/design-system/react"
+      - "/"
     schedule:
       interval: "weekly"
       day: "monday"

@@ -49,8 +49,9 @@ Každý push do `main` zverejní stránku na [losos.dasmat.us](https://losos.das
 (`.github/workflows/handbook.yml`) a každé zariadenie si zostaví vlastnú
 kópiu (`losos-handbook` vo `nix/packages.nix`, poskytovanú na `/handbook/`
 cez `modules/containers.nix`). Docusaurus beží v prostredí
-[Bun](https://bun.sh), nie v Node. Po zmene `bun.lock` obnovte `hash` príručky vo
-`nix/packages.nix`:
+[Bun](https://bun.sh), nie v Node. Príručka je jeden balík Bun workspace
+repozitára, takže `bun install` sa spúšťa v koreni. Po zmene koreňového
+`bun.lock` obnovte hash workspace v `nix/bun-deps.nix`:
 
 ```sh
 python3 .github/scripts/fix-hashes.py

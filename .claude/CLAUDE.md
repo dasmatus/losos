@@ -68,8 +68,10 @@ newer bend can pass locally and fail the pinned gate.
 Inside the shell `bcd` and `rcd` cd into the two in-flake crates.
 `admin-ui/design-system/react` has its own `bun run typecheck` and `bun run test`
 and is never served or built by nix.
-The JS workspaces (`admin-ui/app`, `handbook/`, the design system) are Bun
-workspaces with a `bun.lock`, and their code uses no Node API: no `node:`
+The JS packages (`admin-ui/app`, `handbook/`, the design system,
+`edge/contracts/wallet`) are one Bun workspace: the root `package.json`,
+one root `bun.lock`, `bunfig.toml`'s hoisted linker, and `bun install` at the
+root. Their code uses no Node API: no `node:`
 module, `process`, `Buffer` or `require`, but Bun's (`Bun.file`, `Bun.serve`,
 `Bun.spawn`, `Bun.$`) and the web's. Every script runs on Bun's runtime
 (`bun --bun`, `bunx --bun`), and `src/` typechecks without Bun's or Node's
@@ -77,9 +79,9 @@ types (`build.ts`, `bundler.ts` and `dev.ts` have `tsconfig.tools.json`).
 Bun's own bundler builds the admin UI, and Vite is gone. `build.ts` runs
 `Bun.build` over the pages, and `dev.ts` is `Bun.serve` with hot reloading
 (the plugins are in `bundler.ts`, and `bunfig.toml` gives them to the dev
-server). Only the handbook keeps another bundler, Docusaurus's. Nix installs each
-`node_modules` from its `bun.lock` alone (`nix/bun-deps.nix`, one hash per
-workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
+server). Only the handbook keeps another bundler, Docusaurus's. Nix installs the
+workspace's `node_modules` once from the root `bun.lock` (`nix/bun-deps.nix`,
+one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 `node:` import. Playwright's API wants bytes only in its own Buffer shape
 (`setInputFiles`, `route.fulfill`, a WebSocket route): hand it a file path
 (`stash` in `tests/harness.ts`) or `wsBytes`.
