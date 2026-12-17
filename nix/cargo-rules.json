@@ -468,9 +468,9 @@
     },
     "backend/plugins/basic/src/pages.rs": {
       "constant": 6,
-      "free-function": 40,
+      "free-function": 39,
       "long-doc-comment": 1,
-      "short-name": 18
+      "short-name": 17
     },
     "backend/plugins/basic/src/problems.rs": {
       "free-function": 7,
@@ -492,7 +492,7 @@
     "backend/plugins/basic/src/view.rs": {
       "constant": 3,
       "free-function": 8,
-      "short-name": 6
+      "short-name": 4
     },
     "backend/plugins/basic/src/web.rs": {
       "free-function": 15,
@@ -595,13 +595,13 @@
     "backend/plugins/page/src/nav.rs": {
       "constant": 3,
       "free-function": 5,
-      "short-name": 5
+      "short-name": 3
     },
     "backend/plugins/page/src/shell.rs": {
       "constant": 13,
-      "free-function": 23,
+      "free-function": 21,
       "long-doc-comment": 1,
-      "short-name": 14
+      "short-name": 13
     },
     "backend/plugins/page/src/ui.rs": {
       "constant": 2,
@@ -787,8 +787,8 @@
     },
     "backend/src/autoprovision.rs": {
       "constant": 11,
-      "free-function": 9,
-      "long-doc-comment": 6
+      "free-function": 8,
+      "long-doc-comment": 5
     },
     "backend/src/backup.rs": {
       "constant": 4,
@@ -1542,7 +1542,7 @@
     },
     "backend/src/http.rs": {
       "constant": 30,
-      "free-function": 319,
+      "free-function": 315,
       "long-doc-comment": 19,
       "short-name": 18
     },
@@ -1580,7 +1580,7 @@
       "short-name": 2
     },
     "backend/src/io_backend.rs": {
-      "constant": 21,
+      "constant": 19,
       "free-function": 57,
       "long-doc-comment": 19,
       "short-name": 3
@@ -1629,13 +1629,13 @@
     "backend/src/losos.rs": {
       "constant": 5,
       "free-function": 65,
-      "long-doc-comment": 31,
+      "long-doc-comment": 30,
       "short-name": 60
     },
     "backend/src/losos/mesh.rs": {
-      "free-function": 5,
+      "free-function": 4,
       "long-doc-comment": 1,
-      "short-name": 5
+      "short-name": 4
     },
     "backend/src/losos/mesh/head.rs": {
       "short-name": 1

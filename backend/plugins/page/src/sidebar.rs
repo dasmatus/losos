@@ -5,6 +5,7 @@
 
 use crate::html::{el, Html};
 use crate::icons;
+use crate::person_menu::PersonMenu;
 use crate::shell::{self, Frame};
 use crate::ui::icon;
 
@@ -155,7 +156,7 @@ impl Sidebar<'_, '_> {
                     .attr("data-testid", "sidebar-account-footer")
                     .class("flex flex-row items-center gap-1 group-data-[collapsible=icon]/sidebar:flex-col-reverse")
                     .child(match f.person {
-                        Some(p) => shell::person_menu(f, p, true),
+                        Some(p) => PersonMenu { frame: f, person: p, full: true }.render(),
                         None => shell::display_menu(f),
                     }),
             )

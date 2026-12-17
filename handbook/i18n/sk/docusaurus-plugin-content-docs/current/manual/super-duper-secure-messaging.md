@@ -41,7 +41,7 @@ Možnosti Nix, ktoré možno nastaviť aj v **Nastavenia** > **Rozšírené**:
 - `losos.superDuperSecureMessaging.tor.enable` posiela každé spojenie s relayami SimpleX cez Tor a uprednostňuje `.onion` adresy; je predvolene zapnuté.
 - `losos.superDuperSecureMessaging.tor.socksPort` nastavuje Tor SOCKS port zariadenia na loopbacku len pre simplex-chat; je `9065`.
 - `losos.superDuperSecureMessaging.smpServers` určuje relay servery SimpleX SMP, ktoré sa použijú namiesto predvolených serverov SimpleX; prázdny zoznam ponechá predvolené servery.
-- `losos.superDuperSecureMessaging.suggestions.enable` zobrazuje návrh pri citlivých témach, keď konverzácia vyzerá citlivo; je predvolene zapnuté.
+- `losos.superDuperSecureMessaging.suggestions.enable` zobrazuje upozornenie na dôvernosť, keď sa konverzácia dotkne niečoho, čo zákon vyžaduje udržať v dôvernosti; je predvolene zapnuté.
 - `losos.superDuperSecureMessaging.port` nastavuje port WebSocket API simplex-chatu na loopbacku; je `5225`.
 
 ## Vypnutie Toru
@@ -69,34 +69,41 @@ pomenujte ju a zdieľajte jej pozývací odkaz s ľuďmi, ktorých chcete prida�
 správy sú šifrované od konca po koniec pre každého člena; relay servery
 nedokážu čítať správy; skupiny sú len textové.
 
-## Karta pri citlivých témach
+## Upozornenie na dôvernosť
 
-Keď sa konverzácia Matrix (priama správa alebo miestnosť) zdá citlivá,
-nad poľom na písanie sa objaví karta; pole na písanie naďalej funguje.
-Uvádza dôvod, napríklad „Zdá sa, že obsahuje daňové údaje“. Jediné
-tlačidlo, **Prepnúť na SDSMM**, je všetko, čo
-ponúka. Karta sa nedá odmietnuť ani zavrieť, len prepnúť. Jediný spôsob,
-ako ju vypnúť, je `losos.superDuperSecureMessaging.suggestions.enable`, v
-**Nastavenia** > **Funkcie** alebo **Nastavenia** > **Rozšírené**.
+Keď sa konverzácia v Matrixe (priama správa alebo miestnosť) dotkne niečoho,
+čo slovenský zákon alebo právo EÚ vyžaduje udržať v dôvernosti, nad poľom
+správy sa zobrazí upozornenie; pole správy funguje ďalej. Jeho nadpis znie
+„Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a zákon, ktorý
+ho určuje. Ponúka jediné tlačidlo, **Prepnúť na SDSMM**. Nedá sa zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
+`losos.superDuperSecureMessaging.suggestions.enable` v **Nastavenia** >
+**Funkcie** alebo **Nastavenia** > **Rozšírené**.
 
-Návrh sa zobrazí, keď konverzácia vyzerá, že obsahuje:
+Dôvody, ktoré pozná:
 
-- dane;
-- bankovné údaje alebo platy;
-- osobné údaje;
-- zamestnanie alebo HR;
-- zdravie;
-- heslá;
-- zákonná dôvernosť, napríklad NDA (dohoda o mlčanlivosti), obchodné
-  tajomstvá, insider informácie, právne poradenstvo, záznamy v registri
-  trestov, rodinné záležitosti a zvláštne kategórie osobných údajov podľa
-  GDPR.
+| Dôvod | Zákon, ktorý uvedie |
+| --- | --- |
+| Zdravie | čl. 9 GDPR; zdravotná dokumentácia podľa zákona č. 576/2004 Z. z. |
+| Orientácia, náboženstvo, politika, odbory, etnický pôvod, genetika | čl. 9 GDPR |
+| Záznamy v registri trestov | čl. 10 GDPR; zákon č. 330/2007 Z. z. o registri trestov |
+| Čísla dokladov, rodné číslo | čl. 87 GDPR; § 78 zákona č. 18/2018 Z. z. |
+| Údaje o karte a účte | GDPR; bankové tajomstvo, § 91 zákona č. 483/2001 Z. z. |
+| Daňové záležitosti | daňové tajomstvo, § 11 zákona č. 563/2009 Z. z. |
+| Advokátska mlčanlivosť, obchodné tajomstvo, NDA | § 23 zákona č. 586/2003 Z. z.; § 17 Obchodného zákonníka; smernica EÚ 2016/943 |
+| Dôverné informácie o akciách | nariadenie EÚ o zneužívaní trhu č. 596/2014 |
+| Heslá a prístupové kódy | čl. 32 GDPR; zákon o kybernetickej bezpečnosti č. 69/2018 Z. z. |
 
-Kontrola beží vo vašom prehliadači, nikdy nie na zariadení; to, čo píšete
-alebo prijmete, sa na ňu nikam neposiela. Malý viacjazyčný model
-**multilingual-e5-small** (licencia MIT, 118 MB) sa stiahne raz zo
-zariadenia a uchová v prehliadači. Ak je na zariadení vypnutá AI, rozhoduje
-namiesto toho slovný zoznam.
+Rozhoduje sa vo vašom prehliadači, nikdy na zariadení; čo píšete alebo
+dostávate, sa nikam neposiela na kontrolu. Najprv rozhodujú silné signály:
+číslo karty alebo IBAN s platnými kontrolnými číslicami, platné rodné
+číslo, heslo uvedené aj s hodnotou, pomenovaná NDA. Všetko ostatné posúdi
+malý viacjazyčný model **multilingual-e5-small** (licencia MIT, 118 MB),
+ktorý si prehliadač raz stiahne zo zariadenia a ponechá. Porovná správu s
+označenými príkladmi v angličtine, nemčine a slovenčine a ozve sa, iba keď
+má správa zjavne bližšie k niektorému dôvodu než k bežnému rozhovoru. Na
+dvoch jadrách mu to trvá asi 20 ms na správu. Na testovacej sade projektu
+zachytil 98 zo 108 správ s dôvodom a označil 1 z 33 bežných. Keď je AI na
+zariadení vypnutá, rozhodujú iba silné signály.
 
 Prepnutie nastane len kliknutím. Kliknutie pošle do konverzácie Matrix
 jednu správu s pozývacím odkazom pre ostatných; nič sa nepresúva, staré

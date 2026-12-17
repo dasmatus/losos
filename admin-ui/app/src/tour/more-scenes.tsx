@@ -12,8 +12,8 @@ import { formatNumber } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { paneById } from "@/screens/settings/panes";
 import { BEAT, E, clamp, fd, hitPulse, hold, mix, prog } from "./motion";
-import { Glyph, Hatch, useSvgId } from "./mini-page";
-import { Caption, Face, Heading, Panel, Pill, W, type SceneProps, typed, wrap } from "./parts";
+import { Glyph, Hatch, useSvgId } from "./glyph";
+import { Caption, Face, Heading, Panel, Pill, W, type SceneProps, typed } from "./parts";
 import { Alert, At, CircleCheck, FileText, Lock, Message, Sparkles, Video } from "@keyline-icons/react";
 
 /* ── Together: one document in Office, two people typing at once ───────── */
@@ -81,13 +81,6 @@ export function TogetherScene({ frame: f }: SceneProps) {
         <tspan className="fill-warn">|</tspan>
       </text>
 
-      <text x="2" y="262" fontSize="9" className="fill-muted">
-        {wrap(t("tour.scene.togetherCaption"), 88).map((line, i) => (
-          <tspan key={i} x="2" dy={i === 0 ? 0 : 13}>
-            {line}
-          </tspan>
-        ))}
-      </text>
     </>
   );
 }
@@ -188,13 +181,6 @@ export function BuilderScene({ frame: f }: SceneProps) {
           );
         })}
       </g>
-      <text x="2" y="276" fontSize="9" className="fill-muted">
-        {wrap(t("tour.scene.builderCaption"), 88).map((line, i) => (
-          <tspan key={i} x="2" dy={i === 0 ? 0 : 13}>
-            {line}
-          </tspan>
-        ))}
-      </text>
     </>
   );
 }
@@ -540,13 +526,6 @@ export function ProfileScene({ frame: f }: SceneProps) {
       <Pill cx={W - 70} cy={strip.y + strip.h + 30} w={112} label={t("tour.scene.changePicture")} press={facePress} primary={false} />
       <Pill cx={W - 70} cy={strip.y + 18} w={112} label={t("tour.scene.changeBanner")} press={bannerPress} primary={false} />
 
-      <text x="2" y="208" fontSize="9" className="fill-muted">
-        {wrap(t("tour.scene.profileCaption"), 88).map((line, i) => (
-          <tspan key={i} x="2" dy={i === 0 ? 0 : 13}>
-            {line}
-          </tspan>
-        ))}
-      </text>
     </>
   );
 }

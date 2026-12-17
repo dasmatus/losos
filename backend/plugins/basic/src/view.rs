@@ -6,10 +6,11 @@
 use crate::host::Host;
 use losos_page::i18n::{Locale, Messages};
 use losos_page::icons;
-use losos_page::nav::{Accent, SignIn};
 
+mod me;
 mod settings_entry;
 use losos_page::shell::{self, Assets, Frame, NavEntry, Person, Prefs};
+pub use me::Me;
 use serde_json::Value;
 
 /// The panes in the script page's order (screens/settings/panes.ts), with
@@ -70,131 +71,6 @@ pub fn pane_glyph(pane: &str) -> &'static str {
         .iter()
         .find(|(id, _, _)| *id == pane)
         .map_or(icons::SETTINGS_01, |p| p.1)
-}
-
-/// GET /api/me, read the way lib/api.ts reads it.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Me {
-    pub name: Option<String>,
-    pub display_name: Option<String>,
-    pub admin: bool,
-    pub spare_key: bool,
-    pub sections: Vec<String>,
-    pub shared: Vec<String>,
-    pub locked: bool,
-    pub sign_in: SignIn,
-    pub picture: Option<String>,
-    pub accent: Option<Accent>,
-}
-
-impl Me {
-    #[must_use]
-    pub fn from_json(v: &Value) -> Me {
-        let strings = |key: &str| -> Vec<String> {
-            v[key]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|s| s.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        let text = |key: &str| {
-            v[key]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-        };
-        Me {
-            name: text("name"),
-            display_name: text("displayName"),
-            admin: v["admin"].as_bool().unwrap_or(false),
-            spare_key: v["spareKey"].as_bool().unwrap_or(false),
-            sections: strings("sections"),
-            shared: strings("shared"),
-            locked: v["locked"].as_array().is_some_and(|a| !a.is_empty()),
-            sign_in: if v["standalone"].as_bool().unwrap_or(false) {
-                SignIn::ThisBox
-            } else {
-                SignIn::Elsewhere
-            },
-            // Only an address on this box: the page's policy loads nothing else.
-            picture: text("picture").filter(|p| p.starts_with('/') && !p.starts_with("//")),
-            accent: text("accent")
-                .filter(|a| a.bytes().all(|b| b.is_ascii_lowercase()))
-                .map(|name| Accent {
-                    name,
-                    chosen: v["accentChosen"].as_bool().unwrap_or(false),
-                }),
-        }
-    }
-
-    #[must_use]
-    pub fn can_use(&self, section: &str) -> bool {
-        self.admin || self.sections.iter().any(|s| s == section)
-    }
-
-    #[must_use]
-    pub fn shares(&self, app: &str) -> bool {
-        self.shared.iter().any(|s| s == app)
-    }
-
-    /// screens/settings/panes.ts's `paneOpen`.
-    #[must_use]
-    pub fn pane_open(&self, pane: &str) -> bool {
-        if matches!(pane, "users" | "account" | "moderation") && self.sign_in != SignIn::ThisBox {
-            return false;
-        }
-        if pane == "account" {
-            return !self.spare_key && self.can_use("account");
-        }
-        if self.locked {
-            return false;
-        }
-        let section = PANES
-            .iter()
-            .find(|(id, _, _)| *id == pane)
-            .map_or("admin", |p| p.2);
-        section == "signed-in" || self.can_use(section)
-    }
-
-    /// The top bar's person (App.tsx's `TopBar`).
-    #[must_use]
-    pub fn person(&self, m: &Messages) -> Person {
-        if self.spare_key {
-            return Person {
-                label: m.t("shell.me.spareKey"),
-                tip: m.t("shell.me.spareKeyTip"),
-                ..Person::default()
-            };
-        }
-        let name = self.name.clone().unwrap_or_default();
-        let label = self.display_name.clone().unwrap_or_else(|| name.clone());
-        let tip = format!(
-            "{} {}",
-            m.tv("shell.me.signedIn", &[("name", name.as_str().into())]),
-            m.t(if self.admin {
-                "shell.me.admin"
-            } else {
-                "shell.me.limited"
-            })
-        );
-        Person {
-            initial: label.chars().next().map(|c| c.to_uppercase().collect()),
-            label,
-            tip,
-            accent: self.accent.as_ref().map(|a| a.name.clone()),
-            page_accent: self
-                .accent
-                .as_ref()
-                .filter(|a| a.chosen)
-                .map(|a| a.name.clone()),
-            picture: self.picture.clone(),
-            account: self.name.is_some(),
-            subtitle: self.name.clone(),
-        }
-    }
 }
 
 /// The sidebar this person sees, with `path` (a script page's address) as

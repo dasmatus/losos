@@ -149,15 +149,15 @@ export function SensitivePopup({ client, room, draft = "" }: { client: MatrixCli
     );
   }
 
-  if (!active) return null;
-  const category = flagged === null ? null : flagged;
-  if (category === null) return null;
+  if (!active || flagged === null) return null;
+  const category = flagged;
   const reasonKeyName = reasonKey(category);
   return (
-    <Alert className="mx-3 mt-2 mb-1.5 shrink-0" data-super-duper-secure-suggestion>
-      <KeylineIcon icon={ShieldLock} className="size-4 text-accent" aria-hidden="true" />
-      <AlertDescription className="flex flex-col gap-2">
-        <span className="text-ink">{t(reasonKeyName as MessageKey)}</span>
+    <Alert variant="warn" className="mx-3 mt-2 mb-1.5 shrink-0" data-super-duper-secure-suggestion>
+      <KeylineIcon icon={ShieldLock} className="size-4" aria-hidden="true" />
+      <AlertDescription className="flex flex-col gap-2" data-law-notice={category}>
+        <span className="font-medium text-ink">{t("superDuperSecureMessaging.lawTitle")}</span>
+        <span>{t(reasonKeyName as MessageKey)}</span>
         <span className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={busy} onClick={() => void switchRoom()}>
             {busy && <Spinner size={14} />}

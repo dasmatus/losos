@@ -1,21 +1,21 @@
-//! The mesh configuration mirror's sync (`crate::autoprovision`), signed.
+//! The mesh's configuration folder sync (`crate::autoprovision`), signed.
 //!
-//! A take is refused unless the mirror head's `modules/overrides.nix.sig`
-//! verifies against a trusted key ([`crate::mesh_sign`]), its signed time
-//! is neither ahead of the clock nor older than what the box has, and it
-//! keeps every held setting ([`crate::mesh_sign::Held`]). A push carries the
-//! box's own signature.
+//! The folder is a hivemind folder every autoprovision box holds
+//! ([`crate::mesh_folder`]). A take is refused unless the newest copy's
+//! signature verifies against a trusted key ([`crate::mesh_sign`]), its
+//! signed time is neither ahead of the clock nor older than what the box
+//! has, and it keeps every held setting ([`crate::mesh_sign::Held`]). This
+//! box writes only its own copy, signed.
 
 use super::{gate_overrides, queue_rebuild, Losos, MSG_STARTED};
-use crate::autoprovision::{
-    mesh_push_message, mesh_take_message, plan_mesh, Mark, Mesh, MeshCommit, MeshPlan, BRANCH,
-};
+use crate::autoprovision::{mesh_take_message, plan_mesh, Mark, Mesh, MeshPlan};
 use crate::config_repo::{NotUp, SyncReport};
 use crate::host_name::HostName;
 use crate::model::RebuildState;
 use serde_json::{json, Value};
 
 mod head;
+mod push;
 #[cfg(test)]
 mod tests;
 
@@ -23,16 +23,16 @@ use head::Head;
 
 /// Keep `/etc/nixos` in step with the mesh's configuration mirror, once, and
 /// report (the daemon's reconciler on the config sync's thread). Every way
-/// it can fail is a *report*: a mirror that is down is the mesh's usual
+/// it can fail is a *report*: no paired box in reach is the mesh's usual
 /// state, not a fault of the box.
 pub(crate) fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let report = mesh_once(l);
     l.save_mesh_report(&report)?;
     let Some(mesh) = l.mesh_mirror() else {
-        return Ok(json!({ "mirror": null }));
+        return Ok(json!({ "folder": null }));
     };
     Ok(json!({
-        "mirror": mesh.url,
+        "folder": mesh.control,
         "box": mesh.box_name,
         "sync": report,
         "mark": l.mesh_mark()?,
@@ -43,13 +43,13 @@ fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
     let Some(mesh) = l.mesh_mirror() else {
         return SyncReport::new(
             "off",
-            "This box does not keep a mesh configuration mirror in step.",
+            "This box does not keep the mesh's configuration in step.",
         );
     };
     match try_mesh(l, &mesh) {
         Ok(report) => report,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
-            tracing::info!(reason = %e, "mesh sync: the mirror is not reachable");
+            tracing::info!(reason = %e, "mesh sync: hivemind does not answer");
             SyncReport::new("unavailable", e.to_string())
         }
         Err(e) => {
@@ -59,51 +59,61 @@ fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
     }
 }
 
-/// One mesh sync, in order: fetch and check the head, decide
-/// ([`plan_mesh`]), then take the mesh's word (checked, gated, written,
-/// committed, rebuilt) or push this box's own word, signed.
+/// One mesh sync, in order: gather the folder and check every copy,
+/// decide ([`plan_mesh`]), then take the newest signed copy (checked,
+/// gated, written, committed, rebuilt) or write this box's own, signed.
 fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
     // The mesh shares every setting but the name: each box keeps its own
-    // (`crate::host_name`), and the mirror carries the stock one.
+    // (`crate::host_name`), and the folder carries the stock one.
     let own = l.read_overrides()?;
     let local = HostName::shared_view(&own);
-    let head = Head::fetch(l, mesh)?;
+    let head = Head::gather(l, mesh, &local)?;
     let mark = l.mesh_mark()?;
-    let view = head.text.as_deref().map(HostName::shared_view);
-    let remote = view
-        .as_deref()
-        .map(|t| (t, head.sha.as_deref().unwrap_or(""), head.at()));
+    let view = head
+        .remote()
+        .map(|(text, _, _)| HostName::shared_view(text));
+    let remote = head
+        .remote()
+        .zip(view.as_deref())
+        .map(|((_, sha, at), text)| (text, sha, at));
     match plan_mesh(&local, remote, mark.as_ref()) {
         MeshPlan::Nothing => {
-            // Only the head can have moved (equal texts); refresh the mark so
-            // the next cycle sees it.
-            if let Some(sha) = head.sha.as_deref() {
+            let mut short = None;
+            if let Some((_, sha, signed)) = &head.best {
                 let old = mark.unwrap_or_default();
-                let at = old.at.max(head.signed.and_then(Result::ok).map(|s| s.at));
+                let at = old.at.max(Some(signed.at));
+                short = Some(sha.get(..10).unwrap_or(sha).to_string());
                 l.save_mesh_mark(&Mark {
-                    sha: sha.to_string(),
+                    sha: sha.clone(),
                     text: local,
                     at,
                     ..old
                 })?;
             }
+            if let Some(why) = head.refusal() {
+                tracing::warn!(reason = %why, "mesh sync: refused a copy in the folder");
+                return Ok(SyncReport::new(
+                    "refused",
+                    format!("A copy in the mesh's folder was not taken: {why}."),
+                ));
+            }
             Ok(SyncReport::new(
                 "ok",
-                match head.sha.as_deref().map(|h| h.get(..10).unwrap_or(h)) {
+                match short {
                     Some(short) => format!("The mesh has this box's configuration at {short}."),
                     None => "The mesh has no configuration to take yet.".to_string(),
                 },
             ))
         }
-        MeshPlan::Take => take(l, (&local, &own), head, mark),
-        MeshPlan::Push => push(l, mesh, &local, head.sha.as_deref()),
+        MeshPlan::Take => take(l, (&local, &own), &head, mark),
+        MeshPlan::Push => mesh.push(l, &local),
     }
 }
 
 fn take<L: Losos>(
     l: &mut L,
     (local, own): (&str, &str),
-    head: Head,
+    head: &Head,
     mark: Option<Mark>,
 ) -> anyhow::Result<SyncReport> {
     // A state that cannot be read counts as building: writing under a
@@ -120,7 +130,7 @@ fn take<L: Losos>(
         ));
     }
     let now = i64::try_from(l.now()).unwrap_or(i64::MAX);
-    let text = HostName::keep_in(head.text.as_deref().unwrap_or_default(), own);
+    let text = HostName::keep_in(head.remote().map_or("", |(text, _, _)| text), own);
     let checked = head
         .check_take(local, now, mark.as_ref())
         .and_then(|signed| gate_overrides(l, &text).map(|()| signed));
@@ -128,17 +138,26 @@ fn take<L: Losos>(
         Ok(signed) => signed,
         Err(why) => {
             tracing::warn!(reason = %why, "mesh sync: refused the mirror's configuration");
+            let also = head
+                .refusal()
+                .map(|r| format!(" Also left alone: {r}."))
+                .unwrap_or_default();
             return Ok(SyncReport::new(
                 "refused",
-                format!("The mesh's configuration was not taken: {why}."),
+                format!("The mesh's newest configuration was not taken: {why}.{also}"),
             ));
         }
     };
+    let sha = head
+        .best
+        .as_ref()
+        .map(|(_, sha, _)| sha.clone())
+        .unwrap_or_default();
     let (subject, body) = mesh_take_message();
     l.write_overrides(&text)?;
     let rebuilt = l.config_commit(&subject, &body)?.is_some();
     l.save_mesh_mark(&Mark {
-        sha: head.sha.unwrap_or_default(),
+        sha,
         text: HostName::shared_view(&text),
         pushed_at: mark.and_then(|m| m.pushed_at),
         at: Some(signed.at),
@@ -156,39 +175,5 @@ fn take<L: Losos>(
     Ok(SyncReport::new(
         "ok",
         "The mesh's configuration matches this box's.",
-    ))
-}
-
-fn push<L: Losos>(
-    l: &mut L,
-    mesh: &Mesh,
-    local: &str,
-    base: Option<&str>,
-) -> anyhow::Result<SyncReport> {
-    let Some(key) = l.mesh_key()? else {
-        anyhow::bail!(
-            "this box has no mesh signing key (the mesh-config-key credential), so it cannot push"
-        );
-    };
-    let box_head = l.config_head()?.map(|h| h.sha).unwrap_or_default();
-    let at = i64::try_from(l.now()).unwrap_or(i64::MAX);
-    let (subject, body) = mesh_push_message(&mesh.box_name, &box_head, at);
-    let commit = MeshCommit {
-        text: local.to_string(),
-        seal: key.seal(local, &mesh.box_name, at),
-        subject,
-        body,
-    };
-    let pushed = l.mesh_push(&mesh.url, BRANCH, base, &commit)?;
-    let short = pushed.get(..10).unwrap_or(&pushed).to_string();
-    l.save_mesh_mark(&Mark {
-        sha: pushed,
-        text: local.to_string(),
-        pushed_at: Some(at),
-        at: Some(at),
-    })?;
-    Ok(SyncReport::new(
-        "ok",
-        format!("Pushed this box's configuration to the mirror as {short}, signed."),
     ))
 }

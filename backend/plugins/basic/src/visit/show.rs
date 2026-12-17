@@ -4,6 +4,7 @@
 use super::Visit;
 use crate::host::Host;
 use crate::settings::Watch;
+use crate::tour::Tour;
 use crate::{pages, problems, view, web};
 use losos_page::html::Html;
 use losos_page::icons;
@@ -21,16 +22,15 @@ impl Visit<'_> {
                 let q = web::query(self.req, "q").unwrap_or_default();
                 (200, ctx.m.t("palette.title"), pages::search(ctx, &q))
             }
-            ("/setup", _) => (
-                200,
-                ctx.m.t("home.setup.title"),
-                pages::later(ctx, &ctx.m.t("home.setup.title"), icons::ROCKET_01),
-            ),
-            ("/pins", _) => (
-                200,
-                ctx.m.t("pins.edit"),
-                pages::later(ctx, &ctx.m.t("pins.edit"), icons::PIN),
-            ),
+            ("/tour", _) => (200, ctx.m.t("tour.menu.take"), Tour::page(host, ctx)),
+            // Pages the no-JS frame has no form of yet.
+            ("/setup" | "/pins", _) => {
+                let (key, glyph) = match path.as_str() {
+                    "/setup" => ("home.setup.title", icons::ROCKET_01),
+                    _ => ("pins.edit", icons::PIN),
+                };
+                (200, ctx.m.t(key), pages::later(ctx, &ctx.m.t(key), glyph))
+            }
             (_, Some(p)) if !ctx.me.pane_open(p) => {
                 (404, ctx.m.t("basic.notFound.title"), pages::not_found(ctx))
             }
@@ -45,8 +45,7 @@ impl Visit<'_> {
 
     /// The Overview, or the administrator's page in its place.
     fn overview(&mut self, host: &mut dyn Host) -> (u16, String, Html) {
-        let browser = web::forwarded(self.req).host;
-        let o = pages::Overview::read(host, &browser, &self.ctx.m);
+        let o = pages::Overview::read(host, &web::forwarded(self.req).host, &self.ctx.m);
         if o.status.building() {
             self.ctx.refresh = Some(5);
         }
@@ -55,7 +54,7 @@ impl Visit<'_> {
         (
             200,
             self.ctx.m.t("shell.nav.overview"),
-            pages::overview(&self.ctx, &o, custom.as_deref()),
+            pages::overview(host, &self.ctx, &o, custom.as_deref()),
         )
     }
 

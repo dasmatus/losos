@@ -7,6 +7,7 @@
 //! in ([`host`]), and works by links and forms alone: menus are `<details>`,
 //! dialogs open from a checkbox's label, and what moves, moves in CSS.
 
+mod cookies;
 pub mod custom;
 pub mod format;
 pub mod host;
@@ -14,15 +15,16 @@ pub mod pages;
 pub mod problems;
 pub mod settings;
 pub mod signin;
+pub mod tour;
 pub mod view;
 mod visit;
 pub mod web;
 
+use cookies::Cookies;
 use host::{Host, Real};
 use losos_page::i18n::{Locale, Messages, Var};
 use losos_page::shell::{self, Prefs};
 use losos_plugin::{Plugin, Request, Response};
-use settings::Mine;
 use std::fmt::Write as _;
 
 pub struct Basic;
@@ -37,31 +39,6 @@ impl Plugin for Basic {
 }
 
 losos_plugin::export!(Basic);
-
-/// The cookies nginx hands over, one header each.
-struct Cookies {
-    prefs: Prefs,
-    flash: Option<String>,
-    job: Option<Mine>,
-    session: Option<String>,
-}
-
-impl Cookies {
-    fn of(req: &Request) -> Cookies {
-        let h = |n: &str| {
-            req.header(n)
-                .map(str::trim)
-                .filter(|v| !v.is_empty())
-                .map(str::to_string)
-        };
-        Cookies {
-            prefs: Prefs::parse(&h("x-losos-basic-prefs").unwrap_or_default()),
-            flash: h("x-losos-basic-flash").filter(|f| f.len() <= 512),
-            job: h("x-losos-basic-job").and_then(|j| Mine::parse(&j)),
-            session: h("x-losos-login-session"),
-        }
-    }
-}
 
 /// The page's own address (`/basic/storage`) and the script page's
 /// (`/storage`), from the route's (`/api/basic/storage`).

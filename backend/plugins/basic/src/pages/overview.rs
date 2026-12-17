@@ -12,7 +12,7 @@ impl Overview {
     pub(super) fn header(&self, messages: &Messages) -> Html {
         let m = messages;
         el("header")
-            .class("flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in")
+            .class("flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in lg:col-span-2")
             .child(
                 el("div")
                     .class("min-w-0 flex-1")

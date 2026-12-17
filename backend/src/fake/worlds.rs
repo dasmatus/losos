@@ -77,19 +77,28 @@ impl FakeLosos {
         crate::mesh_sign::MeshKey::from_hex(&"22".repeat(32)).expect("a 32-byte seed")
     }
 
-    /// Put `text` on the mirror at `head`, signed by the trusted peer at `at`.
-    pub fn mesh_signed(&mut self, head: &str, text: &str, at: i64) {
-        self.mesh_head = Some(head.to_string());
-        self.mesh_text = Some(text.to_string());
-        self.mesh_seal = Some(Self::peer_key().seal(text, "peer", at));
+    /// Put `copy` in the folder in place of its box's earlier one; its sha.
+    pub fn mesh_put(&mut self, copy: crate::mesh_folder::MeshCopy) -> String {
+        let sha = copy.sha();
+        self.mesh_copies.retain(|c| c.box_name != copy.box_name);
+        self.mesh_copies.push(copy);
+        sha
     }
 
-    /// A box with a mesh configuration mirror; the mirror has no branch
-    /// until a test puts `mesh_head`/`mesh_text` there.
+    /// Put `text` in the folder as the trusted peer's copy, signed at `at`.
+    pub fn mesh_signed(&mut self, text: &str, at: i64) -> String {
+        self.mesh_put(crate::mesh_folder::MeshCopy {
+            box_name: "peer".to_string(),
+            text: text.to_string(),
+            seal: Some(Self::peer_key().seal(text, "peer", at)),
+        })
+    }
+
+    /// A box with the mesh's folder; it is empty until a test puts copies there.
     #[must_use]
     pub fn with_mesh(mut self) -> Self {
         self.mesh = Some(crate::autoprovision::Mesh {
-            url: "/srv/mesh.git".to_string(),
+            control: "/run/losos-hivemind/control.sock".to_string(),
             box_name: "mattbox".to_string(),
             trusted: vec![Self::peer_key().public()],
         });

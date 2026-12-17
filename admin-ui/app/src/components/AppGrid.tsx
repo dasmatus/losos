@@ -75,7 +75,7 @@ export function AppGrid({ model, setupRoute = SETUP_ROUTE, className }: AppGridP
  * so and points at it. No count, no progress bar — this page has no way to
  * measure how far setup got, and inventing a step number would be worse than
  * saying nothing. */
-function SetupPrompt({ setupRoute }: { setupRoute: string }) {
+export function SetupPrompt({ setupRoute }: { setupRoute: string }) {
   const t = useT();
   return (
     <div

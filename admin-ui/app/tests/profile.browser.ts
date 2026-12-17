@@ -9,7 +9,9 @@
  * file that is not a picture says so in the dialog; colour, pronouns and
  * the line go out in one request, only once something changed, and the
  * card previews them before; a refusal is shown in lososd's words; a
- * picture that does not load falls back to the initials; the Users pane
+ * picture that does not load falls back to the initials; the banner sits
+ * blurred behind the sidebar's person card, whose whole face opens the
+ * menu; the Users pane
  * shows everyone's picture and lets an administrator take one down; and
  * none of it adds to the Content-Security-Policy violations a plain load
  * logs.
@@ -19,6 +21,7 @@
 
 import assert from './assert.ts';
 import { launch, runner, serve, stash } from './harness.ts';
+import { photo, pngSize } from './profile-images.ts';
 import type { Page, Route } from 'playwright';
 
 declare global {
@@ -48,35 +51,6 @@ const SETTINGS = {
 
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-/* A photo the page can pick: a PNG drawn in the browser itself, wider than
- * tall, red on the left and blue on the right. */
-async function photo(page: Page, width: number, height: number): Promise<string> {
-  const base64 = await page.evaluate(
-    async ([w, h]: [number, number]) => {
-      const canvas = new OffscreenCanvas(w, h);
-      const ctx = canvas.getContext('2d')!;
-      ctx.fillStyle = '#c81e1e';
-      ctx.fillRect(0, 0, w / 2, h);
-      ctx.fillStyle = '#1e1ec8';
-      ctx.fillRect(w / 2, 0, w / 2, h);
-      const blob = await canvas.convertToBlob({ type: 'image/png' });
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let s = '';
-      for (const b of bytes) s += String.fromCharCode(b);
-      return btoa(s);
-    },
-    [width, height] as [number, number],
-  );
-  return stash('holiday.png', Uint8Array.fromBase64(base64));
-}
-
-/* PNG width and height from the IHDR chunk. */
-function pngSize(bytes: Uint8Array): [number, number] {
-  assert.equal(new TextDecoder('latin1').decode(bytes.subarray(1, 4)), 'PNG', 'not a PNG');
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return [view.getUint32(16), view.getUint32(20)];
-}
 
 async function open({ path = '/settings/account', admin = false }: { path?: string; admin?: boolean } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -108,6 +82,7 @@ async function open({ path = '/settings/account', admin = false }: { path?: stri
     name: 'eva',
     displayName: box.profile.displayName,
     picture: box.profile.picture,
+    banner: box.profile.banner,
     accent: box.profile.accent,
     groups: admin ? ['losos-admins'] : ['losos-account'],
     admin,
@@ -201,7 +176,7 @@ async function open({ path = '/settings/account', admin = false }: { path?: stri
   });
 
   await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
+    for (const key of ['losos-tour', 'losos-tour:eva']) window.localStorage.setItem(key, 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
@@ -500,6 +475,28 @@ await check('colour, pronouns and the line are previewed, then sent in one reque
   assert.deepEqual(sent.at(-1)!.body, { pronouns: 'she/her', about: 'Keeps the family photos in order.', accent: 'rose' });
   // The top bar follows once the box's /api/me answers again, after the save.
   await page.locator('[data-testid=signed-in-avatar][data-accent=rose]').waitFor();
+  await context.close();
+});
+
+await check('the banner is blurred behind the sidebar card, and the whole card opens the menu', async () => {
+  const { page, context, box, errors } = await open();
+  const card = page.getByTestId('signed-in-as');
+  // No banner: the wash of their colour, and no arrow anywhere on the card.
+  await card.locator('[data-slot=person-card-backdrop][data-accent=violet]').waitFor();
+  assert.equal(await card.getByTestId('person-card-banner').count(), 0);
+  assert.equal(await card.locator('svg').count(), 0, 'the card still draws an arrow');
+
+  box.images['eva/banner'] = await photo(page, 1500, 500);
+  box.profile.banner = '/api/profiles/eva/banner?v=9';
+  await page.reload();
+  const banner = card.getByTestId('person-card-banner');
+  await banner.waitFor();
+  assert.ok(await banner.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth > 0)));
+  assert.match(await banner.evaluate((img) => getComputedStyle(img).filter), /blur/);
+
+  await card.click();
+  await page.locator('[data-slot=person-menu]').waitFor();
+  assert.deepEqual(errors, []);
   await context.close();
 });
 

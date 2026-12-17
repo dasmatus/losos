@@ -7,13 +7,18 @@ use crate::format;
 use crate::host::Host;
 use crate::settings::{self, Mine, Status, Watch};
 use crate::view::{self, Ctx};
+use desk::Desk;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
 use losos_page::shell;
 use losos_page::ui::{self, Size, Toast, Variant};
 use serde_json::Value;
+use setup::SetupPrompt;
 use std::fmt::Write as _;
+
+pub mod desk;
+pub mod setup;
 
 /// The page around `main`: the mesh notice above it, the toasts over it.
 #[must_use]
@@ -125,25 +130,27 @@ use look::LookPane;
 use reserve::Reserve;
 
 /// The Overview, or the administrator's page in its place when they changed
-/// it (`custom`, `crate::custom`): its blocks are the header, the change being
-/// applied and the card of apps. Glance, the widgets, needs a script.
+/// it (`custom`, `crate::custom`): the greeting, the change being applied,
+/// the desk's cards (`desk`) and, when a page places them, the box's
+/// name and the card of apps. Glance, the widgets, needs a script.
 #[must_use]
-pub fn overview(ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
+pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
     let m = &ctx.m;
+    let desk = Desk::read(host, ctx);
     let header = o.header(m);
     let settings_href = shell::href("/settings");
     let tiles = o.tiles(m, &settings_href);
     let grid = Overview::grid(m, &tiles);
     let mut apps = el("div").class("flex flex-col gap-4").child(grid);
     if !o.files {
-        apps = apps.child(setup_prompt(m));
+        apps = apps.child(SetupPrompt::draw(m));
     }
 
     let lending = o.lending();
     let apps = Html::from(apps);
     let card = |hide_storage: bool| -> Html {
         let card = ui::card()
-            .class("overflow-hidden")
+            .class("overflow-hidden lg:col-span-2")
             .child(ui::card_content().class("pt-5").child(apps.clone()));
         if hide_storage {
             return card.into();
@@ -161,42 +168,26 @@ pub fn overview(ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
         Html::new()
     };
 
+    let greeting = Desk::greeting(ctx, &o.host_name);
+    let setup = SetupPrompt::block(m, o.files);
     let body = match custom {
-        None => header.with(applying).with(card(false)),
+        None => ["RecentFiles", "QuickMessage", "Repos", "Boards"]
+            .iter()
+            .fold(greeting.with(applying).with(setup), |page, name| {
+                page.with(desk.card(ctx, name))
+            }),
         Some(html) => crate::custom::splice(html, |name, props| match name {
+            "Greeting" => greeting.clone(),
             "BoxName" => header.clone(),
             "Applying" => applying.clone(),
+            "Setup" => setup.clone(),
             "Apps" => card(props.get("hideStorage") == Some(&Value::Bool(true))),
-            _ => Html::new(),
+            _ => desk.card(ctx, name),
         }),
     };
-    el("div").class("flex flex-col gap-4").child(body).into()
-}
-
-/// AppGrid.tsx's `SetupPrompt`. The first-run wizard is a script page, so
-/// this one says so on the page it opens.
-fn setup_prompt(m: &Messages) -> Html {
     el("div")
-        .class("flex flex-col items-start gap-3 rounded-card border border-dashed border-line bg-sunk/60 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 animate-rise [animation-delay:70ms]")
-        .child(
-            el("span")
-                .class("flex size-10 shrink-0 items-center justify-center rounded-card bg-accent-wash text-accent")
-                .child(ui::icon(icons::ROCKET_01, 21, "")),
-        )
-        .child(
-            el("div")
-                .class("min-w-0 flex-1")
-                .child(ui::hint(
-                    el("p").class("text-[13.5px] font-medium text-ink").text(&m.t("home.setup.title")),
-                    &m.t("home.setup.body"),
-                    "home-setup-hint",
-                )),
-        )
-        .child(
-            ui::link_button(&shell::href("/setup"), Variant::Primary, Size::Sm)
-                .class("shrink-0 no-underline")
-                .text(&m.t("home.setup.action")),
-        )
+        .class("losos-overview grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
+        .child(body)
         .into()
 }
 

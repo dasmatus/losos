@@ -15,11 +15,14 @@
 //! └── boxes/                          └── <name>/install-target.nix
 //! ```
 //!
-//! The same mirror keeps the boxes in step afterwards: lososd, as the one
-//! writer of `/etc/nixos`, checks `provision` at its own pace and either
-//! takes the mesh's text (through the same gates an Apply goes through) or
-//! pushes its own ([`plan_mesh`], tested here and with the [`crate::fake`]).
-//! Nothing secret is in either copy: the mirror carries only the files
+//! Once installed, the boxes keep in step over hivemind instead: every box
+//! holds the mesh's folder ([`crate::mesh_folder`]) in its losos-hivemind
+//! service, shared with every box it is paired with, and lososd, as the one
+//! writer of `/etc/nixos`, either takes the newest signed copy there (through
+//! the same gates an Apply goes through) or writes its own ([`plan_mesh`],
+//! tested here and with the [`crate::fake`]). The git mirror stays only for
+//! the netboot: a machine that has no system yet has no paired box to ask.
+//! Nothing secret is in either: only the files
 //! [`crate::config_repo::BOX_FILES`] names, and no token.
 //!
 //! Two separate processes use this module, and they share only this pure
@@ -107,8 +110,9 @@ pub(crate) fn provision_register_message(name: &str) -> (String, String) {
 /// commits its configuration locally.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mesh {
-    /// The git URL of the mirror (a `git ls-remote` address).
-    pub url: String,
+    /// The control socket of this box's losos-hivemind, which holds the
+    /// mesh's folder.
+    pub control: String,
     /// The name this box takes under [`BOXES_DIR`], and what the subject of a
     /// sync push names.
     pub box_name: String,
@@ -119,26 +123,31 @@ pub struct Mesh {
 impl Mesh {
     /// [`from_env`]'s rule, with the environment passed in, so it is
     /// testable without racing other tests over process-global state.
-    pub fn mesh_from(url: Option<&str>, box_name: Option<&str>) -> Option<Mesh> {
-        let url = url.map(str::trim).filter(|s| !s.is_empty())?;
+    pub fn mesh_from(control: Option<&str>, box_name: Option<&str>) -> Option<Mesh> {
+        let control = control.map(str::trim).filter(|s| !s.is_empty())?;
         let box_name = box_name
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("mesh-box")
             .to_string();
         Some(Mesh {
-            url: url.to_string(),
+            control: control.to_string(),
             box_name,
             trusted: Vec::new(),
         })
     }
 
-    /// `None` when `LOSOS_MESH_CONFIG_URL` is unset, empty or whitespace.
-    /// The box name falls back to `mesh-box`: something with a letter in it,
-    /// for a commit subject, while the module decides the real one.
+    /// The variable the module names hivemind's control socket in.
+    pub(crate) fn control_var() -> &'static str {
+        "LOSOS_MESH_HIVEMIND"
+    }
+
+    /// `None` when the control socket's variable is unset, empty or
+    /// whitespace. The box name falls back to `mesh-box`: something with a
+    /// letter in it, while the module decides the real one.
     pub(crate) fn from_env() -> Option<Mesh> {
         let mut mesh = Self::mesh_from(
-            std::env::var(MIRROR_URL_ENV).ok().as_deref(),
+            std::env::var(Self::control_var()).ok().as_deref(),
             std::env::var(MIRROR_BOX_ENV).ok().as_deref(),
         )?;
         mesh.trusted = Self::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref());
@@ -293,30 +302,17 @@ pub enum MeshPlan {
     Push,
 }
 
-/// Decide the sync from the box's current text, the mirror head, and the
-/// mark. `remote`'s time is the signed one ([`crate::mesh_sign`]), never the
-/// commit's, and 0 when the head's signature did not verify.
-///
-/// With no mark, a later take is the rule: this box has either just been
-/// provisioned or joined a standing mirror, and in both cases the mesh's
-/// choice is what it falls in line with, not the other way.
-///
-/// With a mark, the box and the mirror each *remember what happened between
-/// the two*: anything one recorded, the other has too, and whatever changed
-/// since is the one thing left to decide. When both sides changed,
-/// last-writer-wins with the mirror head's committer time (the whole
-/// state that decided the winner travels in the commit, so the next, faster
-/// writer refutes it by time alone). An unknown time loses to a remembered
-/// one: a mirror to be woken up by hand (0) never beats a box that pushed.
+/// Decide the sync from the box's text, the mesh's newest signed copy
+/// (`remote`: text, sha, signed time) and the mark. With no mark the box
+/// falls in line with the mesh; with one, only what changed since is
+/// decided, and when both sides changed the later signed time wins.
 pub(crate) fn plan_mesh(
     local: &str,
     remote: Option<(&str, &str, i64)>,
     mark: Option<&Mark>,
 ) -> MeshPlan {
     let Some((remote_text, remote_sha, remote_at)) = remote else {
-        // No branch: a mirror that lost its head (rebuilt, moved). This
-        // box's word seeds it again; a push would also be the first push
-        // of a box that has no mark yet.
+        // No signed copy in the folder yet: this box's word seeds it.
         return MeshPlan::Push;
     };
     let Some(mark) = mark else {
@@ -344,32 +340,12 @@ pub(crate) fn plan_mesh(
     }
 }
 
-/// The subject and body a sync push names: what the mirror's history reads if
-/// the same mutation came from either side, and the mirror-admin reads again
-/// to see who won.
-pub(crate) fn mesh_push_message(box_name: &str, head: &str, pushed_at: i64) -> (String, String) {
-    (
-        format!("autoprovision: {box_name} pushed this box's configuration"),
-        format!("Sync: {box_name} {head} {pushed_at}\nThe box's commit that carried it: {head}"),
-    )
-}
-
-/// One signed commit a box pushes to the mirror: the mesh's overrides, the
-/// signature file beside them, and the message.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MeshCommit {
-    pub text: String,
-    pub seal: String,
-    pub subject: String,
-    pub body: String,
-}
-
 /// The subject and body a take commits on the box's own repository: the
 /// History pane reads it as an ordinary line of `git log`.
 pub(crate) fn mesh_take_message() -> (String, String) {
     (
         "autoprovision: took the mesh's configuration".to_string(),
-        "The mesh mirror's modules/overrides.nix, through the Apply gates.".to_string(),
+        "The mesh's newest signed modules/overrides.nix, through the Apply gates.".to_string(),
     )
 }
 

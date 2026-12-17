@@ -151,11 +151,7 @@ fn both_moving_resolves_by_the_last_writer() {
 }
 
 #[test]
-fn push_and_take_messages_name_the_winner() {
-    let (s, b) = mesh_push_message("mattbox", "c0ffee", 1_690_000_000);
-    assert_eq!(s, "autoprovision: mattbox pushed this box's configuration");
-    assert!(b.contains("Sync: mattbox c0ffee 1690000000"));
-    assert!(b.contains("c0ffee"));
+fn the_take_message_names_the_gates() {
     let (s, b) = mesh_take_message();
     assert!(s.starts_with("autoprovision: took"));
     assert!(b.contains("Apply gates"));
@@ -170,11 +166,11 @@ fn the_mesh_reads_the_environment() {
     );
     assert!(Mesh::keys_from(None).is_empty());
     assert!(Mesh::mesh_from(Some("   "), None).is_none());
-    let m = Mesh::mesh_from(Some("  /srv/mirror.git "), None).expect("a mirror in a var");
-    assert_eq!(m.url, "/srv/mirror.git");
+    let m = Mesh::mesh_from(Some("  /run/h/control.sock "), None).expect("a socket in a var");
+    assert_eq!(m.control, "/run/h/control.sock");
     assert_eq!(m.box_name, "mesh-box");
     assert_eq!(
-        Mesh::mesh_from(Some("/srv/mirror.git"), Some(" mattbox "))
+        Mesh::mesh_from(Some("/run/h/control.sock"), Some(" mattbox "))
             .expect("a mirror and a name")
             .box_name,
         "mattbox"
