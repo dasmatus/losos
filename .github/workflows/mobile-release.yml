@@ -269,4 +269,4 @@ jobs:
             Install it with AltStore or SideStore: add the source
             `https://losos.dasmat.us/altstore.json`, or open the .ipa in
             either app. It signs the app on your phone with your own Apple ID.
-        run: ./.ci/.github/scripts/attach-release-asset.sh ios "$IPA" "$IPA.sha256"
+        run: cd "$GITHUB_WORKSPACE/stage" && ../.ci/.github/scripts/attach-release-asset.sh ios "$IPA" "$IPA.sha256"
