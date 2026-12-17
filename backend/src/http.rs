@@ -3353,7 +3353,7 @@ fn office_comment(
             crate::office_rooms::COMMENT_EVENT,
             &comment.event(&link),
         )
-        .map_err(office_error)?;
+        .map_err(|e| office_error(&e))?;
     Ok(serde_json::json!({
         "room": room,
         "eventId": event,
