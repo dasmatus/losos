@@ -20,6 +20,7 @@ import { plainBody, sendContent } from "./model";
 import { TypingNotifier } from "./typing";
 import { Button } from "@/components/ui/button";
 import { EmojiButton } from "@/emoji/emoji-button";
+import { GifButton } from "./gifs/gif-button";
 import { insertAtCaret } from "@/emoji/insert";
 import { Cloud, Mic, Paperclip, Send, X } from "@keyline-icons/react";
 export interface ComposerProps {
@@ -314,10 +315,9 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           }}
         />
         {mentions.picker}
-        <EmojiButton onPick={insertEmoji} returnFocus={() => area.current?.focus()} disabled={recording !== null} />
+        <EmojiButton onPick={insertEmoji} returnFocus={() => area.current?.focus()} disabled={recording !== null} /><GifButton client={client} roomId={room.roomId} relation={relationFor(threadRoot, threadLatest, replyTo)} onSent={onDone} disabled={recording !== null || editing !== null || locked} />
         {text.trim() === "" && editing === null ? (
           <Button variant="ghost" size="icon-sm"
-           
             className={cn(recording !== null && "bg-crit text-surface hover:bg-crit hover:text-surface")}
             aria-label={recording !== null ? t("chat.composer.stopRecording") : t("chat.composer.record")}
             title={recording !== null ? t("chat.composer.stopRecording") : t("chat.composer.record")}
