@@ -1711,9 +1711,9 @@
     },
     "backend/src/office_rooms.rs": {
       "constant": 3,
-      "free-function": 9,
+      "free-function": 5,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 1
     },
     "backend/src/options.rs": {
       "constant": 3,
