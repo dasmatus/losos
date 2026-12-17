@@ -1,7 +1,7 @@
 //! `GET /api/hive`: what the Hive section draws, from the service's
 //! `peers` answer and the two files it shares with the edge's heartbeat.
 
-use losos_plugin::{config, fs};
+use losos_plugin::{Config, Fs};
 use serde_json::{json, Value};
 
 use crate::ask::Service;
@@ -32,7 +32,7 @@ impl View {
     /// Ask the service and read the files named in the manifest's config.
     #[must_use]
     pub fn read() -> Self {
-        let file = |key: &str| fs::read_optional(&config::get_or(key, "")).ok().flatten();
+        let file = |key: &str| Fs::read_optional(&Config::get_or(key, "")).ok().flatten();
         let candidates = file("candidatesFile").map(|b| String::from_utf8_lossy(&b).into_owned());
         Self::from_parts(
             Service::ask(&["peers"]).ok(),

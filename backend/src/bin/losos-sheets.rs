@@ -77,7 +77,7 @@ enum Commands {
 }
 
 fn main() -> Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     let cli = Cli::parse();
     match cli.command {
         Commands::Serve {
