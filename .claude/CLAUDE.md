@@ -449,8 +449,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   plugin (`backend/plugins/pm-ci`, `nix/ci-pm-plugin.nix`), which answers
   for `lci-*` containers alone. pm has no exec, so the job container runs
   an agent that takes steps through a shared folder. `uses:
-  losos-project/pm` builds a signed recipe in pm's jail.
-  `nix/tests/mesh-ci.nix` boots an edge and two boxes.
+  losos-project/pm` builds a signed recipe in pm's jail. `upload-artifact`
+  keeps files on the run's own box (`ci/artifacts.rs`; a mesh job's go
+  through the edge's `/ci/artifact/*`, held only until that box takes
+  them), and `uses: losos/nix-build` builds a flake output with the Nix in
+  the base image into one. `nix/tests/mesh-ci.nix` boots an edge and two
+  boxes.
 - `windows.nix` + `backend/src/windows.rs` + `backend/src/cloud/watch.rs`
   (`losos.cloud.windows.enable`, on by default): the box under Network in
   File Explorer (wsdd, LLMNR) and each person's LosOS Cloud files as

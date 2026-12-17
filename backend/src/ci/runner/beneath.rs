@@ -10,6 +10,10 @@ use std::io::{self, Read, Write};
 use std::os::fd::OwnedFd;
 use std::path::{Component, Path, PathBuf};
 
+mod tree;
+mod unpack;
+pub use tree::{Kind, Packing};
+
 /// A folder the job can write to, which the runner reads and writes.
 #[derive(Clone, Debug)]
 pub struct Beneath {
@@ -106,6 +110,9 @@ impl Beneath {
     /// opened without following a link, so none of them can lead outside.
     pub fn create_dir_all(&self, path: &Path) -> io::Result<()> {
         let mut at = self.root()?;
+        if path == self.root {
+            return Ok(());
+        }
         for name in self.inside(path)?.components() {
             match rustix::fs::mkdirat(&at, name.as_os_str(), Mode::from_raw_mode(0o755)) {
                 Ok(()) | Err(rustix::io::Errno::EXIST) => {}

@@ -3,14 +3,19 @@
 # lososd and a runner that starts its jobs' containers through pm with Mesh
 # CI's pm plugin.
 #
-#   * a push to a public repository on boxa plans the workflow's two jobs,
-#     hands them to the edge's queue, and the two boxes run one each;
+#   * a push to a public repository on boxa plans the workflow's four
+#     jobs, hands them to the edge's queue, and both boxes run some;
 #   * a job's service starts beside it, healthy before the steps, reachable
 #     by name and on localhost; a container action runs once in the job's
 #     network; a step builds a signed pm recipe in pm's jail and gets its
 #     archive back as an output;
 #   * no step reaches a LAN address, the edge's included;
-#   * each job's result is a check on the commit in LosOS Repos;
+#   * a job's upload-artifact reaches a later job's download-artifact and
+#     ends up on boxa, the run's box, downloadable, with nothing left on
+#     the edge;
+#   * `losos/nix-build` builds a flake output with Nix in the job's
+#     container and keeps it as an artifact;
+#   * a build is no check: the commit carries no Mesh CI status;
 #   * a private repository's job stays on its own box;
 #   * a run started by hand is cancelled, and its containers are gone;
 #   * pm loads nothing but Mesh CI's signed plugin, and the plugin touches
@@ -178,16 +183,7 @@ let
               with:
                 entrypoint: /bin/sh
                 args: -c "echo from a container action in $PWD"
-        recipe:
-          runs-on: ubuntu-latest
-          steps:
-            - run: echo "recipe ran on $RUNNER_NAME"; sleep 30
-            - uses: losos-project/pm@v0
-              id: pm
-              with:
-                recipe: pkg/build.rhai
-                trust: KEY
-            - run: test -f "''${{ steps.pm.outputs.archive }}" && echo "archive ''${{ steps.pm.outputs.archive }}"
+        ${builtins.readFile ./mesh-ci/build-jobs.yml}
     '';
     slow = pkgs.writeText "slow.yml" ''
       name: Slow
@@ -731,7 +727,7 @@ let
         logs = {j["name"]: log_of(boxa, j["id"]) for j in run["jobs"]}
         for name, text in logs.items():
             print(f"── {name} ──\n{text}")
-        runners = sorted(j["runner"] for j in run["jobs"])
+        runners = sorted({j["runner"] for j in run["jobs"]})
         if run["state"] != "success" or runners != ["boxa", "boxb"]:
             diagnose()
         assert run["state"] == "success", run
@@ -745,6 +741,8 @@ let
         assert "from a container action in /github/workspace" in services, services
         recipe = logs["recipe"]
         assert "archive /github/workspace/" in recipe and ".cpkg" in recipe, recipe
+
+    ${builtins.readFile ./mesh-ci/artifacts.py}
 
     with subtest("a build is no check: the commit carries no Mesh CI status"):
         statuses = forge(boxa, "GET", f"/repos/matus/site/commits/{sha}/statuses")

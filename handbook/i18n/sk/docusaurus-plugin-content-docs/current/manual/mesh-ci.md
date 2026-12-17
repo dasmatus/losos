@@ -137,9 +137,39 @@ povie tam, kde sa objavia:
 
 - `actions/checkout` nerobí nič: súbory commitu už sú v pracovnom
   priečinku;
-- `actions/cache`, `upload-artifact` a `download-artifact` nič neuchovajú;
+- `actions/cache` nič neuchová;
 - `secrets` je prázdne, `schedule` sa nikdy nespustí a znovupoužiteľné
   workflowy (`jobs.<id>.uses`) sa odmietnu.
+
+## Artefakty \{#artifacts}
+
+`actions/upload-artifact` uchová súbory pri behu a
+`actions/download-artifact` ich odovzdá neskoršej úlohe toho istého behu,
+s `name` a `path` ako na GitHube. Súbory vždy skončia na boxe, ktorý beh
+spustil, aj keď ich zostavil iný box siete: edge ich drží len dovtedy, kým
+si ich ten box nevezme. Stránka behu ich vypíše a každý sa dá stiahnuť ako
+`.tar.gz`. Artefakt môže mať najviac 24 MiB, úloha ich môže uchovať 16 a
+zmiznú spolu s behom.
+
+## Zostavovanie s Nixom \{#building-with-nix}
+
+Vlastný obraz LosOS má v sebe Nix so zapnutými flakes, takže krok môže
+sám spustiť `nix build`. Krok `losos/nix-build` to urobí a výsledok
+uchová ako artefakt behu:
+
+```yaml
+- uses: losos/nix-build@v1
+  id: site
+  with:
+    flake: .#site       # predvolené je .#default
+    name: site          # artefakt; predvolené je nix-build
+- run: ls "${{ steps.site.outputs.path }}"
+```
+
+Priečinok sa vráti ako jeho súbory. Výsledok, ktorý je jeden súbor,
+napríklad obraz z `dockerTools`, si nechá svoje meno, takže artefakt
+obrazu je pripravený pre `podman load`. Na to, čo Nix zostavil, platia
+limity artefaktu.
 
 ## Kontajnery a pm \{#containers-and-pm}
 

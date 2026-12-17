@@ -5,9 +5,23 @@
 # contents, so a new build is a new name and is loaded again: the pm plugin
 # (nix/ci-pm-plugin.nix) loads it before a job's containers start, unless
 # Podman has it.
+#
+# Nix is in it, with its database, so `nix build` works in a job and the
+# `losos/nix-build` step (backend/src/ci/runner/job/nix_build.rs) can turn a
+# flake output into an artifact. Rootless Podman runs the job as root of
+# its own user namespace, so Nix is single-user: no daemon, no build users,
+# no sandbox inside the container that already is one.
 { pkgs }:
 
-pkgs.dockerTools.buildLayeredImage {
+let
+  nixConf = pkgs.writeTextDir "etc/nix/nix.conf" ''
+    experimental-features = nix-command flakes
+    build-users-group =
+    sandbox = false
+    max-jobs = auto
+  '';
+in
+pkgs.dockerTools.buildLayeredImageWithNixDb {
   name = "losos-ci-base";
   contents = with pkgs; [
     bashInteractive
@@ -30,13 +44,15 @@ pkgs.dockerTools.buildLayeredImage {
     curl
     cacert
     python3Minimal
+    nix
+    nixConf
     dockerTools.usrBinEnv
     dockerTools.binSh
     dockerTools.caCertificates
     dockerTools.fakeNss
   ];
   extraCommands = ''
-    mkdir -p tmp
+    mkdir -p tmp root
     chmod 1777 tmp
   '';
   config = {
@@ -45,6 +61,10 @@ pkgs.dockerTools.buildLayeredImage {
       "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
       "GIT_SSL_CAINFO=/etc/ssl/certs/ca-bundle.crt"
       "LANG=C.UTF-8"
+      "NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
+      "NIX_PAGER=cat"
+      "USER=root"
+      "HOME=/root"
     ];
     WorkingDir = "/github/workspace";
   };

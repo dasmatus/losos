@@ -3,6 +3,8 @@
 //! socket (`crate::forge::internal`). Each is a trait, so the dispatcher
 //! runs against fakes in tests.
 
+mod artifacts;
+
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -79,6 +81,12 @@ pub trait Mesh: Send + Sync {
     fn claim(&self, foreign: bool, wait_secs: u32) -> anyhow::Result<Option<Claimed>>;
     /// Returns whether the job's box asked for it to stop.
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool>;
+    /// Hand the edge an artifact of a job this box runs.
+    fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()>;
+    /// The artifacts a finished job this box sent left on the edge.
+    fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>>;
+    /// One of them, which leaves the edge.
+    fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>>;
 }
 
 /// A repository as LosOS Repos describes it to Mesh CI.
@@ -327,6 +335,16 @@ impl Mesh for Edge {
         let v: Value = serde_json::from_slice(&raw)?;
         Ok(v["cancel"].as_bool().unwrap_or(false))
     }
+
+    fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
+        self.put(id, name, data)
+    }
+    fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>> {
+        self.names(id)
+    }
+    fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
+        self.take(id, name)
+    }
 }
 
 // ── LosOS Repos, over its internal socket ────────────────────────────────────
@@ -462,30 +480,4 @@ impl Forge for Git {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The registrar's `JobSpec` (edge/registrar/src/ci.rs) is camelCase and
-    /// refuses a job without `timeoutSecs`.
-    #[test]
-    fn a_job_goes_to_the_edge_in_the_registrar_s_names() {
-        let spec = EdgeSpec {
-            name: "CI / test".into(),
-            payload: json!({}),
-            timeout_secs: 600,
-            repo: "matus/site".into(),
-            commit: "a".repeat(40),
-        };
-        let v = serde_json::to_value(&spec).unwrap();
-        assert_eq!(v["timeoutSecs"], 600);
-        assert!(v.get("timeout_secs").is_none());
-        let claimed: Claimed = serde_json::from_value(json!({
-            "id": "j1",
-            "origin": "boxa",
-            "job": v,
-            "archive": "",
-        }))
-        .unwrap();
-        assert_eq!(claimed.job.timeout_secs, 600);
-    }
-}
+mod tests;
