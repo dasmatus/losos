@@ -108,7 +108,6 @@ pub mod super_duper_secure;
 pub mod supervisor;
 pub mod tag;
 pub mod textsearch;
-pub mod trace;
 pub mod user_apps;
 pub mod vcard;
 pub mod version;

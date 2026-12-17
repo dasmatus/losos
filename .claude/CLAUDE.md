@@ -118,7 +118,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `defaults.nix` sets them. Modules read `config.losos.X`, never bare
   `config.X`.
 - `impermanence.nix` + `disko.nix` + `boot.nix`: tmpfs root, LUKS ext4
-  `/persist` formatted unattended from `/etc/keys/persist-keyfile`. Unlock is
+  `/persist` formatted unattended from `/etc/keys/persist-keyfile`. The
+  first two set losos-project/common's `losos.common.{disko,impermanence}`
+  (flake input `common`, shared with LosOS Desktop) from `losos.*`. Unlock is
   TPM2 with no PCR binding by default; without a TPM the keyfile rides in the
   initrd on the ESP. With `losos.tpm.tang` (`--tang URL#THP`) the key is a
   Clevis JWE sealed to the TPM2 AND a Tang server instead
@@ -147,8 +149,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `Losos` trait (`io_backend` real, `fake` in memory); the installer's plan
   is data, so step order is unit-tested. Wire contract: `backend/schema.json`.
 - `backend/plugins/` + `backend/src/plugin/`: lososd's work moves into
-  WebAssembly components (Wasmtime, contract `backend/plugins/wit/plugin.wit`,
-  SDK `losos-plugin`), built for wasm32-unknown-unknown and wrapped by
+  WebAssembly components (Wasmtime). The host (`losos-plugin-host`), the
+  contract (`wit/`) and the SDK (`losos-plugin`) are losos-project/common's
+  git dependencies; `src/plugin/` keeps only where lososd loads from and
+  `http.rs` its section checks (`plugin::Host`). Plugins are built for
+  wasm32-unknown-unknown and wrapped by
   `wasm-tools component new` (`.#losos-plugins`). No WASI: every file,
   program, unit and HTTP call is a host import checked against the plugin's
   manifest. lososd loads them only from `losos.backend.plugins` in the
@@ -591,8 +596,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `updates.nix`: `system.autoUpgrade` at 03:00 from `losos.upgradeFlakeUri`
   (default `git+file:///etc/nixos#install`, set a `github:` URI to really
   upgrade), `nix.gc` at 04:30 with `--delete-older-than 14d`, five boot
-  generations, unconditional reboot at 00:07. `nix/tests/invariants.nix` pins
-  these at eval time.
+  generations, unconditional reboot at 00:07. All but the reboot go through
+  losos-project/common's `losos.common.updates`. `nix/tests/invariants.nix`
+  pins these at eval time.
 - Release channels (`losos.updates.channel`, `channels.yml`,
   `.github/scripts/channels.py`): boxes follow `channel/daily` before
   1.0.0 and `channel/weekly` from then on (`nix/version.nix` decides), or
@@ -617,16 +623,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the page works while lososd is down: nginx sends it `/api/logs*` and
   `/basic/settings/logs*`, and the no-JS page draws its own spare-key
   sign-in (`backend/plugins/page/src/logs.rs`, shared with the basic
-  plugin). Every line is redacted (`logs/redact.rs`) before it is shown,
+  plugin). Every line is redacted (common's `losos-redact`) before it is shown,
   searched (never `--grep`, so a search cannot probe for a secret),
   downloaded or handed to lososd's problem reports at
   `/internal/logs/excerpt`, which refuses anything nginx forwards
   (`X-Losos-Front`). The Service list is `/etc/losos/log-units.json`, the
   units this box runs. The backend's services log through
-  `losos_ctl::trace::init`, which prefixes each line on a journal stream
-  with its syslog level (`<3>`, `<4>`) so journald files it at that
-  priority; a plain `tracing_subscriber::fmt()` lands every error as
-  info. `nix/tests/logs.nix` boots it and stops lososd.
+  `losos_trace::Stderr::init` (losos-project/common), which prefixes each
+  line on a journal stream with its syslog level (`<3>`, `<4>`) so
+  journald files it at that priority; a plain `tracing_subscriber::fmt()`
+  lands every error as info. `nix/tests/logs.nix` boots it and stops lososd.
 - `grow.rs`: `losos-ctl grow` runs lvextend, `cryptsetup resize`, `resize2fs`
   online, asserted against the plan and in `nix/tests/resize.nix`.
 - `backup.nix` + `backup.rs` + `erase.rs`: restic backups to an S3 bucket,
@@ -823,6 +829,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
     (`cargo losos-rules --update`). Never add to it.
+28. Two of them hold for TypeScript too: doc comments of five lines at
+    most, and enums instead of SCREAMING_CASE top-level constants.
+    `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
+    on a new break and on any count in `nix/code-rules.json` that rises;
+    `bun nix/check-rules.ts --update` after a cleanup. Never add to it.
 
 ## Rationalizations to reject
 
