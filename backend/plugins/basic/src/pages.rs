@@ -296,7 +296,7 @@ pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&st
         Html::new()
     };
 
-    let greeting = Desk::greeting(ctx, &o.host_name);
+    let greeting = Desk::greeting(ctx);
     let setup = SetupPrompt::block(m, o.files);
     let body = match custom {
         None => ["RecentFiles", "QuickMessage", "Repos", "Boards"]
