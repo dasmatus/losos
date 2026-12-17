@@ -17,7 +17,7 @@ and the developer notes kept out of it (`docs/development.md`,
 ## Commands
 
 ```sh
-devenv shell                 # or: direnv allow. Scripts: fmt, lint, lint-nix, lint-wasm,
+devenv shell                 # or: direnv allow. Scripts: fmt, lint, lint-wasm,
                              # test-rust, test-tui, check-flake, check-eval, check-pins,
                              # build-pkgs, build-iso, vm-tests
 devenv test                  # the gate. Everything but the VMs and the ISO
@@ -32,7 +32,7 @@ nix build .#checks.x86_64-linux.losos-tpm-unlock    # installer, swtpm unlock
 nix build .#checks.x86_64-linux.losos-iso-install   # the real installer offline, then boot the disk
 nix build .#checks.x86_64-linux.losos-network-unlock # --tang: TPM2 + Tang, recovery code
 nix build .#checks.x86_64-linux.losos-identity      # LosOS Login (Authelia), sections
-bun run dev | typecheck | test:browser              # in admin-ui/app
+bun run dev | build | test:browser                  # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
 
@@ -53,8 +53,8 @@ whose runners carry the WebKitGTK the devenv does not). All twelve must pass cli
 in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
 `clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for
-the files a change touches: pre-commit runs rustfmt, clippy, the Nix lints,
-the pins and hashes, the admin UI typecheck and CI's whole eval job
+the files a change touches: pre-commit runs rustfmt, clippy, the pins and
+hashes and CI's whole eval job
 (`check-flake`); pre-push adds `cargo test`, wasm32 clippy, the Playwright
 check and the VM tests the change touches (TCG without KVM), logging each
 check under `.git/losos-hooks/logs/`. devenv, `nix develop` and a Claude
@@ -66,7 +66,7 @@ that is red on `main` too, and say which in the PR. Bend for the law gate
 environment pins it at 2.0.40 (`nix/bend.nix`), and a locally installed
 newer bend can pass locally and fail the pinned gate.
 Inside the shell `bcd` and `rcd` cd into the two in-flake crates.
-`admin-ui/design-system/react` has its own `bun run typecheck` and `bun run test`
+`admin-ui/design-system/react` has its own `bun run test`
 and is never served or built by nix.
 The JS packages (`admin-ui/app`, `handbook/`, the design system,
 `edge/contracts/wallet`) are one Bun workspace: the root `package.json`,
@@ -74,8 +74,9 @@ one root `bun.lock`, `bunfig.toml`'s hoisted linker, and `bun install` at the
 root. Their code uses no Node API: no `node:`
 module, `process`, `Buffer` or `require`, but Bun's (`Bun.file`, `Bun.serve`,
 `Bun.spawn`, `Bun.$`) and the web's. Every script runs on Bun's runtime
-(`bun --bun`, `bunx --bun`), and `src/` typechecks without Bun's or Node's
-types (`build.ts`, `bundler.ts` and `dev.ts` have `tsconfig.tools.json`).
+(`bun --bun`, `bunx --bun`). Only Bun and Cargo lint the repository: no
+tsc, nixfmt, deadnix or statix; `tests/i18n.unit.ts` checks the message
+catalogue the types used to.
 Bun's own bundler builds the admin UI, and Vite is gone. `build.ts` runs
 `Bun.build` over the pages, and `dev.ts` is `Bun.serve` with hot reloading
 (the plugins are in `bundler.ts`, and `bunfig.toml` gives them to the dev
@@ -90,7 +91,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 
 - The root is kept short so GitHub shows the README without a long scroll:
   `admin-ui/`, `backend/`, `edge/` (`registrar/`, `vercel/`, `contracts/`),
-  `modules/`, `nix/` (packages, images, helpers, `statix.toml`, the VM tests
+  `modules/`, `nix/` (packages, images, helpers, the VM tests
   in `nix/tests/`, `nix/keys/`, the LAN demo in `nix/demo/`), `handbook/`
   and `docs/` (developer notes, `docs/provisioning/` runbooks, the quickemu
   file in `docs/vm/`). Put new things inside one of them. `modules/` stays
@@ -847,13 +848,13 @@ Inside the dev shell, `bcd` → `cd backend`, `rcd` → `cd edge/registrar`.
 
 `admin-ui/app` is the shipped SPA and **is** built by nix
 (`nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`, then runs
-`tsc --noEmit && bun build.ts`, so the typecheck is part of the package).
+`bun build.ts`, which fails on an import that does not resolve).
 For an iteration loop it also has `bun run dev` (with `LOSOS_API_ORIGIN`
-pointed at a real box), `bun run typecheck`, and `bun run test:browser` — the
+pointed at a real box) and `bun run test:browser` — the
 last is the playwright check that `.#checks.x86_64-linux.losos-admin-ui` wraps.
 
-`admin-ui/design-system/react` has its own `bun run typecheck` / `bun run test`
-(Bun + tsc, no CI) — dev-machine-only, run manually from
+`admin-ui/design-system/react` has its own `bun run test`
+(Bun, no CI; its build emits declarations with tsc, which lints nothing) — dev-machine-only, run manually from
 `admin-ui/design-system/react/` when touching the React wrapper. It is not
 what the appliance serves.
 
