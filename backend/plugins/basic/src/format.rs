@@ -3,6 +3,20 @@
 
 use losos_page::i18n::{Locale, Messages};
 
+/// A whole number as the nearest `f64`, as `as` would make it.
+pub trait ToFloat {
+    fn to_float(self) -> f64;
+}
+
+impl ToFloat for u64 {
+    fn to_float(self) -> f64 {
+        let high = u32::try_from(self >> 32).unwrap_or(u32::MAX);
+        let low = u32::try_from(self & 0xffff_ffff).unwrap_or(u32::MAX);
+        // Both halves are exact; the sum is rounded once, to nearest.
+        f64::from(high) * 4_294_967_296.0 + f64::from(low)
+    }
+}
+
 fn decimal(locale: Locale, value: f64, places: usize) -> String {
     let s = format!("{value:.places$}");
     match locale {
@@ -25,14 +39,13 @@ pub fn bytes_1024(locale: Locale, bytes: Option<u64>) -> String {
             locale.number(i64::try_from(bytes).unwrap_or(i64::MAX))
         );
     }
-    #[allow(clippy::cast_precision_loss)]
-    let mut value = bytes as f64;
+    let mut value = bytes.to_float();
     let mut unit = 0;
     while value >= 1024.0 && unit < UNITS.len() - 1 {
         value /= 1024.0;
         unit += 1;
     }
-    let places = if value >= 10.0 { 0 } else { 1 };
+    let places = usize::from(value < 10.0);
     format!("{} {}", decimal(locale, value, places), UNITS[unit])
 }
 
@@ -40,8 +53,7 @@ pub fn bytes_1024(locale: Locale, bytes: Option<u64>) -> String {
 #[must_use]
 pub fn bytes_1000(m: &Messages, bytes: u64) -> String {
     const UNITS: [&str; 6] = ["bytes", "kB", "MB", "GB", "TB", "PB"];
-    #[allow(clippy::cast_precision_loss)]
-    let mut value = bytes as f64;
+    let mut value = bytes.to_float();
     let mut unit = 0;
     while value >= 1000.0 && unit < UNITS.len() - 1 {
         value /= 1000.0;
@@ -50,7 +62,7 @@ pub fn bytes_1000(m: &Messages, bytes: u64) -> String {
     if unit == 0 {
         return m.tv("apps.format.bytes", &[("count", bytes.into())]);
     }
-    let places = if value < 10.0 { 1 } else { 0 };
+    let places = usize::from(value < 10.0);
     format!("{} {}", decimal(m.locale, value, places), UNITS[unit])
 }
 
@@ -60,15 +72,14 @@ pub fn percent(part: u64, whole: u64) -> u64 {
     if whole == 0 {
         return 0;
     }
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
-    )]
-    let p = ((part as f64 / whole as f64) * 100.0)
+    let share = ((part.to_float() / whole.to_float()) * 100.0)
         .round()
-        .clamp(0.0, 100.0) as u64;
-    p
+        .clamp(0.0, 100.0);
+    // A whole number from 0 to 100: the largest that is not above it.
+    (0..=100u8)
+        .rev()
+        .find(|n| f64::from(*n) <= share)
+        .map_or(0, u64::from)
 }
 
 #[cfg(test)]

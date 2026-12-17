@@ -25,7 +25,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -109,7 +109,11 @@ async fn refuse(tx: &mpsc::Sender<Frame>, reason: &str) {
 }
 
 /// The dialler's side. `to` is the name that was dialled.
-pub async fn client_handshake(mesh: &Mesh, to: &str, wire: &mut Wire) -> Result<(), MeshError> {
+pub(crate) async fn client_handshake(
+    mesh: &Mesh,
+    to: &str,
+    wire: &mut Wire,
+) -> Result<(), MeshError> {
     let (tx, rx) = wire;
     let me = mesh.name.as_str();
     let cn = identity::nonce();
@@ -172,31 +176,32 @@ pub async fn client_handshake(mesh: &Mesh, to: &str, wire: &mut Wire) -> Result<
 }
 
 /// The answerer's side; the dialler's box name once it checks out.
-pub async fn server_handshake(mesh: &Arc<Mesh>, wire: &mut Wire) -> Result<String, MeshError> {
+pub(crate) async fn server_handshake(
+    mesh: &Arc<Mesh>,
+    wire: &mut Wire,
+) -> Result<String, MeshError> {
     let (tx, rx) = wire;
     let me = mesh.name.clone();
-    let (from, key, cn) = match recv(rx).await? {
-        Handshake::Hello {
-            v: 1,
-            from,
-            to,
-            key,
-            nonce,
-        } => {
-            if to != me {
-                refuse(tx, "wrong-box").await;
-                return Err(MeshError::WrongBox);
-            }
-            if !valid_box_name(&from) || from == me {
-                refuse(tx, "bad-name").await;
-                return Err(MeshError::Protocol);
-            }
-            (from, key, nonce)
+    let (from, key, cn) = if let Handshake::Hello {
+        v: 1,
+        from,
+        to,
+        key,
+        nonce,
+    } = recv(rx).await?
+    {
+        if to != me {
+            refuse(tx, "wrong-box").await;
+            return Err(MeshError::WrongBox);
         }
-        _ => {
-            refuse(tx, "protocol").await;
+        if !valid_box_name(&from) || from == me {
+            refuse(tx, "bad-name").await;
             return Err(MeshError::Protocol);
         }
+        (from, key, nonce)
+    } else {
+        refuse(tx, "protocol").await;
+        return Err(MeshError::Protocol);
     };
     let sn = identity::nonce();
     let sig = mesh.identity.sign(&[
@@ -216,27 +221,24 @@ pub async fn server_handshake(mesh: &Arc<Mesh>, wire: &mut Wire) -> Result<Strin
         },
     )
     .await?;
-    match recv(rx).await? {
-        Handshake::Auth { sig } => {
-            if !identity::verify(
-                &key,
-                &[
-                    b"client",
-                    cn.as_bytes(),
-                    sn.as_bytes(),
-                    from.as_bytes(),
-                    me.as_bytes(),
-                ],
-                &sig,
-            ) {
-                refuse(tx, "bad-signature").await;
-                return Err(MeshError::BadSignature);
-            }
+    if let Handshake::Auth { sig } = recv(rx).await? {
+        if !identity::verify(
+            &key,
+            &[
+                b"client",
+                cn.as_bytes(),
+                sn.as_bytes(),
+                from.as_bytes(),
+                me.as_bytes(),
+            ],
+            &sig,
+        ) {
+            refuse(tx, "bad-signature").await;
+            return Err(MeshError::BadSignature);
         }
-        _ => {
-            refuse(tx, "protocol").await;
-            return Err(MeshError::Protocol);
-        }
+    } else {
+        refuse(tx, "protocol").await;
+        return Err(MeshError::Protocol);
     }
     match mesh.db.pinned(&from) {
         Some(k) if k == key => {}
@@ -306,18 +308,18 @@ pub struct Link {
 const EARLY: usize = 64;
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A document's name on the link: the share and the file's id on the
 /// owner's box.
-pub fn doc_name(share: &str, file: i64) -> String {
+pub(crate) fn doc_name(share: &str, file: i64) -> String {
     format!("{share}/{file}")
 }
 
 fn encode_doc_frame(name: &str, payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(1 + name.len() + payload.len());
-    out.push(name.len() as u8);
+    out.push(u8::try_from(name.len()).unwrap_or(u8::MAX));
     out.extend_from_slice(name.as_bytes());
     out.extend_from_slice(payload);
     out
@@ -356,7 +358,7 @@ impl Link {
         let mut closed = self.closed.subscribe();
         loop {
             tokio::select! {
-                _ = tokio::time::sleep(BEAT) => {}
+                () = tokio::time::sleep(BEAT) => {}
                 _ = closed.changed() => return,
             }
             if self.is_closed() || self.out.send(Frame::Text(text.clone())).await.is_err() {
@@ -380,7 +382,7 @@ impl Link {
     }
 
     /// Ask the other box something and wait for its answer.
-    pub async fn request(&self, op: Op) -> Result<Value, MeshError> {
+    pub(crate) async fn request(&self, op: Op) -> Result<Value, MeshError> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         lock(&self.pending).insert(id, tx);
@@ -577,14 +579,4 @@ impl Link {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn document_frames_round_trip() {
-        let f = encode_doc_frame("abc/12", &[1, 2, 3]);
-        assert_eq!(decode_doc_frame(&f), Some(("abc/12", &[1u8, 2, 3][..])));
-        assert_eq!(decode_doc_frame(&[5, b'a']), None);
-        assert_eq!(decode_doc_frame(&[]), None);
-    }
-}
+mod tests;

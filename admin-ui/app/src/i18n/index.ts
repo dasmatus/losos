@@ -53,6 +53,7 @@ import notifications from "./notifications";
 import privacy from "./privacy";
 import office from "./office";
 import paper from "./paper";
+import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
@@ -150,6 +151,7 @@ export const MESSAGES = {
   ...chatTags,
   ...office,
   ...paper,
+  ...paperComments,
   ...paperFigures,
   ...mail,
   ...contacts,

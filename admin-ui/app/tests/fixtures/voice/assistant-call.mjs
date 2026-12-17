@@ -12,7 +12,7 @@
  * opened again, moves its mouth with it.
  *
  *   cargo build --manifest-path ../../backend/Cargo.toml --bin losos-calls
- *   LOSOS_CALLS_BIN=../../backend/target/debug/losos-calls \
+ *   LOSOS_CALLS_BIN=../../target/debug/losos-calls \
  *   LOSOS_VOICE_DIR=$(nix build --print-out-paths ../..#losos-voice) bun tests/voice-assistant.browser.mjs
  *
  * The pages are served the way nginx serves /chat/ (modules/containers.nix):
@@ -26,7 +26,7 @@ import { matrixToken, startFront } from '../calls/front.ts';
 
 /* Paths as tests/ has them. */
 const here = (p) => `${import.meta.dir}/../../${p}`;
-const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../backend/target/debug/losos-calls');
+const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../target/debug/losos-calls');
 /* The nix/voice.nix output: whisper/, whisper.bin, kokoro.onnx, voices/. */
 const VOICE = Bun.env.LOSOS_VOICE_DIR;
 const ADDRESS = Bun.env.LOSOS_CALLS_ADDRESS ?? '127.0.0.1';

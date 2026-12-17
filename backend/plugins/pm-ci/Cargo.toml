@@ -11,7 +11,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc", "std"] }
+losos-pm-ci-wit = { path = "../pm-ci-wit" }
 
 [lints]
 workspace = true

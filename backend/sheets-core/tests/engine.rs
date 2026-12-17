@@ -50,9 +50,9 @@ fn evaluates_the_same_formula_as_the_service() {
     let row = r#"{"price": 3, "qty": 4, "A": 2}"#;
     let table = r#"[{"_row": 1, "A": 1}, {"_row": 2, "A": 2}, {"_row": 3, "A": 5}]"#;
     let value = |source: &str| -> f64 { evaluate(source, row, table).unwrap().parse().unwrap() };
-    assert_eq!(value("=price*qty"), 12.0);
-    assert_eq!(value("=SUM(A1:A3)"), 8.0);
-    assert_eq!(value("=A3"), 5.0);
+    assert_eq!(value("=price*qty").to_bits(), 12.0f64.to_bits());
+    assert_eq!(value("=SUM(A1:A3)").to_bits(), 8.0f64.to_bits());
+    assert_eq!(value("=A3").to_bits(), 5.0f64.to_bits());
     assert_eq!(
         evaluate("=UPPER(\"done\")&\"!\"", row, table).unwrap(),
         "\"DONE!\""

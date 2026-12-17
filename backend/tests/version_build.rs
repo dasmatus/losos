@@ -8,9 +8,9 @@
 //! drifts into reading something else fails here, exactly where a malformed
 //! `sections.json` or `schema.json` edit fails the build instead.
 //!
-//! The same pass stands in for build.rs's check_data job: the two documents
+//! The same pass stands in for build.rs's `check_data` job: the two documents
 //! lososd reads at run time must parse and keep their shape, and the test
-//! re-reads them with the run time's own reader (serde_json).
+//! re-reads them with the run time's own reader (`serde_json`).
 
 use serde_json::Value;
 
@@ -51,7 +51,9 @@ fn wire_spec_keeps_every_namespace() {
     let namespaces = schema.as_object().expect("schema.json is an object");
     for namespace in ["commands", "http", "dbus"] {
         assert!(
-            namespaces.get(namespace).is_some_and(|ns| ns.is_object()),
+            namespaces
+                .get(namespace)
+                .is_some_and(serde_json::Value::is_object),
             "schema.json: `{namespace}` must stay a namespace object",
         );
     }

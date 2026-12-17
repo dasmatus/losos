@@ -15,7 +15,7 @@
 //! `["vault", balance]`, and a tap at `["tap", config, tap id]` that names
 //! the seller, the rate and the fee the buyer agreed to. The wallet tops up
 //! and opens taps; the edge reads them back ([`tap_state`],
-//! [`wallet_view`]) and bills them with [`settle_tap`] and [`close_tap`].
+//! [`wallet_view`]) and bills them with [`send_tap`].
 //! The program refuses any settle above the tap's rate for the time since
 //! the last one, so the edge's key can bill no faster than the buyer agreed.
 //!
@@ -120,7 +120,7 @@ pub fn on_curve(bytes: &[u8; 32]) -> bool {
 /// `Pubkey::find_program_address`.
 #[must_use]
 pub fn find_program_address(seeds: &[&[u8]], program: &[u8; 32]) -> ([u8; 32], u8) {
-    for bump in (0..=255u8).rev() {
+    let candidate = |bump: u8| {
         let mut h = ring::digest::Context::new(&ring::digest::SHA256);
         for s in seeds {
             h.update(s);
@@ -128,13 +128,16 @@ pub fn find_program_address(seeds: &[&[u8]], program: &[u8; 32]) -> ([u8; 32], u
         h.update(&[bump]);
         h.update(program);
         h.update(b"ProgramDerivedAddress");
-        let out: [u8; 32] = h.finish().as_ref().try_into().expect("32 bytes");
-        if !on_curve(&out) {
-            return (out, bump);
-        }
-    }
-    // Two hundred and fifty-six hashes all on the curve: about 2^-256.
-    unreachable!("no program address")
+        let mut out = [0u8; 32];
+        out.copy_from_slice(h.finish().as_ref());
+        out
+    };
+    // Bump 0 stands for the last try: all 256 on the curve is about 2^-256.
+    (1..=255u8)
+        .rev()
+        .map(|bump| (candidate(bump), bump))
+        .find(|(out, _)| !on_curve(out))
+        .unwrap_or_else(|| (candidate(0), 0))
 }
 
 #[must_use]
@@ -169,7 +172,7 @@ pub fn tap_address(
 /// id. The program uses them only as a seed, so any 32 bytes would do; the
 /// wallet must use the same ones.
 #[must_use]
-pub fn tap_id_bytes(id: &str) -> [u8; 32] {
+pub(crate) fn tap_id_bytes(id: &str) -> [u8; 32] {
     ring::digest::digest(&ring::digest::SHA256, id.as_bytes())
         .as_ref()
         .try_into()
@@ -178,8 +181,8 @@ pub fn tap_id_bytes(id: &str) -> [u8; 32] {
 
 #[must_use]
 pub fn associated_token_address(owner: &[u8; 32], mint: &[u8; 32]) -> [u8; 32] {
-    let token = key(TOKEN_PROGRAM).expect("constant");
-    let ata = key(ATA_PROGRAM).expect("constant");
+    let token = key(TOKEN_PROGRAM).unwrap_or_default();
+    let ata = key(ATA_PROGRAM).unwrap_or_default();
     find_program_address(&[owner, &token, mint], &ata).0
 }
 
@@ -229,8 +232,8 @@ impl DepositData {
             order: word(data, 100),
             gross: le(data, 164),
             fee: le(data, 172),
-            deadline: le(data, 180) as i64,
-            paid_at: le(data, 188) as i64,
+            deadline: le(data, 180).cast_signed(),
+            paid_at: le(data, 188).cast_signed(),
             buyer_box: word(data, 196),
             seller_box: word(data, 228),
         })
@@ -256,7 +259,7 @@ impl BalanceData {
             config: word(data, 4),
             buyer: word(data, 36),
             asked: le(data, 68),
-            not_before: le(data, 76) as i64,
+            not_before: le(data, 76).cast_signed(),
         })
     }
 }
@@ -284,8 +287,8 @@ impl TapData {
             seller: word(data, 68),
             id: word(data, 100),
             rate: le(data, 132),
-            settled_at: le(data, 140) as i64,
-            closed_at: (data[2] == 1).then(|| le(data, 148) as i64),
+            settled_at: le(data, 140).cast_signed(),
+            closed_at: (data[2] == 1).then(|| le(data, 148).cast_signed()),
             fee_bps: u16::from_le_bytes([data[156], data[157]]),
         })
     }
@@ -356,7 +359,7 @@ impl ExpectedDeposit {
 /// The deposit `tx` (a `getTransaction` result, `jsonParsed`) made with the
 /// escrow's `pay`, by address. The transaction must have succeeded; what it
 /// paid is read from the deposit itself.
-pub fn deposit_of(tx: &Value, program: &str) -> Result<String, &'static str> {
+pub(crate) fn deposit_of(tx: &Value, program: &str) -> Result<String, &'static str> {
     let meta = tx
         .get("meta")
         .filter(|m| m.is_object())
@@ -392,7 +395,10 @@ pub fn deposit_of(tx: &Value, program: &str) -> Result<String, &'static str> {
 
 /// Whether `d` is the deposit `expected` describes. A static sentence on
 /// failure, safe to show the owner.
-pub fn deposit_matches(d: &DepositData, expected: &ExpectedDeposit) -> Result<(), &'static str> {
+pub(crate) fn deposit_matches(
+    d: &DepositData,
+    expected: &ExpectedDeposit,
+) -> Result<(), &'static str> {
     if d.config != expected.config {
         return Err("the payment went to a different escrow");
     }
@@ -458,7 +464,7 @@ async fn account_head(
 }
 
 /// The held deposit at `address`, or `None` once it is gone.
-pub async fn read_deposit(
+pub(crate) async fn read_deposit(
     rpc_url: &str,
     program: &str,
     address: &str,
@@ -472,7 +478,7 @@ pub async fn read_deposit(
 /// The tap `tap_id` under `config`, or `None` when it was never opened or
 /// has finished: the program closes a tap once it is closed and settled up
 /// to its close.
-pub async fn tap_state(
+pub(crate) async fn tap_state(
     rpc_url: &str,
     program: &str,
     config: &[u8; 32],
@@ -491,7 +497,7 @@ pub async fn tap_state(
 
 /// What `buyer` holds in the escrow under `config`: the vault's tokens and
 /// the open ask. All zeros when the buyer never topped up.
-pub async fn wallet_view(
+pub(crate) async fn wallet_view(
     rpc_url: &str,
     program: &str,
     config: &[u8; 32],
@@ -522,7 +528,7 @@ pub async fn wallet_view(
 /// the configured treasury, and the releaser this edge holds. Without it a
 /// program someone else releases would let them decide where buyers' money
 /// goes, and a config over another mint would take a token anyone can make.
-pub async fn check_config(
+pub(crate) async fn check_config(
     rpc_url: &str,
     program: &str,
     treasury: &str,
@@ -591,6 +597,8 @@ pub fn upgrade_is_final(head: &[u8]) -> bool {
 /// Check that the escrow program can never be changed. Whoever holds an
 /// upgrade authority could replace its code and take every deposit, so a
 /// live edge counts no payment into a program that still has one.
+/// # Errors
+/// When the program can still be upgraded or the endpoint does not say.
 pub async fn check_final(rpc_url: &str, program: &str) -> Result<(), MarketError> {
     const NOT_DEPLOYED: MarketError = MarketError::Conflict("the escrow program is not deployed");
     match account(rpc_url, program).await? {
@@ -613,7 +621,7 @@ pub async fn check_final(rpc_url: &str, program: &str) -> Result<(), MarketError
 
 /// The releaser's SOL in lamports, and whether the config takes orders from
 /// it. `None` for the second while there is no config.
-pub async fn releaser_on_chain(
+pub(crate) async fn releaser_on_chain(
     rpc_url: &str,
     program: &str,
     treasury: &str,
@@ -750,7 +758,7 @@ fn create_ata(payer: [u8; 32], owner: [u8; 32], mint: [u8; 32]) -> Ix {
 /// pays into, created if they are missing, then the escrow call. Signed;
 /// returns the base64 wire form and the signature.
 #[must_use]
-pub fn escrow_transaction(
+pub(crate) fn escrow_transaction(
     releaser: &SolanaReleaser,
     parties: &Parties,
     step: Move,
@@ -879,7 +887,7 @@ impl TapParties {
 /// the seller's and the treasury's USDC accounts if they are missing, as a
 /// release does. Signed; returns the base64 wire form and the signature.
 #[must_use]
-pub fn tap_transaction(
+pub(crate) fn tap_transaction(
     releaser: &SolanaReleaser,
     parties: &TapParties,
     step: TapStep,
@@ -993,7 +1001,7 @@ fn compile(payer: [u8; 32], ixs: &[Ix], blockhash: &[u8; 32]) -> Vec<u8> {
 fn shortvec(mut n: usize) -> Vec<u8> {
     let mut out = Vec::new();
     loop {
-        let mut byte = (n & 0x7f) as u8;
+        let mut byte = n.to_le_bytes()[0] & 0x7f;
         n >>= 7;
         if n > 0 {
             byte |= 0x80;
@@ -1006,7 +1014,7 @@ fn shortvec(mut n: usize) -> Vec<u8> {
 }
 
 /// Send `step` for the deposit and return its signature.
-pub async fn send(
+pub(crate) async fn send(
     rpc_url: &str,
     releaser: &SolanaReleaser,
     parties: &Parties,
@@ -1019,7 +1027,7 @@ pub async fn send(
 }
 
 /// Send `step` for the tap and return its signature.
-pub async fn send_tap(
+pub(crate) async fn send_tap(
     rpc_url: &str,
     releaser: &SolanaReleaser,
     parties: &TapParties,
@@ -1029,25 +1037,6 @@ pub async fn send_tap(
     let (wire, signature) = tap_transaction(releaser, parties, step, &blockhash);
     submit(rpc_url, wire).await?;
     Ok(signature)
-}
-
-/// Bill `amount` base units on the tap and return the signature.
-pub async fn settle_tap(
-    rpc_url: &str,
-    releaser: &SolanaReleaser,
-    parties: &TapParties,
-    amount: u64,
-) -> Result<String, MarketError> {
-    send_tap(rpc_url, releaser, parties, TapStep::Settle(amount)).await
-}
-
-/// Close the tap and return the signature.
-pub async fn close_tap(
-    rpc_url: &str,
-    releaser: &SolanaReleaser,
-    parties: &TapParties,
-) -> Result<String, MarketError> {
-    send_tap(rpc_url, releaser, parties, TapStep::Close).await
 }
 
 async fn latest_blockhash(rpc_url: &str) -> Result<[u8; 32], MarketError> {
@@ -1086,7 +1075,7 @@ pub enum Landed {
     Unknown,
 }
 
-pub async fn status(rpc_url: &str, signature: &str) -> Result<Landed, MarketError> {
+pub(crate) async fn status(rpc_url: &str, signature: &str) -> Result<Landed, MarketError> {
     let reply = call_result(
         rpc_url,
         Relay::Solana,
@@ -1143,12 +1132,12 @@ pub(crate) fn base64_decode(raw: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(raw.len() * 3 / 4);
     let (mut acc, mut bits) = (0u32, 0u32);
     for c in raw.bytes() {
-        let v = B64.iter().position(|b| *b == c)? as u32;
+        let v = u32::try_from(B64.iter().position(|b| *b == c)?).ok()?;
         acc = (acc << 6) | v;
         bits += 6;
         if bits >= 8 {
             bits -= 8;
-            out.push((acc >> bits) as u8);
+            out.push((acc >> bits).to_le_bytes()[0]);
         }
     }
     Some(out)
@@ -1210,8 +1199,8 @@ mod tests {
 
     #[test]
     fn base64_round_trips() {
-        for n in 0..10 {
-            let bytes: Vec<u8> = (0..n).map(|i| (i * 37) as u8).collect();
+        for n in 0..10u8 {
+            let bytes: Vec<u8> = (0..n).map(|i| i.wrapping_mul(37)).collect();
             assert_eq!(base64_decode(&base64_encode(&bytes)).unwrap(), bytes);
         }
         assert_eq!(base64_encode(b"Man"), "TWFu");

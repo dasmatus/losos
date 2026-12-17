@@ -13,7 +13,7 @@ impl Repo {
     /// auto-commit: called at the top of every command that looks at the
     /// worktree (all but log), so an edit is committed by the next such
     /// speedrun run in that workspace — never by a daemon, never mid-edit.
-    pub fn ensure_snapshot(&self, store: &mut FsStore, jobs: usize) -> Result<Snapshot> {
+    pub(crate) fn ensure_snapshot(&self, store: &mut FsStore, jobs: usize) -> Result<Snapshot> {
         let (snap, token) = self.snapshot_with_token(store, jobs)?;
         if let Some(t) = token {
             self.remember_watch_token(t);

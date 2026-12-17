@@ -12,7 +12,7 @@ use tracing::info;
 use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo};
 
-pub trait CloneRepo {
+pub(crate) trait CloneRepo {
     fn clone_repo(&self, dst: &Path, jobs: usize) -> Result<()>;
 
     /// Every workspace the remote has a head for, by name.

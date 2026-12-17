@@ -100,7 +100,7 @@ impl FsStore {
 
     /// The changes of this snapshot vs its first parent, computed on
     /// demand (status/diff/check only).
-    pub fn snapshot_changes(&mut self, snap: &Snapshot) -> Result<Vec<PathChange>> {
+    pub(crate) fn snapshot_changes(&mut self, snap: &Snapshot) -> Result<Vec<PathChange>> {
         if snap.head.is_none() {
             return Ok(Vec::new());
         }

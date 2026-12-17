@@ -37,6 +37,8 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
   and paying for their answers by the token.
 - [App format](app-format.md). One Compose file per app, run as notshared on
   rootless Podman: what the box does to it and how to install one.
+- [Docker per account](docker.md). A rootless Docker for each account, run by
+  a user of its own that only lososd can reach, and Swarm between boxes.
 - [Build with AI](widget-builder.md). A language model on the box writes a
   widget or an app from a description, and the box checks and tries it.
 - [Edge gateway](master-proxy.md). Reaching the box from the internet without

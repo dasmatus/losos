@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -62,7 +62,7 @@ pub enum Blur {
 }
 
 impl Blur {
-    pub fn parse(s: &str) -> Option<Blur> {
+    pub(crate) fn parse(s: &str) -> Option<Blur> {
         match s {
             "everyone" => Some(Blur::Everyone),
             "strangers" => Some(Blur::Strangers),
@@ -80,7 +80,7 @@ pub enum Age {
 }
 
 impl Age {
-    pub fn parse(s: &str) -> Option<Age> {
+    pub(crate) fn parse(s: &str) -> Option<Age> {
         match s {
             "adult" => Some(Age::Adult),
             "child" => Some(Age::Child),
@@ -144,17 +144,17 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub fn is_child(&self) -> bool {
+    pub(crate) fn is_child(&self) -> bool {
         self.age.is_some_and(|m| m.age == Age::Child)
     }
 
-    pub fn is_adult(&self) -> bool {
+    pub(crate) fn is_adult(&self) -> bool {
         self.age.is_some_and(|m| m.age == Age::Adult)
     }
 
     /// The blur in force: a child's `nobody` (set before the mark) counts as
     /// `everyone`.
-    pub fn blur(&self) -> Blur {
+    pub(crate) fn blur(&self) -> Blur {
         if self.blur == Blur::Nobody && !self.is_adult() {
             Blur::Everyone
         } else {
@@ -163,23 +163,23 @@ impl Settings {
     }
 
     /// Whether the nudity warning is on.
-    pub fn nudity_check(&self) -> bool {
+    pub(crate) fn nudity_check(&self) -> bool {
         self.nudity_check || self.is_child()
     }
 
     /// Whether the private-details warning is on.
-    pub fn details_check(&self) -> bool {
+    pub(crate) fn details_check(&self) -> bool {
         self.details_check || self.is_child()
     }
 
-    pub fn trusts(&self, id: &str) -> bool {
+    pub(crate) fn trusts(&self, id: &str) -> bool {
         let id = fold_id(id);
         self.trusted.contains(&id)
     }
 }
 
 /// What the page is told about one person's settings.
-pub fn render(s: &Settings) -> Value {
+pub(crate) fn render(s: &Settings) -> Value {
     json!({
         "blur": s.blur(),
         "trusted": s.trusted,
@@ -201,7 +201,7 @@ pub struct Change {
 }
 
 /// Read a change strictly: unknown fields and wrong types are refused.
-pub fn parse_change(doc: &Value) -> Result<Change, String> {
+pub(crate) fn parse_change(doc: &Value) -> Result<Change, String> {
     let Some(map) = doc.as_object() else {
         return Err("the body must be a JSON object".into());
     };
@@ -255,7 +255,7 @@ impl std::error::Error for Refused {}
 
 impl Refused {
     /// The word the page keys its message on.
-    pub fn code(&self) -> &'static str {
+    pub(crate) fn code(&self) -> &'static str {
         match self {
             Refused::NotAdult => "adultRequired",
             Refused::Child => "childAccount",
@@ -265,7 +265,7 @@ impl Refused {
 
 /// A chat ID (`@name:server`) or a mail address, folded to lower case, or
 /// `None` for anything else.
-pub fn valid_id(id: &str) -> Option<String> {
+pub(crate) fn valid_id(id: &str) -> Option<String> {
     let id = id.trim();
     if id.is_empty()
         || id.len() > MAX_ID_LEN
@@ -325,7 +325,7 @@ pub struct Pictures {
     lock: Mutex<()>,
 }
 
-pub fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
@@ -342,8 +342,7 @@ impl Pictures {
     pub fn from_env() -> Pictures {
         Pictures::new(
             std::env::var_os("LOSOS_PICTURES_FILE")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(DEFAULT_FILE)),
+                .map_or_else(|| PathBuf::from(DEFAULT_FILE), PathBuf::from),
         )
     }
 
@@ -389,7 +388,7 @@ impl Pictures {
         f: impl FnOnce(&mut Settings) -> anyhow::Result<T>,
     ) -> anyhow::Result<Settings> {
         Pictures::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let mut settings = doc.people.get(name).cloned().unwrap_or_default();
         f(&mut settings)?;
@@ -403,14 +402,16 @@ impl Pictures {
     }
 
     /// `name`'s settings, or the defaults.
+    /// # Errors
+    /// When the settings exist but cannot be read.
     pub fn get(&self, name: &str) -> anyhow::Result<Settings> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self.read()?.people.remove(name).unwrap_or_default())
     }
 
     /// Everyone's age mark, for People.
-    pub fn marks(&self) -> anyhow::Result<BTreeMap<String, Mark>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn marks(&self) -> anyhow::Result<BTreeMap<String, Mark>> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self
             .read()?
             .people
@@ -421,7 +422,7 @@ impl Pictures {
 
     /// The person's own change. Refused with [`Refused`] when the age mark
     /// does not allow it.
-    pub fn set(&self, name: &str, change: &Change) -> anyhow::Result<Settings> {
+    pub(crate) fn set(&self, name: &str, change: &Change) -> anyhow::Result<Settings> {
         self.edit(name, |s| {
             if s.is_child()
                 && (change.nudity_check == Some(false)
@@ -447,7 +448,7 @@ impl Pictures {
     }
 
     /// Trust `id`, or stop trusting it.
-    pub fn trust(&self, name: &str, id: &str, trusted: bool) -> anyhow::Result<Settings> {
+    pub(crate) fn trust(&self, name: &str, id: &str, trusted: bool) -> anyhow::Result<Settings> {
         let Some(id) = valid_id(id) else {
             return Err(BadDetails(
                 "id is a chat ID such as @ana:box.local or a mail address".into(),
@@ -470,7 +471,7 @@ impl Pictures {
     }
 
     /// An administrator's mark: adult, child, or none.
-    pub fn set_age(&self, name: &str, age: Option<Age>) -> anyhow::Result<Settings> {
+    pub(crate) fn set_age(&self, name: &str, age: Option<Age>) -> anyhow::Result<Settings> {
         self.edit(name, |s| {
             s.age = age.map(|age| Mark {
                 age,
@@ -482,9 +483,9 @@ impl Pictures {
     }
 
     /// Note that `name` started the Binance order `order_id`.
-    pub fn order_started(&self, name: &str, order_id: &str) -> anyhow::Result<()> {
+    pub(crate) fn order_started(&self, name: &str, order_id: &str) -> anyhow::Result<()> {
         Pictures::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let now = now();
         doc.orders
@@ -515,8 +516,12 @@ impl Pictures {
     /// marks the person who started it as an adult, unless an
     /// administrator marked them as a child. A finished or failed order is
     /// then forgotten. Returns the person marked, if one was.
-    pub fn order_stage(&self, order_id: &str, stage: &str) -> anyhow::Result<Option<String>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn order_stage(
+        &self,
+        order_id: &str,
+        stage: &str,
+    ) -> anyhow::Result<Option<String>> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let finished = matches!(stage, "done" | "kept");
         if !finished && stage != "failed" {
@@ -545,9 +550,9 @@ impl Pictures {
     }
 
     /// Forget everything about `name`, for a person taken off the box.
-    pub fn forget(&self, name: &str) -> anyhow::Result<()> {
+    pub(crate) fn forget(&self, name: &str) -> anyhow::Result<()> {
         Pictures::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let before = (doc.people.len(), doc.orders.len());
         doc.people.remove(name);
@@ -562,6 +567,8 @@ impl Pictures {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod strangers_and_changes;
 
     fn store() -> (assert_fs::TempDir, Pictures) {
         let dir = assert_fs::TempDir::new().unwrap();
@@ -722,52 +729,5 @@ mod tests {
         };
         assert!(!p.set("ana", &off).unwrap().details_check());
         assert_eq!(render(&p.get("ana").unwrap())["detailsCheck"], json!(false));
-    }
-
-    #[test]
-    fn strangers_blurs_only_people_the_box_does_not_know() {
-        let s = Settings {
-            blur: Blur::Strangers,
-            ..Settings::default()
-        };
-        assert_eq!(shown_because(&s, "@bo:box.local", || true), Some("known"));
-        assert_eq!(shown_because(&s, "@bo:elsewhere.org", || false), None);
-        let everyone = Settings::default();
-        assert_eq!(
-            shown_because(&everyone, "@bo:box.local", || panic!("not asked")),
-            None
-        );
-    }
-
-    #[test]
-    fn changes_are_read_strictly() {
-        assert_eq!(
-            parse_change(&json!({"blur": "strangers", "nudityCheck": true})).unwrap(),
-            Change {
-                blur: Some(Blur::Strangers),
-                nudity_check: Some(true),
-                details_check: None,
-            }
-        );
-        assert_eq!(
-            parse_change(&json!({"detailsCheck": false}))
-                .unwrap()
-                .details_check,
-            Some(false)
-        );
-        assert!(parse_change(&json!({"blur": "some"})).is_err());
-        assert!(parse_change(&json!({"nudityCheck": "yes"})).is_err());
-        assert!(parse_change(&json!({"age": "adult"})).is_err());
-        assert!(parse_change(&json!([])).is_err());
-    }
-
-    #[test]
-    fn a_removed_person_leaves_nothing_behind() {
-        let (_d, p) = store();
-        p.set_age("ana", Some(Age::Adult)).unwrap();
-        p.order_started("ana", ORDER).unwrap();
-        p.forget("ana").unwrap();
-        assert_eq!(p.get("ana").unwrap(), Settings::default());
-        assert_eq!(p.order_stage(ORDER, "done").unwrap(), None);
     }
 }

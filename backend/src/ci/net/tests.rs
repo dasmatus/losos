@@ -1,3 +1,5 @@
+//! Tests of `net`.
+
 use super::*;
 
 /// The registrar's `JobSpec` (edge/registrar/src/ci.rs) is camelCase and

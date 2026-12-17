@@ -1,4 +1,4 @@
-//! The Overview's desk (pages::desk) without a script: the greeting, its
+//! The Overview's desk (`pages::desk`) without a script: the greeting, its
 //! question and the cards, and the quick message as a plain form.
 
 use super::*;

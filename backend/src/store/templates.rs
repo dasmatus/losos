@@ -54,7 +54,7 @@ pub enum Family {
 
 impl Family {
     /// The store item's `category`.
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Family::Letters => "letters",
             Family::Academic => "academic",
@@ -76,7 +76,7 @@ pub struct Entry {
 
 impl Template {
     /// All templates, in the order the catalogue lists them.
-    pub fn all() -> [Template; 24] {
+    pub(crate) fn all() -> [Template; 24] {
         [
             Template::Din5008FormB,
             Template::Din5008FormA,
@@ -106,7 +106,7 @@ impl Template {
     }
 
     /// The template's catalogue row.
-    pub fn entry(self) -> Entry {
+    pub(crate) fn entry(self) -> Entry {
         let (slug, name, summary, region, family, body) = self.row();
         Entry {
             slug,
@@ -119,13 +119,13 @@ impl Template {
     }
 
     /// The template a store id names, if any.
-    pub fn from_id(id: &str) -> Option<Template> {
+    pub(crate) fn from_id(id: &str) -> Option<Template> {
         let slug = id.strip_prefix("template:losos:")?;
         Template::all().into_iter().find(|t| t.entry().slug == slug)
     }
 
     /// The template as a store row.
-    pub fn item(self) -> StoreItem {
+    pub(crate) fn item(self) -> StoreItem {
         let e = self.entry();
         StoreItem {
             id: format!("template:losos:{}", e.slug),
@@ -142,7 +142,7 @@ impl Template {
     }
 
     /// The folder and file name an install writes in LosOS Cloud.
-    pub fn cloud_path(self) -> (String, String) {
+    pub(crate) fn cloud_path(self) -> (String, String) {
         let e = self.entry();
         (
             format!("Templates/{}", e.region),
