@@ -15,6 +15,7 @@
 //! * [`dispatch`]: from an event to runs and jobs.
 
 pub mod api;
+pub mod artifacts;
 pub mod db;
 pub mod dispatch;
 pub mod expr;

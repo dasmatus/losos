@@ -14,6 +14,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { toursSeen } from './tours-seen';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -25,8 +26,8 @@ const json = (route: Route, body: unknown) =>
 
 async function open(): Promise<{ page: Page; violations: string[] }> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+  await toursSeen(context);
   const page = await context.newPage();
-  await page.addInitScript(() => window.localStorage.setItem('losos-tour:eva', 'seen'));
   const violations: string[] = [];
   page.on('console', (m) => m.text().includes('Content-Security-Policy') && violations.push(m.text()));
   await page.route('**/api/**', (route) => json(route, {}));

@@ -418,7 +418,7 @@ images
   inherit losos-mdx-wasm;
   inherit losos-sheets-wasm;
 
-  losos-admin-ui = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+  losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-admin-ui";
     version = "0.1.0";
 
@@ -457,12 +457,12 @@ images
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
     # source this derivation gets is admin-ui/app alone: ../nix does not
-    # exist beside it. The dependencies, from admin-ui/app/bun.lock alone
-    # (nix/bun-deps.nix).
+    # exist beside it. The dependencies come from the workspace's one
+    # bun.lock (nix/bun-deps.nix).
     env.LOSOS_VERSION = version;
     configurePhase = ''
       runHook preConfigure
-      ${finalAttrs.passthru.nodeModules.install}
+      ${bunDeps.installFor "admin-ui/app"}
       runHook postConfigure
     '';
     # The classes of the pages drawn in Rust (/basic/, LosOS Forum) go in
@@ -508,14 +508,10 @@ images
         ;
       # nix/tests/admin-ui.nix and the VM tests' Playwright reuse it. After a
       # change to bun.lock, `nix build .#losos-admin-ui.nodeModules` prints
-      # the hash to paste here.
-      nodeModules = bunDeps {
-        pname = "losos-admin-ui";
-        src = ./../admin-ui/app;
-        hash = "sha256-d1ZOCYRIXD59wIFrzWwCepRXkggRWfRDQwErk2p9R5I=";
-      };
+      # the hash to paste into nix/bun-deps.nix.
+      nodeModules = bunDeps;
     };
-  });
+  };
 
   # The owner's handbook: the Docusaurus site in handbook/, built once more
   # here so every box carries its own copy at /handbook/ (served LAN-only by
@@ -526,7 +522,7 @@ images
   # Why on the box at all: the manual is needed most when the box is reachable
   # from the LAN alone, which is also when the internet copy is not. The
   # search index is built into the bundle for the same reason.
-  losos-handbook = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+  losos-handbook = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-handbook";
     version = "0.1.0";
     # The handbook draws its frame with the admin UI's own components and
@@ -558,7 +554,7 @@ images
 
     configurePhase = ''
       runHook preConfigure
-      ${finalAttrs.passthru.nodeModules.install}
+      ${bunDeps.installFor "handbook"}
       runHook postConfigure
     '';
     # `bun run build` is `docusaurus build` on Bun's runtime, which fails on
@@ -577,15 +573,9 @@ images
       runHook postInstall
     '';
 
-    # From handbook/bun.lock and the vendored braces it installs, same
-    # convention as losos-admin-ui above.
-    passthru.nodeModules = bunDeps {
-      pname = "losos-handbook";
-      src = ./../handbook;
-      local = [ "vendor/braces" ];
-      hash = "sha256-x+WflARxWC2fNWbniTcKorn6vxfR8Ir1z0rz7/LWnC8=";
-    };
-  });
+    # The workspace's one tree, as for losos-admin-ui above.
+    passthru.nodeModules = bunDeps;
+  };
 
   # The LosOS look for LosOS Login: the admin SPA's tokens.css plus its
   # mapping onto it. Consumed by modules/identity.nix through

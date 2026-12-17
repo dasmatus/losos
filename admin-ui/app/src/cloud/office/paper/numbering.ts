@@ -70,6 +70,11 @@ function numbered(node: PMNode): [FigureKind, string, string] | null {
     case "chart":
       found = ["figure", text("title")];
       break;
+    case "raw": {
+      // Kept as written, but losos-mdx still numbers it (mdx/raw-number.ts).
+      const kept = a["number"] as readonly [FigureKind, string, string] | null;
+      return kept === null ? null : [kept[0], kept[1], kept[2]];
+    }
   }
   return found === null || found[1].trim() === "" ? null : [found[0], found[1], text("id")];
 }
@@ -79,13 +84,25 @@ export function numberingOf(doc: PMNode): Numbered[] {
   const out: Numbered[] = [];
   const counts: Record<FigureKind, number> = { figure: 0, table: 0, listing: 0 };
   const ids = new Set<string>();
+  // Every id an author wrote, so a made-up one never takes it.
+  const asked = new Set<string>();
+  doc.descendants((node) => {
+    const found = numbered(node);
+    if (found !== null) asked.add(slug(found[2]));
+    return true;
+  });
+  const unused = (base: string) => {
+    let id = base;
+    for (let n = 2; ids.has(id) || asked.has(id); n++) id = `${base}-${n}`;
+    return id;
+  };
   doc.descendants((node, pos) => {
     const found = numbered(node);
     if (found === null) return true;
     const [kind, caption, asked] = found;
     const number = ++counts[kind];
     const wanted = slug(asked);
-    const id = wanted !== "" && !ids.has(wanted) ? wanted : `${kind}-${number}`;
+    const id = wanted !== "" && !ids.has(wanted) ? wanted : unused(`${kind}-${number}`);
     ids.add(id);
     out.push({ kind, number, caption, id, pos });
     return true;
