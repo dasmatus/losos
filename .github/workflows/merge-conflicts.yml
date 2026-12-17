@@ -1,0 +1,190 @@
+name: merge-conflicts
+
+# Resolves the merge conflicts of open pull requests. branch-update.yml
+# merges the base into every branch that has fallen behind, but stops at a
+# conflict and leaves a comment. This bot picks those pull requests up
+# (.github/scripts/merge-conflicts.ts) and, one job per pull request, merges
+# the base in and has OpenCode settle the conflicted hunks:
+#   - OpenCode runs on its free tier, which needs no account and no key.
+#     The model is an input; the default is one of the free ones.
+#   - OpenCode sees the tree and nothing else. No token is in its
+#     environment, it may read and edit files but not run commands or
+#     fetch pages (/etc/opencode/opencode.json, which outranks any config in
+#     the tree), and --pure loads no plugin. A tree that carries its own
+#     OpenCode config or plugins is refused.
+#   - Lock files are not given to the model: the base's copy is taken and
+#     regenerated from the merged manifests (bun install, cargo metadata),
+#     and fix-hashes.py then refreshes the Nix hashes that pin them.
+#   - The result is checked before anything is pushed: no conflict marker
+#     left, no name either side added lost (merge-conflicts-keep.ts), no
+#     file touched outside the conflicted ones, nothing new. A
+#     check that fails pushes nothing and leaves a warning.
+#   - The merge is committed as "Merge branch '<base>'", the subject
+#     history-scrub.yml keeps, and pushed with LOCKFILE_UPDATE_TOKEN: a push
+#     made with GITHUB_TOKEN would start no CI. A comment on the pull
+#     request names the files OpenCode resolved, for the reviewer.
+# Label a pull request `no-conflict-bot` to keep the bot off it.
+#
+# When it runs: after history-scrub (main moved), hourly, or by hand for
+# one pull request. Same-repository branches only, never a fork's.
+
+on:
+  workflow_run:
+    workflows: [history-scrub]
+    types: [completed]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: "Only this pull request (number); empty for every conflicting one."
+        type: string
+        default: ""
+      model:
+        description: "OpenCode model, provider/model."
+        type: string
+        default: "opencode/big-pickle"
+
+concurrency:
+  group: merge-conflicts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    name: "bot: find conflicting pull requests"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pulls: ${{ steps.pick.outputs.pulls }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: test the lost-names check
+        working-directory: .github/scripts
+        run: bun test ./merge-conflicts-keep.test.ts
+      - name: list them
+        id: pick
+        working-directory: .github/scripts
+        env:
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL: ${{ inputs.pull }}
+        run: bun merge-conflicts.ts >>"$GITHUB_OUTPUT"
+
+  resolve:
+    name: "bot: resolve #${{ matrix.pull.number }}"
+    needs: pick
+    if: needs.pick.outputs.pulls != '[]' && needs.pick.outputs.pulls != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        pull: ${{ fromJSON(needs.pick.outputs.pulls) }}
+    env:
+      HEAD: ${{ matrix.pull.head }}
+      BASE: ${{ matrix.pull.base }}
+      MODEL: ${{ inputs.model || 'opencode/big-pickle' }}
+    steps:
+      # The default branch's scripts and Nix setup, never the branch's own.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: bot
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.pull.head }}
+          path: branch
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: merge the base in
+        id: merge
+        working-directory: branch
+        run: bash ../bot/.github/scripts/merge-conflicts-merge.sh
+
+      - name: install OpenCode with a locked-down config
+        if: steps.merge.outputs.files != ''
+        run: |
+          set -euo pipefail
+          npm install --global --no-fund --no-audit opencode-ai@1.19.6
+          sudo mkdir -p /etc/opencode
+          sudo cp bot/.github/scripts/merge-conflicts-opencode.json /etc/opencode/opencode.json
+
+      - name: let OpenCode resolve the conflicted files
+        if: steps.merge.outputs.files != ''
+        working-directory: branch
+        env:
+          FILES: ${{ steps.merge.outputs.files }}
+        run: |
+          set -euo pipefail
+          prompt="$(cat ../bot/.github/scripts/merge-conflicts-prompt.md)"
+          # shellcheck disable=SC2086
+          timeout 40m opencode run --pure --auto --model "$MODEL" \
+            "$prompt Files: $FILES" | tail -n 40
+
+      - name: check the result and commit it
+        id: check
+        if: steps.merge.outputs.conflicted != ''
+        working-directory: branch
+        env:
+          CONFLICTED: ${{ steps.merge.outputs.conflicted }}
+          FILES: ${{ steps.merge.outputs.files }}
+          LOCKS: ${{ steps.merge.outputs.locks }}
+        run: bash ../bot/.github/scripts/merge-conflicts-check.sh
+
+      - uses: ./bot/.github/actions/setup-nix
+        if: steps.check.outputs.ok == 'true' && steps.merge.outputs.locks != ''
+      - name: refresh the Nix hashes of the lock files
+        if: steps.check.outputs.ok == 'true' && steps.merge.outputs.locks != ''
+        working-directory: bot
+        run: |
+          set -euo pipefail
+          changed="$(python3 .github/scripts/fix-hashes.py --repo ../branch --base "origin/$BASE")"
+          if [ -n "$changed" ]; then
+            git -C ../branch commit -qam "nix: refresh the dependency hashes of ${changed//$'\n'/, }"
+          fi
+
+      - name: push and tell the pull request
+        if: steps.check.outputs.ok == 'true'
+        working-directory: branch
+        env:
+          TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ matrix.pull.number }}
+          RESOLVED: ${{ steps.merge.outputs.files }}
+          LOCKS: ${{ steps.merge.outputs.locks }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "::error::LOCKFILE_UPDATE_TOKEN is not set; nothing pushed."
+            exit 1
+          fi
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          # A plain push: if the branch moved meanwhile it fails, and the
+          # next pass starts again from the new tip.
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${auth}" \
+            push origin "HEAD:refs/heads/$HEAD"
+          body="Merged \`$BASE\` into this branch. OpenCode ($MODEL) resolved the conflicts in: ${RESOLVED:-none}."
+          [ -z "$LOCKS" ] || body="$body Regenerated from the merged manifests: $LOCKS."
+          gh api "repos/$GH_REPO/issues/$NUMBER/comments" -f body="$body Please check those hunks."
