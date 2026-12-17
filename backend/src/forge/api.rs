@@ -221,7 +221,7 @@ pub(crate) fn create_repo(
     default_branch: &str,
     readme: bool,
 ) -> anyhow::Result<Repo> {
-    super::names::repo(name).map_err(|e| anyhow::anyhow!(e))?;
+    super::names::Place::check(&owner.login, name).map_err(|e| anyhow::anyhow!(e))?;
     super::names::branch(default_branch).map_err(|e| anyhow::anyhow!(e))?;
     let repo = state.store.create_repo(
         owner.id,

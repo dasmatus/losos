@@ -74,7 +74,6 @@ export function buildSource(releases: Release[], repo: string): Source {
     });
   }
   versions.sort((a, b) => b.date.localeCompare(a.date));
-  const newest = versions[0]?.version;
   return {
     name: 'LosOS',
     identifier: 'us.dasmat.losos.source',
@@ -88,7 +87,7 @@ export function buildSource(releases: Release[], repo: string): Source {
         subtitle: 'Your LosOS box from your phone',
         localizedDescription:
           'Connect to your LosOS box on the same network, check its fingerprint once, and use its pages: files, apps, settings and the rest of the admin pages.',
-        iconURL: `https://raw.githubusercontent.com/${repo}/${newest === undefined ? 'main' : `v${newest}`}/admin-ui/app/src-tauri/icons/icon.png`,
+        iconURL: `https://raw.githubusercontent.com/${repo}/main/admin-ui/app/src-tauri/icons/ios/AppIcon-1024.png`,
         category: 'utilities',
         versions,
       },

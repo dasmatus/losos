@@ -95,6 +95,18 @@ pub(crate) fn repo(name: &str) -> Result<&str, String> {
     Ok(name)
 }
 
+/// Where a repository goes on disk, `<owner>/<name>.git`. An account from
+/// another box (`eva@kitchenbox.local`) owns no folder here.
+pub(crate) struct Place;
+
+impl Place {
+    /// # Errors
+    /// Why the owner or the repository name is refused.
+    pub(crate) fn check<'a>(owner_login: &str, name: &'a str) -> Result<&'a str, String> {
+        owner(owner_login).and_then(|_| repo(name))
+    }
+}
+
 /// `notes.wiki` → `notes`: the repository whose wiki a clone URL names.
 pub(crate) fn wiki_of(name: &str) -> Option<&str> {
     let n = name.len().checked_sub(5)?;

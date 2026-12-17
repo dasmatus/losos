@@ -21,6 +21,18 @@ export interface SuperDuperStorage {
   readonly length: number;
 }
 
+/** The page event a flag or a switch fires, so composers lock or unlock. */
+export enum SdsmmEvent {
+  Changed = "losos-sdsmm-room",
+}
+
+/** Tells this page's composers that a room was flagged or switched. */
+export class RoomChange {
+  static announce(): void {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(SdsmmEvent.Changed));
+  }
+}
+
 function localStorageOrNull(): SuperDuperStorage | null {
   try {
     if (typeof window === "undefined") return null;
@@ -75,6 +87,7 @@ export function flagRoom(scope: string, category: Category, storage: SuperDuperS
     if (storage.getItem(switchedKey(scope)) !== null) return;
     if (storage.getItem(flaggedKey(scope)) !== null) return;
     storage.setItem(flaggedKey(scope), category);
+    RoomChange.announce();
   } catch {
   }
 }
@@ -83,6 +96,7 @@ export function setSwitched(scope: string, ref: SuperDuperSwitched, storage: Sup
   try {
     storage?.setItem(switchedKey(scope), JSON.stringify(ref));
     storage?.removeItem(flaggedKey(scope));
+    RoomChange.announce();
   } catch {
   }
 }
