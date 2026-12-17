@@ -57,10 +57,12 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     )
     .await;
     assert_eq!(shown.status(), StatusCode::OK);
-    assert!(header(&shown, "content-security-policy").contains("style-src 'self'"));
+    let policy = header(&shown, "content-security-policy");
+    assert!(policy.contains("style-src 'self'") && policy.contains("script-src 'self'"));
     let html = String::from_utf8(read_body(shown).await.to_vec()).expect("utf-8");
     assert!(html.contains("to abcdefghij.onion") && html.contains("value=\"/cloud/\""));
-    assert!(!html.contains("<script"));
+    assert!(!html.contains("<script>"), "no inline script");
+    assert!(html.contains("data-passkey=\"first\" hidden"));
 
     let palette = call_service(
         &app,

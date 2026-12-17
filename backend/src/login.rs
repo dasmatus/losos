@@ -60,7 +60,16 @@ pub enum Reason {
     Password,
 }
 
-/// A person's second factors, as Authelia stores them.
+mod authelia_db;
+#[cfg(test)]
+mod factor_tests;
+mod own_store;
+pub mod source;
+pub mod sqlite_file;
+
+pub use source::{SignIn, Source};
+
+/// A person's second factors, as the sign-in service stores them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Factors {
@@ -68,6 +77,9 @@ pub struct Factors {
     pub app: bool,
     /// The names of their passkeys and security keys.
     pub passkeys: Vec<String>,
+    /// Which service keeps them, so the account pane knows where they
+    /// are added.
+    pub service: SignIn,
 }
 
 impl Factors {
@@ -145,7 +157,7 @@ pub(crate) fn parse_code(text: &str, email: &str) -> Option<String> {
 /// The files beside the people file and Authelia's database.
 pub struct Login {
     dir: PathBuf,
-    db: PathBuf,
+    source: Source,
     notes: PathBuf,
     lock: Mutex<()>,
 }
@@ -170,23 +182,33 @@ impl Login {
     ) -> Login {
         Login {
             dir: dir.into(),
-            db: db.into(),
+            source: Source::Authelia(authelia_db::AutheliaDb::new(sqlite_file::SqliteFile::new(
+                db,
+            ))),
             notes: notes.into(),
             lock: Mutex::new(()),
         }
     }
 
-    /// `$LOSOS_PEOPLE_FILE`'s directory, `$LOSOS_AUTHELIA_DB` and
-    /// `$LOSOS_AUTHELIA_NOTES` (`modules/identity.nix`).
+    /// `$LOSOS_PEOPLE_FILE`'s directory, `$LOSOS_AUTHELIA_NOTES`, and
+    /// the factors' service ([`Source::from_env`]).
     pub fn from_env(people: &Path) -> Login {
         let dir = people
             .parent()
             .map_or_else(|| PathBuf::from(DEFAULT_DIR), Path::to_path_buf);
+        let authelia = sqlite_file::SqliteFile::new(env_path("LOSOS_AUTHELIA_DB", DEFAULT_DB));
         Login::new(
             dir,
-            env_path("LOSOS_AUTHELIA_DB", DEFAULT_DB),
+            PathBuf::new(),
             env_path("LOSOS_AUTHELIA_NOTES", DEFAULT_NOTES),
         )
+        .with_source(Source::from_env(authelia))
+    }
+
+    /// The same files, with factors kept by `source`.
+    #[must_use]
+    pub fn with_source(self, source: Source) -> Login {
+        Login { source, ..self }
     }
 
     fn read_json<T: for<'de> Deserialize<'de> + Default>(&self, file: &str) -> T {
@@ -263,114 +285,15 @@ impl Login {
         Ok(())
     }
 
-    fn open_db(&self, write: bool) -> Option<rusqlite::Connection> {
-        use rusqlite::OpenFlags;
-        if !self.db.exists() {
-            return None;
-        }
-        let flags = if write {
-            OpenFlags::SQLITE_OPEN_READ_WRITE
-        } else {
-            OpenFlags::SQLITE_OPEN_READ_ONLY
-        };
-        match rusqlite::Connection::open_with_flags(
-            &self.db,
-            flags | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        ) {
-            Ok(c) => {
-                let _ = c.busy_timeout(std::time::Duration::from_secs(2));
-                Some(c)
-            }
-            Err(e) => {
-                tracing::warn!(error = ?e, "could not open LosOS Login's database");
-                None
-            }
-        }
-    }
-
-    /// Hand any journal file this daemon made beside the database back to
-    /// the database's owner: Authelia runs as its own user and could not
-    /// write to the database past a root-owned one.
-    fn give_back(&self) {
-        use std::os::unix::fs::MetadataExt;
-        let Ok(meta) = std::fs::metadata(&self.db) else {
-            return;
-        };
-        for suffix in ["-journal", "-wal", "-shm"] {
-            let mut side = self.db.clone().into_os_string();
-            side.push(suffix);
-            let side = PathBuf::from(side);
-            let theirs = std::fs::metadata(&side)
-                .is_ok_and(|m| m.uid() == meta.uid() && m.gid() == meta.gid());
-            if side.exists() && !theirs {
-                if let Err(e) = std::os::unix::fs::chown(&side, Some(meta.uid()), Some(meta.gid()))
-                {
-                    tracing::warn!(error = ?e, "could not hand a database journal back to LosOS Login");
-                }
-            }
-        }
-    }
-
-    /// `name`'s second factors. None when Authelia has not made its
-    /// database yet.
+    /// `name`'s second factors; none before the service made its file.
     pub fn factors(&self, name: &str) -> Factors {
-        let factors = self.read_factors(name);
-        self.give_back();
-        factors
-    }
-
-    fn read_factors(&self, name: &str) -> Factors {
-        let Some(db) = self.open_db(false) else {
-            return Factors::default();
-        };
-        let app = db
-            .query_row(
-                "SELECT COUNT(*) FROM totp_configurations WHERE username = ?1",
-                [name],
-                |r| r.get::<_, i64>(0),
-            )
-            .is_ok_and(|n| n > 0);
-        let passkeys = db
-            .prepare(
-                "SELECT description FROM webauthn_credentials WHERE username = ?1 \
-                 ORDER BY created_at",
-            )
-            .and_then(|mut q| {
-                q.query_map([name], |r| r.get::<_, String>(0))?
-                    .collect::<Result<Vec<_>, _>>()
-            })
-            .unwrap_or_default();
-        Factors { app, passkeys }
+        self.source.factors(name)
     }
 
     /// Remove every second factor `name` has, for someone who lost the
     /// phone or key they signed in with.
     pub(crate) fn reset_factors(&self, name: &str) -> anyhow::Result<()> {
-        let done = self.delete_factors(name);
-        self.give_back();
-        done
-    }
-
-    fn delete_factors(&self, name: &str) -> anyhow::Result<()> {
-        let Some(db) = self.open_db(true) else {
-            return Ok(());
-        };
-        // The codes already used go too: Authelia refuses a code from a new
-        // app in a 30-second step an old one was used in, so someone who
-        // signed in a moment ago could not add their new app.
-        for table in [
-            "totp_configurations",
-            "totp_history",
-            "webauthn_credentials",
-        ] {
-            match db.execute(&format!("DELETE FROM {table} WHERE username = ?1"), [name]) {
-                Ok(_) => {}
-                Err(rusqlite::Error::SqliteFailure(_, Some(msg)))
-                    if msg.contains("no such table") => {}
-                Err(e) => return Err(anyhow::anyhow!("removing {name}'s second factors: {e}")),
-            }
-        }
-        Ok(())
+        self.source.reset(name)
     }
 
     /// The one-time code Authelia last sent to `email`.
@@ -437,11 +360,11 @@ If you did not initiate the process your credentials may have been compromised.\
         let none = Factors::default();
         let app = Factors {
             app: true,
-            passkeys: vec![],
+            ..Factors::default()
         };
         let key = Factors {
-            app: false,
             passkeys: vec!["laptop".into()],
+            ..Factors::default()
         };
         let off = Rules::default();
         assert!(reasons(off, &none, 0, 10 * DAY_SECS).is_empty());
@@ -498,46 +421,5 @@ If you did not initiate the process your credentials may have been compromised.\
         assert_eq!(login.password_set("eva", 2000), 1000);
         login.forget("eva").unwrap();
         assert_eq!(login.password_set("eva", 3000), 3000);
-    }
-
-    #[test]
-    fn factors_are_read_from_and_removed_from_authelias_database() {
-        let dir = assert_fs::TempDir::new().unwrap();
-        let db_path = dir.path().join("db.sqlite3");
-        let login = Login::new(dir.path(), &db_path, dir.path().join("notes"));
-        assert_eq!(login.factors("eva"), Factors::default(), "no database yet");
-        let db = rusqlite::Connection::open(&db_path).unwrap();
-        db.execute_batch(
-            "CREATE TABLE totp_configurations (id INTEGER PRIMARY KEY, username TEXT, secret BLOB);
-             CREATE TABLE totp_history (id INTEGER PRIMARY KEY, username TEXT, step TEXT);
-             INSERT INTO totp_history (username, step) VALUES ('eva', '1'), ('oma', '1');
-             CREATE TABLE webauthn_credentials (id INTEGER PRIMARY KEY, created_at INTEGER, username TEXT, description TEXT);
-             INSERT INTO totp_configurations (username, secret) VALUES ('eva', x'00');
-             INSERT INTO webauthn_credentials (created_at, username, description) VALUES (2, 'eva', 'phone'), (1, 'eva', 'laptop'), (1, 'oma', 'key');",
-        )
-        .unwrap();
-        drop(db);
-        assert_eq!(
-            login.factors("eva"),
-            Factors {
-                app: true,
-                passkeys: vec!["laptop".into(), "phone".into()]
-            }
-        );
-        assert!(login.factors("matus").passkeys.is_empty());
-        login.reset_factors("eva").unwrap();
-        assert!(!login.factors("eva").any());
-        assert_eq!(login.factors("oma").passkeys, vec!["key".to_string()]);
-        let history = |name: &str| -> i64 {
-            rusqlite::Connection::open(&db_path)
-                .unwrap()
-                .query_row(
-                    "SELECT COUNT(*) FROM totp_history WHERE username = ?1",
-                    [name],
-                    |r| r.get(0),
-                )
-                .unwrap()
-        };
-        assert_eq!((history("eva"), history("oma")), (0, 1));
     }
 }
