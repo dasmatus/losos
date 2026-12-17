@@ -56,11 +56,8 @@ let
     role = "dialog";
     name = "Sections";
   };
-  # The Overview has drawn once the box's name is its heading.
-  overviewReady = {
-    role = "heading";
-    name = "mattbox";
-  };
+  # The Overview has drawn once its greeting is.
+  overviewReady.selector = "[data-testid=overview-greeting]";
   # Before this change a phone opened the sidebar from a row at the top.
   opener =
     if after then

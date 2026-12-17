@@ -86,10 +86,7 @@ let
       };
     }
   ];
-  basicHome = {
-    role = "heading";
-    name = "mattbox";
-  };
+  basicHome = sel "[data-testid=overview-greeting]";
 
   plan =
     name: attrs:
@@ -125,27 +122,29 @@ let
       ];
     };
     # Ada, in no section: her home stays plain under his pick, and her
-    # own Look pane (before: none to open).
+    # own Look pane (before: none to open), her tour (src/tour/) seen.
     ada = plan "ada" {
-      shots = [
-        (home "ada-home")
-        (
-          {
-            name = "ada-look";
-            path = "/settings/look";
-          }
-          // (
-            if after then
-              {
-                waitFor = lookPane;
-                steps = pick "Dusk" "Background set.";
-              }
-            else
-              { settle = 4000; }
+      shots = map (shot: shot // { storage."losos-tour:ada" = "seen"; }) (
+        [
+          (home "ada-home")
+          (
+            {
+              name = "ada-look";
+              path = "/settings/look";
+            }
+            // (
+              if after then
+                {
+                  waitFor = lookPane;
+                  steps = pick "Dusk" "Background set.";
+                }
+              else
+                { settle = 4000; }
+            )
           )
-        )
-      ]
-      ++ lib.optionals after [ (home "ada-home-dusk") ];
+        ]
+        ++ lib.optionals after [ (home "ada-home-dusk") ]
+      );
     };
     # Matus picks Rose as his colour, which (after) becomes the accent of
     # his pages.
