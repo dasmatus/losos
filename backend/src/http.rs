@@ -4707,7 +4707,7 @@ async fn post_device_backups(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"device": "..."}"#;
+    const SHAPE: &str = r#"body must be JSON: {"device": "...", "only": "cloud" | "repos"}"#;
     guarded_as(&api, &req, "/api/devices/backups", true, |who| {
         let (Principal::Backups(person) | Principal::Person(person)) = who else {
             return err(
@@ -4715,13 +4715,11 @@ async fn post_device_backups(
                 "backups sign in as a person, through LosOS Login",
             );
         };
-        let Some(device) = serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|d| d.get("device")?.as_str().map(str::to_string))
-        else {
+        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
+        let (Some(device), only) = (doc["device"].as_str(), doc["only"].as_str()) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
-        if let Err(e) = crate::devices::validate_device(&device) {
+        if let Err(e) = crate::devices::validate_device(device) {
             return err(StatusCode::BAD_REQUEST, &e);
         }
         // A signed-in route lets a locked account through to its own pages;
@@ -4734,7 +4732,7 @@ async fn post_device_backups(
         }
         match api
             .backend
-            .serialized(|l| crate::losos::cmd_device_backups(l, person, &device))
+            .serialized(|l| crate::losos::device_backups::Backups::mint(l, person, device, only))
         {
             Ok(v) => HttpResponse::Ok().json(v),
             Err(e) => error_response(&e),
@@ -4935,7 +4933,7 @@ fn post_device_inner(api: &Api, kind: &str, client: &str, body: &[u8]) -> HttpRe
     if let Err(e) = crate::devices::validate_device(device) {
         return err(StatusCode::BAD_REQUEST, &e);
     }
-    if !matches!(kind, "cloud" | "git") {
+    if !matches!(kind, "cloud" | "repos" | "git") {
         return err(StatusCode::NOT_FOUND, "no such device credential");
     }
     // The owner's password, as LosOS Login knows it. Wrong guesses are
