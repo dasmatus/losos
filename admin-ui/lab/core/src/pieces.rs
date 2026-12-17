@@ -5,7 +5,7 @@ use crate::templates::Template;
 use serde_json::{json, Value};
 
 /// The words for one language out of an (en, sk, de) triple.
-pub struct Words<'a>(pub &'a str);
+pub(crate) struct Words<'a>(pub &'a str);
 
 impl Words<'_> {
     pub(crate) fn pick(&self, t: (&'static str, &'static str, &'static str)) -> &'static str {
@@ -18,7 +18,7 @@ impl Words<'_> {
 }
 
 /// A card or an arrow of a template, as JSON.
-pub struct Piece(pub Value);
+pub(crate) struct Piece(pub Value);
 
 impl Piece {
     /// `r`: x, y, width, height.

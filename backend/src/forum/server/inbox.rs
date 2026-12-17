@@ -1,6 +1,7 @@
-use super::*;
+use super::{ap, store, web, Actor, Blogs, Error, Forms, Forum, HttpRequest};
+use super::{HttpResponse, Person, Requests, Value};
 
-/// ActivityPub's outbox, followers, inbox and WebFinger.
+/// `ActivityPub`'s outbox, followers, inbox and `WebFinger`.
 pub(super) struct Inbox;
 
 impl Inbox {
@@ -11,13 +12,13 @@ impl Inbox {
         let name = path.into_inner();
         let n = name.clone();
         match Forms::blocking(&f, move |f| f.store.articles(&n, 0)).await {
-            Ok(list) => Blogs::activity_json(
-                &Actor {
+            Ok(list) => {
+                let actor = Actor {
                     origin: &origin,
                     name: &name,
-                }
-                .outbox_document(&list),
-            ),
+                };
+                Blogs::activity_json(&actor.outbox_document(&list))
+            }
             Err(_) => HttpResponse::NotFound().finish(),
         }
     }
@@ -29,13 +30,13 @@ impl Inbox {
         let name = path.into_inner();
         let n = name.clone();
         match Forms::blocking(&f, move |f| f.store.followers(&n)).await {
-            Ok(list) => Blogs::activity_json(
-                &Actor {
+            Ok(list) => {
+                let actor = Actor {
                     origin: &origin,
                     name: &name,
-                }
-                .followers_document(list.len()),
-            ),
+                };
+                Blogs::activity_json(&actor.followers_document(list.len()))
+            }
             Err(_) => HttpResponse::NotFound().finish(),
         }
     }

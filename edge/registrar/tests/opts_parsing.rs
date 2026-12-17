@@ -8,6 +8,9 @@
 
 use losos_registrar::opts::{parse, Mode};
 
+#[path = "opts_parsing/usdc.rs"]
+mod usdc;
+
 /// Flags every `serve` invocation needs. Overrides are *prepended* by
 /// [`serve_args`], and the parser takes the first occurrence of a flag, so an
 /// override wins over the default below.
@@ -55,7 +58,7 @@ fn join_args(overrides: &[&str]) -> Vec<String> {
 
 fn serve_opts(overrides: &[&str]) -> losos_registrar::opts::ServeOpts {
     match parse(serve_args(overrides)) {
-        Ok(Mode::Serve(opts)) => opts,
+        Ok(Mode::Serve(opts)) => *opts,
         Ok(_) => panic!("expected a serve mode"),
         Err(e) => panic!("expected serve args to parse: {e:?}"),
     }
@@ -67,7 +70,7 @@ fn a_full_serve_invocation_parses() {
     assert_eq!(opts.port_range, (50000, 50100));
     assert_eq!(opts.listen, "127.0.0.1:8443");
     assert_eq!(opts.reconcile_interval, std::time::Duration::from_secs(15));
-    assert_eq!(opts.heartbeat_ttl, std::time::Duration::from_secs(120));
+    assert_eq!(opts.heartbeat_ttl, std::time::Duration::from_mins(2));
 }
 
 /// The exit is off without `--exit-dir`, and with it needs the endpoint and
@@ -106,7 +109,11 @@ fn the_exit_parses_and_needs_its_endpoint() {
     ]))
     .is_err());
 
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     match parse(args(&[
         "exit-socks",
         "--peers",
@@ -179,8 +186,8 @@ fn duration_units_are_honoured() {
     let cases = [
         ("500ms", Duration::from_millis(500)),
         ("30s", Duration::from_secs(30)),
-        ("2m", Duration::from_secs(120)),
-        ("1h", Duration::from_secs(3600)),
+        ("2m", Duration::from_mins(2)),
+        ("1h", Duration::from_hours(1)),
         ("45", Duration::from_secs(45)),
     ];
     for (text, expected) in cases {
@@ -353,7 +360,11 @@ fn announce_parses_its_own_flags() {
 #[test]
 fn passport_statement_takes_every_payout_and_check_trims_the_url() {
     use losos_registrar::opts::PassportOpts;
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<String>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<String>>()
+    };
     match parse(args(&[
         "passport",
         "statement",
@@ -421,7 +432,11 @@ fn passport_statement_takes_every_payout_and_check_trims_the_url() {
 
 #[test]
 fn the_tunnel_halves_parse() {
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     match parse(args(&[
         "tunnel-server",
         "--identity-dir",
@@ -471,7 +486,11 @@ fn the_tunnel_halves_parse() {
 
 #[test]
 fn ech_key_takes_the_key_file_and_the_public_name() {
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     match parse(args(&[
         "ech-key",
         "--key-file",
@@ -643,134 +662,6 @@ fn there_is_no_stripe_gate_subcommand() {
     assert!(parse(gate.to_vec()).is_err());
 }
 
-#[test]
-fn usdc_takes_one_flag_per_network_of_one_mode() {
-    const BASE: &str = "network=base-sepolia,rpc=/run/c/usdc-rpc-base-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444";
-    const ARB: &str = "network=arbitrum-sepolia,rpc=/run/c/usdc-rpc-arbitrum-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444";
-    const SOL: &str = "network=solana-devnet,rpc=/run/c/usdc-rpc-solana-devnet,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG";
-    const RELEASER: [&str; 2] = ["--market-usdc-releaser-file", "/run/c/usdc-releaser-key"];
-    let without_key = |extra: &[&str]| {
-        let mut args = vec!["--market-currency", "usd"];
-        args.extend(extra);
-        args.iter().map(|s| (*s).to_string()).collect::<Vec<_>>()
-    };
-    let with = |extra: &[&str]| {
-        let mut args = without_key(extra);
-        args.extend(RELEASER.iter().map(|s| (*s).to_string()));
-        args
-    };
-    let opts = serve_opts(
-        &with(&[
-            "--market-usdc",
-            SOL,
-            "--market-usdc",
-            ARB,
-            "--market-usdc",
-            BASE,
-            "--market-ens-rpc-file",
-            "/run/c/ens-rpc",
-        ])
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>(),
-    );
-    let usdc = opts.market.expect("market").usdc;
-    let keys: Vec<&str> = usdc.chains.iter().map(|c| c.network.key).collect();
-    assert_eq!(keys, ["base-sepolia", "arbitrum-sepolia", "solana-devnet"]);
-    assert!(usdc.test());
-    assert_eq!(usdc.payout_chain_id(), Some(84532));
-    assert_eq!(usdc.chains[2].pay, None);
-    assert_eq!(usdc.ens_rpc_file.as_deref(), Some("/run/c/ens-rpc"));
-    assert_eq!(
-        usdc.releaser_file.as_deref(),
-        Some("/run/c/usdc-releaser-key")
-    );
-
-    // The live set: every network the real boxes pay on, each on mainnet,
-    // with names looked up on Ethereum itself.
-    let live = serve_opts(
-        &with(&[
-            "--market-usdc",
-            "network=solana,rpc=/run/c/usdc-rpc-solana,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG",
-            "--market-usdc",
-            "network=optimism,rpc=/run/c/usdc-rpc-optimism,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
-            "--market-usdc",
-            "network=arbitrum,rpc=/run/c/usdc-rpc-arbitrum,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
-            "--market-usdc",
-            "network=base,rpc=/run/c/usdc-rpc-base,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444",
-            "--market-ens-rpc-file",
-            "/run/c/ens-rpc",
-        ])
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>(),
-    );
-    let live = live.market.expect("market").usdc;
-    assert!(!live.test());
-    let public = live.public();
-    let ids: Vec<Option<u64>> = public.chains.iter().map(|c| c.chain_id).collect();
-    assert_eq!(ids, [Some(8453), Some(42161), Some(10), None]);
-    assert_eq!(public.solana, Some("solana"));
-    assert_eq!(public.ens_chain_id, Some(1));
-    assert_eq!(
-        public.chains[0].usdc,
-        "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
-    );
-    assert_eq!(
-        public.chains[3].usdc,
-        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-    );
-
-    for bad in [
-        // A live network beside a test one.
-        vec!["--market-usdc", BASE, "--market-usdc", "network=base,rpc=/run/c/x,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"],
-        // The same network twice, a network we do not know, a URL for a file.
-        vec!["--market-usdc", BASE, "--market-usdc", BASE],
-        vec!["--market-usdc", "network=polygon,rpc=/run/c/x,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"],
-        vec!["--market-usdc", "network=base-sepolia,rpc=https://x.example/key,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"],
-        // Solana's escrow is a base58 program other than the treasury, and
-        // only a test network names a genesis.
-        vec!["--market-usdc", "network=solana-devnet,rpc=/run/c/x,pay=0x1111111111111111111111111111111111111111,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG"],
-        vec!["--market-usdc", "network=solana-devnet,rpc=/run/c/x,pay=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG"],
-        vec!["--market-usdc", "network=solana,rpc=/run/c/x,treasury=5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG,genesis=DhAHV5FNDCT3mnxKYD4jGR9Luk9eA9TTjxHG557JT2Bm"],
-        vec!["--market-usdc", "network=solana-devnet,rpc=/run/c/x,treasury=0x4444444444444444444444444444444444444444"],
-        vec!["--market-usdc", "network=base-sepolia,rpc=/run/c/x,treasury=0x4444444444444444444444444444444444444444"],
-        vec!["--market-usdc", "network=base-sepolia,rpc=/run/c/x,pay=0x1,treasury=0x4444444444444444444444444444444444444444,colour=red"],
-        // Names without a network to pay on.
-        vec!["--market-ens-rpc-file", "/run/c/ens-rpc"],
-    ] {
-        assert!(
-            parse(serve_args(&with(&bad).iter().map(String::as_str).collect::<Vec<_>>())).is_err(),
-            "{bad:?}"
-        );
-    }
-    // An escrow, on either family, is emptied only by the releaser key;
-    // Solana's direct transfers alone need none. The key is a credential
-    // file.
-    let parses = |args: Vec<String>| {
-        parse(serve_args(
-            &args.iter().map(String::as_str).collect::<Vec<_>>(),
-        ))
-        .is_ok()
-    };
-    assert!(!parses(without_key(&["--market-usdc", BASE])));
-    assert!(parses(without_key(&["--market-usdc", SOL])));
-    let sol_escrow = format!("{SOL},pay=LosEscrow1111111111111111111111111111111111");
-    assert!(!parses(without_key(&["--market-usdc", &sol_escrow])));
-    assert!(parses(with(&["--market-usdc", &sol_escrow])));
-    assert!(!parses(without_key(&RELEASER)));
-    assert!(!parses(without_key(&[
-        "--market-usdc",
-        BASE,
-        "--market-usdc-releaser-file",
-        "https://x.example/key",
-    ])));
-    // USDC prices are USDC cents.
-    let mut eur: Vec<&str> = vec!["--market-usdc", BASE, "--market-currency", "eur"];
-    eur.extend(RELEASER);
-    assert!(parse(serve_args(&eur)).is_err());
-}
-
 /// Federation flags: absent, an edge neither enrols nor relays — the shape
 /// every internet-facing edge keeps; present, the uplink reads its hub from
 /// a file and the client config path and cadence have defaults.
@@ -811,7 +702,11 @@ fn federation_flags_are_off_unless_given() {
 #[test]
 fn enrol_takes_a_dir_and_forget_one_positional_id() {
     use losos_registrar::opts::EnrolOpts;
-    let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     let enrol = |a: &[&str]| match parse(args(a)) {
         Ok(Mode::Enrol(e)) => Some(e),
         _ => None,
@@ -872,7 +767,7 @@ fn provision_token_verbs_parse() {
         let all: Vec<String> = ["provision", "token"]
             .iter()
             .chain(args)
-            .map(|s| s.to_string())
+            .map(std::string::ToString::to_string)
             .collect();
         match parse(all) {
             Ok(Mode::Provision(ProvisionOpts::Token { edge, verb, .. })) => Ok((edge, verb)),

@@ -86,8 +86,7 @@ impl PluginRoute {
                 Err(refused) => return *refused,
             }
         };
-        use crate::plugin::bindings::losos::plugin::types as t;
-        let request = t::Request {
+        let request = crate::plugin::bindings::losos::plugin::types::Request {
             method,
             path: req.path().to_string(),
             route: pattern.clone(),

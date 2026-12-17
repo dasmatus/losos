@@ -25,6 +25,7 @@ pub mod api;
 pub mod boards;
 pub mod hooks;
 pub mod ics;
+mod patch;
 pub mod pull_issue;
 pub mod query;
 pub mod refs;
@@ -213,7 +214,7 @@ impl Category {
         Category::Canceled,
     ];
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Category::Backlog => "backlog",
             Category::Unstarted => "unstarted",
@@ -223,13 +224,13 @@ impl Category {
         }
     }
 
-    pub fn parse(s: &str) -> Option<Category> {
+    pub(crate) fn parse(s: &str) -> Option<Category> {
         Category::ALL.into_iter().find(|c| c.as_str() == s)
     }
 
     /// Done or canceled: the issue is over, and counts as closed for its
     /// repository.
-    pub fn closed(self) -> bool {
+    pub(crate) fn closed(self) -> bool {
         matches!(self, Category::Done | Category::Canceled)
     }
 }
@@ -248,7 +249,7 @@ pub const DEFAULT_STATES: &[(&str, Category, &str)] = &[
 pub const PRIORITIES: [&str; 5] = ["none", "urgent", "high", "medium", "low"];
 
 /// The rank a priority sorts by: urgent 0, ..., low 3, none 4.
-pub fn priority_rank(p: i64) -> i64 {
+pub(crate) fn priority_rank(p: i64) -> i64 {
     if p == 0 {
         4
     } else {
@@ -257,12 +258,12 @@ pub fn priority_rank(p: i64) -> i64 {
 }
 
 /// `LOS-12`.
-pub fn key_of(project_key: &str, number: i64) -> String {
+pub(crate) fn key_of(project_key: &str, number: i64) -> String {
     format!("{project_key}-{number}")
 }
 
 /// `LOS-12` taken apart, upper-cased: `("LOS", 12)`.
-pub fn parse_key(s: &str) -> Option<(String, i64)> {
+pub(crate) fn parse_key(s: &str) -> Option<(String, i64)> {
     let (k, n) = s.trim().rsplit_once('-')?;
     let k = k.to_ascii_uppercase();
     if !valid_project_key(&k) {
@@ -273,7 +274,7 @@ pub fn parse_key(s: &str) -> Option<(String, i64)> {
 }
 
 /// Two to six letters or digits, a letter first.
-pub fn valid_project_key(k: &str) -> bool {
+pub(crate) fn valid_project_key(k: &str) -> bool {
     (2..=6).contains(&k.len())
         && k.chars().next().is_some_and(|c| c.is_ascii_uppercase())
         && k.chars()
@@ -288,7 +289,7 @@ pub fn announce(store: &super::db::Store, t: &store::Ticket, action: &str, autho
     };
     match store.repo(&r.owner, &r.name) {
         Ok(Some(repo)) => {
-            super::events::issue(action, &repo, r.number, Some(&t.key), &t.title, author)
+            super::events::issue(action, &repo, r.number, Some(&t.key), &t.title, author);
         }
         Ok(None) => {}
         Err(e) => tracing::debug!(error = %e, "an issue event was not sent"),
@@ -296,7 +297,7 @@ pub fn announce(store: &super::db::Store, t: &store::Ticket, action: &str, autho
 }
 
 /// What a move from one state to another says: closed, reopened or nothing.
-pub fn closing(before: Category, after: Category) -> Option<&'static str> {
+pub(crate) fn closing(before: Category, after: Category) -> Option<&'static str> {
     match (before.closed(), after.closed()) {
         (false, true) => Some("closed"),
         (true, false) => Some("reopened"),
@@ -306,7 +307,7 @@ pub fn closing(before: Category, after: Category) -> Option<&'static str> {
 
 /// A colour for a label made without one: the usual names get the usual
 /// colours, anything else one of the same eight, the same every time.
-pub fn label_color(name: &str) -> &'static str {
+pub(crate) fn label_color(name: &str) -> &'static str {
     const COLORS: [&str; 8] = [
         "#d1453b", "#8b5cf6", "#2f7de1", "#c9861a", "#3a9a5b", "#d0508f", "#1c9aa6", "#6b7280",
     ];
@@ -322,7 +323,8 @@ pub fn label_color(name: &str) -> &'static str {
         "chore" | "wontfix" | "duplicate" => 7,
         _ => {
             n.bytes()
-                .fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) as usize
+                .fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)))
+                as usize
                 % COLORS.len()
         }
     };
@@ -332,7 +334,7 @@ pub fn label_color(name: &str) -> &'static str {
 /// A key for a project of this name: the initials of its words when it
 /// has two or more, its first three letters otherwise, upper case. The
 /// caller makes it unique.
-pub fn key_for(name: &str) -> String {
+pub(crate) fn key_for(name: &str) -> String {
     let mut words: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut prev_lower = false;
@@ -377,46 +379,9 @@ pub fn key_for(name: &str) -> String {
 }
 
 /// `YYYY-MM-DD`, a calendar date and nothing else.
-pub fn valid_date(s: &str) -> bool {
+pub(crate) fn valid_date(s: &str) -> bool {
     chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok() && s.len() == 10
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keys_come_from_names() {
-        assert_eq!(key_for("losos"), "LOS");
-        assert_eq!(key_for("losos-config"), "LC");
-        assert_eq!(key_for("Backup scripts for the box"), "BSFT");
-        assert_eq!(key_for("myProject"), "MP");
-        assert_eq!(key_for("x"), "XX");
-        assert_eq!(key_for("42"), "ISS");
-        assert_eq!(key_for("Zahrada"), "ZAH");
-    }
-
-    #[test]
-    fn keys_parse() {
-        assert_eq!(parse_key("LOS-12"), Some(("LOS".into(), 12)));
-        assert_eq!(parse_key("los-3"), Some(("LOS".into(), 3)));
-        assert_eq!(parse_key("LOS-0"), None);
-        assert_eq!(parse_key("L-1"), None);
-        assert_eq!(parse_key("LOS12"), None);
-        assert_eq!(parse_key("1AB-2"), None);
-    }
-
-    #[test]
-    fn priorities_sort_urgent_first_none_last() {
-        let mut ps = vec![0, 4, 1, 3, 2];
-        ps.sort_by_key(|p| priority_rank(*p));
-        assert_eq!(ps, vec![1, 2, 3, 4, 0]);
-    }
-
-    #[test]
-    fn dates_are_days() {
-        assert!(valid_date("2026-10-22"));
-        assert!(!valid_date("2026-13-01"));
-        assert!(!valid_date("2026-10-22T00:00"));
-    }
-}
+mod tests;

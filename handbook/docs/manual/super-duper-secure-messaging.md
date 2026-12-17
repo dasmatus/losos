@@ -73,7 +73,8 @@ groups are text only.
 
 When a Matrix conversation (a direct message or a room) touches something
 the law requires kept confidential, a notice appears above the
-message box; the message box still works. Its title says
+message box. You can still type, but **Send** stays
+disabled in that conversation until you switch it to SDSMM. Its title says
 "The law requires this to stay confidential", and below it the ground and
 the law behind it. One button, **Switch to SDSMM**, is all it offers. It cannot be dismissed, only switched. The only
 way to turn it off is `losos.superDuperSecureMessaging.suggestions.enable`,

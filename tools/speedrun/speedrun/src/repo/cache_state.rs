@@ -7,7 +7,7 @@ use speedrun_core::ObjectId;
 
 /// Whether the page cache held the first file a command read.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum CacheState {
+pub(crate) enum CacheState {
     Warm,
     Cold,
 }
@@ -38,7 +38,7 @@ impl Repo {
     /// the kernel's storage count, so a warm run that was only preempted
     /// does not start read-ahead threads. `SPEEDRUN_CACHE=cold` forces the
     /// cold path, for tests.
-    pub fn head_with_cache_state(&self) -> Result<(Option<ObjectId>, CacheState)> {
+    pub(crate) fn head_with_cache_state(&self) -> Result<(Option<ObjectId>, CacheState)> {
         let started = std::time::Instant::now();
         let head = self.head_id()?;
         let slow = started.elapsed() > std::time::Duration::from_micros(ColdRead::Micros as u64);

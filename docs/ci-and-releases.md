@@ -206,6 +206,26 @@ Contents, Pull requests and Workflows read and write and Checks read. A
 `GITHUB_TOKEN` push starts no CI, so without either secret the bot only
 reports. Run it by hand from the Actions tab for a dry run.
 
+`merge-conflicts.yml` takes the branches `branch-update.yml` leaves with a
+conflict comment. After each history-scrub run, hourly, or by hand for one
+pull request, it merges the base into each conflicting branch of this
+repository and lets OpenCode resolve the conflicted files on its free
+tier, with no account or key. OpenCode gets the tree only: no token in its
+environment, read and edit tools but no shell or web
+(`.github/scripts/merge-conflicts-opencode.json`, installed as the
+machine's managed config), and no plugins. `bun.lock` and `Cargo.lock` are
+not given to it: the base's copy is regenerated from the merged manifests
+and `fix-hashes.py` refreshes the Nix hashes. Nothing is pushed unless no
+conflict marker is left, nothing either side added was lost
+(`merge-conflicts-keep.ts`), and no other file changed. The merge goes up
+as `Merge branch '<base>'` with `LOCKFILE_UPDATE_TOKEN`, so CI runs, and a
+comment names the files OpenCode wrote, for the reviewer. The label
+`no-conflict-bot` keeps it off a pull request.
+
+`dependency-hashes.yml` and `channels.yml` start on `pull_request_target`,
+which GitHub blocks on public repositories until the owner allows it in
+the repository's Actions event policy (Settings, Actions, General).
+
 Runs on `main` are never cancelled by a newer push (`concurrency` in
 `ci.yml`), so every merge gets a finished run. Only a pull request's
 superseded runs are cancelled.
@@ -241,8 +261,13 @@ os-release, the console banners and `losos --version` show
   fine-grained token for the desktop repository with Contents and Pull
   requests read and write; without it the job puts the file in its
   summary. Release candidates are left out; *Run workflow* takes any tag.
+- `appimage.yml` builds the LosOS app for Linux as one AppImage in an
+  Ubuntu 22.04 container (`admin-ui/app/scripts/linux-appimage.sh`),
+  starts it in bare containers of five distributions
+  (`.github/scripts/appimage-smoke.sh`) and, on a tag, attaches it the
+  same way as the files below.
 - `desktop-release.yml` and `mobile-release.yml` build the LosOS app for
-  Linux, Windows, macOS, Android and iOS and attach each file with its
+  Windows, macOS, Android and iOS and attach each file with its
   `.sha256` to the tag's release (`.github/scripts/attach-release-asset.sh`).
   They wait for the release to exist and attach to it while it is a draft,
   or after it was published without immutability, as a release published

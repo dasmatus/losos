@@ -9,6 +9,9 @@ use serde_json::{json, Value};
 
 use super::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
+#[must_use]
 pub fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0")
         .expect("bind")
@@ -17,7 +20,10 @@ pub fn free_port() -> u16 {
         .port()
 }
 
-/// Kraken and CoinGecko both saying `usd` dollars for every coin.
+/// Kraken and `CoinGecko` both saying `usd` dollars for every coin.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn prices(usd: &'static str) -> [PriceSource; 2] {
     let app = Router::new()
         .route(
@@ -53,6 +59,9 @@ pub async fn prices(usd: &'static str) -> [PriceSource; 2] {
 
 /// An edge selling in dollars with USDC on Base Sepolia, a seller box and a
 /// buyer box; `coin` switches the coin under test on.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn start_coin_edge(
     tag: &str,
     prices: [PriceSource; 2],
@@ -77,19 +86,31 @@ pub async fn start_coin_edge(
     .await
 }
 
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
+#[must_use]
 pub fn auth(id: &str, token: &str, extra: Value) -> Value {
     let mut doc = json!({ "appliance_id": id, "token": token });
-    for (k, v) in extra.as_object().expect("object") {
-        doc[k] = v.clone();
+    let Value::Object(extra) = extra else {
+        panic!("object");
+    };
+    for (k, v) in extra {
+        doc[k.as_str()] = v;
     }
     doc
 }
 
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
+#[must_use]
 pub fn parse(body: &str) -> Value {
     serde_json::from_str(body).unwrap_or_else(|_| panic!("not JSON: {body}"))
 }
 
 /// The buyer asks to pay `order_id` in `coin`.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn pay(edge: &Edge, order_id: &str, coin: &str) -> Value {
     let (status, body) = edge
         .post(
@@ -106,6 +127,9 @@ pub async fn pay(edge: &Edge, order_id: &str, coin: &str) -> Value {
 }
 
 /// The buyer orders 100 units of `listing`.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn order(edge: &Edge, listing: &str) -> Value {
     let (status, body) = edge
         .post(

@@ -1,15 +1,13 @@
 //! Configuration from the environment, materialised into the files the
 //! registrar reads.
 //!
-//! The registrar authenticates against a `tenants.json` whose entries name a
-//! *token file*, and `modules/edge.nix` generates that file from
-//! `losos.edge.tenants`. A Vercel Function has neither NixOS nor `/var/secrets`,
-//! but it does have environment variables and a writable scratch directory. So
-//! [`Settings::materialise`] writes the whitelist and one 0600 token file per
-//! tenant under the state directory and hands the registrar the paths — the
-//! authentication code that runs is the production code, down to the
-//! `token_fault` checks on each secret, and this module never compares a token
-//! itself.
+//! The registrar authenticates against a `tenants.json` whose entries name a *token file*, and
+//! `modules/edge.nix` generates that file from `losos.edge.tenants`. A Vercel Function has neither
+//! NixOS nor `/var/secrets`, but it does have environment variables and a writable scratch
+//! directory. So [`Settings::materialise`] writes the whitelist and one 0600 token file per tenant
+//! under the state directory and hands the registrar the paths — the authentication code that runs
+//! is the production code, down to the `token_fault` checks on each secret, and this module never
+//! compares a token itself.
 //!
 //! `ServeOpts` is built by feeding an argument vector to
 //! [`losos_registrar::opts::parse`], not by filling the struct in: the
@@ -39,8 +37,7 @@ pub const PORT_RANGE_VAR: &str = "LOSOS_PORT_RANGE";
 /// `/tmp` is the one writable path in a Vercel Function.
 pub const STATE_DIR_VAR: &str = "LOSOS_STATE_DIR";
 /// `LOSOS_STATE_KEY`: the key the registry snapshot is stored under; default
-/// `losos:edge:registry`. Two deployments may share one database by using two
-/// keys.
+/// `losos:edge:registry`. Two deployments may share one database by using two keys.
 pub const STATE_KEY_VAR: &str = "LOSOS_STATE_KEY";
 
 /// The variables that may carry the Postgres connection string, in the order
@@ -88,9 +85,10 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// Read the environment. Fails on a missing or malformed whitelist, so a
-    /// half-configured project refuses to start rather than answering 401 to
-    /// every box.
+    /// Read the environment.
+    /// # Errors
+    /// On a missing or malformed whitelist or store, so a half-configured
+    /// project refuses to start rather than answering 401 to every box.
     pub fn from_env() -> Result<Self> {
         let raw = std::env::var(TENANTS_VAR)
             .map_err(|_| miette!("{TENANTS_VAR} is not set; see edge/vercel/README.md"))?;
@@ -104,8 +102,7 @@ impl Settings {
             port_range: std::env::var(PORT_RANGE_VAR)
                 .unwrap_or_else(|_| DEFAULT_PORT_RANGE.to_string()),
             state_dir: std::env::var(STATE_DIR_VAR)
-                .map(PathBuf::from)
-                .unwrap_or_else(|_| PathBuf::from(DEFAULT_STATE_DIR)),
+                .map_or_else(|_| PathBuf::from(DEFAULT_STATE_DIR), PathBuf::from),
             store,
         })
     }
@@ -116,6 +113,9 @@ impl Settings {
     /// writes there (`registry.json`, `tunnel.json`, `compute-windows.json`).
     /// The listen address is a formality: the host never binds it, Vercel's
     /// bridge delivers requests.
+    ///
+    /// # Errors
+    /// When a tenant id cannot be a file name or a file cannot be written.
     pub fn materialise(&self) -> Result<ServeOpts> {
         let dir = &self.state_dir;
         create_private_dir(dir)?;
@@ -172,7 +172,7 @@ impl Settings {
         .map(str::to_string)
         .collect();
         match parse(argv)? {
-            Mode::Serve(opts) => Ok(opts),
+            Mode::Serve(opts) => Ok(*opts),
             _ => Err(miette!("parse(\"serve\", ..) did not yield serve options")),
         }
     }

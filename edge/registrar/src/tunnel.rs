@@ -155,22 +155,19 @@ pub struct Identity {
 
 impl Identity {
     /// SHA-256 of the certificate, the pin clients hold.
+    #[must_use]
     pub fn pin(&self) -> String {
         pin_of(self.cert.as_ref())
     }
 }
 
 /// The lowercase hex SHA-256 of `der`.
-pub fn pin_of(der: &[u8]) -> String {
-    hex(ring::digest::digest(&ring::digest::SHA256, der).as_ref())
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+pub(crate) fn pin_of(der: &[u8]) -> String {
+    crate::identity::to_hex(ring::digest::digest(&ring::digest::SHA256, der).as_ref())
 }
 
 /// A pin as 32 bytes, or `None` for anything but 64 hex characters.
-pub fn parse_pin(s: &str) -> Option<[u8; 32]> {
+pub(crate) fn parse_pin(s: &str) -> Option<[u8; 32]> {
     let s = s.trim();
     if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
@@ -182,19 +179,21 @@ pub fn parse_pin(s: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
-/// The certificate in `dir`, or a new one written there on first start:
-/// `cert.der`, `key.der` (0600) and `pin` (0644, the hex the registrar
-/// serves). Kept across restarts on purpose: every box holds the pin, and a
-/// new certificate would cut each of them off until someone cleared it.
+/// The certificate in `dir`, or a new one made there on first start:
+/// `cert.der`, `key.der` (0600) and `pin` (0644). Kept across restarts:
+/// every box holds the pin, and a new one would cut them all off.
+/// # Errors
+/// When the files cannot be read, made or written.
 pub fn load_or_make_identity(dir: &Path) -> Result<Identity> {
     let cert_path = dir.join("cert.der");
     let key_path = dir.join("key.der");
-    let identity = match (std::fs::read(&cert_path), std::fs::read(&key_path)) {
-        (Ok(cert), Ok(key)) => Identity {
-            cert: CertificateDer::from(cert),
-            key,
-        },
-        _ => {
+    let identity =
+        if let (Ok(cert), Ok(key)) = (std::fs::read(&cert_path), std::fs::read(&key_path)) {
+            Identity {
+                cert: CertificateDer::from(cert),
+                key,
+            }
+        } else {
             let made = rcgen::generate_simple_self_signed(vec![SERVER_NAME.to_string()])
                 .into_diagnostic()
                 .wrap_err("make the tunnel's certificate")?;
@@ -209,8 +208,7 @@ pub fn load_or_make_identity(dir: &Path) -> Result<Identity> {
             write_mode(&cert_path, identity.cert.as_ref(), 0o644)?;
             tracing::info!("made the tunnel's certificate in {}", dir.display());
             identity
-        }
-    };
+        };
     write_mode(
         &dir.join("pin"),
         format!("{}\n", identity.pin()).as_bytes(),
@@ -366,12 +364,12 @@ impl ServerCertVerifier for Pinned {
 // ── Stream header ───────────────────────────────────────────────────────
 
 /// The front of every stream the edge opens: which service it is for.
-pub fn header(name: &str) -> Option<Vec<u8>> {
+pub(crate) fn header(name: &str) -> Option<Vec<u8>> {
     if name.is_empty() || name.len() > MAX_NAME {
         return None;
     }
     let mut out = Vec::with_capacity(name.len() + 1);
-    out.push(name.len() as u8);
+    out.push(u8::try_from(name.len()).ok()?);
     out.extend_from_slice(name.as_bytes());
     Some(out)
 }
@@ -393,7 +391,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Duplex for T {}
 
 /// Carry bytes both ways between a TCP connection and a stream until both
 /// directions have ended. Each side's end is passed on as the other's
-/// (TCP FIN, QUIC FIN, HTTP/2 END_STREAM), so a client that half-closes
+/// (TCP FIN, QUIC FIN, HTTP/2 `END_STREAM`), so a client that half-closes
 /// still gets its answer.
 async fn splice(tcp: TcpStream, mut stream: impl Duplex) {
     let _ = tcp.set_nodelay(true);
@@ -418,7 +416,7 @@ async fn splice(tcp: TcpStream, mut stream: impl Duplex) {
 const QUIC_TRY: Duration = Duration::from_secs(5);
 
 /// How often a client on TCP tries QUIC again.
-const QUIC_RETRY: Duration = Duration::from_secs(300);
+const QUIC_RETRY: Duration = Duration::from_mins(5);
 
 /// How long a link another one took over keeps carrying the streams it
 /// already had, before it is closed.
@@ -703,11 +701,14 @@ pub struct Bound {
 
 impl Bound {
     /// The address both listen on.
+    /// # Errors
+    /// When the socket has no local address.
     pub fn local_addr(&self) -> Result<SocketAddr> {
         self.tcp.local_addr().into_diagnostic()
     }
 
     /// Stop answering QUIC, as on a network that drops UDP. For tests.
+    #[must_use]
     pub fn without_quic(mut self) -> Self {
         if let Some(e) = self.quic.take() {
             e.close(0u32.into(), b"");
@@ -717,6 +718,8 @@ impl Bound {
 }
 
 /// Run the edge's side until the endpoint fails.
+/// # Errors
+/// When the identity or the sockets cannot be had, or the endpoint fails.
 pub async fn serve(opts: ServerOpts) -> Result<()> {
     let id = load_or_make_identity(&opts.identity_dir)?;
     let bound = bind_server(opts.listen, &id)?;
@@ -730,6 +733,8 @@ pub async fn serve(opts: ServerOpts) -> Result<()> {
 
 /// The edge's sockets on `listen`, presenting `id`. Port 0 picks one port
 /// free for both.
+/// # Errors
+/// When either socket cannot bind.
 pub fn bind_server(listen: SocketAddr, id: &Identity) -> Result<Bound> {
     let tls = tls_server(id)?;
     let mut tries = 0;
@@ -760,6 +765,8 @@ pub fn bind_server(listen: SocketAddr, id: &Identity) -> Result<Bound> {
 }
 
 /// [`serve`] on sockets already bound, for tests.
+/// # Errors
+/// When the endpoint fails.
 pub async fn serve_on(bound: Bound, config: PathBuf) -> Result<()> {
     let services: Services = Arc::default();
     tokio::spawn(reload_loop(config, services.clone()));
@@ -1093,6 +1100,7 @@ impl std::fmt::Debug for Up {
 
 impl Up {
     /// Whether this link is the TCP fallback.
+    #[must_use]
     pub fn is_tcp(&self) -> bool {
         self.quic.is_none()
     }
@@ -1118,6 +1126,8 @@ impl Up {
 /// On SIGTERM the link is closed rather than dropped, so the edge lets go of
 /// the box's services at once instead of holding a dead link until QUIC's
 /// idle timeout, and a visitor gets the offline page in place of a wait.
+/// # Errors
+/// None in practice: every failure is logged and retried until SIGTERM.
 pub async fn run_client(config: PathBuf) -> Result<()> {
     let mut stop = std::pin::pin!(crate::server::shutdown_signal());
     let mut backoff = Duration::from_secs(1);
@@ -1218,6 +1228,8 @@ struct Refused;
 
 /// Dial the edge, over QUIC or else over TCP, say the hello, and return the
 /// link once the edge took at least one service.
+/// # Errors
+/// When neither transport connects or the edge takes none of the services.
 pub async fn connect(file: &ClientFile) -> Result<Up> {
     if file.services.len() > MAX_SERVICES {
         return Err(miette!("more than {MAX_SERVICES} services"));
@@ -1364,9 +1376,8 @@ async fn connect_tcp(file: &ClientFile) -> Result<Up> {
 
 /// Deliver a stream from the edge to its service's local address.
 async fn deliver(mut stream: impl Duplex, services: Arc<BTreeMap<String, ClientService>>) {
-    let name = match tokio::time::timeout(HANDSHAKE, read_header(&mut stream)).await {
-        Ok(Some(n)) => n,
-        _ => return,
+    let Ok(Some(name)) = tokio::time::timeout(HANDSHAKE, read_header(&mut stream)).await else {
+        return;
     };
     let Some(s) = services.get(&name) else {
         tracing::warn!("the edge opened a stream for {name}, which this side does not serve");
@@ -1434,41 +1445,4 @@ async fn h2_streams(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn headers_carry_names_up_to_255_bytes() {
-        assert_eq!(header("a").unwrap(), b"\x01a");
-        assert!(header("").is_none());
-        assert!(header(&"x".repeat(256)).is_none());
-        assert_eq!(header(&"x".repeat(255)).unwrap().len(), 256);
-    }
-
-    #[test]
-    fn pins_are_64_hex_characters() {
-        let hex = "00ff".repeat(16);
-        assert_eq!(parse_pin(&hex).unwrap()[..2], [0x00, 0xff]);
-        assert_eq!(parse_pin(&format!("{hex}\n")).unwrap()[1], 0xff);
-        assert!(parse_pin("abc").is_none());
-        assert!(parse_pin(&"zz".repeat(32)).is_none());
-    }
-
-    #[test]
-    fn the_identity_is_made_once_and_kept() {
-        let dir = std::env::temp_dir().join(format!("losos-tunnel-id-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let first = load_or_make_identity(&dir).unwrap().pin();
-        let again = load_or_make_identity(&dir).unwrap().pin();
-        assert_eq!(first, again);
-        let written = std::fs::read_to_string(dir.join("pin")).unwrap();
-        assert_eq!(written.trim(), first);
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(dir.join("key.der"))
-            .unwrap()
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}
+mod tests;

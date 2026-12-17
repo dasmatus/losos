@@ -8,8 +8,8 @@
  *
  * Needs cargo with the wasm32-unknown-unknown target and wasm-bindgen-cli at
  * exactly the version the crates pin (0.2.127): on PATH, or named by
- * $WASM_BINDGEN. The folders it writes are gitignored; `bun run typecheck`
- * and `bun run build` need all three to exist, so run these first. */
+ * $WASM_BINDGEN. The folders it writes are gitignored; `bun run build` and
+ * `bun run dev` need all three to exist, so run these first. */
 
 interface Crate {
   dir: string;
@@ -34,9 +34,9 @@ if (!spec) throw new Error(`usage: lab-core.ts [${Object.keys(Crates.all).join("
 const app = `${import.meta.dir}/..`;
 const crate = `${app}/${spec.dir}`;
 const out = `${app}/${spec.out}`;
-// A relative $CARGO_TARGET_DIR is the caller's, not the crate's.
+// A relative $CARGO_TARGET_DIR is the caller's; else the workspace's target/.
 const given = Bun.env.CARGO_TARGET_DIR;
-const target = given ? (given.startsWith("/") ? given : `${Bun.env.PWD}/${given}`) : `${crate}/target`;
+const target = given ? (given.startsWith("/") ? given : `${Bun.env.PWD}/${given}`) : `${app}/../../target`;
 const wasm = `${target}/wasm32-unknown-unknown/release/${spec.wasm}.wasm`;
 
 function run(cmd: string, args: string[], cwd: string): void {

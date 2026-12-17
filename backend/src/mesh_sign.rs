@@ -1,4 +1,4 @@
-//! mesh_sign — signatures on the mesh configuration mirror.
+//! `mesh_sign` — signatures on the mesh configuration mirror.
 //!
 //! Every box that pushes the mesh's `modules/overrides.nix` signs it with its
 //! own Ed25519 key (the `mesh-config-key` credential), and the signature
@@ -54,7 +54,7 @@ impl Signed {
     /// Refuse a signature dated more than five minutes past this box's clock
     /// (it would win every clash), or older than the last one this box took
     /// or pushed: an old signed text replayed onto the mirror is a rollback.
-    pub fn check_time(&self, now: i64, last: Option<i64>) -> Result<(), String> {
+    pub(crate) fn check_time(&self, now: i64, last: Option<i64>) -> Result<(), String> {
         if self.at > now + 300 {
             return Err(format!(
                 "it is signed for {}, ahead of this box's clock ({now})",
@@ -82,7 +82,7 @@ impl std::fmt::Debug for MeshKey {
 
 impl MeshKey {
     /// The key from the credential's text: 64 hex digits, the Ed25519 seed.
-    pub fn from_hex(text: &str) -> anyhow::Result<Self> {
+    pub(crate) fn from_hex(text: &str) -> anyhow::Result<Self> {
         let text = text.trim();
         let seed: Vec<u8> = (0..text.len())
             .step_by(2)
@@ -99,7 +99,7 @@ impl MeshKey {
     }
 
     /// `ed25519:<base64>`, the form `losos.autoprovision.trustedKeys` lists.
-    pub fn public(&self) -> String {
+    pub(crate) fn public(&self) -> String {
         let raw = self.0.public_key().as_ref();
         format!(
             "ed25519:{}",
@@ -108,7 +108,7 @@ impl MeshKey {
     }
 
     /// The signature file for `text`, pushed by `box_name` at `at`.
-    pub fn seal(&self, text: &str, box_name: &str, at: i64) -> String {
+    pub(crate) fn seal(&self, text: &str, box_name: &str, at: i64) -> String {
         let sig = self.0.sign(&Statement::bytes(text, box_name, at));
         let sig = base64::engine::general_purpose::STANDARD.encode(sig.as_ref());
         format!(
@@ -130,7 +130,7 @@ struct Statement;
 impl Statement {
     fn bytes(text: &str, box_name: &str, at: i64) -> Vec<u8> {
         let digest = ring::digest::digest(&ring::digest::SHA256, text.trim().as_bytes());
-        let hex: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        let hex: String = crate::io_backend::hex(digest.as_ref());
         format!("losos mesh configuration v1\nbox {box_name}\nat {at}\nsha256 {hex}\n").into_bytes()
     }
 }
@@ -140,13 +140,17 @@ pub struct Seal;
 
 impl Seal {
     /// Where the signature rides in the mirror's tree.
-    pub fn path() -> &'static str {
+    pub(crate) fn path() -> &'static str {
         "modules/overrides.nix.sig"
     }
 
     /// Check `seal` (the file's text, `None` when absent) against `text` and
     /// the keys this box trusts.
-    pub fn verify(seal: Option<&str>, text: &str, trusted: &[String]) -> Result<Signed, Fault> {
+    pub(crate) fn verify(
+        seal: Option<&str>,
+        text: &str,
+        trusted: &[String],
+    ) -> Result<Signed, Fault> {
         let seal = seal.ok_or(Fault::Unsigned)?;
         let mut lines = seal.lines();
         if lines.next() != Some(Line::Header.word()) {

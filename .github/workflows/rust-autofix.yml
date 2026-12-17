@@ -46,25 +46,10 @@ jobs:
         run: |
           set -euo pipefail
           nix develop .#ci -c bash -euo pipefail -c '
-            cargo fmt --manifest-path backend/Cargo.toml
-            cargo fmt --manifest-path backend/access/Cargo.toml
-            cargo fmt --manifest-path backend/edge-path/Cargo.toml
-            cargo fmt --all --manifest-path backend/plugins/Cargo.toml
-            cargo fmt --manifest-path edge/registrar/Cargo.toml
-            cargo fmt --manifest-path edge/vercel/Cargo.toml
-            cargo fmt --manifest-path admin-ui/lab/core/Cargo.toml
-            cargo fmt --manifest-path admin-ui/tui/Cargo.toml
-            cargo fmt --manifest-path edge/contracts/solana/Cargo.toml
-
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path backend/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path backend/access/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path backend/edge-path/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path backend/plugins/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path edge/registrar/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path edge/vercel/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path admin-ui/lab/core/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path admin-ui/tui/Cargo.toml --all-targets -- -D warnings
-            cargo clippy --fix --allow-dirty --allow-staged --manifest-path edge/contracts/solana/Cargo.toml --all-targets -- -D warnings
+            # The workspace (Cargo.toml) less the desktop app, whose WebKitGTK
+            # this runner lacks; native-app.yml checks that one.
+            cargo fmt --all
+            cargo clippy --fix --allow-dirty --allow-staged --workspace --exclude losos-app --all-targets -- -D warnings
           '
 
       - name: Commit fixes to the selected branch

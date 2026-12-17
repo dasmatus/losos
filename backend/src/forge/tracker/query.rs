@@ -6,6 +6,8 @@ use super::store::{Cycle, Ticket};
 use super::{priority_rank, Category};
 use serde::{Deserialize, Serialize};
 
+mod when;
+
 /// Every field narrows the list; one left out does not. Lists are any of.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -60,9 +62,8 @@ pub struct FilterQuery {
     pub limit: Option<String>,
 }
 
-fn list(s: &Option<String>) -> Vec<String> {
-    s.as_deref()
-        .unwrap_or("")
+fn list(s: Option<&String>) -> Vec<String> {
+    s.map_or("", String::as_str)
         .split(',')
         .map(str::trim)
         .filter(|v| !v.is_empty())
@@ -71,30 +72,30 @@ fn list(s: &Option<String>) -> Vec<String> {
 }
 
 impl FilterQuery {
-    pub fn into_filter(self) -> Result<Filter, String> {
+    pub(crate) fn into_filter(self) -> Result<Filter, String> {
         let ints = |s: &Option<String>, what: &str| -> Result<Vec<i64>, String> {
-            list(s)
+            list(s.as_ref())
                 .iter()
                 .map(|v| v.parse().map_err(|_| format!("\"{v}\" is not a {what}.")))
                 .collect()
         };
         Ok(Filter {
-            project: list(&self.project)
+            project: list(self.project.as_ref())
                 .into_iter()
                 .map(|k| k.to_ascii_uppercase())
                 .collect(),
-            category: list(&self.category),
+            category: list(self.category.as_ref()),
             state: ints(&self.state, "state")?,
-            assignee: list(&self.assignee),
-            creator: list(&self.creator),
+            assignee: list(self.assignee.as_ref()),
+            creator: list(self.creator.as_ref()),
             priority: ints(&self.priority, "priority")?,
-            label: list(&self.label),
-            cycle: list(&self.cycle),
+            label: list(self.label.as_ref()),
+            cycle: list(self.cycle.as_ref()),
             parent: self.parent.filter(|p| !p.is_empty()),
             due: self.due.filter(|d| !d.is_empty()),
             q: self.q.filter(|q| !q.trim().is_empty()),
             sort: self.sort.filter(|s| !s.is_empty()),
-            key: list(&self.key)
+            key: list(self.key.as_ref())
                 .into_iter()
                 .map(|k| k.to_ascii_uppercase())
                 .collect(),
@@ -122,7 +123,7 @@ pub struct Context<'a> {
 }
 
 impl Filter {
-    pub fn matches(&self, t: &Ticket, project_key: &str, cx: &Context<'_>) -> bool {
+    pub(crate) fn matches(&self, t: &Ticket, project_key: &str, cx: &Context<'_>) -> bool {
         if !self.project.is_empty() && !self.project.iter().any(|k| k == project_key) {
             return false;
         }
@@ -168,70 +169,7 @@ impl Filter {
         {
             return false;
         }
-        if !self.cycle.is_empty() {
-            let hit = self.cycle.iter().any(|c| match c.as_str() {
-                "none" => t.cycle_id.is_none(),
-                "current" => t.cycle_id.is_some_and(|id| {
-                    cx.cycles.iter().any(|cy| {
-                        cy.id == id
-                            && cy.starts.as_str() <= cx.today
-                            && cx.today <= cy.ends.as_str()
-                    })
-                }),
-                id => id.parse::<i64>().ok() == t.cycle_id,
-            });
-            if !hit {
-                return false;
-            }
-        }
-        let parent_ok = match self.parent.as_deref() {
-            None => true,
-            Some("none") => t.parent_id.is_none(),
-            Some(key) => t
-                .parent_key
-                .as_deref()
-                .is_some_and(|k| k.eq_ignore_ascii_case(key)),
-        };
-        if !parent_ok {
-            return false;
-        }
-        match self.due.as_deref() {
-            None | Some("") => {}
-            Some("any") => {
-                if t.due.is_none() {
-                    return false;
-                }
-            }
-            Some("overdue") => {
-                if !t.due.as_deref().is_some_and(|d| d < cx.today) || t.state.category.closed() {
-                    return false;
-                }
-            }
-            Some("week") => {
-                let end = chrono::NaiveDate::parse_from_str(cx.today, "%Y-%m-%d")
-                    .map(|d| {
-                        (d + chrono::Duration::days(7))
-                            .format("%Y-%m-%d")
-                            .to_string()
-                    })
-                    .unwrap_or_default();
-                if !t
-                    .due
-                    .as_deref()
-                    .is_some_and(|d| d >= cx.today && d <= end.as_str())
-                {
-                    return false;
-                }
-            }
-            Some(_) => {}
-        }
-        if let Some(q) = &self.q {
-            let q = q.trim();
-            if !(t.key.eq_ignore_ascii_case(q) || words_in(q, t)) {
-                return false;
-            }
-        }
-        true
+        self.matches_when(t, cx)
     }
 
     /// Put `list` in the asked order. The manual order is the board's and
@@ -250,10 +188,10 @@ impl Filter {
                     .then_with(|| manual(a, b))
             }),
             Some("updated") => {
-                list.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| manual(a, b)))
+                list.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| manual(a, b)));
             }
             Some("created") => {
-                list.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| manual(a, b)))
+                list.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| manual(a, b)));
             }
             Some("due") => list.sort_by(|a, b| match (&a.due, &b.due) {
                 (Some(x), Some(y)) => x.cmp(y).then_with(|| manual(a, b)),
@@ -275,6 +213,7 @@ fn words_in(q: &str, t: &Ticket) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cloud::convert::Float;
     use crate::forge::tracker::store::{Label, WorkflowState};
 
     fn ticket(id: i64, cat: Category, prio: i64, assignee: Option<&str>) -> Ticket {
@@ -301,7 +240,7 @@ mod tests {
             parent_id: None,
             parent_key: None,
             due: None,
-            sort: -(id as f64),
+            sort: -(id.float()),
             repo: None,
             issue_id: None,
             labels: vec![Label {

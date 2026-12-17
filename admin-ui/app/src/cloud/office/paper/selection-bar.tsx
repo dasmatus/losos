@@ -51,9 +51,9 @@ export function SelectionBar({
   name: string;
   path: string;
   readOnly: boolean;
-  /** Paper posts the event to chat before marking the words. Without it the
-   *  bar just makes a local comment mark, as it does in slides and templates. */
-  onComment?: () => void;
+  /** Paper posts what was written to chat before marking the words. Without
+   *  it the bar just makes a local comment mark, as in slides and templates. */
+  onComment?: (text: string) => void;
 }) {
   const t = useT();
   const [dismissed, setDismissed] = React.useState<string | null>(null);
@@ -143,13 +143,17 @@ export function SelectionBar({
         },
       },
       {
+        kind: "prompt",
         id: "comment",
         label: t("paper.insert.comment"),
         icon: MessageSquare,
+        placeholder: t("paper.comment.placeholder"),
         hidden: !editing,
-        onSelect: () => {
-          if (onComment !== undefined) onComment();
-          else run(applyMark(M["comment"]!.create({ text: t("paper.comment.new"), author: me, date: today() }), t("paper.comment.new")));
+        onSubmit: (value) => {
+          const said = value.trim();
+          if (said === "") return;
+          if (onComment !== undefined) onComment(said);
+          else run(applyMark(M["comment"]!.create({ text: said, author: me, date: today() }), said));
         },
       },
       {
