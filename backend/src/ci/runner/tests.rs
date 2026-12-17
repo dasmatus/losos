@@ -62,6 +62,8 @@ fn unpacking_refuses_escapes() {
         tar.into_inner().unwrap().finish().unwrap();
     }
     let dir = std::env::temp_dir().join(format!("losos-ci-unpack-{}", std::process::id()));
-    assert!(unpack(&raw, &dir, true).is_err());
+    std::fs::create_dir_all(&dir).unwrap();
+    let jail = beneath::Beneath::new(&dir);
+    assert!(jail.unpack(&raw, &dir, true).is_err());
     let _ = std::fs::remove_dir_all(dir);
 }

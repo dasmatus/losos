@@ -10,6 +10,10 @@
 //! copies their logs and plans what their outputs unblock. Nothing is
 //! written on the commit: checks are LosOS Repos' own (`speedrun check`).
 
+#[cfg(test)]
+mod fakes;
+mod keep;
+
 use super::db::{self, Job, NewRun, Run, Store};
 use super::net::{Claimed, EdgeSpec, Forge, Mesh, Report};
 use super::workflow::{self, Event, RunInfo, Workflow};
@@ -698,6 +702,7 @@ impl Ci {
                 return;
             }
         };
+        let archive = self.job_archive(run, job, archive);
         let spec = EdgeSpec {
             name: format!("{} / {name}", run.workflow_name)
                 .chars()
@@ -776,6 +781,9 @@ impl Ci {
             s @ ("queued" | "running" | "success" | "failure" | "error" | "cancelled") => s,
             _ => return Ok(()),
         };
+        if db::finished(state) && !db::finished(&job.state) {
+            self.collect_artifacts(job);
+        }
         if state != job.state || v.runner.as_deref().is_some_and(|r| r != job.runner) {
             self.store.set_job_state(
                 job.id,
@@ -801,6 +809,7 @@ impl Ci {
                     .run(job.run_id)?
                     .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id))?;
                 let archive = std::fs::read(self.archive_path(&run)).unwrap_or_default();
+                let archive = self.job_archive(&run, job.id, archive);
                 self.append_log(job.id, &format!("Taken by this box ({}).\n", self.box_id));
                 let timeout = job
                     .payload
@@ -1055,6 +1064,7 @@ impl Ci {
     pub(crate) fn sweep(&self) -> anyhow::Result<()> {
         for job in self.store.forget_before(db::now() - KEEP_RUNS_SECS)? {
             let _ = std::fs::remove_file(self.log_path(job));
+            self.artifacts().forget(job);
         }
         Ok(())
     }
@@ -1080,120 +1090,11 @@ mod plan;
 
 #[cfg(test)]
 mod tests {
-    use super::super::net::{EdgeJob, RepoInfo};
     use super::*;
     use serde_json::Map;
     use std::sync::Arc;
 
-    /// id, spec, state, outputs.
-    type EdgeRow = (String, EdgeSpec, String, Option<Map<String, Value>>);
-
-    /// An edge that keeps jobs in memory, and lets the test play the box
-    /// that runs them.
-    #[derive(Default)]
-    struct FakeMesh {
-        up: bool,
-        jobs: Mutex<Vec<EdgeRow>>,
-    }
-
-    impl Mesh for Arc<FakeMesh> {
-        fn reachable(&self) -> bool {
-            self.up
-        }
-        fn submit(&self, spec: &EdgeSpec, _archive: &[u8]) -> anyhow::Result<String> {
-            let mut jobs = self.jobs.lock().unwrap();
-            let id = format!("e{}", jobs.len() + 1);
-            jobs.push((id.clone(), spec.clone(), "queued".into(), None));
-            Ok(id)
-        }
-        fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>> {
-            let jobs = self.jobs.lock().unwrap();
-            Ok(wanted
-                .iter()
-                .filter_map(|(id, _)| jobs.iter().find(|j| &j.0 == id))
-                .map(|(id, _, state, outputs)| EdgeJob {
-                    id: id.clone(),
-                    state: state.clone(),
-                    runner: Some("box-2".into()),
-                    exit_code: Some(i64::from(state == "failure")),
-                    outputs: outputs.clone(),
-                    log: format!("[{state}]\n"),
-                    log_len: 1,
-                })
-                .collect())
-        }
-        fn cancel(&self, id: &str) -> anyhow::Result<()> {
-            for j in self.jobs.lock().unwrap().iter_mut() {
-                if j.0 == id {
-                    j.2 = "cancelled".into();
-                }
-            }
-            Ok(())
-        }
-        fn claim(&self, _foreign: bool, _wait: u32) -> anyhow::Result<Option<Claimed>> {
-            Ok(None)
-        }
-        fn update(&self, _id: &str, _report: &Report) -> anyhow::Result<bool> {
-            Ok(false)
-        }
-    }
-
-    impl FakeMesh {
-        fn finish(&self, name_part: &str, state: &str, outputs: Option<&Map<String, Value>>) {
-            for j in self.jobs.lock().unwrap().iter_mut() {
-                if j.1.name.contains(name_part) {
-                    j.2 = state.into();
-                    j.3 = outputs.cloned();
-                }
-            }
-        }
-        fn names(&self) -> Vec<String> {
-            self.jobs
-                .lock()
-                .unwrap()
-                .iter()
-                .map(|j| j.1.name.clone())
-                .collect()
-        }
-    }
-
-    struct FakeForge {
-        archive: Vec<u8>,
-    }
-
-    impl Forge for Arc<FakeForge> {
-        fn info(&self, _o: &str, _r: &str, _u: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
-            Ok(RepoInfo {
-                private: false,
-                default_branch: "main".into(),
-                permission: "admin".into(),
-                r#ref: if git_ref.is_empty() {
-                    "refs/heads/main".into()
-                } else {
-                    git_ref.into()
-                },
-                sha: Some("c".repeat(40)),
-            })
-        }
-        fn archive(&self, _o: &str, _r: &str, _s: &str) -> anyhow::Result<Vec<u8>> {
-            Ok(self.archive.clone())
-        }
-    }
-
-    fn archive(files: &[(&str, &str)]) -> Vec<u8> {
-        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
-            Vec::new(),
-            flate2::Compression::fast(),
-        ));
-        for (path, text) in files {
-            let mut h = tar::Header::new_gnu();
-            h.set_size(text.len() as u64);
-            h.set_mode(0o644);
-            h.set_cksum();
-            tar.append_data(&mut h, path, text.as_bytes()).unwrap();
-        }
-        tar.into_inner().unwrap().finish().unwrap()
-    }
+    use super::fakes::{archive, FakeForge, FakeMesh};
 
     const WF: &str = "
 name: CI

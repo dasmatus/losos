@@ -144,7 +144,9 @@ for (const pkg of ["admin-ui/app", "admin-ui/design-system/react"]) {
   const typecheck = async (p: string): Promise<number> => {
     process.chdir(path.join(hookRoot(), p));
     if (p === "admin-ui/app" && (await hookWasmPkgs()) !== 0) return 1;
-    if (!existsSync("node_modules") && (await hookBun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0)
+    // One Bun workspace: its tree is at the root, whichever package asks.
+    const tree = path.join(hookRoot(), "node_modules");
+    if (!existsSync(tree) && (await hookBun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0)
       return 1;
     return hookBun(["run", "typecheck"]);
   };

@@ -422,9 +422,9 @@ impl Pm {
             m(&self.dirs.home, &self.inside.home),
         ];
         if self.node.is_some() {
-            // JavaScript actions run with the box's own node, whatever the
-            // image has: the store is read-only and holds no secret.
-            v.push(json!("/nix/store:/nix/store:ro"));
+            // The box's own node, whatever the image has; no secret in it. An overlay:
+            // the job's Nix builds land in a layer Podman drops, not the box's store.
+            v.push(json!("/nix/store:/nix/store:O"));
         }
         v
     }

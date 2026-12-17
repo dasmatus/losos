@@ -233,8 +233,7 @@ impl PaneId {
             other => keywords::PANE_KEYWORDS
                 .iter()
                 .find(|(id, _)| Some(*id) == other.settings_id())
-                .map(|(_, words)| words.to_vec())
-                .unwrap_or_default(),
+                .map_or_default(|(_, words)| words.to_vec()),
         }
     }
 
@@ -795,8 +794,7 @@ fn apps(ctx: &Ctx<'_>) -> PaneModel {
     let records: Vec<&Value> = if available {
         apps.data()
             .and_then(|a| a["apps"].as_array())
-            .map(|a| a.iter().collect())
-            .unwrap_or_default()
+            .map_or_default(|a| a.iter().collect())
     } else {
         Vec::new()
     };

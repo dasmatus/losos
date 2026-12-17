@@ -41,7 +41,7 @@ fn go(p: &Value, setup: impl FnOnce(&Dirs)) -> (Outcome, String) {
     let mut host = Host::new(&dirs);
     let mut lines = Vec::new();
     let mut log = |l: &str| lines.push(l.to_string());
-    let fetch = |_: &str, _: &str, _: &Path| -> anyhow::Result<()> { anyhow::bail!("offline") };
+    let fetch = |_: &str, _: &str| -> anyhow::Result<Vec<u8>> { anyhow::bail!("offline") };
     let mut job = Job {
         payload: p,
         dirs: &dirs,
@@ -49,6 +49,7 @@ fn go(p: &Value, setup: impl FnOnce(&Dirs)) -> (Outcome, String) {
         sandbox: &mut host,
         fetch: &fetch,
         pm: None,
+        keep: &|_, _| Ok(()),
         stop: &|| false,
         log: &mut log,
     };

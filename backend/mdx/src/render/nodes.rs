@@ -9,14 +9,7 @@ impl<'a> Writer<'a> {
     /// A heading with an id of its own, counted for the contents.
     pub(super) fn heading(&mut self, node: &'a Node, heading: &mdast::Heading) {
         let text = plain_text(node);
-        let base = slug(&text);
-        let n = self.slugs.entry(base.clone()).or_insert(0);
-        let id = if *n == 0 {
-            base.clone()
-        } else {
-            format!("{base}-{n}")
-        };
-        *n += 1;
+        let id = self.heading_id(slug(&text));
         self.headings.push(Heading {
             level: heading.depth,
             text,

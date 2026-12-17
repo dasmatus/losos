@@ -94,8 +94,3 @@ export function combinedDetector(opts: { modelAllowed: () => boolean; model?: De
     },
   };
 }
-
-/** The i18n key for a category's reason. */
-export function reasonKey(category: Category): string {
-  return `superDuperSecureMessaging.reason.${category}`;
-}

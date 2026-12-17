@@ -70,7 +70,7 @@ const files = {
 const asks = [];
 const polls = new Map();
 
-const ORT = here('../node_modules/onnxruntime-web/dist');
+const ORT = Bun.resolveSync('onnxruntime-web/package.json', import.meta.dir).replace(/package\.json$/, 'dist');
 const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
 const pages = Bun.serve({
   hostname: '127.0.0.1',

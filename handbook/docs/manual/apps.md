@@ -46,11 +46,20 @@ open it. New apps come from the store, on the same page.
 The Apps pane also lists add-ons for the assistants (MCP servers) and, for
 an administrator, services from Docker Hub. Only entries the box can run
 itself are listed: a package from npm, PyPI or crates.io, or an image. Each
-one runs in a container of its own as the `notshared` account, with no
+one runs in a container of its own, by default as the `notshared` account, with no
 extra privileges and one folder of its own.
 
 An add-on installed into one assistant is that assistant's tool. One
 installed on the whole box is a tool of every assistant.
+
+A service asks which account it runs as. **You** (`notshared`) is the
+default and always there: its files are in your own encrypted folder.
+**Mesh** (`shared`) is offered while the box shares its storage in a mesh,
+and **Local gateways** (`kindashared`) while it shares with the gateways of
+its own network; the service's files are then in that account's folder. A
+side that is off cannot be chosen, and the box refuses it too. When a side
+goes off later, its services stop and start again when it comes back.
+Add-ons always run as `notshared`.
 
 Add-ons come from the community, so they install and run only while the box
 reaches an official edge directly. Behind a local edge gateway, or with no

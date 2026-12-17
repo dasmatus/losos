@@ -5,11 +5,10 @@
 //! `timeout-minutes`, the file commands and the workflow commands, post
 //! steps, and the job's `outputs` at the end.
 //!
-//! Three actions need GitHub's own services and are answered here instead:
-//! `actions/checkout` (the commit's files are in the workspace already),
-//! `actions/cache` and `actions/upload-artifact` / `download-artifact`
-//! (there is no cache or artifact store on the mesh, so they do nothing
-//! and say so).
+//! Actions that need GitHub's services are answered here: `actions/checkout`
+//! (the files are there), `actions/cache` (no cache: it says so), artifacts, nix-build.
+mod artifact_steps;
+mod nix_build;
 
 use super::beneath::Beneath;
 use super::commands::{self, Command};
@@ -22,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Fetch `owner/repo` at `ref` from GitHub into a directory.
-pub type Fetch<'a> = &'a dyn Fn(&str, &str, &Path) -> anyhow::Result<()>;
+pub type Fetch<'a> = &'a dyn Fn(&str, &str) -> anyhow::Result<Vec<u8>>;
 
 pub struct Job<'a> {
     pub payload: &'a Value,
@@ -33,6 +32,8 @@ pub struct Job<'a> {
     pub fetch: Fetch<'a>,
     /// pm, for `uses: losos-project/pm`.
     pub pm: Option<&'a super::pm::Tool>,
+    /// Keeps an artifact with the run: its name and gzipped tar.
+    pub keep: &'a dyn Fn(&str, &[u8]) -> anyhow::Result<()>,
     pub stop: &'a dyn Fn() -> bool,
     pub log: &'a mut dyn FnMut(&str),
 }

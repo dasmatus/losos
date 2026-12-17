@@ -70,7 +70,7 @@ impl Refusal<'_> {
             return Some(
                 HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
                     "error": closed.to_string(),
-                    "reason": closed.0.reason.map(losos_gate::Reason::as_str),
+                    "reason": closed.reason(),
                 })),
             );
         }

@@ -28,11 +28,15 @@ use crate::losos::Losos;
 
 mod connection;
 mod curated_mcps;
+mod curated_services;
 mod launch;
+mod run_as;
 pub mod templates;
 pub use connection::GateFile;
 use curated_mcps::CuratedMcp;
+use curated_services::CuratedService;
 pub use launch::{Launch, Runtime};
+pub use run_as::{Accounts, ServiceList, Unavailable};
 
 // ── Wire contract ──────────────────────────────────────────────────────────
 
@@ -120,11 +124,26 @@ pub struct Invalid(pub String);
 #[error("{0}")]
 pub struct Forbidden(pub String);
 
-/// The connection gate is closed: an agent add-on needs a primary or
-/// tertiary connection (`losos_gate`). 409 with the gate's `reason`.
+/// A 409 with a `reason`: the connection gate is closed (an agent add-on
+/// needs a primary or tertiary connection, `losos_gate`), or the account a
+/// service asks to run as is not open on this box now.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{}", .0.sentence().unwrap_or("the connection gate is closed"))]
-pub struct Closed(pub losos_gate::Gate);
+pub enum Closed {
+    #[error("{}", .0.sentence().unwrap_or("the connection gate is closed"))]
+    Gate(losos_gate::Gate),
+    #[error("{}", .0.sentence())]
+    Account(Unavailable),
+}
+
+impl Closed {
+    #[must_use]
+    pub fn reason(&self) -> Option<&'static str> {
+        match self {
+            Self::Gate(gate) => gate.reason.map(losos_gate::Reason::as_str),
+            Self::Account(why) => Some(why.as_str()),
+        }
+    }
+}
 
 /// An id or token that is not on this box: 404.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -138,6 +157,8 @@ pub struct InstallRequest {
     pub target: InstallTarget,
     pub assistant_slug: Option<String>,
     pub values: Option<Value>,
+    /// The account a service runs as (`runAs`); nothing is the owner's.
+    pub run_as: Option<crate::apps::RunAs>,
 }
 
 impl InstallRequest {
@@ -161,11 +182,13 @@ impl InstallRequest {
             None | Some(Value::Null) => None,
             Some(v) => Some(validate_values(v)?),
         };
+        let run_as = Accounts::requested(doc)?;
         Ok(Self {
             item_id,
             target,
             assistant_slug,
             values,
+            run_as,
         })
     }
 }
@@ -210,6 +233,10 @@ pub struct StoreInstalled {
     /// the server (a folder to serve, a database path).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub command: Vec<String>,
+    /// The account a service runs as; absent on anything else and on
+    /// records an older build wrote, which run as `notshared`.
+    #[serde(default, rename = "runAs", skip_serializing_if = "Option::is_none")]
+    pub run_as: Option<crate::apps::RunAs>,
 }
 
 /// Answer of `GET /api/store/installed`.
@@ -635,60 +662,6 @@ fn id_for(prefix: &str, raw: &str) -> String {
     let slug = slug.trim_matches(':');
     let slug = if slug.is_empty() { "unnamed" } else { slug };
     format!("{prefix}:{slug}")
-}
-
-fn curated_services() -> Vec<StoreItem> {
-    let rows = [
-        (
-            "postgres",
-            "PostgreSQL, the object-relational database.",
-            "postgres",
-            "Docker Official Images",
-            "databases",
-        ),
-        (
-            "redis",
-            "An in-memory store for caching and queues.",
-            "redis",
-            "Docker Official Images",
-            "databases",
-        ),
-        (
-            "nginx",
-            "A web server and reverse proxy.",
-            "nginx",
-            "Docker Official Images",
-            "web",
-        ),
-        (
-            "mariadb",
-            "The community-developed MySQL-compatible database.",
-            "mariadb",
-            "Docker Official Images",
-            "databases",
-        ),
-        (
-            "jellyfin/jellyfin",
-            "Stream your own movies and music.",
-            "jellyfin/jellyfin",
-            "jellyfin",
-            "media",
-        ),
-    ];
-    rows.into_iter()
-        .map(|(name, summary, image, publisher, category)| StoreItem {
-            id: id_for("service:dockerhub", name),
-            kind: StoreKind::Service,
-            name: name.rsplit('/').next().unwrap_or(name).into(),
-            summary: summary.into(),
-            source: "Docker Hub".into(),
-            publisher: publisher.into(),
-            verified: None,
-            category: Some(category.into()),
-            install_ref: format!("{image}:latest"),
-            icon_url: None,
-        })
-        .collect()
 }
 
 fn curated_skills() -> Vec<StoreItem> {
@@ -1305,7 +1278,7 @@ pub fn services(wire: &mut dyn Wire) -> StoreList {
         }
     }
     if !answered {
-        items.extend(curated_services());
+        items.extend(CuratedService::items());
     }
     let items = dedupe_and_cap(items, MAX_SERVICES);
     StoreList {
@@ -1660,9 +1633,10 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
     if item.kind == StoreKind::Mcp {
         let gate = l.connection_gate();
         if !gate.open {
-            return Err(Closed(gate).into());
+            return Err(Closed::Gate(gate).into());
         }
     }
+    let run_as = Accounts::read(l)?.decide(item.kind, request.run_as)?;
     let launch = match item.kind {
         StoreKind::Mcp | StoreKind::Service => Some(Launch::of(&item).ok_or_else(|| {
             Invalid("this box cannot run that entry: it names no package or image".into())
@@ -1692,6 +1666,7 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
         runtime: launch.as_ref().map(|l| l.runtime.as_str().to_string()),
         package: launch.as_ref().map(|l| l.package.clone()),
         command: launch.map(|l| l.command).unwrap_or_default(),
+        run_as,
     };
     state.installed.push(record.clone());
     l.save_store(&state)?;

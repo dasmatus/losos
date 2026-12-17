@@ -29,8 +29,7 @@ impl Ctx<'_> {
                                 sync["detail"].as_str().unwrap_or_default().to_string(),
                                 sync["remoteHead"]
                                     .as_str()
-                                    .map(|h| tr!("history.sync.remote", sha = short(h)))
-                                    .unwrap_or_default(),
+                                    .map_or_default(|h| tr!("history.sync.remote", sha = short(h))),
                             ],
                             "\n",
                         ))
@@ -56,7 +55,7 @@ impl Ctx<'_> {
                         format!("commit-{sha}"),
                         entry["subject"].as_str().unwrap_or_default(),
                     )
-                    .detail(entry["when"].as_str().map(format_iso).unwrap_or_default())
+                    .detail(entry["when"].as_str().map_or_default(format_iso))
                     .value(short(sha))
                 })
                 .collect()
@@ -133,8 +132,7 @@ impl Ctx<'_> {
                     report["detail"].as_str().unwrap_or_default().to_string(),
                     report["remoteHead"]
                         .as_str()
-                        .map(|h| tr!("history.update.remote", sha = short(h)))
-                        .unwrap_or_default(),
+                        .map_or_default(|h| tr!("history.update.remote", sha = short(h))),
                 ],
                 "\n",
             ));
@@ -169,8 +167,7 @@ impl Ctx<'_> {
                 )),
                 report["syncedAt"]
                     .as_str()
-                    .map(|at| tr!("history.sync.lastAt", when = format_iso(at)))
-                    .unwrap_or_default(),
+                    .map_or_default(|at| tr!("history.sync.lastAt", when = format_iso(at))),
             ],
             "  ·  ",
         )

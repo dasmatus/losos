@@ -50,12 +50,22 @@ bis du ihn öffnest. Neue Apps kommen aus dem Store auf derselben Seite.
 Der Bereich Apps listet auch Add-ons für die Assistenten (MCP-Server) und,
 für Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
 selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
-Jedes läuft in einem eigenen Container als Konto `notshared`, ohne
+Jedes läuft in einem eigenen Container, sofern nicht anders gewählt als Konto `notshared`, ohne
 zusätzliche Rechte und mit einem eigenen Ordner.
 
 Ein Add-on, das in einen Assistenten installiert ist, ist dessen Werkzeug.
 Eines, das auf der ganzen Box installiert ist, ist ein Werkzeug aller
 Assistenten.
+
+Ein Dienst fragt, unter welchem Konto er läuft. **Du** (`notshared`) ist
+voreingestellt und immer da: Seine Dateien liegen in deinem eigenen
+verschlüsselten Ordner. **Mesh** (`shared`) steht zur Wahl, solange die Box
+ihren Speicher in einem Mesh teilt, und **Lokale Gateways** (`kindashared`),
+solange sie mit den Gateways ihres eigenen Netzwerks teilt; die Dateien des
+Dienstes liegen dann im Ordner dieses Kontos. Eine Seite, die aus ist, kannst
+du nicht wählen, und die Box lehnt sie auch ab. Geht eine Seite später aus,
+halten ihre Dienste an und starten wieder, wenn sie zurückkommt. Add-ons
+laufen immer als `notshared`.
 
 Add-ons kommen aus der Community, deshalb werden sie nur installiert und
 ausgeführt, solange die Box einen offiziellen Edge direkt erreicht. Hinter

@@ -166,3 +166,14 @@ impl<'a> Writer<'a> {
         }
     }
 }
+
+impl Writer<'_> {
+    /// A heading's id: its slug, with a number after it when a figure or
+    /// an earlier heading already has that id.
+    pub(crate) fn heading_id(&mut self, base: String) -> String {
+        let n = self.slugs.entry(base.clone()).or_insert(0);
+        let id = if *n == 0 { base } else { format!("{base}-{n}") };
+        *n += 1;
+        id
+    }
+}

@@ -499,7 +499,6 @@
       "short-name": 2
     },
     "backend/plugins/ci/src/lib.rs": {
-      "constant": 1,
       "free-function": 2,
       "long-doc-comment": 1
     },
@@ -918,7 +917,7 @@
       "long-doc-comment": 1
     },
     "backend/src/ci/api.rs": {
-      "free-function": 20,
+      "free-function": 18,
       "long-doc-comment": 1,
       "short-name": 5
     },
@@ -951,8 +950,7 @@
     },
     "backend/src/ci/net.rs": {
       "constant": 1,
-      "free-function": 4,
-      "short-name": 2
+      "free-function": 2
     },
     "backend/src/ci/runner/commands.rs": {
       "free-function": 3,
@@ -1542,7 +1540,7 @@
     },
     "backend/src/http.rs": {
       "constant": 30,
-      "free-function": 315,
+      "free-function": 314,
       "long-doc-comment": 19,
       "short-name": 18
     },
@@ -1885,7 +1883,7 @@
     },
     "backend/src/store.rs": {
       "constant": 20,
-      "free-function": 56,
+      "free-function": 55,
       "long-doc-comment": 1,
       "short-name": 12
     },

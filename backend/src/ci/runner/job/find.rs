@@ -32,11 +32,10 @@ impl Engine<'_, '_> {
         let host = self.job.dirs.actions.join(&dir);
         if !host.exists() {
             self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
-            let made = self.job.dirs.beneath().create_dir_all(&host);
-            if let Err(err) = made
-                .map_err(Into::into)
-                .and_then(|()| (self.job.fetch)(&repo, &git_ref, &host))
-            {
+            let jail = self.job.dirs.beneath();
+            let made = jail.create_dir_all(&host).map_err(Into::into);
+            let fetched = made.and_then(|()| (self.job.fetch)(&repo, &git_ref));
+            if let Err(err) = fetched.and_then(|tarball| jail.unpack(&tarball, &host, true)) {
                 let _ = std::fs::remove_dir_all(&host);
                 self.log(&format!(
                     "##[error]Could not download {repo}@{git_ref}: {err:#}"

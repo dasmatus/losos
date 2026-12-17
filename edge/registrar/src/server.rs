@@ -95,6 +95,7 @@ use crate::window::{valid_hhmm, valid_tz, ComputeWindow};
 use crate::zone::{self, ZoneNames};
 
 mod ci;
+mod ci_artifacts;
 mod hardware;
 mod llm;
 mod manage;

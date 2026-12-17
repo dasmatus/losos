@@ -38,5 +38,6 @@ components expect from the admin UI. Change a component or a colour there
 and the handbook moves with it.
 
 Docusaurus runs on Bun's runtime (`bunx --bun`), not Node. After changing
-`bun.lock`, refresh the handbook's node_modules `hash` in `nix/packages.nix`
+the root `bun.lock` (one Bun workspace for every frontend package), refresh
+the node_modules `outputHash` in `nix/bun-deps.nix`
 (`python3 .github/scripts/fix-hashes.py`).

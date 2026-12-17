@@ -27,11 +27,8 @@
 //! cannot route itself onto another app's port, or past the LAN guard. The
 //! box's own apps get no route: nginx serves them on a path of the front
 //! door.
-//!
-//! # Shape
-//!
-//! Pure, like the cluster shaping: JSON in, a [`Project`] out, tested here.
-//! `losos-app-shape` writes it to disk and the install job starts it.
+//! No socket of a container engine anywhere in the file ([`SocketScan`]).
+//! Pure: JSON in, a [`Project`] out; `losos-app-shape` writes it to disk.
 
 use crate::apps::{check_port, refuse, Refusal, RunAs, ShapeCtx};
 use serde_json::{json, Map, Value};
@@ -39,9 +36,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod on_disk;
 mod shape;
+mod socket_scan;
 mod tree;
 mod unit_text;
 pub use on_disk::OnDisk;
+pub use socket_scan::SocketScan;
 pub use tree::Tree;
 pub use unit_text::UnitText;
 
@@ -394,6 +393,7 @@ pub fn shape_compose(
     ctx: &ShapeCtx,
     shipped_files: &[String],
 ) -> Result<Project, Refusal> {
+    SocketScan(&doc).check()?;
     shape::Shaper::shape(doc, ctx, shipped_files)
 }
 

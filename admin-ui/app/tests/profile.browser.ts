@@ -21,7 +21,7 @@
 
 import assert from './assert.ts';
 import { launch, runner, serve, stash } from './harness.ts';
-import { photo, pngSize } from './profile-images.ts';
+import { photo, pngSize } from './photos.ts';
 import type { Page, Route } from 'playwright';
 
 declare global {

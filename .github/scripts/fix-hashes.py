@@ -2,7 +2,7 @@
 """Recompute the Nix hashes that pin the dependency lock files.
 
 Each lock file below is vendored by a fixed-output derivation whose hash is
-written in a .nix file (the Rust workspace's vendor `hash`, and the `hash` of each
+written in a .nix file (the Rust workspace's vendor `hash`, and the `outputHash` of the
 Bun workspace's node_modules). When a lock file changes, through a Dependabot
 bump, `cargo update` or `bun install`,
 that hash goes stale: the package fails to build with the right hash in its
@@ -35,20 +35,19 @@ SYSTEM = "x86_64-linux"
 # (name, the vendor derivation, derivations that must carry the same hash,
 #  the lock files it vendors)
 CARGO = "cargoDeps.vendorStaging"
-# nix/bun-deps.nix, a passthru of each Bun-built package.
+# nix/bun-deps.nix, the Bun workspace's one tree, a passthru of each
+# Bun-built package.
 BUN = "nodeModules"
 ENTRIES = [
     # Every Rust package vendors the workspace's one lock
     # (nix/rust-workspace.nix), so one hash covers them all.
     ("rust-workspace", f"packages.{SYSTEM}.losos-ctl.{CARGO}", [], ["Cargo.lock"]),
-    ("losos-admin-ui", f"packages.{SYSTEM}.losos-admin-ui.{BUN}", [], ["admin-ui/app/bun.lock"]),
     (
-        "losos-handbook",
-        f"packages.{SYSTEM}.losos-handbook.{BUN}",
-        [],
-        ["handbook/bun.lock", "handbook/vendor/braces/package.json"],
+        "losos-node-modules",
+        f"packages.{SYSTEM}.losos-admin-ui.{BUN}",
+        [f"packages.{SYSTEM}.losos-handbook.{BUN}", f"checks.{SYSTEM}.losos-ds-render.{BUN}"],
+        ["bun.lock", "handbook/vendor/braces/package.json"],
     ),
-    ("losos-ds-render", f"checks.{SYSTEM}.losos-ds-render.{BUN}", [], ["admin-ui/design-system/react/bun.lock"]),
 ]
 
 # The fetchers run Python requests and curl inside the sandbox. Where outgoing

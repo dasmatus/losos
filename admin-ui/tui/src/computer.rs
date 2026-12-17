@@ -419,7 +419,7 @@ pub fn dav_location(base: &url::Url, user: &str, path: &str) -> String {
     } else {
         "dav"
     };
-    let port = base.port().map(|p| format!(":{p}")).unwrap_or_default();
+    let port = base.port().map_or_default(|p| format!(":{p}"));
     format!(
         "{scheme}://{user}@{}{port}{path}",
         base.host_str().unwrap_or_default()

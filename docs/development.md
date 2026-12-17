@@ -259,10 +259,10 @@ say so when they did not run.
 
 - `flake.lock` pins the nixpkgs that builds the appliance; `devenv.lock` the
   one that lints and tests it. Update them together.
-- The workspace's `Cargo.lock` or a `bun.lock` is vendored by a
+- The workspace's `Cargo.lock` or the root `bun.lock` is vendored by a
   fixed-output derivation whose hash (the Rust vendor's in
-  `nix/rust-workspace.nix`, or the `hash` of a workspace's `nodeModules`) is
-  written in a `.nix` file. After changing
+  `nix/rust-workspace.nix`, or the Bun workspace's `outputHash` in
+  `nix/bun-deps.nix`) is written in a `.nix` file. After changing
   a lock file, `.github/scripts/fix-hashes.py` rewrites the hashes of the
   lock files that differ from `origin/main` (`--all` for every one, `--check`
   to only report). On a pull request from a branch of this repository,

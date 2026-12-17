@@ -189,7 +189,7 @@ impl Login {
         )
         .bold()]));
         lines.push(pad(vec![Span::new(
-            groups.get(5..).map(|g| g.join(" ")).unwrap_or_default(),
+            groups.get(5..).map_or_default(|g| g.join(" ")),
             C::Accent,
         )
         .bold()]));

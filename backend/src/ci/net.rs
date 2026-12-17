@@ -3,6 +3,12 @@
 //! socket (`crate::forge::internal`). Each is a trait, so the dispatcher
 //! runs against fakes in tests.
 
+mod artifacts;
+mod b64;
+mod git;
+
+pub use git::Git;
+
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -19,7 +25,7 @@ pub struct Claimed {
     pub origin: String,
     pub job: EdgeSpec,
     /// The commit's tree, a gzipped tar.
-    #[serde(with = "b64")]
+    #[serde(deserialize_with = "b64::Base64::bytes")]
     pub archive: Vec<u8>,
 }
 
@@ -90,6 +96,18 @@ pub trait Mesh: Send + Sync {
     /// # Errors
     /// When the edge cannot be reached or refuses the report.
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool>;
+    /// Hand the edge an artifact of a job this box runs.
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
+    fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()>;
+    /// The artifacts a finished job this box sent left on the edge.
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
+    fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>>;
+    /// One of them, which leaves the edge.
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
+    fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>>;
 }
 
 /// A repository as LosOS Repos describes it to Mesh CI.
@@ -124,18 +142,6 @@ pub trait Forge: Send + Sync {
     /// # Errors
     /// When LosOS Repos cannot be reached or refuses.
     fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>>;
-}
-
-mod b64 {
-    use base64::Engine as _;
-    use serde::{Deserialize, Deserializer};
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
-        let s = String::deserialize(d)?;
-        base64::engine::general_purpose::STANDARD
-            .decode(s.as_bytes())
-            .map_err(serde::de::Error::custom)
-    }
 }
 
 // ── the edge, by curl ─────────────────────────────────────────────────────
@@ -343,6 +349,16 @@ impl Mesh for Edge {
         let v: Value = serde_json::from_slice(&raw)?;
         Ok(v["cancel"].as_bool().unwrap_or(false))
     }
+
+    fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
+        self.put(id, name, data)
+    }
+    fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>> {
+        self.names(id)
+    }
+    fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
+        self.take(id, name)
+    }
 }
 
 // ── LosOS Repos, over its internal socket ────────────────────────────────────
@@ -417,64 +433,6 @@ pub(crate) fn unix_http_with(
         anyhow::bail!("the answer is over {max} bytes");
     }
     Ok((code, body))
-}
-
-pub struct Git {
-    pub socket: PathBuf,
-}
-
-fn segment(s: &str) -> String {
-    percent_encoding::utf8_percent_encode(s, percent_encoding::NON_ALPHANUMERIC).to_string()
-}
-
-impl Forge for Git {
-    fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
-        let path = format!(
-            "/internal/repos/{}/{}/info?user={}&ref={}",
-            segment(owner),
-            segment(repo),
-            segment(user),
-            segment(git_ref)
-        );
-        let (code, body) = unix_http(
-            &self.socket,
-            "GET",
-            &path,
-            None,
-            &[],
-            64 * 1024,
-            Duration::from_secs(30),
-        )?;
-        if code == 404 {
-            anyhow::bail!("there is no repository {owner}/{repo}");
-        }
-        if code != 200 {
-            anyhow::bail!("LosOS Repos answered {code} about {owner}/{repo}");
-        }
-        Ok(serde_json::from_slice(&body)?)
-    }
-
-    fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>> {
-        let path = format!(
-            "/internal/repos/{}/{}/archive/{}",
-            segment(owner),
-            segment(repo),
-            segment(sha)
-        );
-        let (code, body) = unix_http(
-            &self.socket,
-            "GET",
-            &path,
-            None,
-            &[],
-            super::MAX_ARCHIVE_BYTES as u64,
-            Duration::from_secs(120),
-        )?;
-        if code != 200 {
-            anyhow::bail!("LosOS Repos answered {code} for the commit's files");
-        }
-        Ok(body)
-    }
 }
 
 #[cfg(test)]

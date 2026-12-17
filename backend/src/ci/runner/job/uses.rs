@@ -45,7 +45,7 @@ impl Engine<'_, '_> {
         if let Some(image) = uses.strip_prefix("docker://") {
             return self.docker_uses(image, with, env, timeout);
         }
-        if let Some(done) = self.builtin(uses, with, timeout) {
+        if let Some(done) = self.builtin(uses, with, env, cwd, timeout) {
             return done;
         }
         let Some((host_dir, inside_dir)) = self.locate(uses) else {
@@ -107,6 +107,8 @@ impl Engine<'_, '_> {
         &mut self,
         uses: &str,
         with: &Map<String, Value>,
+        env: &BTreeMap<String, String>,
+        cwd: &str,
         timeout: Duration,
     ) -> Option<StepResult> {
         let name = uses.split('@').next().unwrap_or("").to_ascii_lowercase();
@@ -128,11 +130,10 @@ impl Engine<'_, '_> {
                 done.outputs.insert("cache-hit".into(), json!("false"));
                 Some(done)
             }
-            "actions/upload-artifact" | "actions/download-artifact" => {
-                self.log("There is no artifact store on the mesh; this step does nothing.");
-                Some(StepResult::of("success"))
-            }
+            "actions/upload-artifact" => Some(self.upload_artifact(with)),
+            "actions/download-artifact" => Some(self.download_artifact(with)),
             "losos-project/pm" => Some(self.pm_recipe(with, timeout)),
+            "losos/nix-build" => Some(self.nix_build(with, env, cwd, timeout)),
             _ => None,
         }
     }

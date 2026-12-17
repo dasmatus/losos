@@ -103,7 +103,7 @@ pub fn normalize_url(raw: &str) -> std::result::Result<String, String> {
         return Err("a URL with a user name or password".into());
     }
     let host = url.host_str().ok_or("a URL without a host")?;
-    let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();
+    let port = url.port().map_or_default(|p| format!(":{p}"));
     let path = url.path().trim_end_matches('/');
     Ok(format!("{}://{host}{port}{path}", url.scheme()))
 }

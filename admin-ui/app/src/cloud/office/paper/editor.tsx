@@ -1,6 +1,6 @@
 /* A document (`.paper`), a presentation (`.slides`) or a letterhead
  * template (`.tmplt`) in LosOS Office,
- * edited as it looks: the formatting bar above the page (ribbon.tsx), the
+ * edited as it looks: the formatting strip above the page (strip.tsx), the
  * fields of the selected part under it (fields.tsx), and the page itself,
  * sized and margined by the document's page setup.
  *
@@ -62,7 +62,6 @@ import {
   outdent,
   setStyle,
   slideIndexAt,
-  slideLayoutAt,
   splitItem,
   toggle,
   toggleList,
@@ -78,8 +77,8 @@ import { drawMarks, letterOf, letterPrintRule, useLetterSheet } from "./letter";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
-import { isPacked, kindOf } from "./new";
-import { Ribbon, type RibbonTab } from "./ribbon";
+import { extensionOf, isPacked, kindOf, shownName } from "./new";
+import { Strip } from "./strip";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import { figuresPlugin } from "./figures";
@@ -247,7 +246,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [findReplace, setFindReplace] = React.useState(false);
   const [shortcuts, setShortcuts] = React.useState(false);
   const [pageMenu, setPageMenu] = React.useState<{ x: number; y: number } | null>(null);
-  const [tab, setTab] = React.useState<RibbonTab>("home");
   const [zoom, setZoom] = React.useState(1);
   const [showFilmstrip, setShowFilmstrip] = React.useState(true);
   const [showComments, setShowComments] = React.useState(true);
@@ -287,7 +285,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   }, [entry.id]);
 
   React.useEffect(() => {
-    document.title = `${entry.name} · LosOS`;
+    document.title = `${shownName(entry.name)} · LosOS`;
   }, [entry.name]);
 
   const login = meta === null ? null : loginOf(meta.me.address);
@@ -312,7 +310,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const readOnlyRef = React.useRef(readOnly);
   readOnlyRef.current = readOnly;
 
-  // Right-click on the page: the same actions as the ribbon and the find
+  // Right-click on the page: the same actions as the strip and the find
   // bar, at the place the cursor or the selection already is. The shared
   // context-menu handler leaves editable text alone, so this menu is opened
   // from the ProseMirror view and drawn at the pointer (page-menu.tsx).
@@ -630,7 +628,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     const trimmed = text.trim();
     return { words: trimmed === "" ? 0 : trimmed.split(/\s+/).length, characters: text.length };
   }, [state?.doc]);
-  const layout = state === null ? null : slideLayoutAt(state);
 
   // The filmstrip manages whole slides; each command is a step of its own
   // in the shared text, so one undo takes one slide action back.
@@ -760,7 +757,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const loaded = view !== null && connection !== "connecting";
   const status = connection === "live" ? t("office.saved") : connection === "offline" ? t("office.md.offline") : t("collab.status.connecting");
-  const ext = kind === "slides" ? ".slides" : kind === "tmplt" ? ".tmplt" : ".paper";
+  const ext = extensionOf(entry.name);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-paper-office={kind}>
@@ -779,7 +776,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             title={t("office.md.rename")}
             data-testid="paper-name"
           >
-            <h1 className="truncate">{entry.name}</h1>
+            <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
           {meta !== null && !readOnly && (
             <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
@@ -787,9 +784,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             </p>
           )}
         </div>
-        <Badge variant="secondary" className="max-sm:hidden">
-          {t(kind === "slides" ? "paper.kind.slides" : kind === "tmplt" ? "paper.kind.tmplt" : "paper.kind.paper")}
-        </Badge>
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
         {meta !== null && <Faces people={people} me={meta.me.address} />}
@@ -808,7 +802,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       </header>
       {!readOnly && (
         <div className="paper-chrome-bar">
-          <Ribbon
+          <Strip
             view={view}
             state={state}
             kind={kind}
@@ -824,19 +818,14 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             }}
             onPicture={() => fileInput.current?.click()}
             onPageSetup={() => setSetup(true)}
-            onPrint={printPage}
-            onPresent={() => setPresenting(current)}
             onFind={(replace) => openFind.current(replace)}
             onShortcuts={() => setShortcuts(true)}
-            tab={tab}
-            onTab={setTab}
             zoom={zoom}
             onZoom={setZoom}
             filmstrip={showFilmstrip}
             onFilmstrip={setShowFilmstrip}
             comments={showComments}
             onComments={setShowComments}
-            layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
         </div>
@@ -963,9 +952,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             ? t("paper.status.slides", { count: slides.length })
             : t("paper.status.pages", { count: 1 })}
         </span>
-        <span className="ml-auto tabular-nums" data-testid="paper-status-zoom">
-          {Math.round(zoom * 100)}%
-        </span>
       </footer>
 
       {presenting !== null && (
@@ -990,9 +976,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         onOpenChange={setRenaming}
         title={t("office.md.renameTitle")}
         submit={t("office.md.rename")}
-        initial={entry.name.slice(0, entry.name.length - ext.length)}
+        initial={shownName(entry.name)}
         onSubmit={async (name) => {
-          const file = name.toLowerCase().endsWith(ext) ? name : `${name}${ext}`;
+          const file = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
           const moved = await cloud.move(entry.path, joinPath(folder, file));
           setEntry(moved);
         }}

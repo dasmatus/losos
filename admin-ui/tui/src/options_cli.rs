@@ -64,13 +64,11 @@ pub enum Editor {
 impl Editor {
     pub fn from_json(v: &Value) -> Editor {
         let strings = |v: Option<&Value>| -> Vec<String> {
-            v.and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|s| s.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default()
+            v.and_then(Value::as_array).map_or_default(|a| {
+                a.iter()
+                    .filter_map(|s| s.as_str().map(str::to_string))
+                    .collect()
+            })
         };
         match v.get("kind").and_then(Value::as_str) {
             Some("bool") => Editor::Bool,

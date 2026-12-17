@@ -30,9 +30,11 @@ impl AppState {
             // the API's budget (`manage`).
             .merge(super::manage::router(self.clone()))
             .merge(super::llm::chat_router(self.clone()))
-            // Mesh CI: a claim waits for work and a submit carries an archive
-            // (`ci`), so both run outside the guard with caps of their own.
-            .merge(super::ci::router(self.clone()))
+            // Mesh CI (`ci`, `ci_artifacts`): long claims, big bodies, caps of their own.
+            .merge(
+                super::ci::router(self.clone())
+                    .merge(super::ci_artifacts::ArtifactRoutes::router(self.clone())),
+            )
     }
 
     /// The registrar's own routes, the passports, the exit, federation,

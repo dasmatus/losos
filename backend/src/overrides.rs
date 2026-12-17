@@ -382,7 +382,8 @@ pub fn inject_line(sharing: bool, lines: &[String]) -> Vec<String> {
 /// Patch the boolean assignment `losos.<key>` the way [`inject_line`] patches
 /// `losos.sharingMyStorage`: in place, or before the closing brace. `key` is
 /// matched as a whole name, so `sharingLocally` never touches a longer one.
-pub(crate) fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
+#[must_use]
+pub fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
     let new = format!("  losos.{key} = {value};");
     let is_assign = |l: &String| lookup_nix(key, l).is_some();
 

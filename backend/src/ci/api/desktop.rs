@@ -2,7 +2,8 @@
 //! through lososd.
 
 use super::super::net::Report;
-use super::{blocking, failed, say, ClaimReq, Shared};
+use super::runner::ClaimReq;
+use super::{blocking, failed, say, Shared};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;

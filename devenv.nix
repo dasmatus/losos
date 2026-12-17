@@ -164,10 +164,10 @@ in
   packages =
     fast.packages
     ++ (with pkgs; [
-      # The JS workspaces (admin-ui/app, the handbook,
-      # admin-ui/design-system/react) build, test and run on Bun, and the
-      # shell carries no Node: each script asks for its runtime with
-      # `bun --bun`, and `bun install` is each workspace's own first step.
+      # The Bun workspace's packages (admin-ui/app, the handbook,
+      # admin-ui/design-system/react, edge/contracts/wallet) build, test and
+      # run on Bun, and the shell carries no Node: each script asks for its
+      # runtime with `bun --bun`, and one `bun install` serves them all.
       # The one exception is the terminal client's installer
       # (admin-ui/tui/install.ts, shipped as install.mjs): its tests bundle
       # the .ts with bun and then run the result with plain node, the way
