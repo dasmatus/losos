@@ -8,8 +8,8 @@
  *
  * Needs cargo with the wasm32-unknown-unknown target and wasm-bindgen-cli at
  * exactly the version the crates pin (0.2.127): on PATH, or named by
- * $WASM_BINDGEN. The folders it writes are gitignored; `bun run typecheck`
- * and `bun run build` need all three to exist, so run these first. */
+ * $WASM_BINDGEN. The folders it writes are gitignored; `bun run build` and
+ * `bun run dev` need all three to exist, so run these first. */
 
 interface Crate {
   dir: string;

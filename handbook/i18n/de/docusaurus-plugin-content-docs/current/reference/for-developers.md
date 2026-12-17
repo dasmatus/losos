@@ -26,9 +26,9 @@ deinem Klon einmal Folgendes aus:
 bun nix/hooks/install.ts
 ```
 
-Der Commit-Hook formatiert und prüft das Rust und Nix, das du angefasst
-hast, prüft die Typen der Weboberfläche und wertet jede Ausgabe des Flakes
-aus. Der Push-Hook ergänzt die Rust-Tests, die Browsertests der
+Der Commit-Hook formatiert und prüft das Rust, das du angefasst hast, mit
+Cargo und wertet jede Ausgabe des Flakes aus. Geprüft wird nur mit Bun und
+Cargo. Der Push-Hook ergänzt die Rust-Tests, die Browsertests der
 Weboberfläche und die VM-Tests der geänderten Dateien. Die Protokolle jedes
 Laufs liegen in `.git/losos-hooks/logs/`. Die Entwicklernotizen in
 `docs/development.md` nennen jede Prüfung.

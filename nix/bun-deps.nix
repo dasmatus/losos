@@ -80,7 +80,7 @@ pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
   # added, so the hash depends on the lock alone.
   dontFixup = true;
 
-  outputHash = "sha256-clOAorVTrDF2xsZXjkBSKSCENbIIwcH7NZB+A1RIwOg=";
+  outputHash = "sha256-498FRTKJ5V5U0Z9g5DNc2+snCap68l2j3JSfFQo4YWA=";
   outputHashAlgo = "sha256";
   outputHashMode = "recursive";
 

@@ -15,10 +15,9 @@ inputs:
     url: github:NixOS/nixpkgs/b1b875982b17dabde9b4a37f3e229e74913e6db3
 
   # Required explicitly by devenv for the git-hooks.hooks options in
-  # devenv.nix. Follows nixpkgs so the hooks lint with the same rustc and the
-  # same nixfmt/deadnix/statix that everything else in this repo uses — an
-  # unfollowed git-hooks would pull a second nixpkgs and could, for instance,
-  # format Nix to a different nixfmt version than `devenv shell fmt` does.
+  # devenv.nix. Follows nixpkgs so the hooks lint with the same rustc that
+  # everything else in this repo uses; an unfollowed git-hooks would pull a
+  # second nixpkgs.
   git-hooks:
     url: github:cachix/git-hooks.nix
     inputs:

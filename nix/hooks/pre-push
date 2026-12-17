@@ -8,14 +8,13 @@
 // otherwise, so a merge of main (which runs no pre-commit) is checked too.
 // What runs, and its name for LOSOS_HOOKS_SKIP:
 //
-//   pre-commit's gates    rustfmt, clippy, nix-lints, pins,  as in pre-commit
-//                         crates, hashes, typecheck,
-//                         the eval lane
+//   pre-commit's gates    rustfmt, clippy, pins, crates,     as in pre-commit
+//                         hashes, the eval lane
 //   test:<crate>          cargo test, each crate reached     rust lane
 //   clippy-wasm           clippy for wasm32: the plugins,    wasm lane
 //                         losos-mdx and Diagrams' core
 //   admin-ui              nix build .#checks…losos-admin-ui: ui lane
-//                         the built SPA (bun.lock, tsc, build.ts)
+//                         the built SPA (bun.lock, build.ts)
 //                         and its Playwright suite
 //   handbook              nix build .#losos-handbook         handbook/ changed
 //   vm:<check>            the VM tests the change touches,   nix/tests/ changed;
@@ -47,11 +46,9 @@ import {
   hookGitEnv,
   hookLanes,
   hookLogdir,
-  hookNixLints,
   hookRoot,
   hookStart,
   hookSummary,
-  hookWasmPkgs,
   laneOn,
   logLine,
   run,
@@ -290,11 +287,6 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
     await run("clippy-wasm", wasmClippy);
   }
 
-  const nixfiles = git(["diff", "--name-only", "--diff-filter=ACMR", base, localSha, "--", "*.nix"])
-    .split("\n")
-    .filter(Boolean);
-  await hookNixLints(nixfiles);
-
   if (changed.some((l) => /^(flake\.lock|devenv\.yaml|devenv\.lock)$/.test(l))) {
     await run("pins", () => hookBun(["nix/check-pins.ts"]));
   }
@@ -303,28 +295,6 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
   }
   if (changed.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {
     await run("hashes", ["python3", ".github/scripts/fix-hashes.py", "--check", "--base", base]);
-  }
-
-  // The typechecks pre-commit runs, here over the whole pushed change
-  // against its merge base: admin UI (its wasm packages may need fetching
-  // into a fresh worktree) and the design system's React wrappers.
-  // Header comment says "typecheck" — this loop is it.
-  for (const pkg of ["admin-ui/app", "admin-ui/design-system/react"]) {
-    if (!changed.some((l) => l.startsWith(`${pkg}/`))) continue;
-    const typecheck = async (p: string): Promise<number> => {
-      const dir = path.join(hookRoot(), p);
-      if (p === "admin-ui/app" && (await hookWasmPkgs()) !== 0) return 1;
-      // --cwd, not process.chdir: the checks after this one (the VM
-      // tests' flake.nix read among them) resolve paths from the root.
-      // It goes after the subcommand: bun 1.4 reads `bun --cwd <dir> install`
-      // as a script named `install`, `bun --cwd <dir> run typecheck` as a bare
-      // `run` that lists the scripts. The workspace's one tree is at the root.
-      if (!existsSync(path.join(hookRoot(), "node_modules"))) {
-        if ((await hookBun(["install", "--cwd", dir, "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
-      }
-      return hookBun(["run", "--cwd", dir, "typecheck"]);
-    };
-    await run(`typecheck:${pkg}`, typecheck, pkg);
   }
 
   if (laneOn("eval")) {

@@ -20,8 +20,8 @@ export async function loadLososTuiWasm(): Promise<TuiWasmModule> {
     loading = (async () => {
       // Served as a static asset from the web bundle / app package. The
       // specifier goes in a variable: a literal import would be resolved
-      // ahead of time — tsc's typecheck is the shipped build's first step —
-      // against a module that only exists once the bundle is served.
+      // ahead of time by the bundler against a module that only exists once
+      // the bundle is served.
       const url = "/tui/losos.js";
       const mod = (await import(url)) as TuiWasmModule;
       if (typeof mod.default === "function") {

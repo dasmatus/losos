@@ -11,9 +11,9 @@
  * Accept-Language too, so leaving the picker on auto keeps all three in step.
  *
  * Messages live in src/i18n/, one module per area, with all three languages
- * side by side under each key. The catalogue type demands every language for
- * every key, so a missing translation is a tsc error rather than a blank on
- * screen. */
+ * side by side under each key. tests/i18n.unit.ts demands every language for
+ * every key and every key t() is given, so a missing translation fails a
+ * test rather than showing a blank. */
 
 import { MESSAGES, type MessageKey, type Text } from "@/i18n";
 
