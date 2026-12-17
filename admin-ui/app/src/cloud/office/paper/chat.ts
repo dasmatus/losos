@@ -36,6 +36,8 @@ export function postOfficeComment(input: {
   fileId: number;
   anchor: string;
   quote: string;
+  /** What the person wrote about the quote. */
+  text: string;
   author: string;
 }): Promise<OfficeComment> {
   return post<OfficeComment>("/api/chat/office-comment", input);

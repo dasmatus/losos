@@ -3316,41 +3316,21 @@ async fn post_chat_office_comment(
         Ok(p) => p,
         Err(refused) => return *refused,
     };
-    let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-    let field = |k: &str| {
-        doc.get(k)
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("")
-            .to_string()
-    };
-    let (anchor, quote) = (field("anchor"), field("quote"));
-    let Some(file_id) = doc.get("fileId").and_then(serde_json::Value::as_i64) else {
+    let Ok(mut comment) = serde_json::from_slice::<crate::office_rooms::Comment>(&body) else {
         return err(
             StatusCode::BAD_REQUEST,
-            r#"body must be JSON: {"fileId": 42, "anchor": "...", "quote": "..."}"#,
+            r#"body must be JSON: {"fileId": 42, "anchor": "...", "quote": "...", "text": "..."}"#,
         );
     };
-    if !crate::office_rooms::plain_anchor(&anchor) || quote.trim().is_empty() {
+    if !comment.complete() {
         return err(
             StatusCode::BAD_REQUEST,
-            "a comment needs a mark id and the text it is on",
+            "a comment needs a mark id, the text it is on and what it says",
         );
     }
-    let author = {
-        let shown = field("author");
-        let shown = if shown.trim().is_empty() {
-            person.display_name.trim()
-        } else {
-            shown.trim()
-        };
-        if shown.is_empty() {
-            person.name.clone()
-        } else {
-            shown.to_string()
-        }
-    };
+    comment.sign(&person.display_name, &person.name);
     let api = api.clone();
-    match web::block(move || office_comment(&api, &person, file_id, anchor, quote, author)).await {
+    match web::block(move || office_comment(&api, &person, comment)).await {
         Ok(Ok(posted)) => HttpResponse::Ok().json(posted),
         Ok(Err((status, message))) => err(status, &message),
         Err(_) => HttpResponse::ServiceUnavailable().finish(),
@@ -3360,27 +3340,20 @@ async fn post_chat_office_comment(
 fn office_comment(
     api: &Api,
     person: &crate::people::Person,
-    file_id: i64,
-    anchor: String,
-    quote: String,
-    author: String,
+    mut comment: crate::office_rooms::Comment,
 ) -> Result<serde_json::Value, (StatusCode, String)> {
-    let (room, name, _) = office_room_for(api, person, file_id)?;
-    let comment = crate::office_rooms::Comment {
-        file_id,
-        name,
-        anchor,
-        quote,
-        author,
-    };
+    let (room, name, _) = office_room_for(api, person, comment.file_id)?;
+    comment.name = name;
     let server = api.chat.server_name().unwrap_or_default();
-    let link =
-        crate::office_rooms::permalink(&format!("https://{server}"), file_id, &comment.fragment());
-    let content = crate::office_rooms::event_content(&comment, &link);
+    let link = comment.permalink(&format!("https://{server}"));
     let event = api
         .chat
-        .office_event(&room, crate::office_rooms::COMMENT_EVENT, &content)
-        .map_err(|e| office_error(&e))?;
+        .office_event(
+            &room,
+            crate::office_rooms::COMMENT_EVENT,
+            &comment.event(&link),
+        )
+        .map_err(office_error)?;
     Ok(serde_json::json!({
         "room": room,
         "eventId": event,
