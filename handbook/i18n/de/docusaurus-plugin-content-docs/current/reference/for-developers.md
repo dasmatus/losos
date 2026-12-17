@@ -52,8 +52,10 @@ Jeder Push auf `main` veröffentlicht die Site unter
 (`.github/workflows/handbook.yml`), und jede Box baut ihre eigene Kopie
 (`losos-handbook` in `nix/packages.nix`, unter `/handbook/` ausgeliefert
 von `modules/containers.nix`). Docusaurus läuft auf [Bun](https://bun.sh),
-nicht auf Node. Nach einer Änderung an `bun.lock` aktualisiere den `hash`
-des Handbuchs in `nix/packages.nix`:
+nicht auf Node. Das Handbuch ist ein Paket des Bun-Workspace des
+Repositorys, also läuft `bun install` im Wurzelverzeichnis. Nach einer
+Änderung an der `bun.lock` im Wurzelverzeichnis aktualisiere den Hash des
+Workspace in `nix/bun-deps.nix`:
 
 ```sh
 python3 .github/scripts/fix-hashes.py
