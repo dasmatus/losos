@@ -15,7 +15,7 @@
 //! * it is fixed, not removable and not on USB: the volume group would span
 //!   it, so a disk that goes missing leaves the box unable to open
 //!   `/persist` at boot;
-//! * it uses the same transport (SATA, NVMe, virtio, …) as a disk the box
+//! * it uses the same transport (SATA, `NVMe`, virtio, …) as a disk the box
 //!   already boots from, so the initrd already carries its driver;
 //! * it has no partitions, no partition table, no filesystem, RAID, LUKS or
 //!   LVM signature (`wipefs --no-act`), and nothing on it is mounted;
@@ -100,16 +100,13 @@ pub const LSBLK_ARGS: &[&str] = &[
     "NAME,TYPE,SIZE,RM,RO,TRAN,FSTYPE,PTTYPE,MOUNTPOINTS,MODEL,SERIAL",
 ];
 
-pub fn parse_lsblk(json: &str) -> anyhow::Result<Vec<Probe>> {
+pub(crate) fn parse_lsblk(json: &str) -> anyhow::Result<Vec<Probe>> {
     Ok(serde_json::from_str::<Lsblk>(json)?.blockdevices)
 }
 
 /// `wipefs --no-act --json <disk>`: the signature types it found. A disk
 /// with none prints nothing at all, which is also an empty list.
-pub fn parse_wipefs(json: &str) -> anyhow::Result<Vec<String>> {
-    if json.trim().is_empty() {
-        return Ok(Vec::new());
-    }
+pub(crate) fn parse_wipefs(json: &str) -> anyhow::Result<Vec<String>> {
     #[derive(Deserialize)]
     struct Sig {
         #[serde(default)]
@@ -119,6 +116,9 @@ pub fn parse_wipefs(json: &str) -> anyhow::Result<Vec<String>> {
     struct Out {
         #[serde(default)]
         signatures: Vec<Sig>,
+    }
+    if json.trim().is_empty() {
+        return Ok(Vec::new());
     }
     let out: Out = serde_json::from_str(json)?;
     Ok(out
@@ -156,7 +156,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    pub fn sentence(&self) -> String {
+    pub(crate) fn sentence(&self) -> String {
         match self {
             Refusal::NotADisk => "This is not a whole disk.".into(),
             Refusal::ReadOnly => "This disk is read-only.".into(),
@@ -176,7 +176,7 @@ impl Refusal {
 /// Whether `disk` may be added, given its signatures and the box's own
 /// disks. `None` means blank. The order puts the sentence that best
 /// explains the refusal first.
-pub fn assess(disk: &Probe, signatures: &[String], system: &System) -> Option<Refusal> {
+pub(crate) fn assess(disk: &Probe, signatures: &[String], system: &System) -> Option<Refusal> {
     if disk.kind != "disk" {
         return Some(Refusal::NotADisk);
     }
@@ -234,7 +234,7 @@ fn mounted(p: &Probe) -> Option<String> {
 
 /// A device path the box will pass to pvcreate: `/dev/` and a kernel name of
 /// lower-case letters and digits, nothing else (no `..`, no `/dev/mapper`).
-pub fn valid_path(path: &str) -> bool {
+pub(crate) fn valid_path(path: &str) -> bool {
     path.strip_prefix("/dev/").is_some_and(|name| {
         !name.is_empty()
             && name.len() <= 32
@@ -246,14 +246,14 @@ pub fn valid_path(path: &str) -> bool {
 
 /// The owner confirms by typing the disk's name, `sdb` for `/dev/sdb`.
 /// Exact: no trimming of anything but surrounding spaces, no case folding.
-pub fn confirmed(path: &str, typed: &str) -> bool {
+pub(crate) fn confirmed(path: &str, typed: &str) -> bool {
     path.strip_prefix("/dev/")
         .is_some_and(|name| !name.is_empty() && typed.trim() == name)
 }
 
 /// The two commands, in order, as argv. No `--yes`: if pvcreate finds
 /// anything after all, it asks, finds no terminal, and refuses.
-pub fn plan(path: &str) -> Vec<Vec<String>> {
+pub(crate) fn plan(path: &str) -> Vec<Vec<String>> {
     vec![
         vec!["pvcreate".into(), path.into()],
         vec!["vgextend".into(), crate::grow::VG.into(), path.into()],

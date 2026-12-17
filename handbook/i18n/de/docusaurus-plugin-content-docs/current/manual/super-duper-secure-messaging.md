@@ -77,16 +77,25 @@ Relay-Server können sie nicht lesen; Gruppen sind nur Text.
 ## Hinweis auf Vertraulichkeit
 
 Berührt eine Matrix-Unterhaltung (eine Direktnachricht oder ein Raum) etwas,
-das slowakisches Recht oder EU-Recht vertraulich zu halten verlangt,
-erscheint über dem Nachrichtenfeld ein Hinweis; das Nachrichtenfeld
-funktioniert weiter. Sein Titel lautet „Das Gesetz verlangt, dass das
+das das Gesetz vertraulich zu halten verlangt,
+erscheint über dem Nachrichtenfeld ein Hinweis. Du kannst weiter
+schreiben, aber **Senden** bleibt in diesem Gespräch gesperrt, bis du
+es auf SDSMM umstellst. Sein Titel lautet „Das Gesetz verlangt, dass das
 vertraulich bleibt“, darunter stehen der Grund und das Gesetz dahinter. Er
 bietet nur eine Schaltfläche, **Zu SDSMM wechseln**. Er lässt sich nicht schließen, nur wechseln. Abschalten
 lässt er sich nur mit `losos.superDuperSecureMessaging.suggestions.enable`
 unter **Einstellungen** > **Funktionen** oder **Einstellungen** >
 **Erweitert**.
 
-Die Gründe, die er kennt:
+Wessen Recht er nennt, folgt der Zeitzone des Browsers. In der Slowakei
+nennt er die slowakischen Gesetze unten. Im übrigen EWR (die EU, Island,
+Liechtenstein und Norwegen) nennt er nur EU-Recht wie die DSGVO. Überall
+sonst, die Schweiz eingeschlossen, kann er nicht wissen, welches Recht gilt:
+Sein Titel lautet dann „Das muss nach dem Gesetz meist vertraulich bleiben“,
+und der Grund nennt die Pflicht (ärztliche Schweigepflicht, Bankgeheimnis,
+Geschäftsgeheimnis) ohne ein Gesetz zu zitieren.
+
+Die Gründe, die er kennt, und das Recht, das er in der Slowakei nennt:
 
 | Grund | Das Gesetz, das er nennt |
 | --- | --- |

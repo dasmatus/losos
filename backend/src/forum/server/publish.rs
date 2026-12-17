@@ -1,4 +1,4 @@
-use super::*;
+use super::{json, page, web, Api, Articles, Deserialize, Forms, Forum, HttpRequest, HttpResponse};
 
 // ── Publishing from LosOS Office ──────────────────────────────────────────
 
@@ -18,21 +18,23 @@ impl Api {
     /// person nginx names, and tell their followers, as the blog's own
     /// form does. Answers the post and where it is read.
     pub(super) async fn api_publish(
-        f: web::Data<Forum>,
+        forum: web::Data<Forum>,
         req: HttpRequest,
         body: web::Json<ApiArticle>,
     ) -> HttpResponse {
-        let who = match Api::api_writer(&f, &req) {
+        let who = match Api::api_writer(&forum, &req) {
             Ok(w) => w,
             Err(r) => return *r,
         };
         let b = body.into_inner();
         let name = who.name.clone();
-        let result = Forms::blocking(&f, move |f| {
+        let result = Forms::blocking(&forum, move |forum| {
             let slug = Some(b.slug.trim()).filter(|s| !s.is_empty());
-            let (a, fresh) = f.store.publish(&who, slug, &b.title, &b.summary, &b.body)?;
+            let (a, fresh) = forum
+                .store
+                .publish(&who, slug, &b.title, &b.summary, &b.body)?;
             let kind = if fresh { "Create" } else { "Update" };
-            if let Err(e) = Articles::announce(f, &who.name, |actor| actor.activity(kind, &a)) {
+            if let Err(e) = Articles::announce(forum, &who.name, |actor| actor.activity(kind, &a)) {
                 tracing::warn!(error = %e, "the post was saved but not sent to followers");
             }
             Ok(a)

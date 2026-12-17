@@ -2,7 +2,9 @@
 # The LosOS app's phone projects are generated (`tauri android|ios init`),
 # never committed, so what the Expo config plugins wrote is patched in
 # here: Android's permissions for the mDNS browse, cleartext for a box on
-# plain http, and the release signing read from the environment only.
+# plain http, the release signing read from the environment only, and the
+# app's own icons (src-tauri/icons/android and ios, made by make.py) in
+# place of the template's.
 # Run from admin-ui/app, after init. Idempotent.
 set -euo pipefail
 
@@ -73,9 +75,21 @@ else:
 if new_tag != tag:
     text = text[: app_tag.start()] + new_tag + text[app_tag.end() :]
 
+app_tag = re.search(r"<application\b[^>]*>", text)
+tag = app_tag.group(0)
+if "android:roundIcon" not in tag:
+    new_tag = tag.replace(
+        'android:icon="@mipmap/ic_launcher"',
+        'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"',
+        1,
+    )
+    text = text[: app_tag.start()] + new_tag + text[app_tag.end() :]
+
 if text != original:
     path.write_text(text, encoding="utf-8")
 PY
+
+    cp -R src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
 
     if [[ -n "${LOSOS_RELEASE_STORE_FILE:-}" ]]; then
       if [[ ! -f "$build_gradle" ]]; then
@@ -112,6 +126,10 @@ KTS
       printf 'no generated iOS project at src-tauri/gen/apple; run tauri ios init first\n' >&2
       exit 1
     fi
+    icons="src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset"
+    rm -rf "$icons"
+    mkdir -p "$icons"
+    cp src-tauri/icons/ios/* "$icons/"
     ;;
   *)
     printf 'unknown platform %s; expected android or ios\n' "$platform" >&2

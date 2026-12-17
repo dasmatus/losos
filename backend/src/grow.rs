@@ -37,7 +37,7 @@ pub const LUKS_NAME: &str = "persist";
 pub const MAPPER: &str = "/dev/mapper/persist";
 
 /// The logical volume's device path, as lvextend wants it.
-pub fn lv_path() -> String {
+pub(crate) fn lv_path() -> String {
     format!("/dev/{VG}/{LV}")
 }
 
@@ -71,7 +71,7 @@ pub struct VgFree {
 }
 
 impl VgFree {
-    pub fn free_bytes(self) -> u64 {
+    pub(crate) fn free_bytes(self) -> u64 {
         self.free_extents.saturating_mul(self.extent_bytes)
     }
 }
@@ -81,7 +81,7 @@ impl VgFree {
 /// Returns `Err` when there is nothing to do, rather than an empty plan: a
 /// grow that silently does nothing is the failure mode this whole module
 /// exists to avoid, so "no free extents" is a message, not a no-op.
-pub fn plan_grow(vg: VgFree, key_file: Option<&str>) -> Result<Vec<GrowAction>, String> {
+pub(crate) fn plan_grow(vg: VgFree, key_file: Option<&str>) -> Result<Vec<GrowAction>, String> {
     if vg.free_extents == 0 {
         return Err(format!(
             "{VG} has no free extents; nothing to grow into. \
@@ -102,7 +102,7 @@ pub fn plan_grow(vg: VgFree, key_file: Option<&str>) -> Result<Vec<GrowAction>, 
 
 /// Render an action as the argv it becomes. Kept next to the planner so the
 /// test suite can assert the exact command line without spawning anything.
-pub fn action_argv(a: &GrowAction) -> Vec<String> {
+pub(crate) fn action_argv(a: &GrowAction) -> Vec<String> {
     match a {
         GrowAction::ExtendLv { extents } => vec![
             "lvextend".into(),

@@ -25,17 +25,20 @@ impl Problem {
         }
     }
 
+    #[must_use]
     pub fn help(mut self, help: impl Into<String>) -> Problem {
         self.help = Some(help.into());
         self
     }
 
+    #[must_use]
     pub fn exit(mut self, exit: u8) -> Problem {
         self.exit = exit;
         self
     }
 
     /// The user stopped at a prompt.
+    #[must_use]
     pub fn cancelled() -> Problem {
         Problem::new("losos::cancelled", crate::tr!("tui.login.cancelled")).exit(130)
     }

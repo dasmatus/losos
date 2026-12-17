@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tokio_tungstenite::tungstenite;
 
-use super::*;
+use super::{Bridge, Error, Transport};
 
 /// How long a socket step may take before the call gives up.
 #[derive(Debug, Clone, Copy)]

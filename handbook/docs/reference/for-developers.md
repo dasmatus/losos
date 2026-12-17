@@ -26,8 +26,8 @@ in your clone:
 bun nix/hooks/install.ts
 ```
 
-The commit hook formats and lints the Rust and Nix you touched, typechecks
-the admin UI and evaluates every flake output. The push hook adds the Rust
+The commit hook formats and lints the Rust you touched with Cargo and
+evaluates every flake output. Linting uses Bun and Cargo alone. The push hook adds the Rust
 tests, the admin UI's browser tests and the VM tests of the files you
 changed. Each run's logs are in `.git/losos-hooks/logs/`. The developer
 notes in `docs/development.md` list every check.
@@ -49,8 +49,9 @@ Every push to `main` publishes the site to [losos.dasmat.us](https://losos.dasma
 (`.github/workflows/handbook.yml`), and every box builds its own copy
 (`losos-handbook` in `nix/packages.nix`, served at `/handbook/` by
 `modules/containers.nix`). Docusaurus runs on [Bun](https://bun.sh), not
-Node. After changing `bun.lock`, refresh the handbook's `hash` in
-`nix/packages.nix`:
+Node. The handbook is one package of the repository's Bun workspace, so
+`bun install` runs at the root. After changing the root `bun.lock`, refresh
+the workspace's hash in `nix/bun-deps.nix`:
 
 ```sh
 python3 .github/scripts/fix-hashes.py

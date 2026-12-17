@@ -15,6 +15,7 @@ pub enum Resource {
 }
 
 impl Resource {
+    #[must_use]
     pub fn data(&self) -> Option<&Value> {
         match self {
             Resource::Ok(v) => Some(v),
@@ -32,6 +33,7 @@ pub struct Resources {
 }
 
 impl Resources {
+    #[must_use]
     pub fn get(&self, path: &str) -> &Resource {
         self.store.get(path).unwrap_or(&LOADING)
     }

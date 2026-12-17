@@ -1,6 +1,6 @@
 //! The backup door: a buyer's restic repository on the storage it bought.
 //!
-//! A paid storage order is a PersistentVolumeClaim in the mesh, and Longhorn
+//! A paid storage order is a `PersistentVolumeClaim` in the mesh, and Longhorn
 //! keeps its replicas on other people's boxes. Whatever the buyer keeps there
 //! must be unreadable to those boxes, to this edge, and to anyone who takes
 //! one of them away, so the edge offers the volume in one shape only: a
@@ -41,8 +41,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
-use axum::extract::{Path as UrlPath, RawQuery, State};
+use axum::extract::{Path as UrlPath, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
@@ -72,7 +71,7 @@ pub(super) const MAX_BODY: usize = 64 << 20;
 const PORT: u16 = 8000;
 
 /// How long one forwarded request may take, a whole pack included.
-const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(120);
+const UPSTREAM_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// How long a health probe may take. The server sits on this node behind a
 /// Service whose address the edge already knows; a volume that cannot answer
@@ -126,23 +125,17 @@ pub(super) fn router(state: AppState) -> Router {
 async fn root(
     State(st): State<AppState>,
     UrlPath(order): UrlPath<String>,
-    method: Method,
-    RawQuery(query): RawQuery,
-    headers: HeaderMap,
-    body: Body,
+    request: Request,
 ) -> Response {
-    serve(&st, &order, "", method, query, &headers, body).await
+    serve(&st, &order, "", request).await
 }
 
 async fn nested(
     State(st): State<AppState>,
     UrlPath((order, rest)): UrlPath<(String, String)>,
-    method: Method,
-    RawQuery(query): RawQuery,
-    headers: HeaderMap,
-    body: Body,
+    request: Request,
 ) -> Response {
-    serve(&st, &order, &rest, method, query, &headers, body).await
+    serve(&st, &order, &rest, request).await
 }
 
 fn refuse(status: StatusCode, why: &'static str) -> Response {
@@ -189,10 +182,8 @@ pub(super) fn repo_path_ok(path: &str) -> bool {
     let parts: Vec<&str> = path.trim_end_matches('/').split('/').collect();
     let hex = |s: &str| !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_hexdigit());
     match parts.as_slice() {
-        [""] | ["config"] => true,
-        ["data" | "keys" | "locks" | "snapshots" | "index"] => true,
-        ["keys" | "locks" | "snapshots" | "index", file] => hex(file),
-        ["data", file] => hex(file),
+        ["" | "config" | "data" | "keys" | "locks" | "snapshots" | "index"] => true,
+        ["data" | "keys" | "locks" | "snapshots" | "index", file] => hex(file),
         ["data", sub, file] => sub.len() == 2 && hex(sub) && hex(file),
         _ => false,
     }
@@ -217,16 +208,9 @@ pub(super) fn server_name(pvc: &str) -> String {
     format!("rest-{pvc}")
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn serve(
-    st: &AppState,
-    order: &str,
-    rest: &str,
-    method: Method,
-    query: Option<String>,
-    headers: &HeaderMap,
-    body: Body,
-) -> Response {
+async fn serve(st: &AppState, order: &str, rest: &str, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let (method, headers) = (parts.method, &parts.headers);
     let market = match market_of(st).await {
         Ok(m) => Arc::clone(m),
         Err(e) => return e.into_response(),
@@ -266,14 +250,13 @@ async fn serve(
         Err(e) => return e.into_response(),
     };
 
-    let bytes = match axum::body::to_bytes(body, MAX_BODY).await {
-        Ok(b) => b,
-        Err(_) => return refuse(StatusCode::PAYLOAD_TOO_LARGE, "a pack larger than 64 MiB"),
+    let Ok(bytes) = axum::body::to_bytes(body, MAX_BODY).await else {
+        return refuse(StatusCode::PAYLOAD_TOO_LARGE, "a pack larger than 64 MiB");
     };
     let mut url = format!("http://{address}/{rest}");
-    if let Some(q) = query {
+    if let Some(q) = parts.uri.query() {
         url.push('?');
-        url.push_str(&q);
+        url.push_str(q);
     }
     let head = method == Method::HEAD;
     let mut request = st
@@ -336,7 +319,7 @@ fn answer_headers(head: bool, from: &HeaderMap) -> HeaderMap {
 /// The door key of a secret: its SHA-256 in lowercase hex.
 pub(super) fn key_of(secret: &str) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA256, secret.as_bytes());
-    digest.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    crate::identity::to_hex(digest.as_ref())
 }
 
 #[derive(Debug, Deserialize)]
@@ -500,7 +483,7 @@ pub(super) fn secret(volume: &StorageVolume, password: &str) -> serde_json::Valu
 /// `rest-server` with the claim mounted, on the edge's node, as nobody, with
 /// no service account, no capabilities and a read-only root. Its one account
 /// is the edge's, from the order's Secret: every mesh node can reach a
-/// ClusterIP Service, and none of them knows the password.
+/// `ClusterIP` Service, and none of them knows the password.
 pub(super) fn deployment(image: &str, volume: &StorageVolume) -> serde_json::Value {
     let name = server_name(&volume.pvc);
     serde_json::json!({
@@ -958,13 +941,13 @@ mod tests {
 
     #[test]
     fn the_server_runs_unprivileged_on_the_edge_with_the_claim() {
-        let v = StorageVolume {
+        let volume = StorageVolume {
             namespace: "market-b".to_string(),
             pvc: "ord-ab12".to_string(),
         };
-        let d = deployment("losos.local/rest-server:0.13.0", &v);
-        let pod = &d["spec"]["template"]["spec"];
-        assert_eq!(d["metadata"]["name"], "rest-ord-ab12");
+        let dep = deployment("losos.local/rest-server:0.13.0", &volume);
+        let pod = &dep["spec"]["template"]["spec"];
+        assert_eq!(dep["metadata"]["name"], "rest-ord-ab12");
         assert_eq!(pod["automountServiceAccountToken"], false);
         assert_eq!(
             pod["nodeSelector"]["node-role.kubernetes.io/control-plane"],
@@ -976,8 +959,8 @@ mod tests {
             "ord-ab12"
         );
         assert_eq!(pod["volumes"][1]["secret"]["secretName"], "rest-ord-ab12");
-        let c = &pod["containers"][0];
-        let command: Vec<&str> = c["command"]
+        let container = &pod["containers"][0];
+        let command: Vec<&str> = container["command"]
             .as_array()
             .unwrap()
             .iter()
@@ -988,17 +971,20 @@ mod tests {
             command.contains(&"/etc/rest-server/htpasswd"),
             "{command:?}"
         );
-        assert_eq!(c["imagePullPolicy"], "Never");
-        assert_eq!(c["securityContext"]["readOnlyRootFilesystem"], true);
-        assert_eq!(c["securityContext"]["capabilities"]["drop"][0], "ALL");
-        let password = crate::identity::random_hex(32).unwrap();
-        let k = secret(&v, &password);
-        assert_eq!(k["metadata"]["name"], "rest-ord-ab12");
-        assert_eq!(k["stringData"]["htpasswd"], htpasswd(&password));
-        let s = service(&v);
-        assert_eq!(s["spec"]["selector"]["losos.market/backup"], "ord-ab12");
+        assert_eq!(container["imagePullPolicy"], "Never");
+        assert_eq!(container["securityContext"]["readOnlyRootFilesystem"], true);
         assert_eq!(
-            d["spec"]["selector"]["matchLabels"]["losos.market/backup"],
+            container["securityContext"]["capabilities"]["drop"][0],
+            "ALL"
+        );
+        let password = crate::identity::random_hex(32).unwrap();
+        let key = secret(&volume, &password);
+        assert_eq!(key["metadata"]["name"], "rest-ord-ab12");
+        assert_eq!(key["stringData"]["htpasswd"], htpasswd(&password));
+        let svc = service(&volume);
+        assert_eq!(svc["spec"]["selector"]["losos.market/backup"], "ord-ab12");
+        assert_eq!(
+            dep["spec"]["selector"]["matchLabels"]["losos.market/backup"],
             "ord-ab12"
         );
     }

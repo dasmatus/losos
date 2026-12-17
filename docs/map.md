@@ -22,10 +22,9 @@ as `checks`, and `devenv shell vm-tests` runs them.
 
 ## The Rust
 
-No Cargo workspace, on purpose
-([why](decisions/0001-not-a-cargo-workspace.md));
-[`crates.json`](../crates.json) is the one list, and devenv, the git
-hooks and CI take their crate lists from it.
+One Cargo workspace ([why](decisions/0003-one-cargo-workspace.md));
+[`crates.json`](../crates.json) says which gates cover each crate, and
+devenv, the git hooks and CI take their crate lists from it.
 
 | Crate | Is | Eaten by |
 |---|---|---|

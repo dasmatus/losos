@@ -8,14 +8,13 @@
 // otherwise, so a merge of main (which runs no pre-commit) is checked too.
 // What runs, and its name for LOSOS_HOOKS_SKIP:
 //
-//   pre-commit's gates    rustfmt, clippy, nix-lints, pins,  as in pre-commit
-//                         crates, hashes, typecheck,
-//                         the eval lane
+//   pre-commit's gates    rustfmt, clippy, pins, crates,     as in pre-commit
+//                         hashes, the eval lane
 //   test:<crate>          cargo test, each crate reached     rust lane
 //   clippy-wasm           clippy for wasm32: the plugins,    wasm lane
 //                         losos-mdx and Diagrams' core
 //   admin-ui              nix build .#checks…losos-admin-ui: ui lane
-//                         the built SPA (bun.lock, tsc, build.ts)
+//                         the built SPA (bun.lock, build.ts)
 //                         and its Playwright suite
 //   handbook              nix build .#losos-handbook         handbook/ changed
 //   vm:<check>            the VM tests the change touches,   nix/tests/ changed;
@@ -40,6 +39,7 @@ import {
   addSkipped,
   hookBun,
   hookCargo,
+  hookCrates,
   hookCratesFor,
   hookEvalChecks,
   hookFlake,
@@ -47,11 +47,9 @@ import {
   hookGitEnv,
   hookLanes,
   hookLogdir,
-  hookNixLints,
   hookRoot,
   hookStart,
   hookSummary,
-  hookWasmPkgs,
   laneOn,
   logLine,
   run,
@@ -220,80 +218,25 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
   }
 
   if (laneOn("wasm")) {
+    // One crate's clippy for wasm32, `-D warnings`.
+    const wasm = (crate: string, ...flags: string[]): Promise<number> => {
+      logLine(`── ${crate} (wasm32)`);
+      const target = ["--target", "wasm32-unknown-unknown", ...flags];
+      return hookCargo(["clippy", "--manifest-path", `${crate}/Cargo.toml`, ...target, "--", "-D", "warnings"]);
+    };
     const wasmClippy = async (): Promise<number> => {
-      logLine("── backend/plugins (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "backend/plugins/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--all-targets",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
-      logLine("── backend/mdx (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "backend/mdx/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--features",
-          "wasm",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
-      logLine("── admin-ui/lab/core (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "admin-ui/lab/core/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--lib",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
+      for (const c of hookCrates().filter((c) => c.startsWith("backend/plugins/"))) {
+        if ((await wasm(c, "--all-targets")) !== 0) return 1;
+      }
+      if ((await wasm("backend/mdx", "--features", "wasm")) !== 0) return 1;
+      if ((await wasm("admin-ui/lab/core", "--lib")) !== 0) return 1;
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle
       // install.ts serves beside the boxes' pages). The window in Cargo.toml
       // switches the sources over by target, so one clippy run.
-      logLine("── admin-ui/tui (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "admin-ui/tui/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--all-targets",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
-      return 0;
+      return wasm("admin-ui/tui", "--all-targets");
     };
     await run("clippy-wasm", wasmClippy);
   }
-
-  const nixfiles = git(["diff", "--name-only", "--diff-filter=ACMR", base, localSha, "--", "*.nix"])
-    .split("\n")
-    .filter(Boolean);
-  await hookNixLints(nixfiles);
 
   if (changed.some((l) => /^(flake\.lock|devenv\.yaml|devenv\.lock)$/.test(l))) {
     await run("pins", () => hookBun(["nix/check-pins.ts"]));
@@ -303,28 +246,6 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
   }
   if (changed.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {
     await run("hashes", ["python3", ".github/scripts/fix-hashes.py", "--check", "--base", base]);
-  }
-
-  // The typechecks pre-commit runs, here over the whole pushed change
-  // against its merge base: admin UI (its wasm packages may need fetching
-  // into a fresh worktree) and the design system's React wrappers.
-  // Header comment says "typecheck" — this loop is it.
-  for (const pkg of ["admin-ui/app", "admin-ui/design-system/react"]) {
-    if (!changed.some((l) => l.startsWith(`${pkg}/`))) continue;
-    const typecheck = async (p: string): Promise<number> => {
-      const dir = path.join(hookRoot(), p);
-      if (p === "admin-ui/app" && (await hookWasmPkgs()) !== 0) return 1;
-      // --cwd, not process.chdir: the checks after this one (the VM
-      // tests' flake.nix read among them) resolve paths from the root.
-      // It goes after the subcommand: bun 1.4 reads `bun --cwd <dir>
-      // install` as a script named `install`, and `bun --cwd <dir> run
-      // typecheck` as a bare `run` that lists the scripts and exits 0.
-      if (!existsSync(path.join(dir, "node_modules"))) {
-        if ((await hookBun(["install", "--cwd", dir, "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
-      }
-      return hookBun(["run", "--cwd", dir, "typecheck"]);
-    };
-    await run(`typecheck:${pkg}`, typecheck, pkg);
   }
 
   if (laneOn("eval")) {

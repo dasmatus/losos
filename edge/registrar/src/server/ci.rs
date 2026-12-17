@@ -44,14 +44,14 @@ impl IntoResponse for CiError {
 }
 
 #[derive(Debug, Deserialize)]
-struct Auth {
-    appliance_id: String,
+pub(super) struct Auth {
+    pub(super) appliance_id: String,
     token: String,
 }
 
 /// The queue, and the caller as a box of the mesh, or the answer (boxed:
 /// a `Response` is too large for clippy to pass in an `Err`).
-async fn member<'a>(st: &'a AppState, auth: &Auth) -> Result<&'a Ci, Box<Response>> {
+pub(super) async fn member<'a>(st: &'a AppState, auth: &Auth) -> Result<&'a Ci, Box<Response>> {
     let Some(ci) = st.ci.as_deref() else {
         return Err(Box::new(CiError::Unconfigured.into_response()));
     };
@@ -64,7 +64,7 @@ async fn member<'a>(st: &'a AppState, auth: &Auth) -> Result<&'a Ci, Box<Respons
     Ok(ci)
 }
 
-fn busy() -> Response {
+pub(super) fn busy() -> Response {
     (StatusCode::TOO_MANY_REQUESTS, "busy; retry later").into_response()
 }
 

@@ -22,7 +22,7 @@ impl Config {
 }
 
 /// Read `$LOSOS_APPS_PORTS` (`30000-30099`).
-pub fn parse_port_range(raw: &str) -> Option<(u16, u16)> {
+pub(crate) fn parse_port_range(raw: &str) -> Option<(u16, u16)> {
     let (a, b) = raw.trim().split_once('-')?;
     let (a, b) = (a.parse().ok()?, b.parse().ok()?);
     (a <= b && a >= FIRST_UNPRIVILEGED_PORT).then_some((a, b))
@@ -30,7 +30,7 @@ pub fn parse_port_range(raw: &str) -> Option<(u16, u16)> {
 
 /// The front port for `release`: the one it already has, else the lowest the
 /// other apps leave free. `None` when the range is used up.
-pub fn allocate_port(range: (u16, u16), records: &[Record], release: &str) -> Option<u16> {
+pub(crate) fn allocate_port(range: (u16, u16), records: &[Record], release: &str) -> Option<u16> {
     if let Some(own) = records.iter().find(|r| r.release == release) {
         return Some(own.front_port);
     }

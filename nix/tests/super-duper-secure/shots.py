@@ -6,12 +6,12 @@ BEFORE = "/run/current-system/specialisation/modeOff/bin/switch-to-configuration
 AFTER = "/run/booted-system/bin/switch-to-configuration test"
 
 
-def capture(name, shots):
+def capture(name, shots, variants=None):
     out = os.path.join(os.environ.get("out", os.getcwd()), name)
     plan = os.path.join(out, "plan.json")
     os.makedirs(out, exist_ok=True)
     with open(plan, "w") as f:
-        json.dump({"width": 1280, "height": 800, "shots": shots}, f)
+        json.dump({"width": 1280, "height": 800, "shots": shots, **({"variants": variants} if variants else {})}, f)
     ran = subprocess.run(
         [CAPTURE, "--base", URL, "--plan", plan, "--out", out, "--proxy", "socks5://127.0.0.1:1080",
          "--user", "matus", "--password", "Correct-Horse-Battery-9"],
@@ -57,6 +57,12 @@ with subtest("after: the mode in LosOS Chat"):
                    {"fill": {"label": "Group name", "value": "Lawyer and me"}}]},
         {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
         {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
-        {"live": True, "name": "law-notice", "path": "/chat/", "waitFor": ROOMS, "steps": NOTICE + [
-            {"waitFor": {"text": "The law requires this to stay confidential"}, "timeout": 300000}, {"sleep": 800}]},
     ])
+    # The notice names Slovak law in Slovakia and no statute outside the EEA,
+    # and Send stays disabled until the conversation moves to SDSMM.
+    for zone, suffix, title in [("Europe/Bratislava", None, "The law requires this to stay confidential"),
+                                ("America/New_York", "elsewhere", "This is usually kept confidential by law")]:
+        capture("after", [{"live": True, "name": "law-notice", "path": "/chat/", "waitFor": ROOMS, "steps": NOTICE + [
+            {"waitFor": {"text": title}, "timeout": 300000},
+            {"waitFor": {"selector": "button[data-send-locked]:disabled"}}, {"sleep": 800}]}],
+            variants=[{"suffix": suffix, "timezoneId": zone}])

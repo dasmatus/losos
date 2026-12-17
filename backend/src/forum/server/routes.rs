@@ -1,4 +1,5 @@
-use super::*;
+use super::{header, web, Api, Articles, Blogs, Board, Comments, Forms, Forum, HttpRequest};
+use super::{HttpResponse, Inbox, Saving, Views, Writing};
 
 // ── The routes ────────────────────────────────────────────────────────────
 
@@ -12,7 +13,10 @@ impl Routes {
             web::get().to(|| async { Forms::see_other("/forum/") }),
         )
         .route("/forum/", web::get().to(Board::index))
-        .route("/forum/live.js", web::get().to(Routes::live_js))
+        .route(
+            "/forum/live.js",
+            web::get().to(|| async { Routes::live_js() }),
+        )
         .route("/forum/latest", web::get().to(Board::latest))
         .route("/forum/categories", web::post().to(Writing::add_category))
         .route("/forum/c/{slug}", web::get().to(Board::category))
@@ -70,7 +74,12 @@ impl Routes {
             web::post().to(Saving::comment),
         )
         .route("/.well-known/webfinger", web::get().to(Inbox::webfinger))
-        .route("/api/forum/status", web::get().to(Api::api_status))
+        .route(
+            "/api/forum/status",
+            web::get().to(|f: web::Data<Forum>, req: HttpRequest| async move {
+                Api::api_status(&f, &req)
+            }),
+        )
         .route("/api/forum/categories", web::get().to(Api::api_categories))
         .route("/api/forum/c/{slug}", web::get().to(Api::api_category))
         .route("/api/forum/t/{id}", web::get().to(Api::api_topic))
@@ -83,7 +92,7 @@ impl Routes {
         .default_service(web::to(Views::missing));
     }
 
-    pub(super) async fn live_js() -> HttpResponse {
+    pub(super) fn live_js() -> HttpResponse {
         HttpResponse::Ok()
             .content_type("text/javascript; charset=utf-8")
             .insert_header((header::CACHE_CONTROL, "public, max-age=3600"))

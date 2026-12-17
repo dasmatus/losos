@@ -72,14 +72,22 @@ groups are text only.
 ## Confidentiality notice
 
 When a Matrix conversation (a direct message or a room) touches something
-Slovak or EU law requires kept confidential, a notice appears above the
-message box; the message box still works. Its title says
+the law requires kept confidential, a notice appears above the
+message box. You can still type, but **Send** stays
+disabled in that conversation until you switch it to SDSMM. Its title says
 "The law requires this to stay confidential", and below it the ground and
 the law behind it. One button, **Switch to SDSMM**, is all it offers. It cannot be dismissed, only switched. The only
 way to turn it off is `losos.superDuperSecureMessaging.suggestions.enable`,
 under **Settings** > **Features** or **Settings** > **Advanced**.
 
-The grounds it knows:
+Whose law it names follows your browser's time zone. In Slovakia it names
+the Slovak acts below. Elsewhere in the EEA (the EU, Iceland, Liechtenstein
+and Norway) it names only EU law, such as GDPR. Anywhere else, Switzerland
+included, it can't know which law applies, so its title says "This is
+usually kept confidential by law" and the reason names the duty (medical
+secrecy, banking secrecy, a trade secret) without citing a statute.
+
+The grounds it knows, and the law it names in Slovakia:
 
 | Ground | The law it names |
 | --- | --- |

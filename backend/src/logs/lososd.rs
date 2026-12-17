@@ -4,6 +4,7 @@
 //! is "lososd does not answer", and the page must not wait long for it.
 
 use serde_json::Value;
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
@@ -51,7 +52,7 @@ impl Lososd {
             // A value nginx passed on, never a way to add a header.
             let value: String = value.chars().filter(|c| !c.is_control()).collect();
             if !value.is_empty() {
-                request.push_str(&format!("{name}: {value}\r\n"));
+                let _ = write!(request, "{name}: {value}\r\n");
             }
         }
         request.push_str("\r\n");

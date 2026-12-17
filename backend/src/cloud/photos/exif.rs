@@ -178,8 +178,14 @@ fn field_text(exif: &Exif, tag: Tag) -> Option<String> {
 
 fn rational(exif: &Exif, tag: Tag) -> Option<f64> {
     match &exif.get_field(tag, In::PRIMARY)?.value {
-        Value::Rational(v) => v.first().filter(|r| r.denom != 0).map(|r| r.to_f64()),
-        Value::SRational(v) => v.first().filter(|r| r.denom != 0).map(|r| r.to_f64()),
+        Value::Rational(v) => v
+            .first()
+            .filter(|r| r.denom != 0)
+            .map(exif::Rational::to_f64),
+        Value::SRational(v) => v
+            .first()
+            .filter(|r| r.denom != 0)
+            .map(exif::SRational::to_f64),
         _ => None,
     }
     .filter(|v| v.is_finite())
@@ -261,102 +267,4 @@ fn shorten(v: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use exif::experimental::Writer;
-    use exif::{Field as ExifField, Rational};
-
-    fn ascii(tag: Tag, s: &str) -> ExifField {
-        ExifField {
-            tag,
-            ifd_num: In::PRIMARY,
-            value: Value::Ascii(vec![s.as_bytes().to_vec()]),
-        }
-    }
-
-    fn rationals(tag: Tag, v: &[(u32, u32)]) -> ExifField {
-        ExifField {
-            tag,
-            ifd_num: In::PRIMARY,
-            value: Value::Rational(
-                v.iter()
-                    .map(|&(num, denom)| Rational { num, denom })
-                    .collect(),
-            ),
-        }
-    }
-
-    fn block(fields: &[ExifField]) -> Vec<u8> {
-        let mut w = Writer::new();
-        for f in fields {
-            w.push_field(f);
-        }
-        let mut out = std::io::Cursor::new(Vec::new());
-        w.write(&mut out, false).unwrap();
-        out.into_inner()
-    }
-
-    #[test]
-    fn a_cameras_tags_become_a_summary_and_a_list() {
-        let raw = block(&[
-            ascii(Tag::Make, "NIKON CORPORATION"),
-            ascii(Tag::Model, "NIKON D5"),
-            ascii(Tag::DateTimeOriginal, "2019:06:08 10:12:31"),
-            rationals(Tag::ExposureTime, &[(1, 250)]),
-            rationals(Tag::FNumber, &[(28, 10)]),
-            rationals(Tag::FocalLength, &[(50, 1)]),
-            ascii(Tag::GPSLatitudeRef, "N"),
-            rationals(Tag::GPSLatitude, &[(48, 1), (8, 1), (36, 1)]),
-            ascii(Tag::GPSLongitudeRef, "E"),
-            rationals(Tag::GPSLongitude, &[(17, 1), (6, 1), (0, 1)]),
-        ]);
-        let (s, fields) = read(Some(&raw), 4000, 3000);
-        assert_eq!(s.taken.as_deref(), Some("2019-06-08T10:12:31"));
-        assert_eq!(s.camera.as_deref(), Some("NIKON D5"));
-        assert_eq!(s.exposure.as_deref(), Some("1/250 s"));
-        assert_eq!(s.aperture.as_deref(), Some("f/2.8"));
-        assert_eq!(s.focal.as_deref(), Some("50 mm"));
-        assert!((s.lat.unwrap() - 48.143_333).abs() < 1e-4);
-        assert!((s.lon.unwrap() - 17.1).abs() < 1e-4);
-        assert_eq!((s.width, s.height), (4000, 3000));
-        let names: Vec<&str> = fields.iter().map(|f| f.name.as_str()).collect();
-        assert!(
-            names.contains(&"Make") && names.contains(&"GPSLatitude"),
-            "{names:?}"
-        );
-        let gps = fields.iter().find(|f| f.name == "GPSLatitude").unwrap();
-        assert_eq!(gps.group, "place");
-    }
-
-    #[test]
-    fn a_picture_without_tags_still_has_its_size() {
-        let (s, fields) = read(None, 640, 480);
-        assert_eq!((s.width, s.height, s.taken), (640, 480, None));
-        assert!(fields.is_empty());
-        let (s, _) = read(Some(b"not exif"), 1, 1);
-        assert_eq!(s.camera, None);
-    }
-
-    #[test]
-    fn half_a_position_or_an_unset_clock_is_nothing() {
-        let raw = block(&[
-            ascii(Tag::DateTimeOriginal, "0000:00:00 00:00:00"),
-            ascii(Tag::GPSLatitudeRef, "S"),
-            rationals(Tag::GPSLatitude, &[(33, 1), (52, 1), (0, 1)]),
-        ]);
-        let (s, _) = read(Some(&raw), 1, 1);
-        assert_eq!((s.taken, s.lat, s.lon), (None, None, None));
-    }
-
-    #[test]
-    fn the_make_is_said_once() {
-        assert_eq!(
-            camera(Some("Canon".into()), Some("Canon EOS R6".into())).as_deref(),
-            Some("Canon EOS R6")
-        );
-        assert_eq!(
-            camera(Some("Apple".into()), Some("iPhone 15".into())).as_deref(),
-            Some("Apple iPhone 15")
-        );
-    }
-}
+mod tests;

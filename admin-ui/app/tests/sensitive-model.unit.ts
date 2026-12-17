@@ -15,7 +15,7 @@ async function measure(dir: string): Promise<void> {
   const ort = await import('onnxruntime-web/wasm');
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.proxy = false;
-  ort.env.wasm.wasmPaths = `${import.meta.dir}/../node_modules/onnxruntime-web/dist/`;
+  ort.env.wasm.wasmPaths = Bun.resolveSync("onnxruntime-web/package.json", import.meta.dir).replace(/package\.json$/, "dist/");
   const file = (url: string) => `${dir}/${url.endsWith("model.onnx") ? "model.onnx" : "tokenizer.json"}`;
   const classifier = await openClassifier("/sensitive", ort, async (url) => new Uint8Array(await Bun.file(file(url)).arrayBuffer()));
   const model = { detect: async (text: string) => { const label = await classifier.classify(text); return label === "none" ? null : label; } };

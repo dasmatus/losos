@@ -13,6 +13,9 @@ use base64::Engine;
 use ring::signature::{UnparsedPublicKey, ED25519};
 use serde::{Deserialize, Serialize};
 
+mod refusal;
+pub use refusal::Refusal;
+
 /// The only header used to carry an assertion to a proxied backend.
 pub const VOUCHED_HEADER: &str = "x-losos-vouched-assertion";
 
@@ -57,37 +60,6 @@ pub struct Existing {
     pub disabled: bool,
 }
 
-/// Why an assertion was not accepted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
-    Format,
-    Signature,
-    Expired,
-    Issuer,
-    Stale,
-    Owner,
-    Reserved,
-    Group,
-    LastAdmin,
-}
-
-impl Refusal {
-    /// The words returned to an admin who posted an unusable assertion.
-    pub fn detail(self) -> &'static str {
-        match self {
-            Self::Format => "the assertion is not in the vouched format",
-            Self::Signature => "the issuer's key does not sign this assertion",
-            Self::Expired => "the assertion has expired",
-            Self::Issuer => "the subject is not on the issuing server",
-            Self::Stale => "a newer assertion has already been applied",
-            Self::Owner => "the owner's account is not federated",
-            Self::Reserved => "that name belongs to one of the box's own accounts",
-            Self::Group => "an issuer cannot grant the administrators group",
-            Self::LastAdmin => "the last administrator cannot be removed by an assertion",
-        }
-    }
-}
-
 /// An assertion whose signature and claims have both been checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
@@ -96,7 +68,7 @@ pub struct Checked {
 }
 
 /// The issuer keys an admin has opted into, as `{"issuer": "base64 key"}`.
-pub fn keys_from_json(raw: &str) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
+pub(crate) fn keys_from_json(raw: &str) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
     let doc: BTreeMap<String, String> = serde_json::from_str(raw).map_err(|_| Refusal::Format)?;
     doc.into_iter()
         .map(|(issuer, key)| {
@@ -111,6 +83,8 @@ pub fn keys_from_json(raw: &str) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
 
 /// Check the identity facts without a signature or a people file. Returns the
 /// local name this person takes on the receiving box.
+/// # Errors
+/// With the [`Refusal`] that names the fact that fails.
 pub fn validate(claims: &Claims, now: u64) -> Result<String, Refusal> {
     if now > claims.expires_at {
         return Err(Refusal::Expired);
@@ -156,12 +130,14 @@ pub fn validate(claims: &Claims, now: u64) -> Result<String, Refusal> {
 }
 
 /// The issuer named by an unsigned envelope, before a key is looked up.
-pub fn issuer(wire: &str) -> Result<String, Refusal> {
+pub(crate) fn issuer(wire: &str) -> Result<String, Refusal> {
     let envelope: Envelope = serde_json::from_str(wire).map_err(|_| Refusal::Format)?;
     Ok(envelope.claims.issuer)
 }
 
 /// Verify one signed assertion against the issuer's Ed25519 public key.
+/// # Errors
+/// With the [`Refusal`] that names what fails.
 pub fn verify(wire: &str, public_key: &[u8], now: u64) -> Result<Checked, Refusal> {
     let envelope: Envelope = serde_json::from_str(wire).map_err(|_| Refusal::Format)?;
     let payload = serde_json::to_vec(&envelope.claims).map_err(|_| Refusal::Format)?;
@@ -181,6 +157,8 @@ pub fn verify(wire: &str, public_key: &[u8], now: u64) -> Result<Checked, Refusa
 /// Verify an assertion against what the receiving box already holds. A lower
 /// sequence cannot bring back groups an admin removed, and the last local
 /// administrator cannot be replaced by someone from another box.
+/// # Errors
+/// With the [`Refusal`] that names what fails.
 pub fn verify_with_existing(
     wire: &str,
     public_key: &[u8],
