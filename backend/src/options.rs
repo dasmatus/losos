@@ -113,7 +113,7 @@ pub struct OptionsDoc {
 }
 
 impl OptionsDoc {
-    pub fn find(&self, name: &str) -> Option<&OptionDoc> {
+    pub(crate) fn find(&self, name: &str) -> Option<&OptionDoc> {
         self.options.iter().find(|o| o.name == name)
     }
 }
@@ -123,7 +123,7 @@ impl OptionsDoc {
 /// A version this build does not know is an error rather than a guess: a
 /// document from a newer flake could carry an editor kind the gate below
 /// would misread as "anything goes".
-pub fn parse(text: &str) -> anyhow::Result<OptionsDoc> {
+pub(crate) fn parse(text: &str) -> anyhow::Result<OptionsDoc> {
     let doc: OptionsDoc = serde_json::from_str(text)?;
     if doc.version != VERSION {
         anyhow::bail!(
@@ -220,7 +220,7 @@ fn canonical(key: &str) -> &str {
 /// or `null` when the file leaves it at its default. Lines the document has
 /// no option for come back under `stray`, so the pane can say they exist
 /// rather than silently dropping them on the next Apply.
-pub fn join(doc: &OptionsDoc, overrides: &str) -> Value {
+pub(crate) fn join(doc: &OptionsDoc, overrides: &str) -> Value {
     let set = assignments(overrides);
     let options: Vec<Value> = doc
         .options
@@ -230,8 +230,7 @@ pub fn join(doc: &OptionsDoc, overrides: &str) -> Value {
             let raw = set
                 .iter()
                 .find(|(k, _)| canonical(k) == o.name)
-                .map(|(_, v)| Value::String(v.clone()))
-                .unwrap_or(Value::Null);
+                .map_or(Value::Null, |(_, v)| Value::String(v.clone()));
             if let Some(obj) = v.as_object_mut() {
                 obj.insert("set".to_string(), raw);
             }
@@ -271,6 +270,8 @@ pub struct Rejected(pub String);
 /// Lines the body carries that are not assignments — the header, braces,
 /// comments — are not this function's business; [`crate::overrides::
 /// validate_apply`] handles the shape of the file.
+/// # Errors
+/// When an assignment is refused, naming its key.
 pub fn check_body(doc: &OptionsDoc, body: &str) -> Result<(), Rejected> {
     for (key, raw) in assignments(body) {
         // An older box's line for something it no longer has; cmd_apply
@@ -309,7 +310,7 @@ pub fn check_body(doc: &OptionsDoc, body: &str) -> Result<(), Rejected> {
 /// Whether `raw`, one Nix literal, is a value of the editor's kind.
 ///
 /// The sentences read after `losos.<key> `, so each starts with a verb.
-pub fn fits(editor: &Editor, raw: &str) -> Result<(), String> {
+pub(crate) fn fits(editor: &Editor, raw: &str) -> Result<(), String> {
     match editor {
         Editor::Bool => match raw {
             "true" | "false" => Ok(()),
@@ -376,7 +377,7 @@ pub fn fits(editor: &Editor, raw: &str) -> Result<(), String> {
 /// Escapes are the four Nix knows in `"…"` strings (`\"`, `\\`, `\n`, `\t`,
 /// `\r`, `\$`); anything else after a backslash is kept as-is, which is what
 /// Nix does too.
-pub fn nix_string(raw: &str) -> Option<String> {
+pub(crate) fn nix_string(raw: &str) -> Option<String> {
     let inner = raw.strip_prefix('"')?.strip_suffix('"')?;
     let mut out = String::with_capacity(inner.len());
     let mut chars = inner.chars();
@@ -398,7 +399,7 @@ pub fn nix_string(raw: &str) -> Option<String> {
 
 /// The elements of one `[ "a" "b" ]` literal, or `None` when `raw` is not
 /// exactly that shape: one list, strings only, on one line.
-pub fn nix_string_list(raw: &str) -> Option<Vec<String>> {
+pub(crate) fn nix_string_list(raw: &str) -> Option<Vec<String>> {
     let inner = raw.strip_prefix('[')?.strip_suffix(']')?;
     let mut items = Vec::new();
     let mut rest = inner.trim_start();
@@ -429,6 +430,7 @@ pub fn nix_string_list(raw: &str) -> Option<Vec<String>> {
 /// Format a JSON value as the Nix literal an editor of this kind expects —
 /// the inverse of [`fits`], used by the fake and by tests, and what the
 /// admin UI's `lib/option-value.ts` does for the browser.
+#[must_use]
 pub fn to_literal(editor: &Editor, value: &Value) -> Option<String> {
     match (editor, value) {
         (Editor::Bool, Value::Bool(b)) => Some(b.to_string()),
@@ -458,7 +460,7 @@ pub fn to_literal(editor: &Editor, value: &Value) -> Option<String> {
 }
 
 /// `s` as a Nix string literal.
-pub fn quote(s: &str) -> String {
+pub(crate) fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for c in s.chars() {
@@ -478,6 +480,8 @@ pub fn quote(s: &str) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    #[cfg(test)]
+    mod literals;
 
     /// A small document in the shape `nix/options-doc.nix` produces.
     pub(crate) fn sample() -> OptionsDoc {
@@ -674,41 +678,5 @@ pub(crate) mod tests {
         assert_eq!(nix_string("\"a\" \"b\""), None);
         assert_eq!(nix_string("a"), None);
         assert_eq!(nix_string("\"unterminated"), None);
-    }
-
-    #[test]
-    fn nix_string_lists_parse_and_refuse_bare_words() {
-        assert_eq!(nix_string_list("[ ]"), Some(vec![]));
-        assert_eq!(nix_string_list("[]"), Some(vec![]));
-        assert_eq!(
-            nix_string_list("[ \"a\" \"b c\" ]"),
-            Some(vec!["a".into(), "b c".into()])
-        );
-        assert_eq!(nix_string_list("[\"a\"\"b\"]"), None);
-        assert_eq!(nix_string_list("[ a ]"), None);
-        assert_eq!(nix_string_list("[ \"a\" 1 ]"), None);
-    }
-
-    #[test]
-    fn to_literal_is_the_inverse_of_fits() {
-        let doc = sample();
-        let cases: Vec<(&str, Value)> = vec![
-            ("hostName", json!("box-2")),
-            ("repos.enable", json!(false)),
-            ("repos.site.defaultPrivate", json!("private")),
-            ("storage.fillPercent", json!(80)),
-            ("cluster.idleLoadThreshold", json!(1.0)),
-            ("cluster.idleLoadThreshold", json!(0.25)),
-            ("cache.substituters", json!(["https://a", "https://b"])),
-            ("cache.substituters", json!([])),
-            ("tls.certFile", json!(null)),
-            ("tls.certFile", json!("/var/secrets/x")),
-        ];
-        for (name, value) in cases {
-            let editor = &doc.find(name).unwrap().editor;
-            let lit = to_literal(editor, &value).unwrap_or_else(|| panic!("{name}: no literal"));
-            assert_eq!(fits(editor, &lit), Ok(()), "{name}: {lit}");
-        }
-        assert_eq!(quote("a\"b\\c"), "\"a\\\"b\\\\c\"");
     }
 }

@@ -11,7 +11,7 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo};
 
 impl Repo {
-    pub fn export_git(&self, store: &mut FsStore, jobs: usize, target: &Path) -> Result<()> {
+    pub(crate) fn export_git(&self, store: &mut FsStore, jobs: usize, target: &Path) -> Result<()> {
         let done = self.export_into(store, jobs, target)?;
         out!(
             "exported {} workspace(s), {} commit(s) to git repository {}",

@@ -1,4 +1,4 @@
-use super::*;
+use super::{json, Article, Signatures, Value, Vocabulary};
 
 /// The addresses of one person's actor on `origin` (`https://name.example`).
 pub struct Actor<'a> {
@@ -56,7 +56,7 @@ impl Actor<'_> {
         })
     }
 
-    /// A blog post as an ActivityStreams Article.
+    /// A blog post as an `ActivityStreams` Article.
     #[must_use]
     pub fn article(&self, a: &Article) -> Value {
         let mut object = json!({

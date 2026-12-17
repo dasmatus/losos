@@ -33,7 +33,7 @@ pub struct XmrOpts {
 
 /// The networks a test edge may watch, and the one a live edge must, as
 /// `monerod` names them. `fakechain` is a regtest node.
-pub fn nettype_fits(nettype: &str, test: bool) -> bool {
+pub(crate) fn nettype_fits(nettype: &str, test: bool) -> bool {
     if test {
         matches!(nettype, "testnet" | "stagenet" | "fakechain")
     } else {
@@ -54,7 +54,7 @@ pub enum Net {
 impl Net {
     /// Whether a node of `nettype` takes this network's addresses. A regtest
     /// node uses mainnet's.
-    pub fn fits(self, nettype: &str) -> bool {
+    pub(crate) fn fits(self, nettype: &str) -> bool {
         matches!(
             (self, nettype),
             (Net::Main, "mainnet" | "fakechain")
@@ -97,16 +97,14 @@ fn base58_decode(text: &str) -> Option<Vec<u8>> {
         if size < 8 && value >> (8 * size) != 0 {
             return None;
         }
-        if value > u128::from(u64::MAX) {
-            return None;
-        }
-        out.extend_from_slice(&(value as u64).to_be_bytes()[8 - size..]);
+        let value = u64::try_from(value).ok()?;
+        out.extend_from_slice(&value.to_be_bytes()[8 - size..]);
     }
     Some(out)
 }
 
 /// The primary address in `text`, or why it is not one.
-pub fn parse_address(text: &str) -> Result<Address, &'static str> {
+pub(crate) fn parse_address(text: &str) -> Result<Address, &'static str> {
     let text = text.trim();
     let raw = (text.len() == 95)
         .then(|| base58_decode(text))
@@ -154,7 +152,7 @@ fn hex32(text: &str) -> Option<[u8; 32]> {
 /// scalar whose public point is the address's view key. The spend key is
 /// told apart and refused by name, since a seller who pastes it has handed
 /// over their funds.
-pub fn check_view_key(address: &Address, view_key: &str) -> Result<(), &'static str> {
+pub(crate) fn check_view_key(address: &Address, view_key: &str) -> Result<(), &'static str> {
     use curve25519_dalek::{EdwardsPoint, Scalar};
     let bytes = hex32(view_key).ok_or("the view key is 64 hexadecimal characters")?;
     let scalar = Option::<Scalar>::from(Scalar::from_canonical_bytes(bytes))
@@ -171,7 +169,7 @@ pub fn check_view_key(address: &Address, view_key: &str) -> Result<(), &'static 
 
 /// The name of a seller's wallet file in the wallet service, from their
 /// address: the service holds nothing else to tell sellers apart by.
-pub fn wallet_name(address: &str) -> String {
+pub(crate) fn wallet_name(address: &str) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA256, address.as_bytes());
     format!("losos-{}", crate::identity::to_hex(&digest.as_ref()[..12]))
 }
@@ -262,7 +260,7 @@ fn atomic(value: &Value) -> Option<u128> {
 }
 
 impl<'a> Node<'a> {
-    pub fn new(opts: &'a XmrOpts) -> Self {
+    pub(crate) fn new(opts: &'a XmrOpts) -> Self {
         Node { opts }
     }
 
@@ -295,7 +293,7 @@ impl<'a> Node<'a> {
 
     /// The network the node follows (`mainnet`, `testnet`, `stagenet`,
     /// `fakechain`) and the chain's height.
-    pub async fn info(&self) -> Result<(String, u64), MarketError> {
+    pub(crate) async fn info(&self) -> Result<(String, u64), MarketError> {
         let info = self.daemon("get_info").await?;
         let nettype = info
             .get("nettype")
@@ -413,14 +411,18 @@ impl<'a> Node<'a> {
 
     /// Make sure the wallet service can open a wallet for `key`, made now if
     /// it has none.
-    pub async fn prepare(&self, key: &WatchKey<'_>) -> Result<(), MarketError> {
+    pub(crate) async fn prepare(&self, key: &WatchKey<'_>) -> Result<(), MarketError> {
         let _held = WALLET.lock().await;
         self.open(key).await
     }
 
     /// The subaddress at `index` of the seller's first account, made in the
     /// wallet when it has fewer, so the wallet scans for it.
-    pub async fn subaddress(&self, key: &WatchKey<'_>, index: u32) -> Result<String, MarketError> {
+    pub(crate) async fn subaddress(
+        &self,
+        key: &WatchKey<'_>,
+        index: u32,
+    ) -> Result<String, MarketError> {
         if index == 0 {
             return Err(MarketError::Invalid("subaddress 0 is the primary address"));
         }
@@ -469,7 +471,7 @@ impl<'a> Node<'a> {
     /// Every payment to subaddress `index` in a block at or above `since`,
     /// or still in the pool. A payment locked past its block, or one the
     /// pool saw double spent, is left out.
-    pub async fn received(
+    pub(crate) async fn received(
         &self,
         key: &WatchKey<'_>,
         index: u32,
@@ -612,12 +614,7 @@ mod tests {
             spend: EdwardsPoint::mul_base(&spend).compress().to_bytes(),
             view: EdwardsPoint::mul_base(&view).compress().to_bytes(),
         };
-        let hex = |s: &Scalar| {
-            s.to_bytes()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-        };
+        let hex = |s: &Scalar| crate::identity::to_hex(&s.to_bytes());
         assert_eq!(check_view_key(&a, &hex(&view)), Ok(()));
         assert_eq!(
             check_view_key(&a, &hex(&spend)),

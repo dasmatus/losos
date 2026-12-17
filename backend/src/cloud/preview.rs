@@ -3,7 +3,7 @@
 //! Drawn on first request at one of a few sizes, turned the way the camera
 //! held the picture (EXIF orientation), and kept under
 //! `<root>/.previews/<file id>/<size>-<etag>.jpg` until the file changes:
-//! the ETag in the name means a new content never meets an old picture.
+//! the `ETag` in the name means a new content never meets an old picture.
 //! Pictures with transparency are kept as PNG.
 
 use crate::cloud::store::StoreError;
@@ -21,14 +21,14 @@ const MAX_PIXELS: u64 = 80_000_000;
 const MAX_BYTES: u64 = 100 << 20;
 
 /// Whether the server can draw a thumbnail of this kind of file.
-pub fn can_preview(mime: &str) -> bool {
+pub(crate) fn can_preview(mime: &str) -> bool {
     matches!(
         mime,
         "image/jpeg" | "image/png" | "image/gif" | "image/webp" | "image/bmp" | "image/tiff"
     )
 }
 
-pub fn size_for(asked: u32) -> u32 {
+pub(crate) fn size_for(asked: u32) -> u32 {
     SIZES.iter().copied().find(|s| *s >= asked).unwrap_or(1024)
 }
 
@@ -38,7 +38,7 @@ fn cache_dir(cloud: &Cloud, id: i64) -> PathBuf {
 
 /// A picture decoded and turned upright, with the EXIF block its file
 /// carries (`photos` reads every tag from it), within the limits above.
-pub fn open_upright(src: &Path) -> Result<(DynamicImage, Option<Vec<u8>>), String> {
+pub(crate) fn open_upright(src: &Path) -> Result<(DynamicImage, Option<Vec<u8>>), String> {
     let meta = std::fs::metadata(src).map_err(|e| e.to_string())?;
     if meta.len() > MAX_BYTES {
         return Err("too large".into());
@@ -49,7 +49,7 @@ pub fn open_upright(src: &Path) -> Result<(DynamicImage, Option<Vec<u8>>), Strin
         .map_err(|e| e.to_string())?;
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let (w, h) = decoder.dimensions();
-    if (w as u64) * (h as u64) > MAX_PIXELS {
+    if u64::from(w) * u64::from(h) > MAX_PIXELS {
         return Err("too many pixels".into());
     }
     let orientation = decoder.orientation().ok();
@@ -62,7 +62,7 @@ pub fn open_upright(src: &Path) -> Result<(DynamicImage, Option<Vec<u8>>), Strin
 }
 
 /// Decode, turn and shrink. Returns the bytes and whether they are PNG.
-pub fn render(src: &Path, size: u32) -> Result<(Vec<u8>, bool), String> {
+pub(crate) fn render(src: &Path, size: u32) -> Result<(Vec<u8>, bool), String> {
     let (img, _) = open_upright(src)?;
     let thumb = img.thumbnail(size, size);
     let alpha = thumb.color().has_alpha();

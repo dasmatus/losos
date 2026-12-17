@@ -126,7 +126,7 @@ fn check(path: &Path, trust: &Trust, want_dir: bool) -> anyhow::Result<PathBuf> 
 /// Every plugin in `dir`: each `<name>.wasm` with its `<name>.json`, both
 /// checked. Sorted by name, so the load order (and with it which plugin
 /// reports a route clash) does not depend on the directory's order.
-pub fn discover(dir: &Path, trust: &Trust) -> anyhow::Result<Vec<Found>> {
+pub(crate) fn discover(dir: &Path, trust: &Trust) -> anyhow::Result<Vec<Found>> {
     let dir = check(dir, trust, true)?;
     let mut found = Vec::new();
     let entries = std::fs::read_dir(&dir).with_context(|| format!("listing {}", dir.display()))?;

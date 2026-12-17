@@ -1,7 +1,7 @@
 //! Text edits that turn one version of a file into another.
 //!
 //! When the file changes outside the editor (a sync app uploads it, or
-//! WebDAV writes it), the document has to follow without throwing away what
+//! `WebDAV` writes it), the document has to follow without throwing away what
 //! the people in it are typing. Replacing the whole text would do that: every
 //! cursor jumps and a concurrent keystroke lands in deleted text. So the new
 //! version arrives as a line diff, and only the lines that changed are
@@ -29,12 +29,12 @@ pub struct Edit {
 const TIMEOUT: Duration = Duration::from_millis(200);
 
 fn utf16(s: &str) -> u32 {
-    s.encode_utf16().count() as u32
+    u32::try_from(s.encode_utf16().count()).unwrap_or(u32::MAX)
 }
 
 /// The edits that make `old` read `new`, in ascending order. Apply them
 /// last first, so each one's position is still valid.
-pub fn edits(old: &str, new: &str) -> Vec<Edit> {
+pub(crate) fn edits(old: &str, new: &str) -> Vec<Edit> {
     let diff = TextDiff::configure().timeout(TIMEOUT).diff_lines(old, new);
     let new_lines: Vec<&str> = diff.iter_new_slices().collect();
     let mut starts = Vec::with_capacity(diff.old_len() + 1);
@@ -64,7 +64,8 @@ pub fn edits(old: &str, new: &str) -> Vec<Edit> {
 }
 
 /// `old` with `edits` applied, for tests and for checking a diff.
-pub fn apply(old: &str, edits: &[Edit]) -> String {
+#[cfg(test)]
+pub(crate) fn apply(old: &str, edits: &[Edit]) -> String {
     let mut units: Vec<u16> = old.encode_utf16().collect();
     for e in edits.iter().rev() {
         let at = e.at as usize;

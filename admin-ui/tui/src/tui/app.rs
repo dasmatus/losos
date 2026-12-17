@@ -22,14 +22,16 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::form::{Form, Rebuild, SettingValue, Settings};
-use super::model::{layout, Confirm, ConfirmSpec, Control, EditTarget, Job, Line, PaneModel, Tone};
+use super::model::{Confirm, ConfirmSpec, Control, EditTarget, Job, Line, PaneModel, Tone};
 use super::panes::{self, Ctx, Local, PaneId};
 use super::resources::{Resource, Resources};
 use crate::computer::{Computer, Service};
 use crate::envelope::Transport;
-use crate::i18n::{format_bytes, t};
+use crate::i18n::t;
 use crate::tr;
 use crate::vault::{host_name, HostKind, HostRecord};
+
+mod job;
 
 /// A key, as the shell handles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,7 +147,7 @@ pub struct App {
     /// The computer this runs on, when the screen may set it up.
     computer: Option<Computer>,
     pub local: Local,
-    /// Who LosOS Login says is signed in, once `/api/me` has said.
+    /// Who `LosOS` Login says is signed in, once `/api/me` has said.
     pub who: Option<String>,
 }
 
@@ -199,6 +201,7 @@ impl App {
     }
 
     /// Keep the panes this person may use, and their name for the header.
+    #[must_use]
     pub fn with_person(mut self, me: &Value) -> Self {
         if let Some(name) = me
             .get("name")
@@ -224,6 +227,7 @@ impl App {
     }
 
     /// Let the This computer pane set up the computer this runs on.
+    #[must_use]
     pub fn with_computer(mut self, computer: Computer) -> App {
         self.local = local_state(&computer, &self.host);
         self.computer = Some(computer);
@@ -240,6 +244,7 @@ impl App {
         }
     }
 
+    #[must_use]
     pub fn is_box(&self) -> bool {
         self.host.kind == HostKind::Box
     }
@@ -395,7 +400,7 @@ impl App {
                 }
             }
             Msg::Status(None) => self.poll_later(),
-            Msg::Status(Some(status)) => self.on_status(status),
+            Msg::Status(Some(status)) => self.on_status(&status),
             Msg::Applied(Ok(job)) => {
                 self.form.job = Some(job).filter(|j| !j.is_empty());
                 self.poll_later();
@@ -430,7 +435,7 @@ impl App {
         }
     }
 
-    fn on_status(&mut self, status: Value) {
+    fn on_status(&mut self, status: &Value) {
         let job = status["job"].as_str();
         if let (Some(job), Some(ours)) = (job, &self.form.job) {
             if job != ours {
@@ -439,11 +444,11 @@ impl App {
             }
         }
         match status["state"].as_str() {
-            Some("building") | Some("idle") => {
+            Some("building" | "idle") => {
                 if status["state"] == "building" {
                     self.form.rebuild = Some(Rebuild {
                         title: t("settings.form.applyingYours"),
-                        message: message_or(&status, "settings.form.buildingMessage"),
+                        message: message_or(status, "settings.form.buildingMessage"),
                     });
                 }
                 self.poll_later();
@@ -455,14 +460,14 @@ impl App {
                     self.say(
                         Tone::Ok,
                         t("settings.form.doneTitle"),
-                        message_or(&status, "settings.form.doneMessage"),
+                        message_or(status, "settings.form.doneMessage"),
                     );
                     self.load_settings(false);
                 } else {
                     self.say(
                         Tone::Crit,
                         t("settings.form.failedTitle"),
-                        message_or(&status, "settings.form.failedMessage"),
+                        message_or(status, "settings.form.failedMessage"),
                     );
                 }
             }
@@ -471,6 +476,7 @@ impl App {
 
     // ── What the screen shows ──
 
+    #[must_use]
     pub fn ctx(&self) -> Ctx<'_> {
         Ctx {
             host: &self.host,
@@ -479,18 +485,19 @@ impl App {
             now: self.now.unwrap_or_else(|| {
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs_f64())
-                    .unwrap_or(0.0)
+                    .map_or(0.0, |d| d.as_secs_f64())
             }),
             local: &self.local,
         }
     }
 
+    #[must_use]
     pub fn model(&self, cols: usize) -> PaneModel {
         panes::build(self.pane, &self.ctx(), cols)
     }
 
     /// The panes the sidebar lists: all, or the search's matches.
+    #[must_use]
     pub fn shown_panes(&self) -> Vec<PaneId> {
         match &self.filter {
             None => self.panes.clone(),
@@ -503,6 +510,7 @@ impl App {
         }
     }
 
+    #[must_use]
     pub fn title(&self) -> String {
         match (&self.form.saved, self.host.kind) {
             (Some(s), HostKind::Box) => s.host_name.clone(),
@@ -511,6 +519,7 @@ impl App {
     }
 
     /// The header's status line.
+    #[must_use]
     pub fn status(&self) -> (String, Tone) {
         if let Some(r) = &self.form.rebuild {
             return (r.title.clone(), Tone::Accent);
@@ -534,7 +543,7 @@ impl App {
     pub fn lay_out(&mut self, cols: usize, rows: usize) {
         let model = self.model(cols);
         let cursor = (self.focus == Focus::Pane).then_some(self.cursor);
-        let (lines, count) = layout(&model, cols, cursor);
+        let (lines, count) = model.layout(cols, cursor);
         self.body_rows = rows;
         if count > 0 && self.cursor >= count {
             self.cursor = count - 1;
@@ -618,7 +627,7 @@ impl App {
 
     fn start(&mut self, job: Job) {
         self.spawn(move |t| {
-            let (said, reload) = match run_job(&job, t) {
+            let (said, reload) = match job.run(t) {
                 Ok((said, reload)) => (Ok(said), reload),
                 Err(e) => (Err(e), Vec::new()),
             };
@@ -678,7 +687,7 @@ impl App {
                     self.modal = Some(Modal::Confirm {
                         spec,
                         then: Then::Job(job),
-                    })
+                    });
                 }
                 _ => {}
             },
@@ -819,10 +828,7 @@ impl App {
                 self.side_cursor = self.side_cursor.saturating_sub(1);
             } else if down {
                 self.side_cursor = (self.side_cursor + 1).min(self.panes.len() - 1);
-            } else if matches!(
-                key,
-                Key::Enter | Key::Right | Key::Char('l') | Key::Char(' ')
-            ) {
+            } else if matches!(key, Key::Enter | Key::Right | Key::Char('l' | ' ')) {
                 if let Some(pane) = self.panes.get(self.side_cursor).copied() {
                     self.open_pane(pane);
                     self.focus = Focus::Pane;
@@ -901,7 +907,7 @@ impl App {
             }
             Key::Up => self.side_cursor = self.side_cursor.saturating_sub(1),
             Key::Down => {
-                self.side_cursor = (self.side_cursor + 1).min(shown.len().saturating_sub(1))
+                self.side_cursor = (self.side_cursor + 1).min(shown.len().saturating_sub(1));
             }
             Key::Backspace => {
                 filter.pop();
@@ -933,100 +939,4 @@ fn message_or(status: &Value, key: &str) -> String {
         Some(m) if !m.is_empty() => m.to_string(),
         _ => t(key),
     }
-}
-
-/// Run one job against the host: what to say when it is done, and which
-/// reads to fetch again.
-pub fn run_job(
-    job: &Job,
-    t: &dyn Transport,
-) -> Result<(Option<String>, Vec<&'static str>), String> {
-    let post = |path: &str, body: Value| t.post(path, body).map_err(|p| p.message);
-    Ok(match job {
-        Job::Grow => {
-            let grown = post("/api/grow", Value::Null)?;
-            let said = if grown["grew"] == Value::Bool(true) {
-                tr!(
-                    "tui.storage.grew",
-                    size = format_bytes(grown["afterBytes"].as_f64())
-                )
-            } else {
-                crate::i18n::t("tui.storage.notGrown")
-            };
-            (Some(said), vec!["/api/storage"])
-        }
-        Job::AddDisk { path, confirm } => {
-            let added = post(
-                "/api/storage/disks",
-                json!({ "path": path, "confirm": confirm }),
-            )?;
-            let said = if added["grow"]["grew"] == Value::Bool(true) {
-                tr!(
-                    "tui.storage.grew",
-                    size = format_bytes(added["grow"]["afterBytes"].as_f64())
-                )
-            } else {
-                crate::i18n::t("tui.storage.notGrown")
-            };
-            (Some(said), vec!["/api/storage", "/api/storage/disks"])
-        }
-        Job::RemoveApp(release) => {
-            post("/api/apps/remove", json!({ "release": release }))?;
-            (
-                Some(tr!("tui.apps.removing", name = release.clone())),
-                vec!["/api/apps"],
-            )
-        }
-        Job::SyncConfig => {
-            post("/api/config/sync", Value::Null)?;
-            (
-                Some(crate::i18n::t("tui.history.synced")),
-                vec!["/api/config"],
-            )
-        }
-        Job::UpdateConfig => {
-            let answer = post("/api/config/update", Value::Null)?;
-            let took = answer["job"].as_str().is_some_and(|j| !j.is_empty());
-            (
-                Some(crate::i18n::t(if took {
-                    "history.update.building"
-                } else {
-                    "history.update.nothing"
-                })),
-                vec!["/api/config", "/api/status"],
-            )
-        }
-        Job::RunBackup => {
-            post("/api/backup/run", Value::Null)?;
-            (
-                Some(crate::i18n::t("panes.backup.runs.running")),
-                vec!["/api/backup"],
-            )
-        }
-        Job::Reconcile => {
-            let answer = post("/reconcile", Value::Null)?;
-            let said = panes::str_of(&answer["message"])
-                .map(str::to_string)
-                .unwrap_or_else(|| crate::i18n::t("tui.edge.reconciled"));
-            (Some(said), vec!["/overview"])
-        }
-        Job::SetSecret { name, value } => {
-            post("/secrets", json!({ "name": name, "value": value }))?;
-            (
-                Some(tr!("tui.edge.secretSet", name = name.clone())),
-                vec!["/secrets"],
-            )
-        }
-        Job::SetEdgePath { url } => {
-            post("/api/edge/path", json!({ "url": url }))?;
-            (
-                Some(crate::i18n::t(if url.is_some() {
-                    "panes.mesh.edge.connected"
-                } else {
-                    "panes.mesh.edge.forget"
-                })),
-                vec!["/api/edge"],
-            )
-        }
-    })
 }

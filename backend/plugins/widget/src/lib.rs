@@ -87,6 +87,8 @@ pub fn is_file_name(name: &str) -> bool {
 /// The rules a widget's files have to meet: `index.html` among them and not
 /// empty, names [`is_file_name`] and each used once, at most [`MAX_FILES`]
 /// and [`MAX_WIDGET_BYTES`] together.
+/// # Errors
+/// [`Invalid`], naming the first rule the files break.
 pub fn validate_files(files: &[WidgetFile]) -> Result<(), Invalid> {
     if files.len() > MAX_FILES {
         return Err(Invalid(format!("a widget has at most {MAX_FILES} files")));

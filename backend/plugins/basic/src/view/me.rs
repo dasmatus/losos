@@ -1,8 +1,8 @@
-//! GET /api/me as the no-script pages read it: who is signed in, what they
-//! may open, and how the top bar and the sidebar's foot show them.
+//! Who is signed in, read from `GET /api/me`, and what they may open.
 
 use super::PANES;
 use losos_page::i18n::Messages;
+use losos_page::nav::{Accent, SignIn};
 use losos_page::shell::Person;
 use serde_json::Value;
 
@@ -16,17 +16,16 @@ pub struct Me {
     pub sections: Vec<String>,
     pub shared: Vec<String>,
     pub locked: bool,
-    pub standalone: bool,
+    pub sign_in: SignIn,
     pub picture: Option<String>,
     pub banner: Option<String>,
-    pub accent: Option<String>,
-    /// Whether they picked `accent` rather than having their name's.
-    pub accent_chosen: bool,
+    pub accent: Option<Accent>,
 }
 
 impl Me {
     #[must_use]
-    pub fn from_json(v: &Value) -> Me {
+    pub fn from_json(json: &Value) -> Me {
+        let v = json;
         let strings = |key: &str| -> Vec<String> {
             v[key]
                 .as_array()
@@ -51,12 +50,20 @@ impl Me {
             sections: strings("sections"),
             shared: strings("shared"),
             locked: v["locked"].as_array().is_some_and(|a| !a.is_empty()),
-            standalone: v["standalone"].as_bool().unwrap_or(false),
+            sign_in: if v["standalone"].as_bool().unwrap_or(false) {
+                SignIn::ThisBox
+            } else {
+                SignIn::Elsewhere
+            },
             // Only an address on this box: the page's policy loads nothing else.
             picture: text("picture").filter(|p| p.starts_with('/') && !p.starts_with("//")),
             banner: text("banner").filter(|p| p.starts_with('/') && !p.starts_with("//")),
-            accent: text("accent").filter(|a| a.bytes().all(|b| b.is_ascii_lowercase())),
-            accent_chosen: v["accentChosen"].as_bool().unwrap_or(false),
+            accent: text("accent")
+                .filter(|a| a.bytes().all(|b| b.is_ascii_lowercase()))
+                .map(|name| Accent {
+                    name,
+                    chosen: v["accentChosen"].as_bool().unwrap_or(false),
+                }),
         }
     }
 
@@ -73,7 +80,7 @@ impl Me {
     /// screens/settings/panes.ts's `paneOpen`.
     #[must_use]
     pub fn pane_open(&self, pane: &str) -> bool {
-        if matches!(pane, "users" | "account" | "moderation") && !self.standalone {
+        if matches!(pane, "users" | "account" | "moderation") && self.sign_in != SignIn::ThisBox {
             return false;
         }
         if pane == "account" {
@@ -89,9 +96,10 @@ impl Me {
         section == "signed-in" || self.can_use(section)
     }
 
-    /// The top bar's person (App.tsx's TopBar).
+    /// The top bar's person (App.tsx's `TopBar`).
     #[must_use]
-    pub fn person(&self, m: &Messages) -> Person {
+    pub fn person(&self, messages: &Messages) -> Person {
+        let m = messages;
         if self.spare_key {
             return Person {
                 label: m.t("shell.me.spareKey"),
@@ -114,8 +122,12 @@ impl Me {
             initial: label.chars().next().map(|c| c.to_uppercase().collect()),
             label,
             tip,
-            accent: self.accent.clone(),
-            page_accent: self.accent.clone().filter(|_| self.accent_chosen),
+            accent: self.accent.as_ref().map(|a| a.name.clone()),
+            page_accent: self
+                .accent
+                .as_ref()
+                .filter(|a| a.chosen)
+                .map(|a| a.name.clone()),
             picture: self.picture.clone(),
             banner: self.banner.clone(),
             account: self.name.is_some(),

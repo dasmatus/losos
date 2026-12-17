@@ -5,7 +5,7 @@ use crate::cloud::store::{Store, StoreError};
 use crate::cloud::Cloud;
 use serde_json::{json, Value};
 
-const SCHEMA: &str = r#"
+const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS shares (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   owner         TEXT    NOT NULL,
@@ -22,9 +22,9 @@ CREATE TABLE IF NOT EXISTS shares (
 CREATE INDEX IF NOT EXISTS shares_owner ON shares (owner);
 CREATE INDEX IF NOT EXISTS shares_recipient ON shares (recipient);
 CREATE INDEX IF NOT EXISTS shares_file ON shares (file_id);
-"#;
+";
 
-pub fn init(store: &Store) -> Result<(), StoreError> {
+pub(crate) fn init(store: &Store) -> Result<(), StoreError> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
 
@@ -33,7 +33,7 @@ pub fn capabilities(_cloud: &Cloud) -> Value {
     json!({ "api_enabled": false })
 }
 
-/// The pages and WebDAV of a link share, which need no sign-in.
+/// The pages and `WebDAV` of a link share, which need no sign-in.
 pub fn public(
     _req: &actix_web::HttpRequest,
     _cloud: &Cloud,
@@ -44,7 +44,7 @@ pub fn public(
 }
 
 /// The OCS share API the apps' share buttons call.
-pub async fn ocs(
+pub fn ocs(
     _req: &actix_web::HttpRequest,
     _cloud: &Cloud,
     _who: &crate::cloud::auth::Who,

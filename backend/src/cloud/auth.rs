@@ -6,7 +6,7 @@
 //!   * **nginx names the person** in `X-Losos-Cloud-User` (and their name
 //!     and address in `-Name` and `-Email`). It does so after LosOS Login
 //!     vouched for a browser session, or after lososd checked a LosOS Login
-//!     password on the WebDAV share (`backend/src/cloud_share.rs`). The
+//!     password on the `WebDAV` share (`backend/src/cloud_share.rs`). The
 //!     header is believed only because nginx is the one process that can
 //!     open the socket this server listens on (`modules/cloud.nix`), and
 //!     because nginx sets it on every request, empty when nobody was named.
@@ -20,7 +20,7 @@ use crate::cloud::store::{Store, StoreError};
 use crate::cloud::util::{now, random_token, sha256_hex};
 use rusqlite::{params, OptionalExtension};
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 pub const USER_HEADER: &str = "x-losos-cloud-user";
@@ -69,7 +69,7 @@ pub struct Flow {
     pub granted: Option<(String, String)>,
 }
 
-const SCHEMA: &str = r#"
+const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS app_passwords (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   login     TEXT    NOT NULL,
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS people (
   email TEXT NOT NULL,
   seen  INTEGER NOT NULL
 );
-"#;
+";
 
 pub struct Auth {
     failures: Mutex<HashMap<String, (u32, Instant)>>,
@@ -110,7 +110,7 @@ pub enum Refusal {
 }
 
 /// The name and password in a Basic header.
-pub fn basic(header: &str) -> Option<(String, String)> {
+pub(crate) fn basic(header: &str) -> Option<(String, String)> {
     use base64::Engine;
     let b64 = header
         .strip_prefix("Basic ")
@@ -124,7 +124,7 @@ pub fn basic(header: &str) -> Option<(String, String)> {
 }
 
 impl Auth {
-    pub fn new(store: &Store) -> Result<Auth, StoreError> {
+    pub(crate) fn new(store: &Store) -> Result<Auth, StoreError> {
         store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))?;
         Ok(Auth {
             failures: Mutex::new(HashMap::new()),
@@ -133,7 +133,7 @@ impl Auth {
 
     /// Who a request is from, given its headers. `trust_header` is false
     /// only in tests that exercise the app-password path alone.
-    pub fn identify(
+    pub(crate) fn identify(
         &self,
         store: &Store,
         user: Option<&str>,
@@ -151,7 +151,7 @@ impl Auth {
                 email: email.unwrap_or_default().to_owned(),
                 via: Via::Header,
             };
-            let _ = self.remember(store, &who);
+            let _ = Self::remember(store, &who);
             return Ok(who);
         }
         let (login, password) = authorization.and_then(basic).ok_or(Refusal::None)?;
@@ -161,25 +161,22 @@ impl Auth {
         if self.throttled(&login) {
             return Err(Refusal::Throttled);
         }
-        match self.check_app_password(store, &login, &password) {
-            Some(id) => {
-                let (name, email) = self.person(store, &login);
-                Ok(Who {
-                    login,
-                    name,
-                    email,
-                    via: Via::AppPassword(id),
-                })
-            }
-            None => {
-                self.fail(&login);
-                Err(Refusal::Wrong)
-            }
+        if let Some(id) = Self::check_app_password(store, &login, &password) {
+            let (name, email) = self.person(store, &login);
+            Ok(Who {
+                login,
+                name,
+                email,
+                via: Via::AppPassword(id),
+            })
+        } else {
+            self.fail(&login);
+            Err(Refusal::Wrong)
         }
     }
 
     fn throttled(&self, login: &str) -> bool {
-        let mut f = self.failures.lock().unwrap_or_else(|p| p.into_inner());
+        let mut f = self.failures.lock().unwrap_or_else(PoisonError::into_inner);
         match f.get(login) {
             Some((n, since)) if since.elapsed() < FAILURE_WINDOW => *n >= FAILURES,
             Some(_) => {
@@ -191,7 +188,7 @@ impl Auth {
     }
 
     fn fail(&self, login: &str) {
-        let mut f = self.failures.lock().unwrap_or_else(|p| p.into_inner());
+        let mut f = self.failures.lock().unwrap_or_else(PoisonError::into_inner);
         if f.len() > 10_000 {
             f.clear();
         }
@@ -219,7 +216,7 @@ impl Auth {
             .unwrap_or_else(|| (login.to_owned(), String::new()))
     }
 
-    fn remember(&self, store: &Store, who: &Who) -> Result<(), StoreError> {
+    fn remember(store: &Store, who: &Who) -> Result<(), StoreError> {
         store.with_db(|db| {
             db.execute(
                 "INSERT INTO people (login, name, email, seen) VALUES (?1, ?2, ?3, ?4)
@@ -231,27 +228,17 @@ impl Auth {
         })
     }
 
-    /// Everyone the box has seen, for share pickers.
-    pub fn people(&self, store: &Store) -> Result<Vec<(String, String)>, StoreError> {
-        store.with_db(|db| {
-            let mut stmt =
-                db.prepare("SELECT login, name FROM people ORDER BY name COLLATE NOCASE")?;
-            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            Ok(rows.collect::<rusqlite::Result<_>>()?)
-        })
-    }
-
-    fn check_app_password(&self, store: &Store, login: &str, password: &str) -> Option<i64> {
-        if let Some(id) = self.check_nextcloud_password(store, login, password) {
+    fn check_app_password(store: &Store, login: &str, password: &str) -> Option<i64> {
+        if let Some(id) = Self::check_nextcloud_password(store, login, password) {
             return Some(id);
         }
-        self.check_own_password(store, login, password)
+        Self::check_own_password(store, login, password)
     }
 
     /// An app password Nextcloud gave out, brought over by the import: its
     /// hash is Nextcloud's, SHA-512 of the password and the instance's
     /// secret, so the apps keep syncing without signing in again.
-    fn check_nextcloud_password(&self, store: &Store, login: &str, password: &str) -> Option<i64> {
+    fn check_nextcloud_password(store: &Store, login: &str, password: &str) -> Option<i64> {
         store
             .with_db(|db| {
                 let secret: Option<String> = db
@@ -289,8 +276,7 @@ impl Auth {
 
     /// Keep Nextcloud's app passwords working: its instance secret, and
     /// each permanent token's hash as Nextcloud stored it.
-    pub fn adopt_nextcloud_passwords(
-        &self,
+    pub(crate) fn adopt_nextcloud_passwords(
         store: &Store,
         secret: &str,
         tokens: &[(String, String, String, i64)],
@@ -313,12 +299,12 @@ impl Auth {
         })
     }
 
-    fn check_own_password(&self, store: &Store, login: &str, password: &str) -> Option<i64> {
+    fn check_own_password(store: &Store, login: &str, password: &str) -> Option<i64> {
         // Nextcloud's own apps send the password with or without dashes in
         // some versions; only the letters and digits count.
         let cleaned: String = password
             .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
+            .filter(char::is_ascii_alphanumeric)
             .collect();
         if cleaned.len() != APP_PASSWORD_LEN {
             return None;
@@ -347,6 +333,8 @@ impl Auth {
 
     /// Make an app password for `login`, named after the client. Returns
     /// it in the clear, the one time it is ever seen.
+    /// # Errors
+    /// When the work it names fails; the error says why.
     pub fn new_app_password(
         &self,
         store: &Store,
@@ -366,8 +354,7 @@ impl Auth {
         Ok((id, password))
     }
 
-    pub fn app_passwords(
-        &self,
+    pub(crate) fn app_passwords(
         store: &Store,
         login: &str,
     ) -> Result<Vec<AppPassword>, StoreError> {
@@ -387,7 +374,7 @@ impl Auth {
         })
     }
 
-    pub fn revoke(&self, store: &Store, login: &str, id: i64) -> Result<bool, StoreError> {
+    pub(crate) fn revoke(store: &Store, login: &str, id: i64) -> Result<bool, StoreError> {
         store.with_db(|db| {
             Ok(db.execute(
                 "DELETE FROM app_passwords WHERE login = ?1 AND id = ?2",
@@ -397,7 +384,7 @@ impl Auth {
     }
 
     /// Start a Login Flow v2. Returns the poll token and the login token.
-    pub fn start_flow(&self, store: &Store, client: &str) -> Result<(String, String), StoreError> {
+    pub(crate) fn start_flow(store: &Store, client: &str) -> Result<(String, String), StoreError> {
         let poll = random_token(128);
         let login = random_token(128);
         let client: String = client.chars().take(200).collect();
@@ -416,7 +403,7 @@ impl Auth {
     }
 
     /// The flow behind a login token, for the grant page.
-    pub fn flow(&self, store: &Store, login_token: &str) -> Result<Option<Flow>, StoreError> {
+    pub(crate) fn flow(store: &Store, login_token: &str) -> Result<Option<Flow>, StoreError> {
         store.with_db(|db| {
             Ok(db
                 .query_row(
@@ -437,13 +424,13 @@ impl Auth {
     }
 
     /// The person said yes: make the app password and park it for the poll.
-    pub fn grant_flow(
+    pub(crate) fn grant_flow(
         &self,
         store: &Store,
         login_token: &str,
         who: &Who,
     ) -> Result<bool, StoreError> {
-        let Some(flow) = self.flow(store, login_token)? else {
+        let Some(flow) = Self::flow(store, login_token)? else {
             return Ok(false);
         };
         if flow.granted.is_some() {
@@ -459,8 +446,7 @@ impl Auth {
     }
 
     /// The poll: the login and app password once granted, exactly once.
-    pub fn poll_flow(
-        &self,
+    pub(crate) fn poll_flow(
         store: &Store,
         poll: &str,
     ) -> Result<Option<(String, String)>, StoreError> {
@@ -530,7 +516,7 @@ mod tests {
             Err(Refusal::Wrong)
         );
         assert_eq!(a.identify(&s, None, None, None, None), Err(Refusal::None));
-        assert!(a.revoke(&s, "alice", id).unwrap());
+        assert!(Auth::revoke(&s, "alice", id).unwrap());
         assert_eq!(
             a.identify(&s, None, None, None, Some(&basic_header("alice", &pw))),
             Err(Refusal::Wrong)
@@ -553,9 +539,9 @@ mod tests {
     #[test]
     fn a_login_flow_hands_out_its_password_once() {
         let (_d, s, a) = setup();
-        let (poll, token) = a.start_flow(&s, "Nextcloud desktop (laptop)").unwrap();
-        assert_eq!(a.poll_flow(&s, &poll).unwrap(), None);
-        let flow = a.flow(&s, &token).unwrap().unwrap();
+        let (poll, token) = Auth::start_flow(&s, "Nextcloud desktop (laptop)").unwrap();
+        assert_eq!(Auth::poll_flow(&s, &poll).unwrap(), None);
+        let flow = Auth::flow(&s, &token).unwrap().unwrap();
         assert_eq!(flow.client, "Nextcloud desktop (laptop)");
         let who = Who {
             login: "alice".into(),
@@ -565,14 +551,14 @@ mod tests {
         };
         assert!(a.grant_flow(&s, &token, &who).unwrap());
         assert!(!a.grant_flow(&s, &token, &who).unwrap(), "granted once");
-        let (login, pw) = a.poll_flow(&s, &poll).unwrap().unwrap();
+        let (login, pw) = Auth::poll_flow(&s, &poll).unwrap().unwrap();
         assert_eq!(login, "alice");
         assert!(a
             .identify(&s, None, None, None, Some(&basic_header("alice", &pw)))
             .is_ok());
-        assert_eq!(a.poll_flow(&s, &poll).unwrap(), None, "only once");
+        assert_eq!(Auth::poll_flow(&s, &poll).unwrap(), None, "only once");
         assert_eq!(
-            a.app_passwords(&s, "alice").unwrap()[0].name,
+            Auth::app_passwords(&s, "alice").unwrap()[0].name,
             "Nextcloud desktop (laptop)"
         );
     }

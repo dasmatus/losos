@@ -4,10 +4,15 @@
 //! runs against fakes in tests.
 
 mod artifacts;
+mod b64;
+mod git;
+
+pub use git::Git;
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -20,7 +25,7 @@ pub struct Claimed {
     pub origin: String,
     pub job: EdgeSpec,
     /// The commit's tree, a gzipped tar.
-    #[serde(with = "b64")]
+    #[serde(deserialize_with = "b64::Base64::bytes")]
     pub archive: Vec<u8>,
 }
 
@@ -73,19 +78,35 @@ pub struct Report {
 pub trait Mesh: Send + Sync {
     /// Whether there is an edge to talk to at all.
     fn reachable(&self) -> bool;
+    /// # Errors
+    /// When the edge cannot be reached or refuses the job.
     fn submit(&self, spec: &EdgeSpec, archive: &[u8]) -> anyhow::Result<String>;
     /// The jobs this box submitted, their logs from the offsets given.
+    /// # Errors
+    /// When the edge cannot be reached or answers badly.
     fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>>;
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
     fn cancel(&self, id: &str) -> anyhow::Result<()>;
     /// A job for this box's runner; `foreign`: other boxes' jobs too.
+    /// # Errors
+    /// When the edge cannot be reached or answers badly.
     fn claim(&self, foreign: bool, wait_secs: u32) -> anyhow::Result<Option<Claimed>>;
     /// Returns whether the job's box asked for it to stop.
+    /// # Errors
+    /// When the edge cannot be reached or refuses the report.
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool>;
     /// Hand the edge an artifact of a job this box runs.
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
     fn put_artifact(&self, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()>;
     /// The artifacts a finished job this box sent left on the edge.
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
     fn artifact_names(&self, id: &str) -> anyhow::Result<Vec<String>>;
     /// One of them, which leaves the edge.
+    /// # Errors
+    /// When the edge cannot be reached or refuses.
     fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>>;
 }
 
@@ -103,11 +124,11 @@ pub struct RepoInfo {
 }
 
 impl RepoInfo {
-    pub fn can_read(&self) -> bool {
+    pub(crate) fn can_read(&self) -> bool {
         self.permission != "none"
     }
 
-    pub fn can_write(&self) -> bool {
+    pub(crate) fn can_write(&self) -> bool {
         self.permission == "write" || self.permission == "admin"
     }
 }
@@ -115,20 +136,12 @@ impl RepoInfo {
 /// LosOS Repos.
 pub trait Forge: Send + Sync {
     /// `user` may be empty (nobody); `git_ref` empty is the default branch.
+    /// # Errors
+    /// When LosOS Repos cannot be reached or refuses.
     fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo>;
+    /// # Errors
+    /// When LosOS Repos cannot be reached or refuses.
     fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>>;
-}
-
-mod b64 {
-    use base64::Engine as _;
-    use serde::{Deserialize, Deserializer};
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
-        let s = String::deserialize(d)?;
-        base64::engine::general_purpose::STANDARD
-            .decode(s.as_bytes())
-            .map_err(serde::de::Error::custom)
-    }
 }
 
 // ── the edge, by curl ─────────────────────────────────────────────────────
@@ -159,6 +172,7 @@ impl EdgeConfig {
 
     /// From `LOSOS_CI_*`, set by modules/ci.nix. The token is a systemd
     /// credential, so only this service reads it.
+    #[must_use]
     pub fn from_env() -> Option<EdgeConfig> {
         let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
         let token_file = std::env::var_os("CREDENTIALS_DIRECTORY")
@@ -179,7 +193,7 @@ impl EdgeConfig {
     }
 
     /// The registrar to call now, or `None` with no edge in reach.
-    pub fn url(&self) -> Option<String> {
+    pub(crate) fn url(&self) -> Option<String> {
         if self.none_file.exists() || self.token().is_none() {
             return None;
         }
@@ -283,15 +297,15 @@ impl Mesh for Edge {
     }
 
     fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>> {
+        #[derive(Deserialize)]
+        struct Answer {
+            jobs: Vec<EdgeJob>,
+        }
         let jobs: Vec<Value> = wanted
             .iter()
             .map(|(id, from)| json!({ "id": id, "logFrom": from }))
             .collect();
         let raw = self.ok("/ci/jobs", json!({ "jobs": jobs }), 30)?;
-        #[derive(Deserialize)]
-        struct Answer {
-            jobs: Vec<EdgeJob>,
-        }
         Ok(serde_json::from_slice::<Answer>(&raw)?.jobs)
     }
 
@@ -352,7 +366,7 @@ impl Mesh for Edge {
 /// One HTTP/1.0 exchange over a Unix socket: the answer's status and body.
 /// HTTP/1.0, so the server closes the connection at the end of the body
 /// and there is no chunking to undo.
-pub fn unix_http(
+pub(crate) fn unix_http(
     socket: &Path,
     method: &str,
     path: &str,
@@ -369,7 +383,7 @@ pub fn unix_http(
 
 /// [`unix_http`] with headers of the caller's. Names and values must hold
 /// no line break; the callers pass fixed names and checked values.
-pub fn unix_http_with(
+pub(crate) fn unix_http_with(
     socket: &Path,
     method: &str,
     path: &str,
@@ -393,7 +407,7 @@ pub fn unix_http_with(
         body.len()
     );
     for (name, value) in headers {
-        head.push_str(&format!("{name}: {value}\r\n"));
+        let _ = write!(head, "{name}: {value}\r\n");
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
@@ -419,64 +433,6 @@ pub fn unix_http_with(
         anyhow::bail!("the answer is over {max} bytes");
     }
     Ok((code, body))
-}
-
-pub struct Git {
-    pub socket: PathBuf,
-}
-
-fn segment(s: &str) -> String {
-    percent_encoding::utf8_percent_encode(s, percent_encoding::NON_ALPHANUMERIC).to_string()
-}
-
-impl Forge for Git {
-    fn info(&self, owner: &str, repo: &str, user: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
-        let path = format!(
-            "/internal/repos/{}/{}/info?user={}&ref={}",
-            segment(owner),
-            segment(repo),
-            segment(user),
-            segment(git_ref)
-        );
-        let (code, body) = unix_http(
-            &self.socket,
-            "GET",
-            &path,
-            None,
-            &[],
-            64 * 1024,
-            Duration::from_secs(30),
-        )?;
-        if code == 404 {
-            anyhow::bail!("there is no repository {owner}/{repo}");
-        }
-        if code != 200 {
-            anyhow::bail!("LosOS Repos answered {code} about {owner}/{repo}");
-        }
-        Ok(serde_json::from_slice(&body)?)
-    }
-
-    fn archive(&self, owner: &str, repo: &str, sha: &str) -> anyhow::Result<Vec<u8>> {
-        let path = format!(
-            "/internal/repos/{}/{}/archive/{}",
-            segment(owner),
-            segment(repo),
-            segment(sha)
-        );
-        let (code, body) = unix_http(
-            &self.socket,
-            "GET",
-            &path,
-            None,
-            &[],
-            super::MAX_ARCHIVE_BYTES as u64,
-            Duration::from_secs(120),
-        )?;
-        if code != 200 {
-            anyhow::bail!("LosOS Repos answered {code} for the commit's files");
-        }
-        Ok(body)
-    }
 }
 
 #[cfg(test)]

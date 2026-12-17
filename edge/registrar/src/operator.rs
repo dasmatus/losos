@@ -2,7 +2,7 @@
 //!
 //! The envelope is the box's (`backend/access`, `docs/terminal-access.md`):
 //! a request signed by a GPG key seeded in `losos.edgeGateway.access.gpgKeys` and
-//! encrypted to this edge's own OpenPGP key, carrying a token made by
+//! encrypted to this edge's own `OpenPGP` key, carrying a token made by
 //! `provision token create`; the answer signed by the edge and encrypted back
 //! to the signer. What differs is what a call can reach. A box forwards a
 //! call to its own web API; an edge has none, so the paths here are the
@@ -70,7 +70,7 @@ impl Operator {
     /// Open the key (making it on the first start), the ring and the token
     /// file. A seeded key that does not parse stops the edge: a typo in the
     /// seed is loud at start, not a key that silently never works.
-    pub fn open(opts: &OperatorOpts, hostname: &str) -> Result<Operator> {
+    pub(crate) fn open(opts: &OperatorOpts, hostname: &str) -> Result<Operator> {
         let dir = Path::new(&opts.access_dir);
         let host =
             HostKey::load_or_create(&dir.join("host-key.asc"), &format!("LosOS edge {hostname}"))
@@ -146,7 +146,7 @@ struct SetBody {
 }
 
 /// A credential name as `losos.edgeGateway.credentials.secrets` keys them.
-pub fn valid_name(name: &str) -> bool {
+pub(crate) fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
         && name
@@ -157,7 +157,7 @@ pub fn valid_name(name: &str) -> bool {
 
 /// Which [`Call`] the opened request is. The token's scope was already
 /// checked against the method (`Tokens::authenticate`).
-pub fn route(opened: &Opened) -> Result<Call, NotServed> {
+pub(crate) fn route(opened: &Opened) -> Result<Call, NotServed> {
     let r = &opened.request;
     match (r.method.as_str(), r.path.as_str()) {
         ("GET", "/overview") => Ok(Call::Overview),
@@ -224,26 +224,23 @@ impl Operator {
                 "this edge has no seal script (--seal-credential)",
             ));
         };
-        let mut cmd = match &seal.systemd_run {
-            Some(run) => {
-                let mut c = tokio::process::Command::new(run);
-                c.args([
-                    "--pipe",
-                    "--wait",
-                    "--collect",
-                    "--quiet",
-                    "--service-type=exec",
-                    &format!("--setenv=LOSOS_SEAL_DEFER={SELF_UNIT}"),
-                    "--",
-                ])
-                .arg(&seal.script);
-                c
-            }
-            None => {
-                let mut c = tokio::process::Command::new(&seal.script);
-                c.env("LOSOS_SEAL_DEFER", SELF_UNIT);
-                c
-            }
+        let mut cmd = if let Some(run) = &seal.systemd_run {
+            let mut c = tokio::process::Command::new(run);
+            c.args([
+                "--pipe",
+                "--wait",
+                "--collect",
+                "--quiet",
+                "--service-type=exec",
+                &format!("--setenv=LOSOS_SEAL_DEFER={SELF_UNIT}"),
+                "--",
+            ])
+            .arg(&seal.script);
+            c
+        } else {
+            let mut c = tokio::process::Command::new(&seal.script);
+            c.env("LOSOS_SEAL_DEFER", SELF_UNIT);
+            c
         };
         cmd.args(args)
             .stdin(if stdin.is_some() {
@@ -284,13 +281,13 @@ impl Operator {
     }
 
     /// Seal `value` as `name`.
-    pub async fn set_secret(&self, name: &str, value: &str) -> Result<Sealed, NotServed> {
+    pub(crate) async fn set_secret(&self, name: &str, value: &str) -> Result<Sealed, NotServed> {
         self.run_seal(&[name], Some(value)).await
     }
 
     /// `[{name, sealed, updated}]`, from `losos-seal-credential --list`,
     /// which prints one `name<TAB>0|1<TAB>mtime` line per credential.
-    pub async fn list_secrets(&self) -> Result<serde_json::Value, NotServed> {
+    pub(crate) async fn list_secrets(&self) -> Result<serde_json::Value, NotServed> {
         let out = self.run_seal(&["--list"], None).await?;
         if !out.ok {
             return Err(not_served(500, out.output));
@@ -299,7 +296,7 @@ impl Operator {
     }
 
     /// Whether `name` has a sealed blob, from the same list.
-    pub async fn is_sealed(&self, name: &str) -> Result<bool, NotServed> {
+    pub(crate) async fn is_sealed(&self, name: &str) -> Result<bool, NotServed> {
         let rows = self.list_secrets().await?;
         Ok(rows
             .as_array()
@@ -311,7 +308,7 @@ impl Operator {
 
 /// The `--list` lines as the contract's rows. A line that does not parse is
 /// left out rather than failing the list.
-pub fn parse_list(text: &str) -> Vec<serde_json::Value> {
+pub(crate) fn parse_list(text: &str) -> Vec<serde_json::Value> {
     text.lines()
         .filter_map(|line| {
             let mut parts = line.split('\t');

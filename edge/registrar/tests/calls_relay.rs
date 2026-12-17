@@ -1,7 +1,7 @@
 //! The calls relay (`calls_relay`), driven as a box and a browser would:
 //! a real `serve`, a real QUIC connection, real UDP.
 
-mod common;
+pub mod common;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::calls_relay::{frame, unframe, CallsRelayOpts, ALPN};
@@ -183,8 +183,8 @@ async fn media_goes_both_ways_through_the_relay() {
 
     let browser = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let me = browser.local_addr().unwrap();
-    for size in [100, 1500] {
-        let packet = vec![size as u8; size];
+    for size in [100usize, 1500] {
+        let packet = vec![size.to_le_bytes()[0]; size];
         browser.send_to(&packet, "127.0.0.1:46100").await.unwrap();
         let f = next_frame(&conn).await;
         assert_eq!(unframe(&f), Some((0, me, &packet[..])), "{size} bytes in");

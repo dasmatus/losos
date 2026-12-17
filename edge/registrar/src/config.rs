@@ -112,7 +112,7 @@ pub struct Routes {
 
 /// The `tcp:` section of a dynamic config: one router per name a box holds
 /// a certificate for, `HostSNI(<name>)` on `websecure` with
-/// `tls.passthrough`, so Traefik reads the name from the ClientHello and
+/// `tls.passthrough`, so Traefik reads the name from the `ClientHello` and
 /// hands the TLS bytes on unopened, and one service per box at the same
 /// tunnel port its `http` service uses.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -332,8 +332,7 @@ pub fn provider_document<'a>(parts: impl IntoIterator<Item = &'a Routes>) -> Str
         http.extend(part);
     }
     let tcp = std::mem::take(&mut http.tcp);
-    serde_json::to_string(&TraefikConfig { http, tcp })
-        .expect("serializing TraefikConfig is infallible for String/Vec/BTreeMap fields")
+    serde_json::to_string(&TraefikConfig { http, tcp }).unwrap_or_default()
 }
 
 /// A per-appliance router: match `Host(<hostname>)`, forward to the service of
@@ -642,13 +641,13 @@ fn tunnel_file(tenants: &[TenantView]) -> String {
 
 /// The routes of the virtual machines the market published (`crate::vms`):
 /// one router per machine order, `Host(<host>)`, with its own certificate, to
-/// that order's Service in the mesh. `routes` is `(hostname, service URL)`;
+/// that order's Service in the mesh. `machines` is `(hostname, service URL)`;
 /// the router is named after the hostname's first label, the order's stem.
 #[must_use]
-pub fn vm_routes(routes: &[(String, String)]) -> Routes {
+pub fn vm_routes(machines: &[(String, String)]) -> Routes {
     let mut routers = BTreeMap::new();
     let mut services = BTreeMap::new();
-    for (host, url) in routes {
+    for (host, url) in machines {
         let name = host.split('.').next().unwrap_or(host).to_string();
         routers.insert(
             name.clone(),
@@ -792,7 +791,7 @@ pub fn uplink_config(target: &UplinkTarget, services: &[UplinkService]) -> Strin
             })
             .collect(),
     };
-    let mut out = serde_json::to_string_pretty(&file).expect("a tunnel file serializes");
+    let mut out = serde_json::to_string_pretty(&file).unwrap_or_default();
     out.push('\n');
     out
 }

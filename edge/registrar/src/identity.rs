@@ -17,7 +17,9 @@ use ring::signature::{Ed25519KeyPair, KeyPair};
 
 #[must_use]
 pub fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    let digits = b"0123456789abcdef";
+    let pairs = bytes.iter().flat_map(|b| [b >> 4, b & 0xf]);
+    pairs.map(|n| char::from(digits[usize::from(n)])).collect()
 }
 
 /// `None` for odd length or a non-hex character.
@@ -44,7 +46,7 @@ pub fn random_hex(bytes: usize) -> Option<String> {
 
 /// A fresh Ed25519 key pair, as the PKCS#8 document `ring` emits (hex) and
 /// the public key (hex). The document is what a key file holds.
-pub fn keygen() -> Result<(String, String)> {
+pub(crate) fn keygen() -> Result<(String, String)> {
     let rng = SystemRandom::new();
     let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng)
         .map_err(|_| miette!("the system random source failed"))?;
@@ -54,7 +56,7 @@ pub fn keygen() -> Result<(String, String)> {
 }
 
 /// Load a key pair from the hex PKCS#8 a key file holds.
-pub fn load_key(hex: &str) -> Result<Ed25519KeyPair> {
+pub(crate) fn load_key(hex: &str) -> Result<Ed25519KeyPair> {
     let bytes = from_hex(hex.trim()).ok_or_else(|| miette!("the key file is not hex"))?;
     Ed25519KeyPair::from_pkcs8(&bytes)
         .map_err(|_| miette!("the key file does not hold an Ed25519 PKCS#8 key"))
