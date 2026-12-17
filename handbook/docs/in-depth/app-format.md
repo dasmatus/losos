@@ -92,6 +92,13 @@ The box refuses, with a sentence naming the service and the key:
 volume with a driver or one marked `external`, a port below 1024 or one the
 box keeps, and a port another app uses.
 
+Before any of that, the box reads every key and value of the file, at any
+depth, and refuses one that names a way into a container engine: a Docker,
+Podman or containerd socket (`docker.sock`, `/run/podman`, `/run/containerd`),
+the daemon ports 2375 and 2376, or `DOCKER_HOST`, `CONTAINER_HOST` or
+`PODMAN_HOST`. A container that can reach one can start another with the
+whole box mounted, so no app may, not even in a label or a command.
+
 It also refuses text that could reach past its own value in the unit the
 box writes for each service: a line break or other control character
 anywhere but in a `command` word, an `entrypoint` word after the first or

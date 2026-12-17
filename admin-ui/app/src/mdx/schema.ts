@@ -215,7 +215,7 @@ const nodes: Record<string, NodeSpec> = {
   raw: {
     group: "block",
     atom: true,
-    attrs: { source: { default: "" } },
+    attrs: { source: { default: "" }, number: { default: null } }, // number: raw-number.ts
     toDOM: (n) => ["pre", { class: "paper-raw" }, String(n.attrs["source"])],
   },
 

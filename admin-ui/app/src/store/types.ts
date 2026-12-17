@@ -7,8 +7,6 @@
  * orchestrator or any of their nouns. A service is a service; how it is
  * packaged is this system's problem, not the reader's.
  */
-
-/* Typed i18n key (lib/i18n). Type-only; the catalogue in i18n/ holds en/sk/de. */
 import type { MessageKey } from "@/lib/i18n";
 
 // ── Catalog items ──────────────────────────────────────────────────────────
@@ -60,6 +58,8 @@ export interface StoreList {
   total: number;
   /** On the MCP list: the connection gate add-ons need. */
   gate?: import("./gate").StoreGate;
+  /** On the services list: the accounts a service may run as now. */
+  runAs?: import("@/lib/api").AppRunAs[];
 }
 
 // ── Installing ─────────────────────────────────────────────────────────────
@@ -80,6 +80,8 @@ export interface StoreInstallRequest {
   assistantSlug?: string;
   /** Values for the item's own settings; keys are the item's schema, values unknown. */
   values?: Record<string, unknown>;
+  /** The account a service runs as; the owner's (notshared) when absent. */
+  runAs?: import("@/lib/api").AppRunAs;
 }
 
 // ── Installed ──────────────────────────────────────────────────────────────
@@ -109,6 +111,8 @@ export interface StoreInstalled {
   cloudPath?: string;
   /** Whether a copy was there already and was kept. */
   keptExisting?: boolean;
+  /** The account a service runs as; absent on anything else. */
+  runAs?: import("@/lib/api").AppRunAs;
 }
 
 /** Answer from GET /api/store/installed. */
@@ -177,7 +181,6 @@ export interface StoreTransportRequest {
   method: "GET" | "POST" | "DELETE";
   /** API path, e.g. /api/store/mcps. */
   path: string;
-  /** JSON body for POST. */
   body?: unknown;
 }
 
@@ -196,7 +199,6 @@ export type StoreSectionId = "mcps" | "services" | "skills" | "sharing";
 /** Metadata for one section wired into the Apps pane. */
 export interface StoreSectionMeta {
   id: StoreSectionId;
-  /** Explicit scope marker; later work enforces it. */
   scope: StoreSectionScope;
   /** Kind of catalog entries the section shows, when it lists any. */
   kind?: StoreKind;
@@ -204,7 +206,6 @@ export interface StoreSectionMeta {
   section: string;
   /** i18n key for the section's title. */
   titleKey: MessageKey;
-  /** Stable data-testid on the section element. */
   testId: string;
 }
 
@@ -212,7 +213,6 @@ export interface StoreSectionMeta {
 export interface StoreSectionProps {
   /** Whether to load anything yet: false while nobody is signed in or locked. */
   active: boolean;
-  /** Whether controls inside are disabled (the Apps pane passes
-   *  form.locked || !form.ready; locks are never weakened). */
+  /** Controls disabled: form.locked || !form.ready; locks are never weakened. */
   disabled: boolean;
 }
