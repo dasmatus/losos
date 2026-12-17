@@ -38,7 +38,10 @@ impl HiveBeat {
             .and_then(|c| serde_json::from_value(c).ok())
             .unwrap_or_default();
         let mut text = String::new();
-        for key in keys.iter().filter(|k| !k.is_empty() && !k.contains(['\n', '\r'])) {
+        for key in keys
+            .iter()
+            .filter(|k| !k.is_empty() && !k.contains(['\n', '\r']))
+        {
             text.push_str(key);
             text.push('\n');
         }
