@@ -78,3 +78,30 @@ Auch das Kontextfenster, `losos.ai.contextTokens`, ist gemeinsam.
 ```sh
 losos options set ai.model qwen3.5:4b
 ```
+
+## Jede Antwort kommt von der Box \{#every-answer-comes-from-the-box}
+
+„KI fragen“ in LosOS Office, „KI fragen“ in den anderen Apps und die
+Helfer für Issues in LosOS Repos bekommen ihre Antwort alle vom eigenen
+Modell der Box. Im Browser läuft nichts, und auf dein Gerät wird nichts
+heruntergeladen. Ein Browser, in dem noch das kleine Modell einer älteren
+Version liegt, löscht es beim nächsten Öffnen von LosOS. Unter jeder
+Antwort steht im Dialog **Auf der Box beantwortet**.
+
+## Erst nachdenken, und keine Schleifen \{#thinking-first-and-no-loops}
+
+Ein so kleines Modell wie Qwen 3.5 0.8B kann hängen bleiben und denselben
+Satz immer wieder schreiben. Deshalb lässt die Box es vor der Antwort
+nachdenken, mit den Sampling-Werten, die Qwen dafür empfiehlt, und achtet
+darauf, was es schreibt:
+
+- Das Nachdenken ist auf 512 Token begrenzt, auf einer Box mit zwei Kernen
+  und ohne Grafikkarte weniger als eine Minute. Solange es nachdenkt, zeigt
+  der Dialog **Denkt darüber nach…**.
+- Wiederholt sich das Nachdenken oder läuft es über diese Grenze, hält die
+  Box es an und stellt dieselbe Frage noch einmal ohne Nachdenken, sodass du
+  trotzdem eine Antwort bekommst.
+- Strafen für wiederholte Wörter und Stoppmarken verhindern, dass die
+  Antwort nur die Frage wiederholt.
+- Fängt die Antwort trotzdem an, einen Satz zu wiederholen, wird sie direkt
+  davor abgeschnitten, und der Dialog sagt das.

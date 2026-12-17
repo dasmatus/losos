@@ -29,4 +29,5 @@ pub mod jobs;
 pub mod model;
 pub mod patch;
 pub mod review;
+pub mod think;
 pub mod worker;

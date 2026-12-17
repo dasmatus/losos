@@ -79,3 +79,28 @@ pevný na akomkoľvek zariadení. Spoločné je aj kontextové okno,
 ```sh
 losos options set ai.model qwen3.5:4b
 ```
+
+## Každú odpoveď dáva zariadenie \{#every-answer-comes-from-the-box}
+
+Spýtať sa AI v LosOS Office, Spýtať sa AI v ostatných aplikáciách aj
+pomocníci pre úlohy v LosOS Repos dostávajú odpoveď od vlastného modelu
+zariadenia. V prehliadači nič nebeží a do vášho zariadenia sa nič
+nesťahuje. Prehliadač, v ktorom ešte zostal malý model zo staršej verzie,
+ho zmaže pri ďalšom otvorení LosOS. Pod každou odpoveďou dialóg uvádza
+**Odpovedalo sa na boxe**.
+
+## Najprv premýšľa, a neopakuje sa \{#thinking-first-and-no-loops}
+
+Taký malý model ako Qwen 3.5 0.8B sa vie zaseknúť a opakovať tú istú vetu
+stále dokola. Zariadenie ho preto nechá pred odpoveďou premýšľať, s
+nastavením vzorkovania, ktoré na to odporúča Qwen, a sleduje, čo píše:
+
+- Premýšľanie má strop 512 tokenov, na zariadení s dvoma jadrami a bez
+  grafickej karty to je menej ako minúta. Kým premýšľa, dialóg ukazuje
+  **Premýšľa nad tým…**.
+- Ak sa premýšľanie opakuje alebo prekročí strop, zariadenie ho zastaví a
+  položí tú istú otázku znova bez premýšľania, takže odpoveď aj tak dostanete.
+- Penalizácia opakovaných slov a zastavovacie značky bránia tomu, aby
+  odpoveď len zopakovala otázku.
+- Ak sa odpoveď predsa začne opakovať, odreže sa tesne pred opakovanou vetou
+  a dialóg to oznámi.

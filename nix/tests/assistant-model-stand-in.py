@@ -1,4 +1,5 @@
-# A stand-in for Ollama on 127.0.0.1:11434, for nix/tests/apps-together.nix.
+# A stand-in for Ollama on 127.0.0.1:11434, for nix/tests/apps-together.nix
+# and nix/tests/ask-ai.nix.
 #
 # The VM has no network to pull a model from, and a 3B model under TCG takes
 # far longer than a test may, so this answers the two calls the assistant
@@ -10,7 +11,9 @@
 #
 #   assistant-model-stand-in.py PORT MODEL RULES_JSON
 #
-# RULES_JSON is a list of {"when": word, "answer": text}. Every request is
+# RULES_JSON is a list of {"when": word, "answer": text, "thinking": text?};
+# a rule's thinking is streamed first, slowly, when the request asks the
+# model to think (`"think": true`). Every request is
 # appended to /var/lib/assistant-stand-in/requests.jsonl, so the test can
 # check what lososd sent and that nothing else did.
 
@@ -58,7 +61,9 @@ class Ollama(http.server.BaseHTTPRequestHandler):
         with open(os.path.join(log_dir, "requests.jsonl"), "a") as log:
             log.write(json.dumps(request) + "\n")
         turn = "".join(m.get("content", "") for m in request.get("messages", []) if m.get("role") == "user")
-        answer = next((r["answer"] for r in rules if r["when"] in turn), "The material does not say.")
+        rule = next((r for r in rules if r["when"] in turn), {"answer": "The material does not say."})
+        answer = rule["answer"]
+        thinking = rule.get("thinking", "") if request.get("think") is True else ""
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Transfer-Encoding", "chunked")
@@ -70,6 +75,10 @@ class Ollama(http.server.BaseHTTPRequestHandler):
             self.wfile.flush()
 
         time.sleep(1)
+        # Reasoning comes slower, so a page can be seen while it lasts.
+        for i in range(0, len(thinking), CHARS):
+            chunk({"model": model, "message": {"role": "assistant", "content": "", "thinking": thinking[i : i + CHARS]}, "done": False})
+            time.sleep(10 / TOKENS_PER_S)
         for i in range(0, len(answer), CHARS):
             chunk({"model": model, "message": {"role": "assistant", "content": answer[i : i + CHARS]}, "done": False})
             time.sleep(1 / TOKENS_PER_S)

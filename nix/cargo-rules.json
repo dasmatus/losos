@@ -444,12 +444,12 @@
     },
     "backend/plugins/assistant/src/lib.rs": {
       "constant": 2,
-      "free-function": 15,
+      "free-function": 14,
       "long-doc-comment": 1
     },
     "backend/plugins/assistant/src/model.rs": {
-      "constant": 6,
-      "free-function": 9
+      "constant": 5,
+      "free-function": 7
     },
     "backend/plugins/basic/src/custom.rs": {
       "constant": 2,
@@ -2175,7 +2175,7 @@
     "edge/registrar/src/opts.rs": {
       "constant": 2,
       "free-function": 26,
-      "long-doc-comment": 14,
+      "long-doc-comment": 13,
       "short-name": 7
     },
     "edge/registrar/src/passthrough.rs": {
@@ -2218,7 +2218,7 @@
     "edge/registrar/src/server.rs": {
       "constant": 22,
       "free-function": 107,
-      "long-doc-comment": 23,
+      "long-doc-comment": 22,
       "short-name": 4
     },
     "edge/registrar/src/server/ci.rs": {
