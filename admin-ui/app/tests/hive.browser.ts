@@ -18,7 +18,7 @@ import type { Page, Route } from 'playwright';
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
-const SHOTS: string | undefined = Bun.env.LOSOS_SHOTS;
+const shots: string | undefined = Bun.env.LOSOS_SHOTS;
 
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -33,10 +33,20 @@ interface Hive {
   peers: ReturnType<typeof peer>[];
 }
 
-const SETTINGS = { sharingMyStorage: true, hostName: 'office-box', proxyEnable: true, clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00' };
-const EDGE = { reachable: false, official: false, edges: [], lanSearched: true, configuredUrl: null, checkedAt: 1 };
+/** What the routes below answer: the box's settings, its edge and a paired hive. */
+class Fixture {
+  static settings() {
+    return { sharingMyStorage: true, hostName: 'office-box', proxyEnable: true, clusterEnable: false, shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00' };
+  }
 
-const PAIRED: Hive = { on: true, standby: true, key: key('c'), peers: [peer('attic.local', 'a'), peer('garage.local', 'b', true)] };
+  static edge() {
+    return { reachable: false, official: false, edges: [], lanSearched: true, configuredUrl: null, checkedAt: 1 };
+  }
+
+  static paired(): Hive {
+    return { on: true, standby: true, key: key('c'), peers: [peer('attic.local', 'a'), peer('garage.local', 'b', true)] };
+  }
+}
 
 async function open(hive: Hive, pair?: (body: unknown) => [number, unknown]) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1400 }, locale: 'en-US' });
@@ -49,8 +59,8 @@ async function open(hive: Hive, pair?: (body: unknown) => [number, unknown]) {
   );
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'mesh', sharing: true }));
-  await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
-  await page.route('**/api/edge', (route) => json(route, 200, EDGE));
+  await page.route('**/api/settings', (route) => json(route, 200, Fixture.settings()));
+  await page.route('**/api/edge', (route) => json(route, 200, Fixture.edge()));
   await page.route('**/api/hive', (route) => json(route, 200, view));
   await page.route('**/api/hive/code', (route) => json(route, 200, { code: 'abcdefghijkmnpqrstuv' }));
   await page.route('**/api/hive/pair', (route) => {
@@ -66,12 +76,12 @@ async function open(hive: Hive, pair?: (body: unknown) => [number, unknown]) {
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
-  if (!SHOTS) return;
-  await page.getByTestId('mesh-hive').screenshot({ path: `${SHOTS}/${name}.png` });
+  if (!shots) return;
+  await page.getByTestId('mesh-hive').screenshot({ path: `${shots}/${name}.png` });
 }
 
 await check('the paired boxes are listed, and the one serving this box\'s people says so', async () => {
-  const { page, context, section } = await open(PAIRED);
+  const { page, context, section } = await open(Fixture.paired());
   const rows = section.getByTestId('hive-peer');
   await rows.first().waitFor();
   assert.equal(await rows.count(), 2);
@@ -84,7 +94,7 @@ await check('the paired boxes are listed, and the one serving this box\'s people
 });
 
 await check('a code shows grouped in fours', async () => {
-  const { page, context, section } = await open(PAIRED);
+  const { page, context, section } = await open(Fixture.paired());
   await section.getByRole('button', { name: 'Show a code' }).click();
   assert.equal(await section.getByTestId('hive-code').innerText(), 'abcd efgh ijkm npqr stuv');
   await shoot(page, 'hive-code');
@@ -93,7 +103,7 @@ await check('a code shows grouped in fours', async () => {
 
 await check('pairing sends what was typed and lists the new box', async () => {
   const sent: unknown[] = [];
-  const { context, section } = await open({ ...PAIRED, standby: false }, (body) => {
+  const { context, section } = await open({ ...Fixture.paired(), standby: false }, (body) => {
     sent.push(body);
     return [200, { name: 'shed.local' }];
   });
@@ -110,7 +120,7 @@ await check('pairing sends what was typed and lists the new box', async () => {
 });
 
 await check('a refused pairing names the reason and keeps what was typed', async () => {
-  const { page, context, section } = await open(PAIRED, () => [409, { error: 'the code was wrong' }]);
+  const { page, context, section } = await open(Fixture.paired(), () => [409, { error: 'the code was wrong' }]);
   await section.getByLabel('Other box').fill('shed.local');
   await section.getByLabel('Its code').fill('abcdefghijkmnpqrstuv');
   await section.getByRole('button', { name: 'Pair', exact: true }).click();
