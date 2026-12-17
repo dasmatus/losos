@@ -208,51 +208,8 @@ export function dropToken(): void {
 
 // ── The signed-in person ──────────────────────────────────────────────────
 
-/* People sign in at /auth/, Authelia's page on this box (modules/identity.nix),
- * and its session cookie rides on every /api/ request after that; nginx asks
- * Authelia about each one and lososd knows the person by name. The page holds
- * no secret for it, only what GET /api/me said. The spare key is the other
- * way in, kept in sessionStorage as before, and lososd answers /api/me for
- * it too (`spareKey: true`). */
-export interface Me {
-  /** The sign-in name, or null for the spare key. */
-  name: string | null;
-  displayName: string | null;
-  /** Their profile picture (`/api/profiles/<name>/picture?v=N`), null for
-   *  none, missing for the spare key or an older lososd. */
-  picture?: string | null;
-  /** Their banner (`/api/profiles/<name>/banner?v=N`), the same way. */
-  banner?: string | null;
-  /** Their colour, one of ACCENTS. */
-  accent?: Accent;
-  /** Whether they picked it (Your account › Profile) rather than having the
-   *  one their name gives them. Only a picked colour becomes their accent
-   *  (lib/person-accent.ts). Missing on an older lososd. */
-  accentChosen?: boolean;
-  groups: string[];
-  /** In losos-admins, or the spare key: every pane is theirs. */
-  admin: boolean;
-  spareKey: boolean;
-  /** The sections of backend/sections.json this person can use. */
-  sections: string[];
-  /** Whether this box signs people in itself. Only then is there a Users
-   *  pane: a box whose sign-in runs elsewhere has nobody to add here.
-   *  Missing on a box whose lososd predates the field. */
-  standalone?: boolean;
-  /** What LosOS Login's rules hold this person to their own account for
-   *  (backend/src/login.rs). Empty or missing: nothing. */
-  locked?: LoginReason[];
-  /** The apps live on this box now ("mail", "chat", "ci", "cloud"): mail
-   *  and Mesh CI run only while the box shares its storage, chat wherever
-   *  it is on, and their menu entries are drawn only when listed here. */
-  shared?: string[];
-  /** Their role (backend/src/roles.rs); missing on an older lososd. */
-  role?: Role;
-  /** The custom role they hold, by its name. */
-  roleName?: string | null;
-  /** Reports waiting for a moderator, for someone who can act on them. */
-  reports?: number;
-}
+import type { Me } from "@/lib/me";
+export type { Me };
 
 /** What a person is on this box, in rank order (backend/src/roles.rs). */
 export type Role = "guest" | "member" | "moderator" | "admin" | "owner";
@@ -616,7 +573,7 @@ export function apiPath(path: string): string {
   return routeBase !== null && path.startsWith("/api/") ? routeBase + path : path;
 }
 
-async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
+export async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
   const { method = "GET", body, contentType, signal, token, anonymous, ifMatch } = options;
   path = apiPath(path);
 
@@ -5129,153 +5086,6 @@ export function postReport(
   options: RequestOptions = {},
 ): Promise<{ id: string }> {
   return postJson("/api/reports", report, options);
-}
-
-// ── Mesh CI (backend/src/ci/, through lososd's ci plugin) ───────────────
-
-export type CiState = "queued" | "running" | "success" | "failure" | "cancelled" | "skipped" | "error";
-export type CiLend = "always" | "window" | "never";
-
-/** GET /api/ci — this box's runner and whether the mesh's queue answers. */
-export interface CiOverview {
-  box: string;
-  lend: CiLend;
-  lendingNow: boolean;
-  window: { start: string; end: string } | null;
-  mesh: boolean;
-  privateOnMesh: boolean;
-  canChange: boolean;
-}
-
-export interface CiJobSummary {
-  name: string;
-  state: CiState;
-  runner: string;
-}
-
-export interface CiRun {
-  id: number;
-  owner: string;
-  repo: string;
-  private: boolean;
-  workflowFile: string;
-  workflowName: string;
-  number: number;
-  event: string;
-  sha: string;
-  gitRef: string;
-  title: string;
-  actor: string;
-  state: CiState;
-  message: string;
-  created: number;
-  started: number | null;
-  finished: number | null;
-}
-
-export interface CiJob {
-  id: number;
-  runId: number;
-  jobKey: string;
-  name: string;
-  matrix: Record<string, unknown>;
-  state: CiState;
-  /** `box`: this box's runner. `mesh`: any box of the mesh. */
-  placement: "box" | "mesh";
-  runner: string;
-  exitCode: number | null;
-  outputs: Record<string, unknown>;
-  continueOnError: boolean;
-  logLen: number;
-  created: number;
-  started: number | null;
-  finished: number | null;
-}
-
-export interface CiRunDetail extends CiRun {
-  jobs: CiJob[];
-  canChange: boolean;
-}
-
-export interface CiLog {
-  state: CiState;
-  from: number;
-  next: number;
-  text: string;
-}
-
-export interface CiWorkflows {
-  ref: string | null;
-  sha: string | null;
-  canRun: boolean;
-  workflows: { file: string; name: string }[];
-}
-
-export function getCi(options: RequestOptions = {}): Promise<CiOverview> {
-  return call<CiOverview>("/api/ci", options);
-}
-
-/** PUT /api/ci/runner — when this box lends its runner. Administrators. */
-export function setCiLend(lend: CiLend): Promise<{ lend: CiLend }> {
-  return call<{ lend: CiLend }>("/api/ci/runner", {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ lend }),
-  });
-}
-
-/** GET /api/ci/runs — newest first, only repositories this person reads. */
-export function getCiRuns(
-  filter: { owner?: string; repo?: string; before?: number } = {},
-  options: RequestOptions = {},
-): Promise<{ runs: (CiRun & { jobs: CiJobSummary[] })[] }> {
-  const params = new URLSearchParams();
-  if (filter.owner !== undefined && filter.repo !== undefined) {
-    params.set("owner", filter.owner);
-    params.set("repo", filter.repo);
-  }
-  if (filter.before !== undefined) params.set("before", String(filter.before));
-  const query = params.toString();
-  return call(`/api/ci/runs${query === "" ? "" : `?${query}`}`, options);
-}
-
-export function getCiRun(id: number, options: RequestOptions = {}): Promise<CiRunDetail> {
-  return call<CiRunDetail>(`/api/ci/runs/${id}`, options);
-}
-
-/** GET /api/ci/jobs/{id}/log — the log from byte `from` on. */
-export function getCiLog(job: number, from = 0, options: RequestOptions = {}): Promise<CiLog> {
-  return call<CiLog>(`/api/ci/jobs/${job}/log?from=${from}`, options);
-}
-
-export function cancelCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/cancel`, { method: "POST" });
-}
-
-/** POST /api/ci/runs/{id}/rerun — a new run of the same commit. */
-export function rerunCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/rerun`, { method: "POST" });
-}
-
-/** GET /api/ci/workflows — the workflows of a branch that take workflow_dispatch. */
-export function getCiWorkflows(
-  owner: string,
-  repo: string,
-  ref = "",
-  options: RequestOptions = {},
-): Promise<CiWorkflows> {
-  const params = new URLSearchParams({ owner, repo });
-  if (ref !== "") params.set("ref", ref);
-  return call<CiWorkflows>(`/api/ci/workflows?${params.toString()}`, options);
-}
-
-/** POST /api/ci/dispatch — run a workflow by hand. */
-export function dispatchCi(owner: string, repo: string, workflow: string, ref = ""): Promise<{ id: number }> {
-  return call<{ id: number }>("/api/ci/dispatch", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ owner, repo, workflow, ref }),
-  });
 }
 
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */

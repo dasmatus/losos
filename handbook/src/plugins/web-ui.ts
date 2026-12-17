@@ -10,12 +10,13 @@ import type {Plugin} from '@docusaurus/types';
  * Three of them are the SPA's own app state (its router links, its message
  * catalogue and the language store); here they resolve to the handbook's
  * adapters in src/web-ui/, which answer the same calls from Docusaurus.
- * Every package the components need resolves from the handbook's own
- * node_modules, so React is one copy whatever the SPA has installed.
+ * Every package the components need resolves the way the handbook's own
+ * imports do (its node_modules, else the workspace's hoisted one at the
+ * root), so React is one copy whatever the SPA has installed.
  *
  * PostCSS gets Tailwind, which reads the components' classes and the
  * SPA's theme (src/css/web-ui.css). Runs at build time on Bun. */
-export default function webUi(): Plugin {
+export default async function webUi(): Promise<Plugin> {
   const at = (relative: string): string => Bun.fileURLToPath(new URL(relative, import.meta.url));
   const site = at('../../');
   const adminSrc = at('../../../admin-ui/app/src');
@@ -29,6 +30,13 @@ export default function webUi(): Plugin {
     'clsx',
     'tailwind-merge',
   ];
+  // Where each one is installed: the handbook's own copy, else the root's.
+  const dirs = await Promise.all(
+    shared.map(async (name) => {
+      const own = `${site}node_modules/${name}`;
+      return [name, (await Bun.file(`${own}/package.json`).exists()) ? own : `${site}../node_modules/${name}`];
+    }),
+  );
   return {
     name: 'hb-web-ui',
     configureWebpack() {
@@ -39,9 +47,7 @@ export default function webUi(): Plugin {
             '@/lib/i18n$': `${adapters}i18n.ts`,
             '@/lib/i18n-react$': `${adapters}i18n-react.tsx`,
             '@': adminSrc,
-            ...Object.fromEntries(
-              shared.map((name) => [name, `${site}node_modules/${name}`]),
-            ),
+            ...Object.fromEntries(dirs),
           },
         },
       };

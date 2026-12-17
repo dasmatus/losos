@@ -1,4 +1,4 @@
-use super::*;
+use super::{el, icons, ui, Context, El, Html, Messages, Site, Size, Var, Variant};
 
 /// Messages looked up for a page.
 pub struct Words;

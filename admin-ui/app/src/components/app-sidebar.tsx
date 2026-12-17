@@ -5,7 +5,7 @@ import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
 import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NotificationBell } from "@/components/notification-center";
-import { ShellPersonMenu } from "@/components/person-menu";
+import { ShellPersonMenu } from "@/components/shell-person-menu";
 import { PresentingMark } from "@/components/presenting";
 import { BoxStatus, boxStatusTip, useBoxStatusLine } from "@/components/box-status";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";

@@ -17,7 +17,7 @@ and the developer notes kept out of it (`docs/development.md`,
 ## Commands
 
 ```sh
-devenv shell                 # or: direnv allow. Scripts: fmt, lint, lint-nix, lint-wasm,
+devenv shell                 # or: direnv allow. Scripts: fmt, lint, lint-wasm,
                              # test-rust, test-tui, check-flake, check-eval, check-pins,
                              # build-pkgs, build-iso, vm-tests
 devenv test                  # the gate. Everything but the VMs and the ISO
@@ -32,29 +32,35 @@ nix build .#checks.x86_64-linux.losos-tpm-unlock    # installer, swtpm unlock
 nix build .#checks.x86_64-linux.losos-iso-install   # the real installer offline, then boot the disk
 nix build .#checks.x86_64-linux.losos-network-unlock # --tang: TPM2 + Tang, recovery code
 nix build .#checks.x86_64-linux.losos-identity      # LosOS Login (Authelia), sections
-bun run dev | typecheck | test:browser              # in admin-ui/app
+bun run dev | build | test:browser                  # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
 
-Twelve Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
-(the terminal envelope, its own workspace, a path dependency of lososd, the
-registrar and the client), `backend/edge-path` (lososd's edge path rule, its
-own workspace, also read by LosOS Desktop's network machine), `backend/mdx` (`losos-mdx`, MDX and Markdown to
-sanitized HTML for Office and Notes, its own workspace, also built for the
-browser with its `wasm` feature), `backend/plugins` (lososd's WebAssembly plugins,
-their SDK and WIT, its own workspace, linted for the host and wasm32), `backend/sheets-core` (the Sheets
-formula grammar, its own workspace, also built to wasm), `edge/registrar/`, `edge/vercel/` (outside the
-flake), the terminal client `admin-ui/tui`, Diagrams' `admin-ui/lab/core`
-(built for wasm32), and
-the Solana escrow program `edge/contracts/solana` (`cargo build-sbf`, outside
-the flake), and the LosOS app's Tauri 2 shell `admin-ui/app/src-tauri`
-(formatted, linted, tested and built by `.github/workflows/native-app.yml`,
-whose runners carry the WebKitGTK the devenv does not). All twelve must pass clippy with `-D warnings` and rustfmt; the git hooks
+Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
+root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
+`docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
+forbids `unsafe_code`: `backend/` (lososd +
+losos-ctl), `backend/access` (the terminal envelope, a path dependency of
+lososd, the registrar and the client), `backend/edge-path` (lososd's edge
+path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+and `backend/hivemind-server`, `backend/mdx`
+(`losos-mdx`, MDX and Markdown to sanitized HTML for Office and Notes, also
+built for the browser with its `wasm` feature), `backend/plugins/*`
+(lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
+wasm32), `backend/sheets-core` (the Sheets formula grammar, also built to
+wasm), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
+flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
+`admin-ui/lab/core` (built for wasm32), the Solana escrow program
+`edge/contracts/solana` (`cargo build-sbf`, outside the flake), and the
+LosOS app's Tauri 2 shell `admin-ui/app/src-tauri` (formatted, linted,
+tested and built by `.github/workflows/native-app.yml`, whose runners carry
+the WebKitGTK the devenv does not); `crates.json` lists which gates cover
+each. All of them must pass clippy with `-D warnings` and rustfmt; the git hooks
 in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
 `clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for
-the files a change touches: pre-commit runs rustfmt, clippy, the Nix lints,
-the pins and hashes, the admin UI typecheck and CI's whole eval job
+the files a change touches: pre-commit runs rustfmt, clippy, the pins and
+hashes and CI's whole eval job
 (`check-flake`); pre-push adds `cargo test`, wasm32 clippy, the Playwright
 check and the VM tests the change touches (TCG without KVM), logging each
 check under `.git/losos-hooks/logs/`. devenv, `nix develop` and a Claude
@@ -66,20 +72,23 @@ that is red on `main` too, and say which in the PR. Bend for the law gate
 environment pins it at 2.0.40 (`nix/bend.nix`), and a locally installed
 newer bend can pass locally and fail the pinned gate.
 Inside the shell `bcd` and `rcd` cd into the two in-flake crates.
-`admin-ui/design-system/react` has its own `bun run typecheck` and `bun run test`
+`admin-ui/design-system/react` has its own `bun run test`
 and is never served or built by nix.
-The JS workspaces (`admin-ui/app`, `handbook/`, the design system) are Bun
-workspaces with a `bun.lock`, and their code uses no Node API: no `node:`
+The JS packages (`admin-ui/app`, `handbook/`, the design system,
+`edge/contracts/wallet`) are one Bun workspace: the root `package.json`,
+one root `bun.lock`, `bunfig.toml`'s hoisted linker, and `bun install` at the
+root. Their code uses no Node API: no `node:`
 module, `process`, `Buffer` or `require`, but Bun's (`Bun.file`, `Bun.serve`,
 `Bun.spawn`, `Bun.$`) and the web's. Every script runs on Bun's runtime
-(`bun --bun`, `bunx --bun`), and `src/` typechecks without Bun's or Node's
-types (`build.ts`, `bundler.ts` and `dev.ts` have `tsconfig.tools.json`).
+(`bun --bun`, `bunx --bun`). Only Bun and Cargo lint the repository: no
+tsc, nixfmt, deadnix or statix; `tests/i18n.unit.ts` checks the message
+catalogue the types used to.
 Bun's own bundler builds the admin UI, and Vite is gone. `build.ts` runs
 `Bun.build` over the pages, and `dev.ts` is `Bun.serve` with hot reloading
 (the plugins are in `bundler.ts`, and `bunfig.toml` gives them to the dev
-server). Only the handbook keeps another bundler, Docusaurus's. Nix installs each
-`node_modules` from its `bun.lock` alone (`nix/bun-deps.nix`, one hash per
-workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
+server). Only the handbook keeps another bundler, Docusaurus's. Nix installs the
+workspace's `node_modules` once from the root `bun.lock` (`nix/bun-deps.nix`,
+one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 `node:` import. Playwright's API wants bytes only in its own Buffer shape
 (`setInputFiles`, `route.fulfill`, a WebSocket route): hand it a file path
 (`stash` in `tests/harness.ts`) or `wsBytes`.
@@ -88,7 +97,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
 
 - The root is kept short so GitHub shows the README without a long scroll:
   `admin-ui/`, `backend/`, `edge/` (`registrar/`, `vercel/`, `contracts/`),
-  `modules/`, `nix/` (packages, images, helpers, `statix.toml`, the VM tests
+  `modules/`, `nix/` (packages, images, helpers, the VM tests
   in `nix/tests/`, `nix/keys/`, the LAN demo in `nix/demo/`), `handbook/`
   and `docs/` (developer notes, `docs/provisioning/` runbooks, the quickemu
   file in `docs/vm/`). Put new things inside one of them. `modules/` stays
@@ -449,8 +458,12 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   plugin (`backend/plugins/pm-ci`, `nix/ci-pm-plugin.nix`), which answers
   for `lci-*` containers alone. pm has no exec, so the job container runs
   an agent that takes steps through a shared folder. `uses:
-  losos-project/pm` builds a signed recipe in pm's jail.
-  `nix/tests/mesh-ci.nix` boots an edge and two boxes.
+  losos-project/pm` builds a signed recipe in pm's jail. `upload-artifact`
+  keeps files on the run's own box (`ci/artifacts.rs`; a mesh job's go
+  through the edge's `/ci/artifact/*`, held only until that box takes
+  them), and `uses: losos/nix-build` builds a flake output with the Nix in
+  the base image into one. `nix/tests/mesh-ci.nix` boots an edge and two
+  boxes.
 - `windows.nix` + `backend/src/windows.rs` + `backend/src/cloud/watch.rs`
   (`losos.cloud.windows.enable`, on by default): the box under Network in
   File Explorer (wsdd, LLMNR) and each person's LosOS Cloud files as
@@ -693,7 +706,7 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
-  new `cargoHash` or node_modules `hash` back to the branch, and on a push to main
+  new Rust vendor `hash` (`nix/rust-workspace.nix`) or node_modules `hash` back to the branch, and on a push to main
   that still carries a stale one opens a `bot/dependency-hashes-*` pull
   request; run the script yourself after touching a lock file.
   `discovery` boots the netboot box `nix/tests/discovery/box.nix` on Linux,
@@ -797,6 +810,14 @@ workspace, the `nodeModules` passthru); `nix/tests/admin-ui.nix` fails on a
     `allow` or `expect` attribute. Split by purpose, one job per file with a
     name that says it, then run `bun nix/check-lines.ts --update`. Never
     add to the baseline.
+27. `cargo losos-rules` (`tools/cargo-losos-rules`; pre-commit,
+    `check-cargo-rules`, CI's clippy job) holds the rest: every fn a method
+    (`main` and test code aside), no `const` or `static` (an enum instead),
+    doc comments of five lines at most, no one-letter names, and with no
+    baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
+    workspace = true` in every member. The old findings of the first four
+    are counted in `nix/cargo-rules.json`, which only falls
+    (`cargo losos-rules --update`). Never add to it.
 
 ## Rationalizations to reject
 
@@ -835,13 +856,13 @@ Inside the dev shell, `bcd` → `cd backend`, `rcd` → `cd edge/registrar`.
 
 `admin-ui/app` is the shipped SPA and **is** built by nix
 (`nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`, then runs
-`tsc --noEmit && bun build.ts`, so the typecheck is part of the package).
+`bun build.ts`, which fails on an import that does not resolve).
 For an iteration loop it also has `bun run dev` (with `LOSOS_API_ORIGIN`
-pointed at a real box), `bun run typecheck`, and `bun run test:browser` — the
+pointed at a real box) and `bun run test:browser` — the
 last is the playwright check that `.#checks.x86_64-linux.losos-admin-ui` wraps.
 
-`admin-ui/design-system/react` has its own `bun run typecheck` / `bun run test`
-(Bun + tsc, no CI) — dev-machine-only, run manually from
+`admin-ui/design-system/react` has its own `bun run test`
+(Bun, no CI; its build emits declarations with tsc, which lints nothing) — dev-machine-only, run manually from
 `admin-ui/design-system/react/` when touching the React wrapper. It is not
 what the appliance serves.
 
@@ -1350,7 +1371,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   box runs no CI runner, and
   `docs/provisioning/edge-identity/README.md` is the operator runbook. The
   operator's machine has no Nix store, so `.#losos-registrar-static`
-  (`pkgsStatic`, musl, same `cargoHash`) is the binary for it: CI's
+  (`pkgsStatic`, musl, the same vendored crates) is the binary for it: CI's
   `publish-tool` job pushes it to GHCR as `images:<channel>-x86_64`
   (`losos-registrar` + `SHA256SUMS`, one layer each) and the proxy serves
   it at `/updates/<channel>/x86_64/<file>`, the one route of the LosOS

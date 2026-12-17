@@ -34,9 +34,7 @@ pub fn box_uuid(recovery_code: &str) -> String {
 mod tests {
     use super::*;
 
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
-    }
+    use crate::io_backend::hex;
 
     #[test]
     fn sha256_matches_the_fips_vectors() {

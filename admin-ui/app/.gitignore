@@ -1,6 +1,6 @@
-# Build inputs and outputs. bun.lock is NOT here on purpose: the Nix build
-# installs node_modules from it (nix/bun-deps.nix), so it has to be committed
-# and has to stay in step with package.json.
+# Build inputs and outputs. The Bun workspace's one bun.lock, at the
+# repository root, is committed: the Nix build installs node_modules from it
+# (nix/bun-deps.nix), so it has to stay in step with package.json.
 #
 # `dist/` being listed here is load-bearing, not tidiness. Tailwind v4 detects
 # its own sources by walking the project and skipping whatever git ignores, so

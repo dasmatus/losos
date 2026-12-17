@@ -15,6 +15,7 @@ use losos_page::shell;
 use losos_page::ui::{self, Size, Toast, Variant};
 use serde_json::Value;
 use setup::SetupPrompt;
+use std::fmt::Write as _;
 
 pub mod desk;
 pub mod setup;
@@ -35,6 +36,7 @@ pub fn frame(ctx: &Ctx, title: &str, notice: Html, toasts: &[Toast], main: Html)
 
 /// components/mesh-notice.tsx: shown while the box is off a mesh or not
 /// sharing, unless put away.
+#[must_use]
 pub fn mesh_notice(ctx: &Ctx, settings: Option<&Value>) -> Html {
     let Some(s) = settings else {
         return Html::new();
@@ -120,160 +122,31 @@ fn bytes(v: &Value, key: &str) -> Option<u64> {
 /// One tile: its app, icon, address, name and the note under it.
 type Tile<'a> = (&'a str, &'a str, &'a str, String, Option<(&'a str, String)>);
 
+mod look;
+mod overview;
+mod reserve;
+
+use look::LookPane;
+use reserve::Reserve;
+
 /// The Overview, or the administrator's page in its place when they changed
-/// it (`custom`, crate::custom): the greeting, the change being applied,
+/// it (`custom`, `crate::custom`): the greeting, the change being applied,
 /// the desk's cards (`desk`) and, when a page places them, the box's
 /// name and the card of apps. Glance, the widgets, needs a script.
+#[must_use]
 pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&str>) -> Html {
     let m = &ctx.m;
     let desk = Desk::read(host, ctx);
-    let header = el("header")
-        .class("flex flex-wrap items-center gap-x-4 gap-y-2 animate-fade-in lg:col-span-2")
-        .child(
-            el("div")
-                .class("min-w-0 flex-1")
-                .child(el("h1").class("numeric truncate text-[19px] leading-tight font-semibold text-ink").text(&o.host_name))
-                .child(
-                    el("p").class("mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted").child(
-                        el("span")
-                            .class("inline-flex items-center gap-1.5")
-                            .child(ui::dot("ok"))
-                            .text(&m.t("home.header.answering")),
-                    ),
-                ),
-        );
-
-    // The tiles (lib/apps.ts's CATALOGUE) with what the box reported.
-    let usage = o.storage.as_ref().and_then(|s| {
-        Some((
-            bytes(s, "usedBytes")?,
-            bytes(s, "totalBytes").filter(|t| *t > 0)?,
-        ))
-    });
-    let files_note = usage.and_then(|(used, total)| {
-        let ratio = used as f64 / total as f64;
-        if ratio >= 0.95 {
-            Some(("crit", m.t("home.attention.outOfRoom")))
-        } else if ratio >= 0.9 {
-            Some(("warn", m.t("home.attention.almostFull")))
-        } else {
-            None
-        }
-    });
-    let settings_note = match o.status.state.as_str() {
-        "building" => Some(("pending", m.t("home.applying.short"))),
-        "failed" => Some(("crit", m.t("home.attention.changeFailed"))),
-        _ => None,
-    };
-    let mut tiles: Vec<Tile<'_>> = Vec::new();
-    if o.files {
-        tiles.push((
-            "files",
-            icons::FOLDER_01,
-            "/cloud/files",
-            m.t("apps.files.name"),
-            files_note,
-        ));
-        tiles.push((
-            "photos",
-            icons::IMAGE_02,
-            "/cloud/photos",
-            m.t("apps.photos.name"),
-            None,
-        ));
-    }
-    if o.code {
-        tiles.push((
-            "code",
-            icons::GIT_BRANCH,
-            "/repos/",
-            m.t("apps.code.name"),
-            None,
-        ));
-        tiles.push((
-            "issues",
-            icons::TASK_DONE_01,
-            "/repos/issues",
-            m.t("apps.issues.name"),
-            None,
-        ));
-    }
+    let header = o.header(m);
     let settings_href = shell::href("/settings");
-    tiles.push((
-        "settings",
-        icons::SETTINGS_01,
-        settings_href.as_str(),
-        m.t("apps.settings.name"),
-        settings_note,
-    ));
-
-    let grid = el("ul")
-        .attr("aria-label", &m.t("home.grid.label"))
-        .class("grid list-none grid-cols-[repeat(auto-fill,minmax(78px,1fr))] m-0 gap-x-1 gap-y-4 p-0")
-        .children(tiles.iter().enumerate().map(|(n, (id, glyph, href, name, note))| {
-            let mut mark = el("span")
-                .class("relative inline-flex")
-                .child(
-                    el("span")
-                        .class("flex size-[50px] items-center justify-center rounded-card border border-line bg-sunk text-muted transition-[color,background-color,border-color] duration-150 group-hover:border-accent/45 group-hover:bg-accent-wash group-hover:text-accent group-focus-visible:border-accent/45 group-focus-visible:text-accent group-active:translate-y-px")
-                        .child(ui::icon(glyph, 24, "")),
-                );
-            if let Some((level, _)) = note {
-                mark = mark.child(
-                    el("span")
-                        .attr("aria-hidden", "true")
-                        .class("inline-block shrink-0 rounded-full absolute -top-1 -right-1 size-2.5 ring-2 ring-surface")
-                        .class(match *level {
-                            "crit" => "bg-crit",
-                            "warn" => "bg-warn",
-                            _ => "bg-faint animate-breathe",
-                        }),
-                );
-            }
-            el("li")
-                .attr("data-app", id)
-                .class("group/tile relative animate-rise")
-                .class(stagger(n))
-                .child(
-                    el("a")
-                        .attr("href", href)
-                        .attr("title", &m.t(&format!("apps.{id}.note")))
-                        .class("group flex flex-col items-center gap-2 rounded-card px-1 py-2 no-underline outline-offset-4")
-                        .child(mark)
-                        .child(el("span").class("block w-full truncate text-center text-[12.5px] leading-tight font-medium text-ink").text(name))
-                        .child(note.as_ref().map(|(level, text)| {
-                            Html::from(
-                                el("span")
-                                    .class("block w-full truncate text-center text-[11px] leading-tight")
-                                    .class(match *level {
-                                        "crit" => "text-crit",
-                                        "warn" => "text-warn",
-                                        _ => "text-muted",
-                                    })
-                                    .text(text),
-                            )
-                        })),
-                )
-        }));
-
+    let tiles = o.tiles(m, &settings_href);
+    let grid = Overview::grid(m, &tiles);
     let mut apps = el("div").class("flex flex-col gap-4").child(grid);
     if !o.files {
         apps = apps.child(SetupPrompt::draw(m));
     }
 
-    let sharing = o
-        .settings
-        .as_ref()
-        .is_some_and(|s| s["sharingMyStorage"].as_bool() == Some(true));
-    let joined = o
-        .settings
-        .as_ref()
-        .is_some_and(|s| s["clusterEnable"].as_bool() == Some(true));
-    let lending = match (sharing, joined) {
-        (false, _) => "off",
-        (true, false) => "waiting",
-        (true, true) => "lent",
-    };
+    let lending = o.lending();
     let apps = Html::from(apps);
     let card = |hide_storage: bool| -> Html {
         let card = ui::card()
@@ -289,14 +162,13 @@ pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&st
         )))
         .into()
     };
-    let header = Html::from(header);
     let applying = if o.status.building() {
         applying(m, &o.status)
     } else {
         Html::new()
     };
 
-    let greeting = Desk::greeting(ctx, &o.host_name);
+    let greeting = Desk::greeting(ctx);
     let setup = SetupPrompt::block(m, o.files);
     let body = match custom {
         None => ["RecentFiles", "QuickMessage", "Repos", "Boards"]
@@ -319,7 +191,7 @@ pub fn overview(host: &mut dyn Host, ctx: &Ctx, o: &Overview, custom: Option<&st
         .into()
 }
 
-/// Home.tsx's ApplyingChange.
+/// Home.tsx's `ApplyingChange`.
 fn applying(m: &Messages, status: &Status) -> Html {
     el("div")
         .attr("data-slot", "alert")
@@ -343,7 +215,7 @@ fn applying(m: &Messages, status: &Status) -> Html {
         .into()
 }
 
-/// Home.tsx's StorageStrip. The widths are classes (`w-[N%]`): a page
+/// Home.tsx's `StorageStrip`. The widths are classes (`w-[N%]`): a page
 /// with no script has no other way to set them under the policy.
 fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
     let measured = storage.and_then(|s| {
@@ -373,53 +245,50 @@ fn storage_strip(m: &Messages, lending: &str, storage: Option<&Value>) -> Html {
             .child(value.map(|v| Html::from(el("span").class("numeric text-faint").text(&v))))
             .into()
     };
-    match measured {
-        Some((used, lent, total)) => {
-            let used_pct = format::percent(used, total);
-            let lent_pct = lent.map_or(0, |l| format::percent(l, total).min(100 - used_pct));
+    if let Some((used, lent, total)) = measured {
+        let used_pct = format::percent(used, total);
+        let lent_pct = lent.map_or(0, |l| format::percent(l, total).min(100 - used_pct));
+        track = track.child(
+            el("div")
+                .attr("data-width", "used")
+                .class("h-full bg-accent")
+                .class(&format!("w-[{used_pct}%]")),
+        );
+        if lending == "lent" {
             track = track.child(
                 el("div")
-                    .attr("data-width", "used")
-                    .class("h-full bg-accent")
-                    .class(&format!("w-[{used_pct}%]")),
+                    .class("hatched-solid h-full")
+                    .class(&format!("w-[{lent_pct}%]")),
             );
-            if lending == "lent" {
-                track = track.child(
-                    el("div")
-                        .class("hatched-solid h-full")
-                        .class(&format!("w-[{lent_pct}%]")),
-                );
-            }
-            legend = legend.child(key(
-                "bg-accent",
-                m.t("home.storage.onThisBox"),
-                Some(format::bytes_1000(m, used)),
-            ));
-            if lending == "lent" {
-                legend = legend.child(key(
-                    "hatched-solid",
-                    m.t("home.storage.lent"),
-                    lent.map(|l| format::bytes_1000(m, l)),
-                ));
-            }
-            let free = total.saturating_sub(used).saturating_sub(lent.unwrap_or(0));
-            if free > 0 {
-                legend = legend.child(key(
-                    "bg-sunk ring-1 ring-line ring-inset",
-                    m.t("home.storage.roomLeft"),
-                    Some(format::bytes_1000(m, free)),
-                ));
-            }
         }
-        None => {
-            track = track.child(el("div").class("h-full bg-accent flex-1"));
-            if lending == "lent" {
-                track = track.child(el("div").class("hatched-solid h-full w-14 shrink-0"));
-            }
-            legend = legend.child(key("bg-accent", m.t("home.storage.onThisBox"), None));
-            if lending == "lent" {
-                legend = legend.child(key("hatched-solid", m.t("home.storage.lent"), None));
-            }
+        legend = legend.child(key(
+            "bg-accent",
+            m.t("home.storage.onThisBox"),
+            Some(format::bytes_1000(m, used)),
+        ));
+        if lending == "lent" {
+            legend = legend.child(key(
+                "hatched-solid",
+                m.t("home.storage.lent"),
+                lent.map(|l| format::bytes_1000(m, l)),
+            ));
+        }
+        let free = total.saturating_sub(used).saturating_sub(lent.unwrap_or(0));
+        if free > 0 {
+            legend = legend.child(key(
+                "bg-sunk ring-1 ring-line ring-inset",
+                m.t("home.storage.roomLeft"),
+                Some(format::bytes_1000(m, free)),
+            ));
+        }
+    } else {
+        track = track.child(el("div").class("h-full bg-accent flex-1"));
+        if lending == "lent" {
+            track = track.child(el("div").class("hatched-solid h-full w-14 shrink-0"));
+        }
+        legend = legend.child(key("bg-accent", m.t("home.storage.onThisBox"), None));
+        if lending == "lent" {
+            legend = legend.child(key("hatched-solid", m.t("home.storage.lent"), None));
         }
     }
     let line = match lending {
@@ -614,6 +483,7 @@ fn switch(id: &'static str, settings: &Value, title: &str, detail: &str, disable
     h
 }
 
+#[must_use]
 pub fn hardware(ctx: &Ctx, settings: &Value, rebuild: &Rebuild) -> Html {
     let m = &ctx.m;
     let off = rebuild.busy();
@@ -642,6 +512,7 @@ pub const SECURITY: &[&str] = &[
 pub const NETWORK_SWITCHES: &[&str] = &["proxyEnable"];
 pub const NETWORK_TEXTS: &[&str] = &["hostName"];
 
+#[must_use]
 pub fn security(ctx: &Ctx, settings: &Value, options: Option<&Value>, rebuild: &Rebuild) -> Html {
     let m = &ctx.m;
     let off = rebuild.busy();
@@ -694,6 +565,7 @@ fn runs_without_tpm(options: Option<&Value>) -> bool {
 /// when it no longer matches its old value: a `pattern` that refuses the
 /// old value, read as `:valid` (basic.css), on a form that does not let the
 /// browser hold it back (`novalidate`); lososd checks the shape.
+#[must_use]
 pub fn network(
     ctx: &Ctx,
     settings: &Value,
@@ -777,7 +649,7 @@ pub fn not_this(old: &str) -> String {
         if c.is_ascii_alphanumeric() {
             out.push(c);
         } else {
-            out.push_str(&format!("\\u{{{:x}}}", c as u32));
+            let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
         }
     }
     out.push_str("$).*");
@@ -789,7 +661,8 @@ pub fn not_this(old: &str) -> String {
 /// pane-storage.tsx: the meter, the reserve and the dialog that asks
 /// before the reserve is used, opened by a checkbox's label.
 /// The Storage pane, or the administrator's page in its place (`custom`,
-/// crate::custom), whose one block is the disk.
+/// `crate::custom`), whose one block is the disk.
+#[must_use]
 pub fn storage(
     ctx: &Ctx,
     storage: Option<&Value>,
@@ -798,31 +671,8 @@ pub fn storage(
 ) -> Html {
     let m = &ctx.m;
     let facts = storage.cloned().unwrap_or(Value::Null);
-    let reserve = bytes(&facts, "reserveBytes");
-    let has_reserve = reserve.is_some_and(|r| r > 0);
-    let spent = reserve == Some(0);
-    let size = |b: Option<u64>| format::bytes_1024(m.locale, b);
-
-    let action = if !has_reserve || rebuild.busy() {
-        ui::button(Variant::Secondary, Size::Sm)
-            .attr("type", "button")
-            .flag("disabled", true)
-            .text(&m.t(if spent {
-                "panes.storage.reserveUsed"
-            } else {
-                "panes.storage.useReserve"
-            }))
-            .into()
-    } else {
-        Html::from(
-            el("label")
-                .attr("for", "basic-grow")
-                .attr("role", "button")
-                .class(&ui::button_classes(Variant::Secondary, Size::Sm))
-                .class("cursor-pointer")
-                .text(&m.t("panes.storage.useReserve")),
-        )
-    };
+    let reserve = Reserve(bytes(&facts, "reserveBytes"));
+    let action = reserve.action(m, rebuild.busy());
 
     let group = ui::group()
         .child(ui::stack_row().child(capacity_meter(m, storage)))
@@ -830,7 +680,7 @@ pub fn storage(
             ui::row()
                 .child(ui::row_text_hint(
                     &m.t("panes.storage.held.title"),
-                    &m.t(if spent {
+                    &m.t(if reserve.spent() {
                         "panes.storage.held.spent"
                     } else {
                         "panes.storage.held.detail"
@@ -840,9 +690,9 @@ pub fn storage(
                 .child(
                     el("div")
                         .class("flex items-center gap-2.5")
-                        .child(ui::row_value(&match reserve {
+                        .child(ui::row_value(&match reserve.0 {
                             None => m.t("panes.storage.notReported"),
-                            Some(_) => size(reserve),
+                            Some(_) => format::bytes_1024(m.locale, reserve.0),
                         }))
                         .child(action),
                 ),
@@ -863,52 +713,8 @@ pub fn storage(
         }),
     };
 
-    if has_reserve && !rebuild.busy() {
-        let text = format!(
-            "{} {}",
-            m.tv(
-                "panes.storage.dialogAdds",
-                &[("size", Var::Text(size(reserve)))]
-            ),
-            m.t("panes.storage.dialogTail")
-        );
-        let dialog = el("form")
-            .attr("method", "post")
-            .attr("action", &ctx.here)
-            .child(ui::hidden("grow", "1"))
-            .child(ui::dialog_header(
-                "basic-grow-title",
-                &m.t("panes.storage.dialogTitle"),
-                &text,
-            ))
-            .child(
-                ui::dialog_footer()
-                    .child(
-                        el("label")
-                            .attr("for", "basic-grow")
-                            .attr("role", "button")
-                            .class(&ui::button_classes(Variant::Ghost, Size::Md))
-                            .class("cursor-pointer")
-                            .text(&m.t("panes.storage.cancel")),
-                    )
-                    .child(
-                        ui::button(Variant::Primary, Size::Md).text(&m.t("panes.storage.useIt")),
-                    ),
-            );
-        body.push(
-            el("input")
-                .attr("type", "checkbox")
-                .id("basic-grow")
-                .attr("data-basic-toggle", "")
-                .attr("aria-hidden", "true")
-                .attr("tabindex", "-1")
-                .class("sr-only"),
-        );
-        body.push(ui::dialog(
-            "w-[min(28rem,calc(100vw-2rem))]",
-            "basic-grow-title",
-            dialog,
-        ));
+    if reserve.has() && !rebuild.busy() {
+        reserve.dialog(m, &ctx.here, &mut body);
     }
     let bar = if rebuild.busy() {
         rebuild_bar(m, &rebuild.watch)
@@ -1105,8 +911,6 @@ pub fn rebuild(host: &mut dyn Host, mine: Option<&Mine>, now: u64) -> Rebuild {
 /// The palette's pages, as a form: every page this person may open whose
 /// name holds the words.
 pub fn search(ctx: &Ctx, q: &str) -> Html {
-    let m = &ctx.m;
-    let mut pages: Vec<(String, String, &'static str)> = Vec::new();
     fn walk(out: &mut Vec<(String, String, &'static str)>, entries: &[shell::NavEntry]) {
         for e in entries {
             if let Some(h) = &e.href {
@@ -1115,6 +919,8 @@ pub fn search(ctx: &Ctx, q: &str) -> Html {
             walk(out, &e.children);
         }
     }
+    let m = &ctx.m;
+    let mut pages: Vec<(String, String, &'static str)> = Vec::new();
     walk(&mut pages, &ctx.nav);
     let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
     let hits: Vec<&(String, String, &'static str)> = pages
@@ -1176,146 +982,11 @@ pub fn search(ctx: &Ctx, q: &str) -> Html {
 /// over it. Each swatch is a button of one form; a picture of one's own is
 /// uploaded from the script page, and one already there is shown and kept.
 /// The widgets run script, so they are not here.
+#[must_use]
 pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
-    let m = &ctx.m;
     let empty = Value::Null;
-    let look = look.unwrap_or(&empty);
-    let personal = look["personal"].as_bool().unwrap_or(true);
-    let kind = look["background"]["kind"].as_str().unwrap_or("none");
-    let current = look["background"]["name"].as_str().unwrap_or_default();
-    let shipped: Vec<&str> = look["shipped"]
-        .as_array()
-        .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_else(|| vec!["tide", "grid", "dusk", "pixels"]);
-    let swatch = |value: &str, label: &str, on: bool, picture: Html| -> Html {
-        el("button")
-            .attr("type", "submit")
-            .attr("name", "background")
-            .attr("value", value)
-            .attr("role", "radio")
-            .attr("aria-checked", if on { "true" } else { "false" })
-            .class("group flex flex-col gap-1.5 rounded-card text-left focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none")
-            .child(
-                el("span")
-                    .class("block aspect-[16/10] w-full overflow-hidden rounded-control border")
-                    .class(if on {
-                        "border-accent ring-2 ring-accent/40"
-                    } else {
-                        "border-line group-hover:border-muted/60"
-                    })
-                    .child(picture),
-            )
-            .child(
-                el("span")
-                    .class("text-[12.5px] leading-snug")
-                    .class(if on { "text-ink" } else { "text-muted" })
-                    .text(label),
-            )
-            .into()
-    };
-    let title = m.t(if personal {
-        "look.background.groupMine"
-    } else {
-        "look.background.group"
-    });
-    let mut grid = el("div")
-        .attr("role", "radiogroup")
-        .attr("aria-label", &title)
-        .class("grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5")
-        .child(swatch(
-            "none",
-            &m.t("look.background.none"),
-            kind == "none",
-            el("div").class("size-full bg-ground").into(),
-        ));
-    for name in &shipped {
-        if !name.bytes().all(|b| b.is_ascii_lowercase()) {
-            continue;
-        }
-        let key = format!("look.background.{name}");
-        let label = m.t(&key);
-        let label = if label == key {
-            (*name).to_string()
-        } else {
-            label
-        };
-        grid = grid.child(swatch(
-            name,
-            &label,
-            kind == "shipped" && current == *name,
-            el("img")
-                .attr("src", &format!("/backgrounds/{name}.svg"))
-                .attr("alt", "")
-                .class("size-full object-cover")
-                .into(),
-        ));
-    }
-    if kind == "upload" {
-        if let Some(url) = look["background"]["url"].as_str() {
-            grid = grid.child(
-                el("div")
-                    .attr("role", "radio")
-                    .attr("aria-checked", "true")
-                    .class("flex flex-col gap-1.5")
-                    .child(
-                        el("span")
-                            .class("block aspect-[16/10] w-full overflow-hidden rounded-control border border-accent ring-2 ring-accent/40")
-                            .child(el("img").attr("src", url).attr("alt", "").class("size-full object-cover")),
-                    )
-                    .child(
-                        el("span")
-                            .class("text-[12.5px] leading-snug text-ink")
-                            .text(&m.t("look.background.own")),
-                    ),
-            );
-        }
-    }
-    let veil = look["veil"].as_u64().unwrap_or(60);
-    let (low, high) = (
-        look["limits"]["veil"]["min"].as_u64().unwrap_or(20),
-        look["limits"]["veil"]["max"].as_u64().unwrap_or(90),
-    );
-    let veil_form = el("form")
-        .attr("method", "post")
-        .attr("action", &ctx.here)
-        .class("contents")
-        .child(
-            ui::row()
-                .child(ui::row_text_hint(
-                    &m.t("look.veil.title"),
-                    &m.t("look.veil.detail"),
-                    Some("f-veil"),
-                ))
-                .child(
-                    el("div")
-                        .class("flex shrink-0 items-center gap-3")
-                        .child(
-                            el("input")
-                                .attr("id", "f-veil")
-                                .attr("type", "range")
-                                .attr("name", "veil")
-                                .attr("min", &low.to_string())
-                                .attr("max", &high.to_string())
-                                .attr("step", "5")
-                                .attr("value", &veil.to_string())
-                                .attr_opt("disabled", (kind == "none").then_some(""))
-                                .class("w-32 accent-accent"),
-                        )
-                        .child(
-                            ui::button(Variant::Secondary, Size::Sm)
-                                .attr_opt("disabled", (kind == "none").then_some(""))
-                                .text(&m.t("basic.look.saveVeil")),
-                        ),
-                ),
-        );
-    let caption = m.tv(
-        if personal {
-            "look.background.caption"
-        } else {
-            "look.background.captionBox"
-        },
-        &[("mb", Var::Number(8))],
-    );
+    let pane = LookPane::of(&ctx.m, look.unwrap_or(&empty));
+    let title = pane.title();
     let body = ui::pane_section()
         .child(ui::group_title(&title))
         .child(
@@ -1324,12 +995,12 @@ pub fn look(ctx: &Ctx, look: Option<&Value>) -> Html {
                     el("form")
                         .attr("method", "post")
                         .attr("action", &ctx.here)
-                        .child(ui::stack_row().child(grid)),
+                        .child(ui::stack_row().child(pane.grid(&title))),
                 )
-                .child(veil_form),
+                .child(pane.veil_form(&ctx.here)),
         )
-        .child(ui::group_caption(Html::text(&caption)))
-        .child(ui::group_caption(Html::text(&m.t("basic.look.upload"))));
+        .child(ui::group_caption(Html::text(&pane.caption())))
+        .child(ui::group_caption(Html::text(&ctx.m.t("basic.look.upload"))));
     pane_column(ctx, "look", body.into(), Html::new())
 }
 
@@ -1361,6 +1032,7 @@ pub fn look_toast(m: &Messages, word: &str) -> Option<Toast> {
     })
 }
 
+#[must_use]
 pub fn later(ctx: &Ctx, title: &str, glyph: &'static str) -> Html {
     let m = &ctx.m;
     el("div")
@@ -1374,6 +1046,7 @@ pub fn later(ctx: &Ctx, title: &str, glyph: &'static str) -> Html {
         .into()
 }
 
+#[must_use]
 pub fn not_found(ctx: &Ctx) -> Html {
     let m = &ctx.m;
     ui::empty(
@@ -1410,6 +1083,7 @@ pub fn label_of(ctx: &Ctx, path: &str) -> Option<(String, &'static str)> {
 /// domains-section.tsx, from `GET /api/domains`. It sits under the
 /// network pane's form, not in it: adding and removing a domain are forms
 /// of their own that go to the edge at once, with no rebuild.
+#[must_use]
 pub fn domains(ctx: &Ctx, answer: Option<&Value>, off: bool) -> Html {
     let m = &ctx.m;
     let one = |row: Html| Html::from(ui::group().child(ui::row().child(row)));

@@ -391,7 +391,7 @@ in
         "noisePublicKeyFile"
       ]
     ]
-    ++ [ ./options-ai.nix ];
+    ++ [ ./options-split.nix ];
 
   options.losos = {
     targetDrives = lib.mkOption {
@@ -1379,8 +1379,8 @@ in
       default = true;
       description = ''
         Let the owner install MCP servers and Docker Hub services from the
-        LosOS store. Each install becomes its own rootless Podman quadlet,
-        run as `notshared` with the same hardening an installed app gets.
+        LosOS store. Each install is a rootless Podman quadlet run as
+        `notshared` (a service: the open account the owner picks), hardened like an app.
         The sync is driven by lososd and by a systemd path unit that watches
         the state directory, so no shell on the box is needed.
       '';
@@ -5338,44 +5338,6 @@ in
   # The shared user's apps (mail, Mesh CI, the hosted knowledge bases) exist
   # only while the box's storage counts as shared: sharing on AND the box in a mesh. Sharing switched on
   # without a mesh to share with is not enough. Read-only.
-  # The seam modules/apps/ hands to modules/quadlets.nix: the SAME
-  # compose-to-quadlet jq generator and the SAME rootless [Service] stub the
-  # installed apps use, so a store service and an app service cannot drift
-  # apart in how they are hardened. Internal: nothing outside the modules
-  # chooses these paths.
-  options.lososInternal.apps = {
-    quadletGenerator = lib.mkOption {
-      type = lib.types.path;
-      internal = true;
-      description = "The jq filter that turns one shaped Compose service into a .container file.";
-    };
-    quadletService = lib.mkOption {
-      type = lib.types.path;
-      internal = true;
-      description = "The [Service] lines for Podman rootless as `notshared`, appended to every generated .container file.";
-    };
-    quadletServices = lib.mkOption {
-      type = lib.types.attrsOf lib.types.path;
-      internal = true;
-      description = "The same [Service] lines for each account an app or a store service may run as.";
-    };
-    traefikDir = lib.mkOption {
-      type = lib.types.str;
-      internal = true;
-      description = "Traefik's file-provider directory, where store services get their LAN-only routes.";
-    };
-  };
-
-  # The store sync job, exposed as an internal option so the test can build
-  # and run the exact script the appliance uses without booting a VM.
-  options.lososInternal.store = {
-    syncScript = lib.mkOption {
-      type = lib.types.path;
-      internal = true;
-      description = "The script lososd triggers (and the path unit watches) to regenerate store quadlets from the records.";
-    };
-  };
-
   options.lososInternal.sharedSide = lib.mkOption {
     type = lib.types.bool;
     internal = true;

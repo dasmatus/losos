@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    el, icons, ui, CategoryView, Context, Html, Links, Messages, Pieces, Site, Size, Variant,
+    Views, Words,
+};
 
 // ── The board: categories ───────────────────────────────────────────────
 

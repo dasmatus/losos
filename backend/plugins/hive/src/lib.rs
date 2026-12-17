@@ -1,14 +1,8 @@
-//! The hive plugin: Settings › Mesh's Hive section. hivemind
-//! (`modules/hivemind.nix`) keeps people's files ready on paired boxes;
-//! this plugin lists those boxes and pairs another.
-//!
-//! - `GET /api/hive`: `{ on, standby, key, peers: [{name, url, key, moved}] }`
-//! - `POST /api/hive/code`: `{ code }`, shown on this box for ten minutes
-//! - `POST /api/hive/pair` `{ address, code }`: `{ name }` of the box paired
-//!
-//! The control socket is root's alone and plugins reach no socket, so each
-//! call runs `losos-hivemind ask`. `edge.json` and `candidates` are the
-//! files the service and the edge's heartbeat share on /run.
+//! The hive plugin behind Settings › Mesh's Hive section: `GET /api/hive`
+//! (`{ on, standby, key, peers }`), `POST /api/hive/code` (a code shown here
+//! for ten minutes) and `POST /api/hive/pair` (`{ address, code }`). Plugins
+//! reach no socket, so each call runs `losos-hivemind ask`; `edge.json` and
+//! `candidates` on /run are what the service and the edge's heartbeat share.
 
 mod ask;
 mod typed;

@@ -1,4 +1,4 @@
-//! Two boxes on real sockets: the mesh link over WebSockets between two
+//! Two boxes on real sockets: the mesh link over `WebSockets` between two
 //! HTTP servers, and two editors connected to them the way the web app is,
 //! one per box, typing into one file.
 
@@ -149,10 +149,9 @@ async fn json(
     let status: u16 = text[9..12].parse().unwrap();
     let body = text.split("\r\n\r\n").nth(1).unwrap_or("");
     // Chunked bodies: take the JSON between the size lines.
-    let json_text = body
-        .find(['{', '['])
-        .map(|i| &body[i..body.rfind(['}', ']']).map_or(body.len(), |j| j + 1)])
-        .unwrap_or("null");
+    let json_text = body.find(['{', '[']).map_or("null", |i| {
+        &body[i..body.rfind(['}', ']']).map_or(body.len(), |j| j + 1)]
+    });
     (
         status,
         serde_json::from_str(json_text).unwrap_or(serde_json::Value::Null),
@@ -233,7 +232,7 @@ async fn two_boxes_over_websockets() {
     assert_eq!(incoming[0]["ownerName"], "Matus");
 
     // A page on another site cannot answer for her.
-    let (status, _) = json_from(
+    let (status, ()) = json_from(
         b.port,
         EVA,
         "https://evil.example",

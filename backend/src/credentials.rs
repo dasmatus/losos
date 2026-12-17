@@ -79,7 +79,7 @@ pub enum Format {
 
 impl Format {
     /// A new value of this shape.
-    pub fn make(self) -> anyhow::Result<Vec<u8>> {
+    pub(crate) fn make(self) -> anyhow::Result<Vec<u8>> {
         use base64::Engine as _;
         Ok(match self {
             Format::Hex32 => crate::io_backend::hex(&crate::io_backend::random_bytes::<32>()?),
@@ -146,6 +146,14 @@ pub struct Status {
     pub services: Vec<String>,
     pub rotate: bool,
     pub pane: Option<String>,
+    /// What the boot unit noted about it, as two more keys of the row.
+    #[serde(flatten)]
+    pub boot: BootNotes,
+}
+
+/// What the boot unit noted about a credential this boot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BootNotes {
     /// The old file would not open at boot, so the box made a new value.
     pub remade: bool,
     /// The box took the value over from a plaintext file at boot.
@@ -175,10 +183,16 @@ impl std::error::Error for Refused {}
 /// Sealing, opening and restarting, behind one seam.
 pub trait Seal: Send + Sync {
     /// Seal `value` under `name` into `out`, replacing it atomically.
+    /// # Errors
+    /// When `systemd-creds` fails or the file cannot be written.
     fn seal(&self, name: &str, key: Key, value: &[u8], out: &Path) -> anyhow::Result<()>;
     /// Open the file at `path`, sealed under `name`.
+    /// # Errors
+    /// When `systemd-creds` cannot open the file.
     fn open(&self, name: &str, path: &Path) -> anyhow::Result<Vec<u8>>;
     /// Restart the units that read a credential that changed.
+    /// # Errors
+    /// When `systemctl` fails.
     fn restart(&self, units: &[String]) -> anyhow::Result<()>;
 }
 
@@ -284,7 +298,7 @@ pub struct Credentials {
 }
 
 impl Credentials {
-    pub fn new(registry: PathBuf, seal: Box<dyn Seal>) -> Self {
+    pub(crate) fn new(registry: PathBuf, seal: Box<dyn Seal>) -> Self {
         Credentials { registry, seal }
     }
 
@@ -297,7 +311,7 @@ impl Credentials {
     }
 
     /// The registry, or `None` on a build without one.
-    pub fn registry(&self) -> anyhow::Result<Option<Registry>> {
+    pub(crate) fn registry(&self) -> anyhow::Result<Option<Registry>> {
         match std::fs::read(&self.registry) {
             Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes).map_err(|e| {
                 anyhow::anyhow!("reading {}: {e}", self.registry.display())
@@ -329,7 +343,7 @@ impl Credentials {
     }
 
     /// Every credential the box has, in the registry's order.
-    pub fn list(&self) -> anyhow::Result<Vec<Status>> {
+    pub(crate) fn list(&self) -> anyhow::Result<Vec<Status>> {
         let Some(reg) = self.load()? else {
             return Ok(Vec::new());
         };
@@ -337,12 +351,12 @@ impl Credentials {
     }
 
     /// The key every credential here is sealed to.
-    pub fn key(&self) -> anyhow::Result<Option<Key>> {
+    pub(crate) fn key(&self) -> anyhow::Result<Option<Key>> {
         Ok(self.load()?.map(|r| r.key))
     }
 
     /// Make a new value for `name`, seal it and restart what reads it.
-    pub fn rotate(&self, name: &str) -> anyhow::Result<Result<Status, Refused>> {
+    pub(crate) fn rotate(&self, name: &str) -> anyhow::Result<Result<Status, Refused>> {
         let reg = self.require()?;
         let Some(entry) = reg.entries.iter().find(|e| e.name == name) else {
             return Ok(Err(Refused::NotFound));
@@ -369,7 +383,7 @@ impl Credentials {
     /// Seal a value a person gave for `name`. For the panes that own one
     /// (Backups), which check its shape first; nothing here reads it back
     /// out through the API.
-    pub fn put(&self, name: &str, value: &[u8]) -> anyhow::Result<Result<(), Refused>> {
+    pub(crate) fn put(&self, name: &str, value: &[u8]) -> anyhow::Result<Result<(), Refused>> {
         let reg = self.require()?;
         let Some(entry) = reg.entries.iter().find(|e| e.name == name) else {
             return Ok(Err(Refused::NotFound));
@@ -383,7 +397,7 @@ impl Credentials {
     }
 
     /// Open `name` for this daemon's own use, `None` if it is not set.
-    pub fn get(&self, name: &str) -> anyhow::Result<Option<Vec<u8>>> {
+    pub(crate) fn get(&self, name: &str) -> anyhow::Result<Option<Vec<u8>>> {
         let reg = self.require()?;
         anyhow::ensure!(
             reg.entries.iter().any(|e| e.name == name),
@@ -397,7 +411,7 @@ impl Credentials {
     }
 
     /// Forget `name`: the owner took the setting away.
-    pub fn remove(&self, name: &str) -> anyhow::Result<()> {
+    pub(crate) fn remove(&self, name: &str) -> anyhow::Result<()> {
         let reg = self.require()?;
         anyhow::ensure!(
             reg.entries.iter().any(|e| e.name == name),
@@ -430,8 +444,10 @@ fn status(reg: &Registry, e: &Entry) -> Status {
         services: e.services.clone(),
         rotate: e.rotate && e.format.is_some(),
         pane: e.pane.clone(),
-        remade: noted("remade"),
-        adopted: noted("adopted"),
+        boot: BootNotes {
+            remade: noted("remade"),
+            adopted: noted("adopted"),
+        },
     }
 }
 
@@ -471,166 +487,4 @@ impl Seal for FakeSeal {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::Arc;
-
-    struct Shared(Arc<FakeSeal>);
-
-    impl Seal for Shared {
-        fn seal(&self, name: &str, key: Key, value: &[u8], out: &Path) -> anyhow::Result<()> {
-            self.0.seal(name, key, value, out)
-        }
-        fn open(&self, name: &str, path: &Path) -> anyhow::Result<Vec<u8>> {
-            self.0.open(name, path)
-        }
-        fn restart(&self, units: &[String]) -> anyhow::Result<()> {
-            self.0.restart(units)
-        }
-    }
-
-    fn fixture() -> (tempfile::TempDir, Credentials, Arc<FakeSeal>) {
-        let dir = tempfile::tempdir().unwrap();
-        let store = dir.path().join("credstore.encrypted");
-        let run = dir.path().join("run");
-        std::fs::create_dir_all(&store).unwrap();
-        std::fs::create_dir_all(run.join("adopted")).unwrap();
-        let registry = serde_json::json!({
-            "store": store,
-            "runtimeDir": run,
-            "key": "host",
-            "entries": [
-                {
-                    "name": "authelia-session",
-                    "app": "login",
-                    "description": "Encrypts the sessions of LosOS Login.",
-                    "format": "hex-64",
-                    "services": ["authelia-losos"],
-                    "restart": [],
-                    "rotate": true,
-                    "pane": null
-                },
-                {
-                    "name": "authelia-storage",
-                    "app": "login",
-                    "description": "Encrypts what LosOS Login stores.",
-                    "format": "hex-64",
-                    "services": ["authelia-losos"],
-                    "rotate": false
-                },
-                {
-                    "name": "backup-bucket",
-                    "app": "backup",
-                    "description": "The bucket's keys.",
-                    "format": null,
-                    "pane": "/settings/backup"
-                }
-            ]
-        });
-        let path = dir.path().join("credentials.json");
-        std::fs::write(&path, registry.to_string()).unwrap();
-        std::fs::write(store.join("authelia-session"), b"old").unwrap();
-        std::fs::write(run.join("adopted/authelia-session"), b"").unwrap();
-        let fake = Arc::new(FakeSeal::default());
-        let creds = Credentials::new(path, Box::new(Shared(fake.clone())));
-        (dir, creds, fake)
-    }
-
-    #[test]
-    fn the_list_says_everything_but_the_value() {
-        let (_dir, creds, _) = fixture();
-        let list = creds.list().unwrap();
-        assert_eq!(list.len(), 3);
-        let session = &list[0];
-        assert!(session.set);
-        assert!(session.adopted);
-        assert_eq!(session.source, "box");
-        assert_eq!(session.sealed_with, Key::Host);
-        assert!(!list[1].set);
-        assert_eq!(list[2].source, "owner");
-        assert!(
-            !list[2].rotate,
-            "a value the owner gives is never made here"
-        );
-        let text = serde_json::to_string(&list).unwrap();
-        assert!(!text.contains("old"), "the sealed bytes leaked: {text}");
-    }
-
-    #[test]
-    fn a_new_value_is_sealed_under_its_name_and_its_readers_restart() {
-        let (_dir, creds, fake) = fixture();
-        let row = creds.rotate("authelia-session").unwrap().unwrap();
-        assert!(!row.adopted, "the note about the old value is gone");
-        let value = creds.get("authelia-session").unwrap().unwrap();
-        assert_eq!(value.len(), 128);
-        assert!(value.iter().all(u8::is_ascii_hexdigit));
-        assert_eq!(*fake.restarted.lock().unwrap(), vec!["authelia-losos"]);
-        let again = creds.rotate("authelia-session").unwrap().unwrap();
-        assert!(again.set);
-        assert_ne!(creds.get("authelia-session").unwrap().unwrap(), value);
-    }
-
-    #[test]
-    fn some_credentials_cannot_be_replaced_from_here() {
-        let (_dir, creds, fake) = fixture();
-        assert_eq!(
-            creds.rotate("authelia-storage").unwrap(),
-            Err(Refused::NotRotatable)
-        );
-        assert_eq!(
-            creds.rotate("backup-bucket").unwrap(),
-            Err(Refused::NotRotatable)
-        );
-        assert_eq!(creds.rotate("nope").unwrap(), Err(Refused::NotFound));
-        assert!(fake.restarted.lock().unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_value_the_owner_gives_round_trips_and_goes() {
-        let (_dir, creds, _) = fixture();
-        assert_eq!(creds.get("backup-bucket").unwrap(), None);
-        creds
-            .put("backup-bucket", b"AWS_SECRET_ACCESS_KEY=s\n")
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            creds.get("backup-bucket").unwrap().unwrap(),
-            b"AWS_SECRET_ACCESS_KEY=s\n"
-        );
-        assert_eq!(
-            creds
-                .put("backup-bucket", &vec![b'a'; MAX_VALUE + 1])
-                .unwrap(),
-            Err(Refused::TooLarge)
-        );
-        creds.remove("backup-bucket").unwrap();
-        assert_eq!(creds.get("backup-bucket").unwrap(), None);
-        assert!(creds.get("not-ours").is_err());
-    }
-
-    #[test]
-    fn the_three_shapes() {
-        assert_eq!(Format::Hex32.make().unwrap().len(), 64);
-        assert_eq!(Format::Hex64.make().unwrap().len(), 128);
-        assert_eq!(Format::Base64of24.make().unwrap().len(), 32);
-        assert_eq!(unit_name("authelia-losos"), "authelia-losos.service");
-        assert_eq!(unit_name("k3s.service"), "k3s.service");
-    }
-
-    #[test]
-    fn the_key_the_boot_unit_used_wins() {
-        let (dir, creds, _) = fixture();
-        assert_eq!(creds.key().unwrap(), Some(Key::Host));
-        std::fs::write(dir.path().join("run/key"), "tpm2\n").unwrap();
-        assert_eq!(creds.key().unwrap(), Some(Key::Tpm2));
-        assert_eq!(creds.list().unwrap()[0].sealed_with, Key::Tpm2);
-    }
-
-    #[test]
-    fn no_registry_is_an_empty_list() {
-        let dir = tempfile::tempdir().unwrap();
-        let creds = Credentials::new(dir.path().join("none.json"), Box::new(FakeSeal::default()));
-        assert!(creds.list().unwrap().is_empty());
-        assert!(creds.rotate("x").is_err());
-    }
-}
+mod tests;

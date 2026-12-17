@@ -1,14 +1,14 @@
 //! Mesh CI's queue: the jobs boxes in this edge's mesh hand it, and the
 //! boxes that lend CI time take them (`/ci/*`, `server::ci`).
 //!
-//! A box runs LosOS Repos and `losos-ci` (backend/src/ci/). When someone
+//! A box runs `LosOS` Repos and `losos-ci` (backend/src/ci/). When someone
 //! pushes, its `losos-ci` reads the repository's `.github/workflows/`,
 //! expands them into jobs (a matrix is one job per combination), and sends each one here with a gzipped tar of the commit. Any
 //! box of the mesh that lends CI time asks for work (`claim`, a long poll),
 //! runs the job as its `shared` user in rootless Podman, and streams the log
 //! back (`update`). The box that sent the job reads the log and the result
 //! (`jobs`) and shows them on its Mesh CI page. Mesh CI builds; checks on
-//! the commit are LosOS Repos' own. A job is one job of a GitHub Actions
+//! the commit are `LosOS` Repos' own. A job is one job of a GitHub Actions
 //! workflow, planned by the box that sent it.
 //!
 //! The edge is the meeting point because it is the one machine every box of
@@ -27,6 +27,9 @@
 //! jobs only when it says it lends now (`foreign`), and takes its own jobs
 //! only after [`ORIGIN_GRACE`], so while another box is waiting for work
 //! the job goes there and the box that pushed stays free for its owner.
+
+pub mod artifacts;
+mod leftovers;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -53,9 +56,9 @@ pub const ORIGIN_GRACE: Duration = Duration::from_secs(10);
 /// How many boxes a job is handed to before it fails for good.
 pub const MAX_ATTEMPTS: u32 = 2;
 /// How long a finished job's log stays.
-pub const KEEP_FINISHED: Duration = Duration::from_secs(6 * 3600);
+pub const KEEP_FINISHED: Duration = Duration::from_hours(6);
 /// How long a job may wait for a box at all.
-pub const KEEP_QUEUED: Duration = Duration::from_secs(24 * 3600);
+pub const KEEP_QUEUED: Duration = Duration::from_hours(24);
 /// The longest one `claim` waits for work.
 pub const MAX_WAIT: Duration = Duration::from_secs(25);
 /// The longest a job may run.
@@ -88,10 +91,8 @@ pub struct JobSpec {
 
 impl JobSpec {
     /// Why this job is refused, or `None`.
-    pub fn fault(&self) -> Option<&'static str> {
-        let payload = serde_json::to_vec(&self.payload)
-            .map(|v| v.len())
-            .unwrap_or(usize::MAX);
+    pub(crate) fn fault(&self) -> Option<&'static str> {
+        let payload = serde_json::to_vec(&self.payload).map_or(usize::MAX, |v| v.len());
         if self.name.trim().is_empty() || self.name.len() > 200 || self.name.contains('\n') {
             Some("a job's name is one line of at most 200 characters")
         } else if !self.payload.is_object() || payload > MAX_PAYLOAD_BYTES {
@@ -122,7 +123,7 @@ pub enum JobState {
 }
 
 impl JobState {
-    pub fn finished(self) -> bool {
+    pub(crate) fn finished(self) -> bool {
         !matches!(self, JobState::Queued | JobState::Running)
     }
 }
@@ -234,8 +235,7 @@ pub struct Ci {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Append `more` to `log`, keeping it under [`MAX_LOG_BYTES`].
@@ -260,18 +260,13 @@ fn append(log: &mut String, cut: &mut bool, more: &str) {
 impl Ci {
     /// Open the queue's directory. Archives left from before a restart
     /// belong to jobs nobody remembers, so they go.
-    pub async fn open(dir: &Path) -> std::io::Result<Ci> {
+    pub(crate) async fn open(dir: &Path) -> std::io::Result<Ci> {
         tokio::fs::create_dir_all(dir).await?;
         {
             use std::os::unix::fs::PermissionsExt;
             tokio::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).await?;
         }
-        let mut entries = tokio::fs::read_dir(dir).await?;
-        while let Some(e) = entries.next_entry().await? {
-            if e.file_name().to_string_lossy().ends_with(".tar.gz") {
-                let _ = tokio::fs::remove_file(e.path()).await;
-            }
-        }
+        Ci::clear_leftovers(dir).await?;
         Ok(Ci {
             dir: dir.to_path_buf(),
             jobs: Mutex::new(HashMap::new()),
@@ -294,7 +289,7 @@ impl Ci {
     }
 
     /// Take a job from `origin`. Returns its id.
-    pub async fn submit(
+    pub(crate) async fn submit(
         &self,
         origin: &str,
         spec: JobSpec,
@@ -377,7 +372,7 @@ impl Ci {
 
     /// Hand `runner` a job, waiting up to `wait` for one. `foreign`: the
     /// box lends now, so it takes other boxes' jobs too.
-    pub async fn claim(
+    pub(crate) async fn claim(
         &self,
         runner: &str,
         foreign: bool,
@@ -452,7 +447,12 @@ impl Ci {
 
     /// A runner's word about a job it took. Answers whether the box that
     /// sent it wants it stopped.
-    pub async fn update(&self, runner: &str, id: &str, report: Report) -> Result<bool, CiError> {
+    pub(crate) async fn update(
+        &self,
+        runner: &str,
+        id: &str,
+        report: Report,
+    ) -> Result<bool, CiError> {
         let mut jobs = self.jobs.lock().await;
         let job = jobs.get_mut(id).ok_or(CiError::NotFound)?;
         if job.runner.as_deref() != Some(runner) || job.state != JobState::Running {
@@ -469,9 +469,7 @@ impl Ci {
                 ));
             }
             if let Some(outputs) = &report.outputs {
-                let size = serde_json::to_vec(outputs)
-                    .map(|v| v.len())
-                    .unwrap_or(usize::MAX);
+                let size = serde_json::to_vec(outputs).map_or(usize::MAX, |v| v.len());
                 if size > MAX_OUTPUTS_BYTES {
                     return Err(CiError::Invalid("a job's outputs are at most 64 KiB"));
                 }
@@ -536,7 +534,7 @@ impl Ci {
 
     /// Stop a job `origin` sent: a queued one at once, a running one at
     /// its runner's next report.
-    pub async fn cancel(&self, origin: &str, id: &str) -> Result<(), CiError> {
+    pub(crate) async fn cancel(&self, origin: &str, id: &str) -> Result<(), CiError> {
         let mut jobs = self.jobs.lock().await;
         let job = jobs
             .get_mut(id)
@@ -605,6 +603,7 @@ impl Ci {
         for (id, forget) in gone {
             let _ = std::fs::remove_file(self.archive_path(&id));
             if forget {
+                let _ = std::fs::remove_dir_all(self.artifacts_dir(&id));
                 jobs.remove(&id);
             }
         }

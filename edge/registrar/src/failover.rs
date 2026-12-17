@@ -1,14 +1,8 @@
-//! Edge failover for hivemind (`backend/hivemind-server`): while a box is
-//! too busy to serve its people, or its heartbeat is late, its names go to
-//! a paired standby instead, and back once it has been calm a while.
-//!
-//! A box says in its heartbeat how loaded it is and, under `hive`, its
-//! hivemind key, whether it shares its storage (only such a box may stand
-//! in) and the keys it is paired with. A standby is chosen only where both
-//! boxes list each other, the standby is calm itself and holds a
-//! certificate for the home's name, so the edge still routes by SNI and
-//! never reads the traffic. Among those, the pick is a rendezvous hash of
-//! the home's id, so every edge picks the same standby.
+//! Edge failover for hivemind: while a box is too busy or its heartbeat
+//! late, its names go to a paired standby (both list each other, the standby
+//! shares storage, is calm and holds the home's certificate, so routing stays
+//! by SNI), and back once calm. The pick is a rendezvous hash of the home's
+//! id, so every edge picks the same one. `Hive` is what a heartbeat carries.
 
 use std::collections::HashMap;
 use std::time::Instant;

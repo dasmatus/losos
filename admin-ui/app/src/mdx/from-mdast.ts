@@ -13,7 +13,7 @@
 
 import type { Mark, Node as PMNode } from "prosemirror-model";
 import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "./schema";
-import type { MdNode } from "./wasm";
+import { rawNumber, type MdNode } from "./raw-number";
 
 const sources = new WeakMap<PMNode, string>();
 
@@ -81,7 +81,7 @@ class Reader {
   }
 
   raw(node: MdNode): PMNode {
-    return schema.nodes["raw"]!.create({ source: this.slice(node) });
+    return schema.nodes["raw"]!.create({ source: this.slice(node), number: rawNumber(node) });
   }
 
   rawInline(node: MdNode): PMNode {
@@ -320,7 +320,7 @@ class Reader {
       case "Equation":
         return empty && fits(props, { tex: "text", inline: "flag" }, ["tex"]) ? atom("math", { tex: props["tex"], form: "component" }) : null;
       case "Comment":
-        return fits(props, { id: "text", text: "text", author: "text", date: "date" }, ["text"])
+        return fits(props, { id: "text", text: "text", author: "text", date: "text" }, ["text"])
           ? mark("comment", {
               id: props["id"] ?? null,
               text: props["text"],

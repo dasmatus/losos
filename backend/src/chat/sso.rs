@@ -100,7 +100,7 @@ impl Chat {
     /// answer is where the browser goes next: Synapse's CAS ticket address
     /// on this same host, which checks the ticket with [`Chat::cas_validate`]
     /// and sends the app its login token.
-    pub fn sso_ticket(
+    pub(crate) fn sso_ticket(
         &self,
         people: &crate::people::People,
         person: &crate::people::Person,
@@ -160,9 +160,10 @@ impl Asked {
     fn signs_in(&self) -> bool {
         let method = self.original_method.as_str();
         let url = self.original_url.as_str();
-        let path = url::Url::parse(url)
-            .map(|u| u.path().to_string())
-            .unwrap_or_else(|_| url.split('?').next().unwrap_or(url).to_string());
+        let path = url::Url::parse(url).map_or_else(
+            |_| url.split('?').next().unwrap_or(url).to_string(),
+            |u| u.path().to_string(),
+        );
         let get = method.eq_ignore_ascii_case("GET") || method.eq_ignore_ascii_case("HEAD");
         let post = method.eq_ignore_ascii_case("POST");
         let login = ["/_matrix/client/r0/login", "/_matrix/client/v3/login"];

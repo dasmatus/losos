@@ -6,6 +6,7 @@
 //! Dark or light: `--theme`, else `COLORFGBG` (the background's index, which
 //! rxvt, Konsole and others set), else dark.
 
+use num_traits::ToPrimitive;
 use ratatui::style::Color;
 
 #[derive(Debug, Clone, Copy)]
@@ -104,18 +105,19 @@ pub fn detect_truecolor(env: &dyn Fn(&str) -> Option<String>) -> bool {
 }
 
 impl Theme {
+    #[must_use]
     pub fn new(mode: Mode, truecolor: bool) -> Theme {
         Theme { mode, truecolor }
     }
 
-    fn palette(&self) -> &'static Palette {
+    fn palette(self) -> &'static Palette {
         match self.mode {
             Mode::Dark => &generated::DARK,
             Mode::Light => &generated::LIGHT,
         }
     }
 
-    fn token(&self, c: C) -> Colour {
+    fn token(self, c: C) -> Colour {
         let p = self.palette();
         match c {
             C::Ground => p.ground,
@@ -135,6 +137,7 @@ impl Theme {
     }
 
     /// A token as the terminal draws it.
+    #[must_use]
     pub fn c(&self, c: C) -> Color {
         let colour = self.token(c);
         if self.truecolor {
@@ -146,6 +149,7 @@ impl Theme {
     }
 
     /// Any colour as the terminal draws it.
+    #[must_use]
     pub fn rgb(&self, (r, g, b): (u8, u8, u8)) -> Color {
         if self.truecolor {
             Color::Rgb(r, g, b)
@@ -154,12 +158,14 @@ impl Theme {
         }
     }
 
+    #[must_use]
     pub fn ground_rgb(&self) -> (u8, u8, u8) {
         self.token(C::Ground).rgb
     }
 }
 
 /// The nearest xterm-256 index of any colour, for the logo's pixels.
+#[must_use]
 pub fn nearest256(r: u8, g: u8, b: u8) -> u8 {
     const LEVELS: [i32; 6] = [0, 95, 135, 175, 215, 255];
     let step = |v: i32| -> usize {
@@ -167,19 +173,21 @@ pub fn nearest256(r: u8, g: u8, b: u8) -> u8 {
             .min_by_key(|&i| (LEVELS[i] - v).abs())
             .unwrap_or(0)
     };
-    let (r, g, b) = (r as i32, g as i32, b as i32);
+    let (r, g, b) = (i32::from(r), i32::from(g), i32::from(b));
     let (ri, gi, bi) = (step(r), step(g), step(b));
     let cube = 16 + 36 * ri + 6 * gi + bi;
     let cube_rgb = [LEVELS[ri], LEVELS[gi], LEVELS[bi]];
-    let grey = (((r + g + b) as f64 / 3.0 - 8.0) / 10.0)
+    let grey = ((f64::from(r + g + b) / 3.0 - 8.0) / 10.0)
         .round()
-        .clamp(0.0, 23.0) as i32;
+        .clamp(0.0, 23.0)
+        .to_i32()
+        .unwrap_or(0);
     let grey_v = 8 + grey * 10;
     let d = |x: [i32; 3]| (r - x[0]).pow(2) + (g - x[1]).pow(2) + (b - x[2]).pow(2);
     if d([grey_v, grey_v, grey_v]) < d(cube_rgb) {
-        (232 + grey) as u8
+        u8::try_from(232 + grey).unwrap_or(u8::MAX)
     } else {
-        cube as u8
+        u8::try_from(cube).unwrap_or(u8::MAX)
     }
 }
 
@@ -200,6 +208,7 @@ pub struct LogoCell {
 
 /// The salmon, two pixels per cell. Edge pixels are blended onto the page's
 /// ground colour, so the outline is soft on either theme.
+#[must_use]
 pub fn logo_cells(size: LogoSize, ground: (u8, u8, u8)) -> Vec<Vec<LogoCell>> {
     let pixels = match size {
         LogoSize::Small => logo::LOGO_SMALL,
@@ -210,8 +219,13 @@ pub fn logo_cells(size: LogoSize, ground: (u8, u8, u8)) -> Vec<Vec<LogoCell>> {
         if a < 40 {
             return None;
         }
-        let a = a as f64 / 255.0;
-        let mix = |c: u8, gr: u8| (c as f64 * a + gr as f64 * (1.0 - a)).round() as u8;
+        let a = f64::from(a) / 255.0;
+        let mix = |c: u8, gr: u8| {
+            (f64::from(c) * a + f64::from(gr) * (1.0 - a))
+                .round()
+                .to_u8()
+                .unwrap_or(u8::MAX)
+        };
         Some((mix(r, ground.0), mix(g, ground.1), mix(b, ground.2)))
     };
     let mut rows = Vec::new();
@@ -252,31 +266,4 @@ pub fn logo_cells(size: LogoSize, ground: (u8, u8, u8)) -> Vec<Vec<LogoCell>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_mode_comes_from_the_flag_then_colorfgbg() {
-        let env = |v: &'static str| move |n: &str| (n == "COLORFGBG").then(|| v.to_string());
-        assert_eq!(detect_mode(Some("light"), &env("15;0")), Mode::Light);
-        assert_eq!(detect_mode(None, &env("0;15")), Mode::Light);
-        assert_eq!(detect_mode(None, &env("15;0")), Mode::Dark);
-        assert_eq!(detect_mode(None, &|_| None), Mode::Dark);
-    }
-
-    #[test]
-    fn the_logo_is_a_fish_and_not_a_blank() {
-        let small = logo_cells(LogoSize::Small, (0, 0, 0));
-        assert_eq!(small[0].len(), 16);
-        let inked = small.iter().flatten().filter(|c| c.ch != ' ').count();
-        assert!(inked > 20, "{inked} cells");
-        assert_eq!(logo_cells(LogoSize::Large, (0, 0, 0))[0].len(), 34);
-    }
-
-    #[test]
-    fn nearest_256() {
-        assert_eq!(nearest256(0, 0, 0), 16);
-        assert_eq!(nearest256(255, 255, 255), 231);
-        assert_eq!(nearest256(128, 128, 128), 244);
-    }
-}
+mod tests;

@@ -25,7 +25,7 @@ use head::Head;
 /// report (the daemon's reconciler on the config sync's thread). Every way
 /// it can fail is a *report*: no paired box in reach is the mesh's usual
 /// state, not a fault of the box.
-pub fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let report = mesh_once(l);
     l.save_mesh_report(&report)?;
     let Some(mesh) = l.mesh_mirror() else {
@@ -106,7 +106,7 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
             ))
         }
         MeshPlan::Take => take(l, (&local, &own), &head, mark),
-        MeshPlan::Push => push::push(l, mesh, &local),
+        MeshPlan::Push => mesh.push(l, &local),
     }
 }
 

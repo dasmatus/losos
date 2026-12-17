@@ -11,7 +11,7 @@ impl Sandbox {
     /// author's, one in another encoding, a signature header, a symlink,
     /// an executable, a submodule entry and a ref outside heads and tags,
     /// and `extra` commits of the given lines on a branch `more`.
-    pub fn awkward_repo(&self, extra: &[String]) -> PathBuf {
+    pub(super) fn awkward_repo(&self, extra: &[String]) -> PathBuf {
         let root = self.path();
         let work = root.join("work");
         fs::create_dir_all(&work).unwrap();

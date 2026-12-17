@@ -43,7 +43,7 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
                         tokens: Some(tokens_file.clone()),
                         logo: None,
                     },
-                )
+                );
             }),
     )
     .await;

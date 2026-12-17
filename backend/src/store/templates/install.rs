@@ -1,7 +1,7 @@
 //! Installing a template: the file goes into the person's LosOS Cloud,
 //! then the store records the install like any other item.
 //!
-//! The write is plain WebDAV over LosOS Cloud's socket, as nginx would send
+//! The write is plain `WebDAV` over LosOS Cloud's socket, as nginx would send
 //! it for the signed-in person: `MKCOL` for each folder (405 when it is
 //! there already) and one `PUT` with `If-None-Match: *`, so a copy the
 //! person already has, and may have changed, is never replaced (412).
@@ -16,7 +16,7 @@ impl StoreInstalled {
     /// Whether the person whose LosOS Cloud is `viewer` sees this record:
     /// a template only by whoever it was copied for (an older record, with
     /// no name, was the owner's), everything else by everyone.
-    pub fn seen_by(&self, viewer: &str) -> bool {
+    pub(crate) fn seen_by(&self, viewer: &str) -> bool {
         self.kind != StoreKind::Template
             || self
                 .cloud_user
@@ -35,7 +35,7 @@ pub struct Placed {
 
 impl Template {
     /// Copy this template into `user`'s LosOS Cloud.
-    pub fn place<L: Losos + ?Sized>(self, l: &mut L, user: &str) -> anyhow::Result<Placed> {
+    pub(crate) fn place<L: Losos + ?Sized>(self, l: &mut L, user: &str) -> anyhow::Result<Placed> {
         let (folder, file) = self.cloud_path();
         for depth in folder.split('/').scan(String::new(), |acc, part| {
             acc.push('/');
@@ -74,7 +74,7 @@ impl Template {
     /// `POST /api/store/install` for a template: the copy first, then the
     /// store's record, so a failed copy records nothing. The answer is the
     /// record with `cloudPath` and `keptExisting` added.
-    pub fn install<L: Losos + ?Sized>(
+    pub(crate) fn install<L: Losos + ?Sized>(
         l: &mut L,
         request: &InstallRequest,
         user: &str,
@@ -134,6 +134,7 @@ mod tests {
             target: crate::store::InstallTarget::Box,
             assistant_slug: None,
             values: None,
+            run_as: None,
         };
         f.cloud_answers
             .extend([(201, Vec::new()), (405, Vec::new()), (201, Vec::new())]);
@@ -166,6 +167,7 @@ mod tests {
             target: crate::store::InstallTarget::Box,
             assistant_slug: None,
             values: None,
+            run_as: None,
         };
         f.cloud_answers
             .extend([(201, Vec::new()), (201, Vec::new()), (201, Vec::new())]);

@@ -30,10 +30,9 @@
 #                reconciler (`serve`) and appliance registration client
 #                (`announce`, `join`). Built via the same buildRustPackage
 #                from edge/registrar/. See modules/edge.nix (edge) and
-#                modules/proxy.nix (appliance). cargoHash is the SHA256 of the
-#                vendored crate tarball; the first `nix build
-#                .#losos-registrar` after a dependency change prints the real
-#                hash to paste here.
+#                modules/proxy.nix (appliance). Every Rust package here builds
+#                from the one workspace (nix/rust-workspace.nix), whose
+#                vendor hash changes with Cargo.lock.
 #   speedrun — the VCS (tools/speedrun/speedrun/ over the no_std
 #                tools/speedrun/speedrun-core/ it depends on by path):
 #                clap, tracing and miette over chunked content addressing,
@@ -47,10 +46,10 @@
 #                losos-static is the same crate linked against musl for
 #                machines without a Nix store; CI publishes it beside the
 #                bundled installer (install.mjs, from admin-ui/tui/
-#                install.ts). Both share one cargoHash.
+#                install.ts).
 #   losos-tui-wasm — the same crate compiled to wasm32 and bound to the
 #                browser (labWasm): the TUI's panes a page draws with no
-#                binary to install. Same lock, so the same cargoHash.
+#                binary to install.
 #   losos-image-pause — the OCI image the local k3s
 #                cluster builds its pods on, defined in nix/images.nix and
 #                merged in below. modules/defaults.nix wires it to
@@ -109,6 +108,17 @@ let
   # turn the caches on for `nix build` on a dev machine.
   inherit (import ./fast-build.nix { inherit pkgs; }) buildRustPackage;
 
+  # lososd's plugins as their release builds had them before the workspace:
+  # small modules load faster, and the host keeps one compiled copy each.
+  pluginProfile = {
+    CARGO_PROFILE_RELEASE_OPT_LEVEL = "s";
+    CARGO_PROFILE_RELEASE_STRIP = "debuginfo";
+  };
+
+  # Every Rust package below builds from the one workspace: its source and
+  # the crates Cargo.lock names, vendored once (nix/rust-workspace.nix).
+  rustWorkspace = import ./rust-workspace.nix { inherit pkgs; };
+
   # A Lab crate built for wasm32 as the wasm-bindgen web package the Lab
   # page imports: <wasm>.js, its .d.ts and the .wasm. Plain rustPlatform
   # rather than fast-build.nix's: mold and ccache are composed for the native
@@ -118,53 +128,34 @@ let
   labWasm =
     {
       pname,
-      dir ? null,
+      # The workspace package to build.
+      package,
       wasm,
-      cargoHash,
       features ? [ ],
-      src ? (lib.cleanSource dir),
-      cargoRoot ? null,
-      # A source tree of files the crate's build script reads beside its own
-      # directory (the terminal client's LOSOS_UI_DIR, admin-ui/tui/build.rs;
-      # a checkout has them because the tree has them, the wasm build does
-      # not: its source is the crate alone). Copied out of the build tree and
-      # its env set, so the script's read paths are the checkout's own.
-      uiSrc ? null,
     }:
-    pkgs.rustPlatform.buildRustPackage (
-      {
-        inherit pname cargoHash;
-        version = "0.1.0";
-        inherit src;
-        nativeBuildInputs = [
-          pkgs.wasm-bindgen-cli
-          pkgs.lld
-        ];
-        buildPhase = ''
-          runHook preBuild
-          ${lib.optionalString (uiSrc != null) ''
-            mkdir -p ui-src
-            cp -r ${uiSrc}/. ui-src/
-            export LOSOS_UI_DIR=ui-src
-          ''}
-          ${lib.optionalString (cargoRoot != null) "cd ${cargoRoot}"}
-          cargo build --release --offline --target wasm32-unknown-unknown ${
-            lib.optionalString (features != [ ]) "--features ${lib.concatStringsSep "," features}"
-          }
-          runHook postBuild
-        '';
-        doCheck = false;
-        installPhase = ''
-          runHook preInstall
-          wasm-bindgen --target web --out-dir $out \
-            ${lib.optionalString (cargoRoot != null) "../"}target/wasm32-unknown-unknown/release/${wasm}.wasm
-          runHook postInstall
-        '';
-      }
-      // lib.optionalAttrs (cargoRoot != null) {
-        inherit cargoRoot;
-      }
-    );
+    pkgs.rustPlatform.buildRustPackage {
+      inherit pname;
+      version = "0.1.0";
+      inherit (rustWorkspace) src cargoDeps;
+      nativeBuildInputs = [
+        pkgs.wasm-bindgen-cli
+        pkgs.lld
+      ];
+      buildPhase = ''
+        runHook preBuild
+        cargo build --release --offline --target wasm32-unknown-unknown -p ${package} ${
+          lib.optionalString (features != [ ]) "--features ${lib.concatStringsSep "," features}"
+        }
+        runHook postBuild
+      '';
+      doCheck = false;
+      installPhase = ''
+        runHook preInstall
+        wasm-bindgen --target web --out-dir $out \
+          target/wasm32-unknown-unknown/release/${wasm}.wasm
+        runHook postInstall
+      '';
+    };
 
   # The Lab page imports a package from src/lab/<name>-pkg (gitignored;
   # `bun run lab:<name>` writes it in a checkout). Both Bun builds of
@@ -178,9 +169,8 @@ let
   # LosOS Diagrams' core (admin-ui/lab/core/README.md).
   losos-lab-core = labWasm {
     pname = "losos-lab-core";
-    dir = ./../admin-ui/lab/core;
+    package = "losos-lab-core";
     wasm = "losos_lab_core";
-    cargoHash = "sha256-OWIiPyFoSUB3Q68HKehMPmcehlZpxCrrPR+mjjOFDkQ=";
   };
   labCorePkg = labPkg "core" losos-lab-core;
 
@@ -189,10 +179,9 @@ let
   # export cannot disagree. Notes and LosOS Office import it.
   losos-mdx-wasm = labWasm {
     pname = "losos-mdx-wasm";
-    dir = ./../backend/mdx;
+    package = "losos-mdx";
     wasm = "losos_mdx";
     features = [ "wasm" ];
-    cargoHash = "sha256-hyHEBRx7gLddFz4Y/Dqir9q4NpIr5wvRwDeTA1QyTvU=";
   };
   # Copied to src/mdx/pkg (gitignored; `bun run mdx` writes it in a
   # checkout) by both builds of the UI, in preConfigure rather than preBuild:
@@ -209,10 +198,9 @@ let
   # evaluates a formula locally before the service commits it.
   losos-sheets-wasm = labWasm {
     pname = "losos-sheets-wasm";
-    dir = ./../backend/sheets-core;
+    package = "losos-sheets-core";
     wasm = "losos_sheets_core";
     features = [ "wasm" ];
-    cargoHash = "sha256-bTkwQjfkE4xjySdBXSdcdJ6ZTa8C61QxLRv+ik5kZ7I=";
   };
   sheetsPkg = ''
     mkdir -p src/sheets/pkg
@@ -220,102 +208,11 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # The registrar depends on the terminal envelope crate by path
-  # (`../backend/access`), so its source is both trees, rooted at the repo.
-  registrarSource = {
-    src = lib.fileset.toSource {
-      root = ./..;
-      fileset = lib.fileset.unions [
-        (lib.fileset.fromSource (lib.cleanSource ./../edge/registrar))
-        ./../backend/access/Cargo.toml
-        ./../backend/access/src
-      ];
-    };
-    cargoRoot = "edge/registrar";
-    buildAndTestSubdir = "edge/registrar";
-  };
-  # The terminal client reads the web UI's catalogue, palette, pane keywords
-  # and the salmon at build time (admin-ui/tui/build.rs) and links the
-  # envelope crate by path, so its source is those files as well.
-  tuiSource = {
-    src = lib.fileset.toSource {
-      root = ./..;
-      fileset = lib.fileset.unions [
-        ./../admin-ui/tui/Cargo.toml
-        ./../admin-ui/tui/Cargo.lock
-        ./../admin-ui/tui/build.rs
-        ./../admin-ui/tui/src
-        ./../admin-ui/app/src/i18n
-        ./../admin-ui/app/src/styles/tokens.css
-        ./../admin-ui/app/src/screens/settings/panes.ts
-        ./../admin-ui/themes/brand/salmon-128.png
-        ./../backend/access/Cargo.toml
-        ./../backend/access/src
-      ];
-    };
-    cargoRoot = "admin-ui/tui";
-    buildAndTestSubdir = "admin-ui/tui";
-  };
-
-  # speedrun's CLI depends on its core crate by path
-  # (`../speedrun-core`), so its source is both crates, rooted at the repo.
-  speedrunSource = {
-    src = lib.fileset.toSource {
-      root = ./..;
-      fileset = lib.fileset.unions [
-        ./../tools/speedrun/speedrun/Cargo.toml
-        ./../tools/speedrun/speedrun/Cargo.lock
-        ./../tools/speedrun/speedrun/src
-        ./../tools/speedrun/speedrun-core/Cargo.toml
-        ./../tools/speedrun/speedrun-core/src
-      ];
-    };
-    cargoRoot = "tools/speedrun/speedrun";
-    buildAndTestSubdir = "tools/speedrun/speedrun";
-  };
-
-  # hivemind's service and the core crate it builds on, with the chunker
-  # the core shares with speedrun.
-  hivemindSource = {
-    src = lib.fileset.toSource {
-      root = ./..;
-      fileset = lib.fileset.unions [
-        ./../backend/hivemind-server/Cargo.toml
-        ./../backend/hivemind-server/Cargo.lock
-        ./../backend/hivemind-server/src
-        ./../backend/hivemind/Cargo.toml
-        ./../backend/hivemind/src
-        # Cargo reads the [[test]] targets the core declares, even unbuilt.
-        ./../backend/hivemind/tests
-        ./../tools/speedrun/speedrun-core/Cargo.toml
-        ./../tools/speedrun/speedrun-core/src
-      ];
-    };
-    cargoRoot = "backend/hivemind-server";
-    buildAndTestSubdir = "backend/hivemind-server";
-  };
-
-  # That same build.rs read as LOSOS_UI_DIR, for a wasm build whose source
-  # is the crate alone (losos-tui-wasm's uiSrc): the admin-ui root keeps the
-  # app/Themes paths the script reads, so the env var is the checkout's own
-  # shape.
-  lososUiSrc = lib.fileset.toSource {
-    root = ./../admin-ui;
-    fileset = lib.fileset.unions [
-      ./../admin-ui/app/src/i18n
-      ./../admin-ui/app/src/styles/tokens.css
-      ./../admin-ui/app/src/screens/settings/panes.ts
-      ./../admin-ui/themes/brand/salmon-128.png
-    ];
-  };
-
   # lososd's plugins (backend/plugins/README.md): every crate of that
   # workspace but the test-only probe, built for wasm32 and wrapped as a
   # component, each beside its manifest. lososd loads this directory and
-  # nothing else (losos.backend.plugins). Plain rustPlatform like the Lab's
-  # crates: rustc links wasm32 with rust-lld, not mold. `names` lets a test
-  # build a set with the probe in it. Mesh CI's pm plugin shares the vendor.
-  pluginsCargoHash = "sha256-gbnfvqPjVGUggg267tiyKLls33XDsWzwOREz2Yeaf+0=";
+  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
+  # wasm32 with rust-lld, not mold. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -337,12 +234,12 @@ let
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
       version = "0.1.0";
-      inherit (import ./plugins-src.nix { inherit lib; }) src sourceRoot;
-      cargoHash = pluginsCargoHash;
+      inherit (rustWorkspace) src cargoDeps;
       nativeBuildInputs = [
         pkgs.wasm-tools
         pkgs.lld
       ];
+      env = pluginProfile;
       buildPhase = ''
         runHook preBuild
         cargo build --release --offline --target wasm32-unknown-unknown \
@@ -358,7 +255,7 @@ let
             target/wasm32-unknown-unknown/release/losos_plugin_${n}.wasm \
             -o $out/${n}.wasm
           wasm-tools validate --features component-model $out/${n}.wasm
-          cp ${n}/manifest.json $out/${n}.json
+          cp backend/plugins/${n}/manifest.json $out/${n}.json
         '') names}
         runHook postInstall
       '';
@@ -404,9 +301,14 @@ images
     inherit pm;
     # Mesh CI's pm plugin, signed, as a pm configuration directory.
     losos-ci-pm-plugin = import ./ci-pm-plugin.nix {
-      inherit pkgs pm pmSrc;
+      inherit
+        pkgs
+        pm
+        pmSrc
+        rustWorkspace
+        pluginProfile
+        ;
       baseImage = losos-image-ci-base;
-      cargoHash = pluginsCargoHash;
     };
   }
 )
@@ -417,7 +319,7 @@ images
   inherit losos-mdx-wasm;
   inherit losos-sheets-wasm;
 
-  losos-admin-ui = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+  losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-admin-ui";
     version = "0.1.0";
 
@@ -456,12 +358,12 @@ images
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
     # source this derivation gets is admin-ui/app alone: ../nix does not
-    # exist beside it. The dependencies, from admin-ui/app/bun.lock alone
-    # (nix/bun-deps.nix).
+    # exist beside it. The dependencies come from the workspace's one
+    # bun.lock (nix/bun-deps.nix).
     env.LOSOS_VERSION = version;
     configurePhase = ''
       runHook preConfigure
-      ${finalAttrs.passthru.nodeModules.install}
+      ${bunDeps.installFor "admin-ui/app"}
       runHook postConfigure
     '';
     # The classes of the pages drawn in Rust (/basic/, LosOS Forum) go in
@@ -477,10 +379,8 @@ images
       '';
     # LosOS Diagrams (src/lab/) imports the Rust core.
     preBuild = labCorePkg;
-    # `bun run build` is `tsc --noEmit` and then build.ts, Bun's bundler
-    # (the guest page too), so unlike the Rust crates (doCheck = off, see
-    # below) the typecheck IS part of building the shipping artefact. It
-    # costs seconds, not the minutes doCheck costs rustc.
+    # `bun run build` is build.ts, Bun's bundler (the guest page too), which
+    # fails on an import that does not resolve.
     buildPhase = ''
       runHook preBuild
       export HOME=$TMPDIR
@@ -507,14 +407,10 @@ images
         ;
       # nix/tests/admin-ui.nix and the VM tests' Playwright reuse it. After a
       # change to bun.lock, `nix build .#losos-admin-ui.nodeModules` prints
-      # the hash to paste here.
-      nodeModules = bunDeps {
-        pname = "losos-admin-ui";
-        src = ./../admin-ui/app;
-        hash = "sha256-d1ZOCYRIXD59wIFrzWwCepRXkggRWfRDQwErk2p9R5I=";
-      };
+      # the hash to paste into nix/bun-deps.nix.
+      nodeModules = bunDeps;
     };
-  });
+  };
 
   # The owner's handbook: the Docusaurus site in handbook/, built once more
   # here so every box carries its own copy at /handbook/ (served LAN-only by
@@ -525,7 +421,7 @@ images
   # Why on the box at all: the manual is needed most when the box is reachable
   # from the LAN alone, which is also when the internet copy is not. The
   # search index is built into the bundle for the same reason.
-  losos-handbook = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+  losos-handbook = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-handbook";
     version = "0.1.0";
     # The handbook draws its frame with the admin UI's own components and
@@ -557,7 +453,7 @@ images
 
     configurePhase = ''
       runHook preConfigure
-      ${finalAttrs.passthru.nodeModules.install}
+      ${bunDeps.installFor "handbook"}
       runHook postConfigure
     '';
     # `bun run build` is `docusaurus build` on Bun's runtime, which fails on
@@ -576,15 +472,9 @@ images
       runHook postInstall
     '';
 
-    # From handbook/bun.lock and the vendored braces it installs, same
-    # convention as losos-admin-ui above.
-    passthru.nodeModules = bunDeps {
-      pname = "losos-handbook";
-      src = ./../handbook;
-      local = [ "vendor/braces" ];
-      hash = "sha256-x+WflARxWC2fNWbniTcKorn6vxfR8Ir1z0rz7/LWnC8=";
-    };
-  });
+    # The workspace's one tree, as for losos-admin-ui above.
+    passthru.nodeModules = bunDeps;
+  };
 
   # The LosOS look for LosOS Login: the admin SPA's tokens.css plus its
   # mapping onto it. Consumed by modules/identity.nix through
@@ -638,7 +528,7 @@ images
     src = lib.cleanSource ./../backend;
     # SHA256 of the vendored crate tarball. If deps change, `nix build
     # .#losos-ctl-rs` will print the new hash to paste here.
-    cargoHash = "sha256-1MsF4YmLU9/6HDdo3+I/1dfgp9D2qFzcfGQusD6eQ8Q=";
+    cargoHash = "sha256-SeUfZ9IW0TIZz9yVhA9gH+ZGAmt8qyeD4Kk/0kd6qkM=";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
     # doCheck is off, and the tests still run — in CI's lint job and in
@@ -661,10 +551,8 @@ images
   losos-registrar = buildRustPackage {
     pname = "losos-registrar";
     version = "0.1.0";
-    inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    # SHA256 of the vendored crate tarball. If deps change, `nix build
-    # .#losos-registrar` will print the new hash to paste here.
-    cargoHash = "sha256-Gdn4VR9wBN18zY2nSW0XmuLW3/36DqIxipKQsnpIz+8=";
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "edge/registrar";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
     # Same reasoning as losos-ctl above: the suite runs via cargo test in the
@@ -684,14 +572,13 @@ images
   # native glibc toolchain, and the minutes it saves are not worth a second
   # composition for one cross build. Its TLS provider is aws-lc-rs, whose C
   # source is built by the vendored cmake crate with the static stdenv's musl
-  # compiler, so no system library is linked in. cargoHash is the vendored
-  # tarball's and does not depend on the target, so it is the hash
-  # losos-registrar uses: bump both together.
+  # compiler, so no system library is linked in. The vendored crates do not
+  # depend on the target, so it builds from the same workspace vendor.
   losos-registrar-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-registrar-static";
     version = "0.1.0";
-    inherit (registrarSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-Gdn4VR9wBN18zY2nSW0XmuLW3/36DqIxipKQsnpIz+8=";
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "edge/registrar";
     doCheck = false;
   };
 
@@ -701,10 +588,14 @@ images
   speedrun = buildRustPackage {
     pname = "speedrun";
     version = "0.1.0";
-    inherit (speedrunSource) src cargoRoot buildAndTestSubdir;
-    # SHA256 of the vendored crate tarball. If deps change, `nix build
-    # .#speedrun` will print the new hash to paste here.
-    cargoHash = "sha256-9W5JkFQgjzTS5thpPhzkZ3hNB0L5WGMrl4o7GoRb2WI=";
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "tools/speedrun/speedrun";
+    # Its release build as before the workspace: fat LTO and abort on panic,
+    # which the workspace's profile cannot set for one package.
+    env = {
+      CARGO_PROFILE_RELEASE_LTO = "fat";
+      CARGO_PROFILE_RELEASE_PANIC = "abort";
+    };
     doCheck = false;
     meta.mainProgram = "speedrun";
   };
@@ -714,8 +605,8 @@ images
   losos-hivemind = buildRustPackage {
     pname = "losos-hivemind";
     version = "0.1.0";
-    inherit (hivemindSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-fSrMcEPEcJWrNy/9V+fHViVaLyUsMoVMM9ZTwLsSmsI=";
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "backend/hivemind-server";
     doCheck = false;
     meta.mainProgram = "losos-hivemind";
   };
@@ -725,8 +616,8 @@ images
   losos = buildRustPackage {
     pname = "losos";
     version = "0.1.0";
-    inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "admin-ui/tui";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
     env.LOSOS_VERSION = version;
@@ -740,12 +631,12 @@ images
   };
 
   # The same client for any x86_64 Linux machine, which is where the curl
-  # install line puts it: musl, no dynamic library, same cargoHash.
+  # install line puts it: musl, no dynamic library.
   losos-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-static";
     version = "0.1.0";
-    inherit (tuiSource) src cargoRoot buildAndTestSubdir;
-    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
+    inherit (rustWorkspace) src cargoDeps;
+    buildAndTestSubdir = "admin-ui/tui";
     env.LOSOS_VERSION = version;
     doCheck = false;
     postInstall = ''
@@ -756,17 +647,15 @@ images
   # The browser build the web UI loads (admin-ui/tui/Cargo.toml's
   # wasm32 window): the same crate's panes as a wasm module next to the
   # Lab's, for a page that draws them with no binary to install. The
-  # labWasm helper fits: the crate has no feature split like the render
-  # crate (Cargo.toml switches the sources over target-systemically), and
+  # labWasm helper fits: the crate has no feature split (Cargo.toml
+  # switches the sources over target-systemically), and
   # the getrandom js shim it enables under wasm32 keeps rustls' ring and
-  # rand compiling. Same lock as the native losos packages above, so the
-  # same cargoHash: lockfile hashes are target-blind.
+  # rand compiling. The workspace source carries the files its build
+  # script reads beside the crate.
   losos-tui-wasm = labWasm {
     pname = "losos-tui-wasm";
-    dir = ./../admin-ui/tui;
+    package = "losos";
     wasm = "losos";
-    uiSrc = lososUiSrc;
-    cargoHash = "sha256-1sB6nR4ZWtQeI8y2ltwdye3xG24gArPrzC/7Wt1qXiY=";
   };
 
   losos-sign-iso = pkgs.stdenvNoCC.mkDerivation {

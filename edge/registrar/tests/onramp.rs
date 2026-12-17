@@ -1,17 +1,17 @@
 //! Integration tests for buying USDC at Binance (`src/onramp.rs`).
 //!
-//! The real routes run on a real socket. Binance is a stand-in on loopback
-//! that checks every call the way Binance documents it: the `X-Tesla-*`
-//! headers, and `SHA256withRSA(body + timestamp)` against the partner's
-//! public key. Its webhooks are signed with a second key, the one the edge
-//! is told is Binance's. What is asserted: the pre-order the edge signs and
-//! what it asks for, the link it hands back and the ones it refuses, whose
-//! orders a box can read, and which webhooks move an order.
+//! The real routes run on a real socket. Binance is a stand-in on loopback that checks every call
+//! the way Binance documents it: the `X-Tesla-*` headers, and `SHA256withRSA(body + timestamp)`
+//! against the partner's public key. Its webhooks are signed with a second key, the one the edge
+//! is told is Binance's. What is asserted: the pre-order the edge signs and what it asks for, the
+//! link it hands back and the ones it refuses, whose orders a box can read, and which webhooks
+//! move an order.
 
-mod common;
+pub mod common;
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use tokio::sync::Mutex;
 
 use axum::body::Bytes;
 use axum::extract::State;
@@ -53,11 +53,11 @@ fn b64_decode(text: &str) -> Vec<u8> {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let (mut acc, mut bits, mut out) = (0u32, 0, Vec::new());
     for c in text.trim_end_matches('=').bytes() {
-        acc = (acc << 6) | T.iter().position(|t| *t == c).expect("base64") as u32;
+        acc = (acc << 6) | u32::try_from(T.iter().position(|t| *t == c).expect("base64")).unwrap();
         bits += 6;
         if bits >= 8 {
             bits -= 8;
-            out.push((acc >> bits) as u8);
+            out.push((acc >> bits).to_le_bytes()[0]);
         }
     }
     out
@@ -120,7 +120,7 @@ async fn answer(
             .unwrap_or("")
             .to_string()
     };
-    let mut b = b.lock().unwrap();
+    let mut b = b.lock().await;
     let mut signed = body.to_vec();
     signed.extend_from_slice(h("X-Tesla-Timestamp").as_bytes());
     let verified = h("X-Tesla-ClientId") == CLIENT_ID
@@ -284,7 +284,7 @@ async fn a_signed_pre_order_hands_the_box_binances_checkout() {
     assert_eq!(order["network"], "base");
 
     // What was asked of Binance: USDC on Base for euros, to the box's wallet.
-    let calls = f.binance.lock().unwrap().calls.clone();
+    let calls = f.binance.lock().await.calls.clone();
     assert_eq!(calls.len(), 1);
     let (path, body) = &calls[0];
     assert_eq!(path, PRE_ORDER);
@@ -299,7 +299,7 @@ async fn a_signed_pre_order_hands_the_box_binances_checkout() {
     assert!(body.get("clientIp").is_none() && body.get("redirectUrl").is_none());
 
     // The box asks where it is: the edge asks Binance once, then reuses it.
-    f.binance.lock().unwrap().orders.insert(
+    f.binance.lock().await.orders.insert(
         id.clone(),
         json!({"externalOrderId": id, "status": 2, "cryptoAmount": "49.62"}),
     );
@@ -310,7 +310,7 @@ async fn a_signed_pre_order_hands_the_box_binances_checkout() {
     let (_, again) = status_of(&f, "mattbox", GOOD_TOKEN, &id).await;
     assert_eq!(again["stage"], "sending");
     assert_eq!(
-        f.binance.lock().unwrap().calls.len(),
+        f.binance.lock().await.calls.len(),
         2,
         "one order query, then the stored answer"
     );
@@ -394,16 +394,16 @@ async fn only_binance_links_and_sane_orders_leave_the_edge() {
     body["euros"] = json!("50");
     assert_eq!(f.edge.post("/market/onramp", body).await.0, 400);
     assert!(
-        f.binance.lock().unwrap().calls.is_empty(),
+        f.binance.lock().await.calls.is_empty(),
         "nothing invalid reaches Binance"
     );
 
     // A link anywhere but binance.com is never handed to a box.
-    f.binance.lock().unwrap().link = Some("https://binance.com.evil.example/pay".into());
+    f.binance.lock().await.link = Some("https://binance.com.evil.example/pay".into());
     assert_eq!(buy(&f, "50").await.0, 502);
 
     // Binance's own refusal reaches the owner in its words.
-    f.binance.lock().unwrap().refuse = Some("Amount is below the minimum of 15 EUR".into());
+    f.binance.lock().await.refuse = Some("Amount is below the minimum of 15 EUR".into());
     let (status, body) = buy(&f, "5").await;
     assert_eq!(status, 409);
     assert!(

@@ -59,11 +59,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Request, State};
+use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
-use axum::middleware::{self, Next};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
 use axum::{Json, Router};
 use miette::{miette, Context, IntoDiagnostic, Result};
 use serde::{Deserialize, Serialize};
@@ -73,7 +72,7 @@ use tokio::sync::{Mutex, Notify, Semaphore};
 
 use crate::action::Action;
 use crate::config::{
-    desired_config_with_hosts, uplink_config, vm_routes, TenantView, UplinkService, UplinkTarget,
+    desired_config_with_hosts, uplink_config, vm_routes, TenantView, UplinkTarget,
 };
 use crate::domains::{self, Doh, DomainError, Domains, DomainsView, Vouched};
 use crate::error::ApiError;
@@ -92,21 +91,33 @@ use crate::relay::{
 };
 use crate::routes::{self, Bindings, PassKey, PlanInput, RouteRow, TableFile};
 use crate::secondary::{self, ClusterFile, Peers, SyncMsg};
-use crate::window::{self, valid_hhmm, valid_tz, ComputeWindow};
+use crate::window::{valid_hhmm, valid_tz, ComputeWindow};
 use crate::zone::{self, ZoneNames};
 
 mod ci;
+mod ci_artifacts;
 mod hardware;
 mod heartbeat;
 use heartbeat::HeartbeatReq;
 mod llm;
 mod manage;
 mod names;
+mod open;
 mod operator;
 mod provider;
+mod publish;
+mod relayed;
+mod rent;
+mod router;
 mod storage;
+mod stores;
 mod tang;
+mod tenants;
+mod uplink_list;
 mod vm;
+
+use rent::{ComputeRentReq, RentableComputeConfig};
+use tenants::Tenants;
 
 pub use provider::Discovery;
 
@@ -382,6 +393,8 @@ struct ClusterJoinResp {
 
 /// Bind `opts.listen` and the provider listener, and serve until
 /// SIGTERM/SIGINT.
+/// # Errors
+/// When a listener cannot bind or the edge cannot be built.
 pub async fn run(opts: ServeOpts) -> Result<()> {
     let listener = TcpListener::bind(&opts.listen)
         .await
@@ -409,7 +422,7 @@ pub async fn run(opts: ServeOpts) -> Result<()> {
 /// the appliance to time out and retry against a `registry.json` that may or
 /// may not have been written. `provider` is the listener Traefik polls for
 /// the routes; `None` serves the API alone.
-pub async fn serve<F>(
+pub(crate) async fn serve<F>(
     listener: TcpListener,
     provider: Option<TcpListener>,
     opts: ServeOpts,
@@ -423,6 +436,8 @@ where
 
 /// [`serve`] for an [`App`] the caller built, so it can keep a handle on
 /// what the app publishes ([`App::discovery`]).
+/// # Errors
+/// When serving fails.
 pub async fn serve_app<F>(
     app: App,
     listener: TcpListener,
@@ -562,6 +577,8 @@ impl App {
     /// One reconciler pass, as the timer would run it: prune, decide the
     /// Traefik routes, rewrite the tunnel file if anything changed, publish the compute
     /// windows, then fulfil paid market orders.
+    /// # Errors
+    /// When a step of the pass fails.
     pub async fn reconcile(&self) -> Result<()> {
         check_domains(&self.state).await;
         reconcile_once(&self.state).await?;
@@ -573,224 +590,15 @@ impl App {
 /// Load the registry, open the market store if configured, run the first
 /// reconcile pass and build the router — everything [`serve`] does before it
 /// starts accepting, with no socket and no background task.
+/// # Errors
+/// When the registry or a configured store cannot be opened.
 pub async fn build(opts: ServeOpts) -> Result<App> {
     let reg = Arc::new(Registry::new(opts.registry_path.clone(), opts.port_range));
     // Re-attach before the API opens: restore routes for tenants the edge
     // already knew about so a rebooting edge doesn't drop every appliance.
     reg.load().await.context("load registry")?;
     tracing::info!(target: Action::LoadRegistry.target(), "registry loaded");
-
-    // Opened before the API accepts: an unreadable `market.json` stops the
-    // edge from starting rather than serving a market that has forgotten who
-    // paid for what.
-    let market = match &opts.market {
-        Some(m) => Some(Arc::new(
-            Market::open((**m).clone())
-                .await
-                .map_err(|e| miette!("open market store: {e}"))?,
-        )),
-        None => None,
-    };
-    let onramp = match &opts.onramp {
-        Some(o) => Some(Arc::new(
-            Onramp::open(o.clone())
-                .await
-                .map_err(|e| miette!("open the onramp store: {e}"))?,
-        )),
-        None => None,
-    };
-
-    let inference = match &opts.inference {
-        None => None,
-        Some(i) => {
-            if opts.market.is_none() {
-                return Err(miette!(
-                    "--inference-models needs the market (--market-usdc): models are paid for through it"
-                ));
-            }
-            let state_file = Path::new(&opts.registry_path).with_file_name("inference.json");
-            let heads = Arc::new(crate::inference::SystemdHeads::new(i));
-            Some(Arc::new(
-                crate::inference::Inference::open(i.clone(), opts.port_range, state_file, heads)
-                    .await
-                    .map_err(|e| miette!("open the model catalogue: {e}"))?,
-            ))
-        }
-    };
-
-    // Opened before the API accepts: the edge key is made here on the first
-    // start if the file is missing, so the private half never travels.
-    let gateway = match &opts.gateway {
-        Some(g) => Some(Arc::new(
-            Gateway::open(g.clone()).wrap_err("open the gateway's edge key")?,
-        )),
-        None => None,
-    };
-
-    // Opened before the API accepts, like the market: an unreadable
-    // `domains.json` stops the edge rather than dropping every live domain.
-    let (domains, doh) = match &opts.domains {
-        Some(d) => (
-            Some(Arc::new(
-                Domains::open((**d).clone())
-                    .await
-                    .map_err(|e| miette!("open domains store: {e}"))?,
-            )),
-            Some(
-                Doh::new(&d.doh_url)
-                    .into_diagnostic()
-                    .wrap_err("build the DNS-over-HTTPS client")?,
-            ),
-        ),
-        None => (None, None),
-    };
-    let exit = opts.exit.clone().map(crate::exit::Exit::new);
-    let enrolment = opts
-        .enrol_dir
-        .as_deref()
-        .map(|dir| Arc::new(Enrolment::new(dir)));
-    let routes = match &opts.routes {
-        None => None,
-        Some(_) if domains.is_none() => {
-            return Err(miette!(
-                "--relay-routes needs --dns-zone: only an edge that routes custom domains keeps the route table"
-            ))
-        }
-        Some(r) => {
-            let file = PathBuf::from(&r.table_file);
-            // A table file that does not parse costs the routes until each
-            // spoke's next /relay, not the edge: start empty and say so.
-            let bindings = TableFile::load_bindings(&file).await.unwrap_or_else(|e| {
-                tracing::warn!(
-                    target: Action::Relay.target(),
-                    "route table {}: {e}; starting empty, spokes refill it on their next /relay",
-                    file.display(),
-                );
-                Bindings::default()
-            });
-            Some(Arc::new(RouteTable {
-                file,
-                key: PassKey::load_or_create(Path::new(&r.pass_key_file))
-                    .await
-                    .into_diagnostic()
-                    .with_context(|| format!("relay pass key {}", r.pass_key_file))?,
-                bindings: std::sync::Mutex::new(bindings),
-                last: std::sync::Mutex::new(BTreeMap::new()),
-            }))
-        }
-    };
-
-    // The manage page's key, made on the first start like the terminal's.
-    // The certificate is made here so `GET /calls/relay` can name it before
-    // `serve` binds the relay.
-    let calls_relay = match &opts.calls_relay {
-        Some(c) => Some(Arc::new(crate::calls_relay::Relay::new(c.clone())?)),
-        None => None,
-    };
-    let manage = match &opts.manage {
-        None => None,
-        Some(m) => Some(Arc::new(manage::Manage::load(m)?)),
-    };
-
-    // Opened before the API accepts: the key is made on the first start,
-    // and a seeded key that does not parse stops the edge here.
-    let operator = match &opts.operator {
-        None => None,
-        Some(o) => {
-            let hostname = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-            let op = crate::operator::Operator::open(o, hostname.trim())?;
-            tracing::info!(
-                target: Action::Authenticate.target(),
-                "terminal access ready: key {}, {} seeded key(s){}",
-                op.host.fingerprint(),
-                op.ring.keys().len(),
-                if op.can_seal() { "" } else { ", no seal script" }
-            );
-            Some(Arc::new(op))
-        }
-    };
-
-    let ci = match &opts.ci_dir {
-        None => None,
-        Some(dir) => Some(Arc::new(
-            crate::ci::Ci::open(Path::new(dir))
-                .await
-                .into_diagnostic()
-                .wrap_err("open the CI queue")?,
-        )),
-    };
-
-    let tang = match &opts.tang {
-        None => None,
-        Some(t) => Some(Arc::new(
-            crate::tang::Tang::open(t.clone())
-                .await
-                .into_diagnostic()
-                .wrap_err("open the Tang key directory")?,
-        )),
-    };
-
-    // Made on the first start like the manage key, so the zone's first
-    // render already carries it.
-    let ech = match &opts.ech {
-        None => None,
-        Some(e) => Some(Arc::new(crate::ech::load_or_make(
-            Path::new(&e.key_file),
-            &e.public_name,
-        )?)),
-    };
-
-    let opts_secondary = opts.secondary.clone();
-    let state = AppState {
-        reg,
-        opts: Arc::new(opts),
-        notify: Arc::new(Notify::new()),
-        tenants: Arc::new(TenantCache::default()),
-        limiter: Arc::new(Semaphore::new(MAX_INFLIGHT)),
-        last_shed: Arc::new(std::sync::Mutex::new(None)),
-        failover: Arc::default(),
-        market,
-        onramp,
-        inference,
-        chats: llm::chats(),
-        gateway,
-        push_lock: Arc::new(Mutex::new(())),
-        http: reqwest::Client::builder()
-            .timeout(GITHUB_TIMEOUT)
-            .user_agent(concat!("losos-registrar/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .into_diagnostic()
-            .wrap_err("build the HTTP client")?,
-        domains,
-        doh,
-        enrolment,
-        enrolled: Arc::new(TenantCache::default()),
-        exit,
-        routes,
-        passes: Arc::new(std::sync::Mutex::new(HashMap::new())),
-        transfers: Arc::new(Semaphore::new(vm::MAX_TRANSFERS)),
-        storage: Arc::new(
-            storage::Door::new()
-                .into_diagnostic()
-                .wrap_err("build the storage client")?,
-        ),
-        operator,
-        manage,
-        calls_relay,
-        ci,
-        tang,
-        secondary: opts_secondary.map(|opts| {
-            Arc::new(Secondary {
-                opts,
-                peers: Peers::default(),
-                conflicts: std::sync::Mutex::new(HashSet::new()),
-            })
-        }),
-        main: Arc::new(std::sync::Mutex::new(BTreeMap::new())),
-        hub: Arc::new(std::sync::Mutex::new(None)),
-        discovery: Discovery::default(),
-        ech,
-    };
+    let state = AppState::open(opts, reg).await?;
 
     // Generate config from whatever we just loaded, so the box is serving
     // before any heartbeat arrives.
@@ -806,123 +614,7 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         }
     }
 
-    let router = Router::new()
-        // The edge as its boxes' Tang server (`tang`).
-        .merge(tang::routes())
-        .route("/health", get(health))
-        .route("/tunnel-pin", get(tunnel_pin))
-        .route("/calls/relay", get(calls_relay_info))
-        .route("/calls/guest-link", post(calls_guest_link))
-        // An open gateway's passport (`crate::gateway`): unauthenticated, a
-        // box asks before it trusts anything. The settings route is
-        // authenticated by the owner's OpenPGP signature over the body.
-        .route("/passport", get(passport_route))
-        .route("/passport/edge-key", get(passport_edge_key))
-        .route("/passport/attest", post(passport_attest))
-        .route("/passport/settings", post(passport_settings))
-        .route("/register", post(register))
-        .route("/exit", post(exit_enrol))
-        .route("/exit/leave", post(exit_leave))
-        .route("/heartbeat", post(heartbeat))
-        .route("/deregister", post(deregister))
-        // Same operation under a clearer name; the announce client never
-        // calls either, so there is no wire-compat constraint to honour.
-        .route("/unregister", post(deregister))
-        // Inside the body cap, the timeout and the concurrency semaphore, like
-        // every other route: Traefik's `register.<domain>` router has no path
-        // rule, so this one is on the public internet too.
-        .route("/cluster/join", post(cluster_join))
-        // Federation (crate::relay): a spoke lists the boxes it serves.
-        .route("/relay", post(relay_route))
-        // Secondary clusters (crate::secondary): what a box reads to learn
-        // which tier its link to this edge is, and the gateways' sync.
-        .route("/cluster/secondary", get(secondary_info))
-        .route(secondary::SYNC_ROUTE, post(secondary_sync))
-        // The optional market, settled in USDC and coins. Every route answers
-        // 503 unless the edge was started with `--market-usdc`. Browsing is
-        // anonymous and shows no seller identity; everything else takes the
-        // appliance token like the routes above.
-        .route("/market/listings", get(market_browse).post(market_list))
-        .route("/market/listings/close", post(market_close))
-        .route("/market/orders", post(market_order))
-        .route("/market/payout", post(market_payout))
-        .route("/market/sales/release", post(market_release))
-        .route("/market/confirm", post(market_confirm))
-        .route("/market/escrow/decisions", post(market_escrow_decisions))
-        .route("/market/escrow/sign", post(market_escrow_sign))
-        .route("/market/coins/key", post(market_coin_key))
-        .route("/market/coins/pay", post(market_coin_pay))
-        .route("/market/fees/pay", post(market_fees_pay))
-        .route("/market/rpc", post(market_rpc))
-        .route("/market/compute/rent", post(market_compute_rent))
-        .route("/market/account", post(market_account))
-        .route("/market/storage-door", post(storage::set_door))
-        // Pay as you go for AI models (`llm`). The chat route is merged
-        // below, outside the guard.
-        .route("/market/llm/models", post(llm::overview))
-        .route("/market/taps", post(llm::quote))
-        .route("/market/taps/confirm", post(llm::confirm))
-        .route("/market/taps/stop", post(llm::stop))
-        .route("/market/hardware", get(market_hardware))
-        .route("/market/hardware/orders", post(hardware::order))
-        .route("/market/hardware/pay", post(hardware::pay))
-        // Virtual machines (crate::vms): the catalogue is anonymous like the
-        // shelf, the rest take the appliance token. The two file transfers
-        // are merged below, outside the body cap and the timeout.
-        .route("/market/vm-images", get(vm::catalogue))
-        .route("/market/vm-images/ticket", post(vm::ticket))
-        .route("/market/vm-images/remove", post(vm::remove))
-        .route("/market/vms/status", post(vm::status))
-        // Euros to USDC at Binance (crate::onramp): 503 unless the edge has
-        // a Binance partner. The two box routes take the appliance token;
-        // the webhook is authenticated by Binance's signature.
-        .route("/market/onramp", post(onramp_create))
-        .route("/market/onramp/status", post(onramp_status))
-        .route(
-            "/market/onramp/webhook",
-            post(onramp_webhook).layer(DefaultBodyLimit::max(MAX_WEBHOOK_BYTES)),
-        )
-        // Custom domains (crate::domains). 503 unless the edge serves a zone
-        // and is a claimed gateway (crate::gateway); appliance token like
-        // the market. None of them looks anything up in DNS: an add kicks
-        // the reconciler, which does, outside the request's 5 s budget.
-        .route("/domains/list", post(domains_list))
-        .route("/domains/add", post(domains_add))
-        .route("/domains/remove", post(domains_remove))
-        .route("/domains/wallet", post(domains_wallet))
-        // The terminal (crate::operator, docs/edge-terminal.md). 404 unless
-        // the edge was started with `--access-dir`. The call is authenticated
-        // by its envelope; the token routes by a GitHub account, like the
-        // certificate push.
-        .route("/operator/host-key", get(operator::host_key))
-        .route(
-            OPERATOR_CALL_ROUTE,
-            post(operator::call).layer(DefaultBodyLimit::max(crate::operator::MAX_ENVELOPE_BYTES)),
-        )
-        .route("/operator/tokens", post(operator::create_token))
-        .route("/operator/tokens/list", post(operator::list_tokens))
-        .route("/operator/tokens/revoke", post(operator::revoke_token))
-        // Bound at the router so an oversized body never materialises.
-        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-        // Added last, so outermost: the timeout and the concurrency cap cover
-        // body reading, routing and 404s, not just handler bodies.
-        .layer(middleware::from_fn_with_state(state.clone(), guard))
-        .with_state(state.clone())
-        // Merged after the layers above, so none of them applies: a disk
-        // image is gigabytes and takes minutes. `vm::transfer_router` has
-        // its own cap, idle timeout and size limit.
-        .merge(vm::transfer_router(state.clone()))
-        // A box's backup on the storage it bought: packs of megabytes, many
-        // of them (`storage`), with its own cap.
-        .merge(storage::router(state.clone()))
-        // The same for the manage page: an app install on a box outlasts
-        // the API's budget (`manage`).
-        .merge(manage::router(state.clone()))
-        .merge(llm::chat_router(state.clone()))
-        // Mesh CI: a claim waits for work and a submit carries an archive
-        // (`ci`), so both run outside the guard with caps of their own.
-        .merge(ci::router(state.clone()));
-
+    let router = state.router();
     Ok(App { state, router })
 }
 
@@ -972,12 +664,11 @@ async fn guard(State(st): State<AppState>, req: Request, next: Next) -> Response
     } else {
         REQUEST_TIMEOUT
     };
-    match tokio::time::timeout(budget, next.run(req)).await {
-        Ok(response) => response,
-        Err(_) => {
-            tracing::warn!(target: Action::Serve.target(), "request exceeded {budget:?}");
-            (StatusCode::GATEWAY_TIMEOUT, "request timed out").into_response()
-        }
+    if let Ok(response) = tokio::time::timeout(budget, next.run(req)).await {
+        response
+    } else {
+        tracing::warn!(target: Action::Serve.target(), "request exceeded {budget:?}");
+        (StatusCode::GATEWAY_TIMEOUT, "request timed out").into_response()
     }
 }
 
@@ -1142,7 +833,7 @@ async fn passport_attest(
 }
 
 /// `POST /passport/settings` — new settings, signed by the owner with
-/// OpenPGP (`crate::gateway::Claim`). On success the file is written and
+/// `OpenPGP` (`crate::gateway::Claim`). On success the file is written and
 /// the machine reboots to measure it, so the answer is the last thing this
 /// boot says.
 async fn passport_settings(
@@ -1300,7 +991,7 @@ struct ExitReq {
     appliance_id: String,
     token: String,
     public_key: String,
-    /// WireGuard preshared key, standard base64; `crate::exit::preshared`.
+    /// `WireGuard` preshared key, standard base64; `crate::exit::preshared`.
     #[serde(default)]
     preshared_key: Option<String>,
 }
@@ -1311,7 +1002,7 @@ struct ExitLeaveReq {
     token: String,
 }
 
-/// `POST /exit`: a tenant with the `exit` bit enrols its WireGuard key
+/// `POST /exit`: a tenant with the `exit` bit enrols its `WireGuard` key
 /// (`crate::exit`). An edge with no exit, and a tenant without the bit,
 /// get the same 403 after the token check, so the answer tells a stranger
 /// nothing about which edges are exits.
@@ -1701,47 +1392,10 @@ async fn relay_route(
     if tls_changed {
         st.notify.notify_one();
     }
-    let routes = match &st.routes {
-        None => Vec::new(),
-        Some(rt) => {
-            let now = crate::market::now_secs();
-            let accepted_ids: HashSet<&str> = accepted.iter().map(|(id, _)| id.as_str()).collect();
-            let vouched: HashMap<String, u64> = req
-                .tenants
-                .iter()
-                .filter(|t| accepted_ids.contains(t.id.as_str()))
-                .filter_map(|t| {
-                    let pass = t.pass.as_deref()?;
-                    match rt.key.verify(&t.id, pass, now) {
-                        Some(epoch) => Some((t.id.clone(), epoch)),
-                        None => {
-                            tracing::info!(
-                                target: Action::Relay.target(),
-                                "spoke {}: the relay pass for {} is not good here (expired, or not this edge's)",
-                                req.appliance_id,
-                                t.id,
-                            );
-                            None
-                        }
-                    }
-                })
-                .collect();
-            rt.bindings
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .record(&req.appliance_id, &vouched);
-            rt.last
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .values()
-                .filter(|row| row.spoke == req.appliance_id)
-                .map(|row| RelayRoute {
-                    id: row.tenant.clone(),
-                    domain: row.domain.clone(),
-                })
-                .collect()
-        }
-    };
+    let routes = st
+        .routes
+        .as_ref()
+        .map_or_else(Vec::new, |rt| rt.vouch(&req, &accepted));
     tracing::debug!(
         target: Action::Relay.target(),
         "spoke {} relays {} box(es), {} refused",
@@ -2295,39 +1949,7 @@ async fn market_rpc(
     ))
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ComputeRentReq {
-    #[serde(flatten)]
-    auth: MarketAuth,
-    vcpu: u32,
-    memory_mib: u32,
-    image: String,
-    max_seconds: u32,
-    #[serde(default)]
-    command: Option<Vec<String>>,
-    #[serde(default)]
-    network: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RentableComputeConfig {
-    #[serde(default)]
-    images: Vec<String>,
-    #[serde(default, rename = "computePricePerCpuHour")]
-    compute_price_per_cpu_hour: u64,
-    #[serde(default, rename = "computePricePerMibHour")]
-    compute_price_per_mib_hour: u64,
-}
-
-async fn load_rentable_compute_config() -> Result<RentableComputeConfig, ApiError> {
-    let bytes = tokio::fs::read("/etc/losos/skypilot-rentable-images.json")
-        .await
-        .map_err(|_| ApiError::Market(MarketError::Unconfigured))?;
-    serde_json::from_slice(&bytes).map_err(|_| ApiError::Market(MarketError::Unconfigured))
-}
-
-/// `POST /market/compute/rent`: submit a fenced rented-compute job (SkyPilot
+/// `POST /market/compute/rent`: submit a fenced rented-compute job (`SkyPilot`
 /// Phase 4). Admission enforces allow-listed images, resource bounds, and a
 /// fenced job spec (non-root, no host mounts/devices, capped runtime).
 async fn market_compute_rent(
@@ -2335,33 +1957,8 @@ async fn market_compute_rent(
     Json(req): Json<ComputeRentReq>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
     let _market = market_tenant(&st, &req.auth).await?;
-    let cfg = load_rentable_compute_config().await?;
-    if cfg.images.is_empty() {
-        return Err(ApiError::Market(MarketError::Unconfigured));
-    }
-    if !cfg.images.iter().any(|i| i == &req.image) {
-        return Err(ApiError::Market(MarketError::Invalid(
-            "image is not on the allow-list",
-        )));
-    }
-    if req.vcpu == 0 || req.vcpu > 64 {
-        return Err(ApiError::Market(MarketError::Invalid("vcpu must be 1..64")));
-    }
-    if req.memory_mib == 0 || req.memory_mib > 512 * 1024 {
-        return Err(ApiError::Market(MarketError::Invalid(
-            "memory_mib must be 1..524288",
-        )));
-    }
-    if req.max_seconds == 0 || req.max_seconds > 24 * 3600 {
-        return Err(ApiError::Market(MarketError::Invalid(
-            "max_seconds must be 1..86400",
-        )));
-    }
-    if req.command.as_ref().is_some_and(|c| c.len() > 64) {
-        return Err(ApiError::Market(MarketError::Invalid(
-            "command has at most 64 arguments",
-        )));
-    }
+    let cfg = RentableComputeConfig::load().await?;
+    req.admit(&cfg)?;
 
     // Runtime behavior: submit a fenced Kubernetes Job in the skypilot-jobs
     // namespace (admission/fencing enforced by manifest). Best-effort: if the
@@ -2375,8 +1972,6 @@ async fn market_compute_rent(
     let id =
         crate::identity::random_hex(8).unwrap_or_else(|| format!("{}", crate::market::now_secs()));
     let job_name = format!("rent-{id}");
-    let cpu_m = format!("{}m", req.vcpu.saturating_mul(1000));
-    let mem_mi = format!("{}Mi", req.memory_mib);
     // Owner-local jobs (no billing network) run on the owner's share free.
     let owner_free = req.network.is_none();
     let cpu_price = if owner_free {
@@ -2389,61 +1984,7 @@ async fn market_compute_rent(
     } else {
         cfg.compute_price_per_mib_hour
     };
-    let mut container = serde_json::json!({
-        "name": "job",
-        "image": req.image,
-        "resources": {
-            "requests": { "cpu": cpu_m, "memory": mem_mi },
-            "limits": { "cpu": format!("{}m", req.vcpu.saturating_mul(1000)), "memory": mem_mi }
-        },
-        "securityContext": {
-            "runAsNonRoot": true,
-            "allowPrivilegeEscalation": false,
-            "capabilities": { "drop": ["ALL"] },
-            "seccompProfile": { "type": "RuntimeDefault" }
-        }
-    });
-    if let Some(command) = req.command {
-        if !command.is_empty() {
-            container["command"] = serde_json::json!(command);
-        }
-    }
-    let job = serde_json::json!({
-        "apiVersion": "batch/v1",
-        "kind": "Job",
-        "metadata": {
-            "name": job_name,
-            "namespace": "skypilot-jobs",
-            "labels": {
-                "losos.dev/rent": "true",
-                "losos.dev/tenant": req.auth.appliance_id,
-                "losos.dev/kind": "compute"
-            },
-            "annotations": {
-                "losos.dev/max-seconds": req.max_seconds.to_string(),
-                "losos.dev/vcpu": req.vcpu.to_string(),
-                "losos.dev/memory-mib": req.memory_mib.to_string(),
-                "losos.dev/network-family": req.network.clone().unwrap_or_else(|| "owner".to_string()),
-                "losos.dev/owner-free": owner_free.to_string(),
-                "losos.dev/price-cpu-hour": cpu_price.to_string(),
-                "losos.dev/price-mib-hour": mib_price.to_string()
-            }
-        },
-        "spec": {
-            "backoffLimit": 0,
-            "activeDeadlineSeconds": req.max_seconds,
-            "ttlSecondsAfterFinished": 3600,
-            "template": {
-                "metadata": { "labels": { "losos.dev/rent": "true", "losos.dev/tenant": req.auth.appliance_id } },
-                "spec": {
-                    "restartPolicy": "Never",
-                    "automountServiceAccountToken": false,
-                    "securityContext": { "runAsNonRoot": true, "seccompProfile": { "type": "RuntimeDefault" } },
-                    "containers": [container]
-                }
-            }
-        }
-    });
+    let job = req.job(&job_name, cpu_price, mib_price);
     kube_create(
         &kube,
         &format!("{}/apis/batch/v1/namespaces/skypilot-jobs/jobs", kube.api),
@@ -2895,8 +2436,7 @@ async fn seller_presence(st: &AppState, watched: &BTreeSet<String>) -> (BTreeSet
     let shedding = st
         .last_shed
         .lock()
-        .map(|last| last.is_some_and(|t| t.elapsed() < ttl))
-        .unwrap_or(true);
+        .map_or(true, |last| last.is_some_and(|t| t.elapsed() < ttl));
     let heard = st.reg.alive(ttl).await;
     let kube = if st.opts.kube_token_file.is_some() {
         kube_access(st).await.ok()
@@ -2961,6 +2501,26 @@ fn node_is_ready(node: &serde_json::Value) -> bool {
         })
 }
 
+impl AppState {
+    /// Look after the model groups, ending the meters of any that broke.
+    async fn models_pass(&self, market: &Market) {
+        let Some(inference) = &self.inference else {
+            return;
+        };
+        let lenders = llm::lenders_of(self).await;
+        let in_use = market.groups_in_use().await;
+        for b in inference.pass(&lenders, |g| in_use.contains(g)).await {
+            tracing::warn!(
+                target: Action::Market.target(),
+                "model group {} stopped: {}",
+                b.group,
+                b.reason.message(),
+            );
+            market.end_group(&b.group, b.reason).await;
+        }
+    }
+}
+
 async fn fulfil_market(st: &AppState) {
     let Some(market) = &st.market else {
         return;
@@ -2995,19 +2555,7 @@ async fn fulfil_market(st: &AppState) {
     // can be `Ready` while the claim its buyers back up to does not answer.
     storage::volumes_pass(st, market).await;
     market.settle_escrow().await;
-    if let Some(inference) = &st.inference {
-        let lenders = llm::lenders_of(st).await;
-        let in_use = market.groups_in_use().await;
-        for b in inference.pass(&lenders, |g| in_use.contains(g)).await {
-            tracing::warn!(
-                target: Action::Market.target(),
-                "model group {} stopped: {}",
-                b.group,
-                b.reason.message(),
-            );
-            market.end_group(&b.group, b.reason).await;
-        }
-    }
+    st.models_pass(market).await;
     market.taps_pass().await;
     vm::fulfil(st, market).await;
     let pending = market.pending_provisions().await;
@@ -3264,7 +2812,7 @@ async fn ensure_namespace(kube: &KubeAccess, namespace: &str) -> Result<(), ApiE
 }
 
 /// An authenticated handle on the mesh apiserver: a client whose root store is
-/// pinned to the cluster CA, the ServiceAccount bearer token, and the base URL.
+/// pinned to the cluster CA, the `ServiceAccount` bearer token, and the base URL.
 struct KubeAccess {
     client: reqwest::Client,
     token: String,
@@ -3367,7 +2915,7 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
 /// path could only ever be exercised on a box with a real cluster on it.
 /// `modules/edge.nix` always generates `https://127.0.0.1:6443`, so in
 /// production the pin is on — and a plain-HTTP value logs a warning naming what
-/// it costs, since the ServiceAccount bearer token then crosses in cleartext.
+/// it costs, since the `ServiceAccount` bearer token then crosses in cleartext.
 async fn cleanup_stale_node(st: &AppState, node_name: &str) -> Result<(), ApiError> {
     // The name is interpolated into a request path. It reaches here having
     // already been proved equal to a whitelist key, so this is an edge
@@ -3712,8 +3260,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     let shedding = st
         .last_shed
         .lock()
-        .map(|last| last.is_some_and(|t| t.elapsed() < ttl))
-        .unwrap_or(true);
+        .map_or(true, |last| last.is_some_and(|t| t.elapsed() < ttl));
     let pruned = if shedding {
         tracing::warn!(
             target: Action::Serve.target(),
@@ -3726,138 +3273,9 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     let views = st.reg.views().await;
     let tenants = all_tenants(st).await.context("load tenants whitelist")?;
 
-    let mut enriched: Vec<TenantView> = Vec::with_capacity(views.len());
-    let mut stale: Vec<String> = Vec::new();
-    let mut rehome: Vec<(String, String)> = Vec::new();
-    for v in &views {
-        // Tenants removed from the whitelist are dropped here and pruned from
-        // the registry so their tunnel service + Traefik router disappear.
-        let Some(entry) = tenants.get(&v.id) else {
-            stale.push(v.id.clone());
-            continue;
-        };
-        let hostname = entry.hostname.trim();
-        if hostname.is_empty() {
-            tracing::error!(
-                target: Action::Reconcile.target(),
-                "skipping tenant {}: whitelist hostname is empty",
-                v.id,
-            );
-            continue;
-        }
-        if hostname != v.hostname {
-            tracing::warn!(
-                target: Action::Reconcile.target(),
-                "tenant {}: registry hostname {:?} disagrees with the whitelist's {hostname:?}; the whitelist wins",
-                v.id,
-                v.hostname,
-            );
-            rehome.push((v.id.clone(), hostname.to_string()));
-        }
-        // The on-disk secret is the single source of truth for the token, so
-        // it is read here rather than carried through the registry.
-        let token = match tokio::fs::read_to_string(&entry.token_file).await {
-            Ok(content) => content,
-            Err(e) => {
-                tracing::warn!(
-                    target: Action::Reconcile.target(),
-                    "skipping tenant {}: cannot read token file {}: {e}",
-                    v.id,
-                    entry.token_file,
-                );
-                continue;
-            }
-        };
-        let token = token.trim();
-        if let Some(fault) = token_fault(token) {
-            tracing::error!(
-                target: Action::Reconcile.target(),
-                "skipping tenant {}: token file {} is {fault}",
-                v.id,
-                entry.token_file,
-            );
-            continue;
-        }
-        enriched.push(TenantView {
-            id: v.id.clone(),
-            hostname: hostname.to_string(),
-            tunnel_port: v.tunnel_port,
-            token: token.to_string(),
-            llm_port: None,
-            tls: v.tls.clone(),
-            serve_port: None,
-        });
-    }
-    // The relayed half (crate::relay): a `<spoke>.<box>` tenant stays only
-    // while its spoke is still whitelisted with a relay zone the hostname
-    // fits, and it is rendered with the *spoke's* token, read from the
-    // spoke's file like any direct tenant's. The zone is re-checked here and
-    // not only at `/relay` so an operator narrowing or removing a zone takes
-    // effect on the next tick, the same property the whitelist hostname has.
-    let mut spoke_tokens: HashMap<String, Option<String>> = HashMap::new();
-    for r in st.reg.relayed().await {
-        let fits = tenants.get(&r.via).and_then(|spoke| {
-            spoke
-                .relay_zone
-                .as_deref()
-                .filter(|zone| relay::hostname_in_zone(&r.hostname, zone))
-                .map(|_| spoke)
-        });
-        let Some(spoke) = fits else {
-            tracing::info!(
-                target: Action::Reconcile.target(),
-                "dropping relayed {}: its spoke {} no longer relays {}",
-                r.key,
-                r.via,
-                r.hostname,
-            );
-            stale.push(r.key.clone());
-            continue;
-        };
-        let token = match spoke_tokens.get(&r.via) {
-            Some(cached) => cached.clone(),
-            None => {
-                let read = match tokio::fs::read_to_string(&spoke.token_file).await {
-                    Ok(content) => match token_fault(content.trim()) {
-                        None => Some(content.trim().to_string()),
-                        Some(fault) => {
-                            tracing::error!(
-                                target: Action::Reconcile.target(),
-                                "skipping every box of spoke {}: token file {} is {fault}",
-                                r.via,
-                                spoke.token_file,
-                            );
-                            None
-                        }
-                    },
-                    Err(e) => {
-                        tracing::warn!(
-                            target: Action::Reconcile.target(),
-                            "skipping every box of spoke {}: cannot read token file {}: {e}",
-                            r.via,
-                            spoke.token_file,
-                        );
-                        None
-                    }
-                };
-                spoke_tokens.insert(r.via.clone(), read.clone());
-                read
-            }
-        };
-        let Some(token) = token else {
-            continue;
-        };
-        enriched.push(TenantView {
-            id: r.key,
-            hostname: r.hostname,
-            tunnel_port: r.tunnel_port,
-            token,
-            llm_port: None,
-            tls: r.tls,
-            serve_port: None,
-        });
-    }
-    for id in &stale {
+    let mut found = Tenants::direct(&views, &tenants).await;
+    found.add_relayed(st, &tenants).await;
+    for id in &found.stale {
         // best-effort; a failure just means it lingers until next prune
         if let Err(e) = st.reg.deregister(id).await {
             tracing::warn!(target: Action::Reconcile.target(), "dropping stale {id} failed: {e}");
@@ -3875,7 +3293,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     }
 
     let mut repaired = false;
-    for (id, hostname) in &rehome {
+    for (id, hostname) in &found.rehome {
         match st.reg.rehost(id, hostname).await {
             Ok(changed) => repaired |= changed,
             Err(e) => {
@@ -3884,56 +3302,15 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
         }
     }
 
+    let mut enriched = found.live;
+
     // The domain half: a name in the edge's zone for each box buyers can
     // pay, every proved custom domain, and the zone file itself. Computed
     // before the Traefik routes so both describe the same moment.
     let (extra_hosts, mut zone_names) = domain_hosts(st, &enriched, &tenants).await;
-    // On a spoke, the names the hub routes to a box behind it: the box needs
-    // a certificate for those too when it ends TLS itself, though this edge
-    // routes nothing by them. `record_hub_routes` keeps them; no file is
-    // none.
-    let mut hub_hosts: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let hub_routes = Path::new(&st.opts.registry_path).with_file_name("hub-routes.json");
-    if let Ok(text) = tokio::fs::read(&hub_routes).await {
-        let rows: Vec<RelayRoute> = serde_json::from_slice(&text).unwrap_or_default();
-        for r in rows {
-            hub_hosts.entry(r.id).or_default().push(r.domain);
-        }
-    }
-    // Every public name of each live box, for the heartbeat's answer to a
-    // box that ends TLS itself (crate::passthrough), and no HTTPS record at
-    // those names: the edge can offer neither ECH nor HTTP/3 there.
-    let zone = domains_of(st).ok().map(|store| store.opts.zone.clone());
-    let mut box_names: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for t in &enriched {
-        let mut names = vec![t.hostname.clone()];
-        names.extend(extra_hosts.get(&t.id).into_iter().flatten().cloned());
-        let names = crate::passthrough::clean(names);
-        if t.tls.is_some() {
-            if let Some(zone) = &zone {
-                for name in &names {
-                    zone_names.skip_https(name, zone);
-                }
-            }
-        }
-        let mut told = names;
-        told.extend(hub_hosts.get(&t.id).into_iter().flatten().cloned());
-        box_names.insert(t.id.clone(), crate::passthrough::clean(told));
-    }
-    st.discovery.set_names(box_names);
-    // A box lending memory to AI models gets its second tunnel service.
-    if let Some(inference) = &st.inference {
-        let lending: HashSet<String> = llm::lenders_of(st)
-            .await
-            .into_iter()
-            .map(|(id, _, _)| id)
-            .collect();
-        for t in &mut enriched {
-            if lending.contains(&t.id) {
-                t.llm_port = inference.llm_port(t.tunnel_port);
-            }
-        }
-    }
+    let hub_hosts = st.hub_hosts().await;
+    st.publish_box_names(&enriched, &extra_hosts, &hub_hosts, &mut zone_names);
+    st.assign_llm_ports(&mut enriched).await;
     st.failover
         .apply(&mut enriched, std::time::Instant::now())
         .await;
@@ -3950,56 +3327,9 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     .await
     .with_context(|| format!("write {}", st.opts.tunnel_config))?;
 
-    // Tor and I2P (crate::hidden): never fatal, like the zone below. A box
-    // whose address is not made yet is routed on a later tick.
-    let changed_hidden = match &st.opts.hidden {
-        None => false,
-        Some(h) => match reconcile_hidden(h, &st.discovery, &enriched).await {
-            Ok(changed) => changed,
-            Err(e) => {
-                tracing::error!(target: Action::Reconcile.target(), "Tor and I2P routes: {e:?}");
-                false
-            }
-        },
-    };
-
-    // Never fatal, like the windows below: a zone that cannot be written
-    // costs DNS answers, not tunnels.
-    let changed_zone = match write_zone(st, &zone_names).await {
-        Ok(changed) => changed,
-        Err(e) => {
-            tracing::error!(target: Action::Domains.target(), "writing the zone failed: {e:?}");
-            false
-        }
-    };
-
-    // Published last and never fatal: this is the mesh half. `write_if_changed`
-    // creates the parent directory, so on an edge that has never seen a join
-    // the steady state is one small `{"nodes": []}` — a truthful statement that
-    // no window is recorded, which is what the taint timer needs to read in
-    // order to remove a taint it set earlier.
-    let windows = st.reg.compute_windows().await;
-    // Live, and deliberately not persisted: an edge that has just restarted
-    // knows nothing about who is idle, and "nobody" is the safe answer until
-    // each box says otherwise on its next heartbeat.
-    let idle = st.reg.idle_nodes(st.opts.heartbeat_ttl).await;
-    let changed_windows = match write_if_changed(
-        Path::new(&st.opts.compute_windows_file),
-        &window::render(&windows, &idle),
-        COMPUTE_WINDOWS_FILE_MODE,
-    )
-    .await
-    {
-        Ok(changed) => changed,
-        Err(e) => {
-            tracing::error!(
-                target: Action::Reconcile.target(),
-                "writing {} failed: {e:?}",
-                st.opts.compute_windows_file,
-            );
-            false
-        }
-    };
+    let changed_hidden = st.publish_hidden(&enriched).await;
+    let changed_zone = st.publish_zone(&zone_names).await;
+    let (window_count, changed_windows) = st.publish_windows().await;
 
     if pruned
         || repaired
@@ -4014,7 +3344,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
             target: Action::Reconcile.target(),
             "reconciled {} tenant(s), {} compute window(s); traefik={} tunnel={} windows={}",
             enriched.len(),
-            windows.len(),
+            window_count,
             changed_traefik,
             changed_tunnel,
             changed_windows,
@@ -4052,7 +3382,7 @@ async fn domain_hosts(
     };
     // Tenant hostnames inside the zone: every whitelisted one, live or not,
     // so a box that reboots keeps its name and only its router comes and goes.
-    for (tenant, entry) in tenants.iter() {
+    for (tenant, entry) in tenants {
         names.add_fqdn(&entry.hostname, zone);
         if let Some(r) = record(tenant) {
             names.add_txt(&entry.hostname, zone, &r);
@@ -4513,7 +3843,7 @@ async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client
             Ok(msg) => match msg.fault(&file, crate::market::now_secs()) {
                 None => take_peer_msg(st, sec, &msg).await,
                 Some(fault) => {
-                    tracing::warn!(target: Action::Secondary.target(), "peer {url}: {fault}")
+                    tracing::warn!(target: Action::Secondary.target(), "peer {url}: {fault}");
                 }
             },
             Err(e) => tracing::warn!(target: Action::Secondary.target(), "peer {url}: {e}"),
@@ -4522,7 +3852,7 @@ async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client
     Ok(())
 }
 
-/// The spoke's uplink (crate::relay): every `interval`, and whenever the
+/// The spoke's uplink (`crate::relay)`: every `interval`, and whenever the
 /// reconciler was kicked, read the uplink file, tell the hub which boxes are
 /// live here, and rewrite the uplink's tunnel client file.
 ///
@@ -4719,48 +4049,9 @@ async fn uplink_once(
             .map(|file| (Arc::clone(sec), file)),
         None => None,
     };
-    let ages = st.reg.export().await.tenants;
-    let now = std::time::Instant::now();
-    let mut listed: Vec<relay::RelayTenant> = Vec::new();
-    let mut services: Vec<UplinkService> = Vec::new();
-    for v in st.reg.views().await {
-        let Some(entry) = tenants.get(&v.id) else {
-            continue;
-        };
-        if let Some((sec, file)) = &cluster {
-            let ago = ages.get(&v.id).map_or(0, |t| t.seen_ago_secs);
-            let mine = now.checked_sub(Duration::from_secs(ago)).unwrap_or(now);
-            if !sec.peers.holds(&file.member, &v.id, mine) {
-                continue;
-            }
-        }
-        let pass = st
-            .passes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&v.id)
-            .cloned();
-        listed.push(relay::RelayTenant {
-            id: v.id.clone(),
-            hostname: entry.hostname.trim().to_string(),
-            pass,
-            tls: v.tls.clone(),
-        });
-        services.push(UplinkService {
-            name: format!("{}.{}", target.id, v.id),
-            local_port: v.tunnel_port,
-        });
-    }
-    if listed.len() > relay::MAX_RELAYED {
-        tracing::warn!(
-            target: Action::Uplink.target(),
-            "{} boxes here but a hub relays at most {}; the rest wait",
-            listed.len(),
-            relay::MAX_RELAYED,
-        );
-        listed.truncate(relay::MAX_RELAYED);
-    }
-
+    let (listed, mut services) = st
+        .uplink_listing(&target.id, &tenants, cluster.as_ref())
+        .await;
     let url = format!("{}/relay", target.registrar_url.trim_end_matches('/'));
     let body = RelayReq {
         appliance_id: target.id.clone(),
@@ -4769,26 +4060,7 @@ async fn uplink_once(
         gateway: cluster.as_ref().map(|(_, file)| file.member.clone()),
         cluster: cluster.as_ref().map(|(_, file)| file.name.clone()),
     };
-    let accepted: HashSet<String> = match client.post(&url).json(&body).send().await {
-        Ok(r) if r.status().is_success() => {
-            let resp: RelayResp = r.json().await.into_diagnostic().context("parse /relay")?;
-            for refused in &resp.refused {
-                tracing::warn!(
-                    target: Action::Uplink.target(),
-                    "the hub does not relay {}: {}",
-                    refused.id,
-                    refused.reason,
-                );
-            }
-            record_hub_routes(st, &resp.routes).await;
-            write_main_cluster(st, &resp.members).await;
-            resp.accepted.into_iter().map(|a| a.id).collect()
-        }
-        Ok(r) => {
-            return Err(miette!("hub {url} answered {}", r.status()));
-        }
-        Err(e) => return Err(miette!("hub {url}: {e}")),
-    };
+    let accepted = st.post_relay(client, &url, &body).await?;
     // Only what the hub accepted gets a client service: a service the hub
     // has no matching service for is refused on every reconnect, for a box
     // the hub told us it will not route anyway.
@@ -4798,12 +4070,14 @@ async fn uplink_once(
             .strip_prefix(&prefix)
             .is_some_and(|id| accepted.contains(id))
     });
-    let Some(pin) = pin_hub_tunnel(client, &target.registrar_url, &target.pin_file).await else {
-        return Err(miette!(
-            "no pin for the hub's tunnel yet; {} stays as it is",
-            up.tunnel_config
-        ));
-    };
+    let pin = pin_hub_tunnel(client, &target.registrar_url, &target.pin_file)
+        .await
+        .ok_or_else(|| {
+            miette!(
+                "no pin for the hub's tunnel yet; {} stays as it is",
+                up.tunnel_config
+            )
+        })?;
     let rendered = uplink_config(
         &UplinkTarget {
             tunnel_endpoint: target.tunnel_endpoint.clone(),
