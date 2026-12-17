@@ -31,10 +31,7 @@ fn an_add_on_needs_a_primary_or_tertiary_connection() {
         let closed = refused
             .downcast_ref::<store::Closed>()
             .expect("a closed gate is its own error");
-        assert_eq!(
-            closed.0.reason.map(losos_gate::Reason::as_str),
-            Some(reason)
-        );
+        assert_eq!(closed.reason(), Some(reason));
         assert!(fake.store.installed.is_empty(), "nothing is recorded");
     }
 
