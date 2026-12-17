@@ -22,7 +22,7 @@
       "kind": "service", "name": "redis", "source": "Docker Hub", "publisher": "bitnami",
       "installRef": "bitnami/redis:latest", "target": "box",
       "installedAt": "2026-12-13T21:00:00Z",
-      "runtime": "dockerhub", "package": "docker.io/bitnami/redis:latest" }
+      "runtime": "dockerhub", "package": "docker.io/bitnami/redis:latest", "runAs": "notshared" }
     JSON
   '';
 
