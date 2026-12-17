@@ -2,7 +2,8 @@
  * topic in the box's forum (backend/src/forum/server/publish.rs and api.rs).
  * What goes is the document's own MDX without its front matter, and
  * without its first heading when that heading is the post's title, since
- * the blog and the forum print the title above the text themselves. */
+ * the blog and the forum print the title above the text themselves.
+ * Review comments stay in the document: their marks are taken off. */
 
 import * as React from "react";
 import type { EditorView } from "prosemirror-view";
@@ -72,7 +73,8 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
 
   const publish = async () => {
     if (view === null || where === null) return;
-    const { body } = postOf(toMdx(view.state.doc), name);
+    const { doc, schema } = view.state;
+    const { body } = postOf(toMdx(view.state.tr.removeMark(0, doc.content.size, schema.marks["comment"]).doc), name);
     setBusy(true);
     setProblem(null);
     try {

@@ -15,7 +15,8 @@ const browser = await launch();
 const { check, finish } = runner();
 const { openPaper, closeRooms } = paperCloud(browser, origin);
 
-const DOC = '---\npage:\n  size: A4\n---\n\n# Trip plan\n\nLeave early and take water.\n';
+// A review comment stays in the document: what goes out has no mark.
+const DOC = '---\npage:\n  size: A4\n---\n\n# Trip plan\n\nLeave <Comment id="c-a1" text="Too early?" author="Eva">early</Comment> and take water.\n';
 
 console.log('paper publish checks');
 
