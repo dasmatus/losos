@@ -11,7 +11,7 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo};
 
 impl Repo {
-    pub fn cache_get(
+    pub(crate) fn cache_get(
         &self,
         store: &mut FsStore,
         name: &str,

@@ -44,7 +44,7 @@ pub struct Capabilities {
 }
 
 impl Capabilities {
-    pub fn native() -> Self {
+    pub(crate) fn native() -> Self {
         let mut types = BTreeMap::new();
         let mut add =
             |ext: &str, mode: OfficeMode, edit: bool, import_target: Option<&'static str>| {
@@ -88,7 +88,7 @@ impl Capabilities {
         Self { types }
     }
 
-    pub fn action(&self, ext: &str) -> Option<&OfficeType> {
+    pub(crate) fn action(&self, ext: &str) -> Option<&OfficeType> {
         self.types.get(&ext.to_ascii_lowercase())
     }
 
@@ -96,7 +96,7 @@ impl Capabilities {
         self.types.values()
     }
 
-    pub fn list(&self) -> Vec<OfficeType> {
+    pub(crate) fn list(&self) -> Vec<OfficeType> {
         self.types.values().cloned().collect()
     }
 }

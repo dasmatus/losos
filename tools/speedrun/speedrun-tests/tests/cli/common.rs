@@ -19,7 +19,8 @@ impl Budget {
 }
 
 /// The binary under test: `SPEEDRUN_BIN`, else a debug build of
-/// `../speedrun`, made once per test process.
+/// `../speedrun`, made once per test process in a target directory of its
+/// own, so it never waits on the lock of the build running these tests.
 pub(crate) fn bin() -> &'static Path {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
@@ -27,10 +28,14 @@ pub(crate) fn bin() -> &'static Path {
             return PathBuf::from(path);
         }
         let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../speedrun");
+        let target =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/speedrun-under-test");
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
         let out = Command::new(cargo)
             .args(["build", "--quiet", "--manifest-path"])
             .arg(crate_dir.join("Cargo.toml"))
+            .arg("--target-dir")
+            .arg(&target)
             .env_remove("CARGO_TARGET_DIR")
             .output()
             .expect("run cargo build for speedrun");
@@ -39,7 +44,7 @@ pub(crate) fn bin() -> &'static Path {
             "building speedrun failed: {}",
             String::from_utf8_lossy(&out.stderr)
         );
-        crate_dir.join("target/debug/speedrun")
+        target.join("debug/speedrun")
     })
 }
 

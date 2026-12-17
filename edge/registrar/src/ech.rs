@@ -10,7 +10,7 @@
 //! The file is the one place the key lives, outside any one program's
 //! config: `--ech-key-file`, made by the registrar on its first start when
 //! missing, and remade when the public name it was made for changes. It is
-//! read by the TLS front and, because the ECHConfigList is public, by
+//! read by the TLS front and, because the `ECHConfigList` is public, by
 //! anything that publishes it.
 //!
 //! One key: X25519 for the KEM, HKDF-SHA256, and AES-128-GCM or
@@ -23,7 +23,7 @@ use base64::Engine as _;
 use curve25519_dalek::montgomery::MontgomeryPoint;
 use miette::{miette, Context, IntoDiagnostic, Result};
 
-/// RFC 9849's ECHConfig version.
+/// RFC 9849's `ECHConfig` version.
 const VERSION: u16 = 0xfe0d;
 /// DHKEM(X25519, HKDF-SHA256).
 const KEM_X25519: u16 = 0x0020;
@@ -34,11 +34,11 @@ const PKCS8_X25519: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6e, 0x04, 0x22, 0x04, 0x20,
 ];
 
-/// An ECH key: the private half and the ECHConfigList it belongs to.
+/// An ECH key: the private half and the `ECHConfigList` it belongs to.
 #[derive(Clone, PartialEq, Eq)]
 pub struct EchKey {
     private: [u8; 32],
-    /// The ECHConfigList, its two-byte length included: what goes in DNS.
+    /// The `ECHConfigList`, its two-byte length included: what goes in DNS.
     config_list: Vec<u8>,
 }
 
@@ -79,22 +79,33 @@ impl EchKey {
         contents.extend(KEM_X25519.to_be_bytes());
         contents.extend(32u16.to_be_bytes());
         contents.extend(public);
-        contents.extend((SUITES.len() as u16 * 4).to_be_bytes());
+        contents.extend(
+            u16::try_from(SUITES.len() * 4)
+                .into_diagnostic()?
+                .to_be_bytes(),
+        );
         for (kdf, aead) in SUITES {
             contents.extend(kdf.to_be_bytes());
             contents.extend(aead.to_be_bytes());
         }
         // maximum_name_length: 0 leaves the padding to the client.
         contents.push(0);
-        contents.push(name.len() as u8);
+        contents.push(u8::try_from(name.len()).into_diagnostic()?);
         contents.extend(name.as_bytes());
         // No extensions.
         contents.extend(0u16.to_be_bytes());
 
         let mut config = VERSION.to_be_bytes().to_vec();
-        config.extend((contents.len() as u16).to_be_bytes());
+        config.extend(
+            u16::try_from(contents.len())
+                .into_diagnostic()?
+                .to_be_bytes(),
+        );
         config.extend(contents);
-        let mut config_list = (config.len() as u16).to_be_bytes().to_vec();
+        let mut config_list = u16::try_from(config.len())
+            .into_diagnostic()?
+            .to_be_bytes()
+            .to_vec();
         config_list.extend(config);
         Ok(EchKey {
             private,
@@ -102,7 +113,7 @@ impl EchKey {
         })
     }
 
-    /// The ECHConfigList as base64: the HTTPS record's `ech` value.
+    /// The `ECHConfigList` as base64: the HTTPS record's `ech` value.
     #[must_use]
     pub fn config_list_base64(&self) -> String {
         STANDARD.encode(&self.config_list)
@@ -114,7 +125,7 @@ impl EchKey {
         first_public_name(&self.config_list)
     }
 
-    /// The RFC 9934 file: the private key, then the ECHConfigList.
+    /// The RFC 9934 file: the private key, then the `ECHConfigList`.
     #[must_use]
     pub fn to_pem(&self) -> String {
         let mut pkcs8 = PKCS8_X25519.to_vec();
@@ -129,7 +140,7 @@ impl EchKey {
     /// Read an RFC 9934 file this module wrote.
     ///
     /// # Errors
-    /// No private key or ECHConfigList, or ones that do not belong together.
+    /// No private key or `ECHConfigList`, or ones that do not belong together.
     pub fn from_pem(text: &str) -> Result<Self> {
         let pkcs8 = pem_body(text, "PRIVATE KEY").ok_or_else(|| miette!("no PRIVATE KEY block"))?;
         let config_list =
@@ -211,7 +222,7 @@ fn write_key(path: &Path, key: &EchKey) -> Result<()> {
         .wrap_err_with(|| format!("write {}", path.display()))
 }
 
-/// A name a public_name may be: LDH labels, at least two of them.
+/// A name a `public_name` may be: LDH labels, at least two of them.
 fn dns_name(name: &str) -> bool {
     name.len() <= 253
         && name.contains('.')
@@ -225,7 +236,7 @@ fn dns_name(name: &str) -> bool {
         })
 }
 
-/// The first ECHConfig's contents, after the list and config headers.
+/// The first `ECHConfig`'s contents, after the list and config headers.
 fn first_contents(list: &[u8]) -> Option<&[u8]> {
     let len = usize::from(u16::from_be_bytes([*list.first()?, *list.get(1)?]));
     let list = list.get(2..2 + len)?;
@@ -262,8 +273,7 @@ fn pem_block(label: &str, der: &[u8]) -> String {
         out.push_str(std::str::from_utf8(chunk).unwrap_or_default());
         out.push('\n');
     }
-    out.push_str(&format!("-----END {label}-----\n"));
-    out
+    out + &format!("-----END {label}-----\n")
 }
 
 fn pem_body(text: &str, label: &str) -> Option<Vec<u8>> {
@@ -279,99 +289,4 @@ fn pem_body(text: &str, label: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// RFC 9934's Figure 1, verbatim.
-    const RFC_EXAMPLE: &str = "-----BEGIN PRIVATE KEY-----\n\
-MC4CAQAwBQYDK2VuBCIEICjd4yGRdsoP9gU7YT7My8DHx1Tjme8GYDXrOMCi8v1V\n\
------END PRIVATE KEY-----\n\
------BEGIN ECHCONFIG-----\n\
-AD7+DQA65wAgACA8wVN2BtscOl3vQheUzHeIkVmKIiydUhDCliA4iyQRCwAEAAEA\n\
-AQALZXhhbXBsZS5jb20AAA==\n\
------END ECHCONFIG-----\n";
-
-    #[test]
-    fn the_rfc_example_reads_and_its_key_matches_its_config() {
-        let key = EchKey::from_pem(RFC_EXAMPLE).unwrap();
-        assert_eq!(key.public_name().as_deref(), Some("example.com"));
-        // Rebuilt from its private key, id and name with one suite, the
-        // example's own ECHConfigList comes out byte for byte.
-        let private = key.private;
-        let config_id = first_contents(&key.config_list).unwrap()[0];
-        let mut rebuilt = EchKey::from_parts(private, config_id, "example.com").unwrap();
-        // The example offers only AES-128-GCM.
-        let ours = rebuilt.config_list_base64();
-        assert_ne!(ours, key.config_list_base64());
-        assert_eq!(
-            first_public_key(&rebuilt.config_list),
-            first_public_key(&key.config_list)
-        );
-        rebuilt.config_list = key.config_list.clone();
-        assert_eq!(EchKey::from_pem(&rebuilt.to_pem()).unwrap(), key);
-    }
-
-    #[test]
-    fn a_new_key_round_trips_through_its_pem() {
-        let key = EchKey::generate("Edge.Example.ORG.").unwrap();
-        assert_eq!(key.public_name().as_deref(), Some("edge.example.org"));
-        let pem = key.to_pem();
-        assert!(pem.starts_with("-----BEGIN PRIVATE KEY-----\n"));
-        assert!(pem.contains("-----BEGIN ECHCONFIG-----\n"));
-        assert_eq!(EchKey::from_pem(&pem).unwrap(), key);
-        // Version, X25519, two suites.
-        let list = &key.config_list;
-        assert_eq!(&list[2..4], &[0xfe, 0x0d]);
-        let c = first_contents(list).unwrap();
-        assert_eq!(&c[1..3], &[0x00, 0x20]);
-        assert_eq!(&c[37..39], &[0x00, 0x08]);
-    }
-
-    #[test]
-    fn a_config_from_another_key_is_refused() {
-        let a = EchKey::generate("a.example.org").unwrap();
-        let b = EchKey::generate("a.example.org").unwrap();
-        let mixed = format!(
-            "{}{}",
-            pem_block("PRIVATE KEY", &[&PKCS8_X25519[..], &a.private[..]].concat()),
-            pem_block("ECHCONFIG", &b.config_list)
-        );
-        assert!(EchKey::from_pem(&mixed).is_err());
-        assert!(EchKey::from_pem("nothing here").is_err());
-    }
-
-    #[test]
-    fn a_public_name_must_be_a_dns_name() {
-        for bad in [
-            "",
-            "localhost",
-            "a..b",
-            "-a.example",
-            "a b.example",
-            "ä.example",
-        ] {
-            assert!(EchKey::generate(bad).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn the_file_is_made_once_and_remade_for_another_name() {
-        let dir = std::env::temp_dir().join(format!("losos-ech-{}", std::process::id()));
-        let path = dir.join("ech.pem");
-        let _ = std::fs::remove_dir_all(&dir);
-        let first = load_or_make(&path, "edge.example.org").unwrap();
-        let again = load_or_make(&path, "edge.example.org").unwrap();
-        assert_eq!(first, again);
-        use std::os::unix::fs::PermissionsExt as _;
-        assert_eq!(
-            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
-            0o640
-        );
-        let other = load_or_make(&path, "other.example.org").unwrap();
-        assert_ne!(other, first);
-        assert_eq!(other.public_name().as_deref(), Some("other.example.org"));
-        std::fs::write(&path, "garbage").unwrap();
-        assert!(load_or_make(&path, "edge.example.org").is_err());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;

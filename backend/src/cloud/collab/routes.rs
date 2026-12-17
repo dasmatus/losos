@@ -24,7 +24,7 @@ pub struct Which {
 }
 
 /// The JSON error the web app shows a sentence for.
-pub fn error(e: &MeshError) -> HttpResponse {
+pub(crate) fn error(e: &MeshError) -> HttpResponse {
     // The cloud API's shape: a code in its camelCase, and words.
     let mut code = String::new();
     let mut upper = false;
@@ -169,7 +169,7 @@ async fn ws(
                         if session.pong(&p).await.is_err() { break }
                     }
                     Some(Ok(AggregatedMessage::Text(_) | AggregatedMessage::Pong(_))) => {}
-                    Some(Ok(AggregatedMessage::Close(_))) | Some(Err(_)) | None => break,
+                    Some(Ok(AggregatedMessage::Close(_)) | Err(_)) | None => break,
                 },
             }
         }

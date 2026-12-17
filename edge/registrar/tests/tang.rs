@@ -2,7 +2,7 @@
 //! `tangd` and `tangd-keygen`. Runs when `LOSOS_TEST_TANG` names a Tang
 //! package (its `libexec/`), as CI's test job and devenv's `test-rust` set it:
 //!
-//! LOSOS_TEST_TANG=$(nix build --no-link --print-out-paths 'nixpkgs#tang^out') cargo test --test tang
+//! `LOSOS_TEST_TANG=$(nix` build --no-link --print-out-paths 'nixpkgs#tang^out') cargo test --test tang
 
 use std::path::PathBuf;
 
@@ -12,20 +12,16 @@ use losos_registrar::tang::{
 };
 
 fn tang_package() -> Option<PathBuf> {
-    match std::env::var_os("LOSOS_TEST_TANG") {
-        Some(p) => Some(PathBuf::from(p)),
-        None => {
-            eprintln!("LOSOS_TEST_TANG is not set; skipping");
-            None
-        }
+    if let Some(p) = std::env::var_os("LOSOS_TEST_TANG") {
+        Some(PathBuf::from(p))
+    } else {
+        eprintln!("LOSOS_TEST_TANG is not set; skipping");
+        None
     }
 }
 
 fn random_hex() -> String {
-    rand::random::<[u8; 32]>()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    losos_registrar::identity::to_hex(&rand::random::<[u8; 32]>())
 }
 
 #[tokio::test]

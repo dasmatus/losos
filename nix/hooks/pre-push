@@ -39,6 +39,7 @@ import {
   addSkipped,
   hookBun,
   hookCargo,
+  hookCrates,
   hookCratesFor,
   hookEvalChecks,
   hookFlake,
@@ -217,72 +218,22 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
   }
 
   if (laneOn("wasm")) {
+    // One crate's clippy for wasm32, `-D warnings`.
+    const wasm = (crate: string, ...flags: string[]): Promise<number> => {
+      logLine(`── ${crate} (wasm32)`);
+      const target = ["--target", "wasm32-unknown-unknown", ...flags];
+      return hookCargo(["clippy", "--manifest-path", `${crate}/Cargo.toml`, ...target, "--", "-D", "warnings"]);
+    };
     const wasmClippy = async (): Promise<number> => {
-      logLine("── backend/plugins (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "backend/plugins/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--all-targets",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
-      logLine("── backend/mdx (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "backend/mdx/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--features",
-          "wasm",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
-      logLine("── admin-ui/lab/core (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "admin-ui/lab/core/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--lib",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
+      for (const c of hookCrates().filter((c) => c.startsWith("backend/plugins/"))) {
+        if ((await wasm(c, "--all-targets")) !== 0) return 1;
+      }
+      if ((await wasm("backend/mdx", "--features", "wasm")) !== 0) return 1;
+      if ((await wasm("admin-ui/lab/core", "--lib")) !== 0) return 1;
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle
       // install.ts serves beside the boxes' pages). The window in Cargo.toml
       // switches the sources over by target, so one clippy run.
-      logLine("── admin-ui/tui (wasm32)");
-      if (
-        (await hookCargo([
-          "clippy",
-          "--manifest-path",
-          "admin-ui/tui/Cargo.toml",
-          "--target",
-          "wasm32-unknown-unknown",
-          "--all-targets",
-          "--",
-          "-D",
-          "warnings",
-        ])) !== 0
-      )
-        return 1;
-      return 0;
+      return wasm("admin-ui/tui", "--all-targets");
     };
     await run("clippy-wasm", wasmClippy);
   }

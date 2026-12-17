@@ -10,6 +10,8 @@ use std::path::{Component, Path, PathBuf};
 impl Beneath {
     /// Unpack a gzipped tarball into the folder `dir`, made beforehand.
     /// Files, folders and links only; nothing outside `dir` is touched.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn unpack(&self, archive: &[u8], dir: &Path, strip_first: bool) -> anyhow::Result<()> {
         // MultiGz: the run's artifacts ride as a second gzip member.
         let mut tar = tar::Archive::new(flate2::read::MultiGzDecoder::new(archive));

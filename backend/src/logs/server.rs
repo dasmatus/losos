@@ -34,7 +34,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// The group LosOS Login puts administrators in (crate::people::ADMINS).
+/// The group LosOS Login puts administrators in (`crate::people::ADMINS`).
 const ADMINS: &str = crate::people::ADMINS;
 
 /// The header nginx sets on everything it sends here.
@@ -454,7 +454,7 @@ async fn ask_lososd(
                 me: if known { me } else { fallback() },
                 pins: match pins {
                     Some(Answer::Json(p))
-                        if known && !v["locked"].as_array().is_some_and(|a| !a.is_empty()) =>
+                        if known && v["locked"].as_array().is_none_or(std::vec::Vec::is_empty) =>
                     {
                         Some(nav::pins(&p, m))
                     }
@@ -568,8 +568,8 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         return html(403, shell::page(&frame, header.with(pane::denied(&c.m))));
     }
 
-    let (p, mut error) = match params(req.query_string(), 200, journal::PAGE_MAX) {
-        Ok(p) => (p, None),
+    let (wanted, mut error) = match params(req.query_string(), 200, journal::PAGE_MAX) {
+        Ok(wanted) => (wanted, None),
         Err(_) => (
             params("", 200, journal::PAGE_MAX).unwrap_or_else(|_| unreachable!()),
             Some(c.m.t("logs.badFilter")),
@@ -577,8 +577,8 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
     };
     let mut lines = Vec::new();
     let mut older = None;
-    match p.query(&r.catalogue) {
-        Ok(q) => match search(&r, q).await {
+    match wanted.query(&r.catalogue) {
+        Ok(query) => match search(&r, query).await {
             Ok(page) => {
                 lines = page.entries.iter().map(journal::line).collect();
                 older = page.older;
@@ -590,7 +590,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
     let sources = r.sources(Some(&c.m));
     let body = pane::pane(&pane::Pane {
         m: &c.m,
-        filter: &p.filter,
+        filter: &wanted.filter,
         sources: &sources,
         lines: &lines,
         older: older.as_deref(),
@@ -607,7 +607,7 @@ async fn page_view(r: web::Data<Reader>, req: HttpRequest) -> HttpResponse {
         nav: &nav,
         tabs: nav::TABS,
         rail_moved: false,
-        refresh: p.filter.follow.then_some(5),
+        refresh: wanted.filter.follow.then_some(5),
         pins: asked.pins.as_deref(),
         page: None,
         box_name: None,

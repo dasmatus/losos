@@ -12,7 +12,7 @@
 //! second stand-in answers as a Solana cluster: its genesis hash and parsed
 //! transactions, for the same rules on the second family.
 
-mod common;
+pub mod common;
 
 use common::chain::{hex, keccak, start_chain, word_u, Chain, LOCAL_GENESIS, PAY, TREASURY};
 use common::escrow::{auth, receipt, set_payout, start_boxes, wallet, with};
