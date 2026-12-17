@@ -89,6 +89,16 @@ new file does one job and its name says which, not at line 200. Then run
 `bun nix/check-lines.ts --update`, which lowers the recorded lengths and
 drops the files that now fit; it never raises one or adds one.
 
+## The code rules
+
+`nix/check-rules.ts` holds the TypeScript half of the code rules that
+Cargo's `cargo losos-rules` holds for Rust: a doc comment (`/** */` or a
+run of `//`) is at most five lines, and there are no constants, only enums
+(no SCREAMING_CASE top-level `const`). `nix/code-rules/scan.ts` counts each
+per file. It runs where the line gate runs, and `nix/code-rules.json` lists
+the files that broke a rule when it came in, with their counts: a count may
+fall but never rise, and `bun nix/check-rules.ts --update` lowers it after a cleanup.
+
 Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
 clippy's default, counting neither blank lines nor comments) are denied.
 No `allow` or `expect` attribute silences them: a function over 100 lines

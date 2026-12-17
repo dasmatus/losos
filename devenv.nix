@@ -327,12 +327,12 @@ in
   scripts.check-crates.exec = ''bun "$DEVENV_ROOT/nix/check-crates.ts"'';
   scripts.check-crates.description = "Assert crates.json covers every Cargo.toml in the tree.";
 
-  # Every source file stays within 200 lines, so a person can read and
-  # maintain it without help; the files already longer (the baseline in
-  # nix/line-limit.json) may not grow. The pre-commit hook and CI's `pins`
-  # job run the same script.
+  # Files within 200 lines and the code rules, for a person to maintain them
+  # without help; baselined files may not get worse (hook and CI run them too).
   scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
   scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
+  scripts.check-rules.exec = ''bun "$DEVENV_ROOT/nix/check-rules.ts" "$@"'';
+  scripts.check-rules.description = "Assert short doc comments and no top-level constants in TypeScript (--update after a cleanup).";
 
   # tools/cargo-losos-rules, the code rules clippy cannot check, ratcheted by
   # nix/cargo-rules.json; the pre-commit hook and CI's clippy job run it too.
@@ -464,7 +464,7 @@ in
     check-pins
     check-crates
     check-lines
-    check-cargo-rules
+    check-cargo-rules; check-rules
     test-bots
     lint
     lint-wasm

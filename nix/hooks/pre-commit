@@ -15,6 +15,8 @@
 //   cargo-rules           cargo losos-rules: methods only,    a .rs or Cargo.toml staged
 //                         no constants, short docs, no allow,
 //                         no unsafe, the workspace's lints
+//   code-rules            nix/check-rules.ts: the same rules     any .ts/.tsx staged
+//                         for TypeScript
 //   hashes                fix-hashes.py --check               a Cargo.lock or bun.lock
 //   hints                 admin-ui/app/scripts/check-hints.ts admin-ui/app/src staged
 //   bend-proofs           bend PROOF.bend (nix/bend.nix)      a *.bend file staged
@@ -101,6 +103,11 @@ if (stagedLines.some((l) => l === "crates.json" || /(^|\/)Cargo\.toml$/.test(l))
 const kept = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).split("\n").filter(Boolean);
 if (kept.length > 0) {
   await run("line-limit", () => hookBun(["nix/check-lines.ts", ...kept]));
+}
+// The code rules (nix/code-rules.json), the same way.
+const sources = kept.filter((l) => /\.tsx?$/.test(l));
+if (sources.length > 0) {
+  await run("code-rules", () => hookBun(["nix/check-rules.ts", ...sources]));
 }
 
 // The code rules clippy cannot check (tools/cargo-losos-rules) on the
