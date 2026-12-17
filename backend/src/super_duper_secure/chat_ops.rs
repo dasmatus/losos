@@ -2,13 +2,13 @@
 
 use serde_json::{json, Value};
 
-use super::*;
+use super::{Bridge, ChatRef, Error, Held, Limit, Message, Reply, Transport, Typed};
 
 impl<T: Transport> Bridge<T> {
     /// A fresh one-time invitation link for the person; anyone given it
     /// can connect once. `connShortLink`, or `connFullLink` when there
     /// is no short link.
-    pub fn invite(&self, person: &str, shown_name: &str) -> Result<String, Error> {
+    pub(crate) fn invite(&self, person: &str, shown_name: &str) -> Result<String, Error> {
         let _guard = self.lock.held();
         let user_id = self.active_user(person, shown_name)?;
         let resp = self.user_cmd(user_id, &format!("/_connect {user_id}"), &["invitation"])?;
@@ -31,7 +31,7 @@ impl<T: Transport> Bridge<T> {
     /// Connect the person's profile to `link`: a one-time invitation,
     /// contact address or group link. `link` is checked before any
     /// command is sent.
-    pub fn connect(&self, person: &str, shown_name: &str, link: &str) -> Result<(), Error> {
+    pub(crate) fn connect(&self, person: &str, shown_name: &str, link: &str) -> Result<(), Error> {
         Typed(link).link()?;
         let _guard = self.lock.held();
         let user_id = self.active_user(person, shown_name)?;
@@ -47,7 +47,7 @@ impl<T: Transport> Bridge<T> {
     /// `itemId`. Only conversations in the person's own profile are
     /// reachable. Group messages carry the sender's display name in
     /// `from`; messages this person sent have `from` empty.
-    pub fn messages(
+    pub(crate) fn messages(
         &self,
         person: &str,
         shown_name: &str,
@@ -98,7 +98,7 @@ impl<T: Transport> Bridge<T> {
     /// Send `text` to `chat`, returning the message as sent. `text` is
     /// checked before any command is sent: not empty, at most 16000
     /// characters, no NUL.
-    pub fn send(
+    pub(crate) fn send(
         &self,
         person: &str,
         shown_name: &str,

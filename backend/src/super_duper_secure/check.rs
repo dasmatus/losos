@@ -1,8 +1,8 @@
-//! Checks on what a person sends, and on what SimpleX answers.
+//! Checks on what a person sends, and on what `SimpleX` answers.
 
 use serde_json::Value;
 
-use super::*;
+use super::{ChatRef, Error};
 
 /// The most of each thing the bridge accepts or asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +42,7 @@ impl ChatRef {
     }
 }
 
-/// Text a person typed, before anything is sent to SimpleX.
+/// Text a person typed, before anything is sent to `SimpleX`.
 pub(super) struct Typed<'text>(pub(super) &'text str);
 
 impl Typed<'_> {
@@ -84,7 +84,7 @@ impl Typed<'_> {
         Ok(())
     }
 
-    /// A SimpleX link, or the rule it breaks.
+    /// A `SimpleX` link, or the rule it breaks.
     pub(super) fn link(&self) -> Result<(), Error> {
         if self.is_link() {
             return Ok(());
@@ -122,7 +122,7 @@ impl Typed<'_> {
     }
 }
 
-/// One answer from SimpleX, before its type is checked.
+/// One answer from `SimpleX`, before its type is checked.
 pub(super) struct Answer(pub(super) Value);
 
 impl Answer {

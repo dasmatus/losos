@@ -148,7 +148,7 @@ fn person(name: &str, groups: &[&str]) -> Person {
     Person {
         name: name.to_string(),
         display_name: String::new(),
-        groups: groups.iter().map(|g| g.to_string()).collect(),
+        groups: groups.iter().map(ToString::to_string).collect(),
     }
 }
 

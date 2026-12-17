@@ -42,10 +42,11 @@ pub struct Found {
 
 /// The query: one question, `_losos._tcp.local` PTR, class IN with the
 /// unicast-response bit.
+#[must_use]
 pub fn query() -> Vec<u8> {
     let mut out = vec![0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
     for label in SERVICE.split('.') {
-        out.push(label.len() as u8);
+        out.push(u8::try_from(label.len()).unwrap_or(u8::MAX));
         out.extend_from_slice(label.as_bytes());
     }
     out.push(0);
@@ -130,6 +131,7 @@ struct Instance {
 
 /// The boxes a response names; empty for a query, anything malformed or
 /// records of any other service.
+#[must_use]
 pub fn parse(packet: &[u8]) -> Vec<Found> {
     parse_records(packet).unwrap_or_default()
 }
@@ -148,7 +150,8 @@ fn parse_records(packet: &[u8]) -> Option<Vec<Found>> {
         r.bytes(4)?;
     }
     let suffix = format!(".{SERVICE}");
-    let mut instances: std::collections::BTreeMap<String, Instance> = Default::default();
+    let mut instances: std::collections::BTreeMap<String, Instance> =
+        std::collections::BTreeMap::default();
     let mut addresses: Vec<(String, IpAddr)> = Vec::new();
     for _ in 0..records {
         let owner = r.name()?;
@@ -240,6 +243,8 @@ pub fn merge(into: &mut Vec<Found>, more: Vec<Found>) {
 
 /// Ask `target` for boxes and gather answers for `window`; the query goes
 /// out again halfway, for a responder that missed the first.
+/// # Errors
+/// When the socket cannot be opened or used.
 pub fn browse_at(target: SocketAddr, window: Duration) -> std::io::Result<Vec<Found>> {
     let local: SocketAddr = match target {
         SocketAddr::V4(_) => (Ipv4Addr::UNSPECIFIED, 0).into(),
@@ -273,6 +278,7 @@ pub fn browse_at(target: SocketAddr, window: Duration) -> std::io::Result<Vec<Fo
 
 /// Every box answering on this network within `window`, over IPv4 and,
 /// where it works, IPv6. A family that cannot send just answers nothing.
+#[must_use]
 pub fn browse(window: Duration) -> Vec<Found> {
     let v6 = std::thread::spawn(move || {
         browse_at(
@@ -288,102 +294,4 @@ pub fn browse(window: Duration) -> Vec<Found> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn name(out: &mut Vec<u8>, dotted: &str) {
-        for label in dotted.split('.') {
-            out.push(label.len() as u8);
-            out.extend_from_slice(label.as_bytes());
-        }
-        out.push(0);
-    }
-
-    fn rr(out: &mut Vec<u8>, owner: &[u8], kind: u16, data: &[u8]) {
-        out.extend_from_slice(owner);
-        out.extend_from_slice(&kind.to_be_bytes());
-        out.extend_from_slice(&[0, 1, 0, 0, 0, 120]);
-        out.extend_from_slice(&(data.len() as u16).to_be_bytes());
-        out.extend_from_slice(data);
-    }
-
-    /// PTR, SRV, TXT and A for `host` under `service`, the instance name
-    /// written once and pointed at after.
-    fn response(host: &str, service: &str) -> Vec<u8> {
-        let mut out = vec![0, 0, 0x84, 0, 0, 0, 0, 4, 0, 0, 0, 0];
-        let mut svc = Vec::new();
-        name(&mut svc, service);
-        let instance_at = out.len() + svc.len() + 10;
-        let mut ptr = Vec::new();
-        name(&mut ptr, &format!("{host}.{service}"));
-        rr(&mut out, &svc, PTR, &ptr);
-        let pointer = [0xC0 | (instance_at >> 8) as u8, instance_at as u8];
-        let mut srv = vec![0, 0, 0, 0, 0, 80];
-        name(&mut srv, &format!("{host}.local"));
-        rr(&mut out, &pointer, SRV, &srv);
-        rr(&mut out, &pointer, TXT, b"\x09txtvers=1\x0dversion=26.12");
-        let mut a = Vec::new();
-        name(&mut a, &format!("{host}.local"));
-        rr(&mut out, &a, A, &[192, 168, 1, 20]);
-        out
-    }
-
-    #[test]
-    fn the_query_asks_for_losos_by_unicast() {
-        let q = query();
-        assert_eq!(&q[4..6], &[0, 1]);
-        assert!(q.windows(7).any(|w| w == b"\x06_losos"));
-        assert_eq!(&q[q.len() - 4..], &[0, 12, 0x80, 0x01]);
-        assert!(parse(&q).is_empty(), "a query is not an answer");
-    }
-
-    #[test]
-    fn an_announced_box_is_read_whole() {
-        let found = parse(&response("MattBox", "_losos._tcp.local"));
-        assert_eq!(
-            found,
-            [Found {
-                name: "mattbox".into(),
-                url: "https://mattbox.local".into(),
-                version: Some("26.12".into()),
-                addresses: vec![IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20))],
-            }]
-        );
-    }
-
-    #[test]
-    fn other_services_are_not_boxes() {
-        assert!(parse(&response("gateway", "_losos-edge._tcp.local")).is_empty());
-        assert!(parse(&response("laptop", "_workstation._tcp.local")).is_empty());
-    }
-
-    #[test]
-    fn a_broken_packet_reads_as_nothing() {
-        let whole = response("mattbox", "_losos._tcp.local");
-        for cut in 0..whole.len() {
-            let _ = parse(&whole[..cut]);
-        }
-        assert!(parse(&whole[..whole.len() - 3]).is_empty());
-        // A name that points at itself.
-        let looped = [
-            0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0xC0, 12, 0, 12, 0, 1, 0, 0, 0, 0, 0, 0,
-        ];
-        assert!(parse(&looped).is_empty());
-    }
-
-    #[test]
-    fn merging_keeps_one_entry_per_box() {
-        let mut all = parse(&response("mattbox", "_losos._tcp.local"));
-        let mut again = all.clone();
-        again[0].version = None;
-        again[0].addresses = vec![IpAddr::V6(Ipv6Addr::LOCALHOST)];
-        merge(&mut all, again);
-        merge(&mut all, parse(&response("abox", "_losos._tcp.local")));
-        assert_eq!(
-            all.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
-            ["abox", "mattbox"]
-        );
-        assert_eq!(all[1].version.as_deref(), Some("26.12"));
-        assert_eq!(all[1].addresses.len(), 2);
-    }
-}
+mod tests;

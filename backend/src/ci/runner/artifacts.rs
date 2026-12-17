@@ -19,8 +19,9 @@ pub enum Missing {
 }
 
 impl Missing {
-    pub fn parse(s: &str) -> Missing {
-        match s {
+    #[must_use]
+    pub fn parse(word: &str) -> Missing {
+        match word {
             "error" => Missing::Error,
             "ignore" => Missing::Ignore,
             _ => Missing::Warn,
@@ -37,12 +38,12 @@ pub struct Transfer<'a> {
 
 impl Transfer<'_> {
     /// `p` on the host: relative to the workspace, or absolute inside it.
-    fn resolve(&self, p: &str) -> Option<PathBuf> {
-        let p = p.trim();
-        let rel = match p.strip_prefix(self.inside_workspace) {
+    fn resolve(&self, path: &str) -> Option<PathBuf> {
+        let path = path.trim();
+        let rel = match path.strip_prefix(self.inside_workspace) {
             Some(rest) => rest.trim_start_matches('/'),
-            None if p.starts_with('/') => return None,
-            None => p,
+            None if path.starts_with('/') => return None,
+            None => path,
         };
         let rel = Path::new(rel);
         rel.components()
@@ -73,6 +74,8 @@ impl Transfer<'_> {
 
     /// Pack what `paths` names, one per line. `None`: nothing was found and
     /// `missing` lets that pass; the reason is the error otherwise.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn pack(&self, paths: &str, missing: Missing) -> anyhow::Result<Option<Vec<u8>>> {
         let found: Vec<PathBuf> = paths
             .lines()
@@ -97,7 +100,7 @@ impl Transfer<'_> {
         match found.as_slice() {
             // One folder is its contents at the top, as GitHub packs it.
             [dir] if jail.kind(dir) == Some(Kind::Folder) => {
-                jail.pack(&mut pack, dir, Path::new(""))?
+                jail.pack(&mut pack, dir, Path::new(""))?;
             }
             _ => {
                 for path in &found {
@@ -119,6 +122,8 @@ impl Transfer<'_> {
 
     /// Unpack the run's artifact `name` into `dest`, or every one into a
     /// folder of its name when `name` is empty. Answers the names unpacked.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn unpack(&self, name: &str, dest: &str) -> anyhow::Result<Vec<String>> {
         let dest = match dest.trim() {
             "" => self.dirs.workspace.clone(),

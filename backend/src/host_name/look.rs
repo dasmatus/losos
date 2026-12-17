@@ -17,7 +17,7 @@ pub struct Look {
 
 impl Look {
     /// `$LOSOS_HOST_NAME_REFUSED_FILE`, or the path modules/proxy.nix passes.
-    pub fn from_env() -> Self {
+    pub(crate) fn from_env() -> Self {
         Self {
             bus: None,
             refused_file: PathBuf::from(crate::io_backend::env_or(

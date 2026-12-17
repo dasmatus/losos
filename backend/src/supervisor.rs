@@ -33,14 +33,14 @@ const POLL_INTERVAL: Duration = Duration::from_secs(2);
 pub const MAX_UNKNOWN_POLLS: u32 = 15;
 
 /// The transient unit name for a job.
-pub fn unit_name(job: &str) -> String {
+pub(crate) fn unit_name(job: &str) -> String {
     format!("losos-rebuild-{job}")
 }
 
 /// Last non-empty line of `lines`, trimmed and capped.
 ///
 /// Pure, so both the real log reader and the test fake share it.
-pub fn last_log_line(lines: &[String]) -> String {
+pub(crate) fn last_log_line(lines: &[String]) -> String {
     lines
         .iter()
         .map(|l| l.trim())
@@ -88,7 +88,7 @@ pub enum Poll {
 /// Interpret `systemctl show --value -p ActiveState -p ExecMainStatus` output.
 ///
 /// Split out from the subprocess call so it can be unit-tested.
-pub fn classify_poll(active_state: &str, exec_main_status: &str) -> Poll {
+pub(crate) fn classify_poll(active_state: &str, exec_main_status: &str) -> Poll {
     let code = exec_main_status.trim().parse::<i32>().ok();
     match active_state.trim() {
         "active" | "activating" | "deactivating" | "reloading" => Poll::Wait,
@@ -111,6 +111,7 @@ pub fn classify_poll(active_state: &str, exec_main_status: &str) -> Poll {
 /// exec failure classed as a wait would hold a permanently broken box at
 /// "building" for ever, never reaching [`MAX_UNKNOWN_POLLS`]. `Unknown` is
 /// bounded, and ends in a recorded failure the operator can act on.
+#[must_use]
 pub fn classify_show(stdout: Option<&str>) -> Poll {
     let Some(stdout) = stdout else {
         return Poll::Unknown;
@@ -129,7 +130,7 @@ fn poll_unit(job: &str) -> Poll {
 
 /// Ask `systemctl` what the unit called `unit` is doing. Also how lososd
 /// follows a backup or restore (`crate::backup`).
-pub fn poll_named(unit: &str) -> Poll {
+pub(crate) fn poll_named(unit: &str) -> Poll {
     let stdout = Command::new("systemctl")
         .args([
             "show",
@@ -154,7 +155,7 @@ pub fn poll_named(unit: &str) -> Poll {
 /// firmware mode, unlock mode and settings. The nightly upgrade passes the
 /// same flag (modules/updates.nix). Under the default local `flake_ref` both
 /// files are in-tree and the flag changes nothing.
-pub fn rebuild_command(flake_ref: &str) -> [&str; 5] {
+pub(crate) fn rebuild_command(flake_ref: &str) -> [&str; 5] {
     ["nixos-rebuild", "switch", "--flake", flake_ref, "--impure"]
 }
 
@@ -201,6 +202,8 @@ fn launch_unit(paths: &Paths, job: &str) -> Result<(), String> {
 /// be exercised whole — no subprocess, no systemd, and no waiting on a clock.
 pub trait Units: Send + 'static {
     /// Launch the transient unit for `job`.
+    /// # Errors
+    /// When `systemd-run` fails.
     fn launch(&mut self, paths: &Paths, job: &str) -> Result<(), String>;
     /// Ask what `job`'s unit is doing.
     fn poll(&mut self, job: &str) -> Poll;
@@ -301,7 +304,7 @@ pub fn watch_unit(backend: &IoLosos, job: &str, units: &mut dyn Units) {
 /// If `systemd-run` cannot be started at all, the tracked rebuild is flipped
 /// straight to failed — otherwise the UI would sit at "building" forever with
 /// no watcher on the way.
-pub fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
+pub(crate) fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
     // The handle is dropped, which detaches the watcher: it outlives the
     // command that queued the rebuild by design.
     spawn_rebuild_with(backend, job, Systemd).map(|_| ())
@@ -314,6 +317,8 @@ pub fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
 ///
 /// Runs inside the state lock in production, hence `finish_locked` on the
 /// failure path: the lock is not reentrant.
+/// # Errors
+/// When the unit cannot be launched.
 pub fn spawn_rebuild_with<U: Units>(
     backend: &IoLosos,
     job: &str,
@@ -332,7 +337,7 @@ pub fn spawn_rebuild_with<U: Units>(
     let backend = backend.clone();
     let job = job.to_string();
     Ok(std::thread::spawn(move || {
-        watch_unit(&backend, &job, &mut units)
+        watch_unit(&backend, &job, &mut units);
     }))
 }
 
@@ -360,105 +365,9 @@ pub fn start_supervisor_with<U: Units>(backend: &IoLosos, mut units: U) -> Optio
     tracing::info!(job = %rb.job, "re-attaching to in-flight rebuild");
     let backend = backend.clone();
     Some(std::thread::spawn(move || {
-        watch_unit(&backend, &rb.job, &mut units)
+        watch_unit(&backend, &rb.job, &mut units);
     }))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn last_line_skips_blanks_and_trims() {
-        let lines = vec![
-            "first".to_string(),
-            "  ".to_string(),
-            "  last line  ".to_string(),
-            String::new(),
-        ];
-        assert_eq!(last_log_line(&lines), "last line");
-    }
-
-    #[test]
-    fn last_line_is_empty_for_an_empty_log() {
-        assert_eq!(last_log_line(&[]), "");
-        assert_eq!(last_log_line(&["".to_string(), "   ".to_string()]), "");
-    }
-
-    #[test]
-    fn last_line_is_capped() {
-        let long = "x".repeat(500);
-        assert_eq!(last_log_line(&[long]).chars().count(), LOG_LINE_CAP);
-    }
-
-    #[test]
-    fn running_states_mean_wait() {
-        for s in ["active", "activating", "deactivating", "reloading"] {
-            assert_eq!(classify_poll(s, "0"), Poll::Wait);
-        }
-    }
-
-    #[test]
-    fn failed_unit_defaults_to_exit_one_when_status_is_unreadable() {
-        assert_eq!(classify_poll("failed", ""), Poll::Done(1));
-        assert_eq!(classify_poll("failed", "3"), Poll::Done(3));
-    }
-
-    #[test]
-    fn inactive_needs_a_readable_status() {
-        assert_eq!(classify_poll("inactive", "0"), Poll::Done(0));
-        assert_eq!(classify_poll("inactive", "junk"), Poll::Unknown);
-    }
-
-    #[test]
-    fn unrecognised_state_is_unknown() {
-        assert_eq!(classify_poll("", ""), Poll::Unknown);
-        assert_eq!(classify_poll("something-else", "0"), Poll::Unknown);
-    }
-
-    #[test]
-    fn unit_name_matches_the_shipped_contract() {
-        assert_eq!(unit_name("20260821-1"), "losos-rebuild-20260821-1");
-    }
-
-    #[test]
-    fn the_rebuild_unit_inherits_the_daemons_path() {
-        // Without it PID 1 starts nixos-rebuild with systemd's compiled-in
-        // PATH, which has no nix and no git on NixOS.
-        let paths = Paths {
-            state_dir: "/var/lib/losos".into(),
-            overrides_file: "/etc/nixos/modules/overrides.nix".into(),
-            flake_ref: "/etc/nixos#install".to_string(),
-            config_dir: "/etc/nixos".into(),
-            options_file: "/etc/losos/options.json".into(),
-        };
-        let args = launch_args(&paths, "20260821-1");
-        assert!(args.contains(&"--setenv=PATH".to_string()), "{args:?}");
-        // Every systemd-run option comes before the command, or systemd-run
-        // would hand it to nixos-rebuild as an argument instead.
-        let command_at = args.iter().position(|a| a == "nixos-rebuild").unwrap();
-        assert!(
-            args[..command_at].iter().all(|a| a.starts_with("--")),
-            "{args:?}"
-        );
-        assert_eq!(args[command_at..], rebuild_command("/etc/nixos#install"));
-        assert!(args.contains(&"--unit=losos-rebuild-20260821-1".to_string()));
-    }
-
-    #[test]
-    fn the_rebuild_is_impure_so_the_box_keeps_its_own_files() {
-        // flake.nix reads install-target.nix and overrides.nix from
-        // /etc/nixos only under --impure; drop the flag and a remote flake
-        // ref resets the box to the published defaults.
-        assert_eq!(
-            rebuild_command("/etc/nixos#install"),
-            [
-                "nixos-rebuild",
-                "switch",
-                "--flake",
-                "/etc/nixos#install",
-                "--impure"
-            ]
-        );
-    }
-}
+mod tests;

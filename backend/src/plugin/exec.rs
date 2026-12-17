@@ -36,7 +36,7 @@ fn primary_gid(uid: u32) -> Option<u32> {
 }
 
 /// The rule that grants `program`, if any.
-pub fn rule_for<'a>(rules: &'a [ExecRule], program: &str) -> Option<&'a ExecRule> {
+pub(crate) fn rule_for<'a>(rules: &'a [ExecRule], program: &str) -> Option<&'a ExecRule> {
     rules.iter().find(|r| r.program == program)
 }
 
@@ -44,7 +44,7 @@ pub fn rule_for<'a>(rules: &'a [ExecRule], program: &str) -> Option<&'a ExecRule
 fn drain(mut r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
     std::thread::spawn(move || {
         let mut kept = Vec::new();
-        let mut buf = [0u8; 64 * 1024];
+        let mut buf = vec![0u8; 64 * 1024];
         loop {
             match r.read(&mut buf) {
                 Ok(0) | Err(_) => break,
@@ -59,7 +59,7 @@ fn drain(mut r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> 
 }
 
 /// Run `cmd` if the manifest allows it, until it ends or `deadline`.
-pub fn run(
+pub(crate) fn run(
     rules: &[ExecRule],
     roots: &[FileRoot],
     cmd: &Command,
@@ -156,7 +156,7 @@ mod tests {
     fn cmd(program: &str, args: &[&str]) -> Command {
         Command {
             program: program.to_string(),
-            args: args.iter().map(|a| a.to_string()).collect(),
+            args: args.iter().map(std::string::ToString::to_string).collect(),
             env: vec![],
             stdin: None,
             cwd: None,

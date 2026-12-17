@@ -1,14 +1,15 @@
 //! Faces found in a picture and told apart, on the box.
 //!
-//! Two small ONNX models from OpenCV's model zoo, run by tract in plain Rust:
-//! YuNet (MIT, 230 kB) finds faces and five points on each (the eyes, the
-//! nose, the corners of the mouth); SFace (Apache 2.0, 37 MB) turns a face,
+//! Two small ONNX models from `OpenCV`'s model zoo, run by tract in plain Rust:
+//! `YuNet` (MIT, 230 kB) finds faces and five points on each (the eyes, the
+//! nose, the corners of the mouth); `SFace` (Apache 2.0, 37 MB) turns a face,
 //! turned and scaled so those points sit where it expects them, into 128
 //! numbers. Two faces of one person point the same way: their cosine is
 //! above [`SAME_PERSON`]. Both run on the CPU in well under a second per
 //! picture on a two-core box, so the index needs no GPU and nothing leaves
 //! the machine. `nix/face-models.nix` fetches the two files.
 
+use crate::cloud::convert::{Single, Whole};
 use image::RgbImage;
 use std::path::Path;
 use tract_onnx::prelude::*;
@@ -17,7 +18,7 @@ use tract_onnx::prelude::*;
 /// on NASA's portraits of three astronauts: one person's pictures came out
 /// between 0.54 and 0.78, two people's never above 0.44.
 pub const SAME_PERSON: f32 = 0.5;
-/// YuNet's confidence below which a find is not a face.
+/// `YuNet`'s confidence below which a find is not a face.
 const MIN_SCORE: f32 = 0.8;
 /// The side the detector looks at; a picture is scaled to fit it.
 const SIDE: usize = 640;
@@ -25,7 +26,7 @@ const SIDE: usize = 640;
 /// pixels to tell anyone apart by.
 const MIN_FACE: f32 = 20.0;
 
-/// Where SFace expects the five points on its 112 by 112 input.
+/// Where `SFace` expects the five points on its 112 by 112 input.
 const TEMPLATE: [[f32; 2]; 5] = [
     [38.2946, 51.6963],
     [73.5318, 51.5014],
@@ -54,7 +55,7 @@ pub struct Found {
 
 impl Models {
     /// `yunet.onnx` and `sface.onnx` from `dir`.
-    pub fn load(dir: &Path) -> TractResult<Models> {
+    pub(crate) fn load(dir: &Path) -> TractResult<Models> {
         let raw = tract_onnx::onnx().model_for_path(dir.join("yunet.onnx"))?;
         // The names are lost when the graph is optimised, so read them first.
         let outputs = raw
@@ -62,8 +63,7 @@ impl Models {
             .iter()
             .map(|o| {
                 raw.outlet_label(*o)
-                    .map(str::to_string)
-                    .unwrap_or_else(|| raw.node(o.node).name.clone())
+                    .map_or_else(|| raw.node(o.node).name.clone(), str::to_string)
             })
             .collect();
         let detect = raw
@@ -86,18 +86,18 @@ impl Models {
     /// once at the detector's 640 pixels; a large one is also looked at in
     /// overlapping squares of a 1280-pixel copy, so the faces of a group
     /// photo are not too few pixels to find.
-    pub fn detect(&self, img: &RgbImage) -> TractResult<Vec<Found>> {
+    pub(crate) fn detect(&self, img: &RgbImage) -> TractResult<Vec<Found>> {
         let (w, h) = img.dimensions();
         if w == 0 || h == 0 {
             return Ok(Vec::new());
         }
-        let longest = w.max(h) as f32;
+        let longest = w.max(h).single();
         let mut found = Vec::new();
-        let scale = (SIDE as f32 / longest).min(1.0);
+        let scale = (SIDE.single() / longest).min(1.0);
         let small = shrink(img, scale);
         found.extend(self.look(&small, scale, (0, 0))?);
-        if longest > 1.5 * SIDE as f32 {
-            let scale = (2.0 * SIDE as f32 / longest).min(1.0);
+        if longest > 1.5 * SIDE.single() {
+            let scale = (2.0 * SIDE.single() / longest).min(1.0);
             let big = shrink(img, scale);
             for y in tiles(big.height()) {
                 for x in tiles(big.width()) {
@@ -105,8 +105,10 @@ impl Models {
                         &big,
                         x,
                         y,
-                        (SIDE as u32).min(big.width() - x),
-                        (SIDE as u32).min(big.height() - y),
+                        u32::try_from(SIDE).unwrap_or(u32::MAX).min(big.width() - x),
+                        u32::try_from(SIDE)
+                            .unwrap_or(u32::MAX)
+                            .min(big.height() - y),
                     )
                     .to_image();
                     found.extend(self.look(&tile, scale, (x, y))?);
@@ -126,9 +128,9 @@ impl Models {
         for (x, y, px) in part.enumerate_pixels() {
             let (x, y) = (x as usize, y as usize);
             if x < SIDE && y < SIDE {
-                input[[0, 0, y, x]] = px[2] as f32;
-                input[[0, 1, y, x]] = px[1] as f32;
-                input[[0, 2, y, x]] = px[0] as f32;
+                input[[0, 0, y, x]] = f32::from(px[2]);
+                input[[0, 1, y, x]] = f32::from(px[1]);
+                input[[0, 2, y, x]] = f32::from(px[0]);
             }
         }
         let out = self.detect.run(tvec!(Tensor::from(input).into()))?;
@@ -144,34 +146,34 @@ impl Models {
                 .copied()
                 .collect())
         };
-        let (ox, oy) = (at.0 as f32, at.1 as f32);
+        let (ox, oy) = (at.0.single(), at.1.single());
         let back = |x: f32, y: f32| [(x + ox) / scale, (y + oy) / scale];
         let mut found = Vec::new();
         for stride in [8usize, 16, 32] {
-            let cls = get(&format!("cls_{stride}"))?;
+            let scores = get(&format!("cls_{stride}"))?;
             let obj = get(&format!("obj_{stride}"))?;
             let bbox = get(&format!("bbox_{stride}"))?;
             let kps = get(&format!("kps_{stride}"))?;
             let cols = SIDE / stride;
-            let s = stride as f32;
-            for i in 0..cls.len().min(obj.len()) {
-                let score = (cls[i].clamp(0.0, 1.0) * obj[i].clamp(0.0, 1.0)).sqrt();
+            let step = stride.single();
+            for i in 0..scores.len().min(obj.len()) {
+                let score = (scores[i].clamp(0.0, 1.0) * obj[i].clamp(0.0, 1.0)).sqrt();
                 if score < MIN_SCORE || bbox.len() < 4 * i + 4 || kps.len() < 10 * i + 10 {
                     continue;
                 }
-                let (r, c) = ((i / cols) as f32, (i % cols) as f32);
-                let cx = (c + bbox[4 * i]) * s;
-                let cy = (r + bbox[4 * i + 1]) * s;
-                let bw = bbox[4 * i + 2].exp() * s;
-                let bh = bbox[4 * i + 3].exp() * s;
+                let (r, c) = ((i / cols).single(), (i % cols).single());
+                let cx = (c + bbox[4 * i]) * step;
+                let cy = (r + bbox[4 * i + 1]) * step;
+                let bw = bbox[4 * i + 2].exp() * step;
+                let bh = bbox[4 * i + 3].exp() * step;
                 if !(bw.is_finite() && bh.is_finite()) || bw.min(bh) < MIN_FACE {
                     continue;
                 }
                 let mut points = [[0f32; 2]; 5];
                 for (n, p) in points.iter_mut().enumerate() {
                     *p = back(
-                        (kps[10 * i + 2 * n] + c) * s,
-                        (kps[10 * i + 2 * n + 1] + r) * s,
+                        (kps[10 * i + 2 * n] + c) * step,
+                        (kps[10 * i + 2 * n + 1] + r) * step,
                     );
                 }
                 let [x, y] = back(cx - bw / 2.0, cy - bh / 2.0);
@@ -186,7 +188,7 @@ impl Models {
     }
 
     /// The face's 128 numbers, of length one.
-    pub fn embed(&self, img: &RgbImage, face: &Found) -> TractResult<Vec<f32>> {
+    pub(crate) fn embed(&self, img: &RgbImage, face: &Found) -> TractResult<Vec<f32>> {
         let input = align(img, &face.points);
         let out = self.embed.run(tvec!(Tensor::from(input).into()))?;
         let v: Vec<f32> = out[0]
@@ -202,8 +204,8 @@ impl Models {
 fn shrink(img: &RgbImage, scale: f32) -> RgbImage {
     let (w, h) = img.dimensions();
     let (nw, nh) = (
-        ((w as f32 * scale).round() as u32).max(1),
-        ((h as f32 * scale).round() as u32).max(1),
+        ((w.single() * scale).round().whole_u32()).max(1),
+        ((h.single() * scale).round().whole_u32()).max(1),
     );
     if (nw, nh) == (w, h) {
         return img.clone();
@@ -214,7 +216,7 @@ fn shrink(img: &RgbImage, scale: f32) -> RgbImage {
 /// Where the squares start along a side: both ends and the middle, so
 /// every face of the detector's size is whole in one of them.
 fn tiles(len: u32) -> Vec<u32> {
-    let side = SIDE as u32;
+    let side = u32::try_from(SIDE).unwrap_or(u32::MAX);
     if len <= side {
         return vec![0];
     }
@@ -273,18 +275,18 @@ fn align(img: &RgbImage, points: &[[f32; 2]; 5]) -> tract_ndarray::Array4<f32> {
     // dst = [m00 -m01; m01 m00] (src - s) + d, so src = its inverse (dst - d) + s.
     let (m00, m01) = (a / ss, b / ss);
     let det = (m00 * m00 + m01 * m01).max(f32::EPSILON);
-    let (w, h) = (img.width() as f32, img.height() as f32);
+    let (w, h) = (img.width().single(), img.height().single());
     let pixel = |x: f32, y: f32, ch: usize| -> f32 {
         if x < 0.0 || y < 0.0 || x >= w || y >= h {
             0.0
         } else {
-            img.get_pixel(x as u32, y as u32)[ch] as f32
+            f32::from(img.get_pixel(x.whole_u32(), y.whole_u32())[ch])
         }
     };
     let mut out = tract_ndarray::Array4::<f32>::zeros((1, 3, 112, 112));
     for y in 0..112 {
         for x in 0..112 {
-            let (qx, qy) = (x as f32 - dx, y as f32 - dy);
+            let (qx, qy) = (x.single() - dx, y.single() - dy);
             let ux = (m00 * qx + m01 * qy) / det + sx;
             let uy = (-m01 * qx + m00 * qy) / det + sy;
             let (x0, y0) = (ux.floor(), uy.floor());
@@ -300,24 +302,26 @@ fn align(img: &RgbImage, points: &[[f32; 2]; 5]) -> tract_ndarray::Array4<f32> {
     out
 }
 
-pub fn normalised(mut v: Vec<f32>) -> Vec<f32> {
+pub(crate) fn normalised(mut v: Vec<f32>) -> Vec<f32> {
     let norm = v.iter().map(|x| x * x).sum::<f32>().sqrt();
     if norm > 0.0 {
-        v.iter_mut().for_each(|x| *x /= norm);
+        for x in &mut v {
+            *x /= norm;
+        }
     }
     v
 }
 
 /// The cosine of two vectors of length one.
-pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
+pub(crate) fn cosine(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
-pub fn to_blob(v: &[f32]) -> Vec<u8> {
+pub(crate) fn to_blob(v: &[f32]) -> Vec<u8> {
     v.iter().flat_map(|x| x.to_le_bytes()).collect()
 }
 
-pub fn from_blob(b: &[u8]) -> Vec<f32> {
+pub(crate) fn from_blob(b: &[u8]) -> Vec<f32> {
     b.as_chunks::<4>()
         .0
         .iter()
@@ -326,63 +330,4 @@ pub fn from_blob(b: &[u8]) -> Vec<f32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn found(score: f32, rect: [f32; 4]) -> Found {
-        Found {
-            score,
-            rect,
-            points: [[0.0; 2]; 5],
-        }
-    }
-
-    #[test]
-    fn squares_cover_a_side_with_overlap() {
-        assert_eq!(tiles(500), [0]);
-        assert_eq!(tiles(640), [0]);
-        assert_eq!(tiles(1280), [0, 320, 640]);
-        assert_eq!(tiles(900), [0, 130, 260]);
-    }
-
-    #[test]
-    fn overlapping_finds_keep_the_best() {
-        let kept = suppress(vec![
-            found(0.85, [10.0, 10.0, 100.0, 100.0]),
-            found(0.95, [12.0, 12.0, 100.0, 100.0]),
-            found(0.9, [300.0, 10.0, 80.0, 80.0]),
-        ]);
-        let scores: Vec<f32> = kept.iter().map(|f| f.score).collect();
-        assert_eq!(scores, [0.95, 0.9]);
-    }
-
-    #[test]
-    fn points_already_on_the_template_copy_the_pixels_through() {
-        // A picture that is the template's own frame: the transform is the
-        // identity, so the input is the picture itself.
-        let img = RgbImage::from_fn(112, 112, |x, y| image::Rgb([x as u8, y as u8, 7]));
-        let out = align(&img, &TEMPLATE);
-        assert_eq!(out[[0, 0, 40, 30]].round(), 30.0);
-        assert_eq!(out[[0, 1, 40, 30]].round(), 40.0);
-        assert_eq!(out[[0, 2, 40, 30]].round(), 7.0);
-    }
-
-    #[test]
-    fn a_face_twice_the_size_is_scaled_down() {
-        let img = RgbImage::from_fn(224, 224, |x, y| {
-            image::Rgb([(x / 2) as u8, (y / 2) as u8, 0])
-        });
-        let doubled = TEMPLATE.map(|[x, y]| [x * 2.0, y * 2.0]);
-        let out = align(&img, &doubled);
-        assert!((out[[0, 0, 60, 50]] - 50.0).abs() <= 1.0);
-        assert!((out[[0, 1, 60, 50]] - 60.0).abs() <= 1.0);
-    }
-
-    #[test]
-    fn embeddings_survive_the_database() {
-        let v = normalised(vec![3.0, 4.0]);
-        assert_eq!(v, [0.6, 0.8]);
-        assert_eq!(from_blob(&to_blob(&v)), v);
-        assert!((cosine(&v, &v) - 1.0).abs() < 1e-6);
-    }
-}
+mod tests;

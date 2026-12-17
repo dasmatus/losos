@@ -2,7 +2,7 @@
 //!
 //! A company's own edge (a gateway on the office LAN) lists the boxes that
 //! enrolled with it, and for each box whose owner switched it on, shows and
-//! changes that box's LosOS Cloud, LosOS Repos and app settings. The box
+//! changes that box's `LosOS` Cloud, `LosOS` Repos and app settings. The box
 //! decides, not the edge: the owner's switch lives on the box
 //! (`backend/src/edge.rs`, "management"), the box says on its heartbeats
 //! that it is on (`crate::announce`, `managed`), and every call this page
@@ -64,7 +64,7 @@ const MAX_RELAY_BODY: usize = 256 * 1024;
 
 /// How long one relayed call may take: an app install waits for Helm to
 /// fetch a chart, a store search for the store.
-const RELAY_TIMEOUT: Duration = Duration::from_secs(120);
+const RELAY_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// Relayed calls in flight at once, apart from the API's own cap.
 const MAX_RELAYS: usize = 16;
@@ -166,7 +166,7 @@ fn load_or_make_key(path: &Path) -> Result<String> {
             ring::rand::SystemRandom::new()
                 .fill(&mut bytes)
                 .map_err(|_| miette!("the system random source failed"))?;
-            let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            let key = crate::identity::to_hex(&bytes);
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir)
                     .into_diagnostic()
@@ -412,9 +412,8 @@ async fn relay(
     else {
         return plain(StatusCode::NOT_FOUND, "no box by that name");
     };
-    let token = match box_token(&st, &id).await {
-        Some(token) => token,
-        None => return plain(StatusCode::NOT_FOUND, "no box by that name"),
+    let Some(token) = box_token(&st, &id).await else {
+        return plain(StatusCode::NOT_FOUND, "no box by that name");
     };
     let Ok(_permit) = manage.relays.try_acquire() else {
         return plain(StatusCode::SERVICE_UNAVAILABLE, "busy; retry later");
@@ -437,20 +436,20 @@ async fn relay(
         req = req.body(body);
     }
     match req.send().await {
-        Ok(resp) => {
+        Ok(answer) => {
             // A 401 from the box means it no longer takes this edge (the
             // owner switched it off since the last heartbeat). Said as a
             // 403, so the page does not read it as its own key failing.
-            if resp.status().as_u16() == 401 {
+            if answer.status().as_u16() == 401 {
                 return plain(
                     StatusCode::FORBIDDEN,
                     "this box's owner has not let this edge manage it",
                 );
             }
             let status =
-                StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-            let content_type = resp.headers().get(header::CONTENT_TYPE).cloned();
-            match resp.bytes().await {
+                StatusCode::from_u16(answer.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+            let content_type = answer.headers().get(header::CONTENT_TYPE).cloned();
+            match answer.bytes().await {
                 Ok(bytes) => {
                     tracing::info!(
                         target: Action::Serve.target(),
@@ -608,13 +607,13 @@ mod tests {
 
     #[test]
     fn a_key_is_made_once_and_kept() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("losos-manage-key-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let file = dir.join("manage-key");
         let first = load_or_make_key(&file).unwrap();
         assert_eq!(first.len(), 64);
         assert_eq!(load_or_make_key(&file).unwrap(), first);
-        use std::os::unix::fs::PermissionsExt;
         assert_eq!(
             std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600

@@ -36,11 +36,13 @@ impl Span {
         }
     }
 
+    #[must_use]
     pub fn bold(mut self) -> Span {
         self.bold = true;
         self
     }
 
+    #[must_use]
     pub fn on(mut self, bg: C) -> Span {
         self.bg = Some(bg);
         self
@@ -59,6 +61,7 @@ pub enum Tone {
 }
 
 impl Tone {
+    #[must_use]
     pub fn colour(self) -> C {
         match self {
             Tone::Ink => C::Ink,
@@ -165,6 +168,7 @@ pub enum Control {
 }
 
 impl Control {
+    #[must_use]
     pub fn disabled(&self) -> bool {
         match self {
             Control::Toggle { disabled, .. }
@@ -199,6 +203,7 @@ impl Row {
         }
     }
 
+    #[must_use]
     pub fn detail(mut self, detail: impl Into<String>) -> Row {
         let detail = detail.into();
         if !detail.is_empty() {
@@ -207,21 +212,25 @@ impl Row {
         self
     }
 
+    #[must_use]
     pub fn value(mut self, value: impl Into<String>) -> Row {
         self.value = Some(value.into());
         self
     }
 
+    #[must_use]
     pub fn tone(mut self, tone: Tone) -> Row {
         self.tone = Some(tone);
         self
     }
 
+    #[must_use]
     pub fn control(mut self, control: Control) -> Row {
         self.control = Some(control);
         self
     }
 
+    #[must_use]
     pub fn extra(mut self, extra: Vec<Vec<Span>>) -> Row {
         self.extra = extra;
         self
@@ -255,11 +264,13 @@ impl Section {
         }
     }
 
+    #[must_use]
     pub fn title(mut self, title: impl Into<String>) -> Section {
         self.title = Some(title.into());
         self
     }
 
+    #[must_use]
     pub fn notice(mut self, tone: Tone, title: Option<String>, text: impl Into<String>) -> Section {
         self.notice = Some(Notice {
             title,
@@ -269,16 +280,19 @@ impl Section {
         self
     }
 
+    #[must_use]
     pub fn rows(mut self, rows: Vec<Row>) -> Section {
         self.rows = rows;
         self
     }
 
+    #[must_use]
     pub fn row(mut self, row: Row) -> Section {
         self.rows.push(row);
         self
     }
 
+    #[must_use]
     pub fn caption(mut self, caption: impl Into<String>) -> Section {
         let caption = caption.into();
         if !caption.is_empty() {
@@ -287,6 +301,7 @@ impl Section {
         self
     }
 
+    #[must_use]
     pub fn lines(mut self, lines: Vec<Vec<Span>>) -> Section {
         self.lines = lines;
         self
@@ -310,12 +325,14 @@ impl PaneModel {
         }
     }
 
+    #[must_use]
     pub fn with(mut self, sections: Vec<Section>) -> PaneModel {
         self.sections = sections;
         self
     }
 
     /// Every row, flat, in cursor order.
+    #[must_use]
     pub fn rows(&self) -> Vec<&Row> {
         self.sections.iter().flat_map(|s| s.rows.iter()).collect()
     }
@@ -331,6 +348,7 @@ pub struct Line {
 }
 
 impl Line {
+    #[must_use]
     pub fn new(spans: Vec<Span>, bg: C) -> Line {
         Line {
             spans,
@@ -339,17 +357,20 @@ impl Line {
         }
     }
 
+    #[must_use]
     pub fn blank() -> Line {
         Line::new(Vec::new(), C::Ground)
     }
 }
 
 /// Columns a string takes on screen.
+#[must_use]
 pub fn width(text: &str) -> usize {
     UnicodeWidthStr::width(text)
 }
 
 /// The longest start of `text` that fits in `max` columns.
+#[must_use]
 pub fn clip(text: &str, max: usize) -> &str {
     let mut used = 0;
     for (i, c) in text.char_indices() {
@@ -363,6 +384,7 @@ pub fn clip(text: &str, max: usize) -> &str {
 }
 
 /// `text` cut to `max` columns with an ellipsis, or as it is.
+#[must_use]
 pub fn truncate(text: &str, max: usize) -> String {
     if width(text) <= max {
         return text.to_string();
@@ -374,6 +396,7 @@ pub fn truncate(text: &str, max: usize) -> String {
 }
 
 /// Pad or cut to exactly `n` columns, an ellipsis and a space where cut.
+#[must_use]
 pub fn pad(text: &str, n: usize) -> String {
     let w = width(text);
     if w >= n {
@@ -384,6 +407,7 @@ pub fn pad(text: &str, n: usize) -> String {
 }
 
 /// Word wrap, hard-splitting a word longer than the width.
+#[must_use]
 pub fn wrap(text: &str, max: usize) -> Vec<String> {
     if max <= 1 {
         return vec![text.to_string()];
@@ -420,19 +444,21 @@ pub fn control_spans(row: &Row) -> Vec<Span> {
     let on = crate::i18n::t("advanced.on");
     let off = crate::i18n::t("advanced.off");
     match &row.control {
-        Some(Control::Toggle {
-            on: true, disabled, ..
-        })
-        | Some(Control::ExtraToggle {
-            on: true, disabled, ..
-        }) => {
+        Some(
+            Control::Toggle {
+                on: true, disabled, ..
+            }
+            | Control::ExtraToggle {
+                on: true, disabled, ..
+            },
+        ) => {
             let s = Span::new(
                 format!(" ● {on} "),
                 if *disabled { C::Faint } else { C::Accent },
             );
             vec![if *disabled { s } else { s.bold() }]
         }
-        Some(Control::Toggle { .. }) | Some(Control::ExtraToggle { .. }) => {
+        Some(Control::Toggle { .. } | Control::ExtraToggle { .. }) => {
             vec![Span::new(format!(" ○ {off} "), C::Faint)]
         }
         Some(Control::Choice {
@@ -492,149 +518,7 @@ pub fn control_spans(row: &Row) -> Vec<Span> {
     }
 }
 
-/// Lay a pane out at `cols` wide. Rows are numbered in order across
-/// sections; that number is what the shell's cursor holds.
-pub fn layout(model: &PaneModel, cols: usize, cursor: Option<usize>) -> (Vec<Line>, usize) {
-    let mut lines = Vec::new();
-    let inner = cols.saturating_sub(4).max(20);
-
-    lines.push(Line::new(
-        vec![Span::new(model.title.clone(), C::Ink).bold()],
-        C::Ground,
-    ));
-    if let Some(summary) = &model.summary {
-        for text in wrap(summary, cols) {
-            lines.push(Line::new(vec![Span::new(text, C::Muted)], C::Ground));
-        }
-    }
-
-    let mut index = 0;
-    for section in &model.sections {
-        lines.push(Line::blank());
-        if let Some(title) = &section.title {
-            lines.push(Line::new(
-                vec![Span::new(title.clone(), C::Muted).bold()],
-                C::Ground,
-            ));
-        }
-        if let Some(notice) = &section.notice {
-            let colour = notice.tone.colour();
-            if let Some(title) = &notice.title {
-                lines.push(Line::new(
-                    vec![
-                        Span::new("▌ ", colour),
-                        Span::new(title.clone(), C::Ink).bold(),
-                    ],
-                    C::Sunk,
-                ));
-            }
-            for text in wrap(&notice.text, cols.saturating_sub(2)) {
-                lines.push(Line::new(
-                    vec![Span::new("▌ ", colour), Span::new(text, C::Muted)],
-                    C::Sunk,
-                ));
-            }
-            if !section.rows.is_empty() || !section.lines.is_empty() {
-                lines.push(Line::blank());
-            }
-        }
-        for spans in &section.lines {
-            lines.push(Line::new(spans.clone(), C::Surface));
-        }
-        for (i, row) in section.rows.iter().enumerate() {
-            let selected = cursor == Some(index);
-            let bg = if selected { C::AccentWash } else { C::Surface };
-            let control = control_spans(row);
-            let control_width: usize = control.iter().map(|s| width(&s.text)).sum();
-            let title_room = inner.saturating_sub(control_width + 2).max(8);
-            let marker = Span::new(if selected { "› " } else { "  " }, C::Accent).bold();
-            let title_colour = if selected { C::Accent } else { C::Ink };
-            for (n, text) in wrap(&row.title, title_room).into_iter().enumerate() {
-                let gap = inner.saturating_sub(width(&text) + control_width).max(1);
-                let mut title = Span::new(text, title_colour);
-                title.bold = selected;
-                let mut spans = vec![
-                    if n == 0 {
-                        marker.clone()
-                    } else {
-                        Span::raw("  ")
-                    },
-                    title,
-                ];
-                if n == 0 && control_width > 0 {
-                    spans.push(Span::raw(" ".repeat(gap)));
-                    spans.extend(control.iter().cloned());
-                }
-                lines.push(Line {
-                    spans,
-                    bg,
-                    row: Some(index),
-                });
-            }
-            if let Some(detail) = &row.detail {
-                for text in wrap(detail, inner) {
-                    lines.push(Line {
-                        spans: vec![Span::raw("  "), Span::new(text, C::Muted)],
-                        bg,
-                        row: Some(index),
-                    });
-                }
-            }
-            for extra in &row.extra {
-                let mut spans = vec![Span::raw("  ")];
-                spans.extend(extra.iter().cloned());
-                lines.push(Line {
-                    spans,
-                    bg,
-                    row: Some(index),
-                });
-            }
-            if i + 1 < section.rows.len() {
-                lines.push(Line::new(
-                    vec![Span::raw("  "), Span::new("─".repeat(inner), C::Hair)],
-                    C::Surface,
-                ));
-            }
-            index += 1;
-        }
-        if let Some(caption) = &section.caption {
-            for text in wrap(caption, cols) {
-                lines.push(Line::new(vec![Span::new(text, C::Faint)], C::Ground));
-            }
-        }
-    }
-    (lines, index)
-}
+mod layout;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn wrap_breaks_on_words_and_splits_long_ones() {
-        assert_eq!(wrap("one two three", 7), vec!["one two", "three"]);
-        assert_eq!(wrap("abcdefghij", 4), vec!["abcd", "efgh", "ij"]);
-        assert_eq!(wrap("a\nb", 10), vec!["a", "b"]);
-        assert_eq!(wrap("", 10), vec![""]);
-    }
-
-    #[test]
-    fn truncate_and_pad_count_columns() {
-        assert_eq!(truncate("Úložisko", 4), "Úlo…");
-        assert_eq!(pad("ab", 4), "ab  ");
-        assert_eq!(pad("abcdef", 4), "ab… ");
-    }
-
-    #[test]
-    fn rows_are_numbered_across_sections() {
-        let model = PaneModel::new("T", "").with(vec![
-            Section::new("a").rows(vec![Row::new("1", "one"), Row::new("2", "two")]),
-            Section::new("b").rows(vec![Row::new("3", "three")]),
-        ]);
-        let (lines, count) = layout(&model, 60, Some(2));
-        assert_eq!(count, 3);
-        let selected: Vec<&Line> = lines.iter().filter(|l| l.bg == C::AccentWash).collect();
-        assert_eq!(selected.len(), 1);
-        assert!(selected[0].spans.iter().any(|s| s.text == "three"));
-    }
-}
+mod tests;

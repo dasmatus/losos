@@ -50,7 +50,7 @@ pub fn section(method: &str, pattern: &str) -> &'static str {
 }
 
 /// Whether `person` may call `method` on a route in `section`.
-pub fn allows(person: &Person, method: &str, section: &str) -> bool {
+pub(crate) fn allows(person: &Person, method: &str, section: &str) -> bool {
     if person.is_admin() {
         return true;
     }
@@ -71,7 +71,7 @@ pub fn allows(person: &Person, method: &str, section: &str) -> bool {
 /// `pattern`, a route in `section`: reading anything signed in, and of what
 /// changes something only the few routes the table's `guests` list names.
 /// Named sections stay as their groups say.
-pub fn guest_allows(method: &str, pattern: &str, section: &str) -> bool {
+pub(crate) fn guest_allows(method: &str, pattern: &str, section: &str) -> bool {
     section != "signed-in"
         || method.eq_ignore_ascii_case("GET")
         || table()
@@ -81,7 +81,7 @@ pub fn guest_allows(method: &str, pattern: &str, section: &str) -> bool {
 
 /// Whether `method` on `pattern` is speaking: sending mail, changing what
 /// others see on a profile. A muted person may not.
-pub fn speech(method: &str, pattern: &str) -> bool {
+pub(crate) fn speech(method: &str, pattern: &str) -> bool {
     table()
         .speech
         .contains(&format!("{} {pattern}", method.to_ascii_uppercase()))
@@ -91,7 +91,7 @@ pub fn speech(method: &str, pattern: &str) -> bool {
 /// on a route in `section`: the sections in the table's `edge` list, and
 /// reading what anyone signed in may read. Never an `admin` route, so the
 /// edge cannot let itself in further, read the recovery code or add people.
-pub fn edge_allows(method: &str, section: &str) -> bool {
+pub(crate) fn edge_allows(method: &str, section: &str) -> bool {
     match section {
         "public" => true,
         "signed-in" => method.eq_ignore_ascii_case("GET"),

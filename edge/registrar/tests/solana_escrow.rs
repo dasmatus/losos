@@ -11,18 +11,23 @@
 //! validator binary, and `LOSOS_ESCROW_SO`, the program `cargo build-sbf`
 //! made. CI's `solana-escrow` job sets both.
 
-mod common;
+#[path = "solana_escrow/cases.rs"]
+mod cases;
+pub mod common;
+#[path = "solana_escrow/offline.rs"]
+mod offline;
+#[path = "solana_escrow/payout.rs"]
+mod payout;
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use common::{Edge, KubeStub, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
-use losos_registrar::evm_tx::Releaser;
 use losos_registrar::solana::base58_encode;
 use losos_registrar::solana_escrow::{
     associated_token_address, check_final, config_address, find_program_address, key,
-    vault_address, SolanaReleaser, SYSTEM_PROGRAM, TOKEN_PROGRAM,
+    vault_address, SYSTEM_PROGRAM, TOKEN_PROGRAM,
 };
 use losos_registrar::stablecoin::{network, payout_message, UsdcChain, USDC_SOLANA_DEVNET};
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -345,12 +350,13 @@ async fn send_one(
         (false, true) => 2,
         (false, false) => 3,
     });
-    let index = |k: &[u8; 32]| keys.iter().position(|m| m.key == *k).expect("listed") as u8;
+    let small = |n: usize| u8::try_from(n).unwrap();
+    let index = |k: &[u8; 32]| small(keys.iter().position(|m| m.key == *k).expect("listed"));
     let mut msg = vec![
-        keys.iter().filter(|m| m.signer).count() as u8,
+        small(keys.iter().filter(|m| m.signer).count()),
         0,
-        keys.iter().filter(|m| !m.signer && !m.writable).count() as u8,
-        keys.len() as u8,
+        small(keys.iter().filter(|m| !m.signer && !m.writable).count()),
+        small(keys.len()),
     ];
     for m in &keys {
         msg.extend_from_slice(&m.key);
@@ -358,12 +364,12 @@ async fn send_one(
     msg.extend_from_slice(&blockhash);
     msg.push(1);
     msg.push(index(&program));
-    msg.push(accounts.len() as u8);
+    msg.push(small(accounts.len()));
     msg.extend(accounts.iter().map(|a| index(&a.key)));
     // compact-u16: a pay with both box keys is past 127 bytes.
     let mut n = data.len();
     loop {
-        let byte = (n & 0x7f) as u8;
+        let byte = n.to_le_bytes()[0] & 0x7f;
         n >>= 7;
         if n == 0 {
             msg.push(byte);
@@ -459,7 +465,7 @@ fn deposit_in(program: &str, treasury: &[u8; 32], nonce: &[u8; 32]) -> [u8; 32] 
     find_program_address(&[b"deposit", &config, nonce], &program).0
 }
 
-/// The nonce of payment `n`, made up at run time: CodeQL reads a literal
+/// The nonce of payment `n`, made up at run time: `CodeQL` reads a literal
 /// deposit seed as a hard-coded nonce. The same `n` is the same nonce for
 /// the whole run, so a test can still pay one twice.
 fn a_nonce(n: u8) -> [u8; 32] {
@@ -626,8 +632,11 @@ fn auth(id: &str, token: &str) -> Value {
 }
 
 fn with(mut base: Value, extra: Value) -> Value {
-    for (k, v) in extra.as_object().expect("object") {
-        base[k] = v.clone();
+    let Value::Object(extra) = extra else {
+        panic!("object");
+    };
+    for (k, v) in extra {
+        base[k.as_str()] = v;
     }
     base
 }
@@ -860,239 +869,4 @@ async fn wait_volume(edge: &Edge, order_id: &str) {
         !purchase(edge, order_id).await["volume"].is_null()
     })
     .await;
-}
-
-/// One validator for every case: it takes seconds to start, and the cases
-/// use their own orders and nonces.
-#[tokio::test(flavor = "multi_thread")]
-async fn usdc_on_solana_is_held_in_the_escrow_program() {
-    let buyer = Wallet::new(5);
-    let seller = Wallet::new(7);
-    let treasury = Wallet::new(9);
-    let releaser = SolanaReleaser::from_releaser(&Releaser::from_hex(RELEASER_KEY).expect("key"));
-    let Some(v) = validator(
-        &[buyer.key(), treasury.key(), releaser.address()],
-        &buyer.key(),
-    )
-    .await
-    else {
-        return;
-    };
-    let url = v.url.clone();
-    let genesis = rpc(&url, "getGenesisHash", json!([])).await;
-    let genesis = genesis.as_str().expect("genesis").to_string();
-    let t = treasury.address();
-
-    // A live edge takes only a program nobody can change: the genesis one
-    // has no authority anyone can sign for, the copy still has one.
-    check_final(&url, PROGRAM).await.expect("final");
-    let upgradeable = check_final(&url, CLONE).await.expect_err("upgradeable");
-    assert!(
-        upgradeable.to_string().contains("upgraded"),
-        "{upgradeable}"
-    );
-    assert!(check_final(&url, &treasury.address()).await.is_err());
-
-    // Until the treasury makes its config, the program takes no deposit.
-    let kube = mesh().await;
-    let edge = start("sol-escrow", &url, &genesis, &t, None, kube).await;
-    // An order needs both boxes' escrow keys on the edge first.
-    set_payout(&edge, &seller).await;
-    let (status, body) = edge
-        .post(
-            "/market/listings",
-            with(
-                auth("seller-box", GOOD_TOKEN),
-                json!({ "kind": "storage", "unit_price": 5, "capacity": 100 }),
-            ),
-        )
-        .await;
-    assert_eq!(status, 201, "{body}");
-    let listing = parse(&body)["listing_id"].as_str().unwrap().to_string();
-    let (status, body) = edge
-        .post(
-            "/market/orders",
-            with(
-                auth("buyer-box", OTHER_TOKEN),
-                json!({ "listing_id": listing, "quantity": 40 }),
-            ),
-        )
-        .await;
-    assert_eq!(status, 409, "{body}");
-    assert!(body.contains("escrow key"), "{body}");
-    register_boxes(&edge).await;
-    let invoice = order(&edge, 40).await;
-    let order_id = invoice["order_id"].as_str().unwrap().to_string();
-    let refused = pay(&url, &buyer, &treasury.key(), &invoice, &seller.key(), 1).await;
-    assert!(refused.is_err(), "a deposit with no config");
-    initialize(PROGRAM, &url, &treasury, &releaser.address()).await;
-    initialize(CLONE, &url, &treasury, &releaser.address()).await;
-
-    // A deposit to the buyer's own address instead of the seller's, or one
-    // for another order, does not count.
-    let wrong_seller = pay(&url, &buyer, &treasury.key(), &invoice, &buyer.key(), 2)
-        .await
-        .expect("pay");
-    let (status, body) = confirm(&edge, &order_id, &wrong_seller).await;
-    assert_eq!(status, 409, "{body}");
-    let mut other = invoice.clone();
-    other["order_id_hash"] = json!(format!("0x{}", "ab".repeat(32)));
-    let wrong_order = pay(&url, &buyer, &treasury.key(), &other, &seller.key(), 3)
-        .await
-        .expect("pay");
-    let (status, body) = confirm(&edge, &order_id, &wrong_order).await;
-    assert_eq!(status, 409, "{body}");
-    // Nor one naming other box keys than the invoice: the edge could then
-    // move it with a key of its own making in a box's place.
-    let mut swapped = invoice.clone();
-    swapped["chains"][0]["buyer_box"] = invoice["chains"][0]["seller_box"].clone();
-    swapped["chains"][0]["seller_box"] = invoice["chains"][0]["buyer_box"].clone();
-    let wrong_boxes = pay(&url, &buyer, &treasury.key(), &swapped, &seller.key(), 7)
-        .await
-        .expect("pay");
-    let (status, body) = confirm(&edge, &order_id, &wrong_boxes).await;
-    assert_eq!(status, 409, "{body}");
-    // Nor does a deposit in a copy of the program at another address, even
-    // with every field right.
-    let forged = pay_into(
-        CLONE,
-        &url,
-        &buyer,
-        &treasury.key(),
-        &invoice,
-        &seller.key(),
-        3,
-    )
-    .await
-    .expect("pay");
-    let (status, body) = confirm(&edge, &order_id, &forged).await;
-    assert_eq!(status, 409, "{body}");
-    assert_eq!(purchase(&edge, &order_id).await["status"], "pending");
-
-    // The real payment is held, and the buyer's money is in the vault.
-    let gross: u64 = invoice["gross"].as_str().unwrap().parse().unwrap();
-    let fee: u64 = invoice["fee"].as_str().unwrap().parse().unwrap();
-    let before = usdc_of(&url, &buyer.key()).await;
-    let paid = pay(&url, &buyer, &treasury.key(), &invoice, &seller.key(), 4)
-        .await
-        .expect("pay");
-    assert_eq!(usdc_of(&url, &buyer.key()).await, before - gross);
-    let (status, body) = confirm(&edge, &order_id, &paid).await;
-    assert_eq!(status, 204, "{body}");
-    // Reporting it again changes nothing.
-    assert_eq!(confirm(&edge, &order_id, &paid).await.0, 204);
-    let held = wait_step(&edge, &order_id, "held").await;
-    let deposit = deposit_address(&treasury.key(), &a_nonce(4));
-    assert_eq!(held["escrow"]["account"], base58_encode(&deposit), "{held}");
-    wait_volume(&edge, &order_id).await;
-
-    // A second payment for the paid order goes straight back.
-    let twice = pay(&url, &buyer, &treasury.key(), &invoice, &seller.key(), 5)
-        .await
-        .expect("pay");
-    let (status, body) = confirm(&edge, &order_id, &twice).await;
-    assert_eq!(status, 409, "{body}");
-    assert!(body.contains("already paid"), "{body}");
-    let stray = deposit_address(&treasury.key(), &a_nonce(5));
-    // Its refund waits for the buyer's box, which the stray pays.
-    wait_until("the stray refund", || async {
-        boxes_sign(&edge).await;
-        !exists(&url, &stray).await
-    })
-    .await;
-    assert_eq!(usdc_of(&url, &buyer.key()).await, before - gross);
-    // Nobody is paid yet: the slot is still running.
-    assert_eq!(usdc_of(&url, &seller.key()).await, 0);
-    assert!(exists(&url, &deposit).await);
-
-    // The slot is over: the seller and the treasury are paid, and the
-    // deposit's rent goes back to the buyer.
-    let lamports = |who: [u8; 32]| {
-        let url = url.clone();
-        async move {
-            rpc(
-                &url,
-                "getBalance",
-                json!([base58_encode(&who), { "commitment": "confirmed" }]),
-            )
-            .await["value"]
-                .as_u64()
-                .unwrap()
-        }
-    };
-    let buyer_sol = lamports(buyer.key()).await;
-    let ledger_then = aged(ledger(&edge), 31 * DAY + 60);
-    edge.shutdown().await;
-    let edge = start(
-        "sol-escrow-later",
-        &url,
-        &genesis,
-        &t,
-        Some(&ledger_then),
-        kube,
-    )
-    .await;
-    // The edge's key alone does not release it; the seller's box agrees.
-    waits_for_a_box(&url, &edge, &order_id, &deposit).await;
-    sign_until(&edge, &order_id, "released").await;
-    assert_eq!(usdc_of(&url, &seller.key()).await, gross - fee);
-    assert_eq!(usdc_of(&url, &treasury.key()).await, fee);
-    assert!(!exists(&url, &deposit).await);
-    assert!(
-        lamports(buyer.key()).await > buyer_sol,
-        "the deposit's rent came back"
-    );
-    edge.shutdown().await;
-
-    // A seller offline for a day, ten days in: the rest goes back.
-    let edge = start("sol-escrow-offline", &url, &genesis, &t, None, kube).await;
-    set_payout(&edge, &seller).await;
-    register_boxes(&edge).await;
-    let invoice = order(&edge, 40).await;
-    let order_id = invoice["order_id"].as_str().unwrap().to_string();
-    let gross: u64 = invoice["gross"].as_str().unwrap().parse().unwrap();
-    let paid = pay(&url, &buyer, &treasury.key(), &invoice, &seller.key(), 6)
-        .await
-        .expect("pay");
-    assert_eq!(confirm(&edge, &order_id, &paid).await.0, 204);
-    wait_volume(&edge, &order_id).await;
-    let (buyer_had, seller_had, treasury_had) = (
-        usdc_of(&url, &buyer.key()).await,
-        usdc_of(&url, &seller.key()).await,
-        usdc_of(&url, &treasury.key()).await,
-    );
-    let offline = mesh().await;
-    offline.set_node("seller-box", false, false);
-    let now = losos_registrar::market::now_secs();
-    let mut later = aged(ledger(&edge), 10 * DAY);
-    later["presence"] = json!({ "seller-box": { "streak": DAY - 100, "offline": DAY - 100 } });
-    later["presence_tick"] = json!(now - 200);
-    edge.shutdown().await;
-    let edge = start(
-        "sol-escrow-offline-later",
-        &url,
-        &genesis,
-        &t,
-        Some(&later),
-        offline,
-    )
-    .await;
-    let held_in = deposit_address(&treasury.key(), &a_nonce(6));
-    waits_for_a_box(&url, &edge, &order_id, &held_in).await;
-    // The split pays the buyer back, so the buyer's box signs it.
-    let split = sign_until(&edge, &order_id, "settled").await;
-    assert_eq!(split["escrow"]["reason"], "sellerOffline", "{split}");
-    let back = split["escrow"]["refund"].as_u64().unwrap() * 10_000;
-    assert_eq!(back, 1_410_000, "{split}");
-    let to_buyer = usdc_of(&url, &buyer.key()).await - buyer_had;
-    let to_seller = usdc_of(&url, &seller.key()).await - seller_had;
-    let to_treasury = usdc_of(&url, &treasury.key()).await - treasury_had;
-    assert_eq!(to_buyer, back);
-    assert_eq!(
-        to_buyer + to_seller + to_treasury,
-        gross,
-        "every unit accounted for"
-    );
-    assert!(!exists(&url, &deposit_address(&treasury.key(), &a_nonce(6))).await);
-    edge.shutdown().await;
 }

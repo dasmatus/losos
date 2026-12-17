@@ -18,14 +18,14 @@ use super::{Lock, Mirror, Report};
 impl Mirror<'_> {
     /// Make the store's refs match `git_dir`, importing what is new.
     /// Safe after every push: known objects cost one lookup each.
-    pub fn import(&self, git_dir: &Path) -> Result<Report> {
+    pub(crate) fn import(&self, git_dir: &Path) -> Result<Report> {
         self.init()?;
         let lock = self.lock()?;
         self.import_locked(&lock, git_dir)
     }
 
     /// [`Mirror::import`] for a caller that holds the lock.
-    pub fn import_locked(&self, _held: &Lock, git_dir: &Path) -> Result<Report> {
+    pub(crate) fn import_locked(&self, _held: &Lock, git_dir: &Path) -> Result<Report> {
         let git = GitDir(git_dir);
         let listed = git.refs()?.ok_or_else(|| {
             Area::Mirror.fail(format!("{} is not a git repository", git_dir.display()))

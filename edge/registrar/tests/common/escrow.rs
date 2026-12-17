@@ -6,31 +6,36 @@ use k256::ecdsa::SigningKey;
 use losos_registrar::stablecoin::{payout_message, BASE_SEPOLIA};
 use serde_json::{json, Value};
 
-use super::chain::{hex, keccak, word_u, Chain, PAY};
+use super::chain::{hex, keccak, Chain};
 use super::{Edge, GOOD_TOKEN, OTHER_TOKEN};
 
-const HELD_TOPIC: &str =
-    "Held(uint256,bytes32,address,address,uint256,uint256,uint64,address,address)";
+mod receipt;
+pub use receipt::receipt;
+
 /// The two boxes, each with its escrow key's wallet seed.
 pub const BOXES: [(&str, &str, u8); 2] = [
     ("seller-box", GOOD_TOKEN, 201),
     ("buyer-box", OTHER_TOKEN, 202),
 ];
 
+#[must_use]
 pub fn auth(id: &str, token: &str) -> Value {
     json!({ "appliance_id": id, "token": token })
 }
 
+#[must_use]
 pub fn with(mut base: Value, extra: Value) -> Value {
-    if let (Some(b), Some(e)) = (base.as_object_mut(), extra.as_object()) {
-        for (k, v) in e {
-            b.insert(k.clone(), v.clone());
-        }
+    if let (Some(b), Value::Object(e)) = (base.as_object_mut(), extra) {
+        b.extend(e);
     }
     base
 }
 
 /// A wallet from a one-byte seed: its key and lowercase address.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
+#[must_use]
 pub fn wallet(seed: u8) -> (SigningKey, String) {
     let mut secret = [0u8; 32];
     secret[31] = seed;
@@ -40,6 +45,7 @@ pub fn wallet(seed: u8) -> (SigningKey, String) {
     (key, address)
 }
 
+#[must_use]
 pub fn personal_sign(key: &SigningKey, message: &str) -> String {
     let mut data = format!("\x19Ethereum Signed Message:\n{}", message.len()).into_bytes();
     data.extend_from_slice(message.as_bytes());
@@ -52,6 +58,9 @@ pub fn personal_sign(key: &SigningKey, message: &str) -> String {
 }
 
 /// The seller sets the wallet of `seed` as its payout address.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn set_payout(edge: &Edge, seed: u8) -> String {
     let (key, address) = wallet(seed);
     let signature = personal_sign(&key, &payout_message(BASE_SEPOLIA, &address));
@@ -70,6 +79,9 @@ pub async fn set_payout(edge: &Edge, seed: u8) -> String {
 
 /// Each box registers its escrow key, as lososd does on its first pass,
 /// then keeps signing every decision the edge has waiting for it.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn start_boxes(edge: &Edge) {
     for (id, token, seed) in BOXES {
         let body = with(auth(id, token), json!({ "evm": wallet(seed).1 }));
@@ -87,6 +99,9 @@ pub async fn start_boxes(edge: &Edge) {
 
 /// One pass of both boxes: each signs every decision the edge has waiting
 /// for it, the way lososd's market loop does. Returns how many it signed.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn box_pass(client: &reqwest::Client, base: &str) -> usize {
     let mut signed = 0;
     for (id, token, seed) in BOXES {
@@ -132,45 +147,11 @@ pub async fn box_pass(client: &reqwest::Client, base: &str) -> usize {
     signed
 }
 
-/// A mined `LososEscrow.pay` holding `invoice` for `seller` as deposit
-/// `deposit`, in block `block`.
-pub fn receipt(invoice: &Value, seller: &str, block: u64, deposit: u8) -> Value {
-    let amount = |key: &str| -> u128 { invoice[key].as_str().unwrap().parse().unwrap() };
-    let deadline = u128::from(invoice["deadline"].as_u64().unwrap());
-    let boxes = invoice["chains"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| c["buyer_box"].is_string())
-        .expect("an escrowed network");
-    let buyer_box = boxes["buyer_box"].as_str().unwrap();
-    let seller_box = boxes["seller_box"].as_str().unwrap();
-    json!({
-        "status": "0x1",
-        "blockNumber": format!("0x{block:x}"),
-        "logs": [{
-            "address": PAY,
-            "topics": [
-                format!("0x{}", hex(&keccak(HELD_TOPIC.as_bytes()))),
-                format!("0x{}", word_u(u128::from(deposit))),
-                invoice["order_id_hash"],
-                "0x0000000000000000000000003333333333333333333333333333333333333333",
-            ],
-            "data": format!(
-                "0x000000000000000000000000{}{}{}{}000000000000000000000000{}000000000000000000000000{}",
-                &seller[2..],
-                word_u(amount("gross")),
-                word_u(amount("fee")),
-                word_u(deadline),
-                &buyer_box[2..],
-                &seller_box[2..],
-            ),
-        }],
-    })
-}
-
 /// The buyer pays `invoice` into the escrow for `seller` as deposit
 /// `deposit`, mined under the head, and reports the transaction.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn pay(edge: &Edge, chain: &Chain, invoice: &Value, seller: &str, deposit: u8) {
     let tx = format!("0x{}", hex(&[deposit; 32]));
     chain.set(|c| {

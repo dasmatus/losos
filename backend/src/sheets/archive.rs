@@ -11,9 +11,10 @@ use losos_mdx::{render, Flavour, Plain};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::{Cursor, Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 use std::process::{Command, Stdio};
 
 /// A workbook file is at most 32 MiB compressed.
@@ -34,10 +35,10 @@ struct Manifest {
     sheets: Vec<String>,
 }
 
-/// Renders an MDX cell with the box's own parser and sanitizer. The HTML is
-/// an allowlist result: no script, event handler or `javascript:` URL can
-/// survive it. The page may render the same source in wasm; neither path
-/// executes it.
+/// Renders an MDX cell with the box's sanitizer, so no script, handler or `javascript:` URL
+/// survives; the page may render the same source in wasm, and neither path executes it.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn render_mdx(source: &str) -> Result<Value, String> {
     if source.len() > losos_mdx::MAX_SOURCE {
         return Err(format!(
@@ -120,7 +121,7 @@ pub(crate) fn xz_decompress(path: &Path, cap: usize) -> Result<Vec<u8>, String> 
         .spawn()
         .map_err(|e| format!("xz is unavailable: {e}"))?;
     let mut out = Vec::new();
-    let mut buf = [0u8; 64 * 1024];
+    let mut buf = vec![0u8; 64 * 1024];
     let mut stdout = child
         .stdout
         .take()
@@ -157,9 +158,10 @@ fn tar_member(name: &str, data: &[u8], builder: &mut tar::Builder<Vec<u8>>) -> R
         .map_err(|e| e.to_string())
 }
 
-/// Writes a workbook to `<name>.sheets`. The MDX document holds every MDX
-/// cell, tagged by sheet, column and row, so an export/import round trip
-/// keeps both the database and the rich text.
+/// Writes a workbook to `<name>.sheets`, with every MDX cell tagged by sheet,
+/// column and row, so a round trip keeps the database and the rich text.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> {
     let store = Store::open(root, id)?;
     let name = store.name()?;
@@ -169,7 +171,7 @@ pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> 
     );
     for sheet in &sheets {
         for (col, row, source) in store.mdx_cells(&sheet.id)? {
-            document.push_str(&format!("\n## {}/{}/{}\n\n~~~~mdx\n", sheet.id, col, row));
+            let _ = write!(document, "\n## {}/{}/{}\n\n~~~~mdx\n", sheet.id, col, row);
             // The source itself can contain the closing fence with fewer
             // tildes; four in a row is reserved by the exporter.
             if source.contains("\n~~~~") {
@@ -202,9 +204,10 @@ pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> 
     Ok(())
 }
 
-/// Reads a `.sheets` file into a new workbook. Nothing from the archive is
-/// executed: the database file is copied after a header check, the MDX is
-/// rendered through the sanitizer to validate it, and only then written.
+/// Reads a `.sheets` file into a new workbook, executing nothing: the database
+/// is copied after a header check, the MDX checked by the sanitizer first.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn import_sheets(path: &Path, root: &Path) -> Result<store::Workbook, String> {
     let meta = fs::metadata(path).map_err(|e| e.to_string())?;
     if !meta.is_file() || meta.len() > MAX_INPUT {
@@ -283,7 +286,9 @@ pub fn import_sheets(path: &Path, root: &Path) -> Result<store::Workbook, String
 /// Splits the generated MDX document into `(sheet, column, row, source)`.
 /// Only the generated shape is accepted; arbitrary headings are ignored so a
 /// hand-edited document cannot invent fields.
-pub fn parse_mdx_document(source: &str) -> Result<Vec<(String, String, u64, String)>, String> {
+pub(crate) fn parse_mdx_document(
+    source: &str,
+) -> Result<Vec<(String, String, u64, String)>, String> {
     let mut out = Vec::new();
     let mut current: Option<(String, String, u64)> = None;
     let mut body: Option<String> = None;
@@ -327,9 +332,4 @@ pub fn parse_mdx_document(source: &str) -> Result<Vec<(String, String, u64, Stri
         return Err("unfinished MDX cell".to_string());
     }
     Ok(out)
-}
-
-/// The path an owner sees in the file picker.
-pub fn sheets_path(root: &Path, id: &str) -> PathBuf {
-    root.join(format!("{id}.sheets"))
 }

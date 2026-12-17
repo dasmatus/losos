@@ -43,13 +43,13 @@ pub struct ZoneNames {
     pub names: BTreeSet<String>,
     /// TXT records, by relative owner name; each name is in `names` too.
     pub txt: BTreeMap<String, BTreeSet<String>>,
-    /// The edge's ECHConfigList as base64 ([`crate::ech`]): with it, every
+    /// The edge's `ECHConfigList` as base64 ([`crate::ech`]): with it, every
     /// name in the zone, the apex included, gets an HTTPS record saying the
     /// edge answers HTTP/3 and HTTP/2 there and carrying the ECH key.
     pub ech: Option<String>,
     /// Names, relative like `names`, that get no HTTPS record: the boxes
     /// that end TLS themselves (`crate::passthrough`). The edge cannot hand
-    /// such a box a decrypted ClientHello, and Traefik has no HTTP/3 to
+    /// such a box a decrypted `ClientHello`, and Traefik has no HTTP/3 to
     /// pass through, so neither `ech` nor `h3` would be true there.
     pub no_https: BTreeSet<String>,
 }

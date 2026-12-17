@@ -167,11 +167,11 @@ impl Control {
     }
 }
 
-/// Claim the well-known name and export the control object.
-///
-/// The name is requested with replace-existing and do-not-queue: a restarted
-/// daemon must take the name over immediately rather than queue behind a stale
-/// owner, which would leave `losos-ctl` talking to a dead process.
+/// Claim the well-known name and export the control object, with
+/// replace-existing and do-not-queue: a restarted daemon must take the name
+/// over at once rather than queue behind a stale owner.
+/// # Errors
+/// When the bus or the name cannot be had.
 pub async fn serve(backend: IoLosos) -> anyhow::Result<Connection> {
     let control = Control { backend };
 

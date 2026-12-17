@@ -1,21 +1,17 @@
 //! The tenant registry — the runtime state the reconciler derives config from.
 //!
-//! In-memory `Mutex<HashMap<id, Tenant>>`, persisted to `registry.json`
-//! (id → {hostname, port}) so the registrar re-attaches after an edge restart:
-//! on startup it loads the file, restores each tenant's port assignment, and
-//! sets `last_seen = now` (grace) so a rebooting edge doesn't immediately
-//! prune every appliance mid-reconnect. The reconciler then regenerates
-//! Traefik + tunnel config *before* the API opens — mirrors lososd's
-//! rebuild re-attach.
+//! In-memory `Mutex<HashMap<id, Tenant>>`, persisted to `registry.json` (id → {hostname, port}) so
+//! the registrar re-attaches after an edge restart: on startup it loads the file, restores each
+//! tenant's port assignment, and sets `last_seen = now` (grace) so a rebooting edge doesn't
+//! immediately prune every appliance mid-reconnect. The reconciler then regenerates Traefik +
+//! tunnel config *before* the API opens — mirrors lososd's rebuild re-attach.
 //!
-//! The [`tokio::sync::Mutex`] (not `std`) is deliberate: **the guard is held
-//! across the `.await` on the atomic persist**, which is the whole point — it
-//! serialises the snapshot and the write into one critical section, so two
-//! concurrent registrations cannot both snapshot and then race their
-//! `atomic_write`s at the same target (a torn `registry.json` fails
-//! [`Registry::load`] on the next boot, and the edge then refuses to start).
-//! The atomic write itself (temp + fsync + rename) runs on `spawn_blocking` —
-//! rename atomicity is a filesystem concern, not an async one.
+//! The [`tokio::sync::Mutex`] (not `std`) is deliberate: **the guard is held across the `.await`
+//! on the atomic persist**, which is the whole point — it serialises the snapshot and the write
+//! into one critical section, so two concurrent registrations cannot both snapshot and then race
+//! their `atomic_write`s at the same target (a torn `registry.json` fails [`Registry::load`] on
+//! the next boot, and the edge then refuses to start). The atomic write itself (temp + fsync +
+//! rename) runs on `spawn_blocking` — rename atomicity is a filesystem concern, not an async one.
 //!
 //! `registry.json` is operator-adjacent state that survives reboots, so
 //! [`Registry::load`] treats it as untrusted: ports outside the configured
@@ -208,6 +204,8 @@ impl Registry {
     /// `HH:MM` is dropped rather than restored, because the edge's taint timer
     /// interpolates these strings into a `kubectl` invocation and the file is
     /// reachable by anything that can write the state directory.
+    /// # Errors
+    /// When the state file exists but cannot be read or parsed.
     pub async fn load(&self) -> Result<(), RegistryError> {
         let file = match tokio::fs::read(&self.path).await {
             Ok(b) => b,
@@ -287,8 +285,10 @@ impl Registry {
 
     /// Register (or re-register) a tenant. Allocates a port if new; preserves
     /// the existing port on re-register so Traefik and the tunnel don't churn.
-    /// Returns the assigned port, or [`RegistryError::PortRangeExhausted`]
-    /// if no port is free.
+    /// Returns the assigned port.
+    ///
+    /// # Errors
+    /// [`RegistryError::PortRangeExhausted`] if no port is free, or the persist's.
     ///
     /// The lock is held across the persist: concurrent registrations serialise
     /// instead of racing two writes at `registry.json`.
@@ -300,29 +300,26 @@ impl Registry {
                 holder,
             });
         }
-        let port = match st.tenants.get_mut(id) {
-            Some(t) => {
-                t.hostname = hostname.to_string();
-                t.last_seen = Instant::now();
-                t.tunnel_port
-            }
-            None => {
-                let port = alloc_port(&st.tenants, self.port_range)?;
-                st.tenants.insert(
-                    id.to_string(),
-                    Tenant {
-                        hostname: hostname.to_string(),
-                        tunnel_port: port,
-                        last_seen: Instant::now(),
-                        idle: None,
-                        llm: None,
-                        via: None,
-                        gateway: None,
-                        tls: None,
-                    },
-                );
-                port
-            }
+        let port = if let Some(t) = st.tenants.get_mut(id) {
+            t.hostname = hostname.to_string();
+            t.last_seen = Instant::now();
+            t.tunnel_port
+        } else {
+            let port = alloc_port(&st.tenants, self.port_range)?;
+            st.tenants.insert(
+                id.to_string(),
+                Tenant {
+                    hostname: hostname.to_string(),
+                    tunnel_port: port,
+                    last_seen: Instant::now(),
+                    idle: None,
+                    llm: None,
+                    via: None,
+                    gateway: None,
+                    tls: None,
+                },
+            );
+            port
         };
         self.persist_locked(&st).await?;
         Ok(port)
@@ -343,6 +340,8 @@ impl Registry {
     ///
     /// Returns what was accepted, with the ports, in the order given. The lock
     /// is held across the persist like every other mutation.
+    /// # Errors
+    /// When the new state cannot be written.
     pub async fn relay(
         &self,
         spoke: &str,
@@ -442,7 +441,7 @@ impl Registry {
     /// reconciler to repair a registry entry that disagrees with the operator
     /// whitelist. Returns `false` if the id is unknown or already correct (no
     /// write happens in either case).
-    pub async fn rehost(&self, id: &str, hostname: &str) -> Result<bool, RegistryError> {
+    pub(crate) async fn rehost(&self, id: &str, hostname: &str) -> Result<bool, RegistryError> {
         let mut st = self.inner.lock().await;
         match st.tenants.get_mut(id) {
             Some(t) if t.hostname != hostname => t.hostname = hostname.to_string(),
@@ -461,7 +460,7 @@ impl Registry {
     /// for a master-proxy tunnel, and losing its window in that case would be
     /// silent, because `losos-mesh-join.service` is a `RemainAfterExit` oneshot
     /// that never runs again until the next boot.
-    pub async fn set_compute_window(
+    pub(crate) async fn set_compute_window(
         &self,
         node_name: &str,
         window: ComputeWindow,
@@ -481,7 +480,7 @@ impl Registry {
         self.inner.lock().await.windows.clone()
     }
 
-    /// Drop every compute window whose node name is not in `allowed`, and
+    /// Drop every compute window whose node name is not in `keep`, and
     /// persist if that removed anything.
     ///
     /// The operator whitelist is the authority for hostnames and for tunnels,
@@ -490,10 +489,10 @@ impl Registry {
     /// Without this the map only ever grows, since nothing else ages a window
     /// out — a window has no `last_seen` and outlives the heartbeat TTL by
     /// design.
-    pub async fn retain_windows(&self, allowed: &HashSet<&str>) -> Result<bool, RegistryError> {
+    pub(crate) async fn retain_windows(&self, keep: &HashSet<&str>) -> Result<bool, RegistryError> {
         let mut st = self.inner.lock().await;
         let before = st.windows.len();
-        st.windows.retain(|node, _| allowed.contains(node.as_str()));
+        st.windows.retain(|node, _| keep.contains(node.as_str()));
         if st.windows.len() == before {
             return Ok(false);
         }
@@ -599,7 +598,7 @@ impl Registry {
 
     /// Remove a tenant and persist the change. A no-op for an unknown id —
     /// including the persist, so a stray deregister costs no write.
-    pub async fn deregister(&self, id: &str) -> Result<(), RegistryError> {
+    pub(crate) async fn deregister(&self, id: &str) -> Result<(), RegistryError> {
         let mut st = self.inner.lock().await;
         if st.tenants.remove(id).is_none() {
             return Ok(());
@@ -853,8 +852,8 @@ pub type Shared = Arc<Registry>;
 /// The tenant other than `key` that holds `hostname`, if any. Names are
 /// compared the way DNS compares them, without regard to case.
 #[must_use]
-pub fn holder_of<T: HostnameOf>(
-    tenants: &HashMap<String, T>,
+pub fn holder_of<T: HostnameOf, S: std::hash::BuildHasher>(
+    tenants: &HashMap<String, T, S>,
     hostname: &str,
     key: &str,
 ) -> Option<String> {

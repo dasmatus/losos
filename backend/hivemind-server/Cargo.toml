@@ -10,8 +10,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "The losos-hivemind service: sealed object files, the Turso index and the box-to-box link"
 license = "AGPL-3.0-or-later"
 
-[workspace]
-
 [lib]
 name = "losos_hivemind_server"
 path = "src/lib.rs"
@@ -37,16 +35,5 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util"] }
 
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"
+[lints]
+workspace = true

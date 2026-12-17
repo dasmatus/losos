@@ -6,7 +6,7 @@
 //! transfer of at least the order's amount from the wallet the order named
 //! to the treasury, once.
 
-mod common;
+pub mod common;
 
 use common::chain::{hex, keccak, start_chain, word_u, TREASURY};
 use common::escrow::{auth, with};

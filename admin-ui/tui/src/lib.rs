@@ -1,6 +1,6 @@
-//! `losos`, the terminal client for LosOS boxes and edges: the web UI's
+//! `losos`, the terminal client for `LosOS` boxes and edges: the web UI's
 //! panes in a terminal, and a few commands for scripts. A box signs in
-//! through LosOS Login (docs/terminal-access.md); an edge still uses the
+//! through `LosOS` Login (docs/terminal-access.md); an edge still uses the
 //! signed envelope.
 
 /// The crate's version, or what the build names it (`LOSOS_VERSION`).
@@ -28,6 +28,8 @@ pub mod http;
 pub mod i18n;
 pub mod keychain;
 pub mod logging;
+#[cfg(not(target_arch = "wasm32"))]
+mod num;
 pub mod oidc;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_cli;

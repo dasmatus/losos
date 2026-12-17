@@ -13,6 +13,7 @@
 //! micro-dollars per whole coin, and an amount is the coin's smallest unit
 //! (satoshi, piconero, zatoshi).
 
+use std::fmt::Write as _;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -52,7 +53,7 @@ impl Coin {
     pub const FEES: [Coin; 2] = [Coin::Eth, Coin::Sol];
 
     /// Digits in the smallest unit: satoshi, piconero, zatoshi.
-    pub fn decimals(self) -> u32 {
+    pub(crate) fn decimals(self) -> u32 {
         match self {
             Coin::Btc | Coin::Zec => 8,
             Coin::Xmr => 12,
@@ -61,7 +62,7 @@ impl Coin {
         }
     }
 
-    pub fn ticker(self) -> &'static str {
+    pub(crate) fn ticker(self) -> &'static str {
         match self {
             Coin::Btc => "BTC",
             Coin::Xmr => "XMR",
@@ -72,7 +73,7 @@ impl Coin {
     }
 
     /// The key the browser reads a price under.
-    pub fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Coin::Btc => "btc",
             Coin::Xmr => "xmr",
@@ -82,7 +83,7 @@ impl Coin {
         }
     }
 
-    /// CoinGecko's id for the coin.
+    /// `CoinGecko`'s id for the coin.
     fn gecko_id(self) -> &'static str {
         match self {
             Coin::Btc => "bitcoin",
@@ -105,7 +106,7 @@ impl Coin {
     }
 
     /// An order coin by name. ETH and SOL are priced, never ordered in.
-    pub fn parse(text: &str) -> Option<Coin> {
+    pub(crate) fn parse(text: &str) -> Option<Coin> {
         match text {
             "btc" | "bitcoin" => Some(Coin::Btc),
             "xmr" | "monero" => Some(Coin::Xmr),
@@ -128,19 +129,20 @@ pub enum PriceSource {
 }
 
 impl PriceSource {
-    pub fn kraken() -> PriceSource {
+    pub(crate) fn kraken() -> PriceSource {
         PriceSource::Kraken {
             base: "https://api.kraken.com".to_string(),
         }
     }
 
+    #[must_use]
     pub fn coingecko() -> PriceSource {
         PriceSource::CoinGecko {
             base: "https://api.coingecko.com".to_string(),
         }
     }
 
-    pub fn name(&self) -> &'static str {
+    pub(crate) fn name(&self) -> &'static str {
         match self {
             PriceSource::Kraken { .. } => "Kraken",
             PriceSource::CoinGecko { .. } => "CoinGecko",
@@ -194,7 +196,7 @@ impl PriceSource {
         parse_micros(&text).filter(|&p| p > 0)
     }
 
-    pub async fn fetch(&self, coin: Coin) -> Result<u128, PriceError> {
+    pub(crate) async fn fetch(&self, coin: Coin) -> Result<u128, PriceError> {
         let client = reqwest::Client::builder()
             .timeout(PRICE_TIMEOUT)
             .build()
@@ -226,9 +228,9 @@ pub enum PriceError {
     TooFew,
 }
 
-/// "67123.45" → 67_123_450_000 micro-dollars. Digits past the sixth decimal
+/// "67123.45" → `67_123_450_000` micro-dollars. Digits past the sixth decimal
 /// are cut, not rounded: a price is never read as higher than it was.
-pub fn parse_micros(text: &str) -> Option<u128> {
+pub(crate) fn parse_micros(text: &str) -> Option<u128> {
     let text = text.trim();
     let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
     if whole.is_empty() && fraction.is_empty() {
@@ -247,7 +249,7 @@ pub fn parse_micros(text: &str) -> Option<u128> {
     };
     let mut micros = whole * 1_000_000;
     for (i, digit) in fraction.bytes().take(6).enumerate() {
-        micros += u128::from(digit - b'0') * 10u128.pow(5 - i as u32);
+        micros += u128::from(digit - b'0') * 10u128.pow(5 - u32::try_from(i).ok()?);
     }
     Some(micros)
 }
@@ -255,7 +257,7 @@ pub fn parse_micros(text: &str) -> Option<u128> {
 /// One price from each source, or the reason there is none. Two agreeing
 /// prices give their mean; one, or two more than [`MAX_SPREAD_BPS`] apart,
 /// give no quote at all.
-pub fn agree(prices: &[u128]) -> Result<u128, PriceError> {
+pub(crate) fn agree(prices: &[u128]) -> Result<u128, PriceError> {
     let [a, b] = prices else {
         return Err(PriceError::TooFew);
     };
@@ -266,10 +268,12 @@ pub fn agree(prices: &[u128]) -> Result<u128, PriceError> {
     if (high - low) * 10_000 > low * MAX_SPREAD_BPS {
         return Err(PriceError::Disagree);
     }
-    Ok((low + high) / 2)
+    Ok(u128::midpoint(low, high))
 }
 
 /// Ask both sources at once and agree on a price.
+/// # Errors
+/// When a source fails or the two disagree.
 pub async fn price(sources: &[PriceSource; 2], coin: Coin) -> Result<u128, PriceError> {
     let (a, b) = tokio::join!(sources[0].fetch(coin), sources[1].fetch(coin));
     agree(&[a?, b?])
@@ -287,6 +291,7 @@ pub struct PriceBook {
 }
 
 impl PriceBook {
+    #[must_use]
     pub fn new(sources: [PriceSource; 2]) -> PriceBook {
         PriceBook {
             sources,
@@ -297,7 +302,10 @@ impl PriceBook {
 
     /// The price fetched less than [`PRICE_MAX_AGE`] ago, if any.
     pub fn cached(&self, coin: Coin, now: u64) -> Option<u128> {
-        let cache = self.cache.lock().unwrap_or_else(|p| p.into_inner());
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         cache
             .get(&coin)
             .filter(|(_, at)| now.saturating_sub(*at) < PRICE_MAX_AGE)
@@ -325,7 +333,7 @@ impl PriceBook {
                 Ok(p) => {
                     self.cache
                         .lock()
-                        .unwrap_or_else(|p| p.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(coin, (p, now));
                 }
                 Err(e) => tracing::warn!("no {} price: {e}", coin.ticker()),
@@ -366,7 +374,7 @@ pub struct Quote {
 }
 
 impl Quote {
-    pub fn new(coin: Coin, usd_cents: u64, price_micros: u128, now: u64) -> Option<Quote> {
+    pub(crate) fn new(coin: Coin, usd_cents: u64, price_micros: u128, now: u64) -> Option<Quote> {
         Some(Quote {
             coin,
             usd_cents,
@@ -380,7 +388,7 @@ impl Quote {
 
 /// The coin amount for `usd_cents` at `price_micros`, rounded up to the next
 /// smallest unit so the seller is never short by a rounding.
-pub fn amount_for(coin: Coin, usd_cents: u64, price_micros: u128) -> Option<u128> {
+pub(crate) fn amount_for(coin: Coin, usd_cents: u64, price_micros: u128) -> Option<u128> {
     if price_micros == 0 || usd_cents == 0 {
         return None;
     }
@@ -389,9 +397,9 @@ pub fn amount_for(coin: Coin, usd_cents: u64, price_micros: u128) -> Option<u128
     Some(scaled.div_ceil(price_micros))
 }
 
-/// "0.00150000" for 150_000 satoshi: every digit of the smallest unit, as
+/// "0.00150000" for `150_000` satoshi: every digit of the smallest unit, as
 /// payment URIs and wallets expect.
-pub fn format_amount(coin: Coin, amount: u128) -> String {
+pub(crate) fn format_amount(coin: Coin, amount: u128) -> String {
     let scale = 10u128.pow(coin.decimals());
     format!(
         "{}.{:0width$}",
@@ -411,7 +419,7 @@ pub fn format_amount(coin: Coin, amount: u128) -> String {
 /// order and six for a large one. Zcash blocks come every 75 seconds, so it
 /// asks for more of them for the same time. Monero cannot spend an output for
 /// ten blocks anyway, so ten is its floor.
-pub fn confirmations_for(coin: Coin, usd_cents: u64) -> u64 {
+pub(crate) fn confirmations_for(coin: Coin, usd_cents: u64) -> u64 {
     let dollars = usd_cents / 100;
     match coin {
         Coin::Btc => match dollars {
@@ -480,7 +488,7 @@ pub enum Settlement {
 }
 
 impl Settlement {
-    pub fn is_paid(&self) -> bool {
+    pub(crate) fn is_paid(&self) -> bool {
         matches!(self, Settlement::Paid { .. })
     }
 }
@@ -493,7 +501,7 @@ impl Settlement {
 /// [`LATE_TOLERANCE_BPS`] of it the order completes, otherwise the buyer is
 /// asked to top up or take a refund. Without a fresh quote (the price sources
 /// are down) a late payment waits.
-pub fn settle(quote: &Quote, received: &[Received], fresh: Option<&Quote>) -> Settlement {
+pub(crate) fn settle(quote: &Quote, received: &[Received], fresh: Option<&Quote>) -> Settlement {
     if received.is_empty() {
         return Settlement::Waiting;
     }
@@ -564,7 +572,7 @@ fn settled(paid: u128, due: u128, received: &[Received], required: u64) -> Settl
 /// The payment link a wallet opens, with the exact amount, so nobody types
 /// or picks an address by hand: BIP 21, `monero:` and ZIP 321. `label` names
 /// the order in the wallet's history.
-pub fn payment_uri(coin: Coin, address: &str, amount: u128, label: &str) -> String {
+pub(crate) fn payment_uri(coin: Coin, address: &str, amount: u128, label: &str) -> String {
     let amount = trim_amount(&format_amount(coin, amount));
     let label = percent_encode(label);
     match coin {
@@ -594,231 +602,11 @@ fn percent_encode(text: &str) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
             out.push(byte as char);
         } else {
-            out.push_str(&format!("%{byte:02X}"));
+            let _ = write!(out, "%{byte:02X}");
         }
     }
     out
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    const BTC_PRICE: u128 = 60_000_000_000; // $60,000.000000
-
-    fn quote(usd_cents: u64) -> Quote {
-        Quote::new(Coin::Btc, usd_cents, BTC_PRICE, 1_000).expect("quote")
-    }
-
-    fn got(amount: u128, confirmations: u64, first_seen: u64) -> Received {
-        Received {
-            tx: format!("tx{amount}-{first_seen}"),
-            amount,
-            confirmations,
-            first_seen,
-        }
-    }
-
-    #[test]
-    fn prices_parse_without_floats() {
-        assert_eq!(parse_micros("67123.45"), Some(67_123_450_000));
-        assert_eq!(parse_micros("0.1234567"), Some(123_456));
-        assert_eq!(parse_micros("150"), Some(150_000_000));
-        assert_eq!(parse_micros(".5"), Some(500_000));
-        assert_eq!(parse_micros("-1"), None);
-        assert_eq!(parse_micros("1e5"), None);
-        assert_eq!(parse_micros(""), None);
-        assert_eq!(parse_micros("."), None);
-    }
-
-    #[test]
-    fn each_source_reply_is_read() {
-        let kraken = json!({"error": [], "result": {"XXBTZUSD": {"c": ["67123.40000", "0.01"]}}});
-        assert_eq!(
-            PriceSource::kraken().read(Coin::Btc, &kraken),
-            Some(67_123_400_000)
-        );
-        let refused = json!({"error": ["EQuery:Unknown asset pair"]});
-        assert_eq!(PriceSource::kraken().read(Coin::Btc, &refused), None);
-        let gecko = json!({"monero": {"usd": 161.37}});
-        assert_eq!(
-            PriceSource::coingecko().read(Coin::Xmr, &gecko),
-            Some(161_370_000)
-        );
-        assert_eq!(PriceSource::coingecko().read(Coin::Zec, &gecko), None);
-        let zero = json!({"zcash": {"usd": 0}});
-        assert_eq!(PriceSource::coingecko().read(Coin::Zec, &zero), None);
-    }
-
-    #[test]
-    fn two_sources_must_agree_within_one_percent() {
-        assert_eq!(agree(&[100_000_000, 100_900_000]), Ok(100_450_000));
-        assert_eq!(agree(&[100_000_000, 101_000_000]), Ok(100_500_000));
-        assert_eq!(
-            agree(&[100_000_000, 101_000_001]),
-            Err(PriceError::Disagree)
-        );
-        assert_eq!(agree(&[100_000_000]), Err(PriceError::TooFew));
-        assert_eq!(agree(&[0, 1]), Err(PriceError::TooFew));
-    }
-
-    #[test]
-    fn amounts_round_up_for_the_seller() {
-        // $6.00 at $60,000 is exactly 10,000 sat.
-        assert_eq!(amount_for(Coin::Btc, 600, BTC_PRICE), Some(10_000));
-        // $6.01 is 10,016.66… sat, so 10,017.
-        assert_eq!(amount_for(Coin::Btc, 601, BTC_PRICE), Some(10_017));
-        // Monero has twelve decimals: $9.00 at $150 is 0.06 XMR.
-        assert_eq!(
-            amount_for(Coin::Xmr, 900, 150_000_000),
-            Some(60_000_000_000)
-        );
-        assert_eq!(amount_for(Coin::Zec, 0, 1), None);
-        assert_eq!(amount_for(Coin::Zec, 1, 0), None);
-        assert_eq!(format_amount(Coin::Btc, 150_000), "0.00150000");
-        assert_eq!(format_amount(Coin::Xmr, 60_000_000_000), "0.060000000000");
-    }
-
-    #[test]
-    fn deeper_blocks_for_bigger_orders() {
-        assert_eq!(confirmations_for(Coin::Btc, 600), 1);
-        assert_eq!(confirmations_for(Coin::Btc, 50_000), 2);
-        assert_eq!(confirmations_for(Coin::Btc, 1_000_000), 6);
-        assert_eq!(confirmations_for(Coin::Zec, 600), 3);
-        assert_eq!(confirmations_for(Coin::Xmr, 600), 10);
-        assert!(Coin::ORDERS
-            .iter()
-            .all(|&c| confirmations_for(c, u64::MAX) >= confirmations_for(c, 1)));
-    }
-
-    #[test]
-    fn nothing_seen_is_waiting() {
-        assert_eq!(settle(&quote(600), &[], None), Settlement::Waiting);
-    }
-
-    #[test]
-    fn a_payment_in_the_mempool_is_seen_and_does_not_lapse() {
-        let q = quote(600);
-        let s = settle(&q, &[got(10_000, 0, 1_100)], None);
-        assert_eq!(s, Settlement::Seen { paid: 10_000 });
-    }
-
-    #[test]
-    fn short_payments_add_up() {
-        let q = quote(600);
-        assert_eq!(
-            settle(&q, &[got(4_000, 1, 1_100)], None),
-            Settlement::Underpaid {
-                paid: 4_000,
-                due: 10_000
-            }
-        );
-        // An exchange that pays in pieces: counted together.
-        assert_eq!(
-            settle(&q, &[got(4_000, 2, 1_100), got(6_000, 1, 1_200)], None),
-            Settlement::Paid {
-                paid: 10_000,
-                extra: 0
-            }
-        );
-    }
-
-    #[test]
-    fn a_big_order_waits_for_its_blocks() {
-        let q = quote(100_000); // $1,000 → three blocks
-        let s = settle(&q, &[got(q.amount, 2, 1_100)], None);
-        assert_eq!(
-            s,
-            Settlement::Confirming {
-                paid: q.amount,
-                confirmations: 2,
-                required: 3
-            }
-        );
-        assert!(settle(&q, &[got(q.amount, 3, 1_100)], None).is_paid());
-    }
-
-    #[test]
-    fn a_fresh_top_up_does_not_hold_back_a_covered_order() {
-        let q = quote(600);
-        let s = settle(&q, &[got(10_000, 1, 1_100), got(500, 0, 1_300)], None);
-        assert_eq!(
-            s,
-            Settlement::Paid {
-                paid: 10_500,
-                extra: 500
-            }
-        );
-    }
-
-    #[test]
-    fn overpaid_is_recorded() {
-        let q = quote(600);
-        assert_eq!(
-            settle(&q, &[got(12_000, 1, 1_100)], None),
-            Settlement::Paid {
-                paid: 12_000,
-                extra: 2_000
-            }
-        );
-    }
-
-    #[test]
-    fn late_payment_within_one_percent_of_a_fresh_quote_completes() {
-        let q = quote(600);
-        let late = q.pay_before + 60;
-        // The price rose 0.5%: the same amount is 0.5% short now.
-        let fresh = Quote::new(Coin::Btc, 600, BTC_PRICE * 1000 / 1005, late).expect("fresh");
-        assert!(settle(&q, &[got(10_000, 1, late)], Some(&fresh)).is_paid());
-    }
-
-    #[test]
-    fn late_payment_far_off_a_fresh_quote_is_offered_the_new_price() {
-        let q = quote(600);
-        let late = q.pay_before + 60;
-        // The coin fell 10%: the buyer now owes more.
-        let fresh = Quote::new(Coin::Btc, 600, BTC_PRICE * 9 / 10, late).expect("fresh");
-        assert_eq!(
-            settle(&q, &[got(10_000, 1, late)], Some(&fresh)),
-            Settlement::Late {
-                paid: 10_000,
-                due_now: fresh.amount
-            }
-        );
-        // Without a fresh price it waits rather than guessing.
-        assert_eq!(
-            settle(&q, &[got(10_000, 1, late)], None),
-            Settlement::Repricing { paid: 10_000 }
-        );
-    }
-
-    #[test]
-    fn a_late_top_up_is_measured_against_the_fresh_quote() {
-        let q = quote(600);
-        let late = q.pay_before + 60;
-        let fresh = Quote::new(Coin::Btc, 600, BTC_PRICE, late).expect("fresh");
-        let s = settle(
-            &q,
-            &[got(6_000, 2, 1_100), got(4_000, 1, late)],
-            Some(&fresh),
-        );
-        assert!(s.is_paid());
-    }
-
-    #[test]
-    fn payment_links_carry_the_exact_amount() {
-        assert_eq!(
-            payment_uri(Coin::Btc, "bc1qexample", 150_000, "LosOS order 1"),
-            "bitcoin:bc1qexample?amount=0.0015&label=LosOS%20order%201"
-        );
-        assert_eq!(
-            payment_uri(Coin::Xmr, "8Ab", 60_000_000_000, "o"),
-            "monero:8Ab?tx_amount=0.06&tx_description=o"
-        );
-        assert_eq!(
-            payment_uri(Coin::Zec, "u1x", 100_000_000, "o"),
-            "zcash:u1x?amount=1&label=o"
-        );
-    }
-}
+mod tests;

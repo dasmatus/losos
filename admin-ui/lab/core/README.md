@@ -14,7 +14,7 @@ This file is the contract the page is written against.
 ```sh
 cargo build --release --target wasm32-unknown-unknown --lib
 wasm-bindgen --target web --out-dir ../../app/src/lab/core-pkg \
-  target/wasm32-unknown-unknown/release/losos_lab_core.wasm
+  ../../../target/wasm32-unknown-unknown/release/losos_lab_core.wasm
 ```
 
 `bun run lab:core` in `admin-ui/app` does both. `wasm-bindgen` in

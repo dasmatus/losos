@@ -20,8 +20,8 @@ PBT_REPLAY=<tpbt1_ token> cargo test --manifest-path backend/tear/Cargo.toml --t
 
 1. Pick the new `rev` (a full commit SHA on `https://github.com/anomalyco/tear`).
 2. Edit `tear-pbt` in `backend/tear/Cargo.toml`, replacing `rev = "…"`.
-3. Run `cargo test --manifest-path backend/tear/Cargo.toml`; it refreshes `backend/tear/Cargo.lock`.
-4. Commit `Cargo.toml` and `Cargo.lock`. No Nix hash changes: `backend/tear` is not vendored.
+3. Run `cargo test --manifest-path backend/tear/Cargo.toml`; it refreshes the workspace's `Cargo.lock`.
+4. Commit `Cargo.toml` and `Cargo.lock`, then run `.github/scripts/fix-hashes.py`: the workspace vendors the new lock.
 
 ## Known failures
 

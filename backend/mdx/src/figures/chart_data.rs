@@ -7,7 +7,7 @@
 /// The data, read: a label per entry and the same number of values in
 /// each.
 #[derive(Debug, PartialEq)]
-pub struct Data {
+pub(super) struct Data {
     pub labels: Vec<String>,
     /// `rows[entry][series]`.
     pub rows: Vec<Vec<f64>>,
@@ -15,7 +15,7 @@ pub struct Data {
 
 /// Why `data` does not read.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Refusal {
+pub(super) enum Refusal {
     Empty,
     /// More than 64 entries or 6 series.
     TooMany,
@@ -27,7 +27,7 @@ pub enum Refusal {
 
 impl Refusal {
     /// The problem as the page lists it.
-    pub fn message(&self) -> String {
+    pub(super) fn message(&self) -> String {
         match self {
             Refusal::Empty => "<Chart>: data has no entries".into(),
             Refusal::TooMany => "<Chart>: data has more than 64 entries or 6 series".into(),
@@ -40,7 +40,7 @@ impl Refusal {
 
 impl Data {
     /// `data` read, or why it does not.
-    pub fn read(text: &str) -> Result<Data, Refusal> {
+    pub(super) fn read(text: &str) -> Result<Data, Refusal> {
         let mut data = Data {
             labels: Vec::new(),
             rows: Vec::new(),
@@ -82,12 +82,12 @@ impl Data {
     }
 
     /// How many series each entry has.
-    pub fn series(&self) -> usize {
+    pub(super) fn series(&self) -> usize {
         self.rows.first().map_or(0, Vec::len)
     }
 
     /// The axis every value fits on, zero included.
-    pub fn axis(&self) -> Axis {
+    pub(super) fn axis(&self) -> Axis {
         let all = self.rows.iter().flatten().copied();
         let lo = all.clone().fold(0.0_f64, f64::min);
         let hi = all.fold(0.0_f64, f64::max);
@@ -97,7 +97,7 @@ impl Data {
 
 /// A value axis: from `lo` to `hi` in round steps.
 #[derive(Debug, PartialEq)]
-pub struct Axis {
+pub(super) struct Axis {
     pub lo: f64,
     pub hi: f64,
     pub step: f64,
@@ -106,7 +106,7 @@ pub struct Axis {
 impl Axis {
     /// Round bounds around `lo..hi`, in about four steps of 1, 2 or 5
     /// times a power of ten.
-    pub fn nice(lo: f64, hi: f64) -> Axis {
+    pub(super) fn nice(lo: f64, hi: f64) -> Axis {
         let hi = if hi > lo { hi } else { lo + 1.0 };
         let rough = (hi - lo) / 4.0;
         let power = 10f64.powf(rough.log10().floor());
@@ -123,12 +123,12 @@ impl Axis {
     }
 
     /// Where `v` falls, from 0 at `lo` to 1 at `hi`.
-    pub fn at(&self, v: f64) -> f64 {
+    pub(super) fn at(&self, v: f64) -> f64 {
         (v - self.lo) / (self.hi - self.lo)
     }
 
     /// The values the grid lines are drawn at, `lo` to `hi`.
-    pub fn ticks(&self) -> Vec<f64> {
+    pub(super) fn ticks(&self) -> Vec<f64> {
         let mut out = Vec::new();
         let mut v = self.lo;
         while v <= self.hi + self.step / 2.0 && out.len() < 12 {
@@ -140,7 +140,7 @@ impl Axis {
 
     /// A number as a label or an SVG coordinate: at most two decimals,
     /// none when it is whole.
-    pub fn number(v: f64) -> String {
+    pub(super) fn number(v: f64) -> String {
         let s = format!("{v:.2}");
         let s = s.trim_end_matches('0').trim_end_matches('.');
         if s == "-0" {

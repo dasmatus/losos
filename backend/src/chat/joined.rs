@@ -11,7 +11,7 @@ impl Chat {
     /// The rooms `name` has joined, asked as them through the application
     /// service. An error means none: a reader is never given a room the
     /// homeserver did not name.
-    pub fn joined_rooms(&self, name: &str) -> Result<BTreeSet<String>, ChatError> {
+    pub(crate) fn joined_rooms(&self, name: &str) -> Result<BTreeSet<String>, ChatError> {
         let inner = self.inner()?;
         let token = inner.as_token()?;
         let user_id = self.user_id(name)?;

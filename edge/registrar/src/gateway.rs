@@ -3,11 +3,11 @@
 //!
 //! Anyone may run a gateway. What a box asks of it is the passport its owner
 //! signed, a TPM that shows the published image is running untouched, and
-//! fee settings that pay LosOS and the owner 2% each. The edge's part is to
+//! fee settings that pay `LosOS` and the owner 2% each. The edge's part is to
 //! show those three things honestly:
 //!
 //! * the **settings** (the passport plus the fee addresses) are a file the
-//!   owner sends with `POST /passport/settings`, signed with their OpenPGP
+//!   owner sends with `POST /passport/settings`, signed with their `OpenPGP`
 //!   key. The edge writes it and the machine reboots
 //!   (`losos-gateway-reboot.path`); at boot, before this process starts,
 //!   `losos-gateway-measure` copies it to `/run` and extends PCR 15 with
@@ -78,7 +78,7 @@ pub struct GatewayOpts {
 pub struct Claim {
     /// The new settings file, byte for byte.
     pub settings: String,
-    /// An armored detached OpenPGP signature over `settings` by the current
+    /// An armored detached `OpenPGP` signature over `settings` by the current
     /// owner, or by the new passport's key when the gateway has none yet.
     pub signature: String,
 }
@@ -132,7 +132,7 @@ impl Gateway {
     /// Open the edge key (made 0600 on the first start). The settings and
     /// the TPM files are read per request, so a gateway that has not been
     /// claimed yet still starts and answers `GET /passport` with 404.
-    pub fn open(opts: GatewayOpts) -> Result<Self> {
+    pub(crate) fn open(opts: GatewayOpts) -> Result<Self> {
         let path = Path::new(&opts.key_file);
         let key = match std::fs::read_to_string(path) {
             Ok(hex) => {
@@ -205,7 +205,7 @@ impl Gateway {
     /// `GET /passport?nonce=`: `Ok(None)` before the gateway was claimed.
     /// The nonce is signed together with the TLS key the front door serves
     /// for the passport's URL ([`front::tls_key`]).
-    pub async fn hello(&self, nonce: &str) -> std::result::Result<Option<Hello>, String> {
+    pub(crate) async fn hello(&self, nonce: &str) -> std::result::Result<Option<Hello>, String> {
         let Some(settings) = self.measured() else {
             return Ok(None);
         };
@@ -246,7 +246,7 @@ impl Gateway {
     /// `POST /passport/attest`: open the credential, quote, read the PCRs
     /// and the event log. One at a time; a request that waits longer than
     /// [`TPM_WAIT`] is told the TPM is busy.
-    pub async fn attest(
+    pub(crate) async fn attest(
         &self,
         req: AttestRequest,
     ) -> std::result::Result<AttestAnswer, AttestError> {
@@ -272,7 +272,7 @@ impl Gateway {
 
     /// `POST /passport/settings`: take new settings signed by the owner and
     /// write them; the machine reboots to measure them.
-    pub fn claim(&self, claim: &Claim, now: i64) -> std::result::Result<Owner, ClaimError> {
+    pub(crate) fn claim(&self, claim: &Claim, now: i64) -> std::result::Result<Owner, ClaimError> {
         if claim.settings.len() > MAX_SETTINGS {
             return Err(ClaimError::Malformed("too long".into()));
         }
@@ -300,8 +300,7 @@ impl Gateway {
         // the new passport's own key does.
         let signer = match std::fs::read_to_string(&self.opts.settings_file) {
             Ok(current) => serde_json::from_str::<Settings>(&current)
-                .map(|s| s.passport.key)
-                .unwrap_or_else(|_| p.key.clone()),
+                .map_or_else(|_| p.key.clone(), |s| s.passport.key),
             Err(_) => p.key.clone(),
         };
         let (signer_key, _) =
@@ -476,7 +475,10 @@ fn attest_in(
 /// `losos-registrar passport …`: what a gateway's owner runs on their own
 /// machine, and the box's check run by hand.
 pub mod cli {
-    use super::*;
+    use super::{
+        check, miette, now_secs, passport, random_hex, to_hex, AttestAnswer, Context, Duration,
+        Hello, IntoDiagnostic, Owner, Result, Settings,
+    };
     use std::collections::BTreeMap;
     use std::process::ExitCode;
 
@@ -485,7 +487,7 @@ pub mod cli {
 
     /// The statement an owner signs, for `url`, this edge key, these payouts
     /// and `days` from now.
-    pub fn statement(
+    pub(crate) fn statement(
         url: &str,
         edge_key: &str,
         payouts: &[(String, String)],
@@ -503,12 +505,12 @@ pub mod cli {
     }
 
     /// The settings file from a signed statement, the owner's public key and
-    /// LosOS's payout addresses, checked as a box would check them.
-    pub fn settings(
+    /// `LosOS`'s payout addresses, checked as a box would check them.
+    pub(crate) fn settings(
         statement: &str,
         signature: &str,
         key: &str,
-        losos: BTreeMap<String, String>,
+        losos: &BTreeMap<String, String>,
     ) -> Result<String> {
         let (parsed, _) =
             passport::verify(statement, signature, key, now_secs()).map_err(|e| miette!("{e}"))?;
@@ -524,9 +526,9 @@ pub mod cli {
                 owner_bps: check::OWNER_BPS,
                 losos: losos.clone(),
             },
-            edge: Default::default(),
+            edge: check::EdgeSettings::default(),
         };
-        check::check_fees(&settings.fees, &parsed.owner_payouts, &losos)
+        check::check_fees(&settings.fees, &parsed.owner_payouts, losos)
             .map_err(|e| miette!("{e}"))?;
         serde_json::to_string_pretty(&settings).into_diagnostic()
     }
@@ -534,7 +536,7 @@ pub mod cli {
     /// The image entry boxes ship for a unified kernel image: its PCR 11,
     /// and the Authenticode hashes of the image, the kernel inside it and
     /// any other program the firmware may start on the way.
-    pub fn measure(uki_bytes: &[u8], name: &str, apps: &[Vec<u8>]) -> Result<check::Image> {
+    pub(crate) fn measure(uki_bytes: &[u8], name: &str, apps: &[Vec<u8>]) -> Result<check::Image> {
         let err = |e: pe::PeError| miette!("{e}");
         let mut hashes = vec![to_hex(&pe::authenticode_sha256(uki_bytes).map_err(err)?)];
         if let Some(linux) = pe::section(uki_bytes, ".linux").map_err(err)? {
@@ -555,7 +557,7 @@ pub mod cli {
     /// tools' TCTI, the raw device by default) and the programs its event
     /// log names on PCR 4. It vouches for nothing: it is what a box would
     /// see, written down.
-    pub fn image(name: &str, event_log: &[u8]) -> Result<check::Image> {
+    pub(crate) fn image(name: &str, event_log: &[u8]) -> Result<check::Image> {
         let events = eventlog::parse(event_log).map_err(|e| miette!("{e}"))?;
         let apps = eventlog::boot_applications(&events)
             .map_err(|kind| miette!("PCR 4 holds an event of type {kind:#x} no box accepts"))?;
@@ -602,7 +604,7 @@ pub mod cli {
 
     /// The box's whole check against a running gateway: `Ok` with what it
     /// would show, or the refusal.
-    pub async fn check_gateway(
+    pub(crate) async fn check_gateway(
         client: &reqwest::Client,
         url: &str,
         anchors: &Anchors,
@@ -653,6 +655,9 @@ pub mod cli {
         .map(|v| (intro.owner.clone(), v)))
     }
 
+    /// The `passport` subcommand.
+    /// # Errors
+    /// When a file cannot be read or a passport, quote or fee does not check out.
     pub async fn run(opts: PassportOpts) -> Result<ExitCode> {
         match opts {
             PassportOpts::Statement {
@@ -674,7 +679,7 @@ pub mod cli {
                     .wrap_err("the LosOS payout file is a JSON object, network to address")?;
                 println!(
                     "{}",
-                    settings(&read(&statement)?, &read(&signature)?, &read(&key)?, losos)?
+                    settings(&read(&statement)?, &read(&signature)?, &read(&key)?, &losos)?
                 );
             }
             PassportOpts::Measure { uki, name, apps } => {
@@ -714,7 +719,7 @@ pub mod cli {
                     Anchors::from_texts(&read(&tpm_roots)?, &read(&images)?, &read(&payouts)?)
                         .map_err(|e| miette!("{e}"))?;
                 let client = reqwest::Client::builder()
-                    .timeout(Duration::from_secs(60))
+                    .timeout(Duration::from_mins(1))
                     .build()
                     .into_diagnostic()?;
                 match check_gateway(&client, &url, &anchors).await? {
@@ -736,43 +741,4 @@ pub mod cli {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn opts(dir: &Path) -> GatewayOpts {
-        GatewayOpts {
-            key_file: dir.join("edge.key").to_string_lossy().into(),
-            settings_file: dir.join("settings.json").to_string_lossy().into(),
-            measured_file: dir.join("measured.json").to_string_lossy().into(),
-            tpm_dir: dir.join("tpm").to_string_lossy().into(),
-            tcti: "device:/dev/null".into(),
-            front_addr: None,
-        }
-    }
-
-    fn scratch() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("losos-gw-{}", random_hex(8).unwrap()));
-        std::fs::create_dir_all(&d).unwrap();
-        d
-    }
-
-    #[tokio::test]
-    async fn the_key_is_made_once_and_an_unclaimed_gateway_says_nothing() {
-        let dir = scratch();
-        let a = Gateway::open(opts(&dir)).unwrap();
-        let b = Gateway::open(opts(&dir)).unwrap();
-        assert_eq!(a.public_key(), b.public_key());
-        assert_eq!(a.public_key().len(), 64);
-        assert_eq!(a.hello(&"00".repeat(16)).await, Ok(None));
-        assert!(a.owner().is_none());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn nonces_are_bounded_hex() {
-        assert!(nonce_ok(&"ab".repeat(16)));
-        assert!(!nonce_ok("ab"));
-        assert!(!nonce_ok(&"zz".repeat(16)));
-        assert!(!nonce_ok(&"ab".repeat(65)));
-    }
-}
+mod tests;

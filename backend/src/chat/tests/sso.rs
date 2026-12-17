@@ -107,10 +107,10 @@ fn page_devices_are_kept_across_a_restart() {
     let config = Config {
         homeserver: "127.0.0.1:8008".into(),
         server_name: SERVER.into(),
-        as_token_file: r._dir.path().join("as_token"),
+        as_token_file: r.dir.path().join("as_token"),
         login: "127.0.0.1:9091".into(),
         federation: false,
-        page_devices: Some(r._dir.path().join("page-devices.json")),
+        page_devices: Some(r.dir.path().join("page-devices.json")),
     };
     let again = Chat::new(config, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
     let mut none = asked();
@@ -128,14 +128,14 @@ fn page_devices_are_kept_across_a_restart() {
         Verdict::Allow
     );
     // A list that does not read: every device is a page's again.
-    std::fs::write(r._dir.path().join("page-devices.json"), "not json").unwrap();
+    std::fs::write(r.dir.path().join("page-devices.json"), "not json").unwrap();
     let broken = Config {
         homeserver: "127.0.0.1:8008".into(),
         server_name: SERVER.into(),
-        as_token_file: r._dir.path().join("as_token"),
+        as_token_file: r.dir.path().join("as_token"),
         login: "127.0.0.1:9091".into(),
         federation: false,
-        page_devices: Some(r._dir.path().join("page-devices.json")),
+        page_devices: Some(r.dir.path().join("page-devices.json")),
     };
     let broken = Chat::new(broken, Box::new(r.hs.clone()), Box::new(r.gate.clone()));
     assert_eq!(

@@ -8,7 +8,7 @@ pub struct SignatureHeader {
     pub signature: Vec<u8>,
 }
 
-/// HTTP signatures, dates and WebFinger, as Mastodon speaks them.
+/// HTTP signatures, dates and `WebFinger`, as Mastodon speaks them.
 pub struct Signatures;
 
 impl Signatures {
@@ -65,7 +65,7 @@ impl Signatures {
     }
 
     /// The `Signature` header for a POST of `body` to `url`.
-    pub fn sign_post(
+    pub(crate) fn sign_post(
         private_pem: &str,
         key_id: &str,
         url: &str,
@@ -119,7 +119,7 @@ impl Signatures {
             match k.trim() {
                 "keyId" => key_id = Some(v.to_string()),
                 "headers" => {
-                    names = Some(v.split_whitespace().map(str::to_ascii_lowercase).collect())
+                    names = Some(v.split_whitespace().map(str::to_ascii_lowercase).collect());
                 }
                 "signature" => {
                     signature = base64::engine::general_purpose::STANDARD.decode(v).ok();
@@ -138,7 +138,7 @@ impl Signatures {
     /// it covers must include the target, the host, the date and the body's
     /// digest, the date must be within an hour, and the digest must be the
     /// body's.
-    pub fn verify(
+    pub(crate) fn verify(
         sig: &SignatureHeader,
         public_pem: &str,
         path: &str,

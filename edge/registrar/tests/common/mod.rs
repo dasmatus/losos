@@ -1,14 +1,8 @@
-//! Shared fixtures for the registrar's integration tests.
-//!
-//! The tests drive the real thing: a real `ServeOpts`, a real `axum` router on
-//! a real socket, real files on disk. Nothing here stubs the registrar's own
-//! behaviour — the only thing this module fakes is the *operator*, standing in
-//! for the NixOS module that would otherwise generate `tenants.json` and for
-//! the hand-placed `/var/secrets` token files.
-//!
-//! Each test binary that includes this module uses a different slice of it, so
-//! the unused-item warning is expected rather than informative.
-#![allow(dead_code, unreachable_pub)]
+//! Shared fixtures for the registrar's integration tests: a real `ServeOpts`,
+//! router, socket and files. Only the *operator* is faked: the NixOS module
+//! that writes `tenants.json` and the hand-placed `/var/secrets` token files.
+//! Each test binary uses a slice of it and declares it `pub mod common`, so
+//! the slice it leaves unused is not dead code.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,6 +20,10 @@ use tokio::sync::oneshot;
 pub mod chain;
 pub mod coins;
 pub mod escrow;
+pub mod serve_opts;
+pub mod start;
+
+pub use start::Setup;
 
 /// A 64-hex-character token, the shape the docs describe for a real appliance.
 pub const GOOD_TOKEN: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -36,7 +34,7 @@ pub const OTHER_TOKEN: &str = "abad1deaabad1deaabad1deaabad1deaabad1deaabad1deaa
 /// check must not be tightened into rejecting.
 pub const MESH_AGENT_TOKEN: &str =
     "K10bb0dcafebb0dcafebb0dcafebb0dcafebb0dcafebb0dcafe::server:meshpassword0123456789";
-/// The ServiceAccount bearer token the registrar presents to the apiserver.
+/// The `ServiceAccount` bearer token the registrar presents to the apiserver.
 pub const KUBE_TOKEN: &str = "eyJhbGciOiJSUzI1NiIsImtpZCI6Imxvc29zLXJlZ2lzdHJhciJ9.stub";
 
 /// A directory under the system temp dir, removed when the guard drops.
@@ -49,27 +47,32 @@ pub struct TempDir {
 }
 
 impl TempDir {
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub fn new(_tag: &str) -> Self {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
         // The clock alone can repeat across threads (a coarse clock, or two
         // calls inside one tick); the counter cannot within one process.
         static NEXT: AtomicU64 = AtomicU64::new(0);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!("l-{}-{nanos}-{n}", std::process::id()));
         std::fs::create_dir_all(&path).expect("create temp dir");
         Self { path }
     }
 
+    #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
+    #[must_use]
     pub fn join(&self, name: &str) -> PathBuf {
         self.path.join(name)
     }
 
+    #[must_use]
     pub fn path_str(&self, name: &str) -> String {
         self.join(name).to_string_lossy().into_owned()
     }
@@ -96,6 +99,7 @@ pub struct TenantSpec {
 }
 
 impl TenantSpec {
+    #[must_use]
     pub fn new(id: &'static str, hostname: &str, token: &str) -> Self {
         Self {
             id,
@@ -115,6 +119,7 @@ impl TenantSpec {
     }
 
     /// A tenant whose token file is never created.
+    #[must_use]
     pub fn without_token_file(id: &'static str, hostname: &str) -> Self {
         Self {
             id,
@@ -163,6 +168,7 @@ pub struct MeshFixture {
 
 impl MeshFixture {
     /// A fully configured mesh edge pointed at `kube_api`.
+    #[must_use]
     pub fn enabled(kube_api: &str) -> Self {
         Self {
             agent_token: Some(MESH_AGENT_TOKEN.to_string()),
@@ -183,6 +189,10 @@ pub const EDGE_IPV4: &str = "203.0.113.7";
 
 /// USDC on Base Sepolia through the chain stand-in whose URL is in
 /// `usdc-rpc-url`, held in its escrow and released by the edge's key.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
+#[must_use]
 pub fn usdc_opts(dir: &TempDir) -> losos_registrar::stablecoin::UsdcOpts {
     use losos_registrar::coins::PriceSource;
     use losos_registrar::stablecoin::{network, UsdcChain, UsdcOpts};
@@ -233,7 +243,11 @@ impl Edge {
 
     /// As [`Edge::start`], with the mesh half configured.
     pub async fn start_with_mesh(tag: &str, tenants: &[TenantSpec], mesh: MeshFixture) -> Self {
-        Self::start_inner(tag, tenants, mesh, None, None).await
+        Self::start_general(Setup {
+            mesh,
+            ..Setup::new(tag, tenants)
+        })
+        .await
     }
 
     /// As [`Edge::start`], with the market's USDC network on `chain_rpc` and
@@ -271,16 +285,12 @@ impl Edge {
         mesh: MeshFixture,
         enrolled: &[(&str, bool)],
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
+        Self::start_general(Setup {
             mesh,
-            None,
-            Some(chain_rpc.to_string()),
+            chain_rpc: Some(chain_rpc.to_string()),
             enrolled,
-            None,
-            None,
-        )
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -296,16 +306,13 @@ impl Edge {
         enrolled: &[(&str, bool)],
         market_state: &serde_json::Value,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
+        Self::start_general(Setup {
             mesh,
-            None,
-            Some(chain_rpc.to_string()),
+            chain_rpc: Some(chain_rpc.to_string()),
             enrolled,
-            Some(market_state),
-            None,
-        )
+            market_state: Some(market_state),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -320,16 +327,13 @@ impl Edge {
         market_state: Option<&serde_json::Value>,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
-            MeshFixture::default(),
-            None,
-            Some(chain_rpc.to_string()),
+        Self::start_general(Setup {
+            chain_rpc: Some(chain_rpc.to_string()),
             enrolled,
             market_state,
-            Some(Box::new(tweak)),
-        )
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -345,16 +349,14 @@ impl Edge {
         market_state: &serde_json::Value,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
+        Self::start_general(Setup {
             mesh,
-            None,
-            Some(chain_rpc.to_string()),
+            chain_rpc: Some(chain_rpc.to_string()),
             enrolled,
-            Some(market_state),
-            Some(Box::new(tweak)),
-        )
+            market_state: Some(market_state),
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -367,16 +369,12 @@ impl Edge {
         mesh: MeshFixture,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
+        Self::start_general(Setup {
             mesh,
-            None,
-            Some(chain_rpc.to_string()),
-            &[],
-            None,
-            Some(Box::new(tweak)),
-        )
+            chain_rpc: Some(chain_rpc.to_string()),
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -389,22 +387,23 @@ impl Edge {
         mesh: MeshFixture,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
+        Self::start_general(Setup {
             mesh,
-            None,
-            Some(chain_rpc.to_string()),
-            &[("seller-box", true)],
-            None,
-            Some(Box::new(tweak)),
-        )
+            chain_rpc: Some(chain_rpc.to_string()),
+            enrolled: &[("seller-box", true)],
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
     /// As [`Edge::start`], serving `pin` at `/tunnel-pin`.
     pub async fn start_with_tunnel_pin(tag: &str, tenants: &[TenantSpec], pin: &str) -> Self {
-        Self::start_inner(tag, tenants, MeshFixture::default(), Some(pin), None).await
+        Self::start_general(Setup {
+            tunnel_pin: Some(pin),
+            ..Setup::new(tag, tenants)
+        })
+        .await
     }
 
     /// An edge (a claimed gateway when `gateway` is given) with a
@@ -418,19 +417,13 @@ impl Edge {
         gateway: Option<GatewayOpts>,
         doh_url: &str,
     ) -> Self {
-        Self::start_general(
-            tag,
-            tenants,
-            MeshFixture::default(),
-            None,
-            Some("http://127.0.0.1:9".to_string()),
-            &[],
-            Some(market_state),
+        Self::start_general(Setup {
+            chain_rpc: Some("http://127.0.0.1:9".to_string()),
+            market_state: Some(market_state),
             gateway,
-            None,
-            Some(doh_url),
-            None,
-        )
+            doh_url: Some(doh_url),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -446,30 +439,16 @@ impl Edge {
         enrolled: &[(&str, bool)],
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(
-            tag,
-            tenants,
-            MeshFixture::default(),
-            None,
-            Some("http://127.0.0.1:9".to_string()),
+        Self::start_general(Setup {
+            chain_rpc: Some("http://127.0.0.1:9".to_string()),
             enrolled,
-            Some(market_state),
-            Some(gateway),
-            None,
-            Some(doh_url),
-            Some(Box::new(tweak)),
-        )
+            market_state: Some(market_state),
+            gateway: Some(gateway),
+            doh_url: Some(doh_url),
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
-    }
-
-    async fn start_inner(
-        tag: &str,
-        tenants: &[TenantSpec],
-        mesh: MeshFixture,
-        tunnel_pin: Option<&str>,
-        chain_rpc: Option<String>,
-    ) -> Self {
-        Self::start_inner_seeded(tag, tenants, mesh, tunnel_pin, chain_rpc, &[], None, None).await
     }
 
     /// As [`Edge::start`], with `tweak` applied to the options just before
@@ -480,16 +459,10 @@ impl Edge {
         tenants: &[TenantSpec],
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
-            MeshFixture::default(),
-            None,
-            None,
-            &[],
-            None,
-            Some(Box::new(tweak)),
-        )
+        Self::start_general(Setup {
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -502,19 +475,11 @@ impl Edge {
         listener: tokio::net::TcpListener,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_general(
-            tag,
-            tenants,
-            MeshFixture::default(),
-            None,
-            None,
-            &[],
-            None,
-            None,
-            Some(listener),
-            None,
-            Some(Box::new(tweak)),
-        )
+        Self::start_general(Setup {
+            listener: Some(listener),
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
     }
 
@@ -526,234 +491,12 @@ impl Edge {
         chain_rpc: &str,
         tweak: impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static,
     ) -> Self {
-        Self::start_inner_seeded(
-            tag,
-            tenants,
-            MeshFixture::default(),
-            None,
-            Some(chain_rpc.to_string()),
-            &[],
-            None,
-            Some(Box::new(tweak)),
-        )
+        Self::start_general(Setup {
+            chain_rpc: Some(chain_rpc.to_string()),
+            tweak: Some(Box::new(tweak)),
+            ..Setup::new(tag, tenants)
+        })
         .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn start_inner_seeded(
-        tag: &str,
-        tenants: &[TenantSpec],
-        mesh: MeshFixture,
-        tunnel_pin: Option<&str>,
-        chain_rpc: Option<String>,
-        enrolled: &[(&str, bool)],
-        market_state: Option<&serde_json::Value>,
-        tweak: Option<Tweak>,
-    ) -> Self {
-        Self::start_general(
-            tag,
-            tenants,
-            mesh,
-            tunnel_pin,
-            chain_rpc,
-            enrolled,
-            market_state,
-            None,
-            None,
-            None,
-            tweak,
-        )
-        .await
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn start_general(
-        tag: &str,
-        tenants: &[TenantSpec],
-        mesh: MeshFixture,
-        tunnel_pin: Option<&str>,
-        chain_rpc: Option<String>,
-        enrolled: &[(&str, bool)],
-        market_state: Option<&serde_json::Value>,
-        gateway: Option<GatewayOpts>,
-        listener: Option<tokio::net::TcpListener>,
-        doh_url: Option<&str>,
-        tweak: Option<Tweak>,
-    ) -> Self {
-        let dir = TempDir::new(tag);
-        if let Some(market_state) = market_state {
-            // Base Sepolia is a test network, so the market keeps the test
-            // ledger.
-            std::fs::write(
-                dir.join("market-test.json"),
-                serde_json::to_vec(market_state).expect("serialize market state"),
-            )
-            .expect("seed market-test.json");
-        }
-        if !enrolled.is_empty() {
-            let windows: serde_json::Map<String, serde_json::Value> = enrolled
-                .iter()
-                .map(|(id, share)| {
-                    (
-                        (*id).to_string(),
-                        serde_json::json!({
-                            "share_compute": share,
-                            "window_start": "23:00",
-                            "window_end": "07:00",
-                            "tz": "UTC",
-                        }),
-                    )
-                })
-                .collect();
-            std::fs::write(
-                dir.join("registry.json"),
-                serde_json::to_vec(
-                    &serde_json::json!({ "tenants": {}, "compute_windows": windows }),
-                )
-                .expect("serialize registry"),
-            )
-            .expect("seed registry.json");
-        }
-        std::fs::create_dir_all(dir.join("traefik")).expect("create traefik dir");
-        write_tenants(&dir, tenants);
-
-        let mesh_agent_token_file = mesh.agent_token.map(|token| {
-            std::fs::write(dir.join("mesh-agent.token"), token).expect("write mesh agent token");
-            dir.path_str("mesh-agent.token")
-        });
-        let kube_token_file = mesh.kube_token.map(|token| {
-            std::fs::write(dir.join("kube.token"), token).expect("write kube token");
-            dir.path_str("kube.token")
-        });
-
-        let tunnel_pin_file = tunnel_pin.map(|pin| {
-            std::fs::write(dir.join("tunnel.pin"), format!("{pin}\n")).expect("write tunnel pin");
-            dir.path_str("tunnel.pin")
-        });
-
-        let market = chain_rpc.map(|chain_rpc| {
-            std::fs::write(dir.join("hardware.json"), HARDWARE_CATALOGUE).expect("write catalogue");
-            std::fs::write(dir.join("usdc-rpc-url"), chain_rpc).expect("write rpc url");
-            std::fs::write(dir.join("usdc-releaser-key"), chain::RELEASER_KEY).expect("write key");
-            Box::new(losos_registrar::market::MarketOpts {
-                state_file: dir.path_str("market.json"),
-                currency: "usd".to_string(),
-                fee_bps: losos_registrar::market::DEFAULT_FEE_BPS,
-                storage_class: losos_registrar::market::DEFAULT_STORAGE_CLASS.to_string(),
-                storage_image: None,
-                hardware_catalogue: Some(dir.path_str("hardware.json")),
-                vms: None,
-                usdc: usdc_opts(&dir),
-                btc: None,
-                xmr: None,
-                zec: None,
-                coin_fee_limit: losos_registrar::market::DEFAULT_COIN_FEE_LIMIT,
-                offline_refund_secs: losos_registrar::slots::DEFAULT_OFFLINE_SECS,
-                direct_pay: true,
-            })
-        });
-
-        let mut opts = ServeOpts {
-            listen: "127.0.0.1:0".to_string(),
-            registry_path: dir.path_str("registry.json"),
-            traefik_provider_listen: "127.0.0.1:0".to_string(),
-            tunnel_config: dir.path_str("tunnel.json"),
-            port_range: (50000, 50100),
-            tunnel_pin_file,
-            gateway,
-            tenants_file: dir.path_str("tenants.json"),
-            reconcile_interval: Duration::from_millis(50),
-            heartbeat_ttl: Duration::from_secs(300),
-            mesh_agent_token_file,
-            mesh_server_addr: mesh.server_addr,
-            // The default is the production `https://127.0.0.1:6443`, which
-            // would make every cleanup demand a pinned CA — so a test that
-            // supplies no stub gets a URL that cannot connect, which is the
-            // honest shape of "this edge has no cluster".
-            kube_api: mesh
-                .kube_api
-                .unwrap_or_else(|| "https://127.0.0.1:6443".to_string()),
-            kube_token_file,
-            kube_ca_file: None,
-            compute_windows_file: dir.path_str("compute-windows.json"),
-            market,
-            inference: None,
-            github_api_url: losos_registrar::provision::GITHUB_API_URL.to_string(),
-            domains: doh_url.map(|doh_url| {
-                Box::new(losos_registrar::domains::DomainsOpts {
-                    state_file: dir.path_str("domains.json"),
-                    zone: DNS_ZONE.to_string(),
-                    zone_file: dir.path_str("dns/boxes.example.test.zone"),
-                    nameservers: vec![format!("ns1.{DNS_ZONE}")],
-                    hostmaster: format!("hostmaster.{DNS_ZONE}"),
-                    ipv4: vec![EDGE_IPV4.parse().expect("edge ipv4")],
-                    ipv6: Vec::new(),
-                    doh_url: doh_url.to_string(),
-                    public_domain: "example.test".to_string(),
-                })
-            }),
-            enrol_dir: None,
-            uplink: None,
-            secondary: None,
-            official_cluster: None,
-            official_peers: Vec::new(),
-            bans_file: None,
-            routes: None,
-            operator: None,
-            manage: None,
-            calls_relay: None,
-            ci_dir: None,
-            tang: None,
-            hidden: None,
-            exit: None,
-            ech: None,
-            onramp: None,
-        };
-        if let Some(tweak) = tweak {
-            tweak(&mut opts, &dir);
-        }
-
-        let listener = match listener {
-            Some(l) => l,
-            None => tokio::net::TcpListener::bind("127.0.0.1:0")
-                .await
-                .expect("bind ephemeral port"),
-        };
-        let port = listener.local_addr().expect("local_addr").port();
-        let provider = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind the provider listener");
-        let provider_base = format!(
-            "http://{}",
-            provider.local_addr().expect("provider local_addr")
-        );
-        let (stop, rx) = oneshot::channel::<()>();
-        let app = losos_registrar::server::build(opts)
-            .await
-            .expect("build the registrar");
-        let discovery = app.discovery();
-        let join = tokio::spawn(async move {
-            losos_registrar::server::serve_app(app, listener, Some(provider), async move {
-                let _ = rx.await;
-            })
-            .await
-        });
-
-        let edge = Self {
-            dir,
-            base: format!("http://127.0.0.1:{port}"),
-            provider_base,
-            discovery,
-            client: reqwest::Client::new(),
-            stop: Some(stop),
-            join: Some(join),
-        };
-        // `serve` does its registry load and first reconcile pass *before* it
-        // starts accepting, so a successful /health is proof both finished —
-        // without it a test could read the config files before they exist and
-        // fail for a reason that has nothing to do with what it asserts.
-        edge.wait_until_ready().await;
-        edge
     }
 
     /// Poll `/health` until the server accepts, or give up after 5s.
@@ -774,29 +517,35 @@ impl Edge {
         panic!("the registrar never became ready");
     }
 
+    #[must_use]
     pub fn token_path(&self, id: &str) -> PathBuf {
         self.dir.join(&format!("{id}.token"))
     }
 
+    #[must_use]
     pub fn tenants_path(&self) -> PathBuf {
         self.dir.join("tenants.json")
     }
 
     /// What Traefik's HTTP provider would read now, or `None` while it routes
-    /// nothing (the document `{}`). JSON, which serde_yaml reads too.
+    /// nothing (the document `{}`). JSON, which `serde_yaml` reads too.
+    #[must_use]
     pub fn traefik_yaml(&self) -> Option<String> {
         self.discovery.document().filter(|d| d != "{}")
     }
 
+    #[must_use]
     pub fn tunnel_json(&self) -> Option<String> {
         std::fs::read_to_string(self.dir.join("tunnel.json")).ok()
     }
 
+    #[must_use]
     pub fn registry_json(&self) -> Option<String> {
         std::fs::read_to_string(self.dir.join("registry.json")).ok()
     }
 
     /// The file `losos-mesh-taint.service` reads on the real edge.
+    #[must_use]
     pub fn compute_windows(&self) -> Option<serde_json::Value> {
         let text = std::fs::read_to_string(self.dir.join("compute-windows.json")).ok()?;
         serde_json::from_str(&text).ok()
@@ -809,6 +558,9 @@ impl Edge {
     }
 
     /// `POST <base><path>` with a JSON body. Returns the status and body.
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub async fn post(&self, path: &str, body: serde_json::Value) -> (u16, String) {
         let response = self
             .client
@@ -885,6 +637,9 @@ impl Edge {
 
     /// Stop the server and wait for `serve` to return, so a panic inside it
     /// fails the test instead of vanishing with the runtime.
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub async fn shutdown(mut self) {
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
@@ -895,7 +650,7 @@ impl Edge {
                 Ok(Ok(Ok(()))) => {}
                 Ok(Ok(Err(e))) => panic!("serve returned an error: {e:?}"),
                 Ok(Err(e)) => panic!("serve task panicked: {e}"),
-                Err(_) => panic!("serve did not stop within 5s of the shutdown signal"),
+                Err(e) => panic!("serve did not stop within 5s of the shutdown signal: {e}"),
             }
         }
     }
@@ -959,7 +714,7 @@ struct StubState {
     status: StatusCode,
     /// The bearer token every request is expected to carry.
     expect_bearer: Option<String>,
-    /// The `status.phase` a `GET` of a PersistentVolumeClaim reports.
+    /// The `status.phase` a `GET` of a `PersistentVolumeClaim` reports.
     claim_phase: Arc<Mutex<String>>,
     /// Nodes that are not `Ready` (`false`) or not in the mesh at all
     /// (`true`, answered 404). Every other node is `Ready`.
@@ -981,7 +736,7 @@ impl KubeStub {
     }
 
     /// A stub that also asserts the `Authorization` header, so a join that
-    /// forgot the ServiceAccount token fails loudly instead of passing because
+    /// forgot the `ServiceAccount` token fails loudly instead of passing because
     /// the stub did not care.
     pub async fn expecting_bearer(status: u16, token: &str) -> Self {
         Self::start_inner(status, Some(token.to_string()), "Bound").await
@@ -1021,6 +776,10 @@ impl KubeStub {
     }
 
     /// Every request the stub saw, as `METHOD path`.
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
+    #[must_use]
     pub fn seen(&self) -> Vec<String> {
         self.state
             .seen
@@ -1031,6 +790,10 @@ impl KubeStub {
 
     /// The JSON body of every request that carried one, as
     /// `(METHOD path, body)`.
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
+    #[must_use]
     pub fn bodies(&self) -> Vec<(String, serde_json::Value)> {
         self.state
             .bodies
@@ -1040,6 +803,9 @@ impl KubeStub {
     }
 
     /// What a `GET` of any claim reports from now on (`Bound` by default).
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub fn set_claim_phase(&self, phase: &str) {
         *self
             .state
@@ -1050,6 +816,9 @@ impl KubeStub {
 
     /// Take node `name` out of `Ready` (`gone`: out of the mesh entirely), or
     /// with `up` put it back.
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub fn set_node(&self, name: &str, up: bool, gone: bool) {
         let mut down = self
             .state
@@ -1065,6 +834,9 @@ impl KubeStub {
 
     /// The cluster IP every Service reports from now on. Pointing it at a
     /// loopback address lets a test stand in for a volume's server.
+    ///
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub fn set_cluster_ip(&self, ip: &str) {
         *self
             .state
@@ -1182,6 +954,10 @@ async fn stub_handler(
 /// edge key made on start and settings measured at boot. Guest links and
 /// domains need no more; the passport and the TPM quote are the boxes'
 /// check (`losos_access::gateway::check`).
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
+#[must_use]
 pub fn claimed_gateway(dir: &Path) -> GatewayOpts {
     std::fs::create_dir_all(dir).expect("create gateway dir");
     let measured = dir.join("measured-settings.json");

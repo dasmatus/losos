@@ -67,9 +67,9 @@ impl Accounts {
     ///
     /// # Errors
     /// The box's settings cannot be read.
-    pub fn read<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<Self> {
+    pub fn read<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<Self> {
         Ok(Self::of(&crate::overrides::parse_settings(
-            &l.read_overrides()?,
+            &losos.read_overrides()?,
         )))
     }
 
@@ -109,7 +109,6 @@ impl Accounts {
 
     /// The account an install of `kind` runs as: a service the one asked
     /// for (the owner's by default) if it is open, anything else nothing.
-    ///
     /// # Errors
     /// An add-on asks for another account than the owner's (400), or the
     /// account a service asks for is closed now (409).
@@ -143,9 +142,9 @@ impl ServiceList {
     ///
     /// # Errors
     /// The box's settings cannot be read.
-    pub fn of<L: Losos + ?Sized>(l: &mut L) -> anyhow::Result<Self> {
-        let run_as = Accounts::read(l)?.open();
-        let list = super::services(&mut super::LososWire(l));
+    pub fn of<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<Self> {
+        let run_as = Accounts::read(losos)?.open();
+        let list = super::services(&mut super::LososWire(losos));
         Ok(Self { list, run_as })
     }
 }

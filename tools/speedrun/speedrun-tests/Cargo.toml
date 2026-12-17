@@ -9,18 +9,9 @@ edition = "2021"
 publish = false
 license = "AGPL-3.0-or-later"
 
-# Its own lock and workspace, like every crate in this repository.
-[workspace]
-
 [dev-dependencies]
 speedrun-core = { path = "../speedrun-core" }
 tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "75c3f47dec1b02584140ee106148832420140ce3" }
 
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

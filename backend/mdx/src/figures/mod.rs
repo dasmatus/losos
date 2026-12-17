@@ -15,11 +15,11 @@ mod chart_tests;
 mod kind;
 mod write;
 
-pub use kind::Kind;
+pub(crate) use kind::Kind;
 
 /// One numbered item.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub kind: Kind,
     pub number: usize,
     pub caption: String,
@@ -32,14 +32,14 @@ pub struct Entry {
 
 impl Entry {
     /// `Figure 3`, in the document's language.
-    pub fn label(&self, lang: &str) -> String {
+    pub(crate) fn label(&self, lang: &str) -> String {
         format!("{} {}", self.kind.word(lang), self.number)
     }
 }
 
 /// Every numbered item in a document, by where it starts in the source.
 #[derive(Debug, Default)]
-pub struct Numbering {
+pub(crate) struct Numbering {
     by_offset: BTreeMap<usize, Entry>,
     counts: [usize; 3],
     ids: HashSet<String>,
@@ -49,7 +49,7 @@ pub struct Numbering {
 
 impl Numbering {
     /// Counts the numbered items of a whole document.
-    pub fn count(tree: &Node) -> Numbering {
+    pub(crate) fn count(tree: &Node) -> Numbering {
         let mut numbering = Numbering::default();
         numbering.ask(tree);
         numbering.visit(tree);
@@ -97,20 +97,17 @@ impl Numbering {
     fn unused(&self, kind: Kind, number: usize) -> String {
         let base = format!("{}-{number}", kind.name());
         let taken = |id: &String| self.ids.contains(id) || self.asked.contains(id);
-        (1..)
-            .map(|n| {
-                if n == 1 {
-                    base.clone()
-                } else {
-                    format!("{base}-{n}")
-                }
-            })
-            .find(|id| !taken(id))
-            .unwrap_or(base)
+        let mut id = base.clone();
+        let mut n = 1;
+        while taken(&id) {
+            n += 1;
+            id = format!("{base}-{n}");
+        }
+        id
     }
 
     /// Every id given out, for headings to keep clear of.
-    pub fn ids(&self) -> impl Iterator<Item = &str> {
+    pub(crate) fn ids(&self) -> impl Iterator<Item = &str> {
         self.ids.iter().map(String::as_str)
     }
 
@@ -138,19 +135,19 @@ impl Numbering {
     }
 
     /// The entry for an element, if it takes a number.
-    pub fn at(&self, node: &Node) -> Option<&Entry> {
+    pub(crate) fn at(&self, node: &Node) -> Option<&Entry> {
         self.by_offset.get(&node.position()?.start.offset)
     }
 
     /// The entry an id names: the one it was given, or the one its author
     /// asked for when that is how a reference spells it.
-    pub fn find(&self, id: &str) -> Option<&Entry> {
+    pub(crate) fn find(&self, id: &str) -> Option<&Entry> {
         let wanted = slug(id);
         self.by_offset.values().find(|e| e.id == wanted)
     }
 
     /// Every entry of one kind, in reading order.
-    pub fn of_kind(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
+    pub(crate) fn of_kind(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
         self.by_offset.values().filter(move |e| e.kind == kind)
     }
 }

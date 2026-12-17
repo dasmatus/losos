@@ -11,9 +11,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "hivemind's core: encrypted content-addressed objects, delta sync planning and conflict-free folder merge"
 license = "AGPL-3.0-or-later"
 
-# Its own workspace, like every crate here (crates.json).
-[workspace]
-
 [features]
 # Sealing with AES-256-GCM from aws-lc-rs, which lososd already links for
 # TLS. Off, the crate is no_std + alloc and takes any `Seal`.
@@ -49,16 +46,5 @@ required-features = ["aws"]
 name = "walk"
 required-features = ["aws"]
 
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"
+[lints]
+workspace = true

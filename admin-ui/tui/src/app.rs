@@ -29,13 +29,16 @@ use crate::problem::{Problem, Result};
 use crate::tr;
 use crate::vault::{normalize_url, HostKind, Vault};
 
+mod pin;
+pub use pin::Pin;
+
 /// One host the keychain holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Host {
     pub url: String,
     pub kind: HostKind,
-    /// A box with a LosOS Login session in the keychain, from this app or
+    /// A box with a `LosOS` Login session in the keychain, from this app or
     /// the terminal client.
     pub signed_in: bool,
     /// The pinned certificate's SHA-256, hex, for a self-signed box.
@@ -70,6 +73,7 @@ impl Client {
     }
 
     /// The desktop's Secret Service, as `losos` itself uses it.
+    #[must_use]
     pub fn real() -> Client {
         let tool = std::env::var("LOSOS_SECRET_TOOL").unwrap_or_else(|_| "secret-tool".into());
         Client::new(Arc::new(crate::keychain::SecretTool::new(tool)))
@@ -83,8 +87,10 @@ impl Client {
     /// does not hold yet, found by mDNS for `window_ms` (half a second to
     /// five). Nothing about a box is trusted for being found: the app
     /// still probes it, shows a self-signed certificate for confirming and
-    /// signs in with LosOS Login, exactly as for a typed address. Works the
+    /// signs in with `LosOS` Login, exactly as for a typed address. Works the
     /// same with or without an edge, since the box announces itself.
+    /// # Errors
+    /// When the mDNS socket cannot be opened.
     pub fn discover(&self, window_ms: u64) -> Result<Vec<Found>> {
         let window = Duration::from_millis(window_ms.clamp(500, 5_000));
         self.unsaved(discover::browse(window))
@@ -92,6 +98,8 @@ impl Client {
 
     /// [`Client::discover`] asking `target` instead of the mDNS group, for
     /// tests and for a network whose responder sits on one address.
+    /// # Errors
+    /// When the socket cannot be opened.
     pub fn discover_at(&self, target: SocketAddr, window_ms: u64) -> Result<Vec<Found>> {
         let window = Duration::from_millis(window_ms.clamp(50, 5_000));
         let found = discover::browse_at(target, window).unwrap_or_default();
@@ -107,15 +115,13 @@ impl Client {
             .collect();
         Ok(found
             .into_iter()
-            .filter(|f| {
-                normalize_url(&f.url)
-                    .map(|u| !saved.contains(&u))
-                    .unwrap_or(false)
-            })
+            .filter(|f| normalize_url(&f.url).is_ok_and(|u| !saved.contains(&u)))
             .collect())
     }
 
     /// Every host the keychain holds, boxes and edges alike.
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn hosts(&self) -> Result<Vec<Host>> {
         Ok(self
             .vault()
@@ -131,6 +137,8 @@ impl Client {
     }
 
     /// Reach the box anonymously and learn its certificate. Sends no token.
+    /// # Errors
+    /// When the address is not a URL or the box cannot be reached.
     pub fn probe(&self, raw: &str) -> Result<Probe> {
         let url = parse(raw)?;
         let http = Http::new(Trust::FirstUse);
@@ -140,7 +148,7 @@ impl Client {
                     "losos::unreachable",
                     tr!("tui.login.unreachable", url = &url, detail = detail),
                 ),
-                other => unreachable(&url, other),
+                other @ HttpError::CertificateChanged => unreachable(&url, other),
             })?;
         let certificate = http.taken_certificate();
         let certificate_der = if certificate.is_some() {
@@ -150,7 +158,7 @@ impl Client {
         };
         let pinned = self.vault().get_host(&url)?.and_then(|h| h.tls_pin);
         let changed =
-            matches!((&pinned, &certificate), (Some(old), Some(new)) if !same_pin(old, new));
+            matches!((&pinned, &certificate), (Some(old), Some(new)) if !Pin::same(old, new));
         Ok(Probe {
             url,
             certificate,
@@ -162,6 +170,8 @@ impl Client {
 
     /// The guard the app runs before it opens a box's web UI; a confirmed
     /// certificate is the caller's to remember.
+    /// # Errors
+    /// When the box cannot be reached or its certificate changed.
     pub fn check(&self, raw: &str, accepted: Option<&str>) -> Result<Probe> {
         let probe = self.probe(raw)?;
         let url = probe.url.clone();
@@ -177,8 +187,8 @@ impl Client {
             let pinned = probe
                 .pinned
                 .as_deref()
-                .is_some_and(|old| same_pin(old, pin));
-            let confirmed = accepted.is_some_and(|said| same_pin(said, pin));
+                .is_some_and(|old| Pin::same(old, pin));
+            let confirmed = accepted.is_some_and(|said| Pin::same(said, pin));
             if !pinned && !confirmed {
                 return Err(Problem::new(
                     "losos::certificate_unconfirmed",
@@ -193,28 +203,4 @@ impl Client {
 
 fn parse(raw: &str) -> Result<String> {
     normalize_url(raw).map_err(|e| Problem::new("losos::url", tr!("tui.app.badUrl", detail = e)))
-}
-
-/// Two spellings of one certificate SHA-256: spacing, colons and case aside.
-pub fn same_pin(a: &str, b: &str) -> bool {
-    let clean = |s: &str| {
-        s.chars()
-            .filter(char::is_ascii_hexdigit)
-            .collect::<String>()
-            .to_ascii_lowercase()
-    };
-    let (a, b) = (clean(a), clean(b));
-    !a.is_empty() && a == b
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pins_compare_without_spacing_or_case() {
-        assert!(same_pin("ABCD 0123", "abcd0123"));
-        assert!(!same_pin("", ""));
-        assert!(!same_pin("abcd", "abce"));
-    }
 }

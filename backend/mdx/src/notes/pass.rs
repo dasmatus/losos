@@ -1,4 +1,4 @@
-//! Obsidian's Markdown on top of CommonMark, GFM and MDX: [[wikilinks]]
+//! Obsidian's Markdown on top of `CommonMark`, GFM and MDX: [[wikilinks]]
 //! and ![[embeds]], #tags, ==highlights==, %%comments%%, callouts (and
 //! GitHub's alerts, the same syntax), Obsidian's task marks, ^block ids
 //! and single line breaks kept as breaks.
@@ -20,7 +20,7 @@ use markdown::unist::Position;
 
 /// Extra attributes for the elements the renderer opens, by start offset
 /// and tag.
-pub type Attributes = BTreeMap<(usize, String), Vec<(String, String)>>;
+pub(super) type Attributes = BTreeMap<(usize, String), Vec<(String, String)>>;
 
 fn add(attributes: &mut Attributes, at: usize, tag: &str, name: &str, value: String) {
     attributes
@@ -133,7 +133,7 @@ fn attr(name: &str, value: &str) -> AttributeContent {
     })
 }
 
-fn text_el(
+pub(super) fn text_el(
     name: &str,
     attrs: Vec<AttributeContent>,
     children: Vec<Node>,
@@ -587,11 +587,11 @@ fn inline(children: Vec<Node>) -> Vec<Node> {
             }
         }
     }
-    highlights(merge_text(out))
+    super::highlight::Item::highlights(merge_text(out))
 }
 
 /// Neighbouring text nodes as one.
-fn merge_text(children: Vec<Node>) -> Vec<Node> {
+pub(super) fn merge_text(children: Vec<Node>) -> Vec<Node> {
     let mut out: Vec<Node> = Vec::with_capacity(children.len());
     for n in children {
         if let (Node::Text(t), Some(Node::Text(prev))) = (&n, out.last_mut()) {
@@ -604,7 +604,7 @@ fn merge_text(children: Vec<Node>) -> Vec<Node> {
     out
 }
 
-fn push_text(out: &mut Vec<Node>, text: &str) {
+pub(super) fn push_text(out: &mut Vec<Node>, text: &str) {
     if !text.is_empty() {
         out.push(Node::Text(Text {
             value: text.to_owned(),
@@ -700,107 +700,6 @@ pub(crate) fn tag_len(rest: &str) -> Option<usize> {
     (len > 0 && word).then_some(len)
 }
 
-/// ==highlight==, which may hold other inline nodes.
-fn highlights(children: Vec<Node>) -> Vec<Node> {
-    if !children
-        .iter()
-        .any(|n| matches!(n, Node::Text(t) if t.value.contains("==")))
-    {
-        return children;
-    }
-    // Text split at every `==`, the markers kept apart.
-    enum Item {
-        Node(Node),
-        Marker,
-    }
-    let mut items: Vec<Item> = Vec::new();
-    for n in children {
-        match n {
-            Node::Text(t) if t.value.contains("==") => {
-                let mut rest = t.value.as_str();
-                while let Some(at) = rest.find("==") {
-                    if at > 0 {
-                        items.push(Item::Node(Node::Text(Text {
-                            value: rest[..at].to_owned(),
-                            position: None,
-                        })));
-                    }
-                    items.push(Item::Marker);
-                    rest = &rest[at + 2..];
-                }
-                if !rest.is_empty() {
-                    items.push(Item::Node(Node::Text(Text {
-                        value: rest.to_owned(),
-                        position: None,
-                    })));
-                }
-            }
-            other => items.push(Item::Node(other)),
-        }
-    }
-    let starts_solid = |i: Option<&Item>| match i {
-        Some(Item::Node(Node::Text(t))) => {
-            t.value.chars().next().is_some_and(|c| !c.is_whitespace())
-        }
-        Some(Item::Node(Node::Break(_))) | None | Some(Item::Marker) => false,
-        Some(Item::Node(_)) => true,
-    };
-    let ends_solid = |i: Option<&Item>| match i {
-        Some(Item::Node(Node::Text(t))) => {
-            t.value.chars().last().is_some_and(|c| !c.is_whitespace())
-        }
-        Some(Item::Node(Node::Break(_))) | None | Some(Item::Marker) => false,
-        Some(Item::Node(_)) => true,
-    };
-    let mut out: Vec<Node> = Vec::new();
-    let mut i = 0;
-    while i < items.len() {
-        if let Item::Marker = items[i] {
-            if starts_solid(items.get(i + 1)) {
-                // The nearest closing marker on the same line.
-                let mut j = i + 1;
-                let mut close = None;
-                while j < items.len() {
-                    match &items[j] {
-                        Item::Marker if ends_solid(items.get(j - 1)) => {
-                            close = Some(j);
-                            break;
-                        }
-                        Item::Node(Node::Break(_)) => break,
-                        _ => {}
-                    }
-                    j += 1;
-                }
-                if let Some(j) = close {
-                    let inner: Vec<Node> = items
-                        .drain(i + 1..j)
-                        .map(|it| match it {
-                            Item::Node(n) => n,
-                            Item::Marker => Node::Text(Text {
-                                value: "==".into(),
-                                position: None,
-                            }),
-                        })
-                        .collect();
-                    // items[i] is the opener, items[i+1] now the closer.
-                    items.remove(i + 1);
-                    out.push(text_el(MARK, vec![], merge_text(inner), None));
-                    i += 1;
-                    continue;
-                }
-            }
-            push_text(&mut out, "==");
-            i += 1;
-            continue;
-        }
-        if let Item::Node(n) = std::mem::replace(&mut items[i], Item::Marker) {
-            out.push(n);
-        }
-        i += 1;
-    }
-    merge_text(out)
-}
-
 /// The value of a `losos:` element's attribute.
 pub(crate) fn attr_of<'a>(attrs: &'a [AttributeContent], name: &str) -> Option<&'a str> {
     attrs.iter().find_map(|a| match a {
@@ -846,7 +745,7 @@ mod tests {
                                 _ => String::new(),
                             }
                         )),
-                        _ => None,
+                        AttributeContent::Expression(_) => None,
                     })
                     .collect();
                 format!(
@@ -869,7 +768,7 @@ mod tests {
                                 _ => String::new(),
                             }
                         )),
-                        _ => None,
+                        AttributeContent::Expression(_) => None,
                     })
                     .collect();
                 format!(

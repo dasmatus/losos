@@ -13,6 +13,8 @@ impl Ci {
     }
 
     /// Every artifact a run keeps.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn run_artifacts(&self, run: i64) -> anyhow::Result<Vec<Artifact>> {
         let jobs: Vec<i64> = self.store.jobs(run)?.iter().map(|j| j.id).collect();
         Ok(self.artifacts().list(&jobs))
@@ -21,6 +23,8 @@ impl Ci {
     /// An artifact this box's runner made, for a job of `kind` (`box`: a
     /// job of this box's own runs; `mesh`: a job taken from the edge, which
     /// the artifact goes back to).
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn keep_artifact(
         &self,
         kind: &str,

@@ -1,4 +1,4 @@
-//! WebDAV, the way the Nextcloud desktop and phone apps, file managers and
+//! `WebDAV`, the way the Nextcloud desktop and phone apps, file managers and
 //! `curl` speak it.
 //!
 //! Five spaces under `/remote.php/`:
@@ -17,25 +17,39 @@
 //! `OC-ETag` and `OC-FileId` so the desktop app need not ask again.
 
 use crate::cloud::auth::Who;
-use crate::cloud::store::{clean_path, is_within, mime_for, parent_of, Entry, StoreError, Written};
-use crate::cloud::util::{
-    decode_path, encode_path, http_date, iso_date, now, random_token, xml_escape,
-};
+use crate::cloud::convert::Signed;
+use crate::cloud::store::{clean_path, is_within, parent_of, Commit, Entry, StoreError, Written};
+use crate::cloud::util::{decode_path, encode_path, http_date, iso_date, random_token, xml_escape};
 use crate::cloud::xml::{self, Name, PropChange, PropRequest, Response, DAV, NC, OC, SABRE};
 use crate::cloud::Cloud;
-use actix_web::http::{header, Method, StatusCode};
+use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
 use futures_util::StreamExt;
 use rusqlite::{params, OptionalExtension};
 use std::collections::HashMap;
 use std::io::Write;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+mod versions;
+use versions::Versions;
+
+mod trash;
+use trash::Trash;
+
+mod chunks;
+pub use chunks::Chunks;
+
+mod uploads;
+pub use uploads::Uploads;
+
+mod served;
+pub(crate) use served::Served;
 
 /// Largest XML body read into memory.
 const MAX_XML: usize = 1 << 20;
 /// Upload transfers not finished in this long are cleared away.
-pub const UPLOAD_TTL: Duration = Duration::from_secs(24 * 3600);
+pub const UPLOAD_TTL: Duration = Duration::from_hours(24);
 /// Longest lock a client gets.
 const MAX_LOCK: u64 = 3600;
 
@@ -61,7 +75,7 @@ pub struct Target {
 }
 
 impl Target {
-    pub fn href(&self, path: &str, dir: bool) -> String {
+    pub(crate) fn href(&self, path: &str, dir: bool) -> String {
         let mut h = self.base.clone();
         if !path.is_empty() {
             h.push('/');
@@ -83,7 +97,7 @@ pub enum Resolve {
 }
 
 /// Map a raw (encoded) request path to a target, for the person `login`.
-pub fn resolve(raw: &str, login: &str) -> Resolve {
+pub(crate) fn resolve(raw: &str, login: &str) -> Resolve {
     let Some(path) = decode_path(raw) else {
         return Resolve::BadPath;
     };
@@ -156,10 +170,10 @@ fn strip<'a>(path: &'a str, prefix: &str) -> Option<&'a str> {
 }
 
 /// The path part of a `Destination` header, which may be a full URL.
-pub fn destination_path(dest: &str) -> Option<&str> {
+pub(crate) fn destination_path(dest: &str) -> Option<&str> {
     let path = if let Some(i) = dest.find("://") {
         let after = &dest[i + 3..];
-        after.find('/').map(|j| &after[j..]).unwrap_or("/")
+        after.find('/').map_or("/", |j| &after[j..])
     } else if dest.starts_with('/') {
         dest
     } else {
@@ -190,7 +204,7 @@ pub struct Locks {
 
 impl Locks {
     fn active(&self, owner: &str, path: &str) -> Vec<(String, Lock)> {
-        let mut held = self.held.lock().unwrap_or_else(|p| p.into_inner());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.retain(|_, l| l.until > Instant::now());
         held.iter()
             .filter(|((o, p), l)| o == owner && (p == path || (l.infinite && is_within(path, p))))
@@ -206,12 +220,12 @@ impl Locks {
             .any(|(_, l)| !if_header.contains(&l.token))
     }
 
-    /// Whether a WebDAV client holds a lock that a change to `path` would
+    /// Whether a `WebDAV` client holds a lock that a change to `path` would
     /// cross: on it, on a folder above it that covers it, or on anything
     /// inside it. For the web app's API, which carries no lock token, so
     /// any such lock is someone else's.
     pub fn touches(&self, owner: &str, path: &str) -> bool {
-        let mut held = self.held.lock().unwrap_or_else(|p| p.into_inner());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.retain(|_, l| l.until > Instant::now());
         held.iter().any(|((o, p), l)| {
             o == owner && (p == path || is_within(p, path) || (l.infinite && is_within(path, p)))
@@ -219,7 +233,7 @@ impl Locks {
     }
 
     fn take(&self, owner: &str, path: &str, token: &str) -> bool {
-        let mut held = self.held.lock().unwrap_or_else(|p| p.into_inner());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let key = (owner.to_owned(), path.to_owned());
         match held.get(&key) {
             Some(l) if l.token == token => {
@@ -231,12 +245,12 @@ impl Locks {
     }
 
     fn put(&self, owner: &str, path: &str, lock: Lock) {
-        let mut held = self.held.lock().unwrap_or_else(|p| p.into_inner());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.insert((owner.to_owned(), path.to_owned()), lock);
     }
 
     fn refresh(&self, owner: &str, if_header: &str, timeout: u64) -> Option<(String, Lock)> {
-        let mut held = self.held.lock().unwrap_or_else(|p| p.into_inner());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         for ((o, p), l) in held.iter_mut() {
             if o == owner && if_header.contains(&l.token) {
                 l.until = Instant::now() + Duration::from_secs(timeout);
@@ -249,7 +263,7 @@ impl Locks {
 
     /// A move takes the locks along; a delete drops them.
     fn forget(&self, owner: &str, path: &str) {
-        let mut held = self.held.lock().unwrap_or_else(|p| p.into_inner());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.retain(|(o, p), _| !(o == owner && is_within(p, path)));
     }
 }
@@ -257,7 +271,7 @@ impl Locks {
 /// Dead properties: whatever a client sets that the server does not know,
 /// kept as written and given back (Windows Explorer and the macOS Finder
 /// both set some).
-pub const PROPS_SCHEMA: &str = r#"
+pub const PROPS_SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS props (
   file  INTEGER NOT NULL,
   ns    TEXT    NOT NULL,
@@ -265,7 +279,7 @@ CREATE TABLE IF NOT EXISTS props (
   value TEXT    NOT NULL,
   PRIMARY KEY (file, ns, name)
 );
-"#;
+";
 
 fn dead_props(cloud: &Cloud, file: i64) -> Vec<(Name, String)> {
     cloud
@@ -278,7 +292,7 @@ fn dead_props(cloud: &Cloud, file: i64) -> Vec<(Name, String)> {
                     r.get(2)?,
                 ))
             })?;
-            Ok(rows.filter_map(|r| r.ok()).collect())
+            Ok(rows.filter_map(std::result::Result::ok).collect())
         })
         .unwrap_or_default()
 }
@@ -330,40 +344,43 @@ pub fn store_error(e: &StoreError) -> HttpResponse {
     dav_error(status, exception, &e.to_string())
 }
 
-pub fn dav_error(status: StatusCode, exception: &str, message: &str) -> HttpResponse {
+pub(crate) fn dav_error(status: StatusCode, exception: &str, message: &str) -> HttpResponse {
     HttpResponse::build(status)
         .content_type("application/xml; charset=utf-8")
         .body(xml::error(exception, message))
 }
 
-fn multistatus(responses: &[Response]) -> HttpResponse {
+pub(super) fn multistatus(responses: &[Response]) -> HttpResponse {
     HttpResponse::build(StatusCode::MULTI_STATUS)
         .content_type("application/xml; charset=utf-8")
         .body(xml::multistatus(responses))
 }
 
-pub async fn read_body(mut body: web::Payload, limit: usize) -> Result<Vec<u8>, HttpResponse> {
+pub(crate) async fn read_body(
+    mut body: web::Payload,
+    limit: usize,
+) -> Result<Vec<u8>, Box<HttpResponse>> {
     let mut out = Vec::new();
     while let Some(chunk) = body.next().await {
         let chunk = chunk.map_err(|_| HttpResponse::BadRequest().finish())?;
         if out.len() + chunk.len() > limit {
-            return Err(HttpResponse::PayloadTooLarge().finish());
+            return Err(Box::new(HttpResponse::PayloadTooLarge().finish()));
         }
         out.extend_from_slice(&chunk);
     }
     Ok(out)
 }
 
-fn header_str<'a>(req: &'a HttpRequest, name: &str) -> Option<&'a str> {
+pub(super) fn header_str<'a>(req: &'a HttpRequest, name: &str) -> Option<&'a str> {
     req.headers().get(name).and_then(|v| v.to_str().ok())
 }
 
-/// An ETag from a header, quotes and weakness taken off.
+/// An `ETag` from a header, quotes and weakness taken off.
 fn bare_etag(v: &str) -> &str {
     v.trim().trim_start_matches("W/").trim_matches('"')
 }
 
-fn quoted(etag: &str) -> String {
+pub(super) fn quoted(etag: &str) -> String {
     format!("\"{etag}\"")
 }
 
@@ -383,7 +400,7 @@ fn client_mtime(req: &HttpRequest) -> Option<i64> {
     header_str(req, "x-oc-mtime")
         .and_then(|v| v.trim().parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v > 0.0)
-        .map(|v| v as i64)
+        .map(super::convert::Whole::whole)
 }
 
 /// `SHA1:<hex>` from `OC-Checksum`, the only kind checked; other kinds are
@@ -425,7 +442,7 @@ impl Ctx<'_> {
         )
     }
 
-    fn permissions(&self, e: &Entry) -> String {
+    fn permissions(e: &Entry) -> String {
         let mut p = String::from("RGDNV");
         if e.path.is_empty() {
             // The home itself cannot be deleted, renamed or moved.
@@ -476,7 +493,7 @@ impl Ctx<'_> {
             ),
             (OC, "id") => Some(store.oc_id(e.id)),
             (OC, "fileid") => Some(e.id.to_string()),
-            (OC, "permissions") => Some(self.permissions(e)),
+            (OC, "permissions") => Some(Self::permissions(e)),
             (OC, "size") => Some(e.size.to_string()),
             (OC, "favorite") => Some(if e.favorite { "1" } else { "0" }.into()),
             (OC, "owner-id") => Some(xml_escape(&e.owner)),
@@ -485,22 +502,18 @@ impl Ctx<'_> {
                 .checksum
                 .as_ref()
                 .map(|c| format!("<oc:checksum>{}</oc:checksum>", xml_escape(c))),
-            (OC, "share-types") => Some(String::new()),
-            (OC, "tags") => Some(String::new()),
-            (OC, "comments-count") | (OC, "comments-unread") => Some("0".into()),
-            (OC, "data-fingerprint") => Some(String::new()),
+            (OC, "share-types" | "tags" | "data-fingerprint") |
+(NC, "mount-type" | "sharees") => Some(String::new()),
+            (OC, "comments-count" | "comments-unread") |
+(NC, "is-encrypted" | "creation_time" | "upload_time") => Some("0".into()),
             (NC, "has-preview") => Some(
                 crate::cloud::preview::can_preview(&e.mime)
                     .to_string(),
             ),
-            (NC, "mount-type") => Some(String::new()),
-            (NC, "is-encrypted") => Some("0".into()),
             (NC, "hidden") => Some("false".into()),
-            (NC, "rich-workspace") | (NC, "rich-workspace-file") | (NC, "note") => {
+            (NC, "rich-workspace" | "rich-workspace-file" | "note") => {
                 Some(String::new())
             }
-            (NC, "sharees") => Some(String::new()),
-            (NC, "creation_time") | (NC, "upload_time") => Some("0".into()),
             (NC, "contained-folder-count") if e.dir => {
                 self.cloud.store.list(&e.owner, &e.path).ok().map(|c| {
                     c.iter().filter(|c| c.dir).count().to_string()
@@ -553,7 +566,7 @@ impl Ctx<'_> {
         names
     }
 
-    pub fn entry_response(&self, t: &Target, e: &Entry, req: &PropRequest) -> Response {
+    pub(crate) fn entry_response(&self, t: &Target, e: &Entry, req: &PropRequest) -> Response {
         let mut r = Response::new(t.href(&e.path, e.dir));
         match req {
             PropRequest::PropName => {
@@ -646,7 +659,6 @@ pub async fn handle(ctx: Ctx<'_>, body: web::Payload) -> HttpResponse {
         (_, "OPTIONS") => options(),
         (Space::Root, "PROPFIND") => root_propfind(&ctx, &t, body).await,
         (Space::Root, "SEARCH") => crate::cloud::search::handle(&ctx, body).await,
-        (Space::Root, _) => method_not_allowed(),
         (Space::Files, "PROPFIND") => propfind(&ctx, &t, body).await,
         (Space::Files, "PROPPATCH") => proppatch(&ctx, &t, body).await,
         (Space::Files, "GET" | "HEAD") => get(&ctx, &t),
@@ -658,14 +670,14 @@ pub async fn handle(ctx: Ctx<'_>, body: web::Payload) -> HttpResponse {
         (Space::Files, "LOCK") => lock(&ctx, &t, body).await,
         (Space::Files, "UNLOCK") => unlock(&ctx, &t),
         (Space::Files, "REPORT") => report(&ctx, &t, body).await,
-        (Space::Uploads, _) => uploads(&ctx, &t, &method, body).await,
-        (Space::Trash, _) => trash(&ctx, &t, &method, body).await,
-        (Space::Versions, _) => versions(&ctx, &t, &method, body).await,
+        (Space::Uploads, _) => Uploads::uploads(&ctx, &t, &method, body).await,
+        (Space::Trash, _) => Trash::trash(&ctx, &t, &method, body).await,
+        (Space::Versions, _) => Versions::versions(&ctx, &t, &method, body).await,
         _ => method_not_allowed(),
     }
 }
 
-fn method_not_allowed() -> HttpResponse {
+pub(super) fn method_not_allowed() -> HttpResponse {
     dav_error(
         StatusCode::METHOD_NOT_ALLOWED,
         "Sabre\\DAV\\Exception\\MethodNotAllowed",
@@ -673,7 +685,7 @@ fn method_not_allowed() -> HttpResponse {
     )
 }
 
-pub fn options() -> HttpResponse {
+pub(crate) fn options() -> HttpResponse {
     HttpResponse::Ok()
         .insert_header((
             "DAV",
@@ -688,7 +700,7 @@ pub fn options() -> HttpResponse {
         .finish()
 }
 
-fn depth(req: &HttpRequest) -> Option<u32> {
+pub(super) fn depth(req: &HttpRequest) -> Option<u32> {
     match header_str(req, "depth").map(str::trim) {
         Some("0") => Some(0),
         Some("1") | None => Some(1),
@@ -697,22 +709,22 @@ fn depth(req: &HttpRequest) -> Option<u32> {
     }
 }
 
-async fn parse_request(body: web::Payload) -> Result<PropRequest, HttpResponse> {
+pub(super) async fn parse_request(body: web::Payload) -> Result<PropRequest, Box<HttpResponse>> {
     let bytes = read_body(body, MAX_XML).await?;
     let text = String::from_utf8_lossy(&bytes);
     xml::parse_propfind(&text).map_err(|e| {
-        dav_error(
+        Box::new(dav_error(
             StatusCode::BAD_REQUEST,
             "Sabre\\DAV\\Exception\\BadRequest",
             &e.to_string(),
-        )
+        ))
     })
 }
 
 async fn propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     let req = match parse_request(body).await {
         Ok(r) => r,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let entry = match ctx.cloud.store.stat(&t.owner, &t.rest) {
         Ok(e) => e,
@@ -740,7 +752,7 @@ async fn propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse
 async fn root_propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     let preq = match parse_request(body).await {
         Ok(p) => p,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let login = encode_path(&ctx.who.login);
     // Calendar and contacts apps start here and ask who they are.
@@ -749,9 +761,7 @@ async fn root_propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRes
         crate::cloud::caldav::principal_href(&ctx.who.login)
     );
     let collection = |href: String| {
-        let mut r = Response::new(href);
-        r.found
-            .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
+        let mut r = Response::collection(href);
         if let PropRequest::Props(names) = &preq {
             for name in names {
                 if name.is(DAV, "current-user-principal") || name.is(DAV, "principal-URL") {
@@ -794,7 +804,7 @@ async fn root_propfind(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRes
 async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     let bytes = match read_body(body, MAX_XML).await {
         Ok(b) => b,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let changes = match xml::parse_proppatch(&String::from_utf8_lossy(&bytes)) {
         Ok(c) => c,
@@ -831,13 +841,12 @@ async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRespons
                     Err(_) => Err("500 Internal Server Error"),
                 }
             }
-            (DAV, "lastmodified") | (DAV, "getlastmodified") => {
-                let parsed = value.map(|v| v.deep_text()).and_then(|s| {
+            (DAV, "lastmodified" | "getlastmodified") => {
+                let parsed = value.map(super::xml::Element::deep_text).and_then(|s| {
                     s.parse::<i64>().ok().or_else(|| {
                         httpdate::parse_http_date(&s).ok().map(|t| {
                             t.duration_since(std::time::UNIX_EPOCH)
-                                .map(|d| d.as_secs() as i64)
-                                .unwrap_or(0)
+                                .map_or(0, |d| d.as_secs().signed())
                         })
                     })
                 });
@@ -852,7 +861,7 @@ async fn proppatch(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpRespons
                     None => Err("400 Bad Request"),
                 }
             }
-            (DAV, _) | (OC, _) | (NC, _) | (SABRE, _) => Err("403 Forbidden"),
+            (DAV | OC | NC | SABRE, _) => Err("403 Forbidden"),
             _ => {
                 let id = entry.id;
                 let res = store.with_db(|db| {
@@ -906,29 +915,33 @@ fn get(ctx: &Ctx<'_>, t: &Target) -> HttpResponse {
     serve_file(
         ctx.req,
         &ctx.cloud.store.disk_path(&t.owner, &t.rest),
-        &e.name,
-        &e.mime,
-        Some(&e.etag),
-        e.mtime,
-        Some(ctx.cloud.store.oc_id(e.id)),
-        false,
+        Served {
+            name: &e.name,
+            content_type: &e.mime,
+            etag: Some(&e.etag),
+            mtime: e.mtime,
+            file_id: Some(ctx.cloud.store.oc_id(e.id)),
+            ..Served::default()
+        },
     )
 }
 
 /// The bytes of a file, with ranges and conditional requests. Never shown
 /// as a page of the box's own origin: a file is the owner's, its script
 /// is not to run here, so it is sandboxed and active types are downloads.
-#[allow(clippy::too_many_arguments)]
-pub fn serve_file(
+pub(crate) fn serve_file(
     req: &HttpRequest,
     disk: &std::path::Path,
-    name: &str,
-    mime: &str,
-    etag: Option<&str>,
-    mtime: i64,
-    file_id: Option<String>,
-    download: bool,
+    file: Served<'_>,
 ) -> HttpResponse {
+    let Served {
+        name,
+        content_type,
+        etag,
+        mtime,
+        file_id,
+        download,
+    } = file;
     if let (Some(tag), Some(inm)) = (etag, header_str(req, "if-none-match")) {
         if inm
             .split(',')
@@ -944,9 +957,9 @@ pub fn serve_file(
         Err(e) => return store_error(&StoreError::from(e)),
     };
     let active = matches!(
-        mime,
+        content_type,
         "text/html" | "image/svg+xml" | "application/xml" | "text/javascript" | "text/xml"
-    ) || mime.contains("xhtml");
+    ) || content_type.contains("xhtml");
     let disposition = actix_web::http::header::ContentDisposition {
         disposition: if download || active {
             actix_web::http::header::DispositionType::Attachment
@@ -964,7 +977,9 @@ pub fn serve_file(
     let content_type: mime::Mime = if active {
         mime::APPLICATION_OCTET_STREAM
     } else {
-        mime.parse().unwrap_or(mime::APPLICATION_OCTET_STREAM)
+        content_type
+            .parse()
+            .unwrap_or(mime::APPLICATION_OCTET_STREAM)
     };
     let mut resp = file
         .use_etag(false)
@@ -1011,12 +1026,12 @@ pub const BATCH: usize = 1 << 20;
 /// The body is written in batches of [`BATCH`] on the blocking pool, so the
 /// next batch arrives while the last one is written. A body smaller than one
 /// batch is written once, here.
-pub async fn receive(
+pub(crate) async fn receive(
     cloud: &Cloud,
     owner: &str,
     mut body: web::Payload,
     expected: Option<u64>,
-) -> Result<(tempfile::NamedTempFile, String), HttpResponse> {
+) -> Result<(tempfile::NamedTempFile, String), Box<HttpResponse>> {
     let fail = |e: std::io::Error| store_error(&StoreError::from(e));
     let mut file = Some(cloud.store.temp_file(owner).map_err(|e| store_error(&e))?);
     let mut writing: Option<WriteBatch> = None;
@@ -1046,28 +1061,25 @@ pub async fn receive(
             writing = Some(WriteBatch::start(f, full));
         }
     }
-    let mut temp = match writing.take() {
-        Some(w) => {
-            let mut f = w.done().await.map_err(fail)?;
-            if !batch.is_empty() {
-                let rest = batch.freeze();
-                f = WriteBatch::start(f, rest).done().await.map_err(fail)?;
-            }
-            f
+    let mut temp = if let Some(w) = writing.take() {
+        let mut f = w.done().await.map_err(fail)?;
+        if !batch.is_empty() {
+            let rest = batch.freeze();
+            f = WriteBatch::start(f, rest).done().await.map_err(fail)?;
         }
-        None => {
-            let mut f = file.take().expect("the temporary file");
-            f.write_all(&batch).map_err(fail)?;
-            f
-        }
+        f
+    } else {
+        let mut f = file.take().expect("the temporary file");
+        f.write_all(&batch).map_err(fail)?;
+        f
     };
     if let Some(len) = expected {
         if n != len {
-            return Err(dav_error(
+            return Err(Box::new(dav_error(
                 StatusCode::BAD_REQUEST,
                 "Sabre\\DAV\\Exception\\BadRequest",
                 &format!("expected {len} bytes, received {n}"),
-            ));
+            )));
         }
     }
     temp.flush().map_err(fail)?;
@@ -1090,7 +1102,7 @@ impl WriteBatch {
     }
 }
 
-fn content_length(req: &HttpRequest) -> Option<u64> {
+pub(super) fn content_length(req: &HttpRequest) -> Option<u64> {
     header_str(req, "content-length").and_then(|v| v.trim().parse().ok())
 }
 
@@ -1122,19 +1134,19 @@ async fn put(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         .or_else(|| content_length(ctx.req));
     let (temp, sha) = match receive(ctx.cloud, &t.owner, body, expected).await {
         Ok(v) => v,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
-    commit_upload(ctx, t, &t.rest, temp, sha)
+    commit_upload(ctx, t, &t.rest, temp, &sha)
 }
 
 /// Check the client's checksum, then commit. Shared by PUT and the final
 /// MOVE of a chunked upload.
-fn commit_upload(
+pub(super) fn commit_upload(
     ctx: &Ctx<'_>,
     t: &Target,
     path: &str,
     temp: tempfile::NamedTempFile,
-    sha: String,
+    sha: &str,
 ) -> HttpResponse {
     let ours = format!("SHA1:{sha}");
     let checksum = match client_checksum(ctx.req) {
@@ -1154,10 +1166,12 @@ fn commit_upload(
         &t.owner,
         path,
         temp,
-        mtime,
-        if_match,
-        none_match,
-        Some(checksum),
+        Commit {
+            mtime,
+            if_match,
+            if_none_match_any: none_match,
+            checksum: Some(&checksum),
+        },
     ) {
         Ok(Written { entry, created }) => {
             ctx.cloud.changed(&t.owner, &entry);
@@ -1186,7 +1200,7 @@ async fn mkcol(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
                 "extended MKCOL is not supported",
             )
         }
-        Err(r) => return r,
+        Err(r) => return *r,
     }
     if ctx.locked(&t.owner, &t.rest) {
         return Ctx::locked_response();
@@ -1220,7 +1234,7 @@ fn delete(ctx: &Ctx<'_>, t: &Target) -> HttpResponse {
 
 /// The target of a `Destination` header, in the same space and for the same
 /// person, or the response that refuses it.
-fn destination(ctx: &Ctx<'_>, space: Space) -> Result<Target, HttpResponse> {
+pub(super) fn destination(ctx: &Ctx<'_>, space: Space) -> Result<Target, Box<HttpResponse>> {
     let bad = |m: &str| {
         dav_error(
             StatusCode::BAD_REQUEST,
@@ -1232,17 +1246,17 @@ fn destination(ctx: &Ctx<'_>, space: Space) -> Result<Target, HttpResponse> {
     let path = destination_path(dest).ok_or_else(|| bad("a Destination that is not a URL"))?;
     match resolve(path, &ctx.who.login) {
         Resolve::Ok(d) if d.space == space => Ok(d),
-        Resolve::Ok(_) | Resolve::NotFound => Err(dav_error(
+        Resolve::Ok(_) | Resolve::NotFound => Err(Box::new(dav_error(
             StatusCode::BAD_GATEWAY,
             "Sabre\\DAV\\Exception\\BadGateway",
             "the Destination is not in this space",
-        )),
-        Resolve::Forbidden => Err(dav_error(
+        ))),
+        Resolve::Forbidden => Err(Box::new(dav_error(
             StatusCode::FORBIDDEN,
             "Sabre\\DAV\\Exception\\Forbidden",
             "not your files",
-        )),
-        Resolve::BadPath => Err(bad("a name the cloud cannot hold")),
+        ))),
+        Resolve::BadPath => Err(Box::new(bad("a name the cloud cannot hold"))),
     }
 }
 
@@ -1253,7 +1267,7 @@ fn overwrite(req: &HttpRequest) -> bool {
 fn move_or_copy(ctx: &Ctx<'_>, t: &Target, is_move: bool) -> HttpResponse {
     let d = match destination(ctx, Space::Files) {
         Ok(d) => d,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     if t.rest.is_empty() || d.rest.is_empty() {
         return dav_error(
@@ -1324,7 +1338,7 @@ fn lock_answer(status: StatusCode, l: &Lock, href: &str) -> HttpResponse {
 async fn lock(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     let bytes = match read_body(body, MAX_XML).await {
         Ok(b) => b,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let timeout = lock_timeout(ctx.req);
     let href = t.href(&t.rest, false);
@@ -1380,7 +1394,7 @@ async fn lock(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         token: format!("opaquelocktoken:{}", uuid_like()),
         owner_xml,
         exclusive,
-        infinite: !header_str(ctx.req, "depth").is_some_and(|d| d.trim() == "0"),
+        infinite: header_str(ctx.req, "depth").is_none_or(|d| d.trim() != "0"),
         until: Instant::now() + Duration::from_secs(timeout),
         timeout,
     };
@@ -1422,7 +1436,7 @@ fn unlock(ctx: &Ctx<'_>, t: &Target) -> HttpResponse {
 async fn report(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     let bytes = match read_body(body, MAX_XML).await {
         Ok(b) => b,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let root = match xml::parse(&String::from_utf8_lossy(&bytes)) {
         Ok(r) => r,
@@ -1443,8 +1457,9 @@ async fn report(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
     }
     let props = root
         .child(DAV, "prop")
-        .map(|p| PropRequest::Props(p.children.iter().map(|c| c.name.clone()).collect()))
-        .unwrap_or(PropRequest::AllProp(Vec::new()));
+        .map_or(PropRequest::AllProp(Vec::new()), |p| {
+            PropRequest::Props(p.children.iter().map(|c| c.name.clone()).collect())
+        });
     let favorites_only = root
         .find(&[(OC, "filter-rules"), (OC, "favorite")])
         .is_some_and(|f| f.deep_text() == "1");
@@ -1464,527 +1479,6 @@ async fn report(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         }
         Err(e) => store_error(&e),
     }
-}
-
-// ── Chunked uploads ─────────────────────────────────────────────────────────
-
-fn transfer_dir(ctx: &Ctx<'_>, t: &Target) -> Result<(std::path::PathBuf, String), HttpResponse> {
-    let transfer = t.rest.split('/').next().unwrap_or_default().to_owned();
-    if transfer.is_empty() {
-        return Err(method_not_allowed());
-    }
-    let dir = ctx
-        .cloud
-        .store
-        .uploads_dir(&t.owner)
-        .map_err(|e| store_error(&e))?
-        .join(format!("t-{transfer}"));
-    Ok((dir, transfer))
-}
-
-/// Chunk names in the order they are joined: by number where they are
-/// numbers (`1`…`10000`, or Nextcloud's older zero-padded offsets), else by
-/// name.
-pub fn chunk_order(names: &mut [String]) {
-    names.sort_by(|a, b| {
-        let key = |s: &str| {
-            s.split('-')
-                .next()
-                .and_then(|n| n.parse::<u64>().ok())
-                .unwrap_or(u64::MAX)
-        };
-        key(a).cmp(&key(b)).then_with(|| a.cmp(b))
-    });
-}
-
-async fn uploads(ctx: &Ctx<'_>, t: &Target, method: &str, body: web::Payload) -> HttpResponse {
-    if t.rest.is_empty() {
-        return match method {
-            "PROPFIND" => {
-                let mut r = Response::new(format!("{}/", t.base));
-                r.found
-                    .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-                multistatus(&[r])
-            }
-            _ => method_not_allowed(),
-        };
-    }
-    let (dir, transfer) = match transfer_dir(ctx, t) {
-        Ok(v) => v,
-        Err(r) => return r,
-    };
-    let chunk = t.rest.split_once('/').map(|(_, c)| c.to_owned());
-    match (method, chunk.as_deref()) {
-        ("MKCOL", None) => {
-            if dir.exists() {
-                return method_not_allowed();
-            }
-            if let Err(e) = std::fs::create_dir_all(&dir) {
-                return store_error(&e.into());
-            }
-            if let Some(d) = header_str(ctx.req, "destination") {
-                let _ = std::fs::write(dir.join(".destination"), d);
-            }
-            HttpResponse::Created().finish()
-        }
-        ("PUT", Some(name)) if !name.contains('/') && !name.starts_with('.') => {
-            if !dir.is_dir() {
-                return store_error(&StoreError::Conflict);
-            }
-            let expected = content_length(ctx.req);
-            let (temp, _) = match receive(ctx.cloud, &t.owner, body, expected).await {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let target = dir.join(name);
-            let existed = target.exists();
-            if let Err(e) = temp.persist(&target) {
-                return store_error(&e.error.into());
-            }
-            if existed {
-                HttpResponse::NoContent().finish()
-            } else {
-                HttpResponse::Created().finish()
-            }
-        }
-        ("PROPFIND", None) => {
-            if !dir.is_dir() {
-                return store_error(&StoreError::NotFound);
-            }
-            let mut out = Vec::new();
-            let mut r = Response::new(format!("{}/{}/", t.base, encode_path(&transfer)));
-            r.found
-                .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-            out.push(r);
-            if depth(ctx.req) != Some(0) {
-                let mut names = chunk_names(&dir);
-                chunk_order(&mut names);
-                for n in names {
-                    let size = std::fs::metadata(dir.join(&n))
-                        .map(|m| m.len())
-                        .unwrap_or(0);
-                    let mut r = Response::new(format!(
-                        "{}/{}/{}",
-                        t.base,
-                        encode_path(&transfer),
-                        encode_path(&n)
-                    ));
-                    r.found
-                        .push((Name::new(DAV, "resourcetype"), String::new()));
-                    r.found
-                        .push((Name::new(DAV, "getcontentlength"), size.to_string()));
-                    out.push(r);
-                }
-            }
-            multistatus(&out)
-        }
-        ("MOVE", Some(".file")) => {
-            if !dir.is_dir() {
-                return store_error(&StoreError::NotFound);
-            }
-            let d = match destination(ctx, Space::Files) {
-                Ok(d) => d,
-                Err(r) => return r,
-            };
-            if d.rest.is_empty() {
-                return store_error(&StoreError::Conflict);
-            }
-            if ctx.locked(&d.owner, &d.rest) {
-                return Ctx::locked_response();
-            }
-            let total = header_str(ctx.req, "oc-total-length").and_then(|v| v.parse::<u64>().ok());
-            let joined = match assemble(ctx, &t.owner, &dir, total).await {
-                Ok(v) => v,
-                Err(r) => return r,
-            };
-            let r = commit_upload(ctx, &d, &d.rest, joined.0, joined.1);
-            if r.status().is_success() {
-                let _ = std::fs::remove_dir_all(&dir);
-            }
-            r
-        }
-        ("DELETE", None) => {
-            let _ = std::fs::remove_dir_all(&dir);
-            HttpResponse::NoContent().finish()
-        }
-        ("OPTIONS", _) => options(),
-        _ => method_not_allowed(),
-    }
-}
-
-fn chunk_names(dir: &std::path::Path) -> Vec<String> {
-    std::fs::read_dir(dir)
-        .map(|rd| {
-            rd.flatten()
-                .filter_map(|e| e.file_name().to_str().map(str::to_owned))
-                .filter(|n| !n.starts_with('.'))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-async fn assemble(
-    ctx: &Ctx<'_>,
-    owner: &str,
-    dir: &std::path::Path,
-    total: Option<u64>,
-) -> Result<(tempfile::NamedTempFile, String), HttpResponse> {
-    let mut names = chunk_names(dir);
-    chunk_order(&mut names);
-    let temp = ctx
-        .cloud
-        .store
-        .temp_file(owner)
-        .map_err(|e| store_error(&e))?;
-    // Gigabytes for a large file: off the worker, in batches.
-    let dir = dir.to_path_buf();
-    let joined = actix_web::rt::task::spawn_blocking(move || {
-        let mut temp = temp;
-        let mut sha = ring::digest::Context::new(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY);
-        let mut n: u64 = 0;
-        let mut buf = vec![0u8; BATCH];
-        for name in &names {
-            let mut f = std::fs::File::open(dir.join(name))?;
-            loop {
-                use std::io::Read;
-                let k = f.read(&mut buf)?;
-                if k == 0 {
-                    break;
-                }
-                sha.update(&buf[..k]);
-                temp.write_all(&buf[..k])?;
-                n += k as u64;
-            }
-        }
-        temp.flush()?;
-        Ok::<_, std::io::Error>((temp, sha.finish(), n))
-    })
-    .await
-    .map_err(std::io::Error::other)
-    .and_then(|r| r);
-    let (temp, sha, n) = joined.map_err(|e| store_error(&e.into()))?;
-    if let Some(total) = total {
-        if total != n {
-            return Err(dav_error(
-                StatusCode::BAD_REQUEST,
-                "Sabre\\DAV\\Exception\\BadRequest",
-                &format!("the chunks hold {n} bytes, not {total}"),
-            ));
-        }
-    }
-    Ok((temp, crate::cloud::util::hex(sha.as_ref())))
-}
-
-/// Remove upload transfers nobody finished.
-pub fn sweep_uploads(cloud: &Cloud) {
-    let Ok(owners) = cloud.store.owners() else {
-        return;
-    };
-    for owner in owners {
-        let Ok(dir) = cloud.store.uploads_dir(&owner) else {
-            continue;
-        };
-        let Ok(rd) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let old = e
-                .metadata()
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|m| m.elapsed().ok())
-                .is_some_and(|age| age > UPLOAD_TTL);
-            if old {
-                let p = e.path();
-                let _ = if p.is_dir() {
-                    std::fs::remove_dir_all(&p)
-                } else {
-                    std::fs::remove_file(&p)
-                };
-            }
-        }
-    }
-}
-
-// ── Trash bin ───────────────────────────────────────────────────────────────
-
-async fn trash(ctx: &Ctx<'_>, t: &Target, method: &str, body: web::Payload) -> HttpResponse {
-    let store = &ctx.cloud.store;
-    let mut parts = t.rest.splitn(2, '/');
-    let area = parts.next().unwrap_or_default();
-    let item = parts.next().unwrap_or_default();
-    match (method, area, item) {
-        ("PROPFIND", "", _) => {
-            let mut r = Response::new(format!("{}/", t.base));
-            r.found
-                .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-            let mut out = vec![r];
-            if depth(ctx.req) != Some(0) {
-                for a in ["trash", "restore"] {
-                    let mut r = Response::new(format!("{}/{a}/", t.base));
-                    r.found
-                        .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-                    out.push(r);
-                }
-            }
-            multistatus(&out)
-        }
-        ("PROPFIND", "trash", "") => {
-            let req = match parse_request(body).await {
-                Ok(r) => r,
-                Err(r) => return r,
-            };
-            let items = match store.trash(&t.owner) {
-                Ok(i) => i,
-                Err(e) => return store_error(&e),
-            };
-            let mut r = Response::new(format!("{}/trash/", t.base));
-            r.found
-                .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-            let mut out = vec![r];
-            if depth(ctx.req) != Some(0) {
-                for i in &items {
-                    out.push(trash_response(t, i, &req));
-                }
-            }
-            multistatus(&out)
-        }
-        ("PROPFIND", "trash", stored) => {
-            let req = match parse_request(body).await {
-                Ok(r) => r,
-                Err(r) => return r,
-            };
-            match store.trashed_by_stored(&t.owner, stored) {
-                Ok(i) => multistatus(&[trash_response(t, &i, &req)]),
-                Err(e) => store_error(&e),
-            }
-        }
-        ("PROPFIND", "restore", _) => {
-            let mut r = Response::new(format!("{}/restore/", t.base));
-            r.found
-                .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-            multistatus(&[r])
-        }
-        ("GET" | "HEAD", "trash", stored) if !stored.is_empty() && !stored.contains('/') => {
-            match store.trashed_by_stored(&t.owner, stored) {
-                Ok(i) if !i.dir => serve_file(
-                    ctx.req,
-                    &store.trash_disk_path(&t.owner, &i),
-                    &i.name,
-                    &mime_for(&i.name, false),
-                    None,
-                    i.deleted,
-                    None,
-                    true,
-                ),
-                Ok(_) => method_not_allowed(),
-                Err(e) => store_error(&e),
-            }
-        }
-        ("MOVE", "trash", stored) if !stored.is_empty() && !stored.contains('/') => {
-            let d = match destination(ctx, Space::Trash) {
-                Ok(d) => d,
-                Err(r) => return r,
-            };
-            if !d.rest.starts_with("restore") {
-                return method_not_allowed();
-            }
-            let i = match store.trashed_by_stored(&t.owner, stored) {
-                Ok(i) => i,
-                Err(e) => return store_error(&e),
-            };
-            match store.restore(&t.owner, i.id, None) {
-                Ok(e) => {
-                    ctx.cloud.changed(&t.owner, &e);
-                    HttpResponse::Created().finish()
-                }
-                Err(e) => store_error(&e),
-            }
-        }
-        ("DELETE", "trash", "") => match store.empty_trash(&t.owner) {
-            Ok(_) => HttpResponse::NoContent().finish(),
-            Err(e) => store_error(&e),
-        },
-        ("DELETE", "trash", stored) if !stored.contains('/') => {
-            match store.trashed_by_stored(&t.owner, stored) {
-                Ok(i) => match store.purge(&t.owner, i.id) {
-                    Ok(()) => HttpResponse::NoContent().finish(),
-                    Err(e) => store_error(&e),
-                },
-                Err(e) => store_error(&e),
-            }
-        }
-        ("OPTIONS", _, _) => options(),
-        _ => method_not_allowed(),
-    }
-}
-
-fn trash_response(t: &Target, i: &crate::cloud::store::Trashed, req: &PropRequest) -> Response {
-    let mut r = Response::new(format!(
-        "{}/trash/{}{}",
-        t.base,
-        encode_path(&i.stored),
-        if i.dir { "/" } else { "" }
-    ));
-    let value = |n: &Name| -> Option<String> {
-        match (n.ns.as_str(), n.local.as_str()) {
-            (DAV, "resourcetype") => Some(if i.dir {
-                "<d:collection/>".into()
-            } else {
-                String::new()
-            }),
-            (DAV, "getcontentlength") if !i.dir => Some(i.size.to_string()),
-            (DAV, "getcontenttype") if !i.dir => Some(xml_escape(&mime_for(&i.name, false))),
-            (DAV, "getlastmodified") => Some(http_date(i.deleted)),
-            (DAV, "getetag") => Some(xml_escape(&quoted(&format!("t{}", i.id)))),
-            (DAV, "displayname") => Some(xml_escape(&i.name)),
-            (OC, "size") => Some(i.size.to_string()),
-            (OC, "fileid") => Some(i.id.to_string()),
-            (OC, "id") => Some(i.id.to_string()),
-            (OC, "permissions") => Some("GD".into()),
-            (NC, "trashbin-filename") => Some(xml_escape(&i.name)),
-            (NC, "trashbin-original-location") => Some(xml_escape(&i.original)),
-            (NC, "trashbin-deletion-time") => Some(i.deleted.to_string()),
-            (NC, "has-preview") => Some("false".into()),
-            _ => None,
-        }
-    };
-    let names: Vec<Name> = match req {
-        PropRequest::Props(n) => n.clone(),
-        _ => [
-            (DAV, "resourcetype"),
-            (DAV, "getcontentlength"),
-            (DAV, "getlastmodified"),
-            (NC, "trashbin-filename"),
-            (NC, "trashbin-original-location"),
-            (NC, "trashbin-deletion-time"),
-        ]
-        .iter()
-        .map(|(ns, l)| Name::new(ns, l))
-        .collect(),
-    };
-    for n in names {
-        match value(&n) {
-            Some(v) => r.found.push((n, v)),
-            None => r.missing.push(n),
-        }
-    }
-    r
-}
-
-// ── Versions ────────────────────────────────────────────────────────────────
-
-async fn versions(ctx: &Ctx<'_>, t: &Target, method: &str, body: web::Payload) -> HttpResponse {
-    let store = &ctx.cloud.store;
-    let parts: Vec<&str> = t.rest.split('/').filter(|p| !p.is_empty()).collect();
-    match (method, parts.as_slice()) {
-        ("PROPFIND", ["versions", id]) => {
-            let req = match parse_request(body).await {
-                Ok(r) => r,
-                Err(r) => return r,
-            };
-            let Ok(id) = id.parse::<i64>() else {
-                return store_error(&StoreError::NotFound);
-            };
-            if let Err(e) = store.by_id(&t.owner, id) {
-                return store_error(&e);
-            }
-            let list = match store.versions_of(&t.owner, id) {
-                Ok(l) => l,
-                Err(e) => return store_error(&e),
-            };
-            let mut r = Response::new(format!("{}/versions/{id}/", t.base));
-            r.found
-                .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-            let mut out = vec![r];
-            if depth(ctx.req) != Some(0) {
-                for v in list {
-                    let mut r = Response::new(format!("{}/versions/{id}/{}", t.base, v.mtime));
-                    let names: Vec<Name> = match &req {
-                        PropRequest::Props(n) => n.clone(),
-                        _ => vec![
-                            Name::new(DAV, "getcontentlength"),
-                            Name::new(DAV, "getlastmodified"),
-                            Name::new(DAV, "getetag"),
-                        ],
-                    };
-                    for n in names {
-                        let value = match (n.ns.as_str(), n.local.as_str()) {
-                            (DAV, "resourcetype") => Some(String::new()),
-                            (DAV, "getcontentlength") => Some(v.size.to_string()),
-                            (DAV, "getlastmodified") => Some(http_date(v.mtime)),
-                            (DAV, "getetag") => {
-                                Some(xml_escape(&quoted(&format!("v{id}-{}", v.mtime))))
-                            }
-                            (NC, "has-preview") => Some("false".into()),
-                            (NC, "version-label") => Some(String::new()),
-                            _ => None,
-                        };
-                        match value {
-                            Some(val) => r.found.push((n, val)),
-                            None => r.missing.push(n),
-                        }
-                    }
-                    out.push(r);
-                }
-            }
-            multistatus(&out)
-        }
-        ("GET" | "HEAD", ["versions", id, mtime]) => {
-            let (Ok(id), Ok(mtime)) = (id.parse::<i64>(), mtime.parse::<i64>()) else {
-                return store_error(&StoreError::NotFound);
-            };
-            let e = match store.by_id(&t.owner, id) {
-                Ok(e) => e,
-                Err(e) => return store_error(&e),
-            };
-            match store.version_path(&t.owner, id, mtime) {
-                Ok(p) => serve_file(ctx.req, &p, &e.name, &e.mime, None, mtime, None, true),
-                Err(e) => store_error(&e),
-            }
-        }
-        ("MOVE", ["versions", id, mtime]) => {
-            let (Ok(id), Ok(mtime)) = (id.parse::<i64>(), mtime.parse::<i64>()) else {
-                return store_error(&StoreError::NotFound);
-            };
-            match store.restore_version(&t.owner, id, mtime) {
-                Ok(e) => {
-                    ctx.cloud.changed(&t.owner, &e);
-                    HttpResponse::NoContent().finish()
-                }
-                Err(e) => store_error(&e),
-            }
-        }
-        ("PROPFIND", _) => {
-            let mut r = Response::new(format!("{}/{}", t.base, encode_path(&t.rest)));
-            r.found
-                .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
-            multistatus(&[r])
-        }
-        ("OPTIONS", _) => options(),
-        _ => method_not_allowed(),
-    }
-}
-
-/// Kept for the server to tell WebDAV methods from the rest.
-pub fn is_dav_method(m: &Method) -> bool {
-    matches!(
-        m.as_str(),
-        "PROPFIND"
-            | "PROPPATCH"
-            | "MKCOL"
-            | "COPY"
-            | "MOVE"
-            | "LOCK"
-            | "UNLOCK"
-            | "REPORT"
-            | "SEARCH"
-    )
-}
-
-/// A fresh transfer id, for tests and the web app's own large uploads.
-pub fn new_transfer_id() -> String {
-    format!("web-{}-{}", now(), random_token(12))
 }
 
 #[cfg(test)]
@@ -2054,9 +1548,9 @@ mod tests {
     fn chunks_join_in_number_order() {
         let mut names: Vec<String> = ["10", "2", "1", "00000000000000000003-x"]
             .iter()
-            .map(|s| s.to_string())
+            .map(std::string::ToString::to_string)
             .collect();
-        chunk_order(&mut names);
+        Uploads::chunk_order(&mut names);
         assert_eq!(names, ["1", "2", "00000000000000000003-x", "10"]);
     }
 }

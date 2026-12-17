@@ -36,6 +36,8 @@ pub struct Tap {
 }
 
 impl Tap {
+    /// # Errors
+    /// When `dir` cannot be created.
     pub fn new(dir: PathBuf) -> std::io::Result<Self> {
         std::fs::create_dir_all(&dir)?;
         Ok(Tap {
@@ -71,17 +73,17 @@ impl Tap {
             Kind::Video => write_ivf_frame(&mut s.out, pts, frame),
             Kind::Audio => s
                 .out
-                .write_all(&(frame.len() as u32).to_le_bytes())
-                .and_then(|_| s.out.write_all(frame)),
+                .write_all(&u32::try_from(frame.len()).unwrap_or(u32::MAX).to_le_bytes())
+                .and_then(|()| s.out.write_all(frame)),
         };
         s.frames += 1;
-        if let Err(e) = res.and_then(|_| s.out.flush()) {
+        if let Err(e) = res.and_then(|()| s.out.flush()) {
             tracing::warn!("tap: write failed: {e}");
         }
     }
 
     fn open(&self, pid: ParticipantId, mid: &str, kind: Kind) -> std::io::Result<Stream> {
-        let safe: String = mid.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+        let safe: String = mid.chars().filter(char::is_ascii_alphanumeric).collect();
         let name = match kind {
             Kind::Video => format!("video-p{pid}-{safe}.ivf"),
             Kind::Audio => format!("audio-p{pid}-{safe}.bin"),
@@ -112,7 +114,7 @@ fn write_ivf_header(w: &mut impl Write) -> std::io::Result<()> {
 }
 
 fn write_ivf_frame(w: &mut impl Write, pts: u64, frame: &[u8]) -> std::io::Result<()> {
-    w.write_all(&(frame.len() as u32).to_le_bytes())?;
+    w.write_all(&u32::try_from(frame.len()).unwrap_or(u32::MAX).to_le_bytes())?;
     w.write_all(&pts.to_le_bytes())?;
     w.write_all(frame)
 }
@@ -149,10 +151,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut tap = Tap::new(dir.clone()).unwrap();
         for i in 0..FRAMES_PER_STREAM + 10 {
-            tap.record(1, "../x", Kind::Audio, i as u64, b"a");
+            tap.record(1, "../x", Kind::Audio, u64::from(i), b"a");
         }
         let a = std::fs::read(dir.join("audio-p1-x.bin")).unwrap();
-        assert_eq!(a.len() as u32, FRAMES_PER_STREAM * 5);
+        assert_eq!(u32::try_from(a.len()).unwrap(), FRAMES_PER_STREAM * 5);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

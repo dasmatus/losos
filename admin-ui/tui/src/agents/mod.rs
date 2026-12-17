@@ -1,7 +1,7 @@
-//! The AI agent tools on this computer, and the LosOS companion in them:
+//! The AI agent tools on this computer, and the `LosOS` companion in them:
 //! `losos agents`, `losos agents install`, `losos agents remove`.
 //!
-//! Each tool LosOS knows is one row of [`TOOLS`]: what it is called, the
+//! Each tool `LosOS` knows is one row of [`TOOLS`]: what it is called, the
 //! programs and folders that give it away, and how the companion goes in.
 //! Where the tool has a plugin system of its own the companion is a plugin,
 //! made under `~/.local/share/losos/companion/` and handed to the tool's own
@@ -85,7 +85,7 @@ pub enum Method {
     },
 }
 
-/// One tool LosOS can put the companion in.
+/// One tool `LosOS` can put the companion in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tool {
     /// What `losos agents install <id>` takes.
@@ -100,7 +100,7 @@ pub struct Tool {
     pub method: Method,
 }
 
-/// Every tool LosOS knows, terminal programs first.
+/// Every tool `LosOS` knows, terminal programs first.
 pub const TOOLS: &[Tool] = &[
     Tool {
         id: "claude-code",
@@ -303,6 +303,7 @@ pub const TOOLS: &[Tool] = &[
 ];
 
 /// The tool with this id.
+#[must_use]
 pub fn tool(id: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.id.eq_ignore_ascii_case(id))
 }
@@ -318,6 +319,7 @@ impl Launch {
     /// `losos mcp --host <url>`, by the program's full path: a desktop app
     /// is started with whatever PATH the desktop has, which is often not
     /// the shell's.
+    #[must_use]
     pub fn for_host(program: &str, url: &str) -> Launch {
         Launch {
             command: program.to_string(),
@@ -389,6 +391,8 @@ impl Desk {
         }
     }
 
+    /// # Errors
+    /// When the home or config directory cannot be found.
     pub fn path(&self, place: Place) -> Result<PathBuf> {
         Ok(match place {
             Place::Home(rel) => self.home()?.join(rel),
@@ -398,6 +402,8 @@ impl Desk {
 
     /// `~/.local/share/losos/companion`: the plugins, the extensions and
     /// the backups.
+    /// # Errors
+    /// When the home directory cannot be found.
     pub fn companion_dir(&self) -> Result<PathBuf> {
         let data = match self.var("XDG_DATA_HOME") {
             Some(dir) => PathBuf::from(dir),
@@ -407,6 +413,7 @@ impl Desk {
     }
 
     /// The first `name` on PATH that is a file.
+    #[must_use]
     pub fn which(&self, name: &str) -> Option<PathBuf> {
         let path = self.var("PATH")?;
         std::env::split_paths(&path)
@@ -528,12 +535,15 @@ pub struct Found {
 
 impl Found {
     /// A plugin method needs the tool's own program to put a plugin in.
+    #[must_use]
     pub fn can_install(&self) -> bool {
         self.program.is_some() || matches!(self.tool.method, Method::Json { .. })
     }
 }
 
 /// Every tool in [`TOOLS`] this computer has.
+/// # Errors
+/// When a tool's config file cannot be read.
 pub fn detect(desk: &Desk) -> Result<Vec<Found>> {
     let mut found = Vec::new();
     for tool in TOOLS {
@@ -579,7 +589,7 @@ fn installed(desk: &Desk, tool: &Tool) -> Result<bool> {
         Method::Json {
             files, container, ..
         } => {
-            let text = std::fs::read_to_string(settings_file(desk, files)?).unwrap_or_default();
+            let text = std::fs::read_to_string(desk.settings_file(files)?).unwrap_or_default();
             jsonc::get(&text, container, NAME)
                 .ok()
                 .flatten()
@@ -606,16 +616,18 @@ fn codex_enabled(text: &str) -> bool {
     false
 }
 
-/// The settings file of a JSON method: the first that exists, else the
-/// first of the list.
-fn settings_file(desk: &Desk, files: &[Place]) -> Result<PathBuf> {
-    for place in files {
-        let path = desk.path(*place)?;
-        if path.is_file() {
-            return Ok(path);
+impl Desk {
+    /// The settings file of a JSON method: the first that exists, else the
+    /// first of the list.
+    fn settings_file(&self, files: &[Place]) -> Result<PathBuf> {
+        for place in files {
+            let path = self.path(*place)?;
+            if path.is_file() {
+                return Ok(path);
+            }
         }
+        self.path(files[0])
     }
-    desk.path(files[0])
 }
 
 /// What [`install`] or [`remove`] did.
@@ -700,6 +712,7 @@ const DESCRIPTION: &str =
     "Files in LosOS Cloud and repositories in LosOS Repos, read from your LosOS box.";
 
 /// What the agent is told about the tools, as a skill or a context file.
+#[must_use]
 pub fn guide() -> String {
     format!(
         "# LosOS\n\n\
@@ -821,6 +834,8 @@ fn extension(root: &Path, manifest: &str, launch: &Launch) -> Result<()> {
 
 /// Put the companion in `found`. Already there, it is put in again, so it
 /// runs the program and box it is given now.
+/// # Errors
+/// When a file cannot be read or written.
 pub fn install(desk: &Desk, found: &Found, launch: &Launch) -> Result<Done> {
     let tool = found.tool;
     let mut done = Done::default();
@@ -902,35 +917,46 @@ pub fn install(desk: &Desk, found: &Found, launch: &Launch) -> Result<Done> {
             files,
             container,
             shape,
-        } => {
-            let file = settings_file(desk, files)?;
-            let text = match std::fs::read_to_string(&file) {
-                Ok(text) => text,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-                Err(e) => return Err(read_problem(&file, &e.to_string())),
-            };
-            if let Some(entry) =
-                jsonc::get(&text, container, NAME).map_err(|e| read_problem(&file, &e.0))?
-            {
-                if !is_ours(&entry) {
-                    return Err(Problem::new(
-                        "losos::agents",
-                        tr!(
-                            "tui.agents.notOurs",
-                            tool = tool.name,
-                            path = file.display().to_string()
-                        ),
-                    ));
-                }
-            }
-            let new = jsonc::upsert(&text, container, NAME, &launch.entry(shape))
-                .map_err(|e| read_problem(&file, &e.0))?;
-            back_up(desk, tool, &file, &mut done)?;
-            write(&file, &new)?;
-            done.changed.push(file);
-        }
+        } => install_json(desk, tool, (files, container, shape), launch, &mut done)?,
     }
     Ok(done)
+}
+
+/// The companion as one entry of a JSON settings file, refused over an
+/// entry of the same name that is not ours.
+fn install_json(
+    desk: &Desk,
+    tool: &Tool,
+    (files, container, shape): (&[Place], &[&str], Shape),
+    launch: &Launch,
+    done: &mut Done,
+) -> Result<()> {
+    let file = desk.settings_file(files)?;
+    let text = match std::fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(read_problem(&file, &e.to_string())),
+    };
+    if let Some(entry) =
+        jsonc::get(&text, container, NAME).map_err(|e| read_problem(&file, &e.0))?
+    {
+        if !is_ours(&entry) {
+            return Err(Problem::new(
+                "losos::agents",
+                tr!(
+                    "tui.agents.notOurs",
+                    tool = tool.name,
+                    path = file.display().to_string()
+                ),
+            ));
+        }
+    }
+    let new = jsonc::upsert(&text, container, NAME, &launch.entry(shape))
+        .map_err(|e| read_problem(&file, &e.0))?;
+    back_up(desk, tool, &file, done)?;
+    write(&file, &new)?;
+    done.changed.push(file);
+    Ok(())
 }
 
 /// What a trusted-folders list says of a folder the tool may load.
@@ -964,6 +990,8 @@ fn read_problem(path: &Path, detail: &str) -> Problem {
 }
 
 /// Take the companion out of `found`, and leave everything else.
+/// # Errors
+/// When a file cannot be read or written.
 pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
     let tool = found.tool;
     let mut done = Done::default();
@@ -1018,7 +1046,7 @@ pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
         Method::Json {
             files, container, ..
         } => {
-            let file = settings_file(desk, files)?;
+            let file = desk.settings_file(files)?;
             let Ok(text) = std::fs::read_to_string(&file) else {
                 return Ok(done);
             };
@@ -1042,55 +1070,4 @@ pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_tool_has_one_id_and_a_way_to_be_found() {
-        for (i, t) in TOOLS.iter().enumerate() {
-            assert!(!t.programs.is_empty() || !t.dirs.is_empty(), "{}", t.id);
-            assert!(TOOLS[..i].iter().all(|o| o.id != t.id), "{}", t.id);
-            assert!(
-                t.id.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
-                "{}",
-                t.id
-            );
-            if !matches!(t.method, Method::Json { .. }) {
-                assert!(!t.programs.is_empty(), "{} needs its program", t.id);
-            }
-        }
-    }
-
-    #[test]
-    fn only_a_losos_mcp_entry_is_ours() {
-        let launch = Launch::for_host("/home/me/.local/bin/losos", "https://box.local");
-        for shape in [Shape::Plain, Shape::Typed("stdio"), Shape::Opencode] {
-            assert!(is_ours(&launch.entry(shape)), "{shape:?}");
-        }
-        assert!(!is_ours(
-            &json!({ "command": "npx", "args": ["losos", "mcp"] })
-        ));
-        assert!(!is_ours(
-            &json!({ "command": "/usr/bin/losos", "args": ["open"] })
-        ));
-        assert!(!is_ours(&json!({ "url": "https://example.org/mcp" })));
-    }
-
-    #[test]
-    fn codex_records_the_plugin_under_its_own_header() {
-        let on =
-            "[marketplaces.losos]\nsource = \"/x\"\n\n[plugins.\"losos@losos\"]\nenabled = true\n";
-        assert!(codex_enabled(on));
-        assert!(!codex_enabled(&on.replace("true", "false")));
-        assert!(!codex_enabled("[plugins.\"other@x\"]\nenabled = true\n"));
-        assert!(!codex_enabled(""));
-    }
-
-    #[test]
-    fn the_plugin_version_is_strict_semver() {
-        let v = version();
-        assert_eq!(v.split('.').count(), 3);
-        assert!(v.split('.').all(|p| p.parse::<u64>().is_ok()));
-    }
-}
+mod tests;

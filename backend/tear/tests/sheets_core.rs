@@ -1,5 +1,6 @@
 use losos_sheets_core::{evaluate, parse, to_sql, tree_json};
 use serde_json::Value;
+use std::cmp::Ordering;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use tear_pbt::prelude::*;
 
@@ -171,7 +172,7 @@ fn token_source() -> Gen<String> {
     let fns = gen::constant_from(
         FUNCTION_NAMES
             .iter()
-            .map(|s| s.to_string())
+            .map(std::string::ToString::to_string)
             .collect::<Vec<_>>(),
     );
     gen::one_of([
@@ -395,7 +396,7 @@ fn pinned_source_inputs() -> Vec<String> {
         .filter_map(|c| render_source_string(c).map(|lit| format!("={lit}")))
         .collect::<Vec<_>>();
     let mut inputs = vec![
-        "".to_string(),
+        String::new(),
         "=".to_string(),
         " ".to_string(),
         "\0".to_string(),
@@ -505,8 +506,8 @@ impl CmpOp {
 
     fn apply(self, a: f64, b: f64) -> bool {
         match self {
-            Self::Eq => a == b,
-            Self::Ne => a != b,
+            Self::Eq => a.partial_cmp(&b) == Some(Ordering::Equal),
+            Self::Ne => a.partial_cmp(&b) != Some(Ordering::Equal),
             Self::Lt => a < b,
             Self::Le => a <= b,
             Self::Gt => a > b,
@@ -581,50 +582,15 @@ fn ref_cmp(e: &CmpExpr) -> bool {
     e.op.apply(ref_num(&e.left), ref_num(&e.right))
 }
 
-fn ref_num_checked(e: &NumExpr) -> Option<f64> {
-    match e {
-        NumExpr::Int(n) => Some(f64::from(*n)),
-        NumExpr::Add(a, b) => {
-            let x = ref_num_checked(a)?;
-            let y = ref_num_checked(b)?;
-            let n = x + y;
-            if n.is_finite() {
-                Some(n)
-            } else {
-                None
-            }
-        }
-        NumExpr::Sub(a, b) => {
-            let x = ref_num_checked(a)?;
-            let y = ref_num_checked(b)?;
-            let n = x - y;
-            if n.is_finite() {
-                Some(n)
-            } else {
-                None
-            }
-        }
-        NumExpr::Mul(a, b) => {
-            let x = ref_num_checked(a)?;
-            let y = ref_num_checked(b)?;
-            let n = x * y;
-            if n.is_finite() {
-                Some(n)
-            } else {
-                None
-            }
-        }
-        NumExpr::Div(a, b) => {
-            let x = ref_num_checked(a)?;
-            let y = ref_num_checked(b)?;
-            let n = x / y;
-            if n.is_finite() {
-                Some(n)
-            } else {
-                None
-            }
-        }
-    }
+fn ref_num_checked(expr: &NumExpr) -> Option<f64> {
+    let value = match expr {
+        NumExpr::Int(int) => return Some(f64::from(*int)),
+        NumExpr::Add(left, right) => ref_num_checked(left)? + ref_num_checked(right)?,
+        NumExpr::Sub(left, right) => ref_num_checked(left)? - ref_num_checked(right)?,
+        NumExpr::Mul(left, right) => ref_num_checked(left)? * ref_num_checked(right)?,
+        NumExpr::Div(left, right) => ref_num_checked(left)? / ref_num_checked(right)?,
+    };
+    value.is_finite().then_some(value)
 }
 
 fn check_num_case(e: &NumExpr) {
@@ -643,7 +609,7 @@ fn check_num_case(e: &NumExpr) {
                 "numeric expression output has no inf or NaN leak"
             );
             prop_assert!(
-                actual == expected,
+                actual.partial_cmp(&expected) == Some(Ordering::Equal),
                 "numeric expression agrees with plain Rust arithmetic"
             );
         }
@@ -692,6 +658,67 @@ enum STok {
     Punct(char),
 }
 
+/// The contents of the `'…'` literal at `*i`, with `''` read as one quote;
+/// `*i` ends past the closing quote.
+fn scan_string_literal(chars: &[char], i: &mut usize) -> Result<String, String> {
+    *i += 1;
+    let mut content = String::new();
+    loop {
+        match chars.get(*i) {
+            None => return Err("unterminated string literal".to_string()),
+            Some(&'\'') => {
+                if chars.get(*i + 1) == Some(&'\'') {
+                    content.push('\'');
+                    *i += 2;
+                } else {
+                    *i += 1;
+                    return Ok(content);
+                }
+            }
+            Some(&ch) => {
+                content.push(ch);
+                *i += 1;
+            }
+        }
+    }
+}
+
+/// The name inside the `"…"` identifier at `*i`; `*i` ends past it.
+fn scan_quoted_ident(chars: &[char], i: &mut usize) -> Result<String, String> {
+    *i += 1;
+    let mut name = String::new();
+    loop {
+        match chars.get(*i) {
+            None => return Err("unterminated quoted identifier".to_string()),
+            Some(&'"') => {
+                *i += 1;
+                return Ok(name);
+            }
+            Some(&ch) => {
+                name.push(ch);
+                *i += 1;
+            }
+        }
+    }
+}
+
+/// Where the number whose digits continue at `i` ends: digits and at most
+/// one dot, `seen_dot` when it already had one.
+fn number_end(chars: &[char], mut i: usize, mut seen_dot: bool) -> usize {
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch.is_ascii_digit() {
+            i += 1;
+        } else if ch == '.' && !seen_dot {
+            seen_dot = true;
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    i
+}
+
 fn scan_sql(src: &str) -> Result<Vec<STok>, String> {
     let chars: Vec<char> = src.chars().collect();
     let mut i = 0usize;
@@ -712,81 +739,17 @@ fn scan_sql(src: &str) -> Result<Vec<STok>, String> {
             return Err(format!("block comment at {i}"));
         }
         if c == '\'' {
-            i += 1;
-            let mut content = String::new();
-            loop {
-                match chars.get(i) {
-                    None => return Err("unterminated string literal".to_string()),
-                    Some(&'\'') => {
-                        if chars.get(i + 1) == Some(&'\'') {
-                            content.push('\'');
-                            i += 2;
-                        } else {
-                            i += 1;
-                            break;
-                        }
-                    }
-                    Some(&ch) => {
-                        content.push(ch);
-                        i += 1;
-                    }
-                }
-            }
-            out.push(STok::Str(content));
+            out.push(STok::Str(scan_string_literal(&chars, &mut i)?));
             continue;
         }
         if c == '"' {
-            i += 1;
-            let mut name = String::new();
-            loop {
-                match chars.get(i) {
-                    None => return Err("unterminated quoted identifier".to_string()),
-                    Some(&'"') => {
-                        i += 1;
-                        break;
-                    }
-                    Some(&ch) => {
-                        name.push(ch);
-                        i += 1;
-                    }
-                }
-            }
-            out.push(STok::Ident(name));
+            out.push(STok::Ident(scan_quoted_ident(&chars, &mut i)?));
             continue;
         }
-        if c.is_ascii_digit() {
+        let leading_dot = c == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit);
+        if c.is_ascii_digit() || leading_dot {
             let start = i;
-            let mut seen_dot = false;
-            while i < chars.len() {
-                let ch = chars[i];
-                if ch.is_ascii_digit() {
-                    i += 1;
-                } else if ch == '.' && !seen_dot {
-                    seen_dot = true;
-                    i += 1;
-                } else {
-                    break;
-                }
-            }
-            let text: String = chars[start..i].iter().collect();
-            out.push(STok::Number(text));
-            continue;
-        }
-        if c == '.' && chars.get(i + 1).is_some_and(|n| n.is_ascii_digit()) {
-            let start = i;
-            i += 1;
-            let mut seen_dot = true;
-            while i < chars.len() {
-                let ch = chars[i];
-                if ch.is_ascii_digit() {
-                    i += 1;
-                } else if ch == '.' && !seen_dot {
-                    seen_dot = true;
-                    i += 1;
-                } else {
-                    break;
-                }
-            }
+            i = number_end(&chars, i + usize::from(leading_dot), leading_dot);
             let text: String = chars[start..i].iter().collect();
             out.push(STok::Number(text));
             continue;
@@ -1428,9 +1391,8 @@ fn run_deeply_nested_child(n: usize) {
 }
 
 fn run_deeply_nested_in_child_process(n: usize) -> bool {
-    let exe = match std::env::current_exe() {
-        Ok(exe) => exe,
-        Err(_) => return false,
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
     };
     let status = std::process::Command::new(exe)
         .arg("--exact")
@@ -1443,7 +1405,7 @@ fn run_deeply_nested_in_child_process(n: usize) -> bool {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status();
-    status.map(|status| status.success()).unwrap_or(false)
+    status.is_ok_and(|status| status.success())
 }
 
 #[tear_pbt::test]
@@ -1501,7 +1463,11 @@ fn aggregate_ranges_match_documented_results() {
                 let got = evaluate(source, row, table).expect("aggregate evaluate returns Ok");
                 let json: Value = serde_json::from_str(&got).expect("aggregate output is JSON");
                 let actual = json.as_f64().expect("aggregate output is numeric");
-                prop_assert_eq!(actual, expected, "aggregate range gives documented result");
+                prop_assert_eq!(
+                    actual.partial_cmp(&expected),
+                    Some(Ordering::Equal),
+                    "aggregate range gives documented result"
+                );
             }
             let sql = to_sql("=COUNT(A1:A3)", SAFE_TABLE).expect("COUNT to_sql returns Ok");
             prop_assert!(

@@ -90,7 +90,7 @@ fn create_temp(path: &Path, dir: &Path, mode: u32) -> std::io::Result<(PathBuf, 
             .open(&tmp)
         {
             Ok(f) => return Ok((tmp, f)),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
         }
     }

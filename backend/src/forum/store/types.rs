@@ -1,4 +1,4 @@
-use super::*;
+use super::{Connection, Mutex, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::repo::{FsStore, Repo};
 
 impl Repo {
-    pub fn cache_list(&self, store: &mut FsStore) -> Result<()> {
+    pub(crate) fn cache_list(&self, store: &mut FsStore) -> Result<()> {
         let trees = self.artifact_trees();
         if trees.is_empty() {
             out!("no cached artifacts");
@@ -28,7 +28,7 @@ impl Repo {
         Ok(())
     }
 
-    pub fn cache_stats(&self) {
+    pub(crate) fn cache_stats(&self) {
         let objects = self.common.join("objects");
         let (obj_count, obj_bytes) = objects.dir_stats();
         out!("object store: {obj_count} object(s), {obj_bytes} byte(s)");

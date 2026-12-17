@@ -19,6 +19,8 @@ use super::login::{Login, Picker, SignIn};
 use crate::problem::{Problem, Result};
 use crate::theme::Theme;
 
+mod keys;
+
 /// A screen the loop below can run.
 pub trait Screen {
     fn draw(&mut self, area: Rect, buf: &mut Buffer, theme: Theme);
@@ -92,36 +94,6 @@ impl Screen for Picker {
     }
 }
 
-/// crossterm's key, as the screens take it. The browser build owns its own
-/// input and does not touch crossterm's event types, so this translation
-/// exists only on the TTY side.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn key_of(event: ratatui::crossterm::event::KeyEvent) -> Option<Key> {
-    use ratatui::crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
-
-    if event.kind == KeyEventKind::Release {
-        return None;
-    }
-    let ctrl = event.modifiers.contains(KeyModifiers::CONTROL);
-    Some(match event.code {
-        KeyCode::Char('c') if ctrl => Key::Interrupt,
-        KeyCode::Char('u') if ctrl => Key::Clear,
-        KeyCode::Char(_) if ctrl || event.modifiers.contains(KeyModifiers::ALT) => return None,
-        KeyCode::Char(c) => Key::Char(c),
-        KeyCode::Enter => Key::Enter,
-        KeyCode::Esc => Key::Esc,
-        KeyCode::Tab | KeyCode::BackTab => Key::Tab,
-        KeyCode::Up => Key::Up,
-        KeyCode::Down => Key::Down,
-        KeyCode::Left => Key::Left,
-        KeyCode::Right => Key::Right,
-        KeyCode::PageUp => Key::PageUp,
-        KeyCode::PageDown => Key::PageDown,
-        KeyCode::Backspace | KeyCode::Delete => Key::Backspace,
-        _ => return None,
-    })
-}
-
 /// The alternated screen, in raw mode, restored on the way out whatever
 /// happens. A wasm build neither starts nor calls into it.
 #[cfg(not(target_arch = "wasm32"))]
@@ -168,6 +140,8 @@ impl Drop for Guard {
 }
 
 /// Run `screen` until it is done.
+/// # Errors
+/// When the terminal cannot be set up or drawn on.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(screen: &mut dyn Screen, theme: Theme) -> Result<()> {
     use std::io::{stdout, Stdout};
@@ -207,7 +181,7 @@ pub fn run(screen: &mut dyn Screen, theme: Theme) -> Result<()> {
             wait = Duration::ZERO;
             match event::read().map_err(fail)? {
                 Event::Key(k) => {
-                    if let Some(key) = key_of(k) {
+                    if let Some(key) = Key::from_event(k) {
                         screen.key(key);
                     }
                 }

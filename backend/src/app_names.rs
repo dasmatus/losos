@@ -25,7 +25,7 @@ pub struct Profile {
 }
 
 /// What the apps should show for `person`.
-pub fn profile(person: &crate::people::Listed) -> Profile {
+pub(crate) fn profile(person: &crate::people::Listed) -> Profile {
     let account = if person.groups.iter().any(|g| g == crate::people::OWNER) {
         OWNER_ACCOUNT.to_string()
     } else {
@@ -56,7 +56,7 @@ pub enum Outcome {
 
 /// Give `who` their name and address in LosOS Repos, making the account if
 /// they have none yet. `Err` when LosOS Repos could not be asked, or refused.
-pub fn git<L: Losos>(l: &mut L, who: &Profile) -> anyhow::Result<Outcome> {
+pub(crate) fn git<L: Losos>(l: &mut L, who: &Profile) -> anyhow::Result<Outcome> {
     let op = crate::config_repo::GitOp::EnsureUser {
         login: who.account.clone(),
         full_name: who.name.clone(),

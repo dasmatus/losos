@@ -1,6 +1,5 @@
-# LosOS Diagrams' model, compiled to WebAssembly for the browser. A crate
-# of its own, outside the flake's other crates and outside any workspace:
-# the Diagrams page loads it through the bindings wasm-bindgen writes.
+# LosOS Diagrams' model, compiled to WebAssembly for the browser. The
+# Diagrams page loads it through the bindings wasm-bindgen writes.
 # `wasm-bindgen` is pinned to exactly the version of nixpkgs'
 # `wasm-bindgen-cli`, because the CLI refuses a module built against any other.
 [package]
@@ -20,17 +19,5 @@ crate-type = ["cdylib", "rlib"]
 serde_json = { version = "1", features = ["preserve_order"] }
 wasm-bindgen = "=0.2.127"
 
-[profile.release]
-opt-level = "z"
-lto = "thin"
-codegen-units = 1
-strip = true
-
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

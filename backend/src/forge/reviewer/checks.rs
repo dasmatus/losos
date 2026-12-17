@@ -28,7 +28,7 @@ pub struct Lead {
 /// lines. At most one lead per line: the first check that matches. `head`
 /// is the whole file as the pull request leaves it, when the caller has
 /// it: a React effect's opening line is often outside the diff's context.
-pub fn leads(path: &str, piece: &Piece, head: Option<&str>) -> Vec<Lead> {
+pub(crate) fn leads(path: &str, piece: &Piece, head: Option<&str>) -> Vec<Lead> {
     let lang = super::patch::language(path);
     let mut out: Vec<Lead> = Vec::new();
     let mut push = |lead: Lead| {
@@ -588,8 +588,8 @@ mod tests {
         pieces(&parse(patch), 200).remove(0)
     }
 
-    fn found(path: &str, patch: &str) -> Vec<(u32, &'static str)> {
-        leads(path, &piece(patch), None)
+    fn found(file_path: &str, patch: &str) -> Vec<(u32, &'static str)> {
+        leads(file_path, &piece(patch), None)
             .into_iter()
             .map(|l| (l.line, l.check))
             .collect()

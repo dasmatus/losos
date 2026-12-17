@@ -60,11 +60,10 @@ fn an_encoded_page_token_is_judged_as_the_page_token_it_is() {
         .unwrap();
     let mut none = asked();
     none.cookie = None;
-    let encoded: String = page
-        .access_token
-        .bytes()
-        .map(|b| format!("%{b:02X}"))
-        .collect();
+    let encoded: String = page.access_token.bytes().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "%{b:02X}");
+        out
+    });
     none.original_url =
         format!("https://mattbox.local/_matrix/client/v3/sync?access_token={encoded}");
     let presented = Presented::of(None, &none.original_url);

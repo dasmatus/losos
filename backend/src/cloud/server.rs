@@ -11,6 +11,7 @@ use crate::cloud::auth::{Refusal, Who, EMAIL_HEADER, NAME_HEADER, USER_HEADER};
 use crate::cloud::{api, dav, nc, Cloud};
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -55,8 +56,7 @@ pub(crate) fn cross_site(req: &HttpRequest) -> bool {
     let host = header_value(req, "host").unwrap_or_default();
     let origin_host = origin
         .split_once("://")
-        .map(|(_, h)| h)
-        .unwrap_or(origin)
+        .map_or(origin, |(_, h)| h)
         .trim_end_matches('/');
     origin == "null" || !origin_host.eq_ignore_ascii_case(host)
 }
@@ -78,7 +78,7 @@ fn identify(state: &State, req: &HttpRequest) -> Result<Who, Refusal> {
     )
 }
 
-fn unauthorized(req: &HttpRequest, refusal: Refusal) -> HttpResponse {
+fn unauthorized(req: &HttpRequest, refusal: &Refusal) -> HttpResponse {
     let path = req.path();
     let message = match refusal {
         Refusal::Throttled => "too many wrong passwords, wait a few minutes",
@@ -89,7 +89,7 @@ fn unauthorized(req: &HttpRequest, refusal: Refusal) -> HttpResponse {
             req,
             StatusCode::UNAUTHORIZED,
             message,
-            serde_json::Value::Null,
+            &serde_json::Value::Null,
         );
         r.headers_mut().insert(
             header::WWW_AUTHENTICATE,
@@ -122,7 +122,7 @@ pub const PREFIX_HEADER: &str = "x-losos-cloud-prefix";
 
 async fn handle(req: HttpRequest, body: web::Payload, state: web::Data<State>) -> HttpResponse {
     let prefixed = state.trust_header && header_value(&req, PREFIX_HEADER) == Some(OLD_PREFIX);
-    let resp = route(req, body, state).await;
+    let resp = Routing::route(req, body, state).await;
     if prefixed {
         with_old_prefix(resp).await
     } else {
@@ -153,163 +153,9 @@ async fn with_old_prefix(resp: HttpResponse) -> HttpResponse {
     out.map_into_boxed_body()
 }
 
-async fn route(req: HttpRequest, body: web::Payload, state: web::Data<State>) -> HttpResponse {
-    let cloud = &*state.cloud;
-    let path = req.path().to_owned();
-    let method = req.method().as_str().to_owned();
-    if cross_site(&req) {
-        return api::error(
-            StatusCode::FORBIDDEN,
-            "crossSite",
-            "a request from another site",
-        );
-    }
-
-    // What answers without anyone signed in.
-    match (method.as_str(), path.as_str()) {
-        ("GET" | "HEAD", "/status.php") => return nc::status(cloud),
-        ("GET", "/ocs/v1.php/cloud/capabilities" | "/ocs/v2.php/cloud/capabilities") => {
-            return nc::ocs(&req, StatusCode::OK, "", nc::capabilities(cloud))
-        }
-        ("POST", "/index.php/login/v2") => return nc::flow_start(&req, cloud),
-        ("POST", "/index.php/login/v2/poll") => {
-            return match dav::read_body(body, 1 << 16).await {
-                Ok(b) => nc::flow_poll(&req, cloud, &b),
-                Err(r) => r,
-            }
-        }
-        ("OPTIONS", p) if p.starts_with("/remote.php/") => return dav::options(),
-        _ => {}
-    }
-    // The address the apps open the browser at: the web app's connect page,
-    // which nginx puts behind LosOS Login.
-    if let Some(token) = path.strip_prefix("/index.php/login/v2/flow/") {
-        if token.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return HttpResponse::Found()
-                .insert_header((header::LOCATION, format!("/cloud/connect/{token}")))
-                .finish();
-        }
-        return HttpResponse::NotFound().finish();
-    }
-    // Login Flow v1, which the phone apps open in a web view: the same
-    // page, which hands the app its password through an nc:// address.
-    if path == "/index.php/login/flow" {
-        return HttpResponse::Found()
-            .insert_header((header::LOCATION, "/cloud/connect/v1"))
-            .finish();
-    }
-    // Nextcloud's own pages, as the apps link them: the web app instead.
-    if path == "/index.php/apps/files"
-        || path.starts_with("/index.php/apps/files/")
-        || path == "/index.php"
-        || path == "/"
-    {
-        return HttpResponse::Found()
-            .insert_header((header::LOCATION, "/cloud/"))
-            .finish();
-    }
-    if let Some(id) = path.strip_prefix("/index.php/f/") {
-        if id.chars().all(|c| c.is_ascii_digit()) {
-            return HttpResponse::Found()
-                .insert_header((header::LOCATION, format!("/cloud/files?fileid={id}")))
-                .finish();
-        }
-    }
-    if let Some(r) = crate::cloud::share::public(&req, cloud, &method, &path) {
-        return r;
-    }
-    // A calendar its owner published, read by anyone holding the address.
-    if let Some(r) = crate::cloud::calendar::public(cloud, &method, &path) {
-        return r;
-    }
-    // A knowledge base's site: open to anyone or to people signed in,
-    // which nginx says by naming them (modules/cloud.nix, /kb/api/).
-    if path.starts_with("/kb/api/") {
-        let who = identify(&state, &req).ok();
-        return crate::cloud::notes::kb::public(&req, cloud, who.as_ref(), &path).await;
-    }
-
-    let who = match identify(&state, &req) {
-        Ok(w) => w,
-        Err(refusal) => return unauthorized(&req, refusal),
-    };
-
-    match (method.as_str(), path.as_str()) {
-        ("GET", "/ocs/v1.php/cloud/user" | "/ocs/v2.php/cloud/user") => {
-            return nc::user(&req, cloud, &who)
-        }
-        ("GET", p)
-            if p.starts_with("/ocs/v1.php/cloud/users/")
-                || p.starts_with("/ocs/v2.php/cloud/users/") =>
-        {
-            let id = p.rsplit('/').next().unwrap_or_default();
-            if id == who.login {
-                return nc::user(&req, cloud, &who);
-            }
-            return nc::ocs(&req, StatusCode::NOT_FOUND, "", serde_json::Value::Null);
-        }
-        ("GET", "/ocs/v2.php/core/getapppassword") => {
-            return nc::get_app_password(&req, cloud, &who)
-        }
-        ("DELETE", "/ocs/v2.php/core/apppassword") => {
-            return nc::delete_app_password(&req, cloud, &who)
-        }
-        _ => {}
-    }
-    // Thumbnails as the apps ask for them: `?fileId=&x=&y=`.
-    if method == "GET"
-        && matches!(
-            path.as_str(),
-            "/index.php/core/preview" | "/index.php/core/preview.png"
-        )
-    {
-        let q = |k: &str| {
-            req.query_string().split('&').find_map(|p| {
-                p.split_once('=')
-                    .filter(|(n, _)| *n == k)
-                    .map(|(_, v)| v.to_owned())
-            })
-        };
-        let Some(id) = q("fileId").and_then(|v| v.parse::<i64>().ok()) else {
-            return HttpResponse::BadRequest().finish();
-        };
-        let x = q("x").and_then(|v| v.parse::<u32>().ok()).unwrap_or(256);
-        let y = q("y").and_then(|v| v.parse::<u32>().ok()).unwrap_or(256);
-        return crate::cloud::preview::serve(&req, cloud, &who.login, id, x.max(y));
-    }
-    if path.starts_with("/remote.php/") {
-        return dav::handle(
-            dav::Ctx {
-                cloud,
-                who: &who,
-                req: &req,
-            },
-            body,
-        )
-        .await;
-    }
-    if let Some(rest) = path.strip_prefix("/cloud/api/calendar") {
-        if rest.is_empty() || rest.starts_with('/') {
-            let segs: Vec<&str> = rest.split('/').filter(|s| !s.is_empty()).collect();
-            return crate::cloud::calendar::api(&req, &state.cloud, &who, &segs, body).await;
-        }
-    }
-    if path == "/cloud/api" || path.starts_with("/cloud/api/") {
-        return api::handle(&req, cloud, &who, body).await;
-    }
-    if path.starts_with("/ocs/") {
-        if let Some(r) = crate::cloud::share::ocs(&req, cloud, &who, body).await {
-            return r;
-        }
-        return nc::ocs(
-            &req,
-            StatusCode::NOT_FOUND,
-            "no such call",
-            serde_json::Value::Null,
-        );
-    }
-    HttpResponse::NotFound().finish()
-}
+mod nextcloud;
+mod routing;
+use routing::Routing;
 
 /// The person behind a request, for routes outside [`handle`]
 /// (`extensions::scopes`): the same check, and the same 401 for nobody.
@@ -322,7 +168,7 @@ impl actix_web::FromRequest for Who {
             Some(state) => identify(state, req).map_err(|refusal| {
                 actix_web::error::InternalError::from_response(
                     "unauthorized",
-                    unauthorized(req, refusal),
+                    unauthorized(req, &refusal),
                 )
                 .into()
             }),
@@ -350,6 +196,8 @@ pub fn configure(
 }
 
 /// Serve until the process is told to stop.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub async fn serve(cloud: Arc<Cloud>, opts: Options) -> std::io::Result<()> {
     let trust_header = opts.trust_header || matches!(opts.listen, Listen::Unix(_));
     let routes = configure(cloud.clone(), trust_header);
@@ -372,7 +220,6 @@ pub async fn serve(cloud: Arc<Cloud>, opts: Options) -> std::io::Result<()> {
             let s = server.bind_uds(&path)?;
             // nginx is in the socket's group (modules/cloud.nix); nobody
             // else may connect.
-            use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o660))?;
             s.run().await
         }
@@ -381,30 +228,4 @@ pub async fn serve(cloud: Arc<Cloud>, opts: Options) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use actix_web::test::TestRequest;
-
-    #[test]
-    fn cross_site_writes_are_refused_and_same_site_ones_pass() {
-        let r = TestRequest::post()
-            .insert_header(("host", "box.local"))
-            .insert_header(("origin", "https://evil.example"))
-            .to_http_request();
-        assert!(cross_site(&r));
-        let r = TestRequest::post()
-            .insert_header(("host", "box.local"))
-            .insert_header(("origin", "https://box.local"))
-            .to_http_request();
-        assert!(!cross_site(&r));
-        let r = TestRequest::post()
-            .insert_header(("host", "box.local"))
-            .to_http_request();
-        assert!(!cross_site(&r), "no Origin: not a browser");
-        let r = TestRequest::get()
-            .insert_header(("host", "box.local"))
-            .insert_header(("origin", "https://evil.example"))
-            .to_http_request();
-        assert!(!cross_site(&r), "a GET changes nothing");
-    }
-}
+mod tests;

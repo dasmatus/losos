@@ -4,7 +4,7 @@
  * Natural stays 300 Hz; deeper and higher move it by the semitones they ask.
  *
  *   cargo build --manifest-path ../../backend/Cargo.toml --bin losos-calls
- *   LOSOS_CALLS_BIN=../../backend/target/debug/losos-calls bun tests/voice-changer.browser.mjs
+ *   LOSOS_CALLS_BIN=../../target/debug/losos-calls bun tests/voice-changer.browser.mjs
  */
 
 import assert from './assert.mjs';
@@ -12,7 +12,7 @@ import { launch } from './harness.ts';
 import { matrixToken, startFront } from './fixtures/calls/front.ts';
 
 const here = (p) => `${import.meta.dir}/${p}`;
-const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../backend/target/debug/losos-calls');
+const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../target/debug/losos-calls');
 const ADDRESS = Bun.env.LOSOS_CALLS_ADDRESS ?? '127.0.0.1';
 const TMP = Bun.env.TMPDIR ?? '/tmp';
 const HZ = 300;

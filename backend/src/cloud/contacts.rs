@@ -3,7 +3,7 @@
 //! `admin-ui/app/src/contacts/`), under `/cloud/api/contacts/…`.
 //!
 //! There is one store. The cards are the ones [`crate::cloud::pim`] keeps
-//! and [`crate::cloud::caldav`] serves over CardDAV, so a phone or desktop
+//! and [`crate::cloud::caldav`] serves over `CardDAV`, so a phone or desktop
 //! address book synced with the box and the Contacts page see the same
 //! contacts, and the contacts LosOS Cloud took over from Nextcloud
 //! ([`crate::cloud::import`]) are there from the start. Every address book
@@ -31,6 +31,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 
 /// The side of a contact's photo, in pixels.
 pub const PHOTO_SIDE: u32 = 160;
@@ -59,7 +60,7 @@ pub enum ContactsError {
 }
 
 impl ContactsError {
-    pub fn status(&self) -> StatusCode {
+    pub(crate) fn status(&self) -> StatusCode {
         match self {
             ContactsError::Store(StoreError::NotFound) | ContactsError::NotFound => {
                 StatusCode::NOT_FOUND
@@ -148,7 +149,7 @@ pub enum Want {
 }
 
 impl Want {
-    pub fn parse(s: &str) -> Want {
+    pub(crate) fn parse(s: &str) -> Want {
         match s {
             "email" => Want::Email,
             "matrix" => Want::Matrix,
@@ -195,7 +196,7 @@ pub struct Ranked {
 }
 
 /// A contact ID as the page may name one: a row number.
-pub fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 18 && id.bytes().all(|b| b.is_ascii_digit())
 }
 
@@ -206,7 +207,10 @@ fn new_name() -> Result<(String, String)> {
     ring::rand::SystemRandom::new()
         .fill(&mut b)
         .map_err(|_| ContactsError::Bad("no randomness for a new card".into()))?;
-    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    let h = b.iter().fold(String::new(), |mut out, x| {
+        let _ = write!(out, "{x:02x}");
+        out
+    });
     let uuid = format!(
         "{}-{}-{}-{}-{}",
         &h[..8],
@@ -220,7 +224,7 @@ fn new_name() -> Result<(String, String)> {
 
 /// The photo as the book serves and stores it: square, [`PHOTO_SIDE`] on a
 /// side, JPEG, turned upright, with nothing of the original file left.
-pub fn scale_photo(bytes: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn scale_photo(bytes: &[u8]) -> Result<Vec<u8>> {
     use image::{DynamicImage, ImageDecoder, ImageReader};
     use std::io::Cursor;
     if bytes.len() > MAX_PHOTO_BYTES {
@@ -303,12 +307,11 @@ pub fn folded(s: &str) -> String {
             'ň' | 'ñ' | 'ń' => 'n',
             'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ő' | 'ø' => 'o',
             'ř' | 'ŕ' => 'r',
-            'š' | 'ś' | 'ş' => 's',
+            'š' | 'ś' | 'ş' | 'ß' => 's',
             'ť' | 'ţ' => 't',
             'ú' | 'ù' | 'û' | 'ü' | 'ů' | 'ű' => 'u',
             'ý' | 'ÿ' => 'y',
             'ž' | 'ź' | 'ż' => 'z',
-            'ß' => 's',
             c => c,
         })
         .collect()
@@ -317,7 +320,7 @@ pub fn folded(s: &str) -> String {
 /// How well `q` (already [`folded`]) matches `fields`: 0 for the start of
 /// the first field (the name), 1 for the start of a word or of another
 /// field, 2 for anywhere, `None` for no match.
-pub fn rank(q: &str, fields: &[&str]) -> Option<u8> {
+pub(crate) fn rank(q: &str, fields: &[&str]) -> Option<u8> {
     if q.is_empty() {
         return Some(2);
     }
@@ -349,7 +352,7 @@ fn loose_key(c: &Contact) -> Option<String> {
 }
 
 /// Every contact in the person's address books, by name.
-pub fn list(store: &Store, login: &str) -> Result<Vec<Stored>> {
+pub(crate) fn list(store: &Store, login: &str) -> Result<Vec<Stored>> {
     pim::ensure_defaults(store, login)?;
     let mut out = Vec::new();
     for c in pim::collections(store, login, Kind::AddressBook)? {
@@ -382,7 +385,7 @@ fn home_book(store: &Store, login: &str) -> Result<Collection> {
 }
 
 /// One contact, by ID, from the person's own address books only.
-pub fn get(store: &Store, login: &str, id: &str) -> Result<Stored> {
+pub(crate) fn get(store: &Store, login: &str, id: &str) -> Result<Stored> {
     if !valid_id(id) {
         return Err(ContactsError::NotFound);
     }
@@ -404,7 +407,7 @@ pub fn get(store: &Store, login: &str, id: &str) -> Result<Stored> {
 }
 
 /// A contact's photo, JPEG, [`PHOTO_SIDE`] on a side.
-pub fn photo(store: &Store, login: &str, id: &str) -> Result<Vec<u8>> {
+pub(crate) fn photo(store: &Store, login: &str, id: &str) -> Result<Vec<u8>> {
     let s = get(store, login, id)?;
     let bytes = read_card(&s.card)
         .and_then(|c| c.photo)
@@ -423,12 +426,12 @@ fn collection_of(store: &Store, login: &str, s: &Stored) -> Result<Collection> {
 /// the way an import tidies them. An existing card keeps its other lines
 /// and its address book, and is written only if it is still the version
 /// that was read.
-pub fn save(
+pub(crate) fn save(
     store: &Store,
     login: &str,
     id: Option<&str>,
     mut contact: Contact,
-    photo: Photo,
+    photo: &Photo,
 ) -> Result<Stored> {
     if !contact.tidy() {
         return Err(ContactsError::Bad("give the contact a name".into()));
@@ -438,60 +441,57 @@ pub fn save(
         Photo::Set(bytes) => Some(scale_photo(bytes)?),
         _ => None,
     };
-    match id {
-        Some(id) => {
-            let old = get(store, login, id)?;
-            if contact.uid.is_empty() {
-                contact.uid = old.contact.uid.clone();
-            }
-            if contact.uid.is_empty() {
-                contact.uid = new_name()?.1;
-            }
-            let out = vcard::Out {
+    if let Some(id) = id {
+        let old = get(store, login, id)?;
+        if contact.uid.is_empty() {
+            contact.uid.clone_from(&old.contact.uid);
+        }
+        if contact.uid.is_empty() {
+            contact.uid = new_name()?.1;
+        }
+        let out = vcard::Out {
+            contact: &contact,
+            uid: &contact.uid,
+            updated_ms: now_ms,
+            photo: jpeg.as_deref(),
+        };
+        let text = vcard::rewrite(
+            &old.card,
+            &out,
+            vcard::version_of(&old.card),
+            matches!(photo, Photo::Keep),
+        );
+        let c = collection_of(store, login, &old)?;
+        pim::put(store, &c, &old.uri, &text, Expect::Etag(&old.etag))?;
+        get(store, login, id)
+    } else {
+        if list(store, login)?.len() >= MAX_CONTACTS {
+            return Err(ContactsError::Bad(format!(
+                "the address books hold at most {MAX_CONTACTS} contacts"
+            )));
+        }
+        let (uri, uid) = new_name()?;
+        if contact.uid.is_empty() {
+            contact.uid = uid;
+        }
+        let c = home_book(store, login)?;
+        let text = vcard::write(
+            &[vcard::Out {
                 contact: &contact,
                 uid: &contact.uid,
                 updated_ms: now_ms,
                 photo: jpeg.as_deref(),
-            };
-            let text = vcard::rewrite(
-                &old.card,
-                &out,
-                vcard::version_of(&old.card),
-                matches!(photo, Photo::Keep),
-            );
-            let c = collection_of(store, login, &old)?;
-            pim::put(store, &c, &old.uri, &text, Expect::Etag(&old.etag))?;
-            get(store, login, id)
-        }
-        None => {
-            if list(store, login)?.len() >= MAX_CONTACTS {
-                return Err(ContactsError::Bad(format!(
-                    "the address books hold at most {MAX_CONTACTS} contacts"
-                )));
-            }
-            let (uri, uid) = new_name()?;
-            if contact.uid.is_empty() {
-                contact.uid = uid;
-            }
-            let c = home_book(store, login)?;
-            let text = vcard::write(
-                &[vcard::Out {
-                    contact: &contact,
-                    uid: &contact.uid,
-                    updated_ms: now_ms,
-                    photo: jpeg.as_deref(),
-                }],
-                Version::V3,
-            );
-            pim::put(store, &c, &uri, &text, Expect::New)?;
-            let o = pim::object(store, &c, &uri)?;
-            stored(&c, &o).ok_or(ContactsError::NotFound)
-        }
+            }],
+            Version::V3,
+        );
+        pim::put(store, &c, &uri, &text, Expect::New)?;
+        let o = pim::object(store, &c, &uri)?;
+        stored(&c, &o).ok_or(ContactsError::NotFound)
     }
 }
 
 /// Remove a contact.
-pub fn remove(store: &Store, login: &str, id: &str) -> Result<()> {
+pub(crate) fn remove(store: &Store, login: &str, id: &str) -> Result<()> {
     let old = get(store, login, id)?;
     let c = collection_of(store, login, &old)?;
     pim::delete_object(store, &c, &old.uri, None)?;
@@ -508,7 +508,7 @@ pub enum TagChange {
 
 /// Change one contact's tags and save the card. The card's other lines are
 /// kept as they are ([`save`]); the tags land in its `CATEGORIES` line.
-pub fn change_tags(
+pub(crate) fn change_tags(
     store: &Store,
     login: &str,
     id: &str,
@@ -536,7 +536,7 @@ pub fn change_tags(
                 .retain(|t| !tags.iter().any(|r| r.eq_ignore_ascii_case(t)));
         }
     }
-    save(store, login, Some(id), contact, Photo::Keep)
+    save(store, login, Some(id), contact, &Photo::Keep)
 }
 
 /// Take the cards of a vCard file into the books. A card whose `UID` is
@@ -544,7 +544,7 @@ pub fn change_tags(
 /// match a contact's, replaces that contact where it is; the rest go into
 /// the first address book. Cards are written as vCard 3.0 (or 4.0 over a
 /// 4.0 card), whatever version the file was.
-pub fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report> {
+pub(crate) fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report> {
     if bytes.len() > MAX_FILE_BYTES {
         return Err(ContactsError::Bad("the file is too large".into()));
     }
@@ -603,58 +603,54 @@ pub fn import(store: &Store, login: &str, bytes: &[u8]) -> Result<Report> {
         if dropped {
             report.photos_dropped += 1;
         }
-        match old {
-            Some(o) => {
-                if contact.uid.is_empty() {
-                    contact.uid = o.contact.uid.clone();
-                }
-                if contact.uid.is_empty() {
-                    contact.uid = new_name()?.1;
-                }
-                // A card without categories keeps the tags the contact had,
-                // as it keeps its photo.
-                if contact.tags.is_empty() {
-                    contact.tags = o.contact.tags.clone();
-                }
-                let out = vcard::Out {
+        if let Some(o) = old {
+            if contact.uid.is_empty() {
+                contact.uid.clone_from(&o.contact.uid);
+            }
+            if contact.uid.is_empty() {
+                contact.uid = new_name()?.1;
+            }
+            // A card without categories keeps the tags the contact had,
+            // as it keeps its photo.
+            if contact.tags.is_empty() {
+                contact.tags.clone_from(&o.contact.tags);
+            }
+            let out = vcard::Out {
+                contact: &contact,
+                uid: &contact.uid,
+                updated_ms: now_ms,
+                photo: scaled.as_deref(),
+            };
+            // A card without a photo keeps the one the contact had.
+            let text = vcard::rewrite(&o.card, &out, vcard::version_of(&o.card), scaled.is_none());
+            let c = books.get(&o.collection).ok_or(ContactsError::NotFound)?;
+            pim::put(store, c, &o.uri, &text, Expect::Etag(&o.etag))?;
+            done.insert(o.id);
+            report.updated += 1;
+        } else {
+            let (uri, uid) = new_name()?;
+            if contact.uid.is_empty() {
+                contact.uid = uid;
+            }
+            let text = vcard::write(
+                &[vcard::Out {
                     contact: &contact,
                     uid: &contact.uid,
                     updated_ms: now_ms,
                     photo: scaled.as_deref(),
-                };
-                // A card without a photo keeps the one the contact had.
-                let text =
-                    vcard::rewrite(&o.card, &out, vcard::version_of(&o.card), scaled.is_none());
-                let c = books.get(&o.collection).ok_or(ContactsError::NotFound)?;
-                pim::put(store, c, &o.uri, &text, Expect::Etag(&o.etag))?;
-                done.insert(o.id);
-                report.updated += 1;
-            }
-            None => {
-                let (uri, uid) = new_name()?;
-                if contact.uid.is_empty() {
-                    contact.uid = uid;
-                }
-                let text = vcard::write(
-                    &[vcard::Out {
-                        contact: &contact,
-                        uid: &contact.uid,
-                        updated_ms: now_ms,
-                        photo: scaled.as_deref(),
-                    }],
-                    Version::V3,
-                );
-                pim::put(store, &home, &uri, &text, Expect::New)?;
-                count += 1;
-                report.added += 1;
-            }
+                }],
+                Version::V3,
+            );
+            pim::put(store, &home, &uri, &text, Expect::New)?;
+            count += 1;
+            report.added += 1;
         }
     }
     Ok(report)
 }
 
 /// The person's contacts as one vCard file: `ids` only, or all.
-pub fn export(
+pub(crate) fn export(
     store: &Store,
     login: &str,
     ids: Option<&[String]>,
@@ -695,7 +691,7 @@ pub fn export(
 }
 
 /// The book's matches for `q`, for a picker that wants `want`.
-pub fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result<Matches> {
+pub(crate) fn suggest(store: &Store, login: &str, q: &str, want: Want) -> Result<Matches> {
     let q = folded(q.trim());
     let mut out = Matches::default();
     if want == Want::Box {
@@ -766,7 +762,7 @@ fn query(req: &HttpRequest) -> HashMap<String, String> {
         .collect()
 }
 
-async fn bytes(body: web::Payload, max: usize) -> std::result::Result<Vec<u8>, HttpResponse> {
+async fn bytes(body: web::Payload, max: usize) -> std::result::Result<Vec<u8>, Box<HttpResponse>> {
     crate::cloud::dav::read_body(body, max).await
 }
 
@@ -819,13 +815,13 @@ pub async fn api(
         ("GET", []) => answer(list(store, login).map(|l| json!({ "contacts": l }))),
         ("POST", []) => match bytes(body, MAX_JSON).await {
             Ok(raw) => {
-                answer(contact_body(&raw).and_then(|c| save(store, login, None, c, Photo::Keep)))
+                answer(contact_body(&raw).and_then(|c| save(store, login, None, c, &Photo::Keep)))
             }
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("POST", ["import"]) => match bytes(body, MAX_FILE_BYTES).await {
             Ok(raw) => answer(import(store, login, &raw)),
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("GET", ["export"]) => {
             let q = query(req);
@@ -851,16 +847,16 @@ pub async fn api(
         }
         ("GET", ["suggest"]) => {
             let q = query(req);
-            let text = q.get("q").map(String::as_str).unwrap_or("");
-            let want = Want::parse(q.get("want").map(String::as_str).unwrap_or(""));
+            let text = q.get("q").map_or("", String::as_str);
+            let want = Want::parse(q.get("want").map_or("", String::as_str));
             answer(suggest(store, login, text, want))
         }
         ("GET", [id]) => answer(get(store, login, id)),
         ("PUT", [id]) => match bytes(body, MAX_JSON).await {
             Ok(raw) => answer(
-                contact_body(&raw).and_then(|c| save(store, login, Some(id), c, Photo::Keep)),
+                contact_body(&raw).and_then(|c| save(store, login, Some(id), c, &Photo::Keep)),
             ),
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("DELETE", [id]) => answer(remove(store, login, id).map(|()| json!({ "removed": id }))),
         ("POST", [id, "tags"]) => match bytes(body, MAX_JSON).await {
@@ -868,21 +864,21 @@ pub async fn api(
                 tags_body(&raw)
                     .and_then(|tags| change_tags(store, login, id, TagChange::Add, tags)),
             ),
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("PUT", [id, "tags"]) => match bytes(body, MAX_JSON).await {
             Ok(raw) => answer(
                 tags_body(&raw)
                     .and_then(|tags| change_tags(store, login, id, TagChange::Set, tags)),
             ),
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("DELETE", [id, "tags"]) => match bytes(body, MAX_JSON).await {
             Ok(raw) => answer(
                 tags_body(&raw)
                     .and_then(|tags| change_tags(store, login, id, TagChange::Remove, tags)),
             ),
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("GET", [id, "photo"]) => match photo(store, login, id) {
             Ok(jpeg) => HttpResponse::Ok()
@@ -895,13 +891,13 @@ pub async fn api(
         ("PUT", [id, "photo"]) => match bytes(body, MAX_PHOTO_BYTES).await {
             Ok(raw) => answer(
                 get(store, login, id)
-                    .and_then(|old| save(store, login, Some(id), old.contact, Photo::Set(raw))),
+                    .and_then(|old| save(store, login, Some(id), old.contact, &Photo::Set(raw))),
             ),
-            Err(r) => r,
+            Err(r) => *r,
         },
         ("DELETE", [id, "photo"]) => answer(
             get(store, login, id)
-                .and_then(|old| save(store, login, Some(id), old.contact, Photo::Remove)),
+                .and_then(|old| save(store, login, Some(id), old.contact, &Photo::Remove)),
         ),
         _ => crate::cloud::api::error(StatusCode::NOT_FOUND, "notFound", "no such call"),
     }
@@ -946,13 +942,15 @@ mod tests {
             "eva",
             None,
             contact("Jana Kováčová", "jana@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         let book = pim::collection(&s, "eva", Kind::AddressBook, "contacts").unwrap();
         let objects = pim::objects(&s, &book).unwrap();
         assert_eq!(objects.len(), 1);
-        assert!(objects[0].uri.ends_with(".vcf"));
+        assert!(std::path::Path::new(&objects[0].uri)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("vcf")));
         assert!(objects[0].data.contains("FN:Jana Kováčová\r\n"));
         assert!(objects[0].data.contains("VERSION:3.0\r\n"));
         assert_eq!(saved.id, objects[0].id.to_string());
@@ -992,7 +990,7 @@ mod tests {
         assert_eq!(listed[0].contact.tags, ["Cycling"]);
         let mut c = listed[0].contact.clone();
         c.title = "Captain".into();
-        save(&s, "eva", Some(&listed[0].id), c, Photo::Keep).unwrap();
+        save(&s, "eva", Some(&listed[0].id), c, &Photo::Keep).unwrap();
         let after = pim::object(&s, &other, "phone-1.vcf").unwrap().data;
         assert!(after.contains("VERSION:4.0\r\n"), "{after}");
         assert!(after.contains("TITLE:Captain\r\n"), "{after}");
@@ -1016,7 +1014,7 @@ mod tests {
             "eva",
             None,
             contact("Ondrej", "o@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         let first = get(&s, "eva", &saved.id).unwrap();
@@ -1051,7 +1049,7 @@ mod tests {
             "eva",
             None,
             contact("Eva", "eva@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         assert!(saved.photo.is_none());
@@ -1060,7 +1058,7 @@ mod tests {
             "eva",
             Some(&saved.id),
             saved.contact.clone(),
-            Photo::Set(png()),
+            &Photo::Set(png()),
         )
         .unwrap();
         assert!(with
@@ -1074,9 +1072,9 @@ mod tests {
         assert_eq!((img.width(), img.height()), (PHOTO_SIDE, PHOTO_SIDE));
         let mut c = with.contact.clone();
         c.note = "Bread on Fridays".into();
-        let kept = save(&s, "eva", Some(&saved.id), c, Photo::Keep).unwrap();
+        let kept = save(&s, "eva", Some(&saved.id), c, &Photo::Keep).unwrap();
         assert!(kept.photo.is_some());
-        let gone = save(&s, "eva", Some(&saved.id), kept.contact, Photo::Remove).unwrap();
+        let gone = save(&s, "eva", Some(&saved.id), kept.contact, &Photo::Remove).unwrap();
         assert!(gone.photo.is_none());
         assert!(matches!(
             photo(&s, "eva", &saved.id),
@@ -1096,7 +1094,7 @@ mod tests {
                 tags: vec!["  Family ".into(), "family".into(), "Book club".into()],
                 ..contact("Jana Kováčová", "jana@example.org")
             },
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         assert_eq!(made.contact.tags, ["Family", "Book club"]);
@@ -1155,7 +1153,7 @@ mod tests {
             "eva",
             None,
             contact("Peter Dlhý", "peter@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         let file = concat!(
@@ -1198,7 +1196,7 @@ mod tests {
             "eva",
             None,
             contact("Alena", "a@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         save(
@@ -1206,7 +1204,7 @@ mod tests {
             "eva",
             None,
             contact("Boris", "b@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         let all = export(&s, "eva", None, Version::V4).unwrap();
@@ -1226,13 +1224,13 @@ mod tests {
         let (_d, s) = store();
         let mut eva = contact("Eva Nováková", "eva@example.org");
         eva.matrix = "@eva:box.local".into();
-        save(&s, "eva", None, eva, Photo::Keep).unwrap();
+        save(&s, "eva", None, eva, &Photo::Keep).unwrap();
         save(
             &s,
             "eva",
             None,
             contact("Jana Kováčová", "jana@example.org"),
-            Photo::Keep,
+            &Photo::Keep,
         )
         .unwrap();
         let names = |q: &str, w: Want| -> Vec<String> {

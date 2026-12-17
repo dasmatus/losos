@@ -1,4 +1,4 @@
-//! Calendars and contacts over CalDAV and CardDAV, the way DAVx5 and the
+//! Calendars and contacts over `CalDAV` and `CardDAV`, the way `DAVx5` and the
 //! iOS accounts walk them: discovery from the DAV root, the homes, then
 //! PUT, multiget, query and sync-collection, against the real server.
 

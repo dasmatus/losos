@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    json, web, BodyForm, Deserialize, Error, Forms, Forum, Frames, HttpRequest, HttpResponse,
+    Person, StatusCode, Value, Views,
+};
 
 // ── JSON ──────────────────────────────────────────────────────────────────
 
@@ -29,9 +32,9 @@ impl Api {
 
     /// `GET /api/forum/status`: whether people can write, and how the
     /// fediverse finds the blogs.
-    pub(super) async fn api_status(f: web::Data<Forum>, req: HttpRequest) -> HttpResponse {
+    pub(super) fn api_status(f: &Forum, req: &HttpRequest) -> HttpResponse {
         let gate = f.gate();
-        let who = f.person(&req);
+        let who = f.person(req);
         Api::api_ok(json!({
             "open": gate.open,
             "reason": gate.reason,

@@ -7,7 +7,7 @@
 //! Every case below asserts against the real HTTP response of a real running
 //! `serve`, not against a helper's return value.
 
-mod common;
+pub mod common;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 

@@ -97,7 +97,7 @@ impl Engine<'_, '_> {
         }
         let argv = vec!["bash".into(), "--noprofile".into(), "--norc".into(), inside];
         let (mut outputs, mut state) = (Map::new(), Map::new());
-        let exit = self.exec(argv, env, cwd, timeout, None, &mut outputs, &mut state);
+        let exit = self.exec(&argv, env, cwd, timeout, None, (&mut outputs, &mut state));
         match exit {
             Ok(Exit::Code(0)) => {}
             Ok(other) => return self.finish(other, Map::new()),

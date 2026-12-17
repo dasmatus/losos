@@ -45,7 +45,7 @@ const SERVER_NAME: &str = "losos-calls-relay";
 pub const MAX_PACKET: usize = 2048;
 
 /// The front of a frame: which offered address, then the browser's address.
-pub fn frame(index: u8, peer: SocketAddr, packet: &[u8]) -> Vec<u8> {
+pub(crate) fn frame(index: u8, peer: SocketAddr, packet: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(packet.len() + 20);
     out.push(index);
     match peer.ip() {
@@ -64,7 +64,7 @@ pub fn frame(index: u8, peer: SocketAddr, packet: &[u8]) -> Vec<u8> {
 }
 
 /// The parts of a frame, or `None` for anything malformed.
-pub fn unframe(frame: &[u8]) -> Option<(u8, SocketAddr, &[u8])> {
+pub(crate) fn unframe(frame: &[u8]) -> Option<(u8, SocketAddr, &[u8])> {
     let (&index, rest) = frame.split_first()?;
     let (&family, rest) = rest.split_first()?;
     let (ip, rest) = match family {
@@ -130,6 +130,8 @@ pub struct Edge<'a> {
 }
 
 /// Connect, say who this box is, and start taking packets.
+/// # Errors
+/// When the edge cannot be reached or refuses the hello.
 pub async fn connect(edge: Edge<'_>) -> anyhow::Result<(Link, mpsc::Receiver<Incoming>)> {
     let target = tokio::net::lookup_host(edge.addr)
         .await
@@ -246,6 +248,7 @@ fn transport() -> quinn::TransportConfig {
 
 impl Link {
     /// The addresses browsers send to, in the order frames name them.
+    #[must_use]
     pub fn addresses(&self) -> &[SocketAddr] {
         &self.addresses
     }
@@ -341,6 +344,8 @@ impl ServerCertVerifier for Pinned {
 }
 
 /// `--relay-cert`: 64 hex characters.
+/// # Errors
+/// When `s` is not 64 hex characters.
 pub fn parse_sha256(s: &str) -> Result<[u8; 32], String> {
     let s = s.trim();
     if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -354,37 +359,4 @@ pub fn parse_sha256(s: &str) -> Result<[u8; 32], String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn frames_round_trip_for_both_families() {
-        for peer in ["192.0.2.7:51234", "[2001:db8::7]:40000"] {
-            let peer: SocketAddr = peer.parse().unwrap();
-            let f = frame(3, peer, b"stun");
-            assert_eq!(unframe(&f), Some((3, peer, &b"stun"[..])));
-        }
-    }
-
-    #[test]
-    fn malformed_frames_are_dropped() {
-        let peer: SocketAddr = "192.0.2.7:1".parse().unwrap();
-        let f = frame(0, peer, b"x");
-        // Every truncation before the packet, an unknown family, no packet.
-        for n in 0..f.len() {
-            assert_eq!(unframe(&f[..n]), None, "cut at {n}");
-        }
-        let mut bad = f.clone();
-        bad[1] = 5;
-        assert_eq!(unframe(&bad), None);
-        assert_eq!(unframe(&frame(0, peer, &[0; MAX_PACKET + 1])), None);
-    }
-
-    #[test]
-    fn the_pin_is_hex() {
-        let hex = "00ff".repeat(16);
-        assert_eq!(parse_sha256(&hex).unwrap()[..2], [0x00, 0xff]);
-        assert!(parse_sha256("abc").is_err());
-        assert!(parse_sha256(&"zz".repeat(32)).is_err());
-    }
-}
+mod tests;

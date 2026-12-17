@@ -22,6 +22,7 @@ pub enum ArtifactLimit {
 }
 
 impl ArtifactLimit {
+    #[must_use]
     pub fn get(self) -> usize {
         self as usize
     }
@@ -53,13 +54,16 @@ impl Ci {
                 continue;
             };
             while let Ok(Some(f)) = files.next_entry().await {
-                total += f.metadata().await.map(|m| m.len()).unwrap_or(0);
+                total += f.metadata().await.map_or(0, |m| m.len());
             }
         }
         total
     }
 
     /// Keep `data` as `name` for job `id`, which `runner` runs now.
+    ///
+    /// # Errors
+    /// When the job is unknown, not this box's, not over, or the disk fails.
     pub async fn put_artifact(
         &self,
         runner: &str,
@@ -123,6 +127,9 @@ impl Ci {
     }
 
     /// The names of a finished job's artifacts, for the box that sent it.
+    ///
+    /// # Errors
+    /// When the job is unknown, not this box's, not over, or the disk fails.
     pub async fn artifact_names(&self, origin: &str, id: &str) -> Result<Vec<String>, CiError> {
         self.sent_and_over(origin, id).await?;
         let mut names = Vec::new();
@@ -139,6 +146,9 @@ impl Ci {
     }
 
     /// One artifact of a finished job, which leaves the edge as it goes.
+    ///
+    /// # Errors
+    /// When the job is unknown, not this box's, not over, or the disk fails.
     pub async fn take_artifact(
         &self,
         origin: &str,

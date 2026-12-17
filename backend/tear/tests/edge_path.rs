@@ -31,7 +31,7 @@ fn any_string() -> Gen<String> {
         gen::string().max_len(256),
         gen::string().max_len(4096).min_len(512),
         gen::constant_from(vec![
-            "".to_string(),
+            String::new(),
             "[".to_string(),
             "]".to_string(),
             ":".to_string(),
@@ -298,9 +298,9 @@ fn unique_by_url(edges: Vec<Edge>) -> Vec<Edge> {
 fn shuffled<T: Clone>(mut v: Vec<T>, mut state: u64) -> Vec<T> {
     for i in (1..v.len()).rev() {
         state = state
-            .wrapping_mul(6364136223)
-            .wrapping_add(1442695040888963407);
-        let j = (state % (i as u64 + 1)) as usize;
+            .wrapping_mul(6_364_136_223)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let j = usize::try_from(state % (i as u64 + 1)).unwrap();
         v.swap(i, j);
     }
     v
@@ -371,12 +371,12 @@ fn net_gen() -> Gen<Net> {
     let v4 =
         gen::tuple((gen::u32_range(0..=u32::MAX), gen::u32_range(0..=32))).map(|(a, len)| Net {
             addr: IpAddr::V4(Ipv4Addr::from(a)),
-            len: len as u8,
+            len: u8::try_from(len).unwrap(),
         });
     let v6 =
         gen::tuple((gen::u128_range(0..=u128::MAX), gen::u32_range(0..=128))).map(|(a, len)| Net {
             addr: IpAddr::V6(Ipv6Addr::from(a)),
-            len: len as u8,
+            len: u8::try_from(len).unwrap(),
         });
     gen::one_of([v4, v6])
 }
@@ -909,7 +909,7 @@ fn host_of_generated_names_with_ports_returns_generated_hostport() {
 fn parse_proc_route_generated_v4_lines_match_std_net_and_contains() {
     let generated = gen::tuple((
         gen::u32_range(0..=u32::MAX),
-        gen::u32_range(1..=32).map(|n| n as u8),
+        gen::u32_range(1..=32).map(|n| u8::try_from(n).unwrap()),
     ));
     checked!(
         "parse_proc_route_generated_v4_lines_match_std_net_and_contains",
@@ -948,7 +948,7 @@ fn parse_proc_route_generated_v4_lines_match_std_net_and_contains() {
 fn parse_if_inet6_generated_lines_match_std_net_and_contains() {
     let generated = gen::tuple((
         gen::u128_range(0..=u128::MAX),
-        gen::u32_range(1..=128).map(|n| n as u8),
+        gen::u32_range(1..=128).map(|n| u8::try_from(n).unwrap()),
     ));
     checked!(
         "parse_if_inet6_generated_lines_match_std_net_and_contains",
@@ -988,7 +988,7 @@ fn net_contains_respects_length_limits_and_base_address() {
             let ip = IpAddr::V4(Ipv4Addr::from(raw));
             let net = Net {
                 addr: ip,
-                len: len as u8,
+                len: u8::try_from(len).unwrap(),
             };
             if len <= 32 {
                 prop_assert!(net.contains(ip), "Net v4 contains base when len in range");
@@ -1026,7 +1026,7 @@ fn private_v4_contract_known_cases() {
         "private_v4 rejects cgnat not promised"
     );
     prop_assert!(
-        !private_v4(Ipv4Addr::new(127, 0, 0, 1)),
+        !private_v4(Ipv4Addr::LOCALHOST),
         "private_v4 rejects loopback not promised"
     );
 }

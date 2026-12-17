@@ -94,7 +94,7 @@ const TAGS: &[&str] = &[
     "semantics",
 ];
 
-/// MathML's layout attributes: words, numbers and lengths, nothing that
+/// `MathML`'s layout attributes: words, numbers and lengths, nothing that
 /// names a URL or a script.
 const MATH_ATTRIBUTES: &[&str] = &[
     "accent",

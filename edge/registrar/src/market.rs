@@ -48,9 +48,17 @@ use crate::fsutil::atomic_write;
 use crate::hardware::Catalogue;
 use crate::vms::{Upload, UploadView, VmOrder, VmProvision, VM_FEE_BPS};
 
+mod checkout;
+mod coin_address;
+mod coin_paid;
+mod coin_record;
+mod coin_settle;
+mod escrow_record;
 mod hardware_orders;
 mod mode;
 mod taps;
+mod usdc_check;
+mod usdc_expect;
 pub use hardware_orders::{
     HardwareInvoice, HardwareOrder, HardwareReceipt, NewHardwareOrder, Shipping,
 };
@@ -877,7 +885,7 @@ pub struct Quote {
 }
 
 /// Price `quantity` units at `unit_price`, enforcing every bound.
-pub fn quote(unit_price: u64, quantity: u64, fee_bps: u32) -> Result<Quote, MarketError> {
+pub(crate) fn quote(unit_price: u64, quantity: u64, fee_bps: u32) -> Result<Quote, MarketError> {
     if unit_price == 0 || unit_price > MAX_UNIT_PRICE_MINOR {
         return Err(MarketError::Invalid("unit_price out of range"));
     }
@@ -1531,7 +1539,7 @@ pub struct CoinView {
 }
 
 impl CoinView {
-    pub fn of(order_id: &str, c: &CoinPayment) -> Self {
+    pub(crate) fn of(order_id: &str, c: &CoinPayment) -> Self {
         use crate::coins::{format_amount, Settlement};
         let coin = c.quote.coin;
         let fmt = |a: u128| format_amount(coin, a);
@@ -1630,15 +1638,9 @@ pub struct AccountView {
     pub currency: String,
     /// Whether buyers can pay this seller: a payout address or a coin key.
     pub seller_ready: bool,
-    /// Whether the seller's node is enrolled in the mesh, which is what lets
-    /// it list storage.
-    pub can_sell_storage: bool,
-    /// Whether it is enrolled and sharing compute, which is what lets it list
-    /// compute.
-    pub can_sell_compute: bool,
-    /// Whether it is enrolled and hosting machines, which is what lets it list
-    /// them. Always false on an edge that runs no machines.
-    pub can_host_vms: bool,
+    /// What the seller's node may list, flattened into the view.
+    #[serde(flatten)]
+    pub selling: Selling,
     /// The platform's share of a machine sale, when the edge runs machines.
     pub vm_fee_bps: Option<u32>,
     /// The buyer's own machine images on the edge.
@@ -1694,8 +1696,22 @@ pub struct AccountView {
     pub coin_sales_paused: bool,
 }
 
-fn is_zero(n: &u64) -> bool {
-    *n == 0
+/// What a seller's node may list, read from what it shares with the mesh.
+#[derive(Debug, Serialize)]
+pub struct Selling {
+    /// Whether the seller's node is enrolled in the mesh, which is what lets
+    /// it list storage.
+    pub can_sell_storage: bool,
+    /// Whether it is enrolled and sharing compute, which is what lets it list
+    /// compute.
+    pub can_sell_compute: bool,
+    /// Whether it is enrolled and hosting machines, which is what lets it list
+    /// them. Always false on an edge that runs no machines.
+    pub can_host_vms: bool,
+}
+
+fn is_zero<T: Default + PartialEq>(n: &T) -> bool {
+    *n == T::default()
 }
 
 /// `POST /market/fees/pay`: what a transfer to the treasury settled.
@@ -1762,7 +1778,7 @@ pub struct MarketOpts {
     /// The hardware catalogue (`crate::hardware`), when the edge sells boxes
     /// and gateways. Unset, `/market/hardware*` answers 503.
     pub hardware_catalogue: Option<String>,
-    /// Virtual machines (`crate::vms`), when the edge's mesh runs KubeVirt.
+    /// Virtual machines (`crate::vms`), when the edge's mesh runs `KubeVirt`.
     /// Unset, nobody can list or order a machine.
     pub vms: Option<crate::vms::VmOpts>,
     /// USDC settlement: the networks, the escrows and the treasury. Every
@@ -1991,7 +2007,7 @@ impl Market {
     /// Open the store: the ledger of the mode `opts.usdc`'s networks are in.
     /// A ledger that does not parse fails the start rather than the first
     /// buyer.
-    pub async fn open(opts: MarketOpts) -> Result<Self, MarketError> {
+    pub(crate) async fn open(opts: MarketOpts) -> Result<Self, MarketError> {
         let mode = Mode::of(&opts.usdc);
         let path = ledger_path(Path::new(&opts.state_file), mode);
         let state = read_ledger(&path, mode).await?;
@@ -2069,7 +2085,11 @@ impl Market {
     }
 
     /// Everything one appliance may see about its own market activity.
-    pub async fn account(&self, id: &str, sharing: &Sharing) -> Result<AccountView, MarketError> {
+    pub(crate) async fn account(
+        &self,
+        id: &str,
+        sharing: &Sharing,
+    ) -> Result<AccountView, MarketError> {
         let now = now_secs();
         let state = self.state.lock().await;
         let mode = self.mode;
@@ -2081,9 +2101,11 @@ impl Market {
             fee_bps: self.opts.fee_bps,
             currency: self.opts.currency.clone(),
             seller_ready: self.accepts(&state, id),
-            can_sell_storage: sharing.allows(id, Kind::Storage),
-            can_sell_compute: sharing.allows(id, Kind::Compute),
-            can_host_vms: self.opts.vms.is_some() && sharing.allows(id, Kind::Vm),
+            selling: Selling {
+                can_sell_storage: sharing.allows(id, Kind::Storage),
+                can_sell_compute: sharing.allows(id, Kind::Compute),
+                can_host_vms: self.opts.vms.is_some() && sharing.allows(id, Kind::Vm),
+            },
             vm_fee_bps: self.opts.vms.as_ref().map(|_| VM_FEE_BPS),
             uploads: state
                 .uploads
@@ -2228,7 +2250,10 @@ impl Market {
     }
 
     /// Every listing a buyer could order right now. Anonymous.
-    pub async fn browse(&self, sharing: &Sharing) -> Result<Vec<PublicListing>, MarketError> {
+    pub(crate) async fn browse(
+        &self,
+        sharing: &Sharing,
+    ) -> Result<Vec<PublicListing>, MarketError> {
         let now = now_secs();
         let state = self.state.lock().await;
         let mode = self.mode;
@@ -2252,7 +2277,7 @@ impl Market {
             .collect())
     }
 
-    pub async fn create_listing(
+    pub(crate) async fn create_listing(
         &self,
         seller: &str,
         new: NewListing,
@@ -2326,7 +2351,11 @@ impl Market {
     }
 
     /// Stop selling. Orders already placed keep their units.
-    pub async fn close_listing(&self, seller: &str, listing_id: &str) -> Result<(), MarketError> {
+    pub(crate) async fn close_listing(
+        &self,
+        seller: &str,
+        listing_id: &str,
+    ) -> Result<(), MarketError> {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         let listing = next
@@ -2380,163 +2409,9 @@ impl Market {
         Ok(catalogue)
     }
 
-    pub async fn create_order(
-        &self,
-        buyer: &str,
-        new: NewOrder,
-        sharing: &Sharing,
-    ) -> Result<CheckoutView, MarketError> {
-        let now = now_secs();
-        let (order, coins) = {
-            let mut state = self.state.lock().await;
-            let listing = state
-                .listings
-                .get(&new.listing_id)
-                .filter(|l| l.active)
-                .cloned()
-                .ok_or(MarketError::NotFound)?;
-            let seller = state
-                .sellers
-                .get(&listing.seller)
-                .filter(|_| self.accepts(&state, &listing.seller))
-                .cloned()
-                .ok_or(MarketError::NotFound)?;
-            // Not for sale while the seller has stopped sharing it.
-            if !sharing.allows(&listing.seller, listing.kind) {
-                return Err(MarketError::NotFound);
-            }
-            if matches!(listing.kind, Kind::Storage | Kind::Vm) && namespace_for(buyer).is_none() {
-                return Err(MarketError::Invalid(
-                    "appliance id cannot name a storage namespace",
-                ));
-            }
-            if listing.seller == buyer {
-                return Err(MarketError::Invalid("cannot buy your own listing"));
-            }
-            let vm = self.vm_order_of(&state, buyer, listing.kind, &new)?;
-            let q = quote(
-                listing.unit_price,
-                new.quantity,
-                fee_bps_for(listing.kind, self.opts.fee_bps),
-            )?;
-            let unpaid = state
-                .orders
-                .values()
-                .filter(|o| o.buyer == buyer && pending_live(o, now))
-                .count();
-            if unpaid >= MAX_PENDING_PER_BUYER {
-                return Err(MarketError::Conflict(
-                    "too many unpaid checkouts; pay for one or let it expire first",
-                ));
-            }
-            if new.quantity > available(&state, &listing, now) {
-                return Err(MarketError::Conflict("not enough units available"));
-            }
-            let usdc_payable = self.accepts_payouts(&seller);
-            // A seller behind on coin fees is paid in USDC only, which
-            // collects them; one who takes nothing else cannot be paid.
-            let coins_paused = state
-                .coin_sellers
-                .get(&listing.seller)
-                .is_some_and(|s| s.coins_paused(self.opts.coin_fee_limit, now));
-            if !usdc_payable && coins_paused {
-                return Err(MarketError::Conflict(COINS_PAUSED));
-            }
-            let fee_offset = if usdc_payable {
-                fee_offset_for(&state, &listing.seller, q.amount, q.fee, now)
-            } else {
-                0
-            };
-            let boxes = match (
-                state.escrow_keys.get(buyer),
-                state.escrow_keys.get(&listing.seller),
-            ) {
-                (Some(b), Some(s)) => Some(crate::escrow_boxes::OrderBoxes {
-                    buyer: b.clone(),
-                    seller: s.clone(),
-                }),
-                _ => None,
-            };
-            let order = Order {
-                id: random_id("ord")?,
-                listing_id: listing.id.clone(),
-                buyer: buyer.to_string(),
-                seller: listing.seller.clone(),
-                kind: listing.kind,
-                quantity: new.quantity,
-                unit_price: listing.unit_price,
-                amount: q.amount,
-                fee: q.fee,
-                currency: self.opts.currency.clone(),
-                status: OrderStatus::Pending,
-                created_at: now,
-                paid_at: None,
-                expires_at: None,
-                volume: None,
-                claim: None,
-                vm,
-                tx_hash: None,
-                pay_to: seller.payout.clone(),
-                pay_to_solana: if self.solana_takes_orders() {
-                    seller.payout_solana.clone()
-                } else {
-                    None
-                },
-                paid_network: None,
-                coin: None,
-                escrow: None,
-                fee_offset,
-                offset_collected: false,
-                offline_base: 0,
-                boxes,
-            };
-            let mut next = state.clone();
-            expire_stale(&mut next, now);
-            next.orders.insert(order.id.clone(), order.clone());
-            self.commit(&mut state, next).await?;
-            let coins = if coins_paused {
-                Vec::new()
-            } else {
-                self.coins_of(&state, &order.seller)
-            };
-            (order, coins)
-        };
-
-        let opts = self.opts.usdc.clone();
-        let mut invoice = crate::stablecoin::invoice(
-            &opts,
-            &order.id,
-            crate::stablecoin::PayTo {
-                evm: order.pay_to.as_deref(),
-                solana: order.pay_to_solana.as_deref(),
-            },
-            order.boxes.as_ref(),
-            order.amount,
-            order.fee + order.fee_offset,
-            order.created_at.saturating_add(USDC_HOLD_SECS),
-        );
-        invoice.fee_offset = (order.fee_offset > 0)
-            .then(|| crate::stablecoin::cents_to_usdc(order.fee_offset).to_string());
-        if invoice.chains.is_empty() && coins.is_empty() {
-            if order.boxes.is_none() && (order.pay_to.is_some() || order.pay_to_solana.is_some()) {
-                return Err(MarketError::Conflict(NO_ESCROW_KEYS));
-            }
-            return Err(MarketError::Conflict("the seller has no payout address"));
-        }
-        invoice.coins = coins.iter().map(|c| c.key()).collect();
-        Ok(CheckoutView {
-            mode: self.mode,
-            order_id: order.id.clone(),
-            amount: order.amount,
-            fee: order.fee,
-            currency: order.currency.clone(),
-            stablecoin: invoice,
-        })
-    }
-
     /// Persist the release of every pending order whose hold has run out.
     /// Run on each reconcile pass; returns the orders it expired.
-    pub async fn expire_stale(&self) -> Result<Vec<String>, MarketError> {
+    pub(crate) async fn expire_stale(&self) -> Result<Vec<String>, MarketError> {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         let (expired, pruned) = expire_stale(&mut next, now_secs());
@@ -2662,7 +2537,7 @@ impl Market {
     }
 
     /// Record that every replica of `order_id` and its Service exist.
-    pub async fn mark_vm_created(
+    pub(crate) async fn mark_vm_created(
         &self,
         order_id: &str,
         service_ip: Option<String>,
@@ -2681,7 +2556,7 @@ impl Market {
 
     /// Record that every replica of a lapsed `order_id` is halted, which
     /// returns them to the listing.
-    pub async fn mark_vm_halted(&self, order_id: &str) -> Result<(), MarketError> {
+    pub(crate) async fn mark_vm_halted(&self, order_id: &str) -> Result<(), MarketError> {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         match next.orders.get_mut(order_id).and_then(|o| o.vm.as_mut()) {
@@ -2798,7 +2673,7 @@ impl Market {
     }
 
     /// Record that `id`'s file is on disk. Spends its ticket.
-    pub async fn upload_stored(
+    pub(crate) async fn upload_stored(
         &self,
         id: &str,
         size: u64,
@@ -2832,7 +2707,7 @@ impl Market {
     pub async fn remove_upload(&self, owner: &str, id: &str) -> Result<(), MarketError> {
         let now = now_secs();
         let mut state = self.state.lock().await;
-        if !state.uploads.get(id).is_some_and(|u| u.owner == owner) {
+        if state.uploads.get(id).is_none_or(|u| u.owner != owner) {
             return Err(MarketError::NotFound);
         }
         let needed = state.orders.values().any(|o| {
@@ -2852,7 +2727,7 @@ impl Market {
 
     /// Drop uploads whose ticket ran out before a file arrived. Returns their
     /// ids, so the caller can remove any partial file.
-    pub async fn sweep_uploads(&self) -> Result<Vec<String>, MarketError> {
+    pub(crate) async fn sweep_uploads(&self) -> Result<Vec<String>, MarketError> {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         let dropped = sweep_uploads(&mut next, now_secs());
@@ -2870,7 +2745,7 @@ impl Market {
     /// Record that `order_id`'s claim is about to be created. Called before
     /// the create, and a failure here stops it, so a claim is never made that
     /// the market does not know about.
-    pub async fn mark_claimed(
+    pub(crate) async fn mark_claimed(
         &self,
         order_id: &str,
         namespace: &str,
@@ -2887,7 +2762,7 @@ impl Market {
     }
 
     /// Record that `order_id`'s volume is bound.
-    pub async fn mark_provisioned(
+    pub(crate) async fn mark_provisioned(
         &self,
         order_id: &str,
         namespace: &str,
@@ -2993,7 +2868,7 @@ impl Market {
     /// server in front of the volume has been stopped. The password is gone
     /// with the record, so the volume serves nothing until the operator
     /// steps in.
-    pub async fn drop_door(&self, order_id: &str) -> Result<(), MarketError> {
+    pub(crate) async fn drop_door(&self, order_id: &str) -> Result<(), MarketError> {
         let mut state = self.state.lock().await;
         if !state.doors.contains_key(order_id) {
             return Ok(());
@@ -3005,7 +2880,7 @@ impl Market {
 
     /// Record that `order_id`'s claim is gone, which returns its units to the
     /// listing.
-    pub async fn mark_reclaimed(&self, order_id: &str) -> Result<(), MarketError> {
+    pub(crate) async fn mark_reclaimed(&self, order_id: &str) -> Result<(), MarketError> {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         if let Some(o) = next.orders.get_mut(order_id) {
@@ -3023,7 +2898,7 @@ impl Market {
     /// signature from another key cannot name this one; the address is the
     /// same on every EVM chain. On Solana it is the owner's ed25519
     /// signature of the same message, naming the Solana network.
-    pub async fn set_payout(
+    pub(crate) async fn set_payout(
         &self,
         id: &str,
         address: &str,
@@ -3087,7 +2962,7 @@ impl Market {
     /// `key` and the private view key as `view_key`. Zcash takes the unified
     /// viewing key as `key` and keeps only its Orchard incoming part; a
     /// spending key or a seed is refused by name.
-    pub async fn set_coin_key(
+    pub(crate) async fn set_coin_key(
         &self,
         id: &str,
         coin: &str,
@@ -3272,7 +3147,7 @@ impl Market {
     /// Asked again, it reads what arrived and answers the same address; a
     /// lapsed quote with nothing paid is quoted again on the same address.
     /// Switching coins is refused once anything reached the first address.
-    pub async fn pay_with_coin(
+    pub(crate) async fn pay_with_coin(
         &self,
         buyer: &str,
         order_id: &str,
@@ -3345,101 +3220,12 @@ impl Market {
             Some(c) if c.quote.coin == coin => {
                 (c.address.clone(), c.index, c.issued, c.issued_height)
             }
-            _ if coin == crate::coins::Coin::Xmr => {
-                let xmr = self.opts.xmr.as_ref().ok_or(MarketError::Unconfigured)?;
-                let node = crate::monero::Node::new(xmr);
-                let watch = key
-                    .watch()
-                    .ok_or(MarketError::Conflict("the seller does not take that coin"))?;
-                let parsed = crate::monero::parse_address(watch.address)
-                    .map_err(|_| MarketError::Conflict("the seller does not take that coin"))?;
-                let test = self.mode == Mode::Test;
-                let height = Self::xmr_net_fits(&node, &parsed, test).await?;
-                let used = self.coin_addresses().await;
-                let mut index = key.next.max(1);
-                let address = loop {
-                    let a = node.subaddress(&watch, index).await?;
-                    if !used.contains(&a) {
-                        break a;
-                    }
-                    index = index.checked_add(1).ok_or(MarketError::Conflict(
-                        "the seller's key has no addresses left",
-                    ))?;
-                };
-                (address, index, now, Some(height))
-            }
-            _ if coin == crate::coins::Coin::Zec => {
-                let zec = self.zec.as_ref().ok_or(MarketError::Unconfigured)?;
-                let vk = key
-                    .zec_key()
-                    .ok_or(MarketError::Conflict("the seller does not take that coin"))?;
-                let test = self.mode == Mode::Test;
-                let tip = Self::zec_net_fits(zec, &vk, test).await?;
-                let used = self.coin_addresses().await;
-                let mut index = key.next;
-                let address = loop {
-                    let a = vk.order_address(index);
-                    if !used.contains(&a) {
-                        break a;
-                    }
-                    index = index.checked_add(1).ok_or(MarketError::Conflict(
-                        "the seller's key has no addresses left",
-                    ))?;
-                };
-                // Payments count from the first block after the best one
-                // now: anything older reached the address before it was
-                // this order's.
-                (address, index, now, Some(tip.saturating_add(1)))
-            }
-            _ => {
-                let used = self.coin_addresses().await;
-                let btc = self.opts.btc.as_ref().ok_or(MarketError::Unconfigured)?;
-                let node = crate::bitcoin::Node::new(btc);
-                let test = self.mode == Mode::Test;
-                Self::btc_chain_fits(&node, test).await?;
-                let mut index = key.next;
-                let address = loop {
-                    let a = node.derive(&key.descriptor, index).await?;
-                    if !used.contains(&a) {
-                        break a;
-                    }
-                    index = index.checked_add(1).ok_or(MarketError::Conflict(
-                        "the seller's key has no addresses left",
-                    ))?;
-                };
-                node.watch(&address, order_id).await?;
-                (address, index, now, None)
-            }
+            _ if coin == crate::coins::Coin::Xmr => self.xmr_address(&key, now).await?,
+            _ if coin == crate::coins::Coin::Zec => self.zec_address(&key, now).await?,
+            _ => self.btc_address(&key, order_id, now).await?,
         };
 
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        let o = next
-            .orders
-            .get_mut(order_id)
-            .filter(|o| o.buyer == buyer && o.status == OrderStatus::Pending)
-            .ok_or(MarketError::Conflict(
-                "this order is no longer held; order again",
-            ))?;
-        if o.coin
-            .as_ref()
-            .is_some_and(|c| !matches!(c.settlement, None | Some(Settlement::Waiting)))
-        {
-            return Err(MarketError::Conflict(
-                "a payment already reached this order's address",
-            ));
-        }
-        // Two orders paid at once can be handed the same next address; the
-        // second to get here asks again for the one after.
-        if state.orders.values().any(|other| {
-            other.id != order_id && other.coin.as_ref().is_some_and(|c| c.address == address)
-        }) {
-            return Err(MarketError::Conflict(
-                "another order was given that address just now; try again",
-            ));
-        }
-        let o = next.orders.get_mut(order_id).ok_or(MarketError::NotFound)?;
-        o.coin = Some(CoinPayment {
+        let payment = CoinPayment {
             quote,
             address,
             index,
@@ -3448,19 +3234,9 @@ impl Market {
             first_seen: BTreeMap::new(),
             settlement: Some(Settlement::Waiting),
             txs: Vec::new(),
-        });
-        let view = CoinView::of(order_id, o.coin.as_ref().expect("just set"));
-        let seller = o.seller.clone();
-        if let Some(k) = next
-            .coin_sellers
-            .get_mut(&seller)
-            .and_then(|s| s.keys.get_mut(coin.key()))
-            .filter(|k| k.descriptor == key.descriptor)
-        {
-            k.next = k.next.max(index.saturating_add(1));
-        }
-        self.commit(&mut state, next).await?;
-        Ok(view)
+        };
+        self.record_coin_payment(buyer, order_id, payment, &key.descriptor)
+            .await
     }
 
     /// Every Zcash order the edge waits on, as the scanner watches it: the
@@ -3526,194 +3302,6 @@ impl Market {
         }
     }
 
-    async fn settle_coins_of(&self, ids: &[String]) {
-        use crate::coins::{settle, Coin, Quote};
-        let now = now_secs();
-        // With each order, the seller's key for its coin: Monero reads
-        // through the seller's own view-only wallet.
-        let work: Vec<(String, CoinPayment, Option<CoinKey>)> = {
-            let state = self.state.lock().await;
-            ids.iter()
-                .filter_map(|id| state.orders.get(id))
-                .filter(|o| o.status != OrderStatus::Paid)
-                .filter_map(|o| {
-                    let c = o.coin.clone()?;
-                    let key = state
-                        .coin_sellers
-                        .get(&o.seller)
-                        .and_then(|s| s.keys.get(c.quote.coin.key()))
-                        .cloned();
-                    Some((o.id.clone(), c, key))
-                })
-                .collect()
-        };
-        let mut found = Vec::new();
-        // Which chain the node follows names the network a paid order shows,
-        // for the explorer link: `bitcoin` on mainnet, `bitcoin-signet` and
-        // so on elsewhere.
-        let mut btc_network: Option<String> = None;
-        // Zcash: one scan for every order the edge waits on, whichever of
-        // them were asked about, so each server's memory keeps them all.
-        let zec_scan = match self.zec.as_ref() {
-            Some(zec) if work.iter().any(|(_, c, _)| c.quote.coin == Coin::Zec) => {
-                Some(zec.scan(self.zec_watches().await, now).await)
-            }
-            _ => None,
-        };
-        for (id, c, key) in work {
-            let received = match c.quote.coin {
-                // Only payments the node saw from the moment the address was
-                // the order's count.
-                Coin::Btc => match self.opts.btc.as_ref() {
-                    Some(btc) => crate::bitcoin::Node::new(btc)
-                        .received(&c.address)
-                        .await
-                        .map(|r| r.into_iter().filter(|r| r.first_seen >= c.issued).collect()),
-                    None => Err(MarketError::Unconfigured),
-                },
-                // The wallet filters by block height; see `issued_height`.
-                Coin::Xmr => match (
-                    self.opts.xmr.as_ref(),
-                    key.as_ref().and_then(CoinKey::watch),
-                ) {
-                    (Some(xmr), Some(watch)) => {
-                        crate::monero::Node::new(xmr)
-                            .received(&watch, c.index, c.issued_height.unwrap_or(0))
-                            .await
-                    }
-                    _ => Err(MarketError::Unconfigured),
-                },
-                // What two operators' servers agree on, with the time the
-                // edge first saw each payment kept from earlier passes.
-                Coin::Zec => match &zec_scan {
-                    Some(Ok(agreed)) => {
-                        let since = c.issued_height.unwrap_or(0);
-                        if since.saturating_add(crate::zcash::MAX_SCAN_BLOCKS)
-                            < agreed.tip.saturating_add(crate::zcash::RESCAN_DEPTH)
-                        {
-                            // Older than a pass reads back: it keeps the
-                            // state it last had.
-                            continue;
-                        }
-                        let mut got = agreed.received.get(&id).cloned().unwrap_or_default();
-                        for r in &mut got {
-                            if let Some(t) = c.first_seen.get(&r.tx) {
-                                r.first_seen = r.first_seen.min(*t);
-                            }
-                        }
-                        Ok(got)
-                    }
-                    Some(Err(e)) => Err(e.clone()),
-                    None => Err(MarketError::Unconfigured),
-                },
-                _ => Err(MarketError::Unconfigured),
-            };
-            let received: Vec<crate::coins::Received> = match received {
-                Ok(r) => r,
-                Err(e) => {
-                    tracing::warn!(
-                        target: Action::Market.target(),
-                        "could not read the payments of order {id}: {e}",
-                    );
-                    continue;
-                }
-            };
-            let fresh = if now > c.quote.pay_before {
-                match self.coin_price(c.quote.coin, now).await {
-                    Some(p) => Quote::new(c.quote.coin, c.quote.usd_cents, p, now),
-                    None => None,
-                }
-            } else {
-                None
-            };
-            let settlement = settle(&c.quote, &received, fresh.as_ref());
-            let mut first_seen = c.first_seen.clone();
-            if c.quote.coin == Coin::Zec {
-                for r in &received {
-                    first_seen.entry(r.tx.clone()).or_insert(r.first_seen);
-                }
-            }
-            let txs: Vec<String> = received.into_iter().map(|r| r.tx).collect();
-            let network = match c.quote.coin {
-                Coin::Btc if settlement.is_paid() => {
-                    if btc_network.is_none() {
-                        let chain = match self.opts.btc.as_ref() {
-                            Some(btc) => crate::bitcoin::Node::new(btc).chain().await.ok(),
-                            None => None,
-                        };
-                        btc_network = Some(match chain.as_deref() {
-                            None | Some("main") => "bitcoin".to_string(),
-                            Some(other) => format!("bitcoin-{other}"),
-                        });
-                    }
-                    btc_network.clone()
-                }
-                _ => None,
-            };
-            found.push((id, settlement, txs, network, first_seen));
-        }
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        let mut changed = false;
-        for (id, settlement, txs, network, first_seen) in found {
-            let Some(o) = next.orders.get_mut(&id) else {
-                continue;
-            };
-            if o.status == OrderStatus::Paid {
-                continue;
-            }
-            let live = pending_live(o, now);
-            let Some(c) = o.coin.as_mut() else {
-                continue;
-            };
-            if c.settlement.as_ref() == Some(&settlement)
-                && c.txs == txs
-                && c.first_seen == first_seen
-            {
-                continue;
-            }
-            changed = true;
-            let paid = settlement.is_paid();
-            c.settlement = Some(settlement);
-            c.txs = txs;
-            c.first_seen = first_seen;
-            if !paid {
-                continue;
-            }
-            let coin = c.quote.coin;
-            if !live {
-                tracing::warn!(
-                    target: Action::Market.target(),
-                    "order {id} was paid in {} after its hold lapsed; its units are still free, so it is fulfilled",
-                    coin.ticker(),
-                );
-            }
-            o.status = OrderStatus::Paid;
-            o.tx_hash = c.txs.first().cloned();
-            o.paid_network = network.or_else(|| Some(coin.key().to_string()));
-            o.paid_at = Some(now);
-            o.expires_at = Some(now + ENTITLEMENT_SECS);
-            let (seller, fee) = (o.seller.clone(), o.fee);
-            next.coin_sellers
-                .entry(seller)
-                .or_default()
-                .charge(fee, now);
-            tracing::info!(
-                target: Action::Market.target(),
-                "order {id} is paid in {}",
-                coin.ticker(),
-            );
-        }
-        if changed {
-            if let Err(e) = self.commit(&mut state, next).await {
-                tracing::error!(
-                    target: Action::Market.target(),
-                    "could not record coin payments: {e}",
-                );
-            }
-        }
-    }
-
     /// The network a request names, or the edge's first when it names none,
     /// which is what a box built before there were several sends.
     fn usdc_chain(
@@ -3744,7 +3332,7 @@ impl Market {
     /// configured cluster, that names the order in a memo and moved the
     /// order's USDC to the seller and the treasury. A transaction already
     /// used for another order is refused, so a payment cannot be replayed.
-    pub async fn confirm_usdc(
+    pub(crate) async fn confirm_usdc(
         &self,
         buyer: &str,
         order_id: &str,
@@ -3764,150 +3352,28 @@ impl Market {
             if let Some(seen) = Self::usdc_seen(&state, buyer, order_id, &tx) {
                 return seen;
             }
-            self.usdc_expected(&state, buyer, order_id, &tx, &chain)?.0
+            Self::usdc_expected(&state, buyer, order_id, &tx, &chain)?.0
         };
         let url = crate::stablecoin::read_rpc_url(std::path::Path::new(&chain.rpc_file)).await?;
-        let misconfigured = |e: &MarketError| {
-            tracing::error!(
-                target: Action::Market.target(),
-                "USDC settlement on {} is misconfigured: {e}",
-                chain.network.key,
-            );
-        };
-        let mut held = None;
-        match &expected {
+        let held = match &expected {
             Expected::Evm(expected) => {
-                let releaser = crate::evm_tx::Releaser::read(std::path::Path::new(
-                    usdc.releaser_file
-                        .as_deref()
-                        .ok_or(MarketError::Unconfigured)?,
-                ))
-                .await
-                .inspect_err(misconfigured)?;
-                crate::stablecoin::check_endpoint(&url, &chain, releaser.address())
-                    .await
-                    .inspect_err(misconfigured)?;
-                let receipt = crate::stablecoin::fetch_receipt(&url, &tx).await?;
-                let deposit = crate::stablecoin::payment_matches(&receipt, expected)
-                    .map_err(MarketError::Conflict)?;
-                let head = crate::stablecoin::block_number(&url).await?;
-                crate::stablecoin::confirmed(&receipt, &head).map_err(MarketError::Conflict)?;
-                let seller = crate::stablecoin::check_seller(&url, &chain, expected.seller)
-                    .await?
-                    .inspect_err(|why| {
-                        tracing::warn!(
-                            target: Action::Market.target(),
-                            "order {order_id} was paid on {} to a seller who cannot receive it ({why}); refunding",
-                            chain.network.key,
-                        );
-                    })
-                    .is_ok();
-                held = Some(HeldAt {
-                    deposit,
-                    account: None,
-                    deadline: None,
-                    seller_ok: seller,
-                    keys: crate::escrow_boxes::DepositKeys {
-                        buyer_box: format!("0x{}", crate::identity::to_hex(&expected.buyer_box)),
-                        seller_box: format!("0x{}", crate::identity::to_hex(&expected.seller_box)),
-                        gross: u64::try_from(expected.gross)
-                            .map_err(|_| MarketError::Conflict("the amount is too large"))?,
-                    },
-                });
+                Some(Self::evm_held(&url, &chain, &usdc, &tx, expected, order_id).await?)
             }
             Expected::SolanaEscrow(expected) => {
-                let releaser = crate::evm_tx::Releaser::read(std::path::Path::new(
-                    usdc.releaser_file
-                        .as_deref()
-                        .ok_or(MarketError::Unconfigured)?,
-                ))
-                .await
-                .inspect_err(misconfigured)?;
-                let releaser = crate::solana_escrow::SolanaReleaser::from_releaser(&releaser);
-                let genesis = chain
-                    .genesis
-                    .as_deref()
-                    .or(chain.network.genesis)
-                    .ok_or(MarketError::Unconfigured)?;
-                crate::solana::check_genesis(&url, genesis)
-                    .await
-                    .inspect_err(misconfigured)?;
-                crate::solana_escrow::check_config(
-                    &url,
-                    &expected.program,
-                    &chain.treasury,
-                    chain.network.usdc,
-                    &releaser.address(),
-                )
-                .await
-                .inspect_err(misconfigured)?;
-                // A test network may run a program still being worked on.
-                if !chain.network.test {
-                    crate::solana_escrow::check_final(&url, &expected.program)
-                        .await
-                        .inspect_err(misconfigured)?;
-                }
-                let found = crate::solana::fetch_transaction(&url, &tx).await?;
-                let account = crate::solana_escrow::deposit_of(&found, &expected.program)
-                    .map_err(MarketError::Conflict)?;
-                let deposit = crate::solana_escrow::read_deposit(&url, &expected.program, &account)
-                    .await?
-                    .ok_or(MarketError::Conflict(
-                        "the escrow holds no such deposit; it may have been paid out already",
-                    ))?;
-                crate::solana_escrow::deposit_matches(&deposit, expected)
-                    .map_err(MarketError::Conflict)?;
-                held = Some(HeldAt {
-                    deposit: 0,
-                    account: Some(account),
-                    deadline: Some(expected.deadline),
-                    seller_ok: true,
-                    keys: crate::escrow_boxes::DepositKeys {
-                        buyer_box: crate::solana::base58_encode(&deposit.buyer_box),
-                        seller_box: crate::solana::base58_encode(&deposit.seller_box),
-                        gross: deposit.gross,
-                    },
-                });
+                Some(Self::solana_escrow_held(&url, &chain, &usdc, &tx, expected).await?)
             }
             Expected::Solana(expected) => {
-                let genesis = chain
-                    .genesis
-                    .as_deref()
-                    .or(chain.network.genesis)
-                    .ok_or(MarketError::Unconfigured)?;
-                crate::solana::check_genesis(&url, genesis)
-                    .await
-                    .inspect_err(misconfigured)?;
-                let found = crate::solana::fetch_transaction(&url, &tx).await?;
-                crate::solana::transfer_matches(&found, expected).map_err(MarketError::Conflict)?;
+                Self::solana_checked(&url, &chain, &tx, expected).await?;
+                None
             }
-        }
+        };
         let mut state = self.state.lock().await;
         if let Some(seen) = Self::usdc_seen(&state, buyer, order_id, &tx) {
             return seen;
         }
-        let (_, stray) = self.usdc_expected(&state, buyer, order_id, &tx, &chain)?;
+        let (_, stray) = Self::usdc_expected(&state, buyer, order_id, &tx, &chain)?;
         let mut next = state.clone();
         let now = now_secs();
-        // A deposit the order takes is held until its slot is over
-        // (`crate::slots`); one it cannot take goes back at once.
-        let escrow = |at: &HeldAt, reason: Option<RefundReason>| Escrow {
-            network: chain.network.key.to_string(),
-            deposit: at.deposit,
-            account: at.account.clone(),
-            deadline: at.deadline,
-            step: if reason.is_some() {
-                EscrowStep::Refund
-            } else {
-                EscrowStep::Held
-            },
-            reason,
-            tx: None,
-            sent_at: None,
-            refund: None,
-            keys: Some(at.keys.clone()),
-            approval: None,
-        };
         let offline_base = next
             .presence
             .get(&seller_of(&next, order_id))
@@ -3923,7 +3389,7 @@ impl Market {
                     order_id: order_id.to_string(),
                     buyer: buyer.to_string(),
                     received_at: now,
-                    escrow: escrow(at, Some(reason)),
+                    escrow: at.escrow(chain.network.key, Some(reason)),
                 },
             );
             self.commit(&mut state, next).await?;
@@ -3935,7 +3401,7 @@ impl Market {
         if let Some(at) = held.as_ref().filter(|at| !at.seller_ok) {
             let reason = RefundReason::SellerCannotReceive;
             order.status = OrderStatus::Expired;
-            order.escrow = Some(escrow(at, Some(reason)));
+            order.escrow = Some(at.escrow(chain.network.key, Some(reason)));
             self.commit(&mut state, next).await?;
             return Err(MarketError::Conflict(reason.message()));
         }
@@ -3948,7 +3414,7 @@ impl Market {
         order.status = OrderStatus::Paid;
         order.paid_at = Some(now);
         order.expires_at = Some(now + ENTITLEMENT_SECS);
-        order.escrow = held.as_ref().map(|at| escrow(at, None));
+        order.escrow = held.as_ref().map(|at| at.escrow(chain.network.key, None));
         order.offline_base = offline_base;
         // A Solana transfer paid the treasury its share as it was confirmed;
         // an escrowed one does so when the edge releases it.
@@ -3994,7 +3460,7 @@ impl Market {
     /// see on chain cannot be claimed by another seller. A transaction is
     /// counted once, and no more of it than is owed; the rest is not
     /// refunded.
-    pub async fn pay_coin_fees(
+    pub(crate) async fn pay_coin_fees(
         &self,
         seller: &str,
         tx: &str,
@@ -4096,7 +3562,7 @@ impl Market {
     /// The releaser key as the operator needs to see it: its addresses, and
     /// on each network with an escrow the gas it holds and whether the
     /// escrow there takes orders from it. The key itself never leaves this process.
-    pub async fn releaser_report(&self) -> Result<ReleaserReport, MarketError> {
+    pub(crate) async fn releaser_report(&self) -> Result<ReleaserReport, MarketError> {
         let usdc = &self.opts.usdc;
         let file = usdc
             .releaser_file
@@ -4179,7 +3645,7 @@ impl Market {
     /// for its box: a release of what it sold once it is delivered, a
     /// refund or a split of what it bought. Each one moves money only to
     /// that box's own owner, so the box can sign it as it comes.
-    pub async fn escrow_decisions(
+    pub(crate) async fn escrow_decisions(
         &self,
         appliance: &str,
         keys: crate::escrow_boxes::BoxKeys,
@@ -4231,7 +3697,7 @@ impl Market {
     /// Keep `appliance`'s box signature over the decision pending on a
     /// deposit, once it checks against the key the deposit names for that
     /// box. The edge sends the call on its next pass.
-    pub async fn escrow_sign(
+    pub(crate) async fn escrow_sign(
         &self,
         appliance: &str,
         signed: &EscrowSignature,
@@ -4383,58 +3849,7 @@ impl Market {
         if moved.is_empty() {
             return;
         }
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        let now = now_secs();
-        for (job, before, mut after) in moved {
-            match job {
-                EscrowJob::Order(id) => {
-                    let Some(order) = next.orders.get_mut(&id) else {
-                        continue;
-                    };
-                    if order.escrow.as_ref() != Some(&before) {
-                        continue;
-                    }
-                    let reclaimed = matches!(before.step, EscrowStep::Release | EscrowStep::Split)
-                        && after.step == EscrowStep::Refunded;
-                    if reclaimed {
-                        tracing::warn!(
-                            target: Action::Market.target(),
-                            "order {id}: the buyer took the payment back before the edge released it; the order lapses",
-                        );
-                        after.reason = Some(RefundReason::BuyerReclaimed);
-                        order.expires_at = Some(order.expires_at.map_or(now, |at| at.min(now)));
-                    }
-                    let released =
-                        before.step == EscrowStep::Release && after.step == EscrowStep::Released;
-                    let settled =
-                        before.step == EscrowStep::Split && after.step == EscrowStep::Settled;
-                    let refund = after.refund.unwrap_or(0);
-                    order.escrow = Some(after);
-                    // The treasury has the fee, offset included, only now.
-                    if released {
-                        collect_offset(&mut next, &id);
-                    } else if settled {
-                        collect_offset_share(&mut next, &id, refund);
-                    }
-                }
-                EscrowJob::Stray(tx) => {
-                    let Some(stray) = next.strays.get_mut(&tx) else {
-                        continue;
-                    };
-                    if stray.escrow != before {
-                        continue;
-                    }
-                    stray.escrow = after;
-                }
-            }
-        }
-        if let Err(e) = self.commit(&mut state, next).await {
-            tracing::error!(
-                target: Action::Market.target(),
-                "could not record escrow progress: {e}",
-            );
-        }
+        self.record_escrow_moves(moved).await;
     }
 
     /// The sellers whose boxes the slots pass needs to hear about.
@@ -4609,13 +4024,11 @@ impl Market {
                     }
                     return Ok(Some(done(finished)));
                 }
-                // Reverted: the deposit says why.
-                Ok(_) => {}
                 Err(_) if now < escrow.sent_at.unwrap_or(0) + ESCROW_RESEND_SECS => {
                     return Ok(None);
                 }
-                // Dropped, or stuck behind a low fee.
-                Err(_) => {}
+                // Reverted (the deposit says why), dropped, or stuck behind a low fee.
+                Ok(_) | Err(_) => {}
             }
         }
         match crate::stablecoin::deposit_state(&url, pay, escrow.deposit).await? {
@@ -4703,13 +4116,11 @@ impl Market {
         if let Some(tx) = &escrow.tx {
             match crate::solana_escrow::status(&url, tx).await? {
                 Landed::Done => return Ok(Some(done(finished))),
-                // Refused: the deposit says why.
-                Landed::Failed => {}
                 Landed::Unknown if now < escrow.sent_at.unwrap_or(0) + SOLANA_RESEND_SECS => {
                     return Ok(None);
                 }
-                // Its blockhash has expired, so it can no longer land.
-                Landed::Unknown => {}
+                // Refused (the deposit says why), or its blockhash has expired.
+                Landed::Failed | Landed::Unknown => {}
             }
         }
         let held = crate::solana_escrow::read_deposit(&url, program, account).await?;
@@ -4759,7 +4170,7 @@ impl Market {
     /// endpoint for `"ens"`, where [`crate::stablecoin::ENS_CCIP_METHOD`]
     /// goes to ENS's DNS gateway instead. The URL stays in the credential
     /// file; the caller gets the JSON-RPC object and nothing else.
-    pub async fn forward_rpc(
+    pub(crate) async fn forward_rpc(
         &self,
         network: Option<&str>,
         method: &str,
@@ -4821,7 +4232,6 @@ impl Market {
     /// units are sold) is still matched, and comes with the reason it goes
     /// back to the payer.
     fn usdc_expected(
-        &self,
         state: &MarketState,
         buyer: &str,
         order_id: &str,
@@ -4878,87 +4288,12 @@ impl Market {
                 return Err(MarketError::Conflict("the order is not awaiting payment"));
             }
         }
-        let no_payout = MarketError::Conflict("the seller has no payout address on that network");
         let seller_now = state.sellers.get(&order.seller);
-        match chain.network.family {
-            Family::Evm => {
-                // An order made before the edge kept `pay_to` pays whatever
-                // the seller had set; one made after pays what it invoiced.
-                let seller = order
-                    .pay_to
-                    .as_deref()
-                    .or_else(|| seller_now.and_then(|s| s.payout.as_deref()))
-                    .and_then(crate::stablecoin::address_bytes)
-                    .ok_or(no_payout)?;
-                let pay = chain
-                    .pay
-                    .as_deref()
-                    .and_then(crate::stablecoin::address_bytes)
-                    .ok_or(MarketError::Unconfigured)?;
-                let boxes = order
-                    .boxes
-                    .as_ref()
-                    .ok_or(MarketError::Conflict(NO_ESCROW_KEYS))?;
-                let evm = |k: &crate::escrow_boxes::BoxKeys| {
-                    crate::stablecoin::address_bytes(&k.evm)
-                        .ok_or(MarketError::Conflict(NO_ESCROW_KEYS))
-                };
-                Ok((
-                    Expected::Evm(crate::stablecoin::ExpectedPayment {
-                        pay,
-                        seller,
-                        order_id_hash: crate::stablecoin::order_id_hash(order_id),
-                        gross: crate::stablecoin::cents_to_usdc(order.amount),
-                        fee: crate::stablecoin::cents_to_usdc(order.fee + order.fee_offset),
-                        deadline: usdc_deadline(order),
-                        buyer_box: evm(&boxes.buyer)?,
-                        seller_box: evm(&boxes.seller)?,
-                    }),
-                    stray,
-                ))
-            }
-            Family::Solana => {
-                // Solana came with `pay_to_solana`, so every order that can
-                // be paid there kept its address.
-                let seller = order.pay_to_solana.clone().ok_or(no_payout)?;
-                let gross = crate::stablecoin::cents_to_usdc(order.amount);
-                let fee = crate::stablecoin::cents_to_usdc(order.fee + order.fee_offset);
-                if chain.pay.is_some() {
-                    let boxes = order
-                        .boxes
-                        .as_ref()
-                        .ok_or(MarketError::Conflict(NO_ESCROW_KEYS))?;
-                    let (Some(buyer_box), Some(seller_box)) = (
-                        boxes.buyer.solana.as_deref(),
-                        boxes.seller.solana.as_deref(),
-                    ) else {
-                        return Err(MarketError::Conflict(NO_ESCROW_KEYS));
-                    };
-                    let expected = crate::solana_escrow::ExpectedDeposit::new(
-                        chain,
-                        &seller,
-                        crate::stablecoin::order_id_hash(order_id),
-                        gross,
-                        fee,
-                        usdc_deadline(order),
-                        (buyer_box, seller_box),
-                    )
-                    .ok_or(MarketError::Unconfigured)?;
-                    return Ok((Expected::SolanaEscrow(expected), stray));
-                }
-                Ok((
-                    Expected::Solana(crate::solana::ExpectedTransfer {
-                        mint: chain.network.usdc.to_string(),
-                        seller,
-                        treasury: chain.treasury.clone(),
-                        seller_amount: gross - fee,
-                        fee,
-                        memo: crate::stablecoin::order_id_hash_hex(order_id),
-                    }),
-                    stray,
-                ))
-            }
-        }
+        let expected = match chain.network.family {
+            Family::Evm => Expected::evm(order, order_id, chain, seller_now)?,
+            Family::Solana => Expected::solana(order, order_id, chain)?,
+        };
+        Ok((expected, stray))
     }
 }
 

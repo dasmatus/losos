@@ -301,7 +301,7 @@ impl TableFile {
     /// The file's text for `bindings` and `table`: pretty JSON, rows in key
     /// order, so it changes only when the table does.
     #[must_use]
-    pub fn render(bindings: &Bindings, table: &BTreeMap<String, RouteRow>) -> String {
+    pub(crate) fn render(bindings: &Bindings, table: &BTreeMap<String, RouteRow>) -> String {
         let file = Self {
             bindings: bindings.clone(),
             routes: table.values().cloned().collect(),
@@ -376,6 +376,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_key_file_is_made_once_and_read_back() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("losos-pass-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -384,7 +385,6 @@ mod tests {
         let pass = first.issue("mattbox", 5 * HOUR);
         let again = PassKey::load_or_create(&path).await.unwrap();
         assert_eq!(again.verify("mattbox", &pass, 5 * HOUR), Some(5));
-        use std::os::unix::fs::PermissionsExt;
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
         std::fs::write(&path, "not hex").unwrap();

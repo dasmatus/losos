@@ -3,6 +3,7 @@
 //! on them; saved views and each person's inbox.
 
 use super::{key_of, Category, DEFAULT_STATES};
+use crate::cloud::convert::Signed;
 use crate::forge::auth::{Caller, Who};
 use crate::forge::db::{Permission, Store, User};
 use crate::forge::now;
@@ -10,6 +11,15 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+
+mod change;
+mod change_fields;
+mod change_links;
+mod edits;
+mod insert;
+use change::{Apply, Old};
+pub(crate) use edits::{Mention, ProjectEdit, ViewSpec};
+use insert::Insert;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -210,7 +220,7 @@ pub struct Change {
 }
 
 impl Change {
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.title.is_none()
             && self.body.is_none()
             && self.state_id.is_none()
@@ -235,13 +245,13 @@ pub struct Actor {
 }
 
 impl Actor {
-    pub fn of(u: &User) -> Actor {
+    pub(crate) fn of(u: &User) -> Actor {
         Actor {
             id: Some(u.id),
             name: u.login.clone(),
         }
     }
-    pub fn named(name: &str) -> Actor {
+    pub(crate) fn named(name: &str) -> Actor {
         Actor {
             id: None,
             name: name.to_string(),
@@ -383,7 +393,7 @@ fn fill(conn: &Connection, mut list: Vec<Ticket>) -> anyhow::Result<Vec<Ticket>>
     Ok(list)
 }
 
-fn json_of(detail: Value) -> String {
+fn json_of(detail: &Value) -> String {
     detail.to_string()
 }
 
@@ -393,7 +403,7 @@ fn record(
     ticket_id: i64,
     actor: &Actor,
     kind: &str,
-    detail: Value,
+    detail: &Value,
     at: &str,
 ) -> rusqlite::Result<()> {
     tx.execute(
@@ -502,7 +512,7 @@ fn state_of(tx: &Transaction<'_>, id: i64) -> rusqlite::Result<WorkflowState> {
 impl Store {
     // ── Projects ──────────────────────────────────────────────────────────
 
-    pub fn projects(&self) -> anyhow::Result<Vec<Project>> {
+    pub(crate) fn projects(&self) -> anyhow::Result<Vec<Project>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {PROJECT_COLS} FROM projects p ORDER BY p.archived, p.name COLLATE NOCASE"
@@ -511,7 +521,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn project(&self, key: &str) -> anyhow::Result<Option<Project>> {
+    pub(crate) fn project(&self, key: &str) -> anyhow::Result<Option<Project>> {
         Ok(self
             .conn()
             .query_row(
@@ -522,7 +532,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn project_by_id(&self, id: i64) -> anyhow::Result<Option<Project>> {
+    pub(crate) fn project_by_id(&self, id: i64) -> anyhow::Result<Option<Project>> {
         Ok(self
             .conn()
             .query_row(
@@ -534,7 +544,7 @@ impl Store {
     }
 
     /// A key no project has yet: `want`, or `want` with a digit after it.
-    pub fn free_project_key(&self, want: &str) -> anyhow::Result<String> {
+    pub(crate) fn free_project_key(&self, want: &str) -> anyhow::Result<String> {
         let conn = self.conn();
         let taken = |k: &str| -> rusqlite::Result<bool> {
             conn.query_row("SELECT 1 FROM projects WHERE key = ?1", [k], |_| Ok(()))
@@ -555,7 +565,7 @@ impl Store {
     }
 
     /// A new project with the default workflow; `admin` (if any) runs it.
-    pub fn create_project(
+    pub(crate) fn create_project(
         &self,
         key: &str,
         name: &str,
@@ -589,7 +599,7 @@ impl Store {
             tx.execute(
                 "INSERT INTO workflow_states (project_id, name, category, color, position)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![id, n, c.as_str(), col, i as i64],
+                params![id, n, c.as_str(), col, i.signed()],
             )?;
         }
         if let Some(a) = admin {
@@ -604,17 +614,15 @@ impl Store {
             .ok_or_else(|| anyhow::anyhow!("project {key} vanished"))
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn update_project(
-        &self,
-        id: i64,
-        name: Option<&str>,
-        description: Option<&str>,
-        color: Option<&str>,
-        visibility: Option<&str>,
-        lead: Option<Option<i64>>,
-        archived: Option<bool>,
-    ) -> anyhow::Result<()> {
+    pub(crate) fn update_project(&self, id: i64, edit: &ProjectEdit<'_>) -> anyhow::Result<()> {
+        let ProjectEdit {
+            name,
+            description,
+            color,
+            visibility,
+            lead,
+            archived,
+        } = edit;
         let conn = self.conn();
         conn.execute(
             "UPDATE projects SET name = COALESCE(?2, name), description = COALESCE(?3, description),
@@ -622,16 +630,19 @@ impl Store {
                  archived = COALESCE(?6, archived), updated = ?7 WHERE id = ?1",
             params![id, name, description, color, visibility, archived, now()],
         )?;
-        if let Some(lead) = lead {
+        if !lead.is_kept() {
             conn.execute(
                 "UPDATE projects SET lead_id = ?2 WHERE id = ?1",
-                params![id, lead],
+                params![id, lead.value()],
             )?;
         }
         Ok(())
     }
 
-    pub fn project_members(&self, project_id: i64) -> anyhow::Result<Vec<(String, Permission)>> {
+    pub(crate) fn project_members(
+        &self,
+        project_id: i64,
+    ) -> anyhow::Result<Vec<(String, Permission)>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT u.login, m.role FROM project_members m JOIN users u ON u.id = m.user_id
@@ -647,7 +658,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn set_project_member(
+    pub(crate) fn set_project_member(
         &self,
         project_id: i64,
         user_id: i64,
@@ -673,7 +684,7 @@ impl Store {
     }
 
     /// The repositories linked to a project, by id.
-    pub fn project_repo_ids(&self, project_id: i64) -> anyhow::Result<Vec<i64>> {
+    pub(crate) fn project_repo_ids(&self, project_id: i64) -> anyhow::Result<Vec<i64>> {
         let conn = self.conn();
         let mut stmt = conn
             .prepare("SELECT repo_id FROM project_repos WHERE project_id = ?1 ORDER BY repo_id")?;
@@ -682,7 +693,7 @@ impl Store {
     }
 
     /// The project a repository's issues go to.
-    pub fn project_of_repo(&self, repo_id: i64) -> anyhow::Result<Option<Project>> {
+    pub(crate) fn project_of_repo(&self, repo_id: i64) -> anyhow::Result<Option<Project>> {
         Ok(self
             .conn()
             .query_row(
@@ -698,7 +709,12 @@ impl Store {
 
     /// Link a repository to a project (moving it from another one), or
     /// unlink it.
-    pub fn link_repo(&self, project_id: i64, repo_id: i64, linked: bool) -> anyhow::Result<()> {
+    pub(crate) fn link_repo(
+        &self,
+        project_id: i64,
+        repo_id: i64,
+        linked: bool,
+    ) -> anyhow::Result<()> {
         let conn = self.conn();
         if linked {
             conn.execute(
@@ -718,7 +734,7 @@ impl Store {
     /// What `caller` may do in a project: the best of its own role, the
     /// project being open to the box, and what it may do in the project's
     /// repositories (their administrators run it with them).
-    pub fn project_permission(
+    pub(crate) fn project_permission(
         &self,
         caller: &Caller,
         project: &Project,
@@ -767,7 +783,7 @@ impl Store {
 
     // ── Workflow, labels, cycles ──────────────────────────────────────────
 
-    pub fn workflow(&self, project_id: i64) -> anyhow::Result<Vec<WorkflowState>> {
+    pub(crate) fn workflow(&self, project_id: i64) -> anyhow::Result<Vec<WorkflowState>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {STATE_COLS} FROM workflow_states s WHERE s.project_id = ?1
@@ -779,7 +795,7 @@ impl Store {
     }
 
     /// The first state of `category` in a project's workflow.
-    pub fn first_state(
+    pub(crate) fn first_state(
         &self,
         project_id: i64,
         category: Category,
@@ -790,7 +806,7 @@ impl Store {
             .find(|s| s.category == category))
     }
 
-    pub fn add_state(
+    pub(crate) fn add_state(
         &self,
         project_id: i64,
         name: &str,
@@ -812,7 +828,7 @@ impl Store {
         Ok(conn.last_insert_rowid())
     }
 
-    pub fn update_state(
+    pub(crate) fn update_state(
         &self,
         id: i64,
         name: Option<&str>,
@@ -830,7 +846,7 @@ impl Store {
     }
 
     /// Remove a state; its issues move to `into` first.
-    pub fn delete_state(&self, id: i64, into: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_state(&self, id: i64, into: i64) -> anyhow::Result<()> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         tx.execute(
@@ -842,7 +858,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn project_labels(&self, project_id: i64) -> anyhow::Result<Vec<Label>> {
+    pub(crate) fn project_labels(&self, project_id: i64) -> anyhow::Result<Vec<Label>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, color, description FROM project_labels WHERE project_id = ?1
@@ -860,7 +876,12 @@ impl Store {
     }
 
     /// The label of this name in a project, made if missing.
-    pub fn ensure_label(&self, project_id: i64, name: &str, color: &str) -> anyhow::Result<i64> {
+    pub(crate) fn ensure_label(
+        &self,
+        project_id: i64,
+        name: &str,
+        color: &str,
+    ) -> anyhow::Result<i64> {
         let color = if color.is_empty() {
             super::label_color(name)
         } else {
@@ -879,7 +900,7 @@ impl Store {
         )?)
     }
 
-    pub fn update_label(
+    pub(crate) fn update_label(
         &self,
         id: i64,
         name: Option<&str>,
@@ -896,13 +917,13 @@ impl Store {
         Ok(())
     }
 
-    pub fn delete_label(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_label(&self, id: i64) -> anyhow::Result<()> {
         self.conn()
             .execute("DELETE FROM project_labels WHERE id = ?1", [id])?;
         Ok(())
     }
 
-    pub fn cycles(&self, project_id: i64) -> anyhow::Result<Vec<Cycle>> {
+    pub(crate) fn cycles(&self, project_id: i64) -> anyhow::Result<Vec<Cycle>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, project_id, number, name, starts, ends FROM cycles WHERE project_id = ?1
@@ -912,7 +933,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn cycle(&self, id: i64) -> anyhow::Result<Option<Cycle>> {
+    pub(crate) fn cycle(&self, id: i64) -> anyhow::Result<Option<Cycle>> {
         Ok(self
             .conn()
             .query_row(
@@ -923,7 +944,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn add_cycle(
+    pub(crate) fn add_cycle(
         &self,
         project_id: i64,
         name: &str,
@@ -947,7 +968,7 @@ impl Store {
             .ok_or_else(|| anyhow::anyhow!("cycle {id} vanished"))
     }
 
-    pub fn update_cycle(
+    pub(crate) fn update_cycle(
         &self,
         id: i64,
         name: Option<&str>,
@@ -962,7 +983,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn delete_cycle(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_cycle(&self, id: i64) -> anyhow::Result<()> {
         self.conn()
             .execute("DELETE FROM cycles WHERE id = ?1", [id])?;
         Ok(())
@@ -971,7 +992,7 @@ impl Store {
     // ── Issues ────────────────────────────────────────────────────────────
 
     /// Every issue of these projects.
-    pub fn tickets_of(&self, project_ids: &[i64]) -> anyhow::Result<Vec<Ticket>> {
+    pub(crate) fn tickets_of(&self, project_ids: &[i64]) -> anyhow::Result<Vec<Ticket>> {
         if project_ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -989,7 +1010,7 @@ impl Store {
         fill(&conn, rows)
     }
 
-    pub fn ticket_by_id(&self, id: i64) -> anyhow::Result<Option<Ticket>> {
+    pub(crate) fn ticket_by_id(&self, id: i64) -> anyhow::Result<Option<Ticket>> {
         let conn = self.conn();
         let t = conn
             .query_row(
@@ -1002,7 +1023,7 @@ impl Store {
     }
 
     /// `LOS-12`.
-    pub fn ticket(&self, project_key: &str, number: i64) -> anyhow::Result<Option<Ticket>> {
+    pub(crate) fn ticket(&self, project_key: &str, number: i64) -> anyhow::Result<Option<Ticket>> {
         let id: Option<i64> = self
             .conn()
             .query_row(
@@ -1016,7 +1037,11 @@ impl Store {
     }
 
     /// The issue that is `#number` of a repository.
-    pub fn ticket_of_repo(&self, repo_id: i64, number: i64) -> anyhow::Result<Option<Ticket>> {
+    pub(crate) fn ticket_of_repo(
+        &self,
+        repo_id: i64,
+        number: i64,
+    ) -> anyhow::Result<Option<Ticket>> {
         let id: Option<i64> = self
             .conn()
             .query_row(
@@ -1029,7 +1054,7 @@ impl Store {
         id.map_or(Ok(None), |id| self.ticket_by_id(id))
     }
 
-    pub fn children(&self, parent_id: i64) -> anyhow::Result<Vec<Ticket>> {
+    pub(crate) fn children(&self, parent_id: i64) -> anyhow::Result<Vec<Ticket>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {TICKET_COLS} FROM {TICKET_FROM} WHERE t.parent_id = ?1 ORDER BY t.sort, t.number"
@@ -1042,7 +1067,7 @@ impl Store {
 
     /// A new issue in a project, as `actor`. Its maker and the person it
     /// is given to follow it.
-    pub fn create_ticket(
+    pub(crate) fn create_ticket(
         &self,
         project_id: i64,
         new: &NewTicket,
@@ -1061,7 +1086,7 @@ impl Store {
 
     /// Change an issue as `actor`, writing each change to its history and
     /// telling the people who follow it. What changed comes back.
-    pub fn change_ticket(
+    pub(crate) fn change_ticket(
         &self,
         id: i64,
         change: &Change,
@@ -1076,7 +1101,12 @@ impl Store {
 
     /// Move an issue to another project: it takes that project's next
     /// number, the first state of the same category, its labels by name.
-    pub fn move_ticket(&self, id: i64, to_project: i64, actor: &Actor) -> anyhow::Result<()> {
+    pub(crate) fn move_ticket(
+        &self,
+        id: i64,
+        to_project: i64,
+        actor: &Actor,
+    ) -> anyhow::Result<()> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let (from_project, state_id): (i64, i64) = tx.query_row(
@@ -1138,14 +1168,14 @@ impl Store {
             id,
             actor,
             "moved",
-            json!({ "from": old_key, "to": new_key }),
+            &json!({ "from": old_key, "to": new_key }),
             &at,
         )?;
         tx.commit()?;
         Ok(())
     }
 
-    pub fn delete_ticket(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_ticket(&self, id: i64) -> anyhow::Result<()> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         // The repository keeps its number taken, as GitHub does.
@@ -1154,7 +1184,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn ticket_comments(&self, ticket_id: i64) -> anyhow::Result<Vec<Comment>> {
+    pub(crate) fn ticket_comments(&self, ticket_id: i64) -> anyhow::Result<Vec<Comment>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT c.id, COALESCE(u.login, c.author_name), c.body, c.created, c.updated
@@ -1174,7 +1204,7 @@ impl Store {
     }
 
     /// Who wrote a comment, and on which issue.
-    pub fn ticket_comment_owner(
+    pub(crate) fn ticket_comment_owner(
         &self,
         comment_id: i64,
     ) -> anyhow::Result<Option<(i64, Option<i64>)>> {
@@ -1190,7 +1220,7 @@ impl Store {
 
     /// A comment. The writer and everyone it mentions follow the issue
     /// from now on.
-    pub fn comment_ticket(
+    pub(crate) fn comment_ticket(
         &self,
         ticket_id: i64,
         body: &str,
@@ -1257,7 +1287,7 @@ impl Store {
             .ok_or_else(|| anyhow::anyhow!("comment {id} vanished"))
     }
 
-    pub fn edit_ticket_comment(&self, id: i64, body: &str) -> anyhow::Result<()> {
+    pub(crate) fn edit_ticket_comment(&self, id: i64, body: &str) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE ticket_comments SET body = ?2, updated = ?3 WHERE id = ?1",
             params![id, body, now()],
@@ -1265,13 +1295,13 @@ impl Store {
         Ok(())
     }
 
-    pub fn delete_ticket_comment(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_ticket_comment(&self, id: i64) -> anyhow::Result<()> {
         self.conn()
             .execute("DELETE FROM ticket_comments WHERE id = ?1", [id])?;
         Ok(())
     }
 
-    pub fn ticket_activity(&self, ticket_id: i64) -> anyhow::Result<Vec<Activity>> {
+    pub(crate) fn ticket_activity(&self, ticket_id: i64) -> anyhow::Result<Vec<Activity>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT a.id, COALESCE(u.login, a.actor_name), a.kind, a.detail, a.created
@@ -1293,7 +1323,7 @@ impl Store {
 
     // ── Relations, links, followers ───────────────────────────────────────
 
-    pub fn relations(&self, ticket_id: i64) -> anyhow::Result<Vec<Relation>> {
+    pub(crate) fn relations(&self, ticket_id: i64) -> anyhow::Result<Vec<Relation>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, kind, to_id, 0 FROM ticket_relations WHERE from_id = ?1
@@ -1319,7 +1349,13 @@ impl Store {
 
     /// `kind` as seen from `from`: `blocks`, `blocked_by`, `relates`,
     /// `duplicates`. A duplicate is closed as canceled.
-    pub fn relate(&self, from: i64, kind: &str, to: i64, actor: &Actor) -> anyhow::Result<()> {
+    pub(crate) fn relate(
+        &self,
+        from: i64,
+        kind: &str,
+        to: i64,
+        actor: &Actor,
+    ) -> anyhow::Result<()> {
         let (a, b, k) = match kind {
             "blocks" => (from, to, "blocks"),
             "blocked_by" => (to, from, "blocks"),
@@ -1348,7 +1384,7 @@ impl Store {
                 from,
                 actor,
                 "relation",
-                json!({ "kind": kind, "other": key_of_id(to)? }),
+                &json!({ "kind": kind, "other": key_of_id(to)? }),
                 &at,
             )?;
             if k == "duplicates" {
@@ -1377,7 +1413,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn relation_ends(&self, id: i64) -> anyhow::Result<Option<(i64, i64)>> {
+    pub(crate) fn relation_ends(&self, id: i64) -> anyhow::Result<Option<(i64, i64)>> {
         Ok(self
             .conn()
             .query_row(
@@ -1388,13 +1424,13 @@ impl Store {
             .optional()?)
     }
 
-    pub fn unrelate(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn unrelate(&self, id: i64) -> anyhow::Result<()> {
         self.conn()
             .execute("DELETE FROM ticket_relations WHERE id = ?1", [id])?;
         Ok(())
     }
 
-    pub fn links(&self, ticket_id: i64) -> anyhow::Result<Vec<Link>> {
+    pub(crate) fn links(&self, ticket_id: i64) -> anyhow::Result<Vec<Link>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT l.id, l.kind, u.login, r.name, l.target, l.title, l.actor_name, l.closes, l.created
@@ -1419,17 +1455,19 @@ impl Store {
 
     /// A commit or pull request names an issue. Once per target; a later
     /// closing mention marks it closing.
-    #[allow(clippy::too_many_arguments)]
-    pub fn add_link(
+    pub(crate) fn add_link(
         &self,
         ticket_id: i64,
         repo_id: i64,
-        kind: &str,
-        target: &str,
-        title: &str,
-        closes: bool,
+        mention: &Mention<'_>,
         actor: &Actor,
     ) -> anyhow::Result<bool> {
+        let Mention {
+            kind,
+            target,
+            title,
+            closes,
+        } = *mention;
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let at = now();
@@ -1445,7 +1483,7 @@ impl Store {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
             let detail = json!({ "kind": kind, "repo": format!("{owner}/{name}"), "target": target, "title": title });
-            record(&tx, ticket_id, actor, "link", detail.clone(), &at)?;
+            record(&tx, ticket_id, actor, "link", &detail, &at)?;
             notify(&tx, ticket_id, actor, "link", &detail, &[], &at)?;
         } else if closes {
             tx.execute(
@@ -1458,7 +1496,7 @@ impl Store {
     }
 
     /// The issues a pull request said it closes.
-    pub fn closed_by_pull(&self, repo_id: i64, number: i64) -> anyhow::Result<Vec<i64>> {
+    pub(crate) fn closed_by_pull(&self, repo_id: i64, number: i64) -> anyhow::Result<Vec<i64>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT ticket_id FROM ticket_links WHERE repo_id = ?1 AND kind = 'pull' AND target = ?2 AND closes = 1",
@@ -1467,7 +1505,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn subscribers(&self, ticket_id: i64) -> anyhow::Result<Vec<String>> {
+    pub(crate) fn subscribers(&self, ticket_id: i64) -> anyhow::Result<Vec<String>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT u.login FROM ticket_subscribers s JOIN users u ON u.id = s.user_id
@@ -1477,7 +1515,12 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn set_subscribed(&self, ticket_id: i64, user_id: i64, on: bool) -> anyhow::Result<()> {
+    pub(crate) fn set_subscribed(
+        &self,
+        ticket_id: i64,
+        user_id: i64,
+        on: bool,
+    ) -> anyhow::Result<()> {
         let conn = self.conn();
         if on {
             conn.execute(
@@ -1496,7 +1539,7 @@ impl Store {
     // ── Views and the inbox ───────────────────────────────────────────────
 
     /// A person's own views and the ones others share.
-    pub fn views_for(&self, user_id: i64) -> anyhow::Result<Vec<View>> {
+    pub(crate) fn views_for(&self, user_id: i64) -> anyhow::Result<Vec<View>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT v.id, u.login, v.name, v.query, v.layout, v.group_by, v.shared, v.created
@@ -1507,7 +1550,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn view(&self, id: i64) -> anyhow::Result<Option<(View, i64)>> {
+    pub(crate) fn view(&self, id: i64) -> anyhow::Result<Option<(View, i64)>> {
         Ok(self
             .conn()
             .query_row(
@@ -1519,45 +1562,52 @@ impl Store {
             .optional()?)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn save_view(
+    pub(crate) fn save_view(
         &self,
         id: Option<i64>,
         owner_id: i64,
-        name: &str,
-        query: &Value,
-        layout: &str,
-        group_by: &str,
-        shared: bool,
+        spec: &ViewSpec<'_>,
     ) -> anyhow::Result<i64> {
+        let ViewSpec {
+            name,
+            query,
+            layout,
+            group_by,
+            shared,
+        } = *spec;
         let conn = self.conn();
-        match id {
-            Some(id) => {
-                conn.execute(
-                    "UPDATE saved_views SET name = ?2, query = ?3, layout = ?4, group_by = ?5, shared = ?6
-                     WHERE id = ?1",
-                    params![id, name, query.to_string(), layout, group_by, shared],
-                )?;
-                Ok(id)
-            }
-            None => {
-                conn.execute(
-                    "INSERT INTO saved_views (owner_id, name, query, layout, group_by, shared, created)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![owner_id, name, query.to_string(), layout, group_by, shared, now()],
-                )?;
-                Ok(conn.last_insert_rowid())
-            }
+        if let Some(id) = id {
+            conn.execute(
+                "UPDATE saved_views SET name = ?2, query = ?3, layout = ?4, group_by = ?5, shared = ?6
+                 WHERE id = ?1",
+                params![id, name, query.to_string(), layout, group_by, shared],
+            )?;
+            Ok(id)
+        } else {
+            conn.execute(
+                "INSERT INTO saved_views (owner_id, name, query, layout, group_by, shared, created)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    owner_id,
+                    name,
+                    query.to_string(),
+                    layout,
+                    group_by,
+                    shared,
+                    now()
+                ],
+            )?;
+            Ok(conn.last_insert_rowid())
         }
     }
 
-    pub fn delete_view(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_view(&self, id: i64) -> anyhow::Result<()> {
         self.conn()
             .execute("DELETE FROM saved_views WHERE id = ?1", [id])?;
         Ok(())
     }
 
-    pub fn inbox(&self, user_id: i64, limit: i64) -> anyhow::Result<Vec<InboxItem>> {
+    pub(crate) fn inbox(&self, user_id: i64, limit: i64) -> anyhow::Result<Vec<InboxItem>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, ticket_id, kind, actor_name, detail, created, read_at IS NOT NULL
@@ -1578,7 +1628,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn unread(&self, user_id: i64) -> anyhow::Result<i64> {
+    pub(crate) fn unread(&self, user_id: i64) -> anyhow::Result<i64> {
         Ok(self.conn().query_row(
             "SELECT COUNT(*) FROM inbox WHERE user_id = ?1 AND read_at IS NULL",
             [user_id],
@@ -1587,7 +1637,12 @@ impl Store {
     }
 
     /// Mark some or all of a person's inbox read (or unread again).
-    pub fn mark_read(&self, user_id: i64, ids: Option<&[i64]>, read: bool) -> anyhow::Result<()> {
+    pub(crate) fn mark_read(
+        &self,
+        user_id: i64,
+        ids: Option<&[i64]>,
+        read: bool,
+    ) -> anyhow::Result<()> {
         let conn = self.conn();
         let at = read.then(now);
         match ids {
@@ -1684,42 +1739,7 @@ pub(super) fn insert_ticket(
     if state.project_id != project_id {
         anyhow::bail!("that state is another project's");
     }
-    let (number, issue_id, at) = match adopted {
-        Some((number, issue_id, at)) => {
-            tx.execute(
-                "UPDATE projects SET next_number = MAX(next_number, ?2 + 1) WHERE id = ?1",
-                params![project_id, number],
-            )?;
-            (number, Some(issue_id), at.to_string())
-        }
-        None => {
-            let at = now();
-            let number = next_number(tx, project_id)?;
-            match new.repo_id {
-                // One number for both, so LOS-12 is #12 of the repository:
-                // the larger of the two that are free, the other skipping.
-                Some(repo_id) => {
-                    let free: i64 = tx.query_row(
-                        "SELECT COALESCE(MAX(number), 0) + 1 FROM issues WHERE repo_id = ?1",
-                        [repo_id],
-                        |r| r.get(0),
-                    )?;
-                    let n = number.max(free);
-                    tx.execute(
-                        "UPDATE projects SET next_number = MAX(next_number, ?2 + 1) WHERE id = ?1",
-                        params![project_id, n],
-                    )?;
-                    tx.execute(
-                        "INSERT INTO issues (repo_id, number, poster_id, poster_name, title, body, created, updated)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
-                        params![repo_id, n, actor.id, actor.name, new.title, new.body, at],
-                    )?;
-                    (n, Some(tx.last_insert_rowid()), at)
-                }
-                None => (number, None, at),
-            }
-        }
-    };
+    let (number, issue_id, at) = Insert::number(tx, project_id, new, actor, adopted)?;
     // New issues go to the top of the manual order.
     let sort: f64 = tx.query_row(
         "SELECT COALESCE(MIN(sort), 0) - 1024 FROM tickets WHERE project_id = ?1",
@@ -1763,35 +1783,11 @@ pub(super) fn insert_ticket(
             params![id, l],
         )?;
     }
-    record(tx, id, actor, "created", json!({}), &at)?;
+    record(tx, id, actor, "created", &json!({}), &at)?;
     if let Some(a) = actor.id {
         subscribe_tx(tx, id, a)?;
     }
-    let mentions = mentioned(tx, &new.body)?;
-    if adopted.is_none() {
-        if let Some(a) = new.assignee_id {
-            subscribe_tx(tx, id, a)?;
-            if Some(a) != actor.id {
-                tx.execute(
-                    "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
-                     VALUES (?1, ?2, 'assigned', ?3, '{}', ?4)",
-                    params![a, id, actor.name, at],
-                )?;
-            }
-        }
-        for (uid, _) in &mentions {
-            subscribe_tx(tx, id, *uid)?;
-            if Some(*uid) != actor.id && Some(*uid) != new.assignee_id {
-                tx.execute(
-                    "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
-                     VALUES (?1, ?2, 'mention', ?3, '{}', ?4)",
-                    params![uid, id, actor.name, at],
-                )?;
-            }
-        }
-    } else if let Some(a) = new.assignee_id {
-        subscribe_tx(tx, id, a)?;
-    }
+    Insert::notify(tx, id, new, actor, adopted.is_some(), &at)?;
     sync_issue_row(tx, id)?;
     Ok(id)
 }
@@ -1803,336 +1799,28 @@ pub(super) fn apply_change(
     c: &Change,
     actor: &Actor,
 ) -> anyhow::Result<Vec<String>> {
-    struct Old {
-        title: String,
-        body: String,
-        state_id: i64,
-        priority: i64,
-        estimate: Option<i64>,
-        assignee_id: Option<i64>,
-        cycle_id: Option<i64>,
-        parent_id: Option<i64>,
-        due: Option<String>,
-        project_id: i64,
-    }
-    let old = tx.query_row(
-        "SELECT title, body, state_id, priority, estimate, assignee_id, cycle_id, parent_id, due, project_id
-         FROM tickets WHERE id = ?1",
-        [id],
-        |r| {
-            Ok(Old {
-                title: r.get(0)?,
-                body: r.get(1)?,
-                state_id: r.get(2)?,
-                priority: r.get(3)?,
-                estimate: r.get(4)?,
-                assignee_id: r.get(5)?,
-                cycle_id: r.get(6)?,
-                parent_id: r.get(7)?,
-                due: r.get(8)?,
-                project_id: r.get(9)?,
-            })
-        },
-    )?;
-    let at = now();
-    let mut changed = Vec::new();
-    let mut touch = false;
-
-    if let Some(t) = &c.title {
-        if *t != old.title {
-            tx.execute(
-                "UPDATE tickets SET title = ?2 WHERE id = ?1",
-                params![id, t],
-            )?;
-            record(
-                tx,
-                id,
-                actor,
-                "title",
-                json!({ "from": old.title, "to": t }),
-                &at,
-            )?;
-            changed.push("title".to_string());
-        }
-    }
-    if let Some(b) = &c.body {
-        if *b != old.body {
-            tx.execute("UPDATE tickets SET body = ?2 WHERE id = ?1", params![id, b])?;
-            record(tx, id, actor, "description", json!({}), &at)?;
-            changed.push("body".to_string());
-            let before = super::refs::mentions(&old.body);
-            for (uid, login) in mentioned(tx, b)? {
-                if before.contains(&login) {
-                    continue;
-                }
-                subscribe_tx(tx, id, uid)?;
-                if Some(uid) != actor.id {
-                    tx.execute(
-                        "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
-                         VALUES (?1, ?2, 'mention', ?3, '{}', ?4)",
-                        params![uid, id, actor.name, at],
-                    )?;
-                }
-            }
-        }
-    }
-    if let Some(s) = c.state_id {
-        if s != old.state_id {
-            let from = state_of(tx, old.state_id)?;
-            let to = state_of(tx, s)?;
-            if to.project_id != old.project_id {
-                anyhow::bail!("that state is another project's");
-            }
-            tx.execute(
-                "UPDATE tickets SET state_id = ?2,
-                     started_at = CASE WHEN ?3 = 'started' THEN COALESCE(started_at, ?4)
-                                       WHEN ?3 IN ('backlog', 'unstarted') THEN NULL ELSE started_at END,
-                     completed_at = CASE WHEN ?3 = 'done' THEN ?4 ELSE NULL END,
-                     canceled_at = CASE WHEN ?3 = 'canceled' THEN ?4 ELSE NULL END
-                 WHERE id = ?1",
-                params![id, s, to.category.as_str(), at],
-            )?;
-            let detail = json!({ "from": from.name, "to": to.name, "category": to.category });
-            record(tx, id, actor, "state", detail.clone(), &at)?;
-            notify(tx, id, actor, "state", &detail, &[], &at)?;
-            changed.push("state".to_string());
-        }
-    }
-    if let Some(p) = c.priority {
-        if !(0..=4).contains(&p) {
-            anyhow::bail!("a priority is 0 to 4");
-        }
-        if p != old.priority {
-            tx.execute(
-                "UPDATE tickets SET priority = ?2 WHERE id = ?1",
-                params![id, p],
-            )?;
-            record(
-                tx,
-                id,
-                actor,
-                "priority",
-                json!({ "from": super::PRIORITIES[old.priority as usize], "to": super::PRIORITIES[p as usize] }),
-                &at,
-            )?;
-            changed.push("priority".to_string());
-        }
-    }
-    if let Some(e) = c.estimate {
-        if e != old.estimate {
-            tx.execute(
-                "UPDATE tickets SET estimate = ?2 WHERE id = ?1",
-                params![id, e],
-            )?;
-            record(
-                tx,
-                id,
-                actor,
-                "estimate",
-                json!({ "from": old.estimate, "to": e }),
-                &at,
-            )?;
-            changed.push("estimate".to_string());
-        }
-    }
-    if let Some(a) = c.assignee_id {
-        if a != old.assignee_id {
-            tx.execute(
-                "UPDATE tickets SET assignee_id = ?2 WHERE id = ?1",
-                params![id, a],
-            )?;
-            let detail = json!({ "from": login_of(tx, old.assignee_id)?, "to": login_of(tx, a)? });
-            record(tx, id, actor, "assignee", detail.clone(), &at)?;
-            if let Some(a) = a {
-                subscribe_tx(tx, id, a)?;
-                if Some(a) != actor.id {
-                    tx.execute(
-                        "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
-                         VALUES (?1, ?2, 'assigned', ?3, ?4, ?5)",
-                        params![a, id, actor.name, detail.to_string(), at],
-                    )?;
-                }
-            }
-            changed.push("assignee".to_string());
-        }
-    }
-    if let Some(cy) = c.cycle_id {
-        if cy != old.cycle_id {
-            if let Some(cy) = cy {
-                let p: i64 =
-                    tx.query_row("SELECT project_id FROM cycles WHERE id = ?1", [cy], |r| {
-                        r.get(0)
-                    })?;
-                if p != old.project_id {
-                    anyhow::bail!("that cycle is another project's");
-                }
-            }
-            tx.execute(
-                "UPDATE tickets SET cycle_id = ?2 WHERE id = ?1",
-                params![id, cy],
-            )?;
-            let name = |cid: Option<i64>| -> rusqlite::Result<Option<String>> {
-                cid.map(|cid| {
-                    tx.query_row(
-                        "SELECT CASE name WHEN '' THEN 'Cycle ' || number ELSE name END FROM cycles WHERE id = ?1",
-                        [cid],
-                        |r| r.get(0),
-                    )
-                })
-                .transpose()
-            };
-            record(
-                tx,
-                id,
-                actor,
-                "cycle",
-                json!({ "from": name(old.cycle_id)?, "to": name(cy)? }),
-                &at,
-            )?;
-            changed.push("cycle".to_string());
-        }
-    }
-    if let Some(p) = c.parent_id {
-        if p != old.parent_id {
-            if let Some(p) = p {
-                // No issue may end up its own ancestor.
-                let mut at_id = Some(p);
-                while let Some(cur) = at_id {
-                    if cur == id {
-                        anyhow::bail!("an issue cannot be under itself");
-                    }
-                    at_id = tx
-                        .query_row("SELECT parent_id FROM tickets WHERE id = ?1", [cur], |r| {
-                            r.get(0)
-                        })
-                        .optional()?
-                        .flatten();
-                }
-            }
-            tx.execute(
-                "UPDATE tickets SET parent_id = ?2 WHERE id = ?1",
-                params![id, p],
-            )?;
-            let key = |tid: Option<i64>| -> rusqlite::Result<Option<String>> {
-                tid.map(|tid| {
-                    tx.query_row(
-                        "SELECT pp.key || '-' || t.number FROM tickets t JOIN projects pp ON pp.id = t.project_id
-                         WHERE t.id = ?1",
-                        [tid],
-                        |r| r.get(0),
-                    )
-                })
-                .transpose()
-            };
-            record(
-                tx,
-                id,
-                actor,
-                "parent",
-                json!({ "from": key(old.parent_id)?, "to": key(p)? }),
-                &at,
-            )?;
-            changed.push("parent".to_string());
-        }
-    }
-    if let Some(d) = &c.due {
-        if let Some(d) = d {
-            if !super::valid_date(d) {
-                anyhow::bail!("a due date is YYYY-MM-DD");
-            }
-        }
-        if *d != old.due {
-            tx.execute("UPDATE tickets SET due = ?2 WHERE id = ?1", params![id, d])?;
-            record(
-                tx,
-                id,
-                actor,
-                "due",
-                json!({ "from": old.due, "to": d }),
-                &at,
-            )?;
-            changed.push("due".to_string());
-        }
-    }
-    if let Some(s) = c.sort {
-        if s.is_finite() {
-            tx.execute("UPDATE tickets SET sort = ?2 WHERE id = ?1", params![id, s])?;
-            touch = true;
-        }
-    }
-    let current: Vec<i64> = {
-        let mut stmt = tx.prepare("SELECT label_id FROM ticket_labels WHERE ticket_id = ?1")?;
-        let rows = stmt.query_map([id], |r| r.get(0))?;
-        rows.collect::<Result<_, _>>()?
+    let old = Old::read(tx, id)?;
+    let mut change = Apply {
+        tx,
+        id,
+        actor,
+        at: now(),
+        old,
+        changed: Vec::new(),
+        touch: false,
     };
-    let mut want: Vec<i64> = c.labels.clone().unwrap_or_else(|| current.clone());
-    for l in &c.add_labels {
-        if !want.contains(l) {
-            want.push(*l);
-        }
-    }
-    want.retain(|l| !c.remove_labels.contains(l));
-    let label_name = |lid: i64| -> rusqlite::Result<String> {
-        tx.query_row(
-            "SELECT name FROM project_labels WHERE id = ?1",
-            [lid],
-            |r| r.get(0),
-        )
-    };
-    for l in &want {
-        if !current.contains(l) {
-            let p: i64 = tx.query_row(
-                "SELECT project_id FROM project_labels WHERE id = ?1",
-                [l],
-                |r| r.get(0),
-            )?;
-            if p != old.project_id {
-                anyhow::bail!("that label is another project's");
-            }
-            tx.execute(
-                "INSERT OR IGNORE INTO ticket_labels (ticket_id, label_id) VALUES (?1, ?2)",
-                params![id, l],
-            )?;
-            record(
-                tx,
-                id,
-                actor,
-                "label_added",
-                json!({ "label": label_name(*l)? }),
-                &at,
-            )?;
-            changed.push("labels".to_string());
-        }
-    }
-    for l in &current {
-        if !want.contains(l) {
-            record(
-                tx,
-                id,
-                actor,
-                "label_removed",
-                json!({ "label": label_name(*l)? }),
-                &at,
-            )?;
-            tx.execute(
-                "DELETE FROM ticket_labels WHERE ticket_id = ?1 AND label_id = ?2",
-                params![id, l],
-            )?;
-            changed.push("labels".to_string());
-        }
-    }
-    changed.dedup();
-    if !changed.is_empty() || touch {
-        // A reorder alone is not news; it does not move `updated`.
-        if !changed.is_empty() {
-            tx.execute(
-                "UPDATE tickets SET updated = ?2 WHERE id = ?1",
-                params![id, at],
-            )?;
-        }
-        sync_issue_row(tx, id)?;
-    }
-    Ok(changed)
+    change.title(c)?;
+    change.body(c)?;
+    change.state(c)?;
+    change.priority(c)?;
+    change.estimate(c)?;
+    change.assignee(c)?;
+    change.cycle(c)?;
+    change.parent(c)?;
+    change.due(c)?;
+    change.sort(c)?;
+    change.labels(c)?;
+    change.finish()
 }
 
 #[cfg(test)]
@@ -2148,9 +1836,9 @@ mod tests {
 
     #[test]
     fn a_project_starts_with_a_workflow_and_numbers_its_issues() {
-        let (s, m, _) = store();
+        let (s, matus, _) = store();
         let p = s
-            .create_project("LOS", "LosOS", "", "", "private", Some(m.id))
+            .create_project("LOS", "LosOS", "", "", "private", Some(matus.id))
             .unwrap();
         let flow = s.workflow(p.id).unwrap();
         assert_eq!(
@@ -2171,7 +1859,7 @@ mod tests {
                     title: "One".into(),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
         let b = s
@@ -2181,7 +1869,7 @@ mod tests {
                     title: "Two".into(),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
         assert_eq!((a.key.as_str(), b.key.as_str()), ("LOS-1", "LOS-2"));
@@ -2196,9 +1884,9 @@ mod tests {
 
     #[test]
     fn changes_are_history_and_reach_the_people_who_follow() {
-        let (s, m, e) = store();
+        let (s, matus, eva) = store();
         let p = s
-            .create_project("LOS", "LosOS", "", "", "private", Some(m.id))
+            .create_project("LOS", "LosOS", "", "", "private", Some(matus.id))
             .unwrap();
         let t = s
             .create_ticket(
@@ -2207,7 +1895,7 @@ mod tests {
                     title: "Backups".into(),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
         let done = s.first_state(p.id, Category::Done).unwrap().unwrap();
@@ -2216,18 +1904,18 @@ mod tests {
             .change_ticket(
                 t.id,
                 &Change {
-                    assignee_id: Some(Some(e.id)),
+                    assignee_id: Some(Some(eva.id)),
                     priority: Some(1),
                     add_labels: vec![bug],
                     due: Some(Some("2026-11-01".into())),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
         assert_eq!(changed, ["priority", "assignee", "due", "labels"]);
         // Eva was given it: she hears of it and follows it.
-        let inbox = s.inbox(e.id, 10).unwrap();
+        let inbox = s.inbox(eva.id, 10).unwrap();
         assert_eq!(inbox.len(), 1);
         assert_eq!(inbox[0].kind, "assigned");
         s.change_ticket(
@@ -2236,7 +1924,7 @@ mod tests {
                 state_id: Some(done.id),
                 ..Default::default()
             },
-            &Actor::of(&e),
+            &Actor::of(&eva),
         )
         .unwrap();
         let t = s.ticket_by_id(t.id).unwrap().unwrap();
@@ -2244,8 +1932,8 @@ mod tests {
         assert!(t.completed_at.is_some());
         assert_eq!(t.labels[0].name, "bug");
         // Matus made it and hears that Eva finished it; Eva hears nothing of her own.
-        assert_eq!(s.inbox(m.id, 10).unwrap()[0].kind, "state");
-        assert_eq!(s.unread(e.id).unwrap(), 1);
+        assert_eq!(s.inbox(matus.id, 10).unwrap()[0].kind, "state");
+        assert_eq!(s.unread(eva.id).unwrap(), 1);
         let kinds: Vec<String> = s
             .ticket_activity(t.id)
             .unwrap()
@@ -2267,9 +1955,9 @@ mod tests {
 
     #[test]
     fn mentions_follow_and_comments_reach_followers() {
-        let (s, m, e) = store();
+        let (s, matus, eva) = store();
         let p = s
-            .create_project("LOS", "LosOS", "", "", "internal", Some(m.id))
+            .create_project("LOS", "LosOS", "", "", "internal", Some(matus.id))
             .unwrap();
         let t = s
             .create_ticket(
@@ -2278,27 +1966,27 @@ mod tests {
                     title: "Disk".into(),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
-        s.comment_ticket(t.id, "@eva can you look?", &Actor::of(&m))
+        s.comment_ticket(t.id, "@eva can you look?", &Actor::of(&matus))
             .unwrap();
-        assert_eq!(s.inbox(e.id, 5).unwrap()[0].kind, "mention");
+        assert_eq!(s.inbox(eva.id, 5).unwrap()[0].kind, "mention");
         assert_eq!(s.subscribers(t.id).unwrap(), ["eva", "matus"]);
-        s.comment_ticket(t.id, "On it.", &Actor::of(&e)).unwrap();
-        assert_eq!(s.inbox(m.id, 5).unwrap()[0].kind, "comment");
+        s.comment_ticket(t.id, "On it.", &Actor::of(&eva)).unwrap();
+        assert_eq!(s.inbox(matus.id, 5).unwrap()[0].kind, "comment");
         assert_eq!(s.ticket_by_id(t.id).unwrap().unwrap().comments, 2);
     }
 
     #[test]
     fn relations_read_from_both_ends_and_a_duplicate_is_canceled() {
         let (s, m, _) = store();
-        let p = s
+        let project = s
             .create_project("LOS", "LosOS", "", "", "private", Some(m.id))
             .unwrap();
         let mk = |title: &str| {
             s.create_ticket(
-                p.id,
+                project.id,
                 &NewTicket {
                     title: title.into(),
                     ..Default::default()
@@ -2307,12 +1995,13 @@ mod tests {
             )
             .unwrap()
         };
-        let (a, b, c) = (mk("a"), mk("b"), mk("c"));
+        let (a, b, third) = (mk("a"), mk("b"), mk("c"));
         s.relate(a.id, "blocks", b.id, &Actor::of(&m)).unwrap();
         assert_eq!(s.relations(b.id).unwrap()[0].kind, "blocked_by");
-        s.relate(c.id, "duplicates", a.id, &Actor::of(&m)).unwrap();
+        s.relate(third.id, "duplicates", a.id, &Actor::of(&m))
+            .unwrap();
         assert_eq!(
-            s.ticket_by_id(c.id).unwrap().unwrap().state.category,
+            s.ticket_by_id(third.id).unwrap().unwrap().state.category,
             Category::Canceled
         );
         assert_eq!(s.relations(a.id).unwrap()[1].kind, "duplicated_by");
@@ -2320,9 +2009,9 @@ mod tests {
 
     #[test]
     fn no_issue_is_its_own_ancestor() {
-        let (s, m, _) = store();
+        let (s, matus, _) = store();
         let p = s
-            .create_project("LOS", "LosOS", "", "", "private", Some(m.id))
+            .create_project("LOS", "LosOS", "", "", "private", Some(matus.id))
             .unwrap();
         let a = s
             .create_ticket(
@@ -2331,7 +2020,7 @@ mod tests {
                     title: "a".into(),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
         let b = s
@@ -2342,7 +2031,7 @@ mod tests {
                     parent_id: Some(a.id),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
         assert_eq!(s.ticket_by_id(a.id).unwrap().unwrap().children, 1);
@@ -2353,19 +2042,19 @@ mod tests {
                     parent_id: Some(Some(b.id)),
                     ..Default::default()
                 },
-                &Actor::of(&m)
+                &Actor::of(&matus)
             )
             .is_err());
     }
 
     #[test]
     fn moving_takes_the_new_projects_number_and_state() {
-        let (s, m, _) = store();
+        let (s, matus, _) = store();
         let a = s
-            .create_project("LOS", "LosOS", "", "", "private", Some(m.id))
+            .create_project("LOS", "LosOS", "", "", "private", Some(matus.id))
             .unwrap();
         let b = s
-            .create_project("WEB", "Web", "", "", "private", Some(m.id))
+            .create_project("WEB", "Web", "", "", "private", Some(matus.id))
             .unwrap();
         let t = s
             .create_ticket(
@@ -2374,25 +2063,25 @@ mod tests {
                     title: "x".into(),
                     ..Default::default()
                 },
-                &Actor::of(&m),
+                &Actor::of(&matus),
             )
             .unwrap();
-        let l = s.ensure_label(a.id, "bug", "").unwrap();
+        let label = s.ensure_label(a.id, "bug", "").unwrap();
         s.change_ticket(
             t.id,
             &Change {
-                add_labels: vec![l],
+                add_labels: vec![label],
                 ..Default::default()
             },
-            &Actor::of(&m),
+            &Actor::of(&matus),
         )
         .unwrap();
-        s.move_ticket(t.id, b.id, &Actor::of(&m)).unwrap();
+        s.move_ticket(t.id, b.id, &Actor::of(&matus)).unwrap();
         let t = s.ticket_by_id(t.id).unwrap().unwrap();
         assert_eq!(t.key, "WEB-1");
         assert_eq!(t.state.name, "Todo");
         assert_eq!(t.labels[0].name, "bug");
-        assert_ne!(t.labels[0].id, l);
+        assert_ne!(t.labels[0].id, label);
     }
 
     #[test]

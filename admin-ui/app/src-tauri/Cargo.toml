@@ -10,9 +10,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "The LosOS app: a box's panes on the desktop and the phone"
 license = "AGPL-3.0-or-later"
 
-# Its own lock and its own workspace, like every crate in this repository.
-[workspace]
-
 [lib]
 name = "losos_app"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -37,10 +34,5 @@ webkit2gtk = { version = "=3.1.0", features = ["v2_40"] }
 [dev-dependencies]
 tempfile = "3"
 
-[profile.release]
-# One small executable: the frontend is embedded, symbols are not.
-lto = true
-codegen-units = 1
-opt-level = "s"
-strip = true
-panic = "abort"
+[lints]
+workspace = true

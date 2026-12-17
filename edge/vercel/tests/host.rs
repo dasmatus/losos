@@ -6,7 +6,7 @@
 //! self-hosted tests cannot: that a *second* instance, built from nothing,
 //! knows what the first one was told.
 
-mod common;
+pub mod common;
 
 use axum::http::Method;
 use common::{call, heartbeat_body, host, register_body, TempDir, GOOD_TOKEN};
@@ -195,7 +195,7 @@ async fn a_box_whose_heartbeats_stopped_is_pruned_on_load() {
     );
     let saved = store.saved_json().expect("snapshot saved after the read");
     let saved: serde_json::Value = serde_json::from_str(&saved).expect("JSON");
-    assert_eq!(saved["tenants"].as_object().map(|m| m.len()), Some(0));
+    assert_eq!(saved["tenants"], serde_json::json!({}));
 }
 
 /// A database that cannot be reached must not be papered over with memory.

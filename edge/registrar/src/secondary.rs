@@ -1,6 +1,6 @@
 //! Secondary clusters: the gateways on one LAN that serve the same boxes.
 //!
-//! LosOS has three tiers of connection ([`Tier`],
+//! `LosOS` has three tiers of connection ([`Tier`],
 //! handbook/docs/in-depth/edge-federation.md, "Three tiers"):
 //!
 //! * **primary**: the main cluster, edges joined to edges: every local
@@ -535,7 +535,7 @@ mod tests {
             "http://gw-a.local:8443",
             now,
         );
-        let ten_ago = now - Duration::from_secs(10);
+        let ten_ago = now.checked_sub(Duration::from_secs(10)).unwrap();
         // gw-a heard both 10 s ago: box2 is gw-a's, box1 is gw-b's.
         assert!(!peers.holds("gw-a", "box1", ten_ago));
         assert!(peers.holds("gw-a", "box2", ten_ago));

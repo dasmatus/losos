@@ -85,7 +85,7 @@ losos-widget = { path = "plugins/widget" }
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
 # The connection gate add-ons, the Forum and the blogs all close on.
-losos-gate = { path = "plugins/gate" }
+losos-gate = { workspace = true }
 # Settings › Logs without JavaScript, drawn by the log reader
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic
 # plugin, so the page and its sidebar look alike while lososd is down.
@@ -225,12 +225,8 @@ wit-component = "0.264"
 tokio = { version = "1", features = ["test-util"] }
 
 # Crate-wide lint policy, matching edge/registrar/Cargo.toml.
-[lints.rust]
-# deny, not forbid: wasmtime's bindgen! emits `unsafe` blocks, and
-# src/plugin/bindings.rs is the one module allowed them. Everything else
-# still may not write one.
-unsafe_code = "deny"
-unreachable_pub = "warn"
+[lints]
+workspace = true
 
 # The library is src/lib.rs (losos_ctl) and each binary is
 # src/bin/<name>.rs: Cargo finds them all, so none is listed here.
@@ -244,12 +240,3 @@ path = "src/bin/losos-forum.rs"
 # `cargo test` pay for a link of the whole debug world — visible nowhere
 # more than on a small CI or VPS box, where the tag_http daemon test's
 # lososd build dominates the run.
-[profile.dev]
-debug = "line-tables-only"
-
-[profile.test]
-debug = "line-tables-only"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"

@@ -95,7 +95,7 @@ impl Parser {
 
 /// A `$GITHUB_ENV` or `$GITHUB_OUTPUT` file: `name=value` lines, or
 /// `name<<DELIMITER` followed by lines up to the delimiter.
-pub fn parse_pairs(text: &str) -> Result<Vec<(String, String)>, String> {
+pub(crate) fn parse_pairs(text: &str) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     let mut lines = text.lines();
     while let Some(line) = lines.next() {
@@ -134,7 +134,7 @@ pub fn parse_pairs(text: &str) -> Result<Vec<(String, String)>, String> {
 }
 
 /// Replace every masked value in `line` by `***`.
-pub fn mask(line: &str, masks: &[String]) -> String {
+pub(crate) fn mask(line: &str, masks: &[String]) -> String {
     let mut out = line.to_string();
     for m in masks {
         if !m.is_empty() {

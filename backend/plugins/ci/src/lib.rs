@@ -19,6 +19,7 @@ enum Answer {
 pub struct CiPlugin;
 
 /// The headers `losos-ci` reads, for this caller.
+#[must_use]
 pub fn who(req: &Request) -> (String, bool) {
     let name = req
         .caller
@@ -29,6 +30,7 @@ pub fn who(req: &Request) -> (String, bool) {
 }
 
 /// `/api/ci/...?q` to `/ci/...?q`.
+#[must_use]
 pub fn target(path: &str, query: &str) -> Option<String> {
     let rest = path.strip_prefix("/api")?;
     if !(rest == "/ci" || rest.starts_with("/ci/")) {

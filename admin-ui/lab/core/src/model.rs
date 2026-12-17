@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 /// The four kinds of card JSON Canvas 1.0 has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Text,
     File,
     Link,
@@ -45,7 +45,7 @@ impl Kind {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Node {
+pub(crate) struct Node {
     pub id: String,
     pub kind: Kind,
     pub x: f64,
@@ -69,7 +69,7 @@ pub struct Node {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Edge {
+pub(crate) struct Edge {
     pub id: String,
     pub from_node: String,
     pub from_side: Option<String>,
@@ -85,7 +85,7 @@ pub struct Edge {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Canvas {
+pub(crate) struct Canvas {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     /// Top-level keys besides `nodes` and `edges`.

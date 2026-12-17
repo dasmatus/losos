@@ -4,10 +4,14 @@
 
 use assert_fs::TempDir;
 use losos_access::{open_answer, seal_request, HostKey, Keyring, Request, SeededKey};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "terminal_access/no_seeded_key.rs"]
+mod no_seeded_key;
 
 struct Daemon {
     child: Child,
@@ -38,9 +42,9 @@ fn request(
 ) -> Option<Response> {
     let mut req = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
     for (k, v) in headers {
-        req.push_str(&format!("{k}: {v}\r\n"));
+        let _ = write!(req, "{k}: {v}\r\n");
     }
-    req.push_str(&format!("Content-Length: {}\r\n\r\n{body}", body.len()));
+    let _ = write!(req, "Content-Length: {}\r\n\r\n{body}", body.len());
     let mut socket = TcpStream::connect(("127.0.0.1", port)).ok()?;
     socket
         .set_read_timeout(Some(Duration::from_secs(20)))
@@ -141,7 +145,8 @@ fn nonce() -> String {
         .unwrap()
         .read_exact(&mut b)
         .unwrap();
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    b.iter()
+        .fold(String::new(), |hex, x| hex + &format!("{x:02x}"))
 }
 
 struct Client<'a> {
@@ -284,18 +289,4 @@ fn a_seeded_key_and_a_token_reach_the_api_and_nothing_else() {
     assert_eq!(revoked.status, 200, "{}", revoked.body);
     let (sealed, _) = client.seal("GET", "/api/state", serde_json::Value::Null);
     assert_eq!(daemon.post_envelope(&sealed).status, 401);
-}
-
-#[test]
-fn a_box_with_no_seeded_key_makes_no_token() {
-    let daemon = Daemon::start("");
-    let view: serde_json::Value =
-        serde_json::from_str(&daemon.admin("GET", "/api/access", "").body).unwrap();
-    assert_eq!(view["keys"].as_array().unwrap().len(), 0);
-    let made = daemon.admin(
-        "POST",
-        "/api/access/tokens",
-        r#"{"name": "x", "fingerprint": "00", "scope": "read", "expiresInDays": null}"#,
-    );
-    assert_eq!(made.status, 400);
 }

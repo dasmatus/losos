@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 /// What reading a fragment placed, and how much it left out.
-pub struct Placed {
+pub(crate) struct Placed {
     pub nodes: Vec<String>,
     pub edges: Vec<String>,
     pub skipped: usize,

@@ -36,6 +36,10 @@ impl std::fmt::Display for Refused {
     }
 }
 
+/// A refusal of `status` with `message`.
+///
+/// # Errors
+/// Always: the refusal.
 pub fn refuse<T>(status: u16, message: impl Into<String>) -> Result<T, Refused> {
     Err(Refused {
         status,
@@ -46,6 +50,9 @@ pub fn refuse<T>(status: u16, message: impl Into<String>) -> Result<T, Refused> 
 }
 
 /// [`refuse`] with the word the page knows it by.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn refuse_as<T>(
     status: u16,
     code: &'static str,
@@ -71,6 +78,7 @@ impl From<Invalid> for Refused {
 }
 
 /// The server answered something this plugin did not expect.
+#[must_use]
 pub fn odd(what: &str) -> Refused {
     Refused {
         status: 502,
@@ -87,10 +95,19 @@ pub trait Server {
     /// The person's JMAP account id.
     fn account(&self) -> &str;
     /// One JMAP request: the method calls in, the whole answer out.
+    ///
+    /// # Errors
+    /// Why it was refused, as the answer to send.
     fn jmap(&mut self, calls: Vec<Value>) -> Result<Value, Refused>;
     /// Store `bytes` as a blob of `kind`; its id.
+    ///
+    /// # Errors
+    /// Why it was refused, as the answer to send.
     fn upload(&mut self, bytes: &[u8], kind: &str) -> Result<String, Refused>;
     /// A blob's bytes.
+    ///
+    /// # Errors
+    /// Why it was refused, as the answer to send.
     fn download(&mut self, blob: &str) -> Result<Vec<u8>, Refused>;
 }
 
@@ -141,6 +158,10 @@ fn set_failure(args: &Value) -> Option<(String, String)> {
         })
 }
 
+/// The person's folders.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn folders(server: &mut dyn Server) -> Result<Vec<Folder>, Refused> {
     let account = server.account().to_string();
     let resp = server.jmap(vec![json!(["Mailbox/get", {
@@ -166,6 +187,9 @@ pub fn folders(server: &mut dyn Server) -> Result<Vec<Folder>, Refused> {
 }
 
 /// A folder name a person typed.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn check_name(name: &str) -> Result<String, Refused> {
     let name = name.trim();
     if name.is_empty() {
@@ -221,7 +245,7 @@ fn within(boxes: &[Folder], id: &str, ancestor: &str) -> bool {
                 at = boxes
                     .iter()
                     .find(|f| f.id == a)
-                    .and_then(|f| f.parent_id.clone())
+                    .and_then(|f| f.parent_id.clone());
             }
             None => return false,
         }
@@ -252,22 +276,45 @@ fn mailbox_refused(args: &Value, name: &str) -> Refused {
     }
 }
 
+/// The `parentId` a body asks for.
+enum Parent {
+    /// Absent: leave the folder where it is.
+    Unchanged,
+    /// `null`: the top.
+    Top,
+    /// Inside the folder with this id.
+    Folder(String),
+}
+
+impl Parent {
+    /// The folder id JMAP is sent: `None` for the top or no change.
+    fn id(self) -> Option<String> {
+        match self {
+            Parent::Unchanged | Parent::Top => None,
+            Parent::Folder(id) => Some(id),
+        }
+    }
+}
+
 /// The `parentId` a body asks for: absent, `null` (the top) or a folder.
-fn parent_of(doc: &Value, boxes: &[Folder]) -> Result<Option<Option<String>>, Refused> {
+fn parent_of(doc: &Value, boxes: &[Folder]) -> Result<Parent, Refused> {
     match doc.get("parentId") {
-        None => Ok(None),
-        Some(Value::Null) => Ok(Some(None)),
-        Some(Value::String(p)) => Ok(Some(Some(find(boxes, p)?.id.clone()))),
+        None => Ok(Parent::Unchanged),
+        Some(Value::Null) => Ok(Parent::Top),
+        Some(Value::String(p)) => Ok(Parent::Folder(find(boxes, p)?.id.clone())),
         Some(_) => refuse(400, "parentId is a folder's id or null"),
     }
 }
 
 /// `POST /api/mail/folders` `{"name", "parentId"?}`: a new folder of the
 /// person's own, at the top or inside another one.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn create_folder(server: &mut dyn Server, doc: &Value) -> Result<Value, Refused> {
     let name = check_name(doc.get("name").and_then(Value::as_str).unwrap_or(""))?;
     let boxes = folders(server)?;
-    let parent = parent_of(doc, &boxes)?.flatten();
+    let parent = parent_of(doc, &boxes)?.id();
     let account = server.account().to_string();
     let resp = server.jmap(vec![json!(["Mailbox/set", {
         "accountId": account,
@@ -282,6 +329,9 @@ pub fn create_folder(server: &mut dyn Server, doc: &Value) -> Result<Value, Refu
 
 /// `PUT /api/mail/folders/{id}` `{"name"?, "parentId"?}`: rename one of the
 /// person's own folders, or move it to the top or into another folder.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn update_folder(server: &mut dyn Server, id: &str, doc: &Value) -> Result<Value, Refused> {
     let boxes = folders(server)?;
     let folder = own(&boxes, id)?.clone();
@@ -295,13 +345,14 @@ pub fn update_folder(server: &mut dyn Server, id: &str, doc: &Value) -> Result<V
         Some(_) => return refuse(400, "name is text"),
         None => folder.name.clone(),
     };
-    if let Some(parent) = parent_of(doc, &boxes)? {
-        if let Some(p) = &parent {
-            if within(&boxes, p, id) {
-                return refuse_as(409, "loop", "a folder cannot go inside itself");
-            }
+    let parent = parent_of(doc, &boxes)?;
+    if let Parent::Folder(p) = &parent {
+        if within(&boxes, p, id) {
+            return refuse_as(409, "loop", "a folder cannot go inside itself");
         }
-        patch.insert("parentId".into(), json!(parent));
+    }
+    if !matches!(parent, Parent::Unchanged) {
+        patch.insert("parentId".into(), json!(parent.id()));
     }
     if patch.is_empty() {
         return refuse(400, "nothing to change");
@@ -322,6 +373,8 @@ pub fn update_folder(server: &mut dyn Server, id: &str, doc: &Value) -> Result<V
 /// `DELETE /api/mail/folders/{id}`: its mail to the bin, then the folder.
 /// Filters that filed into it stop doing so; one left with nothing to do
 /// is turned off. How many messages went to the bin is the answer.
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn delete_folder(server: &mut dyn Server, id: &str) -> Result<Value, Refused> {
     let boxes = folders(server)?;
     let folder = own(&boxes, id)?;
@@ -488,12 +541,18 @@ fn save_filters(
 }
 
 /// `GET /api/mail/filters`.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn get_filters(server: &mut dyn Server) -> Result<Value, Refused> {
     let (filters, _) = load_filters(server)?;
     Ok(json!({ "filters": filters }))
 }
 
 /// `PUT /api/mail/filters` `{"filters": [...]}`: the whole list, in order.
+///
+/// # Errors
+/// Why it was refused, as the answer to send.
 pub fn put_filters(server: &mut dyn Server, doc: &Value) -> Result<Value, Refused> {
     let boxes = folders(server)?;
     let ids: Vec<String> = boxes.iter().map(|f| f.id.clone()).collect();
@@ -503,328 +562,4 @@ pub fn put_filters(server: &mut dyn Server, doc: &Value) -> Result<Value, Refuse
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::BTreeMap;
-
-    /// A mail server in memory: folders, which folder each message is in,
-    /// one script, and every call made.
-    struct Fake {
-        boxes: Vec<Folder>,
-        mail: BTreeMap<String, Vec<String>>,
-        script: Option<String>,
-        blobs: BTreeMap<String, Vec<u8>>,
-        next: u32,
-        calls: Vec<String>,
-    }
-
-    impl Fake {
-        fn new() -> Fake {
-            let f = |id: &str, name: &str, parent: Option<&str>, role: Option<&str>| Folder {
-                id: id.into(),
-                name: name.into(),
-                parent_id: parent.map(str::to_string),
-                role: role.map(str::to_string),
-            };
-            Fake {
-                boxes: vec![
-                    f("a", "Inbox", None, Some("inbox")),
-                    f("b", "Deleted Items", None, Some("trash")),
-                    f("h", "Projects", None, None),
-                    f("i", "LosOS box", Some("h"), None),
-                ],
-                mail: BTreeMap::new(),
-                script: None,
-                blobs: BTreeMap::new(),
-                next: 0,
-                calls: Vec::new(),
-            }
-        }
-
-        fn id(&mut self) -> String {
-            self.next += 1;
-            format!("n{}", self.next)
-        }
-
-        fn one(&mut self, call: &Value) -> Value {
-            let name = call[0].as_str().unwrap().to_string();
-            let a = &call[1];
-            let tag = call[2].clone();
-            self.calls.push(name.clone());
-            let out = match name.as_str() {
-                "Mailbox/get" => json!({ "list": self.boxes }),
-                "Mailbox/set" => {
-                    let mut out = json!({});
-                    if let Some(c) = a["create"]["f"].as_object() {
-                        let name = c["name"].as_str().unwrap().to_string();
-                        if self.boxes.iter().any(|b| b.name == name) {
-                            out["notCreated"] = json!({ "f": { "type": "invalidProperties",
-                                "description": format!("A mailbox with name '{name}' already exists.") } });
-                        } else {
-                            let id = self.id();
-                            self.boxes.push(Folder {
-                                id: id.clone(),
-                                name,
-                                parent_id: c["parentId"].as_str().map(str::to_string),
-                                role: None,
-                            });
-                            out["created"] = json!({ "f": { "id": id } });
-                        }
-                    }
-                    if let Some(u) = a["update"].as_object() {
-                        for (id, patch) in u {
-                            let b = self.boxes.iter_mut().find(|b| &b.id == id).unwrap();
-                            if let Some(n) = patch.get("name") {
-                                b.name = n.as_str().unwrap().into();
-                            }
-                            if let Some(p) = patch.get("parentId") {
-                                b.parent_id = p.as_str().map(str::to_string);
-                            }
-                            out["updated"] = json!({ id.clone(): null });
-                        }
-                    }
-                    if let Some(d) = a["destroy"].as_array() {
-                        let id = d[0].as_str().unwrap();
-                        if self.mail.values().any(|m| m.iter().any(|x| x == id)) {
-                            out["notDestroyed"] = json!({ id: { "type": "mailboxHasEmail" } });
-                        } else {
-                            self.boxes.retain(|b| b.id != id);
-                            out["destroyed"] = json!([id]);
-                        }
-                    }
-                    out
-                }
-                "Email/query" => {
-                    let inside = a["filter"]["inMailbox"].as_str().unwrap();
-                    let limit = a["limit"].as_u64().unwrap() as usize;
-                    let ids: Vec<&String> = self
-                        .mail
-                        .iter()
-                        .filter(|(_, m)| m.iter().any(|x| x == inside))
-                        .map(|(id, _)| id)
-                        .take(limit)
-                        .collect();
-                    json!({ "ids": ids })
-                }
-                "Email/set" => {
-                    for (id, patch) in a["update"].as_object().unwrap() {
-                        let m = self.mail.get_mut(id).unwrap();
-                        for (k, v) in patch.as_object().unwrap() {
-                            let b = k.strip_prefix("mailboxIds/").unwrap().to_string();
-                            if v.is_null() {
-                                m.retain(|x| x != &b);
-                            } else {
-                                m.push(b);
-                            }
-                        }
-                    }
-                    json!({})
-                }
-                "SieveScript/get" => json!({ "list": self.script.as_ref().map(|b| vec![
-                    json!({ "id": "sc", "name": "losos", "blobId": b, "isActive": true })
-                ]).unwrap_or_default() }),
-                "SieveScript/set" => {
-                    let blob = a["update"]["sc"]["blobId"]
-                        .as_str()
-                        .or_else(|| a["create"]["s"]["blobId"].as_str())
-                        .unwrap()
-                        .to_string();
-                    let created = self.script.is_none();
-                    assert_eq!(
-                        a["onSuccessActivateScript"],
-                        if created { "#s" } else { "sc" }
-                    );
-                    self.script = Some(blob);
-                    if created {
-                        json!({ "created": { "s": { "id": "sc" } } })
-                    } else {
-                        json!({ "updated": { "sc": null } })
-                    }
-                }
-                other => panic!("unexpected {other}"),
-            };
-            json!([name, out, tag])
-        }
-
-        fn sieve(&self) -> String {
-            String::from_utf8(self.blobs[self.script.as_ref().unwrap()].clone()).unwrap()
-        }
-    }
-
-    impl Server for Fake {
-        fn account(&self) -> &str {
-            "c"
-        }
-        fn jmap(&mut self, calls: Vec<Value>) -> Result<Value, Refused> {
-            for c in &calls {
-                assert_eq!(c[1]["accountId"], "c");
-            }
-            let resps: Vec<Value> = calls.iter().map(|c| self.one(c)).collect();
-            Ok(json!({ "methodResponses": resps }))
-        }
-        fn upload(&mut self, bytes: &[u8], kind: &str) -> Result<String, Refused> {
-            assert_eq!(kind, "application/sieve");
-            let id = self.id();
-            self.blobs.insert(id.clone(), bytes.to_vec());
-            Ok(id)
-        }
-        fn download(&mut self, blob: &str) -> Result<Vec<u8>, Refused> {
-            self.blobs.get(blob).cloned().ok_or_else(|| odd("no blob"))
-        }
-    }
-
-    fn named<'a>(s: &'a Fake, name: &str) -> &'a Folder {
-        s.boxes.iter().find(|b| b.name == name).unwrap()
-    }
-
-    #[test]
-    fn a_folder_is_made_at_the_top_or_inside_another() {
-        let mut s = Fake::new();
-        let top = create_folder(&mut s, &json!({ "name": " Receipts " })).unwrap();
-        assert_eq!(named(&s, "Receipts").parent_id, None);
-        assert_eq!(top["id"], json!(named(&s, "Receipts").id));
-        create_folder(&mut s, &json!({ "name": "2026", "parentId": "h" })).unwrap();
-        assert_eq!(named(&s, "2026").parent_id.as_deref(), Some("h"));
-    }
-
-    #[test]
-    fn a_folder_name_is_checked_and_a_twin_refused() {
-        let mut s = Fake::new();
-        for (doc, status) in [
-            (json!({ "name": "" }), 400),
-            (json!({ "name": "a/b" }), 400),
-            (json!({ "name": "a\nb" }), 400),
-            (json!({ "name": "x".repeat(MAX_NAME + 1) }), 400),
-            (json!({ "name": "Ok", "parentId": "zz" }), 404),
-            (json!({ "name": "Ok", "parentId": 3 }), 400),
-            (json!({ "name": "Projects" }), 409),
-        ] {
-            assert_eq!(
-                create_folder(&mut s, &doc).unwrap_err().status,
-                status,
-                "{doc}"
-            );
-        }
-        let twin = create_folder(&mut s, &json!({ "name": "Projects" })).unwrap_err();
-        assert!(
-            twin.message.contains("already a folder called “Projects”"),
-            "{twin}"
-        );
-        assert_eq!(twin.code, Some("exists"));
-    }
-
-    #[test]
-    fn a_folder_is_renamed_and_moved_but_never_into_itself() {
-        let mut s = Fake::new();
-        update_folder(&mut s, "i", &json!({ "name": "Box" })).unwrap();
-        assert_eq!(named(&s, "Box").id, "i");
-        update_folder(&mut s, "i", &json!({ "parentId": null })).unwrap();
-        assert_eq!(named(&s, "Box").parent_id, None);
-        update_folder(&mut s, "i", &json!({ "parentId": "h" })).unwrap();
-        let into_child = update_folder(&mut s, "h", &json!({ "parentId": "i" })).unwrap_err();
-        assert_eq!((into_child.status, into_child.code), (409, Some("loop")));
-        assert_eq!(
-            update_folder(&mut s, "h", &json!({ "parentId": "h" }))
-                .unwrap_err()
-                .status,
-            409
-        );
-        assert_eq!(
-            update_folder(&mut s, "h", &json!({})).unwrap_err().status,
-            400
-        );
-    }
-
-    #[test]
-    fn mails_own_folders_stay_put() {
-        let mut s = Fake::new();
-        assert_eq!(
-            update_folder(&mut s, "a", &json!({ "name": "Mine" }))
-                .unwrap_err()
-                .status,
-            403
-        );
-        assert_eq!(delete_folder(&mut s, "b").unwrap_err().status, 403);
-        assert_eq!(delete_folder(&mut s, "zz").unwrap_err().status, 404);
-        assert!(s.calls.iter().all(|c| c == "Mailbox/get"), "{:?}", s.calls);
-    }
-
-    #[test]
-    fn a_folder_with_folders_inside_is_refused() {
-        let mut s = Fake::new();
-        let r = delete_folder(&mut s, "h").unwrap_err();
-        assert_eq!(r.status, 409);
-        assert!(
-            r.message.contains("“Projects” has folders inside it"),
-            "{r}"
-        );
-    }
-
-    #[test]
-    fn deleting_a_folder_bins_its_mail_first() {
-        let mut s = Fake::new();
-        for n in 0..(BATCH + 3) {
-            s.mail.insert(format!("m{n}"), vec!["i".into()]);
-        }
-        // In two folders at once: it leaves this one and keeps the other.
-        s.mail.insert("both".into(), vec!["i".into(), "a".into()]);
-        let r = delete_folder(&mut s, "i").unwrap();
-        assert_eq!(r["moved"], BATCH + 4);
-        assert!(s.boxes.iter().all(|b| b.id != "i"));
-        assert_eq!(s.mail["m0"], vec!["b".to_string()]);
-        assert_eq!(s.mail["both"], vec!["a".to_string(), "b".to_string()]);
-        assert_eq!(s.calls.iter().filter(|c| *c == "Email/set").count(), 2);
-    }
-
-    fn eva(to: Option<&str>) -> Value {
-        json!({ "name": "Eva", "conditions": [{ "field": "from", "value": "eva@" }],
-                "moveTo": to, "flag": false })
-    }
-
-    #[test]
-    fn filters_are_saved_as_the_active_script_and_read_back() {
-        let mut s = Fake::new();
-        assert_eq!(get_filters(&mut s).unwrap(), json!({ "filters": [] }));
-        let saved = put_filters(&mut s, &json!({ "filters": [eva(Some("i"))] })).unwrap();
-        assert!(
-            s.sieve()
-                .contains(r#"fileinto :mailboxid "i" "LosOS box";"#),
-            "{}",
-            s.sieve()
-        );
-        assert_eq!(get_filters(&mut s).unwrap(), saved);
-        // A second save replaces the same script.
-        put_filters(&mut s, &json!({ "filters": [] })).unwrap();
-        assert_eq!(get_filters(&mut s).unwrap(), json!({ "filters": [] }));
-        assert_eq!(
-            put_filters(&mut s, &json!({ "filters": [eva(Some("zz"))] }))
-                .unwrap_err()
-                .status,
-            400
-        );
-    }
-
-    #[test]
-    fn deleting_a_folder_turns_off_the_filters_that_filed_into_it() {
-        let mut s = Fake::new();
-        let mut flagging = eva(Some("i"));
-        flagging["flag"] = json!(true);
-        flagging["name"] = json!("Flag Eva");
-        let other = eva(Some("h"));
-        put_filters(
-            &mut s,
-            &json!({ "filters": [eva(Some("i")), flagging, other] }),
-        )
-        .unwrap();
-        delete_folder(&mut s, "i").unwrap();
-        let f = get_filters(&mut s).unwrap();
-        assert_eq!(f["filters"][0]["enabled"], false);
-        assert_eq!(f["filters"][0]["moveTo"], Value::Null);
-        assert_eq!(f["filters"][1]["enabled"], true);
-        assert_eq!(f["filters"][1]["moveTo"], Value::Null);
-        assert_eq!(f["filters"][2]["moveTo"], "h");
-        assert!(!s.sieve().contains("\"i\""), "{}", s.sieve());
-        // The list the page holds now saves as it is.
-        put_filters(&mut s, &f).unwrap();
-    }
-}
+mod tests;

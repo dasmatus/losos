@@ -8,13 +8,13 @@ use markdown::unist::{Point, Position};
 use std::collections::HashSet;
 
 /// The footnotes a document defines, and the pass that uses them.
-pub struct AutolinkNotes {
+pub(crate) struct AutolinkNotes {
     defined: HashSet<String>,
 }
 
 impl AutolinkNotes {
     /// Gives back every footnote an address swallowed in `tree`.
-    pub fn split(tree: &mut Node) {
+    pub(crate) fn split(tree: &mut Node) {
         let mut defined = HashSet::new();
         Self::collect(tree, &mut defined);
         if !defined.is_empty() {

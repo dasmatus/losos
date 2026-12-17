@@ -24,7 +24,7 @@ pub struct Dirs {
 }
 
 impl Dirs {
-    pub fn new(root: &Path) -> std::io::Result<Dirs> {
+    pub(crate) fn new(root: &Path) -> std::io::Result<Dirs> {
         let d = Dirs {
             root: root.to_path_buf(),
             workspace: root.join("workspace"),
@@ -71,6 +71,8 @@ pub trait Sandbox {
     fn base_path(&self) -> String;
     /// The node binary JavaScript actions run with, if there is one.
     fn node(&self) -> Option<String>;
+    /// # Errors
+    /// When the step cannot be started.
     fn exec(
         &mut self,
         e: &Exec<'_>,
@@ -78,6 +80,8 @@ pub trait Sandbox {
         out: &mut dyn FnMut(&str),
     ) -> anyhow::Result<Exit>;
     /// A container action: `image` run once with the job's directories.
+    /// # Errors
+    /// When the container cannot be started.
     fn run_image(
         &mut self,
         image: &str,
@@ -87,6 +91,8 @@ pub trait Sandbox {
         out: &mut dyn FnMut(&str),
     ) -> anyhow::Result<Exit>;
     /// Build an action's Dockerfile; the image's name.
+    /// # Errors
+    /// When the image cannot be built.
     fn build_image(
         &mut self,
         context: &Path,
@@ -99,7 +105,7 @@ pub trait Sandbox {
 
 /// Run `cmd`, handing each line of its output (both streams) to `out`
 /// until it ends, `timeout` passes or `stop` says so.
-pub fn stream(
+pub(crate) fn stream(
     mut cmd: Command,
     timeout: Duration,
     stop: &dyn Fn() -> bool,
@@ -176,7 +182,7 @@ pub struct Host {
 }
 
 impl Host {
-    pub fn new(dirs: &Dirs) -> Host {
+    pub(crate) fn new(dirs: &Dirs) -> Host {
         let s = |p: &Path| p.to_string_lossy().into_owned();
         Host {
             inside: Inside {
@@ -250,7 +256,7 @@ pub struct Limits {
 
 /// Split a container's `options:` string the way a shell would, quotes
 /// and all, without running anything.
-pub fn words(s: &str) -> Vec<String> {
+pub(crate) fn words(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut quote: Option<char> = None;
@@ -258,7 +264,6 @@ pub fn words(s: &str) -> Vec<String> {
     for c in s.chars() {
         match (quote, c) {
             (Some(q), c) if c == q => quote = None,
-            (Some(_), c) => cur.push(c),
             (None, '"' | '\'') => {
                 quote = Some(c);
                 any = true;
@@ -269,7 +274,8 @@ pub fn words(s: &str) -> Vec<String> {
                     any = false;
                 }
             }
-            (None, c) => cur.push(c),
+            // Inside quotes, or any other character outside them.
+            (_, c) => cur.push(c),
         }
     }
     if any || !cur.is_empty() {

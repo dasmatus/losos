@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 /// How long after a claim the same password can ask for the reply again.
 /// Long enough for a browser to retry a request that timed out, by hand or
 /// on its own; short enough that it is over before anyone wonders about it.
-pub const GRACE: Duration = Duration::from_secs(15 * 60);
+pub const GRACE: Duration = Duration::from_mins(15);
 
 /// The claim lososd last answered.
 #[derive(Debug, Clone)]
@@ -47,22 +47,22 @@ impl Receipts {
     /// already succeeded, and losing the replay is the safer failure than a
     /// digest salted with something guessable.
     pub fn remember(&mut self, user: &str, password: &str) {
-        match urandom::<16>() {
-            Some(salt) => self.remember_at(user, password, salt, Instant::now()),
-            None => {
-                tracing::warn!("no random salt; this claim cannot be replayed");
-                self.last = None;
-            }
+        if let Some(salt) = urandom::<16>() {
+            self.remember_at(user, password, salt, Instant::now());
+        } else {
+            tracing::warn!("no random salt; this claim cannot be replayed");
+            self.last = None;
         }
     }
 
     /// The account the claim set, when `password` is the one it set and the
     /// window is still open; `None` otherwise. Pure in `now` for the tests.
+    #[must_use]
     pub fn replay(&self, password: &str) -> Option<&str> {
         self.replay_at(password, Instant::now())
     }
 
-    pub fn remember_at(&mut self, user: &str, password: &str, salt: [u8; 16], now: Instant) {
+    pub(crate) fn remember_at(&mut self, user: &str, password: &str, salt: [u8; 16], now: Instant) {
         self.last = Some(Receipt {
             salt,
             digest: digest(&salt, password),
@@ -71,6 +71,7 @@ impl Receipts {
         });
     }
 
+    #[must_use]
     pub fn replay_at(&self, password: &str, now: Instant) -> Option<&str> {
         let r = self.last.as_ref()?;
         if now.saturating_duration_since(r.at) > GRACE {

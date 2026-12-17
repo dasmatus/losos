@@ -82,7 +82,7 @@ pub const STAGE_INFO_FILE: &str = "box.json";
 /// The record paths one provisioned box takes on the mirror, in the order a
 /// human would read them. The complete set: the mirror's shared half is
 /// `modules/overrides.nix`, a record is only one box's facts.
-pub fn box_paths(name: &str) -> [String; 2] {
+pub(crate) fn box_paths(name: &str) -> [String; 2] {
     [
         format!("{BOXES_DIR}/{name}/install-target.nix"),
         format!("{BOXES_DIR}/{name}/overrides.nix"),
@@ -91,7 +91,7 @@ pub fn box_paths(name: &str) -> [String; 2] {
 
 /// The subject and body of a registration push (`boxes/<name>` fresh on the
 /// mirror, from the netboot medium's own machine).
-pub fn provision_register_message(name: &str) -> (String, String) {
+pub(crate) fn provision_register_message(name: &str) -> (String, String) {
     (
         format!("autoprovision: {name} provisioned from the netboot image"),
         format!(
@@ -138,14 +138,14 @@ impl Mesh {
     }
 
     /// The variable the module names hivemind's control socket in.
-    pub fn control_var() -> &'static str {
+    pub(crate) fn control_var() -> &'static str {
         "LOSOS_MESH_HIVEMIND"
     }
 
     /// `None` when the control socket's variable is unset, empty or
     /// whitespace. The box name falls back to `mesh-box`: something with a
     /// letter in it, while the module decides the real one.
-    pub fn from_env() -> Option<Mesh> {
+    pub(crate) fn from_env() -> Option<Mesh> {
         let mut mesh = Self::mesh_from(
             std::env::var(Self::control_var()).ok().as_deref(),
             std::env::var(MIRROR_BOX_ENV).ok().as_deref(),
@@ -173,6 +173,8 @@ impl Mesh {
 /// records itself by and what its sync pushes name it by): lowercase letters,
 /// digits and dashes, at most 32 characters, and not starting with a dash:
 /// a git path a human reads the same way on every box.
+/// # Errors
+/// When the name breaks one of those rules.
 pub fn check_box_name(name: &str) -> Result<&str, String> {
     let valid = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
     let ok = !name.is_empty()
@@ -216,7 +218,7 @@ pub fn default_box_name(id: &str) -> String {
 /// `git ls-remote --heads` output as a map from branch to sha. The last line
 /// for a branch wins (a mirror in mid-motion cannot branch); parse errors are
 /// skipped so a mirror with human noise at stdin still yields its heads.
-pub fn remote_heads(out: &str) -> std::collections::BTreeMap<String, String> {
+pub(crate) fn remote_heads(out: &str) -> std::collections::BTreeMap<String, String> {
     let mut heads = std::collections::BTreeMap::new();
     for line in out.lines() {
         let Some((sha, name)) = line.split_once('\t') else {
@@ -256,6 +258,7 @@ pub enum Stage {
 /// The pure decision: there is a shared configuration, the machine names
 /// itself legally, both are fit for tracking ([`check_box_name`]), and
 /// everything is there for [`Stage::StageIn`].
+#[must_use]
 pub fn plan_provision(overrides: Option<&str>, box_name: &str) -> Stage {
     match overrides {
         Some(text) if !text.trim().is_empty() && check_box_name(box_name).is_ok() => Stage::StageIn,
@@ -303,7 +306,11 @@ pub enum MeshPlan {
 /// (`remote`: text, sha, signed time) and the mark. With no mark the box
 /// falls in line with the mesh; with one, only what changed since is
 /// decided, and when both sides changed the later signed time wins.
-pub fn plan_mesh(local: &str, remote: Option<(&str, &str, i64)>, mark: Option<&Mark>) -> MeshPlan {
+pub(crate) fn plan_mesh(
+    local: &str,
+    remote: Option<(&str, &str, i64)>,
+    mark: Option<&Mark>,
+) -> MeshPlan {
     let Some((remote_text, remote_sha, remote_at)) = remote else {
         // No signed copy in the folder yet: this box's word seeds it.
         return MeshPlan::Push;
@@ -335,7 +342,7 @@ pub fn plan_mesh(local: &str, remote: Option<(&str, &str, i64)>, mark: Option<&M
 
 /// The subject and body a take commits on the box's own repository: the
 /// History pane reads it as an ordinary line of `git log`.
-pub fn mesh_take_message() -> (String, String) {
+pub(crate) fn mesh_take_message() -> (String, String) {
     (
         "autoprovision: took the mesh's configuration".to_string(),
         "The mesh's newest signed modules/overrides.nix, through the Apply gates.".to_string(),
@@ -343,183 +350,4 @@ pub fn mesh_take_message() -> (String, String) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn box_names_are_path_safe() {
-        for good in [
-            "box",
-            "mattbox",
-            "box-001",
-            "abc-123",
-            "a",
-            "0123456789abcdef0123456789abcdef",
-        ] {
-            assert!(check_box_name(good).is_ok(), "{good}");
-        }
-        for bad in [
-            "",
-            "Box",
-            "box/1",
-            "box 2",
-            "mayıldırım",
-            // 33 characters, one past the boundary.
-            "0123456789abcdefghijklmnopqrstuvwxyz9",
-            "box..local",
-            "-",
-        ] {
-            assert!(check_box_name(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn the_default_name_comes_from_the_machine_id() {
-        assert_eq!(default_box_name("c9409e2e6daces-off"), "box-c9409e2e");
-        // 0 or <8 hex leaves no distinctive suffix to read.
-        assert_eq!(default_box_name(""), "mesh-box");
-        assert_eq!(default_box_name("zzzz"), "mesh-box");
-    }
-
-    #[test]
-    fn ls_remote_heads_parse_and_branch_names_strip() {
-        let out = "\
-abcdefabcdefabcdefabcdefabcdefabcdefabcd\trefs/heads/provision
-1234561234561234561234561234561234561234\trefs/heads/boxes/one
-short\trefs/heads/bogus
-deadbeefdeadbeefdeadbeefdeadbeefdeadbeef\tnot-a-head-ref
-garbage without tabs
-";
-        let heads = remote_heads(out);
-        assert_eq!(
-            heads.get("provision").map(String::as_str),
-            Some("abcdefabcdefabcdefabcdefabcdefabcdefabcd")
-        );
-        assert_eq!(
-            heads.get("boxes/one").map(String::as_str),
-            Some("1234561234561234561234561234561234561234")
-        );
-        // Bad lines leave nothing, instead of keeping half a name.
-        assert!(!heads.contains_key("bogus"));
-        assert!(!heads.contains_key("not-a-head-ref"));
-        assert_eq!(heads.len(), 2);
-    }
-
-    #[test]
-    fn a_provision_needs_the_shared_config_and_a_legal_name() {
-        assert_eq!(plan_provision(Some("{ ... }: {}"), "box-1"), Stage::StageIn);
-        // No overrides, empty overrides or a bad name — anything stops
-        // before destructive work.
-        assert_eq!(plan_provision(None, "box-1"), Stage::Refuse);
-        assert_eq!(plan_provision(Some("   \n"), "box-1"), Stage::Refuse);
-        assert_eq!(plan_provision(Some("{ ... }: {}"), "Box/1"), Stage::Refuse);
-    }
-
-    fn mark(sha: &str, text: &str) -> Mark {
-        Mark {
-            sha: sha.to_string(),
-            text: text.to_string(),
-            pushed_at: None,
-            at: None,
-        }
-    }
-
-    #[test]
-    fn no_mark_yields_to_the_mirror() {
-        // Provisioned boxes start with the mesh's text as their own.
-        assert_eq!(
-            plan_mesh("mesh's text", Some(("mesh's text", "h1", 10)), None),
-            MeshPlan::Nothing
-        );
-        assert_eq!(
-            plan_mesh("this box's text", Some(("mesh's text", "h1", 10)), None),
-            MeshPlan::Take
-        );
-        // A brand-new mirror has nothing to take; this box seeds it.
-        assert_eq!(plan_mesh("anything", None, None), MeshPlan::Push);
-    }
-
-    #[test]
-    fn only_one_side_moving_creates_no_conflict() {
-        let m = mark("h1", "the shared text");
-        // Same on both sides.
-        assert_eq!(
-            plan_mesh(
-                "the shared text",
-                Some(("the shared text", "h1", 5)),
-                Some(&m)
-            ),
-            MeshPlan::Nothing
-        );
-        // The mirror moved; the box did not. Take it.
-        assert_eq!(
-            plan_mesh("the shared text", Some(("newer text", "h2", 9)), Some(&m)),
-            MeshPlan::Take
-        );
-        // The box moved; the mirror did not. Push.
-        assert_eq!(
-            plan_mesh("a newer edit", Some(("the shared text", "h1", 5)), Some(&m)),
-            MeshPlan::Push
-        );
-        // A mirror with no branch gets seeded, even with a mark.
-        assert_eq!(plan_mesh("a newer edit", None, Some(&m)), MeshPlan::Push);
-    }
-
-    #[test]
-    fn both_moving_resolves_by_the_last_writer() {
-        // The box pushed at 10; the mirror's head says 7 is a take at h2.
-        let m = Mark {
-            pushed_at: Some(10),
-            ..mark("h1", "the shared text")
-        };
-        assert_eq!(
-            plan_mesh("box's text", Some(("older mesh text", "h2", 7)), Some(&m)),
-            MeshPlan::Push
-        );
-        // The mirror head is newer: it wins.
-        assert_eq!(
-            plan_mesh("box's text", Some(("newer mesh text", "h2", 11)), Some(&m)),
-            MeshPlan::Take
-        );
-        // Same instant: a counted push of the box's own wins the tie, since
-        // the mirror head already agrees with *something* of this box's.
-        assert_eq!(
-            plan_mesh("box's text", Some(("mesh text", "h2", 10)), Some(&m)),
-            MeshPlan::Push
-        );
-        // A box that has never pushed loses to any mirror movement, however
-        // old: there is no moment of its own to win with.
-        let unpushed = mark("h1", "the shared text");
-        assert_eq!(
-            plan_mesh("box's text", Some(("mesh text", "h2", 1)), Some(&unpushed)),
-            MeshPlan::Take
-        );
-    }
-
-    #[test]
-    fn the_take_message_names_the_gates() {
-        let (s, b) = mesh_take_message();
-        assert!(s.starts_with("autoprovision: took"));
-        assert!(b.contains("Apply gates"));
-    }
-
-    #[test]
-    fn the_mesh_reads_the_environment() {
-        assert!(Mesh::mesh_from(None, None).is_none());
-        assert_eq!(
-            Mesh::keys_from(Some(" ed25519:a, ed25519:b\ned25519:c ")),
-            ["ed25519:a", "ed25519:b", "ed25519:c"]
-        );
-        assert!(Mesh::keys_from(None).is_empty());
-        assert!(Mesh::mesh_from(Some("   "), None).is_none());
-        let m = Mesh::mesh_from(Some("  /run/h/control.sock "), None).expect("a socket in a var");
-        assert_eq!(m.control, "/run/h/control.sock");
-        assert_eq!(m.box_name, "mesh-box");
-        assert_eq!(
-            Mesh::mesh_from(Some("/run/h/control.sock"), Some(" mattbox "))
-                .expect("a mirror and a name")
-                .box_name,
-            "mattbox"
-        );
-    }
-}
+mod tests;

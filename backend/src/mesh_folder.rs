@@ -1,16 +1,10 @@
-//! mesh_folder — the mesh configuration mirror as a hivemind folder.
-//!
-//! Every autoprovision box holds the folder in its losos-hivemind service
-//! and gathers every paired box's copy of it over their sealed links. Each
-//! box writes only its own copy, `<box>/modules/overrides.nix` beside its
-//! signature file, so two boxes never write the same file. Which copy a box
-//! takes is the mesh sync's decision (`crate::losos::cmd_mesh_sync`), behind
-//! the signature gate of [`crate::mesh_sign`].
-//!
-//! The folder's key is the same on every box and is no secret: the folder
-//! holds what `/etc/nixos` of any mesh box holds, the links between boxes are
-//! sealed, and the signatures, not the key, decide what is taken.
+//! `mesh_folder`: the mesh configuration mirror as a hivemind folder. Each
+//! box writes only its own copy, `<box>/modules/overrides.nix` and its
+//! signature, and gathers every paired box's; which copy it takes is the
+//! mesh sync's call (`crate::losos::cmd_mesh_sync`, `crate::mesh_sign`). The
+//! folder's key is no secret: the signatures decide what is taken.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -31,6 +25,7 @@ pub struct MeshCopy {
 
 impl MeshCopy {
     /// What a mark records this copy by: the SHA-256 of its text and seal.
+    #[must_use]
     pub fn sha(&self) -> String {
         let mut bytes = self.text.clone().into_bytes();
         bytes.push(0);
@@ -69,7 +64,10 @@ impl MeshFolder {
     }
 
     fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
+        bytes.iter().fold(String::new(), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
     }
 
     fn unhex(text: &str) -> Option<Vec<u8>> {
@@ -92,6 +90,8 @@ impl MeshFolder {
     /// Every box's copy, after gathering the folder from every paired box.
     /// A hivemind service that does not answer is a
     /// [`crate::config_repo::NotUp`]: the mesh is just not there yet.
+    /// # Errors
+    /// With `NotUp`, or when a copy cannot be read.
     pub fn copies(&self) -> anyhow::Result<Vec<MeshCopy>> {
         self.ask(&["share"])?;
         let names = self.ask(&["list", "/"])?.unwrap_or_default();
@@ -110,6 +110,8 @@ impl MeshFolder {
     }
 
     /// Write this box's copy: the text and its signature file.
+    /// # Errors
+    /// When hivemind refuses a write or does not answer.
     pub fn publish(&self, copy: &MeshCopy) -> anyhow::Result<()> {
         let seal = copy.seal.as_deref().unwrap_or_default();
         for (file, body) in [(OVERRIDES_PATH, copy.text.as_str()), (Seal::path(), seal)] {

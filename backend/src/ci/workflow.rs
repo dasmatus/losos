@@ -30,7 +30,7 @@ pub enum Event {
 
 impl Event {
     /// `github.event_name`.
-    pub fn name(&self) -> &'static str {
+    pub(crate) fn name(&self) -> &'static str {
         match self {
             Event::Push { .. } => "push",
             Event::Dispatch { .. } => "workflow_dispatch",
@@ -38,7 +38,7 @@ impl Event {
     }
 
     /// The commit the jobs check out.
-    pub fn sha(&self) -> &str {
+    pub(crate) fn sha(&self) -> &str {
         match self {
             Event::Push { after, .. } => after,
             Event::Dispatch { sha, .. } => sha,
@@ -46,13 +46,13 @@ impl Event {
     }
 
     /// `github.ref`.
-    pub fn git_ref(&self) -> String {
+    pub(crate) fn git_ref(&self) -> String {
         match self {
             Event::Push { r#ref, .. } | Event::Dispatch { r#ref, .. } => r#ref.clone(),
         }
     }
 
-    pub fn actor(&self) -> &str {
+    pub(crate) fn actor(&self) -> &str {
         match self {
             Event::Push { pusher, .. } => pusher,
             Event::Dispatch { actor, .. } => actor,
@@ -60,7 +60,7 @@ impl Event {
     }
 
     /// One line for the run's list: the commit's ref.
-    pub fn title(&self) -> String {
+    pub(crate) fn title(&self) -> String {
         match self {
             Event::Push { r#ref, .. } | Event::Dispatch { r#ref, .. } => short_ref(r#ref).into(),
         }
@@ -68,7 +68,7 @@ impl Event {
 }
 
 /// `refs/heads/main` → `main`.
-pub fn short_ref(r: &str) -> &str {
+pub(crate) fn short_ref(r: &str) -> &str {
     r.strip_prefix("refs/heads/")
         .or_else(|| r.strip_prefix("refs/tags/"))
         .unwrap_or(r)
@@ -112,8 +112,7 @@ pub fn yaml_to_json(y: &serde_yaml::Value) -> Value {
             } else {
                 n.as_f64()
                     .and_then(serde_json::Number::from_f64)
-                    .map(Value::Number)
-                    .unwrap_or(Value::Null)
+                    .map_or(Value::Null, Value::Number)
             }
         }
         Y::String(s) => Value::String(s.clone()),
@@ -168,7 +167,7 @@ fn triggers(on: &Value) -> Result<Vec<Trigger>, String> {
 }
 
 /// Read one workflow file.
-pub fn parse(file: &str, text: &str) -> Result<Workflow, String> {
+pub(crate) fn parse(file: &str, text: &str) -> Result<Workflow, String> {
     let yaml: serde_yaml::Value = serde_yaml::from_str(text).map_err(|e| format!("{file}: {e}"))?;
     let Value::Object(doc) = yaml_to_json(&yaml) else {
         return Err(format!("{file}: a workflow is a mapping"));
@@ -221,7 +220,7 @@ pub fn parse(file: &str, text: &str) -> Result<Workflow, String> {
 }
 
 /// `needs:` of one job.
-pub fn needs_of(job: &Value) -> Vec<String> {
+pub(crate) fn needs_of(job: &Value) -> Vec<String> {
     strings(job.get("needs")).unwrap_or_default()
 }
 
@@ -284,7 +283,7 @@ fn branch_or_tag(trigger: &Trigger, git_ref: &str) -> bool {
 
 impl Workflow {
     /// Whether `event` starts this workflow.
-    pub fn started_by(&self, event: &Event) -> bool {
+    pub(crate) fn started_by(&self, event: &Event) -> bool {
         self.on.iter().any(|t| match event {
             Event::Push { r#ref, .. } => t.event == "push" && branch_or_tag(t, r#ref),
             Event::Dispatch { .. } => t.event == "workflow_dispatch",
@@ -292,11 +291,11 @@ impl Workflow {
     }
 
     /// Whether the Run button may start it.
-    pub fn dispatchable(&self) -> bool {
+    pub(crate) fn dispatchable(&self) -> bool {
         self.on.iter().any(|t| t.event == "workflow_dispatch")
     }
 
-    pub fn job(&self, id: &str) -> &Value {
+    pub(crate) fn job(&self, id: &str) -> &Value {
         self.doc
             .get("jobs")
             .and_then(|j| j.get(id))
@@ -318,7 +317,7 @@ pub struct RunInfo<'a> {
 }
 
 /// The `github` context of a run (the job's id is filled in per job).
-pub fn github_context(r: &RunInfo<'_>) -> Value {
+pub(crate) fn github_context(r: &RunInfo<'_>) -> Value {
     let full = format!("{}/{}", r.owner, r.repo);
     let repository = json!({
         "name": r.repo,
@@ -402,7 +401,7 @@ pub struct Planned {
 
 /// GitHub's matrix: the product of the lists, less `exclude`, plus
 /// `include`.
-pub fn expand_matrix(matrix: &Value) -> Result<Vec<Map<String, Value>>, String> {
+pub(crate) fn expand_matrix(matrix: &Value) -> Result<Vec<Map<String, Value>>, String> {
     let Some(m) = matrix.as_object() else {
         return if matrix.is_null() {
             Ok(vec![Map::new()])
@@ -503,7 +502,7 @@ fn desktop_value(v: &str) -> bool {
 /// A desktop job's computer and its steps, worked out on this box: the
 /// computer runs no expressions, so every `${{ }}` is filled in here.
 /// `Ok(None)` when `labels` do not name `losos-desktop`.
-pub fn desktop_job(
+pub(crate) fn desktop_job(
     labels: &[String],
     job: &Value,
     scope: &Scope,
@@ -612,7 +611,7 @@ fn defaults(workflow: &Map<String, Value>, job: &Value) -> Value {
 /// Plan job `id` now that its needs are done: decide its `if`, expand its
 /// matrix, and work out everything that may be worked out before it runs.
 /// `Ok(None)`: its `if` says no (skipped).
-pub fn plan_job(
+pub(crate) fn plan_job(
     wf: &Workflow,
     id: &str,
     github: &Value,
@@ -644,7 +643,7 @@ pub fn plan_job(
     let combos = expand_matrix(strategy.get("matrix").unwrap_or(&Value::Null))
         .map_err(|e| format!("jobs.{id}: {e}"))?;
     let total = combos.len();
-    let fail_fast = strategy.get("fail-fast").map(expr::truthy).unwrap_or(true);
+    let fail_fast = strategy.get("fail-fast").is_none_or(expr::truthy);
     let mut out = Vec::new();
     for (index, matrix) in combos.into_iter().enumerate() {
         let mut ctx = contexts.clone();
@@ -654,64 +653,20 @@ pub fn plan_job(
             json!({ "fail-fast": fail_fast, "job-index": index, "job-total": total, "max-parallel": total }),
         );
         let s = Scope::new(&ctx);
-        let at = |what: &str, e: String| format!("jobs.{id}.{what}: {e}");
-        let name = match job.get("name") {
-            Some(n) => expr::interpolate(&expr::to_text(n), &s).map_err(|e| at("name", e))?,
-            None if matrix.is_empty() => id.to_string(),
-            None => format!(
-                "{id} ({})",
-                matrix
-                    .values()
-                    .map(|v| match v {
-                        Value::Object(_) | Value::Array(_) =>
-                            serde_json::to_string(v).unwrap_or_default(),
-                        _ => expr::to_text(v),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        };
+        let fields = fields::JobFields { id, job, scope: &s };
+        let name = fields.name(&matrix)?;
         let runs_on = expr::interpolate_value(job.get("runs-on").unwrap_or(&Value::Null), &s)
-            .map_err(|e| at("runs-on", e))?;
+            .map_err(|e| format!("jobs.{id}.runs-on: {e}"))?;
         let labels = labels(&runs_on);
         if labels.is_empty() && job.get("container").is_none() {
             return Err(format!("jobs.{id}: runs-on names no runner"));
         }
         let desktop = desktop_job(&labels, job, &s).map_err(|e| format!("jobs.{id}: {e}"))?;
-        let container = match job.get("container") {
-            Some(c) => expr::interpolate_value(c, &s).map_err(|e| at("container", e))?,
-            None => Value::Null,
-        };
-        let services = match job.get("services") {
-            Some(c) => expr::interpolate_value(c, &s).map_err(|e| at("services", e))?,
-            None => Value::Null,
-        };
-        let timeout = match job.get("timeout-minutes") {
-            Some(t) => expr::interpolate_value(t, &s).map_err(|e| at("timeout-minutes", e))?,
-            None => json!(360),
-        };
-        let timeout_minutes = expr::to_text(&timeout)
-            .trim()
-            .parse::<f64>()
-            .unwrap_or(360.0);
-        let timeout_minutes = timeout_minutes.clamp(1.0, 360.0) as u32;
-        let continue_on_error = match job.get("continue-on-error") {
-            Some(c) => expr::truthy(
-                &expr::interpolate_value(c, &s).map_err(|e| at("continue-on-error", e))?,
-            ),
-            None => false,
-        };
-        let mut env = wf
-            .doc
-            .get("env")
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        if let Some(job_env) = job.get("env").and_then(Value::as_object) {
-            for (k, v) in job_env {
-                env.insert(k.clone(), v.clone());
-            }
-        }
+        let container = fields.value("container")?;
+        let services = fields.value("services")?;
+        let timeout_minutes = fields.timeout_minutes()?;
+        let continue_on_error = fields.continue_on_error()?;
+        let env = fields.env(&wf.doc);
         let mut github = github.clone();
         github["job"] = json!(id);
         let mut payload = json!({
@@ -766,7 +721,8 @@ pub fn plan_job(
 
 /// Every workflow file in a commit's archive (`.github/workflows/*.yml`
 /// and `*.yaml`, not in subdirectories), with its text.
-pub fn files_in_archive(archive: &[u8]) -> std::io::Result<Vec<(String, String)>> {
+pub(crate) fn files_in_archive(archive: &[u8]) -> std::io::Result<Vec<(String, String)>> {
+    use std::io::Read;
     let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
     let mut out = Vec::new();
     for entry in tar.entries()? {
@@ -776,14 +732,16 @@ pub fn files_in_archive(archive: &[u8]) -> std::io::Result<Vec<(String, String)>
         let Some(name) = path.strip_prefix(".github/workflows/") else {
             continue;
         };
-        if name.contains('/') || !(name.ends_with(".yml") || name.ends_with(".yaml")) {
+        let yaml = std::path::Path::new(name)
+            .extension()
+            .is_some_and(|e| e == "yml" || e == "yaml");
+        if name.contains('/') || !yaml {
             continue;
         }
         if entry.header().entry_type() != tar::EntryType::Regular || entry.size() > 512 * 1024 {
             continue;
         }
         let mut text = String::new();
-        use std::io::Read;
         if entry.read_to_string(&mut text).is_ok() {
             out.push((path, text));
         }
@@ -791,6 +749,8 @@ pub fn files_in_archive(archive: &[u8]) -> std::io::Result<Vec<(String, String)>
     out.sort();
     Ok(out)
 }
+
+mod fields;
 
 #[cfg(test)]
 mod tests {
@@ -924,159 +884,5 @@ jobs:
         assert_eq!(only.len(), 2);
     }
 
-    #[test]
-    fn desktop_jobs_take_only_fixed_steps_filled_in() {
-        let wf = |steps: &str, runs_on: &str| {
-            parse(
-                "f.yml",
-                &format!("on: push\njobs:\n  a:\n    runs-on: {runs_on}\n    steps: {steps}\n"),
-            )
-            .unwrap()
-        };
-        let github = json!({ "actor": "ada" });
-        let plan = |w: &Workflow| plan_job(w, "a", &github, &Map::new(), false, false);
-
-        let ok = wf(
-            "[{uses: losos/desktop-lock, with: {user: '${{ github.actor }}'}, name: Lock}]",
-            "[losos-desktop, reception]",
-        );
-        let planned = plan(&ok).unwrap().unwrap();
-        assert_eq!(planned[0].desktop.as_deref(), Some("reception"));
-        assert!(!planned[0].self_hosted);
-        assert_eq!(
-            planned[0].payload["steps"],
-            json!([{ "uses": "losos/desktop-lock", "with": { "user": "ada" }, "name": "Lock" }])
-        );
-
-        for (steps, runs_on, why) in [
-            ("[{run: id}]", "[losos-desktop, reception]", "not run"),
-            (
-                "[{uses: actions/checkout@v4}]",
-                "[losos-desktop, reception]",
-                "uses one of",
-            ),
-            (
-                "[{uses: losos/desktop-update}]",
-                "[losos-desktop]",
-                "one joined computer",
-            ),
-            (
-                "[{uses: losos/desktop-update}]",
-                "[losos-desktop, a, b]",
-                "one joined computer",
-            ),
-            (
-                "[{uses: losos/desktop-lock}]",
-                "[losos-desktop, r]",
-                "needs with.user",
-            ),
-            (
-                "[{uses: losos/desktop-update, with: {x: y}}]",
-                "[losos-desktop, r]",
-                "takes no x",
-            ),
-            (
-                "[{uses: losos/desktop-lock, with: {user: 'a b'}}]",
-                "[losos-desktop, r]",
-                "letters",
-            ),
-            (
-                "[{uses: losos/desktop-update, env: {A: b}}]",
-                "[losos-desktop, r]",
-                "not env",
-            ),
-            ("[]", "[losos-desktop, r]", "needs steps"),
-        ] {
-            let e = plan(&wf(steps, runs_on)).unwrap_err();
-            assert!(e.contains(why), "{steps} on {runs_on}: {e}");
-        }
-    }
-
-    #[test]
-    fn planning_follows_needs_and_if() {
-        let wf = parse("ci.yml", CI).unwrap();
-        let ev = push("refs/heads/main");
-        let run = RunInfo {
-            owner: "matus",
-            repo: "site",
-            run_id: 3,
-            run_number: 1,
-            workflow: &wf,
-            event: &ev,
-            server_url: "https://mattbox.local/git",
-        };
-        let gh = github_context(&run);
-        assert_eq!(gh["ref_name"], "main");
-        let build = plan_job(&wf, "build", &gh, &Map::new(), false, false)
-            .unwrap()
-            .unwrap();
-        assert_eq!(build.len(), 1);
-        assert_eq!(build[0].name, "build");
-        assert_eq!(build[0].payload["env"]["GREETING"], "hello");
-
-        let needs = json!({ "build": { "result": "success", "outputs": { "version": "1.2" } } });
-        let test = plan_job(&wf, "test", &gh, needs.as_object().unwrap(), false, false)
-            .unwrap()
-            .unwrap();
-        assert_eq!(test.len(), 4);
-        assert_eq!(test[0].name, "test (ubuntu-latest, 18)");
-        assert!(test[2].self_hosted);
-        assert_eq!(test[2].payload["runsOn"], json!(["self-hosted"]));
-        assert_eq!(test[3].payload["runsOn"], json!(["windows-latest"]));
-
-        // A failed need skips a job without a status check in its if.
-        assert!(
-            plan_job(&wf, "deploy", &gh, needs.as_object().unwrap(), true, false)
-                .unwrap()
-                .is_none()
-        );
-        let other = push("refs/heads/release/2");
-        let gh2 = github_context(&RunInfo {
-            event: &other,
-            ..run
-        });
-        assert!(plan_job(
-            &wf,
-            "deploy",
-            &gh2,
-            needs.as_object().unwrap(),
-            false,
-            false
-        )
-        .unwrap()
-        .is_none());
-        assert!(
-            plan_job(&wf, "deploy", &gh, needs.as_object().unwrap(), false, false)
-                .unwrap()
-                .is_some()
-        );
-    }
-
-    #[test]
-    fn workflows_come_out_of_the_archive() {
-        let mut tar = tar::Builder::new(Vec::new());
-        for (path, body) in [
-            (".github/workflows/ci.yml", "on: push"),
-            (".github/workflows/sub/x.yml", "nope"),
-            ("README.md", "hi"),
-        ] {
-            let mut h = tar::Header::new_gnu();
-            h.set_size(body.len() as u64);
-            h.set_mode(0o644);
-            h.set_cksum();
-            tar.append_data(&mut h, path, body.as_bytes()).unwrap();
-        }
-        let raw = tar.into_inner().unwrap();
-        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-        use std::io::Write;
-        gz.write_all(&raw).unwrap();
-        let files = files_in_archive(&gz.finish().unwrap()).unwrap();
-        assert_eq!(
-            files,
-            vec![(
-                ".github/workflows/ci.yml".to_string(),
-                "on: push".to_string()
-            )]
-        );
-    }
+    mod planning;
 }

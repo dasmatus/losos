@@ -8,7 +8,7 @@ use crate::pieces::{Piece, Words};
 use serde_json::json;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Template {
+pub(crate) enum Template {
     Flowchart,
     Architecture,
     Mindmap,

@@ -68,7 +68,7 @@ impl FsStore {
 }
 
 impl Repo {
-    pub fn cache_put(
+    pub(crate) fn cache_put(
         &self,
         store: &mut FsStore,
         name: &str,

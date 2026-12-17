@@ -3,6 +3,7 @@
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+#[must_use]
 pub fn encode(input: &[u8]) -> String {
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
@@ -24,12 +25,18 @@ pub fn encode(input: &[u8]) -> String {
 }
 
 /// `None` for anything that is not padded standard base64.
+#[must_use]
 pub fn decode(input: &str) -> Option<Vec<u8>> {
     let bytes = input.as_bytes();
     if !bytes.len().is_multiple_of(4) {
         return None;
     }
-    let value = |c: u8| ALPHABET.iter().position(|&a| a == c).map(|p| p as u32);
+    let value = |c: u8| {
+        ALPHABET
+            .iter()
+            .position(|&a| a == c)
+            .and_then(|p| u32::try_from(p).ok())
+    };
     let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
     let quads = bytes.len() / 4;
     for (q, quad) in bytes.chunks(4).enumerate() {
@@ -41,9 +48,10 @@ pub fn decode(input: &str) -> Option<Vec<u8>> {
         for &c in &quad[..4 - pad] {
             n = (n << 6) | value(c)?;
         }
-        n <<= 6 * pad as u32;
-        let got = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
-        out.extend_from_slice(&got[..3 - pad]);
+        for _ in 0..pad {
+            n <<= 6;
+        }
+        out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
     }
     Some(out)
 }

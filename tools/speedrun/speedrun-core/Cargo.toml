@@ -11,10 +11,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "speedrun's no_std core: chunked content addressing, tree merge, sync planning and check detection"
 license = "AGPL-3.0-or-later"
 
-# Its own lock and workspace, like every crate in this repository
-# (crates.json, docs/decisions/0001-not-a-cargo-workspace.md).
-[workspace]
-
 [lib]
 path = "src/lib.rs"
 
@@ -24,17 +20,5 @@ path = "src/lib.rs"
 # most of the hash cost on a snapshot. Pinned by the lockfile.
 blake3 = { version = "1", default-features = false }
 
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 1
-strip = true
-
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

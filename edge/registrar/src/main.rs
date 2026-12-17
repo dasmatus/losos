@@ -55,7 +55,7 @@ async fn async_main() -> ExitCode {
     // Skip the program name; the rest is the subcommand + its flags.
     let args: Vec<String> = std::env::args().skip(1).collect();
     match parse(args) {
-        Ok(Mode::Serve(opts)) => match losos_registrar::server::run(opts).await {
+        Ok(Mode::Serve(opts)) => match losos_registrar::server::run(*opts).await {
             Ok(()) => ExitCode::SUCCESS,
             // `{:?}` on a miette::Report renders the full diagnostic + cause
             // chain via the `fancy` handler.

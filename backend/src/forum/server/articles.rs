@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    ap, json, page, store, web, Actor, ArticleForm, Blogs, Forms, Forum, Frames, HttpRequest,
+    HttpResponse, Inbox, PostView, Requests, Saving, StatusCode, Value, Views,
+};
 
 /// The blog article pages and the writer's form.
 pub(super) struct Articles;
@@ -14,8 +17,10 @@ impl Articles {
             let Some(origin) = f.federating() else {
                 return HttpResponse::NotFound().finish();
             };
-            let (n, s) = (name.clone(), slug.clone());
-            return match Forms::blocking(&f, move |f| f.store.article(&n, &s)).await {
+            let (blog_name, article_slug) = (name.clone(), slug.clone());
+            return match Forms::blocking(&f, move |f| f.store.article(&blog_name, &article_slug))
+                .await
+            {
                 Ok(a) => {
                     let mut doc = Actor {
                         origin: &origin,
@@ -29,10 +34,12 @@ impl Articles {
             };
         }
         let c = Frames::ctx(&f, &req);
-        let (n, s) = (name.clone(), slug.clone());
+        let (blog_name, article_slug) = (name.clone(), slug.clone());
         let found = Forms::blocking(&f, move |f| {
-            let a = f.store.article(&n, &s)?;
-            let topic = f.store.topic_by_ref(&Inbox::comment_ref(&n, &s))?;
+            let a = f.store.article(&blog_name, &article_slug)?;
+            let topic = f
+                .store
+                .topic_by_ref(&Inbox::comment_ref(&blog_name, &article_slug))?;
             let comments = match &topic {
                 Some(t) => f.store.posts(t.id, 0)?,
                 None => Vec::new(),
@@ -87,8 +94,9 @@ impl Articles {
         if c.who.as_ref().map(|p| p.name.as_str()) != Some(name.as_str()) {
             return Forms::see_other(&format!("/auth/?rd={}", req.path()));
         }
-        let (n, s) = (name.clone(), slug.clone());
-        let Ok(a) = Forms::blocking(&f, move |f| f.store.article(&n, &s)).await else {
+        let (blog_name, article_slug) = (name.clone(), slug.clone());
+        let Ok(a) = Forms::blocking(&f, move |f| f.store.article(&blog_name, &article_slug)).await
+        else {
             return Views::missing(f, req).await;
         };
         let closed = Frames::closed_text(&c);

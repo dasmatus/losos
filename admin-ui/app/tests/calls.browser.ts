@@ -4,7 +4,7 @@
  * tab that joins later gets in on a fresh key.
  *
  *   cargo build --manifest-path ../../backend/Cargo.toml --bin losos-calls
- *   LOSOS_CALLS_BIN=../../backend/target/debug/losos-calls bun tests/calls.browser.ts
+ *   LOSOS_CALLS_BIN=../../target/debug/losos-calls bun tests/calls.browser.ts
  *
  * LOSOS_CALLS_ADDRESS is the address the SFU offers media on (default: the
  * first non-loopback IPv4 address, else loopback, which Chromium also
@@ -77,7 +77,7 @@ interface Probe {
 }
 
 const here = (p: string) => `${import.meta.dir}/${p}`;
-const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../backend/target/debug/losos-calls');
+const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../target/debug/losos-calls');
 const SERVER = 'calls.test';
 // Chromium takes a loopback candidate under --allow-loopback-in-peer-connection.
 const ADDRESS = Bun.env.LOSOS_CALLS_ADDRESS ?? '127.0.0.1';

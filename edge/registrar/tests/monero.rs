@@ -11,7 +11,7 @@
 //! LOSOS_TEST_MONEROD=$(command -v monerod) cargo test --test monero
 //! ```
 
-mod common;
+pub mod common;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -196,6 +196,23 @@ async fn set_key(edge: &Edge, address: &str, view_key: &str) -> (u16, String) {
     .await
 }
 
+/// A storage listing, and an order of it whose checkout offers only Monero.
+async fn listed_order(edge: &Edge) -> (String, String) {
+    let listing = json!({"kind": "storage", "unit_price": 5, "capacity": 300});
+    let listed = auth("seller-box", GOOD_TOKEN, listing);
+    let (status, body) = edge.post("/market/listings", listed).await;
+    assert_eq!(status, 201, "{body}");
+    let listing = parse(&body)["listing_id"].as_str().unwrap().to_string();
+    let checkout = order(edge, &listing).await;
+    assert_eq!(
+        checkout["stablecoin"]["coins"],
+        json!(["xmr"]),
+        "{checkout}"
+    );
+    let order_id = checkout["order_id"].as_str().unwrap().to_string();
+    (listing, order_id)
+}
+
 #[tokio::test]
 async fn a_monero_order_is_paid_to_the_sellers_own_subaddress() {
     let Some(binary) = std::env::var_os("LOSOS_TEST_MONEROD") else {
@@ -240,25 +257,7 @@ async fn a_monero_order_is_paid_to_the_sellers_own_subaddress() {
     let (status, body) = set_key(&edge, &seller, &view_key).await;
     assert_eq!(status, 204, "{body}");
 
-    let (status, body) = edge
-        .post(
-            "/market/listings",
-            auth(
-                "seller-box",
-                GOOD_TOKEN,
-                json!({"kind": "storage", "unit_price": 5, "capacity": 300}),
-            ),
-        )
-        .await;
-    assert_eq!(status, 201, "{body}");
-    let listing = parse(&body)["listing_id"].as_str().unwrap().to_string();
-    let checkout = order(&edge, &listing).await;
-    assert_eq!(
-        checkout["stablecoin"]["coins"],
-        json!(["xmr"]),
-        "{checkout}"
-    );
-    let order_id = checkout["order_id"].as_str().unwrap().to_string();
+    let (listing, order_id) = listed_order(&edge).await;
 
     // $5.00 at $150 is 0.0333... XMR, rounded up for the seller.
     let invoice = pay(&edge, &order_id, "xmr").await;

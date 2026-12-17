@@ -10,6 +10,8 @@
 //! path ([`choose_path`]). The handbook's In depth chapter,
 //! `edge-federation.md`, is the long form of the rule.
 
+mod choose;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use serde::{Deserialize, Serialize};
@@ -248,6 +250,7 @@ pub struct EdgePath {
 }
 
 impl EdgePath {
+    #[must_use]
     pub fn of(e: &Edge) -> Self {
         EdgePath {
             name: e.name.clone(),
@@ -439,16 +442,7 @@ pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
         .collect();
     // Canonical order, so no pick below depends on the order edges arrived in.
     open.sort_by_cached_key(|e| (e.url.clone(), format!("{e:?}")));
-    let current_banned = rule.current.filter(|cur| {
-        let mut matching = edges.iter().filter(|e| e.url == *cur);
-        match matching.next() {
-            None => bans.banned(cur, None),
-            Some(first) => {
-                bans.banned(&first.url, first.official_cluster.as_deref())
-                    || matching.any(|e| bans.banned(&e.url, e.official_cluster.as_deref()))
-            }
-        }
-    });
+    let current_banned = rule.banned_current(edges, bans);
     let mut left_banned = current_banned.map(str::to_string);
     let current = rule.current.filter(|_| current_banned.is_none());
 
@@ -490,12 +484,6 @@ pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
             })
             .map(|c| c.name),
     };
-    let stay = |candidates: &[&Edge]| -> Option<EdgePath> {
-        candidates
-            .iter()
-            .find(|e| Some(e.url.as_str()) == current)
-            .map(|e| EdgePath::of(e))
-    };
     if let Some(m) = &membership {
         let mine: Vec<&Edge> = secondary
             .iter()
@@ -506,7 +494,7 @@ pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
             .iter()
             .min_by_key(|e| e.member.clone().unwrap_or_else(|| e.name.clone()))
             .map(|e| EdgePath::of(e));
-        if let Some(path) = stay(&mine).or(first) {
+        if let Some(path) = PathRule::stay(&mine, current).or(first) {
             return Chosen {
                 path: Some(path),
                 cluster: membership,
@@ -514,34 +502,8 @@ pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
             };
         }
     }
-    let tertiary: Vec<&Edge> = open
-        .iter()
-        .copied()
-        .filter(|e| e.tier == Tier::Tertiary)
-        .collect();
-    let officials: Vec<&Edge> = tertiary.iter().copied().filter(|e| e.official).collect();
-    let path = if officials.is_empty() {
-        let configured: Vec<&Edge> = tertiary
-            .iter()
-            .copied()
-            .filter(|e| e.source == Source::Configured)
-            .collect();
-        let pool = if configured.is_empty() {
-            &tertiary
-        } else {
-            &configured
-        };
-        stay(pool).or_else(|| pool.first().map(|e| EdgePath::of(e)))
-    } else {
-        stay(&officials).or_else(|| {
-            officials
-                .iter()
-                .max_by_key(|e| weight(rule.seed, &e.url))
-                .map(|e| EdgePath::of(e))
-        })
-    };
     Chosen {
-        path,
+        path: rule.tertiary(&open, current),
         cluster: membership,
         left_banned,
     }
@@ -702,8 +664,10 @@ pub fn candidates(adverts: &[Advert]) -> Vec<Edge> {
             .tunnel
             .as_deref()
             .filter(|r| plain_endpoint(r))
-            .map(str::to_string)
-            .unwrap_or_else(|| format!("{}:{DEFAULT_TUNNEL_PORT}", bracketed_host(&url)));
+            .map_or_else(
+                || format!("{}:{DEFAULT_TUNNEL_PORT}", bracketed_host(&url)),
+                str::to_string,
+            );
         out.push(Edge {
             name: a.name.clone(),
             url,
@@ -795,7 +759,6 @@ pub fn assemble(
 /// what it is (`GET /cluster/secondary`, [`parse_described`]). An edge that
 /// says nothing is a gateway when it was found on the LAN and an official
 /// edge when it is the configured one; an official edge is never a gateway.
-#[allow(clippy::too_many_arguments)]
 pub fn assemble_with(
     browse: Option<&[Advert]>,
     configured_url: Option<&str>,
@@ -900,7 +863,7 @@ pub fn assemble_with(
 pub enum Gateway {
     /// Every check passed.
     Trusted {
-        /// The owner's OpenPGP user id and key fingerprint.
+        /// The owner's `OpenPGP` user id and key fingerprint.
         owner: String,
         fingerprint: String,
         /// The published image it runs.

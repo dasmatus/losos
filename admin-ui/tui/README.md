@@ -184,7 +184,7 @@ Without `LOSOS_CI=1`, `losos` ignores the four variables.
 
 ## Develop
 
-A Rust crate with its own `Cargo.lock`, not in a workspace. It uses clap
+A member of the repository's Cargo workspace. It uses clap
 (derive) for the command line, miette for errors, tracing with
 tracing-subscriber for logs, ratatui for the full-screen view, and
 `losos-access` (`backend/access`) for the envelope, the same crate the box

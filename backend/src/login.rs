@@ -26,7 +26,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -71,14 +71,14 @@ pub struct Factors {
 }
 
 impl Factors {
-    pub fn any(&self) -> bool {
+    pub(crate) fn any(&self) -> bool {
         self.app || !self.passkeys.is_empty()
     }
 }
 
 /// What holds `rules` against a person with `factors` whose password was
 /// set at `set_at` (seconds since the epoch), at `now`.
-pub fn reasons(rules: Rules, factors: &Factors, set_at: u64, now: u64) -> Vec<Reason> {
+pub(crate) fn reasons(rules: Rules, factors: &Factors, set_at: u64, now: u64) -> Vec<Reason> {
     let mut out = Vec::new();
     if rules.two_factor && !factors.any() {
         out.push(Reason::TwoFactor);
@@ -92,7 +92,7 @@ pub fn reasons(rules: Rules, factors: &Factors, set_at: u64, now: u64) -> Vec<Re
 }
 
 /// When a password set at `set_at` runs out under `rules`, if it does.
-pub fn expires_at(rules: Rules, set_at: u64) -> Option<u64> {
+pub(crate) fn expires_at(rules: Rules, set_at: u64) -> Option<u64> {
     (rules.password_days > 0).then(|| set_at + u64::from(rules.password_days) * DAY_SECS)
 }
 
@@ -100,7 +100,7 @@ pub fn expires_at(rules: Rules, set_at: u64) -> Option<u64> {
 /// when there are several. Each message starts with `Date:`, then
 /// `Recipient:` with the name and address, and the code sits alone on the
 /// first non-blank line after the first rule of dashes in the body.
-pub fn parse_code(text: &str, email: &str) -> Option<String> {
+pub(crate) fn parse_code(text: &str, email: &str) -> Option<String> {
     let email = email.trim().to_ascii_lowercase();
     if email.is_empty() {
         return None;
@@ -156,7 +156,7 @@ fn env_path(name: &str, default: &str) -> PathBuf {
         .map_or_else(|| PathBuf::from(default), PathBuf::from)
 }
 
-pub fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
@@ -217,15 +217,15 @@ impl Login {
     }
 
     pub fn rules(&self) -> Rules {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.read_json("rules.json")
     }
 
-    pub fn set_rules(&self, rules: Rules) -> anyhow::Result<()> {
+    pub(crate) fn set_rules(&self, rules: Rules) -> anyhow::Result<()> {
         if rules.password_days > MAX_PASSWORD_DAYS {
             anyhow::bail!("a password can be kept for at most {MAX_PASSWORD_DAYS} days");
         }
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.write_json("rules.json", &rules)
     }
 
@@ -233,7 +233,7 @@ impl Login {
     /// account older than the rule) gets `now`, so turning the rule on
     /// gives everyone its full span rather than locking them at once.
     pub fn password_set(&self, name: &str, now: u64) -> u64 {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut dates: BTreeMap<String, u64> = self.read_json("passwords.json");
         if let Some(at) = dates.get(name) {
             return *at;
@@ -246,16 +246,16 @@ impl Login {
     }
 
     /// `name` set a password at `at`.
-    pub fn record_password(&self, name: &str, at: u64) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn record_password(&self, name: &str, at: u64) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut dates: BTreeMap<String, u64> = self.read_json("passwords.json");
         dates.insert(name.to_string(), at);
         self.write_json("passwords.json", &dates)
     }
 
     /// Forget `name`'s date, when they are removed.
-    pub fn forget(&self, name: &str) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn forget(&self, name: &str) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut dates: BTreeMap<String, u64> = self.read_json("passwords.json");
         if dates.remove(name).is_some() {
             self.write_json("passwords.json", &dates)?;
@@ -345,7 +345,7 @@ impl Login {
 
     /// Remove every second factor `name` has, for someone who lost the
     /// phone or key they signed in with.
-    pub fn reset_factors(&self, name: &str) -> anyhow::Result<()> {
+    pub(crate) fn reset_factors(&self, name: &str) -> anyhow::Result<()> {
         let done = self.delete_factors(name);
         self.give_back();
         done

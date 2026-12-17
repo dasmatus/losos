@@ -2,7 +2,9 @@
 
 use super::super::net::{EdgeJob, RepoInfo};
 use super::*;
+use serde_json::Map;
 use std::sync::Arc;
+
 /// id, spec, state, outputs.
 pub(super) type EdgeRow = (String, EdgeSpec, String, Option<Map<String, Value>>);
 
@@ -35,7 +37,7 @@ impl Mesh for Arc<FakeMesh> {
                 id: id.clone(),
                 state: state.clone(),
                 runner: Some("box-2".into()),
-                exit_code: Some(if state == "failure" { 1 } else { 0 }),
+                exit_code: Some(i64::from(state == "failure")),
                 outputs: outputs.clone(),
                 log: format!("[{state}]\n"),
                 log_len: 1,
@@ -77,11 +79,16 @@ impl Mesh for Arc<FakeMesh> {
 }
 
 impl FakeMesh {
-    pub(super) fn finish(&self, name_part: &str, state: &str, outputs: Option<Map<String, Value>>) {
+    pub(super) fn finish(
+        &self,
+        name_part: &str,
+        state: &str,
+        outputs: Option<&Map<String, Value>>,
+    ) {
         for j in self.jobs.lock().unwrap().iter_mut() {
             if j.1.name.contains(name_part) {
                 j.2 = state.into();
-                j.3 = outputs.clone();
+                j.3 = outputs.cloned();
             }
         }
     }

@@ -50,7 +50,7 @@ pub type RefUpdate = (String, String, String);
 /// What the start of a push's request body says: the refs it updates
 /// `(old, new, name)` and its push options. `None` while the bytes run out
 /// before the options end, or when they are not a push.
-pub fn parse_push(bytes: &[u8]) -> Option<(Vec<RefUpdate>, Vec<String>)> {
+pub(crate) fn parse_push(bytes: &[u8]) -> Option<(Vec<RefUpdate>, Vec<String>)> {
     let mut at = 0;
     let mut next = || -> Option<Option<&[u8]>> {
         let len = std::str::from_utf8(bytes.get(at..at + 4)?).ok()?;
@@ -103,7 +103,7 @@ pub fn parse_push(bytes: &[u8]) -> Option<(Vec<RefUpdate>, Vec<String>)> {
 }
 
 /// The worktree and computer a push's options name.
-pub fn named_in(options: &[String]) -> Option<(String, String)> {
+pub(crate) fn named_in(options: &[String]) -> Option<(String, String)> {
     let get = |key: &str| {
         options
             .iter()
@@ -115,13 +115,13 @@ pub fn named_in(options: &[String]) -> Option<(String, String)> {
 
 /// After a push that named its worktree: what it pushed is recorded.
 pub fn record_push(state: &State, repo: &Repo, pusher: &User, preamble: &[u8]) {
+    const ZERO: &str = "0000000000000000000000000000000000000000";
     let Some((commands, options)) = parse_push(preamble) else {
         return;
     };
     let Some((name, computer)) = named_in(&options) else {
         return;
     };
-    const ZERO: &str = "0000000000000000000000000000000000000000";
     // The last branch the push updated is the one the worktree is on.
     let Some((new, branch)) = commands
         .iter()

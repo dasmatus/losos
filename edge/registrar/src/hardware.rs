@@ -1,5 +1,5 @@
 //! Hardware the edge's operator sells: boxes and gateways, ordered from the
-//! LosOS Lab of a box that has `losos.lab.ordering.enable`.
+//! `LosOS` Lab of a box that has `losos.lab.ordering.enable`.
 //!
 //! Unlike the market this is not a trade between tenants: the platform
 //! sells its own goods. The catalogue is one JSON file the operator writes;

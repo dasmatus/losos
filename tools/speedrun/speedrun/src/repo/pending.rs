@@ -10,7 +10,7 @@ use std::path::PathBuf;
 /// how to name it, and the files left with conflict markers. Kept in
 /// the workspace's meta dir as `merging` until the next snapshot
 /// records the merge or `merge --abort` drops it.
-pub struct PendingMerge {
+pub(crate) struct PendingMerge {
     pub other: ObjectId,
     pub label: String,
     pub paths: Vec<String>,
@@ -23,7 +23,7 @@ impl Repo {
 
     /// The workspace's stopped merge, if any. Format: the other
     /// snapshot's hex id, the label, then one marked path per line.
-    pub fn pending_merge(&self, workspace: &str) -> Result<Option<PendingMerge>> {
+    pub(crate) fn pending_merge(&self, workspace: &str) -> Result<Option<PendingMerge>> {
         let text = match fs::read_to_string(self.pending_path(workspace)) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -59,7 +59,7 @@ impl Repo {
         Ok(())
     }
 
-    pub fn clear_pending_merge(&self) -> Result<()> {
+    pub(crate) fn clear_pending_merge(&self) -> Result<()> {
         match fs::remove_file(self.pending_path(&self.workspace)) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -68,7 +68,7 @@ impl Repo {
     }
 
     /// The pending merge's files that still hold a conflict marker.
-    pub fn unresolved_paths(&self, pending: &PendingMerge) -> Vec<String> {
+    pub(crate) fn unresolved_paths(&self, pending: &PendingMerge) -> Vec<String> {
         pending
             .paths
             .iter()

@@ -205,7 +205,7 @@ pub struct Manifest {
 }
 
 /// A plugin name, a lock name: lower-case letters, digits and `-`.
-pub fn is_name(s: &str) -> bool {
+pub(crate) fn is_name(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 48
         && s.bytes().next().is_some_and(|b| b.is_ascii_lowercase())
@@ -214,7 +214,7 @@ pub fn is_name(s: &str) -> bool {
 }
 
 /// An absolute path with no `.`, `..`, empty segment or trailing `/`.
-pub fn is_clean_path(p: &str) -> bool {
+pub(crate) fn is_clean_path(p: &str) -> bool {
     p.starts_with('/')
         && p.len() > 1
         && !p.ends_with('/')
@@ -229,7 +229,7 @@ pub fn is_clean_path(p: &str) -> bool {
 pub type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// Fill in `${VAR}` and `${VAR:-default}` from `env`.
-pub fn expand(s: &str, env: Env<'_>) -> anyhow::Result<String> {
+pub(crate) fn expand(s: &str, env: Env<'_>) -> anyhow::Result<String> {
     let mut out = String::new();
     let mut rest = s;
     while let Some(start) = rest.find("${") {
@@ -265,7 +265,7 @@ impl Manifest {
     /// Parse `json`, expand it against `env` and check every rule. `stem`
     /// is the file name the manifest was found under, which must be its
     /// `name`.
-    pub fn parse(json: &[u8], stem: &str, env: Env<'_>) -> anyhow::Result<Manifest> {
+    pub(crate) fn parse(json: &[u8], stem: &str, env: Env<'_>) -> anyhow::Result<Manifest> {
         let raw: Raw = serde_json::from_slice(json).context("the manifest is not valid")?;
         if !is_name(&raw.name) {
             bail!("{:?} is not a plugin name", raw.name);
@@ -277,33 +277,12 @@ impl Manifest {
             );
         }
 
-        let mut routes = Vec::new();
+        let mut routes: Vec<Route> = Vec::new();
         for r in raw.routes {
-            let method = r.method.to_ascii_uppercase();
-            if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "DELETE" | "PATCH") {
-                bail!("route {} {}: unknown method", r.method, r.path);
-            }
-            if !(r.path.starts_with("/api/") || r.path.starts_with("/internal/"))
-                || !is_route_pattern(&r.path)
-            {
-                bail!("route {}: not an /api/ or /internal/ path pattern", r.path);
-            }
-            let max_body = r.max_body.unwrap_or(DEFAULT_MAX_BODY);
-            if max_body > MAX_BODY_CEILING {
-                bail!("route {}: maxBody is over {MAX_BODY_CEILING}", r.path);
-            }
-            if r.unguarded && method != "GET" {
-                bail!("route {method} {}: only a GET may be unguarded", r.path);
-            }
-            let route = Route {
-                method,
-                path: r.path,
-                max_body,
-                unguarded: r.unguarded,
-            };
+            let route = r.checked()?;
             if routes
                 .iter()
-                .any(|x: &Route| x.method == route.method && x.path == route.path)
+                .any(|x| x.method == route.method && x.path == route.path)
             {
                 bail!("route {} {} is listed twice", route.method, route.path);
             }
@@ -312,63 +291,15 @@ impl Manifest {
 
         let mut files = Vec::new();
         for f in raw.files {
-            let path = expand(&f.path, env)?;
-            if path.is_empty() {
-                continue;
-            }
-            if !is_clean_path(&path) {
-                bail!("file root {path:?} is not a clean absolute path");
-            }
-            if path.split('/').filter(|s| !s.is_empty()).count() < 2 {
-                bail!("file root {path:?} is too close to /");
-            }
-            files.push(FileRoot {
-                path,
-                access: f.access,
-                chown: f.chown,
-            });
+            files.extend(f.checked(env)?);
         }
 
         let mut exec = Vec::new();
         for e in raw.exec {
-            let (program, uids) = match e {
-                RawExec::Name(p) => (p, Vec::new()),
-                RawExec::Rule { program, uids } => (program, uids),
-            };
-            let program = expand(&program, env)?;
-            if program.is_empty() {
-                continue;
-            }
-            check_program(&program)?;
-            exec.push(ExecRule { program, uids });
+            exec.extend(e.checked(env)?);
         }
 
-        let units = match raw.units {
-            None => None,
-            Some(u) => {
-                if !(u.prefix.starts_with("losos-") && u.prefix.ends_with('-'))
-                    || !u
-                        .prefix
-                        .bytes()
-                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-                {
-                    bail!("units prefix {:?} must be losos-…-", u.prefix);
-                }
-                let mut programs = Vec::new();
-                for p in u.programs {
-                    let p = expand(&p, env)?;
-                    if p.is_empty() {
-                        continue;
-                    }
-                    check_program(&p)?;
-                    programs.push(p);
-                }
-                Some(Units {
-                    prefix: u.prefix,
-                    programs,
-                })
-            }
-        };
+        let units = raw.units.map(|u| u.checked(env)).transpose()?;
 
         let mut http = Vec::new();
         for h in raw.http {
@@ -510,146 +441,6 @@ fn check_endpoint(e: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+mod check;
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn env(var: &str) -> Option<String> {
-        match var {
-            "LOSOS_STATE_DIR" => Some("/tmp/state".to_string()),
-            "EMPTY" => Some(String::new()),
-            _ => None,
-        }
-    }
-
-    fn parse(json: &str) -> anyhow::Result<Manifest> {
-        Manifest::parse(json.as_bytes(), "look", &env)
-    }
-
-    #[test]
-    fn a_manifest_is_expanded_and_checked() {
-        let m = parse(
-            r#"{
-                "name": "look",
-                "routes": [
-                    {"method": "get", "path": "/api/look"},
-                    {"method": "PUT", "path": "/api/look/background", "maxBody": 9000000},
-                    {"method": "GET", "path": "/api/look/background", "unguarded": true},
-                    {"method": "DELETE", "path": "/api/look/widgets/{id}"}
-                ],
-                "files": [
-                    {"path": "${LOSOS_STATE_DIR:-/var/lib/losos}/look.json", "access": "rw"},
-                    {"path": "${UNSET:-}", "access": "ro"}
-                ],
-                "exec": ["git", {"program": "/run/current-system/sw/bin/occ", "uids": [1000]}],
-                "units": {"prefix": "losos-backup-", "programs": ["${EMPTY:-}", "/nix/store/x-backup/bin/backup"]},
-                "http": ["http://127.0.0.1:11434", "unix:/run/losos-search/cloud.sock", "${UNSET:-}"],
-                "locks": ["look"],
-                "timers": [{"name": "start"}, {"name": "sync", "every": 30}],
-                "config": {"lookFile": "${LOSOS_STATE_DIR}/look.json"}
-            }"#,
-        )
-        .unwrap();
-        assert_eq!(m.routes[0].method, "GET");
-        assert_eq!(m.routes[0].max_body, DEFAULT_MAX_BODY);
-        assert_eq!(m.routes[1].max_body, 9_000_000);
-        assert!(m.routes[2].unguarded);
-        assert_eq!(
-            m.files.len(),
-            1,
-            "an entry that expands to nothing is dropped"
-        );
-        assert_eq!(m.files[0].path, "/tmp/state/look.json");
-        assert_eq!(m.exec[1].uids, [1000]);
-        assert_eq!(
-            m.units.as_ref().unwrap().programs,
-            ["/nix/store/x-backup/bin/backup"]
-        );
-        assert_eq!(m.http.len(), 2);
-        assert_eq!(m.config["lookFile"], "/tmp/state/look.json");
-        assert_eq!(m.limits, Limits::default());
-    }
-
-    #[test]
-    fn statistics_loads_on_a_box_without_traefik() {
-        // Traefik's URL is set only where apps.nix runs; a box without it
-        // must still start lososd, and the plugin then says there is
-        // nothing to count.
-        let json = include_bytes!("../../plugins/statistics/manifest.json");
-        let none = |_: &str| None;
-        let m = Manifest::parse(json, "statistics", &none).unwrap();
-        assert!(m.http.is_empty());
-        assert_eq!(m.config["traefik"], "");
-        let set = |v: &str| (v == "LOSOS_TRAEFIK_URL").then(|| "http://127.0.0.1:8089".to_string());
-        let m = Manifest::parse(json, "statistics", &set).unwrap();
-        assert_eq!(m.http, ["http://127.0.0.1:8089"]);
-        assert_eq!(m.config["traefik"], "http://127.0.0.1:8089");
-    }
-
-    #[test]
-    fn what_cannot_be_granted_refuses_the_plugin() {
-        for bad in [
-            // A name that is not the file's.
-            r#"{"name": "other"}"#,
-            // Unknown keys are typos, not features.
-            r#"{"name": "look", "filez": []}"#,
-            r#"{"name": "look", "routes": [{"method": "GET", "path": "/etc/passwd"}]}"#,
-            r#"{"name": "look", "routes": [{"method": "GET", "path": "/api/../x"}]}"#,
-            r#"{"name": "look", "routes": [{"method": "GET", "path": "/api//x"}]}"#,
-            r#"{"name": "look", "routes": [{"method": "GET", "path": "/api/x//"}]}"#,
-            r#"{"name": "look", "routes": [{"method": "POST", "path": "/api/x", "unguarded": true}]}"#,
-            r#"{"name": "look", "routes": [{"method": "GET", "path": "/api/x"}, {"method": "GET", "path": "/api/x"}]}"#,
-            r#"{"name": "look", "routes": [{"method": "GET", "path": "/api/x", "maxBody": 999999999999}]}"#,
-            r#"{"name": "look", "files": [{"path": "/", "access": "rw"}]}"#,
-            r#"{"name": "look", "files": [{"path": "/var", "access": "rw"}]}"#,
-            r#"{"name": "look", "files": [{"path": "/var/lib/../etc", "access": "ro"}]}"#,
-            r#"{"name": "look", "files": [{"path": "relative/x", "access": "ro"}]}"#,
-            r#"{"name": "look", "files": [{"path": "${NOT_SET}/x", "access": "ro"}]}"#,
-            r#"{"name": "look", "exec": ["sh"]}"#,
-            r#"{"name": "look", "exec": ["/bin/bash"]}"#,
-            r#"{"name": "look", "exec": ["systemd-run"]}"#,
-            r#"{"name": "look", "exec": ["git;rm"]}"#,
-            r#"{"name": "look", "units": {"prefix": "nixos-", "programs": []}}"#,
-            r#"{"name": "look", "units": {"prefix": "losos-x", "programs": []}}"#,
-            r#"{"name": "look", "http": ["http://127.0.0.1:8082/api"]}"#,
-            r#"{"name": "look", "http": ["ftp://x"]}"#,
-            r#"{"name": "look", "http": ["http://user@x"]}"#,
-            r#"{"name": "look", "locks": ["State"]}"#,
-            r#"{"name": "look", "timers": [{"name": "x", "every": 0}]}"#,
-            r#"{"name": "look", "limits": {"memoryMiB": 0}}"#,
-        ] {
-            assert!(parse(bad).is_err(), "{bad} should be refused");
-        }
-    }
-
-    #[test]
-    fn a_route_may_end_in_one_slash() {
-        assert!(is_route_pattern("/api/basic/"));
-        assert!(is_route_pattern("/api/basic/{page}"));
-        for bad in ["/api//", "/api/x//", "/api//x", "/api/./"] {
-            assert!(!is_route_pattern(bad), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn expansion() {
-        assert_eq!(
-            expand("a${LOSOS_STATE_DIR}b", &env).unwrap(),
-            "a/tmp/stateb"
-        );
-        assert_eq!(expand("${UNSET:-x/y}", &env).unwrap(), "x/y");
-        assert_eq!(expand("${EMPTY:-d}", &env).unwrap(), "d");
-        assert!(expand("${UNSET}", &env).is_err());
-        assert!(expand("${lower}", &env).is_err());
-        assert!(expand("${OPEN", &env).is_err());
-        assert_eq!(expand("plain", &env).unwrap(), "plain");
-    }
-
-    #[test]
-    fn clean_paths() {
-        assert!(is_clean_path("/var/lib/losos"));
-        for bad in ["", "/", "var", "/a/", "/a//b", "/a/./b", "/a/../b", "/a\0"] {
-            assert!(!is_clean_path(bad), "{bad:?}");
-        }
-    }
-}
+mod tests;

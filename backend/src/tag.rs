@@ -109,7 +109,7 @@ pub const TAG_PREFIX: &str = "tag-";
 
 /// Matrix localpart (`tag-<slug>`) for an assistant slug or an already
 /// prefixed id. Join, typing and replies must all use this same user.
-pub fn matrix_localpart(assistant: &str) -> String {
+pub(crate) fn matrix_localpart(assistant: &str) -> String {
     if assistant.starts_with(TAG_PREFIX) {
         assistant.to_string()
     } else {
@@ -155,7 +155,7 @@ pub const NO_GOS: [&str; 3] = [
 /// Whether one of the no-gos covers a tool call. `tool` is the bare verb
 /// (`sudo`, `market-order`, `fs-read`), `path` whatever argument pointed
 /// at the world.
-pub fn no_go(tool: &str, path: Option<&str>) -> Option<&'static str> {
+pub(crate) fn no_go(tool: &str, path: Option<&str>) -> Option<&'static str> {
     let tool = tool.to_lowercase();
     let escalates = tool.contains("sudo") || tool.contains("shell") || tool.contains("root");
     if escalates {
@@ -292,7 +292,7 @@ pub const MAX_SKILL_CHARS: usize = 2000;
 
 /// The LosOS skills every box sees. Deliberately few and generic: they
 /// teach the tag its sources.
-pub fn predefined() -> Vec<Skill> {
+pub(crate) fn predefined() -> Vec<Skill> {
     vec![
         Skill {
             slug: "find".into(),
@@ -379,7 +379,7 @@ pub struct Conversation {
 impl State {
     /// A state with the seeded LosOS skills, the built-in assistant and
     /// the default level. A file that forgets these comes back to them.
-    pub fn seeded() -> Self {
+    pub(crate) fn seeded() -> Self {
         State {
             assistants: vec![Assistant {
                 slug: BUILTIN_SLUG.into(),
@@ -403,12 +403,6 @@ impl State {
         }
     }
 
-    /// The rank of a visibility, from the fixed order private < internal
-    /// < public ([`Visibility::rank`]); private = 0, public = 2.
-    pub fn rank(&self, visibility: Visibility) -> u8 {
-        visibility.rank()
-    }
-
     /// Whether a reader at `clearance` may touch this data. A piece of
     /// data no area grades is readable; graded data is readable when its
     /// visibility is not more private than the reader's clearance:
@@ -416,7 +410,7 @@ impl State {
     /// the box, private data only for a reader at private clearance (its
     /// own data, its own assistants and collaborators). A tag reads; it
     /// is never a publisher, and never reads anonymously.
-    pub fn allowed(&self, clearance: Visibility, area: Option<&Area>) -> bool {
+    pub(crate) fn allowed(clearance: Visibility, area: Option<&Area>) -> bool {
         let Some(area) = area else {
             return true;
         };
@@ -427,7 +421,7 @@ impl State {
 
     /// The tightest area that grades this piece of data: exact `ref`
     /// beats its folder. `cloud` and `git` nest; the others do not.
-    pub fn area_of(&self, kind: &str, reference: &str) -> Option<&Area> {
+    pub(crate) fn area_of(&self, kind: &str, reference: &str) -> Option<&Area> {
         self.areas
             .iter()
             .filter(|area| area.kind == kind && ref_contained(&area.reference, reference))
@@ -436,7 +430,7 @@ impl State {
 
     /// The assistants a room's text or `m.mentions` reached, the ask
     /// copies them into.
-    pub fn reached(&self, text: &str, named_users: &[String]) -> Vec<&Assistant> {
+    pub(crate) fn reached(&self, text: &str, named_users: &[String]) -> Vec<&Assistant> {
         let mut reached: Vec<&Assistant> = Vec::new();
         for user in named_users {
             if let Some(localpart) = localpart(user) {
@@ -466,13 +460,16 @@ impl State {
 
     /// The clearance an ask's assistant reads at: its own setting, or
     /// the person's own clearance, or [`DEFAULT_CLEARANCE`].
-    pub fn clearance_of(&self, assistant: Option<&Assistant>, person: &str) -> Visibility {
-        assistant.map(|a| a.clearance).unwrap_or_else(|| {
-            self.clearances
-                .get(person)
-                .copied()
-                .unwrap_or(DEFAULT_CLEARANCE)
-        })
+    pub(crate) fn clearance_of(&self, assistant: Option<&Assistant>, person: &str) -> Visibility {
+        assistant.map_or_else(
+            || {
+                self.clearances
+                    .get(person)
+                    .copied()
+                    .unwrap_or(DEFAULT_CLEARANCE)
+            },
+            |a| a.clearance,
+        )
     }
 }
 
@@ -540,7 +537,7 @@ fn handle_matches(word: &str, assistant: &Assistant) -> bool {
 }
 
 impl Area {
-    pub fn checked(&self, _state: &State) -> Result<(), String> {
+    pub(crate) fn checked(&self, _state: &State) -> Result<(), String> {
         if !KINDS.contains(&self.kind.as_str()) {
             return Err(format!("an area grades one of {}", KINDS.join(", ")));
         }
@@ -559,7 +556,7 @@ impl Area {
 }
 
 impl Assistant {
-    pub fn checked(&self, _state: &State) -> Result<(), String> {
+    pub(crate) fn checked(&self, _state: &State) -> Result<(), String> {
         validate_slug(&self.slug, "an assistant's slug")?;
         if self.display.trim().is_empty() || self.display.chars().count() > 64 {
             return Err("an assistant shows one name, at most 64 characters".into());
@@ -599,7 +596,7 @@ impl Assistant {
 }
 
 impl Skill {
-    pub fn checked(&self) -> Result<(), String> {
+    pub(crate) fn checked(&self) -> Result<(), String> {
         validate_slug(&self.slug, "a skill's slug")?;
         if self.display.trim().is_empty() || self.display.chars().count() > 64 {
             return Err("a skill shows one name, at most 64 characters".into());
@@ -633,7 +630,7 @@ pub(crate) fn validate_slug(name: &str, what: &str) -> Result<(), String> {
 /// reads as `internal`, and any other unknown value reads as `private`,
 /// the safe side. The old `levels` list is dropped. `private`, `internal`
 /// and `public` are kept. A state with no level words loads unchanged.
-pub fn migrate_visibility(raw: &str) -> Option<State> {
+pub(crate) fn migrate_visibility(raw: &str) -> Option<State> {
     let mut value: serde_json::Value = serde_json::from_str(raw).ok()?;
     migrate_visibility_value(&mut value);
     serde_json::from_value::<State>(value).ok()
@@ -708,7 +705,7 @@ impl Tag {
         let file = std::fs::read_to_string(&path)
             .ok()
             .and_then(|raw| migrate_visibility(&raw))
-            .map(|mut state| {
+            .map_or_else(State::seeded, |mut state| {
                 // LosOS's seeds come back even where a file forgot them.
                 if !state.skills.iter().any(|s| s.builtin) {
                     for (i, skill) in predefined().into_iter().enumerate() {
@@ -716,8 +713,7 @@ impl Tag {
                     }
                 }
                 state
-            })
-            .unwrap_or_else(State::seeded);
+            });
         // The built-in assistant always answers.
         let mut file = file;
         if !file.assistants.iter().any(|a| a.slug == BUILTIN_SLUG) {
@@ -734,8 +730,7 @@ impl Tag {
     pub fn from_env() -> Self {
         Self::new(
             std::env::var_os("LOSOS_TAG_FILE")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(DEFAULT_FILE)),
+                .map_or_else(|| PathBuf::from(DEFAULT_FILE), PathBuf::from),
         )
     }
 
@@ -749,18 +744,16 @@ impl Tag {
     /// Keep the file and the memory the same: write the file, and hand
     /// the same state back into the mutex.
     fn store(&self, state: State) {
-        let mut guard = self
+        let raw = serde_json::to_string(&state).unwrap_or_else(|_| "{}".into());
+        *self
             .inner
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *guard = state.clone();
-        drop(guard);
-        let raw = serde_json::to_string(&state).unwrap_or_else(|_| "{}".into());
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = state;
         let tmp = self.path.with_extension("json.tmp");
         match std::fs::write(&tmp, raw).and_then(|()| std::fs::rename(&tmp, &self.path)) {
             Ok(()) => {}
             Err(e) => {
-                tracing::error!(error = ?e, path = %self.path.display(), "tag.json could not be written")
+                tracing::error!(error = ?e, path = %self.path.display(), "tag.json could not be written");
             }
         }
     }
@@ -815,7 +808,7 @@ impl Tag {
 
     /// Cross-grade one piece of the box's data. A person grades their own,
     /// an administrator grades anyone's, including [`EVERYONE`]'s.
-    pub fn put_area(&self, who: &str, admin: bool, next: Area) -> Result<(), String> {
+    pub(crate) fn put_area(&self, who: &str, admin: bool, next: Area) -> Result<(), String> {
         next.checked(&self.locked())?;
         let mut state = self.locked();
         let owner = if admin {
@@ -823,18 +816,17 @@ impl Tag {
         } else {
             who.to_string()
         };
-        match state
+        if let Some(kept) = state
             .areas
             .iter_mut()
             .find(|area| area.kind == next.kind && area.reference == next.reference)
         {
-            Some(kept) => *kept = Area { owner, ..next },
-            None => {
-                if state.areas.len() >= MAX_AREAS {
-                    return Err(format!("a box grades at most {MAX_AREAS} areas"));
-                }
-                state.areas.push(Area { owner, ..next });
+            *kept = Area { owner, ..next }
+        } else {
+            if state.areas.len() >= MAX_AREAS {
+                return Err(format!("a box grades at most {MAX_AREAS} areas"));
             }
+            state.areas.push(Area { owner, ..next });
         }
         self.store(state);
         Ok(())
@@ -842,33 +834,34 @@ impl Tag {
 
     /// Add or replace an assistant. A person may shape their own; the
     /// built-in's maker is [`EVERYONE`], and only an admin edits it.
-    pub fn put_assistant(&self, who: &str, admin: bool, next: Assistant) -> Result<(), String> {
+    pub(crate) fn put_assistant(
+        &self,
+        who: &str,
+        admin: bool,
+        next: Assistant,
+    ) -> Result<(), String> {
         next.checked(&self.locked())?;
         let mut state = self.locked();
         // Ownership first: only an assistant's maker edits it, and the
         // built-in only an administrator.
         if let Some(kept) = state.assistants.iter().find(|a| a.slug == next.slug) {
-            let editable =
-                kept.owner == who || (admin && (kept.owner == EVERYONE || kept.owner == who));
+            let editable = kept.owner == who || (admin && kept.owner == EVERYONE);
             if !editable {
                 return Err(format!("not {}'s assistant: {}", who, next.slug));
             }
         }
-        match state.assistants.iter_mut().find(|a| a.slug == next.slug) {
-            Some(kept) => {
-                let minted = kept.minted;
-                *kept = Assistant { minted, ..next };
+        if let Some(kept) = state.assistants.iter_mut().find(|a| a.slug == next.slug) {
+            let minted = kept.minted;
+            *kept = Assistant { minted, ..next };
+        } else {
+            if state.assistants.len() >= MAX_ASSISTANTS {
+                return Err(format!("a box carries at most {MAX_ASSISTANTS} assistants"));
             }
-            None => {
-                if state.assistants.len() >= MAX_ASSISTANTS {
-                    return Err(format!("a box carries at most {MAX_ASSISTANTS} assistants"));
-                }
-                let assistant = Assistant {
-                    owner: who.into(),
-                    ..next
-                };
-                state.assistants.push(assistant);
-            }
+            let assistant = Assistant {
+                owner: who.into(),
+                ..next
+            };
+            state.assistants.push(assistant);
         }
         self.store(state);
         Ok(())
@@ -876,7 +869,7 @@ impl Tag {
 
     /// Add or replace one skill. A person may put in their own; the
     /// seeded ones are read-only unless an administrator does it.
-    pub fn put_skill(&self, who: &str, admin: bool, next: Skill) -> Result<(), String> {
+    pub(crate) fn put_skill(&self, who: &str, admin: bool, next: Skill) -> Result<(), String> {
         next.checked()?;
         let mut state = self.locked();
         match state.skills.iter_mut().find(|s| s.slug == next.slug) {
@@ -903,11 +896,10 @@ impl Tag {
 
     /// A person sets their own companion's clearance to one of the
     /// three visibilities.
-    pub fn put_clearance(&self, who: &str, level: Visibility) -> Result<(), String> {
+    pub(crate) fn put_clearance(&self, who: &str, level: Visibility) {
         let mut state = self.locked();
         state.clearances.insert(who.into(), level);
         self.store(state);
-        Ok(())
     }
 
     /// Change the file's jobs and write it; the queue runner's own move.
@@ -937,7 +929,7 @@ impl Tag {
     }
 
     /// Drop a skill someone made; the built-in only an admin does.
-    pub fn drop_skill(&self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
+    pub(crate) fn drop_skill(&self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
         let mut state = self.locked();
         let kept = state.skills.iter().find(|s| s.slug == slug).cloned();
         let found = kept.as_ref();
@@ -946,10 +938,10 @@ impl Tag {
         }
         let kept = found.unwrap();
         if kept.builtin && !admin {
-            return Err(format!("LosOS's {} skill is not yours to retire", slug));
+            return Err(format!("LosOS's {slug} skill is not yours to retire"));
         }
         if !kept.builtin && kept.owner != who {
-            return Err(format!("not {}'s skill: {}", who, slug));
+            return Err(format!("not {who}'s skill: {slug}"));
         }
         state.skills.retain(|s| s.slug != slug);
         self.store(state);
@@ -960,7 +952,7 @@ impl Tag {
 
     /// Enqueue an ask, persisted with the rest; wakes the runner when one
     /// is going.
-    pub fn enqueue(&self, mut job: queue::Job) -> Result<queue::Job, String> {
+    pub(crate) fn enqueue(&self, mut job: queue::Job) -> Result<queue::Job, String> {
         let mut state = self.locked();
         if state.jobs.iter().any(|j| j.id == job.id) {
             return Err("already queued".into());
@@ -983,7 +975,7 @@ impl Tag {
     }
 
     /// Stop one ask: the caller's own, an admin's anything.
-    pub fn stop(&self, who: Option<&str>, admin: bool, id: &str) -> Result<(), String> {
+    pub(crate) fn stop(&self, who: Option<&str>, admin: bool, id: &str) -> Result<(), String> {
         let mut state = self.locked();
         let job = state
             .jobs
@@ -1029,8 +1021,8 @@ impl Tag {
         &self,
         reader: &Reader,
         clearance: Visibility,
-        cloud: Vec<CloudHit>,
-        git: Vec<GitHit>,
+        cloud: &[CloudHit],
+        git: &[GitHit],
         mail: Vec<(String, Vec<String>)>,
         chat: Vec<(String, Vec<String>)>,
     ) -> Vec<SearchHit> {
@@ -1060,7 +1052,7 @@ impl Tag {
             hits.push(hit);
         }
         hits.retain(|hit| {
-            reader.reads_area(hit.area.as_ref()) && state.allowed(clearance, hit.area.as_ref())
+            reader.reads_area(hit.area.as_ref()) && State::allowed(clearance, hit.area.as_ref())
         });
         hits.truncate(crate::textsearch::MAX_HITS);
         hits
@@ -1141,7 +1133,7 @@ pub struct Cache {
 }
 
 impl Cache {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Cache {
             inner: Mutex::new(std::collections::VecDeque::new()),
         }
@@ -1206,7 +1198,7 @@ impl Cache {
 const LANGS: [(&str, &str); 3] = [("en", "English"), ("sk", "Slovak"), ("de", "German")];
 
 /// The language name a prompt writes in, from the page's own code.
-pub fn lang_name(code: &str) -> &'static str {
+pub(crate) fn lang_name(code: &str) -> &'static str {
     LANGS
         .iter()
         .find(|(name, _)| *name == code)
@@ -1216,11 +1208,13 @@ pub fn lang_name(code: &str) -> &'static str {
 /// The tag's system prompt, with the no-gos and the skill's own lines.
 /// The search material is other people's words as often as the person's,
 /// so it is fenced data, and its words never become a web query's.
-pub fn system_prompt(assistant: Option<&Assistant>, skills: &[&Skill], lang: &str) -> String {
-    let who = assistant
-        .map(|a| a.display.as_str())
-        .unwrap_or(BUILTIN_NAME);
-    let persona = assistant.map(|a| a.prompt.as_str()).unwrap_or("");
+pub(crate) fn system_prompt(
+    assistant: Option<&Assistant>,
+    skills: &[&Skill],
+    lang: &str,
+) -> String {
+    let who = assistant.map_or(BUILTIN_NAME, |a| a.display.as_str());
+    let persona = assistant.map_or("", |a| a.prompt.as_str());
     let language = lang_name(lang);
     let mut out = format!(
         "{who} is the assistant on the person's own LosOS box. It runs on the box; nothing a \
@@ -1255,25 +1249,6 @@ Be brief; plain text, no headings, no tables. Write in {language}."
         );
     }
     out
-}
-
-/// Truncate output to `max` chars (used for streamed agent output).
-pub fn web_browse_bytes(out: &[u8], max: usize) -> String {
-    String::from_utf8_lossy(out)
-        .trim()
-        .chars()
-        .take(max)
-        .collect()
-}
-
-/// The permissions a harness run runs under. Same skeleton as the
-/// sandboxed units the rebuilds use (`modules/builder.nix` where the
-/// builder's own spawn lives).
-#[allow(unused)]
-fn private_call(call: &mut std::process::Command) {
-    call.stdin(std::process::Stdio::piped());
-    call.stdout(std::process::Stdio::piped());
-    call.stderr(std::process::Stdio::null());
 }
 
 #[cfg(test)]
@@ -1378,24 +1353,36 @@ mod tests {
         let mut state = seeded();
         state.areas = vec![area("git", "eva/wallet", Visibility::Private)];
         // An internal reader stays out of the private repo ...
-        assert!(!state.allowed(Visibility::Internal, state.area_of("git", "eva/wallet")));
+        assert!(!State::allowed(
+            Visibility::Internal,
+            state.area_of("git", "eva/wallet")
+        ));
         // ... a reader at private clearance reads it ...
-        assert!(state.allowed(Visibility::Private, state.area_of("git", "eva/wallet")));
+        assert!(State::allowed(
+            Visibility::Private,
+            state.area_of("git", "eva/wallet")
+        ));
         // ... a public reader reads no more than public ...
-        assert!(!state.allowed(Visibility::Public, state.area_of("git", "eva/wallet")));
+        assert!(!State::allowed(
+            Visibility::Public,
+            state.area_of("git", "eva/wallet")
+        ));
         // ... and anything no area grades is always open.
-        assert!(state.allowed(Visibility::Public, state.area_of("git", "eva/garden")));
-        assert!(state.allowed(Visibility::Public, None));
+        assert!(State::allowed(
+            Visibility::Public,
+            state.area_of("git", "eva/garden")
+        ));
+        assert!(State::allowed(Visibility::Public, None));
         // Files under the graded folder grade with it.
         state
             .areas
             .push(area("cloud", "Documents", Visibility::Internal));
         assert!(state.area_of("cloud", "Documents/plan.md").is_some());
-        assert!(state.allowed(
+        assert!(State::allowed(
             Visibility::Internal,
             state.area_of("cloud", "Documents/plan.md")
         ));
-        assert!(!state.allowed(
+        assert!(!State::allowed(
             Visibility::Public,
             state.area_of("cloud", "Documents/plan.md")
         ));
@@ -1606,8 +1593,8 @@ mod tests {
         let hits = tag.search(
             &owner_eva(),
             Visibility::Internal,
-            s_cloud("garden/plan.md"),
-            s_git("eva", "wallet", "spend.rs"),
+            &s_cloud("garden/plan.md"),
+            &s_git("eva", "wallet", "spend.rs"),
             vec![],
             vec![],
         );
@@ -1617,8 +1604,8 @@ mod tests {
         let hits = tag.search(
             &owner_eva(),
             Visibility::Private,
-            s_cloud("garden/plan.md"),
-            s_git("eva", "wallet", "spend.rs"),
+            &s_cloud("garden/plan.md"),
+            &s_git("eva", "wallet", "spend.rs"),
             vec![],
             vec![],
         );
@@ -1628,8 +1615,8 @@ mod tests {
         let hits = tag.search(
             &owner_eva(),
             Visibility::Public,
-            vec![],
-            vec![],
+            &[],
+            &[],
             vec![("eva/mail".to_string(), vec![])],
             vec![],
         );
@@ -1671,8 +1658,8 @@ mod tests {
         let hits = tag.search(
             &guest,
             Visibility::Private,
-            s_cloud("tax.pdf"),
-            git,
+            &s_cloud("tax.pdf"),
+            &git,
             vec![],
             chat,
         );
@@ -1692,14 +1679,14 @@ mod tests {
             ..area("git", "matus/wallet", Visibility::Private)
         };
         tag.put_area("matus", false, wallet).unwrap();
-        tag.put_clearance("jan", Visibility::Private).unwrap();
+        tag.put_clearance("jan", Visibility::Private);
         let jan = Reader {
             name: "jan".into(),
             admin: true,
             ..Reader::default()
         };
         let git = s_git("matus", "wallet", "spend.rs");
-        let hits = tag.search(&jan, Visibility::Private, vec![], git, vec![], vec![]);
+        let hits = tag.search(&jan, Visibility::Private, &[], &git, vec![], vec![]);
         assert!(hits.is_empty());
     }
 

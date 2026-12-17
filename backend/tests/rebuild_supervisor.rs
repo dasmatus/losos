@@ -14,13 +14,13 @@
 
 use assert_fs::TempDir;
 use losos_ctl::io_backend::{read_state, write_state, IoLosos, Paths};
-use losos_ctl::model::{Mode, Rebuild, RebuildState, State};
+use losos_ctl::model::{Rebuild, RebuildState, State};
 use losos_ctl::supervisor::{
     classify_show, spawn_rebuild_with, start_supervisor_with, watch_unit, Poll, Units,
     MAX_UNKNOWN_POLLS,
 };
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// A job id shaped like the real ones (`%Y%m%d%H%M%S-<pid>-<counter>`).
 const JOB: &str = "20260907120000-4242-0";
@@ -67,7 +67,7 @@ impl Script {
     /// The tape, recovering from the poison a panicking watcher leaves behind
     /// so the assertions still get to run and say why.
     fn tape(&self) -> MutexGuard<'_, Tape> {
-        self.tape.lock().unwrap_or_else(|p| p.into_inner())
+        self.tape.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -112,27 +112,15 @@ fn record(backend: &IoLosos, job: &str, state: RebuildState) {
     write_state(
         &backend.paths.state_file(),
         &State {
-            mode: Mode::Local,
-            sharing: false,
             rebuild: Some(Rebuild {
                 job: job.to_string(),
                 state,
                 progress: 0,
                 message: QUEUED.to_string(),
             }),
-            // Irrelevant to rebuild supervision, but State has no Default-based
-            // constructor here and the field is not optional.
+            // Irrelevant to rebuild supervision; the rest is a fresh box's.
             claimed: true,
-            backup_job: None,
-            erase: None,
-            owner: None,
-            managed_by: None,
-            sharing_paused_at: None,
-            sharing_edge_seen: false,
-            local_sharing_paused_at: None,
-            local_sharing_edge_seen: false,
-            host_name_chosen: false,
-            host_name_redrawn_at: None,
+            ..State::default()
         },
     )
     .unwrap();

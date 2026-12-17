@@ -181,8 +181,7 @@ pub fn parse(line: &str, redactor: &Redactor) -> Option<Entry> {
     // What PID 1 says about a unit belongs to that unit.
     let unit = match (text("_SYSTEMD_UNIT"), text("UNIT")) {
         _ if kernel => "kernel",
-        (Some("init.scope") | None, Some(unit)) => unit,
-        (Some(unit), _) => unit,
+        (Some("init.scope") | None, Some(unit)) | (Some(unit), _) => unit,
         (None, None) => text("SYSLOG_IDENTIFIER")
             .or_else(|| text("_COMM"))
             .unwrap_or("?"),

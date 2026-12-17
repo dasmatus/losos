@@ -93,7 +93,7 @@ pub struct HardwareOrder {
 
 impl HardwareOrder {
     /// Why the order cannot go to the edge, if it cannot.
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub(crate) fn validate(&self) -> Result<(), &'static str> {
         if self.items.is_empty() || self.items.len() > Limit::Lines.value() {
             return Err("the order needs 1 to 8 lines");
         }

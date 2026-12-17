@@ -7,7 +7,7 @@ use losos_plugin::{Caller, Person, Principal, Request};
 use losos_plugin_basic::handle_with;
 use losos_plugin_basic::host::{Answer, Forwarded, Host, LoginAnswer};
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 struct Preview {
     dist: PathBuf,
@@ -88,132 +88,67 @@ type Shot<'a> = (
     &'a [(&'a str, &'a str)],
 );
 
-fn main() {
-    let mut args = std::env::args().skip(1);
-    let dist = PathBuf::from(args.next().expect("the admin UI's dist"));
-    let out = PathBuf::from(args.next().expect("an out dir"));
-    let caller = Caller {
-        principal: Principal::Person(Person {
-            name: "matus".into(),
-            display_name: "Matus".into(),
-            groups: vec![],
-            admin: true,
-        }),
-        remote: "192.168.1.20".into(),
-        section: "admin".into(),
-    };
-    let pages: &[Shot] = &[
-        ("overview", "/api/basic/", "/api/basic/", "", "idle", &[]),
-        (
-            "storage",
-            "/api/basic/{page}",
-            "/api/basic/storage",
-            "",
-            "idle",
-            &[],
-        ),
-        (
-            "network",
-            "/api/basic/settings/{pane}",
-            "/api/basic/settings/network",
-            "",
-            "idle",
-            &[],
-        ),
-        (
-            "hardware",
-            "/api/basic/settings/{pane}",
-            "/api/basic/settings/hardware",
-            "",
-            "idle",
-            &[],
-        ),
-        (
-            "security",
-            "/api/basic/settings/{pane}",
-            "/api/basic/settings/security",
-            "",
-            "idle",
-            &[],
-        ),
-        (
-            "rebuilding",
-            "/api/basic/settings/{pane}",
-            "/api/basic/settings/hardware",
-            "",
-            "building",
-            &[("x-losos-basic-job", "j1.0")],
-        ),
-        (
-            "done",
-            "/api/basic/settings/{pane}",
-            "/api/basic/settings/hardware",
-            "",
-            "done",
-            &[("x-losos-basic-job", "j1.0")],
-        ),
-        (
-            "backup",
-            "/api/basic/settings/{pane}",
-            "/api/basic/settings/backup",
-            "",
-            "idle",
-            &[],
-        ),
-        (
-            "search",
-            "/api/basic/{page}",
-            "/api/basic/search",
-            "q=st",
-            "idle",
-            &[],
-        ),
-        (
-            "rail",
-            "/api/basic/",
-            "/api/basic/",
-            "",
-            "idle",
-            &[
-                ("x-losos-basic-prefs", "theme=dark&rail=1"),
-                ("x-losos-basic-flash", "rail"),
-            ],
-        ),
-        (
-            "sign-in",
-            "/api/basic/sign-in",
-            "/api/basic/sign-in",
-            "next=/basic/",
-            "idle",
-            &[],
-        ),
-        (
-            "sign-in-key",
-            "/api/basic/sign-in",
-            "/api/basic/sign-in",
-            "with=key&next=/basic/",
-            "idle",
-            &[],
-        ),
-        (
-            "sign-in-code",
-            "/api/basic/sign-in",
-            "/api/basic/sign-in",
-            "step=code&next=/basic/",
-            "idle",
-            &[],
-        ),
-        (
-            "sign-in-starting",
-            "/api/basic/sign-in",
-            "/api/basic/sign-in",
-            "next=/basic/",
-            "login-down",
-            &[],
-        ),
-    ];
-    std::fs::create_dir_all(out.join("basic")).unwrap();
-    for (name, route, path, query, state, extra) in pages {
+impl Preview {
+    /// Every page the preview writes.
+    fn shots() -> Vec<Shot<'static>> {
+        let job: &'static [(&str, &str)] = &[("x-losos-basic-job", "j1.0")];
+        vec![
+            ("overview", "/api/basic/", "/api/basic/", "", "idle", &[]),
+            Self::page("storage", "/api/basic/storage", ""),
+            Self::pane("network", "/api/basic/settings/network", "idle", &[]),
+            Self::pane("hardware", "/api/basic/settings/hardware", "idle", &[]),
+            Self::pane("security", "/api/basic/settings/security", "idle", &[]),
+            Self::pane(
+                "rebuilding",
+                "/api/basic/settings/hardware",
+                "building",
+                job,
+            ),
+            Self::pane("done", "/api/basic/settings/hardware", "done", job),
+            Self::pane("backup", "/api/basic/settings/backup", "idle", &[]),
+            Self::page("search", "/api/basic/search", "q=st"),
+            (
+                "rail",
+                "/api/basic/",
+                "/api/basic/",
+                "",
+                "idle",
+                &[
+                    ("x-losos-basic-prefs", "theme=dark&rail=1"),
+                    ("x-losos-basic-flash", "rail"),
+                ],
+            ),
+            Self::sign_in("sign-in", "next=/basic/", "idle"),
+            Self::sign_in("sign-in-key", "with=key&next=/basic/", "idle"),
+            Self::sign_in("sign-in-code", "step=code&next=/basic/", "idle"),
+            Self::sign_in("sign-in-starting", "next=/basic/", "login-down"),
+        ]
+    }
+
+    /// A page of `/api/basic/{page}`.
+    fn page(name: &'static str, path: &'static str, query: &'static str) -> Shot<'static> {
+        (name, "/api/basic/{page}", path, query, "idle", &[])
+    }
+
+    /// A settings pane, with the box's rebuild `state`.
+    fn pane(
+        name: &'static str,
+        path: &'static str,
+        state: &'static str,
+        extra: &'static [(&'static str, &'static str)],
+    ) -> Shot<'static> {
+        (name, "/api/basic/settings/{pane}", path, "", state, extra)
+    }
+
+    /// The sign-in page with `query`.
+    fn sign_in(name: &'static str, query: &'static str, state: &'static str) -> Shot<'static> {
+        let route = "/api/basic/sign-in";
+        (name, route, route, query, state, &[])
+    }
+
+    /// One page, written as `<out>/basic/<name>.html`.
+    fn shoot(dist: &Path, out: &Path, caller: &Caller, shot: &Shot<'static>) {
+        let (name, route, path, query, state, extra) = *shot;
         let mut headers: Vec<(String, String)> = vec![
             ("x-forwarded-host".into(), "mattbox.local".into()),
             ("x-forwarded-proto".into(), "https".into()),
@@ -229,21 +164,41 @@ fn main() {
         );
         let req = Request {
             method: "GET".into(),
-            path: (*path).into(),
-            route: (*route).into(),
+            path: path.into(),
+            route: route.into(),
             params: vec![],
-            query: (*query).into(),
+            query: query.into(),
             headers,
             body: vec![],
             caller: caller.clone(),
         };
         let mut host = Preview {
-            dist: dist.clone(),
+            dist: dist.to_path_buf(),
             state,
         };
         let resp = handle_with(&mut host, &req, 10);
         std::fs::write(out.join("basic").join(format!("{name}.html")), &resp.body).unwrap();
         println!("{name}: {}", resp.status);
+    }
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let dist = PathBuf::from(args.next().expect("the admin UI's dist"));
+    let out = PathBuf::from(args.next().expect("an out dir"));
+    let caller = Caller {
+        principal: Principal::Person(Person {
+            name: "matus".into(),
+            display_name: "Matus".into(),
+            groups: vec![],
+            admin: true,
+        }),
+        remote: "192.168.1.20".into(),
+        section: "admin".into(),
+    };
+    std::fs::create_dir_all(out.join("basic")).unwrap();
+    for shot in &Preview::shots() {
+        Preview::shoot(&dist, &out, &caller, shot);
     }
     let css = Request {
         method: "GET".into(),

@@ -10,6 +10,7 @@
 
 use super::exif;
 use super::faces::{self, Models};
+use crate::cloud::convert::{Signed, Single};
 use crate::cloud::preview;
 use crate::cloud::store::{Store, StoreError};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
@@ -30,6 +31,7 @@ pub struct Report {
 
 /// Where the face models are, loaded the first time a picture needs them:
 /// a pass with nothing to read costs a query, not 40 MB of model.
+#[derive(Clone, Copy)]
 pub enum Faces<'a> {
     Off,
     In(&'a std::path::Path),
@@ -45,6 +47,8 @@ pub enum Error {
 
 /// One pass over `owners`' pictures. With faces off, faces are not looked
 /// for and every face and person is deleted.
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn run(store: &Store, faces: Faces, owners: &[String]) -> Result<Report, Error> {
     let mut report = Report::default();
     let on = !matches!(faces, Faces::Off);
@@ -117,8 +121,7 @@ pub fn run(store: &Store, faces: Faces, owners: &[String]) -> Result<Report, Err
 fn chrono_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs().signed())
 }
 
 /// Forget pictures that are gone, and people left with no face.
@@ -181,7 +184,7 @@ pub struct Seen {
 }
 
 /// Open a picture and read it. The slow part, done with no lock held.
-pub fn look(src: &std::path::Path, models: Option<&Models>) -> Result<Seen, String> {
+pub(crate) fn look(src: &std::path::Path, models: Option<&Models>) -> Result<Seen, String> {
     let (img, raw) = preview::open_upright(src)?;
     let (summary, fields) = exif::read(raw.as_deref(), img.width(), img.height());
     let mut found = Vec::new();
@@ -192,7 +195,7 @@ pub fn look(src: &std::path::Path, models: Option<&Models>) -> Result<Seen, Stri
             img
         };
         let rgb = img.to_rgb8();
-        let (w, h) = (rgb.width() as f32, rgb.height() as f32);
+        let (w, h) = (rgb.width().single(), rgb.height().single());
         for face in models.detect(&rgb).map_err(|e| e.to_string())? {
             let embedding = models.embed(&rgb, &face).map_err(|e| e.to_string())?;
             let [x, y, fw, fh] = face.rect;
@@ -312,7 +315,7 @@ fn sum_of(tx: &Connection, person: i64) -> Result<Vec<f32>, StoreError> {
 }
 
 /// Store a person's average face again from the faces it has now.
-pub fn recentre(tx: &Connection, person: i64) -> Result<(), StoreError> {
+pub(crate) fn recentre(tx: &Connection, person: i64) -> Result<(), StoreError> {
     let sum = sum_of(tx, person)?;
     tx.execute(
         "UPDATE photo_people SET centroid = ?1 WHERE id = ?2",
@@ -323,7 +326,7 @@ pub fn recentre(tx: &Connection, person: i64) -> Result<(), StoreError> {
 
 /// Put every face that has no person with one, then join unnamed people who
 /// turn out to be one. Returns how many people there are.
-pub fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> {
+pub(crate) fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> {
     let mut people: Vec<Person> = {
         let mut stmt =
             tx.prepare("SELECT id, name FROM photo_people WHERE owner = ?1 ORDER BY id")?;
@@ -426,132 +429,4 @@ pub fn group(tx: &Transaction, owner: &str) -> Result<usize, StoreError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn store() -> (tempfile::TempDir, Store) {
-        let d = tempfile::tempdir().unwrap();
-        let s = Store::open(d.path()).unwrap();
-        super::super::init(&s).unwrap();
-        s.ensure_home("ana").unwrap();
-        (d, s)
-    }
-
-    fn face(s: &Store, file: i64, v: &[f32]) {
-        s.with_db(|db| {
-            db.execute(
-                "INSERT INTO photo_faces (owner, file_id, x, y, w, h, score, embedding) \
-                 VALUES ('ana', ?1, 0, 0, 0.1, 0.1, 0.9, ?2)",
-                params![file, faces::to_blob(&faces::normalised(v.to_vec()))],
-            )?;
-            Ok(())
-        })
-        .unwrap();
-    }
-
-    fn groups(s: &Store) -> Vec<Vec<i64>> {
-        s.with_db(|db| {
-            let mut stmt = db.prepare(
-                "SELECT group_concat(file_id) FROM (SELECT file_id, person FROM photo_faces ORDER BY file_id) GROUP BY person ORDER BY min(file_id)",
-            )?;
-            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
-            Ok(rows
-                .map(|r| r.unwrap().split(',').map(|n| n.parse().unwrap()).collect())
-                .collect())
-        })
-        .unwrap()
-    }
-
-    fn regroup(s: &Store) -> usize {
-        s.with_db(|db| {
-            let tx = db.transaction()?;
-            let n = group(&tx, "ana")?;
-            tx.commit()?;
-            Ok(n)
-        })
-        .unwrap()
-    }
-
-    #[test]
-    fn faces_close_together_are_one_person() {
-        let (_d, s) = store();
-        face(&s, 1, &[1.0, 0.1, 0.0]);
-        face(&s, 2, &[0.0, 1.0, 0.0]);
-        face(&s, 3, &[0.9, 0.2, 0.1]);
-        face(&s, 4, &[0.1, 0.9, 0.2]);
-        face(&s, 5, &[0.0, 0.0, 1.0]);
-        assert_eq!(regroup(&s), 3);
-        assert_eq!(groups(&s), vec![vec![1, 3], vec![2, 4], vec![5]]);
-        // A later face joins whoever it looks like; the rest stay put.
-        face(&s, 6, &[0.95, 0.0, 0.05]);
-        assert_eq!(regroup(&s), 3);
-        assert_eq!(groups(&s), vec![vec![1, 3, 6], vec![2, 4], vec![5]]);
-    }
-
-    #[test]
-    fn unnamed_people_who_drift_together_become_one_but_named_ones_never_do() {
-        let (_d, s) = store();
-        // Far enough apart to start as two, close enough as averages once a
-        // face between them arrives.
-        face(&s, 1, &[1.0, 0.0, 0.0]);
-        face(&s, 2, &[0.45, 0.9, 0.0]);
-        assert_eq!(regroup(&s), 2);
-        face(&s, 3, &[0.8, 0.6, 0.0]);
-        face(&s, 4, &[0.7, 0.7, 0.0]);
-        assert_eq!(regroup(&s), 1);
-
-        let (_d, s) = store();
-        face(&s, 1, &[1.0, 0.0, 0.0]);
-        face(&s, 2, &[0.45, 0.9, 0.0]);
-        regroup(&s);
-        s.with_db(|db| Ok(db.execute("UPDATE photo_people SET name = 'P' || id", [])?))
-            .unwrap();
-        face(&s, 3, &[0.8, 0.6, 0.0]);
-        face(&s, 4, &[0.7, 0.7, 0.0]);
-        assert_eq!(regroup(&s), 2);
-    }
-
-    #[test]
-    fn a_pass_reads_tags_and_forgets_deleted_pictures() {
-        let (_d, s) = store();
-        let png = {
-            let mut out = std::io::Cursor::new(Vec::new());
-            image::RgbImage::from_pixel(30, 20, image::Rgb([1, 2, 3]))
-                .write_to(&mut out, image::ImageFormat::Png)
-                .unwrap();
-            out.into_inner()
-        };
-        s.write_bytes("ana", "a.png", &png).unwrap();
-        s.write_bytes("ana", "b.jpg", b"not a picture").unwrap();
-        s.write_bytes("ana", "c.txt", b"text").unwrap();
-        let r = run(&s, Faces::Off, &["ana".into()]).unwrap();
-        assert_eq!((r.photos, r.broken), (1, 1));
-        // Nothing changed, nothing to do.
-        assert_eq!(
-            run(&s, Faces::Off, &["ana".into()]).unwrap(),
-            Report::default()
-        );
-
-        let o = super::super::overview(&s, "ana").unwrap();
-        assert_eq!(o["index"]["total"], 2);
-        assert_eq!(o["index"]["done"], 2);
-        assert_eq!(o["index"]["faces"], false);
-        let a = o["photos"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|p| p["name"] == "a.png")
-            .unwrap();
-        assert_eq!(
-            (a["width"].as_u64(), a["height"].as_u64()),
-            (Some(30), Some(20))
-        );
-
-        s.delete("ana", "a.png", None).unwrap();
-        run(&s, Faces::Off, &["ana".into()]).unwrap();
-        let left: i64 = s
-            .with_db(|db| Ok(db.query_row("SELECT COUNT(*) FROM photo_meta", [], |r| r.get(0))?))
-            .unwrap();
-        assert_eq!(left, 1);
-    }
-}
+mod tests;

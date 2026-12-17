@@ -1,8 +1,8 @@
-//! SimpleX answers to contacts, groups and messages.
+//! `SimpleX` answers to contacts, groups and messages.
 
 use serde_json::Value;
 
-use super::*;
+use super::{Chat, Contact, Error, Message};
 
 /// What `memberStatus` says about the person's place in a group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,7 +14,7 @@ pub(super) enum Membership {
 }
 
 impl Membership {
-    /// The membership SimpleX's `memberStatus` string stands for.
+    /// The membership `SimpleX`'s `memberStatus` string stands for.
     pub(super) fn from_status(status: &str) -> Membership {
         match status {
             "connected" | "complete" | "creator" => Membership::Active,
@@ -23,13 +23,13 @@ impl Membership {
     }
 }
 
-/// A SimpleX answer whose shape is already checked.
+/// A `SimpleX` answer whose shape is already checked.
 #[derive(Clone, Copy)]
 pub(super) struct Reply<'answer>(pub(super) &'answer Value);
 
 impl<'answer> Reply<'answer> {
     /// The text at `path`, the first non-empty one of `paths`.
-    pub(super) fn text_at(&self, paths: &[&[&str]]) -> Option<&'answer str> {
+    pub(super) fn text_at(self, paths: &[&[&str]]) -> Option<&'answer str> {
         paths.iter().find_map(|path| {
             path.iter()
                 .try_fold(self.0, |v, key| v.get(key))
@@ -39,7 +39,7 @@ impl<'answer> Reply<'answer> {
     }
 
     /// `contactsList` as contacts.
-    pub(super) fn contacts(&self) -> Result<Vec<Contact>, Error> {
+    pub(super) fn contacts(self) -> Result<Vec<Contact>, Error> {
         let list = self.0.get("contacts").and_then(Value::as_array);
         let list = list.ok_or_else(|| Error::SimpleX("no contacts in answer".into()))?;
         Ok(list
@@ -59,7 +59,7 @@ impl<'answer> Reply<'answer> {
     }
 
     /// `groupsList` as chats.
-    pub(super) fn groups(&self) -> Result<Vec<Chat>, Error> {
+    pub(super) fn groups(self) -> Result<Vec<Chat>, Error> {
         let list = self.0.get("groups").and_then(Value::as_array);
         let list = list.ok_or_else(|| Error::SimpleX("no groups in answer".into()))?;
         Ok(list
@@ -84,7 +84,7 @@ impl<'answer> Reply<'answer> {
     }
 
     /// The contact's name in a direct chat's `chatInfo`, or empty.
-    pub(super) fn contact_name(&self) -> String {
+    pub(super) fn contact_name(self) -> String {
         let name = self.text_at(&[
             &["chatInfo", "contact", "localDisplayName"],
             &["chatInfo", "contact", "profile", "displayName"],
@@ -93,7 +93,7 @@ impl<'answer> Reply<'answer> {
     }
 
     /// A text chat item as a message; `None` for anything else.
-    pub(super) fn message(&self) -> Option<Message> {
+    pub(super) fn message(self) -> Option<Message> {
         let item = self.0;
         let direction = item.get("chatDir")?;
         let mine = match direction.get("type")?.as_str()? {
@@ -132,7 +132,7 @@ impl<'answer> Reply<'answer> {
     }
 
     /// The message inside a `newChatItems` entry.
-    pub(super) fn sent_message(&self) -> Option<Message> {
+    pub(super) fn sent_message(self) -> Option<Message> {
         Reply(self.0.get("chatItem")?).message()
     }
 }

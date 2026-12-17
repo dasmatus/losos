@@ -62,7 +62,7 @@ struct OpenBody {
     file_id: String,
 }
 
-pub fn person(req: &HttpRequest) -> Option<Person> {
+pub(crate) fn person(req: &HttpRequest) -> Option<Person> {
     let header = |name| {
         req.headers()
             .get(name)
@@ -172,7 +172,7 @@ async fn create_handler(
     };
     let bytes = match crate::cloud::dav::read_body(body, MAX_CREATE_JSON).await {
         Ok(bytes) => bytes,
-        Err(response) => return response,
+        Err(response) => return *response,
     };
     let input: CreateBody = match serde_json::from_slice(&bytes) {
         Ok(input) => input,
@@ -181,7 +181,7 @@ async fn create_handler(
         }
     };
     if input.body.len() > MAX_MDX {
-        return crate::cloud::office::import_error(ImportError::BodyTooLarge);
+        return crate::cloud::office::import_error(&ImportError::BodyTooLarge);
     }
     let sessions = sessions.into_inner();
     let result = web::block(move || -> Result<serde_json::Value, CreateError> {
@@ -244,8 +244,7 @@ async fn files_handler(
                     .info
                     .modified
                     .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0);
+                    .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
                 Some(serde_json::json!({
                     "id": f.id,
                     "name": f.info.name,

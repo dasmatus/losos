@@ -12,29 +12,30 @@
 { pkgs, lib, ... }:
 
 let
-  # Every crate, read from crates.json — the one machine-readable list of
-  # this repo's Rust workspaces. This repo is deliberately not a Cargo
-  # workspace: each crate has its own Cargo.lock and its own pinned
-  # cargoHash in nix/packages.nix, and every Rust command therefore runs
-  # with --manifest-path. Why, and what would change it:
-  # docs/decisions/0001-not-a-cargo-workspace.md. devenv, the git hooks
-  # (nix/hooks/lib.ts) and CI all take their crate lists from the manifest,
-  # and `check-crates` below asserts it still covers every Cargo.toml in
-  # the tree — a new crate is one manifest entry, not a hand-typed list
-  # copied five times.
+  # Every crate, read from crates.json: the gates on each member of the Cargo
+  # workspace. devenv, the hooks and CI read it; `check-crates` holds it to
+  # the workspace. A path ending in /* is every child with a Cargo.toml.
   manifest = builtins.fromJSON (builtins.readFile ./crates.json);
+  expand =
+    c:
+    let
+      parent = lib.removeSuffix "/*" c.path;
+      kids = builtins.readDir (./. + "/${parent}");
+      isCrate = n: kids.${n} == "directory" && builtins.pathExists (./. + "/${parent}/${n}/Cargo.toml");
+    in
+    if lib.hasSuffix "/*" c.path then
+      map (n: c // { path = "${parent}/${n}"; }) (lib.filter isCrate (lib.attrNames kids))
+    else
+      [ c ];
+  entries = lib.concatMap expand manifest.crates;
   # fmt+test crates are what `test-rust` loops over. A fmt-only crate (the
   # Solana escrow program, whose suite runs what `cargo build-sbf` makes
   # and needs Anza's tools) is linted with the others but is
   # `test-solana-escrow`'s, not test-rust's.
-  crates = map (c: c.path) (lib.filter (c: c.fmt && c.test) manifest.crates);
-  linted = map (c: c.path) (lib.filter (c: c.fmt) manifest.crates);
+  crates = map (c: c.path) (lib.filter (c: c.fmt && c.test) entries);
+  linted = map (c: c.path) (lib.filter (c: c.fmt) entries);
   forEachCrate = cmd: lib.concatMapStringsSep "\n" (c: ''echo "── ${c}"; ${cmd c}'') crates;
   forEachLinted = cmd: lib.concatMapStringsSep "\n" (c: ''echo "── ${c}"; ${cmd c}'') linted;
-  # `cargo fmt` on a virtual workspace (backend/plugins has no package at its
-  # root) finds no targets without --all; the manifest says which crate.
-  fmtAll =
-    c: lib.optionalString (lib.any (e: e.path == c && (e.fmtAll or false)) manifest.crates) " --all";
 
   # mold as the linker, ccache in front of gcc, sccache in front of rustc:
   # the stdenv nix/packages.nix builds the crates with and flake.nix's
@@ -215,12 +216,12 @@ in
   # NIX_TOOLBOX_STORE is unset, and the alias would otherwise shadow the real
   # binary inside these scripts.
 
-  scripts.fmt.exec = forEachLinted (c: "cargo fmt${fmtAll c} --manifest-path ${c}/Cargo.toml");
+  scripts.fmt.exec = forEachLinted (c: "cargo fmt --manifest-path ${c}/Cargo.toml");
   scripts.fmt.description = "Format every Rust crate.";
 
   scripts.lint.exec = ''
     set -e
-    ${forEachLinted (c: "cargo fmt${fmtAll c} --manifest-path ${c}/Cargo.toml --check")}
+    ${forEachLinted (c: "cargo fmt --manifest-path ${c}/Cargo.toml --check")}
     ${forEachLinted (c: "cargo clippy --manifest-path ${c}/Cargo.toml --all-targets -- -D warnings")}
   '';
   scripts.lint.description = "rustfmt --check + clippy -D warnings, every crate.";
@@ -229,9 +230,8 @@ in
   # the same list.
   scripts.lint-wasm.exec = ''
     set -e
-    echo "── backend/plugins (wasm32)"
-    cargo clippy --manifest-path backend/plugins/Cargo.toml \
-      --target wasm32-unknown-unknown --all-targets -- -D warnings
+    for m in backend/plugins/*/Cargo.toml; do echo "── $m (wasm32)"
+      cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown --all-targets -- -D warnings; done
     echo "── backend/mdx (wasm32)"
     cargo clippy --manifest-path backend/mdx/Cargo.toml \
       --target wasm32-unknown-unknown --features wasm -- -D warnings
@@ -271,7 +271,7 @@ in
     done
     manifest="$DEVENV_ROOT/edge/contracts/solana/Cargo.toml"
     cargo build-sbf --manifest-path "$manifest"
-    export LOSOS_ESCROW_SO="$DEVENV_ROOT/edge/contracts/solana/target/deploy/losos_escrow.so"
+    export LOSOS_ESCROW_SO="$DEVENV_ROOT/target/deploy/losos_escrow.so"
     cargo test --manifest-path "$manifest"
     LOSOS_SOLANA_TEST_VALIDATOR="$(command -v solana-test-validator)" \
       cargo test --manifest-path "$DEVENV_ROOT/edge/registrar/Cargo.toml" --test solana_escrow
@@ -296,7 +296,7 @@ in
     set -eu
     out=$(command nix build --no-link --print-out-paths -L "$DEVENV_ROOT#losos-static")
     "$out/bin/losos" --version
-    LOSOS_BIN="$out/bin/losos" cargo test --manifest-path "$DEVENV_ROOT/admin-ui/tui/Cargo.toml" --test terminal
+    LOSOS_BIN="$out/bin/losos" cargo test --manifest-path "$DEVENV_ROOT/admin-ui/tui/Cargo.toml" --test suite terminal::
   '';
   scripts.test-tui.description = "Build the static losos and drive it in a pseudo-terminal.";
 
@@ -312,19 +312,11 @@ in
   scripts.check-flake.exec = ''bun "$DEVENV_ROOT/nix/check-flake.ts" "$@"'';
   scripts.check-flake.description = "Evaluate every flake output (builds nothing; see CHECK_FLAKE_JOBS).";
 
-  # devenv runs standalone (see flake.nix), so there are two lock files:
-  # flake.lock pins the nixpkgs that BUILDS the appliance, devenv.lock pins the
-  # nixpkgs that provides the rustc which LINTS and TESTS it. Nothing in either
-  # tool enforces agreement. If they drift, the tree is clippy-clean here and
-  # fails inside `nix build .#losos-ctl`, or the reverse — an expensive and
-  # very confusing failure. This is the whole cost of standalone mode, so it is
-  # checked mechanically rather than left to whoever remembers.
-  # Three files, not two: devenv.yaml names the rev, but devenv.lock is what
-  # devenv actually resolves, and a yaml edit without `devenv update` leaves
-  # the lock on the old tree — which is exactly how the lint toolchain drifted
-  # from the build toolchain for two weeks after dependabot bumped flake.lock
-  # (PR #4) and nobody bumped the other two. CI runs the same comparison in
-  # its `pins` job; keep the two in step by hand, like every other gate here.
+  # devenv runs standalone (see flake.nix): flake.lock pins the nixpkgs that
+  # BUILDS the appliance, devenv.yaml and devenv.lock the one whose rustc LINTS
+  # and TESTS it, and nothing but this comparison keeps them on one tree (after
+  # dependabot bumped flake.lock alone, PR #4, the two drifted for two weeks).
+  # CI runs the same comparison in its `pins` job; keep the two in step by hand.
   scripts.check-pins.exec = ''bun "$DEVENV_ROOT/nix/check-pins.ts"'';
   scripts.check-pins.description = "Assert flake.lock, devenv.yaml and devenv.lock pin the same nixpkgs.";
 
@@ -341,6 +333,11 @@ in
   # job run the same script.
   scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
   scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
+
+  # tools/cargo-losos-rules, the code rules clippy cannot check, ratcheted by
+  # nix/cargo-rules.json; the pre-commit hook and CI's clippy job run it too.
+  scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo run -q -p cargo-losos-rules -- losos-rules "$@"'';
+  scripts.check-cargo-rules.description = "Assert the code rules clippy cannot check (--update after a cleanup).";
 
   # flake check only forces each nixosConfiguration's toplevel *derivation*;
   # these two force the full module merge, which is what actually catches
@@ -467,6 +464,7 @@ in
     check-pins
     check-crates
     check-lines
+    check-cargo-rules
     test-bots
     lint
     lint-wasm

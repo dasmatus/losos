@@ -22,6 +22,8 @@ pub enum FleetRefusal {
 }
 
 /// Check a `GitRepo` against the clusters and keys this box allows.
+/// # Errors
+/// When the repository names a cluster or a key this box does not allow.
 pub fn check_bundle(bundle: &Value, allowed_clusters: &[&str]) -> Result<(), FleetRefusal> {
     if bundle.get("apiVersion").and_then(Value::as_str) != Some("fleet.cattle.io/v1alpha1")
         || bundle.get("kind").and_then(Value::as_str) != Some("GitRepo")

@@ -58,7 +58,7 @@ enum Commands {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Write a workbook as an OpenDocument .ods file.
+    /// Write a workbook as an `OpenDocument` .ods file.
     ExportOds {
         id: String,
         #[arg(long)]

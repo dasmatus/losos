@@ -217,12 +217,12 @@ impl Tracker {
             spike.samples.push(percent);
         }
         if spike.step.is_empty() && !step.is_empty() {
-            spike.step = step.to_owned();
+            step.clone_into(&mut spike.step);
         }
         if percent > spike.peak {
             spike.peak = percent;
             if !step.is_empty() {
-                spike.step = step.to_owned();
+                step.clone_into(&mut spike.step);
             }
             if let Some(top) = top {
                 spike.top = top;
@@ -356,7 +356,7 @@ impl Watch {
                 let mut last_ticks: HashMap<u32, u64> = HashMap::new();
                 while !flag.load(Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_secs(1));
-                    let step = current_step().0;
+                    let doing = current_step().0;
                     let mem = memory_percent(&read("/proc/meminfo")).unwrap_or(0);
                     let now_cpu = cpu_times(&read("/proc/stat"));
                     let busy = match (last_cpu, now_cpu) {
@@ -372,8 +372,8 @@ impl Watch {
                     let cpu_top = cpu
                         .wants_top(busy)
                         .then(|| top(&procs, &last_ticks, Resource::Cpu));
-                    memory.sample(mem, &step, mem_top);
-                    cpu.sample(busy, &step, cpu_top);
+                    memory.sample(mem, &doing, mem_top);
+                    cpu.sample(busy, &doing, cpu_top);
                     // Each process's ticks, for the next second's shares.
                     last_ticks = procs.iter().map(|(pid, _, t, _)| (*pid, *t)).collect();
                 }
@@ -584,7 +584,7 @@ impl Curl {
         Curl { cancel, dir }
     }
 
-    fn run(&self, args: &[String], config: &str) -> Result<(u16, Value), String> {
+    fn run(args: &[String], config: &str) -> Result<(u16, Value), String> {
         let mut child = Command::new("curl")
             .args(["-sS", "--max-time", "60", "-K", "-", "-w", "\n%{http_code}"])
             .args(args)
@@ -628,14 +628,14 @@ impl Transport for Curl {
         match call {
             Call::Form { url, fields } => {
                 let config = format!("{accept}data = {}\n", quoted(&fields.form_encoded()));
-                self.run(std::slice::from_ref(url), &config)
+                Self::run(std::slice::from_ref(url), &config)
             }
             Call::Get { url, query, token } => {
                 let config = format!(
                     "{accept}header = {}\nheader = \"X-GitHub-Api-Version: 2022-11-28\"\n",
                     quoted(&format!("Authorization: Bearer {token}"))
                 );
-                self.run(&[format!("{url}?{}", query.form_encoded())], &config)
+                Self::run(&[format!("{url}?{}", query.form_encoded())], &config)
             }
             Call::Post { url, body, token } => {
                 // The body can be long; it goes through a file of its own.
@@ -646,7 +646,7 @@ impl Transport for Curl {
                      header = \"Content-Type: application/json\"\n",
                     quoted(&format!("Authorization: Bearer {token}"))
                 );
-                let result = self.run(
+                let result = Self::run(
                     &[
                         "--data-binary".into(),
                         format!("@{}", file.display()),

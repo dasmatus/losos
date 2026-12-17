@@ -39,6 +39,8 @@ pub struct Packing<'a, W: io::Write> {
 
 impl Beneath {
     /// Open the folder `path`, the root itself included, as a descriptor.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn folder(&self, path: &Path) -> io::Result<OwnedFd> {
         if path == self.root {
             return self.root();
@@ -55,6 +57,7 @@ impl Beneath {
     }
 
     /// What `path` is; `None` when there is nothing there.
+    #[must_use]
     pub fn kind(&self, path: &Path) -> Option<Kind> {
         let (parent, name) = (path.parent()?, path.file_name()?);
         let at = self.folder(parent).ok()?;
@@ -63,6 +66,8 @@ impl Beneath {
     }
 
     /// The names in the folder `path`, without `.` and `..`.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn names(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
         Self::listing(&self.folder(path)?)
     }
@@ -80,6 +85,8 @@ impl Beneath {
     }
 
     /// Add `path` (a file, a link or a whole folder) to `pack` as `name`.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn pack<W: io::Write>(
         &self,
         pack: &mut Packing<W>,

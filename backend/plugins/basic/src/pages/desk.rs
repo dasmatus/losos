@@ -47,15 +47,16 @@ impl Desk {
         }
     }
 
-    fn person(v: &Value) -> Option<(String, String)> {
+    fn person(row: &Value) -> Option<(String, String)> {
         Some((
-            v["userId"].as_str()?.to_string(),
-            v["displayName"].as_str()?.to_string(),
+            row["userId"].as_str()?.to_string(),
+            row["displayName"].as_str()?.to_string(),
         ))
     }
 
     /// "Hello, Matus" and the day's question; the box's name is the
     /// sidebar's. The box does not know the reader's clock, so it says hello.
+    #[must_use]
     pub fn greeting(ctx: &Ctx) -> Html {
         let m = &ctx.m;
         let name = ctx
@@ -92,6 +93,7 @@ impl Desk {
     }
 
     /// A desk card by its block name, or nothing for another name.
+    #[must_use]
     pub fn card(&self, ctx: &Ctx, block: &str) -> Html {
         let m = &ctx.m;
         let (id, glyph, key, more) = match block {

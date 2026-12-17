@@ -58,7 +58,7 @@ pub(super) fn unsloth_turn(
         messages,
         ctx,
         &registry,
-        |messages, tools, say| unsloth.chat_messages(messages.to_vec(), tools, say),
+        |messages, tools, say| unsloth.chat_messages(messages, tools, say),
     )
 }
 
@@ -94,6 +94,8 @@ fn granted(assistant: &Assistant, slug: &str, registry: &Registry) -> bool {
 /// The bounded tool round-trip, with a pluggable chat so a test can be a
 /// model. Each tool call is isolated: one failure becomes one `role:
 /// "tool"` message, never a failed ask.
+/// # Errors
+/// When the chat itself fails.
 pub fn tool_loop<F>(
     say: &dyn Fn(&str),
     max_rounds: u8,

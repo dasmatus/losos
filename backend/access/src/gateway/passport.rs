@@ -1,4 +1,4 @@
-//! A gateway's passport: who runs it, signed by them with OpenPGP.
+//! A gateway's passport: who runs it, signed by them with `OpenPGP`.
 //!
 //! The owner signs a short statement naming the gateway's URL, its Ed25519
 //! key (made on the gateway, private half never leaving it), where their 2%
@@ -21,6 +21,7 @@
 //! ```
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use pgp::composed::{Deserializable, DetachedSignature, SignedPublicKey};
 use pgp::types::KeyDetails;
@@ -100,16 +101,17 @@ impl Statement {
     pub fn render(&self) -> String {
         let mut out = format!("{PREFIX}\nurl: {}\nedge-key: {}\n", self.url, self.edge_key);
         for (network, address) in &self.owner_payouts {
-            out.push_str(&format!("owner-payout {network}: {address}\n"));
+            let _ = writeln!(out, "owner-payout {network}: {address}");
         }
-        out.push_str(&format!("not-after: {}\n", self.not_after));
+        let _ = writeln!(out, "not-after: {}", self.not_after);
         out
     }
 
-    /// Parse the exact text that was signed. Every line is required in this
-    /// order, nothing else is allowed, and the text must be what
-    /// [`Statement::render`] would write back, so two readers can never see
-    /// two different statements in the same bytes.
+    /// Parse the exact text that was signed: every line, in order, nothing
+    /// else, and just what [`Statement::render`] writes back, so two readers
+    /// never see two different statements in the same bytes.
+    /// # Errors
+    /// Why the passport does not hold.
     pub fn parse(text: &str) -> Result<Statement, PassportError> {
         if text.len() > MAX_STATEMENT {
             return Err(bad("longer than a passport can be"));
@@ -200,6 +202,9 @@ fn key_err(e: impl std::fmt::Display) -> PassportError {
 
 /// Check the owner's key on its own: it parses, its self-signatures verify,
 /// it carries no revocation, it has a user id, and it has not expired.
+///
+/// # Errors
+/// Why the passport does not hold.
 pub fn check_owner_key(armored: &str, now: i64) -> Result<(SignedPublicKey, Owner), PassportError> {
     let (key, _) = SignedPublicKey::from_string(armored.trim_start()).map_err(key_err)?;
     key.verify_bindings().map_err(key_err)?;
@@ -217,7 +222,7 @@ pub fn check_owner_key(armored: &str, now: i64) -> Result<(SignedPublicKey, Owne
     let expires = user
         .signatures
         .iter()
-        .filter_map(|s| s.key_expiration_time())
+        .filter_map(pgp::packet::Signature::key_expiration_time)
         .map(|d| created + i64::from(d.as_secs()))
         .max();
     if expires.is_some_and(|at| now >= at) {
@@ -248,6 +253,8 @@ pub fn signed_by(key: &SignedPublicKey, signature: &str, data: &[u8]) -> bool {
 /// Verify a passport: the owner's key, their detached signature over the
 /// statement's exact bytes (by the primary key or a signing subkey), the
 /// statement's form and its expiry.
+/// # Errors
+/// Why the passport does not hold.
 pub fn verify(
     statement: &str,
     signature: &str,
@@ -266,121 +273,4 @@ pub fn verify(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use pgp::composed::{ArmorOptions, KeyType, SecretKeyParamsBuilder, SignedSecretKey};
-    use pgp::crypto::hash::HashAlgorithm;
-    use pgp::types::Password;
-
-    pub(crate) fn owner_key(user_id: &str) -> SignedSecretKey {
-        SecretKeyParamsBuilder::default()
-            .key_type(KeyType::Ed25519Legacy)
-            .can_certify(true)
-            .can_sign(true)
-            .primary_user_id(user_id.into())
-            .build()
-            .unwrap()
-            .generate(rand::thread_rng())
-            .unwrap()
-    }
-
-    pub(crate) fn sign(key: &SignedSecretKey, text: &str) -> String {
-        DetachedSignature::sign_binary_data(
-            rand::thread_rng(),
-            &key.primary_key,
-            &Password::empty(),
-            HashAlgorithm::Sha256,
-            text.as_bytes(),
-        )
-        .unwrap()
-        .to_armored_string(ArmorOptions::default())
-        .unwrap()
-    }
-
-    pub(crate) fn armored_public(key: &SignedSecretKey) -> String {
-        key.to_public_key()
-            .to_armored_string(ArmorOptions::default())
-            .unwrap()
-    }
-
-    pub(crate) fn statement(url: &str, edge_key: &str) -> Statement {
-        let mut owner_payouts = BTreeMap::new();
-        owner_payouts.insert(
-            "base".to_string(),
-            "0x52908400098527886E0F7030069857D2E4169EE7".to_string(),
-        );
-        Statement {
-            url: url.into(),
-            edge_key: edge_key.into(),
-            owner_payouts,
-            not_after: 2_000_000_000,
-        }
-    }
-
-    #[test]
-    fn a_signed_passport_names_its_owner_and_a_forged_one_does_not() {
-        let key = owner_key("Ada Gateway <ada@example.net>");
-        let text = statement("http://gw.local:8080", &"ab".repeat(32)).render();
-        let sig = sign(&key, &text);
-        let (parsed, owner) = verify(&text, &sig, &armored_public(&key), 1_800_000_000).unwrap();
-        assert_eq!(owner.user_id, "Ada Gateway <ada@example.net>");
-        assert_eq!(owner.fingerprint.len(), 40);
-        assert_eq!(parsed.url, "http://gw.local:8080");
-
-        // Another URL under the same signature, another signer, an expired one.
-        let other = text.replace("gw.local", "gw.evil");
-        assert_eq!(
-            verify(&other, &sig, &armored_public(&key), 1_800_000_000),
-            Err(PassportError::Signature)
-        );
-        let mallory = owner_key("Mallory <m@example.net>");
-        assert_eq!(
-            verify(&text, &sig, &armored_public(&mallory), 1_800_000_000),
-            Err(PassportError::Signature)
-        );
-        assert_eq!(
-            verify(&text, &sig, &armored_public(&key), 2_000_000_000),
-            Err(PassportError::Expired)
-        );
-    }
-
-    #[test]
-    fn the_statement_has_one_spelling() {
-        let s = statement("https://gw.example.net", &"0f".repeat(32));
-        assert_eq!(Statement::parse(&s.render()).unwrap(), s);
-        let text = s.render();
-        for broken in [
-            text.replace("url: ", "url:"),
-            text.replace("\n", "\r\n"),
-            format!("{text}\n"),
-            text.replace("edge-key: 0f", "edge-key: 0F"),
-            text.replace("not-after", "expires"),
-            text.replace("0x5290", "0xZZ90"),
-            text.replace("https://gw.example.net", "https://gw.example.net/"),
-            format!("{text}owner-payout base: 0x52908400098527886E0F7030069857D2E4169EE7\n"),
-        ] {
-            assert!(Statement::parse(&broken).is_err(), "{broken:?}");
-        }
-    }
-
-    #[test]
-    fn addresses_are_shaped_per_network() {
-        assert!(address_ok(
-            "base",
-            "0x52908400098527886E0F7030069857D2E4169EE7"
-        ));
-        assert!(!address_ok(
-            "base",
-            "52908400098527886E0F7030069857D2E4169EE7"
-        ));
-        assert!(address_ok(
-            "solana",
-            "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"
-        ));
-        assert!(!address_ok(
-            "solana",
-            "0x52908400098527886E0F7030069857D2E4169EE7"
-        ));
-        assert!(network_ok("arbitrum") && !network_ok("Base") && !network_ok(""));
-    }
-}
+pub(crate) mod tests;

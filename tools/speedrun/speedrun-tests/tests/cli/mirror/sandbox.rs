@@ -7,32 +7,32 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 /// A directory removed when the test ends.
-pub struct Sandbox(TempDir);
+pub(super) struct Sandbox(TempDir);
 
 /// git run in a directory.
-pub struct Git<'a>(pub &'a Path);
+pub(super) struct Git<'a>(pub &'a Path);
 
 /// The speedrun binary under test, run in a directory.
-pub struct Speedrun<'a>(pub &'a Path);
+pub(super) struct Speedrun<'a>(pub &'a Path);
 
 impl Sandbox {
-    pub fn new(tag: &str) -> Sandbox {
+    pub(super) fn new(tag: &str) -> Sandbox {
         Sandbox(TempDir::new(&format!("mirror-{tag}")))
     }
 
     /// The directory itself.
-    pub fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         &self.0 .0
     }
 }
 
 impl Git<'_> {
-    pub fn run(&self, args: &[&str]) -> String {
+    pub(super) fn run(&self, args: &[&str]) -> String {
         self.feed(args, &[])
     }
 
     /// Run with `input` on stdin; the test fails if git does.
-    pub fn feed(&self, args: &[&str], input: &[u8]) -> String {
+    pub(super) fn feed(&self, args: &[&str], input: &[u8]) -> String {
         let mut child = Command::new("git")
             .current_dir(self.0)
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -57,7 +57,7 @@ impl Git<'_> {
     }
 
     /// Every ref with its SHA-1 and type, as git lists them.
-    pub fn refs(&self) -> String {
+    pub(super) fn refs(&self) -> String {
         self.run(&[
             "for-each-ref",
             "--format=%(objectname) %(objecttype) %(refname)",
@@ -66,7 +66,7 @@ impl Git<'_> {
 }
 
 impl Speedrun<'_> {
-    pub fn run(&self, args: &[&str], input: &[u8]) -> Output {
+    pub(super) fn run(&self, args: &[&str], input: &[u8]) -> Output {
         let mut child = Command::new(bin())
             .current_dir(self.0)
             .env("SPEEDRUN_TIME", "1700000000")
@@ -83,7 +83,7 @@ impl Speedrun<'_> {
     }
 
     /// Run with no input; the test fails if speedrun does.
-    pub fn ok(&self, args: &[&str]) -> String {
+    pub(super) fn ok(&self, args: &[&str]) -> String {
         let out = self.run(args, b"");
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(out.status.success(), "speedrun {args:?}: {err}");

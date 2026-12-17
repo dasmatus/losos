@@ -1,9 +1,13 @@
-use super::*;
+use super::{
+    params, Columns, Error, Flavour, Limit, OptionalExtension, Person, Result, Rows, Store, Text,
+    Topic,
+};
+use crate::cloud::convert::Signed;
 
 impl Store {
     /// One page of a category's topics, pinned first, then the most recently
     /// answered. `page` counts from 0.
-    pub fn topics(&self, category: &str, page: usize) -> Result<Vec<Topic>> {
+    pub(crate) fn topics(&self, category: &str, page: usize) -> Result<Vec<Topic>> {
         let db = self.db();
         let mut stmt = db.prepare(&Columns::Topic.select(
             "FROM topics t JOIN categories c ON t.category_id = c.id
@@ -13,8 +17,8 @@ impl Store {
             .query_map(
                 params![
                     category,
-                    Limit::Page.size() as i64,
-                    (page * Limit::Page.size()) as i64
+                    Limit::Page.size().signed(),
+                    (page * Limit::Page.size()).signed()
                 ],
                 Rows::topic_row,
             )?
@@ -24,15 +28,15 @@ impl Store {
 
     /// The most recently answered topics of every board, as Discourse's
     /// Latest lists them. Channels are not topics and stay out.
-    pub fn latest(&self, page: usize) -> Result<Vec<Topic>> {
+    pub(crate) fn latest(&self, page: usize) -> Result<Vec<Topic>> {
         let db = self.db();
         let mut stmt = db.prepare(&Columns::Topic.select("FROM topics t JOIN categories c ON t.category_id = c.id
              WHERE c.kind = 'topics' AND c.hidden = 0 ORDER BY t.bumped DESC, t.id DESC LIMIT ?1 OFFSET ?2"))?;
         let rows = stmt
             .query_map(
                 params![
-                    Limit::Page.size() as i64,
-                    (page * Limit::Page.size()) as i64
+                    Limit::Page.size().signed(),
+                    (page * Limit::Page.size()).signed()
                 ],
                 Rows::topic_row,
             )?
@@ -40,7 +44,7 @@ impl Store {
         Ok(rows)
     }
 
-    pub fn topic(&self, id: i64) -> Result<Topic> {
+    pub(crate) fn topic(&self, id: i64) -> Result<Topic> {
         self.db()
             .query_row(
                 &Columns::Topic.select(
@@ -53,7 +57,7 @@ impl Store {
             .ok_or(Error::NotFound)
     }
 
-    pub fn topic_by_ref(&self, reference: &str) -> Result<Option<Topic>> {
+    pub(crate) fn topic_by_ref(&self, reference: &str) -> Result<Option<Topic>> {
         Ok(self
             .db()
             .query_row(
@@ -67,7 +71,7 @@ impl Store {
     }
 
     /// A new topic with its first post.
-    pub fn start_topic(
+    pub(crate) fn start_topic(
         &self,
         who: &Person,
         category: &str,
@@ -79,7 +83,7 @@ impl Store {
 
     /// A new topic, tied to `reference` (a blog post's `blog:<name>/<slug>`)
     /// and `url` when it is the conversation under something else.
-    pub fn start_topic_with(
+    pub(crate) fn start_topic_with(
         &self,
         who: &Person,
         category: &str,
@@ -128,7 +132,7 @@ impl Store {
     }
 
     /// Pins or unpins, locks or unlocks a topic. Administrators only.
-    pub fn moderate(
+    pub(crate) fn moderate(
         &self,
         who: &Person,
         topic: i64,
@@ -158,9 +162,9 @@ impl Store {
 
     /// Removes a topic and everything in it: its author while nobody else
     /// has answered, an administrator always.
-    pub fn delete_topic(&self, who: &Person, topic: i64) -> Result<String> {
+    pub(crate) fn delete_topic(&self, who: &Person, topic: i64) -> Result<String> {
         let t = self.topic(topic)?;
-        if !who.admin && !(t.author == who.name && t.replies == 0) {
+        if !(who.admin || t.author == who.name && t.replies == 0) {
             return Err(Error::Forbidden);
         }
         self.db()

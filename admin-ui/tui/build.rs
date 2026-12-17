@@ -1,14 +1,14 @@
 //! Reads the web UI's own sources at build time, so the terminal client
 //! cannot drift from them. Writes four files into `OUT_DIR`:
 //!
-//!   web_messages.rs   the web catalogue (admin-ui/app/src/i18n/*.ts), every
-//!                     key in en, sk and de, as `WEB`
-//!   palette.rs        the colour tokens of admin-ui/app/src/styles/tokens.css,
-//!                     light and dark, as RGB and the nearest xterm-256 index
-//!   logo.rs           the salmon (admin-ui/themes/brand/salmon-128.png) cut to
-//!                     its outline and scaled for half-block cells
-//!   pane_keywords.rs  the English search words of each settings pane, out of
-//!                     admin-ui/app/src/screens/settings/panes.ts
+//!   `web_messages.rs`   the web catalogue (admin-ui/app/src/i18n/*.ts), every
+//!                       key in en, sk and de, as `WEB`
+//!   `palette.rs`        the colour tokens of admin-ui/app/src/styles/tokens.css,
+//!                       light and dark, as RGB and the nearest xterm-256 index
+//!   `logo.rs`           the salmon (admin-ui/themes/brand/salmon-128.png) cut to
+//!                       its outline and scaled for half-block cells
+//!   `pane_keywords.rs`  the English search words of each settings pane, out of
+//!                       admin-ui/app/src/screens/settings/panes.ts
 //!
 //! Each step fails the build with the file and what it missed, rather than
 //! shipping a client with a gap in it.
@@ -18,20 +18,21 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[path = "build/logo.rs"]
+mod logo;
+
 fn main() {
     let here = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     // The web UI's sources sit beside this crate; LOSOS_UI_DIR points
     // elsewhere when the crate is built out of the tree.
-    let ui = std::env::var("LOSOS_UI_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| here.join(".."));
+    let ui = std::env::var("LOSOS_UI_DIR").map_or_else(|_| here.join(".."), PathBuf::from);
     let app = ui.join("app");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     println!("cargo:rerun-if-env-changed=LOSOS_UI_DIR");
 
     web_messages(&app.join("src/i18n"), &out.join("web_messages.rs"));
     palette(&app.join("src/styles/tokens.css"), &out.join("palette.rs"));
-    logo(
+    logo::Logo::write(
         &ui.join("themes/brand/salmon-128.png"),
         &out.join("logo.rs"),
     );
@@ -81,7 +82,7 @@ fn tokenize(src: &str, file: &Path) -> Vec<Token> {
             i += 2;
         } else if c == '"' {
             i += 1;
-            let mut s = String::new();
+            let mut text = String::new();
             loop {
                 let Some(&c) = chars.get(i) else {
                     panic!("{}: a string runs off the end", file.display())
@@ -90,24 +91,24 @@ fn tokenize(src: &str, file: &Path) -> Vec<Token> {
                 match c {
                     '"' => break,
                     '\\' => {
-                        let e = chars[i];
+                        let escape = chars[i];
                         i += 1;
-                        match e {
-                            'n' => s.push('\n'),
-                            't' => s.push('\t'),
+                        match escape {
+                            'n' => text.push('\n'),
+                            't' => text.push('\t'),
                             'u' => {
                                 let hex: String = chars[i..i + 4].iter().collect();
                                 i += 4;
-                                let n = u32::from_str_radix(&hex, 16).unwrap();
-                                s.push(char::from_u32(n).unwrap());
+                                let code = u32::from_str_radix(&hex, 16).unwrap();
+                                text.push(char::from_u32(code).unwrap());
                             }
-                            other => s.push(other),
+                            other => text.push(other),
                         }
                     }
-                    c => s.push(c),
+                    c => text.push(c),
                 }
             }
-            out.push(Token::Str(s));
+            out.push(Token::Str(text));
         } else if c.is_alphanumeric() || c == '_' || c == '$' {
             let start = i;
             while i < chars.len()
@@ -169,7 +170,7 @@ impl Parser<'_> {
     fn name(&mut self) -> String {
         match self.next() {
             Token::Ident(s) | Token::Str(s) => s,
-            t => panic!("{}: expected a name, found {t:?}", self.file.display()),
+            t @ Token::Punct(_) => panic!("{}: expected a name, found {t:?}", self.file.display()),
         }
     }
 
@@ -350,21 +351,21 @@ fn colours(body: &str) -> BTreeMap<String, [u8; 3]> {
 /// The xterm-256 colour nearest to `rgb`, weighted for the eye (green counts
 /// most, blue least). The sixteen system colours are skipped: terminals
 /// theme them.
-fn nearest256([r, g, b]: [u8; 3]) -> u8 {
+fn nearest256([red, green, blue]: [u8; 3]) -> u8 {
     const LEVELS: [i32; 6] = [0, 95, 135, 175, 215, 255];
     let mut best = (16u8, i32::MAX);
-    for index in 16u16..256 {
+    for index in 16u8..=255 {
         let (cr, cg, cb) = if index < 232 {
-            let n = (index - 16) as usize;
-            (LEVELS[n / 36], LEVELS[(n / 6) % 6], LEVELS[n % 6])
+            let cube = usize::from(index - 16);
+            (LEVELS[cube / 36], LEVELS[(cube / 6) % 6], LEVELS[cube % 6])
         } else {
-            let v = 8 + (index as i32 - 232) * 10;
-            (v, v, v)
+            let grey = 8 + (i32::from(index) - 232) * 10;
+            (grey, grey, grey)
         };
-        let (r, g, b) = (r as i32, g as i32, b as i32);
-        let d = 2 * (r - cr).pow(2) + 4 * (g - cg).pow(2) + 3 * (b - cb).pow(2);
-        if d < best.1 {
-            best = (index as u8, d);
+        let (red, green, blue) = (i32::from(red), i32::from(green), i32::from(blue));
+        let distance = 2 * (red - cr).pow(2) + 4 * (green - cg).pow(2) + 3 * (blue - cb).pow(2);
+        if distance < best.1 {
+            best = (index, distance);
         }
     }
     best.0
@@ -393,109 +394,6 @@ fn palette(file: &Path, out: &Path) {
             .unwrap();
         }
         code.push_str("};\n");
-    }
-    fs::write(out, code).unwrap();
-}
-
-// ── The logo ─────────────────────────────────────────────────────────────
-
-fn logo(file: &Path, out: &Path) {
-    println!("cargo:rerun-if-changed={}", file.display());
-    let decoder = png::Decoder::new(fs::File::open(file).unwrap());
-    let mut reader = decoder.read_info().unwrap();
-    let mut buf = vec![0; reader.output_buffer_size()];
-    let info = reader.next_frame(&mut buf).unwrap();
-    assert_eq!(
-        (info.color_type, info.bit_depth),
-        (png::ColorType::Rgba, png::BitDepth::Eight),
-        "{}: expected 8-bit RGBA",
-        file.display()
-    );
-    let (w, h) = (info.width as usize, info.height as usize);
-    let at = |x: usize, y: usize| -> [f64; 4] {
-        let i = (y * w + x) * 4;
-        [
-            buf[i] as f64,
-            buf[i + 1] as f64,
-            buf[i + 2] as f64,
-            buf[i + 3] as f64,
-        ]
-    };
-    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0, 0);
-    for y in 0..h {
-        for x in 0..w {
-            if at(x, y)[3] > 24.0 {
-                min_x = min_x.min(x);
-                min_y = min_y.min(y);
-                max_x = max_x.max(x);
-                max_y = max_y.max(y);
-            }
-        }
-    }
-    let box_w = (max_x - min_x + 1) as f64;
-    let box_h = (max_y - min_y + 1) as f64;
-
-    // Area-averaged downscale with premultiplied alpha, so the fish's edge
-    // does not pick up the black of its transparent surroundings.
-    let scale = |cols: usize| -> Vec<Vec<Option<[u8; 4]>>> {
-        let mut rows = ((cols as f64 * box_h) / box_w).round() as usize;
-        if rows % 2 == 1 {
-            rows += 1;
-        }
-        let mut pixels = Vec::new();
-        for oy in 0..rows {
-            let mut row = Vec::new();
-            for ox in 0..cols {
-                let x0 = min_x as f64 + (ox as f64 * box_w) / cols as f64;
-                let x1 = min_x as f64 + ((ox + 1) as f64 * box_w) / cols as f64;
-                let y0 = min_y as f64 + (oy as f64 * box_h) / rows as f64;
-                let y1 = min_y as f64 + ((oy + 1) as f64 * box_h) / rows as f64;
-                let (mut r, mut g, mut b, mut a, mut weight) = (0.0, 0.0, 0.0, 0.0, 0.0);
-                for y in (y0.floor() as usize)..(y1.ceil() as usize) {
-                    for x in (x0.floor() as usize)..(x1.ceil() as usize) {
-                        let wx = (x as f64 + 1.0).min(x1) - (x as f64).max(x0);
-                        let wy = (y as f64 + 1.0).min(y1) - (y as f64).max(y0);
-                        let wt = wx.max(0.0) * wy.max(0.0);
-                        if wt == 0.0 {
-                            continue;
-                        }
-                        let p = at(x.min(w - 1), y.min(h - 1));
-                        let alpha = p[3] / 255.0;
-                        r += p[0] * alpha * wt;
-                        g += p[1] * alpha * wt;
-                        b += p[2] * alpha * wt;
-                        a += alpha * wt;
-                        weight += wt;
-                    }
-                }
-                row.push((a > 0.0).then(|| {
-                    [
-                        (r / a).round() as u8,
-                        (g / a).round() as u8,
-                        (b / a).round() as u8,
-                        ((255.0 * a) / weight).round() as u8,
-                    ]
-                }));
-            }
-            pixels.push(row);
-        }
-        pixels
-    };
-    let mut code = String::new();
-    for (name, cols) in [("LOGO_SMALL", 16), ("LOGO_LARGE", 34)] {
-        let pixels = scale(cols);
-        writeln!(code, "pub(crate) const {name}: &[&[Pixel]] = &[").unwrap();
-        for row in pixels {
-            code.push_str("    &[");
-            for p in row {
-                match p {
-                    Some([r, g, b, a]) => write!(code, "Some([{r}, {g}, {b}, {a}]), ").unwrap(),
-                    None => code.push_str("None, "),
-                }
-            }
-            code.push_str("],\n");
-        }
-        code.push_str("];\n");
     }
     fs::write(out, code).unwrap();
 }

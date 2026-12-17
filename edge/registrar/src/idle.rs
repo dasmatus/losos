@@ -18,7 +18,7 @@
 //! clever ones are wrong here:
 //!
 //!   * Per-process accounting would have to know which processes are "the
-//!     owner's". On this box that is LosOS Cloud, LosOS Repos and
+//!     owner's". On this box that is `LosOS` Cloud, `LosOS` Repos and
 //!     two Kubernetes instances, all of which run whether or not anybody is
 //!     awake. There is no session to attribute work to; there is no session at
 //!     all, because there are no logins.
@@ -53,12 +53,12 @@ pub const DEFAULT_LOAD_THRESHOLD: f64 = 0.25;
 ///
 /// Separated from the decision so the threshold comparison is testable without
 /// a filesystem, which is the same split the rest of this crate uses.
-pub fn parse_loadavg(contents: &str, cpus: usize) -> Option<f64> {
+pub(crate) fn parse_loadavg(contents: &str, cpus: usize) -> Option<f64> {
     let one_minute: f64 = contents.split_whitespace().next()?.parse().ok()?;
     if !one_minute.is_finite() || one_minute < 0.0 {
         return None;
     }
-    let cpus = cpus.max(1) as f64;
+    let cpus = f64::from(u32::try_from(cpus.max(1)).unwrap_or(u32::MAX));
     Some(one_minute / cpus)
 }
 
@@ -68,7 +68,7 @@ pub fn parse_loadavg(contents: &str, cpus: usize) -> Option<f64> {
 /// "idle when the load happens to read exactly zero". An operator who sets 0
 /// is asking to withdraw the box from compute sharing, and should get that
 /// rather than a coin flip.
-pub fn is_idle(load: f64, threshold: f64) -> bool {
+pub(crate) fn is_idle(load: f64, threshold: f64) -> bool {
     load < threshold
 }
 
@@ -78,7 +78,7 @@ pub fn is_idle(load: f64, threshold: f64) -> bool {
 /// as **busy**, never as idle: an unreadable load is an unknown state, and the
 /// failure that costs the owner is lending the machine out while they are
 /// using it, not declining to lend it out.
-pub fn current_load() -> Option<f64> {
+pub(crate) fn current_load() -> Option<f64> {
     let contents = fs::read_to_string("/proc/loadavg").ok()?;
     parse_loadavg(&contents, num_cpus())
 }
@@ -89,7 +89,7 @@ pub fn current_load() -> Option<f64> {
 /// respects cgroup CPU limits, which matters because both Kubernetes
 /// instances run under one.
 fn num_cpus() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| n.get())
+    std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
 }
 
 #[cfg(test)]

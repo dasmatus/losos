@@ -14,7 +14,7 @@ impl FsStore {
     /// Raw stored bytes (the encoded form `put` wrote), for verify:
     /// the id is defined as the hash of exactly these bytes, so
     /// checking needs no decode+re-encode round trip.
-    pub fn raw_bytes(&self, id: &ObjectId) -> Result<Option<Vec<u8>>> {
+    pub(crate) fn raw_bytes(&self, id: &ObjectId) -> Result<Option<Vec<u8>>> {
         match fs::read(self.path_for(id)) {
             Ok(b) => Ok(Some(b)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -23,14 +23,18 @@ impl FsStore {
     }
 
     /// Stored size without reading the object.
-    pub fn object_len(&self, id: &ObjectId) -> u64 {
+    pub(crate) fn object_len(&self, id: &ObjectId) -> u64 {
         fs::metadata(self.path_for(id)).map_or(0, |m| m.len())
     }
 
     /// Copy one object file verbatim to `dst` (sync transfers): no
     /// decode, no encode, one hash to verify while reading. Returns
     /// the bytes sent, 0 when `dst` already had the object. `dst` gains the object only via tmp+rename.
-    pub fn copy_raw_to(&mut self, id: &ObjectId, dst: &mut FsStore) -> speedrun_core::Result<u64> {
+    pub(crate) fn copy_raw_to(
+        &mut self,
+        id: &ObjectId,
+        dst: &mut FsStore,
+    ) -> speedrun_core::Result<u64> {
         let src_path = self.path_for(id);
         let bytes = fs::read(&src_path).map_err(|e| speedrun_core::Error::Io(e.to_string()))?;
         if ObjectId::from_bytes(&bytes) != *id {

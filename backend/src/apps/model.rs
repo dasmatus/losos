@@ -53,6 +53,7 @@ pub enum RunAs {
 }
 
 impl RunAs {
+    #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "notshared" => Some(RunAs::Notshared),
@@ -62,7 +63,7 @@ impl RunAs {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             RunAs::Notshared => "notshared",
             RunAs::Shared => "shared",
@@ -71,7 +72,7 @@ impl RunAs {
     }
 
     /// The uid, which is also the gid.
-    pub fn uid(self) -> u32 {
+    pub(crate) fn uid(self) -> u32 {
         match self {
             RunAs::Notshared => 1000,
             RunAs::Shared => 1001,
@@ -82,11 +83,11 @@ impl RunAs {
     /// Where this user's apps keep their files. Inside `/home/<user>/data`
     /// because that is the persisted directory (`modules/impermanence.nix`);
     /// anywhere else in the home is tmpfs and gone at the next boot.
-    pub fn apps_root(self) -> String {
+    pub(crate) fn apps_root(self) -> String {
         format!("/home/{}/data/apps", self.as_str())
     }
 
-    pub fn data_root(self, release: &str) -> String {
+    pub(crate) fn data_root(self, release: &str) -> String {
         format!("{}/{release}", self.apps_root())
     }
 }
@@ -107,7 +108,7 @@ pub enum AppKind {
 // ── The app's name ────────────────────────────────────────────────────────
 
 /// A release name: a DNS label, short enough for the namespace prefix.
-pub fn validate_release(name: &str) -> anyhow::Result<()> {
+pub(crate) fn validate_release(name: &str) -> anyhow::Result<()> {
     if losos_names::release(name) {
         Ok(())
     } else {
@@ -133,7 +134,7 @@ pub enum Phase {
 
 impl Phase {
     /// A job is meant to be running in this phase.
-    pub fn busy(self) -> bool {
+    pub(crate) fn busy(self) -> bool {
         matches!(self, Phase::Installing | Phase::Removing)
     }
 }

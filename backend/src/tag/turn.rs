@@ -50,6 +50,8 @@ pub type Turn = fn(&Runner, &Job, u8) -> Result<String, String>;
 /// Every ask takes this one loop, from Chat, a call or a page; when the
 /// box cannot answer and the network has a model group, the mesh's head
 /// answers the same prompt. No hosted endpoint.
+/// # Errors
+/// When no model answered.
 pub fn turn(
     tag: &Arc<crate::tag::Tag>,
     config: &Runner,

@@ -1,9 +1,8 @@
 //! Build outputs: what a job's `actions/upload-artifact` keeps.
 //!
-//! Each artifact is one gzipped tar, kept on the box that owns the run in
-//! `artifacts/<job>/<name>.tar.gz`, whichever box of the mesh built it. A
-//! later job of the run gets them back inside its commit archive, under
-//! [`Bundle::dir`], for `actions/download-artifact`.
+//! Each is one gzipped tar in `artifacts/<job>/<name>.tar.gz` on the box
+//! that owns the run, whichever box built it. A later job gets them back
+//! in its commit archive, under [`Bundle::dir`], for `download-artifact`.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -22,6 +21,7 @@ pub enum Limit {
 }
 
 impl Limit {
+    #[must_use]
     pub fn get(self) -> usize {
         self as usize
     }
@@ -37,6 +37,7 @@ pub struct Artifact {
 
 impl Artifact {
     /// Whether `name` may name an artifact: letters, digits, `.`, `_`, `-`.
+    #[must_use]
     pub fn valid_name(name: &str) -> bool {
         !name.is_empty()
             && name.len() <= Limit::NameLen.get()
@@ -54,6 +55,7 @@ pub struct Store {
 }
 
 impl Store {
+    #[must_use]
     pub fn new(dir: &Path) -> Store {
         Store {
             dir: dir.join("artifacts"),
@@ -65,6 +67,7 @@ impl Store {
     }
 
     /// Where `name` of `job` is, if it is kept.
+    #[must_use]
     pub fn path(&self, job: i64, name: &str) -> Option<PathBuf> {
         if !Artifact::valid_name(name) {
             return None;
@@ -75,6 +78,8 @@ impl Store {
 
     /// Keep `data` as `name` of `job`. `taken` is every name the run
     /// already holds: GitHub refuses a second upload under one name.
+    /// # Errors
+    /// When reading or writing the files fails.
     pub fn put(&self, job: i64, name: &str, data: &[u8], taken: &[Artifact]) -> anyhow::Result<()> {
         if !Artifact::valid_name(name) {
             anyhow::bail!("{name:?} is not an artifact name: letters, digits, . _ and -");
@@ -97,6 +102,7 @@ impl Store {
     }
 
     /// The artifacts of `jobs`, by job and then name.
+    #[must_use]
     pub fn list(&self, jobs: &[i64]) -> Vec<Artifact> {
         let mut out = Vec::new();
         for &job in jobs {
@@ -109,7 +115,7 @@ impl Store {
                     continue;
                 };
                 if Artifact::valid_name(name) {
-                    let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                    let size = e.metadata().map_or(0, |m| m.len());
                     out.push(Artifact {
                         job,
                         name: name.into(),
@@ -133,6 +139,7 @@ pub struct Bundle;
 
 impl Bundle {
     /// Where they land in the job's archive; the runner moves them out.
+    #[must_use]
     pub fn dir() -> &'static str {
         ".losos-artifacts"
     }

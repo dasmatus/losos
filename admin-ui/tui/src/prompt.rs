@@ -12,6 +12,8 @@ use std::io::{Read, Write};
 use crate::problem::{Problem, Result};
 
 /// One line typed with no echo. Ctrl-C and Ctrl-D cancel.
+/// # Errors
+/// When the terminal fails or the person cancels.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn read_hidden(prompt: &str, err: &mut dyn Write) -> Result<String> {
     use ratatui::crossterm::terminal;
@@ -28,6 +30,8 @@ pub fn read_hidden(prompt: &str, err: &mut dyn Write) -> Result<String> {
 /// Under wasm32 there is no terminal to read a keystroke from: the browser
 /// build is the API/drive surface (README's wasm paragraph), and this keeps
 /// the callers compiling with the same refusal a non-TTY run gets.
+/// # Errors
+/// Always: there is no terminal.
 #[cfg(target_arch = "wasm32")]
 pub fn read_hidden(_prompt: &str, _err: &mut dyn Write) -> Result<String> {
     Err(Problem::new(
@@ -66,6 +70,8 @@ fn read_line_raw() -> Result<String> {
 
 /// Everything on stdin, for a value piped in by a script. It loses one
 /// trailing newline, the one `echo` adds.
+/// # Errors
+/// When stdin cannot be read.
 pub fn read_piped(stdin: &mut dyn Read) -> Result<String> {
     let mut text = String::new();
     stdin

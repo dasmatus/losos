@@ -10,9 +10,6 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "speedrun: a faster, chunk-deduplicated VCS with workspace auto-commits and relevant-only checks"
 license = "AGPL-3.0-or-later"
 
-# Its own lock and workspace, like every crate in this repository.
-[workspace]
-
 [[bin]]
 name = "speedrun"
 path = "src/main.rs"
@@ -27,18 +24,5 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 sha1_smol = "1.0.1"
 miniz_oxide = "0.9.1"
 
-[profile.release]
-opt-level = 3
-lto = "fat"
-panic = "abort"
-codegen-units = 1
-strip = true
-
-[lints.rust]
-unsafe_code = "forbid"
-
-[lints.clippy]
-all = { level = "deny", priority = -1 }
-pedantic = { level = "deny", priority = -1 }
-perf = { level = "deny", priority = -1 }
-too_many_lines = "deny"
+[lints]
+workspace = true

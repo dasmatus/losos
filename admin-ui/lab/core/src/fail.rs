@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fail {
+pub(crate) enum Fail {
     NotReadable,
     NoSuchCard,
     NoSuchArrow,
@@ -77,7 +77,7 @@ impl Fail {
 }
 
 /// An answer for the page: the value, or the refusal as JSON.
-pub trait Answer {
+pub(crate) trait Answer {
     fn answer(self) -> Value;
 }
 

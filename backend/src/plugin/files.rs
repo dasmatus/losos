@@ -34,7 +34,11 @@ pub struct Allowed<'a> {
 }
 
 /// Find the root `path` lies in, and check the components below it.
-pub fn resolve<'a>(roots: &'a [FileRoot], path: &str, write: bool) -> Result<Allowed<'a>, Error> {
+pub(crate) fn resolve<'a>(
+    roots: &'a [FileRoot],
+    path: &str,
+    write: bool,
+) -> Result<Allowed<'a>, Error> {
     if !is_clean_path(path) {
         return Err(denied(format!("{path:?} is not a clean absolute path")));
     }
@@ -104,11 +108,11 @@ fn open_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     std::fs::OpenOptions::new()
         .read(true)
-        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
         .open(path)
 }
 
-pub fn read(roots: &[FileRoot], path: &str) -> Result<Vec<u8>, Error> {
+pub(crate) fn read(roots: &[FileRoot], path: &str) -> Result<Vec<u8>, Error> {
     let a = resolve(roots, path, false)?;
     let mut f = open_nofollow(&a.path).map_err(|e| io_error(&e, path))?;
     let mut out = Vec::new();
@@ -124,7 +128,7 @@ pub fn read(roots: &[FileRoot], path: &str) -> Result<Vec<u8>, Error> {
     Ok(out)
 }
 
-pub fn read_tail(roots: &[FileRoot], path: &str, max: u32) -> Result<Vec<u8>, Error> {
+pub(crate) fn read_tail(roots: &[FileRoot], path: &str, max: u32) -> Result<Vec<u8>, Error> {
     let a = resolve(roots, path, false)?;
     let mut f = open_nofollow(&a.path).map_err(|e| io_error(&e, path))?;
     let size = f.metadata().map_err(|e| io_error(&e, path))?.len();
@@ -155,7 +159,7 @@ fn create_parents(roots: &[FileRoot], dir: &Path, mode: u32) -> Result<(), Error
         .map_err(|e| io_error(&e, &dir_str))
 }
 
-pub fn write(
+pub(crate) fn write(
     roots: &[FileRoot],
     path: &str,
     data: &[u8],
@@ -182,7 +186,7 @@ pub fn write(
         .map_err(|e| Error::Failed(format!("{e:#}")))
 }
 
-pub fn append(roots: &[FileRoot], path: &str, data: &[u8]) -> Result<(), Error> {
+pub(crate) fn append(roots: &[FileRoot], path: &str, data: &[u8]) -> Result<(), Error> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     let a = resolve(roots, path, true)?;
@@ -190,13 +194,13 @@ pub fn append(roots: &[FileRoot], path: &str, data: &[u8]) -> Result<(), Error> 
         .append(true)
         .create(true)
         .mode(0o600)
-        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
         .open(&a.path)
         .map_err(|e| io_error(&e, path))?;
     f.write_all(data).map_err(|e| io_error(&e, path))
 }
 
-pub fn remove(roots: &[FileRoot], path: &str) -> Result<(), Error> {
+pub(crate) fn remove(roots: &[FileRoot], path: &str) -> Result<(), Error> {
     let a = resolve(roots, path, true)?;
     let meta = std::fs::symlink_metadata(&a.path).map_err(|e| io_error(&e, path))?;
     if meta.is_dir() {
@@ -209,7 +213,7 @@ pub fn remove(roots: &[FileRoot], path: &str) -> Result<(), Error> {
     }
 }
 
-pub fn remove_tree(roots: &[FileRoot], path: &str) -> Result<(), Error> {
+pub(crate) fn remove_tree(roots: &[FileRoot], path: &str) -> Result<(), Error> {
     let a = resolve(roots, path, true)?;
     if path == a.root.path {
         return Err(denied(format!("{path} is a root; it stays")));
@@ -223,7 +227,7 @@ pub fn remove_tree(roots: &[FileRoot], path: &str) -> Result<(), Error> {
     }
 }
 
-pub fn rename(roots: &[FileRoot], src: &str, dst: &str) -> Result<(), Error> {
+pub(crate) fn rename(roots: &[FileRoot], src: &str, dst: &str) -> Result<(), Error> {
     let from = resolve(roots, src, true)?;
     let to = resolve(roots, dst, true)?;
     if src == from.root.path || dst == to.root.path && to.root.path != dst {
@@ -232,12 +236,12 @@ pub fn rename(roots: &[FileRoot], src: &str, dst: &str) -> Result<(), Error> {
     std::fs::rename(&from.path, &to.path).map_err(|e| io_error(&e, src))
 }
 
-pub fn create_dir(roots: &[FileRoot], path: &str, mode: Option<u32>) -> Result<(), Error> {
+pub(crate) fn create_dir(roots: &[FileRoot], path: &str, mode: Option<u32>) -> Result<(), Error> {
     let a = resolve(roots, path, true)?;
     create_parents(roots, &a.path, mode.unwrap_or(0o755) & 0o777)
 }
 
-pub fn read_dir(roots: &[FileRoot], dir: &str) -> Result<Vec<Entry>, Error> {
+pub(crate) fn read_dir(roots: &[FileRoot], dir: &str) -> Result<Vec<Entry>, Error> {
     let a = resolve(roots, dir, false)?;
     let mut out = Vec::new();
     for entry in std::fs::read_dir(&a.path).map_err(|e| io_error(&e, dir))? {
@@ -255,7 +259,7 @@ pub fn read_dir(roots: &[FileRoot], dir: &str) -> Result<Vec<Entry>, Error> {
     Ok(out)
 }
 
-pub fn stat(roots: &[FileRoot], path: &str) -> Result<Metadata, Error> {
+pub(crate) fn stat(roots: &[FileRoot], path: &str) -> Result<Metadata, Error> {
     let a = resolve(roots, path, false)?;
     let m = std::fs::symlink_metadata(&a.path).map_err(|e| io_error(&e, path))?;
     Ok(Metadata {
@@ -269,139 +273,4 @@ pub fn stat(roots: &[FileRoot], path: &str) -> Result<Metadata, Error> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn tmp() -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "losos-files-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(d.join("state")).unwrap();
-        d
-    }
-
-    fn roots(base: &Path) -> Vec<FileRoot> {
-        vec![
-            FileRoot {
-                path: format!("{}/state", base.display()),
-                access: Access::Rw,
-                chown: vec![],
-            },
-            FileRoot {
-                path: format!("{}/state/sealed", base.display()),
-                access: Access::Ro,
-                chown: vec![],
-            },
-            FileRoot {
-                path: format!("{}/one.json", base.display()),
-                access: Access::Rw,
-                chown: vec![],
-            },
-        ]
-    }
-
-    fn opts() -> WriteOptions {
-        WriteOptions {
-            mode: Some(0o600),
-            owner: None,
-            create_dirs: true,
-        }
-    }
-
-    #[test]
-    fn files_inside_a_root_are_read_and_written() {
-        let base = tmp();
-        let r = roots(&base);
-        let p = format!("{}/state/a/b.json", base.display());
-        write(&r, &p, b"{}", &opts()).unwrap();
-        assert_eq!(read(&r, &p).unwrap(), b"{}");
-        let m = stat(&r, &p).unwrap();
-        assert_eq!(m.mode, 0o600);
-        assert_eq!(m.kind, Kind::File);
-        append(&r, &p, b"x").unwrap();
-        assert_eq!(read_tail(&r, &p, 2).unwrap(), b"}x");
-        let names: Vec<String> = read_dir(&r, &format!("{}/state/a", base.display()))
-            .unwrap()
-            .into_iter()
-            .map(|e| e.name)
-            .collect();
-        assert_eq!(names, ["b.json"]);
-        let one = format!("{}/one.json", base.display());
-        write(&r, &one, b"1", &opts()).unwrap();
-        remove(&r, &one).unwrap();
-        assert!(matches!(remove(&r, &one), Err(Error::NotFound)));
-        assert!(matches!(read(&r, &one), Err(Error::NotFound)));
-        std::fs::remove_dir_all(&base).ok();
-    }
-
-    #[test]
-    fn paths_outside_the_roots_are_denied() {
-        let base = tmp();
-        let r = roots(&base);
-        let b = base.display();
-        for bad in [
-            "/etc/shadow".to_string(),
-            format!("{b}/stateful/x"),
-            format!("{b}/state/../one.json"),
-            format!("{b}/state//x"),
-            format!("{b}/one.json/x"),
-            format!("{b}/two.json"),
-            "relative".to_string(),
-        ] {
-            assert!(
-                matches!(read(&r, &bad), Err(Error::Denied(_))),
-                "{bad} should be denied"
-            );
-        }
-        // A narrower ro root inside an rw one holds.
-        assert!(matches!(
-            write(&r, &format!("{b}/state/sealed/x"), b"", &opts()),
-            Err(Error::Denied(_))
-        ));
-        // Handing a file to someone needs the root's say-so.
-        let with_owner = WriteOptions {
-            owner: Some(1000),
-            ..opts()
-        };
-        assert!(matches!(
-            write(&r, &format!("{b}/state/x"), b"", &with_owner),
-            Err(Error::Denied(_))
-        ));
-        // A root itself stays.
-        assert!(matches!(
-            remove_tree(&r, &format!("{b}/state")),
-            Err(Error::Denied(_))
-        ));
-        std::fs::remove_dir_all(&base).ok();
-    }
-
-    #[test]
-    fn a_symlink_below_a_root_is_not_followed() {
-        let base = tmp();
-        let r = roots(&base);
-        std::fs::create_dir_all(base.join("state")).unwrap();
-        std::fs::write(base.join("secret"), "s").unwrap();
-        std::os::unix::fs::symlink(base.join("secret"), base.join("state/link")).unwrap();
-        std::os::unix::fs::symlink(&base, base.join("state/dir")).unwrap();
-        let b = base.display();
-        assert!(matches!(
-            read(&r, &format!("{b}/state/link")),
-            Err(Error::Denied(_))
-        ));
-        assert!(matches!(
-            read(&r, &format!("{b}/state/dir/secret")),
-            Err(Error::Denied(_))
-        ));
-        assert!(matches!(
-            write(&r, &format!("{b}/state/link"), b"x", &opts()),
-            Err(Error::Denied(_))
-        ));
-        assert_eq!(std::fs::read_to_string(base.join("secret")).unwrap(), "s");
-        std::fs::remove_dir_all(&base).ok();
-    }
-}
+mod tests;

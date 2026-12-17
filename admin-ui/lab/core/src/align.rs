@@ -7,7 +7,7 @@ use crate::fail::Fail;
 use crate::model::Node;
 use serde_json::{json, Value};
 
-pub enum Align {
+pub(crate) enum Align {
     Left,
     Center,
     Right,

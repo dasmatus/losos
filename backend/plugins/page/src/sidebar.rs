@@ -110,7 +110,7 @@ impl Sidebar<'_, '_> {
                                     .child(el("span").text(&word)),
                             ),
                     )
-                    .child(Self::search(m.t("palette.open").replace(" ({shortcut})", "")))
+                    .child(Self::search(&m.t("palette.open").replace(" ({shortcut})", "")))
                     .child(
                         shell::prefs_form(f).class("contents").child(
                             el("button")
@@ -131,11 +131,11 @@ impl Sidebar<'_, '_> {
 
     /// The palette's compact button, which is the search page here.
     #[must_use]
-    pub fn search(label: String) -> Html {
+    pub fn search(label: &str) -> Html {
         el("a")
             .attr("href", &format!("{}/search", shell::BASE))
-            .attr("aria-label", &label)
-            .attr("title", &label)
+            .attr("aria-label", label)
+            .attr("title", label)
             .class(shell::SIDEBAR_ICON_BUTTON)
             .class("ml-auto group-data-[collapsible=icon]/sidebar:ml-0")
             .child(icon(icons::SEARCH_01, 16, ""))

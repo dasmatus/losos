@@ -7,7 +7,7 @@
 //! address, overselling, buying from oneself), what each party can see, and
 //! what a paid order becomes: a claim, a backup door, a credit, machines.
 
-mod common;
+pub mod common;
 
 use std::time::Duration;
 
@@ -32,8 +32,6 @@ impl Net {
         let (chain, base) = start_chain().await;
         Self { chain, base }
     }
-
-    async fn shutdown(self) {}
 }
 
 fn tenants() -> Vec<TenantSpec> {
@@ -50,10 +48,8 @@ fn auth(id: &str, token: &str) -> Value {
 }
 
 fn with(mut base: Value, extra: Value) -> Value {
-    if let (Some(b), Some(e)) = (base.as_object_mut(), extra.as_object()) {
-        for (k, v) in e {
-            b.insert(k.clone(), v.clone());
-        }
+    if let (Some(b), Value::Object(e)) = (base.as_object_mut(), extra) {
+        b.extend(e);
     }
     base
 }
@@ -201,7 +197,7 @@ async fn market_routes_need_a_token_and_the_market_bit() {
     assert_eq!(account["seller_ready"], false);
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -219,7 +215,7 @@ async fn nothing_can_be_listed_until_the_seller_is_ready() {
     assert_eq!(browse(&edge).await.1.as_array().map(Vec::len), Some(1));
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -244,7 +240,7 @@ async fn listings_are_validated() {
     assert!(status == 400 || status == 422, "unknown kind: {status}");
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -267,7 +263,7 @@ async fn a_revoked_seller_market_permission_blocks_new_orders() {
     assert_eq!(order(&edge, &listing_id, 1).await.0, 404);
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -303,7 +299,7 @@ async fn orders_cannot_oversell_or_buy_from_oneself() {
     assert_eq!(status, 400, "self-dealing");
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -330,7 +326,7 @@ async fn a_buyer_cannot_hoard_stock_in_unpaid_checkouts() {
     assert_eq!(order_ids.len(), 3);
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -382,7 +378,7 @@ async fn closing_a_listing_stops_new_orders_but_keeps_paid_ones() {
     assert_eq!(paid["status"], "paid", "{paid}");
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 /// List, order and pay for `quantity` units; returns the order id.
@@ -480,7 +476,7 @@ async fn a_paid_storage_order_becomes_a_claim_in_the_buyers_namespace() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 /// A restic request through the backup door, with Basic credentials.
@@ -496,7 +492,7 @@ async fn door(edge: &Edge, path: &str, creds: Option<(&str, &str)>) -> (u16, Str
 
 fn sha256_hex(text: &str) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA256, text.as_bytes());
-    digest.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    losos_registrar::identity::to_hex(digest.as_ref())
 }
 
 #[tokio::test]
@@ -607,7 +603,7 @@ async fn the_backup_door_opens_with_the_buyers_key_and_starts_a_server() {
         .any(|r| r.starts_with("GET /api/v1/namespaces/market-buyer-box/services/rest-")));
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -643,7 +639,7 @@ async fn a_storage_order_is_not_provisioned_until_its_claim_is_bound() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -715,7 +711,7 @@ async fn lapsed_claim_holds_its_units(tag: &str, field: &str, phase: &str) {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -735,7 +731,7 @@ async fn a_conflict_from_the_apiserver_counts_as_already_provisioned() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -761,7 +757,7 @@ async fn a_refused_claim_stays_pending_and_never_loses_the_payment() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -798,7 +794,7 @@ async fn a_claim_that_is_not_bound_yet_is_not_reported_as_a_volume() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 /// A restic-shaped stand-in for a volume's `rest-server`: it answers
@@ -921,7 +917,7 @@ async fn the_edge_probes_a_bought_volume_and_refunds_a_silent_one() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
     join.abort();
 }
 
@@ -999,7 +995,7 @@ async fn a_lapsed_volume_serves_nothing_and_its_server_is_stopped() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1031,7 +1027,7 @@ async fn compute_orders_are_a_credit_and_touch_no_cluster() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1090,7 +1086,7 @@ async fn only_what_an_appliance_shares_on_the_mesh_can_be_sold() {
     assert_eq!(browse(&edge).await.1[0]["id"], listing_id.as_str());
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1129,7 +1125,7 @@ async fn revoking_a_sellers_opt_in_takes_their_listings_off_sale() {
     assert_eq!(status, 404, "{body}");
 
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 const BOX_UUID: &str = "3f2b8c1e-7a4d-4e9b-9c15-0d6a2b7e4f31";
@@ -1158,7 +1154,7 @@ async fn the_box_uuid_comes_with_the_payout_address() {
     assert_eq!(seller["box_uuid"], BOX_UUID, "{seller}");
     assert_eq!(seller["payout"], address.as_str(), "{seller}");
     edge.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1301,7 +1297,7 @@ async fn the_machine_catalogue_is_public_and_needs_machines_on() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1331,7 +1327,40 @@ async fn only_a_box_that_hosts_machines_can_list_them() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
+}
+
+/// The two replicas the hosting box was asked for: pinned to it, on its
+/// local disks, with the buyer's cloud-init, and a Service in front.
+fn replicas_made(kube: &KubeStub, stem: &str) {
+    let bodies = kube.bodies();
+    let path = "POST /apis/kubevirt.io/v1/namespaces/market-buyer-box/virtualmachines";
+    let machines: Vec<&Value> = bodies
+        .iter()
+        .filter(|(k, _)| k == path)
+        .map(|(_, v)| v)
+        .collect();
+    assert_eq!(machines.len(), 2);
+    assert_eq!(
+        machines[0]["metadata"]["name"],
+        format!("{stem}-0").as_str()
+    );
+    assert_eq!(
+        machines[1]["metadata"]["name"],
+        format!("{stem}-1").as_str()
+    );
+    let spec = &machines[0]["spec"]["template"]["spec"];
+    assert_eq!(spec["nodeSelector"]["losos.dev/appliance"], "seller-box");
+    assert_eq!(spec["tolerations"][0]["key"], "losos.dev/compute-window");
+    let disk = &machines[0]["spec"]["dataVolumeTemplates"][0]["spec"];
+    let url = disk["source"]["http"]["url"]
+        .as_str()
+        .expect("an http source");
+    assert!(url.starts_with("https://cloud-images.ubuntu.com/"));
+    assert_eq!(disk["storage"]["storageClassName"], "losos-vm-local");
+    assert!(machines[0].to_string().contains("packages: [nginx]"));
+    let service = "POST /api/v1/namespaces/market-buyer-box/services";
+    assert!(bodies.iter().any(|(k, _)| k == service));
 }
 
 #[tokio::test]
@@ -1387,36 +1416,7 @@ async fn a_machine_order_is_split_in_half_and_becomes_replicas_on_the_hosting_bo
     );
     assert_eq!(account["entitlements"]["vm_replicas"], 2);
 
-    let bodies = kube.bodies();
-    let machines: Vec<&Value> = bodies
-        .iter()
-        .filter(|(k, _)| {
-            k == "POST /apis/kubevirt.io/v1/namespaces/market-buyer-box/virtualmachines"
-        })
-        .map(|(_, v)| v)
-        .collect();
-    assert_eq!(machines.len(), 2);
-    assert_eq!(
-        machines[0]["metadata"]["name"],
-        format!("{stem}-0").as_str()
-    );
-    assert_eq!(
-        machines[1]["metadata"]["name"],
-        format!("{stem}-1").as_str()
-    );
-    let spec = &machines[0]["spec"]["template"]["spec"];
-    assert_eq!(spec["nodeSelector"]["losos.dev/appliance"], "seller-box");
-    assert_eq!(spec["tolerations"][0]["key"], "losos.dev/compute-window");
-    let disk = &machines[0]["spec"]["dataVolumeTemplates"][0]["spec"];
-    assert!(disk["source"]["http"]["url"]
-        .as_str()
-        .expect("an http source")
-        .starts_with("https://cloud-images.ubuntu.com/"));
-    assert_eq!(disk["storage"]["storageClassName"], "losos-vm-local");
-    assert!(machines[0].to_string().contains("packages: [nginx]"));
-    assert!(bodies
-        .iter()
-        .any(|(k, _)| k == "POST /api/v1/namespaces/market-buyer-box/services"));
+    replicas_made(&kube, &stem);
 
     // Traefik is pointed at the Service.
     let host = format!("Host(`{stem}.{VM_DOMAIN}`)");
@@ -1447,23 +1447,52 @@ async fn a_machine_order_is_split_in_half_and_becomes_replicas_on_the_hosting_bo
     assert_eq!(parse(&body), json!([]));
 
     // Created once.
-    let seen = kube
-        .seen()
-        .iter()
-        .filter(|s| s.starts_with("POST "))
-        .count();
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(
+    let posts = || {
         kube.seen()
             .iter()
             .filter(|s| s.starts_with("POST "))
-            .count(),
-        seen
-    );
+            .count()
+    };
+    let seen = posts();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(posts(), seen);
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
+}
+
+/// The fetch token is only in the store; read it there, as CDI would be
+/// told it through the `DataVolume`, and fetch the upload whole and ranged.
+async fn fetched_by_token(edge: &Edge, upload_id: &str, file: &[u8], body: &str) {
+    // The harness key is a test key, so the store is the test ledger.
+    let store: Value = serde_json::from_str(
+        &std::fs::read_to_string(edge.dir.join("market-test.json")).expect("market-test.json"),
+    )
+    .expect("store is JSON");
+    let token = store["uploads"][upload_id]["token"]
+        .as_str()
+        .expect("token");
+    assert!(!body.contains(token), "the owner's view carries no token");
+    let fetch = |token: &str| {
+        edge.client
+            .get(format!("{}/market/vm-images/fetch/{token}", edge.base))
+    };
+    let fetched = fetch(token).send().await.expect("fetch");
+    assert_eq!(fetched.status().as_u16(), 200);
+    assert_eq!(fetched.bytes().await.expect("bytes").as_ref(), file);
+    let ranged = fetch(token)
+        .header("range", "bytes=24-31")
+        .send()
+        .await
+        .expect("ranged fetch");
+    assert_eq!(ranged.status().as_u16(), 206);
+    assert_eq!(
+        ranged.bytes().await.expect("bytes").as_ref(),
+        &(3u64 << 30).to_be_bytes()
+    );
+    let response = fetch(&"0".repeat(64)).send().await.expect("fetch");
+    assert_eq!(response.status().as_u16(), 404);
 }
 
 #[tokio::test]
@@ -1537,46 +1566,7 @@ async fn an_uploaded_qcow2_is_kept_and_only_its_token_fetches_it() {
     assert_eq!(mine["name"], "mine");
     assert!(!body.contains(path.trim_start_matches("/market/vm-images/upload/")));
 
-    // The fetch token is only in the store; read it there, as CDI would be
-    // told it through the DataVolume. The harness key is a test key, so the
-    // store is the test ledger.
-    let store: Value = serde_json::from_str(
-        &std::fs::read_to_string(edge.dir.join("market-test.json")).expect("market-test.json"),
-    )
-    .expect("store is JSON");
-    let token = store["uploads"][&upload_id]["token"]
-        .as_str()
-        .expect("token")
-        .to_string();
-    assert!(!body.contains(&token), "the owner's view carries no token");
-    let fetched = edge
-        .client
-        .get(format!("{}/market/vm-images/fetch/{token}", edge.base))
-        .send()
-        .await
-        .expect("fetch");
-    assert_eq!(fetched.status().as_u16(), 200);
-    assert_eq!(fetched.bytes().await.expect("bytes").as_ref(), &file[..]);
-    let ranged = edge
-        .client
-        .get(format!("{}/market/vm-images/fetch/{token}", edge.base))
-        .header("range", "bytes=24-31")
-        .send()
-        .await
-        .expect("ranged fetch");
-    assert_eq!(ranged.status().as_u16(), 206);
-    assert_eq!(
-        ranged.bytes().await.expect("bytes").as_ref(),
-        &(3u64 << 30).to_be_bytes()
-    );
-    let wrong = "0".repeat(64);
-    let response = edge
-        .client
-        .get(format!("{}/market/vm-images/fetch/{wrong}", edge.base))
-        .send()
-        .await
-        .expect("fetch");
-    assert_eq!(response.status().as_u16(), 404);
+    fetched_by_token(&edge, &upload_id, &file, &body).await;
 
     // Another tenant cannot remove it; the owner can, and the file goes.
     let (status, _) = edge
@@ -1606,7 +1596,7 @@ async fn an_uploaded_qcow2_is_kept_and_only_its_token_fetches_it() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1681,7 +1671,7 @@ async fn a_replica_of_an_upload_imports_it_from_the_edge() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }
 
 #[tokio::test]
@@ -1779,5 +1769,5 @@ async fn a_lapsed_machine_order_is_halted_and_keeps_its_disks() {
 
     edge.shutdown().await;
     kube.shutdown().await;
-    net.shutdown().await;
+    drop(net);
 }

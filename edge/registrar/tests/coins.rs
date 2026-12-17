@@ -7,7 +7,7 @@ use axum::{extract::Query, routing::get, Json, Router};
 use losos_registrar::coins::{price, Coin, PriceBook, PriceError, PriceSource, PRICE_MAX_AGE};
 use serde_json::{json, Value};
 
-/// Serve Kraken's and CoinGecko's price routes, answering `kraken` and
+/// Serve Kraken's and `CoinGecko`'s price routes, answering `kraken` and
 /// `gecko` dollars for every coin.
 async fn sources(kraken: &'static str, gecko: f64) -> [PriceSource; 2] {
     let app = Router::new()

@@ -38,7 +38,7 @@ pub struct Dialer {
 }
 
 impl Dialer {
-    pub fn into_fn(self) -> DialFn {
+    pub(crate) fn into_fn(self) -> DialFn {
         let me = Arc::new(self);
         Arc::new(move |name: String| {
             let me = me.clone();

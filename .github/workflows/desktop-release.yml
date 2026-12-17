@@ -71,6 +71,8 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       MANIFEST: admin-ui/app/src-tauri/Cargo.toml
+      CARGO_PROFILE_RELEASE_LTO: "true" # the app alone: full LTO, and abort
+      CARGO_PROFILE_RELEASE_PANIC: abort
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
@@ -123,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          release=admin-ui/app/src-tauri/target
+          release=target
           case "${{ matrix.platform }}" in
             linux) name="losos-app-linux-x86_64-${TAG}"; cp "$release/release/losos-app" "out/$name" ;;
             windows) name="losos-app-windows-x86_64-${TAG}.exe"; cp "$release/release/losos-app.exe" "out/$name" ;;

@@ -12,9 +12,13 @@
 //! plain column; one to another row becomes a read-only scalar subquery.
 //! A range `A2:A9` is only legal as the argument of an aggregate.
 
+mod eval;
+mod lex;
+mod sql;
 #[cfg(feature = "wasm")]
-mod wasm;
+pub mod wasm;
 
+use lex::Tok;
 use serde_json::Value;
 
 /// A parsed formula. Kept public so the two backends share one tree.
@@ -130,12 +134,15 @@ impl Function {
 }
 
 /// Reads a formula. A leading `=` is optional.
+///
+/// # Errors
+/// Why the text is not a formula.
 pub fn parse(source: &str) -> Result<Expr, String> {
     let source = source.strip_prefix('=').unwrap_or(source).trim();
     if source.is_empty() {
         return Err("empty formula".to_string());
     }
-    let toks = lex(source)?;
+    let toks = Tok::lex(source)?;
     let mut p = Parser {
         toks,
         at: 0,
@@ -150,140 +157,6 @@ pub fn parse(source: &str) -> Result<Expr, String> {
         ));
     }
     Ok(expr)
-}
-
-#[derive(Clone, Debug, PartialEq)]
-enum Tok {
-    Num(String),
-    Ident(String),
-    Str(String),
-    Op(&'static str),
-    Open,
-    Close,
-    Comma,
-    Colon,
-}
-
-fn lex(src: &str) -> Result<Vec<Tok>, String> {
-    let b = src.as_bytes();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        match b[i] {
-            c if c.is_ascii_whitespace() => i += 1,
-            c if c.is_ascii_digit() || c == b'.' => {
-                let start = i;
-                let mut dot = c == b'.';
-                i += 1;
-                while i < b.len() && (b[i].is_ascii_digit() || (b[i] == b'.' && !dot)) {
-                    dot |= b[i] == b'.';
-                    i += 1;
-                }
-                out.push(Tok::Num(src[start..i].to_string()));
-            }
-            c if c.is_ascii_alphabetic() || c == b'_' => {
-                let start = i;
-                i += 1;
-                while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] == b'.')
-                {
-                    i += 1;
-                }
-                out.push(Tok::Ident(src[start..i].to_string()));
-            }
-            b'"' | b'\'' => {
-                let quote = b[i];
-                i += 1;
-                let start = i;
-                while i < b.len() && b[i] != quote {
-                    i += 1;
-                }
-                if i >= b.len() {
-                    return Err("unterminated string".to_string());
-                }
-                out.push(Tok::Str(src[start..i].to_string()));
-                i += 1;
-            }
-            b'(' => {
-                out.push(Tok::Open);
-                i += 1;
-            }
-            b')' => {
-                out.push(Tok::Close);
-                i += 1;
-            }
-            b',' | b';' => {
-                out.push(Tok::Comma);
-                i += 1;
-            }
-            b':' => {
-                out.push(Tok::Colon);
-                i += 1;
-            }
-            _ => {
-                let op = match b[i] {
-                    b'>' if b.get(i + 1) == Some(&b'=') => {
-                        i += 2;
-                        ">="
-                    }
-                    b'<' if b.get(i + 1) == Some(&b'=') => {
-                        i += 2;
-                        "<="
-                    }
-                    b'<' if b.get(i + 1) == Some(&b'>') => {
-                        i += 2;
-                        "<>"
-                    }
-                    b'!' if b.get(i + 1) == Some(&b'=') => {
-                        i += 2;
-                        "!="
-                    }
-                    b'+' => {
-                        i += 1;
-                        "+"
-                    }
-                    b'-' => {
-                        i += 1;
-                        "-"
-                    }
-                    b'*' => {
-                        i += 1;
-                        "*"
-                    }
-                    b'/' => {
-                        i += 1;
-                        "/"
-                    }
-                    b'%' => {
-                        i += 1;
-                        "%"
-                    }
-                    b'^' => {
-                        i += 1;
-                        "^"
-                    }
-                    b'&' => {
-                        i += 1;
-                        "&"
-                    }
-                    b'=' => {
-                        i += 1;
-                        "="
-                    }
-                    b'>' => {
-                        i += 1;
-                        ">"
-                    }
-                    b'<' => {
-                        i += 1;
-                        "<"
-                    }
-                    _ => return Err(format!("unexpected character {:?}", b[i] as char)),
-                };
-                out.push(Tok::Op(op));
-            }
-        }
-    }
-    Ok(out)
 }
 
 // Bound nesting so recursion cannot overflow the stack.
@@ -365,7 +238,7 @@ impl Parser {
         loop {
             let op = match self.toks.get(self.at) {
                 Some(Tok::Op("=")) => BinaryOp::Eq,
-                Some(Tok::Op("!=")) | Some(Tok::Op("<>")) => BinaryOp::Ne,
+                Some(Tok::Op("!=" | "<>")) => BinaryOp::Ne,
                 Some(Tok::Op("<")) => BinaryOp::Lt,
                 Some(Tok::Op("<=")) => BinaryOp::Le,
                 Some(Tok::Op(">")) => BinaryOp::Gt,
@@ -615,116 +488,21 @@ fn sql_number(n: f64) -> Result<String, String> {
     Ok(n.to_string())
 }
 
-/// Turns a formula into a SQL expression over `table`. Nothing in the
-/// result comes from user text except numbers, quoted strings and validated
-/// identifiers; no statement, comment or semicolon can be smuggled in.
+/// Turns a formula into a SQL expression over `table`. Only numbers, quoted
+/// strings and checked identifiers come from user text: no statement,
+/// comment or semicolon can be smuggled in.
+/// # Errors
+/// A bad table name, or why the text is not a formula.
 pub fn to_sql(source: &str, table: &str) -> Result<String, String> {
     let t = ident(table)?;
-    sql(&parse(source)?, &t, None)
-}
-
-fn sql(e: &Expr, table: &str, aggregate: Option<Function>) -> Result<String, String> {
-    Ok(match e {
-        Expr::Num(n) => sql_number(*n)?,
-        Expr::Str(s) => literal(s),
-        Expr::Bool(b) => if *b { "1" } else { "0" }.to_string(),
-        Expr::Cell { col, row: None } => ident(col)?,
-        Expr::Cell {
-            col,
-            row: Some(row),
-        } => {
-            format!(
-                "(SELECT {} FROM {} WHERE \"_row\" = {} LIMIT 1)",
-                ident(col)?,
-                table,
-                row
-            )
-        }
-        Expr::Range { .. } => {
-            let f =
-                aggregate.ok_or_else(|| "a range needs SUM, AVG, MIN, MAX or COUNT".to_string())?;
-            if !f.is_aggregate() {
-                return Err("a range needs an aggregate function".to_string());
-            }
-            range_sql(e, table, f)?
-        }
-        Expr::Unary(op, e) => {
-            let inner = sql(e, table, None)?;
-            match op {
-                UnaryOp::Neg => format!("(-{inner})"),
-                UnaryOp::Pos => inner,
-                UnaryOp::Not => format!("(NOT {inner})"),
-            }
-        }
-        Expr::Binary(op, a, b) => {
-            let left = sql(a, table, None)?;
-            let right = sql(b, table, None)?;
-            let symbol = match op {
-                BinaryOp::Add => "+",
-                BinaryOp::Sub => "-",
-                BinaryOp::Mul => "*",
-                BinaryOp::Div => "/",
-                BinaryOp::Mod => "%",
-                BinaryOp::Pow => {
-                    return Ok(format!("POWER({left}, {right})"));
-                }
-                BinaryOp::Concat => "||",
-                BinaryOp::Eq => "=",
-                BinaryOp::Ne => "<>",
-                BinaryOp::Lt => "<",
-                BinaryOp::Le => "<=",
-                BinaryOp::Gt => ">",
-                BinaryOp::Ge => ">=",
-                BinaryOp::And => "AND",
-                BinaryOp::Or => "OR",
-            };
-            format!("({left} {symbol} {right})")
-        }
-        Expr::Call(f, args) => {
-            if *f == Function::If {
-                if args.len() != 3 {
-                    return Err("IF takes three arguments".to_string());
-                }
-                return Ok(format!(
-                    "CASE WHEN {} THEN {} ELSE {} END",
-                    sql(&args[0], table, None)?,
-                    sql(&args[1], table, None)?,
-                    sql(&args[2], table, None)?
-                ));
-            }
-            // An aggregate over a whole range is one SQL statement,
-            // not a subquery of a subquery.
-            if f.is_aggregate() && args.len() == 1 {
-                if let Expr::Range { .. } = &args[0] {
-                    return range_sql(&args[0], table, *f);
-                }
-            }
-            let parts = args
-                .iter()
-                .map(|a| sql(a, table, None))
-                .collect::<Result<Vec<_>, _>>()?;
-            format!("{}({})", f.name(), parts.join(", "))
-        }
-    })
-}
-
-fn range_sql(e: &Expr, table: &str, f: Function) -> Result<String, String> {
-    let Expr::Range { col, from, to } = e else {
-        return Err("not a range".to_string());
-    };
-    Ok(format!(
-        "(SELECT {}({}) FROM {} WHERE \"_row\" BETWEEN {} AND {})",
-        f.name(),
-        ident(col)?,
-        table,
-        from,
-        to
-    ))
+    parse(source)?.sql(&t, None)
 }
 
 /// Evaluates a parsed formula with the values of one row, and optionally a
 /// table of other rows (for references to a row other than the current one).
 /// Both inputs are JSON objects; the result is a JSON value as text.
+/// # Errors
+/// Bad JSON in, or why the text is not a formula that runs.
 pub fn evaluate(source: &str, row: &str, table: &str) -> Result<String, String> {
     let expr = parse(source)?;
     let row: Value = serde_json::from_str(row).map_err(|e| format!("bad row: {e}"))?;
@@ -732,17 +510,17 @@ pub fn evaluate(source: &str, row: &str, table: &str) -> Result<String, String> 
     if !row.is_object() || !rows.is_array() {
         return Err("row must be an object and table an array".to_string());
     }
-    let v = eval(&expr, &row, &rows)?;
+    let v = expr.eval(&row, &rows)?;
     serde_json::to_string(&v).map_err(|e| e.to_string())
 }
 
-fn value(col: &str, row: &usize, rows: &Value) -> Value {
+fn value(col: &str, row: usize, rows: &Value) -> Value {
     rows.as_array()
         .and_then(|a| {
             a.iter().find(|r| {
                 r.get("_row")
                     .and_then(Value::as_u64)
-                    .is_some_and(|n| n == *row as u64)
+                    .is_some_and(|n| n == row as u64)
             })
         })
         .and_then(|r| column(r, col))
@@ -766,7 +544,6 @@ fn num(v: &Value) -> f64 {
         Value::Number(n) => n.as_f64().unwrap_or(0.0),
         Value::String(s) => s.parse().unwrap_or(0.0),
         Value::Bool(b) if *b => 1.0,
-        Value::Bool(_) => 0.0,
         _ => 0.0,
     }
 }
@@ -793,162 +570,11 @@ fn eq(a: &Value, b: &Value) -> bool {
     }
 }
 
-fn eval(e: &Expr, row: &Value, rows: &Value) -> Result<Value, String> {
-    Ok(match e {
-        Expr::Num(n) => serde_json::Number::from_f64(*n)
-            .map(Value::Number)
-            .unwrap_or(Value::Null),
-        Expr::Str(s) => Value::String(s.clone()),
-        Expr::Bool(b) => Value::Bool(*b),
-        Expr::Cell { col, row: at } => match at {
-            Some(at) => value(col, at, rows),
-            None => column(row, col).unwrap_or(Value::Null),
-        },
-        Expr::Range { .. } => return Err("a range needs SUM, AVG, MIN, MAX or COUNT".to_string()),
-        Expr::Unary(op, e) => {
-            let v = eval(e, row, rows)?;
-            match op {
-                UnaryOp::Neg => Value::Number(
-                    serde_json::Number::from_f64(-num(&v))
-                        .unwrap_or_else(|| serde_json::Number::from(0)),
-                ),
-                UnaryOp::Pos => v,
-                UnaryOp::Not => Value::Bool(!truth(&v)),
-            }
-        }
-        Expr::Binary(op, a, b) => {
-            if *op == BinaryOp::And {
-                return Ok(Value::Bool(
-                    truth(&eval(a, row, rows)?) && truth(&eval(b, row, rows)?),
-                ));
-            }
-            if *op == BinaryOp::Or {
-                return Ok(Value::Bool(
-                    truth(&eval(a, row, rows)?) || truth(&eval(b, row, rows)?),
-                ));
-            }
-            let x = eval(a, row, rows)?;
-            let y = eval(b, row, rows)?;
-            match op {
-                BinaryOp::Add
-                | BinaryOp::Sub
-                | BinaryOp::Mul
-                | BinaryOp::Div
-                | BinaryOp::Mod
-                | BinaryOp::Pow => {
-                    let (a, b) = (num(&x), num(&y));
-                    let n = match op {
-                        BinaryOp::Add => a + b,
-                        BinaryOp::Sub => a - b,
-                        BinaryOp::Mul => a * b,
-                        BinaryOp::Div => a / b,
-                        BinaryOp::Mod => a % b,
-                        BinaryOp::Pow => a.powf(b),
-                        _ => unreachable!(),
-                    };
-                    serde_json::Number::from_f64(n)
-                        .map(Value::Number)
-                        .unwrap_or(Value::Null)
-                }
-                BinaryOp::Concat => {
-                    fn text(v: &Value) -> String {
-                        match v {
-                            Value::String(s) => s.clone(),
-                            Value::Null => String::new(),
-                            Value::Number(n) => n.to_string(),
-                            Value::Bool(b) => b.to_string(),
-                            _ => String::new(),
-                        }
-                    }
-                    Value::String(format!("{}{}", text(&x), text(&y)))
-                }
-                BinaryOp::Eq => Value::Bool(eq(&x, &y)),
-                BinaryOp::Ne => Value::Bool(!eq(&x, &y)),
-                BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
-                    let ord = match (&x, &y) {
-                        (Value::String(a), Value::String(b)) => a.partial_cmp(b),
-                        _ => num(&x).partial_cmp(&num(&y)),
-                    };
-                    Value::Bool(match op {
-                        BinaryOp::Lt => ord == Some(std::cmp::Ordering::Less),
-                        BinaryOp::Le => matches!(
-                            ord,
-                            Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
-                        ),
-                        BinaryOp::Gt => ord == Some(std::cmp::Ordering::Greater),
-                        BinaryOp::Ge => matches!(
-                            ord,
-                            Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
-                        ),
-                        _ => false,
-                    })
-                }
-                BinaryOp::And | BinaryOp::Or => unreachable!(),
-            }
-        }
-        Expr::Call(f, args) => {
-            if *f == Function::If {
-                return if truth(&eval(&args[0], row, rows)?) {
-                    eval(&args[1], row, rows)
-                } else {
-                    eval(&args[2], row, rows)
-                };
-            }
-            if f.is_aggregate() && args.len() == 1 {
-                if let Expr::Range { .. } = &args[0] {
-                    return range_eval(&args[0], rows, *f);
-                }
-            }
-            let vals = args
-                .iter()
-                .map(|a| eval(a, row, rows))
-                .collect::<Result<Vec<_>, _>>()?;
-            match f {
-                Function::Sum | Function::Avg | Function::Min | Function::Max | Function::Count => {
-                    let numbers = vals.iter().map(num).collect::<Vec<_>>();
-                    let n = match f {
-                        Function::Sum => numbers.iter().sum(),
-                        Function::Avg => numbers.iter().sum::<f64>() / numbers.len() as f64,
-                        Function::Min => numbers.iter().copied().fold(f64::INFINITY, f64::min),
-                        Function::Max => numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max),
-                        Function::Count => numbers.len() as f64,
-                        _ => 0.0,
-                    };
-                    serde_json::Number::from_f64(n)
-                        .map(Value::Number)
-                        .unwrap_or(Value::Null)
-                }
-                Function::Abs => json_number(num(&vals[0]).abs()),
-                Function::Round => {
-                    let digits = num(vals.get(1).unwrap_or(&Value::Null)) as i32;
-                    let scale = 10f64.powi(digits);
-                    json_number((num(&vals[0]) * scale).round() / scale)
-                }
-                Function::Power => json_number(num(&vals[0]).powf(num(&vals[1]))),
-                Function::Len => Value::String(text(&vals[0]))
-                    .as_str()
-                    .map_or(Value::Null, |_| {
-                        Value::Number(serde_json::Number::from(text(&vals[0]).chars().count()))
-                    }),
-                Function::Upper => Value::String(text(&vals[0]).to_uppercase()),
-                Function::Lower => Value::String(text(&vals[0]).to_lowercase()),
-                Function::Coalesce => vals
-                    .into_iter()
-                    .find(|v| !matches!(v, Value::Null))
-                    .unwrap_or(Value::Null),
-                Function::If => unreachable!(),
-            }
-        }
-    })
-}
-
 fn json_number(n: f64) -> Value {
     if !n.is_finite() {
         return Value::Null;
     }
-    serde_json::Number::from_f64(n)
-        .map(Value::Number)
-        .unwrap_or(Value::Null)
+    serde_json::Number::from_f64(n).map_or(Value::Null, Value::Number)
 }
 
 fn text(v: &Value) -> String {
@@ -960,54 +586,10 @@ fn text(v: &Value) -> String {
     }
 }
 
-fn range_eval(e: &Expr, rows: &Value, f: Function) -> Result<Value, String> {
-    let Expr::Range { col, from, to } = e else {
-        return Err("not a range".to_string());
-    };
-    let numbers = rows
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|r| {
-            r.get("_row")
-                .and_then(Value::as_u64)
-                .is_some_and(|n| n >= *from as u64 && n <= *to as u64)
-        })
-        .filter_map(|r| column(r, col))
-        .filter(|v| !matches!(v, Value::Null))
-        .map(|v| num(&v))
-        .collect::<Vec<_>>();
-    let result = match f {
-        // An empty f64 sum is -0.0; adding 0.0 makes it a plain zero.
-        Function::Sum => Some(0.0 + numbers.iter().sum::<f64>()),
-        Function::Avg => {
-            if numbers.is_empty() {
-                None
-            } else {
-                Some(numbers.iter().sum::<f64>() / numbers.len() as f64)
-            }
-        }
-        Function::Min => {
-            if numbers.is_empty() {
-                None
-            } else {
-                Some(numbers.iter().copied().fold(f64::INFINITY, f64::min))
-            }
-        }
-        Function::Max => {
-            if numbers.is_empty() {
-                None
-            } else {
-                Some(numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max))
-            }
-        }
-        Function::Count => Some(numbers.len() as f64),
-        _ => return Err("a range needs SUM, AVG, MIN, MAX or COUNT".to_string()),
-    };
-    Ok(result.map(json_number).unwrap_or(Value::Null))
-}
-
 /// The parsed tree as JSON, for the editor's formula hints and tests.
+///
+/// # Errors
+/// Why the text is not a formula.
 pub fn tree_json(source: &str) -> Result<String, String> {
     fn json(e: &Expr) -> Value {
         match e {

@@ -1,145 +1,96 @@
 #!/usr/bin/env bun
-// check-crates: crates.json covers every Cargo.toml in the tree.
+// check-crates: crates.json and the Cargo workspace name the same crates.
 //
 //   bun nix/check-crates.ts
 //
-// This repo is deliberately not a Cargo workspace
-// (docs/decisions/0001-not-a-cargo-workspace.md), so "which crates are
-// there" used to be typed by hand in devenv.nix and nix/hooks/lib.ts, and
-// both lists could drift from the tree — a new crate linted nowhere, a
-// removed one failing every script that named it. crates.json is now the
-// one list and devenv.nix and the hooks read theirs from it; this script
-// is the gate the list itself answers to. devenv's `check-crates`, the
-// pre-commit hook (when crates.json or a Cargo.toml is staged) and CI's
-// `pins` job all run it.
+// Every Rust crate here is a member of one workspace (Cargo.toml at the
+// root, one Cargo.lock). crates.json says which gates cover each crate;
+// devenv.nix and the git hooks read it, so a crate it forgets is linted
+// and tested nowhere. devenv's `check-crates`, the pre-commit hook (when
+// crates.json or a Cargo.toml is staged) and CI's `pins` job run this.
 //
-//   every manifest named in crates.json exists and carries a Cargo.lock
-//   (the vendored tarball's hash is pinned against it in nix/packages.nix)
-//   every tracked Cargo.toml is either a listed crate or a member of a
-//   listed workspace
-//   every member of a listed workspace has its Cargo.toml
+//   every crates.json path (a /* path: each child with a Cargo.toml) is a
+//   workspace member with a Cargo.toml
+//   every workspace member is covered by crates.json
+//   every tracked Cargo.toml but the root's is a workspace member
+//   every member forbids unsafe code: it takes the workspace's lints
+//   (`[lints] workspace = true`), or, until it passes clippy's pedantic set,
+//   says `unsafe_code = "forbid"` under its own `[lints.rust]`
+//   the root carries the one Cargo.lock, and no crate carries its own
 
-import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+type Crate = { path: string; fmt: boolean; test: boolean; why?: string };
 
-const root = resolve(dirname(import.meta.path), "..");
-process.chdir(root);
-
-type Crate = {
-  path: string;
-  fmt: boolean;
-  fmtAll?: boolean;
-  test: boolean;
-  why?: string;
-};
-
+const root = `${import.meta.dir}/../`;
 const errors: string[] = [];
 
-let crates: Crate[];
-try {
-  crates = (JSON.parse(readFileSync("crates.json", "utf8")) as { crates: Crate[] }).crates;
-} catch (e) {
-  console.error(`crates.json does not parse: ${e}`);
-  process.exit(1);
-}
-if (!Array.isArray(crates) || crates.length === 0) {
-  console.error("crates.json has no `crates` array");
-  process.exit(1);
+const exists = (path: string): Promise<boolean> => Bun.file(`${root}${path}`).exists();
+
+function tracked(pattern: string): string[] {
+  const p = Bun.spawnSync(["git", "ls-files", "-z", pattern], { cwd: root });
+  if (p.exitCode !== 0) throw new Error("git ls-files failed; run this inside a checkout");
+  return p.stdout.toString().split("\0").filter(Boolean);
 }
 
-// The paths the manifest owns: the listed crates, plus the members of any
-// listed workspace (members are enumerated from the workspace's own
-// Cargo.toml, so a crate can join it without touching this file — but a
-// manifest not inside any listed workspace must be listed itself, which is
-// the point: backend is a package, not a workspace root, so a stray
-// backend/foo would otherwise hide behind backend's path).
-const owned = new Set<string>();
+const manifests = tracked("*Cargo.toml").filter((f) => f !== "Cargo.toml");
+const manifestDirs = manifests.map((f) => f.slice(0, -"/Cargo.toml".length));
+
+/** The crate directories one crates.json path names. */
+function expand(path: string): string[] {
+  if (!path.endsWith("/*")) return [path];
+  const parent = path.slice(0, -1);
+  return manifestDirs.filter((d) => d.startsWith(parent) && !d.slice(parent.length).includes("/"));
+}
+
+/** `[lints] workspace = true`, or `unsafe_code = "forbid"` in its own `[lints.rust]`. */
+function forbidsUnsafe(toml: string): boolean {
+  if (/^\[lints\]\nworkspace = true$/m.test(toml)) return true;
+  const own = toml.match(/^\[lints\.rust\]\n((?:[^[].*\n?)*)/m);
+  return own !== null && /^unsafe_code = "forbid"$/m.test(own[1]);
+}
+
+const crates = ((await Bun.file(`${root}crates.json`).json()) as { crates: Crate[] }).crates;
+if (!Array.isArray(crates) || crates.length === 0) throw new Error("crates.json has no `crates` array");
+
+// The workspace's members, read from the root manifest.
+const rootToml = await Bun.file(`${root}Cargo.toml`).text();
+const block = rootToml.match(/^members\s*=\s*\[([^\]]*)\]/m);
+if (!block) throw new Error("Cargo.toml has no workspace `members` list");
+const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+
+const covered = new Set<string>();
 for (const c of crates) {
   if (typeof c.path !== "string" || c.path.length === 0) {
     errors.push("an entry without a `path`");
     continue;
   }
-  if (owned.has(c.path)) errors.push(`${c.path} is listed twice`);
-  owned.add(c.path);
   if (typeof c.fmt !== "boolean" || typeof c.test !== "boolean") {
     errors.push(`${c.path} needs boolean "fmt" and "test"`);
   }
-  for (const f of ["Cargo.toml", "Cargo.lock"]) {
-    try {
-      readFileSync(`${c.path}/${f}`);
-    } catch {
-      errors.push(`${c.path}/${f} is missing`);
-    }
+  const dirs = expand(c.path);
+  if (dirs.length === 0) errors.push(`${c.path} names no crate`);
+  for (const dir of dirs) {
+    if (covered.has(dir)) errors.push(`${dir} is listed twice`);
+    covered.add(dir);
+    if (!(await exists(`${dir}/Cargo.toml`))) errors.push(`${dir}/Cargo.toml is missing`);
+    if (!members.has(dir)) errors.push(`${dir} is not a member of the workspace in Cargo.toml`);
+    else if (!forbidsUnsafe(await Bun.file(`${root}${dir}/Cargo.toml`).text()))
+      errors.push(`${dir}/Cargo.toml neither takes the workspace's lints nor forbids unsafe_code`);
   }
 }
 
-for (const c of crates) {
-  if (!owned.has(c.path)) continue; // already reported
-  let toml: string;
-  try {
-    toml = readFileSync(`${c.path}/Cargo.toml`, "utf8");
-  } catch {
-    continue;
-  }
-  if (!/\[workspace\]/.test(toml)) continue;
-  if (!/^members\s*=/m.test(toml)) continue; // a single-crate workspace: it covers itself
-  const m = toml.match(/^members\s*=\s*\[([^\]]*)\]/m);
-  if (!m) {
-    errors.push(`${c.path}/Cargo.toml is a workspace but crates.json cannot read its members`);
-    continue;
-  }
-  for (const raw of m[1].split(",")) {
-    const mem = raw.trim().replace(/^["']|["']$/g, "");
-    if (mem.length === 0) continue;
-    if (mem.includes("*")) {
-      // A glob member covers every direct child directory with a manifest.
-      for (const e of readdirSync(c.path, { withFileTypes: true })) {
-        if (!e.isDirectory()) continue;
-        const dir = `${c.path}/${e.name}`;
-        try {
-          readFileSync(`${dir}/Cargo.toml`);
-          owned.add(dir);
-        } catch {
-          // no manifest, not a member
-        }
-      }
-      continue;
-    }
-    const dir = `${c.path}/${mem.replace(/\/+$/, "")}`;
-    if (owned.has(dir)) continue;
-    owned.add(dir);
-    try {
-      readFileSync(`${dir}/Cargo.toml`);
-    } catch {
-      errors.push(`${c.path} lists member ${mem}, which has no Cargo.toml`);
-    }
-  }
+for (const m of members) {
+  if (!covered.has(m)) errors.push(`workspace member ${m} is not covered by crates.json`);
 }
-
-// Every tracked manifest must be owned.
-const ls = spawnSync("git", ["ls-files", "-z", "*Cargo.toml"], { encoding: "utf8" });
-if (ls.status !== 0) {
-  console.error("git ls-files failed; run this inside a checkout");
-  process.exit(1);
+for (const dir of manifestDirs) {
+  if (!members.has(dir)) errors.push(`${dir}/Cargo.toml is not a member of the workspace`);
 }
-for (const f of ls.stdout.split("\0").filter(Boolean)) {
-  const dir = f.slice(0, -"Cargo.toml".length).replace(/\/$/, "") || ".";
-  if (owned.has(dir)) continue;
-  errors.push(
-    `${f} is not covered by crates.json: add its directory (or its workspace's member list) there`,
-  );
+if (!(await exists("Cargo.lock"))) errors.push("the workspace's Cargo.lock is missing");
+for (const lock of tracked("*Cargo.lock")) {
+  if (lock !== "Cargo.lock") errors.push(`${lock}: the workspace has one lock, at the root`);
 }
 
 if (errors.length > 0) {
-  console.error("crates.json does not cover the tree:");
-  for (const e of errors) console.error(`  ${e}`);
-  console.error("crates.json is devenv.nix's and the git hooks' one crate list;");
-  console.error("fix the manifest, not a copy of it elsewhere.");
-  process.exit(1);
+  throw new Error(`crates.json and the workspace disagree:\n${errors.map((e) => `  ${e}`).join("\n")}`);
 }
 
-console.log(
-  `crates.json covers every Cargo.toml in the tree ` +
-    `(${crates.length} crates, ${owned.size} manifests)`,
-);
+console.log(`crates.json covers the workspace (${crates.length} entries, ${covered.size} crates)`);

@@ -13,10 +13,10 @@
 //! Three more kinds of calendar sit beside the person's own:
 //!
 //! * a **subscription** is a calendar filled from a feed (`webcal://` or
-//!   `https://`, tax deadlines, an EduPage timetable), read again on the
+//!   `https://`, tax deadlines, an `EduPage` timetable), read again on the
 //!   schedule the person picked ([`refresh_due`], through the fetcher in
 //!   [`crate::cloud::webcal`]). Its events are the feed's: the page and
-//!   CalDAV both refuse to change them ([`read_only`]), and phones see
+//!   `CalDAV` both refuse to change them ([`read_only`]), and phones see
 //!   them like any other calendar;
 //! * an **import** is a one-off `.ics` file, its events written into one of
 //!   the person's calendars, a second import of the same file updating
@@ -32,21 +32,17 @@
 //! `METHOD:REPLY` ([`answer`]), which the organizer's page records
 //! ([`apply`]).
 
-use crate::cloud::auth::Who;
 use crate::cloud::pim::{self, Collection, Expect, Kind, Object, PutError};
 use crate::cloud::store::{Store, StoreError};
 use crate::cloud::util::{now, random_token, sha1_hex};
-use crate::cloud::webcal;
-use crate::cloud::Cloud;
+use crate::cloud::{webcal, Cloud};
 use crate::ical::{self, Event, Fields, Person, Repeat, Time};
 use actix_web::http::StatusCode;
-use actix_web::{web, HttpRequest, HttpResponse};
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::collections::HashMap;
 
-pub const SCHEMA: &str = r#"
+pub const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS calendar_feed (
     collection    INTEGER PRIMARY KEY REFERENCES dav_collection (id) ON DELETE CASCADE,
     url           TEXT NOT NULL,
@@ -62,7 +58,7 @@ CREATE TABLE IF NOT EXISTS calendar_publish (
     token      TEXT NOT NULL UNIQUE,
     created    INTEGER NOT NULL
 );
-"#;
+";
 
 /// The most events one import or one feed brings.
 pub const MAX_EVENTS: usize = 5000;
@@ -98,7 +94,7 @@ pub enum CalendarError {
 }
 
 impl CalendarError {
-    pub fn status(&self) -> StatusCode {
+    pub(crate) fn status(&self) -> StatusCode {
         match self {
             CalendarError::Store(StoreError::NotFound)
             | CalendarError::NotFound
@@ -132,7 +128,7 @@ impl From<PutError> for CalendarError {
 
 type Result<T> = std::result::Result<T, CalendarError>;
 
-pub fn init(store: &Store) -> std::result::Result<(), StoreError> {
+pub(crate) fn init(store: &Store) -> std::result::Result<(), StoreError> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
 
@@ -211,7 +207,7 @@ fn token_of(store: &Store, id: i64) -> Result<Option<String>> {
 }
 
 /// Whether a calendar's events come from a feed, and so are not to be
-/// changed here or over CalDAV.
+/// changed here or over `CalDAV`.
 pub fn read_only(store: &Store, collection: i64) -> bool {
     store
         .with_db(|db| {
@@ -242,7 +238,7 @@ fn view(store: &Store, c: &Collection) -> Result<CalendarView> {
 
 /// The person's calendars that hold events, the first made if they have
 /// none.
-pub fn calendars(store: &Store, login: &str) -> Result<Vec<Collection>> {
+pub(crate) fn calendars(store: &Store, login: &str) -> Result<Vec<Collection>> {
     pim::ensure_defaults(store, login)?;
     Ok(pim::collections(store, login, Kind::Calendar)?
         .into_iter()
@@ -250,7 +246,7 @@ pub fn calendars(store: &Store, login: &str) -> Result<Vec<Collection>> {
         .collect())
 }
 
-pub fn list(store: &Store, login: &str) -> Result<Vec<CalendarView>> {
+pub(crate) fn list(store: &Store, login: &str) -> Result<Vec<CalendarView>> {
     calendars(store, login)?
         .iter()
         .map(|c| view(store, c))
@@ -326,7 +322,7 @@ fn make(
     )?)
 }
 
-pub fn create(store: &Store, login: &str, f: &CalendarFields) -> Result<CalendarView> {
+pub(crate) fn create(store: &Store, login: &str, f: &CalendarFields) -> Result<CalendarView> {
     let name = clean_name(f.name.as_deref().unwrap_or(""))?;
     let c = make(
         store,
@@ -338,7 +334,12 @@ pub fn create(store: &Store, login: &str, f: &CalendarFields) -> Result<Calendar
     view(store, &c)
 }
 
-pub fn change(store: &Store, login: &str, uri: &str, f: &CalendarFields) -> Result<CalendarView> {
+pub(crate) fn change(
+    store: &Store,
+    login: &str,
+    uri: &str,
+    f: &CalendarFields,
+) -> Result<CalendarView> {
     let c = calendar(store, login, uri)?;
     let fields = pim::CollectionFields {
         name: f.name.as_deref().map(clean_name).transpose()?,
@@ -366,7 +367,7 @@ pub fn change(store: &Store, login: &str, uri: &str, f: &CalendarFields) -> Resu
     view(store, &calendar(store, login, uri)?)
 }
 
-pub fn remove(store: &Store, login: &str, uri: &str) -> Result<()> {
+pub(crate) fn remove(store: &Store, login: &str, uri: &str) -> Result<()> {
     let c = calendar(store, login, uri)?;
     if calendars(store, login)?.len() <= 1 {
         return Err(CalendarError::Bad("the last calendar stays".into()));
@@ -375,7 +376,7 @@ pub fn remove(store: &Store, login: &str, uri: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn publish(store: &Store, login: &str, uri: &str, on: bool) -> Result<CalendarView> {
+pub(crate) fn publish(store: &Store, login: &str, uri: &str, on: bool) -> Result<CalendarView> {
     let c = calendar(store, login, uri)?;
     if on && read_only(store, c.id) {
         return Err(CalendarError::Bad(
@@ -397,7 +398,7 @@ pub fn publish(store: &Store, login: &str, uri: &str, on: bool) -> Result<Calend
 }
 
 /// A published calendar as one `.ics`, for anyone with its address.
-pub fn feed(store: &Store, token: &str) -> Result<String> {
+pub(crate) fn feed(store: &Store, token: &str) -> Result<String> {
     if token.len() < 16 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err(CalendarError::NotFound);
     }
@@ -496,7 +497,7 @@ fn apply_feed(store: &Store, c: &Collection, body: &[u8]) -> Result<Report> {
 }
 
 /// Read a subscription's feed now and put what it says in its calendar.
-pub fn refresh(cloud: &Cloud, c: &Collection) -> Result<Report> {
+pub(crate) fn refresh(cloud: &Cloud, c: &Collection) -> Result<Report> {
     let store = &cloud.store;
     let f = feed_of(store, c.id)?.ok_or(CalendarError::NoCalendar)?;
     let answer = webcal::fetch(
@@ -546,7 +547,11 @@ pub struct Subscription {
 }
 
 /// Subscribe to a feed: read it once, and keep it only if that worked.
-pub fn subscribe(cloud: &Cloud, login: &str, s: &Subscription) -> Result<(CalendarView, Report)> {
+pub(crate) fn subscribe(
+    cloud: &Cloud,
+    login: &str,
+    s: &Subscription,
+) -> Result<(CalendarView, Report)> {
     let store = &cloud.store;
     let url = webcal::normalize(&s.url).map_err(CalendarError::Bad)?;
     let color = clean_color(s.color.as_deref())?;
@@ -656,7 +661,7 @@ fn subscribed_to(store: &Store, login: &str, url: &str) -> Result<Option<Collect
     }
 }
 
-pub fn adopt(store: &Store, login: &str, s: &Subscription) -> Result<Collection> {
+pub(crate) fn adopt(store: &Store, login: &str, s: &Subscription) -> Result<Collection> {
     let url = webcal::normalize(&s.url).map_err(CalendarError::Bad)?;
     if let Some(c) = subscribed_to(store, login, &url)? {
         return Ok(c);
@@ -753,7 +758,7 @@ fn object_uri(uid: &str) -> String {
 /// nothing.
 /// An .ics file into the calendar `uri`, or, without one, into a new
 /// calendar called `name`, else what the file calls itself, else "Imported".
-pub fn import(
+pub(crate) fn import(
     store: &Store,
     login: &str,
     uri: Option<&str>,
@@ -771,16 +776,15 @@ pub fn import(
             "the file is not an iCalendar (.ics) file".into(),
         ));
     }
-    let c = match uri {
-        Some(u) => calendar(store, login, u)?,
-        None => {
-            let own = ical::parse(text).name;
-            let named = [name.unwrap_or(""), &own]
-                .into_iter()
-                .find_map(|n| clean_name(n).ok())
-                .unwrap_or_else(|| "Imported".to_owned());
-            make(store, login, "calendar", &named, None)?
-        }
+    let c = if let Some(u) = uri {
+        calendar(store, login, u)?
+    } else {
+        let own = ical::parse(text).name;
+        let named = [name.unwrap_or(""), &own]
+            .into_iter()
+            .find_map(|n| clean_name(n).ok())
+            .unwrap_or_else(|| "Imported".to_owned());
+        make(store, login, "calendar", &named, None)?
     };
     if read_only(store, c.id) {
         return Err(CalendarError::ReadOnly);
@@ -845,7 +849,7 @@ pub struct EventView {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub url: String,
     pub read_only: bool,
-    /// The stored object's ETag, which a change sends back as `If-Match`.
+    /// The stored object's `ETag`, which a change sends back as `If-Match`.
     pub etag: String,
 }
 
@@ -900,7 +904,12 @@ fn day_of(s: &str) -> Result<i64> {
 /// Every occurrence of every event in the person's calendars that falls
 /// in `[from, to)` (days), give or take a day of zone offset, which the
 /// page trims. Cancelled ones are left out.
-pub fn occurrences(store: &Store, login: &str, from: &str, to: &str) -> Result<Vec<EventView>> {
+pub(crate) fn occurrences(
+    store: &Store,
+    login: &str,
+    from: &str,
+    to: &str,
+) -> Result<Vec<EventView>> {
     let (from, to) = (day_of(from)?, day_of(to)?);
     if to <= from || (to - from) / 86_400 > MAX_WINDOW_DAYS {
         return Err(CalendarError::Bad(format!(
@@ -984,7 +993,7 @@ fn main_event(o: &Object) -> Result<Event> {
         .ok_or(CalendarError::NotFound)
 }
 
-pub fn get(store: &Store, login: &str, id: &str) -> Result<EventView> {
+pub(crate) fn get(store: &Store, login: &str, id: &str) -> Result<EventView> {
     let (c, o) = find(store, login, id)?;
     let e = main_event(&o)?;
     Ok(event_view(&c, read_only(store, c.id), &o, &e, None))
@@ -1014,7 +1023,7 @@ fn writable(store: &Store, login: &str, uri: &str) -> Result<Collection> {
     Ok(c)
 }
 
-pub fn save(
+pub(crate) fn save(
     store: &Store,
     login: &str,
     id: Option<&str>,
@@ -1022,12 +1031,12 @@ pub fn save(
     if_match: Option<&str>,
 ) -> Result<EventView> {
     let target = writable(store, login, &s.calendar)?;
-    let t = now();
+    let saved_at = now();
     // The ETag the stored copy had, which the write must still find.
     let (c, uri, text, held) = match id {
         None => {
             let uid = format!("{}@losos", random_token(24).to_ascii_lowercase());
-            let text = ical::create(&uid, &s.fields, t).map_err(CalendarError::Bad)?;
+            let text = ical::create(&uid, &s.fields, saved_at).map_err(CalendarError::Bad)?;
             (target, object_uri(&uid), text, None)
         }
         Some(id) => {
@@ -1038,7 +1047,7 @@ pub fn save(
             if if_match.is_some_and(|m| m != o.etag) {
                 return Err(CalendarError::Changed);
             }
-            let text = ical::rewrite(&o.data, &s.fields, t).map_err(CalendarError::Bad)?;
+            let text = ical::rewrite(&o.data, &s.fields, saved_at).map_err(CalendarError::Bad)?;
             if c.id != target.id {
                 // Moved to another calendar: written there, then gone here.
                 let uid = main_event(&o)?.uid;
@@ -1046,25 +1055,25 @@ pub fn save(
                 pim::put(store, &target, &at, &text, Expect::New)?;
                 pim::delete_object(store, &c, &o.uri, Some(&o.etag))?;
                 let o = pim::object(store, &target, &at)?;
-                let e = main_event(&o)?;
-                return Ok(event_view(&target, false, &o, &e, None));
+                let main = main_event(&o)?;
+                return Ok(event_view(&target, false, &o, &main, None));
             }
             (c, o.uri, text, Some(o.etag))
         }
     };
     let expect = match &held {
         None => Expect::New,
-        Some(e) => Expect::Etag(e),
+        Some(etag) => Expect::Etag(etag),
     };
     pim::put(store, &c, &uri, &text, expect)?;
     let o = pim::object(store, &c, &uri)?;
-    let e = main_event(&o)?;
-    Ok(event_view(&c, false, &o, &e, None))
+    let main = main_event(&o)?;
+    Ok(event_view(&c, false, &o, &main, None))
 }
 
 /// Delete an event, or with `occurrence` (its start, as listed) only that
 /// occurrence of a repeat.
-pub fn delete(store: &Store, login: &str, id: &str, occurrence: Option<&str>) -> Result<()> {
+pub(crate) fn delete(store: &Store, login: &str, id: &str, occurrence: Option<&str>) -> Result<()> {
     let (c, o) = find(store, login, id)?;
     if read_only(store, c.id) {
         return Err(CalendarError::ReadOnly);
@@ -1089,7 +1098,7 @@ pub fn delete(store: &Store, login: &str, id: &str, occurrence: Option<&str>) ->
 // ── Invitations ────────────────────────────────────────────────────────────
 
 /// An event's invitation, `METHOD:REQUEST`, for the page to mail.
-pub fn invite(store: &Store, login: &str, id: &str) -> Result<String> {
+pub(crate) fn invite(store: &Store, login: &str, id: &str) -> Result<String> {
     let (_, o) = find(store, login, id)?;
     let e = main_event(&o)?;
     if e.attendees.is_empty() {
@@ -1152,7 +1161,12 @@ fn invitation_event(text: &str) -> Result<(ical::Calendar, Event)> {
     Ok((cal, e))
 }
 
-pub fn read_invitation(store: &Store, login: &str, text: &str, email: &str) -> Result<Invitation> {
+pub(crate) fn read_invitation(
+    store: &Store,
+    login: &str,
+    text: &str,
+    email: &str,
+) -> Result<Invitation> {
     let (cal, e) = invitation_event(text)?;
     let email = email.trim().to_ascii_lowercase();
     let stored = stored_by_uid(store, login, &e.uid)?;
@@ -1219,7 +1233,7 @@ pub struct Answered {
 /// Answer an invitation: the event goes into (or stays in) the person's
 /// calendar with their answer on it, a decline included, so a later
 /// update finds it; the reply comes back for the page to mail.
-pub fn answer(store: &Store, login: &str, a: &AnswerBody) -> Result<Answered> {
+pub(crate) fn answer(store: &Store, login: &str, a: &AnswerBody) -> Result<Answered> {
     let status = a.status.trim().to_ascii_uppercase();
     if !["ACCEPTED", "TENTATIVE", "DECLINED"].contains(&status.as_str()) {
         return Err(CalendarError::Bad(
@@ -1240,12 +1254,11 @@ pub fn answer(store: &Store, login: &str, a: &AnswerBody) -> Result<Answered> {
         .ok_or_else(|| CalendarError::Bad("the invitation is not addressed to you".into()))?;
     let reply = ical::reply(&a.ics, &a.email, &status, now())
         .ok_or_else(|| CalendarError::Bad("the invitation is not addressed to you".into()))?;
-    let (c, uri, expect_old) = match stored_by_uid(store, login, &e.uid)? {
-        Some((c, o)) => (c, o.uri, Some(o.etag)),
-        None => {
-            let c = writable(store, login, &a.calendar)?;
-            (c, object_uri(&e.uid), None)
-        }
+    let (c, uri, expect_old) = if let Some((c, o)) = stored_by_uid(store, login, &e.uid)? {
+        (c, o.uri, Some(o.etag))
+    } else {
+        let c = writable(store, login, &a.calendar)?;
+        (c, object_uri(&e.uid), None)
     };
     if read_only(store, c.id) {
         return Err(CalendarError::ReadOnly);
@@ -1272,7 +1285,7 @@ pub fn answer(store: &Store, login: &str, a: &AnswerBody) -> Result<Answered> {
 
 /// Record what a guest's reply says, or an organizer's cancellation, on
 /// the person's own copy of the event.
-pub fn apply(store: &Store, login: &str, text: &str) -> Result<EventView> {
+pub(crate) fn apply(store: &Store, login: &str, text: &str) -> Result<EventView> {
     let (cal, e) = invitation_event(text)?;
     let (c, o) = stored_by_uid(store, login, &e.uid)?.ok_or(CalendarError::NotFound)?;
     if read_only(store, c.id) {
@@ -1352,233 +1365,8 @@ fn set_status(text: &str, status: &str) -> String {
     fixed.iter().map(|l| ical::fold(l)).collect()
 }
 
-// ── The routes ─────────────────────────────────────────────────────────────
-
-fn refused(e: &CalendarError) -> HttpResponse {
-    let status = e.status();
-    if status.is_server_error() && status != StatusCode::BAD_GATEWAY {
-        tracing::warn!(error = %e, "calendar");
-    }
-    HttpResponse::build(status).json(json!({ "error": e.to_string() }))
-}
-
-fn answer_json<T: Serialize>(r: Result<T>) -> HttpResponse {
-    match r {
-        Ok(v) => HttpResponse::Ok()
-            .insert_header(("Cache-Control", "no-store"))
-            .json(v),
-        Err(e) => refused(&e),
-    }
-}
-
-fn query(req: &HttpRequest) -> HashMap<String, String> {
-    url::form_urlencoded::parse(req.query_string().as_bytes())
-        .into_owned()
-        .collect()
-}
-
-fn json_body<T: serde::de::DeserializeOwned>(raw: &[u8]) -> Result<T> {
-    serde_json::from_slice(raw)
-        .map_err(|e| CalendarError::Bad(format!("the body is not what was expected: {e}")))
-}
-
-/// A blocking piece of work (a feed read) off the server's threads.
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
-    web::block(f)
-        .await
-        .unwrap_or_else(|_| Err(CalendarError::Feed("the read was cut short".into())))
-}
-
-/// The public feed of a published calendar: `/cloud/feed/<token>.ics`.
-pub fn public(cloud: &Cloud, method: &str, path: &str) -> Option<HttpResponse> {
-    let token = path.strip_prefix("/cloud/feed/")?.strip_suffix(".ics")?;
-    if method != "GET" && method != "HEAD" {
-        return Some(HttpResponse::MethodNotAllowed().finish());
-    }
-    Some(match feed(&cloud.store, token) {
-        Ok(text) => {
-            let etag = format!("\"{}\"", sha1_hex(text.as_bytes()));
-            let mut b = HttpResponse::Ok();
-            b.content_type("text/calendar; charset=utf-8")
-                .insert_header(("ETag", etag))
-                .insert_header(("Cache-Control", "private, max-age=300"))
-                .insert_header(("X-Content-Type-Options", "nosniff"))
-                .insert_header(("Content-Disposition", "inline; filename=\"calendar.ics\""));
-            if method == "HEAD" {
-                b.finish()
-            } else {
-                b.body(text)
-            }
-        }
-        Err(_) => HttpResponse::NotFound().finish(),
-    })
-}
-
-/// One call under `/cloud/api/calendar`. `rest` is what follows it.
-///
-/// ```text
-/// GET    /calendar/calendars                {"calendars": [...]}
-/// POST   /calendar/calendars                {name, color}: a new one
-/// PUT    /calendar/calendars/<uri>          {name?, color?, refresh?}
-/// DELETE /calendar/calendars/<uri>
-/// POST   /calendar/calendars/<uri>/publish  its feed address, made
-/// DELETE /calendar/calendars/<uri>/publish  and taken back
-/// POST   /calendar/calendars/<uri>/refresh  a subscription, read now
-/// POST   /calendar/subscriptions            {url, name?, color?, refresh?}
-/// POST   /calendar/import?calendar=&name=   an .ics, into one or a new one
-/// GET    /calendar/events?from=&to=         occurrences, days
-/// POST   /calendar/events                   {calendar, ...fields}
-/// GET    /calendar/events/<id>              one, as it repeats
-/// PUT    /calendar/events/<id>              If-Match: its ETag
-/// DELETE /calendar/events/<id>?occurrence=  all of it, or one occurrence
-/// GET    /calendar/events/<id>/invite       METHOD:REQUEST, to mail
-/// POST   /calendar/invitations/read?email=  an .ics: what it asks
-/// POST   /calendar/invitations/answer       {ics, email, status}
-/// POST   /calendar/invitations/apply        a reply or cancellation
-/// ```
-pub async fn api(
-    req: &HttpRequest,
-    cloud: &std::sync::Arc<Cloud>,
-    who: &Who,
-    rest: &[&str],
-    body: web::Payload,
-) -> HttpResponse {
-    let store = &cloud.store;
-    let login = who.login.clone();
-    let raw = |max: usize| crate::cloud::dav::read_body(body, max);
-    match (req.method().as_str(), rest) {
-        ("GET", ["calendars"]) => {
-            answer_json(list(store, &login).map(|c| json!({ "calendars": c })))
-        }
-        ("POST", ["calendars"]) => match raw(MAX_JSON).await {
-            Ok(b) => answer_json(json_body(&b).and_then(|f| create(store, &login, &f))),
-            Err(r) => r,
-        },
-        ("PUT", ["calendars", uri]) => match raw(MAX_JSON).await {
-            Ok(b) => answer_json(json_body(&b).and_then(|f| change(store, &login, uri, &f))),
-            Err(r) => r,
-        },
-        ("DELETE", ["calendars", uri]) => {
-            answer_json(remove(store, &login, uri).map(|()| json!({ "removed": uri })))
-        }
-        ("POST", ["calendars", uri, "publish"]) => answer_json(publish(store, &login, uri, true)),
-        ("DELETE", ["calendars", uri, "publish"]) => {
-            answer_json(publish(store, &login, uri, false))
-        }
-        ("POST", ["calendars", uri, "refresh"]) => {
-            let (cloud, uri) = (cloud.clone(), uri.to_string());
-            answer_json(
-                blocking(move || {
-                    let c = calendar(&cloud.store, &login, &uri)?;
-                    if !read_only(&cloud.store, c.id) {
-                        return Err(CalendarError::Bad(
-                            "only a subscription is read again".into(),
-                        ));
-                    }
-                    let report = refresh(&cloud, &c)?;
-                    Ok(json!({ "calendar": view(&cloud.store, &c)?, "report": report }))
-                })
-                .await,
-            )
-        }
-        ("POST", ["subscriptions"]) => match raw(MAX_JSON).await {
-            Ok(b) => {
-                let cloud = cloud.clone();
-                answer_json(
-                    blocking(move || {
-                        let s: Subscription = json_body(&b)?;
-                        let (c, report) = subscribe(&cloud, &login, &s)?;
-                        Ok(json!({ "calendar": c, "report": report }))
-                    })
-                    .await,
-                )
-            }
-            Err(r) => r,
-        },
-        ("POST", ["import"]) => match raw(MAX_FILE_BYTES).await {
-            Ok(b) => {
-                let q = query(req);
-                let uri = q.get("calendar").filter(|s| !s.is_empty()).cloned();
-                let name = q.get("name").cloned();
-                answer_json(
-                    import(store, &login, uri.as_deref(), name.as_deref(), &b)
-                        .map(|(c, report)| json!({ "calendar": c, "report": report })),
-                )
-            }
-            Err(r) => r,
-        },
-        ("GET", ["events"]) => {
-            let q = query(req);
-            let from = q.get("from").map(String::as_str).unwrap_or("");
-            let to = q.get("to").map(String::as_str).unwrap_or("");
-            answer_json(occurrences(store, &login, from, to).map(|e| json!({ "events": e })))
-        }
-        ("POST", ["events"]) => match raw(MAX_JSON).await {
-            Ok(b) => answer_json(json_body(&b).and_then(|s| save(store, &login, None, &s, None))),
-            Err(r) => r,
-        },
-        ("GET", ["events", id]) => match get(store, &login, id) {
-            Ok(v) => HttpResponse::Ok()
-                .insert_header(("Cache-Control", "no-store"))
-                .insert_header(("ETag", v.etag.clone()))
-                .json(v),
-            Err(e) => refused(&e),
-        },
-        ("PUT", ["events", id]) => {
-            let if_match = req
-                .headers()
-                .get("if-match")
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_owned);
-            match raw(MAX_JSON).await {
-                Ok(b) => answer_json(
-                    json_body(&b)
-                        .and_then(|s| save(store, &login, Some(id), &s, if_match.as_deref())),
-                ),
-                Err(r) => r,
-            }
-        }
-        ("DELETE", ["events", id]) => {
-            let q = query(req);
-            answer_json(
-                delete(store, &login, id, q.get("occurrence").map(String::as_str))
-                    .map(|()| json!({ "removed": id })),
-            )
-        }
-        ("GET", ["events", id, "invite"]) => match invite(store, &login, id) {
-            Ok(text) => HttpResponse::Ok()
-                .content_type("text/calendar; charset=utf-8; method=REQUEST")
-                .insert_header(("Cache-Control", "no-store"))
-                .body(text),
-            Err(e) => refused(&e),
-        },
-        ("POST", ["invitations", "read"]) => match raw(MAX_FILE_BYTES).await {
-            Ok(b) => {
-                let q = query(req);
-                let email = q.get("email").cloned().unwrap_or_default();
-                answer_json(
-                    std::str::from_utf8(&b)
-                        .map_err(|_| CalendarError::Bad("the attachment is not text".into()))
-                        .and_then(|t| read_invitation(store, &login, t, &email)),
-                )
-            }
-            Err(r) => r,
-        },
-        ("POST", ["invitations", "answer"]) => match raw(MAX_FILE_BYTES).await {
-            Ok(b) => answer_json(json_body(&b).and_then(|a| answer(store, &login, &a))),
-            Err(r) => r,
-        },
-        ("POST", ["invitations", "apply"]) => match raw(MAX_FILE_BYTES).await {
-            Ok(b) => answer_json(
-                std::str::from_utf8(&b)
-                    .map_err(|_| CalendarError::Bad("the attachment is not text".into()))
-                    .and_then(|t| apply(store, &login, t)),
-            ),
-            Err(r) => r,
-        },
-        _ => crate::cloud::api::error(StatusCode::NOT_FOUND, "notFound", "no such call"),
-    }
-}
+mod http;
+pub use http::Routes;
 
 #[cfg(test)]
 mod tests {
@@ -1748,12 +1536,14 @@ mod tests {
         let back = ical::parse(&text);
         assert_eq!(back.events.len(), 2);
         assert_eq!(back.name, "Personal");
-        assert!(public(&cloud, "GET", &format!("/cloud/feed/{token}.ics"))
-            .unwrap()
-            .status()
-            .is_success());
+        assert!(
+            Routes::public(&cloud, "GET", &format!("/cloud/feed/{token}.ics"))
+                .unwrap()
+                .status()
+                .is_success()
+        );
         assert_eq!(
-            public(&cloud, "GET", "/cloud/feed/nothing-of-the-sort-here.ics")
+            Routes::public(&cloud, "GET", "/cloud/feed/nothing-of-the-sort-here.ics")
                 .unwrap()
                 .status(),
             StatusCode::NOT_FOUND

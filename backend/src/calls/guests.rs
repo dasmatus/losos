@@ -36,7 +36,7 @@ const ASK_WITHIN: Duration = Duration::from_secs(20);
 
 impl Edge {
     /// The link a guest opens for `invite` into `call`, as the edge made it.
-    pub async fn link(&self, call: &str, invite: &str) -> anyhow::Result<String> {
+    pub(crate) async fn link(&self, call: &str, invite: &str) -> anyhow::Result<String> {
         let token = tokio::fs::read_to_string(&self.token_file)
             .await
             .with_context(|| format!("reading {}", self.token_file.display()))?;
@@ -93,7 +93,7 @@ impl Edge {
 
 /// A link is `https://<host>/calls/guest/?call=<call>&invite=<invite>`:
 /// whatever the edge says, the page gets nothing else to hand out.
-pub fn check_link(url: &str, call: &str, invite: &str) -> anyhow::Result<()> {
+pub(crate) fn check_link(url: &str, call: &str, invite: &str) -> anyhow::Result<()> {
     let rest = url.strip_prefix("https://").context("not an https link")?;
     let (host, tail) = rest.split_once('/').context("no path")?;
     let host_ok = !host.is_empty()
@@ -131,6 +131,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_link_comes_from_the_registrar_with_the_token_on_stdin() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = assert_fs::TempDir::new().unwrap();
         let token = dir.path().join("token");
         std::fs::write(&token, "secret-token\n").unwrap();
@@ -145,7 +146,6 @@ mod tests {
             ),
         )
         .unwrap();
-        use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
         let edge = Edge {
             registrar: "https://register.example/".into(),

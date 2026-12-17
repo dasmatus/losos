@@ -18,7 +18,7 @@
 //! `state.json`, so an erase takes it with the rest.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -44,7 +44,7 @@ pub const JOBS_REPORT_ROUTE: &str = "/api/directory/jobs/report";
 
 /// May a directory token make this call? The people list, and its own
 /// Mesh CI jobs.
-pub fn route_allowed(method: &str, path: &str) -> bool {
+pub(crate) fn route_allowed(method: &str, path: &str) -> bool {
     (method.eq_ignore_ascii_case("GET") && path == PEOPLE_ROUTE)
         || (method.eq_ignore_ascii_case("POST")
             && (path == JOBS_CLAIM_ROUTE || path == JOBS_REPORT_ROUTE))
@@ -108,16 +108,13 @@ pub enum DirectoryError {
 }
 
 fn sha256_hex(s: &str) -> String {
-    crate::boxid::sha256(s.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::io_backend::hex(&crate::boxid::sha256(s.as_bytes()))
 }
 
 fn random_hex(n: usize) -> String {
     let mut bytes = vec![0u8; n / 2];
     rand::rngs::OsRng.fill_bytes(&mut bytes);
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    crate::io_backend::hex(&bytes)
 }
 
 /// The id part of a well-formed token.
@@ -136,7 +133,7 @@ fn token_id(token: &str) -> Option<&str> {
 /// asks this store and not LosOS Login about it. The prefix alone decides:
 /// no other credential starts with it, so a misshapen one is refused here
 /// (`check` answers nobody) instead of being tried as something else.
-pub fn is_directory_token(token: &str) -> bool {
+pub(crate) fn is_directory_token(token: &str) -> bool {
     token.starts_with(PREFIX)
 }
 
@@ -155,7 +152,7 @@ impl Directory {
     }
 
     /// `directory.json` in lososd's state directory, beside `state.json`.
-    pub fn from_env() -> Directory {
+    pub(crate) fn from_env() -> Directory {
         Directory::new(
             PathBuf::from(
                 std::env::var("LOSOS_STATE_DIR").unwrap_or_else(|_| "/var/lib/losos".into()),
@@ -182,22 +179,22 @@ impl Directory {
     }
 
     /// Every joined computer, oldest first.
-    pub fn list(&self) -> Result<Vec<Computer>, DirectoryError> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn list(&self) -> Result<Vec<Computer>, DirectoryError> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self.read()?.iter().map(Computer::from).collect())
     }
 
     /// Join `device`: a new token for it, answered once. A computer that
     /// joins again under the same name replaces its old token, so a
     /// reinstalled laptop does not leave one behind.
-    pub fn join(
+    pub(crate) fn join(
         &self,
         device: &str,
         joined_by: Option<&str>,
         now: i64,
     ) -> Result<(String, Computer), DirectoryError> {
         let device = crate::devices::validate_device(device).map_err(DirectoryError::Invalid)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut records = self.read()?;
         records.retain(|r| r.device != device);
         if records.len() >= MAX_COMPUTERS {
@@ -225,8 +222,8 @@ impl Directory {
     }
 
     /// Take a computer out: its token stops working at once.
-    pub fn remove(&self, id: &str) -> Result<(), DirectoryError> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn remove(&self, id: &str) -> Result<(), DirectoryError> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut records = self.read()?;
         let before = records.len();
         records.retain(|r| r.id != id);
@@ -242,7 +239,7 @@ impl Directory {
     pub fn check(&self, token: &str, now: i64) -> Option<Computer> {
         let id = token_id(token)?;
         let hash = sha256_hex(token);
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut records = match self.read() {
             Ok(records) => records,
             Err(e) => {
@@ -275,7 +272,7 @@ impl Directory {
 
 /// The people list a joined computer reads: what it needs to lock an
 /// account and keep a name in step, and nothing it could sign in with.
-pub fn people(listed: Vec<crate::people::Listed>) -> serde_json::Value {
+pub(crate) fn people(listed: &[crate::people::Listed]) -> serde_json::Value {
     serde_json::json!({ "people": listed })
 }
 
@@ -371,7 +368,7 @@ mod tests {
 
     #[test]
     fn the_list_carries_no_password_hash() {
-        let v = people(vec![crate::people::Listed {
+        let v = people(&[crate::people::Listed {
             name: "ada".into(),
             display_name: "Ada Lovelace".into(),
             email: "ada@example.com".into(),

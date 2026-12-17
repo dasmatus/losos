@@ -9,7 +9,7 @@
 //! LOSOS_TEST_BITCOIND=$(command -v bitcoind) cargo test --test bitcoin
 //! ```
 
-mod common;
+pub mod common;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -126,6 +126,29 @@ async fn start_edge(node: &Bitcoind, prices: [PriceSource; 2]) -> Edge {
     start_coin_edge("bitcoin", prices, move |market| market.btc = Some(btc)).await
 }
 
+/// The seller's keys: a mainnet one is refused on a regtest node, a private
+/// one never sent, the descriptor taken. The listing a Bitcoin key opens.
+async fn seller_lists(edge: &Edge, descriptor: &str) -> String {
+    let xpub = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
+    for bad in [xpub, "tprvNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOne"] {
+        let key = auth("seller-box", GOOD_TOKEN, json!({"coin": "btc", "key": bad}));
+        let (status, body) = edge.post("/market/coins/key", key).await;
+        assert_eq!(status, 400, "{body}");
+    }
+    let key = auth(
+        "seller-box",
+        GOOD_TOKEN,
+        json!({"coin": "btc", "key": descriptor}),
+    );
+    let (status, body) = edge.post("/market/coins/key", key).await;
+    assert_eq!(status, 204, "{body}");
+    let listing = json!({"kind": "storage", "unit_price": 5, "capacity": 300});
+    let listed = auth("seller-box", GOOD_TOKEN, listing);
+    let (status, body) = edge.post("/market/listings", listed).await;
+    assert_eq!(status, 201, "{body}");
+    parse(&body)["listing_id"].as_str().unwrap().to_string()
+}
+
 #[tokio::test]
 async fn a_bitcoin_order_is_paid_to_the_sellers_own_key() {
     let Some(binary) = std::env::var_os("LOSOS_TEST_BITCOIND") else {
@@ -153,42 +176,7 @@ async fn a_bitcoin_order_is_paid_to_the_sellers_own_key() {
 
     let edge = start_edge(&node, prices("60000.00").await).await;
 
-    // A mainnet key is refused on a regtest node; a private one never sent.
-    let xpub = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
-    for bad in [xpub, "tprvNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOneNotARealKeyOnlyTheShapeOfOne"] {
-        let (status, body) = edge
-            .post(
-                "/market/coins/key",
-                auth("seller-box", GOOD_TOKEN, json!({"coin": "btc", "key": bad})),
-            )
-            .await;
-        assert_eq!(status, 400, "{body}");
-    }
-    let (status, body) = edge
-        .post(
-            "/market/coins/key",
-            auth(
-                "seller-box",
-                GOOD_TOKEN,
-                json!({"coin": "btc", "key": descriptor}),
-            ),
-        )
-        .await;
-    assert_eq!(status, 204, "{body}");
-
-    // A seller with only a Bitcoin key can list; the checkout offers BTC.
-    let (status, body) = edge
-        .post(
-            "/market/listings",
-            auth(
-                "seller-box",
-                GOOD_TOKEN,
-                json!({"kind": "storage", "unit_price": 5, "capacity": 300}),
-            ),
-        )
-        .await;
-    assert_eq!(status, 201, "{body}");
-    let listing = parse(&body)["listing_id"].as_str().unwrap().to_string();
+    let listing = seller_lists(&edge, &descriptor).await;
     let checkout = order(&edge, &listing).await;
     assert_eq!(
         checkout["stablecoin"]["coins"],
@@ -221,7 +209,7 @@ async fn a_bitcoin_order_is_paid_to_the_sellers_own_key() {
     let short = pay(&edge, &order_id, "btc").await;
     assert_eq!(short["state"], "underpaid", "{short}");
     assert_eq!(short["due"], "0.00008334");
-    node.send(&address, 0.00004334).await;
+    node.send(&address, 0.000_043_34).await;
     let seen = pay(&edge, &order_id, "btc").await;
     assert_eq!(seen["state"], "seen", "{seen}");
     assert_eq!(seen["paid"], "0.00008334");

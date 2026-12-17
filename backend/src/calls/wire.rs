@@ -144,12 +144,12 @@ pub struct CreateCall {
 }
 
 /// The stream id a member's tracks carry to the others.
-pub fn stream_id(pid: ParticipantId) -> String {
+pub(crate) fn stream_id(pid: ParticipantId) -> String {
     format!("p{pid}")
 }
 
 /// The stream id of a member's screen.
-pub fn screen_stream_id(pid: ParticipantId) -> String {
+pub(crate) fn screen_stream_id(pid: ParticipantId) -> String {
     format!("p{pid}-screen")
 }
 

@@ -13,14 +13,14 @@ pub enum Taken {
 }
 
 impl Taken {
-    pub fn path(self) -> &'static str {
+    pub(crate) fn path(self) -> &'static str {
         match self {
             Self::Overrides => "modules/overrides.nix",
         }
     }
 
     /// A regular, non-executable file: never a link, a submodule or a deletion.
-    pub fn mode(self) -> &'static str {
+    pub(crate) fn mode(self) -> &'static str {
         match self {
             Self::Overrides => "100644",
         }
@@ -42,7 +42,7 @@ pub struct Changes(pub Vec<ChangedPath>);
 impl Changes {
     /// Read `git diff --raw --no-renames -z` output: a `:old new sha sha X`
     /// header and a path, each ended by a NUL.
-    pub fn from_raw_z(raw: &str) -> anyhow::Result<Self> {
+    pub(crate) fn from_raw_z(raw: &str) -> anyhow::Result<Self> {
         let mut fields = raw.split('\0').filter(|f| !f.is_empty());
         let mut out = Vec::new();
         while let Some(header) = fields.next() {
@@ -63,7 +63,7 @@ impl Changes {
 
     /// Why the box may not take this commit, or `None` when it changes
     /// nothing but [`Taken::Overrides`], as a regular file.
-    pub fn refusal(&self) -> Option<String> {
+    pub(crate) fn refusal(&self) -> Option<String> {
         let taken = Taken::Overrides;
         let others: Vec<&str> = self
             .0

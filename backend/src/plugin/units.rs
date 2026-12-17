@@ -53,7 +53,7 @@ fn check_name(units: &Units, name: &str) -> Result<(), Error> {
 }
 
 /// The `systemd-run` arguments for `spec`, or why not.
-pub fn launch_args(
+pub(crate) fn launch_args(
     units: Option<&Units>,
     roots: &[FileRoot],
     spec: &Spec,
@@ -113,7 +113,7 @@ pub fn launch_args(
     Ok(args)
 }
 
-pub fn start(units: Option<&Units>, roots: &[FileRoot], spec: &Spec) -> Result<(), Error> {
+pub(crate) fn start(units: Option<&Units>, roots: &[FileRoot], spec: &Spec) -> Result<(), Error> {
     let args = launch_args(units, roots, spec)?;
     let out = std::process::Command::new("systemd-run")
         .args(&args)
@@ -130,7 +130,7 @@ pub fn start(units: Option<&Units>, roots: &[FileRoot], spec: &Spec) -> Result<(
 }
 
 /// `systemctl show -p LoadState -p ActiveState -p ExecMainStatus`, read.
-pub fn classify(load: &str, active: &str, status: &str) -> UnitState {
+pub(crate) fn classify(load: &str, active: &str, status: &str) -> UnitState {
     if load.trim() == "not-found" {
         return UnitState::Absent;
     }
@@ -146,7 +146,7 @@ pub fn classify(load: &str, active: &str, status: &str) -> UnitState {
     }
 }
 
-pub fn state(units: Option<&Units>, name: &str) -> Result<UnitState, Error> {
+pub(crate) fn state(units: Option<&Units>, name: &str) -> Result<UnitState, Error> {
     let units = units.ok_or_else(|| Error::Denied("the manifest grants no units".to_string()))?;
     check_name(units, name)?;
     let out = std::process::Command::new("systemctl")
@@ -171,7 +171,7 @@ pub fn state(units: Option<&Units>, name: &str) -> Result<UnitState, Error> {
     }
 }
 
-pub fn stop(units: Option<&Units>, name: &str) -> Result<(), Error> {
+pub(crate) fn stop(units: Option<&Units>, name: &str) -> Result<(), Error> {
     let units = units.ok_or_else(|| Error::Denied("the manifest grants no units".to_string()))?;
     check_name(units, name)?;
     let status = std::process::Command::new("systemctl")
@@ -199,7 +199,7 @@ mod tests {
     fn spec(name: &str, argv: &[&str]) -> Spec {
         Spec {
             name: name.to_string(),
-            argv: argv.iter().map(|a| a.to_string()).collect(),
+            argv: argv.iter().map(std::string::ToString::to_string).collect(),
             properties: vec![],
             env: vec![],
             log: None,

@@ -64,7 +64,7 @@ impl Step {
 
     /// Whether it is in this person's tour on this box.
     #[must_use]
-    pub fn shown(self, audience: Audience, f: &Facts) -> bool {
+    pub fn shown(self, audience: Audience, facts: &Facts) -> bool {
         let owner = audience == Audience::Owner;
         match self {
             Step::Overview
@@ -74,15 +74,15 @@ impl Step {
             | Step::History
             | Step::About => owner,
             Step::Welcome | Step::Again => !owner,
-            Step::Together => f.has(Feature::Office),
-            Step::Repos => f.has(Feature::Repos),
-            Step::Chat => f.has(Feature::Chat),
-            Step::Profile => f.has(Feature::Profile),
-            Step::Lend => owner && f.has(Feature::Lend),
-            Step::ByName => owner && f.has(Feature::ByName),
-            Step::Builder => owner && f.has(Feature::Builder),
-            Step::People => owner && f.has(Feature::People),
-            Step::SignIn => !owner && f.has(Feature::SignIn),
+            Step::Together => facts.has(Feature::Office),
+            Step::Repos => facts.has(Feature::Repos),
+            Step::Chat => facts.has(Feature::Chat),
+            Step::Profile => facts.has(Feature::Profile),
+            Step::Lend => owner && facts.has(Feature::Lend),
+            Step::ByName => owner && facts.has(Feature::ByName),
+            Step::Builder => owner && facts.has(Feature::Builder),
+            Step::People => owner && facts.has(Feature::People),
+            Step::SignIn => !owner && facts.has(Feature::SignIn),
         }
     }
 

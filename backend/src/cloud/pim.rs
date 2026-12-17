@@ -3,14 +3,14 @@
 //!
 //! The objects are kept as the text the client sent, byte for byte; only
 //! what a query needs (component, UID, first and last moment) is read out
-//! of it. [`crate::cloud::caldav`] serves this over CalDAV and CardDAV,
+//! of it. [`crate::cloud::caldav`] serves this over `CalDAV` and `CardDAV`,
 //! and [`crate::cloud::import`] fills it from a Nextcloud database.
 
 use crate::cloud::store::{Result, Store, StoreError};
 use crate::cloud::util::{now, sha1_hex};
 use rusqlite::{params, OptionalExtension};
 
-pub const SCHEMA: &str = r#"
+pub const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS dav_collection (
     id          INTEGER PRIMARY KEY,
     owner       TEXT NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS dav_change (
     deleted     INTEGER NOT NULL,
     PRIMARY KEY (collection, sync, uri)
 );
-"#;
+";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -56,7 +56,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Kind::Calendar => "calendar",
             Kind::AddressBook => "addressbook",
@@ -70,7 +70,7 @@ impl Kind {
         }
     }
     /// The file extension clients give objects of this kind.
-    pub fn ext(self) -> &'static str {
+    pub(crate) fn ext(self) -> &'static str {
         match self {
             Kind::Calendar => "ics",
             Kind::AddressBook => "vcf",
@@ -163,7 +163,7 @@ fn object_row(r: &rusqlite::Row) -> rusqlite::Result<Object> {
 
 /// A name a collection or object may have: what Nextcloud and the apps
 /// make (letters, digits, `-`, `_`, `.`, `@`, `+`), nothing that walks.
-pub fn valid_uri(s: &str) -> bool {
+pub(crate) fn valid_uri(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 255
         && s != "."
@@ -172,12 +172,12 @@ pub fn valid_uri(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "-_.@+=~ ".contains(c))
 }
 
-pub fn init(store: &Store) -> Result<()> {
+pub(crate) fn init(store: &Store) -> Result<()> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
 
 /// Everyone's collections of one kind, in the order they show.
-pub fn collections(store: &Store, owner: &str, kind: Kind) -> Result<Vec<Collection>> {
+pub(crate) fn collections(store: &Store, owner: &str, kind: Kind) -> Result<Vec<Collection>> {
     store.with_db(|db| {
         let mut st = db.prepare(&format!(
             "SELECT {COLS} FROM dav_collection WHERE owner = ?1 AND kind = ?2 ORDER BY position, id"
@@ -189,7 +189,7 @@ pub fn collections(store: &Store, owner: &str, kind: Kind) -> Result<Vec<Collect
 
 /// The person's collections, with the first calendar and address book made
 /// for them if they have none, as Nextcloud does.
-pub fn ensure_defaults(store: &Store, owner: &str) -> Result<()> {
+pub(crate) fn ensure_defaults(store: &Store, owner: &str) -> Result<()> {
     if collections(store, owner, Kind::Calendar)?.is_empty() {
         create(
             store,
@@ -218,7 +218,7 @@ pub fn ensure_defaults(store: &Store, owner: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn collection(store: &Store, owner: &str, kind: Kind, uri: &str) -> Result<Collection> {
+pub(crate) fn collection(store: &Store, owner: &str, kind: Kind, uri: &str) -> Result<Collection> {
     store.with_db(|db| {
         db.query_row(
             &format!(
@@ -232,7 +232,7 @@ pub fn collection(store: &Store, owner: &str, kind: Kind, uri: &str) -> Result<C
     })
 }
 
-pub fn create(
+pub(crate) fn create(
     store: &Store,
     owner: &str,
     kind: Kind,
@@ -272,7 +272,7 @@ pub fn create(
     collection(store, owner, kind, uri)
 }
 
-pub fn update(store: &Store, c: &Collection, f: &CollectionFields) -> Result<()> {
+pub(crate) fn update(store: &Store, c: &Collection, f: &CollectionFields) -> Result<()> {
     store.with_db(|db| {
         let tx = db.transaction()?;
         if let Some(v) = &f.name {
@@ -317,14 +317,14 @@ pub fn update(store: &Store, c: &Collection, f: &CollectionFields) -> Result<()>
     })
 }
 
-pub fn delete_collection(store: &Store, c: &Collection) -> Result<()> {
+pub(crate) fn delete_collection(store: &Store, c: &Collection) -> Result<()> {
     store.with_db(|db| {
         db.execute("DELETE FROM dav_collection WHERE id = ?1", params![c.id])?;
         Ok(())
     })
 }
 
-pub fn objects(store: &Store, c: &Collection) -> Result<Vec<Object>> {
+pub(crate) fn objects(store: &Store, c: &Collection) -> Result<Vec<Object>> {
     store.with_db(|db| {
         let mut st = db.prepare(&format!(
             "SELECT {OBJ_COLS} FROM dav_object WHERE collection = ?1 ORDER BY uri"
@@ -334,7 +334,7 @@ pub fn objects(store: &Store, c: &Collection) -> Result<Vec<Object>> {
     })
 }
 
-pub fn object(store: &Store, c: &Collection, uri: &str) -> Result<Object> {
+pub(crate) fn object(store: &Store, c: &Collection, uri: &str) -> Result<Object> {
     store.with_db(|db| {
         db.query_row(
             &format!("SELECT {OBJ_COLS} FROM dav_object WHERE collection = ?1 AND uri = ?2"),
@@ -346,7 +346,7 @@ pub fn object(store: &Store, c: &Collection, uri: &str) -> Result<Object> {
     })
 }
 
-pub fn count(store: &Store, c: &Collection) -> Result<i64> {
+pub(crate) fn count(store: &Store, c: &Collection) -> Result<i64> {
     store.with_db(|db| {
         Ok(db.query_row(
             "SELECT COUNT(*) FROM dav_object WHERE collection = ?1",
@@ -384,8 +384,8 @@ pub enum Expect<'a> {
     Etag(&'a str),
 }
 
-/// Write an object. Returns its new ETag and whether it was created.
-pub fn put(
+/// Write an object. Returns its new `ETag` and whether it was created.
+pub(crate) fn put(
     store: &Store,
     c: &Collection,
     uri: &str,
@@ -413,8 +413,7 @@ pub fn put(
             )
             .optional()?;
         match (expect, &existing) {
-            (Expect::New, Some(_)) => return Ok(Err(PutError::Store(StoreError::Precondition))),
-            (Expect::Etag(_), None) => return Ok(Err(PutError::Store(StoreError::Precondition))),
+            (Expect::New, Some(_)) | (Expect::Etag(_), None) => return Ok(Err(PutError::Store(StoreError::Precondition))),
             (Expect::Etag(want), Some(have)) if want != "*" && want != have => {
                 return Ok(Err(PutError::Store(StoreError::Precondition)))
             }
@@ -463,7 +462,7 @@ pub fn put(
     Ok((etag, created))
 }
 
-pub fn delete_object(
+pub(crate) fn delete_object(
     store: &Store,
     c: &Collection,
     uri: &str,
@@ -517,7 +516,7 @@ fn log_change(
 
 /// Every name changed or deleted after sync token `since`. `None` when the
 /// token is not one this collection gave out (the client starts over).
-pub fn changes_since(store: &Store, c: &Collection, since: i64) -> Result<Option<Changes>> {
+pub(crate) fn changes_since(store: &Store, c: &Collection, since: i64) -> Result<Option<Changes>> {
     if since > c.sync || since < 1 {
         return Ok(None);
     }
@@ -526,7 +525,8 @@ pub fn changes_since(store: &Store, c: &Collection, since: i64) -> Result<Option
             "SELECT uri, deleted FROM dav_change WHERE collection = ?1 AND sync > ?2
              ORDER BY sync",
         )?;
-        let mut last: std::collections::BTreeMap<String, bool> = Default::default();
+        let mut last: std::collections::BTreeMap<String, bool> =
+            std::collections::BTreeMap::default();
         for row in st.query_map(params![c.id, since], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))
         })? {
@@ -555,7 +555,7 @@ pub struct Facts {
 }
 
 /// The content lines of an iCalendar or vCard text, unfolded.
-pub fn unfold(text: &str) -> Vec<String> {
+pub(crate) fn unfold(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for raw in text.split('\n') {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
@@ -573,14 +573,14 @@ pub fn unfold(text: &str) -> Vec<String> {
 }
 
 /// A content line's name (upper case, no parameters) and value.
-pub fn split_line(line: &str) -> (String, &str) {
+pub(crate) fn split_line(line: &str) -> (String, &str) {
     let (head, value) = line.split_once(':').unwrap_or((line, ""));
     let name = head.split(';').next().unwrap_or(head).to_ascii_uppercase();
     (name, value)
 }
 
 /// Read what [`Facts`] holds out of an object; `None` when it is not one.
-pub fn facts(kind: Kind, data: &str) -> Option<Facts> {
+pub(crate) fn facts(kind: Kind, data: &str) -> Option<Facts> {
     let lines = unfold(data);
     let first = lines.first().map(|l| l.trim().to_ascii_uppercase())?;
     let mut f = Facts::default();
@@ -656,12 +656,12 @@ pub fn facts(kind: Kind, data: &str) -> Option<Facts> {
 /// An iCalendar DATE or DATE-TIME as Unix seconds, and whether it was a
 /// date. A local time is read as UTC: close enough for a query window,
 /// which is all this is used for.
-pub fn parse_time(value: &str) -> Option<(i64, bool)> {
-    let v = value.trim();
+pub(crate) fn parse_time(value: &str) -> Option<(i64, bool)> {
+    let raw = value.trim();
     let digits = |s: &str| s.parse::<i64>().ok();
-    let (date, time) = match v.split_once('T') {
+    let (date, time) = match raw.split_once('T') {
         Some((d, t)) => (d, Some(t.trim_end_matches('Z'))),
-        None => (v, None),
+        None => (raw, None),
     };
     if date.len() != 8 {
         return None;
@@ -683,7 +683,7 @@ pub fn parse_time(value: &str) -> Option<(i64, bool)> {
 }
 
 /// `P1DT2H` and the like, in seconds. Weeks, days, hours, minutes, seconds.
-pub fn parse_duration(value: &str) -> Option<i64> {
+pub(crate) fn parse_duration(value: &str) -> Option<i64> {
     let v = value.trim();
     let (sign, v) = match v.strip_prefix('-') {
         Some(rest) => (-1, rest),
@@ -726,109 +726,4 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const EVENT: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Bratislava\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:abc-1\r\nDTSTART;TZID=Europe/Bratislava:20261023T090000\r\nDURATION:PT1H30M\r\nSUMMARY:Dentist\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-
-    fn store() -> (tempfile::TempDir, Store) {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path()).unwrap();
-        init(&store).unwrap();
-        (dir, store)
-    }
-
-    #[test]
-    fn facts_come_out_of_an_event_a_task_and_a_card() {
-        let f = facts(Kind::Calendar, EVENT).unwrap();
-        assert_eq!(f.component.as_deref(), Some("VEVENT"));
-        assert_eq!(f.uid.as_deref(), Some("abc-1"));
-        let start = parse_time("20261023T090000").unwrap().0;
-        assert_eq!(f.first, Some(start));
-        assert_eq!(f.last, Some(start + 5400));
-
-        let task =
-            "BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:t1\nSUMMARY:Buy\n  milk\nEND:VTODO\nEND:VCALENDAR\n";
-        let f = facts(Kind::Calendar, task).unwrap();
-        assert_eq!(f.component.as_deref(), Some("VTODO"));
-        assert_eq!(f.first, None);
-        assert!(unfold(task).contains(&"SUMMARY:Buy milk".to_owned()));
-
-        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c1\r\nFN:Eva\r\nEND:VCARD\r\n";
-        assert_eq!(
-            facts(Kind::AddressBook, card).unwrap().uid.as_deref(),
-            Some("c1")
-        );
-        assert!(facts(Kind::AddressBook, EVENT).is_none());
-        assert!(facts(Kind::Calendar, "hello").is_none());
-    }
-
-    #[test]
-    fn dates_durations_and_repeats() {
-        assert_eq!(parse_time("19700102"), Some((86_400, true)));
-        assert_eq!(parse_time("20000301T000000Z").unwrap().0, 951_868_800);
-        assert_eq!(parse_duration("P1W"), Some(604_800));
-        assert_eq!(parse_duration("-PT15M"), Some(-900));
-        let rec = EVENT.replace("SUMMARY", "RRULE:FREQ=WEEKLY\r\nSUMMARY");
-        assert_eq!(facts(Kind::Calendar, &rec).unwrap().last, None);
-    }
-
-    #[test]
-    fn puts_deletes_and_sync_tokens() {
-        let (_d, store) = store();
-        ensure_defaults(&store, "eva").unwrap();
-        let cal = collection(&store, "eva", Kind::Calendar, "personal").unwrap();
-        let t0 = cal.sync;
-        let (etag, created) = put(&store, &cal, "a.ics", EVENT, Expect::New).unwrap();
-        assert!(created);
-        assert!(matches!(
-            put(&store, &cal, "a.ics", EVENT, Expect::New),
-            Err(PutError::Store(StoreError::Precondition))
-        ));
-        assert!(matches!(
-            put(&store, &cal, "b.ics", EVENT, Expect::Any),
-            Err(PutError::UidConflict(u)) if u == "a.ics"
-        ));
-        let (etag2, created) = put(&store, &cal, "a.ics", EVENT, Expect::Etag(&etag)).unwrap();
-        assert!(!created);
-        assert_eq!(etag, etag2, "same text, same etag");
-        let cal = collection(&store, "eva", Kind::Calendar, "personal").unwrap();
-        let mid = cal.sync;
-        let ch = changes_since(&store, &cal, t0).unwrap().unwrap();
-        assert_eq!(ch.changed, vec!["a.ics".to_owned()]);
-        assert!(matches!(
-            delete_object(&store, &cal, "a.ics", Some("\"nope\"")),
-            Err(StoreError::Precondition)
-        ));
-        delete_object(&store, &cal, "a.ics", None).unwrap();
-        let cal = collection(&store, "eva", Kind::Calendar, "personal").unwrap();
-        let ch = changes_since(&store, &cal, mid).unwrap().unwrap();
-        assert_eq!(ch.deleted, vec!["a.ics".to_owned()]);
-        assert!(ch.changed.is_empty());
-        assert_eq!(changes_since(&store, &cal, cal.sync + 5).unwrap(), None);
-
-        let tasks = create(
-            &store,
-            "eva",
-            Kind::Calendar,
-            "tasks",
-            &CollectionFields {
-                components: Some("VTODO".into()),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        assert!(matches!(
-            put(&store, &tasks, "e.ics", EVENT, Expect::Any),
-            Err(PutError::Unsupported)
-        ));
-        assert!(matches!(
-            create(&store, "eva", Kind::Calendar, "tasks", &Default::default()),
-            Err(StoreError::Exists)
-        ));
-        assert!(matches!(
-            create(&store, "eva", Kind::Calendar, "../x", &Default::default()),
-            Err(StoreError::BadName)
-        ));
-    }
-}
+mod tests;

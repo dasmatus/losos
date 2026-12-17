@@ -45,19 +45,24 @@ pub struct ChainState {
 }
 
 impl Chain {
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub fn set(&self, f: impl FnOnce(&mut ChainState)) {
         f(&mut self.inner.lock().expect("chain not poisoned"));
     }
 }
 
+#[must_use]
 pub fn keccak(data: &[u8]) -> [u8; 32] {
     Keccak256::digest(data).into()
 }
 
+#[must_use]
 pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    losos_registrar::identity::to_hex(bytes)
 }
 
+#[must_use]
 pub fn word_u(n: u128) -> String {
     format!("{n:064x}")
 }
@@ -127,6 +132,9 @@ async fn rpc(State(chain): State<Chain>, Json(req): Json<Value>) -> impl IntoRes
 }
 
 /// Start the chain on an ephemeral port: the handle and its URL.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn start_chain() -> (Chain, String) {
     let chain = Chain {
         inner: Arc::new(Mutex::new(ChainState {

@@ -5,6 +5,7 @@
 //! (`eq`, `like`, `gt`, `gte`, `lt`, `lte`), `and`, `or`, `not` and
 //! `is-collection`, on the properties a client can sort and filter files by.
 
+use crate::cloud::convert::{Float, Unsigned};
 use crate::cloud::dav::{dav_error, read_body, store_error, Ctx, Resolve};
 use crate::cloud::store::{clean_path, Entry};
 use crate::cloud::xml::{self, Element, Name, PropRequest, DAV, NC, OC};
@@ -29,11 +30,12 @@ fn value(e: &Entry, n: &Name) -> Option<Value> {
         } else {
             e.mime.clone()
         }),
-        (DAV, "getlastmodified") => Value::Num(e.mtime as f64),
-        (DAV, "getcontentlength") | (OC, "size") => Value::Num(e.size as f64),
-        (OC, "fileid") => Value::Num(e.id as f64),
+        (DAV, "getlastmodified") | (NC, "upload_time" | "creation_time") => {
+            Value::Num(e.mtime.float())
+        }
+        (DAV, "getcontentlength") | (OC, "size") => Value::Num(e.size.float()),
+        (OC, "fileid") => Value::Num(e.id.float()),
         (OC, "favorite") => Value::Num(if e.favorite { 1.0 } else { 0.0 }),
-        (NC, "upload_time") | (NC, "creation_time") => Value::Num(e.mtime as f64),
         _ => return None,
     })
 }
@@ -49,11 +51,11 @@ fn literal(n: &Name, text: &str) -> Value {
                     .or_else(|| {
                         chrono::DateTime::parse_from_rfc3339(text).ok().map(|d| {
                             std::time::UNIX_EPOCH
-                                + std::time::Duration::from_secs(d.timestamp().max(0) as u64)
+                                + std::time::Duration::from_secs(d.timestamp().max(0).unsigned())
                         })
                     })
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_secs() as f64)
+                    .map(|d| d.as_secs().float())
             })
             .map(Value::Num)
             .unwrap_or(Value::Text(text.into())),
@@ -68,11 +70,8 @@ fn value_is_numeric(n: &Name) -> bool {
     matches!(
         (n.ns.as_str(), n.local.as_str()),
         (DAV, "getcontentlength")
-            | (OC, "size")
-            | (OC, "fileid")
-            | (OC, "favorite")
-            | (NC, "upload_time")
-            | (NC, "creation_time")
+            | (OC, "size" | "fileid" | "favorite")
+            | (NC, "upload_time" | "creation_time")
     )
 }
 
@@ -119,46 +118,45 @@ fn prop_of(el: &Element) -> Option<Name> {
 }
 
 /// Does `e` match the condition `cond`?
-fn matches(e: &Entry, cond: &Element) -> bool {
+fn matches(entry: &Entry, cond: &Element) -> bool {
     match (cond.name.ns.as_str(), cond.name.local.as_str()) {
-        (DAV, "and") => cond.children.iter().all(|c| matches(e, c)),
-        (DAV, "or") => cond.children.iter().any(|c| matches(e, c)),
-        (DAV, "not") => !cond.children.iter().all(|c| matches(e, c)),
-        (DAV, "is-collection") => e.dir,
+        (DAV, "and") => cond.children.iter().all(|c| matches(entry, c)),
+        (DAV, "or") => cond.children.iter().any(|c| matches(entry, c)),
+        (DAV, "not") => !cond.children.iter().all(|c| matches(entry, c)),
+        (DAV, "is-collection") => entry.dir,
         (DAV, op @ ("eq" | "like" | "gt" | "gte" | "lt" | "lte")) => {
             let Some(n) = prop_of(cond) else {
                 return false;
             };
-            let Some(lit) = cond.child(DAV, "literal").map(|l| l.deep_text()) else {
+            let Some(lit) = cond.child(DAV, "literal").map(Element::deep_text) else {
                 return false;
             };
-            let Some(v) = value(e, &n) else {
+            let Some(v) = value(entry, &n) else {
                 return false;
             };
-            match op {
-                "like" => match &v {
+            if op == "like" {
+                match &v {
                     Value::Text(t) => like(&lit, t),
                     Value::Num(x) => like(&lit, &x.to_string()),
-                },
-                _ => {
-                    let l = literal(&n, &lit);
-                    let ord = match (&v, &l) {
-                        (Value::Num(a), Value::Num(b)) => a.partial_cmp(b),
-                        (Value::Text(a), Value::Text(b)) => {
-                            Some(a.to_lowercase().cmp(&b.to_lowercase()))
-                        }
-                        _ => None,
-                    };
-                    let Some(ord) = ord else {
-                        return false;
-                    };
-                    match op {
-                        "eq" => ord.is_eq(),
-                        "gt" => ord.is_gt(),
-                        "gte" => ord.is_ge(),
-                        "lt" => ord.is_lt(),
-                        _ => ord.is_le(),
+                }
+            } else {
+                let wanted = literal(&n, &lit);
+                let ord = match (&v, &wanted) {
+                    (Value::Num(a), Value::Num(b)) => a.partial_cmp(b),
+                    (Value::Text(a), Value::Text(b)) => {
+                        Some(a.to_lowercase().cmp(&b.to_lowercase()))
                     }
+                    _ => None,
+                };
+                let Some(ord) = ord else {
+                    return false;
+                };
+                match op {
+                    "eq" => ord.is_eq(),
+                    "gt" => ord.is_gt(),
+                    "gte" => ord.is_ge(),
+                    "lt" => ord.is_lt(),
+                    _ => ord.is_le(),
                 }
             }
         }
@@ -177,7 +175,7 @@ pub struct Query {
     pub offset: usize,
 }
 
-pub fn parse(body: &str, login: &str) -> Result<Query, String> {
+pub(crate) fn parse(body: &str, login: &str) -> Result<Query, String> {
     let root = xml::parse(body).map_err(|e| e.to_string())?;
     if !root.is(DAV, "searchrequest") {
         return Err("not a searchrequest".into());
@@ -187,14 +185,15 @@ pub fn parse(body: &str, login: &str) -> Result<Query, String> {
         .ok_or("only basicsearch is supported")?;
     let props = bs
         .find(&[(DAV, "select"), (DAV, "prop")])
-        .map(|p| PropRequest::Props(p.children.iter().map(|c| c.name.clone()).collect()))
-        .unwrap_or(PropRequest::AllProp(Vec::new()));
+        .map_or(PropRequest::AllProp(Vec::new()), |p| {
+            PropRequest::Props(p.children.iter().map(|c| c.name.clone()).collect())
+        });
     let scope_el = bs
         .find(&[(DAV, "from"), (DAV, "scope")])
         .ok_or("no scope")?;
     let href = scope_el
         .child(DAV, "href")
-        .map(|h| h.deep_text())
+        .map(super::xml::Element::deep_text)
         .unwrap_or_default();
     // `/files/<login>/sub`, with or without the `/remote.php/dav` prefix.
     let href = crate::cloud::util::decode_path(&href).unwrap_or(href);
@@ -243,7 +242,7 @@ pub fn parse(body: &str, login: &str) -> Result<Query, String> {
 }
 
 /// Run a query over a set of entries.
-pub fn run(q: &Query, entries: Vec<Entry>) -> Vec<Entry> {
+pub(crate) fn run(q: &Query, entries: Vec<Entry>) -> Vec<Entry> {
     let mut hits: Vec<Entry> = entries
         .into_iter()
         .filter(|e| {
@@ -275,7 +274,7 @@ pub fn run(q: &Query, entries: Vec<Entry>) -> Vec<Entry> {
 pub async fn handle(ctx: &Ctx<'_>, body: web::Payload) -> HttpResponse {
     let bytes = match read_body(body, 1 << 20).await {
         Ok(b) => b,
-        Err(r) => return r,
+        Err(r) => return *r,
     };
     let q = match parse(&String::from_utf8_lossy(&bytes), &ctx.who.login) {
         Ok(q) => q,
@@ -292,15 +291,14 @@ pub async fn handle(ctx: &Ctx<'_>, body: web::Payload) -> HttpResponse {
         Err(e) => return store_error(&e),
     };
     let hits = run(&q, entries);
-    let t = match crate::cloud::dav::resolve(
+    let Resolve::Ok(t) = crate::cloud::dav::resolve(
         &format!(
             "/remote.php/dav/files/{}",
             crate::cloud::util::encode_path(&ctx.who.login)
         ),
         &ctx.who.login,
-    ) {
-        Resolve::Ok(t) => t,
-        _ => return HttpResponse::InternalServerError().finish(),
+    ) else {
+        return HttpResponse::InternalServerError().finish();
     };
     let responses: Vec<_> = hits
         .iter()
@@ -315,7 +313,7 @@ pub async fn handle(ctx: &Ctx<'_>, body: web::Payload) -> HttpResponse {
 mod tests {
     use super::*;
 
-    fn entry(name: &str, mime: &str, mtime: i64, dir: bool) -> Entry {
+    fn entry(name: &str, content_type: &str, mtime: i64, dir: bool) -> Entry {
         Entry {
             id: mtime,
             owner: "alice".into(),
@@ -325,7 +323,7 @@ mod tests {
             size: 10,
             mtime,
             etag: "e".into(),
-            mime: mime.into(),
+            mime: content_type.into(),
             checksum: None,
             favorite: false,
         }

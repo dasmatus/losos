@@ -14,6 +14,8 @@ use super::admit::{Refusal, UserId};
 
 pub trait Resolve: Send + Sync {
     /// The Matrix id of the person nginx named, if it named one.
+    /// # Errors
+    /// A refusal when nginx named no one, or no person of this box.
     fn resolve(&self, remote_user: Option<&str>) -> Result<UserId, Refusal>;
 }
 
@@ -37,7 +39,7 @@ impl Resolve for Login {
 }
 
 /// The `Remote-User` header of `req`, as nginx set it.
-pub fn remote_user(req: &actix_web::HttpRequest) -> Option<&str> {
+pub(crate) fn remote_user(req: &actix_web::HttpRequest) -> Option<&str> {
     req.headers()
         .get("Remote-User")
         .and_then(|v| v.to_str().ok())

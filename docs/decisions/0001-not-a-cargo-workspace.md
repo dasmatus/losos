@@ -1,6 +1,6 @@
 # 0001 · This repository is deliberately not a Cargo workspace
 
-Status: accepted
+Status: superseded by [0003](0003-one-cargo-workspace.md)
 
 ## Context
 

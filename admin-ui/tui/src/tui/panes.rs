@@ -12,20 +12,29 @@
 //! UI's types describe them (admin-ui/app/src/lib/api.ts); a field that is
 //! missing reads as absent rather than failing the pane.
 
+use num_traits::ToPrimitive;
 use serde_json::Value;
 
-use super::edge;
 use super::form::{Form, SettingKey};
 use super::model::{
-    clip, pad, Confirm, ConfirmSpec, Control, EditTarget, Job, PaneModel, Row, Section, Span, Tone,
+    pad, Confirm, ConfirmSpec, Control, EditTarget, Job, PaneModel, Row, Section, Span, Tone,
 };
 use super::resources::{Resource, Resources};
-use crate::i18n::{self, format_bytes, format_iso, format_unix, t, Locale};
+use crate::i18n::{self, format_bytes, format_unix, t, Locale};
+use crate::num::{Float, Whole};
 use crate::theme::C;
 use crate::tr;
-use crate::vault::{group_fingerprint, host_name, HostRecord};
+use crate::vault::{host_name, HostRecord};
 
-/// Whether LosOS Login is holding this person to their own account.
+mod about;
+mod advanced;
+mod backup;
+mod history;
+mod mesh;
+mod overview;
+pub use advanced::OptionText;
+
+/// Whether `LosOS` Login is holding this person to their own account.
 pub fn account_held(me: &serde_json::Value) -> bool {
     me.get("locked")
         .and_then(serde_json::Value::as_array)
@@ -105,6 +114,7 @@ impl PaneId {
     pub const EDGE: [PaneId; 2] = [PaneId::EdgeOverview, PaneId::EdgeSecrets];
 
     /// The web UI's id of a settings pane.
+    #[must_use]
     pub fn settings_id(self) -> Option<&'static str> {
         Some(match self {
             PaneId::Storage => "storage",
@@ -123,9 +133,9 @@ impl PaneId {
 
     /// The section of backend/sections.json this pane belongs to, the same
     /// split the admin pages use. `admin` is an administrator only.
+    #[must_use]
     pub fn gate(self) -> &'static str {
         match self {
-            PaneId::Overview => "signed-in",
             PaneId::Storage => "storage",
             PaneId::Apps => "apps",
             PaneId::Network => "network",
@@ -137,10 +147,11 @@ impl PaneId {
             | PaneId::History
             | PaneId::About
             | PaneId::Computer => "admin",
-            PaneId::EdgeOverview | PaneId::EdgeSecrets => "signed-in",
+            PaneId::Overview | PaneId::EdgeOverview | PaneId::EdgeSecrets => "signed-in",
         }
     }
 
+    #[must_use]
     pub fn id(self) -> &'static str {
         match self {
             PaneId::Overview => "overview",
@@ -184,11 +195,13 @@ impl PaneId {
         }
     }
 
+    #[must_use]
     pub fn label(self) -> String {
         t(&self.keys().0)
     }
 
     /// The reads this pane draws from.
+    #[must_use]
     pub fn needs(self) -> &'static [&'static str] {
         match self {
             PaneId::Overview => &[
@@ -199,8 +212,7 @@ impl PaneId {
                 "/api/apps",
             ],
             PaneId::Storage => &["/api/storage", "/api/storage/disks"],
-            PaneId::Mesh => &["/api/edge"],
-            PaneId::Network => &["/api/edge"],
+            PaneId::Mesh | PaneId::Network => &["/api/edge"],
             PaneId::Apps => &["/api/apps"],
             PaneId::History => &["/api/config"],
             PaneId::Backup => &["/api/backup"],
@@ -221,8 +233,7 @@ impl PaneId {
             other => keywords::PANE_KEYWORDS
                 .iter()
                 .find(|(id, _)| Some(*id) == other.settings_id())
-                .map(|(_, words)| words.to_vec())
-                .unwrap_or_default(),
+                .map_or_default(|(_, words)| words.to_vec()),
         }
     }
 
@@ -276,22 +287,23 @@ pub struct Local {
     pub git: Option<crate::computer::Credential>,
 }
 
+#[must_use]
 pub fn build(pane: PaneId, ctx: &Ctx<'_>, cols: usize) -> PaneModel {
     match pane {
-        PaneId::Overview => overview(ctx, cols),
+        PaneId::Overview => ctx.overview(cols),
         PaneId::Storage => storage(ctx, cols),
-        PaneId::Mesh => mesh(ctx),
+        PaneId::Mesh => ctx.mesh(),
         PaneId::Apps => apps(ctx),
         PaneId::Network => network(ctx),
         PaneId::Security => security(ctx),
         PaneId::Ai => ai(ctx),
-        PaneId::Advanced => advanced(ctx),
-        PaneId::History => history(ctx),
-        PaneId::Backup => backup(ctx),
-        PaneId::About => about(ctx),
+        PaneId::Advanced => ctx.advanced(),
+        PaneId::History => ctx.history(),
+        PaneId::Backup => ctx.backup(),
+        PaneId::About => ctx.about(),
         PaneId::Computer => computer(ctx),
-        PaneId::EdgeOverview => edge::overview(ctx, cols),
-        PaneId::EdgeSecrets => edge::secrets(ctx),
+        PaneId::EdgeOverview => ctx.edge_overview(cols),
+        PaneId::EdgeSecrets => ctx.edge_secrets(),
     }
 }
 
@@ -330,11 +342,17 @@ fn form_loading(form: &Form) -> Option<Vec<Section>> {
 }
 
 /// A meter, the web UI's capacity bar: filled is yours, hatched is lent.
+#[must_use]
 pub fn meter(cols: usize, used: f64, lent: f64, total: f64) -> Vec<Span> {
     let room = cols.max(10);
-    let used_cells = ((used.min(total) / total) * room as f64).round() as usize;
-    let lent_cells =
-        (room - used_cells.min(room)).min(((lent.max(0.0) / total) * room as f64).round() as usize);
+    let used_cells = ((used.min(total) / total) * room.float())
+        .round()
+        .saturating_usize();
+    let lent_cells = (room - used_cells.min(room)).min(
+        ((lent.max(0.0) / total) * room.float())
+            .round()
+            .saturating_usize(),
+    );
     vec![
         Span::new("█".repeat(used_cells.min(room)), C::Accent),
         Span::new("▒".repeat(lent_cells), C::Accent),
@@ -387,6 +405,7 @@ fn spans_of(start: u32, end: u32) -> Vec<(u32, u32)> {
     }
 }
 
+#[must_use]
 pub fn describe_window(start_hhmm: &str, end_hhmm: &str) -> String {
     let (Some(start), Some(end)) = (minutes_of(start_hhmm), minutes_of(end_hhmm)) else {
         return t("settings.window.notSet");
@@ -438,172 +457,6 @@ fn hour_strip(start_hhmm: &str, end_hhmm: &str, muted: bool) -> Vec<Vec<Span>> {
         ));
     }
     vec![cells, labels]
-}
-
-// ── Overview: the web UI's home screen ───────────────────────────────────
-
-/// The tiles of admin-ui/app/src/lib/apps.ts, in its order. Mail is left
-/// out: it is drawn only once a probe of the Files app found it, and that
-/// probe is not a route the envelope can reach.
-pub const FILES_APPS: [&str; 2] = ["files", "photos"];
-
-fn app_grid(names: &[String], cols: usize) -> Vec<Vec<Span>> {
-    const CELL: usize = 16;
-    let per_line = ((cols.saturating_sub(2)) / CELL).max(1);
-    names
-        .chunks(per_line)
-        .map(|chunk| {
-            let mut spans = vec![Span::raw("  ")];
-            for name in chunk {
-                spans.push(Span::new("▪ ", C::Accent));
-                let cut = clip(name, CELL - 2);
-                spans.push(Span::new(
-                    format!("{cut}{}", " ".repeat(CELL - 2 - super::model::width(cut))),
-                    C::Ink,
-                ));
-            }
-            spans
-        })
-        .collect()
-}
-
-fn health_ok(res: &Resources) -> Option<bool> {
-    match res.get("/api/health") {
-        Resource::Loading => None,
-        Resource::Ok(v) => Some(v["ok"] == Value::Bool(true)),
-        Resource::Error { .. } => Some(false),
-    }
-}
-
-fn overview(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
-    let saved = ctx.form.saved.as_ref();
-    let health = health_ok(ctx.res);
-    let (health_word, tone) = match health {
-        Some(true) => (t("home.header.answering"), Tone::Ok),
-        None => (t("home.header.checking"), Tone::Muted),
-        Some(false) => (t("home.header.notAnswering"), Tone::Crit),
-    };
-    let mut sections = vec![Section::new("box").row(
-        Row::new(
-            "name",
-            saved.map_or_else(|| t("home.header.thisBox"), |s| s.host_name.clone()),
-        )
-        .detail(ctx.host.url.clone())
-        .value(format!("● {health_word}"))
-        .tone(tone),
-    )];
-
-    if let Some(status) = ctx.res.get("/api/status").data() {
-        let message = status["message"].as_str().unwrap_or_default().to_string();
-        match status["state"].as_str() {
-            Some("building") => sections.push(Section::new("applying").notice(
-                Tone::Accent,
-                Some(t("home.applying.title")),
-                message,
-            )),
-            Some("failed") => sections.push(Section::new("failed").notice(
-                Tone::Crit,
-                Some(t("home.attention.changeFailed")),
-                message,
-            )),
-            _ => {}
-        }
-    }
-
-    // The apps, as the home screen's grid has them.
-    let mut names: Vec<String> = FILES_APPS
-        .iter()
-        .map(|id| t(&format!("apps.{id}.name")))
-        .collect();
-    names.push(t("apps.code.name"));
-    names.push(t("apps.settings.name"));
-    let mut installed = Vec::new();
-    if let Some(apps) = ctx.res.get("/api/apps").data() {
-        if apps["available"] == Value::Bool(true) {
-            for app in apps["apps"].as_array().into_iter().flatten() {
-                let phase = app["phase"].as_str().unwrap_or("running");
-                let release = app["release"].as_str().unwrap_or("-");
-                installed.push(
-                    Row::new(format!("installed-{release}"), release)
-                        .detail(tr!(
-                            "install.madeHere",
-                            title = app["title"].as_str().unwrap_or(release),
-                            user = app["runAs"].as_str().unwrap_or("-")
-                        ))
-                        .value(t(phase_key(phase)))
-                        .tone(match phase {
-                            "running" => Tone::Ok,
-                            "failed" => Tone::Crit,
-                            _ => Tone::Muted,
-                        }),
-                );
-            }
-        }
-    }
-    sections.push(
-        Section::new("apps")
-            .title(t("shell.nav.apps"))
-            .lines(app_grid(&names, cols.saturating_sub(2)))
-            .rows(installed),
-    );
-
-    // The storage strip.
-    let sharing = match ctx.res.get("/api/state").data() {
-        Some(state) => state["sharing"] == Value::Bool(true),
-        None => saved.is_some_and(|s| s.sharing_my_storage),
-    };
-    let lending = if !sharing {
-        "off"
-    } else if saved.is_some_and(|s| s.cluster_enable) {
-        "lent"
-    } else {
-        "waiting"
-    };
-    let disk = ctx.res.get("/api/storage").data();
-    let measured = disk
-        .and_then(|d| Some((d["usedBytes"].as_f64()?, d["totalBytes"].as_f64()?)))
-        .filter(|(_, total)| *total > 0.0);
-    let mut legend = vec![
-        Span::raw("  "),
-        Span::new("█ ", C::Accent),
-        Span::new(t("home.storage.onThisBox"), C::Muted),
-    ];
-    if let Some((used, _)) = measured {
-        legend.push(Span::new(
-            format!(" {}", format_bytes(Some(used))),
-            C::Faint,
-        ));
-    }
-    if lending == "lent" {
-        legend.push(Span::new("   ▒ ", C::Accent));
-        legend.push(Span::new(t("home.storage.lent"), C::Muted));
-    }
-    if let Some((used, total)) = measured {
-        legend.push(Span::new("   ░ ", C::Line));
-        legend.push(Span::new(t("home.storage.roomLeft"), C::Muted));
-        legend.push(Span::new(
-            format!(" {}", format_bytes(Some((total - used).max(0.0)))),
-            C::Faint,
-        ));
-    }
-    let bar_cols = cols.saturating_sub(6);
-    let mut bar = vec![Span::raw("  ")];
-    match measured {
-        Some((used, total)) => bar.extend(meter(bar_cols, used, 0.0, total)),
-        None => bar.push(Span::new("░".repeat(bar_cols), C::Line)),
-    }
-    sections.push(
-        Section::new("storage")
-            .title(t("shell.nav.storage"))
-            .lines(vec![bar, legend])
-            .caption(t(match lending {
-                "lent" => "home.storage.sharing",
-                "waiting" => "home.storage.waiting",
-                _ => "home.storage.local",
-            })),
-    );
-
-    PaneModel::new(t("shell.nav.overview"), "").with(sections)
 }
 
 // ── Storage ──────────────────────────────────────────────────────────────
@@ -732,8 +585,7 @@ fn add_disk_section(ctx: &Ctx<'_>) -> Section {
                 row.detail(
                     d["reason"]
                         .as_str()
-                        .map(str::to_string)
-                        .unwrap_or_else(|| t("panes.storage.addDisk.notBlank")),
+                        .map_or_else(|| t("panes.storage.addDisk.notBlank"), str::to_string),
                 )
             }
         })
@@ -749,7 +601,9 @@ fn add_disk_section(ctx: &Ctx<'_>) -> Section {
 
 fn spinner(now: f64) -> &'static str {
     const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-    FRAMES[((now * 8.0).floor() as i64).rem_euclid(FRAMES.len() as i64) as usize]
+    let tick = (now * 8.0).floor().to_i64().unwrap_or(0);
+    let count = i64::try_from(FRAMES.len()).unwrap_or(1);
+    FRAMES[usize::try_from(tick.rem_euclid(count)).unwrap_or(0)]
 }
 
 fn discovery_of(e: &Value) -> &str {
@@ -850,7 +704,7 @@ fn edge_status_section(edge: &Resource, now: f64) -> Section {
     let looking = match edge {
         Resource::Loading => true,
         Resource::Ok(e) => discovery_of(e) == "searching",
-        _ => false,
+        Resource::Error { .. } => false,
     };
     let title = if looking {
         format!("{} {}", spinner(now), t("panes.mesh.edge.listTitle"))
@@ -876,7 +730,7 @@ fn edge_status_section(edge: &Resource, now: f64) -> Section {
         Resource::Ok(e) if discovery_of(e) == "found" || e["reachable"] == Value::Bool(true) => {
             let connected = e["path"]["url"].as_str();
             let preferred = e["preferredUrl"].as_str();
-            let list = e["edges"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            let list = e["edges"].as_array().map_or(&[][..], Vec::as_slice);
             let mut rows: Vec<Row> = Vec::new();
             if let Some(url) = connected {
                 if let Some(found) = list.iter().find(|g| g["url"].as_str() == Some(url)) {
@@ -928,112 +782,6 @@ fn edge_status_section(edge: &Resource, now: f64) -> Section {
     }
 }
 
-// ── Mesh ─────────────────────────────────────────────────────────────────
-
-fn mesh(ctx: &Ctx<'_>) -> PaneModel {
-    let base = settings_base(PaneId::Mesh);
-    let edge = ctx.res.get("/api/edge");
-    let mut sections = Vec::new();
-    let reachable = edge.data().map(|e| e["reachable"] == Value::Bool(true));
-
-    let edgeless = edge
-        .data()
-        .is_some_and(|e| e["edgeless"] == Value::Bool(true));
-    sections.push(
-        edge_status_section(edge, ctx.now).caption(t(if edgeless {
-            "panes.mesh.edge.edgelessCaption"
-        } else if edge
-            .data()
-            .is_some_and(|e| e["official"] == Value::Bool(true))
-        {
-            "panes.mesh.edge.caption"
-        } else if reachable == Some(true) {
-            "panes.mesh.edge.captionCompany"
-        } else {
-            "panes.mesh.edge.caption"
-        })),
-    );
-
-    if let Some(waiting) = form_loading(ctx.form) {
-        sections.extend(waiting);
-        return base.with(sections);
-    }
-    let draft = ctx.form.draft.as_ref().expect("form is ready");
-    let blocked = reachable == Some(false);
-    let join_refused = blocked && !ctx.form.saved.as_ref().is_some_and(|s| s.cluster_enable);
-    let joined = draft.cluster_enable;
-
-    let mut join = Row::new("join", t("panes.mesh.join")).control(Control::Toggle {
-        on: joined,
-        disabled: join_refused,
-        key: SettingKey::ClusterEnable,
-    });
-    if join_refused {
-        join = join.detail(t(if edgeless {
-            "panes.mesh.edge.edgelessNeeded"
-        } else {
-            "panes.mesh.edge.needed"
-        }));
-    }
-    sections.push(
-        Section::new("join")
-            .title(t("panes.mesh.otherBoxes"))
-            .row(join)
-            .caption(t("panes.mesh.joinCaption")),
-    );
-
-    let window_off = !joined;
-    let mut lend = Row::new("lend", t("panes.mesh.lend"))
-        .control(Control::Toggle {
-            on: draft.share_compute,
-            disabled: window_off,
-            key: SettingKey::ShareCompute,
-        })
-        .extra({
-            let mut extra = hour_strip(
-                &draft.compute_window_start,
-                &draft.compute_window_end,
-                !draft.share_compute || window_off,
-            );
-            extra.push(vec![Span::new(
-                describe_window(&draft.compute_window_start, &draft.compute_window_end),
-                C::Muted,
-            )]);
-            extra
-        });
-    if window_off {
-        lend = lend.detail(t("panes.mesh.joinFirst"));
-    }
-    let problem = ctx.form.problems().compute_window;
-    let mut until = Row::new("until", t("panes.mesh.lendUntil")).control(Control::Edit {
-        value: draft.compute_window_end.clone(),
-        prompt: t("panes.mesh.lendUntil"),
-        masked: false,
-        disabled: window_off,
-        target: EditTarget::Setting(SettingKey::ComputeWindowEnd),
-    });
-    if let Some(p) = problem {
-        until = until.detail(p).tone(Tone::Crit);
-    }
-    sections.push(
-        Section::new("spare")
-            .title(t("panes.mesh.spareTime"))
-            .rows(vec![
-                lend,
-                Row::new("from", t("panes.mesh.lendFrom")).control(Control::Edit {
-                    value: draft.compute_window_start.clone(),
-                    prompt: t("panes.mesh.lendFrom"),
-                    masked: false,
-                    disabled: window_off,
-                    target: EditTarget::Setting(SettingKey::ComputeWindowStart),
-                }),
-                until,
-            ])
-            .caption(tr!("panes.mesh.windowCaption", your = t("panes.mesh.your"))),
-    );
-    base.with(sections)
-}
-
 // ── Apps ─────────────────────────────────────────────────────────────────
 
 fn apps(ctx: &Ctx<'_>) -> PaneModel {
@@ -1046,8 +794,7 @@ fn apps(ctx: &Ctx<'_>) -> PaneModel {
     let records: Vec<&Value> = if available {
         apps.data()
             .and_then(|a| a["apps"].as_array())
-            .map(|a| a.iter().collect())
-            .unwrap_or_default()
+            .map_or_default(|a| a.iter().collect())
     } else {
         Vec::new()
     };
@@ -1162,11 +909,11 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
                     .is_some_and(|e| e["edgeless"] == Value::Bool(true));
                 let mut row =
                     Row::new("outside", t("panes.network.outside")).control(Control::Toggle {
-                        on: draft.proxy_enable,
-                        disabled: edgeless && !draft.proxy_enable,
+                        on: draft.proxy_enable.on(),
+                        disabled: edgeless && !draft.proxy_enable.on(),
                         key: SettingKey::ProxyEnable,
                     });
-                if edgeless && !draft.proxy_enable {
+                if edgeless && !draft.proxy_enable.on() {
                     row = row.detail(t("panes.network.edgeless"));
                 }
                 row
@@ -1294,555 +1041,6 @@ fn ai(ctx: &Ctx<'_>) -> PaneModel {
             ])
             .caption(t("settings.ai.experimental.caption")),
     ])
-}
-
-// ── Advanced: every option, read only ────────────────────────────────────
-
-pub fn describe_value(editor: &Value, value: &Value) -> String {
-    match value {
-        Value::Null => t("advanced.none"),
-        Value::Bool(b) => t(if *b { "advanced.on" } else { "advanced.off" }),
-        Value::Number(n) => {
-            if editor["kind"] == "float" && n.is_i64() {
-                format!("{n}.0")
-            } else {
-                n.to_string()
-            }
-        }
-        Value::String(s) if s.is_empty() => "\"\"".to_string(),
-        Value::String(s) => s.clone(),
-        Value::Array(items) if items.is_empty() => t("advanced.none"),
-        Value::Array(items) => items
-            .iter()
-            .map(|v| describe_value(editor, v))
-            .collect::<Vec<_>>()
-            .join(", "),
-        Value::Object(o) => o
-            .get("package")
-            .or_else(|| o.get("nix"))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-    }
-}
-
-fn advanced(ctx: &Ctx<'_>) -> PaneModel {
-    let base = PaneModel::new(
-        t("settings.panes.advanced.label"),
-        t("tui.advanced.summary"),
-    );
-    if let Some(waiting) = form_loading(ctx.form) {
-        return base.with(waiting);
-    }
-    let options = ctx
-        .form
-        .options
-        .as_ref()
-        .filter(|o| o["available"] == Value::Bool(true));
-    let Some(options) = options else {
-        return base.with(vec![Section::new("none").notice(
-            Tone::Muted,
-            None,
-            t("advanced.unavailable"),
-        )]);
-    };
-    let mut groups: Vec<(String, Vec<&Value>)> = Vec::new();
-    for option in options["options"].as_array().into_iter().flatten() {
-        if option["hidden"] == Value::Bool(true) {
-            continue;
-        }
-        let group = option["group"].as_str().unwrap_or("general").to_string();
-        match groups.iter_mut().find(|(g, _)| *g == group) {
-            Some((_, list)) => list.push(option),
-            None => groups.push((group, vec![option])),
-        }
-    }
-    groups.sort_by(|(a, _), (b, _)| match (a.as_str(), b.as_str()) {
-        ("general", "general") => std::cmp::Ordering::Equal,
-        ("general", _) => std::cmp::Ordering::Less,
-        (_, "general") => std::cmp::Ordering::Greater,
-        _ => a.cmp(b),
-    });
-    let mut sections: Vec<Section> = groups
-        .into_iter()
-        .map(|(group, list)| {
-            let rows = list
-                .into_iter()
-                .map(|option| {
-                    let name = option["name"].as_str().unwrap_or("-");
-                    let mut badges = Vec::new();
-                    if option["danger"] == Value::Bool(true) {
-                        badges.push(t("advanced.badge.danger"));
-                    }
-                    match option["fixed"].as_str() {
-                        Some("installer") => badges.push(t("advanced.badge.installer")),
-                        Some(owner) => badges.push(tr!("advanced.badge.fixed", owner = owner)),
-                        None => {}
-                    }
-                    if !option["set"].is_null() {
-                        badges.push(t("advanced.badge.set"));
-                    }
-                    let title = if badges.is_empty() {
-                        format!("losos.{name}")
-                    } else {
-                        format!("losos.{name}  [{}]", badges.join(", "))
-                    };
-                    let default = match option["defaultText"].as_str() {
-                        Some(text) => tr!("advanced.row.default", text = text),
-                        None => t("advanced.row.noDefault"),
-                    };
-                    Row::new(format!("option-{name}"), title)
-                        .detail(join_nonempty(
-                            &[
-                                option["description"]
-                                    .as_str()
-                                    .unwrap_or_default()
-                                    .to_string(),
-                                default,
-                            ],
-                            "\n",
-                        ))
-                        .value(describe_value(&option["editor"], &option["current"]))
-                        .tone(Tone::Ink)
-                })
-                .collect();
-            Section::new(format!("group-{group}"))
-                .title(if group == "general" {
-                    t("advanced.group.general")
-                } else {
-                    format!("losos.{group}")
-                })
-                .rows(rows)
-        })
-        .collect();
-    let stray: Vec<Row> = options["stray"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|s| {
-            let key = s["key"].as_str().unwrap_or("-");
-            Row::new(format!("stray-{key}"), format!("losos.{key}"))
-                .value(s["value"].as_str().unwrap_or_default())
-                .tone(Tone::Crit)
-        })
-        .collect();
-    if !stray.is_empty() {
-        sections.push(
-            Section::new("stray")
-                .title(t("advanced.stray.title"))
-                .rows(stray)
-                .caption(t("advanced.stray.caption")),
-        );
-    }
-    sections.push(Section::new("caption").caption(t("advanced.caption")));
-    base.with(sections)
-}
-
-// ── History ──────────────────────────────────────────────────────────────
-
-fn history(ctx: &Ctx<'_>) -> PaneModel {
-    let base = settings_base(PaneId::History);
-    let config = ctx.res.get("/api/config");
-    if let Some(waiting) = loading_section("config", config) {
-        return base.with(vec![waiting]);
-    }
-    let c = config.data().cloned().unwrap_or_default();
-    let repo = &c["repository"];
-    let head = &c["head"];
-    let url = &ctx.host.url;
-    let mut sections = Vec::new();
-    let mut repo_rows = Vec::new();
-    if repo.is_object() {
-        repo_rows.push(
-            Row::new("git", t("history.repo.onGit"))
-                .detail(format!(
-                    "{}/{}",
-                    repo["owner"].as_str().unwrap_or("-"),
-                    repo["name"].as_str().unwrap_or("-")
-                ))
-                .value(format!("{url}{}", repo["url"].as_str().unwrap_or_default())),
-        );
-    }
-    if head.is_object() {
-        repo_rows.push(
-            Row::new("branch", t("history.repo.branch"))
-                .value(head["branch"].as_str().unwrap_or("-"))
-                .tone(Tone::Ink),
-        );
-    }
-    repo_rows.push(
-        Row::new("head", t("history.repo.head"))
-            .value(head["sha"].as_str().map_or("-".to_string(), short))
-            .tone(Tone::Ink),
-    );
-    if repo.is_object() {
-        repo_rows.push(Row::new("clone", t("history.repo.clone")).detail(format!(
-            "{url}{}.git",
-            repo["url"].as_str().unwrap_or_default()
-        )));
-    }
-    sections.push(
-        Section::new("repo")
-            .title(t("history.repo.title"))
-            .rows(repo_rows)
-            .caption(t(if repo.is_object() {
-                "history.repo.caption"
-            } else {
-                "history.repo.off"
-            })),
-    );
-
-    let state_line = |prefix: &str, report: &Value| {
-        join_nonempty(
-            &[
-                t(&format!(
-                    "{prefix}.{}",
-                    report["state"].as_str().unwrap_or("idle")
-                )),
-                report["syncedAt"]
-                    .as_str()
-                    .map(|at| tr!("history.sync.lastAt", when = format_iso(at)))
-                    .unwrap_or_default(),
-            ],
-            "  ·  ",
-        )
-    };
-
-    if repo.is_object() {
-        let sync = &c["sync"];
-        sections.push(
-            Section::new("sync").title(t("history.sync.title")).row(
-                Row::new("sync", state_line("history.sync.state", sync))
-                    .detail(join_nonempty(
-                        &[
-                            sync["detail"].as_str().unwrap_or_default().to_string(),
-                            sync["remoteHead"]
-                                .as_str()
-                                .map(|h| tr!("history.sync.remote", sha = short(h)))
-                                .unwrap_or_default(),
-                        ],
-                        "\n",
-                    ))
-                    .control(Control::Run {
-                        label: t("history.sync.now"),
-                        disabled: false,
-                        confirm: None,
-                        job: Some(Job::SyncConfig),
-                    }),
-            ),
-        );
-    }
-
-    let upstream = &c["upstream"];
-    let report = &upstream["report"];
-    let mut upstream_rows = Vec::new();
-    if let Some(source) = upstream["url"].as_str() {
-        upstream_rows.push(
-            Row::new("source", t("history.update.source"))
-                .detail(source)
-                .value(upstream["branch"].as_str().unwrap_or("-"))
-                .tone(Tone::Ink),
-        );
-    }
-    let mut report_row =
-        Row::new("report", state_line("history.update.state", report)).detail(join_nonempty(
-            &[
-                report["detail"].as_str().unwrap_or_default().to_string(),
-                report["remoteHead"]
-                    .as_str()
-                    .map(|h| tr!("history.update.remote", sha = short(h)))
-                    .unwrap_or_default(),
-            ],
-            "\n",
-        ));
-    // Update now, only on a box that follows a channel: the same follow the
-    // nightly update makes, then the rebuild that installs what it took.
-    if upstream["url"].is_string() {
-        report_row = report_row.control(Control::Run {
-            label: t("history.update.now"),
-            disabled: false,
-            confirm: None,
-            job: Some(Job::UpdateConfig),
-        });
-    }
-    upstream_rows.push(report_row);
-    sections.push(
-        Section::new("update")
-            .title(t("history.update.title"))
-            .rows(upstream_rows)
-            .caption(t(if upstream["url"].is_string() {
-                "history.update.caption"
-            } else {
-                "history.update.off"
-            })),
-    );
-
-    let log = c["log"].as_array().cloned().unwrap_or_default();
-    let commits = if log.is_empty() {
-        vec![Row::new("empty", t("history.commits.empty")).tone(Tone::Muted)]
-    } else {
-        log.iter()
-            .map(|entry| {
-                let sha = entry["sha"].as_str().unwrap_or_default();
-                Row::new(
-                    format!("commit-{sha}"),
-                    entry["subject"].as_str().unwrap_or_default(),
-                )
-                .detail(entry["when"].as_str().map(format_iso).unwrap_or_default())
-                .value(short(sha))
-            })
-            .collect()
-    };
-    sections.push(
-        Section::new("commits")
-            .title(t("history.commits.title"))
-            .rows(commits)
-            .caption(t("history.commits.caption")),
-    );
-    base.with(sections)
-}
-
-// ── Backup ───────────────────────────────────────────────────────────────
-
-fn backup(ctx: &Ctx<'_>) -> PaneModel {
-    let base = settings_base(PaneId::Backup);
-    let view = match ctx.res.get("/api/backup") {
-        Resource::Loading => {
-            return base.with(vec![
-                Section::new("l").row(Row::new("l", t("panes.backup.loading")).tone(Tone::Muted))
-            ])
-        }
-        Resource::Error { message, .. } => {
-            return base.with(vec![Section::new("e").row(
-                Row::new("e", t("panes.backup.unreachable"))
-                    .detail(message.clone())
-                    .tone(Tone::Crit),
-            )])
-        }
-        Resource::Ok(v) => v,
-    };
-    let target = &view["target"];
-    let has_target = target.is_object();
-    let mut sections = Vec::new();
-    let target_rows = if has_target {
-        let bucket = target["bucket"].as_str().unwrap_or("-");
-        let prefix = target["prefix"].as_str().unwrap_or_default();
-        let class = target["storageClass"].as_str().unwrap_or("standard");
-        vec![
-            Row::new("endpoint", t("panes.backup.target.endpoint"))
-                .value(target["endpoint"].as_str().unwrap_or("-"))
-                .tone(Tone::Ink),
-            Row::new("bucket", t("panes.backup.target.bucket"))
-                .value(if prefix.is_empty() {
-                    bucket.to_string()
-                } else {
-                    format!("{bucket}/{prefix}")
-                })
-                .tone(Tone::Ink),
-            Row::new("class", t("panes.backup.target.class"))
-                .value(if class == "standard" {
-                    t("panes.backup.target.classStandard")
-                } else {
-                    class.to_string()
-                })
-                .tone(Tone::Ink),
-            Row::new("key", t("panes.backup.target.key"))
-                .value(target["accessKeyId"].as_str().unwrap_or("-"))
-                .tone(Tone::Ink),
-        ]
-    } else {
-        vec![Row::new("none", t("tui.backup.noTarget")).tone(Tone::Muted)]
-    };
-    sections.push(
-        Section::new("target")
-            .title(t("panes.backup.target.title"))
-            .rows(target_rows)
-            .caption(t("panes.backup.target.caption")),
-    );
-    let job = Some(&view["job"]).filter(|j| j["kind"] == "backup");
-    let job_state = job.and_then(|j| j["state"].as_str());
-    let last = &view["last"];
-    let mut last_row = Row::new("last", t("panes.backup.runs.last")).detail(if last.is_object() {
-        tr!(
-            "panes.backup.runs.lastDetail",
-            size = format_bytes(last["bytes"].as_f64()),
-            count = last["files"].as_f64().unwrap_or(0.0)
-        )
-    } else {
-        t("panes.backup.runs.never")
-    });
-    if let Some(time) = last["time"].as_f64() {
-        last_row = last_row.value(format_unix(time));
-    }
-    let mut runs = vec![last_row];
-    if job_state == Some("running") {
-        runs.push(
-            Row::new("running", t("panes.backup.runs.running"))
-                .detail(t("panes.backup.runs.runningDetail"))
-                .tone(Tone::Accent),
-        );
-    }
-    if job_state == Some("failed") {
-        runs.push(
-            Row::new("failed", t("panes.backup.runs.failed"))
-                .detail(
-                    job.and_then(|j| j["message"].as_str())
-                        .unwrap_or_default()
-                        .to_string(),
-                )
-                .tone(Tone::Crit),
-        );
-    }
-    let mut now = Row::new("now", t("panes.backup.runs.now")).control(Control::Run {
-        label: t("panes.backup.runs.button"),
-        disabled: !has_target || job_state == Some("running"),
-        confirm: None,
-        job: Some(Job::RunBackup),
-    });
-    if !has_target {
-        now = now.detail(t("panes.backup.runs.needsTarget"));
-    }
-    runs.push(now);
-    sections.push(
-        Section::new("runs")
-            .title(t("panes.backup.runs.title"))
-            .rows(runs)
-            .caption(t("panes.backup.runs.caption")),
-    );
-    sections.push(Section::new("web").caption(t("tui.backup.inWeb")));
-    base.with(sections)
-}
-
-// ── About ────────────────────────────────────────────────────────────────
-
-fn about(ctx: &Ctx<'_>) -> PaneModel {
-    let base = settings_base(PaneId::About);
-    if let Some(waiting) = form_loading(ctx.form) {
-        return base.with(waiting);
-    }
-    let saved = ctx.form.saved.as_ref().expect("form is ready");
-    let url = &ctx.host.url;
-    // The scheme this client reached the box over, as the web page takes
-    // its own.
-    let by_name = format!(
-        "{}://{}.local",
-        if url.starts_with("https://") {
-            "https"
-        } else {
-            "http"
-        },
-        saved.host_name
-    );
-    let storage_key = if !saved.sharing_my_storage {
-        "panes.about.storageLocal"
-    } else if saved.cluster_enable {
-        "panes.about.storageShared"
-    } else {
-        "panes.about.storageWaiting"
-    };
-    let lent = saved.cluster_enable && saved.share_compute;
-    let yes_no = |b: bool| {
-        t(if b {
-            "panes.about.yes"
-        } else {
-            "panes.about.no"
-        })
-    };
-    let mut box_rows = vec![
-        Row::new("called", t("panes.about.called"))
-            .value(saved.host_name.clone())
-            .tone(Tone::Ink),
-        Row::new("reached", t("panes.about.reachedAt"))
-            .value(url.clone())
-            .tone(Tone::Ink),
-    ];
-    if by_name != *url {
-        box_rows.push(
-            Row::new("byname", t("panes.about.byName"))
-                .value(by_name)
-                .tone(Tone::Ink),
-        );
-    }
-    box_rows.push(
-        Row::new("storage", t("panes.about.storage"))
-            .value(t(storage_key))
-            .tone(Tone::Accent),
-    );
-    box_rows.push(
-        Row::new("outside", t("panes.about.reachableOutside")).value(yes_no(saved.proxy_enable)),
-    );
-    base.with(vec![
-        Section::new("box")
-            .title(t("panes.about.thisBox"))
-            .rows(box_rows)
-            .caption(tr!(
-                "panes.about.addressCaption",
-                name = format!("{}.local", saved.host_name)
-            )),
-        Section::new("handbook")
-            .title(t("panes.about.handbook"))
-            .row(
-                Row::new("handbook", t("panes.about.handbook"))
-                    .value(format!("{url}/handbook/"))
-                    .tone(Tone::Accent),
-            )
-            .caption(t("panes.about.handbookCaption")),
-        Section::new("spare")
-            .title(t("panes.about.spareTime"))
-            .rows(vec![
-                Row::new("mesh", t("panes.about.onMesh")).value(t(if saved.cluster_enable {
-                    "panes.about.joined"
-                } else {
-                    "panes.about.notJoined"
-                })),
-                Row::new("lent", t("panes.about.lentOut")).value(if lent {
-                    format!(
-                        "{}-{}",
-                        saved.compute_window_start, saved.compute_window_end
-                    )
-                } else {
-                    t("panes.about.never")
-                }),
-            ])
-            .caption(if lent {
-                describe_window(&saved.compute_window_start, &saved.compute_window_end)
-            } else {
-                t("panes.about.idle")
-            }),
-        Section::new("current")
-            .title(t("panes.about.current"))
-            .rows(vec![
-                Row::new("updates", t("panes.about.updates"))
-                    .value(tr!("panes.about.everyNightAt", time = "03:00")),
-                Row::new("restarts", t("panes.about.restarts"))
-                    .value(tr!("panes.about.everyNightAt", time = "00:07")),
-            ])
-            .caption(t("panes.about.caption")),
-        terminal_section(ctx.host),
-    ])
-}
-
-/// The client's own facts, the last section of About.
-pub fn terminal_section(host: &HostRecord) -> Section {
-    let mut rows = vec![Row::new("client", t("tui.about.client"))
-        .value(format!("losos {VERSION}"))
-        .tone(Tone::Ink)];
-    if !host.fingerprint.is_empty() {
-        rows.push(
-            Row::new("hostkey", t("tui.about.hostKey"))
-                .detail(group_fingerprint(&host.fingerprint)),
-        );
-    }
-    if !host.key_fingerprint.is_empty() {
-        rows.push(
-            Row::new("userkey", t("tui.about.userKey"))
-                .detail(group_fingerprint(&host.key_fingerprint)),
-        );
-    }
-    Section::new("terminal")
-        .title(t("tui.about.title"))
-        .rows(rows)
-        .caption(t("tui.about.webOnly"))
 }
 
 /// Pad a cell of a table, for the edge's tenant list.

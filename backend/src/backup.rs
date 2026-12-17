@@ -76,6 +76,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::fmt::Write as _;
 
 /// The credential the bucket's keys are sealed under, in the lines
 /// [`Target::env_file`] writes. `modules/credentials.nix` declares it.
@@ -156,11 +157,7 @@ pub fn order_ok(id: &str) -> bool {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    ring::digest::digest(&ring::digest::SHA256, bytes)
-        .as_ref()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    crate::io_backend::hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
 }
 
 /// The password of the backup door of `order`: SHA-256, in hex, of
@@ -374,24 +371,21 @@ impl Target {
     #[must_use]
     pub fn env_file(&self) -> String {
         let mut out = String::new();
-        out.push_str(&format!("RESTIC_REPOSITORY={}\n", self.repository()));
+        let _ = writeln!(out, "RESTIC_REPOSITORY={}", self.repository());
         // No secret at all on bought storage: the scripts make the door's
         // password from the code file the job is given.
         if let Some(b) = &self.bought {
-            out.push_str(&format!("LOSOS_DOOR_ORDER={}\n", b.order));
+            let _ = writeln!(out, "LOSOS_DOOR_ORDER={}", b.order);
             return out;
         }
-        out.push_str(&format!("AWS_ACCESS_KEY_ID={}\n", self.access_key_id));
-        out.push_str(&format!(
-            "AWS_SECRET_ACCESS_KEY={}\n",
-            self.secret_access_key
-        ));
+        let _ = writeln!(out, "AWS_ACCESS_KEY_ID={}", self.access_key_id);
+        let _ = writeln!(out, "AWS_SECRET_ACCESS_KEY={}", self.secret_access_key);
         if !self.region.is_empty() {
-            out.push_str(&format!("AWS_DEFAULT_REGION={}\n", self.region));
+            let _ = writeln!(out, "AWS_DEFAULT_REGION={}", self.region);
         }
         // The scripts turn these into restic's `-o s3.*` options.
         if let Some(class) = self.storage_class.aws_name() {
-            out.push_str(&format!("LOSOS_S3_STORAGE_CLASS={class}\n"));
+            let _ = writeln!(out, "LOSOS_S3_STORAGE_CLASS={class}");
         }
         if self.storage_class.needs_thaw() {
             out.push_str("LOSOS_S3_THAW=1\n");
@@ -560,8 +554,8 @@ pub struct Job {
     pub unknown_polls: u32,
 }
 
-fn is_zero(n: &u32) -> bool {
-    *n == 0
+fn is_zero<T: Default + PartialEq>(n: &T) -> bool {
+    *n == T::default()
 }
 
 impl Job {
