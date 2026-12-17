@@ -105,7 +105,7 @@ mod edge_relay;
 
 fn main() -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    losos_ctl::trace::init("info,str0m=warn");
+    losos_trace::Stderr::init("info,str0m=warn");
     let cli = Cli::parse();
     str0m::crypto::from_feature_flags().install_process_default();
 

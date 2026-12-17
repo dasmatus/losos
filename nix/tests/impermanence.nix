@@ -37,18 +37,12 @@
 #     hide it and the VM could not exec its own init. The list is *derived*
 #     from modules/impermanence.nix and filtered, not retyped, so an entry
 #     dropped there still fails this test.
-{ pkgs, impermanence }:
+{ pkgs, common }:
 
 let
-  # The real persistence spec, read straight out of the module. The spec
-  # itself does not depend on the module's arguments (only its activation
-  # script does, lazily), so a stub `config` is enough to inspect it.
-  lososPersistence =
-    (import ../../modules/impermanence.nix {
-      config = { };
-      inherit (pkgs) lib;
-      inherit pkgs;
-    }).environment.persistence."/persist";
+  # The real persistence spec, read straight out of the module, which is
+  # plain data handed to losos.common.impermanence.
+  lososPersistence = (import ../../modules/impermanence.nix).losos.common.impermanence;
   persistedDirs = builtins.filter (d: d != "/nix") lososPersistence.directories;
 in
 
@@ -59,7 +53,7 @@ pkgs.testers.nixosTest {
     { lib, ... }:
     {
       imports = [
-        impermanence.nixosModules.impermanence
+        common.nixosModules.impermanence
         ../../modules/options.nix
         # The users, their uids, their groups and the 700 home modes are
         # declared here; the isolation claim is about this file as much as
