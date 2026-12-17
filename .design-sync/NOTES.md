@@ -45,7 +45,8 @@
   translateZ(0)` div, a miniature viewport. Don't fork lib/emit.mjs for
   this.
 - The `losos-ds-render` flake check (nix/tests/design-system.nix) pins the
-  `hash` of the node_modules installed from admin-ui/design-system/react/bun.lock.
+  `outputHash` of the workspace's node_modules (nix/bun-deps.nix), installed
+  from the root bun.lock.
   Refresh it whenever the lockfile changes: `python3 .github/scripts/fix-hashes.py`.
 
 ## Pull direction (designs → repo)
@@ -111,7 +112,8 @@
   prefers bun. `cfg.buildCmd` is now `bun install && bun run build` in
   admin-ui/design-system/react; the old `nix develop …` wrapper still works
   on a NixOS host. Since 2026-10-28 `bun.lock` is the lockfile of record
-  (no `package-lock.json`); commit it with every dependency change.
+  (no `package-lock.json`); since 2026-12-15 it is the one at the repository
+  root, for the whole Bun workspace. Commit it with every dependency change.
 - Playwright: the user cache `~/.cache/ms-playwright` holds chromium-1243,
   which is playwright 1.63.0's pin (the repo's devDependency). No
   `PLAYWRIGHT_BROWSERS_PATH` is needed on this host. `.ds-sync` gets
