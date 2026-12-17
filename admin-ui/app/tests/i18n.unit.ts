@@ -30,10 +30,15 @@ class CatalogueCheck {
     }
   }
 
+  withoutComments(source: string): string {
+    // A doc comment's usage example is not a call.
+    return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  }
+
   async checkUsedKeys(): Promise<void> {
     const known = new Set(Object.keys(MESSAGES));
     for await (const file of new Glob("src/**/*.{ts,tsx}").scan(".")) {
-      const source = await Bun.file(file).text();
+      const source = this.withoutComments(await Bun.file(file).text());
       for (const match of source.matchAll(/\bt\(\s*"([a-z][A-Za-z0-9_.-]*\.[A-Za-z0-9_.-]+)"/g)) {
         const key = match[1] ?? "";
         this.keysSeen += 1;
