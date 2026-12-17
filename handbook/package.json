@@ -41,7 +41,7 @@
     "@types/react-dom": "~19.3.0",
     "braces": "file:./vendor/braces",
     "tailwindcss": "4.3.5",
-    "typescript": "~6.0.2"
+    "typescript": "~7.0.2"
   },
   "browserslist": {
     "production": [
