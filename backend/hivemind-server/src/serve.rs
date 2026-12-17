@@ -63,6 +63,10 @@ impl Boxes<'_> {
                     .map_err(|_| Error::Storage)?;
                 Ok(Vec::new())
             }
+            Frame::Cert { name, chain, key } => {
+                self.hold_cert(peer, &name, &chain, &key)?;
+                Ok(Vec::new())
+            }
             Frame::Drop { person } => {
                 if self.role(&person).await? == Some(Role::Candidate)
                     && self.sent_by_home(peer, &person).await?

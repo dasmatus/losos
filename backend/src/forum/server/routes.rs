@@ -84,6 +84,7 @@ impl Routes {
         .route("/api/forum/c/{slug}", web::get().to(Api::api_category))
         .route("/api/forum/t/{id}", web::get().to(Api::api_topic))
         .route("/api/forum/topics", web::post().to(Api::api_start_topic))
+        .route("/api/forum/articles", web::post().to(Api::api_publish))
         .route("/api/forum/t/{id}/replies", web::post().to(Api::api_reply))
         .route("/api/forum/comments", web::get().to(Comments::api_comments))
         .route("/api/forum/comments", web::post().to(Comments::api_comment))
