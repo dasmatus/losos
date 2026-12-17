@@ -201,7 +201,7 @@ fn the_overview_draws_without_a_script() {
     assert_eq!(r.status, 200);
     let page = html(&r);
     no_script(&page);
-    assert!(page.contains(">losos</span>"));
+    assert!(!page.contains("data-testid=\"overview-box-name\""));
     assert!(page.contains("data-desk=\"files\""));
     assert!(!page.contains("data-app=\"files\""));
     assert!(page.contains("href=\"/assets/index-AB.css\""));
