@@ -1,6 +1,6 @@
-//! The LosOS app's commands: find a box (saved, or announced over mDNS),
+//! The `LosOS` app's commands: find a box (saved, or announced over mDNS),
 //! check its certificate with `losos::app::Client` and open the box's own
-//! web UI in the window, where LosOS Login signs in. The app keeps no
+//! web UI in the window, where `LosOS` Login signs in. The app keeps no
 //! tokens; the session is the web view's.
 //!
 //! The losos client is blocking (ureq), so every box command runs on
@@ -17,6 +17,9 @@ use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
 
 mod saved;
+mod window;
+
+use window::Window;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
 #[derive(Debug, Serialize)]
@@ -36,11 +39,13 @@ impl From<Problem> for Failure {
     }
 }
 
-fn failure(code: &str, message: impl Into<String>) -> Failure {
-    Failure {
-        code: code.to_string(),
-        message: message.into(),
-        help: None,
+impl Failure {
+    fn new(code: &str, message: impl Into<String>) -> Failure {
+        Failure {
+            code: code.to_string(),
+            message: message.into(),
+            help: None,
+        }
     }
 }
 
@@ -54,7 +59,7 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T, Failure> {
     tauri::async_runtime::spawn_blocking(work)
         .await
-        .map_err(|e| failure("losos::glue", e.to_string()))?
+        .map_err(|e| Failure::new("losos::glue", e.to_string()))?
         .map_err(Failure::from)
 }
 
@@ -87,7 +92,7 @@ async fn hosts(state: State<'_, Shared>) -> Result<Vec<Host>, Failure> {
 
 /// Boxes announcing themselves on this network that are not saved yet.
 /// Only a list: each still goes through probe, the certificate check and
-/// LosOS Login.
+/// `LosOS` Login.
 #[tauri::command]
 async fn discover(state: State<'_, Shared>) -> Result<Vec<Found>, Failure> {
     let client = state.client.clone();
@@ -116,7 +121,7 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
                 probe.changed = probe
                     .certificate
                     .as_deref()
-                    .is_some_and(|c| !losos::app::same_pin(pin, c));
+                    .is_some_and(|c| !losos::app::Pin::same(pin, c));
             }
         }
         Ok(probe)
@@ -125,7 +130,7 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
 }
 
 /// Check `url`'s certificate, remember it, and navigate the window to
-/// the box's own web UI; with no session the box shows LosOS Login.
+/// the box's own web UI; with no session the box shows `LosOS` Login.
 #[tauri::command]
 async fn open_box(
     window: WebviewWindow,
@@ -144,7 +149,7 @@ async fn open_box(
             saved::pin_for(&list, &probe.url),
             probe.certificate.as_deref(),
         ) {
-            if !losos::app::same_pin(saved, cert) {
+            if !losos::app::Pin::same(saved, cert) {
                 return Err(Failure::from(Problem::new(
                     "losos::certificate_changed",
                     losos::tr!("tui.login.certChanged2", url = &probe.url),
@@ -152,108 +157,61 @@ async fn open_box(
             }
         }
         saved::remember(&boxes, &probe.url, probe.certificate.clone())
-            .map_err(|e| failure("losos::saved", e.to_string()))?;
+            .map_err(|e| Failure::new("losos::saved", e.to_string()))?;
         Ok(probe)
     })
     .await
-    .map_err(|e| failure("losos::glue", e.to_string()))??;
+    .map_err(|e| Failure::new("losos::glue", e.to_string()))??;
 
     // Elsewhere the window relies on the system trusting the box's
     // certificate, which the first-run wizard installs.
     #[cfg(target_os = "linux")]
-    trust_in_webview(&window, &probe)?;
+    Window::trust(&window, &probe)?;
 
     let parsed: tauri::Url = probe
         .url
         .parse()
-        .map_err(|_| failure("losos::bad_url", "The box's address is not a URL"))?;
+        .map_err(|_| Failure::new("losos::bad_url", "The box's address is not a URL"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(failure(
+        return Err(Failure::new(
             "losos::bad_url",
             "Only a web address can be opened",
         ));
     }
     window
         .navigate(parsed)
-        .map_err(|e| failure("losos::navigate", e.to_string()))
-}
-
-/// Make WebKit trust the box's own certificate for its host.
-#[cfg(target_os = "linux")]
-fn trust_in_webview(window: &WebviewWindow, probe: &Probe) -> Result<(), Failure> {
-    let Some(der) = probe.certificate_der.clone() else {
-        return Ok(());
-    };
-    let url = probe
-        .url
-        .parse::<tauri::Url>()
-        .map_err(|_| failure("losos::bad_url", "The box's address is not a URL"))?;
-    let host = url
-        .host_str()
-        .ok_or_else(|| failure("losos::bad_url", "The box's address has no host"))?
-        .to_string();
-    let encoded = {
-        use base64::Engine as _;
-        base64::engine::general_purpose::STANDARD.encode(der)
-    };
-    let body = encoded
-        .as_bytes()
-        .chunks(64)
-        .map(|chunk| std::str::from_utf8(chunk).unwrap())
-        .collect::<Vec<_>>()
-        .join("\n");
-    let pem = format!("-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n");
-    window
-        .with_webview(move |w| {
-            use webkit2gtk::{WebContextExt, WebViewExt};
-            let view = w.inner();
-            if let (Some(ctx), Ok(cert)) = (
-                view.context(),
-                webkit2gtk::gio::TlsCertificate::from_pem(&pem),
-            ) {
-                ctx.allow_tls_certificate_for_host(&cert, &host);
-            }
-        })
-        .map_err(|e| failure("losos::webview", e.to_string()))
+        .map_err(|e| Failure::new("losos::navigate", e.to_string()))
 }
 
 /// The native header: the title bar's text on the desktop.
 #[tauri::command]
-fn set_title(window: WebviewWindow, title: String) -> Result<(), Failure> {
-    window
-        .set_title(&title)
-        .map_err(|e| failure("losos::window", e.to_string()))
+fn set_title(window: WebviewWindow, title: &str) -> Result<(), Failure> {
+    let set = Window::title(&window, title);
+    // Tauri hands the command its own handle; it is done with here.
+    drop(window);
+    set
 }
 
-/// The Liquid Glass level's native half. On macOS the window sits on an
-/// NSVisualEffectView (sidebar material) while the level is above 0 and on
-/// nothing at 0; the variable part, the blur radius, is Opaline's CSS
-/// backdrop blur, since the system material has no radius to set.
-/// Elsewhere this is a no-op.
+/// The glass level's native half, on macOS alone.
 #[tauri::command]
 fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
     #[cfg(target_os = "macos")]
-    {
-        use tauri::window::{Effect, EffectState, EffectsBuilder};
-        let effects = (level > 0).then(|| {
-            EffectsBuilder::new()
-                .effect(Effect::Sidebar)
-                .state(EffectState::FollowsWindowActiveState)
-                .build()
-        });
-        window
-            .set_effects(effects)
-            .map_err(|e| failure("losos::window", e.to_string()))?;
-    }
+    let set = Window::glass(&window, level);
     #[cfg(not(target_os = "macos"))]
-    let _ = (window, level);
-    Ok(())
+    let set = {
+        Window::glass(&window, level);
+        Ok(())
+    };
+    drop(window);
+    set
 }
 
 /// The window's page when it started, for Switch box.
 #[cfg(desktop)]
 struct Start(tauri::Url);
 
+/// # Panics
+/// When Tauri cannot start the app or the window named `main` is missing.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()

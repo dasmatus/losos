@@ -12,6 +12,7 @@ use assert_fs::TempDir;
 use losos_ctl::io_backend::{IoLosos, Paths};
 use losos_ctl::losos::Losos;
 use losos_ctl::user_apps::{cmd_put, cmd_sync, Draft};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -63,10 +64,11 @@ fn http(port: u16, method: &str, path: &str, token: &str, body: Option<&str>) ->
         "{method} {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nAuthorization: token {token}\r\n"
     );
     if let Some(b) = body {
-        req.push_str(&format!(
+        let _ = write!(
+            req,
             "Content-Type: application/json\r\nContent-Length: {}\r\n",
             b.len()
-        ));
+        );
     }
     req.push_str("\r\n");
     req.push_str(body.unwrap_or(""));
@@ -102,6 +104,10 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+#[path = "app_repo_git/setup.rs"]
+mod setup;
+use setup::{check_clone, read, the_box};
+
 const SOURCE: &str = "function App() {\n  const chores = useCollection('chores');\n  return <Page title=\"Chores\">{chores.items.length}</Page>;\n}\n";
 
 #[test]
@@ -122,19 +128,7 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     );
     assert!(status < 300, "{status} {body}");
 
-    std::env::set_var("LOSOS_CONFIG_REPO", "notshared/losos-config");
-    std::env::set_var("LOSOS_REPOS_URL", format!("http://127.0.0.1:{port}"));
-    std::env::set_var("LOSOS_REPOS_TOKEN_FILE", git_state.join("admin-token"));
-    std::env::remove_var("LOSOS_CONFIG_REMOTE_URL");
-    let state_dir = dir.path().join("state");
-    std::fs::create_dir_all(&state_dir).unwrap();
-    let mut l = IoLosos::new(Paths {
-        state_dir,
-        overrides_file: dir.path().join("overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: dir.path().join("etc-nixos"),
-        options_file: dir.path().join("no-such-options.json"),
-    });
+    let mut l = the_box(dir.path(), port, &git_state);
 
     // A save commits; the sync makes the repository and pushes.
     cmd_put(
@@ -164,20 +158,7 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
 
     // The owner clones it.
     let url = format!("http://losos:{admin}@127.0.0.1:{port}/notshared/app-chores.git");
-    git(dir.path(), &["clone", "-q", &url, "clone"]);
-    let clone = dir.path().join("clone");
-    assert_eq!(
-        std::fs::read_to_string(clone.join("app.jsx")).unwrap(),
-        SOURCE
-    );
-    assert!(std::fs::read_to_string(clone.join("README.md"))
-        .unwrap()
-        .starts_with("# Chores"));
-    let meta: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(clone.join("losos-app.json")).unwrap())
-            .unwrap();
-    assert_eq!(meta["name"], "Chores");
-    assert_eq!(git(&clone, &["log", "-1", "--format=%s"]), "Make Chores");
+    let clone = check_clone(dir.path(), &url);
 
     // A change pushed from the clone becomes the app.
     let changed = SOURCE.replace("title=\"Chores\"", "title=\"House jobs\"");
@@ -206,14 +187,8 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     .unwrap();
     cmd_sync(&mut l).unwrap();
     git(&clone, &["pull", "-q", "--ff-only"]);
-    assert_eq!(
-        std::fs::read_to_string(clone.join("app.jsx")).unwrap(),
-        SOURCE
-    );
-    assert_eq!(
-        std::fs::read_to_string(clone.join("notes.md")).unwrap(),
-        "mine\n"
-    );
+    assert_eq!(read(&clone.join("app.jsx")), SOURCE);
+    assert_eq!(read(&clone.join("notes.md")), "mine\n");
     assert_eq!(git(&clone, &["log", "-1", "--format=%s"]), "Change Chores");
 
     // A push that does not compile is answered in the history, and the app
@@ -233,10 +208,7 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
         git(&clone, &["log", "-1", "--format=%s"]),
         "Keep Chores as it was"
     );
-    assert_eq!(
-        std::fs::read_to_string(clone.join("app.jsx")).unwrap(),
-        SOURCE
-    );
+    assert_eq!(read(&clone.join("app.jsx")), SOURCE);
 
     // The box's copy is a bare repository beside the list.
     assert!(l.paths.app_repo_dir("u1").join("HEAD").exists());

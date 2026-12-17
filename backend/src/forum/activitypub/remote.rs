@@ -1,4 +1,4 @@
-use super::*;
+use super::{Error, Net, Result, Value};
 
 /// What another server's documents say, read safely.
 pub struct Remote;
@@ -7,7 +7,7 @@ impl Remote {
     /// The public key and the actor behind a signature's key id. The key
     /// must name itself and an owner on its own server, and the owner, read
     /// from its own address, must list that very key.
-    pub fn key_of(net: &dyn Net, key_id: &str) -> Result<(String, Value)> {
+    pub(crate) fn key_of(net: &dyn Net, key_id: &str) -> Result<(String, Value)> {
         let doc = net.fetch(key_id)?;
         // The key is the document itself or sits inside an actor document.
         let key = doc.get("publicKey").unwrap_or(&doc);

@@ -4,6 +4,7 @@
 //! stdout), and lososd relays `GET /api/cloud/text` and `GET /api/repos/text`.
 
 use assert_fs::TempDir;
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::fd::OwnedFd;
@@ -11,6 +12,9 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "text_search/no_searches.rs"]
+mod no_searches;
 
 const SEARCH: &str = env!("CARGO_BIN_EXE_losos-search");
 
@@ -89,7 +93,7 @@ impl Daemon {
         let mut request =
             format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         if auth {
-            request.push_str(&format!("Authorization: Bearer {}\r\n", self.token));
+            let _ = write!(request, "Authorization: Bearer {}\r\n", self.token);
         }
         request.push_str("\r\n");
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
@@ -225,18 +229,4 @@ fn text_in_cloud_files_and_git_repositories_reaches_the_palette() {
     ] {
         assert_eq!(daemon.ask(path).0, 400, "{path}");
     }
-}
-
-#[test]
-fn a_box_without_the_searches_says_so_without_a_404() {
-    let dir = TempDir::new().unwrap();
-    let d = dir.path();
-    // The cloud socket is configured but nothing listens yet; Git is off.
-    let daemon = Daemon::start(d, &[("LOSOS_SEARCH_CLOUD_SOCKET", d.join("absent.sock"))]);
-    let (status, body) = daemon.ask("/api/cloud/text?q=tax");
-    assert_eq!((status, body["available"].clone()), (200, false.into()));
-    assert_eq!(body["reason"], "notUp");
-    let (status, body) = daemon.ask("/api/repos/text?q=tax");
-    assert_eq!((status, body["available"].clone()), (200, false.into()));
-    assert_eq!(body["reason"], "noGit");
 }

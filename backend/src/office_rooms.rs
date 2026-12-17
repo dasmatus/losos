@@ -13,19 +13,20 @@
 //! shared document, so the anchor does not move when other people edit.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 /// Where LosOS Cloud keeps the files whose rooms these are.
 #[must_use]
 pub fn cloud_root() -> PathBuf {
     std::env::var_os("LOSOS_CLOUD_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/var/lib/losos-cloud"))
+        .map_or_else(|| PathBuf::from("/var/lib/losos-cloud"), PathBuf::from)
 }
 
-use serde::Deserialize;
-use serde_json::{json, Value};
+mod comment;
+
+pub use comment::Comment;
 
 use crate::cloud::collab::store::Perm;
 use crate::cloud::mesh::db::Outgoing;
@@ -46,11 +47,10 @@ pub struct Rooms {
 impl Rooms {
     #[must_use]
     pub fn from_env() -> Rooms {
-        Rooms::at(
-            std::env::var_os("LOSOS_OFFICE_ROOMS_FILE")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("/var/lib/losos/office-rooms.json")),
-        )
+        Rooms::at(std::env::var_os("LOSOS_OFFICE_ROOMS_FILE").map_or_else(
+            || PathBuf::from("/var/lib/losos/office-rooms.json"),
+            PathBuf::from,
+        ))
     }
 
     #[must_use]
@@ -70,7 +70,7 @@ impl Rooms {
 
     /// The room lososd made for `file_id`.
     pub fn get(&self, file_id: i64) -> Option<String> {
-        let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.read().get(&file_id.to_string()).cloned()
     }
 
@@ -83,8 +83,10 @@ impl Rooms {
     }
 
     /// Remember the room of `file_id`.
+    /// # Errors
+    /// When the rooms file cannot be written.
     pub fn set(&self, file_id: i64, room: &str) -> anyhow::Result<()> {
-        let _held = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut all = self.read();
         all.insert(file_id.to_string(), room.to_string());
         let tmp = self.path.with_extension("json.tmp");
@@ -92,77 +94,6 @@ impl Rooms {
         std::fs::rename(&tmp, &self.path)?;
         Ok(())
     }
-}
-
-/// A comment event, as the page sends it and as Chat draws it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Comment {
-    pub file_id: i64,
-    pub name: String,
-    /// The stable id of the mark in the document.
-    pub anchor: String,
-    pub quote: String,
-    /// Who made the comment, as a display name.
-    #[serde(default)]
-    pub author: String,
-}
-
-impl Comment {
-    /// The event body, including what other Matrix clients show without
-    /// knowing this event type.
-    #[must_use]
-    pub fn body(&self) -> String {
-        let quote = self.quote.trim();
-        if quote.is_empty() {
-            format!("Comment on {}", self.name)
-        } else {
-            format!("Comment on “{quote}”")
-        }
-    }
-
-    #[must_use]
-    pub fn html(&self, permalink: &str) -> String {
-        format!(
-            "Comment on <a href=\"{}\">{}</a>: “{}”",
-            escape(permalink),
-            escape(&self.name),
-            escape(&self.quote)
-        )
-    }
-
-    /// The permalink's hash, also the mark's id.
-    #[must_use]
-    pub fn fragment(&self) -> String {
-        format!("comment-{}", self.anchor)
-    }
-}
-
-/// The link into the document at the marked sentence.
-#[must_use]
-pub fn permalink(base: &str, file_id: i64, fragment: &str) -> String {
-    format!(
-        "{base}/cloud/office/{file_id}#{}",
-        encode_component(fragment)
-    )
-}
-
-/// The content of the custom event. The `m.notice`-shaped fields let other
-/// clients show something readable; the rest is for LosOS Chat's timeline.
-#[must_use]
-pub fn event_content(comment: &Comment, link: &str) -> Value {
-    json!({
-        "msgtype": "m.notice",
-        "body": comment.body(),
-        "format": "org.matrix.custom.html",
-        "formatted_body": comment.html(link),
-        "fileId": comment.file_id,
-        "name": comment.name,
-        "anchor": comment.anchor,
-        "quote": comment.quote,
-        "author": comment.author,
-        "permalink": link,
-    })
 }
 
 /// A share that might give someone access to a document.
@@ -244,6 +175,8 @@ pub fn members(
 /// Read a document's owner, name and path from LosOS Cloud's store, and the
 /// shares from the mesh's database. Both are on disk here: lososd does not
 /// hold a `Cloud`, and reading is enough to answer who has access.
+/// # Errors
+/// When either store cannot be read.
 pub fn access(
     cloud_root: &Path,
     file_id: i64,
@@ -256,9 +189,7 @@ pub fn access(
         // losos-cloud puts its mesh state in a dot directory first: no
         // login can start with one, so no home can take the name.
         let path = cloud_root.join(".mesh").join("mesh.db");
-        if !path.exists() {
-            Vec::new()
-        } else {
+        if path.exists() {
             let db = rusqlite::Connection::open_with_flags(
                 &path,
                 rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -286,6 +217,8 @@ pub fn access(
                 .filter_map(Result::ok)
                 .collect();
             shares
+        } else {
+            Vec::new()
         }
     };
     let parent_of = |id: i64| -> Option<i64> {
@@ -300,7 +233,7 @@ pub fn access(
 /// A mark id is made in the page and only ever travels in a hash and a
 /// prop: keep it to a short, plain name so neither needs more encoding.
 #[must_use]
-pub fn plain_anchor(anchor: &str) -> bool {
+pub(crate) fn plain_anchor(anchor: &str) -> bool {
     !anchor.is_empty()
         && anchor.len() <= 80
         && anchor
@@ -315,7 +248,7 @@ fn encode_component(s: &str) -> String {
         if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
             out.push(char::from(b));
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            let _ = write!(out, "%{b:02X}");
         }
     }
     out
@@ -329,132 +262,4 @@ fn escape(s: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_comment_links_to_its_mark_in_the_document() {
-        let comment = Comment {
-            file_id: 42,
-            name: "Notes.paper".into(),
-            anchor: "c-01a2b3".into(),
-            quote: "The exact sentence".into(),
-            author: "Eva".into(),
-        };
-        assert_eq!(comment.fragment(), "comment-c-01a2b3");
-        assert_eq!(
-            permalink("https://box.example", 42, &comment.fragment()),
-            "https://box.example/cloud/office/42#comment-c-01a2b3"
-        );
-        let event = event_content(
-            &comment,
-            "https://box.example/cloud/office/42#comment-c-01a2b3",
-        );
-        assert_eq!(event["fileId"], json!(42));
-        assert_eq!(event["anchor"], json!("c-01a2b3"));
-        assert_eq!(event["quote"], json!("The exact sentence"));
-        assert_eq!(event["msgtype"], json!("m.notice"));
-        assert!(event["formatted_body"]
-            .as_str()
-            .unwrap()
-            .contains("The exact sentence"));
-    }
-
-    #[test]
-    fn a_fragment_with_spaces_and_a_hash_is_encoded() {
-        assert_eq!(encode_component("comment-a b/c"), "comment-a%20b%2Fc");
-    }
-
-    #[test]
-    fn mark_ids_are_plain_names() {
-        assert!(plain_anchor("c-01a2b3"));
-        assert!(!plain_anchor(""));
-        assert!(!plain_anchor("bad id"));
-        assert!(!plain_anchor("../42"));
-    }
-
-    #[test]
-    fn membership_is_the_owner_plus_everyone_with_access_to_the_file() {
-        let shares = [
-            ShareRef {
-                file_id: 42,
-                folder: false,
-                recipient: "eva@other.example".into(),
-                perm: Perm::Edit,
-            },
-            ShareRef {
-                file_id: 42,
-                folder: false,
-                recipient: "no@other.example".into(),
-                perm: Perm::None,
-            },
-            ShareRef {
-                file_id: 7,
-                folder: true,
-                recipient: "sam@other.example".into(),
-                perm: Perm::Read,
-            },
-            ShareRef {
-                file_id: 7,
-                folder: true,
-                recipient: "gone@other.example".into(),
-                perm: Perm::None,
-            },
-            ShareRef {
-                file_id: 9,
-                folder: false,
-                recipient: "else@other.example".into(),
-                perm: Perm::Read,
-            },
-        ];
-        let parents = |id: i64| (id == 42).then_some(7);
-        assert_eq!(
-            members("@matus:box.example", "box.example", &shares, 42, parents),
-            BTreeSet::from([
-                "@matus:box.example".into(),
-                "@eva:other.example".into(),
-                "@sam:other.example".into()
-            ])
-        );
-        // Revoking a share removes the person from the room's membership.
-        let after = shares[..2].to_vec();
-        assert_eq!(
-            members("@matus:box.example", "box.example", &after, 42, parents),
-            BTreeSet::from(["@matus:box.example".into(), "@eva:other.example".into()])
-        );
-    }
-
-    #[test]
-    fn a_folder_share_covers_its_descendants_by_id_not_by_name() {
-        let share = ShareRef {
-            file_id: 7,
-            folder: true,
-            recipient: "sam@other.example".into(),
-            perm: Perm::Read,
-        };
-        let parents = |id: i64| match id {
-            42 => Some(7),
-            43 => Some(8),
-            _ => None,
-        };
-        assert!(covers(42, &share, parents));
-        assert!(!covers(43, &share, parents));
-        assert!(covers(7, &share, parents), "the folder itself is covered");
-    }
-
-    #[test]
-    fn rooms_remember_one_room_per_document() {
-        let dir = tempfile::tempdir().unwrap();
-        let rooms = Rooms::at(dir.path().join("office-rooms.json"));
-        assert_eq!(rooms.get(42), None);
-        rooms.set(42, "!a:box.example").unwrap();
-        rooms.set(7, "!b:box.example").unwrap();
-        assert_eq!(rooms.get(42).as_deref(), Some("!a:box.example"));
-        assert_eq!(rooms.get(7).as_deref(), Some("!b:box.example"));
-        assert_eq!(rooms.all().len(), 2);
-        assert_eq!(
-            rooms.all().get(&42).map(String::as_str),
-            Some("!a:box.example")
-        );
-    }
-}
+mod tests;

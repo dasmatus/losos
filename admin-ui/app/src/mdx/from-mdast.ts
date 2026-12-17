@@ -320,7 +320,7 @@ class Reader {
       case "Equation":
         return empty && fits(props, { tex: "text", inline: "flag" }, ["tex"]) ? atom("math", { tex: props["tex"], form: "component" }) : null;
       case "Comment":
-        return fits(props, { id: "text", text: "text", author: "text", date: "date" }, ["text"])
+        return fits(props, { id: "text", text: "text", author: "text", date: "text" }, ["text"])
           ? mark("comment", {
               id: props["id"] ?? null,
               text: props["text"],

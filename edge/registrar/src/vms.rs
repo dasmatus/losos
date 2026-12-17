@@ -2,7 +2,7 @@
 //!
 //! A box that shares its storage with the mesh (`losos.sharingMyStorage`)
 //! can also host other people's virtual machines, and any market tenant can
-//! rent them. The hypervisor is KubeVirt on the edge's mesh cluster, with CDI
+//! rent them. The hypervisor is `KubeVirt` on the edge's mesh cluster, with CDI
 //! importing the disk images (`modules/edge.nix`, `losos.edgeGateway.vms`); this
 //! module is what the market needs to sell and fulfil them.
 //!
@@ -28,7 +28,7 @@
 //!     they hold the buyer's data, and removing them is the operator's call,
 //!     as it is for a storage order's volume.
 //!
-//! The image catalogue ([`Catalogue`]) is the LosOS demo image plus every
+//! The image catalogue ([`Catalogue`]) is the `LosOS` demo image plus every
 //! system Quickemu supports that publishes a ready-to-boot cloud disk. The
 //! rest of Quickemu's list ships installer ISOs only; those need an install
 //! console in the browser, which does not exist yet, so the catalogue names
@@ -48,7 +48,7 @@ use serde_json::{json, Value};
 use crate::market::MarketError;
 
 /// The platform's half of a machine sale, in basis points. Not an operator
-/// setting: LosOS and the hosting box's owner split it evenly, and the gate
+/// setting: `LosOS` and the hosting box's owner split it evenly, and the gate
 /// holds every machine checkout to exactly this.
 pub const VM_FEE_BPS: u32 = 5_000;
 /// Most replicas one order may run.
@@ -67,7 +67,7 @@ pub const UPLOAD_TICKET_SECS: u64 = 3600;
 pub const MAX_DISK_GIB: u64 = 512;
 /// The most memory a replica may ask for.
 pub const MAX_MEMORY_MIB: u64 = 64 * 1024;
-/// The node label every LosOS box carries in the mesh (`modules/cluster.nix`).
+/// The node label every `LosOS` box carries in the mesh (`modules/cluster.nix`).
 pub const APPLIANCE_LABEL: &str = "losos.dev/appliance";
 /// The compute-window taint (`modules/edge.nix`). A machine tolerates it: a
 /// box that hosts machines has agreed to run them around the clock, and a
@@ -88,7 +88,7 @@ pub enum Source {
     /// A disk image over https (QCOW2, raw, optionally xz or gz): CDI's
     /// `http` source.
     Http(String),
-    /// A KubeVirt container disk, `docker://…`: CDI's `registry` source.
+    /// A `KubeVirt` container disk, `docker://…`: CDI's `registry` source.
     Registry(String),
 }
 
@@ -100,7 +100,7 @@ impl Source {
         }
     }
 
-    /// The `spec.source` of a CDI DataVolume.
+    /// The `spec.source` of a CDI `DataVolume`.
     #[must_use]
     pub fn cdi(&self) -> Value {
         match self {
@@ -132,7 +132,7 @@ pub struct Image {
     #[serde(default)]
     pub min_disk_gib: u64,
     /// The least memory it runs in; the replica gets the larger of this and
-    /// the edge's `--vm-memory-mib`. LosOS runs two clusters and LosOS Cloud,
+    /// the edge's `--vm-memory-mib`. `LosOS` runs two clusters and `LosOS` Cloud,
     /// so it asks for more than a cloud image does.
     #[serde(default)]
     pub min_memory_mib: u64,
@@ -140,7 +140,7 @@ pub struct Image {
     /// does anything.
     #[serde(default)]
     pub cloud_init: bool,
-    /// Boots with UEFI firmware rather than BIOS. The LosOS image is GPT with
+    /// Boots with UEFI firmware rather than BIOS. The `LosOS` image is GPT with
     /// an ESP and systemd-boot, and starts no other way.
     #[serde(default)]
     pub efi: bool,
@@ -326,7 +326,7 @@ impl Default for Shape {
     }
 }
 
-/// The `--vm-*` settings: present when the edge's mesh runs KubeVirt.
+/// The `--vm-*` settings: present when the edge's mesh runs `KubeVirt`.
 #[derive(Debug, Clone)]
 pub struct VmOpts {
     /// `--vm-catalogue`; `None` is the built-in [`DEFAULT_CATALOGUE`].
@@ -420,7 +420,7 @@ pub struct VmProvision {
 
 /// One replica's `VirtualMachine`.
 ///
-/// It boots from its own DataVolume, imported by CDI from `p.source` on the
+/// It boots from its own `DataVolume`, imported by CDI from `p.source` on the
 /// hosting box (the storage class decides where the disk lives; the edge's
 /// default keeps it in the box's shared directory), with one virtio NIC
 /// behind the pod network's masquerade. It is pinned to the hosting box and
@@ -566,7 +566,7 @@ pub fn replica_statuses(order_id: &str, replicas: u64, list: &Value) -> Vec<Repl
         .collect()
 }
 
-/// Squash KubeVirt's status words into the handful the page draws.
+/// Squash `KubeVirt`'s status words into the handful the page draws.
 fn printable(status: &str) -> &'static str {
     match status {
         "Running" => "Running",
@@ -594,7 +594,7 @@ pub struct Upload {
     #[serde(default)]
     pub ticket: Option<String>,
     /// The capability CDI fetches the file with. Only ever written into the
-    /// buyer's own DataVolumes.
+    /// buyer's own `DataVolumes`.
     pub token: String,
     pub created_at: u64,
     /// Bytes on the edge, once stored.

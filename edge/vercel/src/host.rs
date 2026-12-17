@@ -56,6 +56,8 @@ pub struct Host {
 impl Host {
     /// Materialise the settings onto the scratch disk and build the registrar,
     /// with the Postgres the settings name (or none).
+    /// # Errors
+    /// When the store's URL does not parse or the registrar cannot be built.
     pub async fn new(settings: &Settings) -> Result<Self> {
         let store: Option<Box<dyn Store>> = match &settings.store {
             Some(s) => Some(Box::new(PgStore::new(s).into_diagnostic_store()?)),
@@ -67,6 +69,8 @@ impl Host {
     /// As [`Host::new`], with the store supplied — a [`crate::store::MemStore`]
     /// in the tests, where two hosts on one cell stand in for two instances
     /// on one database.
+    /// # Errors
+    /// When the settings cannot be written or the registrar cannot be built.
     pub async fn with_store(settings: &Settings, store: Option<Box<dyn Store>>) -> Result<Self> {
         let opts = settings
             .materialise()

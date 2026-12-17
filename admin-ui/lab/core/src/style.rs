@@ -6,7 +6,7 @@ use serde_json::Value;
 
 /// A `styleAttributes` key this editor writes, on a card or an arrow.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum StyleKey {
+pub(crate) enum StyleKey {
     Shape,
     Border,
     TextAlign,
@@ -73,7 +73,7 @@ impl StyleKey {
 
 /// A side of a card an arrow leaves or reaches.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Side {
+pub(crate) enum Side {
     Top,
     Right,
     Bottom,
@@ -93,7 +93,7 @@ impl Side {
 }
 
 /// What JSON Canvas allows at an arrow's end.
-pub struct End;
+pub(crate) struct End;
 
 impl End {
     pub(crate) fn valid(name: &str) -> bool {
@@ -102,7 +102,7 @@ impl End {
 }
 
 /// A colour as JSON Canvas has it: a preset "1" to "6", or "#rgb"/"#rrggbb".
-pub struct Color;
+pub(crate) struct Color;
 
 impl Color {
     pub(crate) fn valid(c: &str) -> bool {
@@ -117,7 +117,7 @@ impl Color {
 }
 
 /// How a group's picture fills it.
-pub struct Background;
+pub(crate) struct Background;
 
 impl Background {
     pub(crate) fn valid(style: &str) -> bool {
@@ -127,7 +127,7 @@ impl Background {
 
 /// The limits a diagram keeps to.
 #[derive(Clone, Copy)]
-pub enum Limit {
+pub(crate) enum Limit {
     Nodes,
     Edges,
     UndoSteps,

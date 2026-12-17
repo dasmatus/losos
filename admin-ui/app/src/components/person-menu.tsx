@@ -2,16 +2,15 @@ import * as React from "react";
 import { Menu } from "@base-ui/react/menu";
 import { KeylineIcon } from "@/lib/icon";
 
-import { PersonAvatar } from "@/components/person";
 import { PresentingMenuItem } from "@/components/presenting";
-import { DisplayMenu, menuItemClass, PreferenceItems } from "@/components/preferences-menu";
+import { menuItemClass, PreferenceItems } from "@/components/preferences-menu";
+import { CardBackdrop } from "@/components/person-card-backdrop";
 import { KbdGroup } from "@/components/ui/kbd";
 import { popupMotion } from "@/components/ui/motion";
-import { signOut as signOutOfBox, useMe, type Accent } from "@/lib/api";
+import type { Accent } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { isSignOutShortcut, signOutKeys } from "@/lib/shortcuts";
 import { applyPersonAccent } from "@/lib/person-accent";
-import { useSiteLink } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { TourMenuItem } from "@/tour/menu-item";
 import { ArrowDown, CircleUser, LogOut } from "@keyline-icons/react";
@@ -188,79 +187,6 @@ export function PersonMenu({
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-  );
-}
-
-/* The sidebar's footer: the person's row, or the appearance and language
- * menu for a page nobody is signed in to. The row reads GET /api/me, the
- * same answer the bar read before it, so the name, the picture, the accent,
- * Your account and Sign out stay exactly as they were. */
-export function ShellPersonMenu({ className }: { className?: string }) {
-  const t = useT();
-  const me = useMe();
-  const link = useSiteLink();
-
-  if (me === null) {
-    return (
-      <div className={cn("flex", className)}>
-        <DisplayMenu />
-      </div>
-    );
-  }
-
-  const name = me.spareKey ? t("shell.me.spareKey") : (me.displayName ?? me.name ?? "");
-  const tip = me.spareKey
-    ? t("shell.me.spareKeyTip")
-    : `${t("shell.me.signedIn", { name: me.name ?? name })} ${t(me.admin ? "shell.me.admin" : "shell.me.limited")}`;
-  const person: PersonMenuPerson = {
-    label: name,
-    tip,
-    subtitle: me.spareKey ? undefined : (me.name ?? undefined),
-    // Only a colour they picked becomes their accent; the spare key keeps the teal.
-    accent: !me.spareKey && me.accentChosen === true ? (me.accent ?? null) : null,
-    banner: me.spareKey ? null : (me.banner ?? null),
-    colour: me.spareKey ? undefined : me.accent,
-  };
-  if (!me.spareKey && me.name) {
-    person.avatar = (
-      <PersonAvatar
-        size="xs"
-        data-testid="signed-in-avatar"
-        person={{ name: me.name, displayName: me.displayName ?? me.name, picture: me.picture, accent: me.accent }}
-      />
-    );
-    person.accountLink = link("/settings/account");
-  }
-
-  return (
-    <PersonMenu person={person} onSignOut={signOutOfBox} side="top" full className={className} />
-  );
-}
-
-/* Behind the card: the banner blurred, or their colour's wash when they set
- * none or it fails to load, under the veil. Gone on the narrow rail, where
- * only the picture is left. */
-function CardBackdrop({ banner, colour }: { banner: string | null; colour: Accent | undefined }) {
-  const [failed, setFailed] = React.useState<string | null>(null);
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="person-card-backdrop"
-      data-accent={colour}
-      className="absolute inset-0 -z-10 bg-person-wash group-data-[collapsible=icon]/sidebar:hidden"
-    >
-      {banner !== null && failed !== banner && (
-        <img
-          src={banner}
-          alt=""
-          draggable={false}
-          data-testid="person-card-banner"
-          className="absolute inset-0 size-full scale-125 object-cover blur-md"
-          onError={() => setFailed(banner)}
-        />
-      )}
-      <span className="absolute inset-0 bg-surface/60 transition-colors duration-150 group-hover/person:bg-surface/45 group-data-popup-open/person:bg-surface/45" />
-    </span>
   );
 }
 

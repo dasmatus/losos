@@ -5,7 +5,7 @@ use markdown::mdast::Node;
 /// What a numbered item is: it decides the word before the number and
 /// which count the number comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Figure,
     Table,
     Listing,
@@ -13,7 +13,7 @@ pub enum Kind {
 
 impl Kind {
     /// The kind a `kind` prop names.
-    pub fn named(word: &str) -> Option<Kind> {
+    pub(crate) fn named(word: &str) -> Option<Kind> {
         match word {
             "figure" => Some(Kind::Figure),
             "table" => Some(Kind::Table),
@@ -24,7 +24,7 @@ impl Kind {
 
     /// A `<Figure>` with no `kind` of its own: a table or a code block
     /// alone inside makes it one of those, anything else is a figure.
-    pub fn guessed(node: &Node) -> Kind {
+    pub(crate) fn guessed(node: &Node) -> Kind {
         let body: Vec<&Node> = node
             .children()
             .map(|c| c.iter().filter(|n| !Self::blank(n)).collect())
@@ -42,7 +42,7 @@ impl Kind {
     }
 
     /// The name in classes, ids and `data-kind`.
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Kind::Figure => "figure",
             Kind::Table => "table",
@@ -51,7 +51,7 @@ impl Kind {
     }
 
     /// The word before the number, in the document's language.
-    pub fn word(self, lang: &str) -> &'static str {
+    pub(crate) fn word(self, lang: &str) -> &'static str {
         match (self, lang) {
             (Kind::Figure, "sk") => "Obr.",
             (Kind::Figure, "de") => "Abbildung",
@@ -66,7 +66,7 @@ impl Kind {
 
     /// Whether the caption is written above the item: a table's and a
     /// listing's are, a picture's goes under it.
-    pub fn caption_first(self) -> bool {
+    pub(crate) fn caption_first(self) -> bool {
         self != Kind::Figure
     }
 

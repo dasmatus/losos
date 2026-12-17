@@ -7,12 +7,9 @@ use serde::Deserialize;
 pub(super) struct HeartbeatReq {
     pub(super) appliance_id: String,
     pub(super) token: String,
-    /// Whether the appliance was idle when it sent this.
-    ///
-    /// Optional so an appliance that predates idle reporting still heartbeats;
-    /// absent is recorded as BUSY, never as idle. The failure that costs an
-    /// owner is lending their box out while they are using it, so every
-    /// unknown resolves that way.
+    /// Whether the appliance was idle when it sent this. Absent (an older
+    /// box) is BUSY, never idle: lending a box out while its owner uses it
+    /// is the failure that costs them, so every unknown resolves that way.
     #[serde(default)]
     pub(super) idle: Option<bool>,
     /// The memory the box lends to AI models now, MiB. Absent is none.

@@ -15,7 +15,6 @@ bun install --frozen-lockfile --ignore-scripts
 bun run start                     # live preview at http://localhost:3000
 bun run build                     # the public site, into build/
 LOSOS_HANDBOOK_BASE=/handbook/ bun run build   # what the box serves
-bun run typecheck
 ```
 
 The public site opens on a landing page, `src/pages/index.tsx`, and moves
@@ -38,5 +37,6 @@ components expect from the admin UI. Change a component or a colour there
 and the handbook moves with it.
 
 Docusaurus runs on Bun's runtime (`bunx --bun`), not Node. After changing
-`bun.lock`, refresh the handbook's node_modules `hash` in `nix/packages.nix`
+the root `bun.lock` (one Bun workspace for every frontend package), refresh
+the node_modules `outputHash` in `nix/bun-deps.nix`
 (`python3 .github/scripts/fix-hashes.py`).

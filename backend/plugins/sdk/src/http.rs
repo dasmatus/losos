@@ -113,6 +113,9 @@ impl Request {
     }
 
     /// Send it and read the whole answer, at most `max_body` bytes of body.
+    ///
+    /// # Errors
+    /// The host's [`crate::Error`] when it refuses or fails.
     pub fn fetch(&self, max_body: u64) -> crate::Result<Response> {
         let r = w::fetch(&self.wit(), max_body)?;
         Ok(Response {
@@ -123,6 +126,9 @@ impl Request {
     }
 
     /// Send it and stream the answer's body.
+    ///
+    /// # Errors
+    /// The host's [`crate::Error`] when it refuses or fails.
     pub fn send(&self) -> crate::Result<Streamed> {
         let r = w::send(&self.wit())?;
         Ok(Streamed {
@@ -135,6 +141,9 @@ impl Request {
 
 impl Streamed {
     /// Up to `max` more bytes; `None` at the end.
+    ///
+    /// # Errors
+    /// The host's [`crate::Error`] when it refuses or fails.
     pub fn read(&self, max: u32) -> crate::Result<Option<Vec<u8>>> {
         self.body.read(max).map_err(Into::into)
     }

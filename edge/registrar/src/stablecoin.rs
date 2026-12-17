@@ -22,7 +22,7 @@
 //! neither reaches a page.
 //!
 //! Prices stay in cents, the market's minor unit. USDC has six decimals on
-//! every chain here, so one cent is 10_000 base units. Each network is test
+//! every chain here, so one cent is `10_000` base units. Each network is test
 //! or live: the chain is the market's mode, and a setting cannot disagree
 //! with it. An edge settles on one or
 //! more networks of the same mode; the buyer picks one per order.
@@ -443,7 +443,7 @@ pub fn recover_address(message: &[u8], signature_hex: &str) -> Option<String> {
 /// not a plain `https://` URL is "not configured": the market answers 503
 /// and the rest of the registrar is untouched. The URL is not in the error,
 /// because it is the secret.
-pub async fn read_rpc_url(path: &Path) -> Result<String, MarketError> {
+pub(crate) async fn read_rpc_url(path: &Path) -> Result<String, MarketError> {
     let raw = tokio::fs::read_to_string(path)
         .await
         .map_err(|_| MarketError::Unconfigured)?;
@@ -680,7 +680,7 @@ impl Relay {
 
 /// Forward one JSON-RPC call to `rpc_url`. The method has to be on the
 /// allowlist, and the error text never includes the URL.
-pub async fn forward_rpc(
+pub(crate) async fn forward_rpc(
     rpc_url: &str,
     relay: Relay,
     method: &str,
@@ -820,7 +820,7 @@ pub async fn forward_ccip(gateway: &str, params: &Value, id: &Value) -> Result<V
 
 /// The receipt object, or a conflict when it is not mined yet. Errors do not
 /// carry the RPC URL.
-pub async fn fetch_receipt(rpc_url: &str, tx: &str) -> Result<Value, MarketError> {
+pub(crate) async fn fetch_receipt(rpc_url: &str, tx: &str) -> Result<Value, MarketError> {
     let reply = forward_rpc(
         rpc_url,
         Relay::Evm,
@@ -863,7 +863,7 @@ pub(crate) async fn call_result(
 /// orders, a contract deployed over a token anyone can mint would pay for
 /// orders with nothing, and a contract someone else releases would let them
 /// decide where buyers' money goes.
-pub async fn check_endpoint(
+pub(crate) async fn check_endpoint(
     rpc_url: &str,
     chain: &UsdcChain,
     releaser: [u8; 20],
@@ -902,7 +902,7 @@ pub async fn check_endpoint(
 
 /// The releaser's gas on one network, in wei, and whether `escrow` takes
 /// orders from it.
-pub async fn releaser_on_chain(
+pub(crate) async fn releaser_on_chain(
     rpc_url: &str,
     escrow: &str,
     releaser: [u8; 20],
@@ -937,7 +937,7 @@ pub async fn releaser_on_chain(
 /// an address that is a contract on this chain (the payout signature cannot
 /// come from one) and the addresses money must never be released to. An
 /// account delegated under EIP-7702 is still a key holder's account.
-pub fn seller_can_receive(
+pub(crate) fn seller_can_receive(
     chain: &UsdcChain,
     seller: [u8; 20],
     code: &Value,
@@ -966,7 +966,7 @@ pub fn seller_can_receive(
 
 /// [`seller_can_receive`] against the chain. The outer error is the
 /// endpoint failing; the inner one is the seller's address refused.
-pub async fn check_seller(
+pub(crate) async fn check_seller(
     rpc_url: &str,
     chain: &UsdcChain,
     seller: [u8; 20],
@@ -985,7 +985,7 @@ pub async fn check_seller(
 }
 
 /// A deposit's state as the escrow records it.
-pub async fn deposit_state(
+pub(crate) async fn deposit_state(
     rpc_url: &str,
     escrow: &str,
     deposit: u64,
@@ -1055,7 +1055,7 @@ async fn escrow_call(rpc_url: &str, escrow: &str, data: &[u8]) -> Result<Vec<u8>
 }
 
 /// A tap as the escrow records it, `None` when it has none by that id.
-pub async fn tap_state(
+pub(crate) async fn tap_state(
     rpc_url: &str,
     escrow: &str,
     tap: [u8; 32],
@@ -1065,7 +1065,7 @@ pub async fn tap_state(
 }
 
 /// What the escrow holds for `wallet`, and what it asked to withdraw.
-pub async fn wallet_view(
+pub(crate) async fn wallet_view(
     rpc_url: &str,
     escrow: &str,
     wallet: [u8; 20],
@@ -1088,7 +1088,7 @@ pub async fn wallet_view(
 /// Whether an ENS endpoint is on the chain names are looked up on for this
 /// mode. A Sepolia endpoint behind a live edge would resolve names to
 /// addresses nobody chose for mainnet.
-pub async fn check_ens_endpoint(rpc_url: &str, test: bool) -> Result<(), MarketError> {
+pub(crate) async fn check_ens_endpoint(rpc_url: &str, test: bool) -> Result<(), MarketError> {
     let id = call_result(rpc_url, Relay::Ens, "eth_chainId", json!([])).await?;
     if hex_u64(id.as_str().unwrap_or("")) != Some(ens_chain(test)) {
         return Err(MarketError::Conflict(
@@ -1099,7 +1099,7 @@ pub async fn check_ens_endpoint(rpc_url: &str, test: bool) -> Result<(), MarketE
 }
 
 /// The pure half of [`check_endpoint`]: the three answers against the config.
-pub fn endpoint_matches(
+pub(crate) fn endpoint_matches(
     chain: &UsdcChain,
     id: &Value,
     usdc_word: &Value,
@@ -1125,7 +1125,7 @@ pub fn endpoint_matches(
 
 /// Whether the block `receipt` names has [`CONFIRMATIONS`] blocks on top of
 /// it, itself included, at `head`.
-pub fn confirmed(receipt: &Value, head: &Value) -> Result<(), &'static str> {
+pub(crate) fn confirmed(receipt: &Value, head: &Value) -> Result<(), &'static str> {
     let block = hex_u64(receipt["blockNumber"].as_str().unwrap_or(""))
         .ok_or("the transaction is not in a block yet")?;
     let head = hex_u64(head.as_str().unwrap_or("")).ok_or("the chain endpoint did not answer")?;
@@ -1137,7 +1137,7 @@ pub fn confirmed(receipt: &Value, head: &Value) -> Result<(), &'static str> {
 
 /// Check that the sealed endpoint is on the chain `chain` names, for a read
 /// that involves no escrow: a direct payment of coin fees.
-pub async fn check_chain_id(rpc_url: &str, chain: &UsdcChain) -> Result<(), MarketError> {
+pub(crate) async fn check_chain_id(rpc_url: &str, chain: &UsdcChain) -> Result<(), MarketError> {
     let id = call_result(rpc_url, Relay::Evm, "eth_chainId", json!([])).await?;
     if chain.network.chain_id.is_none()
         || hex_u64(id.as_str().unwrap_or("")) != chain.network.chain_id
@@ -1150,7 +1150,7 @@ pub async fn check_chain_id(rpc_url: &str, chain: &UsdcChain) -> Result<(), Mark
 }
 
 /// The latest block number, as the hex quantity the endpoint sent.
-pub async fn block_number(rpc_url: &str) -> Result<Value, MarketError> {
+pub(crate) async fn block_number(rpc_url: &str) -> Result<Value, MarketError> {
     call_result(rpc_url, Relay::Evm, "eth_blockNumber", json!([])).await
 }
 
@@ -1166,7 +1166,7 @@ const TRANSFER: &[u8] = b"Transfer(address,address,uint256)";
 /// is how a seller settles platform fees owed on coin sales: a plain USDC
 /// transfer from their payout address to the edge's treasury. A static
 /// sentence, safe to show the owner, when it is not one.
-pub fn fee_transfer(
+pub(crate) fn fee_transfer(
     receipt: &Value,
     token: [u8; 20],
     treasury: [u8; 20],
@@ -1175,7 +1175,7 @@ pub fn fee_transfer(
     if hex_u64(receipt["status"].as_str().unwrap_or("")) != Some(1) {
         return Err("the transaction failed");
     }
-    let topic0 = to_hex(&keccak256(TRANSFER));
+    let wanted = to_hex(&keccak256(TRANSFER));
     let logs = receipt["logs"]
         .as_array()
         .ok_or("the receipt has no logs")?;
@@ -1184,9 +1184,9 @@ pub fn fee_transfer(
         if decode_address(log["address"].as_str().unwrap_or("")) != Some(token) {
             continue;
         }
-        let topics = log["topics"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let topics = log["topics"].as_array().map_or(&[][..], Vec::as_slice);
         let named = topics.first().and_then(Value::as_str).unwrap_or("");
-        if topics.len() < 3 || !named.trim_start_matches("0x").eq_ignore_ascii_case(&topic0) {
+        if topics.len() < 3 || !named.trim_start_matches("0x").eq_ignore_ascii_case(&wanted) {
             continue;
         }
         moves_usdc = true;
@@ -1219,28 +1219,30 @@ const HELD: &[u8] = b"Held(uint256,bytes32,address,address,uint256,uint256,uint6
 /// Whether `receipt` is a successful `LososEscrow.pay` that holds exactly
 /// `expected`. Returns the deposit's id, which `release` and `refund` take.
 /// A static sentence on failure, safe to show the owner.
-pub fn payment_matches(receipt: &Value, expected: &ExpectedPayment) -> Result<u64, &'static str> {
+pub(crate) fn payment_matches(
+    receipt: &Value,
+    expected: &ExpectedPayment,
+) -> Result<u64, &'static str> {
     if hex_u64(receipt["status"].as_str().unwrap_or("")) != Some(1) {
         return Err("the transaction failed");
     }
-    let topic0 = to_hex(&keccak256(HELD));
+    let wanted = to_hex(&keccak256(HELD));
     let logs = receipt["logs"]
         .as_array()
         .ok_or("the receipt has no logs")?;
     for log in logs {
-        let address = match decode_address(log["address"].as_str().unwrap_or("")) {
-            Some(a) => a,
-            None => continue,
+        let Some(address) = decode_address(log["address"].as_str().unwrap_or("")) else {
+            continue;
         };
         if address != expected.pay {
             continue;
         }
-        let topics = log["topics"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let topics = log["topics"].as_array().map_or(&[][..], Vec::as_slice);
         if topics.len() < 4 {
             continue;
         }
         let got0 = topics[0].as_str().unwrap_or("").trim_start_matches("0x");
-        if !got0.eq_ignore_ascii_case(&topic0) {
+        if !got0.eq_ignore_ascii_case(&wanted) {
             continue;
         }
         let Some(order) = decode_word(topics[2].as_str().unwrap_or("")) else {
@@ -1411,511 +1413,4 @@ pub(crate) fn sepolia_opts() -> UsdcOpts {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn key() -> [u8; 32] {
-        let mut secret = [0u8; 32];
-        secret[31] = 7;
-        secret
-    }
-
-    fn address_of_key() -> String {
-        let key = SigningKey::from_bytes((&key()).into()).unwrap();
-        address_of(&VerifyingKey::from(&key))
-    }
-
-    /// A stand-in for ENS's gateway: it answers `0x` + the sender's last
-    /// byte twice, or with `reply` when one is given.
-    async fn gateway(reply: Option<Value>) -> String {
-        use axum::{routing::post, Json, Router};
-        let app = Router::new().route(
-            "/",
-            post(move |Json(body): Json<Value>| {
-                let reply = reply.clone();
-                async move {
-                    Json(reply.unwrap_or_else(|| {
-                        let sender = body["sender"].as_str().unwrap_or_default();
-                        let data = body["data"].as_str().unwrap_or_default();
-                        json!({ "data": format!("0x{}{}", &sender[40..], &data[2..]) })
-                    }))
-                }
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/", listener.local_addr().unwrap());
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        url
-    }
-
-    #[tokio::test]
-    async fn an_offchain_lookup_goes_to_the_gateway_and_back_as_rpc() {
-        let url = gateway(None).await;
-        let sender = "0xF142B308cF687d4358410a4cB885513b30A42025";
-        let reply = forward_ccip(&url, &json!([sender, "0xabcd"]), &json!(7))
-            .await
-            .unwrap();
-        // The gateway saw the sender in lowercase and the calldata as sent.
-        assert_eq!(
-            reply,
-            json!({ "jsonrpc": "2.0", "id": 7, "result": "0x25abcd" })
-        );
-    }
-
-    #[tokio::test]
-    async fn an_offchain_lookup_is_an_address_and_calldata() {
-        let url = gateway(None).await;
-        let sender = "0xf142b308cf687d4358410a4cb885513b30a42025";
-        for params in [
-            json!([]),
-            json!([sender]),
-            json!([sender, "0xab", "extra"]),
-            json!(["0x1234", "0xab"]),
-            json!([sender, "abcd"]),
-            json!([sender, "0xabc"]),
-            json!([sender, "0xzz"]),
-            json!([sender, format!("0x{}", "00".repeat(MAX_CCIP_DATA + 1))]),
-            json!({ "sender": sender, "data": "0x" }),
-        ] {
-            let err = forward_ccip(&url, &params, &json!(1)).await.unwrap_err();
-            assert!(matches!(err, MarketError::Invalid(_)), "{params}: {err:?}");
-        }
-    }
-
-    #[tokio::test]
-    async fn a_gateway_answer_that_is_not_hex_is_refused() {
-        let sender = "0xf142b308cf687d4358410a4cb885513b30a42025";
-        for reply in [json!({}), json!({ "data": "nope" }), json!({ "data": 5 })] {
-            let url = gateway(Some(reply.clone())).await;
-            let err = forward_ccip(&url, &json!([sender, "0x00"]), &json!(1))
-                .await
-                .unwrap_err();
-            assert!(matches!(err, MarketError::Conflict(_)), "{reply}: {err:?}");
-        }
-        // Nothing listening.
-        let err = forward_ccip("http://127.0.0.1:9/", &json!([sender, "0x00"]), &json!(1))
-            .await
-            .unwrap_err();
-        assert!(matches!(err, MarketError::Conflict(_)));
-    }
-
-    /// The calls viem makes to send a transaction and wait for its receipt,
-    /// the same list lososd relays.
-    #[test]
-    fn the_wallet_can_send_and_wait_through_the_relay() {
-        for method in [
-            "eth_chainId",
-            "eth_blockNumber",
-            "eth_call",
-            "eth_estimateGas",
-            "eth_getBlockByNumber",
-            "eth_maxPriorityFeePerGas",
-            "eth_getTransactionCount",
-            "eth_sendRawTransaction",
-            "eth_getTransactionByHash",
-            "eth_getTransactionReceipt",
-        ] {
-            assert!(Relay::Evm.allows(method), "{method} is forwarded");
-        }
-    }
-
-    #[test]
-    fn a_payout_signature_recovers_the_signing_address() {
-        let address = address_of_key();
-        let message = payout_message(BASE_SEPOLIA, &address);
-        let signature = sign_personal(&key(), message.as_bytes());
-        assert_eq!(
-            recover_address(message.as_bytes(), &signature).as_deref(),
-            Some(address.as_str())
-        );
-        // A signature for the other chain is a different message.
-        let other = payout_message(BASE, &address);
-        assert_ne!(
-            recover_address(other.as_bytes(), &signature).as_deref(),
-            Some(address.as_str())
-        );
-    }
-
-    #[test]
-    fn one_cent_is_ten_thousand_usdc_base_units() {
-        assert_eq!(cents_to_usdc(1), 10_000);
-        assert_eq!(cents_to_usdc(50), 500_000);
-        assert_eq!(cents_to_usdc(2000), 20_000_000);
-    }
-
-    #[test]
-    fn the_rpc_url_is_https_or_a_loopback_node() {
-        assert!(rpc_url_ok("https://base-sepolia.g.alchemy.com/v2/secret"));
-        assert!(!rpc_url_ok("http://example.com/v2/secret"));
-        assert!(!rpc_url_ok("https://user:secret@example.com/"));
-        assert!(!rpc_url_ok("https://example.com/v2/secret key"));
-        assert!(!rpc_url_ok("file:///etc/passwd"));
-        // Plain http only reaches a node on this machine.
-        assert!(rpc_url_ok("http://127.0.0.1:8545"));
-        assert!(rpc_url_ok("http://localhost:8545/"));
-        assert!(!rpc_url_ok("http://127.0.0.1.example.com:8545"));
-        assert!(!rpc_url_ok("http://10.0.0.5:8545"));
-    }
-
-    fn opts() -> UsdcChain {
-        UsdcChain {
-            network: network("base-sepolia").unwrap(),
-            rpc_file: String::new(),
-            pay: Some("0x1111111111111111111111111111111111111111".to_string()),
-            treasury: "0x4444444444444444444444444444444444444444".to_string(),
-            genesis: None,
-        }
-    }
-
-    fn word(address: &str) -> Value {
-        json!(format!("0x000000000000000000000000{}", &address[2..]))
-    }
-
-    #[test]
-    fn the_endpoint_must_be_this_chain_and_the_contract_this_config() {
-        let o = opts();
-        let usdc = word(USDC_BASE_SEPOLIA);
-        let treasury = word(&o.treasury);
-        assert_eq!(
-            endpoint_matches(&o, &json!("0x14a34"), &usdc, &treasury),
-            Ok(())
-        );
-        // A Base (mainnet) endpoint behind a Sepolia config, or the reverse.
-        assert_eq!(
-            endpoint_matches(&o, &json!("0x2105"), &usdc, &treasury),
-            Err("the chain endpoint is on a different chain")
-        );
-        // A LososPay deployed over some other token.
-        assert_eq!(
-            endpoint_matches(
-                &o,
-                &json!("0x14a34"),
-                &word("0x5555555555555555555555555555555555555555"),
-                &treasury
-            ),
-            Err("the pay contract does not pull Circle's USDC")
-        );
-        assert_eq!(
-            endpoint_matches(&o, &json!("0x14a34"), &usdc, &word(USDC_BASE_SEPOLIA)),
-            Err("the pay contract pays a different treasury")
-        );
-    }
-
-    #[test]
-    fn a_payment_needs_a_block_on_top_of_its_own() {
-        let receipt = json!({ "blockNumber": "0x64" });
-        assert_eq!(
-            confirmed(&receipt, &json!("0x64")),
-            Err("the payment is waiting for another block")
-        );
-        assert_eq!(confirmed(&receipt, &json!("0x65")), Ok(()));
-        assert_eq!(
-            confirmed(&json!({}), &json!("0x65")),
-            Err("the transaction is not in a block yet")
-        );
-    }
-
-    #[test]
-    fn selectors_are_the_solidity_ones() {
-        assert_eq!(selector("usdc()"), "0x3e413bee");
-        assert_eq!(selector("treasury()"), "0x61d027b3");
-        assert_eq!(selector("releaser()"), "0x02691bcb");
-    }
-
-    const BUYER_BOX: &str = "0x6666666666666666666666666666666666666666";
-    const SELLER_BOX: &str = "0x7777777777777777777777777777777777777777";
-
-    fn held_receipt(deposit: u64, order: [u8; 32], seller: &str, gross: u128, fee: u128) -> Value {
-        held_receipt_boxes(deposit, order, seller, gross, fee, BUYER_BOX, SELLER_BOX)
-    }
-
-    fn held_receipt_boxes(
-        deposit: u64,
-        order: [u8; 32],
-        seller: &str,
-        gross: u128,
-        fee: u128,
-        buyer_box: &str,
-        seller_box: &str,
-    ) -> Value {
-        let topic0 = format!("0x{}", to_hex(&keccak256(HELD)));
-        json!({
-            "status": "0x1",
-            "logs": [{
-                "address": "0x1111111111111111111111111111111111111111",
-                "topics": [
-                    topic0,
-                    format!("0x{}", to_hex(&pad_u128(u128::from(deposit)))),
-                    format!("0x{}", to_hex(&order)),
-                    "0x0000000000000000000000003333333333333333333333333333333333333333",
-                ],
-                "data": format!(
-                    "0x000000000000000000000000{}{}{}{}000000000000000000000000{}000000000000000000000000{}",
-                    &seller[2..],
-                    to_hex(&pad_u128(gross)),
-                    to_hex(&pad_u128(fee)),
-                    to_hex(&pad_u128(1_700_086_400)),
-                    &buyer_box[2..],
-                    &seller_box[2..],
-                ),
-            }],
-        })
-    }
-
-    #[test]
-    fn a_held_log_matches_only_the_recorded_order() {
-        let order = order_id_hash("ord_abc");
-        let expected = ExpectedPayment {
-            pay: decode_address("0x1111111111111111111111111111111111111111").unwrap(),
-            seller: decode_address("0x2222222222222222222222222222222222222222").unwrap(),
-            order_id_hash: order,
-            gross: 20_000_000,
-            fee: 800_000,
-            deadline: 1_700_086_400,
-            buyer_box: decode_address(BUYER_BOX).unwrap(),
-            seller_box: decode_address(SELLER_BOX).unwrap(),
-        };
-        let seller = "0x2222222222222222222222222222222222222222";
-        let receipt = held_receipt(7, order, seller, 20_000_000, 800_000);
-        assert_eq!(payment_matches(&receipt, &expected), Ok(7), "{receipt}");
-        // A buyer who names a key of their own for the seller's box would
-        // hold two of the three; one who swaps the two, the same.
-        let stranger = "0x8888888888888888888888888888888888888888";
-        for (b, s) in [
-            (BUYER_BOX, stranger),
-            (stranger, SELLER_BOX),
-            (SELLER_BOX, BUYER_BOX),
-        ] {
-            let other = held_receipt_boxes(7, order, seller, 20_000_000, 800_000, b, s);
-            assert_eq!(
-                payment_matches(&other, &expected),
-                Err("the payment names other boxes than the invoice")
-            );
-        }
-
-        let short = held_receipt(7, order, seller, 1, 800_000);
-        assert_eq!(
-            payment_matches(&short, &expected),
-            Err("the payment amount is not the order's")
-        );
-        let elsewhere = held_receipt(
-            7,
-            order,
-            "0x5555555555555555555555555555555555555555",
-            20_000_000,
-            800_000,
-        );
-        assert_eq!(
-            payment_matches(&elsewhere, &expected),
-            Err("the payment went to a different seller")
-        );
-        let other_order = held_receipt(7, order_id_hash("ord_xyz"), seller, 20_000_000, 800_000);
-        assert_eq!(
-            payment_matches(&other_order, &expected),
-            Err("the transaction does not pay this order")
-        );
-        let mut later = expected.clone();
-        later.deadline += 1;
-        assert_eq!(
-            payment_matches(&receipt, &later),
-            Err("the payment's refund deadline is not the invoice's")
-        );
-        // A log from any other contract is not the escrow's.
-        let mut forged = receipt.clone();
-        forged["logs"][0]["address"] = json!("0x9999999999999999999999999999999999999999");
-        assert_eq!(
-            payment_matches(&forged, &expected),
-            Err("the transaction does not pay this order")
-        );
-        let mut failed = receipt.clone();
-        failed["status"] = json!("0x0");
-        assert_eq!(
-            payment_matches(&failed, &expected),
-            Err("the transaction failed")
-        );
-    }
-
-    #[test]
-    fn only_a_wallet_on_this_chain_is_paid_out() {
-        let o = opts();
-        let seller = decode_address("0x2222222222222222222222222222222222222222").unwrap();
-        assert_eq!(seller_can_receive(&o, seller, &json!("0x")), Ok(()));
-        // An account delegated under EIP-7702 is still its key holder's.
-        let delegated = format!("0xef0100{}", "ab".repeat(20));
-        assert_eq!(seller_can_receive(&o, seller, &json!(delegated)), Ok(()));
-        assert_eq!(
-            seller_can_receive(&o, seller, &json!("0x6080604052")),
-            Err("the seller's payout address is a contract on this network")
-        );
-        for special in [
-            "0x0000000000000000000000000000000000000000",
-            USDC_BASE_SEPOLIA,
-            "0x1111111111111111111111111111111111111111",
-            "0x4444444444444444444444444444444444444444",
-        ] {
-            assert_eq!(
-                seller_can_receive(&o, decode_address(special).unwrap(), &json!("0x")),
-                Err("the seller's payout address is not a wallet"),
-                "{special}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_invoice_names_the_refund_deadline() {
-        let usdc = UsdcOpts {
-            chains: vec![opts()],
-            ens_rpc_file: None,
-            price_sources: [
-                crate::coins::PriceSource::kraken(),
-                crate::coins::PriceSource::coingecko(),
-            ],
-            releaser_file: None,
-        };
-        let pay_to = PayTo {
-            evm: Some("0x2222222222222222222222222222222222222222"),
-            solana: None,
-        };
-        let boxes = crate::escrow_boxes::OrderBoxes {
-            buyer: crate::escrow_boxes::BoxKeys::parse(BUYER_BOX, None).unwrap(),
-            seller: crate::escrow_boxes::BoxKeys::parse(SELLER_BOX, None).unwrap(),
-        };
-        let i = invoice(&usdc, "ord_1", pay_to, Some(&boxes), 100, 4, 1_000);
-        assert_eq!(i.deadline, 1_000 + ESCROW_REFUND_AFTER_SECS);
-        assert_eq!(i.chains[0].buyer_box.as_deref(), Some(BUYER_BOX));
-        assert_eq!(i.chains[0].seller_box.as_deref(), Some(SELLER_BOX));
-        // Without the boxes' keys an escrowed network cannot be paid.
-        assert!(invoice(&usdc, "ord_1", pay_to, None, 100, 4, 1_000)
-            .chains
-            .is_empty());
-    }
-
-    fn pad_u128(n: u128) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        out[16..].copy_from_slice(&n.to_be_bytes());
-        out
-    }
-
-    /// A receipt written by `edge/contracts/test-payment.ts` after a real `pay`
-    /// on anvil. Unset, the test does nothing, so `cargo test` stays offline.
-    /// The script sets `LOSOS_ANVIL_RECEIPT` and fails if this does not pass.
-    #[test]
-    fn an_anvil_receipt_pays_the_order_it_names() {
-        let Ok(path) = std::env::var("LOSOS_ANVIL_RECEIPT") else {
-            return;
-        };
-        let meta: Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).expect("receipt file")).unwrap();
-        let receipt = meta.get("receipt").unwrap_or(&meta);
-        let expected = ExpectedPayment {
-            pay: decode_address(meta["pay"].as_str().unwrap()).unwrap(),
-            seller: decode_address(meta["seller"].as_str().unwrap()).unwrap(),
-            order_id_hash: decode_word(meta["order_id_hash"].as_str().unwrap()).unwrap(),
-            gross: meta["gross"].as_str().unwrap().parse().unwrap(),
-            fee: meta["fee"].as_str().unwrap().parse().unwrap(),
-            deadline: meta["deadline"].as_u64().unwrap(),
-            buyer_box: decode_address(meta["buyer_box"].as_str().unwrap()).unwrap(),
-            seller_box: decode_address(meta["seller_box"].as_str().unwrap()).unwrap(),
-        };
-        let deposit = payment_matches(receipt, &expected).unwrap();
-        assert_eq!(Some(deposit), meta["deposit"].as_u64());
-        if let Some(signature) = meta["payout_signature"].as_str() {
-            let message = meta["payout_message"].as_str().expect("payout message");
-            let address = meta["payout_address"].as_str().expect("payout address");
-            assert_eq!(
-                recover_address(message.as_bytes(), signature).as_deref(),
-                Some(address)
-            );
-        }
-    }
-
-    fn transfer_log(token: &str, from: &str, to: &str, value: u128) -> Value {
-        let word = |a: &str| format!("0x000000000000000000000000{}", &a[2..]);
-        serde_json::json!({
-            "address": token,
-            "topics": [format!("0x{}", to_hex(&keccak256(TRANSFER))), word(from), word(to)],
-            "data": format!("0x{}", to_hex(&pad_u128(value))),
-        })
-    }
-
-    #[test]
-    fn a_fee_payment_is_a_usdc_transfer_from_the_payout_to_the_treasury() {
-        let usdc = decode_address(USDC_BASE_SEPOLIA).unwrap();
-        let treasury = "0x4444444444444444444444444444444444444444";
-        let seller = "0x5555555555555555555555555555555555555555";
-        let other = "0x6666666666666666666666666666666666666666";
-        let check = |logs: Vec<Value>, status: &str| {
-            fee_transfer(
-                &serde_json::json!({ "status": status, "logs": logs }),
-                usdc,
-                decode_address(treasury).unwrap(),
-                decode_address(seller).unwrap(),
-            )
-        };
-        // Two transfers in one transaction count together.
-        assert_eq!(
-            check(
-                vec![
-                    transfer_log(USDC_BASE_SEPOLIA, seller, treasury, 600_000),
-                    transfer_log(USDC_BASE_SEPOLIA, seller, treasury, 400_000),
-                ],
-                "0x1"
-            ),
-            Ok(1_000_000)
-        );
-        assert_eq!(
-            check(
-                vec![transfer_log(USDC_BASE_SEPOLIA, seller, treasury, 1)],
-                "0x0"
-            ),
-            Err("the transaction failed")
-        );
-        // Another token to the treasury is not USDC.
-        assert_eq!(
-            check(
-                vec![transfer_log(other, seller, treasury, 1_000_000)],
-                "0x1"
-            ),
-            Err("the transaction moves no USDC")
-        );
-        // USDC, but to someone else.
-        assert_eq!(
-            check(
-                vec![transfer_log(USDC_BASE_SEPOLIA, seller, other, 1_000_000)],
-                "0x1"
-            ),
-            Err("the transaction does not pay the edge's treasury")
-        );
-        // USDC to the treasury from someone else: not this seller's to claim.
-        assert_eq!(
-            check(
-                vec![transfer_log(USDC_BASE_SEPOLIA, other, treasury, 1_000_000)],
-                "0x1"
-            ),
-            Err("the payment did not come from the seller's payout address")
-        );
-    }
-
-    /// A USDC transfer to the treasury made by `edge/contracts/test-payment.ts`
-    /// on anvil, as `transfer` puts it on chain. Unset, the test does
-    /// nothing, so `cargo test` stays offline.
-    #[test]
-    fn an_anvil_fee_transfer_pays_the_treasury() {
-        let Ok(path) = std::env::var("LOSOS_ANVIL_FEE_RECEIPT") else {
-            return;
-        };
-        let meta: Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).expect("receipt file")).unwrap();
-        let paid = fee_transfer(
-            &meta["receipt"],
-            decode_address(meta["usdc"].as_str().unwrap()).unwrap(),
-            decode_address(meta["treasury"].as_str().unwrap()).unwrap(),
-            decode_address(meta["from"].as_str().unwrap()).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            paid,
-            meta["amount"].as_str().unwrap().parse::<u128>().unwrap()
-        );
-    }
-}
+mod tests;

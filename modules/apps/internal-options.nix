@@ -1,5 +1,6 @@
 # The apps' and the store's internal options, split out of
-# modules/options.nix (imported from there, so every system declares them).
+# modules/options.nix (imported through modules/options-split.nix, so
+# every system declares them).
 { lib, ... }:
 {
   # The seam modules/apps/ hands to modules/quadlets.nix: the SAME

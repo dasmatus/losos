@@ -18,8 +18,8 @@
 // FieldDescription, ItemDescription, EmptyDescription and LabelHint are
 // hints already (src/components/hint-scope.tsx).
 //
-// `bun run typecheck` and `bun run build` run this, so the pre-commit hook,
-// CI and the Nix package all refuse new grey helper text.
+// The pre-commit hook and `bun run build` run this, so the hook, CI and the
+// Nix package all refuse new grey helper text.
 //
 // scripts/check-hints.json counts what each file still had when the rule
 // came in. A file may only go down; `--update` writes the counts again
