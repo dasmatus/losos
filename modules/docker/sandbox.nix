@@ -8,14 +8,18 @@
 #
 #   devices     only /dev/kvm and pasta's /dev/net/tun, beside the pseudo
 #               devices every process gets (null, zero, random, tty, ...)
-#   kernel      no module loading, no kernel log, no clock setting, no
-#               realtime scheduling, no personality switch, native
-#               syscalls only
+#   kernel      no module loading, no clock setting, no realtime
+#               scheduling, no personality switch, native syscalls only;
+#               the kernel log stays shut by the device policy (/dev/kmsg)
+#               and the missing CAP_SYSLOG (/proc/kmsg)
 #   sockets     unix, IPv4, IPv6 and netlink (pasta and rootlesskit) only
 #   files       /usr, /boot and /etc read-only, a private /tmp
 #
 # NoNewPrivileges stays off: rootlesskit needs the setuid newuidmap and
-# newgidmap to map the sub-ids.
+# newgidmap to map the sub-ids. ProtectKernelLogs and anything else that
+# mounts over part of /proc stays off too: a container's runtime mounts a
+# fresh proc in its user namespace, and the kernel refuses that while any
+# of /proc is covered.
 {
   DevicePolicy = "closed";
   DeviceAllow = [
@@ -23,7 +27,6 @@
     "/dev/net/tun rw"
   ];
   ProtectKernelModules = true;
-  ProtectKernelLogs = true;
   ProtectClock = true;
   RestrictRealtime = true;
   LockPersonality = true;
