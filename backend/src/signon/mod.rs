@@ -22,6 +22,7 @@ pub mod audit;
 pub mod cookie;
 pub mod http;
 pub mod lifetime;
+pub mod oauth;
 pub mod page;
 pub mod redirect;
 pub mod request_path;

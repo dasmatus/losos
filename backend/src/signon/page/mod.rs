@@ -56,7 +56,8 @@ impl SignInPage {
             .route("/auth/salmon.png", web::get().to(Self::logo));
     }
 
-    fn guarded(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {
+    /// `builder` with the page's headers: a strict CSP, no framing, no cache.
+    pub fn guarded(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {
         builder
             .insert_header(("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"))
             .insert_header(("X-Frame-Options", "DENY"))
