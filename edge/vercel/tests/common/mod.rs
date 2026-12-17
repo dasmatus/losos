@@ -3,8 +3,8 @@
 //! The tests run the real router through the real wrapper. The store is the
 //! crate's own `MemStore`, which two hosts can share by cloning, so a test can
 //! stand up a "second instance" without a database; the Postgres store has its
-//! own, gated, test in `tests/postgres.rs`.
-#![allow(dead_code, unreachable_pub)]
+//! own, gated, test in `tests/postgres.rs`. Each test binary declares it
+//! `pub mod common`, so what one of them leaves unused is not dead code.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,7 +23,15 @@ pub struct TempDir {
     pub path: PathBuf,
 }
 
+impl Default for TempDir {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TempDir {
+    /// # Panics
+    /// When the fixture cannot be set up; a test should fail there.
     pub fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let nanos = SystemTime::now()
@@ -45,6 +53,7 @@ impl Drop for TempDir {
 /// The settings every test host runs with: one whitelisted tenant,
 /// `demo-box` → `demo.losos.example`, a two-minute TTL, no database (the
 /// store is handed to [`host`] directly).
+#[must_use]
 pub fn settings(dir: &TempDir) -> Settings {
     let mut tenants = std::collections::BTreeMap::new();
     tenants.insert(
@@ -66,6 +75,9 @@ pub fn settings(dir: &TempDir) -> Settings {
 }
 
 /// A host on the given store (or none, meaning memory for this instance only).
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn host(dir: &TempDir, store: Option<Box<dyn Store>>) -> Arc<Host> {
     Arc::new(
         Host::with_store(&settings(dir), store)
@@ -76,6 +88,9 @@ pub async fn host(dir: &TempDir, store: Option<Box<dyn Store>>) -> Arc<Host> {
 
 /// Drive one request through the router, in-process, exactly as Vercel's
 /// bridge would hand it over. Returns the status and the body as text.
+///
+/// # Panics
+/// When the fixture cannot be set up; a test should fail there.
 pub async fn call(
     host: &Arc<Host>,
     method: Method,
@@ -104,10 +119,12 @@ pub async fn call(
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
+#[must_use]
 pub fn register_body(id: &str, hostname: &str, token: &str) -> String {
     serde_json::json!({ "appliance_id": id, "token": token, "hostname": hostname }).to_string()
 }
 
+#[must_use]
 pub fn heartbeat_body(id: &str, token: &str, idle: bool) -> String {
     serde_json::json!({ "appliance_id": id, "token": token, "idle": idle }).to_string()
 }

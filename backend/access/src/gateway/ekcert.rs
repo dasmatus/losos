@@ -39,6 +39,8 @@ pub enum CertError {
 /// Parse DER. A TPM keeps its certificate in an NV index that some makers
 /// size larger than the certificate and pad with zeros or 0xff, so the
 /// bytes after the outer SEQUENCE are dropped when they are only padding.
+/// # Errors
+/// Why the certificate does not hold.
 pub fn parse(der: &[u8]) -> Result<Certificate, CertError> {
     let end = der_len(der).ok_or(CertError::Malformed)?;
     if der[end..].iter().any(|b| *b != 0 && *b != 0xff) {
@@ -68,6 +70,9 @@ fn der_len(der: &[u8]) -> Option<usize> {
 }
 
 /// Does `cert` certify the RSA endorsement key `ek`?
+///
+/// # Errors
+/// Why the certificate does not hold.
 pub fn certifies(cert: &Certificate, ek: &Public) -> Result<(), CertError> {
     use rsa::pkcs8::DecodePublicKey;
     use rsa::traits::PublicKeyParts;
@@ -168,6 +173,9 @@ fn ecdsa_verify(alg: &str, spki: &[u8], tbs: &[u8], sig: &[u8]) -> bool {
 
 /// Walk `leaf` up through `intermediates` to one of `roots`. Every issuer
 /// on the way that is not a root must say it is a CA.
+///
+/// # Errors
+/// Why the certificate does not hold.
 pub fn chains_to(
     leaf: &Certificate,
     intermediates: &[Certificate],
@@ -196,51 +204,4 @@ pub fn chains_to(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::gateway::tpm::tests::vectors;
-
-    fn hex(s: &str) -> Vec<u8> {
-        hex::decode(s).unwrap()
-    }
-
-    #[test]
-    fn the_swtpm_certificate_names_its_ek_and_chains_to_its_ca() {
-        let ek = Public::from_tpm2b(&hex(vectors::EK_PUB)).unwrap();
-        let ak = Public::from_tpm2b(&hex(vectors::AK_PUB)).unwrap();
-        let cert = parse(&hex(vectors::EK_CERT)).unwrap();
-        let ca = parse(&hex(vectors::CA_CERT)).unwrap();
-        certifies(&cert, &ek).unwrap();
-        assert_eq!(certifies(&cert, &ak), Err(CertError::WrongKey));
-        chains_to(&cert, &[], std::slice::from_ref(&ca)).unwrap();
-        // The CA as an intermediate still needs a root above it.
-        assert_eq!(
-            chains_to(&cert, std::slice::from_ref(&ca), &[]),
-            Err(CertError::UnknownIssuer)
-        );
-        // A leaf is not its own root.
-        assert_eq!(
-            chains_to(&cert, &[], std::slice::from_ref(&cert)),
-            Err(CertError::UnknownIssuer)
-        );
-    }
-
-    #[test]
-    fn a_tampered_certificate_does_not_chain() {
-        let ca = parse(&hex(vectors::CA_CERT)).unwrap();
-        let mut der = hex(vectors::EK_CERT);
-        // A byte inside the subject public key, well inside the TBS.
-        der[300] ^= 1;
-        let cert = parse(&der).unwrap();
-        assert_eq!(
-            chains_to(&cert, &[], std::slice::from_ref(&ca)),
-            Err(CertError::UnknownIssuer)
-        );
-        assert_eq!(parse(b"junk").unwrap_err(), CertError::Malformed);
-        let mut padded = hex(vectors::EK_CERT);
-        padded.extend_from_slice(&[0, 0, 0xff]);
-        assert!(parse(&padded).is_ok());
-        padded.push(1);
-        assert_eq!(parse(&padded).unwrap_err(), CertError::Malformed);
-    }
-}
+mod tests;

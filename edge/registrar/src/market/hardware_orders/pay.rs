@@ -10,7 +10,7 @@ use crate::stablecoin::{address_bytes, ChainPublic, Family, UsdcChain};
 
 impl Market {
     /// Price a cart from the catalogue and keep the order until it is paid.
-    pub async fn order_hardware(
+    pub(crate) async fn order_hardware(
         &self,
         buyer: &str,
         req: NewHardwareOrder,
@@ -58,7 +58,7 @@ impl Market {
     }
 
     /// Count `tx` as the payment of the buyer's hardware order.
-    pub async fn pay_hardware(
+    pub(crate) async fn pay_hardware(
         &self,
         buyer: &str,
         order_id: &str,

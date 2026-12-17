@@ -103,6 +103,9 @@ impl Command {
     }
 
     /// Run it and wait.
+    ///
+    /// # Errors
+    /// The host's [`crate::Error`] when it refuses or fails.
     pub fn output(&self) -> crate::Result<Output> {
         let out = w::run(&w::Command {
             program: self.program.clone(),

@@ -34,9 +34,7 @@ impl BoxNames for Writers {
 
 impl Service {
     /// Fold every paired box's head of the shared folder into this box's
-    /// copy; its root. A paired box that does not answer is left for the
-    /// next gather.
-    ///
+    /// copy; its root. A paired box that does not answer waits a gather.
     /// # Errors
     /// [`Error::WrongId`] when the id is a person's hive here.
     pub async fn gather(&self, open: &Open) -> Result<[u8; 32], Error> {

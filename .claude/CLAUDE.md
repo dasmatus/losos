@@ -36,20 +36,26 @@ bun run dev | build | test:browser                  # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
 
-Twelve Rust crates: `backend/` (lososd + losos-ctl), `backend/access`
-(the terminal envelope, its own workspace, a path dependency of lososd, the
-registrar and the client), `backend/edge-path` (lososd's edge path rule, its
-own workspace, also read by LosOS Desktop's network machine), `backend/mdx` (`losos-mdx`, MDX and Markdown to
-sanitized HTML for Office and Notes, its own workspace, also built for the
-browser with its `wasm` feature), `backend/plugins` (lososd's WebAssembly plugins,
-their SDK and WIT, its own workspace, linted for the host and wasm32), `backend/sheets-core` (the Sheets
-formula grammar, its own workspace, also built to wasm), `edge/registrar/`, `edge/vercel/` (outside the
-flake), the terminal client `admin-ui/tui`, Diagrams' `admin-ui/lab/core`
-(built for wasm32), and
-the Solana escrow program `edge/contracts/solana` (`cargo build-sbf`, outside
-the flake), and the LosOS app's Tauri 2 shell `admin-ui/app/src-tauri`
-(formatted, linted, tested and built by `.github/workflows/native-app.yml`,
-whose runners carry the WebKitGTK the devenv does not). All twelve must pass clippy with `-D warnings` and rustfmt; the git hooks
+Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
+root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
+`docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
+forbids `unsafe_code`: `backend/` (lososd +
+losos-ctl), `backend/access` (the terminal envelope, a path dependency of
+lososd, the registrar and the client), `backend/edge-path` (lososd's edge
+path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+and `backend/hivemind-server`, `backend/mdx`
+(`losos-mdx`, MDX and Markdown to sanitized HTML for Office and Notes, also
+built for the browser with its `wasm` feature), `backend/plugins/*`
+(lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
+wasm32), `backend/sheets-core` (the Sheets formula grammar, also built to
+wasm), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
+flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
+`admin-ui/lab/core` (built for wasm32), the Solana escrow program
+`edge/contracts/solana` (`cargo build-sbf`, outside the flake), and the
+LosOS app's Tauri 2 shell `admin-ui/app/src-tauri` (formatted, linted,
+tested and built by `.github/workflows/native-app.yml`, whose runners carry
+the WebKitGTK the devenv does not); `crates.json` lists which gates cover
+each. All of them must pass clippy with `-D warnings` and rustfmt; the git hooks
 in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
 `clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for
@@ -700,7 +706,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
   a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
-  new `cargoHash` or node_modules `hash` back to the branch, and on a push to main
+  new Rust vendor `hash` (`nix/rust-workspace.nix`) or node_modules `hash` back to the branch, and on a push to main
   that still carries a stale one opens a `bot/dependency-hashes-*` pull
   request; run the script yourself after touching a lock file.
   `discovery` boots the netboot box `nix/tests/discovery/box.nix` on Linux,
@@ -804,6 +810,14 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `allow` or `expect` attribute. Split by purpose, one job per file with a
     name that says it, then run `bun nix/check-lines.ts --update`. Never
     add to the baseline.
+27. `cargo losos-rules` (`tools/cargo-losos-rules`; pre-commit,
+    `check-cargo-rules`, CI's clippy job) holds the rest: every fn a method
+    (`main` and test code aside), no `const` or `static` (an enum instead),
+    doc comments of five lines at most, no one-letter names, and with no
+    baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
+    workspace = true` in every member. The old findings of the first four
+    are counted in `nix/cargo-rules.json`, which only falls
+    (`cargo losos-rules --update`). Never add to it.
 
 ## Rationalizations to reject
 
@@ -1357,7 +1371,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   box runs no CI runner, and
   `docs/provisioning/edge-identity/README.md` is the operator runbook. The
   operator's machine has no Nix store, so `.#losos-registrar-static`
-  (`pkgsStatic`, musl, same `cargoHash`) is the binary for it: CI's
+  (`pkgsStatic`, musl, the same vendored crates) is the binary for it: CI's
   `publish-tool` job pushes it to GHCR as `images:<channel>-x86_64`
   (`losos-registrar` + `SHA256SUMS`, one layer each) and the proxy serves
   it at `/updates/<channel>/x86_64/<file>`, the one route of the LosOS

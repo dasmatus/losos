@@ -53,7 +53,7 @@ impl SingleSignOn {
     /// `GET /internal/chat/cas/proxyValidate?ticket=&service=`: Synapse's CAS
     /// question about a ticket from [`SingleSignOn::start`], on loopback. Never through
     /// nginx, which has no location for it.
-    pub(super) async fn check_ticket(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+    pub(super) fn check_ticket(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
         let mut ticket = String::new();
         let mut service = String::new();
         for (k, v) in url::form_urlencoded::parse(req.query_string().as_bytes()) {

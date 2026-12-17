@@ -111,6 +111,19 @@ pub struct ArticleView {
     pub updated: Option<String>,
 }
 
+/// One person's blog as [`Views::blog`] draws it: `handle` is how the
+/// fediverse follows it, when the box has a public name; `more` says a
+/// page after `page` has posts.
+#[derive(Debug, Clone, Copy)]
+pub struct BlogPage<'a> {
+    pub name: &'a str,
+    pub label: &'a str,
+    pub articles: &'a [ArticleView],
+    pub handle: Option<&'a str>,
+    pub page: usize,
+    pub more: bool,
+}
+
 /// Every Forum and blog page, one method each.
 pub struct Views;
 

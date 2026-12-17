@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    el, icons, ui, BlogPage, Context, Html, Links, Messages, Pieces, Site, Size, Variant, Views,
+    Words,
+};
 
 impl Views {
     /// Everyone with a blog: (name, label, posts, when last).
@@ -58,20 +61,17 @@ impl Views {
         el("div").attr("data-forum", "blogs").child(out).into()
     }
 
-    /// One person's blog, newest post first. `handle` is how the fediverse
-    /// follows it, when the box has a public name.
+    /// One person's blog, newest post first.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
-    pub fn blog(
-        m: &Messages,
-        c: &Context<'_>,
-        name: &str,
-        label: &str,
-        articles: &[ArticleView],
-        handle: Option<&str>,
-        page: usize,
-        more: bool,
-    ) -> Html {
+    pub fn blog(m: &Messages, c: &Context<'_>, blog: &BlogPage<'_>) -> Html {
+        let BlogPage {
+            name,
+            label,
+            articles,
+            handle,
+            page,
+            more,
+        } = *blog;
         let base = Links::blog(name);
         let mut out = Pieces::crumbs(&[
             (&Words::t(m, "blog.title"), Some(format!("{}/", Site::Blog))),

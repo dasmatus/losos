@@ -86,18 +86,25 @@ export function hookFlake(dir: string = hookRootDir): string {
   return `git+file://${dir}${shallow ? "?shallow=1" : ""}`;
 }
 
-// The crate manifest is the one list of this repo's Rust workspaces
-// (crates.json; nix/check-crates.ts asserts it covers every Cargo.toml in
-// the tree, devenv.nix derives its lists from it too, and
-// docs/decisions/0001-not-a-cargo-workspace.md says why there is no
-// workspace to begin with). Read lazily from the checkout being checked:
-// pre-push re-points hookRoot at a temporary worktree.
-type Crate = { path: string; fmt: boolean; fmtAll?: boolean; test: boolean };
+// crates.json lists the workspace's crates and the gates on each
+// (nix/check-crates.ts holds it to the workspace; devenv.nix reads it too).
+// A path ending in /* is every child directory with a Cargo.toml. Read
+// lazily: pre-push re-points hookRoot at a temporary worktree.
+type Crate = { path: string; fmt: boolean; test: boolean };
+
+function expandCrate(c: Crate): Crate[] {
+  if (!c.path.endsWith("/*")) return [c];
+  const parent = c.path.slice(0, -2);
+  return readdirSync(path.join(hookRootDir, parent), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(path.join(hookRootDir, parent, e.name, "Cargo.toml")))
+    .map((e) => ({ ...c, path: `${parent}/${e.name}` }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
 
 function crateManifest(): Crate[] {
   return (JSON.parse(readFileSync(path.join(hookRootDir, "crates.json"), "utf8")) as {
     crates: Crate[];
-  }).crates;
+  }).crates.flatMap(expandCrate);
 }
 
 /** Every linted crate, as devenv.nix's `linted` and CI's clippy job list them. */
@@ -422,6 +429,7 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/plugins/")) want.add("backend");
+    if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
     // speedrun's two crates keep no tests of their own: speedrun-tests has them.
     if (
@@ -558,17 +566,9 @@ export const logLine = toLog;
 
 // ── Whole gates ──────────────────────────────────────────────────────────
 
-/** rustfmt --check over every crate, as CI's clippy job does on a PR. */
-export async function hookFmtAll(): Promise<number> {
-  let rc = 0;
-  for (const c of crateManifest()) {
-    if (!c.fmt) continue;
-    const all = c.fmtAll ? ["--all"] : [];
-    toLog(`── ${c.path}`);
-    const st = await hookCargo(["fmt", ...all, "--manifest-path", `${c.path}/Cargo.toml`, "--check"]);
-    if (st !== 0) rc = 1;
-  }
-  return rc;
+/** rustfmt --check over the whole workspace, as CI's clippy job does on a PR. */
+export function hookFmtAll(): Promise<number> {
+  return hookCargo(["fmt", "--all", "--check"]);
 }
 
 /** The eval lane: CI's eval job, every step of it. */

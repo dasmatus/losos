@@ -1,9 +1,10 @@
 //! Small helpers the cloud's modules share.
 
+use crate::cloud::convert::{Signed, Unsigned};
 use ring::rand::SecureRandom;
 
 /// `n` random characters from `[A-Za-z0-9]`.
-pub fn random_token(n: usize) -> String {
+pub(crate) fn random_token(n: usize) -> String {
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     let rng = ring::rand::SystemRandom::new();
     let mut out = String::with_capacity(n);
@@ -20,19 +21,19 @@ pub fn random_token(n: usize) -> String {
     out
 }
 
-pub fn sha1_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha1_hex(bytes: &[u8]) -> String {
     hex(ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, bytes).as_ref())
 }
 
-pub fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
 }
 
-pub fn sha512_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha512_hex(bytes: &[u8]) -> String {
     hex(ring::digest::digest(&ring::digest::SHA512, bytes).as_ref())
 }
 
-pub fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
     let mut s = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -41,42 +42,35 @@ pub fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// Compare two secrets without leaking where they differ.
-pub fn same(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
-}
-
 /// `Sun, 06 Nov 1994 08:49:37 GMT`, the date format of `getlastmodified`
 /// and `Last-Modified`.
 ///
 /// A file's time comes from the client (`X-OC-Mtime`) or from the disk, and
 /// httpdate panics on a year past 9999, which closed the connection of every
 /// listing of the folder it sat in. The time is held to 9999-12-31 here.
-pub fn http_date(secs: i64) -> String {
+pub(crate) fn http_date(secs: i64) -> String {
     const LAST: i64 = 253_402_300_799;
     httpdate::fmt_http_date(
-        std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs.clamp(0, LAST) as u64),
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs.clamp(0, LAST).unsigned()),
     )
 }
 
 /// `1994-11-06T08:49:37Z`, for `creationdate`.
-pub fn iso_date(secs: i64) -> String {
+pub(crate) fn iso_date(secs: i64) -> String {
     chrono::DateTime::from_timestamp(secs, 0)
         .unwrap_or_default()
         .format("%Y-%m-%dT%H:%M:%SZ")
         .to_string()
 }
 
-pub fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs().signed())
 }
 
 /// Escape text for an XML element or attribute.
-pub fn xml_escape(s: &str) -> String {
+pub(crate) fn xml_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -93,6 +87,7 @@ pub fn xml_escape(s: &str) -> String {
 }
 
 /// Percent-encode a path for an `href`, segment by segment, `/` kept.
+#[must_use]
 pub fn encode_path(path: &str) -> String {
     use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
     const KEEP: &AsciiSet = &NON_ALPHANUMERIC
@@ -108,7 +103,7 @@ pub fn decode_path(path: &str) -> Option<String> {
     percent_encoding::percent_decode_str(path)
         .decode_utf8()
         .ok()
-        .map(|s| s.into_owned())
+        .map(std::borrow::Cow::into_owned)
 }
 
 #[cfg(test)]
@@ -136,8 +131,8 @@ mod tests {
     #[test]
     fn digests_and_dates() {
         assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(http_date(784111777), "Sun, 06 Nov 1994 08:49:37 GMT");
-        assert_eq!(iso_date(784111777), "1994-11-06T08:49:37Z");
+        assert_eq!(http_date(784_111_777), "Sun, 06 Nov 1994 08:49:37 GMT");
+        assert_eq!(iso_date(784_111_777), "1994-11-06T08:49:37Z");
     }
 
     #[test]

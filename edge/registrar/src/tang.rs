@@ -63,13 +63,15 @@ const MAX_ANSWER_BYTES: u64 = 64 * 1024;
 /// code. The owner's browser computes it on the edge's page
 /// (`server::tang`), and the box computes the same to tell the edge its
 /// hash; the code itself never leaves either.
+#[must_use]
 pub fn lost_secret(code: &str) -> String {
     sha256_hex(format!("losos-tang-lost\n{}", code.trim().to_ascii_lowercase()).as_bytes())
 }
 
+#[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let d = ring::digest::digest(&ring::digest::SHA256, bytes);
-    d.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    crate::identity::to_hex(d.as_ref())
 }
 
 fn is_hex64(s: &str) -> bool {
@@ -77,12 +79,12 @@ fn is_hex64(s: &str) -> bool {
 }
 
 /// A box's id on this edge: 16 random bytes in hex.
-pub fn valid_id(s: &str) -> bool {
+pub(crate) fn valid_id(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// A Tang key id: a JWK thumbprint, base64url.
-pub fn valid_kid(s: &str) -> bool {
+pub(crate) fn valid_kid(s: &str) -> bool {
     (1..=128).contains(&s.len())
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
@@ -141,6 +143,8 @@ struct Index {
 impl Tang {
     /// Open the directory, making it on the first start, and read every
     /// box's `lost-hash` into the index.
+    /// # Errors
+    /// When the directory cannot be made or read.
     pub async fn open(opts: TangOpts) -> std::io::Result<Self> {
         tokio::fs::create_dir_all(&opts.dir).await?;
         let mut count = 0;
@@ -178,6 +182,8 @@ impl Tang {
 
     /// A key pair for a new box. `claim` is the SHA-256 (hex) of the secret
     /// the box keeps. Returns the box's id and the signing key's thumbprint.
+    /// # Errors
+    /// When the claim is malformed, the edge is full or no key can be made.
     pub async fn create(&self, claim: &str) -> Result<(String, String), TangError> {
         if !is_hex64(claim) {
             return Err(TangError::Invalid("claim must be a SHA-256 in hex"));
@@ -186,7 +192,7 @@ impl Tang {
         if st.count >= MAX_BOXES {
             return Err(TangError::Full("this edge holds as many keys as it will"));
         }
-        if st.window.0.elapsed() >= Duration::from_secs(60) {
+        if st.window.0.elapsed() >= Duration::from_mins(1) {
             st.window = (Instant::now(), 0);
         }
         if st.window.1 >= MAX_NEW_PER_MINUTE {
@@ -194,10 +200,7 @@ impl Tang {
                 "too many new keys this minute; retry shortly",
             ));
         }
-        let id: String = rand::random::<[u8; 16]>()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let id = crate::identity::to_hex(&rand::random::<[u8; 16]>());
         let dir = self.opts.dir.join(&id);
         let keys = dir.join("keys");
         tokio::fs::create_dir_all(&keys).await?;
@@ -229,6 +232,8 @@ impl Tang {
 
     /// The box names the hash of its owner's lost-box secret, proving it is
     /// the box with the claim secret.
+    /// # Errors
+    /// When the box or its claim does not match, or nothing can be written.
     pub async fn set_owner(&self, id: &str, claim: &str, lost_hash: &str) -> Result<(), TangError> {
         let dir = self.box_dir(id)?;
         if !is_hex64(lost_hash) {
@@ -260,6 +265,8 @@ impl Tang {
 
     /// The owner's switch: `lost` true reports the box stolen, false takes
     /// the report back. Found by the secret alone.
+    /// # Errors
+    /// When no box has that secret, or nothing can be written.
     pub async fn mark(&self, secret: &str, lost: bool) -> Result<String, TangError> {
         if !is_hex64(secret) {
             return Err(TangError::Invalid("not a lost-box secret"));
@@ -275,8 +282,7 @@ impl Tang {
         if lost {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
+                .map_or(0, |d| d.as_secs());
             crate::fsutil::atomic_write(&marker, format!("{now}\n").as_bytes(), 0o600).await?;
         } else {
             match tokio::fs::remove_file(&marker).await {
@@ -289,6 +295,8 @@ impl Tang {
     }
 
     /// Answer a Tang client for one box with `tangd` on that box's keys.
+    /// # Errors
+    /// When the box is unknown or lost, or `tangd` fails.
     pub async fn serve(&self, id: &str, req: Request) -> Result<Answer, TangError> {
         let dir = self.box_dir(id)?;
         let raw = match &req {
@@ -355,7 +363,7 @@ impl Tang {
 }
 
 /// Split `tangd`'s HTTP/1.1 answer into status, type and body.
-pub fn parse_answer(out: &[u8]) -> Result<Answer, TangError> {
+pub(crate) fn parse_answer(out: &[u8]) -> Result<Answer, TangError> {
     let split = out
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
@@ -383,7 +391,7 @@ pub fn parse_answer(out: &[u8]) -> Result<Answer, TangError> {
 
 /// The RFC 7638 SHA-256 thumbprint of the signing key in a `tangd-keygen`
 /// directory: what `tang-show-keys` prints and Clevis checks.
-pub async fn signing_thumbprint(keys: &Path) -> Result<String, TangError> {
+pub(crate) async fn signing_thumbprint(keys: &Path) -> Result<String, TangError> {
     let mut entries = tokio::fs::read_dir(keys).await?;
     while let Some(e) = entries.next_entry().await? {
         let Ok(text) = tokio::fs::read_to_string(e.path()).await else {
@@ -405,6 +413,7 @@ pub async fn signing_thumbprint(keys: &Path) -> Result<String, TangError> {
 
 /// RFC 7638 over an EC public key: the required members in lexical order,
 /// no whitespace, SHA-256, base64url without padding.
+#[must_use]
 pub fn ec_thumbprint(jwk: &serde_json::Value) -> Option<String> {
     let member = |k: &str| jwk[k].as_str();
     if member("kty")? != "EC" {
@@ -421,54 +430,4 @@ pub fn ec_thumbprint(jwk: &serde_json::Value) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_thumbprint_is_rfc_7638() {
-        // RFC 7638's own example is RSA; this one is checked against
-        // `jose jwk thp -a S256` (jose 14) on a key tangd-keygen made.
-        let jwk = serde_json::json!({
-            "alg": "ES512", "crv": "P-521", "key_ops": ["sign", "verify"], "kty": "EC",
-            "x": "AReszPc8FGJszptYKTZIbVfSA1ldFUEYQZDSXzYcsXmr_G6JZgJp3Bs_vBDejcpcllZtlqTQkhnu6js-se559Ex5",
-            "y": "ARnhS4nryb1uKUSw6sCjpnypGctlfkc-OjA1Op0m05bRs64QiXvci4fxkmnQNYVkFkZ366mrzOr7vWnmanTuhcQw",
-        });
-        assert_eq!(
-            ec_thumbprint(&jwk).as_deref(),
-            Some("0_JX_0smhrUKXWw8gE19kBbQBY-Nk7-c6Qssa5xtbGs")
-        );
-        assert_eq!(ec_thumbprint(&serde_json::json!({ "kty": "RSA" })), None);
-    }
-
-    #[test]
-    fn the_lost_secret_ignores_case_and_spaces() {
-        let code = "6f1c2a8e-4b3d-4f0a-9c1e-2d7b5a9e8f10";
-        assert_eq!(
-            lost_secret(code),
-            lost_secret(&format!("  {}\n", code.to_uppercase()))
-        );
-        assert_ne!(lost_secret(code), sha256_hex(code.as_bytes()));
-        assert!(is_hex64(&lost_secret(code)));
-    }
-
-    #[test]
-    fn ids_and_key_ids_keep_to_their_alphabets() {
-        assert!(valid_id("0123456789abcdef0123456789abcdef"));
-        assert!(!valid_id("0123456789ABCDEF0123456789abcdef"));
-        assert!(!valid_id("../../etc/passwd"));
-        assert!(valid_kid("0_JX_0smhrUKXWw8gE19kBbQBY-Nk7-c6Qssa5xtbGs"));
-        assert!(!valid_kid("a/b"));
-        assert!(!valid_kid(""));
-        assert!(!valid_kid(&"a".repeat(129)));
-    }
-
-    #[test]
-    fn an_answer_splits_into_status_type_and_body() {
-        let a = parse_answer(b"HTTP/1.1 200 OK\r\nContent-Type: application/jose+json\r\nContent-Length: 2\r\n\r\n{}")
-            .unwrap();
-        assert_eq!(a.status, 200);
-        assert_eq!(a.content_type.as_deref(), Some("application/jose+json"));
-        assert_eq!(a.body, b"{}");
-        assert!(parse_answer(b"garbage").is_err());
-    }
-}
+mod tests;

@@ -76,8 +76,7 @@ jobs:
           PY
 
           nix develop -c bash -euo pipefail -c '
-            cargo update --manifest-path backend/Cargo.toml
-            cargo update --manifest-path edge/registrar/Cargo.toml
+            cargo update
             bun update --ignore-scripts
           '
       # The new lock files vendor to new hashes; without this step the pull
@@ -105,8 +104,7 @@ jobs:
             flake.lock \
             devenv.yaml \
             devenv.lock \
-            backend/Cargo.lock \
-            edge/registrar/Cargo.lock \
+            Cargo.lock \
             bun.lock \
             package.json \
             admin-ui/app/package.json \
@@ -115,6 +113,7 @@ jobs:
             edge/contracts/wallet/package.json \
             nix/bun-deps.nix \
             nix/packages.nix \
+            nix/rust-workspace.nix \
             nix/tests/admin-ui.nix \
             nix/tests/design-system.nix
 
