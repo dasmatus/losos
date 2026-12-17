@@ -13,7 +13,6 @@
 // does not happen, after a picture of every open page.
 
 const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
-
 const { chromium } = await import(Bun.env.CHAT_PLAYWRIGHT ?? "playwright");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
@@ -55,8 +54,9 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
     ignoreHTTPSErrors: true,
     acceptDownloads: true,
   });
-  const page = await passkeys(context, name);
-  // The box runs under emulation in the test, so first loads are slow.
+  // Each has taken their tour (src/tour/) here before; first loads are slow under emulation.
+  await context.addInitScript((who) => ["losos-tour", `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, "seen")), name);
+  const page = await passkeys(context);
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   // What the network did, in <out>/network-<phase>.log, and its tail when
@@ -84,10 +84,8 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
 }
 
 /** A page with a passkey authenticator that has PRF, as a phone or a
- *  password manager offers: chat seals its keys with it (src/chat/keys/).
- *  The first-run tours stay shut, so they cover nothing (src/tour/store.ts). */
-async function passkeys(context, name: string) {
-  await context.addInitScript((who) => ["", `:${who}`].forEach((key) => localStorage.setItem(`losos-tour${key}`, "seen")), name);
+ *  password manager offers: chat seals its keys with it (src/chat/keys/). */
+async function passkeys(context) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
