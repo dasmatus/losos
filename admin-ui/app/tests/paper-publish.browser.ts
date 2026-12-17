@@ -16,13 +16,13 @@ const { check, finish } = runner();
 const { openPaper, closeRooms } = paperCloud(browser, origin);
 
 // A review comment stays in the document: what goes out has no mark.
-const DOC = '---\npage:\n  size: A4\n---\n\n# Trip plan\n\nLeave <Comment id="c-a1" text="Too early?" author="Eva">early</Comment> and take water.\n';
+const tripDoc = '---\npage:\n  size: A4\n---\n\n# Trip plan\n\nLeave <Comment id="c-a1" text="Too early?" author="Eva">early</Comment> and take water.\n';
 
 console.log('paper publish checks');
 
 await check('a document goes to the blog as MDX under its own heading as title', async () => {
-  const room = yroom(DOC);
-  const { page, context, errors } = await openPaper('Trip.paper', DOC, { room });
+  const room = yroom(tripDoc);
+  const { page, context, errors } = await openPaper('Trip.paper', tripDoc, { room });
   const sent: Record<string, string>[] = [];
   await page.route('**/api/forum/articles', async (route) => {
     sent.push(route.request().postDataJSON() as Record<string, string>);
@@ -44,8 +44,8 @@ await check('a document goes to the blog as MDX under its own heading as title',
 });
 
 await check('the forum takes a topic in a category that has topics, and a refusal stays in the dialog', async () => {
-  const room = yroom(DOC);
-  const { page, context, errors } = await openPaper('Trip.paper', DOC, { room });
+  const room = yroom(tripDoc);
+  const { page, context, errors } = await openPaper('Trip.paper', tripDoc, { room });
   await page.route('**/api/forum/categories', (route) =>
     json(route, 200, {
       categories: [
