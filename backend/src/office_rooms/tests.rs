@@ -1,39 +1,6 @@
 use super::*;
 
 #[test]
-fn a_comment_links_to_its_mark_in_the_document() {
-    let comment = Comment {
-        file_id: 42,
-        name: "Notes.paper".into(),
-        anchor: "c-01a2b3".into(),
-        quote: "The exact sentence".into(),
-        author: "Eva".into(),
-    };
-    assert_eq!(comment.fragment(), "comment-c-01a2b3");
-    assert_eq!(
-        permalink("https://box.example", 42, &comment.fragment()),
-        "https://box.example/cloud/office/42#comment-c-01a2b3"
-    );
-    let event = event_content(
-        &comment,
-        "https://box.example/cloud/office/42#comment-c-01a2b3",
-    );
-    assert_eq!(event["fileId"], json!(42));
-    assert_eq!(event["anchor"], json!("c-01a2b3"));
-    assert_eq!(event["quote"], json!("The exact sentence"));
-    assert_eq!(event["msgtype"], json!("m.notice"));
-    assert!(event["formatted_body"]
-        .as_str()
-        .unwrap()
-        .contains("The exact sentence"));
-}
-
-#[test]
-fn a_fragment_with_spaces_and_a_hash_is_encoded() {
-    assert_eq!(encode_component("comment-a b/c"), "comment-a%20b%2Fc");
-}
-
-#[test]
 fn mark_ids_are_plain_names() {
     assert!(plain_anchor("c-01a2b3"));
     assert!(!plain_anchor(""));

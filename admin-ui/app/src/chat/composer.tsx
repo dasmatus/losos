@@ -1,6 +1,6 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { useSendLocked } from "./secure/send-lock";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { CloudPicker } from "@/components/cloud-picker";
 import { Masked, useDetailsCheck } from "@/components/details";
@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { EmojiButton } from "@/emoji/emoji-button";
 import { insertAtCaret } from "@/emoji/insert";
 import { Cloud, Mic, Paperclip, Send, X } from "@keyline-icons/react";
-
 export interface ComposerProps {
   client: MatrixClient;
   room: Room;
@@ -76,6 +75,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
   const [uploading, setUploading] = React.useState(0);
   const sendCheck = useSendCheck();
   const detailsCheck = useDetailsCheck();
+  const locked = useSendLocked(client, room);
 
   React.useEffect(() => {
     if (editing !== null) {
@@ -131,7 +131,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
 
   const send = async (): Promise<void> => {
     const body = text.trim();
-    if (body === "") return;
+    if (body === "" || locked) return;
     // Card and ID numbers are asked about first; "Don't send" keeps the text.
     if (!(await detailsCheck.check(body))) return;
     setText("");
@@ -326,7 +326,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
             <KeylineIcon icon={Mic} className="size-4" />
           </Button>
         ) : (
-          <Button variant="ghost" size="icon-sm" className={cn("text-accent")} aria-label={t("chat.composer.send")} title={t("chat.composer.send")} onClick={() => void send()}>
+          <Button variant="ghost" size="icon-sm" className={cn("text-accent")} aria-label={t("chat.composer.send")} title={t(locked ? "superDuperSecureMessaging.sendLocked" : "chat.composer.send")} disabled={locked} data-send-locked={locked || undefined} onClick={() => void send()}>
             <KeylineIcon icon={Send} className="size-4" />
           </Button>
         )}
