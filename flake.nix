@@ -870,11 +870,11 @@
         # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
+        losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,
         # light, dark and without JavaScript (nix/tests/handbook.nix).
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
-        # The explanations that open at the cursor, before and after
-        # (nix/tests/hints.nix).
+        # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
         # The banner a box off the mesh shows over every page, both states
