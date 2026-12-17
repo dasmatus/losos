@@ -26,9 +26,9 @@ src/
   facade.rs       the zbus client the CLI uses
   installer.rs    the installer's pure planner
   installer_io.rs the installer's effects, and its entry point
-  plugin/         the WebAssembly plugin host (plugins/README.md)
+  plugin/         where the plugins load from; the host is common's losos-plugin-host
   bin/            the two binaries
-plugins/          lososd's plugins, their SDK and the WIT contract
+plugins/          lososd's plugins (their SDK and the WIT contract are common's)
 ```
 
 The `cmd_*` handlers in `losos.rs` (state, change, status, settings, apply,
