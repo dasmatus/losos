@@ -146,13 +146,13 @@ if (MODE === 'before') {
     targets: { card },
   });
   await card.click();
-  const menu = page.locator('[data-slot=person-menu]');
-  await menu.waitFor();
+  const personMenu = page.locator('[data-slot=person-menu]');
+  await personMenu.waitFor();
   await shots.take(page, 'sidebar-menu', 'the person menu, opened from the card', {
-    targets: { card, menu },
+    targets: { card, menu: personMenu },
   });
   await page.keyboard.press('Escape');
-  await menu.waitFor({ state: 'hidden' });
+  await personMenu.waitFor({ state: 'hidden' });
 
   await users(page);
   await shots.take(page, 'users', "everyone's picture on the Users pane", {

@@ -40,7 +40,7 @@ pub struct Writer<'a> {
     definitions: HashMap<String, (String, Option<String>)>,
     footnotes: Vec<(String, &'a mdast::FootnoteDefinition)>,
     footnote_numbers: HashMap<String, usize>,
-    slugs: HashMap<String, usize>,
+    pub(crate) slugs: HashMap<String, usize>,
     headings: Vec<Heading>,
     links: Vec<Link>,
     problems: Vec<Problem>,
@@ -64,6 +64,7 @@ pub(crate) fn render(
     hook: Option<&dyn Hook>,
     lang: &'static str,
 ) -> Output {
+    let figures = crate::figures::Numbering::count(&parsed.tree);
     let mut w = Writer {
         out: String::new(),
         flavour: parsed.flavour,
@@ -73,7 +74,7 @@ pub(crate) fn render(
         definitions: HashMap::new(),
         footnotes: Vec::new(),
         footnote_numbers: HashMap::new(),
-        slugs: HashMap::new(),
+        slugs: figures.ids().map(|id| (id.to_string(), 1)).collect(),
         headings: Vec::new(),
         links: Vec::new(),
         problems: Vec::new(),
@@ -81,7 +82,7 @@ pub(crate) fn render(
         tight: false,
         header_row: false,
         lang,
-        figures: crate::figures::Numbering::count(&parsed.tree),
+        figures,
     };
     w.collect(&parsed.tree);
     w.node(&parsed.tree);
@@ -382,14 +383,7 @@ impl<'a> Writer<'a> {
             }
             Node::Heading(h) => {
                 let text = plain_text(node);
-                let base = slug(&text);
-                let n = self.slugs.entry(base.clone()).or_insert(0);
-                let id = if *n == 0 {
-                    base.clone()
-                } else {
-                    format!("{base}-{n}")
-                };
-                *n += 1;
+                let id = self.heading_id(slug(&text));
                 self.headings.push(Heading {
                     level: h.depth,
                     text,

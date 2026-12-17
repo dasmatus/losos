@@ -23,6 +23,7 @@ import { EditorView, keymap, ViewPlugin, type ViewUpdate } from "@codemirror/vie
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
+import { shownName } from "../paper/new";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -123,7 +124,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
   }, [entry.id]);
 
   React.useEffect(() => {
-    document.title = `${entry.name} · LosOS`;
+    document.title = `${shownName(entry.name)} · LosOS`;
   }, [entry.name]);
 
   // This person's colour and picture from their profile, as the shared
@@ -317,7 +318,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             title={t("office.md.rename")}
             data-testid="md-name"
           >
-            <h1 className="truncate">{entry.name}</h1>
+            <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
           {meta !== null && !readOnly && (
             <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
@@ -325,9 +326,6 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
             </p>
           )}
         </div>
-        <Badge variant="secondary" className="max-sm:hidden">
-          {deck ? t("office.md.kindDeck") : t("office.md.kindDoc")}
-        </Badge>
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
         {meta !== null && <Faces people={people} me={meta.me.address} />}

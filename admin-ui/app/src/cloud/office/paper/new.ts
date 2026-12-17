@@ -27,6 +27,16 @@ export function isPacked(name: string): boolean {
   return /\.(paper|slides|tmplt)x$/i.test(name);
 }
 
+/** A file's name as the editor shows it: without its extension. */
+export function shownName(name: string): string {
+  return name.replace(/\.[^./]+$/, "") || name;
+}
+
+/** A file's extension with its dot, or "" when it has none. */
+export function extensionOf(name: string): string {
+  return name.slice(shownName(name).length);
+}
+
 export function kindOf(name: string): Kind {
   if (/\.slidesx?$/i.test(name)) return "slides";
   return /\.tmpltx?$/i.test(name) ? "tmplt" : "paper";

@@ -5,7 +5,7 @@ import type { Group } from "../paper/shortcuts";
 
 export const MD_GROUPS: ReadonlyArray<Group> = [
   [
-    "paper.tab.home",
+    "paper.keys.general",
     [
       ["office.tool.undo", "Ctrl Z"],
       ["office.tool.redo", "Ctrl Y / Ctrl Shift Z"],
@@ -14,7 +14,7 @@ export const MD_GROUPS: ReadonlyArray<Group> = [
     ],
   ],
   [
-    "paper.tab.format",
+    "paper.keys.format",
     [
       ["office.tool.bold", "Ctrl B"],
       ["office.tool.italic", "Ctrl I"],

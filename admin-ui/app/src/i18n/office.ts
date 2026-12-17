@@ -151,7 +151,6 @@ export default defineMessages({
   "office.md.starter.next": { en: "The first point", sk: "Prvý bod", de: "Der erste Punkt" },
   "office.md.starter.point": { en: "What it is about", sk: "O čom to je", de: "Worum es geht" },
   "office.md.kindDoc": { en: "Markdown", sk: "Markdown", de: "Markdown" },
-  "office.md.kindDeck": { en: "Slides", sk: "Snímky", de: "Folien" },
   "office.md.rename": { en: "Rename", sk: "Premenovať", de: "Umbenennen" },
   "office.md.renameTitle": { en: "Rename the document", sk: "Premenovať dokument", de: "Dokument umbenennen" },
   "office.md.offline": { en: "Offline: changes are kept here until the box is back", sk: "Offline: zmeny sa uchovajú tu, kým sa zariadenie nevráti", de: "Offline: Änderungen bleiben hier, bis die Box zurück ist" },

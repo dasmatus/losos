@@ -14,7 +14,7 @@
  * a selected sentence posts a chat comment from the hover selection bar and
  * its link opens the mark, while a failed post says so and leaves no mark;
  * the hover bar's other formatting acts and the page menu act on the picked
- * words; find and replace, shortcuts, ribbon tabs, zoom, the slide strip and
+ * words; find and replace, shortcuts, the strip and the palette, zoom, the slide strip and
  * presenter work; Page setup writes the page into the front matter and the
  * page takes its size; two people on one file see each other's typing; a
  * presentation has its slides in a strip and plays full screen, and a
@@ -85,8 +85,7 @@ await check('New document makes the next free Untitled document.paperx, packed b
   assert.equal(made[0]!.pack, '1', 'the box packs the starter text');
   assert.equal(made[0]!.body, '# Untitled document\n');
   await page.locator('[data-paper-office=paper]').waitFor();
-  await page.getByRole('heading', { level: 1, name: 'Untitled document 2.paperx' }).waitFor();
-  await page.getByTestId('office-bar').getByText('Document', { exact: true }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'Untitled document 2' }).waitFor();
   assert.equal(await page.locator('iframe').count(), 0, 'never an embedded editor');
   assert.deepEqual(errors, []);
   await context.close();
@@ -114,7 +113,6 @@ await check('New template starts with a title page in the STN stylesheet', async
     '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
   );
   await page.locator('[data-paper-office=tmplt]').waitFor();
-  await page.getByTestId('office-bar').getByText('Template', { exact: true }).waitFor();
   await page.locator('[data-testid=paper-editor][data-ready]').waitFor();
   const look = await page.getByTestId('paper-page').evaluate((el) => {
     const sheet = getComputedStyle(el);
@@ -544,21 +542,25 @@ await check('a .paper opens in Office from its menu, with its text one item away
   room.close();
 });
 
-await check('the ribbon tabs reach the tools without moving the Home bar', async () => {
+await check('one strip holds every tool with no tabs, and the palette lists them while the document is open', async () => {
   const { page, context, errors, room } = await openPaper('Trip.paper', SAMPLE);
-  const tabs = page.getByTestId('paper-toolbar').locator('xpath=..').getByRole('tab');
-  assert.equal(await tabs.count(), 4, 'Home, Insert, Format and View');
-  assert.equal(await tabs.nth(0).getAttribute('aria-selected'), 'true', 'Home opens');
-  // Home keeps the bar the earlier checks use: undo, a style and the insert menu.
+  assert.equal(await page.getByRole('tab').count(), 0, 'no ribbon tabs');
   await action(page, 'undo').waitFor();
   await page.getByTestId('paper-insert').waitFor();
   await page.getByTestId('paper-style').waitFor();
+  for (const id of ['printRibbon', 'presentRibbon', 'findReplace']) assert.equal(await action(page, id).count(), 0, `${id} is not on the strip twice`);
 
   await select(page, 'early');
-  await tabs.nth(2).click();
-  assert.equal(await tabs.nth(2).getAttribute('aria-selected'), 'true');
   await action(page, 'clearFormatting').click();
   await roomHas(room, (t) => t.includes('Leave early and take') && !t.includes('**early**'), 'clear formatting took the bold off');
+
+  await text(page).click();
+  await page.keyboard.press('Control+Shift+P');
+  const search = page.getByRole('combobox', { name: /^Search pages/ });
+  await page.getByRole('group', { name: 'LosOS Office', exact: true }).waitFor();
+  await search.fill('insert table');
+  await page.getByRole('option', { name: 'Insert: Table', exact: true }).click();
+  await roomHas(room, (t) => (t.match(/^\|/gm) ?? []).length > SAMPLE.split('\n').filter((l) => l.startsWith('|')).length, 'the palette put a table in');
   assert.deepEqual(errors, []);
   await context.close();
   room.close();
@@ -618,24 +620,22 @@ await check('the find bar works like Firefox: as you type, enter walks, escape r
   await context.close();
 });
 
-await check('the status bar counts the words and the View tab zooms the page', async () => {
+await check('the status bar counts the words and the strip zooms the page', async () => {
   const { page, context, errors } = await openPaper('Trip.paper', SAMPLE);
   const status = page.getByTestId('paper-status');
   await status.waitFor();
   assert.match(await page.getByTestId('paper-words').textContent() ?? '', /\d+ words/);
   assert.match(await page.getByTestId('paper-characters').textContent() ?? '', /\d+ characters/);
   assert.match(await page.getByTestId('paper-pages').textContent() ?? '', /1 page/);
-  assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '100%');
+  assert.equal(await page.getByTestId('paper-zoom-value').textContent(), '100%');
   const before = await page.getByTestId('paper-page').boundingBox();
 
-  const tabs = page.getByRole('tab');
-  await tabs.nth(3).click();
   await action(page, 'zoomIn').click();
-  assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '110%');
+  assert.equal(await page.getByTestId('paper-zoom-value').textContent(), '110%');
   const after = await page.getByTestId('paper-page').boundingBox();
   assert.ok(after!.width > before!.width, `${after!.width} > ${before!.width}`);
   await action(page, 'fit').click();
-  assert.equal(await page.getByTestId('paper-status-zoom').textContent(), '100%');
+  assert.equal(await page.getByTestId('paper-zoom-value').textContent(), '100%');
   assert.deepEqual(errors, []);
   await context.close();
 });

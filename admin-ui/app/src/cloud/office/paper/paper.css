@@ -261,26 +261,6 @@
   z-index: 10;
 }
 
-/* The ribbon's tabs. The row of buttons under them is the one that changes
- * with the tab; Home is what opens, so the familiar tools stay put. */
-.paper-ribbon-tabs {
-  display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--hair);
-  background: var(--surface);
-  padding: 4px 8px 0;
-}
-.paper-ribbon-tab {
-  border-radius: 6px 6px 0 0;
-  padding: 5px 12px;
-  color: var(--muted);
-  font: 500 13px/18px var(--font-ui);
-  white-space: nowrap;
-}
-.paper-ribbon-tab:hover { background: var(--sunk); color: var(--ink); }
-.paper-ribbon-tab[aria-selected="true"] { background: var(--accent-wash); color: var(--accent); }
-
 /* The desk scales as one piece, so the page and its text keep their
  * proportions at any zoom. Set through the CSSOM (setCssVar). */
 .paper-desk { zoom: var(--paper-zoom, 1); }

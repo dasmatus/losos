@@ -1,7 +1,7 @@
 /* The bar over picked text in a native LosOS document or presentation. It
  * is the same bar Notes uses (components/quick-actions.tsx): formatting,
  * links, mentions, copy, the extras other parts add, and Ask AI on the box.
- * The commands here are the ProseMirror ones the ribbon uses, so one undo
+ * The commands here are the ProseMirror ones the strip uses, so one undo
  * takes a press back. */
 
 import * as React from "react";
