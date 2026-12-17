@@ -9,8 +9,6 @@ import { tokenizerFromJson, type UnigramTokenizer, Tuning } from "./tokenizer";
 import examplesJson from "./examples.json";
 import { fetchModelFile, type ModelFileLoader } from "./fetch";
 
-/* ------------------------------------------------------------ embedding */
-
 /** int64 tensor feeds, ORT's `int64` + BigInt64Array. */
 export interface Int64Tensor {
   data: BigInt64Array;
@@ -61,7 +59,6 @@ export function poolAndNormalize(output: HiddenState, attentionMask: readonly (b
   const seqLen = attentionMask.length;
   const hiddenSize = output.dims?.[2] ?? (seqLen > 0 ? Math.floor(data.length / seqLen) : data.length);
   const pooled = new Array<number>(hiddenSize).fill(0);
-  let counted = 0;
   if (hiddenSize <= 0 || data.length < hiddenSize) return pooled;
   let taken = 0;
   for (let i = 0; i < seqLen; i++) {
@@ -73,11 +70,8 @@ export function poolAndNormalize(output: HiddenState, attentionMask: readonly (b
     for (let j = 0; j < hiddenSize; j++) pooled[j]! += Number(data[base + j] ?? 0);
     taken += 1;
   }
-  counted = taken;
-  if (counted > 0) for (let j = 0; j < hiddenSize; j++) pooled[j]! /= counted;
-  let norm = 0;
-  for (const x of pooled) norm += x * x;
-  norm = Math.sqrt(norm);
+  if (taken > 0) for (let j = 0; j < hiddenSize; j++) pooled[j]! /= taken;
+  const norm = Math.sqrt(pooled.reduce((sum, x) => sum + x * x, 0));
   if (norm > 0) for (let j = 0; j < pooled.length; j++) pooled[j]! /= norm;
   return pooled;
 }
@@ -91,8 +85,6 @@ export async function embed(text: string, tokenizer: UnigramTokenizer, run: Run,
   const attentionMask = Array.from(feeds["attention_mask"]?.data ?? []);
   return poolAndNormalize(hidden, attentionMask);
 }
-
-/* ---------------------------------------------------------------- kNN */
 
 export interface Neighbour {
   label: SensitiveLabel;
@@ -115,15 +107,24 @@ function cosine(a: readonly number[], b: readonly number[]): number {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
-/** The label with the largest summed cosine over the top-`k` neighbours. */
+/** How far a ground's nearest example must beat the nearest everyday one. */
+export enum Decision {
+  Margin = 0.01,
+}
+
+/** The label with the largest summed cosine over the top-`k` neighbours;
+ * none unless its nearest example beats the nearest none by Decision.Margin. */
 export function knn(query: readonly number[], neighbours: readonly Neighbour[], k: number = 3): SensitiveLabel {
   if (neighbours.length === 0 || query.length === 0) return "none";
-  const ranked = neighbours
+  const scored = neighbours
     .map((n, order) => ({ label: n.label, score: cosine(query, n.vector), order }))
-    .sort((a, b) => b.score - a.score || a.order - b.order)
-    .slice(0, Math.max(1, k));
+    .sort((a, b) => b.score - a.score || a.order - b.order);
+  const nearestNone = scored.find((n) => n.label === "none")?.score ?? -1;
+  const nearestGround = scored.find((n) => n.label !== "none")?.score ?? -1;
+  if (nearestGround - nearestNone < Decision.Margin) return "none";
   const totals = new Map<SensitiveLabel, number>();
-  for (const n of ranked) totals.set(n.label, (totals.get(n.label) ?? 0) + n.score);
+  for (const n of scored.slice(0, Math.max(1, k))) totals.set(n.label, (totals.get(n.label) ?? 0) + n.score);
+  totals.delete("none");
   let best: SensitiveLabel = "none";
   let bestScore = -Infinity;
   for (const [label, score] of totals) {
@@ -134,8 +135,6 @@ export function knn(query: readonly number[], neighbours: readonly Neighbour[], 
   }
   return best;
 }
-
-/* ------------------------------------------------------------ classifier */
 
 export interface Classifier {
   classify(text: string): Promise<SensitiveLabel>;
