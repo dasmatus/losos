@@ -40,12 +40,16 @@ pub mod import;
 pub mod internal;
 pub mod matrix;
 pub mod names;
+#[cfg(test)]
+mod path_tests;
 pub mod pulls;
 pub mod reviewer;
 pub mod seed;
 pub mod server;
 pub mod statuses;
 mod store;
+#[cfg(test)]
+mod test_box;
 pub mod tracker;
 pub mod transport;
 pub mod wiki;
