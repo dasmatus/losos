@@ -315,7 +315,7 @@ impl People {
             .ok()
             .filter(|g| !g.is_empty());
         let mut people = People::new(Self::sanitize_people_path(path), group);
-        people.headers = std::env::var("LOSOS_IDENTITY").is_ok_and(|v| v == "authelia");
+        people.headers = crate::login::SignIn::from_env().is_some();
         people.windows = crate::windows::Windows::from_env();
         people
     }

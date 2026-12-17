@@ -7,6 +7,7 @@
 use actix_web::{web, App, HttpServer};
 use clap::Parser;
 use losos_ctl::people::People;
+use losos_ctl::signon::factor::seal::SealKey;
 use losos_ctl::signon::http::{Asked, Route};
 use losos_ctl::signon::page::{Assets, SignInPage};
 use losos_ctl::signon::service::Service;
@@ -23,9 +24,13 @@ struct Cli {
     /// The people file lososd writes.
     #[arg(long)]
     people: PathBuf,
-    /// The session file, made if missing.
+    /// The session file, made if missing; second factors are kept in it.
     #[arg(long)]
     sessions: PathBuf,
+    /// The key authenticator app secrets are sealed with (made if missing).
+    /// Without it, people can use passkeys but cannot add an app.
+    #[arg(long)]
+    factor_key: Option<PathBuf>,
     /// The box's palette (the admin pages' tokens.css), for the page.
     #[arg(long)]
     tokens: Option<PathBuf>,
@@ -58,10 +63,11 @@ impl Sweep {
 fn main() -> anyhow::Result<()> {
     losos_trace::Stderr::init("info");
     let cli = Cli::parse();
-    let service = web::Data::new(Service::new(
-        People::new(cli.people, None),
-        Store::open(&cli.sessions)?,
-    ));
+    let mut service = Service::new(People::new(cli.people, None), Store::open(&cli.sessions)?);
+    if let Some(path) = &cli.factor_key {
+        service = service.with_seal(SealKey::load(path)?);
+    }
+    let service = web::Data::new(service);
     Sweep::Every.start(service.clone());
     let assets = Assets {
         tokens: cli.tokens,

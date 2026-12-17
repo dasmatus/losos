@@ -1890,7 +1890,7 @@
       },
       "GET /api/account": {
         "auth": true,
-        "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\", \"factors\": {\"app\": bool, \"passkeys\": [\"...\"]}, \"passwordSetAt\": seconds, \"passwordExpiresAt\": seconds|null, \"rules\": {\"twoFactor\": bool, \"passwordDays\": n}, \"locked\": [\"twoFactor\"|\"password\"]}",
+        "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\", \"factors\": {\"app\": bool, \"passkeys\": [\"...\"], \"service\": \"authelia\"|\"lososLogin\"}, \"passwordSetAt\": seconds, \"passwordExpiresAt\": seconds|null, \"rules\": {\"twoFactor\": bool, \"passwordDays\": n}, \"locked\": [\"twoFactor\"|\"password\"]}",
         "note": "The caller's own account on LosOS Login, for Your account. Section account; a person a rule holds reaches it whatever their sections. 409 for the spare key, which has no account, and on a box that does not sign people in itself."
       },
       "POST /api/account": {
