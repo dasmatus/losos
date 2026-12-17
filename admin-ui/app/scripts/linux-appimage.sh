@@ -38,7 +38,10 @@ echo "$runtime_sha  $work/runtime" | sha256sum -c -
 
 # linuxdeploy is itself an AppImage, and a container has no FUSE.
 export APPIMAGE_EXTRACT_AND_RUN=1 LDAI_RUNTIME_FILE="$work/runtime"
-target="${CARGO_TARGET_DIR:-src-tauri/target}"
+# Cargo's own answer: the repo root's target/ since the one workspace, the
+# crate's own on older tags.
+target=$(cargo metadata --format-version 1 --no-deps --manifest-path src-tauri/Cargo.toml |
+  grep -o '"target_directory":"[^"]*"' | cut -d'"' -f4)
 # Tauri keeps an old AppDir and adds to it; start from an empty one.
 rm -rf "$target/release/bundle/appimage"
 args=(build --bundles appimage)
