@@ -151,7 +151,7 @@ await check('an installed app opens on its own port and is removed after a confi
   assert.match(await confirm.innerText(), /Its data stays in \/home\/notshared\/data\/apps\/notes/);
   assert.equal(writes.length, 0, 'removed before the confirmation');
   await confirm.getByRole('button', { name: 'Remove' }).click();
-  await page.getByText('Removing').waitFor();
+  await page.getByText('Removing', { exact: true }).waitFor();
   assert.deepEqual(writes, [{ release: 'notes' }]);
   await clean();
   await page.close();
@@ -166,7 +166,7 @@ await check('a chart an older box installed is listed and can only be removed', 
   const confirm = page.locator('dialog[open]');
   await confirm.getByRole('heading', { name: 'Remove jellyfin?' }).waitFor();
   await confirm.getByRole('button', { name: 'Remove' }).click();
-  await page.getByText('Removing').waitFor();
+  await page.getByText('Removing', { exact: true }).waitFor();
   assert.deepEqual(writes, [{ release: 'jellyfin' }]);
   await clean();
   await page.close();

@@ -43,7 +43,7 @@ import { Input, MonoInput } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toast } from "@/components/ui/toast";
-import { useMe } from "@/lib/api";
+import { useMe, type AppRunAs } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import {
@@ -53,25 +53,19 @@ import {
   PaneSection,
   StackRow,
 } from "@/screens/settings/rows";
-/* Simple configuration form, reusing the shared values-form patterns
- * (screens/settings/values-form): a `Changes` map keyed by `pathKey`, turned
- * back into a plain object with `changesToValues`. */
-import {
-  changesToValues,
-  pathKey,
-  type Changes,
-  type Path,
-} from "@/screens/settings/values-form";
+import { changesToValues } from "@/screens/settings/values-form";
 import {
   installStoreItem,
   listStoreInstalled,
   listStoreServices,
   removeStoreInstalled,
 } from "./api";
+import { StoreRunAsField } from "./run-as-field";
 import { canSeeStoreSection, STORE_SERVICES_SECTION } from "./sections";
+import { rowsToChanges, ServiceConfigForm, type ConfigRow } from "./service-config-form";
 import type { StoreInstalled, StoreItem, StoreSectionProps } from "./types";
 import { Alert as AlertIcon, Search } from "@keyline-icons/react";
-import { Hint, HintMark } from "@/components/hint";
+import { Hint } from "@/components/hint";
 
 // ── Release name validation (same rule as screens/settings/install-dialog) ──
 
@@ -135,6 +129,7 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
   const [query, setQuery] = React.useState("");
   const [category, setCategory] = React.useState<string>(ALL_CATEGORIES);
   const [installing, setInstalling] = React.useState<StoreItem | null>(null);
+  const [runAsOpen, setRunAsOpen] = React.useState<AppRunAs[]>(["notshared"]);
   const [removingId, setRemovingId] = React.useState<string | null>(null);
 
   const loadCatalogue = React.useCallback(async (): Promise<void> => {
@@ -142,6 +137,7 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
       const list = await listStoreServices();
       if (!Array.isArray(list.items)) throw new Error("no list");
       setListed({ state: "ready", items: list.items });
+      setRunAsOpen(list.runAs ?? ["notshared"]);
     } catch {
       setListed({ state: "failed" });
     }
@@ -437,6 +433,7 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
                   </p>
                   <p className="mt-0.5 text-[12.5px] leading-snug text-muted">
                     {t("storeServices.publisher")}: {record.publisher}
+                    {record.runAs !== undefined && ` · ${t("storeRunAs.runsAs", { account: record.runAs })}`}
                   </p>
                 </div>
                 <Button
@@ -458,6 +455,7 @@ export function StoreServicesSection({ active, disabled }: StoreSectionProps) {
 
       <StoreServiceInstallDialog
         item={installing}
+        runAsOpen={runAsOpen}
         disabled={disabled}
         onOpenChange={(open) => {
           if (!open) setInstalling(null);
@@ -539,6 +537,8 @@ function ServiceRow({
 
 export interface StoreServiceInstallDialogProps {
   item: StoreItem | null;
+  /** The accounts a service may run as now (GET /api/store/services). */
+  runAsOpen: readonly AppRunAs[];
   disabled: boolean;
   onOpenChange: (open: boolean) => void;
   onInstalled: () => void;
@@ -546,6 +546,7 @@ export interface StoreServiceInstallDialogProps {
 
 export function StoreServiceInstallDialog({
   item,
+  runAsOpen,
   disabled,
   onOpenChange,
   onInstalled,
@@ -558,6 +559,7 @@ export function StoreServiceInstallDialog({
   const [step, setStep] = React.useState<"form" | "confirm">("form");
   const [release, setRelease] = React.useState("");
   const [rows, setRows] = React.useState<ConfigRow[]>([]);
+  const [runAs, setRunAs] = React.useState<AppRunAs>("notshared");
   const [sending, setSending] = React.useState(false);
   const [refusal, setRefusal] = React.useState<string | null>(null);
 
@@ -569,6 +571,7 @@ export function StoreServiceInstallDialog({
     setStep("form");
     setRelease(suggestReleaseName(item.name));
     setRows([]);
+    setRunAs("notshared");
     setSending(false);
     setRefusal(null);
   }, [item]);
@@ -588,7 +591,7 @@ export function StoreServiceInstallDialog({
         ...changesToValues(rowsToChanges(rows)),
         release,
       };
-      await installStoreItem({ itemId: item.id, target: "box", values });
+      await installStoreItem({ itemId: item.id, target: "box", values, runAs });
       toast.success(t("storeServices.installedToast", { name: release }));
       onOpenChange(false);
       onInstalled();
@@ -662,6 +665,8 @@ export function StoreServiceInstallDialog({
             >
               {t("storeServices.onePerService")}
             </p>
+
+            <StoreRunAsField open={runAsOpen} value={runAs} disabled={busy} onChange={setRunAs} />
 
             <ServiceConfigForm rows={rows} onChange={setRows} disabled={busy} />
           </DialogBody>
@@ -743,121 +748,5 @@ export function StoreServiceInstallDialog({
         </>
       )}
     </Dialog>
-  );
-}
-
-// ── Simple configuration form (screens/settings/values-form patterns) ───────
-
-interface ConfigRow {
-  id: string;
-  key: string;
-  value: string;
-}
-
-/** Rows → `Changes`, keyed by `pathKey([key])`, empty keys dropped. */
-function rowsToChanges(rows: readonly ConfigRow[]): Changes {
-  const out = new Map<string, unknown>();
-  for (const row of rows) {
-    const key = row.key.trim();
-    if (key.length === 0) continue;
-    const path: Path = [key];
-    out.set(pathKey(path), row.value);
-  }
-  return out;
-}
-
-let configRowSeq = 0;
-function newRow(): ConfigRow {
-  configRowSeq += 1;
-  return { id: `cfg-${configRowSeq}`, key: "", value: "" };
-}
-
-function ServiceConfigForm({
-  rows,
-  onChange,
-  disabled,
-}: {
-  rows: readonly ConfigRow[];
-  onChange: (rows: ConfigRow[]) => void;
-  disabled: boolean;
-}) {
-  const t = useT();
-
-  const update = (id: string, patch: Partial<ConfigRow>): void => {
-    onChange(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
-  };
-
-  return (
-    <fieldset className="flex flex-col gap-2" disabled={disabled}>
-      <legend className="mb-1 text-sm font-medium text-ink">
-        {t("storeServices.install.configuration")}
-      </legend>
-      {rows.length === 0 && (
-        <p
-          className="text-[12.5px] leading-snug text-muted"
-          data-testid="store-service-config-empty"
-        >
-          {t("storeServices.install.noConfig")}
-        </p>
-      )}
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          className="flex items-end gap-2"
-          data-testid="store-service-config-row"
-        >
-          <label className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-[12px] text-muted">
-              {t("storeServices.install.key")}
-            </span>
-            <Input
-              value={row.key}
-              autoComplete="off"
-              spellCheck={false}
-              className="h-8 font-mono text-[12.5px]"
-              data-testid="store-service-config-key"
-              onChange={(event) => update(row.id, { key: event.target.value })}
-            />
-          </label>
-          <label className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-[12px] text-muted">
-              {t("storeServices.install.value")}
-            </span>
-            <Input
-              value={row.value}
-              autoComplete="off"
-              spellCheck={false}
-              className="h-8 font-mono text-[12.5px]"
-              data-testid="store-service-config-value"
-              onChange={(event) =>
-                update(row.id, { value: event.target.value })
-              }
-            />
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={disabled}
-            data-testid="store-service-config-remove"
-            onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
-          >
-            {t("storeServices.install.removeField")}
-          </Button>
-        </div>
-      ))}
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        className="self-start"
-        disabled={disabled}
-        data-testid="store-service-config-add"
-        onClick={() => onChange([...rows, newRow()])}
-      >
-        {t("storeServices.install.addField")}
-      </Button>
-      <HintMark text={t("storeServices.install.configurationCaption")} />
-    </fieldset>
   );
 }
