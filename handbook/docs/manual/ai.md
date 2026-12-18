@@ -93,9 +93,10 @@ again and again. The box watches every answer as it is written:
   the repeat, and the dialog says so.
 
 **Think before answering** in Settings › AI lets the model reason first,
-with the sampling Qwen recommends for that. It is off by default because
-it is slow on a small box: the thinking is capped at 512 tokens, about a
-minute and a half per answer on two cores with no graphics card. While it
+with the sampling Qwen recommends for that. It is on by default. On a
+small box it is slow, so the thinking is capped at 512 tokens, about a
+minute and a half per answer on two cores with no graphics card; turn it
+off for answers in a few seconds. While it
 thinks, the dialog says **Thinking it through…**. If the thinking repeats
 itself or runs past the cap, the box stops it and asks the same question
 again without thinking, so you still get an answer.

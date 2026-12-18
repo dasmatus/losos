@@ -101,8 +101,9 @@ stále dokola. Zariadenie preto sleduje každú odpoveď, kým sa píše:
 
 **Premýšľať pred odpoveďou** v Nastaveniach › AI nechá model najprv
 premýšľať, s nastavením vzorkovania, ktoré na to odporúča Qwen. Predvolene
-je vypnuté, lebo na malom zariadení je pomalé: premýšľanie má strop 512
-tokenov, na dvoch jadrách bez grafickej karty asi minútu a pol na odpoveď.
+je zapnuté. Na malom zariadení je pomalé, preto má premýšľanie strop 512
+tokenov, na dvoch jadrách bez grafickej karty asi minútu a pol na odpoveď;
+vypnite ho, ak chcete odpovede za pár sekúnd.
 Kým premýšľa, dialóg ukazuje **Premýšľa nad tým…**. Ak sa premýšľanie
 opakuje alebo prekročí strop, zariadenie ho zastaví a položí tú istú otázku
 znova bez premýšľania, takže odpoveď aj tak dostanete.

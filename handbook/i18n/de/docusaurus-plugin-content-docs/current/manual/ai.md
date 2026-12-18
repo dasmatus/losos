@@ -101,9 +101,10 @@ während sie entsteht:
 
 **Vor der Antwort nachdenken** unter Einstellungen › KI lässt das Modell
 zuerst nachdenken, mit den Sampling-Werten, die Qwen dafür empfiehlt. Es
-ist standardmäßig aus, weil es auf einer kleinen Box langsam ist: Das
-Nachdenken ist auf 512 Token begrenzt, etwa anderthalb Minuten pro Antwort
-auf zwei Kernen ohne Grafikkarte. Solange es nachdenkt, zeigt der Dialog
+ist standardmäßig an. Auf einer kleinen Box ist es langsam, deshalb ist das
+Nachdenken auf 512 Token begrenzt, etwa anderthalb Minuten pro Antwort auf
+zwei Kernen ohne Grafikkarte; schalte es aus, wenn du Antworten in wenigen
+Sekunden willst. Solange es nachdenkt, zeigt der Dialog
 **Denkt darüber nach…**. Wiederholt sich das Nachdenken oder läuft es über
 die Grenze, hält die Box es an und stellt dieselbe Frage noch einmal ohne
 Nachdenken, sodass du trotzdem eine Antwort bekommst.

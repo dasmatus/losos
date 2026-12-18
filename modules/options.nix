@@ -2138,7 +2138,7 @@ in
 
     ai.thinking = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = "Let the box's model reason before it writes an answer (Ask AI, issue helpers). Much slower on a small box: reasoning is capped and asked again without when it runs over.";
     };
 
