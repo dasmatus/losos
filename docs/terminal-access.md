@@ -301,39 +301,39 @@ servers that trust a public certificate.
 ## This computer: LosOS Cloud and LosOS Repos
 
 `losos cloud setup` and `losos repos setup` ask the box for a credential of
-the computer's own over a sealed call:
+the computer's own with the person's LosOS Login session, the one `losos
+login` made. No password is asked: LosOS Login asked for it, the second
+factor and consent at sign-in.
+
+```text
+POST /api/devices/backups  {"device", "only": "cloud"|"repos"}
+  -> {"cloud": {"user", "appPassword", "path"}|null,
+      "repos": {"user", "token", "path"}|null, "reposOff"?, "problems"?}
+```
+
+The credentials are the person's own, in their own accounts (the owner's
+are `notshared` and the configuration repository's owner). A LosOS Repos
+token named `LosOS on <device>` from an earlier setup is replaced, so
+setting up the same computer twice leaves one token. Its scopes are
+`write:repository` and `read:user`. `reposOff` means the box runs no LosOS
+Repos; 503 means the app cannot be asked yet; 403 with `locked` means LosOS
+Login holds the account until its rules are met. A box older than this
+route answers 404, and the client says it needs an update.
+
+LosOS Desktop's backups ask the same route for both at once, without
+`only`, through LosOS Login's device code sign-in as the client
+`losos-backups`. A `losos-backups` token lasts ten minutes, has no refresh
+token and reaches this route alone.
+
+The older routes, which take the owner's password, stay for other callers:
 
 ```text
 POST /api/devices/cloud  {"password", "device"}  -> {"user", "appPassword", "path"}
-POST /api/devices/repos    {"password", "device"}  -> {"user", "token", "path"}
+POST /api/devices/repos  {"password", "device"}  -> {"user", "token", "path"}
 ```
-
-The owner's password goes along because nothing less makes either one.
-LosOS Cloud mints an app password only once lososd has checked the owner's
-password against the people file (`backend/src/devices.rs`). LosOS Repos
-keeps no passwords either: after the same check lososd asks LosOS Repos as
-its administrator for a token (`POST /api/v1/admin/users/<owner>/tokens`).
-A token named `LosOS on <device>` from an earlier setup is replaced, so
-setting up the same computer twice leaves one token. Its scopes are
-`write:repository` and
-`read:user`.
 
 A wrong password is 403 with `wrongPassword: true`, not 401, so a client
-does not mistake it for a bad token. 409 with `gitOff: true` means the box
-runs no LosOS Repos, 429 that LosOS Cloud is throttling, 503 that one of the
-two cannot be asked yet.
-
-LosOS Desktop's backups ask for both at once without a password, through
-LosOS Login's device code sign-in as the client `losos-backups`:
-
-```text
-POST /api/devices/backups  {"device"}  -> {"cloud": {...}|null, "git": {...}|null, "gitOff"?, "problems"?}
-```
-
-LosOS Login has asked the person for their password, their second factor
-and their consent by then, so the route takes none. A `losos-backups` token
-lasts ten minutes, has no refresh token and reaches this route alone. It
-makes the credentials of the person it names, in their own accounts.
+does not mistake it for a bad token.
 
 On the computer, `git setup` writes git's global configuration for
 `<box>/git`: an empty `credential.<url>.helper` and then `!<losos> git

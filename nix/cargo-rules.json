@@ -224,9 +224,6 @@
     "admin-ui/tui/tests/suite/common/mod.rs": {
       "constant": 2
     },
-    "admin-ui/tui/tests/suite/computer.rs": {
-      "constant": 1
-    },
     "admin-ui/tui/tests/suite/envelope.rs": {
       "constant": 1
     },
@@ -353,75 +350,6 @@
     },
     "backend/hivemind/src/object.rs": {
       "short-name": 2
-    },
-    "backend/mdx/src/components.rs": {
-      "constant": 9,
-      "free-function": 1
-    },
-    "backend/mdx/src/date.rs": {
-      "constant": 4,
-      "free-function": 3
-    },
-    "backend/mdx/src/figures/chart_data.rs": {
-      "short-name": 2
-    },
-    "backend/mdx/src/figures/chart_marks.rs": {
-      "short-name": 4
-    },
-    "backend/mdx/src/lib.rs": {
-      "constant": 2,
-      "free-function": 7,
-      "long-doc-comment": 1
-    },
-    "backend/mdx/src/math.rs": {
-      "constant": 3,
-      "free-function": 3
-    },
-    "backend/mdx/src/notes/convert.rs": {
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
-    "backend/mdx/src/notes/draw.rs": {
-      "constant": 3,
-      "free-function": 11,
-      "short-name": 4
-    },
-    "backend/mdx/src/notes/mod.rs": {
-      "free-function": 2,
-      "long-doc-comment": 1
-    },
-    "backend/mdx/src/notes/pass.rs": {
-      "constant": 8,
-      "free-function": 28,
-      "long-doc-comment": 1,
-      "short-name": 3
-    },
-    "backend/mdx/src/page.rs": {
-      "constant": 4,
-      "free-function": 12,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/mdx/src/render.rs": {
-      "constant": 4,
-      "free-function": 13,
-      "short-name": 1
-    },
-    "backend/mdx/src/sanitize.rs": {
-      "constant": 6,
-      "free-function": 9,
-      "long-doc-comment": 1
-    },
-    "backend/mdx/src/wasm.rs": {
-      "free-function": 9,
-      "short-name": 1
-    },
-    "backend/mdx/tests/hostile.rs": {
-      "constant": 4
-    },
-    "backend/mdx/tests/page.rs": {
-      "constant": 1
     },
     "backend/plugins/anchor/src/lib.rs": {
       "constant": 7,
@@ -677,19 +605,6 @@
       "free-function": 3,
       "long-doc-comment": 1
     },
-    "backend/sheets-core/src/lib.rs": {
-      "constant": 2,
-      "free-function": 16,
-      "long-doc-comment": 1,
-      "short-name": 7
-    },
-    "backend/sheets-core/src/wasm.rs": {
-      "free-function": 4,
-      "short-name": 1
-    },
-    "backend/sheets-core/tests/range_aggregates.rs": {
-      "constant": 3
-    },
     "backend/src/access.rs": {
       "constant": 7,
       "free-function": 7,
@@ -742,10 +657,9 @@
       "long-doc-comment": 5
     },
     "backend/src/backup.rs": {
-      "constant": 4,
-      "free-function": 16,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "constant": 2,
+      "free-function": 7,
+      "long-doc-comment": 1
     },
     "backend/src/bin/losos-app-shape.rs": {
       "long-doc-comment": 1
@@ -1490,7 +1404,7 @@
       "short-name": 1
     },
     "backend/src/http.rs": {
-      "constant": 30,
+      "constant": 29,
       "free-function": 312,
       "long-doc-comment": 18,
       "short-name": 18
@@ -1518,15 +1432,13 @@
     },
     "backend/src/installer.rs": {
       "constant": 7,
-      "free-function": 19,
-      "long-doc-comment": 2,
-      "short-name": 3
+      "free-function": 9,
+      "short-name": 1
     },
     "backend/src/installer_io.rs": {
-      "constant": 9,
-      "free-function": 20,
-      "long-doc-comment": 15,
-      "short-name": 2
+      "constant": 8,
+      "free-function": 17,
+      "long-doc-comment": 12
     },
     "backend/src/io_backend.rs": {
       "constant": 19,
@@ -1895,7 +1807,7 @@
       "long-doc-comment": 1
     },
     "backend/tear/tests/sheets_core.rs": {
-      "constant": 5
+      "constant": 3
     },
     "backend/tests/admin_api.rs": {
       "constant": 1,
@@ -2168,7 +2080,7 @@
     "edge/registrar/src/opts.rs": {
       "constant": 2,
       "free-function": 26,
-      "long-doc-comment": 14,
+      "long-doc-comment": 13,
       "short-name": 7
     },
     "edge/registrar/src/passthrough.rs": {
@@ -2211,7 +2123,7 @@
     "edge/registrar/src/server.rs": {
       "constant": 22,
       "free-function": 107,
-      "long-doc-comment": 23,
+      "long-doc-comment": 22,
       "short-name": 4
     },
     "edge/registrar/src/server/ci.rs": {

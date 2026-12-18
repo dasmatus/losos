@@ -20,6 +20,16 @@ die Box aus der neuen Beschreibung neu auf. Deshalb gilt:
   Entscheidungen neu bauen, `modules/overrides.nix`. Das nächste Speichern
   setzt jede Einstellung zurück, die die Bereiche nicht schreiben.
 
+## Abschnitte, die sich falten \{#sections-that-fold}
+
+Jede Einstellungsseite ist eine Liste von Abschnitten, und jeder Abschnitt
+faltet sich unter seinem Titel zusammen. Der erste Abschnitt einer Seite
+ist offen, die anderen sind zugeklappt; ein Klick auf einen Titel öffnet
+oder schließt ihn. **Alle öffnen** oben öffnet jeden Abschnitt, und dieser
+Browser hält sie auf jeder Seite offen, bis du **Alle schließen** drückst.
+Die Suche auf der Seite mit deinem Browser öffnet den Abschnitt, der den
+Treffer enthält. Die Seiten ohne JavaScript falten sich genauso.
+
 ## Die Leiste zum Anwenden \{#the-apply-bar}
 
 Bearbeite irgendein Feld, und unten erscheint eine Leiste: *N Änderungen

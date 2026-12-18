@@ -1,5 +1,6 @@
 import * as React from "react";
 import { toast } from "@/components/ui/toast";
+import { PaneSection } from "@/screens/settings/rows";
 import { useT } from "@/lib/i18n-react";
 import { git, type AiReviewSetting as Setting } from "./api";
 import { failed, SwitchField } from "./parts";
@@ -24,29 +25,30 @@ export function AiReviewSetting({ owner, repo }: { owner: string; repo: string }
       : t("gitReview.hint");
 
   return (
-    <section className="flex max-w-xl flex-col gap-3 rounded-card border border-line bg-surface p-4" data-ai-review-setting={s.enabled ? "on" : "off"}>
-      <h2 className="text-[14px] font-semibold">{t("gitReview.title")}</h2>
-      <SwitchField
-        label={t("gitReview.label")}
-        description={description}
-        checked={s.enabled}
-        disabled={busy || s.canChange === false || (!s.enabled && !s.available)}
-        onChange={(on) => {
-          if (busy) return;
-          setBusy(true);
-          git.setAiReview(owner, repo, on).then(
-            (next) => {
-              setBusy(false);
-              setSetting(next);
-              toast.success(t(on ? "gitReview.turnedOn" : "gitReview.turnedOff"));
-            },
-            (err: unknown) => {
-              setBusy(false);
-              failed(t("gitReview.failed"), err);
-            },
-          );
-        }}
-      />
-    </section>
+    <PaneSection title={t("gitReview.title")}>
+      <div className="flex max-w-xl flex-col gap-3 rounded-card border border-line bg-surface p-4" data-ai-review-setting={s.enabled ? "on" : "off"}>
+        <SwitchField
+          label={t("gitReview.label")}
+          description={description}
+          checked={s.enabled}
+          disabled={busy || s.canChange === false || (!s.enabled && !s.available)}
+          onChange={(on) => {
+            if (busy) return;
+            setBusy(true);
+            git.setAiReview(owner, repo, on).then(
+              (next) => {
+                setBusy(false);
+                setSetting(next);
+                toast.success(t(on ? "gitReview.turnedOn" : "gitReview.turnedOff"));
+              },
+              (err: unknown) => {
+                setBusy(false);
+                failed(t("gitReview.failed"), err);
+              },
+            );
+          }}
+        />
+      </div>
+    </PaneSection>
   );
 }

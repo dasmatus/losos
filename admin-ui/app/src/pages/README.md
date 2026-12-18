@@ -15,7 +15,8 @@ screen's blocks, and an administrator can write their own in its place
 
 ## How a page is read
 
-One parser everywhere: losos-mdx (`backend/mdx`, its `page` module).
+One parser everywhere: losos-mdx (losos-project/common's `crates/mdx`, its
+`page` module).
 
 - At build time `pages.ts` reads each default with the crate's
   WebAssembly package and the bundle carries the HTML as `losos:pages`
