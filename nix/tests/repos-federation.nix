@@ -238,7 +238,6 @@ pkgs.testers.nixosTest {
         assert code == 200, (code, doc)
         b.wait_for_unit("losos-login.service")
         b.wait_for_open_port(9091)
-        host = base.removeprefix("https://")
 
     def sign_in(base, name, password):
         body = json.dumps({"username": name, "password": password})
