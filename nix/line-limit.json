@@ -512,7 +512,7 @@
     "backend/src/forge/transport.rs": 690,
     "backend/src/forge/wiki.rs": 659,
     "backend/src/forge/worktrees.rs": 314,
-    "backend/src/http.rs": 8082,
+    "backend/src/http.rs": 8080,
     "backend/src/ical.rs": 2363,
     "backend/src/install_report.rs": 790,
     "backend/src/install_screen.rs": 443,

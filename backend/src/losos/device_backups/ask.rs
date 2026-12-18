@@ -1,6 +1,8 @@
 //! The body of `POST /api/devices/backups`: the computer's name, and which
 //! one credential to make when not both; another `only` is refused.
 
+use actix_web::error::InternalError;
+use actix_web::{web, HttpResponse};
 use serde::Deserialize;
 
 /// Which credential `only` names.
@@ -19,11 +21,29 @@ pub struct Ask {
     pub only: Option<Only>,
 }
 
+/// The most bytes the body may carry: a name and one word.
+#[repr(u32)]
+enum Body {
+    MostBytes = 4096,
+}
+
 impl Ask {
-    /// The body, when it has this shape.
+    /// The refusal of a body without this shape.
     #[must_use]
-    pub fn read(body: &[u8]) -> Option<Ask> {
-        serde_json::from_slice(body).ok()
+    pub fn shape() -> &'static str {
+        r#"body must be JSON: {"device": "...", "only": "cloud" | "repos"}"#
+    }
+
+    /// Typed body only, capped, and refused with the shape named.
+    #[must_use]
+    pub fn config() -> web::JsonConfig {
+        web::JsonConfig::default()
+            .limit(Body::MostBytes as usize)
+            .error_handler(|e, _| {
+                let answer =
+                    HttpResponse::BadRequest().json(serde_json::json!({ "error": Self::shape() }));
+                InternalError::from_response(e, answer).into()
+            })
     }
 
     /// `only` as [`super::Backups::mint`] takes it.
