@@ -25,7 +25,7 @@ import { toast } from "@/components/ui/toast";
 import type { MarketKind, MarketOrder, MarketShelfListing, UsdcPublic } from "@/lib/api";
 import { t as translate, type MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import {
   formatDay,
   formatMoney,
@@ -170,8 +170,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
     <>
       {sharing}
 
-      <PaneSection>
-        <GroupTitle>{t("panes.market.yours")}</GroupTitle>
+      <PaneSection title={t("panes.market.yours")}>
         <Group>
           <Row>
             <RowText
@@ -215,8 +214,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
         )}
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.market.buy")}</GroupTitle>
+      <PaneSection title={t("panes.market.buy")}>
         <Group>
           {listings.length === 0 ? (
             <Empty className="border-0 p-5 md:p-8">
@@ -296,8 +294,7 @@ function SharingSection({ form }: { form: SettingsForm }) {
    * it is already on, in which case turning it off must stay possible. */
   const refused = edge.blocked && !(form.saved?.sharingMyStorage ?? false);
   return (
-    <PaneSection>
-      <GroupTitle>{t("panes.market.share.title")}</GroupTitle>
+    <PaneSection title={t("panes.market.share.title")}>
       <Group>
         <SwitchRow
           id={shareId}
@@ -555,8 +552,7 @@ function SellSection({ market, disabled }: { market: MarketData; disabled: boole
           />
         </PaneSection>
       ) : null}
-      <PaneSection>
-        <GroupTitle>{t("panes.market.sell")}</GroupTitle>
+      <PaneSection title={t("panes.market.sell")}>
         <Group>
           {/* The wallet above names the payout address and sets it, so this
               row only says what is missing until it is set. */}

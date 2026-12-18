@@ -375,8 +375,7 @@ export function AiModelsSection({
   }
 
   return (
-    <PaneSection data-testid="ai-models">
-      <GroupTitle>{t("panes.market.ai.title")}</GroupTitle>
+    <PaneSection data-testid="ai-models" title={t("panes.market.ai.title")}>
       {body}
     </PaneSection>
   );
@@ -1065,8 +1064,7 @@ export function LendSection({
           : null;
 
   return (
-    <PaneSection data-testid="lend-memory">
-      <GroupTitle>{t("panes.market.lend.title")}</GroupTitle>
+    <PaneSection data-testid="lend-memory" title={t("panes.market.lend.title")}>
       <Group>
         <SwitchRow
           id={switchId}
