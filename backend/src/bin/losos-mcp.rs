@@ -1,17 +1,9 @@
 //! `losos-mcp`: the box's own features, as one stateless MCP server.
 //!
-//! A tool asks for the person or the token it runs as, and every `call`
-//! is one HTTP request against lososd's loopback API — no session, no
-//! state kept between calls, because lososd carries every piece of the
-//! state already. Reads and writes both ride the caller's own rights: a
-//! companion token (device flow, the companion's allowlist) or a
-//! personal access token (as the person whose it is).
-//!
-//! The protocol over stdin/stdout is JSON-RPC 2.0, MCP 2024-11-05: the
-//! `initialize`, `tools/list` and `tools/call` methods, and nothing else
-//! — no resources, no prompts, no subscriptions; a caller that asks is
-//! told so and re-tries the tools route. Answers are one JSON object per
-//! line on stdout; the trace goes to stderr.
+//! Every `call` is one HTTP request to lososd's loopback API as the
+//! token's person (`LOSOS_MCP_TOKEN`): no session, no state kept here.
+//! JSON-RPC 2.0 over stdin/stdout, MCP 2024-11-05: `initialize`,
+//! `tools/list` and `tools/call` only, one JSON object per line.
 //!
 //! # Validation, on every call
 //!
@@ -25,24 +17,16 @@
 //!                   "document", "digest", "matched" } }
 //! ```
 //!
-//! `validation.status` is `read` for a read, `written` for a write whose
-//! effect a second, authoritative request confirms, or `failed`. The
-//! write's `document` is the slice of `GET /api/tag` that carries the
-//! object the write named (the level by name, the area by kind and ref,
-//! the assistant by slug, the skill by slug, the person's clearance, the
-//! stopped ask by id), and `digest` is the SHA-256 of that document's
-//! canonical serialization — `matched` says plainly whether the box's
-//! answer agrees with the write's own `options` where the two can be
-//! compared. A failed call carries `error` and no document. The agent
-//! reads `status` and `matched` before it says "done" of its own work.
+//! `validation.status` is `read`, `written` (a second, authoritative
+//! request confirms the effect) or `failed` (with `error`, no document).
+//! A hand-made write's `document` is the slice of `GET /api/tag` that
+//! carries the object it named, `digest` the SHA-256 of that document,
+//! and `matched` whether the box agrees with the write's own `options`.
 //!
 //! # Where the writes end
 //!
-//! The tag's objects (areas, bots, skills, clearances, stopping an ask)
-//! and nothing else: the boxes'
-//! files, mail and git stay read-only here, since writes there go
-//! through the applications people can see and undo. `losos.tag.harness`
-//! adapters that want more reach run as the person, not as this server.
+//! The hand-made tools write only the tag's objects. The rest come from
+//! `GET /api/agents/tools` (`catalogue.rs`), checked by the box per call.
 //!
 //! The MCP registry is a Tag object too: `mcp_install`, `mcp_list` and
 //! `mcp_remove` read and write its sibling of `tag.json` locally, after
@@ -59,6 +43,12 @@ use serde_json::{json, Value};
 
 use losos_ctl::boxid::sha256;
 use losos_ctl::tag::mcps::{self, McpEntry, Transport};
+
+#[path = "losos-mcp/catalogue.rs"]
+mod catalogue;
+#[path = "losos-mcp/request.rs"]
+mod request;
+use catalogue::Listed;
 
 const HOST: &str = "http://127.0.0.1:8082";
 
@@ -442,10 +432,13 @@ fn local_tool_call(tool: &Tool, args: &Value, token: &str) -> Result<Value, Stri
 /// envelope. A write runs its verifying second call; a failed write
 /// carries the error alone.
 fn tool_call(name: &str, args: &Value, token: &str) -> Result<Value, String> {
-    let tool = tools()
-        .iter()
-        .find(|tool| tool.name == name)
-        .ok_or_else(|| format!("no such tool: {name}"))?;
+    let Some(tool) = tools().iter().find(|tool| tool.name == name) else {
+        let listed = Listed::fetch(token);
+        let tool = listed
+            .named(name)
+            .ok_or_else(|| format!("no such tool: {name}"))?;
+        return Listed::call(tool, args, token);
+    };
     if tool.route.starts_with("LOCAL ") {
         return local_tool_call(tool, args, token);
     }
@@ -502,14 +495,18 @@ fn tool_call(name: &str, args: &Value, token: &str) -> Result<Value, String> {
 }
 
 /// The tools list, as MCP answers it.
-fn tool_list() -> Value {
-    json!({
-        "tools": tools().iter().map(|tool| json!({
-            "name": tool.name,
-            "description": tool.description,
-            "inputSchema": tool.schema,
-        })).collect::<Vec<_>>(),
-    })
+fn tool_list(token: &str) -> Value {
+    let own: Vec<&str> = tools().iter().map(|tool| tool.name).collect();
+    let mut list: Vec<Value> = tools()
+        .iter()
+        .map(|tool| {
+            json!({
+                "name": tool.name, "description": tool.description, "inputSchema": tool.schema,
+            })
+        })
+        .collect();
+    list.extend(Listed::fetch(token).listings(&own));
+    json!({ "tools": list })
 }
 
 /// The one server loop, until stdin ends: one JSON-RPC call per line.
@@ -535,7 +532,7 @@ fn serve(input: impl BufRead, output: &mut dyn Write, token: &str) {
                 "serverInfo": { "name": "losos-mcp", "version": losos_ctl::version::VERSION },
             })),
             ("notifications/initialized", _) => None,
-            ("tools/list", _) => Some(tool_list()),
+            ("tools/list", _) => Some(tool_list(token)),
             ("tools/call", params) => {
                 let name = params
                     .and_then(|p| p.get("name"))
@@ -601,6 +598,9 @@ fn main() {
     serve(stdin.lock(), &mut stdout, &token);
 }
 
+#[cfg(test)]
+#[path = "losos-mcp/catalogue_tests.rs"]
+mod catalogue_tests;
 #[cfg(test)]
 #[path = "losos-mcp/tests.rs"]
 mod tests;
