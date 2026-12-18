@@ -117,6 +117,6 @@ pkgs.testers.nixosTest {
 
     with subtest("the pages as pictures"):
         mattbox.succeed("mkdir -p /tmp/pdf && pdftoppm -r 110 -png /tmp/zdroje.pdf /tmp/pdf/page")
-        mattbox.copy_from_vm("/tmp/pdf", "")
+        mattbox.copy_from_machine("/tmp/pdf", "")
   '';
 }

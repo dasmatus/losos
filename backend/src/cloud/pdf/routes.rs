@@ -7,6 +7,7 @@ use crate::cloud::Cloud;
 use crate::office::actix::Sessions;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 impl Pdf {
@@ -68,10 +69,7 @@ impl Pdf {
             web::block(move || Self::make(&sessions, socket.as_deref(), (&login, &id), text)).await;
         match made {
             Ok(Ok(pdf)) => {
-                let name = percent_encoding::utf8_percent_encode(
-                    &pdf.name,
-                    percent_encoding::NON_ALPHANUMERIC,
-                );
+                let name = pdf.encoded_name();
                 HttpResponse::Ok()
                     .content_type("application/pdf")
                     .insert_header(("X-Content-Type-Options", "nosniff"))
@@ -85,5 +83,33 @@ impl Pdf {
             Ok(Err(e)) => e.answer(),
             Err(_) => HttpResponse::InternalServerError().finish(),
         }
+    }
+
+    /// The name for `filename*=UTF-8''`: RFC 5987's attr-char as it is,
+    /// every other byte as `%XX`.
+    fn encoded_name(&self) -> String {
+        let mut out = String::with_capacity(self.name.len());
+        for byte in self.name.bytes() {
+            if byte.is_ascii_alphanumeric() || b".-_".contains(&byte) {
+                out.push(char::from(byte));
+            } else {
+                let _ = write!(out, "%{byte:02X}");
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Pdf;
+
+    #[test]
+    fn the_name_is_encoded_for_the_header() {
+        let pdf = Pdf {
+            name: "Záhrada a-b_c.pdf".to_string(),
+            bytes: Vec::new(),
+        };
+        assert_eq!(pdf.encoded_name(), "Z%C3%A1hrada%20a-b_c.pdf");
     }
 }
