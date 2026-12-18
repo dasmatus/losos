@@ -45,7 +45,7 @@ BIOS boot.
 
 :::warning[The installed box needs Secure Boot off]
 What is **not** covered is the installed system. The box boots with
-systemd-boot from its own disk. Neither that loader nor the kernels its
+GRUB from its own disk. Neither that loader nor the kernels its
 nightly rebuilds install are signed, so the box itself needs Secure Boot
 **off** to boot. Today the sequence is: enrol the certificate, boot the stick
 with Secure Boot on so the firmware verifies the medium, install, then turn
