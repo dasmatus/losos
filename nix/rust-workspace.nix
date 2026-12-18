@@ -44,6 +44,6 @@ in
         ./../Cargo.lock
       ];
     };
-    hash = "sha256-NK002lHcKaYDIwD3jk+YAhOPxcjY5NSHv8VuoOj8QP4=";
+    hash = "sha256-BcNGyoF2rpCTaSIkjZ4NJBQrBnq4it2DMIbp3CZbkpw=";
   };
 }
