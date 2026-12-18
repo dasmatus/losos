@@ -38,6 +38,7 @@ pub mod boxid;
 pub mod builder;
 pub mod calls;
 pub mod chat;
+pub mod chat_gifs;
 pub mod ci;
 pub mod cloud;
 pub mod cloud_share;
