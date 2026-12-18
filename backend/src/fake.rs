@@ -899,7 +899,7 @@ impl Losos for FakeLosos {
     }
 
     fn start_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> anyhow::Result<()> {
-        self.units_started.push(kind.unit(job));
+        self.units_started.push(crate::backup::Job::unit(kind, job));
         Ok(())
     }
 
@@ -912,7 +912,7 @@ impl Losos for FakeLosos {
     }
 
     fn stop_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> anyhow::Result<()> {
-        self.units_stopped.push(kind.unit(job));
+        self.units_stopped.push(crate::backup::Job::unit(kind, job));
         Ok(())
     }
 

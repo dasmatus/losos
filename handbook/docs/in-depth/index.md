@@ -49,6 +49,8 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
   canvas of cards and arrows in JSON Canvas files, edited together, with
   LosOS Cloud and machine cards.
 - [Hardening](hardening.md). The default hardening baseline and the opt-in flags.
+- [Boot assessment](boot-assessment.md). GRUB counts a new generation's tries
+  and goes back to the last good one by itself.
 - [TPM and the disk key](../reference/tpm.md). What the chip does, and what a box without
   one gives up.
 - [Security model](../reference/security-model.md). What is and is not defended.

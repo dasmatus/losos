@@ -17,6 +17,16 @@ Applying a change rebuilds the box from the new description. That is why:
   its choices, `modules/overrides.nix`. The next save resets any setting the
   panes do not write.
 
+## Sections that fold
+
+Each settings page is a list of sections, and each section folds under its
+title. The first section of a page is open and the others are folded; click
+a title to open or fold it. **Open all** at the top opens every section,
+and this browser keeps them open on every page until you press
+**Close all**. Searching the page with your browser's find opens the
+section that holds what it found. The pages without JavaScript fold the
+same way.
+
 ## The apply bar
 
 Edit any field and a bar appears at the bottom: *N changes not applied

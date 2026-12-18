@@ -37,6 +37,11 @@ export function EmptyHeader({ className, ...props }: React.ComponentPropsWithout
   );
 }
 
+/** How an Empty's title looks, shared by a description standing alone. */
+enum EmptyLook {
+  Title = "text-[15px] leading-tight font-semibold tracking-tight text-ink",
+}
+
 const emptyMediaVariants = cva(
   "flex shrink-0 items-center justify-center mb-1 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
@@ -73,16 +78,17 @@ export function EmptyTitle({ className, ...props }: React.ComponentPropsWithoutR
     <HintScopeTitle>
     <h2
       data-slot="empty-title"
-      className={cn("text-[15px] leading-tight font-semibold tracking-tight text-ink", className)}
+      className={cn(EmptyLook.Title, className)}
       {...props}
     />
     </HintScopeTitle>
   );
 }
 
-/** The words behind the title's hint, visually hidden (components/hint-scope.tsx). */
+/** The words behind the title's hint, visually hidden (components/hint-scope.tsx).
+ *  An Empty with no title says its one sentence in the title's place. */
 export function EmptyDescription(props: React.ComponentPropsWithoutRef<"p">) {
-  return <HintScopeWords slot="empty-description" {...props} />;
+  return <HintScopeWords slot="empty-description" alone={EmptyLook.Title} {...props} />;
 }
 
 export function EmptyContent({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {

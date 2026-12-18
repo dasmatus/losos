@@ -541,14 +541,14 @@
             # modules/impermanence.nix about a file that has to outlive a
             # factory reset — see that module's header.
             ./modules/recovery.nix
-            # Imported by `install` only, never by `iso`: the live medium must
-            # keep squashfs loadable and its module policy permissive, and
-            # hardening an installer that is discarded at the end of the
-            # install protects nothing.
+            # Imported by `install` only, never by `iso`: the live medium must keep
+            # squashfs loadable and its module policy permissive, and hardening an
+            # installer that is discarded at the end of the install protects nothing.
             ./modules/hardening.nix
             ./modules/impermanence.nix
             ./modules/disko.nix
             ./modules/boot.nix
+            ./modules/boot-assessment.nix
             # losos.tpm.tang: the disk opens only with the TPM2 and a Tang
             # server on the box's own network.
             ./modules/network-unlock.nix
@@ -831,6 +831,7 @@
         # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
+        losos-login = import ./nix/tests/login.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
@@ -867,6 +868,7 @@
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
+        losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,
@@ -875,8 +877,7 @@
         # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
-        # The banner a box off the mesh shows over every page, both states
-        # and the dismissal, with the pull request's pictures (nix/tests/mesh-notice.nix).
+        # The off-mesh banner, both states and the dismissal (nix/tests/mesh-notice.nix).
         losos-mesh-notice = import ./nix/tests/mesh-notice.nix { inherit pkgs; };
         # The phone's bottom bar and its sheet on a real box, with the pull
         # request's pictures (nix/tests/bottom-nav.nix).
@@ -951,8 +952,7 @@
         # the pull request's pictures (nix/tests/context-menu.nix).
         losos-context-menu = import ./nix/tests/context-menu.nix { inherit pkgs; };
         losos-cloud-from-nextcloud = import ./nix/tests/cloud-from-nextcloud.nix { inherit pkgs; };
-        # Photos: the camera's details and faces read on the box, grouped
-        # into people the owner names (nix/tests/cloud-photos.nix).
+        # Photos: camera details and faces, read on the box (nix/tests/cloud-photos.nix).
         losos-cloud-photos = import ./nix/tests/cloud-photos.nix { inherit pkgs; };
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).

@@ -13,6 +13,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[path = "companion/agent_grants.rs"]
+mod agent_grants;
 #[path = "companion/agent_tools.rs"]
 mod agent_tools;
 #[path = "companion/backups_token.rs"]
@@ -219,16 +221,15 @@ fn a_companion_token_reads_as_its_person_and_does_nothing_else() {
     );
 
     assert_eq!(d.call("GET", "/api/status", Some(ADA)).0, 200);
-    // Mail is a companion route; this box has none, so it says so.
     let (status, answer) = d.call("GET", "/api/mail/messages/m1", Some(ADA));
     assert_eq!(status, 404, "{answer}");
     assert_eq!(
         d.call("GET", "/api/mail/messages/m1/html", Some(ADA)).0,
-        403
+        404
     );
-    // Anything off its routes, or not a read, is refused, administrator or not.
+    // No tool, nothing granted, or no administrator without the grant.
     for (method, path) in [
-        ("GET", "/api/settings"),
+        ("GET", "/api/recovery"),
         ("GET", "/api/access"),
         ("GET", "/api/people"),
         ("POST", "/api/me"),
@@ -242,13 +243,13 @@ fn a_companion_token_reads_as_its_person_and_does_nothing_else() {
         );
         assert_ne!(status / 100, 2, "{method} {path}");
     }
-    let (status, answer) = d.call("GET", "/api/settings", Some(ADA));
+    let (status, answer) = d.call("GET", "/api/recovery", Some(ADA));
     assert_eq!(status, 403);
     assert!(
         answer["error"]
             .as_str()
             .unwrap()
-            .contains("LosOS companion"),
+            .contains("AI tools cannot"),
         "{answer}"
     );
 
