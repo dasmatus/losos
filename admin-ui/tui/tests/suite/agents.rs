@@ -12,11 +12,12 @@ use crate::common::fake_bin;
 use crate::common::{mock, owner, Client, Mock};
 use losos::agents::companion;
 use losos::envelope::Transport;
-use losos::keychain::{Keychain, MemoryKeychain};
+use losos::keychain::MemoryKeychain;
 use losos::vault::{HostKind, HostRecord, Vault};
 use serde_json::{json, Value};
 
 mod installed;
+mod mcp;
 
 const SELF: &str = "/opt/losos/bin/losos";
 
@@ -108,6 +109,7 @@ fn desk(tools: &[&str]) -> Desk {
                 json!({ "name": "matus", "displayName": "Matus", "admin": true }),
             ),
             ("GET", "/api/status") => (200, json!({ "health": "ok" })),
+            ("GET", "/api/agents/tools") => (200, mcp::tools()),
             ("GET", p) if p.starts_with("/api/cloud/files") => (
                 200,
                 json!({ "path": "/", "entries": [{ "name": "Notes", "kind": "folder" }] }),
@@ -353,140 +355,6 @@ fn a_named_tool_must_be_one_losos_knows_and_a_denied_sign_in_writes_nothing() {
     assert!(r.err.contains("denied in the browser"), "{}", r.err);
     assert!(!d.path(".codeium").exists());
     assert!(companion::list(d.keychain.as_ref()).unwrap().is_empty());
-}
-
-fn mcp_session(client: &Client, host: &str, calls: &[Value]) -> Vec<Value> {
-    let mut lines = vec![
-        json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize",
-            "params": { "protocolVersion": "2025-06-18", "capabilities": {},
-                "clientInfo": { "name": "test", "version": "1" } } }),
-        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
-    ];
-    lines.extend(calls.iter().cloned());
-    let input: String = lines.iter().map(|l| l.to_string() + "\n").collect();
-    let r = client.run(&["mcp", "--host", host], &input);
-    assert_eq!(r.code, 0, "{}", r.err);
-    r.out
-        .lines()
-        .map(|l| serde_json::from_str(l).unwrap_or_else(|_| panic!("not JSON on stdout: {l}")))
-        .collect()
-}
-
-#[test]
-fn the_mcp_server_reads_the_box_as_the_companion() {
-    let d = desk(&[]);
-    d.write(".config/zed/settings.json", ZED);
-    let r = d.client.run(&["agents", "install", "zed", "--yes"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    let before = d.host.calls.lock().unwrap().len();
-    let answers = mcp_session(
-        &d.client,
-        &d.host.url,
-        &[
-            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
-            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
-                "params": { "name": "whoami", "arguments": {} } }),
-            json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                "params": { "name": "cloud_list_folder", "arguments": { "path": "/" } } }),
-        ],
-    );
-    assert_eq!(answers.len(), 4);
-    assert_eq!(answers[0]["result"]["serverInfo"]["name"], "losos");
-    assert_eq!(answers[2]["result"]["isError"], false, "{}", answers[2]);
-    assert_eq!(answers[2]["result"]["structuredContent"]["name"], "matus");
-    assert!(answers[3]["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("Notes"));
-    let calls = d.host.calls.lock().unwrap()[before..].to_vec();
-    let paths: Vec<&str> = calls.iter().map(|c| c.1.as_str()).collect();
-    assert_eq!(paths, ["/api/me", "/api/cloud/files?path=%2F"]);
-    assert!(d
-        .host
-        .login
-        .lock()
-        .unwrap()
-        .shown
-        .iter()
-        .all(|t| t == "authelia_at_1.sig"));
-
-    // An hour on, the box no longer takes the access token: the server
-    // refreshes once, keeps the new tokens and answers all the same.
-    d.host.login.lock().unwrap().expire();
-    let answers = mcp_session(
-        &d.client,
-        &d.host.url,
-        &[json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": { "name": "box_status", "arguments": {} } })],
-    );
-    assert_eq!(answers[1]["result"]["isError"], false, "{}", answers[1]);
-    assert_eq!(d.host.login.lock().unwrap().refreshes, 1);
-    let kept = companion::get(d.keychain.as_ref(), &d.host.url)
-        .unwrap()
-        .unwrap();
-    assert_eq!(kept.access_token, "authelia_at_2.sig");
-    assert_eq!(kept.refresh_token, "authelia_rt_2.sig");
-
-    // It only reads: a write is never sent, and a route off its list is
-    // refused by the box.
-    let before = d.host.calls.lock().unwrap().len();
-    let r = d.client.run(&["agents", "call", "POST", "/api/apply"], "");
-    assert_eq!(r.code, 1);
-    assert!(r.err.contains("only reads"), "{}", r.err);
-    let r = d
-        .client
-        .run(&["agents", "call", "GET", "/api/settings"], "");
-    assert_eq!(r.code, 1, "{}", r.out);
-    assert!(r.err.starts_with("403"), "{}", r.err);
-    assert_eq!(d.host.calls.lock().unwrap().len(), before);
-}
-
-#[test]
-fn two_servers_share_one_sign_in_and_never_show_an_old_refresh_token() {
-    let d = desk(&[]);
-    d.write(".config/zed/settings.json", ZED);
-    let r = d.client.run(&["agents", "install", "zed", "--yes"], "");
-    assert_eq!(r.code, 0, "{}", r.err);
-    // Two AI tools, each with its own `losos mcp`, one keychain.
-    let lock = d.path(".local/share/losos/companion/refresh.lock");
-    let keychain: Arc<dyn Keychain + Send + Sync> = d.keychain.clone();
-    let link = || {
-        companion::Link::new(
-            keychain.clone(),
-            &d.host.url,
-            lock.clone(),
-            losos_access::now_secs,
-        )
-    };
-    let (a, b) = (link(), link());
-    assert!(a.get("/api/me").is_ok());
-    assert!(b.get("/api/me").is_ok());
-    d.host.login.lock().unwrap().expire();
-    // The first refreshes; the second finds the new tokens in the keychain
-    // rather than showing the refresh token the first one used up, which
-    // would end the sign-in for both.
-    assert!(a.get("/api/me").is_ok());
-    assert!(b.get("/api/status").is_ok());
-    let login = d.host.login.lock().unwrap();
-    assert_eq!(login.refreshes, 1);
-    assert_eq!(login.refresh.as_deref(), Some("authelia_rt_2.sig"));
-}
-
-#[test]
-fn the_mcp_server_starts_with_no_companion_and_says_how_to_make_one() {
-    let d = desk(&[]);
-    let answers = mcp_session(
-        &d.client,
-        &d.host.url,
-        &[json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": { "name": "box_status", "arguments": {} } })],
-    );
-    assert_eq!(answers.len(), 2);
-    let result = &answers[1]["result"];
-    assert_eq!(result["isError"], true);
-    let text = result["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains("losos agents install"), "{text}");
-    assert!(d.host.calls.lock().unwrap().is_empty());
 }
 
 #[test]

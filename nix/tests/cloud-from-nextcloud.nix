@@ -357,7 +357,7 @@ pkgs.testers.nixosTest {
             " -H 'Content-Type: application/json'"
             " -d '{\"name\": \"matus\", \"password\": \"Correct-Horse-Battery-9\"}'"
         )
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         status, out = box.execute("cloud-move-shots cloud /tmp/shots/after matus 'Correct-Horse-Battery-9' 127.0.0.1 2>&1", timeout=3000)
         print(out)

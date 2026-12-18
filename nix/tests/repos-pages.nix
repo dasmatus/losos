@@ -238,7 +238,7 @@ pkgs.testers.nixosTest {
             f" -d '{json.dumps({"name": "matus", "password": PASSWORD})}'"
         )
         assert out.rsplit("\n", 1)[1] == "200", out
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
 
     with subtest("two people, a repository and its main branch"):

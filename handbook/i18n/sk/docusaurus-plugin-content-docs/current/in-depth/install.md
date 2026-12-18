@@ -42,12 +42,12 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
   príručky *Secure Boot a podpísané médiá*. Dôkazom je `nix/tests/secure-boot.nix`.
 - **UEFI aj BIOS, funguje oboje.** Na inštalačnom ISO vám menu na
   úvodnej obrazovke umožní zvoliť BIOS, UEFI alebo autodetekciu (firmvér,
-  ktorý ISO nabootoval) klávesom 1, 2 alebo 3. UEFI dostane systemd-boot. Starší BIOS dostane GRUB a 1 MiB
-  bootovací oddiel BIOS na prvom disku. Ak do 30 sekúnd neodpoviete, menu
+  ktorý ISO nabootoval) klávesom 1, 2 alebo 3. Oba štartujú cez GRUB: UEFI z ESP, starší BIOS
+  z 1 MiB bootovacieho oddielu BIOS na prvom disku. Ak do 30 sekúnd neodpoviete, menu
   zvolí autodetekciu, takže aj bezobslužné bootovanie nainštaluje systém.
   `losos-install --bios` a `--uefi` zvolia režim bez zobrazenia menu. UEFI,
   z menu aj cez `--uefi`, vyžaduje, aby bol samotný kľúč nabootovaný v režime
-  UEFI, pretože systemd-boot zapisuje bootovaciu položku firmvéru. Z kľúča
+  UEFI, pretože inštalácia GRUB zapisuje bootovaciu položku firmvéru. Z kľúča
   nabootovaného cez BIOS to inštalátor odmietne skôr, než sa dotkne
   akéhokoľvek disku. BIOS slúži hlavne na testovanie vo VM.
   Menu je súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy
