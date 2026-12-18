@@ -399,14 +399,14 @@ pub fn backups_route(method: &str, path: &str) -> bool {
     method.eq_ignore_ascii_case("POST") && path == BACKUPS_ROUTE
 }
 
-/// Every route a LosOS companion token reaches on a box, all of them reads:
-/// who it acts as, the box's health, and the person's files and
-/// repositories. Matched exactly, with any query string. A route an AI tool
-/// should reach is added here and to the companion's own tool table
-/// (`admin-ui/tui/src/agents/mcp.rs`), whose test holds the two together.
-/// `{id}` stands for one path segment of letters, digits, `-` and `_`.
+/// Every route a LosOS companion token reaches, all reads: who it acts as,
+/// the box's health and tools, the person's files, repositories and mail.
+/// Matched exactly, with any query string; `{id}` stands for one segment of
+/// letters, digits, `-` and `_`. The companion's own tool table
+/// (`admin-ui/tui/src/agents/mcp.rs`) has a test that holds the two together.
 pub const COMPANION_ROUTES: &[&str] = &[
     "/api/me",
+    "/api/agents/tools",
     "/api/status",
     "/api/cloud/files",
     "/api/cloud/text",

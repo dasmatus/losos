@@ -326,7 +326,7 @@ let
   '';
 in
 {
-  imports = [ ./chat-sso.nix ];
+  imports = [ ./chat-sso.nix ./chat-gifs.nix ];
 
   config = lib.mkMerge [
     # Off: the page is still in the admin UI's bundle, so nginx sends
