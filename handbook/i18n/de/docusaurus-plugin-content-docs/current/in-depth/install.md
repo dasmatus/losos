@@ -46,14 +46,14 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`) und behält `ID=nixos`.
 - **UEFI oder BIOS, beides funktioniert.** Auf dem Installer-ISO lässt dich
   ein Menü auf dem Startbildschirm mit den Tasten 1, 2 oder 3 BIOS, UEFI oder
   automatische Erkennung (die Firmware, die das ISO gebootet hat) wählen.
-  UEFI bekommt systemd-boot. Legacy-BIOS bekommt
-  GRUB plus eine 1 MiB große BIOS-Boot-Partition auf der ersten Festplatte.
+  Beide starten mit GRUB: UEFI aus der ESP, Legacy-BIOS aus einer 1 MiB
+  großen BIOS-Boot-Partition auf der ersten Festplatte.
   Ohne Antwort innerhalb von 30 Sekunden wählt das Menü die automatische
   Erkennung, sodass auch ein unbeaufsichtigter Boot installiert.
   `losos-install --bios` und `--uefi` wählen einen Modus, ohne das Menü
   anzuzeigen. UEFI, ob aus dem Menü oder per `--uefi`, setzt voraus, dass der
-  Stick selbst im UEFI-Modus gebootet wurde, weil systemd-boot den
-  Booteintrag der Firmware schreibt. Von einem per BIOS gebooteten Stick
+  Stick selbst im UEFI-Modus gebootet wurde, weil die Installation von
+  GRUB den Booteintrag der Firmware schreibt. Von einem per BIOS gebooteten Stick
   lehnt der Installer das ab, bevor er irgendeine Festplatte anfasst. BIOS
   ist hauptsächlich zum Testen in einer VM gedacht.
   Das Menü gibt es nur auf dem Installer-ISO. Die installierte Appliance

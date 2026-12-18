@@ -58,8 +58,8 @@ test("a backend source change: rust, narrowed without --pr only", async () => {
   expect(pr.ui).toBe("false");
 });
 
-test("a sheets-core change turns tear on", async () => {
-  const out = await runCiChanges(["backend/sheets-core/src/lib.rs"]);
+test("a sheets-core bump (tear's manifest) turns tear on", async () => {
+  const out = await runCiChanges(["backend/tear/Cargo.toml"]);
   expect(out.tear).toBe("true");
 });
 

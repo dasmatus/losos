@@ -19,9 +19,9 @@
 #      the cryptsetup unit's journal, and with no initrd secret declared.
 #
 # Mechanics borrowed from nixpkgs' systemd-initrd-luks-tpm2 test: the VM boots
-# through a real systemd-boot (virtualisation.useBootLoader) so a
+# through a real GRUB (virtualisation.useBootLoader) so a
 # specialisation can carry the LUKS+/persist initrd config that the first boot
-# — on a still-empty disk — cannot have; `bootctl set-default` picks it, and a
+# — on a still-empty disk — cannot have; GRUB's saved_entry picks it, and a
 # hard reset keeps both the EFI variables and the swtpm state, which the test
 # driver stores in its own temporary directory.
 {
@@ -57,7 +57,7 @@ pkgs.testers.nixosTest {
       losos.installer.package = lososPkgs.losos-ctl;
       losos.targetDrives = [ "/dev/vdb" ];
       # losos.tpm.enable is left at its default on purpose: this test is what
-      # proves the default boots. losos.bios likewise (UEFI, systemd-boot).
+      # proves the default boots. losos.bios likewise (UEFI, GRUB).
 
       # disko's generated NixOS config is not used directly: the test VM
       # module defines `fileSystems` and `boot.initrd.luks.devices` wholesale
@@ -97,8 +97,12 @@ pkgs.testers.nixosTest {
       # the test framework installs the bootloader; the production value
       # (true) is for a real firmware.
       boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
+      # The test picks the unlock entry by writing GRUB's saved_entry
+      # (modules/boot.nix installs GRUB, and its removable copy is what
+      # OVMF starts without EFI variables).
+      boot.loader.grub.default = "saved";
       # nixos-install is not run here; the framework's own image build
-      # installs systemd-boot. Keep switch-to-configuration for bootctl.
+      # installs GRUB. Keep switch-to-configuration, as on a real box.
       system.switch.enable = true;
 
       environment.etc."losos/disko-script".source = config.system.build.diskoScript;
@@ -159,18 +163,10 @@ pkgs.testers.nixosTest {
         machine.succeed("sync", "umount -R /mnt", "cryptsetup close persist")
 
     with subtest("the next boot unlocks from the chip"):
-        # The framework's boot image names its entries by hash, not
-        # nixos-generation-N, and the specialisation's `init=` is its own
-        # toplevel rather than a .../specialisation/unlock path, so find the
-        # entry by its title. Both the EFI variable (bootctl) and
-        # loader.conf's default are set: systemd-boot honours the variable
-        # first and falls back to the file, and a lost variable would
-        # silently boot the wrong system.
-        entry = machine.succeed("grep -l '^title NixOS (unlock)$' /boot/loader/entries/*.conf").strip()
-        assert entry.count("\n") == 0, entry
-        entry_id = entry.rsplit("/", 1)[1]
-        machine.succeed(f"bootctl set-default {entry_id}")
-        machine.succeed(f"sed -i 's|^default .*|default {entry_id}|' /boot/loader/loader.conf")
+        # GRUB's top level is the default system (0) and then its
+        # specialisations, so the unlock entry is 1.
+        machine.succeed("grep -m2 '^menuentry ' /boot/grub/grub.cfg | tail -1 | grep -q unlock")
+        machine.succeed("${pkgs.grub2}/bin/grub-editenv /boot/grub/grubenv set saved_entry=1")
         machine.succeed("sync")
         machine.crash()
         machine.wait_for_unit("multi-user.target")

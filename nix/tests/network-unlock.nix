@@ -73,6 +73,7 @@ pkgs.testers.nixosTest {
         # nix/tests/virtiofs.nix: the closure this node installs is too many
         # inodes for virtiofsd under a 20000-descriptor limit.
         (import ./virtiofs.nix pkgs)
+        ./grub-unlock-entry.nix
         common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
@@ -184,11 +185,9 @@ pkgs.testers.nixosTest {
         # The image build had no JWE to add; the next bootloader install does,
         # as a rebuild on the box does.
         machine.succeed("/run/current-system/bin/switch-to-configuration boot")
-        entry = machine.succeed("grep -l '^title NixOS (unlock)$' /boot/loader/entries/*.conf").strip()
-        assert entry.count("\n") == 0, entry
-        entry_id = entry.rsplit("/", 1)[1]
-        machine.succeed(f"bootctl set-default {entry_id}")
-        machine.succeed(f"sed -i 's|^default .*|default {entry_id}|' /boot/loader/loader.conf")
+        # GRUB lists the default system (0), then its specialisations.
+        machine.succeed("grep -m2 '^menuentry ' /boot/grub/grub.cfg | tail -1 | grep -q unlock")
+        machine.succeed("${pkgs.grub2}/bin/grub-editenv /boot/grub/grubenv set saved_entry=1")
         machine.succeed("sync")
 
     with subtest("with the server on the network the box opens unattended"):
