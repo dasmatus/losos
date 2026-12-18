@@ -7,20 +7,19 @@ mdx:
 
 # App-Format
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos, deine eigenen Apps und Mehr finden.](@site/docs/img/apps-de.png)
+![Der Bereich Apps: LosOS Cloud, LosOS Repos und deine eigenen Apps.](@site/docs/img/apps-de.png)
 
 Eine App für eine LosOS-Box ist eine Compose-Datei und die Dateien daneben.
-Die Box führt sie als `notshared` auf Podman ohne root aus, mit Podman
-Compose, und braucht dafür keinen Cluster. Dasselbe Format dient zwei
+Die Box führt sie als `notshared` auf Podman ohne root aus, ein Quadlet
+(eine systemd-Unit) pro Dienst, und braucht dafür keinen Cluster. Dasselbe Format dient zwei
 Quellen:
 
 - Apps, die ein Besitzer oder ein Programm in seinem Auftrag an die Box
   schickt,
 - die eigenen Apps der Box, in Nix mit `losos.apps.builtin` deklariert.
 
-Ein Chart aus der Suche im Bereich **Apps**, als `notshared` installiert,
-landet am selben Ort: Die Box rendert es mit `helm template` und macht aus
-seinen Pods ein Compose-Projekt dieser Form.
+Die Box installiert keine Helm-Charts mehr. Ein Chart, das eine ältere Box
+installiert hat, läuft weiter, bis du es entfernst.
 
 ## Die Datei
 
@@ -99,6 +98,14 @@ außer `host`, `build` (Apps werden nicht auf der Box gebaut), `extends`,
 ein benanntes Volume mit Treiber oder mit `external`, einen Port unter 1024
 oder einen, den die Box behält, und einen Port, den eine andere App nutzt.
 
+Davor liest die Box jeden Schlüssel und Wert der Datei, in jeder Tiefe, und
+lehnt einen ab, der einen Weg zu einer Container-Engine nennt: einen Socket
+von Docker, Podman oder containerd (`docker.sock`, `/run/podman`,
+`/run/containerd`), die Daemon-Ports 2375 und 2376, oder `DOCKER_HOST`,
+`CONTAINER_HOST` oder `PODMAN_HOST`. Ein Container, der eine erreicht, kann
+einen weiteren mit der ganzen Box eingehängt starten, also darf das keine App,
+auch nicht in einem Label oder einem Befehl.
+
 Sie lehnt auch Text ab, der über seinen eigenen Wert in der Unit hinausreichen
 könnte, die die Box für jeden Dienst schreibt: einen Zeilenumbruch oder ein
 anderes Steuerzeichen außer in einem Wort von `command`, einem Wort von
@@ -128,7 +135,7 @@ oder `failed`, mit dem Grund. Derselbe Name noch einmal ersetzt die App und
 behält ihre Daten und ihren Port.
 
 Die App bekommt einen Port aus `losos.apps.ports`, nur aus dem lokalen Netz
-erreichbar. **Entfernen** im Bereich **Apps** oder `POST /api/apps/remove`
+erreichbar. **Entfernen** im Bereich **Store** oder `POST /api/apps/remove`
 hält sie an und schließt den Port. Der Datenordner bleibt.
 
 ## Die eigenen Apps der Box
@@ -157,7 +164,7 @@ Bei jedem Start formt `losos-builtin-board.service` sie wie eine
 installierte App und startet sie. Mit `path` liefert die Eingangstür sie
 dort aus, ohne das Präfix und nur ins lokale Netz, außer mit
 `lanOnly = false`; `locationConfig` fügt dieser Location nginx-Zeilen hinzu. Ihren Namen kann keine installierte App bekommen, und
-der Bereich **Apps** kann sie nicht entfernen.
+der Bereich **Store** kann sie nicht entfernen.
 
 :::caution[Wer ruft an]
 Eine App im Netz des Hosts lauscht auf einem Port, den jeder Prozess auf
@@ -173,14 +180,15 @@ außerhalb dieses Formats.
 |---|---|
 | Der Eintrag der App und die Dateien, wie sie kamen | `/var/lib/losos/apps/<app>/` (nur root) |
 | Das App-Repository: Compose-Datei und Dateien jeder App, ein Commit pro Installation, Aktualisierung und Entfernung | `/var/lib/losos-podman/notshared/apps/<app>/` (ein eigenes Git-Repository von `notshared`) |
-| Das Projekt, das Podman Compose ausführt | `/var/lib/losos-podman/notshared/projects/<app>/compose.json` |
+| Das angepasste Projekt, die Kopie von root | `/var/lib/losos-podman/held/<app>/compose.json` |
+| Seine Quadlets, eines pro Dienst | `/etc/containers/systemd/losos-apps/<app>/` |
 | Der Image-Speicher | `/var/lib/losos-podman/notshared/storage` |
 | Die Daten der App | `/home/notshared/data/apps/<app>/` |
 | Die Unit, die sie ausführt | `losos-podman-app@<app>.service` (`up` beim Start, `down` beim Anhalten) |
 | Das Protokoll der letzten Installation | `/var/lib/losos/apps/<app>/job.log` |
 
 Die Regeln stehen in `backend/src/compose.rs`, die Units in
-`modules/apps.nix`, und `nix/tests/podman-apps.nix` startet eine Box ohne
+`modules/apps/`, und `nix/tests/podman-apps.nix` startet eine Box ohne
 Cluster und führt darauf eine App jeder Art aus.
 
 Das App-Repository ist von der Konfiguration der Box in `/etc/nixos`

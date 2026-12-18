@@ -58,8 +58,7 @@ pub enum ApiError {
     /// A tenant tried to register a hostname other than its whitelisted one.
     #[error("hostname not permitted for this id")]
     HostnameForbidden,
-    /// Heartbeat for an id the registry no longer knows — caller should
-    /// re-register.
+    /// Heartbeat for an id the registry no longer knows; the caller re-registers.
     #[error("unknown appliance; re-register")]
     UnknownAppliance,
     /// An authenticated tenant asked to join the mesh cluster without
@@ -152,16 +151,16 @@ impl ApiError {
             ApiError::UnknownAppliance => StatusCode::NOT_FOUND,
             ApiError::InvalidWindow | ApiError::RelayTooMany => StatusCode::BAD_REQUEST,
             ApiError::Market(e) => match e {
-                MarketError::Unconfigured => StatusCode::SERVICE_UNAVAILABLE,
+                MarketError::Unconfigured | MarketError::Unavailable(_) => {
+                    StatusCode::SERVICE_UNAVAILABLE
+                }
                 MarketError::Forbidden => StatusCode::FORBIDDEN,
-                MarketError::Invalid(_) | MarketError::BadSignature => StatusCode::BAD_REQUEST,
+                MarketError::Invalid(_) => StatusCode::BAD_REQUEST,
                 MarketError::NotFound => StatusCode::NOT_FOUND,
                 MarketError::Conflict(_) => StatusCode::CONFLICT,
-                MarketError::Stripe(_) => StatusCode::BAD_GATEWAY,
                 MarketError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
                 MarketError::PaymentRequired(_) => StatusCode::PAYMENT_REQUIRED,
                 MarketError::Busy(_) => StatusCode::TOO_MANY_REQUESTS,
-                MarketError::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             },
             ApiError::Domains(e) => match e {
                 DomainError::Unconfigured => StatusCode::SERVICE_UNAVAILABLE,
@@ -223,12 +222,7 @@ impl ApiError {
                 | MarketError::Conflict(_)
                 | MarketError::PaymentRequired(_)
                 | MarketError::Busy(_)
-                | MarketError::Unavailable(_)
-                | MarketError::BadSignature => Cow::Owned(e.to_string()),
-                // The payload names the Stripe endpoint and its error text.
-                MarketError::Stripe(_) => {
-                    Cow::Borrowed("payment provider unavailable; retry later")
-                }
+                | MarketError::Unavailable(_) => Cow::Owned(e.to_string()),
                 MarketError::Store(_) => Cow::Borrowed("internal error"),
             },
             ApiError::Domains(e) => match e {
@@ -274,7 +268,7 @@ impl axum::response::IntoResponse for ApiError {
             ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
                 tracing::error!(target: Action::Join.target(), "join failed: {self}");
             }
-            ApiError::Market(MarketError::Stripe(_) | MarketError::Store(_)) => {
+            ApiError::Market(MarketError::Store(_)) => {
                 tracing::error!(target: Action::Market.target(), "market request failed: {self}");
             }
             ApiError::Market(_) => {

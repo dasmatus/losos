@@ -17,7 +17,8 @@
 # holds until the test says to break or to go on.
 {
   pkgs,
-  disko,
+  # losos-project/common: its disko layout and branding.
+  common,
 }:
 
 let
@@ -34,10 +35,11 @@ pkgs.testers.nixosTest {
     in
     {
       imports = [
-        disko.nixosModules.disko
+        common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
         ../../modules/installer.nix
+        common.nixosModules.branding
         ../../modules/branding.nix
         ../../modules/splash.nix
       ];

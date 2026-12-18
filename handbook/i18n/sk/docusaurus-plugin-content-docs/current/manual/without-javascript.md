@@ -31,7 +31,8 @@ presmeruje na `https://`.
 
 ## Čo funguje \{#what-works}
 
-- **Prehľad.** Meno zariadenia, či odpovedá, dlaždice a ako je plný disk.
+- **Prehľad.** Pozdrav, či zariadenie odpovedá, cesta k nedávnym súborom,
+  repozitárom a úlohám a rýchla správa, ktorá otvorí LosOS Chat.
 - **Úložisko.** Koľko miesta je obsadeného a voľného a použitie rezervy,
   ktoré sa najprv opýta.
 - **Sieť.** Meno zariadenia, dostupnosť zvonka domácej siete a vaše vlastné
@@ -50,7 +51,7 @@ počíta. **Použiť** zariadenie prestavia ako na obvyklých stránkach a strá
 sa každých pár sekúnd sama načíta znova, kým prestavba neskončí, a potom
 povie, či vyšla. **Zahodiť** vráti panel späť.
 
-Stránky, ktoré tu ešte nie sú, napríklad Aplikácie, Mesh či LosOS Cloud,
+Stránky, ktoré tu ešte nie sú, napríklad Obchod, Mesh či LosOS Cloud,
 povedia, že potrebujú JavaScript, a nič nemenia.
 
 ## Čo nefunguje \{#what-does-not-work}

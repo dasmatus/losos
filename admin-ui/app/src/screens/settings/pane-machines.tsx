@@ -17,7 +17,7 @@ import { useT } from "@/lib/i18n-react";
 import { paneHref } from "@/lib/routes";
 import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
 import { formatBytes, useMachines, type MachinesData } from "./machines";
-import { formatDay, formatMoney, isStripePage, minorDigits, toMinorUnits, ORDER_STATUS } from "./market";
+import { formatDay, formatMoney, minorDigits, toMinorUnits, ORDER_STATUS } from "./market";
 import { rememberInvoice } from "./usdc-wallet";
 import { HoldNote, lockedSuffix, StopSelling } from "./holds";
 import { CloudCog, Minus, Plus } from "@keyline-icons/react";
@@ -35,8 +35,7 @@ import { CloudCog, Minus, Plus } from "@keyline-icons/react";
  * Four groups: start a machine (image, replicas, a host's offer, the price
  * and its half-and-half split), the box's own images, its machines and what
  * each replica is doing, and the host side (payouts and an offer per
- * replica-month). Payment is Stripe's page in a new tab, exactly as on the
- * market pane; nothing here sees a card.
+ * replica-month). Payment is USDC from the wallet on the Market pane.
  */
 
 const STATUS_DOT: Record<string, DotState> = {
@@ -223,13 +222,6 @@ function StartSection({
       return;
     }
     setProblem(null);
-    const payingUsdc = account.usdc != null;
-    const checkoutTab = payingUsdc ? null : window.open("about:blank", "_blank");
-    if (!payingUsdc && checkoutTab === null) {
-      toast.error(t("machines.actionFailedTitle"), t("panes.market.popupBlocked"), { help: "index" });
-      return;
-    }
-    if (checkoutTab !== null) checkoutTab.opener = null;
     const reply = await machines.order({
       listingId: listing.id,
       replicas: count,
@@ -238,7 +230,6 @@ function StartSection({
       userData: chosen.cloudInit ? userData : "",
     });
     if (reply?.stablecoin) {
-      checkoutTab?.close();
       rememberInvoice(reply.stablecoin);
       toast.status(t("panes.market.orderPlaced"), t("panes.market.usdc.payOnMarket"), {
         id: ORDER_STATUS,
@@ -248,19 +239,8 @@ function StartSection({
       setUserData("");
       return;
     }
-    if (reply !== null && checkoutTab !== null && isStripePage(reply.checkout_url)) {
-      checkoutTab.location.href = reply.checkout_url;
-      toast.status(t("panes.market.orderPlaced"), t("machines.start.paying"), {
-        id: ORDER_STATUS,
-        duration: Infinity,
-      });
-      setName("");
-      setUserData("");
-    } else {
-      checkoutTab?.close();
-      if (reply !== null) {
-        toast.error(t("machines.actionFailedTitle"), t("panes.market.noCheckout"), { help: "index" });
-      }
+    if (reply !== null) {
+      toast.error(t("machines.actionFailedTitle"), t("panes.market.noCheckout"), { help: "index" });
     }
   };
 
@@ -726,20 +706,6 @@ function HostSection({
   const half = catalogue.fee_bps / 100;
   const currency = account.currency.toUpperCase();
 
-  const onboard = async () => {
-    const onboardingTab = window.open("about:blank", "_blank");
-    if (onboardingTab === null) {
-      toast.error(t("machines.actionFailedTitle"), t("panes.market.popupBlocked"), { help: "index" });
-      return;
-    }
-    onboardingTab.opener = null;
-    const reply = await machines.onboard();
-    if (reply !== null && isStripePage(reply.url)) {
-      onboardingTab.location.href = reply.url;
-      toast.status(t("panes.market.payoutsOpened"), t("panes.market.payoutsOpenedBody"), { duration: 12000 });
-    } else onboardingTab.close();
-  };
-
   const submit = async () => {
     const minor = toMinorUnits(price, account.currency);
     const cap = Number(capacity);
@@ -761,23 +727,11 @@ function HostSection({
     <PaneSection>
       <GroupTitle>{t("machines.host.title")}</GroupTitle>
       <Group data-testid="machines-host">
-        <Row last={!account.seller_ready && own.length === 0}>
-          <RowText
-            title={t("panes.market.payouts")}
-            detail={
-              account.seller_ready
-                ? t("panes.market.payoutsReady")
-                : account.seller_onboarded
-                  ? t("panes.market.payoutsPending")
-                  : t("panes.market.payoutsNone")
-            }
-          />
-          {!account.seller_ready && (
-            <Button size="sm" disabled={disabled} onClick={() => void onboard()}>
-              {account.seller_onboarded ? t("panes.market.payoutsContinue") : t("panes.market.payoutsStart")}
-            </Button>
-          )}
-        </Row>
+        {!account.seller_ready && (
+          <Row last={own.length === 0}>
+            <RowText title={t("panes.market.payouts")} detail={t("machines.host.payoutFirst")} />
+          </Row>
+        )}
         {account.seller_ready && (
           <StackRow last={own.length === 0}>
             {account.can_host_vms !== true ? (

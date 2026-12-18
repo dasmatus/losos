@@ -12,9 +12,9 @@
 //! * every whitelisted tenant hostname that falls inside the zone (so an edge
 //!   whose zone is its whole `publicDomain` assigns `<name>.<domain>` itself
 //!   rather than leaning on a hand-made wildcard);
-//! * `<label>` for every box whose Stripe account vouches for it
-//!   ([`crate::domains::Vouched`]): the name an owner's custom domain points
-//!   at;
+//! * `<label>` for every box the market vouches for, a seller with a payout
+//!   address or coin key and its box UUID ([`crate::domains::Vouched`]): the
+//!   name an owner's custom domain points at;
 //! * at both names of a box that bound its wallet, a TXT record with
 //!   [`crate::domains::ens_record`], which ENS reads to resolve the name to
 //!   the wallet. Knot signs the zone (DNSSEC), and ENS needs that;
@@ -43,13 +43,13 @@ pub struct ZoneNames {
     pub names: BTreeSet<String>,
     /// TXT records, by relative owner name; each name is in `names` too.
     pub txt: BTreeMap<String, BTreeSet<String>>,
-    /// The edge's ECHConfigList as base64 ([`crate::ech`]): with it, every
+    /// The edge's `ECHConfigList` as base64 ([`crate::ech`]): with it, every
     /// name in the zone, the apex included, gets an HTTPS record saying the
     /// edge answers HTTP/3 and HTTP/2 there and carrying the ECH key.
     pub ech: Option<String>,
     /// Names, relative like `names`, that get no HTTPS record: the boxes
     /// that end TLS themselves (`crate::passthrough`). The edge cannot hand
-    /// such a box a decrypted ClientHello, and Traefik has no HTTP/3 to
+    /// such a box a decrypted `ClientHello`, and Traefik has no HTTP/3 to
     /// pass through, so neither `ech` nor `h3` would be true there.
     pub no_https: BTreeSet<String>,
 }

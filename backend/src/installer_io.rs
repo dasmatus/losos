@@ -71,7 +71,7 @@ impl IoInstall {
 ///
 /// modules/installer.nix sets `LOSOS_SPLASH` when Plymouth is drawing in
 /// graphics on tty1. The panel under the logo is then the installer's
-/// screen (install_screen.rs says what it shows). Plymouth reads the
+/// screen (`install_screen.rs` says what it shows). Plymouth reads the
 /// keyboard while it draws, so keys come from `plymouth watch-keystroke`,
 /// never from stdin. tty1's text still gets everything the install prints,
 /// underneath the picture, and is what shows once the splash is gone.
@@ -79,6 +79,7 @@ impl IoInstall {
 pub struct Splash;
 
 impl Splash {
+    #[must_use]
     pub fn detect() -> Option<Splash> {
         std::env::var_os("LOSOS_SPLASH").map(|_| Splash)
     }
@@ -141,7 +142,7 @@ impl Splash {
                     let secs = waited.as_secs();
                     if ticked != Some(secs) {
                         ticked = Some(secs);
-                        tick(t - waited);
+                        tick(t.saturating_sub(waited));
                     }
                 }
                 (_, Some(at)) if at.elapsed() > Duration::from_secs(2) => {
@@ -279,6 +280,14 @@ impl Install for IoInstall {
         atomic_write(path, text.as_bytes())
     }
 
+    fn name_box(&mut self, work: &Path, name: &str) -> anyhow::Result<()> {
+        let file = work.join(crate::autoprovision::OVERRIDES_PATH);
+        let text = std::fs::read_to_string(&file)
+            .with_context(|| format!("reading {}", file.display()))?;
+        let named = crate::host_name::HostName(name.to_string()).write_into(&text);
+        atomic_write(&file, named.as_bytes())
+    }
+
     fn lay_provision(&mut self, stage: &Path, work: &Path) -> anyhow::Result<()> {
         let src = stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE);
         let dst = work.join(crate::autoprovision::OVERRIDES_PATH);
@@ -358,7 +367,7 @@ impl Install for IoInstall {
     /// in it is visible.
     ///
     /// The autorun ISO starts this from tty1's autologin, which getty reaches
-    /// long before NetworkManager has a DHCP lease, so the first clone used to
+    /// long before `NetworkManager` has a DHCP lease, so the first clone used to
     /// die with "Could not resolve host" and drop the owner to a root shell.
     /// It now waits for the flake's host to resolve, then retries the clone a
     /// couple of times for a flaky first connection. Nothing destructive has
@@ -401,7 +410,9 @@ impl Install for IoInstall {
             match run_live("git", &args) {
                 Ok(()) => break,
                 Err(e) if attempt < CLONE_ATTEMPTS => {
-                    log_line(&format!("losos-install: clone attempt {attempt} of {CLONE_ATTEMPTS} failed, retrying: {e:#}"));
+                    log_line(&format!(
+                        "losos-install: clone attempt {attempt} of {CLONE_ATTEMPTS} failed, retrying: {e:#}"
+                    ));
                     std::thread::sleep(Duration::from_secs(5 * u64::from(attempt)));
                     attempt += 1;
                 }
@@ -586,7 +597,9 @@ impl Install for IoInstall {
         let status = status.context("running clevis")?;
         if !status.success() {
             let _ = std::fs::remove_file(jwe);
-            bail!("clevis encrypt failed ({status}): is a Tang server reachable at the address given?");
+            bail!(
+                "clevis encrypt failed ({status}): is a Tang server reachable at the address given?"
+            );
         }
         Ok(())
     }
@@ -750,7 +763,7 @@ fn flake_host(url: &str) -> Option<String> {
 ///
 /// Resolution is the test because it is what the clone failed on, and it
 /// needs a lease and a working resolver: exactly what is missing while
-/// NetworkManager is still coming up. Ctrl-C ends the wait (the login
+/// `NetworkManager` is still coming up. Ctrl-C ends the wait (the login
 /// wrapper then drops to a shell), which is how the owner gets to `nmtui` to
 /// join Wi-Fi before running `losos-install` again. Under the splash
 /// `on_wait` gets the seconds waited so far, every two seconds of the wait.
@@ -828,6 +841,7 @@ fn read_block_devices() -> anyhow::Result<Vec<BlockDev>> {
 /// tables, so its absence is the standard test. The installed system has to
 /// boot the way the machine did, because that is the only firmware proven to
 /// work on it.
+#[must_use]
 pub fn booted_in_bios() -> bool {
     !Path::new("/sys/firmware/efi").exists()
 }
@@ -841,11 +855,11 @@ const SECURE_BOOT_VAR: &str =
 /// What the firmware did about Secure Boot before this medium ran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecureBoot {
-    /// UEFI, SecureBoot = 1: the firmware verified the medium's loader
+    /// UEFI, `SecureBoot` = 1: the firmware verified the medium's loader
     /// against its `db` before starting it, so the kernel, initrd and
     /// command line now running are the ones that were signed.
     Enabled,
-    /// UEFI, SecureBoot = 0 (or no variable): nothing was verified.
+    /// UEFI, `SecureBoot` = 0 (or no variable): nothing was verified.
     Disabled,
     /// Legacy BIOS: the feature does not exist there.
     Bios,
@@ -853,6 +867,7 @@ pub enum SecureBoot {
 
 impl SecureBoot {
     /// Decode the variable's contents as the kernel exposes them in efivarfs.
+    #[must_use]
     pub fn from_efivar(bios: bool, var: Option<&[u8]>) -> Self {
         if bios {
             return SecureBoot::Bios;
@@ -865,6 +880,7 @@ impl SecureBoot {
 
     /// The line the installer prints above its firmware menu, so the person
     /// at the screen sees whether the medium they booted was verified.
+    #[must_use]
     pub fn banner(self) -> &'static str {
         match self {
             SecureBoot::Enabled => {
@@ -879,6 +895,7 @@ impl SecureBoot {
 }
 
 /// Read the firmware's Secure Boot state for this boot.
+#[must_use]
 pub fn secure_boot_state() -> SecureBoot {
     let var = std::fs::read(SECURE_BOOT_VAR).ok();
     SecureBoot::from_efivar(booted_in_bios(), var.as_deref())
@@ -891,60 +908,84 @@ pub fn secure_boot_state() -> SecureBoot {
 /// is the raw one, present whenever the driver bound at all. Either means the
 /// hardware is there; the enrolment itself is what proves the chip works, and
 /// it runs before anything slow.
+#[must_use]
 pub fn tpm_present() -> bool {
     Path::new("/dev/tpmrm0").exists() || Path::new("/dev/tpm0").exists()
 }
 
-/// Fill in the environment-overridable defaults around the parsed CLI flags.
-#[allow(clippy::too_many_arguments)]
-pub fn options_from_env(
-    tpm: bool,
-    tang: Vec<Tang>,
-    bios: Option<bool>,
-    drives: Option<Vec<String>>,
-    no_install: bool,
-    disko_script: Option<PathBuf>,
-    emit_target: Option<PathBuf>,
-    gpg_keys: Vec<String>,
-) -> Options {
-    use crate::autoprovision::{MIRROR_BOX_ENV, MIRROR_URL_ENV, STAGE_ENV};
-    Options {
-        tpm,
-        tang,
-        bios: bios.unwrap_or_else(booted_in_bios),
-        drives,
-        no_install,
-        disko_script,
-        emit_target,
-        flake_url: env_or("LOSOS_FLAKE_URL", DEFAULT_FLAKE_URL),
-        // modules/installer.nix sets it to the channel the box will follow.
-        flake_branch: std::env::var("LOSOS_FLAKE_BRANCH")
-            .ok()
-            .filter(|b| !b.trim().is_empty()),
-        flake_work: PathBuf::from(env_or("LOSOS_FLAKE_WORK", DEFAULT_FLAKE_WORK)),
-        keyfile: PathBuf::from(env_or("LOSOS_KEYFILE", DEFAULT_KEYFILE)),
-        target_rel: PathBuf::from(DEFAULT_TARGET_REL),
-        emit_file: PathBuf::from(DEFAULT_EMIT_FILE),
-        gpg_keys,
-        report_client_id: crate::install_report::client_id(),
-        // The provision driver writes these three before the install half
-        // takes over; a plain install sees them unset (the medium's mirror
-        // variable alone changes nothing: a plan without a stage is an
-        // ordinary install).
-        provision_stage: std::env::var(STAGE_ENV)
-            .ok()
-            .map(PathBuf::from)
-            .filter(|p| !p.as_os_str().is_empty()),
-        mirror: std::env::var(MIRROR_URL_ENV)
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty()),
-        box_name: std::env::var(MIRROR_BOX_ENV)
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty()),
-        // Set by the CLI from --edgeless.
-        edgeless: false,
+/// The installer's parsed CLI flags, before [`Flags::into_options`] fills in
+/// the environment-overridable defaults around them.
+#[derive(Debug, Clone, Default)]
+pub struct Flags {
+    pub tpm: bool,
+    pub tang: Vec<Tang>,
+    pub bios: Option<bool>,
+    pub drives: Option<Vec<String>>,
+    pub no_install: bool,
+    pub disko_script: Option<PathBuf>,
+    pub emit_target: Option<PathBuf>,
+    pub gpg_keys: Vec<String>,
+}
+
+impl Flags {
+    /// Fill in the environment-overridable defaults around the parsed CLI flags.
+    #[must_use]
+    pub fn into_options(self) -> Options {
+        use crate::autoprovision::{MIRROR_BOX_ENV, MIRROR_URL_ENV, STAGE_ENV};
+        let Flags {
+            tpm,
+            tang,
+            bios,
+            drives,
+            no_install,
+            disko_script,
+            emit_target,
+            gpg_keys,
+        } = self;
+        Options {
+            tpm,
+            tang,
+            firmware: if bios.unwrap_or_else(booted_in_bios) {
+                crate::installer::Firmware::Bios
+            } else {
+                crate::installer::Firmware::Uefi
+            },
+            drives,
+            no_install,
+            disko_script,
+            emit_target,
+            flake_url: env_or("LOSOS_FLAKE_URL", DEFAULT_FLAKE_URL),
+            // modules/installer.nix sets it to the channel the box will follow.
+            flake_branch: std::env::var("LOSOS_FLAKE_BRANCH")
+                .ok()
+                .filter(|b| !b.trim().is_empty()),
+            flake_work: PathBuf::from(env_or("LOSOS_FLAKE_WORK", DEFAULT_FLAKE_WORK)),
+            keyfile: PathBuf::from(env_or("LOSOS_KEYFILE", DEFAULT_KEYFILE)),
+            target_rel: PathBuf::from(DEFAULT_TARGET_REL),
+            emit_file: PathBuf::from(DEFAULT_EMIT_FILE),
+            gpg_keys,
+            report_client_id: crate::install_report::client_id(),
+            // The provision driver writes these three before the install half
+            // takes over; a plain install sees them unset (the medium's mirror
+            // variable alone changes nothing: a plan without a stage is an
+            // ordinary install).
+            provision_stage: std::env::var(STAGE_ENV)
+                .ok()
+                .map(PathBuf::from)
+                .filter(|p| !p.as_os_str().is_empty()),
+            mirror: std::env::var(MIRROR_URL_ENV)
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            box_name: std::env::var(MIRROR_BOX_ENV)
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            // Set by the CLI from --edgeless.
+            edgeless: false,
+            // Set by the CLI from --host-name, or drawn there.
+            host_name: String::new(),
+        }
     }
 }
 
@@ -954,15 +995,17 @@ pub fn options_from_env(
 /// address to `claim` (0600, `{"url", "claim"}`); the edge keeps only its
 /// SHA-256. Runs before anything is planned, so an
 /// edge that does not answer stops the install before any disk is touched.
+/// # Errors
+/// When the edge cannot be reached or its answer is refused.
 pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
     use rand::RngCore;
     use std::os::unix::fs::OpenOptionsExt;
     let base = crate::installer::edge_base(base).map_err(anyhow::Error::msg)?;
     let mut bytes = [0u8; 32];
     rand::rngs::OsRng.fill_bytes(&mut bytes);
-    let secret: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let secret: String = crate::io_backend::hex(&bytes);
     let digest = ring::digest::digest(&ring::digest::SHA256, secret.as_bytes());
-    let hash: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let hash: String = crate::io_backend::hex(digest.as_ref());
     let mut child = Command::new("curl")
         .args([
             "-sS",
@@ -1026,6 +1069,8 @@ pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
 /// armoured public keys that parse and could be answered; one that does not
 /// stops the install before any disk is touched, because a box seeded with
 /// a key that never works has no other way to get one.
+/// # Errors
+/// When a file cannot be read or holds no usable key.
 pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut all: Vec<PathBuf> = files.to_vec();
     if let Some(medium) = std::env::var_os("LOSOS_INSTALL_GPG_KEYS_FILE") {
@@ -1053,10 +1098,7 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
             println!(
                 "losos-install: seeding GPG key {} ({}) for terminal access",
                 key.fingerprint,
-                key.user_ids
-                    .first()
-                    .map(String::as_str)
-                    .unwrap_or("no user id")
+                key.user_ids.first().map_or("no user id", String::as_str)
             );
         }
         keys.push(text.trim().to_string());
@@ -1079,6 +1121,8 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
 /// transport, provisions nothing.
 ///
 /// Returns the stage root, the directory the install plan lays from.
+/// # Errors
+/// When the mirror yields nothing or cannot be read.
 pub fn stage_provision(
     mirror: &str,
     name: &str,
@@ -1125,15 +1169,14 @@ pub fn stage_provision(
         ],
         None,
     )?;
-    let text = match git_in(
+    let Ok(text) = git_in(
         &scratch,
         &["show", &format!("FETCH_HEAD:{OVERRIDES_PATH}")],
         None,
-    ) {
-        Ok(text) => text,
-        Err(_) => bail!(
+    ) else {
+        bail!(
             "the mirror's {BRANCH} has no {OVERRIDES_PATH}: the mesh's shared configuration is missing - let a box's mesh sync seed it"
-        ),
+        )
     };
     if trusted.is_empty() {
         bail!(
@@ -1186,11 +1229,11 @@ pub fn stage_provision(
     Ok(stage.to_path_buf())
 }
 
-/// Plan and run an install.
-///
-/// Devices are only enumerated when auto-detecting, so `--drives` works on a
-/// machine where `lsblk` would fail or is absent. Under the splash the
-/// panel shows the plan's steps, moving its mark as each one starts.
+/// Plan and run an install. Devices are only enumerated when auto-detecting,
+/// so `--drives` works where `lsblk` fails or is absent. Under the splash
+/// the panel shows the plan's steps, its mark on the one that runs.
+/// # Errors
+/// When planning or any step fails.
 pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()> {
     let devs = match opts.drives {
         Some(_) => Vec::new(),
@@ -1233,129 +1276,4 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{flake_host, keyfile_text, wait_for_host, IoInstall, KEYFILE_RANDOM_BYTES};
-    use crate::installer::Install;
-    use std::time::Duration;
-
-    #[test]
-    fn keyfile_survives_bash_command_substitution() {
-        // Every byte value, including NUL and newline, which bash's
-        // `$(cat file)` would drop; the written text must carry none.
-        let random: Vec<u8> = (0..=255u8).cycle().take(KEYFILE_RANDOM_BYTES).collect();
-        let text = keyfile_text(&random);
-        assert_eq!(text.len(), 2 * KEYFILE_RANDOM_BYTES);
-        assert!(text.bytes().all(|b| b.is_ascii_hexdigit()), "{text}");
-        // What `echo -n "$(cat file)"` hands cryptsetup at format time.
-        let as_bash_sees_it: String = text.chars().filter(|&c| c != '\0').collect();
-        assert_eq!(as_bash_sees_it.trim_end_matches('\n'), text);
-        // And it is the random bytes, not a constant.
-        assert_ne!(keyfile_text(&[1, 2, 3]), keyfile_text(&[3, 2, 1]));
-    }
-
-    #[test]
-    fn a_generated_keyfile_is_hex_owner_only_and_left_alone_when_present() {
-        use std::os::unix::fs::PermissionsExt;
-        // No tempfile crate in this crate's dev-dependencies (a Cargo.lock
-        // change means a new cargoHash); a pid-named dir under $TMPDIR does.
-        let dir = std::env::temp_dir().join(format!("losos-keyfile-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("keys").join("persist-keyfile");
-        IoInstall::default().ensure_keyfile(&path).unwrap();
-        let text = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(text.len(), 2 * KEYFILE_RANDOM_BYTES);
-        assert!(text.bytes().all(|b| b.is_ascii_hexdigit()), "{text}");
-        assert_eq!(
-            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        assert_eq!(
-            std::fs::metadata(path.parent().unwrap())
-                .unwrap()
-                .permissions()
-                .mode()
-                & 0o777,
-            0o700
-        );
-        // A second run keeps the key the volume was formatted with.
-        IoInstall::default().ensure_keyfile(&path).unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn secure_boot_state_is_read_from_the_variable_or_absent_under_bios() {
-        use super::SecureBoot;
-        // Four attribute bytes (NV+BS+RT), then the value.
-        let on = [7, 0, 0, 0, 1];
-        let off = [7, 0, 0, 0, 0];
-        assert_eq!(
-            SecureBoot::from_efivar(false, Some(&on)),
-            SecureBoot::Enabled
-        );
-        assert_eq!(
-            SecureBoot::from_efivar(false, Some(&off)),
-            SecureBoot::Disabled
-        );
-        // No variable at all (firmware without Secure Boot support) is off.
-        assert_eq!(SecureBoot::from_efivar(false, None), SecureBoot::Disabled);
-        // A truncated variable never counts as enabled.
-        assert_eq!(
-            SecureBoot::from_efivar(false, Some(&[7, 0])),
-            SecureBoot::Disabled
-        );
-        // Under BIOS the variable cannot exist and the answer is neither.
-        assert_eq!(SecureBoot::from_efivar(true, Some(&on)), SecureBoot::Bios);
-        assert!(SecureBoot::Enabled
-            .banner()
-            .starts_with("Secure Boot: enabled"));
-        assert!(SecureBoot::Disabled
-            .banner()
-            .starts_with("Secure Boot: disabled"));
-        assert!(SecureBoot::Bios.banner().contains("BIOS"));
-    }
-
-    #[test]
-    fn wait_for_host_gives_up_with_a_clear_message() {
-        // .invalid is reserved (RFC 6761) and never resolves.
-        let err = wait_for_host("losos.invalid", Duration::ZERO, |_| {}).unwrap_err();
-        assert!(err.to_string().contains("no network"), "{err}");
-    }
-
-    #[test]
-    fn wait_for_host_returns_at_once_for_a_literal_address() {
-        wait_for_host("127.0.0.1", Duration::ZERO, |_| {}).unwrap();
-    }
-
-    #[test]
-    fn flake_host_covers_the_url_spellings() {
-        let h = |u| flake_host(u);
-        assert_eq!(
-            h("https://github.com/dasmatus/losos.git").as_deref(),
-            Some("github.com")
-        );
-        assert_eq!(
-            h("git+https://github.com/dasmatus/losos").as_deref(),
-            Some("github.com")
-        );
-        assert_eq!(
-            h("https://example.org:8443/x.git").as_deref(),
-            Some("example.org")
-        );
-        assert_eq!(
-            h("ssh://git@example.org:2222/x.git").as_deref(),
-            Some("example.org")
-        );
-        assert_eq!(
-            h("git@github.com:dasmatus/losos.git").as_deref(),
-            Some("github.com")
-        );
-        assert_eq!(
-            h("https://user:pw@example.org/x").as_deref(),
-            Some("example.org")
-        );
-        assert_eq!(h("file:///srv/losos"), None);
-        assert_eq!(h("/srv/losos"), None);
-        assert_eq!(h("./losos"), None);
-    }
-}
+mod tests;

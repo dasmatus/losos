@@ -77,7 +77,7 @@ impl WalkEntry {
 
 /// A worktree scan: the files, their stats, the gitlink dirs met, and
 /// whether every file hit the cache and the file set is the cache's.
-pub struct Scan {
+pub(crate) struct Scan {
     pub files: FileMap,
     pub stats: BTreeMap<String, StatEntry>,
     pub gitlink_dirs: Vec<String>,

@@ -31,8 +31,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PaneHeader } from "@/screens/settings/rows";
+import { ApiError, getGitRepos } from "@/lib/api";
 import {
-  ApiError,
   cancelCiRun,
   dispatchCi,
   getCi,
@@ -40,20 +40,14 @@ import {
   getCiRun,
   getCiRuns,
   getCiWorkflows,
-  getGitRepos,
   rerunCiRun,
   setCiLend,
-  type CiJob,
-  type CiJobSummary,
-  type CiLend,
-  type CiOverview,
-  type CiRun,
-  type CiRunDetail,
-  type CiState,
-  type CiWorkflows,
-} from "@/lib/api";
+  type CiJob, type CiJobSummary, type CiLend, type CiOverview,
+  type CiRun, type CiRunDetail, type CiState, type CiWorkflows,
+} from "@/ci/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
+import { Artifacts } from "@/ci/artifacts";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, CircleCheck, CircleMinus, CircleStop, CircleX, Clock, GitBranch, GitCommitHorizontal, LoaderCircle, Play, Repeat, Workflow } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
@@ -637,6 +631,7 @@ function RunPage({ id }: { id: number }) {
           )}
         </section>
       </Card>
+      <Artifacts run={run.id} artifacts={run.artifacts} jobs={run.jobs} />
     </div>
   );
 }

@@ -1,12 +1,11 @@
 //! The box's public UUID.
 //!
 //! The appliance already has one UUID — the recovery code — but that is a
-//! credential (see `recovery.rs`), so it must not be handed to Stripe, which
-//! stores account metadata in plain view of the dashboard, nor to the edge.
+//! credential (see `recovery.rs`), so it must not be handed to the edge.
 //! What is shared instead is a *derived* identifier: a one-way function of the
 //! code, formatted as a UUID. It is stable for the life of the installation,
-//! identifies this box on the Stripe account, and reveals nothing from which
-//! the code could be recovered.
+//! identifies this box to the market, which vouches for its domains by it,
+//! and reveals nothing from which the code could be recovered.
 
 use crate::recovery::format_uuid_v4;
 
@@ -35,9 +34,7 @@ pub fn box_uuid(recovery_code: &str) -> String {
 mod tests {
     use super::*;
 
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
-    }
+    use crate::io_backend::hex;
 
     #[test]
     fn sha256_matches_the_fips_vectors() {
@@ -59,8 +56,8 @@ mod tests {
 
     #[test]
     fn the_box_uuid_never_changes() {
-        // Stripe and the edge store this value; a different hash would
-        // orphan every account.
+        // The edge stores this value; a different hash would orphan every
+        // seller and every domain.
         assert_eq!(
             box_uuid("3f2b8c1e-7a4d-4e9b-9c15-0d6a2b7e4f31"),
             "62ade026-4e00-4559-94de-8e82cc8abb99"

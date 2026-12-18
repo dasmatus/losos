@@ -7,11 +7,12 @@ mdx:
 
 # Hivemind
 
-Hivemind je spôsob, akým bude jeden box obsluhovať ľudí iného boxu, ktorý
-je príliš vyťažený, a akým sa bude replikovať spoločné úložisko medzi
-boxmi. Jeho jadro, formát a pravidlá synchronizácie, je v
-`backend/hivemind`. Spojenie medzi boxmi, presun na edge a replikované
-zväzky sú na ňom postavené v ďalších vydaniach.
+Hivemind je spôsob, akým jeden box obsluhuje ľudí iného boxu, ktorý je
+príliš vyťažený, a akým sa bude replikovať spoločné úložisko medzi boxmi.
+Jeho jadro, formát a pravidlá synchronizácie, je v `backend/hivemind`;
+služba, ktorá drží úle na boxe a hovorí so spárovanými boxmi,
+`losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge je
+postavený na ňom (nižšie); replikované zväzky prídu v ďalšom vydaní.
 
 ## Objekty
 
@@ -61,7 +62,61 @@ Zápisy urobené na dvoch boxoch naraz sa zlúčia bez straty:
 - úprava vyhrá nad súčasným zmazaním;
 - zmazanie urobené po úprave ostane zmazané;
 - dve súčasné úpravy jedného súboru ostanú obe, druhá ako
-  `meno (from box).ext`;
+  `meno (from box).ext`, alebo `meno (from box) 2.ext`, keď je to meno
+  obsadené;
 - dva naraz zmenené priečinky sa zlúčia položku po položke.
 
-Výsledok je rovnaký, nech zlučuje ktorýkoľvek box.
+Výsledok je rovnaký, nech zlučuje ktorýkoľvek box a v akomkoľvek poradí
+sa verzie stretnú.
+
+## Párovanie
+
+Dva boxy si dôverujú, až keď ich vlastník spáruje. Jeden box ukáže kód z
+20 znakov; vlastník ho napíše na druhom. Každá strana dokáže, že kód pozná,
+nad vlastným menom, adresou spojenia a verejným kľúčom, takže box uprostred
+bez kódu nemôže podstrčiť za žiadnu z nich ani svoj kľúč, ani svoju adresu.
+Box zapisuje pod číslom odvodeným z kľúča, nie z mena, takže dva boxy s
+rovnakým menom si nikdy neprepíšu úpravy. Kód platí raz, správny či nesprávny, a desať
+minút. Cesta párovania odpovedá, len kým sa kód ukazuje.
+
+## Spojenie
+
+Spárované boxy sa rozprávajú cez WebSocket na porte 2334 v LAN. Spojenie
+sa otvorí podaním rúk, v ktorom oba boxy podpíšu všetko doteraz povedané
+svojimi kľúčmi, ECDSA P-521 a ML-DSA-87 spolu, a volajúci box pošle kľúč
+urobený len pre toto spojenie, P-521 a ML-KEM-1024 spolu. Každý rámec po
+podaní rúk je zapečatený AES-256-GCM kľúčmi z tejto výmeny, jedným pre
+každý smer, a očíslovaný, takže box uprostred rámec neprečíta ani ho
+nezopakuje, neprehodí či nevráti. Nespárovaný box je odmietnutý pri
+podaní rúk.
+
+## Kandidáti
+
+Úľ človeka žije na jeho domovskom boxe, prvom boxe, na ktorý ho edge
+poslal. Kým je domovský box vyťažený, odovzdá hlavu človeka spárovaným
+boxom, ktoré navrhne edge, a box, na ktorom sa človek prihlási, si stiahne
+len to, čo otvorí. Ostatní kandidáti svoju kópiu hneď zmažú; ten použitý ju
+zmaže na konci relácie. Údaje iných ľudí prijme len box, ktorý zdieľa svoje
+úložisko, a drží len zapečatené objekty, ku ktorým nemá kľúč.
+
+## Prepnutie pri záťaži
+
+Každý heartbeat povie edgeu, aký je box vyťažený, a od hivemindu jeho kľúč,
+či zdieľa úložisko a s ktorými boxmi je spárovaný. Keď je box minútu
+vyťaženejší ako 1,5 na jadro alebo jeho heartbeat mešká minútu, edge pošle
+jeho mená jednému spárovanému boxu, ktorý zdieľa úložisko a s ktorým sa
+spárovali navzájom, a vráti ich, keď je domáci box päť minút pokojný. Edge
+stále len prepúšťa TLS: domáci box už predtým poslal svoje certifikáty po
+spárovanom spojení a záložný box s nimi odpovedá na mená domáceho. Kým je
+box vyťažený, odpoveď na heartbeat menuje kandidátov a domáci box im odovzdá
+svojich ľudí ako vyššie. Edge nedrží žiadny kľúč a nič nečíta.
+
+## Zdieľané priečinky
+
+Zdieľaný priečinok nepatrí nikomu a nemá domovský box: každý spárovaný box,
+ktorý ho drží, má vlastnú kópiu a zapisuje do nej. Box priečinok zbiera
+tak, že sa každého spárovaného boxu spýta na jeho hlavu, stiahne iba
+objekty, ktoré ešte nemá, a zlúči ich, takže zostanú všetky zápisy urobené
+na rôznych boxoch. Konfigurácia siete ([Autoprovision](autoprovision.md))
+je jedným z nich: každý box zapisuje iba na svoje miesto v ňom, podpísané,
+a box, ktorý ho číta, rozhoduje podľa podpisov, čo prevezme.

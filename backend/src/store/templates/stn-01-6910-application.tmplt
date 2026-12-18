@@ -1,0 +1,69 @@
+---
+title: Žiadosť občana podľa STN 01 6910
+standard: STN 01 6910 (Pravidlá písania a úpravy písomností), letters of citizens to legal persons
+lang: sk
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 15mm
+    bottom: 20mm
+    left: 25mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 1
+  align: justify
+  paragraph:
+    indent: 0mm
+    spacing: 12pt
+  numbers: none
+letter:
+  address:
+    top: 55mm
+    left: 25mm
+    width: 85mm
+    height: 40mm
+---
+
+<LetterPart part="head">
+
+Mária Vzorová, Jarná 5, 040 01 Košice, 0905 123 456, maria.vzorova@example.org
+
+</LetterPart>
+
+<LetterPart part="address">
+
+Mestská časť Košice – Sever\
+Festivalové námestie 2\
+040 01 Košice
+
+</LetterPart>
+
+<LetterPart part="date">
+
+Košice 14. 12. 2026
+
+</LetterPart>
+
+**Žiadosť o vydanie potvrdenia o trvalom pobyte**
+
+Vážená pani starostka,
+
+v liste občana právnickej osobe je adresa odosielateľa v záhlaví, adresa adresáta pod ňou a miesto a dátum v pravej časti. Heslo veci je zvýraznené, text je stručný a vecný.
+
+Prosím o vydanie potvrdenia, ktoré potrebujem na predloženie zamestnávateľovi.
+
+S pozdravom
+
+&nbsp;
+
+&nbsp;
+
+<LetterPart part="signature">
+
+Mária Vzorová
+
+</LetterPart>
+
+**Príloha**\
+Kópia občianskeho preukazu

@@ -10,7 +10,7 @@ Jeder läuft als eigener Systemdienst mit eigenem Datenverzeichnis, und
 keiner braucht einen Cluster. Du findest sie auf jeder Box unter denselben
 Adressen.
 
-Apps, die du im Bereich Apps installierst, laufen an einem von zwei Orten,
+Apps, die du im Bereich Store installierst, laufen an einem von zwei Orten,
 je nachdem, als wer sie laufen:
 
 | Läuft als       | Wo sie läuft                                                                                     |
@@ -31,11 +31,11 @@ Mitternacht würde diese Apps also vom Netz nehmen.
 
 ## Wo die Apps sind \{#where-the-apps-are}
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos, eine installierte App und darunter Mehr finden.](@site/docs/img/apps-de.png)
+![Der Bereich Apps: LosOS Cloud, LosOS Repos, und die installierten Apps der Box.](@site/docs/img/apps-de.png)
 
 | App          | Adresse             | Hinweis                                                                                   |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |
 | LosOS Cloud  | `/cloud/`           | Die Apps für Computer und Telefon bekommen die Adresse der Box ohne Pfad.                 |
-| LosOS Repos    | `/repos/`             | Schalte es im Bereich Apps ab, wenn du es nicht willst.                                   |
+| LosOS Repos    | `/repos/`             | Schalte es im Bereich Store ab, wenn du es nicht willst.                                   |
 | Admin-Seiten | `/`                 | Nur im LAN.                                                                               |
 | Handbuch     | `/handbook/`        | Nur im LAN.                                                                               |

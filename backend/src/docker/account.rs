@@ -1,0 +1,43 @@
+//! The accounts that have a Docker daemon of their own.
+
+use std::path::PathBuf;
+
+/// An account of the box whose containers run in its own daemon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Account {
+    Notshared,
+    Shared,
+    Kindashared,
+}
+
+impl Account {
+    /// The account's name, as in `/home/<name>` and `docker-<name>`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Notshared => "notshared",
+            Self::Shared => "shared",
+            Self::Kindashared => "kindashared",
+        }
+    }
+
+    /// The account by its name, for a run-as value from a record.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::Notshared, Self::Shared, Self::Kindashared]
+            .into_iter()
+            .find(|a| a.name() == name)
+    }
+
+    /// The homeless user that runs the account's daemon.
+    #[must_use]
+    pub fn daemon_user(self) -> String {
+        format!("docker-{}", self.name())
+    }
+
+    /// The daemon's socket, in a 0700 folder of the daemon user's.
+    #[must_use]
+    pub fn socket(self) -> PathBuf {
+        PathBuf::from(format!("/run/losos-docker/{}/docker.sock", self.name()))
+    }
+}

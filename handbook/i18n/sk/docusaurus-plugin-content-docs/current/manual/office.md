@@ -74,7 +74,11 @@ súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový
 
 ### Vlastné dokumenty a prezentácie
 
-Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jeho lišta má karty. **Domov** drží späť a znova, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy a ponuku Vložiť. **Vložiť** rovno vloží tabuľku, obrázok, graf, rovnicu, zvýraznený blok, zalomenie strany, poznámku pod čiarou, komentár alebo poznámky rečníka. **Formát** zmení štýl alebo odstráni formátovanie z označeného textu. **Zobrazenie** priblíži stranu, skryje panel snímok alebo komentáre, tlačí, exportuje PDF a prezentuje.
+Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jedna lišta nad stranou má každý nástroj raz: späť, znova a hľadanie, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy, ponuku **Vložiť** (tabuľka, obrázok, graf, rovnica, zvýraznený blok, zalomenie strany, poznámka pod čiarou, komentár alebo poznámky rečníka), nastavenie strany alebo rozloženie snímky, panely komentárov a snímok a lupu. Tlač, export do PDF a prezentácia sú pri názve dokumentu. Kým je dokument otvorený, paleta príkazov (**Ctrl Shift P**) ponúka tie isté akcie aj niekoľko ďalších, ktoré lišta vynecháva, napríklad hľadanie a nahrádzanie alebo presun snímky.
+
+Ak chcete okomentovať časť textu, označte ju, v lište nad ňou stlačte **Komentár**, napíšte komentár a stlačte Enter. V dokumente sa komentár pošle aj do miestnosti dokumentu v LosOS Chat s odkazom späť na označený text. Panel **Komentáre** vedľa strany ukazuje všetky komentáre; **Vyriešiť** komentár odstráni, keď je vybavený.
+
+**Zverejniť** pri názve dokumentu dá dokument na váš blog alebo s ním založí tému vo fóre. Prvý nadpis sa stane názvom, ktorý pred zverejnením môžete zmeniť.
 
 **Ctrl F** hľadá slová na strane. Lišta spočíta výsledky, prejde na predchádzajúci alebo ďalší a nahradí jeden alebo všetky. Výsledky sú na strane zvýraznené, ale nezapisujú sa do súboru. Lišta dole počíta slová, znaky a strany alebo snímky a ukazuje aktuálne priblíženie. Priblíženie je od 50 % do 200 % a strana si zachová rozmery.
 
@@ -82,11 +86,23 @@ Označený text dostane malú lištu ako v Poznámkach: formátovanie, odkazy, z
 
 V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú, duplikujete ju, presuniete nahoru alebo nadol, alebo odstránite. Výber rozloženia pod Formátom zmení snímku, v ktorej je kurzor. **Prezentovať** ukáže aktuálnu snímku na celú obrazovku, vedľa nej ďalšiu snímku, čas a poznámky rečníka. Stlačením **N** poznámky zobrazíte.
 
+### Grafy
+
+**Vložiť → Graf** vloží na stranu stĺpcový graf s ukážkovými hodnotami. Označte ho a lišta pod pásom ho upravuje: **Hodnoty** sú jedna položka na označenie, `Jan: 4; Feb: 7; Mar: 5`, s viacerými číslami na označenie pre viac radov (`Jan: 4 6`) a ich mená v **Názvy radov** (`Obchod; Web`). **Graf** vyberie stĺpce, čiaru, plochu, koláč alebo prstenec. Desatinná čiarka funguje ako bodka.
+
+Graf sa nakreslí, keď sa objaví na obrazovke, a v prezentácii vždy, keď sa ukáže jeho snímka. Keď zmeníte jeho hodnoty, presunie sa na nové. Ak váš systém žiada obmedzený pohyb, graf sa ukáže hotový a nič sa nehýbe. HTML dokumentu zo zariadenia nesie hotový graf, takže sa ukáže aj bez skriptov a v exporte.
+
+V súbore je to jeden riadok:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Obchod; Web" title="Predaj po mesiacoch" />
+```
+
 ### Číslované obrázky a krížové odkazy
 
 Obrázok, graf alebo tabuľka s popisom dostane číslo: **Obr. 1**, **Tabuľka 1** a pri kóde **Výpis 1**. Čísla idú v poradí na strane a zmenia sa samy, keď sa niečo presunie. V anglickom dokumente sú to **Figure 1** a **Table 1**, v nemeckom **Abbildung 1** a **Tabelle 1** (jazyk dokumentu je `lang` v jeho vlastnostiach).
 
-**Vložiť → Číslovaný obrázok** dá popis okolo tabuľky alebo bloku kódu, v ktorom je kurzor, alebo okolo vybraných odsekov. Popis je pod obrázkom a nad tabuľkou či kódom. V lište pod pásom mu dajte **Názov pre odkazy** a **Vložiť → Krížový odkaz** napíše jeho číslo do textu ako odkaz, ktorý sa sám aktualizuje. **Vložiť → Zoznam obrázkov** a **Zoznam tabuliek** vypíšu všetky číslované položky s popismi.
+**Vložiť → Číslovaný obrázok** dá popis okolo tabuľky alebo bloku kódu, v ktorom je kurzor, alebo okolo vybraných odsekov. Popis je pod obrázkom a nad tabuľkou či kódom. V lište pod hlavnou lištou mu dajte **Názov pre odkazy** a **Vložiť → Krížový odkaz** napíše jeho číslo do textu ako odkaz, ktorý sa sám aktualizuje. **Vložiť → Zoznam obrázkov** a **Zoznam tabuliek** vypíšu všetky číslované položky s popismi.
 
 V súbore sú to komponenty:
 
@@ -118,7 +134,7 @@ LosOS drží koreňový systém v pamäti.[^prirucka]
 [^prirucka]: Príručka LosOS. Impermanence. https://losos.dasmat.us/
 ```
 
-**Zobrazenie → Exportovať do PDF** rozloží dokument na zariadení na skutočné strany: veľkosť strany a okraje z **Nastavenia strany**, každú poznámku na spodok strany, ktorá ju cituje, a obsah s číslom strany pri každom nadpise. Obrázky vedľa dokumentu alebo v zbalenom dokumente sa doň dostanú; obrázky z iných stránok sa vynechajú. PDF vytvára na zariadení WeasyPrint bez siete a stiahne sa pod názvom dokumentu s príponou `.pdf`. **Tlačiť** zostáva tlačou prehliadača s poznámkami na konci.
+**Exportovať do PDF** vedľa **Tlačiť** rozloží dokument na zariadení na skutočné strany: veľkosť strany a okraje z **Nastavenia strany**, každú poznámku na spodok strany, ktorá ju cituje, a obsah s číslom strany pri každom nadpise. Obrázky vedľa dokumentu alebo v zbalenom dokumente sa doň dostanú; obrázky z iných stránok sa vynechajú. PDF vytvára na zariadení WeasyPrint bez siete a stiahne sa pod názvom dokumentu s príponou `.pdf`. **Tlačiť** zostáva tlačou prehliadača s poznámkami na konci.
 
 ## Spoločná práca \{#working-together}
 
@@ -208,7 +224,7 @@ Otvorenie dokumentu ide cez LosOS Login, takže sa do dokumentu dostanú len
 
 `losos.office.folder` určuje priečinok na zariadení, ktorého dokumenty
 LosOS Office upravuje sám, namiesto dokumentov v LosOS Cloud. V bočnom paneli sa potom za
-**Aplikácie** objaví **Dokumenty** pre každého, kto sa prihlási. Vypíše
+**Obchod** objaví **Dokumenty** pre každého, kto sa prihlási. Vypíše
 dokumenty v priečinku aj v priečinkoch v ňom a každý otvorí v editore. Ako
 ostatné stránky správy odpovedá iba vo vlastnej sieti zariadenia. Je
 určený pre zariadenie, ktoré drží jeden priečinok dokumentov pre ľudí vo

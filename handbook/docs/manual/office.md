@@ -74,7 +74,11 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ### Native documents and presentations
 
-LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. Its bar has tabs. **Home** keeps undo and redo, the paragraph style, bold, italic and the other marks, lists and the Insert menu. **Insert** puts a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes straight in. **Format** changes a style or clears the formatting off a selection. **View** zooms the page, hides the slides panel or comments, prints, exports a PDF and presents.
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. One strip above the page holds every tool once: undo, redo and find, the paragraph style, bold, italic and the other marks, lists, the **Insert** menu (a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes), page setup or the slide layout, the comments and slides panels, and zoom. Printing, exporting a PDF and presenting sit beside the document's name. While a document is open, the command palette (**Ctrl Shift P**) lists the same actions, and a few the strip leaves out, such as find and replace or moving a slide.
+
+To comment on a passage, select it and press **Comment** in the bar that appears over it, then write the comment and press Enter. In a document the comment also goes to the document's room in LosOS Chat with a link back to the passage. The **Comments** panel beside the page lists every comment; **Resolve** takes one off once it is dealt with.
+
+**Publish**, beside the document's name, puts a document on your blog or starts a forum topic with it. The first heading becomes the title, and you can change it before the document goes out.
 
 **Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
 
@@ -82,11 +86,23 @@ Marked text gets a small bar like the one in Notes: formatting, links, mentions,
 
 In a presentation, right-click a slide in the strip to make a new one, duplicate it, move it up or down, or delete it. The layout select under Format changes the slide the cursor is in. **Present** shows the current slide full screen, with the next slide, a timer and the speaker notes in a side console. Press **N** to show the notes.
 
+### Charts
+
+**Insert → Chart** puts a bar chart with sample values on the page. Select it and the bar under the ribbon edits it: **Values** are one entry per label, `Jan: 4; Feb: 7; Mar: 5`, with several numbers per label for several series (`Jan: 4 6`) and their names in **Series names** (`Shop; Web`). **Chart** picks bars, a line, an area, a pie or a ring. A decimal comma works like a point.
+
+A chart draws itself in when it comes on screen, and in a presentation each time its slide is shown. When you change its values it moves to the new ones. If your system asks for reduced motion, the chart appears finished and nothing moves. The box's own HTML of the document carries the finished chart, so it shows with scripts off and in an export.
+
+In the file it is one line:
+
+```mdx
+<Chart type="bar" data="Jan: 4 3; Feb: 7 5" series="Shop; Web" title="Sales by month" />
+```
+
 ### Numbered figures and cross-references
 
 A picture, chart or table with a caption is numbered: **Figure 1**, **Table 1**, and **Listing 1** for code. The numbers follow the order on the page and change by themselves when something moves. In a Slovak document they read **Obr. 1** and **Tabuľka 1**, in a German one **Abbildung 1** and **Tabelle 1** (the document's language is `lang` in its properties).
 
-**Insert → Numbered figure** puts a caption around the table or code block the cursor is in, or around the selected paragraphs. A caption goes under a picture and above a table or code. Give it a **Name for references** in the bar under the ribbon, and **Insert → Cross-reference** writes its number into the text as a link, kept up to date. **Insert → List of figures** and **List of tables** list every numbered item with its caption.
+**Insert → Numbered figure** puts a caption around the table or code block the cursor is in, or around the selected paragraphs. A caption goes under a picture and above a table or code. Give it a **Name for references** in the bar under the strip, and **Insert → Cross-reference** writes its number into the text as a link, kept up to date. **Insert → List of figures** and **List of tables** list every numbered item with its caption.
 
 In the file they are components:
 
@@ -118,7 +134,7 @@ LosOS keeps the root in memory.[^handbook]
 [^handbook]: LosOS Handbook. Impermanence. https://losos.dasmat.us/
 ```
 
-**View → Export PDF** lays the document out on the box with real pages: the page size and margins from **Page setup**, each footnote at the foot of the page that cites it, and the table of contents with each heading's page number. Pictures beside the document or inside a packed one go in; pictures from other sites are left out. The PDF is made on the box by WeasyPrint, with no network, and downloads as the document's name with `.pdf`. **Print** stays the browser's own print, with the notes at the end.
+**Export PDF**, beside **Print**, lays the document out on the box with real pages: the page size and margins from **Page setup**, each footnote at the foot of the page that cites it, and the table of contents with each heading's page number. Pictures beside the document or inside a packed one go in; pictures from other sites are left out. The PDF is made on the box by WeasyPrint, with no network, and downloads as the document's name with `.pdf`. **Print** stays the browser's own print, with the notes at the end.
 
 ## Working together
 
@@ -210,7 +226,7 @@ document themselves get into it.
 
 `losos.office.folder` names a folder on the box whose documents LosOS
 Office edits on its own, instead of LosOS Cloud's. **Documents** then appears in
-the sidebar, after **Apps**, for everyone who signs in. It lists the
+the sidebar, after **Store**, for everyone who signs in. It lists the
 documents in the folder and in the folders inside it, and opens each one in
 the editor. Like the rest of the admin pages it answers on the box's own
 network only. It is meant for a box that keeps one folder of documents for

@@ -17,6 +17,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { toursSeen } from './tours-seen';
 
 declare global {
   interface Window {
@@ -59,7 +60,7 @@ interface OpenOptions {
  * LosOS Login. `locked` is what a rule holds her for; `spareKey` signs in
  * with the spare key instead. */
 async function open({ path = '/settings/account', locked = [], spareKey = false, locale = 'en-US' }: OpenOptions = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale });
+  const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 }, locale }));
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -145,7 +146,6 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
   });
 
   await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
     window.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) =>
       window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
@@ -198,7 +198,7 @@ await check('the spare key has no account of its own', async () => {
 await check('the details go out once they changed, and the password once it passes', async () => {
   const { page, context, posts, errors } = await open();
   await page.getByTestId('account-details').waitFor();
-  assert.equal(await page.getByTestId('account-sign-in-name').innerText(), 'eva');
+  assert.equal(await page.getByTestId('account-sign-in-name').count(), 0, 'the @name already shows on the profile card');
   const save = page.getByTestId('account-details-save');
   assert.ok(await save.isDisabled(), 'Save is on with nothing changed');
   await page.getByTestId('account-name').fill('Eva Nováková');

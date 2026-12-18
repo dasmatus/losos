@@ -9,11 +9,15 @@
 
 use assert_fs::TempDir;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+#[path = "companion/backups_token.rs"]
+mod backups_token;
 
 const ADA: &str = "authelia_at_ada.companion";
 const BACKUPS: &str = "authelia_at_ada.backups";
@@ -69,10 +73,13 @@ fn login() -> (String, Arc<Mutex<Vec<String>>>) {
 }
 
 fn chrono_now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs() as i64
+    i64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs(),
+    )
+    .unwrap()
 }
 
 struct Daemon {
@@ -156,12 +163,13 @@ impl Daemon {
             "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: mattbox.local\r\nConnection: close\r\n"
         );
         if let Some(t) = token {
-            request.push_str(&format!("Authorization: Bearer {t}\r\n"));
+            let _ = write!(request, "Authorization: Bearer {t}\r\n");
         }
-        request.push_str(&format!(
+        let _ = write!(
+            request,
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
-        ));
+        );
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
@@ -171,7 +179,7 @@ impl Daemon {
         socket.read_to_end(&mut raw).ok()?;
         let raw = String::from_utf8_lossy(&raw);
         let status = raw.split_whitespace().nth(1)?.parse().ok()?;
-        let body = raw.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+        let body = raw.split_once("\r\n\r\n").map_or("", |(_, b)| b);
         Some((
             status,
             serde_json::from_str(body).unwrap_or(Value::String(body.into())),
@@ -266,49 +274,4 @@ fn another_clients_token_a_dead_one_or_one_without_login_is_nobody() {
     let d = Daemon::start(&addr, false);
     assert_eq!(d.call("GET", "/api/me", Some(ADA)).0, 401);
     assert!(asked.lock().unwrap().is_empty());
-}
-
-#[test]
-fn a_backups_token_fetches_credentials_and_reads_nothing() {
-    let (addr, _) = login();
-    let d = Daemon::start(&addr, true);
-    let path = "/api/devices/backups";
-
-    // Its one route: past the gate, to the handler, which checks the body.
-    let (status, answer) = d.send("POST", path, Some(BACKUPS), "{}");
-    assert_eq!(status, 400, "{answer}");
-    let (status, answer) = d.send("POST", path, Some(BACKUPS), r#"{"device":"../x"}"#);
-    assert_eq!(status, 400, "{answer}");
-    // A good one reaches the apps, which this box does not run.
-    let (status, answer) = d.send("POST", path, Some(BACKUPS), r#"{"device":"laptop"}"#);
-    assert_ne!(status, 400, "{answer}");
-    assert_ne!(status, 401, "{answer}");
-    assert_ne!(status, 403, "{answer}");
-
-    // Nothing else, not even what the companion reads.
-    for (method, path) in [
-        ("GET", "/api/me"),
-        ("GET", "/api/status"),
-        ("GET", "/api/devices/backups"),
-        ("POST", "/api/devices/cloud"),
-        ("POST", "/api/devices/repos"),
-        ("POST", "/api/set-password"),
-    ] {
-        let (status, answer) = d.call(method, path, Some(BACKUPS));
-        assert!(
-            status == 403 || status == 404 || status == 405,
-            "{method} {path}: {status} {answer}"
-        );
-    }
-    let (_, answer) = d.call("GET", "/api/me", Some(BACKUPS));
-    assert!(
-        answer["error"].as_str().unwrap().contains("backups"),
-        "{answer}"
-    );
-
-    // And the companion's token is not the backups'.
-    assert_eq!(
-        d.send("POST", path, Some(ADA), r#"{"device":"laptop"}"#).0,
-        403
-    );
 }

@@ -34,7 +34,7 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/lint-nix.ts` (nixfmt, deadnix, statix) on the staged `.nix` files; `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; `bun run typecheck` in `admin-ui/app` (a checkout without the WebAssembly packages it imports gets them from `.#losos-lab-{core,virt,render}`, `.#losos-mdx-wasm` and `.#losos-sheets-wasm`, and a copy it made is replaced when its crate changes); CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
@@ -72,6 +72,66 @@ endpoint, `nix/hooks/flake-inputs.py` fetches disko, impermanence and
 home-manager over git and adds them to the store under the hashes
 `flake.lock` pins, so the evaluation finds them.
 
+## The 200 line limit
+
+No file is over 200 lines and no Rust function over 100, so that a person
+can read and maintain any part of the tree without help.
+`nix/check-lines.ts` checks the files: pre-commit runs it on the staged
+ones, devenv's `check-lines` and CI's `pins` job on the whole tree. Prose
+(`*.md`), data (`*.json`), lock files, translations, licences, vendored code
+and binaries are left out by the `exclude` patterns in
+`nix/line-limit.json`.
+
+The files that were already longer are listed there with the length they
+had when the rule came in. They may shrink and may not grow: a change that
+needs more room in one of them splits it first. Split by purpose, so each
+new file does one job and its name says which, not at line 200. Then run
+`bun nix/check-lines.ts --update`, which lowers the recorded lengths and
+drops the files that now fit; it never raises one or adds one.
+
+## The code rules
+
+`nix/check-rules.ts` holds the TypeScript half of the code rules that
+Cargo's `cargo losos-rules` holds for Rust: a doc comment (`/** */` or a
+run of `//`) is at most five lines, and there are no constants, only enums
+(no SCREAMING_CASE top-level `const`). `nix/code-rules/scan.ts` counts each
+per file. It runs where the line gate runs, and `nix/code-rules.json` lists
+the files that broke a rule when it came in, with their counts: a count may
+fall but never rise, and `bun nix/check-rules.ts --update` lowers it after a cleanup.
+
+Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
+clippy's default, counting neither blank lines nor comments) are denied.
+No `allow` or `expect` attribute silences them: a function over 100 lines
+is split by purpose and every warning is fixed in the code.
+
+## The code rules clippy cannot check
+
+`cargo losos-rules` (`tools/cargo-losos-rules`, a workspace member; from
+the root, `cargo run -p cargo-losos-rules -- losos-rules`) reads the
+members from `cargo metadata` and checks every `.rs` file in them:
+
+- every function is a method of an `impl` or `trait` block; `main`,
+  `#[test]` functions and `#[cfg(test)]` code (and `tests/`, `benches/`)
+  aside;
+- no `const` or `static` item, associated ones included: use an enum;
+- a doc comment (`///`, `//!`, `#[doc]` or `/** */`) is at most five lines;
+- no one-letter name for a function, type, field or parameter (`i`, `j`,
+  `k`, `n`, `x`, `y`, a `Formatter`'s `f`, generic parameters and test code
+  pass);
+- no `allow` or `expect` attribute, `#![..]` and `cfg_attr` included;
+- no `unsafe` block, function, impl or trait;
+- every member's `Cargo.toml` says `[lints] workspace = true` and has no
+  lint table of its own.
+
+The first four were broken in many files when the rule came in, so their
+counts per file are kept in `nix/cargo-rules.json`; like the line limit,
+a count may fall but never rise, and a file not listed must break none.
+`cargo losos-rules --update` lowers the counts after a cleanup and never
+raises or adds one. The last three hold everywhere, with no baseline.
+Given files, it checks only those. Pre-commit runs it on the staged files,
+devenv's `check-cargo-rules` and CI's clippy job (the `small` shard) on
+the whole workspace.
+
 ## Rust
 
 ```sh
@@ -83,12 +143,13 @@ Same for the other crates in [`crates.json`](../crates.json). Every one of
 them must be clean under clippy and rustfmt. The Nix packages set
 `doCheck = false`, so `nix build` runs no tests.
 
+Every crate is a member of one Cargo workspace (`Cargo.toml` at the root,
+one `Cargo.lock`, builds in the root `target/`):
+[decisions/0003-one-cargo-workspace.md](decisions/0003-one-cargo-workspace.md).
 The crate lists behind `fmt`, `lint` and `test-rust` are not typed by
-hand: [`crates.json`](../crates.json) is the one list of this repo's Rust
-workspaces, those scripts loop over it, the git hooks read it too
-(`nix/hooks/lib.ts`), and `check-crates` refuses a manifest that misses a
-`Cargo.toml` in the tree. Why there is no Cargo workspace to begin with:
-[decisions/0001-not-a-cargo-workspace.md](decisions/0001-not-a-cargo-workspace.md).
+hand: [`crates.json`](../crates.json) says which gates cover each member,
+those scripts loop over it, the git hooks read it too (`nix/hooks/lib.ts`),
+and `check-crates` refuses a manifest that disagrees with the workspace.
 
 On pushes to `main`, a CI job runs `cargo fmt` and commits the result. Clippy
 is not auto-fixed.
@@ -118,16 +179,16 @@ From `admin-ui/app/`:
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 bun run dev           # set LOSOS_API_ORIGIN to a real box
-bun run typecheck
 bun run test:browser
 ```
 
 The admin UI, the handbook and the design system's React wrapper are Bun
 workspaces. Their scripts run on Bun's runtime (`bun --bun`, `bunx --bun`),
 never on Node, and their code uses Bun's and the web's APIs rather than
-Node's: no `node:` module, `process`, `Buffer` or `require`. The pages
-under `src/` typecheck without Bun's or Node's types; the build and the
-dev server, which run on Bun, are typechecked by `tsconfig.tools.json`.
+Node's: no `node:` module, `process`, `Buffer` or `require`. Only Bun and
+Cargo lint this repository: there is no tsc, nixfmt, deadnix or statix.
+`tests/i18n.unit.ts` holds what the catalogue's types used to: every key in
+three languages, and every `t("…")` key in the catalogue.
 
 Bun bundles the admin UI. `build.ts` runs `Bun.build` over the pages
 (`index.html`, `chat/`, `manage/`, `cloud/`, `kb/`, `wiki/`, and
@@ -141,8 +202,7 @@ that keep sonner and MediaPipe from tripping the CSP. `bun run dev` is
 handbook keeps Docusaurus's bundler, which a Docusaurus site cannot swap.
 
 `nix build .#losos-admin-ui` installs `node_modules` from `bun.lock`
-(`nix/bun-deps.nix`), then runs `tsc --noEmit && bun build.ts`, so the
-typecheck is part of the package. `bun run test:browser` is the playwright
+(`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also
 fails on any `node:` import. Playwright takes binary data only as a Node
 `Buffer`, so the checks hand it a file path instead (`stash` in
@@ -208,10 +268,10 @@ say so when they did not run.
 
 - `flake.lock` pins the nixpkgs that builds the appliance; `devenv.lock` the
   one that lints and tests it. Update them together.
-- A `Cargo.lock` or `bun.lock` is vendored by a fixed-output
-  derivation whose hash (`cargoHash`, `pluginsCargoHash`, or the `hash` of a
-  workspace's `nodeModules`) is
-  written in `nix/packages.nix` or a test under `nix/tests/`. After changing
+- The workspace's `Cargo.lock` or the root `bun.lock` is vendored by a
+  fixed-output derivation whose hash (the Rust vendor's in
+  `nix/rust-workspace.nix`, or the Bun workspace's `outputHash` in
+  `nix/bun-deps.nix`) is written in a `.nix` file. After changing
   a lock file, `.github/scripts/fix-hashes.py` rewrites the hashes of the
   lock files that differ from `origin/main` (`--all` for every one, `--check`
   to only report). On a pull request from a branch of this repository,
@@ -266,7 +326,7 @@ this is the reasoning behind it.
   *shrinks* a larger volume and destroys a mounted ext4 on it.
   - `lososd` needs lvm2, cryptsetup and e2fsprogs on its unit `path`, or the
     first step fails with "No such file or directory". The same goes for
-    `curl`, which `GET /api/apps/search` shells out to. `path` **replaces**
+    `curl`, which the store's lookups shell out to. `path` **replaces**
     PATH, so no binary is on it by accident, and a missing one reaches the
     owner as a feature that never works and never says why.
   - `nixos-rebuild` is on that list for the same reason. systemd-run
@@ -389,8 +449,8 @@ this is the reasoning behind it.
   owner's working day, the exact thing the feature exists to prevent. Don't
   hoist `now` back out of the per-node loop in `modules/edge.nix`. It is per
   node because the zone is.
-- **The market is the registrar's third opt-in.** `/market/*` (Stripe
-  Connect, `edge/registrar/src/market.rs`, [Market](../handbook/docs/in-depth/market.md)) answers 503
+- **The market is the registrar's third opt-in.** `/market/*` (USDC
+  and coins, `edge/registrar/src/market.rs`, [Market](../handbook/docs/in-depth/market.md)) answers 503
   unless `losos.edge.market.enable` is set, and 403 unless
   `losos.edge.tenants.<id>.market` is. `modules/edge.nix`'s `tenantsJson`
   hardcodes its attributes, so the `market` key must stay listed there, or
@@ -405,19 +465,15 @@ this is the reasoning behind it.
     (`backend/src/market.rs`). The relay answers 200 `{available:false}`
     rather than 404 when the market is off, because the SPA latches a 404 as
     "route not served".
-  - Only the `losos-stripe-gate` unit (`losos-registrar stripe-gate`) holds
-    the Stripe key. It gets the sealed blobs
-    (`losos.edge.market.{stripeSecretKey,webhookSecret}Sealed`) through
-    `LoadCredentialEncrypted=`. The registrar talks to it over
-    `/run/losos-stripe-gate/gate.sock` and never sees the key. Don't add an
-    operation that forwards arbitrary Stripe calls, and keep the gate's
-    request checks (destination, currency, fee ceiling, session lifetime,
-    https endpoint) tighter than whatever the registrar happens to send. A
-    missing blob skips the gate (`ConditionPathExists`), and `/market/*`
-    answers 503.
-  - Onboarding writes the box UUID onto the Stripe account. It is a SHA-256
-    derivative of the recovery code (`backend/src/boxid.rs`), never the code
-    itself.
+  - The registrar holds no key that can spend: buyers pay into the escrow
+    contract, and a payment moves only with two of three keys (the buyer's
+    box, the seller's box, the edge's releaser). The RPC URLs and the
+    releaser key reach it as sealed credentials through
+    `LoadCredentialEncrypted=`; a missing blob reads as `unsealed` and that
+    network answers 503.
+  - The box sends its UUID with its payout address and coin keys, and the
+    edge vouches for its domains by it. It is a SHA-256 derivative of the
+    recovery code (`backend/src/boxid.rs`), never the code itself.
 - **Any edge opens sharing; only an *official* edge opens the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).
@@ -456,7 +512,7 @@ this is the reasoning behind it.
     *numeric id* is in `edge/registrar/operators.json`, which is compiled
     into the binary.
   - The operator's machine has no Nix store, so `.#losos-registrar-static`
-    (`pkgsStatic`, musl, same `cargoHash`) is the binary for it. CI's
+    (`pkgsStatic`, musl, the same vendored crates) is the binary for it. CI's
     `publish-tool` job pushes it to GHCR as `images:<channel>-x86_64`
     (`losos-registrar` and `SHA256SUMS`, one layer each), and the proxy
     serves it at `/updates/<channel>/x86_64/<file>`. That is the one route

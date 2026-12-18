@@ -5,7 +5,7 @@
 //! which knows no peer) and gateway `gw-b` (joined through `gw-a`). A box is
 //! a `/register` call against whichever gateway it uses.
 
-mod common;
+pub mod common;
 
 use std::time::Duration;
 
@@ -90,8 +90,53 @@ fn uplink(edge: &Edge) -> String {
 
 fn enrolled(edge: &Edge) -> Value {
     std::fs::read_to_string(edge.dir.join("enrolled/tenants.json"))
-        .map(|t| serde_json::from_str(&t).unwrap())
-        .unwrap_or(Value::Null)
+        .map_or(Value::Null, |t| serde_json::from_str(&t).unwrap())
+}
+
+/// The hub is a hub: a box's link to it is tertiary. Each gateway knows
+/// the other once gw-b's first sync reaches the founder.
+async fn gateways_meet(hub: &Edge, gw_a: &Edge, gw_b: &Edge) {
+    let hub_info = info(hub).await;
+    assert_eq!(hub_info["role"], "hub", "{hub_info}");
+    assert_eq!(hub_info["tier"], "tertiary", "{hub_info}");
+    for gw in [gw_a, gw_b] {
+        assert!(
+            gw.wait_for_async(|| async {
+                info(gw).await["gateways"].as_array().unwrap().len() == 2
+            })
+            .await,
+            "{}",
+            info(gw).await
+        );
+        let i = info(gw).await;
+        assert_eq!(i["role"], "gateway");
+        assert_eq!(i["tier"], "secondary");
+        assert_eq!(i["cluster"], "office");
+        assert_eq!(i["main"], true, "the uplink makes it a primary member");
+    }
+    let gateways = info(gw_a).await["gateways"].clone();
+    assert_eq!(gateways[0]["member"], "gw-a");
+    assert_eq!(gateways[1]["tunnel"], "gw-b.local:2333");
+}
+
+/// The hub lists both gateways in the main cluster, and tells each.
+async fn main_cluster_of_two(hub: &Edge, gw_a: &Edge) {
+    assert!(
+        hub.wait_for(|| main_cluster(hub).as_array().is_some_and(|a| a.len() == 2))
+            .await,
+        "{}",
+        main_cluster(hub)
+    );
+    let rows = main_cluster(hub);
+    assert_eq!(rows[0]["site"], "acme");
+    assert_eq!(rows[0]["gateway"], "gw-a");
+    assert_eq!(rows[0]["cluster"], "office");
+    assert_eq!(rows[0]["tier"], "primary");
+    assert_eq!(rows[1]["gateway"], "gw-b");
+    assert!(
+        gw_a.wait_for(|| main_cluster(gw_a).as_array().is_some_and(|a| a.len() == 2))
+            .await
+    );
 }
 
 #[tokio::test]
@@ -118,31 +163,7 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
     )
     .await;
 
-    // The hub is a hub: a box's link to it is tertiary. Each gateway knows
-    // the other once gw-b's first sync reaches the founder.
-    let hub_info = info(&hub).await;
-    assert_eq!(hub_info["role"], "hub", "{hub_info}");
-    assert_eq!(hub_info["tier"], "tertiary", "{hub_info}");
-    for gw in [&gw_a, &gw_b] {
-        assert!(
-            gw.wait_for_async(|| async {
-                info(gw).await["gateways"].as_array().unwrap().len() == 2
-            })
-            .await,
-            "{}",
-            info(gw).await
-        );
-        let i = info(gw).await;
-        assert_eq!(i["role"], "gateway");
-        assert_eq!(i["tier"], "secondary");
-        assert_eq!(i["cluster"], "office");
-        assert_eq!(i["main"], true, "the uplink makes it a primary member");
-    }
-    assert_eq!(info(&gw_a).await["gateways"][0]["member"], "gw-a");
-    assert_eq!(
-        info(&gw_a).await["gateways"][1]["tunnel"],
-        "gw-b.local:2333"
-    );
+    gateways_meet(&hub, &gw_a, &gw_b).await;
 
     // The box enrols with gw-a on first contact; gw-b takes it in with the
     // same token from the sync, without ever hearing from the box.
@@ -156,12 +177,8 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
         "{}",
         enrolled(&gw_b)
     );
-    assert_eq!(
-        std::fs::read_to_string(gw_b.dir.join("enrolled/box1.token"))
-            .unwrap()
-            .trim(),
-        GOOD_TOKEN
-    );
+    let learned = std::fs::read_to_string(gw_b.dir.join("enrolled/box1.token")).unwrap();
+    assert_eq!(learned.trim(), GOOD_TOKEN);
 
     // gw-a heard it, so gw-a alone relays it.
     assert!(
@@ -178,23 +195,7 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
     assert!(!uplink(&gw_b).contains("acme.box1"), "{}", uplink(&gw_b));
     let hub_port_before = hub_port(&hub);
 
-    // The hub lists both gateways in the main cluster, and tells each.
-    assert!(
-        hub.wait_for(|| main_cluster(&hub).as_array().is_some_and(|a| a.len() == 2))
-            .await,
-        "{}",
-        main_cluster(&hub)
-    );
-    let rows = main_cluster(&hub);
-    assert_eq!(rows[0]["site"], "acme");
-    assert_eq!(rows[0]["gateway"], "gw-a");
-    assert_eq!(rows[0]["cluster"], "office");
-    assert_eq!(rows[0]["tier"], "primary");
-    assert_eq!(rows[1]["gateway"], "gw-b");
-    assert!(
-        gw_a.wait_for(|| main_cluster(&gw_a).as_array().is_some_and(|a| a.len() == 2))
-            .await
-    );
+    main_cluster_of_two(&hub, &gw_a).await;
 
     // A wrong token is still wrong at gw-b: it learned the box's token, not
     // an open door.
@@ -296,8 +297,7 @@ fn pin_of(cluster: &str) -> String {
 
 fn main_cluster(edge: &Edge) -> Value {
     std::fs::read_to_string(edge.dir.join("main-cluster.json"))
-        .map(|t| serde_json::from_str(&t).unwrap())
-        .unwrap_or(Value::Null)
+        .map_or(Value::Null, |t| serde_json::from_str(&t).unwrap())
 }
 
 /// Official clusters: two hubs behind two load balancers, each listing both.

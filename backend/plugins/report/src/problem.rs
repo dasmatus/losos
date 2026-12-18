@@ -11,9 +11,8 @@
 //! nowhere, because one of lososd's would hold the admin token. The signal,
 //! the unit and the lines before it are what the report has instead.
 
-use crate::{
-    details, fingerprint, known, lines_word, redact, short, Known, Report, System, BODY_LIMIT,
-};
+use crate::{known, Known, Limit, LogLines, Report, ReportText, Source, System};
+use std::fmt::Write as _;
 
 /// How many journal lines a report carries.
 pub const JOURNAL_LINES: usize = 200;
@@ -65,7 +64,7 @@ pub struct Problem {
     pub result: Option<String>,
 }
 
-/// Signals that mean the program itself went wrong, by number on x86_64
+/// Signals that mean the program itself went wrong, by number on `x86_64`
 /// and arm64, and by name.
 pub const CRASH_SIGNALS: &[(u32, &str)] = &[
     (4, "ILL"),
@@ -89,17 +88,6 @@ pub fn crash_signal(status: &str) -> Option<&'static str> {
         .map(|(_, s)| *s)
 }
 
-/// `unit` with its instance taken out, `losos-app@3.service` as
-/// `losos-app@.service`, so every instance is the same problem. Numbers in
-/// the rest are [`crate::normalise`]'s to take out.
-#[must_use]
-pub fn template(unit: &str) -> String {
-    match (unit.split_once('@'), unit.rsplit_once('.')) {
-        (Some((name, _)), Some((_, kind))) => format!("{name}@.{kind}"),
-        _ => unit.to_owned(),
-    }
-}
-
 impl Problem {
     /// What it happened in: the unit, else the program.
     #[must_use]
@@ -110,30 +98,27 @@ impl Problem {
             .unwrap_or("A program")
     }
 
-    /// Eight hex digits that name this problem on every box.
+    /// Eight hex digits that name this problem on every box: the unit
+    /// without its instance (`losos-app@.service`), numbers taken out.
     #[must_use]
     pub fn fingerprint(&self) -> String {
         let subject = match &self.unit {
-            Some(unit) => template(unit),
+            Some(unit) => unit.unit_template(),
             None => self.process.clone().unwrap_or_default(),
         };
         match self.kind {
-            Kind::Failed => fingerprint(
-                "failed",
-                &format!("{subject} {}", self.result.as_deref().unwrap_or("failed")),
-            ),
-            Kind::Crashed => fingerprint(
-                "crashed",
-                &format!("{subject} {}", self.signal.as_deref().unwrap_or("")),
-            ),
-            Kind::OutOfMemory => fingerprint("out of memory", &subject),
+            Kind::Failed => format!("{subject} {}", self.result.as_deref().unwrap_or("failed"))
+                .fingerprint_in("failed"),
+            Kind::Crashed => format!("{subject} {}", self.signal.as_deref().unwrap_or(""))
+                .fingerprint_in("crashed"),
+            Kind::OutOfMemory => subject.fingerprint_in("out of memory"),
         }
     }
 
     /// The issue's title, the fingerprint at its end.
     #[must_use]
     pub fn title(&self) -> String {
-        let subject = short(self.subject(), 72);
+        let subject = self.subject().first_line_within(Limit::Subject.chars());
         let what = match self.kind {
             Kind::Failed => format!("failed ({})", self.result.as_deref().unwrap_or("failed")),
             Kind::Crashed => format!("crashed (SIG{})", self.signal.as_deref().unwrap_or("?")),
@@ -198,7 +183,7 @@ pub fn documented(problem: &Problem, evidence: &Evidence) -> Option<Known> {
 /// `secs` since the epoch as `2026-10-29 03:00 UTC`.
 #[must_use]
 pub fn utc(secs: u64) -> String {
-    let days = (secs / 86_400) as i64;
+    let days = (secs / 86_400).cast_signed();
     let rest = secs % 86_400;
     // Howard Hinnant's days-to-civil.
     let z = days + 719_468;
@@ -231,18 +216,19 @@ pub fn build(
     // sentence, the unit, the program and their logs), not out of this
     // text around it: a box named `box` keeps "a LosOS box". Addresses
     // and the like come out of everything, at the end.
-    let private_out = |t: &str| redact(t, private);
+    let private_out = |t: &str| t.redacted(private);
     let lines = |ls: &[String]| ls.iter().map(|l| private_out(l)).collect::<Vec<_>>();
     let mut body = format!("{}\n\n", private_out(&problem.sentence()));
     if evidence.count > 1 {
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "It happened {} times, first at {} and last at {}.\n\n",
             evidence.count,
             utc(evidence.first),
             utc(evidence.last)
-        ));
+        );
     } else if evidence.last > 0 {
-        body.push_str(&format!("It happened at {}.\n\n", utc(evidence.last)));
+        let _ = write!(body, "It happened at {}.\n\n", utc(evidence.last));
     }
     let unit = problem.unit.as_deref().map(private_out);
     body.push_str(&system.table(&[
@@ -252,154 +238,30 @@ pub fn build(
             &private_out(problem.process.as_deref().unwrap_or("")),
         ),
     ]));
-    let mut remaining = BODY_LIMIT.saturating_sub(body.len() + 600);
+    let mut remaining = Limit::Body.chars().saturating_sub(body.len() + 600);
     if !evidence.state.is_empty() {
-        let block = details(
+        let block = lines(&evidence.state).details(
             &format!("State of {}", unit.as_deref().unwrap_or("the unit")),
-            &lines(&evidence.state),
             remaining / 4,
         );
         remaining = remaining.saturating_sub(block.len());
         body.push_str(&block);
     }
     let from = unit.clone().unwrap_or_else(|| "the kernel".to_owned());
-    body.push_str(&details(
+    body.push_str(&lines(&evidence.journal).details(
         &format!(
             "Journal of {from} around it ({})",
-            lines_word(evidence.journal.len())
+            evidence.journal.counted()
         ),
-        &lines(&evidence.journal),
         remaining,
     ));
-    body.push_str(&format!(
-        "\n<sub>Sent from a LosOS box. Fingerprint {fingerprint}: reports of the same problem \
-         are added here as comments.</sub>\n"
-    ));
+    body.push_str(&Source::Box.footer(&fingerprint, "problem"));
     Report {
-        title: redact(&problem.title(), private),
-        body: redact(&body, &[]),
+        title: problem.title().redacted(private),
+        body: body.redacted(&[]),
         fingerprint,
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn crash() -> Problem {
-        Problem {
-            kind: Kind::Crashed,
-            unit: Some("losos-cloud.service".into()),
-            process: None,
-            signal: Some("SEGV".into()),
-            result: None,
-        }
-    }
-
-    #[test]
-    fn instances_and_numbers_are_one_problem() {
-        let a = Problem {
-            kind: Kind::Failed,
-            unit: Some("losos-rebuild-20261029030000-812-1.service".into()),
-            process: None,
-            signal: None,
-            result: Some("exit-code".into()),
-        };
-        let b = Problem {
-            unit: Some("losos-rebuild-20261030030000-77-1.service".into()),
-            ..a.clone()
-        };
-        assert_eq!(a.fingerprint(), b.fingerprint());
-        let c = Problem {
-            unit: Some("losos-podman-app@immich.service".into()),
-            ..a.clone()
-        };
-        let d = Problem {
-            unit: Some("losos-podman-app@jellyfin.service".into()),
-            ..a.clone()
-        };
-        assert_eq!(c.fingerprint(), d.fingerprint());
-        assert_ne!(a.fingerprint(), c.fingerprint());
-        assert_eq!(crash_signal("11"), Some("SEGV"));
-        assert_eq!(crash_signal("SIGABRT"), Some("ABRT"));
-        assert_eq!(crash_signal("TERM"), None);
-        assert_eq!(crash_signal("15"), None);
-    }
-
-    #[test]
-    fn a_report_says_what_and_when_and_fits_on_github() {
-        let system = System {
-            release: "v0.6.1, x86_64".into(),
-            ..System::default()
-        };
-        let evidence = Evidence {
-            state: vec!["ActiveState=failed".into(), "Result=core-dump".into()],
-            journal: (0..400)
-                .map(|i| format!("line {i} kitchen.local {}", "x".repeat(300)))
-                .collect(),
-            count: 3,
-            first: 1_761_706_800,
-            last: 1_761_710_400,
-        };
-        let report = build(&crash(), &system, &evidence, &["kitchen".into()]);
-        assert!(report
-            .title
-            .starts_with("losos-cloud.service crashed (SIGSEGV) ["));
-        assert!(report.title.ends_with(&format!("[{}]", report.fingerprint)));
-        assert!(report
-            .body
-            .contains("The main process of **losos-cloud.service** crashed with SIGSEGV."));
-        assert!(report.body.contains(
-            "It happened 3 times, first at 2025-10-29 03:00 UTC and last at 2025-10-29 04:00 UTC."
-        ));
-        assert!(report.body.contains("| Unit | losos-cloud.service |"));
-        assert!(report.body.contains("Result=core-dump"));
-        assert!(report.body.contains("earlier lines left out"));
-        assert!(report.body.contains("[name].local"));
-        assert!(!report.body.contains("kitchen"));
-        assert!(report.body.len() < 65_536);
-    }
-
-    #[test]
-    fn a_box_named_box_keeps_the_words_around_its_log() {
-        let evidence = Evidence {
-            state: vec!["ActiveState=failed".into()],
-            journal: vec!["eva-sync on box: matus asked 192.168.1.20".into()],
-            count: 1,
-            first: 1_761_706_800,
-            last: 1_761_706_800,
-        };
-        let names = ["box".to_owned(), "matus".to_owned()];
-        let report = build(&crash(), &System::default(), &evidence, &names);
-        assert!(report
-            .body
-            .contains("eva-sync on [name]: [name] asked [IP]"));
-        assert!(report.body.contains("Sent from a LosOS box."));
-        assert!(!report.body.contains("matus") && !report.body.contains("on box"));
-    }
-
-    #[test]
-    fn only_a_failed_unit_can_be_documented() {
-        let evidence = Evidence {
-            journal: vec!["error: writing to file: No space left on device".into()],
-            ..Evidence::default()
-        };
-        let failed = Problem {
-            kind: Kind::Failed,
-            result: Some("exit-code".into()),
-            ..crash()
-        };
-        assert_eq!(
-            documented(&failed, &evidence).map(|k| k.id),
-            Some("out-of-room".to_owned())
-        );
-        assert_eq!(documented(&crash(), &evidence), None);
-    }
-
-    #[test]
-    fn times_read_as_utc() {
-        assert_eq!(utc(0), "1970-01-01 00:00 UTC");
-        assert_eq!(utc(1_793_246_400), "2026-10-29 04:00 UTC");
-        assert_eq!(utc(951_782_400), "2000-02-29 00:00 UTC");
-    }
-}
+mod tests;

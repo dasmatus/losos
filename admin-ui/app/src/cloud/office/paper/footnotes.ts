@@ -1,5 +1,5 @@
 /* Footnotes on the page while a document is edited, numbered the way
- * losos-mdx numbers them (backend/mdx/src/footnotes.rs), so the page
+ * losos-mdx numbers them (backend/mdx/src/render/footnotes.rs), so the page
  * shows the numbers the PDF prints: every citation is a note of its own,
  * numbered through the document in reading order, and a source cited twice
  * is two notes with the same text. A citation inside a note, or of a note

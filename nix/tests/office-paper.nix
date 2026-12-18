@@ -11,7 +11,7 @@
 #
 #   * the box holds both files, written by its shared editor: the document
 #     with its page in the front matter, a callout, a table, a figure, a
-#     footnote and a footer with the page number, the presentation with
+#     chart, a footnote and a footer with the page number, the presentation with
 #     three slides and speaker notes;
 #   * the script ran nowhere (the page says so) and the file is unchanged;
 #   * with `beforeUi` given, the box switches to the admin UI as it was
@@ -91,28 +91,7 @@ let
 
     [^1]: Príručka LosOS.
   '';
-
-  # Sources cited "pod čiarou": three citations of two sources, the
-  # first cited again, numbered through the document.
-  sources = pkgs.writeText "Zdroje.paper" ''
-    ---
-    lang: sk
-    ---
-
-    <TableOfContents title="Obsah" />
-
-    # Úvod
-
-    Paradajky rastú aj na balkóne, ak majú dosť slnka.[^kniha]
-
-    # Metódy
-
-    Pôdu sme merali každý týždeň.[^clanok] Postup je ten istý ako v knihe.[^kniha]
-
-    [^kniha]: Novák, J. Záhrada na balkóne. Bratislava: Príroda, 2020.
-
-    [^clanok]: Kováč, M. Pôda a voda. Záhradník, 2021, roč. 12, č. 3.
-  '';
+  sources = import ./office-sources.nix { inherit pkgs; };
 
   shots = pkgs.writeShellScriptBin "office-paper-shots" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
@@ -175,7 +154,10 @@ pkgs.testers.nixosTest {
         pkgs.jq
         shots
       ];
-      fonts.packages = [ pkgs.dejavu_fonts ];
+      fonts.packages = [
+        pkgs.dejavu_fonts
+        pkgs.noto-fonts-color-emoji
+      ];
       virtualisation = {
         memorySize = 3072;
         cores = 2;
@@ -195,6 +177,7 @@ pkgs.testers.nixosTest {
     PASSWORD = "Correct-Horse-Battery-9"
     BEFORE = ${if beforeUi == null then "False" else "True"}
     Q = urllib.parse.quote
+    FIXTURES = [("Figures.paper", "${figures}"), ("Zdroje.paper", "${sources}"), ("Hostile.paper", "${hostile}")]
 
     box.succeed("true")
     laptop.succeed("true")
@@ -241,9 +224,8 @@ pkgs.testers.nixosTest {
         # The picture stays on the laptop: the page uploads it.
         laptop.succeed("cp ${picture} /tmp/tomato.png")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${figures} {BASE}/remote.php/webdav/Figures.paper")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${sources} {BASE}/remote.php/webdav/Zdroje.paper")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
+        for name, src in FIXTURES:
+            laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T {src} {BASE}/remote.php/webdav/{name}")
         laptop.succeed(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
         )
@@ -267,9 +249,11 @@ pkgs.testers.nixosTest {
             "size: Letter",
             "# Garden day",
             "with **everyone**",
+            "🍅",
             '<Callout type="tip">',
             "\n| Bed | Crop |",
             '<Figure src="tomato.png"',
+            '<Chart data="Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5" series="Last year; This year" type="bar" title="Harvest in kilograms" />',
             "[^1]",
             "<Footer>",
             "<PageNumber />",
@@ -286,14 +270,9 @@ pkgs.testers.nixosTest {
         assert "## This year" in deck, deck
         assert "<Notes>" in deck, deck
 
-    with subtest("numbered figures are drawn and the file is as it was"):
-        assert dav("Figures.paper") == box.succeed("cat ${figures}")
-
-    with subtest("footnotes are numbered and the file is as it was"):
-        assert dav("Zdroje.paper") == box.succeed("cat ${sources}")
-
-    with subtest("the document full of script and the template are as they were"):
-        assert dav("Hostile.paper") == box.succeed("cat ${hostile}")
+    with subtest("figures, footnotes, the document full of script and the template are as they were"):
+        for name, src in FIXTURES:
+            assert dav(name) == box.succeed(f"cat {src}")
         assert dav("sablona-titulny-list.tmplt") == box.succeed("cat ${../../maturita/sablona-titulny-list.tmplt}")
 
     if BEFORE:

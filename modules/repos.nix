@@ -361,28 +361,14 @@ in
         git
         pkgs.curl
       ];
-      # LosOS Reviewer asks the model Build with AI runs (modules/builder.nix),
-      # with the same context size so Ollama never loads it twice. Without
-      # Build with AI the reviewer is off and its setting says why.
+      # LosOS Reviewer's model and switches: modules/repos-ai-env.nix.
       environment = {
         RUST_LOG = "info";
         # Seed LosOS Repos with the box's own source (backend/src/forge/seed.rs).
         # Absent in tests, so they never fetch the upstream repository.
         LOSOS_REPOS_SEED_URL = "https://github.com/dasmatus/losos.git";
       }
-      //
-        lib.optionalAttrs
-          (!config.losos.ai.disable && (config.losos.ai.review.enable || config.losos.ai.issues.enable))
-          {
-            LOSOS_REVIEWER_URL = "http://127.0.0.1:11434";
-            LOSOS_REVIEWER_MODEL = config.losos.builder.model;
-            LOSOS_REVIEWER_CONTEXT = toString config.losos.builder.contextTokens;
-          }
-      // {
-        LOSOS_AI_DISABLE = if config.losos.ai.disable then "1" else "0";
-        LOSOS_AI_REVIEW = if (!config.losos.ai.disable && config.losos.ai.review.enable) then "1" else "0";
-        LOSOS_AI_ISSUES = if (!config.losos.ai.disable && config.losos.ai.issues.enable) then "1" else "0";
-      };
+      // import ./repos-ai-env.nix { inherit config lib; };
       # Keep trying: on the first switch from a Forgejo generation the old
       # pod can hold port 3000 for a moment.
       startLimitIntervalSec = 0;

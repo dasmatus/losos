@@ -49,8 +49,13 @@ an export carries none.
 - **Dates** (`<Date>`) are words (`src/date.rs`): in the document's
   language (`lang` in its front matter), else the reader's
   (`Parsed::lang`), else English. English, Slovak and German.
-- **Charts** (`<Chart>`) are a figure with the data's address for now;
-  they become inline SVG with the sheet editor.
+- **Charts** (`<Chart>`) with `data` are inline SVG (`src/figures/chart.rs`):
+  bars, a line, an area, a pie or a ring, with a grid, labels, a `<title>`
+  per mark and a key, so a page with no script shows the finished chart.
+  `data` is one entry per label, `Jan: 4; Feb: 7,5`, several numbers for
+  several series, named by `series` (`Shop; Web`). The allowlist keeps
+  SVG's geometry only (`src/svg.rs`): numbers and a few fixed words, no
+  link, style or script. A chart with only `src` stays the sheet's address.
 
 The browser package exports `mathml` and `date`, so the editor shows the
 same as the box.
@@ -93,16 +98,16 @@ autolinks), YAML front matter and `$maths$`.
 | `Table`, `Row`, `Cell` | `caption`, `id`; `header`; `colSpan`, `rowSpan`, `align` | `table.mdx-table`, `tr`, `th` or `td` |
 | `Comment` | `text` (required), `author`, `date` | `span.mdx-comment` around the text it is about |
 | `Equation` | `tex` (required), `inline` | `math` (MathML), `display="block"` unless inline |
-| `Chart` | `src` (required, a `.sheet`), `range`, `type` (bar, line, area, pie), `title`, `id` | `figure.mdx-chart` with `data-*` |
+| `Chart` | `data` or `src` (a `.sheet`), `series`, `range`, `type` (bar, line, area, pie, donut), `title`, `id` | `figure.mdx-chart` with `data-*`, and `svg.mdx-chart-plot` when it has `data` |
 | `Mention` | `login` (required) | `span.mdx-mention` |
 | `Date` | `value` (required, YYYY-MM-DD), `format` (short, long) | `time.mdx-date`, the date in words |
 
 Plain elements, as themselves: `abbr` (with `title`), `br`, `kbd`, `mark`,
 `s`, `small`, `sub`, `sup`, `u`.
 
-Charts, the table of contents and page numbers are filled in by whoever
-shows the page: the editor draws a chart from its sheet, and an export
-lays the pages out.
+A chart from a sheet, the table of contents and page numbers are filled
+in by whoever shows the page, and an export lays the pages out. The admin
+UI animates a drawn chart (`admin-ui/app/src/mdx/chart-motion.ts`).
 
 ## Numbered figures
 
@@ -216,7 +221,7 @@ two above.
 ## Footnotes
 
 Footnotes are set "pod čiarou", as Slovak papers set them
-(`src/footnotes.rs`): every citation (`[^label]`) is a note of its own,
+(`src/render/footnotes.rs`): every citation (`[^label]`) is a note of its own,
 numbered through the document in reading order, so a source cited twice
 gets two numbers and its note is written twice. `render` writes the notes
 after the document in `section.footnotes` (`li#fn-N`, linked from

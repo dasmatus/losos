@@ -2,6 +2,8 @@
  * both themes. Bundled, so the page's `style-src 'self'` allows it; the
  * HTML it styles carries classes only, never a style attribute. */
 
+@import "../mdx/footnotes.css";
+
 .note {
   color: var(--ink);
   font-size: 15px;
@@ -225,28 +227,6 @@
 }
 .note-body .math-error {
   color: var(--crit);
-}
-
-/* Footnotes (losos-mdx's footnotes.rs): after the text under a short rule,
- * "pod čiarou", one per citation. */
-.note-body .footnotes {
-  font-size: 0.9em;
-  color: var(--muted);
-  position: relative;
-  margin-top: 2em;
-  padding-top: 0.6em;
-}
-.note-body .footnotes::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 33%;
-  border-top: 1px solid var(--line);
-}
-.note-body .footnote-ref a,
-.note-body .footnote-backref {
-  text-decoration: none;
 }
 
 /* Callouts and GitHub's alerts: a tint and a title in the kind's colour. */

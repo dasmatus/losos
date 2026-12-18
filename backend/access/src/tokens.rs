@@ -31,6 +31,7 @@ pub enum Scope {
 }
 
 impl Scope {
+    #[must_use]
     pub fn allows(self, method: &str) -> bool {
         match self {
             Scope::Full => true,
@@ -119,6 +120,17 @@ fn token_id(token: &str) -> Option<&str> {
     (hex(id, ID_HEX) && hex(secret, SECRET_HEX)).then_some(id)
 }
 
+/// What [`Tokens::create`] is asked to make: a token called `name` for the
+/// seeded key `fingerprint`, acting as `owner` when it is set.
+#[derive(Debug, Clone, Copy)]
+pub struct NewToken<'a> {
+    pub name: &'a str,
+    pub fingerprint: &'a str,
+    pub scope: Scope,
+    pub expires_in_days: Option<u32>,
+    pub owner: Option<&'a str>,
+}
+
 /// The token file, `tokens.json`. One lock around every read-modify-write.
 pub struct Tokens {
     path: PathBuf,
@@ -160,24 +172,35 @@ impl Tokens {
     }
 
     /// Every token, oldest first, without hashes.
+    ///
+    /// # Errors
+    /// Why the token was refused, or why the store failed.
     pub fn list(&self) -> Result<Vec<TokenView>, TokenError> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         Ok(self.read()?.iter().map(TokenView::from).collect())
     }
 
     /// Make a token bound to `fingerprint`, which must be in `ring`. Answers
     /// the token itself, the only time it exists outside the caller.
-    #[allow(clippy::too_many_arguments)]
+    ///
+    /// # Errors
+    /// Why the token was refused, or why the store failed.
     pub fn create(
         &self,
         ring: &Keyring,
-        name: &str,
-        fingerprint: &str,
-        scope: Scope,
-        expires_in_days: Option<u32>,
-        owner: Option<&str>,
+        new: &NewToken<'_>,
         now: i64,
     ) -> Result<(String, TokenView), TokenError> {
+        let NewToken {
+            name,
+            fingerprint,
+            scope,
+            expires_in_days,
+            owner,
+        } = *new;
         let name = name.trim();
         if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
             return Err(TokenError::Invalid(format!(
@@ -200,22 +223,25 @@ impl Tokens {
             }
         }
 
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut records = self.read()?;
         if records.len() >= MAX_TOKENS {
             return Err(TokenError::Full);
         }
-        let mut rng = rand::thread_rng();
+        let mut random = rand::thread_rng();
         let id = loop {
-            let mut b = [0u8; ID_HEX / 2];
-            rng.fill_bytes(&mut b);
-            let id = hex::encode(b);
+            let mut bytes = [0u8; ID_HEX / 2];
+            random.fill_bytes(&mut bytes);
+            let id = hex::encode(bytes);
             if !records.iter().any(|r| r.id == id) {
                 break id;
             }
         };
         let mut secret = [0u8; SECRET_HEX / 2];
-        rng.fill_bytes(&mut secret);
+        random.fill_bytes(&mut secret);
         let token = format!("{PREFIX}{id}_{}", hex::encode(secret));
         let record = TokenRecord {
             id,
@@ -234,8 +260,15 @@ impl Tokens {
         Ok((token, view))
     }
 
+    /// Remove the token `id`.
+    ///
+    /// # Errors
+    /// Why the token was refused, or why the store failed.
     pub fn revoke(&self, id: &str) -> Result<(), TokenError> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut records = self.read()?;
         let before = records.len();
         records.retain(|r| r.id != id);
@@ -247,8 +280,9 @@ impl Tokens {
 
     /// The token's record when it is known, live, bound to `signer` and its
     /// scope allows `method`. Every failure but scope is the same
-    /// [`Refusal::Token`], so a caller learns nothing about which part was
-    /// wrong.
+    /// [`Refusal::Token`], so a caller learns nothing of which part failed.
+    /// # Errors
+    /// Why the token was refused, or why the store failed.
     pub fn authenticate(
         &self,
         token: &str,
@@ -257,7 +291,10 @@ impl Tokens {
         now: i64,
     ) -> Result<TokenView, Refusal> {
         let id = token_id(token).ok_or(Refusal::Token)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut records = self.read().map_err(|_| Refusal::Token)?;
         let hash = sha256_hex(token);
         let record = records
@@ -290,6 +327,7 @@ impl Tokens {
 /// (`/api/` on a box), carry no `..`, no fragment and no whitespace, and not
 /// be under one of `forbidden` (`/api/access`, the token routes themselves).
 /// The route is judged as the router sees it, percent-decoded once.
+#[must_use]
 pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
     let raw = path.split('?').next().unwrap_or(path);
     if path.contains('#') || path.chars().any(|c| c.is_whitespace() || c.is_control()) {
@@ -356,6 +394,7 @@ pub const TUI_CLIENT_ID: &str = "losos-tui";
 pub const BACKUPS_ROUTE: &str = "/api/devices/backups";
 
 /// May a backups token make this call? Only the one `POST`.
+#[must_use]
 pub fn backups_route(method: &str, path: &str) -> bool {
     method.eq_ignore_ascii_case("POST") && path == BACKUPS_ROUTE
 }
@@ -380,6 +419,7 @@ pub const COMPANION_ROUTES: &[&str] = &[
 
 /// May a companion token make this call? GET only, on one of
 /// [`COMPANION_ROUTES`], after the same shape checks as [`path_allowed`].
+#[must_use]
 pub fn companion_route(method: &str, path: &str) -> bool {
     let route = path.split('?').next().unwrap_or(path);
     method.eq_ignore_ascii_case("GET")
@@ -408,158 +448,4 @@ fn route_matches(pattern: &str, route: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::keys::HostKey;
-
-    #[test]
-    fn a_companion_reads_its_routes_and_nothing_else() {
-        assert!(companion_route("GET", "/api/me"));
-        assert!(companion_route("get", "/api/cloud/text?q=salmon"));
-        assert!(!companion_route("POST", "/api/me"));
-        assert!(!companion_route("GET", "/api/settings"));
-        assert!(!companion_route("GET", "/api/cloud/files/../settings"));
-        assert!(!companion_route("GET", "/api/cloud/filesx"));
-        assert!(!companion_route("GET", "/api/access/tokens"));
-        assert!(companion_route("GET", "/api/mail/messages?mailbox=a&q=x"));
-        assert!(companion_route("GET", "/api/mail/messages/Ma1b-2_c"));
-        assert!(!companion_route("GET", "/api/mail/messages/m1/html"));
-        assert!(!companion_route("GET", "/api/mail/messages/"));
-        assert!(!companion_route("GET", "/api/mail/messages/m%2F1"));
-        assert!(!companion_route("GET", "/api/mail/attachments/b1"));
-        assert!(!companion_route("POST", "/api/mail/messages/m1"));
-        assert!(!companion_route("GET", "/api/mail/send"));
-    }
-
-    fn ring() -> (Keyring, String) {
-        let k = HostKey::generate("Owner").unwrap();
-        (
-            Keyring::parse(k.armored_public()).unwrap(),
-            k.fingerprint().to_string(),
-        )
-    }
-
-    fn store(tag: &str) -> Tokens {
-        let dir = std::env::temp_dir().join(format!("losos-tokens-{}-{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        Tokens::new(dir.join("tokens.json"))
-    }
-
-    #[test]
-    fn a_token_authenticates_only_with_its_own_key() {
-        let (ring, fp) = ring();
-        let t = store("own");
-        let (token, view) = t
-            .create(&ring, "laptop", &fp, Scope::Full, Some(30), None, 1000)
-            .unwrap();
-        assert!(token.starts_with("losos_pat_"));
-        assert_eq!(token.len(), PREFIX.len() + ID_HEX + 1 + SECRET_HEX);
-        assert_eq!(view.expires, Some(1000 + 30 * 86_400));
-        assert!(t.authenticate(&token, &fp, "POST", 2000).is_ok());
-        assert_eq!(
-            t.authenticate(&token, "00", "GET", 2000).unwrap_err(),
-            Refusal::Token
-        );
-        // Last used was recorded; the hash never leaves the file.
-        let listed = t.list().unwrap();
-        assert_eq!(listed[0].last_used, Some(2000));
-        let raw = std::fs::read_to_string(t.path()).unwrap();
-        assert!(!raw.contains(&token));
-    }
-
-    #[test]
-    fn a_wrong_secret_an_expired_or_revoked_token_is_refused() {
-        let (ring, fp) = ring();
-        let t = store("dead");
-        let (token, view) = t
-            .create(&ring, "laptop", &fp, Scope::Read, Some(1), None, 1000)
-            .unwrap();
-        let mut wrong = token.clone();
-        wrong.pop();
-        wrong.push(if token.ends_with('0') { '1' } else { '0' });
-        assert_eq!(
-            t.authenticate(&wrong, &fp, "GET", 1000).unwrap_err(),
-            Refusal::Token
-        );
-        assert_eq!(
-            t.authenticate(&token, &fp, "GET", 1000 + 86_400)
-                .unwrap_err(),
-            Refusal::Token
-        );
-        assert_eq!(
-            t.authenticate(&token, &fp, "POST", 1000).unwrap_err(),
-            Refusal::Scope
-        );
-        t.revoke(&view.id).unwrap();
-        assert_eq!(
-            t.authenticate(&token, &fp, "GET", 1000).unwrap_err(),
-            Refusal::Token
-        );
-        assert!(matches!(t.revoke(&view.id), Err(TokenError::NotFound)));
-    }
-
-    #[test]
-    fn creation_checks_its_input() {
-        let (ring, fp) = ring();
-        let t = store("input");
-        assert!(matches!(
-            t.create(&ring, "  ", &fp, Scope::Read, None, None, 0),
-            Err(TokenError::Invalid(_))
-        ));
-        assert!(matches!(
-            t.create(&ring, "x", "ABCD", Scope::Read, None, None, 0),
-            Err(TokenError::Invalid(_))
-        ));
-        assert!(matches!(
-            t.create(&ring, "x", &fp, Scope::Read, Some(0), None, 0),
-            Err(TokenError::Invalid(_))
-        ));
-        for i in 0..MAX_TOKENS {
-            t.create(&ring, &format!("t{i}"), &fp, Scope::Read, None, None, 0)
-                .unwrap();
-        }
-        assert!(matches!(
-            t.create(&ring, "one more", &fp, Scope::Read, None, None, 0),
-            Err(TokenError::Full)
-        ));
-    }
-
-    #[test]
-    fn paths_stay_inside_the_api_and_away_from_tokens() {
-        let allowed = ["/api/"];
-        let forbidden = ["/api/access", "/api/setup", "/api/sign-in"];
-        let ok = |p| path_allowed(p, &allowed, &forbidden);
-        assert!(ok("/api/state"));
-        assert!(ok("/api/apps/search?q=nextcloud"));
-        assert!(!ok("/api/access/tokens"));
-        assert!(!ok("/api/access"));
-        assert!(!ok("/api/accessories/../access/tokens"));
-        assert!(!ok("/api/setup/claim"));
-        assert!(!ok("/api/sign-in"));
-        assert!(!ok("/apifoo"));
-        assert!(!ok("/handbook/"));
-        assert!(!ok("/api//access"));
-        assert!(!ok("/api/state #"));
-        assert!(ok("/api/accessibility"));
-    }
-
-    #[test]
-    fn a_percent_escape_does_not_hide_a_forbidden_route() {
-        let allowed = ["/api/"];
-        let forbidden = ["/api/access", "/api/setup"];
-        let ok = |p| path_allowed(p, &allowed, &forbidden);
-        assert!(!ok("/api/%61ccess/tokens"));
-        assert!(!ok("/api/%61%63%63%65%73%73"));
-        assert!(!ok("/api/acc%65ss?x=1"));
-        assert!(!ok("/api/%73etup/claim"));
-        assert!(!ok("%2Fapi/access"));
-        assert!(!ok("/api/%2e%2e/handbook"));
-        assert!(!ok("/api/x%2F%2Faccess"));
-        assert!(!ok("/api/%2561ccess/tokens"));
-        assert!(!ok("/api/%zzccess"));
-        assert!(!ok("/api/%6"));
-        assert!(!ok("/api/%ff"));
-        assert!(ok("/api/mail/messages/m%2D1"));
-        assert!(ok("/api/cloud/files?path=%2FDocuments%2F%C3%81+b"));
-    }
-}
+mod tests;

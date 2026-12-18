@@ -100,7 +100,7 @@ virtuálna veľkosť obrazu. Pri obraze, ktorý potrebuje firmvér UEFI, zaškrt
 Hosťujúce zariadenie ponúka stroje s cenou **za repliku na mesiac** a s
 počtom replík, ktoré je ochotné spustiť (najviac 50). Kupujúci vyberie systém,
 názov, ponuku hostiteľa a počet replík (najviac 10 a nie viac, než má
-hostiteľ voľných) a zaplatí na stránke Stripe v novej karte.
+hostiteľ voľných) a zaplatí faktúru v USDC z peňaženky na paneli Trh.
 
 Všetky repliky na jednom okrajovom serveri majú rovnakú veľkosť:
 `losos.edgeGateway.vms.cpu` vCPU, `memoryMiB` pamäte a `diskGiB` disku (predvolene 1,
@@ -111,14 +111,14 @@ trhu, kým mesiac kupujúceho neskončí, s poplatkom presne vo výške polovice
 sumy; ak je hostiteľ príliš dlho offline, kupujúci dostane späť podiel,
 ktorý nebol dodaný (pozri
 [Zaplatené obdobia a vrátenie peňazí](market.md#paid-periods-and-refunds)).
-Na stroje sa nevzťahuje `losos.edgeGateway.market.feeBps` prevádzkovateľa a brána
-Stripe odmietne platbu za stroj s akýmkoľvek iným poplatkom. Pri cene
-6,00 EUR za repliku na mesiac stoja tri repliky 18,00 EUR; vlastník
+Na stroje sa nevzťahuje `losos.edgeGateway.market.feeBps` prevádzkovateľa a edge
+nevystaví faktúru za stroj s akýmkoľvek iným poplatkom. Pri cene
+6,00 USD za repliku na mesiac stoja tri repliky 18,00 USD; vlastník
 hosťujúceho zariadenia dostane 9,00 a LosOS si ponechá 9,00.
 
 ## Po zaplatení {#after-payment}
 
-Keď Stripe potvrdí platbu, reconciler registrátora:
+Keď edge potvrdí platbu na blockchaine, reconciler registrátora:
 
 1. vytvorí v sieti mesh menný priestor kupujúceho `market-<buyer id>`, ak
    ešte neexistuje;
@@ -224,7 +224,7 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
   hosťovať; lososd odmietne skôr, než sa spýta okrajového servera.
 - Okrajový server prijme ponuku strojov len od zariadenia zapojeného do siete
   mesh, ktoré hlási, že stroje hosťuje.
-- Poplatok z predaja stroja je polovica, čo ešte raz kontroluje brána Stripe.
+- Poplatok z predaja stroja je polovica, zapísaná do faktúry escrow.
 - Nahraný obraz je dostupný len cez 64-znakové oprávnenie, ktoré sa zapisuje
   len do diskov samotného kupujúceho; lístok na nahranie je jednorazový a
   platí hodinu.
@@ -241,4 +241,4 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
   pri objednávke.
 - Testy vo VM nespúšťajú stroj KubeVirt; testy registrátora prechádzajú
   objednávkou, nahrávaním a vytvorením strojov proti falošnému apiserveru a
-  Stripe.
+  blockchainu.

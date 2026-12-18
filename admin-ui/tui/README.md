@@ -172,19 +172,19 @@ never touch a keychain. `edge secret set` reads the value from stdin.
 Without `LOSOS_CI=1`, `losos` ignores the four variables.
 
 ```yaml
-- run: printf '%s' "$VALUE" | losos edge secret set stripe-secret-key
+- run: printf '%s' "$VALUE" | losos edge secret set usdc-rpc-base
   env:
     LOSOS_CI: "1"
     LOSOS_CI_GPG_KEY: ${{ secrets.LOSOS_CI_GPG_KEY }}
     LOSOS_EDGE_TOKEN: ${{ secrets.LOSOS_EDGE_TOKEN }}
     LOSOS_EDGE_URL: ${{ vars.LOSOS_EDGE_URL }}
     LOSOS_EDGE_HOST_KEY: ${{ vars.LOSOS_EDGE_HOST_KEY }}
-    VALUE: ${{ secrets.STRIPE_KEY }}
+    VALUE: ${{ secrets.USDC_RPC_BASE }}
 ```
 
 ## Develop
 
-A Rust crate with its own `Cargo.lock`, not in a workspace. It uses clap
+A member of the repository's Cargo workspace. It uses clap
 (derive) for the command line, miette for errors, tracing with
 tracing-subscriber for logs, ratatui for the full-screen view, and
 `losos-access` (`backend/access`) for the envelope, the same crate the box

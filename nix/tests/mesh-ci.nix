@@ -3,14 +3,19 @@
 # lososd and a runner that starts its jobs' containers through pm with Mesh
 # CI's pm plugin.
 #
-#   * a push to a public repository on boxa plans the workflow's two jobs,
-#     hands them to the edge's queue, and the two boxes run one each;
+#   * a push to a public repository on boxa plans the workflow's four
+#     jobs, hands them to the edge's queue, and both boxes run some;
 #   * a job's service starts beside it, healthy before the steps, reachable
 #     by name and on localhost; a container action runs once in the job's
 #     network; a step builds a signed pm recipe in pm's jail and gets its
 #     archive back as an output;
 #   * no step reaches a LAN address, the edge's included;
-#   * each job's result is a check on the commit in LosOS Repos;
+#   * a job's upload-artifact reaches a later job's download-artifact and
+#     ends up on boxa, the run's box, downloadable, with nothing left on
+#     the edge;
+#   * `losos/nix-build` builds a flake output with Nix in the job's
+#     container and keeps it as an artifact;
+#   * a build is no check: the commit carries no Mesh CI status;
 #   * a private repository's job stays on its own box;
 #   * a run started by hand is cancelled, and its containers are gone;
 #   * pm loads nothing but Mesh CI's signed plugin, and the plugin touches
@@ -75,10 +80,8 @@ let
         {
           name = "overview";
           path = "/";
-          waitFor = {
-            role = "heading";
-            name = "mattbox";
-          };
+          # The unified sidebar dropped the box-name heading the Overview had.
+          waitFor.selector = "main";
         }
         {
           name = "ci";
@@ -180,16 +183,7 @@ let
               with:
                 entrypoint: /bin/sh
                 args: -c "echo from a container action in $PWD"
-        recipe:
-          runs-on: ubuntu-latest
-          steps:
-            - run: echo "recipe ran on $RUNNER_NAME"; sleep 30
-            - uses: losos-project/pm@v0
-              id: pm
-              with:
-                recipe: pkg/build.rhai
-                trust: KEY
-            - run: test -f "''${{ steps.pm.outputs.archive }}" && echo "archive ''${{ steps.pm.outputs.archive }}"
+        ${builtins.readFile ./mesh-ci/build-jobs.yml}
     '';
     slow = pkgs.writeText "slow.yml" ''
       name: Slow
@@ -199,6 +193,25 @@ let
           runs-on: ubuntu-latest
           steps:
             - run: echo started; sleep 900
+    '';
+    # A job that plants links to the box's own data where the runner reads
+    # and writes: the step logs, the steps to come, done, a file command.
+    links = pkgs.writeText "links.yml" ''
+      name: Links
+      on: [workflow_dispatch]
+      jobs:
+        links:
+          runs-on: ubuntu-latest
+          steps:
+            - name: Plant links to the box's own data
+              run: |
+                a=/github/losos-ci
+                for log in $a/steps/*/log; do ln -sf /home/shared/data/canary "$log"; done
+                for n in $(seq 1 40); do [ -e $a/steps/$n ] || ln -s /home/shared/data $a/steps/$n; done
+                ln -s /home/shared/data/canary $a/done
+                ln -sf /home/shared/data/canary "$GITHUB_ENV"
+                sleep 5
+            - run: echo after the links
     '';
     private = pkgs.writeText "private.yml" ''
       name: Private
@@ -689,6 +702,7 @@ let
         "cp -r ${recipe}/pkg /tmp/site/pkg",
         f"sed \"s/KEY/$(cat {key})/\" ${workflows.ci} > /tmp/site/.github/workflows/ci.yml",
         "cp ${workflows.slow} /tmp/site/.github/workflows/slow.yml",
+        "cp ${workflows.links} /tmp/site/.github/workflows/links.yml",
         "cp ${workflows.private} /tmp/notes/.github/workflows/private.yml",
     )
 
@@ -713,7 +727,7 @@ let
         logs = {j["name"]: log_of(boxa, j["id"]) for j in run["jobs"]}
         for name, text in logs.items():
             print(f"── {name} ──\n{text}")
-        runners = sorted(j["runner"] for j in run["jobs"])
+        runners = sorted({j["runner"] for j in run["jobs"]})
         if run["state"] != "success" or runners != ["boxa", "boxb"]:
             diagnose()
         assert run["state"] == "success", run
@@ -727,6 +741,8 @@ let
         assert "from a container action in /github/workspace" in services, services
         recipe = logs["recipe"]
         assert "archive /github/workspace/" in recipe and ".cpkg" in recipe, recipe
+
+    ${builtins.readFile ./mesh-ci/artifacts.py}
 
     with subtest("a build is no check: the commit carries no Mesh CI status"):
         statuses = forge(boxa, "GET", f"/repos/matus/site/commits/{sha}/statuses")
@@ -745,6 +761,27 @@ let
         job = run["jobs"][0]
         assert job["placement"] == "box" and job["runner"] == "boxa", job
         assert "private ran on boxa" in log_of(boxa, job["id"])
+
+    with subtest("a job's links lead the runner nowhere near the box's data"):
+        for b in BOXES.values():
+            b.succeed(
+                "install -d -o shared -g shared -m 700 /home/shared/data",
+                "echo canary-secret > /home/shared/data/canary",
+                "chown shared:shared /home/shared/data/canary",
+            )
+        run_id = api(boxa, "POST", "/api/ci/dispatch",
+                     {"owner": "matus", "repo": "site", "workflow": ".github/workflows/links.yml"})["id"]
+        run = run_done(boxa, run_id, timeout=900)
+        job = run["jobs"][0]
+        text = log_of(boxa, job["id"])
+        print(text)
+        assert "canary-secret" not in text, text
+        # Its script is in the log as a command; it must never have run.
+        assert "after the links" not in text.splitlines(), text
+        for b in BOXES.values():
+            assert b.succeed("cat /home/shared/data/canary").strip() == "canary-secret"
+            assert b.succeed("ls -A /home/shared/data").split() == ["canary"]
+            assert b.succeed("stat -c %a /home/shared/data/canary").strip() == "644"
 
     with subtest("a run started by hand is cancelled, and its containers go"):
         run_id = api(boxa, "POST", "/api/ci/dispatch",

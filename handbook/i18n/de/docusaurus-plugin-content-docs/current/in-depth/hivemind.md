@@ -8,11 +8,12 @@ mdx:
 # Hivemind
 
 Hivemind ist der Weg, auf dem eine Box die Personen einer anderen,
-ausgelasteten Box bedienen wird, und auf dem gemeinsamer Speicher zwischen
-Boxen repliziert wird. Sein Kern, das Format und die Regeln der
-Synchronisation, liegt in `backend/hivemind`. Die Verbindung zwischen
-Boxen, das Umschalten am Edge und replizierte Volumes bauen in späteren
-Versionen darauf auf.
+ausgelasteten Box bedient, und auf dem gemeinsamer Speicher zwischen Boxen
+repliziert wird. Sein Kern, das Format und die Regeln der Synchronisation,
+liegt in `backend/hivemind`; der Dienst, der die Hives auf einer Box hält
+und mit gekoppelten Boxen spricht, `losos-hivemind`, liegt in
+`backend/hivemind-server`. Das Umschalten am Edge baut darauf auf (unten);
+replizierte Volumes kommen in einer späteren Version.
 
 ## Objekte
 
@@ -65,8 +66,72 @@ zusammengeführt:
 - eine Änderung gewinnt gegen ein gleichzeitiges Löschen;
 - ein Löschen nach einer Änderung bleibt gelöscht;
 - zwei gleichzeitige Änderungen einer Datei bleiben beide erhalten, die
-  andere als `name (from box).ext`;
+  andere als `name (from box).ext`, oder `name (from box) 2.ext`, wenn
+  der Name schon vergeben ist;
 - zwei gleichzeitig geänderte Ordner werden Eintrag für Eintrag
   zusammengeführt.
 
-Das Ergebnis ist gleich, welche Box auch zusammenführt.
+Das Ergebnis ist gleich, welche Box auch zusammenführt und in welcher
+Reihenfolge die Versionen aufeinandertreffen.
+
+## Koppeln
+
+Zwei Boxen vertrauen einander erst, wenn ihr Besitzer sie koppelt. Eine Box
+zeigt einen Code aus 20 Zeichen; der Besitzer tippt ihn auf der anderen
+ein. Jede Seite beweist über ihren eigenen Namen, ihre Verbindungsadresse und
+ihren öffentlichen Schlüssel, dass sie den Code kennt, sodass eine Box
+dazwischen ohne den Code weder Schlüssel noch Adresse einer Seite ersetzen
+kann. Eine Box schreibt unter einer Kennung, die aus ihrem Schlüssel
+abgeleitet ist, nicht aus ihrem Namen, sodass zwei gleichnamige Boxen nie
+die Änderungen der anderen überschreiben. Ein Code gilt einmal, richtig oder falsch,
+und zehn Minuten lang. Der Kopplungspfad antwortet nur, solange ein Code
+angezeigt wird.
+
+## Die Verbindung
+
+Gekoppelte Boxen sprechen über einen WebSocket am LAN-Port 2334. Die
+Verbindung beginnt mit einem Handshake, in dem beide Boxen alles bisher
+Gesagte mit ihren Schlüsseln signieren, ECDSA P-521 und ML-DSA-87
+zusammen, und die anrufende Box einen nur für diese Verbindung gemachten
+Schlüssel schickt, P-521 und ML-KEM-1024 zusammen. Jeder Rahmen nach dem
+Handshake wird mit AES-256-GCM unter Schlüsseln aus diesem Austausch
+versiegelt, einem je Richtung, und nummeriert, sodass eine Box dazwischen
+keinen Rahmen lesen, wiederholen, umordnen oder zurückspiegeln kann. Eine
+nicht gekoppelte Box wird beim Handshake abgewiesen.
+
+## Kandidaten
+
+Der Hive einer Person lebt auf ihrer Heimatbox, der ersten Box, zu der der
+Edge sie geschickt hat. Solange die Heimatbox ausgelastet ist, gibt sie den
+Head der Person an die gekoppelten Boxen weiter, die der Edge vorschlägt,
+und die Box, auf der sich die Person anmeldet, holt nur, was sie öffnet.
+Die anderen Kandidaten löschen ihre Kopie sofort; der benutzte löscht sie
+am Ende der Sitzung. Nur eine Box, die ihren Speicher teilt, nimmt Daten
+anderer Personen an, und sie hält nur versiegelte Objekte, für die sie
+keinen Schlüssel hat.
+
+## Umschalten unter Last
+
+Jeder Heartbeat sagt dem Edge, wie ausgelastet die Box ist, und von
+hivemind ihren Schlüssel, ob sie ihren Speicher teilt und mit welchen Boxen
+sie gekoppelt ist. Ist eine Box eine Minute lang stärker als 1,5 pro Kern
+ausgelastet oder kommt ihr Heartbeat eine Minute zu spät, schickt der Edge
+ihre Namen an eine gekoppelte Box, die ihren Speicher teilt und mit der sie
+gegenseitig gekoppelt ist, und kehrt zurück, sobald die Heimbox fünf
+Minuten ruhig war. Der Edge reicht TLS weiterhin nur durch: Die Heimbox hat
+vorher ihre eigenen Zertifikate über die gekoppelte Verbindung geschickt,
+und die Ersatzbox antwortet damit unter den Namen der Heimbox. Solange sie
+ausgelastet ist, nennt die Antwort auf den Heartbeat die Kandidaten, und
+die Heimbox übergibt ihnen ihre Leute wie oben. Der Edge hält keinen
+Schlüssel und liest nichts.
+
+## Geteilte Ordner
+
+Ein geteilter Ordner gehört keiner Person und hat keine Heimatbox: Jede
+gekoppelte Box, die ihn hält, hat ihre eigene Kopie und schreibt hinein.
+Eine Box sammelt den Ordner, indem sie jede gekoppelte Box nach ihrem Kopf
+fragt, nur die Objekte holt, die ihr fehlen, und zusammenführt, sodass
+Schreibvorgänge auf verschiedenen Boxen alle bleiben. Die Konfiguration
+des Netzes ([Autoprovision](autoprovision.md)) ist einer davon: Jede Box
+schreibt nur an ihre eigene Stelle darin, signiert, und die Box, die ihn
+liest, entscheidet anhand der Signaturen, was sie übernimmt.

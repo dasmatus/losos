@@ -6,7 +6,7 @@
 //! it requests certificates for, and the `tunnel.json` it writes, which is
 //! what the tunnel binds each box's port from.
 
-mod common;
+pub mod common;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 

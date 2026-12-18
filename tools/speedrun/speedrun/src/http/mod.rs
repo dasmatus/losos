@@ -12,5 +12,5 @@ mod scratch;
 mod server;
 mod target;
 
-pub use server::Server;
-pub use target::Target;
+pub(crate) use server::Server;
+pub(crate) use target::Target;

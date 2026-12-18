@@ -3,10 +3,17 @@
 //! the strings the component table lets through. sanitize.rs then checks
 //! the result once more.
 
-use crate::components::{self, Component, Prop};
+use crate::components;
 use crate::{Flavour, Heading, Link, Parsed, Place, Problem, Resolver};
-use markdown::mdast::{AlignKind, AttributeContent, AttributeValue, Node};
+use markdown::mdast::{AttributeContent, AttributeValue, Node};
 use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+
+mod elements;
+pub(crate) mod footnotes;
+mod inline_elements;
+mod nodes;
+mod props;
 
 /// The namespace Notes' own syntax is written in, by a pass over the tree.
 /// An author may not use it.
@@ -38,9 +45,9 @@ pub struct Writer<'a> {
     hook: Option<&'a dyn Hook>,
     attributes: &'a BTreeMap<(usize, String), Vec<(String, String)>>,
     definitions: HashMap<String, (String, Option<String>)>,
-    /// The footnotes, and where they are written (`crate::footnotes`).
-    pub(crate) notes: crate::footnotes::Notes<'a>,
-    slugs: HashMap<String, usize>,
+    /// The footnotes, and where they are written (`footnotes`).
+    pub(crate) notes: footnotes::Notes<'a>,
+    pub(crate) slugs: HashMap<String, usize>,
     headings: Vec<Heading>,
     links: Vec<Link>,
     problems: Vec<Problem>,
@@ -62,8 +69,9 @@ pub(crate) fn render(
     parsed: &Parsed,
     resolver: &dyn Resolver,
     hook: Option<&dyn Hook>,
-    (lang, place): (&'static str, crate::footnotes::NotePlace),
+    (lang, layout): (&'static str, footnotes::Layout),
 ) -> Output {
+    let figures = crate::figures::Numbering::count(&parsed.tree);
     let mut w = Writer {
         out: String::new(),
         flavour: parsed.flavour,
@@ -71,8 +79,8 @@ pub(crate) fn render(
         hook,
         attributes: &parsed.attributes,
         definitions: HashMap::new(),
-        notes: crate::footnotes::Notes::new(place),
-        slugs: HashMap::new(),
+        notes: footnotes::Notes::new(layout),
+        slugs: figures.ids().map(|id| (id.to_string(), 1)).collect(),
         headings: Vec::new(),
         links: Vec::new(),
         problems: Vec::new(),
@@ -80,7 +88,7 @@ pub(crate) fn render(
         tight: false,
         header_row: false,
         lang,
-        figures: crate::figures::Numbering::count(&parsed.tree),
+        figures,
     };
     w.collect(&parsed.tree);
     w.node(&parsed.tree);
@@ -132,7 +140,7 @@ fn place(position: Option<&markdown::unist::Position>) -> Place {
 }
 
 /// Text for HTML, inside an element or a quoted attribute.
-pub fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut s = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -149,7 +157,7 @@ pub fn escape(text: &str) -> String {
 
 /// A heading's id, the way GitHub and Obsidian make one: lower case, words
 /// joined by `-`, punctuation dropped.
-pub fn slug(text: &str) -> String {
+pub(crate) fn slug(text: &str) -> String {
     let mut s = String::new();
     for c in text.trim().chars() {
         if c.is_alphanumeric() || c == '_' || c == '-' {
@@ -162,7 +170,7 @@ pub fn slug(text: &str) -> String {
 }
 
 /// The text of a node and everything under it.
-pub fn plain_text(node: &Node) -> String {
+pub(crate) fn plain_text(node: &Node) -> String {
     match node {
         Node::Text(t) => t.value.clone(),
         Node::InlineCode(c) => c.value.clone(),
@@ -197,6 +205,7 @@ fn is_note(path: &str) -> bool {
 
 impl<'a> Writer<'a> {
     /// The resolver the caller passed.
+    #[must_use]
     pub fn resolver(&self) -> &'a dyn Resolver {
         self.resolver
     }
@@ -229,21 +238,20 @@ impl<'a> Writer<'a> {
         });
     }
 
-    /// An equation as MathML, drawn by the browser with no script. One
+    /// An equation as `MathML`, drawn by the browser with no script. One
     /// math-core cannot read stays TeX, as text: a typo in an equation is
     /// not a refusal, and an export still goes through.
     pub fn math(&mut self, tex: &str, block: bool) {
-        match crate::math::mathml(tex, block) {
-            Ok(m) => self.raw(&m),
-            Err(_) => {
-                if block {
-                    self.raw("<pre><code class=\"language-math math-display\">");
-                } else {
-                    self.raw("<code class=\"language-math math-inline\">");
-                }
-                self.text(tex);
-                self.raw(if block { "</code></pre>" } else { "</code>" });
+        if let Ok(m) = crate::math::mathml(tex, block) {
+            self.raw(&m);
+        } else {
+            if block {
+                self.raw("<pre><code class=\"language-math math-display\">");
+            } else {
+                self.raw("<code class=\"language-math math-inline\">");
             }
+            self.text(tex);
+            self.raw(if block { "</code></pre>" } else { "</code>" });
         }
     }
 
@@ -256,6 +264,7 @@ impl<'a> Writer<'a> {
     }
 
     /// A string attribute of a JSX element, as written.
+    #[must_use]
     pub fn attr(node: &Node, name: &str) -> Option<String> {
         jsx_attributes(node)?.iter().find_map(|a| match a {
             AttributeContent::Property(p) if p.name == name => match &p.value {
@@ -276,7 +285,7 @@ impl<'a> Writer<'a> {
             if *k == "class" {
                 class.push(v.clone());
             } else {
-                self.out.push_str(&format!(" {k}=\"{}\"", escape(v)));
+                let _ = write!(self.out, " {k}=\"{}\"", escape(v));
             }
         }
         let start = node.position().map(|p| p.start.offset);
@@ -289,19 +298,18 @@ impl<'a> Writer<'a> {
                         && k.len() > 5
                         && k[5..].bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
                 {
-                    self.out.push_str(&format!(" {k}=\"{}\"", escape(v)));
+                    let _ = write!(self.out, " {k}=\"{}\"", escape(v));
                 }
             }
         }
         if !class.is_empty() {
-            self.out
-                .push_str(&format!(" class=\"{}\"", escape(&class.join(" "))));
+            let _ = write!(self.out, " class=\"{}\"", escape(&class.join(" ")));
         }
         self.out.push('>');
     }
 
     pub(crate) fn close(&mut self, tag: &str) {
-        self.out.push_str(&format!("</{tag}>"));
+        let _ = write!(self.out, "</{tag}>");
     }
 
     /// Definitions and footnotes, gathered before writing, since a
@@ -364,7 +372,7 @@ impl<'a> Writer<'a> {
         match node {
             Node::Root(_) => {
                 self.refuse_esm(node);
-                self.blocks(node)
+                self.blocks(node);
             }
             Node::Paragraph(_) => {
                 if self.tight || only_blocks(node) {
@@ -375,27 +383,7 @@ impl<'a> Writer<'a> {
                     self.close("p");
                 }
             }
-            Node::Heading(h) => {
-                let text = plain_text(node);
-                let base = slug(&text);
-                let n = self.slugs.entry(base.clone()).or_insert(0);
-                let id = if *n == 0 {
-                    base.clone()
-                } else {
-                    format!("{base}-{n}")
-                };
-                *n += 1;
-                self.headings.push(Heading {
-                    level: h.depth,
-                    text,
-                    id: id.clone(),
-                    line: node.position().map(|p| p.start.line - 1).unwrap_or(0),
-                });
-                let tag = format!("h{}", h.depth.clamp(1, 6));
-                self.open(&tag, node, &[("id", id)]);
-                self.children(node);
-                self.close(&tag);
-            }
+            Node::Heading(h) => self.heading(node, h),
             Node::Text(t) => self.text(&t.value),
             Node::Emphasis(_) => self.wrap("em", node),
             Node::Strong(_) => self.wrap("strong", node),
@@ -407,27 +395,7 @@ impl<'a> Writer<'a> {
                 self.text(&c.value);
                 self.raw("</code>");
             }
-            Node::Code(c) => {
-                self.open("pre", node, &[]);
-                let lang = c
-                    .lang
-                    .as_deref()
-                    .map(|l| {
-                        l.chars()
-                            .filter(|ch| ch.is_ascii_alphanumeric() || "+#_.-".contains(*ch))
-                            .collect::<String>()
-                    })
-                    .filter(|l| !l.is_empty());
-                match lang {
-                    Some(l) => self.raw(&format!(
-                        "<code class=\"language-{}\">",
-                        l.to_ascii_lowercase()
-                    )),
-                    None => self.raw("<code>"),
-                }
-                self.text(&c.value);
-                self.raw("</code></pre>");
-            }
+            Node::Code(c) => self.code_block(node, c),
             Node::InlineMath(m) => self.math(&m.value, false),
             Node::Math(m) => self.math(&m.value, true),
             Node::Blockquote(_) => {
@@ -435,55 +403,8 @@ impl<'a> Writer<'a> {
                 self.blocks(node);
                 self.close("blockquote");
             }
-            Node::List(l) => {
-                let tag = if l.ordered { "ol" } else { "ul" };
-                let mut attrs = Vec::new();
-                if let Some(start) = l.start.filter(|s| l.ordered && *s != 1) {
-                    attrs.push(("start", start.to_string()));
-                }
-                let tasks = l
-                    .children
-                    .iter()
-                    .any(|c| matches!(c, Node::ListItem(i) if i.checked.is_some()));
-                if tasks {
-                    attrs.push(("class", "contains-task-list".to_string()));
-                }
-                self.open(tag, node, &attrs);
-                let was = self.tight;
-                for item in &l.children {
-                    let spread = l.spread || matches!(item, Node::ListItem(i) if i.spread);
-                    self.tight = !spread;
-                    self.node(item);
-                }
-                self.tight = was;
-                self.close(tag);
-            }
-            Node::ListItem(i) => {
-                match i.checked {
-                    Some(checked) => {
-                        self.open("li", node, &[("class", "task-list-item".to_string())]);
-                        // A glyph rather than an <input>: no document may put a
-                        // form field on a page, and the glyph survives Pandoc.
-                        self.raw(if checked {
-                            "<span class=\"task-box\" data-checked=\"true\">\u{2611}</span> "
-                        } else {
-                            "<span class=\"task-box\" data-checked=\"false\">\u{2610}</span> "
-                        });
-                    }
-                    None => self.open("li", node, &[]),
-                }
-                let tight = self.tight;
-                for (n, c) in i.children.iter().enumerate() {
-                    if tight && n > 0 {
-                        self.raw("\n");
-                    }
-                    // Only the item's own paragraphs lose their <p>.
-                    self.tight = tight && matches!(c, Node::Paragraph(_));
-                    self.node(c);
-                }
-                self.tight = tight;
-                self.close("li");
-            }
+            Node::List(l) => self.list(node, l),
+            Node::ListItem(i) => self.list_item(node, i),
             Node::Link(l) => {
                 let href = self.href(node, &l.url, false);
                 let mut attrs = vec![("href", href)];
@@ -494,90 +415,19 @@ impl<'a> Writer<'a> {
                 self.children(node);
                 self.close("a");
             }
-            Node::LinkReference(r) => {
-                match self.definitions.get(&r.identifier.to_lowercase()).cloned() {
-                    Some((url, title)) => {
-                        let href = self.href(node, &url, false);
-                        let mut attrs = vec![("href", href)];
-                        if let Some(t) = title {
-                            attrs.push(("title", t));
-                        }
-                        self.open("a", node, &attrs);
-                        self.children(node);
-                        self.close("a");
-                    }
-                    None => self.children(node),
-                }
-            }
+            Node::LinkReference(r) => self.link_reference(node, r),
             Node::Image(i) => {
                 let src = self.href(node, &i.url, true);
                 self.image(&src, &i.alt, i.title.as_deref());
             }
-            Node::ImageReference(r) => {
-                match self.definitions.get(&r.identifier.to_lowercase()).cloned() {
-                    Some((url, title)) => {
-                        let src = self.href(node, &url, true);
-                        self.image(&src, &r.alt, title.as_deref());
-                    }
-                    None => self.text(&r.alt),
-                }
-            }
+            Node::ImageReference(r) => self.image_reference(node, r),
             Node::Definition(_) | Node::FootnoteDefinition(_) | Node::Yaml(_) | Node::Toml(_) => {}
             Node::FootnoteReference(f) => self.footnote_call(f),
-            Node::Table(t) => {
-                self.open("table", node, &[]);
-                for (r, row) in t.children.iter().enumerate() {
-                    if r == 0 {
-                        self.raw("<thead>");
-                    } else if r == 1 {
-                        self.raw("<tbody>");
-                    }
-                    self.raw("<tr>");
-                    let cell = if r == 0 { "th" } else { "td" };
-                    if let Some(cells) = row.children() {
-                        for (c, content) in cells.iter().enumerate() {
-                            let align = match t.align.get(c) {
-                                Some(AlignKind::Left) => Some("left"),
-                                Some(AlignKind::Right) => Some("right"),
-                                Some(AlignKind::Center) => Some("center"),
-                                _ => None,
-                            };
-                            match align {
-                                Some(a) => self.raw(&format!("<{cell} align=\"{a}\">")),
-                                None => self.raw(&format!("<{cell}>")),
-                            }
-                            self.children(content);
-                            self.close(cell);
-                        }
-                    }
-                    self.raw("</tr>");
-                    if r == 0 {
-                        self.raw("</thead>");
-                    }
-                }
-                if t.children.len() > 1 {
-                    self.raw("</tbody>");
-                }
-                self.close("table");
-            }
+            Node::Table(t) => self.table(node, t),
             Node::TableRow(_) | Node::TableCell(_) => self.children(node),
             Node::Html(h) => self.raw(&h.value),
-            Node::MdxFlowExpression(e) => {
-                self.problem(
-                    node,
-                    "expressions in braces are not run; write \\{ for a brace",
-                );
-                self.raw("<p>");
-                self.text(&format!("{{{}}}", e.value));
-                self.raw("</p>");
-            }
-            Node::MdxTextExpression(e) => {
-                self.problem(
-                    node,
-                    "expressions in braces are not run; write \\{ for a brace",
-                );
-                self.text(&format!("{{{}}}", e.value));
-            }
+            Node::MdxFlowExpression(e) => self.expression(node, &e.value, true),
+            Node::MdxTextExpression(e) => self.expression(node, &e.value, false),
             Node::MdxjsEsm(_) => self.problem(node, "import and export are not allowed"),
             Node::MdxJsxFlowElement(_) | Node::MdxJsxTextElement(_) => self.jsx(node),
         }
@@ -600,7 +450,7 @@ impl<'a> Writer<'a> {
     pub(crate) fn image(&mut self, src: &str, alt: &str, title: Option<&str>) {
         let mut s = format!("<img src=\"{}\" alt=\"{}\"", escape(src), escape(alt));
         if let Some(t) = title {
-            s.push_str(&format!(" title=\"{}\"", escape(t)));
+            let _ = write!(s, " title=\"{}\"", escape(t));
         }
         s.push('>');
         self.raw(&s);
@@ -622,339 +472,19 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn jsx(&mut self, node: &'a Node) {
-        let Some(name) = jsx_name(node) else {
-            return self.children(node);
-        };
-        if name.starts_with(RESERVED) {
-            if let Some(hook) = self.hook {
-                if hook.element(self, name, node) {
-                    return;
-                }
-            }
-            return self.children(node);
+    /// `{…}` in MDX: never run, shown as it was written.
+    fn expression(&mut self, node: &Node, value: &str, flow: bool) {
+        self.problem(
+            node,
+            "expressions in braces are not run; write \\{ for a brace",
+        );
+        if flow {
+            self.raw("<p>");
         }
-        let Some(component) = components::find(name) else {
-            self.problem(node, format!("<{name}> is not a LosOS component"));
-            return self.children(node);
-        };
-        let Some(props) = self.props(node, component) else {
-            return self.children(node);
-        };
-        let get = |k: &str| props.get(k).cloned().unwrap_or_default();
-        let flow = matches!(node, Node::MdxJsxFlowElement(_));
-        match name {
-            "Callout" => {
-                let kind = props.get("type").cloned().unwrap_or_else(|| "note".into());
-                self.open(
-                    "aside",
-                    node,
-                    &[
-                        ("class", format!("callout callout-{kind}")),
-                        ("data-callout", kind.clone()),
-                    ],
-                );
-                if let Some(title) = props.get("title") {
-                    self.raw("<p class=\"callout-title\">");
-                    self.text(title);
-                    self.raw("</p>");
-                }
-                self.blocks(node);
-                self.close("aside");
-            }
-            "Details" => {
-                let mut attrs = vec![("class", "mdx-details".to_string())];
-                if props.contains_key("open") {
-                    attrs.push(("open", String::new()));
-                }
-                self.open("details", node, &attrs);
-                self.raw("<summary>");
-                self.text(
-                    props
-                        .get("summary")
-                        .map(String::as_str)
-                        .unwrap_or("Details"),
-                );
-                self.raw("</summary>");
-                self.blocks(node);
-                self.close("details");
-            }
-            "Columns" | "Column" | "Tabs" => {
-                let class = match name {
-                    "Columns" => "mdx-columns",
-                    "Column" => "mdx-column",
-                    _ => "mdx-tabs",
-                };
-                self.open("div", node, &[("class", class.to_string())]);
-                self.blocks(node);
-                self.close("div");
-            }
-            "Tab" => {
-                let label = get("label");
-                self.open(
-                    "section",
-                    node,
-                    &[("class", "mdx-tab".into()), ("data-label", label.clone())],
-                );
-                self.raw("<p class=\"mdx-tab-label\"><strong>");
-                self.text(&label);
-                self.raw("</strong></p>");
-                self.blocks(node);
-                self.close("section");
-            }
-            "Figure" => self.figure(node, &props),
-            "Embed" => {
-                let target = get("href");
-                let href = self.href(node, &target, false);
-                if flow {
-                    self.raw("<p>");
-                }
-                self.open("a", node, &[("class", "mdx-embed".into()), ("href", href)]);
-                match props.get("title") {
-                    Some(t) => self.text(t),
-                    None if node.children().is_some_and(|c| !c.is_empty()) => self.children(node),
-                    None => self.text(&target),
-                }
-                self.close("a");
-                if flow {
-                    self.raw("</p>");
-                }
-            }
-            "Button" => {
-                // A link drawn as LosOS's button: plain HTML, no script
-                // behind it. The page swaps the classes for its own button's.
-                let target = get("href");
-                let href = self.href(node, &target, false);
-                let variant = props
-                    .get("variant")
-                    .cloned()
-                    .unwrap_or_else(|| "primary".into());
-                let size = props.get("size").cloned().unwrap_or_else(|| "md".into());
-                if flow {
-                    self.raw("<p>");
-                }
-                self.open(
-                    "a",
-                    node,
-                    &[
-                        (
-                            "class",
-                            format!("mdx-button mdx-button-{variant} mdx-button-{size}"),
-                        ),
-                        ("href", href),
-                    ],
-                );
-                let label = plain_text(node);
-                let label = label.trim();
-                self.text(if label.is_empty() { &target } else { label });
-                self.close("a");
-                if flow {
-                    self.raw("</p>");
-                }
-            }
-            "Slide" => {
-                let mut attrs = vec![("class", "mdx-slide".to_string())];
-                if let Some(layout) = props.get("layout") {
-                    attrs.push(("data-layout", layout.clone()));
-                }
-                self.open("section", node, &attrs);
-                self.blocks(node);
-                self.close("section");
-            }
-            "PageBreak" => self.raw("<div class=\"page-break\"></div>"),
-            "Notes" => {
-                self.open("aside", node, &[("class", "mdx-speaker-notes".into())]);
-                self.blocks(node);
-                self.close("aside");
-            }
-            "TableOfContents" => {
-                self.open("nav", node, &[("class", "mdx-toc".into())]);
-                if let Some(t) = props.get("title") {
-                    self.raw("<p class=\"mdx-toc-title\">");
-                    self.text(t);
-                    self.raw("</p>");
-                }
-                // Filled in once every heading is known.
-                self.raw(TOC_MARK);
-                self.close("nav");
-            }
-            "Header" | "Footer" => {
-                let (tag, class) = if name == "Header" {
-                    ("header", "mdx-page-header")
-                } else {
-                    ("footer", "mdx-page-footer")
-                };
-                self.open(tag, node, &[("class", class.into())]);
-                self.blocks(node);
-                self.close(tag);
-            }
-            "PageNumber" => self.raw("<span class=\"mdx-page-number\"></span>"),
-            "Table" => self.component_table(node, &props),
-            "Ref" => self.reference(node, &props),
-            "ListOfFigures" => self.figure_list(node, &props),
-            "Row" => {
-                let was = self.header_row;
-                self.header_row = props.contains_key("header");
-                self.open("tr", node, &[]);
-                self.children(node);
-                self.close("tr");
-                self.header_row = was;
-            }
-            "Cell" => {
-                let tag = if self.header_row { "th" } else { "td" };
-                let mut attrs = Vec::new();
-                for (k, a) in [
-                    ("colSpan", "colspan"),
-                    ("rowSpan", "rowspan"),
-                    ("align", "align"),
-                ] {
-                    if let Some(v) = props.get(k) {
-                        attrs.push((a, v.clone()));
-                    }
-                }
-                self.open(tag, node, &attrs);
-                self.blocks(node);
-                self.close(tag);
-            }
-            "Comment" => {
-                let mut attrs = vec![
-                    ("class", "mdx-comment".to_string()),
-                    ("data-comment", get("text")),
-                ];
-                if let Some(id) = props.get("id") {
-                    attrs.push(("data-comment-id", id.clone()));
-                }
-                if let Some(a) = props.get("author") {
-                    attrs.push(("data-author", a.clone()));
-                }
-                if let Some(d) = props.get("date") {
-                    attrs.push(("data-date", d.clone()));
-                }
-                let tag = if flow { "div" } else { "span" };
-                self.open(tag, node, &attrs);
-                self.children(node);
-                self.close(tag);
-            }
-            "Equation" => {
-                let inline = props.contains_key("inline") || !flow;
-                self.math(&get("tex"), !inline);
-            }
-            "Chart" => self.chart(node, &props),
-            "Mention" => {
-                let login = get("login");
-                self.raw(&format!(
-                    "<span class=\"mdx-mention\" data-login=\"{}\">@",
-                    escape(&login)
-                ));
-                self.text(&login);
-                self.raw("</span>");
-            }
-            "Date" => {
-                let value = get("value");
-                let mut attrs = vec![
-                    ("class", "mdx-date".to_string()),
-                    ("datetime", value.clone()),
-                ];
-                if let Some(f) = props.get("format") {
-                    attrs.push(("data-format", f.clone()));
-                }
-                self.open("time", node, &attrs);
-                let long = props.get("format").is_some_and(|f| f == "long");
-                self.text(&crate::date::format(&value, long, self.lang));
-                self.close("time");
-            }
-            "br" => self.raw("<br>"),
-            "abbr" => {
-                match props.get("title") {
-                    Some(t) => self.raw(&format!("<abbr title=\"{}\">", escape(t))),
-                    None => self.raw("<abbr>"),
-                }
-                self.children(node);
-                self.close("abbr");
-            }
-            // The other plain elements are themselves, with no attributes.
-            _ => {
-                if flow {
-                    self.raw("<p>");
-                }
-                self.wrap(component.name, node);
-                if flow {
-                    self.raw("</p>");
-                }
-            }
+        self.text(&format!("{{{value}}}"));
+        if flow {
+            self.raw("</p>");
         }
-    }
-
-    /// The element's props, checked against its table entry: None, with a
-    /// problem, when a required one is missing.
-    fn props(&mut self, node: &Node, component: &Component) -> Option<BTreeMap<String, String>> {
-        let mut props = BTreeMap::new();
-        for a in jsx_attributes(node).into_iter().flatten() {
-            match a {
-                AttributeContent::Expression(_) => {
-                    self.problem(
-                        node,
-                        format!("<{}>: spread props are not allowed", component.name),
-                    );
-                }
-                AttributeContent::Property(p) => {
-                    let Some(kind) = component.prop(&p.name) else {
-                        self.problem(node, format!("<{}> has no prop {}", component.name, p.name));
-                        continue;
-                    };
-                    let value = match (&p.value, kind) {
-                        (None, Prop::Flag) => String::new(),
-                        (None, _) => {
-                            self.problem(
-                                node,
-                                format!("<{}>: {} needs a value", component.name, p.name),
-                            );
-                            continue;
-                        }
-                        (Some(AttributeValue::Expression(_)), _) => {
-                            self.problem(
-                                node,
-                                format!(
-                                    "<{}>: {} must be a string in quotes, not an expression",
-                                    component.name, p.name
-                                ),
-                            );
-                            continue;
-                        }
-                        (Some(AttributeValue::Literal(_)), Prop::Flag) => {
-                            self.problem(
-                                node,
-                                format!("<{}>: {} takes no value", component.name, p.name),
-                            );
-                            continue;
-                        }
-                        (Some(AttributeValue::Literal(v)), kind) => {
-                            if !kind.accepts(v) {
-                                let wants = match kind {
-                                    Prop::Choice(words) => format!("one of {}", words.join(", ")),
-                                    Prop::Number => "a whole number from 1 to 1000".to_string(),
-                                    _ => "a date written YYYY-MM-DD".to_string(),
-                                };
-                                self.problem(
-                                    node,
-                                    format!("<{}>: {} is {wants}", component.name, p.name),
-                                );
-                                continue;
-                            }
-                            v.clone()
-                        }
-                    };
-                    props.insert(p.name.clone(), value);
-                }
-            }
-        }
-        for r in component.required {
-            if !props.contains_key(*r) {
-                self.problem(node, format!("<{}> needs {}", component.name, r));
-                return None;
-            }
-        }
-        Some(props)
     }
 }
 
@@ -973,11 +503,12 @@ fn toc(headings: &[Heading]) -> String {
             s.push_str("<ol>");
             open.push(h.level);
         }
-        s.push_str(&format!(
+        let _ = write!(
+            s,
             "<li><a href=\"#{}\">{}</a>",
             escape(&h.id),
             escape(&h.text)
-        ));
+        );
     }
     for _ in open {
         s.push_str("</li></ol>");

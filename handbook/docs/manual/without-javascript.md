@@ -31,8 +31,9 @@ address on to `https://`.
 
 ## What works
 
-- **Overview.** The box's name, whether it is answering, the tiles and how
-  full the disk is.
+- **Overview.** The greeting, whether the box is answering, the way into
+  your recent files, repositories and issues, and the quick message, which
+  opens LosOS Chat.
 - **Storage.** How much room is used and left, and using the reserve, which
   asks first.
 - **Network.** The box's name, being reachable from outside your home, and
@@ -50,7 +51,7 @@ counts the changes. **Apply** rebuilds the box as it does on the usual
 pages, and the page reloads itself every few seconds until the rebuild is
 done, then says whether it worked. **Discard** puts the pane back.
 
-Pages not here yet, such as Apps, Mesh or LosOS Cloud, say they need
+Pages not here yet, such as Store, Mesh or LosOS Cloud, say they need
 JavaScript and change nothing.
 
 ## What does not work

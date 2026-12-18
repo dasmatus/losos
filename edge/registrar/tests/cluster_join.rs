@@ -12,7 +12,7 @@
 //! under that name, and whether deleting it really lets a wiped box rejoin,
 //! belongs to `nix/tests/edge-vm.nix` and `nix/tests/cluster-vm.nix`.
 
-mod common;
+pub mod common;
 
 use common::{Edge, KubeStub, MeshFixture, TenantSpec, GOOD_TOKEN, MESH_AGENT_TOKEN, OTHER_TOKEN};
 
@@ -248,7 +248,7 @@ async fn an_edge_without_a_mesh_answers_503_and_still_proxies() {
 /// A cleanup that fails is a join that fails. Handing out a node token after a
 /// failed cleanup reproduces the exact permanent lockout the cleanup exists to
 /// prevent, so an apiserver that is down (or refusing the registrar's
-/// ServiceAccount) must not be papered over.
+/// `ServiceAccount`) must not be papered over.
 #[tokio::test]
 async fn a_failed_cleanup_refuses_the_join_rather_than_handing_out_a_token() {
     // 403: the ServiceAccount lost its RBAC binding. Not 404, which is the one

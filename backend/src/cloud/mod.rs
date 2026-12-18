@@ -2,15 +2,11 @@
 //! the `losos-cloud` binary.
 //!
 //! [`store`] keeps the files and the table that gives each one a stable id
-//! and an ETag. The rest are ways in: WebDAV ([`dav`]) for file managers and
+//! and an `ETag`. The rest are ways in: `WebDAV` ([`dav`]) for file managers and
 //! the Nextcloud desktop and phone apps, the parts of Nextcloud's own API
 //! those apps need to sign in and find their way ([`nc`]), and the JSON API
 //! the web app at `/cloud/` uses ([`api`]). [`server`] puts them on one
 //! listener.
-
-// A handler's early exit is the response itself (`Result<_, HttpResponse>`),
-// built once per refused request; boxing it buys nothing.
-#![allow(clippy::result_large_err)]
 
 pub mod api;
 pub mod auth;
@@ -19,6 +15,7 @@ pub mod caldav;
 pub mod calendar;
 pub mod collab;
 pub mod contacts;
+pub(crate) mod convert;
 pub mod dav;
 pub mod extensions;
 pub mod import;
@@ -95,6 +92,8 @@ pub struct Cloud {
 }
 
 impl Cloud {
+    /// # Errors
+    /// When the work it names fails; the error says why.
     pub fn open(root: &std::path::Path, config: Config) -> Result<Cloud, StoreError> {
         let store = Store::open(root)?;
         let auth = auth::Auth::new(&store)?;
@@ -132,7 +131,7 @@ impl Cloud {
 
     /// The periodic chores: unfinished uploads, old trash.
     pub fn housekeeping(&self) {
-        dav::sweep_uploads(self);
+        dav::Chunks::sweep_uploads(self);
         if let Ok(owners) = self.store.owners() {
             for o in owners {
                 if let Err(e) = self.store.expire_trash(&o, self.config.trash_days) {
@@ -144,7 +143,12 @@ impl Cloud {
 }
 
 /// Set a file's mtime and tell the listeners.
-pub fn set_mtime(cloud: &Cloud, owner: &str, path: &str, mtime: i64) -> Result<Entry, StoreError> {
+pub(crate) fn set_mtime(
+    cloud: &Cloud,
+    owner: &str,
+    path: &str,
+    mtime: i64,
+) -> Result<Entry, StoreError> {
     let e = cloud.store.set_mtime(owner, path, mtime)?;
     cloud.changed(owner, &e);
     Ok(e)

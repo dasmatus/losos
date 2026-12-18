@@ -1,6 +1,6 @@
 /* A document (`.paper`), a presentation (`.slides`) or a letterhead
  * template (`.tmplt`) in LosOS Office,
- * edited as it looks: the formatting bar above the page (ribbon.tsx), the
+ * edited as it looks: the formatting strip above the page (strip.tsx), the
  * fields of the selected part under it (fields.tsx), and the page itself,
  * sized and margined by the document's page setup.
  *
@@ -24,7 +24,6 @@ import { keymap } from "prosemirror-keymap";
 import { EditorState, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
-import type { Node as PMNode } from "prosemirror-model";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import { KeylineIcon } from "@/lib/icon";
@@ -32,7 +31,6 @@ import { KeylineIcon } from "@/lib/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { intlTag } from "@/lib/i18n";
@@ -46,6 +44,7 @@ import { Faces } from "../../collab/faces";
 import { accentFor, nameOf as loginOf } from "../../collab/people";
 import { NameDialog, explain } from "../../dialogs";
 import { postOfficeComment } from "./chat";
+import { commentRange, commentsOf, CommentsPane, quoteRange } from "./comments";
 import { contextSections } from "./context";
 import {
   applyMark,
@@ -62,7 +61,6 @@ import {
   outdent,
   setStyle,
   slideIndexAt,
-  slideLayoutAt,
   splitItem,
   toggle,
   toggleList,
@@ -74,16 +72,19 @@ import { findPlugin } from "./find";
 import { SelectionBar } from "./selection-bar";
 import { ShortcutsDialog } from "./shortcuts";
 import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
+import { drawMarks, letterOf, letterPrintRule, useLetterSheet } from "./letter";
+import { printCopy } from "./print";
+import { PublishMenu } from "./publish";
 import { PageMenu } from "./page-menu";
 import { PageSetupDialog } from "./page-setup";
 import { Filmstrip, Presenter, slidesOf, type SlideCommand } from "./present";
-import { isPacked, kindOf } from "./new";
-import { Ribbon, type RibbonTab } from "./ribbon";
+import { extensionOf, isPacked, kindOf, shownName } from "./new";
+import { Strip } from "./strip";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import { figuresPlugin } from "./figures";
 import { footnotesPlugin } from "./footnotes";
-import { exportPdf } from "./pdf";
+import { PrintButtons } from "./print-buttons";
 import { autolinks, taskBoxes } from "./gfm";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
@@ -91,78 +92,11 @@ import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
 import "./figures.css";
 import "../template.css";
-import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
+import "./letter.css";
+import { ArrowLeft, Play } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
-
-interface Comment {
-  from: number;
-  id: string | null;
-  text: string;
-  author: string | null;
-  date: string | null;
-  quote: string;
-}
-
-function commentsOf(state: EditorState): Comment[] {
-  const out: Comment[] = [];
-  const type = schema.marks["comment"]!;
-  let last: { mark: unknown; comment: Comment; end: number } | null = null;
-  state.doc.descendants((node, pos) => {
-    if (!node.isInline) return true;
-    const mark = type.isInSet(node.marks);
-    if (mark === undefined) return false;
-    if (last !== null && last.mark === mark && last.end === pos) {
-      last.comment.quote += node.textContent;
-      last.end = pos + node.nodeSize;
-      return false;
-    }
-    const comment = {
-      from: pos,
-      id: (mark.attrs["id"] as string | null) ?? null,
-      text: String(mark.attrs["text"]),
-      author: (mark.attrs["author"] as string | null) ?? null,
-      date: (mark.attrs["date"] as string | null) ?? null,
-      quote: node.textContent,
-    };
-    out.push(comment);
-    last = { mark, comment, end: pos + node.nodeSize };
-    return false;
-  });
-  return out;
-}
-
-/** The page positions of a mark with this id, so a chat link can find the
- *  sentence even after other text has been edited around it. */
-function commentRange(doc: PMNode, id: string): { from: number; to: number } | null {
-  let from: number | null = null;
-  let to: number | null = null;
-  const type = schema.marks["comment"]!;
-  doc.descendants((node, pos) => {
-    const mark = type.isInSet(node.marks);
-    if (mark === undefined || mark.attrs["id"] !== id) return true;
-    if (from === null) from = pos;
-    to = pos + node.nodeSize;
-    return false;
-  });
-  return from === null || to === null ? null : { from, to };
-}
-
-/** Where `quote` is now, nearest the selection it came from. A comment is
- *  posted before its mark is applied, so another edit can land in between. */
-function quoteRange(doc: PMNode, quote: string, near: number): { from: number; to: number } | null {
-  let best: { from: number; to: number } | null = null;
-  doc.descendants((node, pos) => {
-    if (!node.isText) return true;
-    const at = (node.text ?? "").indexOf(quote);
-    if (at < 0) return false;
-    const found = { from: pos + at, to: pos + at + quote.length };
-    if (best === null || Math.abs(found.from - near) < Math.abs(best.from - near)) best = found;
-    return false;
-  });
-  return best;
-}
 
 const commentTargetKey = new PluginKey<DecorationSet>("paper-comment-target");
 
@@ -247,7 +181,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const [findReplace, setFindReplace] = React.useState(false);
   const [shortcuts, setShortcuts] = React.useState(false);
   const [pageMenu, setPageMenu] = React.useState<{ x: number; y: number } | null>(null);
-  const [tab, setTab] = React.useState<RibbonTab>("home");
   const [zoom, setZoom] = React.useState(1);
   const [showFilmstrip, setShowFilmstrip] = React.useState(true);
   const [showComments, setShowComments] = React.useState(true);
@@ -287,7 +220,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   }, [entry.id]);
 
   React.useEffect(() => {
-    document.title = `${entry.name} · LosOS`;
+    document.title = `${shownName(entry.name)} · LosOS`;
   }, [entry.name]);
 
   const login = meta === null ? null : loginOf(meta.me.address);
@@ -312,7 +245,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const readOnlyRef = React.useRef(readOnly);
   readOnlyRef.current = readOnly;
 
-  // Right-click on the page: the same actions as the ribbon and the find
+  // Right-click on the page: the same actions as the strip and the find
   // bar, at the place the cursor or the selection already is. The shared
   // context-menu handler leaves editable text alone, so this menu is opened
   // from the ProseMirror view and drawn at the pointer (page-menu.tsx).
@@ -549,8 +482,18 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const yaml = state?.doc.firstChild?.type.name === "front_matter" ? String(state.doc.firstChild.attrs["yaml"]) : null;
   const page = React.useMemo<PageSetup>(() => (ready ? pageOf(properties(yaml)) : DEFAULT_PAGE), [yaml, ready]);
   const edges = state === null ? { header: null, footer: null } : edgesOf(state);
+  // A letter template's blocks and marks (letter.ts).
+  const letter = React.useMemo(() => (ready ? letterOf(properties(yaml)) : null), [yaml, ready]);
+  useLetterSheet(letter);
+  React.useEffect(() => {
+    const sheet = mountRef.current?.parentElement;
+    if (sheet) drawMarks(sheet, letter);
+  }, [letter]);
+  // A letter prints inside its own margins: the blocks count from them.
   const rule =
-    kind === "tmplt"
+    letter !== null
+      ? letterPrintRule(letter)
+      : kind === "tmplt"
       ? TEMPLATE_PRINT_RULE
       : printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
   React.useEffect(() => {
@@ -594,24 +537,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     view.focus();
   };
 
-  // Printing prints a copy of the page on its own: the app around it is
-  // hidden, and the editor's own strips (a component's label, the caret)
-  // are left out by paper.css.
-  const printPage = () => {
-    if (view === null) return;
-    const copy = document.createElement("div");
-    copy.className = `paper-print mdx-document paper-print-${kind}`;
-    const text = view.dom.cloneNode(true) as HTMLElement;
-    text.removeAttribute("contenteditable");
-    copy.append(text);
-    document.body.append(copy);
-    const done = () => {
-      copy.remove();
-      window.removeEventListener("afterprint", done);
-    };
-    window.addEventListener("afterprint", done);
-    window.print();
-  };
+  const printPage = () => view !== null && printCopy(view, kind, letter);
 
   const comments = state === null ? [] : commentsOf(state);
   const sync = state === null ? null : (syncKey.getState(state) ?? null);
@@ -620,7 +546,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     const trimmed = text.trim();
     return { words: trimmed === "" ? 0 : trimmed.split(/\s+/).length, characters: text.length };
   }, [state?.doc]);
-  const layout = state === null ? null : slideLayoutAt(state);
 
   // The filmstrip manages whole slides; each command is a step of its own
   // in the shared text, so one undo takes one slide action back.
@@ -664,7 +589,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     );
   }, [view, state?.doc, sync?.broken]);
 
-  const commentOnSelection = async () => {
+  const commentOnSelection = async (text: string) => {
     if (view === null || selected === null || commentBusy) return;
     const { from, quote } = selected;
     const author = me?.name ?? login ?? "";
@@ -674,13 +599,13 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     try {
       // Post first: a mark in the file with no event in chat would be a
       // comment whose link leads nowhere.
-      await postOfficeComment({ fileId: entry.id, anchor, quote, author });
+      await postOfficeComment({ fileId: entry.id, anchor, quote, text, author });
       const range = quoteRange(view.state.doc, quote, from) ?? selected;
       const mark = schema.marks["comment"]!.create({
         id: anchor,
-        text: quote,
+        text,
         author: author === "" ? null : author,
-        date: new Date().toISOString(),
+        date: today(),
       });
       view.focus();
       view.dispatch(
@@ -750,7 +675,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
 
   const loaded = view !== null && connection !== "connecting";
   const status = connection === "live" ? t("office.saved") : connection === "offline" ? t("office.md.offline") : t("collab.status.connecting");
-  const ext = kind === "slides" ? ".slides" : kind === "tmplt" ? ".tmplt" : ".paper";
+  const ext = extensionOf(entry.name);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-ground text-ink" data-paper-office={kind}>
@@ -769,7 +694,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             title={t("office.md.rename")}
             data-testid="paper-name"
           >
-            <h1 className="truncate">{entry.name}</h1>
+            <h1 className="truncate">{shownName(entry.name)}</h1>
           </button>
           {meta !== null && !readOnly && (
             <p className="truncate text-[12px] leading-tight text-muted" data-testid="office-saved" data-connection={connection} aria-live="polite">
@@ -777,18 +702,11 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             </p>
           )}
         </div>
-        <Badge variant="secondary" className="max-sm:hidden">
-          {t(kind === "slides" ? "paper.kind.slides" : kind === "tmplt" ? "paper.kind.tmplt" : "paper.kind.paper")}
-        </Badge>
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
         {meta !== null && <Faces people={people} me={meta.me.address} />}
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("paper.print")} onClick={printPage} data-action="print" />}>
-            <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t("paper.print")}</TooltipContent>
-        </Tooltip>
+        <PrintButtons onPrint={printPage} pdf={kind === "slides" ? null : { id: entry.id, name: entry.name, view }} />
+        {kind === "paper" && <PublishMenu view={view} name={shownName(entry.name)} disabled={!loaded} />}
         {kind === "slides" && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="paper-present">
             <KeylineIcon icon={Play} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
@@ -798,7 +716,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
       </header>
       {!readOnly && (
         <div className="paper-chrome-bar">
-          <Ribbon
+          <Strip
             view={view}
             state={state}
             kind={kind}
@@ -814,20 +732,14 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             }}
             onPicture={() => fileInput.current?.click()}
             onPageSetup={() => setSetup(true)}
-            onPrint={printPage}
-            onPdf={kind === "slides" || view === null ? undefined : () => void exportPdf(entry.id, entry.name, view.state.doc, { making: t("paper.pdf.making"), failed: t("paper.pdf.failed") })}
-            onPresent={() => setPresenting(current)}
             onFind={(replace) => openFind.current(replace)}
             onShortcuts={() => setShortcuts(true)}
-            tab={tab}
-            onTab={setTab}
             zoom={zoom}
             onZoom={setZoom}
             filmstrip={showFilmstrip}
             onFilmstrip={setShowFilmstrip}
             comments={showComments}
             onComments={setShowComments}
-            layout={layout}
           />
           <Fields view={view} state={state} readOnly={readOnly} />
         </div>
@@ -880,7 +792,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           name={entry.name}
           path={entry.path}
           readOnly={readOnly}
-          onComment={selected !== null ? () => void commentOnSelection() : undefined}
+          onComment={selected !== null ? (text) => void commentOnSelection(text) : undefined}
         />
         {kind === "slides" && showFilmstrip && (
           // The strip scrolls in the height the window leaves it. Without
@@ -898,6 +810,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
                 : kind === "tmplt"
                   ? "paper-template"
                   : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
+              letter !== null && "paper-letter",
             )}
             data-testid="paper-page"
             data-size={page.size}
@@ -911,33 +824,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
             </p>
           )}
         </div>
-        {comments.length > 0 && showComments && (
-          <aside className="paper-chrome-bar w-64 shrink-0 overflow-y-auto border-l border-hair bg-surface p-3 max-lg:hidden" data-testid="paper-comments">
-            <h2 className="mb-2 text-[13px] font-medium">{t("paper.comments")}</h2>
-            <ul className="flex flex-col gap-2">
-              {comments.map((c, i) => (
-                <li key={c.id ?? `${c.from}-${i}`}>
-                  <button
-                    type="button"
-                    className="w-full rounded-control border border-line p-2 text-left text-[13px] hover:bg-sunk"
-                    onClick={() => {
-                      if (view === null) return;
-                      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, c.from + 1)).scrollIntoView());
-                      view.focus();
-                    }}
-                  >
-                    <span className="block text-[11px] text-muted">
-                      {c.author ?? ""}
-                      {c.date !== null ? ` · ${new Intl.DateTimeFormat(intlTag(), { dateStyle: "medium" }).format(new Date(c.date))}` : ""}
-                    </span>
-                    <span className="block">{c.text}</span>
-                    <span className="mt-1 block truncate text-[12px] text-faint">“{c.quote}”</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
+        {comments.length > 0 && showComments && <CommentsPane view={view} comments={comments} readOnly={readOnly} />}
         {!loaded && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-ground/80">
             <Spinner size={28} label={t("office.opening", { name: entry.name })} />
@@ -952,9 +839,6 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
           {kind === "slides"
             ? t("paper.status.slides", { count: slides.length })
             : t("paper.status.pages", { count: 1 })}
-        </span>
-        <span className="ml-auto tabular-nums" data-testid="paper-status-zoom">
-          {Math.round(zoom * 100)}%
         </span>
       </footer>
 
@@ -980,9 +864,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         onOpenChange={setRenaming}
         title={t("office.md.renameTitle")}
         submit={t("office.md.rename")}
-        initial={entry.name.slice(0, entry.name.length - ext.length)}
+        initial={shownName(entry.name)}
         onSubmit={async (name) => {
-          const file = name.toLowerCase().endsWith(ext) ? name : `${name}${ext}`;
+          const file = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
           const moved = await cloud.move(entry.path, joinPath(folder, file));
           setEntry(moved);
         }}

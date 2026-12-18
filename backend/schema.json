@@ -299,7 +299,7 @@
         },
         "background": {
           "type": "object",
-          "description": "{\"kind\":\"none\"}, {\"kind\":\"shipped\",\"name\":\"tide|grid|dusk\"} (a picture in the SPA bundle, /backgrounds/<name>.svg), or {\"kind\":\"upload\",\"version\":N,\"contentType\":\"image/...\",\"url\":\"/api/look/background?v=N\"} for a picture the owner uploaded. `url` is added by the render, not stored."
+          "description": "{\"kind\":\"none\"}, {\"kind\":\"shipped\",\"name\":\"tide|grid|dusk|pixels\"} (a picture in the SPA bundle, /backgrounds/<name>.svg), or {\"kind\":\"upload\",\"version\":N,\"contentType\":\"image/...\",\"url\":\"/api/look/background?v=N\"} for a picture the owner uploaded. `url` is added by the render, not stored."
         },
         "veil": {
           "type": "integer",
@@ -350,7 +350,7 @@
         },
         "account": {
           "type": "object",
-          "description": "This appliance's own market activity, as the registrar's POST /market/account returns it: fee_bps, currency, seller_onboarded, seller_ready, can_sell_storage, can_sell_compute, listings, entitlements, purchases (each with status, expires_at and, for storage, the provisioned volume) and sales. On an edge that takes coins: coin_fees_owed (cents of platform fees owed on Bitcoin, Monero and Zcash sales), coin_fees_since (when that debt began, Unix seconds), coin_fee_credit, coin_fee_limit (cents), coin_fee_grace_secs and coin_sales_paused (true while coin payments for this seller are refused). A USDC sale's fee_offset is the part of its fee that paid coin fees owed; seller_net already leaves it out."
+          "description": "This appliance's own market activity, as the registrar's POST /market/account returns it: fee_bps, currency, seller_ready (a payout address or coin key is set), can_sell_storage, can_sell_compute, listings, entitlements, purchases (each with status, expires_at and, for storage, the provisioned volume) and sales. On an edge that takes coins: coin_fees_owed (cents of platform fees owed on Bitcoin, Monero and Zcash sales), coin_fees_since (when that debt began, Unix seconds), coin_fee_credit, coin_fee_limit (cents), coin_fee_grace_secs and coin_sales_paused (true while coin payments for this seller are refused). A USDC sale's fee_offset is the part of its fee that paid coin fees owed; seller_net already leaves it out."
         }
       }
     },
@@ -362,21 +362,6 @@
       "properties": {
         "available": {
           "const": true
-        },
-        "checkout_url": {
-          "type": "string",
-          "description": "POST /api/market/orders only. Always plain https; the page sends the owner there to pay."
-        },
-        "url": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "POST /api/market/onboard only: Stripe's hosted onboarding link, null once the account is ready. Always plain https."
-        },
-        "ready": {
-          "type": "boolean",
-          "description": "POST /api/market/onboard only: whether the connected account can already receive transfers."
         }
       },
       "description": "The registrar's own reply to the action, plus `available`."
@@ -418,80 +403,6 @@
         }
       }
     },
-    "labHelloResponse": {
-      "type": "object",
-      "required": [
-        "available"
-      ],
-      "properties": {
-        "available": {
-          "type": "boolean",
-          "description": "Whether Lab guests can start under libvirt here. False is the normal state of a box: the helper is opt-in."
-        },
-        "reason": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "With available:false: `off` (losos.lab.libvirt.enable is false), `notRunning` (no helper answers), `helperError`, or the helper's own sentence (libvirt did not answer, images missing)."
-        },
-        "version": {
-          "type": "string"
-        },
-        "uri": {
-          "type": "string",
-          "description": "The libvirt URI the helper uses."
-        },
-        "virsh": {
-          "type": "boolean",
-          "description": "Whether `virsh` reached libvirt."
-        },
-        "domainType": {
-          "enum": [
-            "kvm",
-            "qemu"
-          ]
-        },
-        "label": {
-          "type": "string",
-          "description": "What runs the guests, for the console header: \"KVM via libvirt\" or \"QEMU via libvirt (no KVM)\"."
-        },
-        "images": {
-          "type": "object",
-          "description": "Which of bzImage (kernel), rootfs.bin and gear.bin are in the helper's images folder."
-        },
-        "maxGuests": {
-          "type": "integer"
-        },
-        "memoryMiB": {
-          "type": "integer"
-        },
-        "guests": {
-          "type": "integer"
-        },
-        "virt": {
-          "type": "object",
-          "description": "The second path: a raw byte relay from the WebSocket at /api/lab/virt to libvirt's unix socket for the helper's URI, for the page's own libvirt client (admin-ui/lab/virt-rpc). `available` is true when that socket accepts a connection now, whether or not `virsh` works; `socket` is its path (or the first one tried); `reason` says why not.",
-          "properties": {
-            "available": {
-              "type": "boolean"
-            },
-            "socket": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "reason": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        }
-      }
-    },
     "domainsResponse": {
       "type": "object",
       "required": [
@@ -506,13 +417,13 @@
           "type": "string",
           "enum": [
             "noOfficialEdge",
-            "stripeAccount"
+            "noPayout"
           ],
-          "description": "With `available: false`, `noOfficialEdge`: the edges in reach are none that LosOS runs. With `eligible: false`, `stripeAccount`: this box has no Stripe connected account that is ready and carries its UUID."
+          "description": "With `available: false`, `noOfficialEdge`: the edges in reach are none that LosOS runs. With `eligible: false`, `noPayout`: the market has no payout address or coin key for this box, sent with its UUID."
         },
         "eligible": {
           "type": "boolean",
-          "description": "Whether this box may add a domain: its Stripe connected account is ready (details submitted, payouts enabled, transfers active) and carries this box's UUID."
+          "description": "Whether this box may add a domain: buyers can pay it (a payout address or coin key, sent with this box's UUID)."
         },
         "target": {
           "type": [
@@ -533,7 +444,7 @@
         },
         "domains": {
           "type": "array",
-          "description": "This box's claims, each {domain, status: live|waiting, txt_name, txt_value (null until eligible), txt_found, points_here, problem: null|stripeAccount|txtMissing|txtWrong|notPointing|takenElsewhere|lookupFailed, checked_at, verified_at, wallet: null|found|unsigned|cname|other|missing}. `wallet` is what the edge last saw of the wallet record at the domain itself, while a wallet is bound."
+          "description": "This box's claims, each {domain, status: live|waiting, txt_name, txt_value (null until eligible), txt_found, points_here, problem: null|noPayout|txtMissing|txtWrong|notPointing|takenElsewhere|lookupFailed, checked_at, verified_at, wallet: null|found|unsigned|cname|other|missing}. `wallet` is what the edge last saw of the wallet record at the domain itself, while a wallet is bound."
         },
         "box": {
           "type": "string",
@@ -623,6 +534,11 @@
       "enum": ["assistant", "box"],
       "description": "Where an install lands: one assistant, or the whole box."
     },
+    "storeRunAs": {
+      "type": "string",
+      "enum": ["notshared", "shared", "kindashared"],
+      "description": "The account a store service runs as: notshared (the owner's, always open), shared (while the box shares its storage in a mesh), kindashared (while it shares with its local gateways). MCPs, skills and configs stay with notshared."
+    },
     "storeShareMode": {
       "type": "string",
       "enum": ["repos", "link"],
@@ -652,7 +568,8 @@
       "properties": {
         "kind": {"$ref": "#/$defs/storeKind"},
         "items": {"type": "array", "items": {"$ref": "#/$defs/storeItem"}},
-        "total": {"type": "integer", "description": "items.length; catalogs are not paged."}
+        "total": {"type": "integer", "description": "items.length; catalogs are not paged."},
+        "runAs": {"type": "array", "items": {"$ref": "#/$defs/storeRunAs"}, "description": "On GET /api/store/services only: the accounts a service may run as now, notshared first."}
       }
     },
     "storeInstallRequest": {
@@ -663,7 +580,8 @@
         "itemId": {"type": "string", "description": "A StoreItem.id from a catalog."},
         "target": {"$ref": "#/$defs/storeInstallTarget"},
         "assistantSlug": {"type": "string", "description": "Required when target is assistant; lowercase letters, digits and dashes."},
-        "values": {"type": "object", "description": "At most 16 KiB, with bounded string keys and values."}
+        "values": {"type": "object", "description": "At most 16 KiB, with bounded string keys and values."},
+        "runAs": {"$ref": "#/$defs/storeRunAs", "description": "A service's account; absent is notshared. 400 for any other word or for a non-service asking for another account than notshared; 409 {error, reason: sharedSideOff|sharingLocallyOff} when the account is not open now."}
       }
     },
     "storeInstalled": {
@@ -681,7 +599,9 @@
         "target": {"$ref": "#/$defs/storeInstallTarget"},
         "assistantSlug": {"type": "string"},
         "values": {"type": "object"},
-        "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."}
+        "installedAt": {"type": "string", "format": "date-time", "description": "ISO-8601, UTC."},
+        "cloudUser": {"type": "string", "description": "A template's LosOS Cloud account; only that person lists it."},
+        "runAs": {"$ref": "#/$defs/storeRunAs", "description": "Present on a service; the sync worker runs its unit as that account's uid with its data under /home/<account>/data/store, and refuses a record for an account whose side is off."}
       }
     },
     "storeInstalledList": {
@@ -748,112 +668,14 @@
         "shares": {"type": "array", "items": {"$ref": "#/$defs/storeShare"}}
       }
     },
-    "appsSearchResponse": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "sources",
-        "results"
-      ],
-      "properties": {
-        "sources": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "The catalogues searched, named so the screen can tell the reader where the rows came from. Sent even when `results` is empty, because \"nothing matched on Artifact Hub\" and \"nothing matched\" are different sentences and only the first one is true. Currently always [\"Artifact Hub\"]."
-        },
-        "results": {
-          "type": "array",
-          "description": "Matching apps, at most 20, in the catalogue's own relevance order. A row the box cannot attribute to a publisher is dropped rather than returned: `source` is the only field on the row that tells the reader whose code they are about to run, and a result with nowhere to attribute it must not be shown as though this appliance vouched for it.",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "id",
-              "name",
-              "source"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "Stable identity for the row: the catalogue's own package id where it gives one, otherwise `<repository>/<package>`, which is unique within the catalogue."
-              },
-              "name": {
-                "type": "string",
-                "description": "Display name, falling back to the package name."
-              },
-              "source": {
-                "type": "string",
-                "description": "Who published it — the organisation where the catalogue names one, otherwise the repository. Required on every row; see the note on `results`."
-              },
-              "summary": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "One-line description, or null. An empty or whitespace-only upstream value is sent as null rather than as an empty string, which is what the SPA's `nonEmptyString` would make of it anyway."
-              },
-              "version": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Chart version, or null."
-              },
-              "homepage": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "The package's own home page where it has one, otherwise its page on the catalogue, so every row stays clickable. Null only if neither can be built."
-              },
-              "chart": {
-                "oneOf": [
-                  {
-                    "$ref": "#/$defs/appChartRef"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Where the box can fetch the app from, for the Install button: the repository the catalogue names, the package and the version. Null when the catalogue names no `https://` or `oci://` repository; the row keeps its link and gets no button."
-              }
-            }
-          }
-        }
-      }
-    },
-    "appChartRef": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "repo",
-        "name",
-        "version"
-      ],
-      "properties": {
-        "repo": {
-          "type": "string",
-          "description": "`https://` for a chart repository, `oci://` for a registry, with no userinfo."
-        },
-        "name": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        }
-      }
-    },
     "appRecord": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "release",
-        "chart",
+        "kind",
+        "title",
         "runAs",
-        "values",
-        "valuesYaml",
         "frontPort",
         "appPort",
         "phase",
@@ -864,10 +686,22 @@
         "release": {
           "type": "string",
           "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
-          "description": "The app's name on this box. It names the Helm release, the namespace `losos-app-<release>` and the data folder `/home/<runAs>/data/apps/<release>`, so it never changes."
+          "description": "The app's name on this box. It names the job unit `losos-app-<release>`, its quadlets and the data folder `/home/notshared/data/apps/<release>`, so it never changes."
         },
-        "chart": {
-          "$ref": "#/$defs/appChartRef"
+        "kind": {
+          "type": "string",
+          "enum": [
+            "compose",
+            "chart"
+          ],
+          "description": "compose for every new app. chart is an app installed from a Helm chart before apps were Compose only; it can only be removed, which deletes its namespace in the box's cluster."
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The name the page shows, from the Compose request, or null to show `release`."
         },
         "runAs": {
           "type": "string",
@@ -876,29 +710,18 @@
             "shared",
             "kindashared"
           ],
-          "description": "The user every pod runs as (uid 1000, 1001 or 1004), and the data domain its folders are in. Fixed at the first install. `kindashared` only while losos.sharingLocally is on."
-        },
-        "values": {
-          "type": "object",
-          "description": "The properties the owner changed from the chart's defaults, nested as in values.yaml. Applied after `valuesYaml`."
-        },
-        "valuesYaml": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "The chart's values file as the owner edited it, or null to use the chart's own."
+          "description": "The user the app runs as: notshared for every Compose app. An old chart app may still read shared or kindashared until it is removed."
         },
         "frontPort": {
           "type": "integer",
-          "description": "The port nginx forwards from, LAN only, from losos.apps.ports. Kept across changes."
+          "description": "The port Traefik forwards from, LAN only, from losos.apps.ports. Kept across changes."
         },
         "appPort": {
           "type": [
             "integer",
             "null"
           ],
-          "description": "The port the app listens on, from its first Service, once the job has rendered it. Null for an app with no Service."
+          "description": "The port the app listens on, once the job has shaped its Compose file. Null before then."
         },
         "phase": {
           "type": "string",
@@ -915,7 +738,7 @@
             "string",
             "null"
           ],
-          "description": "Why it failed, in the box's words: the shaping's refusal or Helm's last line."
+          "description": "Why it failed, in the box's words: the shaping's refusal or the job's last line."
         },
         "updatedAt": {
           "type": "integer",
@@ -932,57 +755,19 @@
       "properties": {
         "available": {
           "type": "boolean",
-          "description": "False on a box with no cluster of its own (LosOS Repos native, or losos.apps.enable off). Then `reason` is noCluster and `apps` is empty."
+          "description": "False on a box built without the install job (losos.apps.enable off). Then `reason` is off and `apps` is empty."
         },
         "reason": {
           "type": "string",
           "enum": [
-            "noCluster"
+            "off"
           ]
-        },
-        "sharedAvailable": {
-          "type": "boolean",
-          "description": "Whether an app may run as shared: true only while the box shares its disk. Present when available."
-        },
-        "kindasharedAvailable": {
-          "type": "boolean",
-          "description": "Whether an app may run as kindashared: true only while the box shares with its local edge gateways (losos.sharingLocally). Present when available."
         },
         "apps": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/appRecord"
           }
-        }
-      }
-    },
-    "appChartResponse": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "chart",
-        "release",
-        "valuesYaml",
-        "values",
-        "schema"
-      ],
-      "properties": {
-        "chart": {
-          "$ref": "#/$defs/appChartRef"
-        },
-        "release": {
-          "type": "string",
-          "description": "The name the box suggests, from the chart's name."
-        },
-        "valuesYaml": {
-          "type": "string",
-          "description": "The chart's values.yaml as published, for the text tab."
-        },
-        "values": {
-          "description": "The same file as JSON, for the property form."
-        },
-        "schema": {
-          "description": "The chart's values.schema.json, or null when it ships none."
         }
       }
     },
@@ -1940,7 +1725,7 @@
       "GET /api/storage": {
         "auth": true,
         "out": "storageResponse",
-        "note": "Read-only: the size of /persist, how much of it is in use, and the reserve POST /api/grow would claim (df and vgs). The Storage pane draws its meter and disables Use reserve from it, so a reload or a second browser sees a claimed reserve as claimed. A reading the box cannot take is null. HTTP-only, like /api/apps/search: it backs a settings screen."
+        "note": "Read-only: the size of /persist, how much of it is in use, and the reserve POST /api/grow would claim (df and vgs). The Storage pane draws its meter and disables Use reserve from it, so a reload or a second browser sees a claimed reserve as claimed. A reading the box cannot take is null. HTTP-only, like GET /api/apps: it backs a settings screen."
       },
       "POST /api/grow": {
         "auth": true,
@@ -1964,7 +1749,7 @@
       },
       "GET /api/me": {
         "auth": true,
-        "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",
+        "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"banner\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",
         "note": "Who is calling (backend/src/http.rs, get_me). A person signed in at the box's sign-in page (Authelia at /auth/) arrives as the Remote-User nginx sets from Authelia's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=authelia), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). A company edge the owner lets manage the box (POST /api/edge/manage) answers with edge true, name null, admin false and the sections it may use. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
       },
       "GET /api/chat": {
@@ -2178,12 +1963,12 @@
       "GET /api/store/mcps": {
         "auth": true,
         "out": "storeList",
-        "note": "External MCP servers from MCPHub (https://www.mcphub.ai/api/servers) and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. One bounded HTTPS GET per source, size caps and an allowlisted-host check; an answer that fails or parses to nothing contributes a checked-in curated subset. Anyone signed in. HTTP-only, like /api/apps/search."
+        "note": "External MCP servers from MCPHub (https://www.mcphub.ai/api/servers) and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. One bounded HTTPS GET per source, size caps and an allowlisted-host check; an answer that fails or parses to nothing contributes a checked-in curated subset. Anyone signed in. HTTP-only, like GET /api/apps."
       },
       "GET /api/store/services": {
         "auth": true,
         "out": "storeList",
-        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=5), one bounded request per curated query, with a checked-in curated fallback. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
+        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=5), one bounded request per curated query, with a checked-in curated fallback, and `runAs`, the accounts a service may run as now. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
       },
       "GET /api/store/skills": {
         "auth": true,
@@ -2200,7 +1985,7 @@
         "auth": true,
         "in": "storeInstallRequest",
         "out": "storeInstalled",
-        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in (403 otherwise); an assistant target cannot take a service. Audited."
+        "note": "One call is one installed record with its own id (prefix ins-): a record is appended to the aggregate and written again as store/installed/<id>.json. All mutations are serialized under lososd's state lock. The item is looked up in its catalog first; values are bounded JSON. A Docker service install needs an administrator even though the route is signed-in (403 otherwise); an assistant target cannot take a service. A service runs as `runAs` (notshared by default); a closed side answers 409 {error, reason}. Audited."
       },
       "DELETE /api/store/installed/{id}": {
         "auth": true,
@@ -2228,17 +2013,11 @@
         "out": "storeRemoval",
         "note": "Removes one share from the aggregate. Administrator only, matching POST /api/store/share. 403 for anyone else; 404 for an unknown token. Audited."
       },
-      "GET /api/apps/search": {
-        "auth": true,
-        "in": "query string: q=<search term>, 2-128 characters, no control characters",
-        "out": "appsSearchResponse",
-        "note": "Searches a public app catalogue from the box. The admin pages are served under `connect-src 'self'`, so the browser cannot reach a catalogue itself — lososd is the only thing here with an outbound path. HTTP-only, with no D-Bus method and no facade subcommand, following `POST /api/setup/claim`: the facade exists to control this appliance, and a CLI for a settings screen's search field would be surface with no caller. A bad or missing `q` is 400 with the reason, deliberately NOT 404 — the SPA latches a 404 as \"this box does not serve the route\" and stops asking for the rest of the session. A search that could not be made (no route off the box, the catalogue down, a body that is not JSON) is 500, which the screen shows as retryable."
-      },
       "GET /api/cloud/text": {
         "auth": true,
         "in": "query string: q=<search>, 1-128 characters with at least one letter or digit, no control characters; limit=1-20 (default 8)",
         "out": "{\"available\": false, \"reason\": \"off|notUp\"} | {\"available\": true, \"partial\": bool, \"hits\": [{\"path\", \"snippet\": [string]}]}",
-        "note": "Text inside the owner's files in LosOS Cloud (backend/src/textsearch/, modules/search.nix). lososd relays to the socket-activated `losos-search cloud` on /run/losos-search/cloud.sock, which searches an SQLite FTS5 index the `losos-search-index` timer keeps current; every word must appear, each as a word prefix, accents ignored. `path` is from the owner's root without a leading slash; `snippet` alternates plain and matched runs, starting with a plain one. `partial` is true until the first pass over the files has finished. `off` is losos.search.enable = false; `notUp` is nothing listening on the socket. A bad `q` is 400, deliberately NOT 404, which the SPA latches. HTTP-only, following /api/apps/search."
+        "note": "Text inside the owner's files in LosOS Cloud (backend/src/textsearch/, modules/search.nix). lososd relays to the socket-activated `losos-search cloud` on /run/losos-search/cloud.sock, which searches an SQLite FTS5 index the `losos-search-index` timer keeps current; every word must appear, each as a word prefix, accents ignored. `path` is from the owner's root without a leading slash; `snippet` alternates plain and matched runs, starting with a plain one. `partial` is true until the first pass over the files has finished. `off` is losos.search.enable = false; `notUp` is nothing listening on the socket. A bad `q` is 400, deliberately NOT 404, which the SPA latches. HTTP-only, following GET /api/apps."
       },
       "GET /api/repos/text": {
         "auth": true,
@@ -2249,42 +2028,24 @@
       "GET /api/apps": {
         "auth": true,
         "out": "appsResponse",
-        "note": "The apps installed from the search (backend/src/apps.rs, records in /var/lib/losos/apps/<release>/app.json, mode 0600). Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches. HTTP-only, following /api/apps/search."
-      },
-      "GET /api/apps/chart": {
-        "auth": true,
-        "in": "query string: repo=<https:// or oci:// URL>&name=<chart>&version=<version>",
-        "out": "appChartResponse",
-        "note": "The chart's values and schema for the install dialog. lososd pulls the chart with `helm pull` into a temporary directory, without holding its lock. 400 for a repository the box would not fetch from, 409 on a box with no cluster, 500 when the pull fails."
-      },
-      "POST /api/apps/install": {
-        "auth": true,
-        "in": "{\"release\": \"<name>\", \"chart\": {\"repo\", \"name\", \"version\"}, \"runAs\": \"notshared|shared\", \"values\": {...}, \"valuesYaml\": \"...\"|null}",
-        "out": "appRecord",
-        "note": "Install, or change an app already installed under the same name, as a `losos-app-<release>` transient unit (modules/apps.nix). Answers with the record in phase installing; the job runs `helm upgrade --install` with the losos-shape post-renderer and writes the outcome back. 409 when shared is asked for while the box does not share its disk, when the name holds another chart or the other user, or while a job for it is running. 400 for a bad name, chart or values (64 KiB of JSON, 256 KiB of YAML). Audited."
+        "note": "The apps installed from Compose files (backend/src/apps.rs, records in /var/lib/losos/apps/<release>/app.json, mode 0600). Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches. HTTP-only, following GET /api/apps."
       },
       "POST /api/apps/remove": {
         "auth": true,
         "in": "{\"release\": \"<name>\"}",
         "out": "appRecord",
-        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job deletes it once Helm is done. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
+        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job stops its quadlets (an old chart app: deletes its namespace) and then the record. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
       },
       "GET /api/market": {
         "auth": true,
         "out": "marketResponse",
-        "note": "The optional storage/compute market, relayed to the edge's registrar (backend/src/market.rs). The pages cannot call the edge themselves under `connect-src 'self'`, and the registrar wants the appliance's proxy token, which the browser must not hold. HTTP-only, following /api/apps/search. Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches."
-      },
-      "POST /api/market/onboard": {
-        "auth": true,
-        "in": "{}",
-        "out": "marketActionResponse",
-        "note": "Start or resume Stripe Connect onboarding. Audited. The body is ignored: lososd itself sends the registrar this box's UUID, derived one-way from the recovery code (backend/src/boxid.rs, so the code is never sent), and the edge writes it onto the Stripe account as metadata."
+        "note": "The optional storage/compute market, relayed to the edge's registrar (backend/src/market.rs). The pages cannot call the edge themselves under `connect-src 'self'`, and the registrar wants the appliance's proxy token, which the browser must not hold. HTTP-only, following GET /api/apps. Not-offered is 200 with available:false, deliberately NOT 404, which the SPA latches."
       },
       "POST /api/market/listings": {
         "auth": true,
         "in": "{\"kind\": \"storage|compute\", \"unit_price\": <minor units>, \"capacity\": <units>}",
         "out": "marketActionResponse",
-        "note": "List what this box already shares on the mesh. 409 with the registrar's reason when it is not sharing it, or has not finished onboarding. Audited."
+        "note": "List what this box already shares on the mesh. 409 with the registrar's reason when it is not sharing it, or has no payout address or coin key. Audited."
       },
       "POST /api/market/listings/close": {
         "auth": true,
@@ -2296,7 +2057,7 @@
         "auth": true,
         "in": "{\"listing_id\": \"...\", \"quantity\": <units>}",
         "out": "marketActionResponse",
-        "note": "Buy units. Returns a Stripe Checkout URL for the page to open. Audited. Owner-actionable refusals are 400/409 carrying the registrar's own sentence."
+        "note": "Buy units. Returns the order with its USDC invoice (`stablecoin`) for the owner's wallet to pay. Audited. Owner-actionable refusals are 400/409 carrying the registrar's own sentence."
       },
       "POST /api/market/release": {
         "auth": true,
@@ -2418,7 +2179,7 @@
         "auth": true,
         "in": "{\"listing_id\": \"...\", \"quantity\": <replicas, 1-10>, \"image\": \"<catalogue id or upl_...>\", \"name\": \"<1-40 printable characters>\", \"user_data\": \"<cloud-init, optional, at most 16 KiB>\"}",
         "out": "marketActionResponse",
-        "note": "Order replicas of a machine. Returns the Stripe Checkout URL. The fee is half the total, whatever the edge's market fee. Audited."
+        "note": "Order replicas of a machine. Returns the order with its USDC invoice. The fee is half the total, whatever the edge's market fee. Audited."
       },
       "POST /api/vms/listings": {
         "auth": true,
@@ -2451,30 +2212,15 @@
       },
       "POST /api/lab/order": {
         "auth": true,
-        "in": "{\"items\": [{\"sku\": \"box\", \"quantity\": 1}]}",
-        "out": "{\"available\": true, \"order_id\", \"checkout_url\", \"amount\", \"currency\"}",
-        "note": "409 while losos.lab.ordering.enable is off. Audited."
+        "in": "{\"items\": [{\"sku\": \"box\", \"quantity\": 1}], \"ship\": {\"name\", \"street\", \"city\", \"postal\", \"country\": \"SK\"}, \"from\": \"0x...\"}",
+        "out": "{\"available\": true, \"order_id\": \"hw_...\", \"amount\", \"currency\": \"usd\", \"chains\": [{\"network\", \"name\", \"chain_id\", \"usdc\", \"treasury\"}]}",
+        "note": "The edge prices the cart from its catalogue and keeps the address; pay with a plain USDC transfer of amount (cents, six decimals on chain) from `from` to a chain's treasury. 409 while losos.lab.ordering.enable is off. Audited."
       },
-      "GET /api/lab/hello": {
+      "POST /api/lab/order/pay": {
         "auth": true,
-        "out": "labHelloResponse",
-        "note": "LosOS Lab's libvirt helper (`losos-registrar lab`, losos.lab.libvirt.enable), relayed to its GET /lab/v1/hello with the admin token (backend/src/lab.rs). Off or not running is 200 with available:false and a reason, deliberately NOT 404."
-      },
-      "POST /api/lab/guests": {
-        "auth": true,
-        "in": "{\"id\": \"d3\", \"name\": \"box1\", \"role\": \"box|edge-local|edge-official|router|switch|ap\", \"cmdline\": \"console=ttyS0 ...\", \"macs\": [\"52:54:00:..\"]}",
-        "out": "{\"guest\": \"d3-a1b2c3\", \"domain\": \"losos-lab-d3-a1b2c3\", \"ticket\": \"<32 hex>\", \"nics\": 1, \"domainType\": \"kvm|qemu\", \"label\": \"...\"}",
-        "note": "Start one Lab guest as a transient libvirt domain. Relayed as is; the helper checks every field and answers 201, 400, 409 (full), 502 (libvirt refused) or 503 (no libvirt, or an image missing). 503 here too when no helper runs. The guest's console and NICs are WebSockets at /api/lab/ws/<guest>/console and /api/lab/ws/<guest>/nic/<n>, which nginx proxies to the helper directly; they authenticate with `ticket.<ticket>` as a WebSocket subprotocol. Audited."
-      },
-      "DELETE /api/lab/guests/{key}": {
-        "auth": true,
-        "out": "204, or the helper's {error}",
-        "note": "Destroy one Lab guest. Audited."
-      },
-      "POST /api/lab/virt-ticket": {
-        "auth": true,
-        "out": "{\"ticket\": \"<32 hex>\", \"expiresIn\": 30, \"uri\": \"qemu:///system\"}",
-        "note": "A single-use ticket, good for 30 seconds, for the WebSocket at /api/lab/virt, which nginx proxies straight to the helper's GET /lab/v1/virt: a byte relay to libvirt's unix socket with no parsing, sent `ticket.<ticket>` as a subprotocol beside `losos-lab`. Whoever holds the socket has libvirt at the helper's uid (root-equivalent under qemu:///system), hence the admin token here. 503 when no helper runs or the URI has no local socket. Audited."
+        "in": "{\"order_id\": \"hw_...\", \"tx\": \"0x...\", \"network\": \"base\"}",
+        "out": "{\"available\": true, \"order_id\", \"paid\": true}",
+        "note": "The edge counts a confirmed transfer of at least the order's amount from the order's wallet to the treasury, once. 409 while it is not mined deep enough, short, or already counted. Audited."
       },
       "GET /api/domains": {
         "auth": true,
@@ -2485,7 +2231,7 @@
         "auth": true,
         "in": "{\"domain\": \"cloud.example.org\"}",
         "out": "domainsResponse",
-        "note": "Claim a domain. The edge looks the owner's TXT and CNAME records up itself and routes the domain once both are there. 400 for a name that is not one, 409 with the edge's sentence when the box has no ready Stripe account, has five domains already, or the domain is live for another box. Audited."
+        "note": "Claim a domain. The edge looks the owner's TXT and CNAME records up itself and routes the domain once both are there. 400 for a name that is not one, 409 with the edge's sentence when the box has no payout address or coin key, has five domains already, or the domain is live for another box. Audited."
       },
       "POST /api/domains/remove": {
         "auth": true,

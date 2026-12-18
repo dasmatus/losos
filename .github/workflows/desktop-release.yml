@@ -3,16 +3,17 @@ name: Desktop release
 # The LosOS app's desktop builds on every version tag, beside the ISO and
 # the phone builds (mobile-release.yml). Like that workflow, this one never
 # creates or publishes the release: ci.yml drafts it, and the jobs here wait
-# for the draft and attach their files to it before ci.yml's one-way
-# publish (attach-release-asset.sh carries the how).
+# for it and attach their files, to the draft before ci.yml's one-way
+# publish or to a release published without immutability
+# (attach-release-asset.sh carries the how).
 #
 # What each platform attaches, with a .sha256 beside it:
-#   linux    losos-app-linux-x86_64-<tag>, one binary with the interface
-#            inside; it links the system's WebKitGTK 4.1 at run time
 #   windows  losos-app-windows-x86_64-<tag>.exe, one portable executable
 #            (WebView2 ships with Windows 10 and 11)
 #   macos    losos-app-macos-<tag>.dmg, LosOS.app for Apple silicon and
 #            Intel in one universal bundle
+# Linux gets an AppImage with everything it needs inside, from
+# appimage.yml, which also starts it on bare distributions first.
 #
 # Neither the .exe nor the .dmg is code-signed yet: Windows SmartScreen
 # and macOS Gatekeeper ask once before the first start, and the release
@@ -29,7 +30,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to build, e.g. v0.7.0 (a tag whose release is still a draft, or has none yet). Omit to build this branch's tree instead."
+        description: "Tag to build, e.g. v0.7.0 (its release a draft, published but not immutable, or not made yet). Omit to build this branch's tree instead."
         type: string
         required: false
       dry_run:
@@ -49,15 +50,12 @@ jobs:
   release:
     name: "LosOS app: ${{ matrix.platform }}"
     runs-on: ${{ matrix.runner }}
-    # Waits up to four hours for ci.yml's draft release, like the phones.
+    # Waits up to four hours for the tag's release, like the phones.
     timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: linux
-            runner: ubuntu-24.04
-            targets: x86_64-unknown-linux-gnu
           - platform: windows
             runner: windows-latest
             targets: x86_64-pc-windows-msvc
@@ -70,24 +68,25 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       MANIFEST: admin-ui/app/src-tauri/Cargo.toml
+      CARGO_PROFILE_RELEASE_LTO: "true" # the app alone: full LTO, and abort
+      CARGO_PROFILE_RELEASE_PANIC: abort
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      # The release script from the workflow's own commit, not the tag's:
+      # an older tag's copy would not know today's release rules.
+      - uses: actions/checkout@v7
+        with:
+          path: .ci
+          sparse-checkout: .github/scripts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: admin-ui/app/package.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.targets }}
-      - name: WebKitGTK and the libraries Tauri links on Linux
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            librsvg2-dev libssl-dev patchelf
       - name: the frontend (scripts/build-native.ts -> dist-native/)
         working-directory: admin-ui/app
         run: |
@@ -116,9 +115,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          release=admin-ui/app/src-tauri/target
+          release=target
           case "${{ matrix.platform }}" in
-            linux) name="losos-app-linux-x86_64-${TAG}"; cp "$release/release/losos-app" "out/$name" ;;
             windows) name="losos-app-windows-x86_64-${TAG}.exe"; cp "$release/release/losos-app.exe" "out/$name" ;;
             macos)
               name="losos-app-macos-${TAG}.dmg"
@@ -139,7 +137,7 @@ jobs:
           path: out
           if-no-files-found: error
           retention-days: 14
-      - name: attach it to the tag's draft release
+      - name: attach it to the tag's release
         if: ${{ !inputs.dry_run }}
         env:
           FILE: ${{ steps.stage.outputs.file }}
@@ -150,8 +148,6 @@ jobs:
           set -euo pipefail
           link="**[$FILE](https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE)**, \`sha256 $SHA\`"
           case "$PLATFORM" in
-            linux) head="### LosOS for Linux"
-              how="One file: make it executable (\`chmod +x\`) and run it. It needs WebKitGTK 4.1 (\`libwebkit2gtk-4.1-0\` on Debian and Ubuntu, \`webkit2gtk4.1\` on Fedora)." ;;
             windows) head="### LosOS for Windows"
               how="One file, nothing to install. It is not code-signed yet: if SmartScreen stops it, choose More info, then Run anyway." ;;
             macos) head="### LosOS for Mac"
@@ -159,4 +155,4 @@ jobs:
           esac
           export RELEASE_BODY="$head"$'\n\n'"$link"$'\n\n'"$how"
           cd out
-          ../.github/scripts/attach-release-asset.sh "desktop-$PLATFORM" "$FILE" "$FILE.sha256"
+          ../.ci/.github/scripts/attach-release-asset.sh "desktop-$PLATFORM" "$FILE" "$FILE.sha256"

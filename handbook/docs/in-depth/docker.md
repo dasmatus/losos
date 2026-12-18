@@ -1,0 +1,72 @@
+---
+title: Docker per account
+sidebar_position: 11
+mdx:
+  format: md
+---
+
+# Docker per account
+
+Each account on a box that runs containers has a Docker daemon of its own.
+The daemon runs rootless, as a system user made only for it:
+
+| Account | Daemon user | Runs while |
+| --- | --- | --- |
+| `notshared` | `docker-notshared` | always |
+| `shared` | `docker-shared` | the box shares its storage in a mesh |
+| `kindashared` | `docker-kindashared` | the box shares with its local gateways |
+
+## Why a separate user
+
+The daemon user is not the account. It has no home folder, no password and
+no login shell, and it owns nothing but its image store under
+`/var/lib/losos-docker/<account>`. A container runs as that user, or as one of
+its sub-ids (from 500000, 600000 and 700000), never as root. A process that
+breaks out of a container lands in a user that cannot read the account's files.
+
+## Only lososd talks to it
+
+The socket is `/run/losos-docker/<account>/docker.sock`, in a folder of
+mode 700 that belongs to the daemon user. Only that user and root can open
+it. lososd runs as root, so it is the one way in. No app, group or TCP port
+reaches a daemon, and the account itself cannot reach it either. The
+[app format](app-format.md) refuses any Compose file that names a container
+engine's socket or address, so an app cannot ask for one.
+
+## Network
+
+Rootless Docker has no bridges and no overlay networks on a box. Every
+service runs on the host network, as the app format already asks. rootlesskit
+gives the daemon a network namespace of its own through pasta. A port that a
+container opens there is opened on the box too.
+
+## Store services
+
+A service from the Apps pane runs on the Docker of the account it runs as.
+The store's sync worker writes one unit per service,
+`losos-store-service-<id>`, which runs the container as `docker-<account>`
+on the host network, with no capabilities and no new privileges. The
+service's values reach it as the unit's credential, never in the unit's
+text. Its `/data` is its own folder in the account's data domain. The
+account's home stays closed to its group and to others: an access list lets
+`docker-<account>` pass through it to that folder, but not list it, and
+leaves what the container writes readable by the account. Add-ons still run on Podman as `notshared`.
+`nix/tests/store-docker.nix` runs a service this way.
+
+## Swarm
+
+The same daemon can be a Swarm manager or worker. The role is picked at run
+time, so every box boots the same image. Swarm listens on every address
+inside the namespace and advertises the box's LAN address. Port 2377 then
+reaches the manager the same way any container port does.
+
+`nix/tests/docker-accounts.nix` boots two boxes. It checks which daemons
+run, who owns them and who can open their sockets. It also forms a Swarm of
+the two `notshared` daemons and runs a service that answers on both boxes.
+
+## Limits
+
+The daemon has no systemd user manager to ask for scopes, so it places
+containers with the `cgroupfs` driver inside the unit's own cgroup.
+Per-container memory and CPU limits are not applied yet. The unit's limits
+cover all of the account's containers together.

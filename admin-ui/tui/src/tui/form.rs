@@ -12,24 +12,25 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::toggle::Toggle;
 use crate::i18n::t;
 
 /// GET /api/settings, the twelve settings the panes own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    pub sharing_my_storage: bool,
+    pub sharing_my_storage: Toggle,
     pub host_name: String,
-    pub gpu_enable: bool,
-    pub proxy_enable: bool,
-    pub cluster_enable: bool,
-    pub share_compute: bool,
+    pub gpu_enable: Toggle,
+    pub proxy_enable: Toggle,
+    pub cluster_enable: Toggle,
+    pub share_compute: Toggle,
     pub compute_window_start: String,
     pub compute_window_end: String,
-    pub hardening_apparmor: bool,
-    pub hardening_malloc: bool,
-    pub hardening_nosmt: bool,
-    pub hardening_usbguard: bool,
+    pub hardening_apparmor: Toggle,
+    pub hardening_malloc: Toggle,
+    pub hardening_nosmt: Toggle,
+    pub hardening_usbguard: Toggle,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -73,7 +74,7 @@ pub enum SettingValue {
 }
 
 impl Settings {
-    fn bool_mut(&mut self, key: SettingKey) -> Option<&mut bool> {
+    fn bool_mut(&mut self, key: SettingKey) -> Option<&mut Toggle> {
         Some(match key {
             SettingKey::SharingMyStorage => &mut self.sharing_my_storage,
             SettingKey::GpuEnable => &mut self.gpu_enable,
@@ -97,15 +98,16 @@ impl Settings {
         })
     }
 
+    #[must_use]
     pub fn get_bool(&self, key: SettingKey) -> bool {
-        self.clone().bool_mut(key).is_some_and(|b| *b)
+        self.clone().bool_mut(key).is_some_and(|b| b.on())
     }
 
     pub fn set(&mut self, key: SettingKey, value: SettingValue) {
         match value {
             SettingValue::Bool(v) => {
                 if let Some(b) = self.bool_mut(key) {
-                    *b = v;
+                    *b = Toggle::from(v);
                 }
             }
             SettingValue::Text(v) => {
@@ -126,6 +128,7 @@ impl Settings {
 }
 
 /// `"…"` with `\`, `"` and `${` escaped: the web UI's `nixString`.
+#[must_use]
 pub fn nix_string(value: &str) -> String {
     format!(
         "\"{}\"",
@@ -163,6 +166,7 @@ pub const OWNED_NAMES: [&str; 12] = [
 /// The full `modules/overrides.nix` body, as the web UI's
 /// `buildOverridesNix` writes it: the twelve, then every other line the
 /// file carries, sorted, so the commit lososd makes shows only what changed.
+#[must_use]
 pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
     let mut extra: Vec<&(String, String)> = extra
         .iter()
@@ -174,18 +178,21 @@ pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
         "{".to_string(),
         format!(
             "  losos.sharingMyStorage = {};",
-            nix_bool(s.sharing_my_storage)
+            nix_bool(s.sharing_my_storage.on())
         ),
         format!("  losos.hostName = {};", nix_string(&s.host_name)),
-        format!("  losos.gpu.enable = {};", nix_bool(s.gpu_enable)),
+        format!("  losos.gpu.enable = {};", nix_bool(s.gpu_enable.on())),
         format!(
             "  losos.edgeGateway.tunnel.enable = {};",
-            nix_bool(s.proxy_enable)
+            nix_bool(s.proxy_enable.on())
         ),
-        format!("  losos.cluster.enable = {};", nix_bool(s.cluster_enable)),
+        format!(
+            "  losos.cluster.enable = {};",
+            nix_bool(s.cluster_enable.on())
+        ),
         format!(
             "  losos.cluster.shareCompute = {};",
-            nix_bool(s.share_compute)
+            nix_bool(s.share_compute.on())
         ),
         format!(
             "  losos.cluster.computeWindow.start = {};",
@@ -197,16 +204,19 @@ pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
         ),
         format!(
             "  losos.hardening.apparmor = {};",
-            nix_bool(s.hardening_apparmor)
+            nix_bool(s.hardening_apparmor.on())
         ),
         format!(
             "  losos.hardening.malloc = {};",
-            nix_bool(s.hardening_malloc)
+            nix_bool(s.hardening_malloc.on())
         ),
-        format!("  losos.hardening.nosmt = {};", nix_bool(s.hardening_nosmt)),
+        format!(
+            "  losos.hardening.nosmt = {};",
+            nix_bool(s.hardening_nosmt.on())
+        ),
         format!(
             "  losos.hardening.usbguard = {};",
-            nix_bool(s.hardening_usbguard)
+            nix_bool(s.hardening_usbguard.on())
         ),
     ];
     for (name, value) in extra {
@@ -219,6 +229,7 @@ pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
 
 /// Every other `losos.<name>` the box's file carries now: the options the
 /// Advanced pane reports as set, and the stray lines.
+#[must_use]
 pub fn extras_of(options: &Value) -> Vec<(String, String)> {
     let mut extra = Vec::new();
     for option in options["options"].as_array().into_iter().flatten() {
@@ -236,6 +247,7 @@ pub fn extras_of(options: &Value) -> Vec<(String, String)> {
     extra
 }
 
+#[must_use]
 pub fn is_valid_time(value: &str) -> bool {
     let b = value.as_bytes();
     b.len() == 5
@@ -248,7 +260,8 @@ pub fn is_valid_time(value: &str) -> bool {
         && b[3] <= b'5'
 }
 
-/// An RFC 1123 label: what the web UI's HOSTNAME_PATTERN accepts.
+/// An RFC 1123 label: what the web UI's `HOSTNAME_PATTERN` accepts.
+#[must_use]
 pub fn is_valid_host_name(value: &str) -> bool {
     let b = value.as_bytes();
     let alnum = |c: &u8| c.is_ascii_alphanumeric();
@@ -323,6 +336,7 @@ fn extra_changes(saved: &[(String, String)], extra: &[(String, String)]) -> usiz
 }
 
 impl Form {
+    #[must_use]
     pub fn ready(&self) -> bool {
         self.draft.is_some()
     }
@@ -332,11 +346,12 @@ impl Form {
         self.saved = Some(settings.clone());
         self.draft = Some(settings);
         self.options = Some(options);
-        self.saved_extra = extra.clone();
+        self.saved_extra.clone_from(&extra);
         self.extra = extra;
         self.load_error = None;
     }
 
+    #[must_use]
     pub fn change_count(&self) -> usize {
         let owned = match (&self.saved, &self.draft) {
             (Some(s), Some(d)) => SettingKey::ALL.iter().filter(|k| s.differs(d, **k)).count(),
@@ -346,14 +361,15 @@ impl Form {
     }
 
     /// Whether `name` is on in the extra draft, else the option's default.
+    #[must_use]
     pub fn extra_on(&self, name: &str) -> bool {
         self.extra
             .iter()
             .find(|(n, _)| n == name)
-            .map(|(_, v)| v.trim() == "true")
-            .unwrap_or_else(|| self.extra_default(name))
+            .map_or_else(|| self.extra_default(name), |(_, v)| v.trim() == "true")
     }
 
+    #[must_use]
     pub fn extra_default(&self, name: &str) -> bool {
         self.options
             .as_ref()
@@ -373,14 +389,17 @@ impl Form {
         }
     }
 
+    #[must_use]
     pub fn dirty(&self) -> bool {
         self.change_count() > 0
     }
 
+    #[must_use]
     pub fn problems(&self) -> Problems {
         problems_of(self.draft.as_ref())
     }
 
+    #[must_use]
     pub fn valid(&self) -> bool {
         self.problems() == Problems::default()
     }
@@ -397,12 +416,14 @@ impl Form {
     }
 
     /// The body for POST /api/apply.
+    #[must_use]
     pub fn apply_body(&self) -> Option<String> {
         let draft = self.draft.as_ref().filter(|_| self.valid())?;
         Some(build_overrides_nix(draft, &self.extra))
     }
 
     /// The installer fixed this box to keyfile unlock: no TPM.
+    #[must_use]
     pub fn no_tpm(&self) -> bool {
         self.options
             .as_ref()
@@ -413,103 +434,4 @@ impl Form {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    pub(crate) fn sample() -> Settings {
-        Settings {
-            sharing_my_storage: true,
-            host_name: "mattbox".into(),
-            gpu_enable: false,
-            proxy_enable: false,
-            cluster_enable: true,
-            share_compute: true,
-            compute_window_start: "23:00".into(),
-            compute_window_end: "07:00".into(),
-            hardening_apparmor: false,
-            hardening_malloc: false,
-            hardening_nosmt: false,
-            hardening_usbguard: true,
-        }
-    }
-
-    #[test]
-    fn overrides_match_the_web_uis_lines() {
-        let mut s = sample();
-        s.host_name = "a\"b${c}".into();
-        let body = build_overrides_nix(
-            &s,
-            &[
-                ("upgradeFlakeUri".into(), "\"github:x/y\"".into()),
-                ("hostName".into(), "\"dropped\"".into()),
-                ("apps.ports".into(), "[ ]".into()),
-            ],
-        );
-        let lines: Vec<&str> = body.lines().collect();
-        assert_eq!(lines[0], "{ ... }:");
-        assert_eq!(lines[3], "  losos.hostName = \"a\\\"b\\${c}\";");
-        assert_eq!(lines[4], "  losos.gpu.enable = false;");
-        assert_eq!(lines[14], "  losos.apps.ports = [ ];");
-        assert_eq!(lines[15], "  losos.upgradeFlakeUri = \"github:x/y\";");
-        assert_eq!(lines[16], "}");
-        assert!(body.ends_with("}\n"));
-        assert!(!body.contains("dropped"));
-    }
-
-    #[test]
-    fn validators_follow_the_web_ui() {
-        assert!(is_valid_time("23:59") && is_valid_time("00:00"));
-        assert!(!is_valid_time("24:00") && !is_valid_time("7:00") && !is_valid_time("23:60"));
-        assert!(is_valid_host_name("mattbox-2"));
-        assert!(!is_valid_host_name("-x") && !is_valid_host_name("a b") && !is_valid_host_name(""));
-    }
-
-    #[test]
-    fn the_form_counts_changes_and_refuses_to_apply_a_bad_draft() {
-        let mut form = Form::default();
-        form.loaded(
-            sample(),
-            serde_json::json!({"available": false, "options": [], "stray": []}),
-        );
-        assert!(!form.dirty());
-        form.set(SettingKey::GpuEnable, SettingValue::Bool(true));
-        form.set(SettingKey::HostName, SettingValue::Text("box2".into()));
-        assert_eq!(form.change_count(), 2);
-        assert!(form.apply_body().is_some());
-        form.set(SettingKey::HostName, SettingValue::Text("-box".into()));
-        assert!(!form.valid());
-        assert!(form.apply_body().is_none());
-        form.discard();
-        assert!(!form.dirty());
-    }
-
-    #[test]
-    fn extra_bools_join_the_draft_and_leave_when_they_match_the_default() {
-        let mut form = Form::default();
-        form.loaded(
-            sample(),
-            serde_json::json!({
-                "available": true,
-                "options": [{
-                    "name": "ai.disable",
-                    "editor": { "kind": "bool" },
-                    "default": true,
-                    "current": true,
-                    "set": null
-                }],
-                "stray": []
-            }),
-        );
-        assert!(!form.dirty());
-        assert!(form.extra_on("ai.disable"));
-        form.set_extra_bool("ai.disable", false);
-        assert_eq!(form.change_count(), 1);
-        assert!(form
-            .apply_body()
-            .unwrap()
-            .contains("losos.ai.disable = false;"));
-        form.set_extra_bool("ai.disable", true);
-        assert!(!form.dirty());
-        assert!(!form.apply_body().unwrap().contains("ai.disable"));
-    }
-}
+mod tests;

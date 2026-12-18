@@ -9,12 +9,15 @@ import * as React from "react";
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
 import { PersonAvatar } from "@/components/person";
 import { usePeople } from "@/lib/mentions";
-import { type Block, type Inline, parse } from "./markdown";
+import type { Inline } from "./inline";
+import { type Block, parse } from "./markdown";
 
-const People = React.createContext<ReadonlyMap<string, { name: string; displayName: string; picture: string | null }>>(new Map());
+class Shelf {
+  static readonly people = React.createContext<ReadonlyMap<string, { name: string; displayName: string; picture: string | null }>>(new Map());
+}
 
 function Person({ name }: { name: string }) {
-  const person = React.useContext(People).get(name);
+  const person = React.useContext(Shelf.people).get(name);
   if (person === undefined) return <>@{name}</>;
   return (
     <span className="dg-at" data-testid="mention-chip" data-kind="person" title={person.displayName.trim() || person.name}>
@@ -156,10 +159,10 @@ export const Markdown = React.memo(function Markdown({ text }: { text: string })
   const blocks = React.useMemo(() => parse(text), [text]);
   const people = usePeople();
   return (
-    <People.Provider value={people}>
+    <Shelf.people.Provider value={people}>
       <div className="dg-md">
         <Blocks blocks={blocks} />
       </div>
-    </People.Provider>
+    </Shelf.people.Provider>
   );
 });

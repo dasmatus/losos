@@ -5,7 +5,7 @@
  * What is checked: every citation takes the next number in reading order,
  * as losos-mdx and the PDF number them, so a source cited twice has two
  * numbers and its note lists both; a citation of a note nobody wrote stays
- * text; the notes stand under a short rule; and View → Export PDF sends
+ * text; the notes stand under a short rule; and Export PDF sends
  * the text as it stands to the box and saves what comes back as
  * `<name>.pdf`. The Cloud is stubbed (paper-cloud.ts). */
 
@@ -21,7 +21,7 @@ const { openPaper, closeRooms } = paperCloud(browser, origin);
 
 const page$ = (page: Page) => page.locator('[data-testid=paper-editor] .ProseMirror');
 
-const DOC = `# Report
+const report = () => `# Report
 
 Text one[^a] and two[^b], again[^a]. Nobody wrote[^x].
 
@@ -33,7 +33,7 @@ Text one[^a] and two[^b], again[^a]. Nobody wrote[^x].
 console.log('office footnotes checks');
 
 await check('citations are numbered through the document, and each note lists its numbers', async () => {
-  const { page, context, errors, room } = await openPaper('Report.paper', DOC);
+  const { page, context, errors, room } = await openPaper('Report.paper', report());
   await page$(page).locator('.paper-footnote[data-numbers]').first().waitFor();
   const calls = await page$(page)
     .locator('.paper-footnote-ref')
@@ -65,14 +65,13 @@ await check('citations are numbered through the document, and each note lists it
 });
 
 await check('Export PDF sends the text to the box and saves the PDF', async () => {
-  const { page, context, errors, room } = await openPaper('Report.paper', DOC);
+  const { page, context, errors, room } = await openPaper('Report.paper', report());
   await page$(page).locator('.paper-footnote').first().waitFor();
   let sent = '';
   await page.route('**/cloud/api/office/pdf/**', async (route) => {
     sent = route.request().postData() ?? '';
     await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7 stub' });
   });
-  await page.locator('[data-tab="view"]').click();
   const download = page.waitForEvent('download');
   await page.locator('[data-action="pdf"]').click();
   assert.equal((await download).suggestedFilename(), 'Report.pdf');

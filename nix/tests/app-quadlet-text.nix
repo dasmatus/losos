@@ -1,4 +1,4 @@
-# A unit test for modules/apps.nix's compose-to-quadlet generator, the
+# A unit test for modules/apps/'s compose-to-quadlet generator, the
 # one root runs for every installed `notshared` app and for the store's
 # quadlets. No VM: the real generator and Podman's own quadlet, in dry-run
 # mode, over fixtures. It proves:
@@ -7,7 +7,8 @@
 #      an ordering on something that is not a service is refused, and the
 #      generator writes nothing;
 #   2. quadlet converts the result: every key is one it knows;
-#   3. a command's words, the environment and the labels reach quadlet's
+#   3. a string command follows an array entrypoint's other words;
+#   4. a command's words, the environment and the labels reach quadlet's
 #      ExecStart= as single words, escaped (`\n`, `$$`, `%%`), so a quote
 #      in a label cannot add a second, Traefik-routing label.
 # nix/tests/app-unit-text.nix runs the same text in a container.
@@ -17,7 +18,7 @@ let
   machine = pkgs.nixos {
     imports = [
       ../../modules/options.nix
-      ../../modules/apps.nix
+      ../../modules/apps
     ];
     users.users.notshared = {
       uid = 1000;
@@ -45,6 +46,18 @@ let
       # What the shaping sets on every service: quadlet must take both.
       cap_drop = [ "ALL" ];
       security_opt = [ "no-new-privileges" ];
+    }
+  );
+
+  # A string command after an array entrypoint's other words.
+  mixed = pkgs.writeText "mixed.json" (
+    builtins.toJSON {
+      image = "alpine";
+      entrypoint = [
+        "sh"
+        "-c"
+      ];
+      command = "echo ready";
     }
   );
 
@@ -90,6 +103,8 @@ pkgs.runCommand "losos-app-quadlet-text"
       fi
       echo "refused $(basename "$f"): $said"
     done
+
+    gen ${mixed} | grep -qxF 'Exec="-c" echo ready' || { gen ${mixed}; echo "the string command was dropped"; exit 1; }
 
     mkdir -p units
     gen ${good} > units/t-web.container

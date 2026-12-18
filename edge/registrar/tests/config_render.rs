@@ -1,5 +1,4 @@
-//! `desired_config` — the pure core that decides exactly what Traefik and
-//! the tunnel are told.
+//! `desired_config`: the pure core deciding what Traefik and the tunnel get.
 //!
 //! No IO, no clock, no randomness, so these assert on bytes and on the parsed
 //! documents. The registrar is the sole writer of both files, which is what
@@ -18,6 +17,7 @@ fn tenant(id: &str, hostname: &str, port: u16, token: &str) -> TenantView {
         token: token.to_string(),
         llm_port: None,
         tls: None,
+        serve_port: None,
     }
 }
 

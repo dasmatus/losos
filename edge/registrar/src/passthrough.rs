@@ -7,7 +7,7 @@
 //! and page that went through it. A box that takes part here keeps its own
 //! certificate for each of its public names instead
 //! (`modules/public-tls.nix` on the box), and the edge routes those names by
-//! the SNI in the ClientHello alone (`config::TcpRoutes`, Traefik's
+//! the SNI in the `ClientHello` alone (`config::TcpRoutes`, Traefik's
 //! `tls.passthrough`), to the same tunnel port as before. What the edge
 //! still sees: the name, the box's address, when and how much.
 //!
@@ -34,7 +34,7 @@
 //! What it costs, on purpose: Traefik's offline page needs the edge to end
 //! TLS, so a passthrough box that is switched off is a connection error; its
 //! names carry no HTTP/3 (Traefik has no QUIC passthrough) and no ECH (the
-//! edge would need to hand the box a decrypted ClientHello, `crate::zone`
+//! edge would need to hand the box a decrypted `ClientHello`, `crate::zone`
 //! leaves `ech=` off those names). An edge can still get a certificate for
 //! a name in its own zone and intercept on purpose; that is an active
 //! attack, logged in Certificate Transparency, which the box's hourly check

@@ -26,9 +26,9 @@ deinem Klon einmal Folgendes aus:
 bun nix/hooks/install.ts
 ```
 
-Der Commit-Hook formatiert und prüft das Rust und Nix, das du angefasst
-hast, prüft die Typen der Weboberfläche und wertet jede Ausgabe des Flakes
-aus. Der Push-Hook ergänzt die Rust-Tests, die Browsertests der
+Der Commit-Hook formatiert und prüft das Rust, das du angefasst hast, mit
+Cargo und wertet jede Ausgabe des Flakes aus. Geprüft wird nur mit Bun und
+Cargo. Der Push-Hook ergänzt die Rust-Tests, die Browsertests der
 Weboberfläche und die VM-Tests der geänderten Dateien. Die Protokolle jedes
 Laufs liegen in `.git/losos-hooks/logs/`. Die Entwicklernotizen in
 `docs/development.md` nennen jede Prüfung.
@@ -52,8 +52,10 @@ Jeder Push auf `main` veröffentlicht die Site unter
 (`.github/workflows/handbook.yml`), und jede Box baut ihre eigene Kopie
 (`losos-handbook` in `nix/packages.nix`, unter `/handbook/` ausgeliefert
 von `modules/containers.nix`). Docusaurus läuft auf [Bun](https://bun.sh),
-nicht auf Node. Nach einer Änderung an `bun.lock` aktualisiere den `hash`
-des Handbuchs in `nix/packages.nix`:
+nicht auf Node. Das Handbuch ist ein Paket des Bun-Workspace des
+Repositorys, also läuft `bun install` im Wurzelverzeichnis. Nach einer
+Änderung an der `bun.lock` im Wurzelverzeichnis aktualisiere den Hash des
+Workspace in `nix/bun-deps.nix`:
 
 ```sh
 python3 .github/scripts/fix-hashes.py

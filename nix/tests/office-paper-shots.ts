@@ -24,7 +24,6 @@ const DOC = "Untitled document.paperx";
 const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
 const FIGURES = "Figures.paper";
-const SOURCES = "Zdroje.paper";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -145,7 +144,7 @@ async function opened(p, press: () => Promise<void>) {
 /** Waits for the editor, live with the box and drawn. */
 async function waitPaper(p, name: string) {
   await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name }).waitFor();
+  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
   await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
   await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
   await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
@@ -216,13 +215,30 @@ async function after(s, p, base: string) {
   await p.keyboard.type("Bring a hat if it is sunny.");
   await caretAfter(p, "everyone");
   await p.keyboard.press("End");
-  await p.keyboard.type(".");
+  await p.keyboard.type(". ");
+  // An emoji from the picker LosOS Chat shares, put in as text.
+  await p.getByTestId("paper-toolbar").getByRole("button", { name: "Emoji", exact: true }).first().click();
+  await p.locator("[data-slot=emoji-picker]").getByRole("searchbox").fill("tomato");
+  await s.take(p, "emoji", "the emoji picker on the Home bar", { kind: "none" });
+  await p.keyboard.press("Enter");
 
   // Each component goes in after the block the cursor is in, so they are
   // put in from the end of that paragraph, last first, and the footnote's
   // text stays at the end of the document on its own.
 
+  // A chart from the Insert menu, its values, series and title in the
+  // fields under the bar.
+  await insert(p, "chart");
+  await pm(p).locator("figure.mdx-chart svg").waitFor();
+  const chartFields = p.getByTestId("paper-fields");
+  await chartFields.locator("[data-field=data]").fill("Tomatoes: 12 9; Beans: 7 11; Squash: 4 6; Peas: 3 5");
+  await chartFields.locator("[data-field=series]").fill("Last year; This year");
+  await chartFields.locator("[data-field=title]").fill("Harvest in kilograms");
+  await pm(p).locator("figure.mdx-chart .mdx-chart-legend").waitFor();
+
   // A callout, its kind picked in the fields under the bar.
+  await caretAfter(p, "everyone");
+  await p.keyboard.press("End");
   await insert(p, "callout");
   await typing(p);
   await p.keyboard.type("Gloves, water and the seed list.");
@@ -271,9 +287,8 @@ async function after(s, p, base: string) {
   // Everything the Insert menu puts on a page.
   await p.getByTestId("paper-insert").click();
   await p.locator("[data-insert=table]").waitFor();
-  await s.take(p, "insert", "the Insert menu: tables, pictures, charts, equations, callouts, page parts", { kind: "click", target: "insert" }, {
-    insert: p.getByTestId("paper-insert"),
-  });
+  const insertMenu = { insert: p.getByTestId("paper-insert") };
+  await s.take(p, "insert", "the Insert menu: tables, pictures, charts, equations, callouts, page parts", { kind: "click", target: "insert" }, insertMenu);
   await p.keyboard.press("Escape");
 
   // A component's fields, under the bar.
@@ -285,6 +300,15 @@ async function after(s, p, base: string) {
   await s.take(p, "fields", "the callout's fields under the bar", { kind: "none" }, {
     fields: p.getByTestId("paper-fields"),
     callout: pm(p).locator("aside.callout"),
+  });
+
+  // The chart, drawn from its values, with its fields under the bar.
+  await pm(p).locator("figure.mdx-chart").click();
+  await pm(p).locator("figure.mdx-chart").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await p.locator("figure.mdx-chart[data-chart=drawn]").waitFor();
+  await s.take(p, "chart", "a chart from the Insert menu, drawn from its values, numbered as a figure", { kind: "none" }, {
+    fields: p.getByTestId("paper-fields"),
+    chart: pm(p).locator("figure.mdx-chart"),
   });
 
   // A presentation: slides in the strip, each a 16:9 card on the desk.
@@ -323,11 +347,7 @@ async function after(s, p, base: string) {
   await show.waitFor({ state: "detached" });
 
   // A document full of script: drawn, kept as written, and nothing runs.
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${HOSTILE}"]`);
-  await row.waitFor();
-  const href = await row.locator("a[href]").first().getAttribute("href");
-  await p.goto(new URL(href, `${base}/cloud/`).toString());
+  await openFile(p, base, HOSTILE);
   await waitPaper(p, HOSTILE);
   await pm(p).locator(".paper-raw").first().waitFor();
   for (const el of await pm(p).locator("a, img, .paper-raw").all()) await el.click({ force: true }).catch(() => {});
@@ -335,9 +355,7 @@ async function after(s, p, base: string) {
   const ran = await p.evaluate(() => window.__ran);
   if (ran !== undefined) throw new Error(`script in the document ran: ${ran}`);
   if ((await pm(p).locator("script, [onerror], [onclick]").count()) > 0) throw new Error("the page holds live script");
-  await s.take(p, "script", "a document with script in it: kept as written, nothing runs", { kind: "none" }, {
-    page: p.getByTestId("paper-page"),
-  });
+  await s.take(p, "script", "a document with script in it: kept as written, nothing runs", { kind: "none" }, { page: p.getByTestId("paper-page") });
 
   await figures(s, p, base);
   await footnotes(s, p, base);
@@ -369,23 +387,19 @@ async function figures(s, p, base: string) {
     ref: pm(p).locator(".mdx-ref").first(),
   });
   await pm(p).locator(".paper-lof-list").scrollIntoViewIfNeeded();
-  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
-    list: pm(p).locator(".mdx-lof"),
-  });
+  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, { list: pm(p).locator(".mdx-lof") });
 }
 
-/** Sources cited "pod čiarou": each citation numbered through the
- * document, the notes under a short rule, a source cited twice listed
- * under both numbers. */
+/** Sources cited "pod čiarou": numbered through the document, the notes
+ * under a short rule, and Export PDF beside Print. */
 async function footnotes(s, p, base: string) {
-  await openFile(p, base, SOURCES);
-  await waitPaper(p, SOURCES);
-  await pm(p).locator(".paper-footnote[data-numbers]").first().waitFor();
+  await openFile(p, base, "Zdroje.paper");
+  await waitPaper(p, "Zdroje.paper");
+  await pm(p).locator(".paper-footnote[data-numbers]").last().scrollIntoViewIfNeeded();
   const numbers = await pm(p).locator(".paper-footnote-ref").evaluateAll((sups) => sups.map((e) => e.getAttribute("data-number")).join(" "));
   if (numbers !== "1 2 3") throw new Error(`the citations read ${numbers}`);
-  await s.take(p, "footnotes", "sources cited pod čiarou: numbered through the document, under a short rule", { kind: "none" }, {
-    note: pm(p).locator(".paper-footnote").first(),
-  });
+  const targets = { note: pm(p).locator(".paper-footnote").first(), pdf: p.locator("[data-action=pdf]") };
+  await s.take(p, "footnotes", "sources cited pod čiarou, and Export PDF beside Print", { kind: "click", target: "pdf" }, targets);
 }
 
 /** The files bar with the files in it, and the document's menu. */
@@ -411,18 +425,25 @@ async function before(s, p, base: string) {
   // The files the way this UI opened them: their first opener, if any.
   for (const [name, slug] of [
     [DOC, "document"],
+    [DOC, "chart"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
     [FIGURES, "figures"],
-    [SOURCES, "footnotes"],
+    ["Zdroje.paper", "footnotes"],
   ]) {
-    await p.goto(`${base}/cloud/files`);
-    const row = p.locator(`[data-entry="${name}"]`);
-    await row.waitFor();
-    const link = row.locator("a[href]").first();
-    const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-    if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
+    await openFile(p, base, name);
     await p.waitForTimeout(1500);
+    // The chart's place, however this UI drew it (a figure, or the
+    // element's text), scrolled to the middle.
+    if (slug === "chart") {
+      await p.evaluate(() => {
+        const root = document.querySelector("[data-testid=paper-editor] .ProseMirror");
+        const all = root === null ? [] : [...root.querySelectorAll("figure.mdx-chart, p, pre, div")];
+        const spot = all.findLast((el) => el.matches("figure.mdx-chart") || /Harvest|Tomatoes/.test(el.textContent ?? ""));
+        spot?.scrollIntoView({ block: "center" });
+      });
+      await p.waitForTimeout(300);
+    }
     await s.take(p, slug, `${name} as it opened before`);
   }
 }
