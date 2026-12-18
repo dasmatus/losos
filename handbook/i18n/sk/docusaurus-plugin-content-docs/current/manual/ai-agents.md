@@ -9,8 +9,8 @@ slug: /manual/ai-agents
 Terminálový klient nájde nástroje AI na vašom počítači a môže do nich
 pridať **pomocníka LosOS**. S pomocníkom si nástroj prezrie vaše súbory v
 LosOS Cloud a vaše repozitáre v LosOS Repos, takže sa ho môžete pýtať na
-vlastné poznámky a kód. Môže sa iba pozerať. Na zariadení nič nezmení,
-nepresunie ani nezmaže.
+vlastné poznámky a kód, a keď mu to dovolíte, robiť na zariadení aj viac.
+Na začiatku sa iba pozerá.
 
 Beží to na vašom počítači, v terminálovom klientovi, pretože správcovské
 stránky do vášho počítača nevidia. Pomocník sa prihlasuje cez LosOS Login,
@@ -91,22 +91,28 @@ servery MCP, aj pomocníka, iba v priečinkoch, ktorým dôverujete.
 
 ## Čo pomocník vie
 
-Keď je pridaný, nástroj od neho dostane tieto nástroje:
+Keď je pridaný, nástroj od neho dostane jeden nástroj na každú vec, ktorú
+zariadenie robí: súbory, fotky, kalendáre a kontakty v LosOS Cloud, LosOS
+Repos, LosOS Mail, LosOS Chat, Office, aplikácie, nastavenia zariadenia a
+ostatné. Každý povie, čo robí a čo potrebuje, takže sa stačí opýtať.
 
-- vypísať priečinok v LosOS Cloud, nájsť súbory podľa mena a hľadať v ich
-  texte;
-- vypísať vaše repozitáre v LosOS Repos a hľadať v kóde ich predvolených
-  vetiev;
-- vypísať vaše priečinky v LosOS Mail, hľadať v priečinku a prečítať
-  správu, ktorá pre vás zostane neprečítaná;
-- povedať, ako sa zariadeniu darí a pod ktorým účtom pomocník číta.
+Čítanie funguje vždy. Nástroj, ktorý niečo mení, funguje až potom, čo
+nástrojom AI dovolíte meniť veci; dovtedy mu zariadenie odpovie, že vaše
+nástroje AI iba čítajú. Nástroj, ktorý sa nedá vrátiť, napríklad zmazanie
+súboru alebo odoslanie pošty, navyše zakaždým potrebuje vaše áno: nástroj
+AI sa vás musí opýtať a pri volaní ho pomenovať. Super bezpečné správy
+zostávajú pre nástroje AI zatvorené, kým ich neotvoríte aj vy.
+
+Niektoré veci nie sú nikdy nástrojom: vytváranie prístupových tokenov a
+hesiel aplikácií, heslá a prihlásenie, obnovovací kód a to, čo smú vaše
+nástroje AI.
 
 LosOS Mail je iba na zariadení, ktoré zdieľa svoje úložisko v sieti mesh.
 Poznámky sú súbory v LosOS Cloud, takže ich pomocník nájde a prehľadá
 nástrojmi pre Cloud.
 
-Pomocník číta to, čo môžete čítať vy. Človek s vlastným účtom na zariadení
-dostane svoje súbory, nie vaše.
+Pomocník koná za vás. Človek s vlastným účtom na zariadení dostane svoje
+súbory, nie vaše, a stránky správcu iba vtedy, keď to sám dovolí.
 
 ## Prečo je to bezpečné
 
@@ -115,10 +121,10 @@ prehliadači a LosOS Login dá pomocníkovi dva tokeny: jeden otvára
 zariadenie na hodinu a druhý po jej uplynutí získa nový pár. Ak pomocník
 30 dní nikto nepoužije, musí sa prihlásiť znova.
 
-Zariadenie týmto tokenom dovolí čítať súbory, repozitáre, poštu a stav
-zariadenia, nič iné, ani keď ste správca. Pomocník posiela iba čítanie a
-zariadenie všetko ostatné odmietne. Človek, ktorého účet čaká na druhý krok
-alebo nové heslo, pomocníka neprihlási, kým to nedokončí.
+Zariadenie každé volanie s týmito tokenmi porovná s tým, čo ste dovolili,
+takže pomocník sa nedostane nikam, kam ste ho nepustili. Človek, ktorého
+účet čaká na druhý krok alebo nové heslo, pomocníka neprihlási, kým to
+nedokončí.
 
 Tokeny sú v kľúčenke vášho pracovného prostredia, tam, kde terminálový
 klient drží všetko ostatné. Nikdy sa nezapíšu do nastavení nástroja AI:

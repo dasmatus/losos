@@ -70,16 +70,10 @@
       "constant": 6,
       "free-function": 16,
       "long-doc-comment": 1,
-      "short-name": 5
+      "short-name": 4
     },
     "admin-ui/tui/src/agents/jsonc.rs": {
       "free-function": 12
-    },
-    "admin-ui/tui/src/agents/mcp.rs": {
-      "constant": 5,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 1
     },
     "admin-ui/tui/src/agents/mod.rs": {
       "constant": 6,
@@ -318,9 +312,8 @@
       "long-doc-comment": 1
     },
     "backend/access/src/tokens.rs": {
-      "constant": 11,
-      "free-function": 6,
-      "long-doc-comment": 1,
+      "constant": 10,
+      "free-function": 4,
       "short-name": 2
     },
     "backend/build.rs": {
