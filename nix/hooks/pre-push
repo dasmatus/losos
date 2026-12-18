@@ -11,6 +11,10 @@
 //   pre-commit's gates    rustfmt, clippy, pins, crates,     as in pre-commit
 //                         hashes, the eval lane
 //   test:<crate>          cargo test, each crate reached     rust lane
+//   tear                  cargo test backend/tear and       tear lane
+//                         tools/speedrun/speedrun-tests
+//                         (test:<crate>; cached when the
+//                         rust lane already ran them)
 //   clippy-wasm           clippy for wasm32: the plugins     wasm lane
 //                         and Diagrams' core
 //   admin-ui              nix build .#checks…losos-admin-ui: ui lane
@@ -65,14 +69,12 @@
 // a file it names (a browser script, a fixture, a helper folder) did. A
 // touched test whose derivation is the same as on the merge base (a change
 // that only reformats it) is not run: it would boot exactly what main boots.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import * as path from "node:path";
 import {
   addSkipped,
-  attributionLine,
   type CheckFn,
-  conventionalSubject,
   hookBun,
   hookCargo,
   hookCrates,
@@ -82,7 +84,6 @@ import {
   hookFmtAll,
   hookGitEnv,
   hookLanes,
-  hookLogdir,
   hookNix,
   hookRoot,
   hookStart,
@@ -93,10 +94,19 @@ import {
   runParallel,
   setHookRoot,
   setHookTree,
-  spawnForCheck,
-  captureForCheck,
   unexportGit,
 } from "./lib.ts";
+import {
+  botsTriggers,
+  checkBots,
+  checkCommits,
+  checkHandbook,
+  checkHookProofsGuard,
+  checkLabeler,
+  checkPrIssueLink,
+  prIssueLinkTriggers,
+} from "./pre-push-checks.ts";
+import { vmHelpers } from "./pre-push-vm.ts";
 
 const git = (args: string[], allowFail = false): string => {
   const p = Bun.spawnSync(["git", ...args]);
@@ -131,179 +141,8 @@ process.on("exit", drainCleanups);
 process.on("SIGINT", () => process.exit(130));
 process.on("SIGTERM", () => process.exit(143));
 
-// A subprocess whose stdout is only inspected, not shown.
-const nixEvalQuiet = (ref: string): string | null => {
-  const p = spawnSync("nix", ["eval", "--raw", ref], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  return p.status === 0 ? (p.stdout ?? "").trim() : null;
-};
-
-// Every VM test the flake exports.
-const vmAll = (): string[] =>
-  (readFileSync("flake.nix", "utf8").match(/losos-[a-z0-9-]+ = import \.\/nix\/tests\/[^ ]+\.nix/g) ?? []).map(
-    (m) => m.split(" ")[0],
-  );
-
-// The VM tests this change touches: a test file that changed itself, and
-// every test file that names a changed file.
-const vmTouched = (changed: string[]): string[] => {
-  const hit = new Set<string>();
-  const tests = existsSync("nix/tests")
-    ? readdirSync("nix/tests").filter((f) => f.endsWith(".nix")).map((f) => `nix/tests/${f}`)
-    : [];
-  for (const f of changed) {
-    if (!f.startsWith("nix/tests/")) continue;
-    // The test file itself, and every test file that names this one.
-    if (f.endsWith(".nix")) hit.add(f);
-    const baseName = f.slice("nix/tests/".length).split("/")[0];
-    for (const t of tests) {
-      if (t === f) continue;
-      try {
-        if (readFileSync(t, "utf8").includes(`./${baseName}`)) hit.add(t);
-      } catch {
-        // unreadable is unnamed
-      }
-    }
-  }
-  const names = new Set<string>();
-  const flake = readFileSync("flake.nix", "utf8");
-  for (const t of hit) {
-    for (const m of flake.match(new RegExp(`losos-[a-z0-9-]+ = import \./${t} `, "g")) ?? [])
-      names.add(m.split(" ")[0]);
-  }
-  return [...names].sort();
-};
-
-// A touched test whose derivation is the same as on the merge base (a
-// change that only reformats it) is not run: it would boot exactly what
-// main boots. The base is checked out once, on first use.
-let baseDir = "";
-const vmSameAsBase = (check: string, base: string): boolean => {
-  if (!baseDir) {
-    baseDir = mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "losos-pre-push-base."));
-    if (!gitQuiet(["worktree", "add", "-q", "--detach", baseDir, base])) return false;
-    cleanups.push(() => {
-      rmSync(baseDir, { recursive: true, force: true });
-      spawnSync("git", ["worktree", "remove", "--force", baseDir], { stdio: "ignore" });
-    });
-  }
-  const here = nixEvalQuiet(`${hookFlake()}#checks.x86_64-linux.${check}.drvPath`);
-  const there = nixEvalQuiet(`${hookFlake(baseDir)}#checks.x86_64-linux.${check}.drvPath`);
-  return here !== null && here === there;
-};
-
-const vmRun = async (check: string): Promise<number> => {
-  const out = path.join(hookLogdir(), check);
-  if (existsSync("/dev/kvm") || nixEvalQuiet(`${hookFlake()}#checks.x86_64-linux.${check}.driver.drvPath`) === null) {
-    // With KVM, or a check that boots no VM (invariants, options-doc).
-    return spawnForCheck([
-      "nix",
-      "build",
-      "-L",
-      "--out-link",
-      path.join(out, "result"),
-      `${hookFlake()}#checks.x86_64-linux.${check}`,
-    ]);
-  }
-  logLine("no /dev/kvm: the test driver under TCG");
-  const built = await captureForCheck([
-    "nix",
-    "build",
-    "--no-link",
-    "--print-out-paths",
-    `${hookFlake()}#checks.x86_64-linux.${check}.driver`,
-  ]);
-  if (!built) return 1;
-  const driver = built.stdout.trim();
-  mkdirSync(path.join(out, "output"), { recursive: true });
-  return spawnForCheck([`${driver}/bin/nixos-test-driver`, "--no-interactive", "-o", path.join(out, "output")], {
-    cwd: out,
-  });
-};
-
-// ── Cheap checks moved from CI, diff-aware, run together ──────────────────
-
-// `commits`: every non-merge commit in base..localSha. Conventional-commit
-// subjects (`type(scope): …`, `type!: …`, or `Revert "…"`), and no
-// attribution or session lines (attributionLine) outside `#` comments in
-// the message. Merge commits are skipped. Each offending commit prints
-// its short sha + subject. CI mirrors Conventional Commits + history-scrub.
-const checkCommits = async (base: string, localSha: string): Promise<number> => {
-  const shas = git(["rev-list", "--no-merges", `${base}..${localSha}`])
-    .split("\n")
-    .filter(Boolean);
-  let offending = 0;
-  for (const sha of shas) {
-    const short = git(["rev-parse", "--short", sha]);
-    const subject = git(["log", "-1", "--format=%s", sha]);
-    const message = git(["log", "-1", "--format=%B", sha]);
-    const problems: string[] = [];
-    if (!conventionalSubject.test(subject) && !subject.startsWith('Revert "'))
-      problems.push('subject is not a conventional commit ("type(scope): …") nor Revert "…"');
-    for (const line of message.split("\n")) {
-      if (line.startsWith("#")) continue;
-      if (attributionLine.test(line)) problems.push(`attribution line: ${line}`);
-    }
-    if (problems.length === 0) continue;
-    offending++;
-    for (const problem of problems) logLine(`${short} ${subject}: ${problem}`);
-  }
-  return offending === 0 ? 0 : 1;
-};
-
-// `hook-proofs-guard`: the pushed tree carries no scratch hook proofs
-// under .github/hook-proofs/. (Proofs are pushed to refs/hook-proofs/,
-// which pre-push skips; nothing under .github/hook-proofs/ is checked in.)
-const checkHookProofsGuard = async (localSha: string): Promise<number> => {
-  const pushed = git(["ls-tree", "-r", "--name-only", localSha])
-    .split("\n")
-    .filter(Boolean);
-  const offending = pushed.filter(
-    (p) => p === ".github/hook-proofs" || p.startsWith(".github/hook-proofs/"),
-  );
-  for (const p of offending) logLine(`pushed tree contains ${p}; remove it (nothing under .github/hook-proofs/ is checked in)`);
-  return offending.length === 0 ? 0 : 1;
-};
-
-// `labeler`: the matcher tests. CI mirrors label.yml's check step.
-const checkLabeler = async (): Promise<number> =>
-  spawnForCheck(["bun", "test"], { cwd: path.join(hookRoot(), ".github/labeler") });
-
-// `pr-issue-link`: the matcher tests. CI mirrors pr-issue-link.yml.
-const checkPrIssueLink = async (): Promise<number> =>
-  spawnForCheck(["bun", "test", "pr-issue-link.test.ts"], { cwd: path.join(hookRoot(), ".github/scripts") });
-
-// `bots`: the release-channels tests. CI mirrors ci.yml's bots job.
-const checkBots = async (): Promise<number> =>
-  spawnForCheck(["python3", ".github/scripts/test_channels.py", "-v"], { cwd: hookRoot() });
-
-// `handbook-check`: typecheck + check in handbook/; install when
-// handbook/node_modules is missing. CI mirrors handbook.yml's build job.
-const checkHandbook = async (): Promise<number> => {
-  const dir = path.join(hookRoot(), "handbook");
-  const bun = (args: string[]): Promise<number> => spawnForCheck(["bun", ...args], { cwd: dir });
-  if (!existsSync(path.join(dir, "node_modules"))) {
-    if ((await bun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
-  }
-  if ((await bun(["run", "typecheck"])) !== 0) return 1;
-  if ((await bun(["run", "check"])) !== 0) return 1;
-  return 0;
-};
-
-const PR_ISSUE_LINK_TRIGGERS = [
-  ".github/scripts/pr-issue-link.ts",
-  ".github/scripts/pr-issue-link.test.ts",
-  ".github/workflows/pr-issue-link.yml",
-];
-
-const BOTS_TRIGGERS = [
-  ".github/scripts/channels.py",
-  ".github/scripts/test_channels.py",
-  ".github/workflows/channels.yml",
-  ".github/workflows/ci.yml",
-];
+// The VM helpers share this run's cleanups and silent git probe.
+const vm = vmHelpers({ cleanup: (fn) => cleanups.push(fn), gitQuiet });
 
 // pre-commit's gates over the whole change, plus pre-push's own.
 const gates = async (changed: string[], base: string, localSha: string): Promise<void> => {
@@ -317,9 +156,9 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
     ["hook-proofs-guard", () => checkHookProofsGuard(localSha)],
   ];
   if (changed.some((l) => l.startsWith(".github/labeler/"))) parallelChecks.push(["labeler", checkLabeler]);
-  if (changed.some((l) => PR_ISSUE_LINK_TRIGGERS.includes(l)))
+  if (changed.some((l) => prIssueLinkTriggers.includes(l)))
     parallelChecks.push(["pr-issue-link", checkPrIssueLink]);
-  if (changed.some((l) => BOTS_TRIGGERS.includes(l))) parallelChecks.push(["bots", checkBots]);
+  if (changed.some((l) => botsTriggers.includes(l))) parallelChecks.push(["bots", checkBots]);
   if (changed.some((l) => l.startsWith("handbook/"))) parallelChecks.push(["handbook-check", checkHandbook]);
   await runParallel(parallelChecks);
 
@@ -349,6 +188,18 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
       if (c === "edge/contracts/solana") continue;
       await run(`test:${c}`, (crate: string) => hookCargo(["test", "--manifest-path", `${crate}/Cargo.toml`]), c);
     }
+  }
+
+  // The tear property suites, CI's tear job. The rust lane runs them as
+  // test:<crate> when it reaches those crates; the passed-on-this-tree mark
+  // then makes these a no-op, so the lane adds coverage without a re-run.
+  if (laneOn("tear")) {
+    await run("test:backend/tear", () =>
+      hookCargo(["test", "--manifest-path", "backend/tear/Cargo.toml"]),
+    );
+    await run("test:tools/speedrun/speedrun-tests", () =>
+      hookCargo(["test", "--manifest-path", "tools/speedrun/speedrun-tests/Cargo.toml"]),
+    );
   }
 
   // Native app rustfmt, sequential with the other cargo checks; CI's
@@ -410,9 +261,9 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
     console.log("  - VM tests: SKIPPED (LOSOS_HOOKS_VM=none)");
     addSkipped("vm");
   } else if (vmEnv === "all") {
-    vms = vmAll();
+    vms = vm.all();
   } else if (!vmEnv) {
-    vms = vmTouched(changed);
+    vms = vm.touched(changed);
     // The install check reaches past nix/tests: the installer, the disk
     // layout and the boot path are its inputs too (CI's install lane).
     if (laneOn("install") && !vms.includes("losos-iso-install")) vms.push("losos-iso-install");
@@ -424,11 +275,11 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
     for (const v of vms) {
       // Without an explicit LOSOS_HOOKS_VM, a test whose derivation is the
       // merge base's boots exactly what main boots: nothing to run.
-      if (!vmEnv && vmSameAsBase(v, base)) {
+      if (!vmEnv && vm.sameAsBase(v, base)) {
         console.log(`  = vm:${v}: the same derivation as on ${git(["rev-parse", "--short", base])}, not run`);
         continue;
       }
-      await run(`vm:${v}`, () => vmRun(v));
+      await run(`vm:${v}`, () => vm.run(v));
     }
   }
 };
