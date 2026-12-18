@@ -57,6 +57,29 @@ export const checkLabeler = async (): Promise<number> =>
 export const checkPrIssueLink = async (): Promise<number> =>
   spawnForCheck(["bun", "test", "pr-issue-link.test.ts"], { cwd: path.join(hookRoot(), ".github/scripts") });
 
+// `hook-proof-test`: the hook-proof verifier and its tests. CI mirrors
+// hook-proof.yml's verifier.
+export const checkHookProof = async (): Promise<number> => {
+  if (
+    (await spawnForCheck(["bun", "test", "hook-proof"], { cwd: path.join(hookRoot(), ".github/scripts") })) !== 0
+  ) {
+    return 1;
+  }
+  return spawnForCheck(["bun", "test", "nix/hooks/proof.test.ts", "nix/hooks/proof-github.test.ts"], {
+    cwd: hookRoot(),
+  });
+};
+
+export const hookProofTriggers = [".github/workflows/hook-proof.yml"];
+
+export const touchesHookProof = (changed: string[]): boolean =>
+  changed.some(
+    (file) =>
+      /^\.github\/scripts\/hook-proof.*\.ts$/.test(file) ||
+      file.startsWith("nix/hooks/") ||
+      hookProofTriggers.includes(file),
+  );
+
 // `bots`: the release-channels tests. CI mirrors ci.yml's bots job.
 export const checkBots = async (): Promise<number> =>
   spawnForCheck(["python3", ".github/scripts/test_channels.py", "-v"], { cwd: hookRoot() });

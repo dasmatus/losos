@@ -24,10 +24,12 @@ import {
   checkBots,
   checkCommits,
   checkHandbook,
+  checkHookProof,
   checkHookProofsGuard,
   checkLabeler,
   checkPrIssueLink,
   prIssueLinkTriggers,
+  touchesHookProof,
 } from "./pre-push-checks.ts";
 import type { VmHelpers } from "./pre-push-vm.ts";
 
@@ -55,6 +57,7 @@ export async function prePushGates(opts: {
   if (changed.some((l) => prIssueLinkTriggers.includes(l)))
     parallelChecks.push(["pr-issue-link", checkPrIssueLink]);
   if (changed.some((l) => botsTriggers.includes(l))) parallelChecks.push(["bots", checkBots]);
+  if (touchesHookProof(changed)) parallelChecks.push(["hook-proof-test", checkHookProof]);
   if (changed.some((l) => l.startsWith("handbook/"))) parallelChecks.push(["handbook-check", checkHandbook]);
   await runParallel(parallelChecks);
 

@@ -13,8 +13,7 @@
 //   test:<crate>          cargo test, each crate reached     rust lane
 //   tear                  cargo test backend/tear and       tear lane
 //                         tools/speedrun/speedrun-tests
-//                         (test:<crate>; cached when the
-//                         rust lane already ran them)
+//                         (test:<crate>; cached if the rust lane ran them)
 //   clippy-wasm           clippy for wasm32: the plugins     wasm lane
 //                         and Diagrams' core
 //   admin-ui              nix build .#checks…losos-admin-ui: ui lane
@@ -25,14 +24,17 @@
 //                         Revert "…"); no attribution or
 //                         session lines outside `#` comments;
 //                         every non-merge commit in base..pushed
-//                         [CI: history-scrub backstop; Conventional
-//                         Commits repo rule; commit-msg hook]
+//                         [CI: history-scrub; Conventional Commits; commit-msg hook]
 //   labeler               bun test, cwd .github/labeler      .github/labeler/ changed
 //                         [CI: label.yml "check the matcher"]
 //   pr-issue-link         bun test pr-issue-link.test.ts,    pr-issue-link.ts,
 //                         cwd .github/scripts                pr-issue-link.test.ts or
 //                                                           pr-issue-link.yml changed
 //                         [CI: pr-issue-link.yml "check the matcher"]
+//   hook-proof-test       bun test hook-proof, cwd .github/scripts; .github/scripts/hook-proof*.ts,
+//                         bun test nix/hooks/proof.test.ts     .github/workflows/hook-proof.yml or
+//                         nix/hooks/proof-github.test.ts       anything under nix/hooks/ changed
+//                         [CI: hook-proof.yml verifier and its tests]
 //   bots                  python3 .github/scripts/           .github/scripts/channels.py,
 //                         test_channels.py -v                test_channels.py,
 //                                                           .github/workflows/channels.yml or
@@ -41,8 +43,7 @@
 //   handbook-check        bun install --frozen-lockfile      handbook/ changed
 //                         --ignore-scripts when
 //                         handbook/node_modules missing;
-//                         bun run typecheck; bun run check;
-//                         cwd handbook/
+//                         bun run typecheck; bun run check; cwd handbook/
 //                         [CI: handbook.yml build job typecheck + check]
 //   hook-proofs-guard     refuse pushed trees containing     always
 //                         anything under .github/hook-proofs/
@@ -50,8 +51,7 @@
 //                         out of pushed trees]
 //   native-app-fmt        cargo fmt --manifest-path          admin-ui/app/src-tauri/
 //                         admin-ui/app/src-tauri/Cargo.toml  changed
-//                         -- --check; sequential with the
-//                         other cargo checks
+//                         -- --check, with the other cargo checks
 //                         [CI: native-app.yml rustfmt; clippy/test
 //                         CI-only, need WebKitGTK]
 //   vm:<check>            the VM tests the change touches,   nix/tests/ changed;
