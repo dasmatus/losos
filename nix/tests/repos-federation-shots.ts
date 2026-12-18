@@ -238,7 +238,7 @@ function parse(argv: string[]) {
 }
 
 const { out, phase, opts } = parse(Bun.argv.slice(2));
-const pins = ["/etc/losos-mattbox.pem", "/etc/losos-kitchenbox.pem"].map(spkiPin).join(",");
+const pins = (await Promise.all(["/etc/losos-mattbox.pem", "/etc/losos-kitchenbox.pem"].map(spkiPin))).join(",");
 const browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${pins}`] });
 // The boxes share but never join a real mesh here, so the admin pages would
 // carry the "not joined a mesh yet" notice; it is closed as a person would.
