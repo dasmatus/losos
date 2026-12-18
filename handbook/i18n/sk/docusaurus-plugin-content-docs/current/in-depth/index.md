@@ -9,7 +9,7 @@ mdx:
 
 # Do hĺbky
 
-![Prehľad zariadenia s názvom mattbox.](@site/docs/img/overview-sk.png)
+![Prehľad pre Juraja s poslednými súbormi tímu.](@site/docs/img/overview-sk.png)
 
 Zvyšok tejto príručky je pre vlastníka zariadenia. Táto kapitola je pre ľudí,
 ktorí LosOS vyvíjajú, prevádzkujú edge alebo pripravujú vydanie: ako do seba

@@ -24,10 +24,7 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
   python = pkgs.python3.withPackages (ps: [ ps.pillow ]);
-  seed = pkgs.writeScriptBin "cloud-seed" ''
-    #!${python}/bin/python3
-    ${builtins.readFile ./cloud-seed.py}
-  '';
+  seed = import ./cloud-seed.nix { inherit pkgs python; };
   shots = pkgs.writeShellScriptBin "context-menu-shots" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
     export PLAYWRIGHT_BROWSERS_PATH=${
@@ -55,9 +52,9 @@ pkgs.testers.nixosTest {
         ../../modules/identity.nix
         ../../modules/cloud.nix
       ];
-      networking.hostName = "mattbox";
+      networking.hostName = "teambox";
       losos = {
-        hostName = "mattbox";
+        hostName = "teambox";
         backend.package = lososPkgs.losos-ctl;
         # The sidebar pins the tile menu offers live in a plugin.
         backend.plugins = lososPkgs.losos-plugins;
@@ -100,7 +97,7 @@ pkgs.testers.nixosTest {
   testScript = ''
     import json
 
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     BASE = f"https://{HOST}"
     CA = "/etc/losos-box.pem"
     PASSWORD = "Correct-Horse-Battery-9"
@@ -120,17 +117,17 @@ pkgs.testers.nixosTest {
         out = laptop.succeed(
             f"curl -s --cacert {CA} -w '\\n%{{http_code}}' -X POST {BASE}/api/setup/claim"
             " -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"name": "matus", "password": PASSWORD})}'"
+            f" -d '{json.dumps({"name": "juraj", "password": PASSWORD})}'"
         )
         assert out.rsplit("\n", 1)[1] == "200", out
         box.wait_for_unit("authelia-losos.service")
         box.wait_for_open_port(9091)
 
     with subtest("the owner's files"):
-        laptop.succeed(f"cloud-seed {BASE} matus '{PASSWORD}' {CA}")
+        laptop.succeed(f"cloud-seed {BASE} juraj '{PASSWORD}' {CA}")
 
     with subtest("the menu, everywhere a person right-clicks"):
-        laptop.succeed(f"context-menu-shots {BASE} matus '{PASSWORD}' /tmp/shots/after --ca {CA}")
+        laptop.succeed(f"context-menu-shots {BASE} juraj '{PASSWORD}' /tmp/shots/after --ca {CA}")
         laptop.copy_from_machine("/tmp/shots/after", "shots")
         # F2 renamed and Delete trashed a file through the page.
         box.succeed("find /var/lib/losos-cloud -path '*trash*' -name 'old playlist.m3u*' | grep -q .")
@@ -140,7 +137,7 @@ pkgs.testers.nixosTest {
 
     with subtest("the same states on the build without the menu"):
         box.succeed("/run/current-system/specialisation/before/bin/switch-to-configuration test")
-        laptop.succeed(f"context-menu-shots {BASE} matus '{PASSWORD}' /tmp/shots/before --before --ca {CA}")
+        laptop.succeed(f"context-menu-shots {BASE} juraj '{PASSWORD}' /tmp/shots/before --before --ca {CA}")
         laptop.copy_from_machine("/tmp/shots/before", "shots")
   '';
 }

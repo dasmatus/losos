@@ -48,7 +48,7 @@ let
     preBuild = ''
       for f in core-pkg/losos_lab_core; do
         mkdir -p "src/lab/$(dirname "$f")"
-        echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
+        echo 'export default function init() { throw new Error("not in this build"); } export class DiagramCore {}' > "src/lab/$f.js"
         : > "src/lab/''${f}_bg.wasm"
       done
     '';

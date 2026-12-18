@@ -5,8 +5,8 @@
 # person would, signs in there the way its page does, and presses Allow on
 # LosOS Cloud's connect page the way that page does.
 #
-#   cloud-flows flow2 https://mattbox.local NAME PASSWORD
-#   cloud-flows flow1 https://mattbox.local NAME PASSWORD
+#   cloud-flows flow2 https://teambox.local NAME PASSWORD
+#   cloud-flows flow1 https://teambox.local NAME PASSWORD
 #
 # Prints one JSON object: what the app would store (server, login name,
 # app password) and the address of every page the browser passed through.

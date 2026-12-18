@@ -7,7 +7,7 @@
 # The laptop is a person's computer on the LAN: it finds the box by name,
 # trusts its certificate as the first-run page tells an owner to, and then
 #
-#   * finds "LosOS Cloud on mattbox" among the LAN's WebDAV shares;
+#   * finds "LosOS Cloud on teambox" among the LAN's WebDAV shares;
 #   * lists, uploads, downloads, moves, copies and deletes over WebDAV with
 #     a LosOS Login name and password, the owner's and a second person's,
 #     and sends a large file in chunks as the desktop client does;
@@ -38,7 +38,7 @@ let
       ${builtins.readFile file}
     '';
   flows = script "cloud-flows" ./cloud-flows.py;
-  seed = script "cloud-seed" ./cloud-seed.py;
+  seed = import ./cloud-seed.nix { inherit pkgs python; };
   # Playwright from nixpkgs' playwright-driver (playwright-core), which the
   # binary cache carries, under the Node it is built for.
   shots = pkgs.writeShellScriptBin "cloud-shots" ''
@@ -75,9 +75,9 @@ pkgs.testers.nixosTest {
         # for the pictures.
         ../../modules/config-repo.nix
       ];
-      networking.hostName = "mattbox";
+      networking.hostName = "teambox";
       losos = {
-        hostName = "mattbox";
+        hostName = "teambox";
         backend.package = lososPkgs.losos-ctl;
         # The look and the pins, which the admin home asks for.
         backend.plugins = lososPkgs.losos-plugins;
@@ -136,7 +136,7 @@ pkgs.testers.nixosTest {
     import json
     import re
 
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     BASE = f"https://{HOST}"
     DAV = f"{BASE}/remote.php/webdav/"
     CA = "/etc/losos-box.pem"
@@ -174,7 +174,7 @@ pkgs.testers.nixosTest {
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/setup/claim"
             " -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"name": "matus", "password": PASSWORD})}'"
+            f" -d '{json.dumps({"name": "juraj", "password": PASSWORD})}'"
         )
         body, status = out.rsplit("\n", 1)
         assert status == "200", out
@@ -193,11 +193,11 @@ pkgs.testers.nixosTest {
         return m.group(1)
 
     with subtest("a second person, added on the Users pane"):
-        cookie = sign_in("matus", PASSWORD)
+        cookie = sign_in("juraj", PASSWORD)
         mark = box.succeed(
             "journalctl -u authelia-losos -n 0 --show-cursor | sed -n 's/^-- cursor: //p'"
         ).strip()
-        person = {"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local", "password": EVA, "groups": []}
+        person = {"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local", "password": EVA, "groups": []}
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people -H 'Cookie: {cookie}'"
             f" -H 'Content-Type: application/json' -d '{json.dumps(person)}'"
@@ -221,7 +221,7 @@ pkgs.testers.nixosTest {
         )
         fields = found.splitlines()[0].split(";")
         name, host, port, txt = fields[3], fields[6], fields[8], fields[9]
-        assert name == r"LosOS\032Cloud\032on\032mattbox", name
+        assert name == r"LosOS\032Cloud\032on\032teambox", name
         assert host == HOST and port == "443", fields
         m = re.search(r'"path=([^"]+)"', txt)
         assert m and m.group(1) == "/remote.php/webdav/", txt
@@ -261,7 +261,7 @@ pkgs.testers.nixosTest {
         assert status == "404", status
 
     with subtest("a LosOS Login name and password open the share"):
-        files_round_trip("matus", PASSWORD, "owner")
+        files_round_trip("juraj", PASSWORD, "owner")
         files_round_trip("eva", EVA, "eva")
         # Each person's files are their own: the owner's are notshared's.
         assert code(f"-u 'eva:{EVA}' -X PROPFIND '{BASE}/remote.php/dav/files/notshared/'") in (403, 404)
@@ -270,8 +270,8 @@ pkgs.testers.nixosTest {
 
     with subtest("no password, a wrong one, or a made-up header is refused"):
         assert code(f"-X PROPFIND '{DAV}'") == 401
-        assert code(f"-u matus:not-the-password -X PROPFIND '{DAV}'") == 401
-        forged = "-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: matus'"
+        assert code(f"-u juraj:not-the-password -X PROPFIND '{DAV}'") == 401
+        forged = "-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'"
         assert code(f"{forged} -X PROPFIND '{DAV}'") == 401
         assert code(f"{forged} '{BASE}/cloud/api/me'") == 401
         # Signed out, the page sends the browser to LosOS Login and back.
@@ -281,7 +281,7 @@ pkgs.testers.nixosTest {
     with subtest("a large file goes up in chunks, as the desktop client sends it"):
         up = f"{BASE}/remote.php/dav/uploads/notshared/web-test-1"
         dest = f"{BASE}/remote.php/dav/files/notshared/big.bin"
-        auth = f"-u 'matus:{PASSWORD}'"
+        auth = f"-u 'juraj:{PASSWORD}'"
         laptop.succeed("head -c 25000000 /dev/urandom > /tmp/big.bin && split -b 10000000 -d -a 5 /tmp/big.bin /tmp/big.part.")
         assert code(f"{auth} -X MKCOL -H 'Destination: {dest}' '{up}'") == 201
         parts = sorted(laptop.succeed("ls /tmp/big.part.*").split())
@@ -303,7 +303,7 @@ pkgs.testers.nixosTest {
         return out
 
     with subtest("the desktop client signs the owner in through LosOS Login"):
-        got = flow("flow2", "matus", PASSWORD)
+        got = flow("flow2", "juraj", PASSWORD)
         assert got["init"]["login"].startswith(f"{BASE}/index.php/login/v2/flow/"), got
         assert got["init"]["poll"]["endpoint"] == f"{BASE}/index.php/login/v2/poll", got
         assert got["server"] == BASE and got["loginName"] == "notshared", got
@@ -331,7 +331,7 @@ pkgs.testers.nixosTest {
             f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'notshared:{owner_app}' -X PROPFIND '{DAV}'"
         ) == "207"
         assert box.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'matus:{PASSWORD}' -X PROPFIND '{DAV}'"
+            f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'juraj:{PASSWORD}' -X PROPFIND '{DAV}'"
         ) == "401"
 
     with subtest("the desktop client's sync engine syncs a folder both ways"):
@@ -362,10 +362,10 @@ pkgs.testers.nixosTest {
         # The trash holds what this test deleted; empty it for ordinary files.
         curl(f"-f -X POST -u 'notshared:{owner_app}' {BASE}/cloud/api/trash/empty")
         laptop.succeed(f"cloud-seed {BASE} notshared '{owner_app}' {CA}")
-        for path in ["Documents/old%20notes.txt", "Documents/budget%20draft.ods", "Photos/IMG_2043%20(2).jpg"]:
+        for path in ["Documents/old%20offer.txt", "Documents/offer%20draft.xlsx", "Photos/IMG_2043%20(2).jpg"]:
             _, status = dav("notshared", owner_app, "DELETE", path)
             assert status == "204", (path, status)
-        dav("notshared", owner_app, "PROPPATCH", "Documents/budget.ods",
+        dav("notshared", owner_app, "PROPPATCH", "Documents/Price%20offer%20Kl%C3%A1sok.xlsx",
             "-H 'Content-Type: application/xml' --data '<d:propertyupdate xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\"><d:set><d:prop><oc:favorite>1</oc:favorite></d:prop></d:set></d:propertyupdate>'")
         # Until a pass finds nothing new. The timer's pass may already be
         # running on a list from before the seed (start then waits for it),
@@ -380,7 +380,7 @@ pkgs.testers.nixosTest {
         # A sign-in the desktop client has started, for the connect page.
         init = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)' {BASE}/index.php/login/v2"))
         laptop.succeed(
-            f"cloud-shots {BASE} matus '{PASSWORD}' /tmp/shots/after"
+            f"cloud-shots {BASE} juraj '{PASSWORD}' /tmp/shots/after"
             f" --connect {init['login']} --test losos-cloud"
         )
         got = json.loads(curl(f"-f -X POST {BASE}/index.php/login/v2/poll -d token={init['poll']['token']}"))
@@ -389,9 +389,9 @@ pkgs.testers.nixosTest {
 
     with subtest("the handbook's pictures"):
         pending = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)' {BASE}/index.php/login/v2"))
-        handbook_pictures(laptop, BASE, "matus", PASSWORD, [
+        handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
             {"name": "cloud-files", "path": "/cloud/files/Documents",
-             "waitFor": {"selector": '[data-entry="budget.ods"]'}},
+             "waitFor": {"selector": '[data-entry="Price offer Klások.xlsx"]'}},
             {"name": "cloud-photos", "path": "/cloud/photos",
              "waitFor": {"selector": "[data-photos] img"}, "settle": 1500},
             {"name": "cloud-devices", "path": "/cloud/devices",
@@ -399,12 +399,12 @@ pkgs.testers.nixosTest {
             {"name": "cloud-connect", "path": pending["login"].removeprefix(BASE),
              "waitFor": {"selector": "[data-connect]"}},
             # The admin pages around it, on a box with LosOS Cloud.
-            {"name": "overview", "path": "/", "waitFor": {"role": "heading", "name": "mattbox"},
+            {"name": "overview", "path": "/", "waitFor": {"selector": "main h1"},
              "storage": {"losos-widgets": json.dumps({"version": 1, "widgets": [
                  {"id": f"w{i}", "source": {"kind": "builtin", "id": w}}
                  for i, w in enumerate(["disk", "apps", "rebuilds"])]})},
              "settle": 1500},
-            {"name": "apps", "path": "/apps", "waitFor": {"selector": "[data-testid=accordion-cloud]"},
+            {"name": "apps", "path": "/apps", "waitFor": {"selector": "main h1"},
              "settle": 1500},
         ] + [
             {"name": f"{name}", "path": path, "waitFor": {"selector": "main h1"}, "settle": 1500}
@@ -429,7 +429,7 @@ pkgs.testers.nixosTest {
     with subtest("the pictures: the same addresses before LosOS Cloud"):
         box.succeed("/run/current-system/specialisation/before/bin/switch-to-configuration test")
         box.wait_until_fails("systemctl is-active losos-cloud.service")
-        laptop.succeed(f"cloud-shots {BASE} matus '{PASSWORD}' /tmp/shots/before --before")
+        laptop.succeed(f"cloud-shots {BASE} juraj '{PASSWORD}' /tmp/shots/before --before")
         laptop.copy_from_machine("/tmp/shots/before", "shots")
   '';
 }

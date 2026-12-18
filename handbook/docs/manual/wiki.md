@@ -86,7 +86,7 @@ pages pushed with Git are the same files.
 
 ## The published site
 
-![The garden space as a published site.](../img/wiki-site.png)
+![The Salmon Linux space as a published site.](../img/wiki-site.png)
 
 Each space is also a site at `https://<box>/wiki/<owner>/<repository>/`,
 like a project's pages on GitHub Pages: the page tree, the page, and a

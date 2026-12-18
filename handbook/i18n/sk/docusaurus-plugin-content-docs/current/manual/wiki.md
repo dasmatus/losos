@@ -86,7 +86,7 @@ poslané Gitom sú tie isté súbory.
 
 ## Zverejnená stránka \{#the-published-site}
 
-![Priestor garden ako zverejnená stránka.](@site/docs/img/wiki-site-sk.png)
+![Priestor Salmon Linux ako zverejnená stránka.](@site/docs/img/wiki-site-sk.png)
 
 Každý priestor je aj stránka na adrese
 `https://<box>/wiki/<vlastník>/<repozitár>/`, podobne ako stránky projektu

@@ -4,7 +4,7 @@
 # The box runs LosOS Login, lososd, nginx, LosOS Cloud, Synapse and
 # Stalwart as they ship. A laptop on the LAN carries the browser's traffic,
 # as in nix/tests/contacts.nix, and serves two calendar feeds over plain
-# HTTP the way a tax office or EduPage publishes one. What only a booted box
+# HTTP the way a tax office or an HR system publishes one. What only a booted box
 # can show:
 #
 #   * a webcal:// address is read through the sandboxed fetcher
@@ -54,7 +54,7 @@ let
       preBuild = ''
         for f in core-pkg/losos_lab_core; do
           mkdir -p "src/lab/$(dirname "$f")"
-          echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
+          echo 'export default function init() { throw new Error("not in this build"); } export class DiagramCore {}' > "src/lab/$f.js"
           : > "src/lab/''${f}_bg.wasm"
         done
       '';
@@ -142,7 +142,7 @@ pkgs.testers.nixosTest {
           ../../modules/cloud.nix
         ];
         losos = {
-          hostName = "mattbox";
+          hostName = "teambox";
           backend.package = lososPkgs.losos-ctl;
           admin.ui = ui;
           backend.plugins = lososPkgs.losos-plugins;
@@ -155,7 +155,7 @@ pkgs.testers.nixosTest {
           shared.fscrypt.enable = false;
         };
 
-        networking.hostName = "mattbox";
+        networking.hostName = "teambox";
         # The feeds' server is on the LAN, by name. The fetcher keeps off
         # private networks, so the test's stand-in for a public server is
         # let through, that one address and no other.
@@ -198,7 +198,7 @@ pkgs.testers.nixosTest {
     laptop =
       { nodes, ... }:
       {
-        networking.extraHosts = "${nodes.box.networking.primaryIPAddress} mattbox.local";
+        networking.extraHosts = "${nodes.box.networking.primaryIPAddress} teambox.local";
         systemd.services.socks = {
           wantedBy = [ "multi-user.target" ];
           after = [ "network-online.target" ];
@@ -256,8 +256,8 @@ pkgs.testers.nixosTest {
     from zoneinfo import ZoneInfo
 
     BEFORE = ${if before then "True" else "False"}
-    HOST = "mattbox.local"
-    DOMAIN = "mattbox.home.arpa"
+    HOST = "teambox.local"
+    DOMAIN = "teambox.home.arpa"
     PASSWORD = "Correct-Horse-Battery-9"
     EVA_PASSWORD = "Eva-Long-Password-3"
 
@@ -295,24 +295,24 @@ pkgs.testers.nixosTest {
     def lesson(uid, summary, weekday, start, end, room, extra=()):
         day = MONDAY + timedelta(days=weekday)
         until = d(MONDAY + timedelta(weeks=12))
-        return [f"UID:{uid}@edupage.example", f"SUMMARY:{summary}", f"LOCATION:{room}",
+        return [f"UID:{uid}@hr.example", f"SUMMARY:{summary}", f"LOCATION:{room}",
                 f"DTSTART;TZID=Europe/Bratislava:{d(day)}T{start}00",
                 f"DTEND;TZID=Europe/Bratislava:{d(day)}T{end}00",
                 f"RRULE:FREQ=WEEKLY;UNTIL={until}T000000Z", *extra]
 
     def timetable(version):
         lessons = [
-            lesson("mo1", "Mathematics", 0, "0800", "0845", "Room 12"),
-            lesson("mo2", "English", 0, "0855", "0940", "Room 7" if version < 3 else "Room 9"),
-            lesson("tu1", "Programming", 1, "1000", "1130", "Lab 2"),
-            lesson("we1", "Mathematics", 2, "0800", "0845", "Room 12"),
-            lesson("fr1", "English", 4, "0855", "0940", "Room 7"),
+            lesson("mo1", "Stand-up", 0, "0900", "0915", "Small room"),
+            lesson("mo2", "Build review", 0, "0930", "1015", "Lab" if version < 3 else "Big room"),
+            lesson("tu1", "Pairing: installer", 1, "1000", "1130", "Lab"),
+            lesson("we1", "Stand-up", 2, "0900", "0915", "Small room"),
+            lesson("fr1", "Build review", 4, "0930", "1015", "Lab"),
         ]
         if version == 1:
-            lessons.append(lesson("th1", "Computer networks", 3, "1200", "1330", "Lab 1"))
+            lessons.append(lesson("th1", "Kernel sync", 3, "1300", "1400", "Small room"))
         if version >= 2:
-            lessons.append(lesson("fr2", "Physics", 4, "1000", "1045", "Room 3"))
-        return ics("-//EduPage//Timetable//EN", "Timetable", lessons)
+            lessons.append(lesson("fr2", "Release triage", 4, "1100", "1145", "Big room"))
+        return ics("-//Hlbina HR//Rota//EN", "Team rota", lessons)
 
     def all_day(uid, summary, day, extra=()):
         return [f"UID:{uid}@tax.example", f"SUMMARY:{summary}", f"DTSTART;VALUE=DATE:{d(day)}",
@@ -343,7 +343,7 @@ pkgs.testers.nixosTest {
     laptop.wait_for_unit("socks.service")
     laptop.wait_for_unit("nginx.service")
     feed("tax.ics", tax_feed)
-    feed("timetable.ics", timetable(1))
+    feed("rota.ics", timetable(1))
     box.succeed("curl -sf http://feeds.example/tax.ics | grep -q 'Income tax advance'")
 
     def curl(args):
@@ -375,23 +375,23 @@ pkgs.testers.nixosTest {
         assert m, f"no session cookie for {name}: {head}"
         return m.group(1)
 
-    with subtest("the claim makes Matus, and an administrator adds Eva"):
+    with subtest("the claim makes Juraj, and an administrator adds Eva"):
         code, body = call("/api/setup/claim", method="POST",
-                          data={"name": "matus", "password": PASSWORD})
+                          data={"name": "juraj", "password": PASSWORD})
         assert code == 200, (code, body)
         box.wait_for_unit("authelia-losos.service")
         box.wait_for_open_port(9091)
         box.wait_until_succeeds(f"grep -q \"domain: '{HOST}'\" /run/losos-identity/session.yml")
-        matus = sign_in("matus", PASSWORD)
-        ok("/api/account", matus, method="POST",
-           data={"displayName": "Matus", "email": "matus@mattbox.local"})
-        ok("/api/people", matus, method="POST",
-           data={"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local",
+        juraj = sign_in("juraj", PASSWORD)
+        ok("/api/account", juraj, method="POST",
+           data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})
+        ok("/api/people", juraj, method="POST",
+           data={"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local",
                  "password": EVA_PASSWORD, "groups": []})
         box.wait_until_succeeds(f"grep -q eva {PEOPLE}")
         time.sleep(5)
         eva = sign_in("eva", EVA_PASSWORD)
-        assert ok("/api/mail", matus)["address"] == f"matus@{DOMAIN}"
+        assert ok("/api/mail", juraj)["address"] == f"juraj@{DOMAIN}"
         assert ok("/api/mail", eva)["address"] == f"eva@{DOMAIN}"
 
     browser_env = {
@@ -402,7 +402,7 @@ pkgs.testers.nixosTest {
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "true",
         "FONTCONFIG_FILE": "${fonts}",
         "CALENDAR_HOST": HOST,
-        "CALENDAR_MATUS_PASSWORD": PASSWORD,
+        "CALENDAR_JURAJ_PASSWORD": PASSWORD,
         "CALENDAR_EVA_PASSWORD": EVA_PASSWORD,
         "CALENDAR_FFMPEG": "${pkgs.ffmpeg-headless}/bin/ffmpeg",
     }
@@ -429,17 +429,17 @@ pkgs.testers.nixosTest {
     if BEFORE:
         with subtest("an invitation in Mail, before the Calendar"):
             tomorrow = TODAY + timedelta(days=1)
-            made = ok(f"{A}/events", matus, method="POST", data={
-                "calendar": "personal", "summary": "Review the box", "location": "", "description": "",
+            made = ok(f"{A}/events", juraj, method="POST", data={
+                "calendar": "personal", "summary": "Salmon Linux 0.1 review", "location": "", "description": "",
                 "start": f"{tomorrow.isoformat()}T14:00", "end": f"{tomorrow.isoformat()}T15:00",
                 "zone": "Europe/Bratislava", "alarms": [15], "call": "video",
-                "organizer": {"email": f"matus@{DOMAIN}", "name": "Matus"},
+                "organizer": {"email": f"juraj@{DOMAIN}", "name": "Juraj"},
                 "attendees": [{"email": f"eva@{DOMAIN}", "name": "Eva"}],
             })
-            invite = curl(f"-f -H 'Cookie: {matus}' 'https://{HOST}{A}/events/{made['id']}/invite'")
-            ok("/api/mail/send", matus, method="POST", data={
-                "to": [f"eva@{DOMAIN}"], "cc": [], "subject": "Invitation: Review the box",
-                "text": "Matus invites you to Review the box.",
+            invite = curl(f"-f -H 'Cookie: {juraj}' 'https://{HOST}{A}/events/{made['id']}/invite'")
+            ok("/api/mail/send", juraj, method="POST", data={
+                "to": [f"eva@{DOMAIN}"], "cc": [], "subject": "Invitation: Salmon Linux 0.1 review",
+                "text": "Juraj invites you to Salmon Linux 0.1 review.",
                 "attachments": [{"name": "invite.ics", "type": "text/calendar",
                                  "data": base64.b64encode(invite.encode()).decode()}],
             })
@@ -452,19 +452,19 @@ pkgs.testers.nixosTest {
             body, code = out.rsplit("\n", 1)
             return int(code), body
 
-        OWNER = f"matus:{PASSWORD}"
+        OWNER = f"juraj:{PASSWORD}"
 
         with subtest("a person starts with one calendar of their own, and only theirs"):
-            cals = ok(f"{A}/calendars", matus)["calendars"]
+            cals = ok(f"{A}/calendars", juraj)["calendars"]
             assert [(c["uri"], c["readOnly"]) for c in cals] == [("personal", False)], cals
             code, _ = call(f"{A}/calendars")
             assert code == 401, code
-            code, _ = call(f"{A}/calendars", extra="-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: matus'")
+            code, _ = call(f"{A}/calendars", extra="-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'")
             assert code == 401, code
-            assert "calendar" in ok("/api/me", matus)["shared"]
+            assert "calendar" in ok("/api/me", juraj)["shared"]
 
         with subtest("a webcal:// address is read through the fetcher, https first, then http"):
-            sub = ok(f"{A}/subscriptions", matus, method="POST",
+            sub = ok(f"{A}/subscriptions", juraj, method="POST",
                      data={"url": "webcal://feeds.example/tax.ics", "refresh": 86400, "color": "#dc2626"})
             tax = sub["calendar"]
             assert sub["report"]["added"] == 4, sub
@@ -473,19 +473,19 @@ pkgs.testers.nixosTest {
             # The read ran in its own unit, not in LosOS Cloud.
             accepted = int(box.succeed("systemctl show -P NAccepted losos-webcal.socket").strip())
             assert accepted >= 1, accepted
-            events = window(matus, TODAY, 3)
+            events = window(juraj, TODAY, 3)
             assert "Income tax advance" in summaries(events, tax["uri"]), events
-            year = window(matus, MONDAY, 200)
+            year = window(juraj, MONDAY, 200)
             vat = [e for e in year if e["summary"] == "VAT return"]
             assert len(vat) >= 6 and all(e["readOnly"] and e["allDay"] for e in vat), vat
             # The same address twice is the same subscription.
-            again = ok(f"{A}/subscriptions", matus, method="POST", data={"url": "webcal://feeds.example/tax.ics"})
+            again = ok(f"{A}/subscriptions", juraj, method="POST", data={"url": "webcal://feeds.example/tax.ics"})
             assert again["calendar"]["uri"] == tax["uri"], again
-            assert len(ok(f"{A}/calendars", matus)["calendars"]) == 2
+            assert len(ok(f"{A}/calendars", juraj)["calendars"]) == 2
 
         with subtest("a subscription is read-only, on the page and to a phone"):
-            some = [e for e in window(matus, TODAY, 3) if e["calendar"] == tax["uri"]][0]
-            code, body = call(f"{A}/events/{some['id']}", matus, method="DELETE")
+            some = [e for e in window(juraj, TODAY, 3) if e["calendar"] == tax["uri"]][0]
+            code, body = call(f"{A}/events/{some['id']}", juraj, method="DELETE")
             assert code in (403, 409), (code, body)
             code, body = dav(OWNER, "PROPFIND", "notshared/", "-H 'Depth: 1'")
             assert code == 207 and tax["uri"] in body, (code, body[:600])
@@ -496,7 +496,7 @@ pkgs.testers.nixosTest {
             code, body = dav(OWNER, "PUT", "notshared/personal/phone.ics",
                              "-H 'Content-Type: text/calendar' --data-binary @/etc/calendar/phone.ics")
             assert code == 201, (code, body)
-            assert "Written by a phone" in summaries(window(matus, date(2026, 11, 1), 1))
+            assert "Written by a phone" in summaries(window(juraj, date(2026, 11, 1), 1))
             code, _ = dav(OWNER, "DELETE", "notshared/personal/phone.ics")
             assert code == 204, code
 
@@ -505,9 +505,9 @@ pkgs.testers.nixosTest {
             for url in ("http://127.0.0.1:8082/api/health", "http://localhost/", "ftp://feeds.example/tax.ics",
                         # The box's own LAN address passes the admin pages'
                         # LAN guard; anything else on the LAN is as private.
-                        f"http://{box_ip}/api/health", "http://mattbox.local/", "http://192.168.1.254/",
+                        f"http://{box_ip}/api/health", "http://teambox.local/", "http://192.168.1.254/",
                         "http://10.0.2.2/", "http://[fd00::1]/"):
-                code, body = call(f"{A}/subscriptions", matus, method="POST", data={"url": url})
+                code, body = call(f"{A}/subscriptions", juraj, method="POST", data={"url": url})
                 assert code in (400, 422, 502), (url, code, body)
                 assert json.loads(body).get("error"), body
             # nginx answers on the box's own LAN address, so a connection
@@ -515,20 +515,20 @@ pkgs.testers.nixosTest {
             # The filter drops the packets: TCP retries until curl's connect
             # timeout, so the refusal may read as a slow server.
             box.succeed(f"curl -s -o /dev/null http://{box_ip}/")
-            code, body = call(f"{A}/subscriptions", matus, method="POST", data={"url": f"http://{box_ip}/"})
+            code, body = call(f"{A}/subscriptions", juraj, method="POST", data={"url": f"http://{box_ip}/"})
             assert json.loads(body)["error"] in (
                 "the box does not read calendars from that address",
                 "nothing answered at that address",
                 "the server took too long to answer",
             ), body
             feed("notes.txt", "just some text\n")
-            code, body = call(f"{A}/subscriptions", matus, method="POST",
+            code, body = call(f"{A}/subscriptions", juraj, method="POST",
                               data={"url": "http://feeds.example/notes.txt"})
             assert code in (400, 422, 502), (code, body)
-            assert len(ok(f"{A}/calendars", matus)["calendars"]) == 2
+            assert len(ok(f"{A}/calendars", juraj)["calendars"]) == 2
 
         with subtest("an .ics file comes in, and a second import updates it"):
-            put = lambda q: ok(f"{A}/import{q}", matus, method="POST",
+            put = lambda q: ok(f"{A}/import{q}", juraj, method="POST",
                                extra="-H 'Content-Type: text/calendar' --data-binary @/etc/calendar/holidays.ics")
             first = put("")
             assert first["report"]["added"] == 2, first
@@ -536,35 +536,35 @@ pkgs.testers.nixosTest {
             assert not holidays["readOnly"], holidays
             second = put(f"?calendar={holidays['uri']}")
             assert second["report"]["added"] == 0 and second["report"]["updated"] == 2, second
-            nov = window(matus, date(2026, 11, 1), 30)
+            nov = window(juraj, date(2026, 11, 1), 30)
             assert summaries(nov, holidays["uri"]) == ["All Saints' Day", "Struggle for Freedom and Democracy Day"], nov
-            ok(f"{A}/calendars/{holidays['uri']}", matus, method="DELETE")
+            ok(f"{A}/calendars/{holidays['uri']}", juraj, method="DELETE")
 
         with subtest("a published calendar is a feed for anyone with the address"):
-            made = ok(f"{A}/events", matus, method="POST", data={
-                "calendar": "personal", "summary": "Board games", "location": "Kitchen", "description": "",
+            made = ok(f"{A}/events", juraj, method="POST", data={
+                "calendar": "personal", "summary": "Friday lunch", "location": "Bistro Lipa", "description": "",
                 "start": f"{(TODAY + timedelta(days=3)).isoformat()}T19:00",
                 "end": f"{(TODAY + timedelta(days=3)).isoformat()}T21:00",
                 "zone": "Europe/Bratislava", "attendees": [], "alarms": [], "call": "",
                 "repeat": {"freq": "weekly", "interval": 1},
             })
             assert made["repeats"] and made["repeat"]["freq"] == "weekly", made
-            pub = ok(f"{A}/calendars/personal/publish", matus, method="POST")
+            pub = ok(f"{A}/calendars/personal/publish", juraj, method="POST")
             address = pub["published"]
             assert re.fullmatch(r"/cloud/feed/[A-Za-z0-9_-]{20,}\.ics", address), pub
             text = curl(f"-f 'https://{HOST}{address}'")
-            assert "BEGIN:VCALENDAR" in text and "SUMMARY:Board games" in text and "RRULE:FREQ=WEEKLY" in text, text
+            assert "BEGIN:VCALENDAR" in text and "SUMMARY:Friday lunch" in text and "RRULE:FREQ=WEEKLY" in text, text
             head = curl(f"-o /dev/null -w '%{{content_type}}' 'https://{HOST}{address}'")
             assert head.startswith("text/calendar"), head
             # Read-only, even to someone who guesses the method.
             code = curl(f"-o /dev/null -w '%{{http_code}}' -X PUT -d x 'https://{HOST}{address}'")
             assert code in ("403", "405"), code
-            ok(f"{A}/calendars/personal/publish", matus, method="DELETE")
+            ok(f"{A}/calendars/personal/publish", juraj, method="DELETE")
             code = curl(f"-o /dev/null -w '%{{http_code}}' 'https://{HOST}{address}'")
             assert code == "404", code
-            ok(f"{A}/events/{made['id']}", matus, method="DELETE")
+            ok(f"{A}/events/{made['id']}", juraj, method="DELETE")
 
-        with subtest("Eva reads none of Matus's calendars"):
+        with subtest("Eva reads none of Juraj's calendars"):
             assert [c["uri"] for c in ok(f"{A}/calendars", eva)["calendars"]] == ["personal"]
             assert window(eva, TODAY, 3) == []
             code, _ = dav(f"eva:{EVA_PASSWORD}", "PROPFIND", f"notshared/{tax['uri']}/", "-H 'Depth: 1'")
@@ -573,16 +573,16 @@ pkgs.testers.nixosTest {
         with subtest("the pages: a subscription, an invitation by Mail and its answer"):
             browser("on")
 
-        with subtest("the invitation went by Mail, and Eva's answer is on Matus's copy"):
-            mine = [e for e in window(matus, TODAY, 8) if e["summary"] == "Review the box"]
+        with subtest("the invitation went by Mail, and Eva's answer is on Juraj's copy"):
+            mine = [e for e in window(juraj, TODAY, 8) if e["summary"] == "Salmon Linux 0.1 review"]
             assert len(mine) == 1, mine
             review = mine[0]
             assert review["call"] == "video" and review["alarms"] == [15], review
-            assert review["organizer"]["email"] == f"matus@{DOMAIN}", review
+            assert review["organizer"]["email"] == f"juraj@{DOMAIN}", review
             assert [(a["email"], a.get("status")) for a in review["attendees"]] == [(f"eva@{DOMAIN}", "ACCEPTED")], review
-            hers = [e for e in window(eva, TODAY, 8) if e["summary"] == "Review the box"]
+            hers = [e for e in window(eva, TODAY, 8) if e["summary"] == "Salmon Linux 0.1 review"]
             assert len(hers) == 1 and hers[0]["uid"] == review["uid"], hers
-            # A phone of Matus's reads the answer over CalDAV too.
+            # A phone of Juraj's reads the answer over CalDAV too.
             code, body = dav(OWNER, "REPORT", "notshared/personal/",
                              "-H 'Depth: 1' -H 'Content-Type: application/xml' --data-binary "
                              "'<c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">"
@@ -591,40 +591,40 @@ pkgs.testers.nixosTest {
             assert code == 207 and "PARTSTAT=ACCEPTED" in body.replace("\r\n ", ""), (code, body[:1200])
 
         with subtest("a subscription follows its feed, on Read now and on its own"):
-            subs = [c for c in ok(f"{A}/calendars", matus)["calendars"] if c["name"] == "Timetable (EduPage)"]
+            subs = [c for c in ok(f"{A}/calendars", juraj)["calendars"] if c["name"] == "Team rota"]
             assert len(subs) == 1 and subs[0]["readOnly"], subs
             tt = subs[0]
             assert tt["feed"]["refresh"] == 21600, tt
-            week = window(matus, MONDAY, 7)
-            assert "Computer networks" in summaries(week, tt["uri"]), week
+            week = window(juraj, MONDAY, 7)
+            assert "Kernel sync" in summaries(week, tt["uri"]), week
             # The feed changes; Read now brings it.
-            feed("timetable.ics", timetable(2))
-            r = ok(f"{A}/calendars/{tt['uri']}/refresh", matus, method="POST")["report"]
+            feed("rota.ics", timetable(2))
+            r = ok(f"{A}/calendars/{tt['uri']}/refresh", juraj, method="POST")["report"]
             assert (r["added"], r["removed"]) == (1, 1), r
-            week = summaries(window(matus, MONDAY, 7), tt["uri"])
-            assert "Physics" in week and "Computer networks" not in week, week
+            week = summaries(window(juraj, MONDAY, 7), tt["uri"])
+            assert "Release triage" in week and "Kernel sync" not in week, week
             # Unchanged, it is not read again in full (the server says 304).
-            r = ok(f"{A}/calendars/{tt['uri']}/refresh", matus, method="POST")["report"]
+            r = ok(f"{A}/calendars/{tt['uri']}/refresh", juraj, method="POST")["report"]
             assert r == {"added": 0, "updated": 0, "removed": 0, "skipped": 0, "leftOut": 0}, r
             # Once its time is up, LosOS Cloud reads it by itself.
-            feed("timetable.ics", timetable(3))
-            box.succeed(f"sqlite3 {DB} \"UPDATE calendar_feed SET fetched = 0 WHERE url LIKE '%timetable.ics'\"")
+            feed("rota.ics", timetable(3))
+            box.succeed(f"sqlite3 {DB} \"UPDATE calendar_feed SET fetched = 0 WHERE url LIKE '%rota.ics'\"")
             # From the laptop: the box's own loopback is refused the admin side.
-            retry(lambda _: any(e["summary"] == "English" and e["location"] == "Room 9"
-                                for e in window(matus, MONDAY, 1)), timeout=timedelta(seconds=180))
+            retry(lambda _: any(e["summary"] == "Build review" and e["location"] == "Big room"
+                                for e in window(juraj, MONDAY, 1)), timeout=timedelta(seconds=180))
 
         with subtest("the launch film's pictures"):
             browser("film")
 
         with subtest("the handbook's pictures"):
-            review = {"selector": 'button:has-text("Review the box")'}
-            handbook_pictures(box, f"https://{HOST}", "matus", PASSWORD, [
+            review = {"selector": 'button:has-text("Salmon Linux 0.1 review")'}
+            handbook_pictures(box, f"https://{HOST}", "juraj", PASSWORD, [
                 {"name": "calendar-week", "path": "/calendar", "waitFor": review,
-                 "steps": [{"waitFor": {"selector": 'button:has-text("Mathematics")'}}],
+                 "steps": [{"waitFor": {"selector": 'button:has-text("Stand-up")'}}],
                  "settle": 1500},
                 {"name": "calendar-event", "path": "/calendar", "waitFor": review,
                  "steps": [{"click": review},
-                           {"waitFor": {"selector": '#calendar-event-title:has-text("Review the box")'}}],
+                           {"waitFor": {"selector": '#calendar-event-title:has-text("Salmon Linux 0.1 review")'}}],
                  "settle": 1500},
             ], proxy="socks5://127.0.0.1:1080")
   '';

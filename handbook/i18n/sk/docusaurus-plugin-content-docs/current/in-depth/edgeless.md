@@ -14,6 +14,8 @@ to záloha pre sieť (mesh), ktorá musí fungovať skôr, než bude edge hotov�
 Všetko, čo zariadenie robí samo, funguje ďalej a zariadenia v tej istej sieti
 sa stále nájdu a komunikujú spolu.
 
+![Panel Mesh na teamboxe bez edgeu: žiadny edge a vypnuté prepínače mesh, ktoré ho potrebujú.](@site/docs/img/mesh-edgeless-sk.png)
+
 ## Čo funguje a čo nie
 
 | | Zariadenie bez edgeu |
@@ -37,6 +39,8 @@ druhého a odvtedy odmietne zariadenie, ktoré pod tým istým menom príde s
 iným kľúčom. Je to to isté spojenie, ktoré LosOS Cloud používa s edgeom,
 takže zdieľanie súborov a spoločná úprava fungujú rovnako. Na zariadení bez
 edgeu je zapnuté predvolene (`losos.cloud.mesh.enable`).
+
+![Zdieľané s vami pre Evu na labboxe: Booth plan.md od juraj@teambox.local, zdieľaný po LAN bez edgeu.](@site/docs/img/edgeless-shared-sk.png)
 
 ## Prepínač
 

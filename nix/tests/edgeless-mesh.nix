@@ -17,125 +17,8 @@
 { pkgs, self }:
 
 let
-  inherit (pkgs) lib;
-
-  # Keep the appliance's tmpfs/impermanence model. Only /nix is removed from
-  # the persisted set because qemu-vm.nix supplies that store over virtiofs.
-  lososPersistence =
-    (import ../../modules/impermanence.nix {
-      config = { };
-      inherit lib pkgs;
-    }).environment.persistence."/persist";
-  persistedDirs = builtins.filter (d: d != "/nix") lososPersistence.directories;
-
-  # The pinned NixOS firewall script still calls this historical alias,
-  # while the pinned iptables package ships only iptables. Keep the real
-  # firewall running instead of disabling it in the appliance VMs.
-  iptablesAlias = pkgs.writeShellScriptBin "ip4tables" ''
-    exec ${pkgs.iptables}/bin/iptables "$@"
-  '';
-
-  box =
-    name:
-    { lib, pkgs, ... }:
-    {
-      imports = self.nixosConfigurations.install-edgeless._module.args.modules ++ [
-        (import ./virtiofs.nix pkgs)
-      ];
-
-      # defaults.nix takes the flake as an argument, as it does on the box.
-      # extendModules' additions are not in _module.args.modules, so state the
-      # edgeless target itself beside the base list it extends.
-      _module.args.self = self;
-      losos.edgeless = lib.mkForce true;
-      losos.hostName = lib.mkForce name;
-
-      # VM-only adaptations. All cloud, daemon, identity, TLS, nginx,
-      # hardening and persistence modules above stay in force.
-      losos.tpm.enable = false;
-      losos.gpu.enable = lib.mkForce false;
-      networking.networkmanager.enable = lib.mkForce false;
-      disko.enableConfig = false;
-      boot.initrd.luks.devices = lib.mkForce { };
-      boot.initrd.secrets = lib.mkForce { };
-
-      environment.persistence."/persist" = lib.mkForce {
-        inherit (lososPersistence) hideMounts files;
-        directories = persistedDirs;
-      };
-
-      environment.systemPackages = [
-        pkgs.curl
-        pkgs.jq
-        pkgs.sqlite
-      ];
-      systemd.services.firewall.path = lib.mkBefore [ iptablesAlias ];
-
-      virtualisation = {
-        memorySize = 4096;
-        cores = 2;
-        # qemu-img grows these qcow2 disks on demand.
-        diskSize = 8192;
-        # Vlan 77 also lets the optional presenter demo attach vde-tap77
-        # without colliding with a typical 192.168.1.0/24 home network.
-        vlans = [ 77 ];
-        fileSystems."/" = lib.mkForce {
-          device = "tmpfs";
-          fsType = "tmpfs";
-          options = [ "mode=755" ];
-        };
-        fileSystems."/persist" = lib.mkForce {
-          device = "/dev/vda";
-          fsType = "ext4";
-          neededForBoot = true;
-        };
-      };
-
-      # disko formats the real /persist with ext4's encrypt feature. Keep
-      # fscrypt's real lock/unlock units working on the plain VM disk too.
-      boot.initrd.systemd.initrdBin = [ pkgs.e2fsprogs ];
-      boot.initrd.systemd.services.losos-test-persist = {
-        description = "Give /persist the encrypt feature";
-        wantedBy = [ "initrd.target" ];
-        after = [ "dev-vda.device" ];
-        requires = [ "dev-vda.device" ];
-        before = [
-          "sysroot-persist.mount"
-          "systemd-fsck@dev-vda.service"
-        ];
-        unitConfig.DefaultDependencies = false;
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = ''
-          if ! features=$(tune2fs -l /dev/vda 2>/dev/null); then
-            mkfs.ext4 -q -O encrypt /dev/vda
-          else
-            case "$features" in
-              *"Filesystem features:"*" encrypt"*) ;;
-              *) tune2fs -O encrypt /dev/vda ;;
-            esac
-          fi
-        '';
-      };
-
-      # nixos-install creates this source on hardware. A fresh test disk needs
-      # it before impermanence's early /var bind mount.
-      boot.initrd.systemd.services.losos-test-persist-dirs = {
-        description = "Seed /persist for the appliance's early bind mounts";
-        wantedBy = [ "initrd.target" ];
-        requires = [ "sysroot-persist.mount" ];
-        after = [ "sysroot-persist.mount" ];
-        before = [ "sysroot-var.mount" ];
-        unitConfig.DefaultDependencies = false;
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = "mkdir -p /sysroot/persist/var";
-      };
-    };
+  box = import ./edgeless-box.nix { inherit pkgs self; };
+  screens = import ./screens { inherit pkgs; };
 in
 
 pkgs.testers.nixosTest {
@@ -143,8 +26,19 @@ pkgs.testers.nixosTest {
   globalTimeout = 2 * 3600;
 
   nodes = {
-    boxa = box "boxa";
-    boxb = box "boxb";
+    teambox = box "teambox";
+    labbox = box "labbox";
+    # The handbook's pictures of the edgeless mesh, from a laptop on the LAN.
+    laptop =
+      { nodes, ... }:
+      {
+        imports = [ screens.browser ];
+        virtualisation.vlans = [ 77 ];
+        networking.hosts = {
+          ${nodes.teambox.networking.primaryIPAddress} = [ "teambox.local" ];
+          ${nodes.labbox.networking.primaryIPAddress} = [ "labbox.local" ];
+        };
+      };
   };
 
   testScript = ''
@@ -154,11 +48,13 @@ pkgs.testers.nixosTest {
     import shlex
     import time
 
+    ${screens.handbookScript}
+
     # Presenter-only hooks. An ordinary flake check has no DEMO directory:
     # it opens no host ports, writes no credentials and never waits here.
     DEMO = os.environ.get("LOSOS_EDGELESS_DEMO_DIR")
     PAUSE = os.environ.get("LOSOS_EDGELESS_DEMO_PAUSE") == "1"
-    PORTS = {"boxa": 18081, "boxb": 18082}
+    PORTS = {"teambox": 18081, "labbox": 18082}
     sequence = 0
 
     def note(path, text):
@@ -184,12 +80,13 @@ pkgs.testers.nixosTest {
             while not os.path.exists(os.path.join(DEMO, f"ack-{sequence}")):
                 time.sleep(1)
 
-    BOXES = {"boxa": boxa, "boxb": boxb}
+    boxa, boxb = teambox, labbox
+    BOXES = {"teambox": boxa, "labbox": boxb}
     PEOPLE = {
-        boxa: ("alice", "Alice-Test-Password-9"),
-        boxb: ("bre", "Bre-Test-Password-3"),
+        boxa: ("juraj", "Juraj-Test-Password-9"),
+        boxb: ("eva", "Eva-Test-Password-3"),
     }
-    NOTE = "The edgeless mesh carried this exact file.\n"
+    NOTE = "# Booth plan\n\nFour demo boxes, one banner, stickers on the table.\n"
     ANSWER_NOTE = "This offer must not cross after boxb changes its key.\n"
 
     def base(m):
@@ -383,13 +280,13 @@ pkgs.testers.nixosTest {
                 "# Edgeless presenter demo\n\n"
                 "Two complete, throwaway edgeless appliances are running in the NixOS test\n"
                 "driver. Accept each VM's self-signed TLS certificate in the browser.\n\n"
-                "- Box A: https://127.0.0.1:18081/ (`alice`)\n"
-                "- Box B: https://127.0.0.1:18082/ (`bre`)\n"
-                "- With `--host-mdns`: https://boxa.local/ and https://boxb.local/\n\n"
+                "- teambox: https://127.0.0.1:18081/ (`juraj`)\n"
+                "- labbox: https://127.0.0.1:18082/ (`eva`)\n"
+                "- With `--host-mdns`: https://teambox.local/ and https://labbox.local/\n\n"
                 "The passwords and spare admin keys are in `credentials.txt` beside this\n"
                 "file. Use the Mesh and Files pages to inspect discovery and the accepted\n"
-                "`edgeless-note.txt` share as the walk reaches those steps. Later steps rotate\n"
-                "Box B's mesh identity and prove that both handshake directions refuse it.\n\n"
+                "`Booth plan.md` share as the walk reaches those steps. Later steps rotate\n"
+                "labbox's mesh identity and prove that both handshake directions refuse it.\n\n"
                 "The driver stops both VMs when the walk finishes or fails. Press Enter at\n"
                 "each presenter prompt when `--pause` is on; there is no persistent VM to\n"
                 "reopen afterwards.\n",
@@ -420,14 +317,14 @@ pkgs.testers.nixosTest {
         event("2", "Each appliance found the other's .local address and _losos._tcp advert by real mDNS. The mesh link route is public; the owner API is not.")
 
         with subtest("a claimed owner shares a real file and the peer accepts and downloads it"):
-            upload(boxa, "edgeless-note.txt", NOTE)
-            note_id = file_id(boxa, "edgeless-note.txt")
+            upload(boxa, "Booth plan.md", NOTE)
+            note_id = file_id(boxa, "Booth plan.md")
             code, body = call(
                 boxa,
                 "POST",
                 "/cloud/api/mesh/shares",
                 cookies[boxa.name],
-                {"fileId": note_id, "to": "bre@boxb.local", "perm": "read"},
+                {"fileId": note_id, "to": "eva@labbox.local", "perm": "read"},
             )
             assert code == 201, (code, body)
             shared = json.loads(body)
@@ -455,7 +352,23 @@ pkgs.testers.nixosTest {
                 f"| jq -e '.[] | select(.id == \"{share_id}\" and .state == \"accepted\")'",
                 timeout=180,
             )
-        event("3", "Alice shared edgeless-note.txt from Box A; Bre accepted it and downloaded the exact file on Box B.")
+        with subtest("the handbook's pictures of the edgeless mesh"):
+            handbook_pictures(laptop, "https://teambox.local", "juraj", PEOPLE[boxa][1], [
+                {"name": "mesh-edgeless", "path": "/mesh", "waitFor": {"selector": "main"}, "settle": 2000},
+            ])
+            # The second call copies into handbook/ again: set the first aside.
+            first = laptop.out_dir / "handbook-teambox"
+            if (laptop.out_dir / "handbook").exists():
+                (laptop.out_dir / "handbook").rename(first)
+            handbook_pictures(laptop, "https://labbox.local", "eva", PEOPLE[boxb][1], [
+                {"name": "edgeless-shared", "path": "/cloud/shared",
+                 "storage": {"losos-tour:eva": "seen"},
+                 "waitFor": {"text": "Booth plan.md"}, "settle": 1500},
+            ])
+            for png in first.glob("*/*.png"):
+                (laptop.out_dir / "handbook" / png.parent.name).mkdir(parents=True, exist_ok=True)
+                png.rename(laptop.out_dir / "handbook" / png.parent.name / png.name)
+        event("3", "Juraj shared Booth plan.md from teambox; Eva accepted it and downloaded the exact file on labbox.")
 
         with subtest("both databases pin exactly the key the peer advertises"):
             for m, peer in ((boxa, boxb), (boxb, boxa)):
@@ -497,7 +410,7 @@ pkgs.testers.nixosTest {
                 "POST",
                 "/cloud/api/mesh/shares",
                 cookies[boxa.name],
-                {"fileId": note_id, "to": "bre@boxb.local", "perm": "read"},
+                {"fileId": note_id, "to": "eva@labbox.local", "perm": "read"},
             )
             assert code == 201, (code, body)
             dial_offer = json.loads(body)["id"]
@@ -514,7 +427,7 @@ pkgs.testers.nixosTest {
             code, body = call(boxb, "GET", "/cloud/api/mesh/incoming", cookies[boxb.name])
             assert code == 200 and all(s["id"] != dial_offer for s in json.loads(body)), body
             assert pin(boxa, boxb) == old_pins[(boxa.name, boxb.name)]
-        event("5", "Box B rotated its mesh key. Box A refused to dial it, kept the old pin and did not deliver the new offer.")
+        event("5", "labbox rotated its mesh key. teambox refused to dial it, kept the old pin and did not deliver the new offer.")
 
         with subtest("the old pin also refuses boxb's answering-direction handshake"):
             upload(boxb, "answer-note.txt", ANSWER_NOTE)
@@ -524,7 +437,7 @@ pkgs.testers.nixosTest {
                 "POST",
                 "/cloud/api/mesh/shares",
                 cookies[boxb.name],
-                {"fileId": answer_id, "to": "alice@boxa.local", "perm": "read"},
+                {"fileId": answer_id, "to": "juraj@teambox.local", "perm": "read"},
             )
             assert code == 201, (code, body)
             answer_offer = json.loads(body)["id"]

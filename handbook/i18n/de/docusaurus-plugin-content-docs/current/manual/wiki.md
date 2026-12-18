@@ -90,7 +90,7 @@ und mit Git gepushte Seiten sind dieselben Dateien.
 
 ## Die veröffentlichte Seite \{#the-published-site}
 
-![Der Bereich garden als veröffentlichte Seite.](@site/docs/img/wiki-site-de.png)
+![Der Bereich Salmon Linux als veröffentlichte Seite.](@site/docs/img/wiki-site-de.png)
 
 Jeder Bereich ist auch eine Website unter
 `https://<box>/wiki/<Besitzer>/<Repository>/`, wie die Seiten eines Projekts
