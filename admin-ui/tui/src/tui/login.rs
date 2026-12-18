@@ -15,7 +15,7 @@ use std::sync::mpsc::Receiver;
 
 use super::app::Key;
 use super::draw::Painter;
-use super::model::{wrap, Line, Span};
+use super::model::{width, wrap, Line, Span};
 use crate::i18n::t;
 use crate::num::Cells;
 use crate::oidc::{Granted, OauthError};
@@ -335,18 +335,17 @@ impl SignIn {
             lines.push(pad(vec![Span::new(text, C::Ink)]));
         }
         lines.push(pad(vec![]));
-        // Break the link before the query, so the code is not split.
-        let (head, query) = self.link.split_once('?').map_or_else(
-            || (self.link.clone(), String::new()),
-            |(head, query)| (head.to_string(), format!("?{query}")),
-        );
-        for text in wrap(&head, text_cols) {
-            lines.push(pad(vec![Span::new(text, C::Accent)]));
-        }
-        if !query.is_empty() {
-            for text in wrap(&query, text_cols) {
-                lines.push(pad(vec![Span::new(text, C::Accent)]));
+        // One row whenever the screen has the room, so the terminal finds one
+        // link and a selection takes it whole; else broken before the query.
+        let link_cols = area.width.saturating_sub(logo_w + 4) as usize;
+        let parts = match self.link.split_once('?') {
+            Some((head, query)) if width(&self.link) > link_cols => {
+                vec![head.to_string(), format!("?{query}")]
             }
+            _ => vec![self.link.clone()],
+        };
+        for text in parts.iter().flat_map(|part| wrap(part, link_cols.max(30))) {
+            lines.push(pad(vec![Span::new(text, C::Accent)]));
         }
         lines.push(pad(vec![]));
         lines.push(pad(vec![Span::new(self.code.clone(), C::Ground)
@@ -354,9 +353,9 @@ impl SignIn {
             .bold()]));
         lines.push(pad(vec![]));
         lines.push(pad(vec![Span::new(t("tui.login.waiting"), C::Faint)]));
-        let x = area.x + logo_w;
+        let (x, room) = (area.x + logo_w, area.width.saturating_sub(logo_w));
         for (i, line) in lines.iter().enumerate() {
-            p.line(x, area.y + 1 + i.cells(), (text_cols + 4).cells(), line);
+            p.line(x, area.y + 1 + i.cells(), room, line);
         }
     }
 }

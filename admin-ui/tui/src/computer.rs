@@ -1,9 +1,8 @@
 //! Setting up this computer for `LosOS` Cloud and `LosOS` Repos: `losos cloud
 //! setup`, `losos repos setup` and the This computer pane.
 //!
-//! The box makes a credential of this computer's own (`POST
-//! /api/devices/{cloud,git}`, backend/src/devices.rs), named after the
-//! computer so the owner can revoke it on its own, and the client puts it
+//! The box makes a credential of this computer's own ([`mint`], for the
+//! person `losos login` signed in), named after the computer so the owner can revoke it on its own, and the client puts it
 //! where the desktop's own tools look:
 //!
 //! - `LosOS` Cloud: the app password goes into the Secret Service twice, once
@@ -27,7 +26,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::envelope::Transport;
@@ -52,40 +51,6 @@ const MAX_DEVICE_CHARS: usize = 48;
 pub enum Service {
     Cloud,
     Repos,
-}
-
-impl Service {
-    /// Ask the box for the credential, with the owner's password.
-    fn mint(self, transport: &dyn Transport, password: &str, device: &str) -> Result<Value> {
-        let answer = transport.request(
-            "POST",
-            self.path(),
-            json!({ "password": password, "device": device }),
-        )?;
-        if answer.status == 403 && answer.body.get("wrongPassword") == Some(&json!(true)) {
-            return Err(Problem::new(
-                "losos::password",
-                tr!("tui.computer.wrongPassword"),
-            ));
-        }
-        if answer.status == 409
-            && (answer.body.get("reposOff") == Some(&json!(true))
-                || answer.body.get("gitOff") == Some(&json!(true)))
-        {
-            return Err(Problem::new("losos::git", tr!("tui.computer.gitOff")));
-        }
-        if answer.status == 404 {
-            return Err(Problem::new("losos::box", tr!("tui.computer.tooOld")));
-        }
-        answer.into_result()
-    }
-
-    fn path(self) -> &'static str {
-        match self {
-            Service::Cloud => "/api/devices/cloud",
-            Service::Repos => "/api/devices/repos",
-        }
-    }
 }
 
 /// What a setup did, for the sentence after it.
@@ -161,10 +126,9 @@ impl Computer {
         &self,
         host: &HostRecord,
         transport: &dyn Transport,
-        password: &str,
         device: &str,
     ) -> Result<Done> {
-        let answer = Service::Cloud.mint(transport, password, device)?;
+        let answer = Service::Cloud.mint(transport, device)?;
         let field = |k: &str| {
             answer
                 .get(k)
@@ -240,10 +204,9 @@ impl Computer {
         &self,
         host: &HostRecord,
         transport: &dyn Transport,
-        password: &str,
         device: &str,
     ) -> Result<Done> {
-        let answer = Service::Repos.mint(transport, password, device)?;
+        let answer = Service::Repos.mint(transport, device)?;
         let field = |k: &str| {
             answer
                 .get(k)
@@ -556,6 +519,8 @@ fn base64(data: &[u8]) -> String {
     }
     out
 }
+
+mod mint;
 
 #[cfg(test)]
 mod tests;

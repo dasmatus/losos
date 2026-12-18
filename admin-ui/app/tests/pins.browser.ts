@@ -10,6 +10,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { openPalette } from './palette-open.ts';
 import { APPS, FOLDERS, ISSUES, type Pin, PINNED, PROJECTS, REPOS, SETTINGS } from './pins-fixtures.ts';
 
 declare global {
@@ -265,9 +266,7 @@ await check('without a key to LosOS Cloud the files tab says how to get one', as
 await check('the palette lists the pins first and finds one by name or by its folder', async () => {
   const { page } = await open();
   await pinned(page).waitFor();
-  await page.keyboard.press('Control+Shift+P');
-  const field = page.getByRole('combobox', { name: /^Search pages/ });
-  await field.waitFor();
+  const field = await openPalette(page);
   const palette = page.locator('dialog[open]');
   const pins = palette.getByRole('group', { name: 'Pinned', exact: true }).getByRole('option');
   await pins.first().waitFor();
@@ -292,8 +291,7 @@ const menu = (page: Page) => page.locator('[data-slot="context-menu"]');
 await check('right-clicking a file or a repository in the palette pins it, and the palette stays open', async () => {
   const { page, box } = await open({ pins: [] });
   await pinned(page).getByRole('button', { name: 'Pin apps, files, repositories and issues here.' }).waitFor();
-  await page.keyboard.press('Control+Shift+P');
-  const field = page.getByRole('combobox', { name: /^Search pages/ });
+  const field = await openPalette(page);
   await field.fill('notes');
   const palette = page.locator('dialog[open]');
   const file = palette.getByRole('option').filter({ hasText: 'notes.md' });
@@ -405,8 +403,7 @@ await check("the dialog's Issues tab finds an issue by its words and pins it und
 await check('the palette offers the issues given to the person, finds one by key, and pins it from its menu', async () => {
   const { page, box } = await open({ pins: [], tracker: true });
   await pinned(page).getByRole('button', { name: 'Pin apps, files, repositories and issues here.' }).waitFor();
-  await page.keyboard.press('Control+Shift+P');
-  const field = page.getByRole('combobox', { name: /^Search pages/ });
+  const field = await openPalette(page);
   const palette = page.locator('dialog[open]');
   const issues = palette.getByRole('group', { name: 'Issues in LosOS Repos', exact: true }).getByRole('option');
   await issues.filter({ hasText: 'Dark mode for the photo grid' }).waitFor();
@@ -427,8 +424,7 @@ await check('the palette offers the issues given to the person, finds one by key
 await check('without LosOS Repos the palette shows no issues group at all', async () => {
   const { page } = await open({ pins: [] });
   await page.route('**/repos/api/v1/tracker**', (route) => json(route, 404, { error: 'not found' }));
-  await page.keyboard.press('Control+Shift+P');
-  const field = page.getByRole('combobox', { name: /^Search pages/ });
+  const field = await openPalette(page);
   await field.fill('storage');
   const palette = page.locator('dialog[open]');
   await palette.getByRole('option').first().waitFor();
