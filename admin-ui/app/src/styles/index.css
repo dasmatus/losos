@@ -37,9 +37,8 @@
 @source inline("w-[{0..100}%]");
 
 /* ── Palette ──────────────────────────────────────────────────────────────
- * Lives in tokens.css, as plain custom properties, because the Nextcloud
- * theme and LosOS Login (admin-ui/themes/) ship the same file and cannot run
- * Tailwind. Everything below reads it through var(); see that file's header
+ * Lives in tokens.css, as plain custom properties, because LosOS Login's
+ * page (modules/login.nix) ships the same file and cannot run Tailwind. Everything below reads it through var(); see that file's header
  * for the three-state Auto/Light/Dark rules. */
 
 /* ── Tailwind theme ─────────────────────────────────────────────────────

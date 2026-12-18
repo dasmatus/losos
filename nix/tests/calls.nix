@@ -580,9 +580,8 @@ pkgs.testers.nixosTest {
                           data={"name": "matus", "password": PASSWORDS["matus"]})
         assert code == 200, (code, body)
         spare = json.loads(body)["token"]
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
-        box.wait_until_succeeds(f"grep -q \"domain: '{HOST}'\" /run/losos-identity/session.yml")
         matus = sign_in("matus")
         # The claim names him by his sign-in name; he writes his own.
         code, body = call("/api/account", matus, method="POST",
@@ -855,7 +854,7 @@ pkgs.testers.nixosTest {
             print(f"{name} sees {page.url}:\n{page.inner_text('body')[:3000]}\n{problems}")
             print("\n".join(seen[:8] + ["…"] + seen[-20:]))
             print(box.execute("journalctl -u lososd --no-pager | grep -i 'chat\\|exchange\\|warn' | head -n 40")[1])
-            print(box.execute("journalctl -u authelia-losos -u losos-chat --since -4min --no-pager | grep -v 'level=info' | tail -n 60")[1])
+            print(box.execute("journalctl -u losos-login -u losos-chat --since -4min --no-pager | grep -v 'level=info' | tail -n 60")[1])
             raise
         return page
 

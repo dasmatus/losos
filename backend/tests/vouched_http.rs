@@ -53,7 +53,7 @@ impl Daemon {
             .env("LOSOS_OVERRIDES", dir.path().join("overrides.nix"))
             .env("LOSOS_ADMIN_TOKEN_FILE", dir.path().join("token"))
             .env("LOSOS_ADMIN_PORT", port.to_string())
-            .env("LOSOS_IDENTITY", "authelia")
+            .env("LOSOS_IDENTITY", "losos-login")
             .env("LOSOS_PEOPLE_DIR", dir.path())
             .env("LOSOS_PEOPLE_FILE", &people)
             .env("RUST_LOG", "warn")

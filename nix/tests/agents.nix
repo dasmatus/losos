@@ -141,8 +141,8 @@ pkgs.testers.nixosTest {
         ];
         # An hour is long to wait for in a test: the companion's access
         # token lives 90 seconds here, so the test sees it refreshed.
-        services.authelia.instances.losos.settings.identity_providers.oidc.lifespans.custom.companion.access_token =
-          lib.mkForce "90s";
+        systemd.services.losos-login.serviceConfig.BindReadOnlyPaths =
+          import ./login-clients-quick.nix { inherit pkgs; };
         environment.systemPackages = [ pkgs.jq ];
         virtualisation = {
           memorySize = 1536;
@@ -232,10 +232,9 @@ pkgs.testers.nixosTest {
         )
         body, code = out.rsplit("\n", 1)
         assert code == "200", (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         # A keychain on matus's session bus, unlocked, as a desktop has.
         me("printf hunter2 | gnome-keyring-daemon --unlock --replace --daemonize --components=secrets")
@@ -259,16 +258,15 @@ pkgs.testers.nixosTest {
         print(printed)
         assert "SHA-256 fingerprint is" in printed, printed
         link = next(w for w in printed.split() if "user_code=" in w)
-        assert link.startswith(f"{URL}/auth/consent/openid/device-authorization?user_code="), link
+        assert link.startswith(f"{URL}/auth/device?user_code="), link
         code = link.rsplit("=", 1)[1]
         assert f"shows the code {code}" in printed, printed
         page = link[len(URL):]
-        # LosOS Login's pages keep their own headers: the admin page's
-        # `base-uri 'none'` would drop their `<base href>`, and every page
-        # below /auth/ would load its scripts from the wrong folder.
+        # LosOS Login's pages keep their own policy, not the admin page's
+        # (whose `form-action 'none'` would refuse the Allow button).
         headers = laptop.succeed(f"curl -sk -D - -o /dev/null '{link}'").lower()
         policies = [h for h in headers.splitlines() if h.startswith("content-security-policy:")]
-        assert len(policies) == 1 and "base-uri 'self'" in policies[0], headers
+        assert len(policies) == 1 and "form-action 'self'" in policies[0], headers
         plan = {
             "width": 1280,
             "height": 800,
@@ -284,8 +282,8 @@ pkgs.testers.nixosTest {
                     "path": page,
                     "waitFor": {"text": "LosOS companion"},
                     "steps": [
-                        {"click": {"selector": "button:has-text('Accept')"}},
-                        {"waitText": "Consent has been accepted and processed"},
+                        {"click": {"selector": "button[value=approve]"}},
+                        {"waitText": "LosOS companion is signed in"},
                     ],
                 },
             ],
@@ -313,11 +311,11 @@ pkgs.testers.nixosTest {
         me("ls ~/.local/share/losos/companion/backups/zed/")
         assert "companion in" in me("losos agents")
         signed = kept()
-        assert signed["accessToken"].startswith("authelia_at_"), signed
-        assert signed["refreshToken"].startswith("authelia_rt_"), signed
+        assert signed["accessToken"].startswith("losos_at_"), signed
+        assert signed["refreshToken"].startswith("losos_rt_"), signed
         assert signed.get("tlsPin"), signed
         # No AI tool's settings hold a token.
-        assert me("grep -rl authelia_ ~/.config ~/.cursor ~/.gemini ~/.qwen ~/.local/share/losos || true").strip() == ""
+        assert me("grep -rl losos_.t_ ~/.config ~/.cursor ~/.gemini ~/.qwen ~/.local/share/losos || true").strip() == ""
 
     with subtest("each tool starts the companion and sees it answer"):
         # Gemini CLI starts MCP servers only in a folder the owner
@@ -403,7 +401,7 @@ pkgs.testers.nixosTest {
         for method, path in [("POST", "/api/apply"), ("POST", "/api/factory-reset"), ("GET", "/api/settings"), ("POST", "/api/people")]:
             got = status(f"-X {method} {bearer} -H 'Content-Type: application/json' -d '{{}}' {URL}{path}")
             assert got == 403, (method, path, got)
-        assert status(f"-H 'Authorization: Bearer authelia_at_made.up' {URL}/api/me") == 401
+        assert status(f"-H 'Authorization: Bearer losos_at_made.up' {URL}/api/me") == 401
 
     with subtest("the companion refreshes its token when it runs out"):
         before = kept()
@@ -429,9 +427,8 @@ pkgs.testers.nixosTest {
         assert code != 0, "the companion is still in the keychain"
         code, listed = me("timeout 180 claude mcp list 2>&1", check=False)
         assert "losos" not in listed, listed
-        # LosOS Login refuses the refresh token at once (as server_error:
-        # Authelia then tries to revoke the access token a second time), and
-        # lososd the access token once its minute of trust is over.
+        # LosOS Login refuses the refresh token at once, and lososd the
+        # access token once its minute of trust is over.
         refresh = json.loads(curl(
             f"-X POST {URL}/auth/api/oidc/token -d grant_type=refresh_token "
             f"-d client_id=losos-companion -d refresh_token={signed['refreshToken']}"

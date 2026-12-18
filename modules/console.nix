@@ -67,7 +67,7 @@ let
           label = "Web server";
         }
         {
-          unit = if config.losos.identity.engine == "authelia" then "authelia-losos" else "losos-login";
+          unit = "losos-login";
           label = "LosOS Login";
           after = "/var/lib/losos-identity/users.yml";
         }

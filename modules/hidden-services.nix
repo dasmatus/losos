@@ -18,8 +18,8 @@
 #   * 8443 is nginx's stream module ending TLS with the certificate below
 #     and passing the bytes to 127.0.0.1:8481, the vhost's second loopback
 #     listener, which LosOS Login takes as https (modules/identity.nix,
-#     `$losos_proto`). Authelia refuses an http address and sets Secure
-#     cookies, so signing in needs this half.
+#     `$losos_proto`). LosOS Login sets Secure cookies, so signing in
+#     needs this half.
 #
 # Both arrive from 127.0.0.1, which the admin guard turns away
 # (modules/lan-only.nix: loopback is no LAN source, and the source is the

@@ -1,5 +1,5 @@
 # The credentials LosOS Login's secrets are kept in (modules/credentials.nix):
-# Authelia's own while it is the engine (losos.identity.engine), and
+# the key that seals the authenticator app secrets LosOS Login keeps, and
 # lososd's secret for asking LosOS Login about a terminal or companion token.
 # Kept apart from modules/identity.nix, which imports this file.
 { config, lib, ... }:
@@ -20,49 +20,25 @@ in
         services = [ "lososd" ];
         legacy = [ lososdSecret ];
       };
-    }
-    // lib.optionalAttrs (cfg.engine == "authelia") {
-      authelia-jwt = {
+      # Not rotatable from the pane: a new key opens none of the app
+      # secrets sealed with the old one.
+      login-factor-key = {
         app = "login";
-        description = "Signs the links LosOS Login sends to confirm who someone is.";
+        description = "Seals the authenticator app secrets LosOS Login keeps.";
         format = "hex-64";
-        services = [ "authelia-losos" ];
-        rotate = true;
-        legacy = [ "${secretsDir}/jwt" ];
+        services = [
+          "losos-login"
+          "losos-login-import"
+        ];
       };
-      authelia-session = {
-        app = "login";
-        description = "Protects the sessions of LosOS Login. A new one signs everyone out.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        rotate = true;
-        legacy = [ "${secretsDir}/session" ];
-      };
-      # Not rotatable from the pane: Authelia encrypts its database with it,
-      # and a new key without `authelia storage encryption change-key` is a
-      # database it can no longer open.
+      # The key an older build's sign-in encrypted its database with, kept
+      # only so modules/login-import.nix can read that database once.
       authelia-storage = {
         app = "login";
-        description = "Encrypts what LosOS Login stores: second factors and passkeys.";
+        description = "Opens what an older LosOS Login kept, for moving second factors over once.";
         format = "hex-64";
-        services = [ "authelia-losos" ];
+        services = [ "losos-login-import" ];
         legacy = [ "${secretsDir}/storage" ];
-      };
-      # Signs the companion's tokens; a new one would sign every companion
-      # out, so the pane leaves both alone.
-      authelia-oidc-hmac = {
-        app = "login";
-        description = "Signs the tokens LosOS Login gives the AI agent companion.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/oidc-hmac" ];
-      };
-      authelia-oidc-jwks = {
-        app = "login";
-        description = "The private key LosOS Login signs its identity tokens with.";
-        format = "rsa-2048";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/oidc-jwks.pem" ];
       };
     };
   };

@@ -1,20 +1,26 @@
 /* LosOS Login's sign-in page. Colours come from the box's own tokens
  * (/auth/tokens.css, the admin pages' tokens.css), so the page follows the
- * palette and light or dark with the rest of the box. No script anywhere:
- * the only motion is the card settling in, and none under reduced motion. */
+ * palette and light or dark with the rest of the box. Behind it is the
+ * admin pages' pixel field: /auth/field.js draws it on a canvas fixed under
+ * everything, and without that script the still frame below shows. */
 
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { height: 100%; margin: 0; }
 
+/* The field's still frame (the admin pages' backgrounds/pixels.svg), in
+ * the dark palette it was drawn in; a light ground stays plain. The canvas
+ * paints over it, as the root's background is drawn first. */
 body {
   color: var(--ink, #e2e8ee);
-  background: var(--ground, #0a0e12);
+  background: var(--ground, #0a0e12) url("/auth/pixels.svg") center / cover no-repeat fixed;
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-/* The full-bleed backdrop: misty ridges in the accent, drawn with
- * gradients so the page fetches nothing but its two stylesheets. */
+@media (prefers-color-scheme: light) {
+  body { background-image: none; }
+}
+
 .stage {
   min-height: 100%;
   display: grid;
@@ -22,12 +28,6 @@ body {
   align-items: center;
   gap: clamp(1.5rem, 5vw, 4rem);
   padding: clamp(1rem, 5vw, 4rem) clamp(1rem, 8vw, 10rem);
-  background:
-    linear-gradient(160deg, transparent 55%, rgba(var(--ground-rgb, 10, 14, 18), .85) 56%),
-    linear-gradient(200deg, transparent 62%, rgba(var(--ground-rgb, 10, 14, 18), .7) 63%),
-    radial-gradient(120% 80% at 80% 10%, rgba(var(--accent-rgb, 72, 179, 192), .35), transparent 60%),
-    radial-gradient(90% 70% at 10% 90%, rgba(var(--accent-rgb, 72, 179, 192), .18), transparent 70%),
-    var(--ground, #0a0e12);
 }
 
 .card {
@@ -91,6 +91,9 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
 }
 
 .go:hover { opacity: .92; }
+
+/* The second choice of a form with two, such as Deny beside Allow. */
+.go.quiet { color: var(--ink, #e2e8ee); background: transparent; border: 1px solid var(--line, #212c36); }
 .go:active { transform: scale(.98); }
 
 .help { margin: 2rem 0 0; text-align: center; color: var(--muted, #94a2b0); }
@@ -129,3 +132,20 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
   .card { animation: none; }
   .go { transition: none; }
 }
+
+/* The passkey button, shown by /auth/passkey.js; hidden without it. */
+.passkey {
+  width: 100%;
+  margin-top: 1rem;
+  padding: .85rem 1.25rem;
+  border: 1px solid var(--line, #212c36);
+  border-radius: 999px;
+  color: var(--ink, #e2e8ee);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.passkey:hover { border-color: var(--muted, #94a2b0); }
+.passkey:focus-visible { outline: 2px solid var(--accent, #48b3c0); outline-offset: 2px; }
+.passkey[hidden], .notice[hidden] { display: none; }

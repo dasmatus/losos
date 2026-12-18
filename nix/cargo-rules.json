@@ -1405,7 +1405,7 @@
     },
     "backend/src/http.rs": {
       "constant": 29,
-      "free-function": 312,
+      "free-function": 311,
       "long-doc-comment": 18,
       "short-name": 18
     },
@@ -1455,8 +1455,8 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 6,
-      "free-function": 5,
+      "constant": 4,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/logs/lososd.rs": {
@@ -1832,8 +1832,7 @@
       "constant": 1
     },
     "backend/tests/companion.rs": {
-      "constant": 4,
-      "long-doc-comment": 1
+      "constant": 4
     },
     "backend/tests/config_repo_git.rs": {
       "long-doc-comment": 1

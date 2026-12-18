@@ -5,14 +5,14 @@ use super::{
     delete_account_banner, delete_account_picture, delete_device_directory, get_account,
     get_device_directory, get_directory_people, get_moderation, get_people, get_pictures,
     get_pictures_sender, get_profile, get_profile_image, get_profiles, get_recovery, get_schizo,
-    get_windows, post_account, post_account_code, post_account_profile, post_device,
-    post_device_backups, post_device_directory, post_directory_jobs, post_login_device_ack,
-    post_login_device_duress, post_login_device_self, post_moderation_mute, post_moderation_report,
-    post_moderation_suspend, post_moderation_unmute, post_moderation_unsuspend, post_people_age,
-    post_people_profile_clear, post_people_rules, post_people_vouch, post_person,
-    post_person_access, post_person_factors_reset, post_person_password, post_person_remove,
-    post_pictures, post_pictures_trust, post_report, post_roles, post_roles_remove, post_schizo,
-    post_windows, put_account_banner, put_account_picture, Routes,
+    get_windows, post_account, post_account_profile, post_device, post_device_backups,
+    post_device_directory, post_directory_jobs, post_login_device_ack, post_login_device_duress,
+    post_login_device_self, post_moderation_mute, post_moderation_report, post_moderation_suspend,
+    post_moderation_unmute, post_moderation_unsuspend, post_people_age, post_people_profile_clear,
+    post_people_rules, post_people_vouch, post_person, post_person_access,
+    post_person_factors_reset, post_person_password, post_person_remove, post_pictures,
+    post_pictures_trust, post_report, post_roles, post_roles_remove, post_schizo, post_windows,
+    put_account_banner, put_account_picture, Routes,
 };
 use actix_web::web;
 
@@ -53,7 +53,6 @@ impl Routes {
             )
             .route("/api/account", web::get().to(get_account))
             .route("/api/account", web::post().to(post_account))
-            .route("/api/account/code", web::post().to(post_account_code))
             .route("/api/windows", web::get().to(get_windows))
             .route("/api/windows", web::post().to(post_windows))
             .route("/api/account/profile", web::post().to(post_account_profile))

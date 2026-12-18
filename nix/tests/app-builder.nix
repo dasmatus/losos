@@ -192,10 +192,9 @@ pkgs.testers.nixosTest {
             f"curl -sk -X POST {BOX}/api/setup/claim -H 'Content-Type: application/json' -d '{body}'"
         )
         assert json.loads(out)["name"] == "matus", out
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
 
     if MODE == "after":

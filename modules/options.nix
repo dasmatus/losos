@@ -2833,8 +2833,8 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Sign people in to the admin pages with Authelia, at /auth/ on the
-        box. Each person has their own name and password, and their groups
+        Sign people in to the admin pages with LosOS Login, at /auth/ on
+        the box. Each person has their own name and password, and their groups
         decide which parts of the admin pages they can use. The first person
         is made when the box is claimed and is an administrator. The spare
         key opens the box with or without this.
@@ -2844,7 +2844,7 @@ in
     identity.port = lib.mkOption {
       type = lib.types.port;
       default = 9091;
-      description = "Loopback port Authelia listens on. nginx serves it at /auth/.";
+      description = "Loopback port LosOS Login listens on. nginx serves it at /auth/.";
     };
 
     # ── LosOS Chat (modules/chat.nix, backend/src/chat.rs) ─────────────────

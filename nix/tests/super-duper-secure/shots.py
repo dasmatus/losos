@@ -31,7 +31,6 @@ NOTICE = [
 ]
 
 with subtest("before: LosOS Chat without the mode"):
-    box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
     relay.wait_for_unit("socks.service")
     box.succeed(BEFORE)
     box.wait_for_unit("lososd.service")

@@ -236,10 +236,9 @@ pkgs.testers.nixosTest {
         )
         code, doc = call(f"{base}/api/setup/claim", method="POST", data={"name": name, "password": password})
         assert code == 200, (code, doc)
-        b.wait_for_unit("authelia-losos.service")
+        b.wait_for_unit("losos-login.service")
         b.wait_for_open_port(9091)
         host = base.removeprefix("https://")
-        b.wait_until_succeeds(f"grep -q \"domain: '{host}'\" /run/losos-identity/session.yml")
 
     def sign_in(base, name, password):
         body = json.dumps({"username": name, "password": password})

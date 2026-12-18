@@ -4,8 +4,14 @@
 mod asked;
 mod authz;
 mod first;
+mod manage;
+mod manage_passkeys;
+mod passkey_first;
+mod second;
 
 pub use asked::Asked;
+pub use manage::ManageRoute;
+pub use second::SecondRoute;
 
 use super::service::Service;
 use actix_web::{web, HttpResponse, HttpResponseBuilder};
@@ -41,7 +47,7 @@ impl Route {
     /// Register every route, answering from `service`.
     pub fn register(cfg: &mut web::ServiceConfig, service: web::Data<Service>) {
         cfg.app_data(service)
-            .app_data(web::JsonConfig::default().limit(8 * 1024))
+            .app_data(web::JsonConfig::default().limit(64 * 1024))
             .route(Self::Health.path(), web::get().to(first::Api::health))
             .route(Self::State.path(), web::get().to(first::Api::state))
             .route(
@@ -57,7 +63,9 @@ impl Route {
             .route(
                 Self::AuthRequest.path(),
                 web::route().to(authz::Api::auth_request),
-            );
+            )
+            .configure(SecondRoute::register)
+            .configure(ManageRoute::register);
     }
 }
 

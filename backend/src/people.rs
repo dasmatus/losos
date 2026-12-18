@@ -314,8 +314,7 @@ impl People {
             .ok()
             .filter(|g| !g.is_empty());
         let mut people = People::new(Self::sanitize_people_path(path), group);
-        let engine = std::env::var("LOSOS_IDENTITY").unwrap_or_default();
-        people.headers = matches!(engine.as_str(), "authelia" | "losos-login");
+        people.headers = crate::login::SignIn::from_env().is_some();
         people.windows = crate::windows::Windows::from_env();
         people
     }

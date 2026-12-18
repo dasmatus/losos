@@ -33,10 +33,10 @@ with subtest("claim mattbox and sign in"):
     )
     body, code = out.rsplit("\n", 1)
     assert code == "200", (code, body)
-    mattbox.wait_for_unit("authelia-losos.service")
+    mattbox.wait_for_unit("losos-login.service")
     mattbox.systemctl("start losos-identity-setup.service")
     mattbox.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-    mattbox.wait_until_succeeds("systemctl is-active authelia-losos.service")
+    mattbox.wait_until_succeeds("systemctl is-active losos-login.service")
     mattbox.wait_for_open_port(9091)
 
 with subtest("no paired box yet, and mattbox shows its own code"):

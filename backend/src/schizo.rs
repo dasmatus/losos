@@ -411,8 +411,8 @@ impl Schizo {
     }
 }
 
-/// A duress code's argon2id hash, Authelia's parameters, as the people file
-/// keeps passwords.
+/// A duress code's argon2id hash, with the parameters the people file
+/// keeps passwords with.
 fn duress_hash(code: &Secret, is_password: impl FnOnce(&Secret) -> bool) -> anyhow::Result<String> {
     let len = code.expose().chars().count();
     if !(MIN_DURESS..=MAX_DURESS).contains(&len) {

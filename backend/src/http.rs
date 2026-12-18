@@ -3,14 +3,15 @@
 //! Bound to `127.0.0.1` only; Nginx proxies `/api/*` here for the admin UI.
 //! A call is made by one of two principals ([`Principal`]):
 //!
-//!   * **a person**, signed in by Authelia (`modules/identity.nix`). nginx
-//!     asks Authelia about every `/api/` request and passes the answer on as
-//!     `Remote-User`, overwriting whatever the client sent; lososd looks the
-//!     name up in the people file (`crate::people`) and lets the person
-//!     through to the sections their groups open (`crate::sections`);
+//!   * **a person**, signed in by LosOS Login (`modules/identity.nix`).
+//!     nginx asks LosOS Login about every `/api/` request and passes the
+//!     answer on as `Remote-User`, overwriting whatever the client sent;
+//!     lososd looks the name up in the people file (`crate::people`) and
+//!     lets the person through to the sections their groups open
+//!     (`crate::sections`);
 //!   * **the spare key**, `Authorization: Bearer <token>` with the file at
 //!     `$LOSOS_ADMIN_TOKEN_FILE`. It opens everything, and nginx lets it past
-//!     Authelia so the box can still be run when Authelia cannot;
+//!     LosOS Login so the box can still be run when LosOS Login cannot;
 //!   * **the LosOS companion** in someone's AI tools, `Authorization: Bearer`
 //!     with an access token LosOS Login issued to it (`crate::companion`).
 //!     It reads a few routes as the person who approved it, and nothing more;
@@ -88,7 +89,7 @@ struct Api {
     port: u16,
     /// The widget builder (`crate::builder`).
     builder: crate::builder::Builder,
-    /// The people Authelia signs in (`crate::people`).
+    /// The people LosOS Login signs in (`crate::people`).
     people: crate::people::People,
     /// LosOS Login's word on companion tokens (`crate::companion`).
     companion: crate::companion::Companion,
@@ -149,7 +150,7 @@ pub(crate) enum Principal {
     /// The admin token: the claim's reply, the printed spare key, or this
     /// daemon replaying a terminal call made with a spare-key token.
     Spare,
-    /// Someone Authelia signed in, or a terminal call made with their token.
+    /// Someone LosOS Login signed in, or a terminal call made with their token.
     Person(crate::people::Person),
     /// The company edge the owner let manage this box, through the box's
     /// own tunnel (`crate::edge::manager_active`). It may use the sections
@@ -246,7 +247,7 @@ fn bearer_credentials(header: &str) -> Option<&str> {
 /// that is this daemon replaying a terminal call for the person whose token
 /// it was ([`crate::access::forward`]), and only a holder of the admin token
 /// can say it. Without the token, `Remote-User` names the person nginx had
-/// Authelia sign in. That header is trusted because only root and nginx can
+/// LosOS Login sign in. That header is trusted because only root and nginx can
 /// connect to this port (the owner rule in `modules/daemon.nix`) and nginx
 /// sets it on every location that proxies here, empty when nobody signed in.
 fn identify(api: &Api, req: &HttpRequest) -> Option<Principal> {
@@ -290,7 +291,7 @@ fn identify(api: &Api, req: &HttpRequest) -> Option<Principal> {
                 .check(token, losos_access::now_secs())
                 .map(Principal::Directory);
         }
-        // nginx passes a Bearer header on without asking Authelia; a token
+        // nginx passes a Bearer header on without asking LosOS Login; a token
         // of LosOS Login's is checked with LosOS Login, at the address the
         // request came to, which is where it was issued.
         if !(from_loopback
@@ -465,9 +466,9 @@ fn gate_at(
         return Err(Box::new(resp));
     }
     let Some(who) = identify(api, req) else {
-        // Authelia let someone through whom the people file no longer
+        // LosOS Login let someone through whom the people file no longer
         // lists (removed or disabled since they signed in). A 401 would
-        // send the page back to Authelia, which would send it straight
+        // send the page back to LosOS Login, which would send it straight
         // back here; a 403 stops that loop.
         let named = req
             .headers()
@@ -659,7 +660,7 @@ async fn get_me(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 
 /* The Users pane: everyone who may sign in to LosOS Login on this box, and
  * what they may do. Only while the box signs people in itself
- * (`People::headers`, `LOSOS_IDENTITY=authelia`); a box whose sign-in runs
+ * (`People::headers`, `LOSOS_IDENTITY=losos-login`); a box whose sign-in runs
  * elsewhere lists nobody and changes nothing here. */
 
 /// The groups the Users pane may hand out: administrator, viewer, guest,
@@ -1347,7 +1348,7 @@ async fn post_login_device_duress(
 // ── LosOS Login: rules, second factors, own account ──────────────────────
 
 /* What `crate::login` says about each person, carried into the people file
- * as two marks Authelia's access rules read: `losos-two-factor` (has a
+ * as two marks LosOS Login reads: `losos-two-factor` (has a
  * second factor, so it is asked for) and `losos-locked` (a rule holds them
  * to their own account). Kept in step every few seconds, since a person
  * adds a passkey on LosOS Login's own page and a password runs out on its
@@ -2522,71 +2523,6 @@ async fn post_moderation_unsuspend(
     })
 }
 
-/// `POST /api/account/code`: `{"password"}`. The one-time code LosOS Login
-/// last sent the caller, which it asks for before they add or remove an
-/// authenticator app or a passkey. The box has no mail, so this is where
-/// the code arrives, behind their password.
-async fn post_account_code(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Bytes,
-) -> HttpResponse {
-    let remote = remote_addr(&req);
-    guarded_as(&api, &req, "/api/account/code", true, |who| {
-        let Some(person) = who.person() else {
-            return err(
-                StatusCode::CONFLICT,
-                "the spare key has no account of its own",
-            );
-        };
-        if !api.people.headers {
-            return not_standalone();
-        }
-        let Some(password) = serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|d| {
-                d.get("password")
-                    .and_then(|p| p.as_str())
-                    .map(str::to_string)
-            })
-        else {
-            return err(
-                StatusCode::BAD_REQUEST,
-                r#"body must be JSON: {"password": "..."}"#,
-            );
-        };
-        let secret = match crate::signin::validate_candidate(&password) {
-            Ok(s) => s,
-            Err(e) => return err(StatusCode::BAD_REQUEST, &e),
-        };
-        match api.people.check_password(&person.name, &secret) {
-            Ok(true) => {}
-            Ok(false) => {
-                api.throttle.record_failure(&remote, Instant::now());
-                return HttpResponse::Forbidden().json(serde_json::json!({
-                    "error": "that is not your password",
-                    "wrongPassword": true,
-                }));
-            }
-            Err(e) => return error_response(&e),
-        }
-        let email = api
-            .people
-            .list()
-            .ok()
-            .and_then(|all| all.into_iter().find(|p| p.name == person.name))
-            .map(|p| p.email)
-            .unwrap_or_default();
-        match api.login.code_for(&email) {
-            Some(code) => HttpResponse::Ok().json(serde_json::json!({ "code": code })),
-            None => HttpResponse::NotFound().json(serde_json::json!({
-                "error": "LosOS Login has not made a code for you yet",
-                "noCode": true,
-            })),
-        }
-    })
-}
-
 /// The caller's Windows sign-in, for `GET` and `POST /api/windows`.
 fn windows_answer(api: &Api, name: &str) -> HttpResponse {
     let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
@@ -2746,7 +2682,7 @@ async fn post_person_factors_reset(
 
 /// `GET /internal/cloud-share`: whose request to LosOS Cloud's share this
 /// is, for nginx (`crate::cloud_share`). Always a 200; the person, if any,
-/// in the headers nginx reads from Authelia's answers too. Only with
+/// in the headers nginx reads from LosOS Login's answers too. Only with
 /// LosOS Login on: without it nginx does not ask, and nobody is named.
 async fn get_cloud_share(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     if !api.people.headers {
@@ -4386,7 +4322,7 @@ async fn post_grow(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 /// the sign-in dialog, and on an unclaimed box there is no token to ask with.
 ///
 /// `people` says whether anyone can sign in as an administrator yet. A box
-/// claimed before sign-in went through Authelia has nobody, and its owner
+/// claimed before sign-in went through LosOS Login has nobody, and its owner
 /// makes the first account with the spare key ([`post_claim`]).
 async fn get_claim_state(api: web::Data<Api>) -> HttpResponse {
     let people = api.people.has_admin().unwrap_or(false);
@@ -4448,7 +4384,7 @@ async fn post_claim(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> 
         return err(StatusCode::BAD_REQUEST, &e);
     }
     let email = format!("{name}@{}.local", hostname.trim());
-    // A box claimed before people signed in through Authelia: the spare key
+    // A box claimed before people signed in through LosOS Login: the spare key
     // makes the first account, once.
     if authorized(&api, &req) {
         return match api.people.has_admin() {
