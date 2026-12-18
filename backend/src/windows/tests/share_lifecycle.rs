@@ -42,12 +42,12 @@ fn a_second_step_at_sign_in_keeps_the_share_closed() {
     let eva = account("eva", "$argon-2", &[TWO_FACTOR]);
     // A password made here, not written in: CodeQL reads a literal
     // that reaches the hash as a hard-coded secret.
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let password: String = [b'A'..=b'Z', b'a'..=b'z', b'0'..=b'9', b'!'..=b'/']
         .iter()
         .cycle()
         .take(16)
-        .map(|range| char::from(rand::Rng::gen_range(&mut rng, range.clone())))
+        .map(|range| char::from(rand::RngExt::random_range(&mut rng, range.clone())))
         .collect();
     b.w.learn(&eva, &Secret::new(&password), std::slice::from_ref(&eva));
     assert!(read(b.root.join("windows/smbpasswd")).is_empty());
