@@ -3,7 +3,7 @@
 //! file's owner, since the service runs as its own user and could not
 //! write past a root-owned one.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// The file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,9 +12,31 @@ pub struct SqliteFile {
 }
 
 impl SqliteFile {
+    const TRUSTED_BASE_DIR: &'static str = "/var/lib/losos-login";
+    const DEFAULT_DB_PATH: &'static str = "/var/lib/losos-login/sessions.sqlite3";
+
+    fn sanitize_sqlite_path(path: PathBuf) -> PathBuf {
+        let trusted_base = Path::new(Self::TRUSTED_BASE_DIR);
+        if path.is_absolute()
+            && path.starts_with(trusted_base)
+            && path
+                .components()
+                .all(|c| !matches!(c, Component::ParentDir | Component::CurDir))
+        {
+            return path;
+        }
+        tracing::warn!(
+            path = ?path,
+            "rejecting untrusted sqlite path; falling back to default login store path"
+        );
+        PathBuf::from(Self::DEFAULT_DB_PATH)
+    }
+
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> SqliteFile {
-        SqliteFile { path: path.into() }
+        SqliteFile {
+            path: Self::sanitize_sqlite_path(path.into()),
+        }
     }
 
     #[must_use]
