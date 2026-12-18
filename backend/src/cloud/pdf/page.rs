@@ -91,7 +91,7 @@ mod tests {
     use super::*;
 
     fn rendered(source: &str) -> Rendered {
-        losos_mdx::parse(source, losos_mdx::Flavour::Mdx)
+        losos_mdx::Flavour::Mdx.parse(source)
             .unwrap()
             .render_paged(&losos_mdx::Plain)
     }

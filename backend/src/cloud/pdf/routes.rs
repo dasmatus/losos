@@ -44,7 +44,7 @@ impl Pdf {
                 "a request from another site",
             );
         }
-        let bytes = match crate::cloud::dav::read_body(body, losos_mdx::MAX_SOURCE).await {
+        let bytes = match crate::cloud::dav::read_body(body, losos_mdx::Limit::Source.get()).await {
             Ok(bytes) => bytes,
             Err(response) => return *response,
         };

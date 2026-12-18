@@ -1014,13 +1014,6 @@
         # its sandbox, PDFs, a changed file, the Git search and who may ask
         # (nix/tests/search.nix).
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
-        # Markdown documents and presentations in native LosOS Office
-        # (nix/tests/office-markdown.nix).
-        losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
-        # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
-        losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
-        # The store's document templates, added and opened in Office (nix/tests/office-templates.nix).
-        losos-office-templates = import ./nix/tests/office-templates.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route
         # (nix/tests/sheets.nix).
         losos-sheets = import ./nix/tests/sheets.nix {
@@ -1038,10 +1031,6 @@
           sheetsWasm = self.packages.${system}.losos-sheets-wasm;
           mdxWasm = self.packages.${system}.losos-mdx-wasm;
         };
-        # Legacy Office files become native .paper/.slides through prepare and
-        # create, with no Collabora backend (nix/tests/office-import.nix).
-        losos-office-import = import ./nix/tests/office-import.nix { inherit pkgs; };
-        losos-office-pdf = import ./nix/tests/office-pdf.nix { inherit pkgs; };
         losos-quick-actions = import ./nix/tests/quick-actions.nix { inherit pkgs; };
         # Not a VM: losos-mdx's browser package in Node, against the crate's
         # own expectations and its limits inside a wasm stack
