@@ -5,6 +5,7 @@
   imports = [
     ./options-ai.nix
     ./options-docker.nix
+    ./options-chat-gifs.nix
     ./apps/internal-options.nix
   ];
 }
