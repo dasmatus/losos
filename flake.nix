@@ -541,14 +541,14 @@
             # modules/impermanence.nix about a file that has to outlive a
             # factory reset — see that module's header.
             ./modules/recovery.nix
-            # Imported by `install` only, never by `iso`: the live medium must
-            # keep squashfs loadable and its module policy permissive, and
-            # hardening an installer that is discarded at the end of the
-            # install protects nothing.
+            # Imported by `install` only, never by `iso`: the live medium must keep
+            # squashfs loadable and its module policy permissive, and hardening an
+            # installer that is discarded at the end of the install protects nothing.
             ./modules/hardening.nix
             ./modules/impermanence.nix
             ./modules/disko.nix
             ./modules/boot.nix
+            ./modules/boot-assessment.nix
             # losos.tpm.tang: the disk opens only with the TPM2 and a Tang
             # server on the box's own network.
             ./modules/network-unlock.nix

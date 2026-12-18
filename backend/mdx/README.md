@@ -94,6 +94,7 @@ autolinks), YAML front matter and `$maths$`.
 | `ListOfFigures` | `kind` (figure, table, listing), `title` | `nav.mdx-lof`, each numbered item as a link |
 | `Ref` | `to` (required) | `a.mdx-ref` to the item, its number as the text |
 | `Header`, `Footer` | | `header.mdx-page-header`, `footer.mdx-page-footer` |
+| `LetterPart` | `part` (return, address, info, reference, date, head, signature) | `div.letter-part.letter-<part>` with `data-letter-part` |
 | `PageNumber` | | `span.mdx-page-number` |
 | `Table`, `Row`, `Cell` | `caption`, `id`; `header`; `colSpan`, `rowSpan`, `align` | `table.mdx-table`, `tr`, `th` or `td` |
 | `Comment` | `text` (required), `author`, `date` | `span.mdx-comment` around the text it is about |

@@ -39,9 +39,20 @@ assert must gc.automatic
   "nix.gc.automatic is off: the self-upgrading box never frees a generation and /persist (which is /nix) fills until the 03:00 switch fails";
 assert must (lib.hasInfix "--delete-older-than" gc.options)
   "nix.gc.options does not bound generation age (${gc.options}); a collector that keeps every generation collects nothing";
+assert must (loader.grub.configurationLimit <= 10)
+  "boot.loader.grub.configurationLimit is ${toString loader.grub.configurationLimit}: with linuxPackages_latest every nightly kernel lands in a 500 MiB ESP until the bootloader install fails";
+assert must config.losos.common.bootAssessment.enable
+  "boot assessment is off: a nightly generation that cannot boot stays GRUB's default, and a box with no shell never comes back";
 assert must
-  (loader.systemd-boot.configurationLimit != null && loader.systemd-boot.configurationLimit <= 10)
-  "boot.loader.systemd-boot.configurationLimit is unbounded: with linuxPackages_latest every nightly kernel lands in a 500 MiB ESP until the bootloader install fails";
+  (lib.all (unit: lib.elem unit config.losos.common.bootAssessment.healthGate.units) [
+    "lososd.service"
+    "nginx.service"
+  ])
+  "the boot health gate does not wait for lososd and nginx (${toString config.losos.common.bootAssessment.healthGate.units}): a generation whose admin pages never come up is recorded as good";
+assert must (lib.any (lib.hasPrefix "panic=") config.boot.kernelParams)
+  "no panic= on the kernel command line: a kernel that panics halts the box instead of rebooting, and the try is never spent";
+assert must (config.losos.common.bootAssessment.initrdTimeout != null)
+  "the initrd watchdog is off: an initrd waiting for /persist forever never reboots, so GRUB never falls back";
 assert must config.losos.tpm.enable
   "losos.tpm.enable is off in the published flake: the installer seals the disk key to the TPM2 wherever a chip exists, so a github: upgrade of such a box would bake a keyfile into the initrd it does not have and fail the bootloader install";
 assert must (config.boot.initrd.secrets == { })
@@ -79,8 +90,10 @@ assert must
     lib.toList (config.systemd.services.nixos-upgrade.serviceConfig.ExecStartPre or [ ])
   ))
   "nixos-upgrade.service no longer asks lososd to follow the published tree first (losos-ctl config --update): /etc/nixos then never changes and the nightly update rebuilds the installed version forever";
-assert must (!config.losos.bios && config.boot.loader.systemd-boot.enable)
-  "the published flake is not on the UEFI/systemd-boot path; the README tells owners to boot the installer in UEFI mode";
+assert must (!config.losos.bios && loader.grub.enable && loader.grub.efiSupport)
+  "the published flake is not on the UEFI/GRUB path; the README tells owners to boot the installer in UEFI mode";
+assert must (!loader.systemd-boot.enable)
+  "systemd-boot is on: GRUB is the loader on both firmware types, and only GRUB counts boot assessment's tries";
 assert must
   (lib.elem "persistentSourcesByNumber" config.system.activationScripts.createPersistentStorageDirs.deps)
   "impermanence's createPersistentStorageDirs no longer waits for persistentSourcesByNumber: inside nixos-install's chroot there is no passwd file yet (userborn), so impermanence's chown-by-name fails on every persisted directory";
