@@ -1827,7 +1827,7 @@ pub(crate) fn scrub_backup_target(
         return Ok(());
     }
     let mut public = target.clone();
-    public.secret_access_key.clear();
+    public.bucket.secret_access_key.clear();
     atomic_write_secret(path, &serde_json::to_vec_pretty(&public)?)?;
     tracing::info!(path = %path.display(), "removed the plaintext secret key from the bucket file");
     Ok(())
@@ -1842,7 +1842,7 @@ pub(crate) fn scrub_backup_target_at_start() {
     let Ok(target) = serde_json::from_str::<crate::backup::Target>(&text) else {
         return;
     };
-    if target.secret_access_key.is_empty() {
+    if target.bucket.secret_access_key.is_empty() {
         return;
     }
     if let Err(e) = scrub_backup_target(&path, &target) {
@@ -1872,7 +1872,7 @@ pub fn backup_launch_args(
         crate::backup::Kind::Restore => &files.restore_code,
     };
     vec![
-        format!("--unit={}", kind.unit(job)),
+        format!("--unit={}", crate::backup::Job::unit(kind, job)),
         format!("--description=losos {} {job}", kind.as_str()),
         format!(
             "--property=LoadCredentialEncrypted={}",
@@ -3410,11 +3410,11 @@ impl Losos for IoLosos {
         // The secret key is sealed; the file only says which bucket. One
         // written by an older build still carries it: once the boot unit
         // has sealed the keys, the file loses its copy.
-        if target.secret_access_key.is_empty() {
+        if target.bucket.secret_access_key.is_empty() {
             let creds = crate::credentials::from_env();
             if let Some(env) = creds.get(crate::backup::CREDENTIAL)? {
-                target.secret_access_key =
-                    crate::backup::secret_from_env(&String::from_utf8_lossy(&env))
+                target.bucket.secret_access_key =
+                    crate::backup::Target::secret_from_env(&String::from_utf8_lossy(&env))
                         .unwrap_or_default();
             }
         } else {
@@ -3434,7 +3434,7 @@ impl Losos for IoLosos {
                 .put(crate::backup::CREDENTIAL, t.env_file().as_bytes())?
                 .map_err(anyhow::Error::new)?;
             let mut public = t.clone();
-            public.secret_access_key.clear();
+            public.bucket.secret_access_key.clear();
             atomic_write_secret(&files.target, &serde_json::to_vec_pretty(&public)?)
         } else {
             crate::credentials::from_env().remove(crate::backup::CREDENTIAL)?;
@@ -3463,12 +3463,12 @@ impl Losos for IoLosos {
     }
 
     fn poll_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> supervisor::Poll {
-        supervisor::poll_named(&kind.unit(job))
+        supervisor::poll_named(&crate::backup::Job::unit(kind, job))
     }
 
     fn stop_backup_job(&mut self, kind: crate::backup::Kind, job: &str) -> anyhow::Result<()> {
         let status = std::process::Command::new("systemctl")
-            .args(["stop", "--no-block", &kind.unit(job)])
+            .args(["stop", "--no-block", &crate::backup::Job::unit(kind, job)])
             .status()
             .context("running systemctl stop")?;
         anyhow::ensure!(status.success(), "systemctl stop exited {status}");
@@ -3484,7 +3484,7 @@ impl Losos for IoLosos {
             BackupFiles::from_env().report(),
             "reading the backup report",
         )?
-        .and_then(|text| crate::backup::parse_report(&text)))
+        .and_then(|text| crate::backup::Report::parse(&text)))
     }
 
     fn write_restore_code(&mut self, code: Option<&str>) -> anyhow::Result<()> {

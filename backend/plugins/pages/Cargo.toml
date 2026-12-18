@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 losos-plugin.workspace = true
 # The same reader the build compiles the default pages with
 # (admin-ui/app/pages.ts), so a page that saves here draws there.
-losos-mdx = { path = "../../mdx" }
+losos-mdx.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true

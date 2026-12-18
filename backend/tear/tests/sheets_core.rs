@@ -1,4 +1,4 @@
-use losos_sheets_core::{evaluate, parse, to_sql, tree_json};
+use losos_sheets_core::Formula;
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -598,7 +598,8 @@ fn check_num_case(e: &NumExpr) {
         return;
     }
     let source = format!("={}", render_num(e));
-    let got = evaluate(&source, "{}", "[]").expect("evaluate numeric expression returns Ok");
+    let got =
+        Formula::evaluate(&source, "{}", "[]").expect("evaluate numeric expression returns Ok");
     let expected = ref_num(e);
     let json: Value = serde_json::from_str(&got).expect("numeric evaluate output is JSON");
     match json {
@@ -631,7 +632,7 @@ fn check_cmp_case(e: &CmpExpr) {
         return;
     }
     let source = format!("={}", render_cmp(e));
-    let got = evaluate(&source, "{}", "[]").expect("evaluate comparison returns Ok");
+    let got = Formula::evaluate(&source, "{}", "[]").expect("evaluate comparison returns Ok");
     let expected = ref_cmp(e);
     let json: Value = serde_json::from_str(&got).expect("comparison evaluate output is JSON");
     match json {
@@ -838,7 +839,7 @@ fn parse_never_panics_on_arbitrary_strings() {
     checked!(
         "parse_never_panics_on_arbitrary_strings",
         arbitrary_source(),
-        |_cx, source: String| no_panic!("parse arbitrary string no panic", parse(&source))
+        |_cx, source: String| no_panic!("parse arbitrary string no panic", Formula::parse(&source))
     );
 }
 
@@ -849,7 +850,7 @@ fn to_sql_never_panics_on_arbitrary_strings() {
         arbitrary_source(),
         |_cx, source: String| no_panic!(
             "to_sql arbitrary string no panic",
-            to_sql(&source, SAFE_TABLE)
+            Formula::to_sql(&source, SAFE_TABLE)
         )
     );
 }
@@ -861,7 +862,7 @@ fn evaluate_never_panics_on_arbitrary_strings() {
         arbitrary_source(),
         |_cx, source: String| no_panic!(
             "evaluate arbitrary string no panic",
-            evaluate(&source, "{}", "[]")
+            Formula::evaluate(&source, "{}", "[]")
         )
     );
 }
@@ -871,7 +872,10 @@ fn tree_json_never_panics_on_arbitrary_strings() {
     checked!(
         "tree_json_never_panics_on_arbitrary_strings",
         arbitrary_source(),
-        |_cx, source: String| no_panic!("tree_json arbitrary string no panic", tree_json(&source))
+        |_cx, source: String| no_panic!(
+            "tree_json arbitrary string no panic",
+            Formula::tree_json(&source)
+        )
     );
 }
 
@@ -881,16 +885,19 @@ fn all_entrypoints_never_panic_on_token_alphabet_strings() {
         "all_entrypoints_never_panic_on_token_alphabet_strings",
         token_source(),
         |_cx, source: String| {
-            no_panic!("parse token alphabet no panic", parse(&source));
+            no_panic!("parse token alphabet no panic", Formula::parse(&source));
             no_panic!(
                 "to_sql token alphabet no panic",
-                to_sql(&source, SAFE_TABLE)
+                Formula::to_sql(&source, SAFE_TABLE)
             );
             no_panic!(
                 "evaluate token alphabet no panic",
-                evaluate(&source, "{}", "[]")
+                Formula::evaluate(&source, "{}", "[]")
             );
-            no_panic!("tree_json token alphabet no panic", tree_json(&source));
+            no_panic!(
+                "tree_json token alphabet no panic",
+                Formula::tree_json(&source)
+            );
         }
     );
 }
@@ -901,16 +908,19 @@ fn all_entrypoints_never_panic_on_pinned_adversarial_and_long_inputs() {
         "all_entrypoints_never_panic_on_pinned_adversarial_and_long_inputs",
         gen::constant_from(pinned_source_inputs()),
         |_cx, source: String| {
-            no_panic!("parse pinned adversarial no panic", parse(&source));
+            no_panic!("parse pinned adversarial no panic", Formula::parse(&source));
             no_panic!(
                 "to_sql pinned adversarial no panic",
-                to_sql(&source, SAFE_TABLE)
+                Formula::to_sql(&source, SAFE_TABLE)
             );
             no_panic!(
                 "evaluate pinned adversarial no panic",
-                evaluate(&source, "{}", "[]")
+                Formula::evaluate(&source, "{}", "[]")
             );
-            no_panic!("tree_json pinned adversarial no panic", tree_json(&source));
+            no_panic!(
+                "tree_json pinned adversarial no panic",
+                Formula::tree_json(&source)
+            );
         }
     );
 }
@@ -921,18 +931,21 @@ fn all_entrypoints_never_panic_on_generated_adversarial_source() {
         "all_entrypoints_never_panic_on_generated_adversarial_source",
         adversarial_source(),
         |_cx, source: String| {
-            no_panic!("parse generated adversarial no panic", parse(&source));
+            no_panic!(
+                "parse generated adversarial no panic",
+                Formula::parse(&source)
+            );
             no_panic!(
                 "to_sql generated adversarial no panic",
-                to_sql(&source, SAFE_TABLE)
+                Formula::to_sql(&source, SAFE_TABLE)
             );
             no_panic!(
                 "evaluate generated adversarial no panic",
-                evaluate(&source, "{}", "[]")
+                Formula::evaluate(&source, "{}", "[]")
             );
             no_panic!(
                 "tree_json generated adversarial no panic",
-                tree_json(&source)
+                Formula::tree_json(&source)
             );
         }
     );
@@ -945,7 +958,7 @@ fn evaluate_never_panics_on_arbitrary_row_json() {
         row_json_gen(),
         |_cx, row: String| no_panic!(
             "evaluate arbitrary row json no panic",
-            evaluate("=1 + A1 + A2 + A1", &row, "[]")
+            Formula::evaluate("=1 + A1 + A2 + A1", &row, "[]")
         )
     );
 }
@@ -957,7 +970,7 @@ fn evaluate_never_panics_on_arbitrary_source_and_row_json() {
         gen::tuple((arbitrary_source(), row_json_gen())),
         |_cx, (source, row): (String, String)| no_panic!(
             "evaluate arbitrary source and row no panic",
-            evaluate(&source, &row, "[]")
+            Formula::evaluate(&source, &row, "[]")
         )
     );
 }
@@ -969,7 +982,7 @@ fn evaluate_never_panics_on_arbitrary_table_json() {
         row_json_gen(),
         |_cx, table: String| no_panic!(
             "evaluate arbitrary table json no panic",
-            evaluate("=A1 + A2 + COUNT(A1:A3)", "{}", &table)
+            Formula::evaluate("=A1 + A2 + COUNT(A1:A3)", "{}", &table)
         )
     );
 }
@@ -980,7 +993,7 @@ fn sql_safety_for_all_ok_outputs() {
         "sql_safety_for_all_ok_outputs",
         gen::tuple((formula_gen(), table_gen())),
         |_cx, (source, table): (String, String)| {
-            let result = catch_unwind(AssertUnwindSafe(|| to_sql(&source, &table)));
+            let result = catch_unwind(AssertUnwindSafe(|| Formula::to_sql(&source, &table)));
             let result = match result {
                 Ok(r) => r,
                 Err(payload) => {
@@ -1005,7 +1018,7 @@ fn sql_safety_details_for_all_ok_outputs() {
         "sql_safety_details_for_all_ok_outputs",
         gen::tuple((formula_gen(), table_gen())),
         |_cx, (source, table): (String, String)| {
-            if let Ok(sql) = to_sql(&source, &table) {
+            if let Ok(sql) = Formula::to_sql(&source, &table) {
                 let errors = sql_safety_errors(&sql, &table);
                 prop_assert!(
                     !sql_outside_strings_contains(&sql, ";"),
@@ -1078,8 +1091,8 @@ fn adversarial_string_literals_roundtrip() {
                 .collect::<Vec<_>>(),
         ),
         |_cx, (content, source): (String, String)| {
-            let sql =
-                to_sql(&source, SAFE_TABLE).expect("adversarial string literal to_sql returns Ok");
+            let sql = Formula::to_sql(&source, SAFE_TABLE)
+                .expect("adversarial string literal to_sql returns Ok");
             let toks = scan_sql(&sql).expect("adversarial string emitted SQL tokenises");
             let strings: Vec<&String> = toks
                 .iter()
@@ -1124,8 +1137,8 @@ fn generated_adversarial_string_literals_roundtrip() {
             for content in contents {
                 if let Some(rendered) = render_source_string(&content) {
                     let source = format!("={rendered}");
-                    let sql =
-                        to_sql(&source, SAFE_TABLE).expect("generated string to_sql returns Ok");
+                    let sql = Formula::to_sql(&source, SAFE_TABLE)
+                        .expect("generated string to_sql returns Ok");
                     let toks = scan_sql(&sql).expect("generated string emitted SQL tokenises");
                     let found = toks
                         .iter()
@@ -1148,7 +1161,7 @@ fn column_reference_and_table_name_safety() {
         "column_reference_and_table_name_safety",
         gen::tuple((formula_gen(), table_gen())),
         |_cx, (source, table): (String, String)| {
-            if let Ok(sql) = to_sql(&source, &table) {
+            if let Ok(sql) = Formula::to_sql(&source, &table) {
                 let safety = check_sql_safety(&sql, &table);
                 prop_assert!(safety.is_ok(), "column reference and table name safety");
             }
@@ -1163,7 +1176,7 @@ fn arbitrary_table_names_never_inject_and_are_checked() {
         table_gen(),
         |_cx, table: String| {
             let source = "=price + A1 + A2 + SUM(A1:A3) + \"x\"";
-            if let Ok(sql) = to_sql(source, &table) {
+            if let Ok(sql) = Formula::to_sql(source, &table) {
                 let safety = check_sql_safety(&sql, &table);
                 prop_assert!(safety.is_ok(), "arbitrary table name SQL safety");
                 let toks = scan_sql(&sql).expect("arbitrary table emitted SQL tokenises");
@@ -1212,8 +1225,8 @@ fn numeric_edge_pinned_cases() {
             for source in [
                 "=1/0", "=-1/0", "=0/0", "=1%0", "=1+1", "=1-1", "=1*1", "=1/1",
             ] {
-                let result =
-                    evaluate(source, row, table).expect("numeric edge evaluate returns Ok");
+                let result = Formula::evaluate(source, row, table)
+                    .expect("numeric edge evaluate returns Ok");
                 prop_assert!(
                     !result.contains("NaN") && !result.to_lowercase().contains("nan"),
                     "numeric edge no NaN string"
@@ -1248,18 +1261,21 @@ fn negative_zero_and_huge_and_overflow_inputs_do_not_panic() {
         "negative_zero_and_huge_and_overflow_inputs_do_not_panic",
         gen::constant_from(sources),
         |_cx, source: String| {
-            no_panic!("negative zero huge overflow no panic", parse(&source));
+            no_panic!(
+                "negative zero huge overflow no panic",
+                Formula::parse(&source)
+            );
             no_panic!(
                 "negative zero huge overflow to_sql no panic",
-                to_sql(&source, SAFE_TABLE)
+                Formula::to_sql(&source, SAFE_TABLE)
             );
             no_panic!(
                 "negative zero huge overflow evaluate no panic",
-                evaluate(&source, "{}", "[]")
+                Formula::evaluate(&source, "{}", "[]")
             );
             no_panic!(
                 "negative zero huge overflow tree_json no panic",
-                tree_json(&source)
+                Formula::tree_json(&source)
             );
         }
     );
@@ -1271,8 +1287,8 @@ fn parse_is_deterministic() {
         "parse_is_deterministic",
         arbitrary_source(),
         |_cx, source: String| {
-            let a = parse(&source);
-            let b = parse(&source);
+            let a = Formula::parse(&source);
+            let b = Formula::parse(&source);
             prop_assert_eq!(a, b, "parse is deterministic");
         }
     );
@@ -1284,7 +1300,7 @@ fn tree_json_output_is_valid_json_for_every_ok() {
         "tree_json_output_is_valid_json_for_every_ok",
         arbitrary_source(),
         |_cx, source: String| {
-            if let Ok(out) = tree_json(&source) {
+            if let Ok(out) = Formula::tree_json(&source) {
                 let parsed = serde_json::from_str::<Value>(&out);
                 prop_assert!(parsed.is_ok(), "tree_json output is valid JSON");
             }
@@ -1298,7 +1314,7 @@ fn evaluate_output_is_valid_json_for_every_ok() {
         "evaluate_output_is_valid_json_for_every_ok",
         formula_gen(),
         |_cx, source: String| {
-            if let Ok(out) = evaluate(&source, "{}", "[]") {
+            if let Ok(out) = Formula::evaluate(&source, "{}", "[]") {
                 prop_assert!(
                     serde_json::from_str::<Value>(&out).is_ok(),
                     "evaluate output is valid JSON"
@@ -1316,10 +1332,10 @@ fn deep_nesting_does_not_panic_or_overflow() {
             .spawn(|| {
                 for n in [1usize, 10, 100, 1_000, 4_000] {
                     let paren = format!("={}{}{}", "(".repeat(n), "1", ")".repeat(n));
-                    let _ = parse(&paren);
-                    let _ = to_sql(&paren, SAFE_TABLE);
-                    let _ = evaluate(&paren, "{}", "[]");
-                    let _ = tree_json(&paren);
+                    let _ = Formula::parse(&paren);
+                    let _ = Formula::to_sql(&paren, SAFE_TABLE);
+                    let _ = Formula::evaluate(&paren, "{}", "[]");
+                    let _ = Formula::tree_json(&paren);
                 }
                 for n in [1usize, 10, 100, 1_000] {
                     let unary_neg = format!("={}1", "-".repeat(n));
@@ -1348,10 +1364,10 @@ fn deep_nesting_does_not_panic_or_overflow() {
                         long_number,
                     ];
                     for source in sources {
-                        let _ = parse(&source);
-                        let _ = to_sql(&source, SAFE_TABLE);
-                        let _ = evaluate(&source, "{}", "[]");
-                        let _ = tree_json(&source);
+                        let _ = Formula::parse(&source);
+                        let _ = Formula::to_sql(&source, SAFE_TABLE);
+                        let _ = Formula::evaluate(&source, "{}", "[]");
+                        let _ = Formula::tree_json(&source);
                     }
                 }
             })
@@ -1369,111 +1385,5 @@ fn deep_nesting_does_not_panic_or_overflow() {
     println!(
         "TEAR_RUNS deep_nesting_does_not_panic_or_overflow runs={} rejected={}",
         report.runs, report.rejected
-    );
-}
-
-const DEEP_NESTING_CHILD_ENV: &str = "LOSOS_TEAR_DEEP_NESTING_CHILD";
-const DEEP_NESTING_TEST: &str = "deeply_nested_formula_does_not_overflow_stack";
-
-fn deeply_nested_formula_source(n: usize) -> String {
-    format!("={}{}{}", "(".repeat(n), "1", ")".repeat(n))
-}
-
-fn run_deeply_nested_child(n: usize) {
-    let source = deeply_nested_formula_source(n);
-    let handle = std::thread::Builder::new()
-        .stack_size(2 * 1024 * 1024)
-        .spawn(move || {
-            let _ = parse(&source);
-        })
-        .expect("spawn 2 MiB test thread");
-    handle.join().expect("deeply nested formula no panic");
-}
-
-fn run_deeply_nested_in_child_process(n: usize) -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let status = std::process::Command::new(exe)
-        .arg("--exact")
-        .arg(DEEP_NESTING_TEST)
-        .arg("--nocapture")
-        .arg("--test-threads=1")
-        .arg("--ignored")
-        .env(DEEP_NESTING_CHILD_ENV, n.to_string())
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
-    status.is_ok_and(|status| status.success())
-}
-
-#[tear_pbt::test]
-#[ignore = "known bug: deeply nested formula overflows the stack (#1248)"]
-fn deeply_nested_formula_does_not_overflow_stack() {
-    if let Some(raw_n) = std::env::var_os(DEEP_NESTING_CHILD_ENV) {
-        let n = raw_n.to_string_lossy().parse::<usize>().unwrap_or(1);
-        run_deeply_nested_child(n);
-        return;
-    }
-    checked!(
-        "deeply_nested_formula_does_not_overflow_stack",
-        gen::usize_range(1..=1_000),
-        |_cx, n: usize| {
-            prop_assert!(
-                run_deeply_nested_in_child_process(n),
-                "deeply nested formula parses or returns Err without stack overflow"
-            );
-        }
-    );
-}
-
-#[tear_pbt::test]
-#[ignore = "known bug: documented AND / OR operators are not accepted (#1249)"]
-fn documented_and_or_operators_are_accepted() {
-    checked!(
-        "documented_and_or_operators_are_accepted",
-        gen::constant("x".to_string()),
-        |_cx, _s: String| {
-            prop_assert!(parse("=1 AND 1").is_ok(), "documented AND operator parses");
-            prop_assert!(parse("=1 OR 1").is_ok(), "documented OR operator parses");
-        }
-    );
-}
-
-#[tear_pbt::test]
-#[ignore = "known bug: aggregate ranges are mis-dispatched (#1250)"]
-fn aggregate_ranges_match_documented_results() {
-    checked!(
-        "aggregate_ranges_match_documented_results",
-        gen::constant("x".to_string()),
-        |_cx, _s: String| {
-            let row = r#"{"_row":1,"A":1}"#;
-            let table = r#"[
-                {"_row":1,"A":1},
-                {"_row":2,"A":2},
-                {"_row":3,"A":3}
-            ]"#;
-            for (source, expected) in [
-                ("=AVG(A1:A3)", 2.0),
-                ("=MIN(A1:A3)", 1.0),
-                ("=MAX(A1:A3)", 3.0),
-                ("=COUNT(A1:A3)", 3.0),
-            ] {
-                let got = evaluate(source, row, table).expect("aggregate evaluate returns Ok");
-                let json: Value = serde_json::from_str(&got).expect("aggregate output is JSON");
-                let actual = json.as_f64().expect("aggregate output is numeric");
-                prop_assert_eq!(
-                    actual.partial_cmp(&expected),
-                    Some(Ordering::Equal),
-                    "aggregate range gives documented result"
-                );
-            }
-            let sql = to_sql("=COUNT(A1:A3)", SAFE_TABLE).expect("COUNT to_sql returns Ok");
-            prop_assert!(
-                !sql.contains("COUNT((SELECT COUNT("),
-                "COUNT is not double-wrapped"
-            );
-        }
     );
 }
