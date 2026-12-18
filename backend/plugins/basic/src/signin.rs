@@ -5,7 +5,7 @@
 //! every request, as it does for the script pages. The spare admin key is
 //! the other way in, kept in a cookie only nginx reads.
 //!
-//! App.tsx's SignInDialog is the look: the same dialog over the bare top
+//! App.tsx's `SignInDialog` is the look: the same dialog over the bare top
 //! bar, its title, its fields and its link to the other way in.
 
 use crate::host::{Forwarded, Host, LoginAnswer};
@@ -16,6 +16,8 @@ use losos_page::shell::{self, Assets, Frame, Prefs};
 use losos_page::ui::{self, Size, Variant};
 use losos_plugin::{Request, Response};
 use serde_json::json;
+
+mod fields;
 
 /// Which form the dialog shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +47,7 @@ pub struct SignInPage<'a> {
 /// The shell's facts, as App.tsx's FACTS list them.
 const FACTS: usize = 17;
 
+#[must_use]
 pub fn render(p: &SignInPage<'_>) -> Html {
     let m = p.m;
     let here = format!("/basic/sign-in?next={}", p.next);
@@ -71,131 +74,16 @@ pub fn render(p: &SignInPage<'_>) -> Html {
         Mode::Key => (m.t("shell.signIn.title"), m.t("shell.signIn.hint")),
         Mode::Passkey => (m.t("basic.passkey.title"), m.t("basic.passkey.body")),
     };
-    let error_id = "sign-in-problem";
-    let invalid = p.problem.is_some();
     let problem = p
         .problem
         .as_ref()
-        .map(|Problem(text)| ui::field_error(error_id, text));
-    let described = invalid.then_some(error_id);
+        .map(|Problem(text)| ui::field_error(SignInPage::error_id(), text));
 
-    let mut body = ui::dialog_body().class("flex flex-col gap-2");
-    let action;
-    let mut submit = Some(m.t("shell.signIn.go"));
-    match p.mode {
-        Mode::Password if p.starting => {
-            action = "/basic/sign-in";
-            submit = None;
-            body = body.child(starting_box(m));
-        }
-        Mode::Password => {
-            action = "/basic/sign-in";
-            body = body
-                .child(
-                    ui::field()
-                        .attr_opt("data-invalid", invalid.then_some("true"))
-                        .child(ui::field_label("username", &m.t("shell.signIn.nameLabel")))
-                        .child(
-                            ui::input("username", "username", p.name)
-                                .class("w-full")
-                                .attr("autocomplete", "username")
-                                .attr("autocapitalize", "none")
-                                .attr("spellcheck", "false")
-                                .flag("required", true)
-                                .flag("autofocus", p.name.is_empty()),
-                        ),
-                )
-                .child(
-                    ui::field()
-                        .attr_opt("data-invalid", invalid.then_some("true"))
-                        .child(ui::field_label(
-                            "password",
-                            &m.t("shell.signIn.newPassword"),
-                        ))
-                        .child(
-                            ui::input("password", "password", "")
-                                .class("w-full")
-                                .attr("type", "password")
-                                .attr("autocomplete", "current-password")
-                                .attr_opt("aria-invalid", invalid.then_some("true"))
-                                .attr_opt("aria-describedby", described)
-                                .flag("required", true)
-                                .flag("autofocus", !p.name.is_empty()),
-                        )
-                        .child(problem),
-                );
-        }
-        Mode::Code => {
-            action = "/basic/sign-in/code";
-            submit = Some(m.t("basic.code.go"));
-            body = body.child(
-                ui::field()
-                    .attr_opt("data-invalid", invalid.then_some("true"))
-                    .child(ui::field_label("code", &m.t("basic.code.label")))
-                    .child(
-                        ui::input("code", "code", "")
-                            .class("w-full")
-                            .class("numeric tracking-[0.2em]")
-                            .attr("inputmode", "numeric")
-                            .attr("autocomplete", "one-time-code")
-                            .attr("pattern", "[0-9]{6}")
-                            .attr("maxlength", "6")
-                            .attr_opt("aria-invalid", invalid.then_some("true"))
-                            .attr_opt("aria-describedby", described)
-                            .flag("required", true)
-                            .flag("autofocus", true),
-                    )
-                    .child(problem),
-            );
-        }
-        Mode::Key => {
-            action = "/basic/sign-in/key";
-            submit = Some(m.t("shell.signIn.unlock"));
-            body = body.child(
-                ui::field()
-                    .attr_opt("data-invalid", invalid.then_some("true"))
-                    .child(ui::field_label("admin-key", &m.t("shell.signIn.label")))
-                    .child(
-                        ui::input("admin-key", "key", "")
-                            .class("w-full")
-                            .class("numeric tracking-[0.01em]")
-                            .attr("autocomplete", "off")
-                            .attr("spellcheck", "false")
-                            .attr("autocapitalize", "off")
-                            .attr("pattern", "[0-9a-fA-F]{64}")
-                            .attr_opt("aria-invalid", invalid.then_some("true"))
-                            .attr_opt("aria-describedby", described)
-                            .flag("required", true)
-                            .flag("autofocus", true),
-                    )
-                    .child(problem)
-                    .child(ui::field_description(&m.t("basic.key.remembered"))),
-            );
-        }
-        Mode::Passkey => {
-            action = "/basic/sign-out";
-            submit = Some(m.t("basic.passkey.back"));
-        }
-    }
-    let other = match p.mode {
-        Mode::Key => Some((
-            format!("/basic/sign-in?next={}", p.next),
-            m.t("shell.signIn.useSignIn"),
-        )),
-        Mode::Password | Mode::Passkey => Some((
-            format!("/basic/sign-in?with=key&next={}", p.next),
-            m.t("shell.signIn.useKey"),
-        )),
-        Mode::Code => None,
-    };
-    if let Some((to, text)) = other {
-        body = body.child(
-            el("a")
-                .attr("href", &to)
-                .class("mt-1 self-start text-[13px] text-accent underline-offset-2 hover:underline")
-                .text(&text),
-        );
-    }
+    let (action, submit, fields) = p.fields(problem);
+    let body = ui::dialog_body()
+        .class("flex flex-col gap-2")
+        .child(fields)
+        .child(p.other_way());
 
     let form = el("form")
         .attr("method", "post")
@@ -367,7 +255,7 @@ pub fn code(
     }
 }
 
-/// An admin key is 64 hex characters (lib/api.ts's TOKEN_PATTERN).
+/// An admin key is 64 hex characters (lib/api.ts's `TOKEN_PATTERN`).
 fn well_formed(key: &str) -> bool {
     key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
 }

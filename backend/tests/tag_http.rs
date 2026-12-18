@@ -4,10 +4,14 @@
 //! file's own answers.
 
 use assert_fs::TempDir;
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "tag_http/voice_ask.rs"]
+mod voice_ask;
 
 const BOOT_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -95,13 +99,13 @@ impl Daemon {
         let mut request =
             format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         if let Some(value) = authorization {
-            request.push_str(&format!("Authorization: {value}\r\n"));
+            let _ = write!(request, "Authorization: {value}\r\n");
         }
         if body.is_some() {
             request.push_str("Content-Type: application/json\r\n");
         }
         let body = body.unwrap_or_default();
-        request.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+        let _ = write!(request, "Content-Length: {}\r\n\r\n", body.len());
         request.push_str(body);
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
         socket
@@ -129,10 +133,11 @@ impl Daemon {
         let mut request =
             format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nRemote-User: {name}\r\n");
         let body = body.unwrap_or_default();
-        request.push_str(&format!(
+        let _ = write!(
+            request,
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
-        ));
+        );
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
@@ -159,7 +164,7 @@ impl Response {
     fn parse(raw: &[u8]) -> Option<Response> {
         let text = String::from_utf8_lossy(raw);
         let status = text.split_whitespace().nth(1)?.parse().ok()?;
-        let body = text.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+        let body = text.split_once("\r\n\r\n").map_or("", |(_, b)| b);
         Some(Response {
             status,
             body: body.to_string(),
@@ -341,45 +346,4 @@ fn a_person_reads_and_answers_into_only_rooms_they_joined() {
     assert_eq!(own.status, 200, "{}", own.body);
     let search = daemon.as_person("jan", "GET", "/api/search?q=tax", None);
     assert_eq!(search.status, 200, "{}", search.body);
-}
-
-#[test]
-fn a_voice_ask_runs_as_a_mention_and_its_state_can_be_read() {
-    let daemon = Daemon::start();
-
-    // A call's agent asks for a voice answer: no room to post into, and
-    // none of the asker's own material unless the page says they allowed it.
-    let asked = daemon.admin(
-        "POST",
-        "/api/tag/ask",
-        Some(r#"{"question":"what is due?","voice":true,"room":"!x:box"}"#),
-    );
-    assert_eq!(asked.status, 200, "{}", asked.body);
-    let id = asked.json()["id"].as_str().unwrap().to_string();
-
-    let view = daemon.admin("GET", "/api/tag", None).json();
-    let job = view["jobs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|j| j["id"] == id)
-        .expect("the ask on the queue");
-    assert_eq!(job["origin"], "mention");
-    assert!(job.get("room").is_none_or(|r| r.is_null()), "{job}");
-    assert!(job.get("material").is_none_or(|m| m.is_null()), "{job}");
-
-    // The page reads it back by id while the answer grows.
-    let read = daemon.admin("GET", &format!("/api/tag/asks/{id}"), None);
-    assert_eq!(read.status, 200, "{}", read.body);
-    let state = read.json();
-    assert_eq!(state["id"], id);
-    assert!(state["answer"].is_string() || state["answer"].is_null());
-
-    // An ask nobody made is not found.
-    let missing = daemon.admin("GET", "/api/tag/asks/nosuchask", None);
-    assert_eq!(missing.status, 404, "{}", missing.body);
-
-    // Without the token the route is closed like the rest.
-    let refused = daemon.request("GET", &format!("/api/tag/asks/{id}"), None, None);
-    assert_eq!(refused.status, 401);
 }

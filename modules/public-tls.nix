@@ -123,11 +123,11 @@ let
         fi
       done
 
-      # The file the heartbeat reads. Never written empty the first time:
-      # until one name is covered the edge keeps ending TLS. Once written,
-      # it stays, even empty, so a lapse never hands TLS back to the edge.
+      # The file the heartbeat reads, with the names held for paired boxes
+      # (modules/hivemind-tls.nix). Never written empty the first time;
+      # once written it stays, so a lapse never hands TLS back to the edge.
       if [ -n "$ready" ] || [ -e ${readyFile} ]; then
-        printf '%s' "$ready" > ${readyFile}.new
+        { printf '%s' "$ready"; cat ${state}/held 2>/dev/null || true; } > ${readyFile}.new
         if cmp -s ${readyFile}.new ${readyFile}; then
           rm -f ${readyFile}.new
         else

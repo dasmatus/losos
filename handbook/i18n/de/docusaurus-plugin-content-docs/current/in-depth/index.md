@@ -41,6 +41,9 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
 - [App-Format](/in-depth/app-format.md). Eine Compose-Datei pro App, als
   notshared auf Podman ohne root ausgeführt: was die Box damit macht und wie
   man eine installiert.
+- [Docker pro Konto](/in-depth/docker.md). Ein Docker ohne root für jedes
+  Konto, ausgeführt von einem eigenen Benutzer, den nur lososd erreicht, und
+  Swarm zwischen Boxen.
 - [Mit KI bauen](/in-depth/widget-builder.md). Ein Sprachmodell auf der Box
   schreibt ein Widget oder eine App nach einer Beschreibung, und die Box
   prüft und probiert es aus.
@@ -49,8 +52,8 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
 - [Edge-Föderation](/in-depth/edge-federation.md). Deine eigene Edge im LAN, weitergeleitet über die offiziellen.
 - [Webseite der Edge](/in-depth/edge-web-ui.md). Die Seite unter `/manage/`, von der eine Firmen-Edge ihre Boxen verwaltet.
 - [Diagramme](/in-depth/diagrams.md). Der Diagrammeditor unter `/diagrams/`:
-  JSON-Canvas-Dateien, LosOS Cloud, Maschinenkarten und der Netzwerksimulator
-  mit seinen simulierten und echten Gästen.
+  eine endlose Fläche aus Karten und Pfeilen in JSON-Canvas-Dateien,
+  gemeinsam bearbeitet, mit LosOS Cloud und Maschinenkarten.
 - [Härtung](/in-depth/hardening.md). Die standardmäßige Härtungsbasis und die
   optionalen Schalter.
 - [TPM und der Festplattenschlüssel](/reference/tpm.md). Was der Chip leistet und

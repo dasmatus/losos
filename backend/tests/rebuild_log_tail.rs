@@ -89,7 +89,7 @@ fn only_the_tail_window_is_read() {
     // without it the reader would pull a multi-megabyte log into memory on
     // every two-second poll from the admin UI.
     let dir = TempDir::new().unwrap();
-    let quiet = "\n".repeat(LOG_WINDOW as usize + 100);
+    let quiet = "\n".repeat(usize::try_from(LOG_WINDOW).unwrap() + 100);
     let path = log_of(
         &dir,
         &format!("error: this scrolled out of the window\n{quiet}"),
@@ -126,7 +126,10 @@ fn an_over_long_line_is_capped_before_it_reaches_the_ui() {
     // Nix prints single lines of thousands of characters; the settings page
     // has one row for this.
     let path = log_of(&dir, &format!("{}\n", "x".repeat(2000)));
-    assert_eq!(log_tail(&path).chars().count(), LOG_LINE_CAP);
+    assert_eq!(
+        u64::try_from(log_tail(&path).chars().count()).ok(),
+        Some(LOG_LINE_CAP)
+    );
 }
 
 #[test]

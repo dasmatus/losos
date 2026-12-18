@@ -1,11 +1,12 @@
-//! A small tree for the XML bodies WebDAV clients send (PROPFIND,
+//! A small tree for the XML bodies `WebDAV` clients send (PROPFIND,
 //! PROPPATCH, LOCK, REPORT, SEARCH), and the writer for the answers.
 //!
 //! The bodies are a few hundred bytes, so a tree is simpler than a stream:
 //! every element carries its namespace already resolved, which is all a
-//! WebDAV request needs. Doctypes are refused, so no entity is ever
+//! `WebDAV` request needs. Doctypes are refused, so no entity is ever
 //! expanded beyond the five XML defines and character references.
 
+use crate::cloud::convert::Index;
 use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
 use quick_xml::NsReader;
@@ -27,14 +28,14 @@ pub struct Name {
 }
 
 impl Name {
-    pub fn new(ns: &str, local: &str) -> Name {
+    pub(crate) fn new(ns: &str, local: &str) -> Name {
         Name {
             ns: ns.to_owned(),
             local: local.to_owned(),
         }
     }
 
-    pub fn is(&self, ns: &str, local: &str) -> bool {
+    pub(crate) fn is(&self, ns: &str, local: &str) -> bool {
         self.ns == ns && self.local == local
     }
 }
@@ -51,11 +52,11 @@ pub struct Element {
 }
 
 impl Element {
-    pub fn is(&self, ns: &str, local: &str) -> bool {
+    pub(crate) fn is(&self, ns: &str, local: &str) -> bool {
         self.name.is(ns, local)
     }
 
-    pub fn child(&self, ns: &str, local: &str) -> Option<&Element> {
+    pub(crate) fn child(&self, ns: &str, local: &str) -> Option<&Element> {
         self.children.iter().find(|c| c.is(ns, local))
     }
 
@@ -68,7 +69,7 @@ impl Element {
     }
 
     /// The first element at this path of children.
-    pub fn find(&self, path: &[(&str, &str)]) -> Option<&Element> {
+    pub(crate) fn find(&self, path: &[(&str, &str)]) -> Option<&Element> {
         let mut cur = self;
         for (ns, local) in path {
             cur = cur.child(ns, local)?;
@@ -77,7 +78,7 @@ impl Element {
     }
 
     /// All text below, trimmed.
-    pub fn deep_text(&self) -> String {
+    pub(crate) fn deep_text(&self) -> String {
         let mut s = self.text.clone();
         for c in &self.children {
             s.push_str(&c.deep_text());
@@ -115,12 +116,12 @@ fn resolve_ref(name: &str) -> Option<String> {
 }
 
 /// Parse a document into its root element.
-pub fn parse(body: &str) -> Result<Element, XmlError> {
+pub(crate) fn parse(body: &str) -> Result<Element, XmlError> {
     let mut reader = NsReader::from_str(body);
     let mut stack: Vec<(Element, usize)> = Vec::new();
     let mut root = None;
     loop {
-        let start_pos = reader.buffer_position() as usize;
+        let start_pos = reader.buffer_position().index();
         let (res, ev) = reader
             .read_resolved_event()
             .map_err(|e| XmlError::Malformed(e.to_string()))?;
@@ -135,7 +136,7 @@ pub fn parse(body: &str) -> Result<Element, XmlError> {
             }
             Event::Start(e) => {
                 let el = element(&ns, &e)?;
-                stack.push((el, reader.buffer_position() as usize));
+                stack.push((el, reader.buffer_position().index()));
             }
             Event::Empty(e) => {
                 let el = element(&ns, &e)?;
@@ -148,10 +149,9 @@ pub fn parse(body: &str) -> Result<Element, XmlError> {
                 let (mut el, inner_start) = stack
                     .pop()
                     .ok_or_else(|| XmlError::Malformed("unbalanced end tag".into()))?;
-                el.inner_xml = body
-                    .get(inner_start..start_pos)
+                body.get(inner_start..start_pos)
                     .unwrap_or_default()
-                    .to_owned();
+                    .clone_into(&mut el.inner_xml);
                 match stack.last_mut() {
                     Some((parent, _)) => parent.children.push(el),
                     None => root = Some(el),
@@ -208,7 +208,7 @@ fn element(ns: &str, e: &quick_xml::events::BytesStart<'_>) -> Result<Element, X
 }
 
 /// The prefixes the answers use, declared once on the root.
-pub fn prefix(ns: &str) -> Option<&'static str> {
+pub(crate) fn prefix(ns: &str) -> Option<&'static str> {
     match ns {
         DAV => Some("d"),
         OC => Some("oc"),
@@ -226,7 +226,7 @@ pub const ROOT_NAMESPACES: &str = r#"xmlns:d="DAV:" xmlns:oc="http://owncloud.or
 
 /// `<p:local>inner</p:local>`, with the namespace declared inline when it
 /// has no prefix of ours.
-pub fn wrap(name: &Name, inner: &str) -> String {
+pub(crate) fn wrap(name: &Name, inner: &str) -> String {
     match prefix(&name.ns) {
         Some(p) if inner.is_empty() => format!("<{p}:{}/>", name.local),
         Some(p) => format!("<{p}:{l}>{inner}</{p}:{l}>", l = name.local),
@@ -261,7 +261,15 @@ pub struct Response {
 }
 
 impl Response {
-    pub fn new(href: String) -> Response {
+    /// A collection at `href`: its resource type, and nothing else yet.
+    pub(crate) fn collection(href: String) -> Response {
+        let mut r = Response::new(href);
+        r.found
+            .push((Name::new(DAV, "resourcetype"), "<d:collection/>".into()));
+        r
+    }
+
+    pub(crate) fn new(href: String) -> Response {
         Response {
             href,
             found: Vec::new(),
@@ -309,7 +317,7 @@ impl Response {
     }
 }
 
-pub fn multistatus(responses: &[Response]) -> String {
+pub(crate) fn multistatus(responses: &[Response]) -> String {
     let mut out = String::with_capacity(256 + responses.len() * 512);
     out.push_str(r#"<?xml version="1.0" encoding="utf-8"?>"#);
     out.push_str("\n<d:multistatus ");
@@ -323,7 +331,7 @@ pub fn multistatus(responses: &[Response]) -> String {
 }
 
 /// A Sabre-style error body, which the Nextcloud clients show the message of.
-pub fn error(exception: &str, message: &str) -> String {
+pub(crate) fn error(exception: &str, message: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:exception>{}</s:exception><s:message>{}</s:message></d:error>"#,
@@ -340,7 +348,7 @@ pub enum PropRequest {
     Props(Vec<Name>),
 }
 
-pub fn parse_propfind(body: &str) -> Result<PropRequest, XmlError> {
+pub(crate) fn parse_propfind(body: &str) -> Result<PropRequest, XmlError> {
     if body.trim().is_empty() {
         return Ok(PropRequest::AllProp(Vec::new()));
     }
@@ -373,7 +381,7 @@ pub enum PropChange {
     Remove(Name),
 }
 
-pub fn parse_proppatch(body: &str) -> Result<Vec<PropChange>, XmlError> {
+pub(crate) fn parse_proppatch(body: &str) -> Result<Vec<PropChange>, XmlError> {
     let root = parse(body)?;
     if !root.is(DAV, "propertyupdate") {
         return Err(XmlError::Malformed("not a propertyupdate".into()));
@@ -398,72 +406,4 @@ pub fn parse_proppatch(body: &str) -> Result<Vec<PropChange>, XmlError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_propfind_names_its_properties_with_namespaces() {
-        let body = r#"<?xml version="1.0"?>
-<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
-  <d:prop><d:getetag/><oc:fileid/><x:odd xmlns:x="urn:x"/></d:prop>
-</d:propfind>"#;
-        let req = parse_propfind(body).unwrap();
-        assert_eq!(
-            req,
-            PropRequest::Props(vec![
-                Name::new(DAV, "getetag"),
-                Name::new(OC, "fileid"),
-                Name::new("urn:x", "odd"),
-            ])
-        );
-        assert_eq!(parse_propfind("").unwrap(), PropRequest::AllProp(vec![]));
-        let names = r#"<propfind xmlns="DAV:"><propname/></propfind>"#;
-        assert_eq!(parse_propfind(names).unwrap(), PropRequest::PropName);
-    }
-
-    #[test]
-    fn a_proppatch_keeps_values_and_order() {
-        let body = r#"<d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
-  <d:set><d:prop><oc:favorite>1</oc:favorite></d:prop></d:set>
-  <d:remove><d:prop><oc:tags/></d:prop></d:remove>
-</d:propertyupdate>"#;
-        let changes = parse_proppatch(body).unwrap();
-        match &changes[0] {
-            PropChange::Set(e) => {
-                assert!(e.is(OC, "favorite"));
-                assert_eq!(e.text, "1");
-            }
-            _ => panic!(),
-        }
-        assert_eq!(changes[1], PropChange::Remove(Name::new(OC, "tags")));
-    }
-
-    #[test]
-    fn entities_resolve_and_doctypes_are_refused() {
-        let e = parse(r#"<a xmlns="urn:a">x &amp; y &#233;&#x41;</a>"#).unwrap();
-        assert_eq!(e.text, "x & y éA");
-        assert!(parse(r#"<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>"#).is_err());
-        assert!(parse("<a><b></a>").is_err());
-        assert!(parse("").is_err());
-    }
-
-    #[test]
-    fn inner_xml_is_kept_for_dead_properties() {
-        let e = parse(r#"<a xmlns="urn:a"><b>1</b><c/></a>"#).unwrap();
-        assert_eq!(e.inner_xml, "<b>1</b><c/>");
-    }
-
-    #[test]
-    fn multistatus_writes_found_and_missing() {
-        let mut r = Response::new("/remote.php/dav/files/a/x y".into());
-        r.found
-            .push((Name::new(DAV, "getetag"), "&quot;1&quot;".into()));
-        r.missing.push(Name::new("urn:x", "odd"));
-        let out = multistatus(&[r]);
-        assert!(out.contains("<d:href>/remote.php/dav/files/a/x y</d:href>"));
-        assert!(out.contains("<d:getetag>&quot;1&quot;</d:getetag>"));
-        assert!(out.contains(r#"<x:odd xmlns:x="urn:x"/>"#));
-        assert!(out.contains("404 Not Found"));
-        assert!(parse(&out).is_ok(), "the answer is well-formed XML");
-    }
-}
+mod tests;

@@ -2,7 +2,7 @@
 //! holds: not by enrolling under it, not by renaming itself to it, and not
 //! a name on the operator's whitelist. Each name keeps routing to its owner.
 
-mod common;
+pub mod common;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 

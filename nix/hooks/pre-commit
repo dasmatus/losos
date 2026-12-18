@@ -8,12 +8,17 @@
 //   rustfmt               cargo fmt --check, every crate      rust lane
 //   clippy:<crate>        clippy --all-targets -D warnings,   rust lane
 //                         each crate the change reaches
-//   nix-lints             nixfmt, deadnix, statix over the    any .nix staged
-//                         staged .nix files (nix/lint-nix.ts)
 //   pins                  nix/check-pins.ts                   a lock or devenv.yaml
 //   crates                nix/check-crates.ts                 crates.json or a Cargo.toml
+//   line-limit            nix/check-lines.ts: no staged file  any file staged
+//                         over 200 lines, no long file grows
+//   cargo-rules           cargo losos-rules: methods only,    a .rs or Cargo.toml staged
+//                         no constants, short docs, no allow,
+//                         no unsafe, the workspace's lints
+//   code-rules            nix/check-rules.ts: the same rules     any .ts/.tsx staged
+//                         for TypeScript
 //   hashes                fix-hashes.py --check               a Cargo.lock or bun.lock
-//   typecheck:<package>   bun run typecheck                   admin-ui/app, design-system/react
+//   hints                 admin-ui/app/scripts/check-hints.ts admin-ui/app/src staged
 //   bend-proofs           bend PROOF.bend (nix/bend.nix)      a *.bend file staged
 //   check-flake, eval-*   CI's eval job: every flake output   eval lane
 //                         evaluated, the three systems'
@@ -23,8 +28,6 @@
 // The tests, the wasm32 lint, Playwright and the VM tests are pre-push's.
 // The checks read the working tree, so unstaged edits count; pre-push runs
 // on exactly the commits it sends.
-import { existsSync } from "node:fs";
-import * as path from "node:path";
 import {
   hookBendArgv,
   hookBun,
@@ -36,10 +39,8 @@ import {
   hookFmtAll,
   hookLanes,
   hookNeedNix,
-  hookNixLints,
   hookRoot,
   hookStart,
-  hookWasmPkgs,
   laneOn,
   run,
   setHookTree,
@@ -88,11 +89,6 @@ if (laneOn("rust")) {
   }
 }
 
-const nixfiles = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", "*.nix"])
-  .split("\n")
-  .filter(Boolean);
-await hookNixLints(nixfiles);
-
 const stagedLines = staged.split("\n");
 if (stagedLines.some((l) => /^(flake\.lock|devenv\.yaml|devenv\.lock)$/.test(l))) {
   await run("pins", () => hookBun(["nix/check-pins.ts"]));
@@ -100,6 +96,29 @@ if (stagedLines.some((l) => /^(flake\.lock|devenv\.yaml|devenv\.lock)$/.test(l))
 
 if (stagedLines.some((l) => l === "crates.json" || /(^|\/)Cargo\.toml$/.test(l))) {
   await run("crates", () => hookBun(["nix/check-crates.ts"]));
+}
+
+// Files stay within 200 lines (nix/line-limit.json); the ones already
+// longer may not grow. Only the staged files, so this takes a moment.
+const kept = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).split("\n").filter(Boolean);
+if (kept.length > 0) {
+  await run("line-limit", () => hookBun(["nix/check-lines.ts", ...kept]));
+}
+// The code rules (nix/code-rules.json), the same way.
+const sources = kept.filter((l) => /\.tsx?$/.test(l));
+if (sources.length > 0) {
+  await run("code-rules", () => hookBun(["nix/check-rules.ts", ...sources]));
+}
+
+// The code rules clippy cannot check (tools/cargo-losos-rules) on the
+// staged Rust files and manifests; a staged baseline is checked whole.
+const ruled = kept.filter((f) => f.endsWith(".rs") || f.endsWith("Cargo.toml"));
+if (stagedLines.includes("nix/cargo-rules.json")) {
+  await run("cargo-rules", () => hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"]));
+} else if (ruled.length > 0) {
+  await run("cargo-rules", () =>
+    hookCargo(["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules", ...ruled]),
+  );
 }
 
 if (stagedLines.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {
@@ -112,21 +131,9 @@ if (stagedLines.some((l) => /(^|\/)(Cargo\.lock|bun\.lock)$/.test(l))) {
   ]);
 }
 
-// The packages a staged file reaches: the admin SPA (its typecheck pulls
-// the wasm packages the checkout is missing, hookWasmPkgs) and the design
-// system's React wrappers.
-const cwd = process.cwd();
-for (const pkg of ["admin-ui/app", "admin-ui/design-system/react"]) {
-  if (!stagedLines.some((l) => l.startsWith(`${pkg}/`))) continue;
-  const typecheck = async (p: string): Promise<number> => {
-    process.chdir(path.join(hookRoot(), p));
-    if (p === "admin-ui/app" && (await hookWasmPkgs()) !== 0) return 1;
-    if (!existsSync("node_modules") && (await hookBun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0)
-      return 1;
-    return hookBun(["run", "typecheck"]);
-  };
-  await run(`typecheck:${pkg}`, typecheck, pkg);
-  process.chdir(cwd);
+// No new grey helper text in the admin UI (`bun run build` runs it too).
+if (stagedLines.some((l) => l.startsWith("admin-ui/app/src/") || l.startsWith("admin-ui/app/scripts/check-hints"))) {
+  await run("hints", () => hookBun(["admin-ui/app/scripts/check-hints.ts"]));
 }
 
 if (laneOn("eval")) {

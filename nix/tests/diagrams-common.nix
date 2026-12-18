@@ -1,34 +1,8 @@
-# What nix/tests/diagrams.nix and nix/tests/diagrams-together.nix share:
-# the admin UI with LosOS Diagrams drawing on SVG only, and a diagram made
-# in another tool.
-{
-  pkgs,
-  # The admin UI package to build it from.
-  shipped,
-}:
+# What nix/tests/diagrams.nix and nix/tests/diagrams-together.nix share: a
+# diagram made in another tool.
+{ pkgs }:
 
 let
-  # The page imports the GPU canvas lazily; a module that refuses to start
-  # keeps it on SVG, as a browser without WebGPU or WebGL2 does.
-  noGpu = ''
-    for api in webgpu webgl2; do
-      mkdir -p src/lab/render-pkg/$api
-      echo 'export default async function () { throw new Error("no GPU canvas in this test"); }' \
-        > src/lab/render-pkg/$api/losos_lab_render.js
-      printf '\0asm\1\0\0\0' > src/lab/render-pkg/$api/losos_lab_render_bg.wasm
-    done
-  '';
-  ui = shipped.overrideAttrs (o: {
-    pname = "losos-admin-ui-svg-only";
-    preBuild = o.passthru.labCorePkg + o.passthru.labVirtPkg + noGpu;
-    # The bundler alone: the type check needs the real module's declarations.
-    buildPhase = ''
-      runHook preBuild
-      bun build.ts
-      runHook postBuild
-    '';
-  });
-
   # A diagram made elsewhere, as Obsidian Canvas writes one: a group, cards
   # in Markdown, shapes and colours with Advanced Canvas's names, labelled
   # arrows, and one key from another plugin on the document and a card.
@@ -166,5 +140,5 @@ let
 
 in
 {
-  inherit ui launch;
+  inherit launch;
 }

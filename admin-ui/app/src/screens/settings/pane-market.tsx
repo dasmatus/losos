@@ -29,7 +29,6 @@ import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, S
 import {
   formatDay,
   formatMoney,
-  isStripePage,
   minorDigits,
   toMinorUnits,
   useMarket,
@@ -56,12 +55,10 @@ import { ShoppingBag } from "@keyline-icons/react";
  * The rest is a way to be paid for the storage and compute a box contributes,
  * not a separate product, so the sell side only offers what the owner is
  * already sharing (the edge enforces it; this pane greys out the rest and
- * says why). On Stripe the payment happens on Stripe's own page in a new
- * tab — nothing on this page ever sees a card — so after a purchase a toast
- * tells the owner to come back and refresh rather than pretending to know
- * the outcome, and the refresh that finds the order paid raises the
- * "payment received" one (market.ts). On USDC there is no other page: the
- * wallet on this pane approves and pays, and the edge checks the receipt.
+ * says why). Payment is USDC or a coin: there is no other page, the wallet
+ * on this pane approves and pays, and the edge checks the receipt. The
+ * refresh that finds the order paid raises the "payment received" toast
+ * (market.ts).
  * Every refusal is a toast too; only a field the owner can fix keeps its
  * error under the field.
  */
@@ -263,7 +260,7 @@ export function MarketPane({ form }: { form: SettingsForm }) {
                     ),
                   })}`
                 : "")
-            : t("panes.market.payCaption")}
+            : null}
         </GroupCaption>
       </PaneSection>
 
@@ -432,16 +429,8 @@ function ShelfRow({
       return;
     }
     setQuantityProblem(null);
-    const payingUsdc = market.state.kind === "ready" && market.state.account.usdc != null;
-    const checkoutTab = payingUsdc ? null : window.open("about:blank", "_blank");
-    if (!payingUsdc && checkoutTab === null) {
-      toast.error(t("panes.market.actionFailedTitle"), t("panes.market.popupBlocked"), { help: "index" });
-      return;
-    }
-    if (checkoutTab !== null) checkoutTab.opener = null;
     const reply = await market.order(listing.id, n);
     if (reply?.stablecoin) {
-      checkoutTab?.close();
       rememberInvoice(reply.stablecoin);
       const chain = listNames(
         reply.stablecoin.chains.map((c) => c.name),
@@ -454,19 +443,8 @@ function ShelfRow({
       );
       return;
     }
-    if (reply !== null && checkoutTab !== null && isStripePage(reply.checkout_url)) {
-      checkoutTab.location.href = reply.checkout_url;
-      // Longer than a plain note: it is the one instruction the owner needs
-      // when they come back from the other tab.
-      toast.status(t("panes.market.orderPlaced"), t("panes.market.paying"), {
-        id: ORDER_STATUS,
-        duration: Infinity,
-      });
-    } else {
-      checkoutTab?.close();
-      if (reply !== null) {
-        toast.error(t("panes.market.actionFailedTitle"), t("panes.market.noCheckout"), { help: "index" });
-      }
+    if (reply !== null) {
+      toast.error(t("panes.market.actionFailedTitle"), t("panes.market.noCheckout"), { help: "index" });
     }
   };
 
@@ -529,20 +507,6 @@ function SellSection({ market, disabled }: { market: MarketData; disabled: boole
   const sellable = effectiveKind === "storage" ? canStorage : canCompute;
   const feePercent = account.fee_bps / 100;
 
-  const onboard = async () => {
-    const onboardingTab = window.open("about:blank", "_blank");
-    if (onboardingTab === null) {
-      toast.error(t("panes.market.actionFailedTitle"), t("panes.market.popupBlocked"), { help: "index" });
-      return;
-    }
-    onboardingTab.opener = null;
-    const reply = await market.onboard();
-    if (reply !== null && isStripePage(reply.url)) {
-      onboardingTab.location.href = reply.url;
-      toast.status(t("panes.market.payoutsOpened"), t("panes.market.payoutsOpenedBody"), { duration: 12000 });
-    } else onboardingTab.close();
-  };
-
   const submit = async () => {
     const minor = toMinorUnits(price, account.currency);
     const cap = Number(capacity);
@@ -594,33 +558,11 @@ function SellSection({ market, disabled }: { market: MarketData; disabled: boole
       <PaneSection>
         <GroupTitle>{t("panes.market.sell")}</GroupTitle>
         <Group>
-          {/* On USDC the wallet above names the payout address and sets it, so
-              this row only says what is missing until it is set. */}
-          {account.usdc ? (
-            !account.seller_ready && (
-              <Row last>
-                <RowText title={t("panes.market.payouts")} detail={t("panes.market.usdc.payoutFirst")} />
-              </Row>
-            )
-          ) : (
-            <Row last={!account.seller_ready}>
-              <RowText
-                title={t("panes.market.payouts")}
-                detail={
-                  account.seller_ready
-                    ? t("panes.market.payoutsReady")
-                    : account.seller_onboarded
-                      ? t("panes.market.payoutsPending")
-                      : t("panes.market.payoutsNone")
-                }
-              />
-              {!account.seller_ready && (
-                <Button size="sm" disabled={disabled} onClick={() => void onboard()}>
-                  {account.seller_onboarded
-                    ? t("panes.market.payoutsContinue")
-                    : t("panes.market.payoutsStart")}
-                </Button>
-              )}
+          {/* The wallet above names the payout address and sets it, so this
+              row only says what is missing until it is set. */}
+          {!account.seller_ready && (
+            <Row last>
+              <RowText title={t("panes.market.payouts")} detail={t("panes.market.usdc.payoutFirst")} />
             </Row>
           )}
 

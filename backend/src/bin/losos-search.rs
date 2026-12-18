@@ -52,7 +52,7 @@ enum Cmd {
 const GIT_BUDGET: Duration = Duration::from_secs(4);
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     match Cli::parse().command {
         Cmd::Index {
             root,

@@ -30,14 +30,14 @@ pub struct Hunk {
 }
 
 impl Hunk {
-    pub fn added(&self) -> usize {
+    pub(crate) fn added(&self) -> usize {
         self.lines.iter().filter(|l| l.kind == Kind::Added).count()
     }
 }
 
 /// Read `git diff`'s text for one file (everything from the first `@@`
 /// on; the header lines before it are skipped) into its hunks.
-pub fn parse(patch: &str) -> Vec<Hunk> {
+pub(crate) fn parse(patch: &str) -> Vec<Hunk> {
     let mut hunks: Vec<Hunk> = Vec::new();
     let mut next_new = 0u32;
     for raw in patch.lines() {
@@ -141,19 +141,19 @@ pub struct Piece {
 
 impl Piece {
     /// The added line numbered `n`, if this piece shows one.
-    pub fn added_line(&self, n: u32) -> Option<&Line> {
+    pub(crate) fn added_line(&self, n: u32) -> Option<&Line> {
         self.lines
             .iter()
             .find(|l| l.kind == Kind::Added && l.new == Some(n))
     }
 
-    pub fn added(&self) -> usize {
+    pub(crate) fn added(&self) -> usize {
         self.lines.iter().filter(|l| l.kind == Kind::Added).count()
     }
 
     /// The lines as the model reads them: the new line number, `+`, `-` or
     /// a space, and the code. Hunks are apart by an empty line.
-    pub fn render(&self) -> String {
+    pub(crate) fn render(&self) -> String {
         let mut out = String::new();
         let mut last: Option<u32> = None;
         for line in &self.lines {
@@ -184,7 +184,7 @@ impl Piece {
 /// Cut a file's hunks into pieces of at most `max_lines` shown lines. Hunks
 /// stay whole when they fit; a hunk longer than that is cut, each part
 /// keeping at most three lines before it as context.
-pub fn pieces(hunks: &[Hunk], max_lines: usize) -> Vec<Piece> {
+pub(crate) fn pieces(hunks: &[Hunk], max_lines: usize) -> Vec<Piece> {
     let max_lines = max_lines.max(8);
     let mut out: Vec<Piece> = Vec::new();
     let mut current: Vec<Line> = Vec::new();
@@ -219,7 +219,7 @@ pub fn pieces(hunks: &[Hunk], max_lines: usize) -> Vec<Piece> {
 }
 
 /// What the model is told the file is written in.
-pub fn language(path: &str) -> &'static str {
+pub(crate) fn language(path: &str) -> &'static str {
     let name = path.rsplit('/').next().unwrap_or(path);
     let ext = name.rsplit_once('.').map_or("", |(_, e)| e);
     match (name, ext.to_ascii_lowercase().as_str()) {
@@ -253,11 +253,9 @@ pub fn language(path: &str) -> &'static str {
     }
 }
 
-/// Files the reviewer leaves alone: what tools write (lock files, minified
-/// and generated code), what is not code, and what nobody reads line by
-/// line.
-pub fn skipped(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+/// Files the reviewer leaves alone: what tools write (lock files, minified and generated
+/// code), what is not code, and what nobody reads line by line.
+pub(crate) fn skipped(path: &str) -> bool {
     const NAMES: [&str; 10] = [
         "cargo.lock",
         "package-lock.json",
@@ -274,6 +272,7 @@ pub fn skipped(path: &str) -> bool {
         ".min.js", ".min.css", ".map", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico",
         ".pdf", ".woff", ".woff2", ".lock", ".snap", ".pb.go",
     ];
+    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
     NAMES.contains(&name.as_str())
         || ENDINGS.iter().any(|e| name.ends_with(e))
         || path.split('/').any(|seg| {
@@ -287,6 +286,7 @@ pub fn skipped(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fmt::Write as _;
 
     const PATCH: &str = "\
 diff --git a/src/a.rs b/src/a.rs
@@ -348,7 +348,7 @@ index 1111111..2222222 100644
     fn long_hunks_are_cut_with_some_context_and_pieces_stay_small() {
         let mut patch = String::from("@@ -1,0 +1,50 @@\n");
         for i in 0..50 {
-            patch.push_str(&format!("+line {i}\n"));
+            let _ = writeln!(patch, "+line {i}");
         }
         let all = pieces(&parse(&patch), 20);
         assert!(all.iter().all(|p| p.lines.len() <= 20));

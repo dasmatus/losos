@@ -278,7 +278,7 @@ fn initialize(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -
         Seed::from(mint.address().as_ref()),
         Seed::from(&bump_seed),
     ];
-    create_account(treasury, config, Config::LEN, program_id, &seeds)?;
+    create_account(*treasury, *config, Config::LEN, program_id, &seeds)?;
     let mut data = config.try_borrow_mut()?;
     Config {
         bump,
@@ -290,6 +290,24 @@ fn initialize(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -
     Ok(())
 }
 
+impl Deposit {
+    /// The amount, the fee and the deadline a payment asks for, checked;
+    /// the time now when they hold.
+    fn check_terms(gross: u64, fee: u64, deadline: i64) -> Result<i64, ProgramError> {
+        if gross == 0 {
+            return Err(EscrowError::ZeroAmount.into());
+        }
+        if fee > gross || u128::from(fee) * 10_000 > u128::from(gross) * MAX_FEE_BPS {
+            return Err(EscrowError::FeeTooHigh.into());
+        }
+        let now = Clock::get()?.unix_timestamp;
+        if deadline < now.saturating_add(MIN_HOLD) || deadline > now.saturating_add(MAX_HOLD) {
+            return Err(EscrowError::BadDeadline.into());
+        }
+        Ok(now)
+    }
+}
+
 fn pay(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> ProgramResult {
     let [payer, payer_token, config, deposit, vault, seller, mint, token, system, ..] = accounts
     else {
@@ -299,7 +317,7 @@ fn pay(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Progr
     let order = bytes_at(data, 32)?;
     let gross = u64_at(data, 64)?;
     let fee = u64_at(data, 72)?;
-    let deadline = u64_at(data, 80)? as i64;
+    let deadline = u64_at(data, 80)?.cast_signed();
     let buyer_box = address_at(data, 88)?;
     let seller_box = address_at(data, 120)?;
     if !payer.is_signer() {
@@ -330,16 +348,7 @@ fn pay(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Progr
     {
         return Err(EscrowError::ZeroSeller.into());
     }
-    if gross == 0 {
-        return Err(EscrowError::ZeroAmount.into());
-    }
-    if fee > gross || u128::from(fee) * 10_000 > u128::from(gross) * MAX_FEE_BPS {
-        return Err(EscrowError::FeeTooHigh.into());
-    }
-    let now = Clock::get()?.unix_timestamp;
-    if deadline < now.saturating_add(MIN_HOLD) || deadline > now.saturating_add(MAX_HOLD) {
-        return Err(EscrowError::BadDeadline.into());
-    }
+    let now = Deposit::check_terms(gross, fee, deadline)?;
 
     let (want, bump) = Address::find_program_address(
         &[DEPOSIT_SEED, config.address().as_ref(), &nonce],
@@ -361,7 +370,7 @@ fn pay(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Progr
         Seed::from(&nonce),
         Seed::from(&bump_seed),
     ];
-    create_account(payer, deposit, Deposit::LEN, program_id, &deposit_seeds)?;
+    create_account(*payer, *deposit, Deposit::LEN, program_id, &deposit_seeds)?;
     let vault_bump_seed = [vault_bump];
     let vault_seeds = [
         Seed::from(VAULT_SEED),
@@ -369,14 +378,14 @@ fn pay(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Progr
         Seed::from(&vault_bump_seed),
     ];
     create_account(
-        payer,
-        vault,
+        *payer,
+        *vault,
         TokenAccount::LEN,
         &TOKEN_PROGRAM,
         &vault_seeds,
     )?;
-    initialize_token_account(vault, mint, deposit.address())?;
-    transfer(payer_token, mint, vault, payer, gross, decimals, &[])?;
+    initialize_token_account(*vault, *mint, deposit.address())?;
+    transfer(*payer_token, *mint, *vault, *payer, gross, decimals, &[])?;
 
     let mut data = deposit.try_borrow_mut()?;
     Deposit {
@@ -410,18 +419,18 @@ struct Held {
 
 fn load_held(
     program_id: &Address,
-    config: &AccountView,
-    deposit: &AccountView,
-    vault: &AccountView,
-    payer: &AccountView,
-    mint: &AccountView,
-    token: &AccountView,
+    config: AccountView,
+    deposit: AccountView,
+    vault: AccountView,
+    payer: AccountView,
+    mint: AccountView,
+    token: AccountView,
 ) -> Result<Held, ProgramError> {
     if token.address() != &TOKEN_PROGRAM {
         return Err(ProgramError::IncorrectProgramId);
     }
-    let cfg = Config::load(program_id, config)?;
-    let d = Deposit::load(program_id, deposit)?;
+    let cfg = Config::load(program_id, &config)?;
+    let d = Deposit::load(program_id, &deposit)?;
     if d.config != *config.address() {
         return Err(EscrowError::WrongAccount.into());
     }
@@ -439,8 +448,8 @@ fn load_held(
     if mint.address() != &cfg.mint {
         return Err(EscrowError::WrongMint.into());
     }
-    let decimals = state::mint_decimals(mint)?;
-    let balance = TokenAccount::load(vault)?.amount;
+    let decimals = state::mint_decimals(&mint)?;
+    let balance = TokenAccount::load(&vault)?.amount;
     Ok(Held {
         cfg,
         deposit: d,
@@ -450,8 +459,8 @@ fn load_held(
 }
 
 /// A token account of `mint` owned by `owner`.
-fn check_destination(account: &AccountView, mint: &Address, owner: &Address) -> ProgramResult {
-    let t = TokenAccount::load(account)?;
+fn check_destination(account: AccountView, mint: &Address, owner: &Address) -> ProgramResult {
+    let t = TokenAccount::load(&account)?;
     if t.mint != *mint {
         return Err(EscrowError::WrongMint.into());
     }
@@ -485,8 +494,8 @@ fn agreed(
     cfg: &Config,
     d: &Deposit,
     deposit: &Address,
-    authority: &AccountView,
-    sysvar: &AccountView,
+    authority: AccountView,
+    sysvar: AccountView,
     refund: u64,
 ) -> Result<u8, ProgramError> {
     let mut seen = 0;
@@ -497,7 +506,7 @@ fn agreed(
         return Err(ProgramError::UnsupportedSysvar);
     }
     let want = decision_message(deposit, refund);
-    let ixs = Instructions::try_from(sysvar)?;
+    let ixs = Instructions::try_from(&sysvar)?;
     for i in 0..ixs.num_instructions() {
         let ix = ixs.load_instruction_at(i)?;
         if ix.get_program_id() != &ED25519_PROGRAM {
@@ -529,8 +538,8 @@ fn agreed(
 fn approve(
     h: &Held,
     deposit: &Address,
-    authority: &AccountView,
-    sysvar: &AccountView,
+    authority: AccountView,
+    sysvar: AccountView,
     refund: u64,
 ) -> ProgramResult {
     match agreed(&h.cfg, &h.deposit, deposit, authority, sysvar, refund)? {
@@ -547,32 +556,32 @@ fn release(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult 
     else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
-    let h = load_held(program_id, config, deposit, vault, payer, mint, token)?;
-    approve(&h, deposit.address(), authority, sysvar, 0)?;
-    check_destination(seller_token, &h.cfg.mint, &h.deposit.seller)?;
-    check_destination(treasury_token, &h.cfg.mint, &h.cfg.treasury)?;
+    let h = load_held(program_id, *config, *deposit, *vault, *payer, *mint, *token)?;
+    approve(&h, deposit.address(), *authority, *sysvar, 0)?;
+    check_destination(*seller_token, &h.cfg.mint, &h.deposit.seller)?;
+    check_destination(*treasury_token, &h.cfg.mint, &h.cfg.treasury)?;
     let stray = h.balance - h.deposit.gross;
     let d = &h.deposit;
     with_deposit_signer(d, |signer| {
         transfer(
-            vault,
-            mint,
-            treasury_token,
-            deposit,
+            *vault,
+            *mint,
+            *treasury_token,
+            *deposit,
             d.fee + stray,
             h.decimals,
             signer,
         )?;
         transfer(
-            vault,
-            mint,
-            seller_token,
-            deposit,
+            *vault,
+            *mint,
+            *seller_token,
+            *deposit,
             d.gross - d.fee,
             h.decimals,
             signer,
         )?;
-        close_token_account(vault, payer, deposit, signer)
+        close_token_account(*vault, *payer, *deposit, signer)
     })?;
     close_account(deposit, payer)
 }
@@ -585,14 +594,14 @@ fn refund(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
     else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
-    let h = load_held(program_id, config, deposit, vault, payer, mint, token)?;
+    let h = load_held(program_id, *config, *deposit, *vault, *payer, *mint, *token)?;
     if !authority.is_signer() {
         return Err(ProgramError::MissingRequiredSignature);
     }
     let by_payer = authority.address() == &h.deposit.payer;
     if by_payer && Clock::get()?.unix_timestamp >= h.deposit.deadline {
         // The payer's own way out once nobody agreed in time.
-    } else if let Err(e) = approve(&h, deposit.address(), authority, sysvar, h.deposit.gross) {
+    } else if let Err(e) = approve(&h, deposit.address(), *authority, *sysvar, h.deposit.gross) {
         // The payer alone is only early, not refused for good.
         return Err(if by_payer {
             EscrowError::TooEarly.into()
@@ -600,19 +609,19 @@ fn refund(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult {
             e
         });
     }
-    check_destination(payer_token, &h.cfg.mint, &h.deposit.payer)?;
+    check_destination(*payer_token, &h.cfg.mint, &h.deposit.payer)?;
     let d = &h.deposit;
     with_deposit_signer(d, |signer| {
         transfer(
-            vault,
-            mint,
-            payer_token,
-            deposit,
+            *vault,
+            *mint,
+            *payer_token,
+            *deposit,
             h.balance,
             h.decimals,
             signer,
         )?;
-        close_token_account(vault, payer, deposit, signer)
+        close_token_account(*vault, *payer, *deposit, signer)
     })?;
     close_account(deposit, payer)
 }
@@ -630,38 +639,46 @@ fn settle(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
         return Err(ProgramError::NotEnoughAccountKeys);
     };
     let back = u64_at(data, 0)?;
-    let h = load_held(program_id, config, deposit, vault, payer, mint, token)?;
+    let h = load_held(program_id, *config, *deposit, *vault, *payer, *mint, *token)?;
     let d = &h.deposit;
     if back == 0 || back >= d.gross {
         return Err(EscrowError::BadSplit.into());
     }
-    approve(&h, deposit.address(), authority, sysvar, back)?;
-    check_destination(payer_token, &h.cfg.mint, &d.payer)?;
-    check_destination(seller_token, &h.cfg.mint, &d.seller)?;
-    check_destination(treasury_token, &h.cfg.mint, &h.cfg.treasury)?;
+    approve(&h, deposit.address(), *authority, *sysvar, back)?;
+    check_destination(*payer_token, &h.cfg.mint, &d.payer)?;
+    check_destination(*seller_token, &h.cfg.mint, &d.seller)?;
+    check_destination(*treasury_token, &h.cfg.mint, &h.cfg.treasury)?;
     let (fee, to_seller) = split(d.gross, d.fee, back);
     let stray = h.balance - d.gross;
     with_deposit_signer(d, |signer| {
-        transfer(vault, mint, payer_token, deposit, back, h.decimals, signer)?;
         transfer(
-            vault,
-            mint,
-            treasury_token,
-            deposit,
+            *vault,
+            *mint,
+            *payer_token,
+            *deposit,
+            back,
+            h.decimals,
+            signer,
+        )?;
+        transfer(
+            *vault,
+            *mint,
+            *treasury_token,
+            *deposit,
             fee + stray,
             h.decimals,
             signer,
         )?;
         transfer(
-            vault,
-            mint,
-            seller_token,
-            deposit,
+            *vault,
+            *mint,
+            *seller_token,
+            *deposit,
             to_seller,
             h.decimals,
             signer,
         )?;
-        close_token_account(vault, payer, deposit, signer)
+        close_token_account(*vault, *payer, *deposit, signer)
     })?;
     close_account(deposit, payer)
 }
@@ -673,7 +690,8 @@ fn settle(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
 pub fn split(gross: u64, fee: u64, back: u64) -> (u64, u64) {
     let kept = gross - back;
     // fee <= gross, so the quotient is at most `kept` and fits.
-    let fee = (u128::from(fee) * u128::from(kept) / u128::from(gross)) as u64;
+    let fee =
+        u64::try_from(u128::from(fee) * u128::from(kept) / u128::from(gross)).unwrap_or(u64::MAX);
     (fee, kept - fee)
 }
 
@@ -721,7 +739,7 @@ fn top_up(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
         if b.config != *config.address() || b.buyer != *buyer.address() {
             return Err(EscrowError::WrongAccount.into());
         }
-        check_vault(program_id, balance, &b, vault)?;
+        check_vault(program_id, *balance, &b, *vault)?;
     } else {
         let (want, bump) = Address::find_program_address(
             &[
@@ -746,7 +764,7 @@ fn top_up(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
             Seed::from(buyer.address().as_ref()),
             Seed::from(&bump_seed),
         ];
-        open_account(buyer, balance, Balance::LEN, program_id, &balance_seeds)?;
+        open_account(*buyer, *balance, Balance::LEN, program_id, &balance_seeds)?;
         let vault_bump_seed = [vault_bump];
         let vault_seeds = [
             Seed::from(VAULT_SEED),
@@ -754,13 +772,13 @@ fn top_up(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
             Seed::from(&vault_bump_seed),
         ];
         open_account(
-            buyer,
-            vault,
+            *buyer,
+            *vault,
             TokenAccount::LEN,
             &TOKEN_PROGRAM,
             &vault_seeds,
         )?;
-        initialize_token_account(vault, mint, balance.address())?;
+        initialize_token_account(*vault, *mint, balance.address())?;
         Balance {
             bump,
             vault_bump,
@@ -771,7 +789,7 @@ fn top_up(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> Pr
         }
         .write(&mut balance.try_borrow_mut()?);
     }
-    transfer(buyer_token, mint, vault, buyer, amount, decimals, &[])
+    transfer(*buyer_token, *mint, *vault, *buyer, amount, decimals, &[])
 }
 
 /// The buyer lets the releaser bill one seller from the balance at up to
@@ -801,7 +819,7 @@ fn open_tap(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> 
     if rate == 0 {
         return Err(EscrowError::ZeroAmount.into());
     }
-    let vault = vault_of(program_id, balance, &b);
+    let vault = vault_of(program_id, *balance, &b);
     let seller_key = *seller.address();
     if seller_key == Address::default()
         || seller_key == cfg.treasury
@@ -837,7 +855,7 @@ fn open_tap(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -> 
         Seed::from(&id),
         Seed::from(&bump_seed),
     ];
-    open_account(buyer, tap, Tap::LEN, program_id, &seeds)?;
+    open_account(*buyer, *tap, Tap::LEN, program_id, &seeds)?;
     Tap {
         bump,
         config: *config.address(),
@@ -922,7 +940,7 @@ fn settle_tap(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -
     if b.config != *config.address() || b.buyer != t.buyer {
         return Err(EscrowError::WrongAccount.into());
     }
-    check_vault(program_id, balance, &b, vault)?;
+    check_vault(program_id, *balance, &b, *vault)?;
     if buyer.address() != &t.buyer {
         return Err(EscrowError::WrongAccount.into());
     }
@@ -930,8 +948,8 @@ fn settle_tap(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -
         return Err(EscrowError::WrongMint.into());
     }
     let decimals = state::mint_decimals(mint)?;
-    check_destination(seller_token, &cfg.mint, &t.seller)?;
-    check_destination(treasury_token, &cfg.mint, &cfg.treasury)?;
+    check_destination(*seller_token, &cfg.mint, &t.seller)?;
+    check_destination(*treasury_token, &cfg.mint, &cfg.treasury)?;
 
     let end = match t.closed_at {
         Some(closed_at) => closed_at,
@@ -951,12 +969,20 @@ fn settle_tap(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -
     }
     let fee = tap_fee(amount, t.fee_bps);
     with_balance_signer(&b, |signer| {
-        transfer(vault, mint, treasury_token, balance, fee, decimals, signer)?;
         transfer(
-            vault,
-            mint,
-            seller_token,
-            balance,
+            *vault,
+            *mint,
+            *treasury_token,
+            *balance,
+            fee,
+            decimals,
+            signer,
+        )?;
+        transfer(
+            *vault,
+            *mint,
+            *seller_token,
+            *balance,
             amount - fee,
             decimals,
             signer,
@@ -974,7 +1000,7 @@ fn settle_tap(program_id: &Address, accounts: &mut [AccountView], data: &[u8]) -
 /// `rate * min(elapsed, MAX_ACCRUAL) / 3600`, rounded down.
 #[must_use]
 pub fn cap(rate: u64, elapsed: i64) -> u128 {
-    let elapsed = elapsed.clamp(0, MAX_ACCRUAL) as u128;
+    let elapsed = u128::try_from(elapsed.clamp(0, MAX_ACCRUAL)).unwrap_or(0);
     u128::from(rate) * elapsed / HOUR as u128
 }
 
@@ -983,7 +1009,7 @@ pub fn cap(rate: u64, elapsed: i64) -> u128 {
 pub fn tap_fee(amount: u64, fee_bps: u16) -> u64 {
     // A tap's fee_bps is at most MAX_FEE_BPS, so the quotient is at most
     // half the amount and fits.
-    (u128::from(amount) * u128::from(fee_bps) / 10_000) as u64
+    u64::try_from(u128::from(amount) * u128::from(fee_bps) / 10_000).unwrap_or(u64::MAX)
 }
 
 /// The buyer asks to take `amount` out of the balance. It can be withdrawn
@@ -1035,7 +1061,7 @@ fn withdraw(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult
     if b.config != *config.address() || b.buyer != *buyer.address() {
         return Err(EscrowError::WrongAccount.into());
     }
-    check_vault(program_id, balance, &b, vault)?;
+    check_vault(program_id, *balance, &b, *vault)?;
     if mint.address() != &cfg.mint {
         return Err(EscrowError::WrongMint.into());
     }
@@ -1046,18 +1072,18 @@ fn withdraw(program_id: &Address, accounts: &mut [AccountView]) -> ProgramResult
     if Clock::get()?.unix_timestamp < b.not_before {
         return Err(EscrowError::TooEarly.into());
     }
-    check_destination(buyer_token, &cfg.mint, &b.buyer)?;
+    check_destination(*buyer_token, &cfg.mint, &b.buyer)?;
     let out = b.asked.min(TokenAccount::load(vault)?.amount);
     b.asked = 0;
     b.not_before = 0;
     b.write(&mut balance.try_borrow_mut()?);
     with_balance_signer(&b, |signer| {
-        transfer(vault, mint, buyer_token, balance, out, decimals, signer)
+        transfer(*vault, *mint, *buyer_token, *balance, out, decimals, signer)
     })
 }
 
 /// The vault address of a balance.
-fn vault_of(program_id: &Address, balance: &AccountView, b: &Balance) -> Address {
+fn vault_of(program_id: &Address, balance: AccountView, b: &Balance) -> Address {
     Address::derive_address(
         &[VAULT_SEED, balance.address().as_ref()],
         Some(b.vault_bump),
@@ -1067,9 +1093,9 @@ fn vault_of(program_id: &Address, balance: &AccountView, b: &Balance) -> Address
 
 fn check_vault(
     program_id: &Address,
-    balance: &AccountView,
+    balance: AccountView,
     b: &Balance,
-    vault: &AccountView,
+    vault: AccountView,
 ) -> ProgramResult {
     if vault.address() != &vault_of(program_id, balance, b) {
         return Err(EscrowError::WrongAccount.into());
@@ -1114,8 +1140,8 @@ fn close_account(account: &mut AccountView, payer: &mut AccountView) -> ProgramR
 }
 
 fn create_account(
-    from: &AccountView,
-    to: &AccountView,
+    from: AccountView,
+    to: AccountView,
     space: usize,
     owner: &Address,
     seeds: &[Seed],
@@ -1146,8 +1172,8 @@ fn create_account(
 /// address is known in advance, and a gift of one lamport must not stop its
 /// buyer from ever topping up.
 fn open_account(
-    from: &AccountView,
-    to: &AccountView,
+    from: AccountView,
+    to: AccountView,
     space: usize,
     owner: &Address,
     seeds: &[Seed],
@@ -1205,8 +1231,8 @@ fn open_account(
 }
 
 fn initialize_token_account(
-    account: &AccountView,
-    mint: &AccountView,
+    account: AccountView,
+    mint: AccountView,
     owner: &Address,
 ) -> ProgramResult {
     let mut data = [0u8; 33];
@@ -1228,10 +1254,10 @@ fn initialize_token_account(
 }
 
 fn transfer(
-    from: &AccountView,
-    mint: &AccountView,
-    to: &AccountView,
-    authority: &AccountView,
+    from: AccountView,
+    mint: AccountView,
+    to: AccountView,
+    authority: AccountView,
     amount: u64,
     decimals: u8,
     signers: &[Signer],
@@ -1261,9 +1287,9 @@ fn transfer(
 }
 
 fn close_token_account(
-    account: &AccountView,
-    destination: &AccountView,
-    authority: &AccountView,
+    account: AccountView,
+    destination: AccountView,
+    authority: AccountView,
     signers: &[Signer],
 ) -> ProgramResult {
     let metas = [
@@ -1307,91 +1333,4 @@ fn u64_at(data: &[u8], at: usize) -> Result<u64, ProgramError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::state::{Balance, Tap};
-    use super::{cap, split, tap_fee, Address, MAX_ACCRUAL};
-
-    /// The bytes the edge's client decodes in its own tests
-    /// (`edge/registrar/src/solana_escrow.rs`): change both together.
-    const BALANCE_FIXTURE: &str = "03fefd0001010101010101010101010101010101010101010101010101010101010101010202020202020202020202020202020202020202020202020202020202020202c0cf6a000000000000754c6b00000000";
-    const TAP_CLOSED_FIXTURE: &str = "04ff0100010101010101010101010101010101010101010101010101010101010101010102020202020202020202020202020202020202020202020202020202020202020303030303030303030303030303030303030303030303030303030303030303040404040404040404040404040404040404040404040404040404040404040440420f000000000000d2496b0000000010e0496b000000009001";
-    const TAP_OPEN_FIXTURE: &str = "04ff0000010101010101010101010101010101010101010101010101010101010101010102020202020202020202020202020202020202020202020202020202020202020303030303030303030303030303030303030303030303030303030303030303040404040404040404040404040404040404040404040404040404040404040440420f000000000000d2496b0000000000000000000000009001";
-
-    fn hex(s: &str) -> Vec<u8> {
-        (0..s.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
-            .collect()
-    }
-
-    #[test]
-    fn the_layouts_the_edge_reads_are_pinned() {
-        let balance = Balance {
-            bump: 254,
-            vault_bump: 253,
-            config: Address::new_from_array([1; 32]),
-            buyer: Address::new_from_array([2; 32]),
-            asked: 7_000_000,
-            not_before: 1_800_172_800,
-        };
-        let mut data = [0u8; Balance::LEN];
-        balance.write(&mut data);
-        assert_eq!(data.to_vec(), hex(BALANCE_FIXTURE));
-        assert_eq!(Balance::read(&data), Some(balance));
-
-        let closed = Tap {
-            bump: 255,
-            config: Address::new_from_array([1; 32]),
-            buyer: Address::new_from_array([2; 32]),
-            seller: Address::new_from_array([3; 32]),
-            id: [4; 32],
-            rate: 1_000_000,
-            settled_at: 1_800_000_000,
-            closed_at: Some(1_800_003_600),
-            fee_bps: 400,
-        };
-        let mut data = [0u8; Tap::LEN];
-        closed.write(&mut data);
-        assert_eq!(data.to_vec(), hex(TAP_CLOSED_FIXTURE));
-        assert_eq!(Tap::read(&data), Some(closed));
-        let open = Tap {
-            closed_at: None,
-            ..closed
-        };
-        open.write(&mut data);
-        assert_eq!(data.to_vec(), hex(TAP_OPEN_FIXTURE));
-        assert_eq!(Tap::read(&data), Some(open));
-        // A closed flag other than 0 or 1 is not a tap.
-        data[2] = 2;
-        assert_eq!(Tap::read(&data), None);
-    }
-
-    #[test]
-    fn a_tap_bills_at_most_its_rate_for_at_most_a_week() {
-        assert_eq!(cap(3_600, 1), 1);
-        assert_eq!(cap(1_000_000, 90 * 60), 1_500_000);
-        // Rounded down.
-        assert_eq!(cap(1, 3_599), 0);
-        assert_eq!(cap(7, 1_800), 3);
-        // A week at most, and never for time that has not passed.
-        assert_eq!(cap(1_000, 30 * 24 * 3600), cap(1_000, MAX_ACCRUAL));
-        assert_eq!(cap(1_000, -5), 0);
-        // The largest rate for the longest time still fits.
-        assert_eq!(cap(u64::MAX, MAX_ACCRUAL), u128::from(u64::MAX) * 7 * 24);
-        assert_eq!(tap_fee(999, 400), 39);
-        assert_eq!(tap_fee(24, 400), 0);
-        assert_eq!(tap_fee(u64::MAX, 5000), u64::MAX / 2);
-    }
-
-    #[test]
-    fn a_split_scales_the_fee_with_what_the_seller_keeps() {
-        // The registrar's own example: 2000 cents with a 400 fee, 1401 back.
-        let (fee, seller) = split(20_000_000, 4_000_000, 14_010_000);
-        assert_eq!(fee, 1_198_000);
-        assert_eq!(seller, 4_792_000);
-        assert_eq!(14_010_000 + fee + seller, 20_000_000);
-        // Rounded down, never above the whole fee.
-        assert_eq!(split(3, 1, 1), (0, 2));
-        assert_eq!(split(u64::MAX, u64::MAX / 2, 1).0, u64::MAX / 2 - 1);
-    }
-}
+mod tests;

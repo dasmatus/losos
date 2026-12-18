@@ -23,7 +23,7 @@
 use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -57,7 +57,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub fn parse(s: &str) -> Option<Kind> {
+    pub(crate) fn parse(s: &str) -> Option<Kind> {
         match s {
             "picture" => Some(Kind::Picture),
             "banner" => Some(Kind::Banner),
@@ -65,7 +65,7 @@ impl Kind {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Kind::Picture => "picture",
             Kind::Banner => "banner",
@@ -74,7 +74,7 @@ impl Kind {
 
     /// The size every stored picture of this kind has, at most: a smaller
     /// upload is cropped to the shape and kept at its own size.
-    pub fn size(self) -> (u32, u32) {
+    pub(crate) fn size(self) -> (u32, u32) {
         match self {
             Kind::Picture => (512, 512),
             Kind::Banner => (1500, 500),
@@ -106,11 +106,11 @@ impl Accent {
         Accent::Green,
     ];
 
-    pub fn parse(s: &str) -> Option<Accent> {
+    pub(crate) fn parse(s: &str) -> Option<Accent> {
         Accent::ALL.into_iter().find(|a| a.as_str() == s)
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Accent::Teal => "teal",
             Accent::Blue => "blue",
@@ -123,7 +123,7 @@ impl Accent {
 
     /// The colour of someone who has not picked one: the same for the same
     /// name on every page, so two people side by side usually differ.
-    pub fn of_name(name: &str) -> Accent {
+    pub(crate) fn of_name(name: &str) -> Accent {
         // FNV-1a: stable across builds, unlike the standard library's hasher.
         let hash = name.bytes().fold(0x811c_9dc5_u32, |h, b| {
             (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
@@ -210,7 +210,7 @@ pub struct Details {
 const DETAILS_SHAPE: &str = r#"body must be JSON: {"pronouns": "...", "about": "...", "accent": "teal|blue|violet|rose|amber|green" or null}, every field optional"#;
 
 /// Read a [`Details`] out of a request body, or the sentence saying why not.
-pub fn parse_details(doc: &Value) -> Result<Details, String> {
+pub(crate) fn parse_details(doc: &Value) -> Result<Details, String> {
     let Some(record) = doc.as_object() else {
         return Err(DETAILS_SHAPE.into());
     };
@@ -250,7 +250,7 @@ fn one_line(value: &str, max: usize, what: &str) -> anyhow::Result<String> {
 }
 
 /// Where the page reads one of `name`'s pictures.
-pub fn image_url(name: &str, kind: Kind, stored: &Stored) -> String {
+pub(crate) fn image_url(name: &str, kind: Kind, stored: &Stored) -> String {
     format!(
         "/api/profiles/{name}/{}?v={}",
         kind.as_str(),
@@ -260,7 +260,7 @@ pub fn image_url(name: &str, kind: Kind, stored: &Stored) -> String {
 
 /// A profile as every page shows it: never the email address, which the
 /// person gave LosOS Login for themselves.
-pub fn render(person: &crate::people::Listed, profile: &Profile) -> Value {
+pub(crate) fn render(person: &crate::people::Listed, profile: &Profile) -> Value {
     let display = match person.display_name.trim() {
         "" => person.name.as_str(),
         shown => shown,
@@ -305,7 +305,7 @@ fn sniff(bytes: &[u8]) -> Option<&'static str> {
 /// the middle, scale it down to `kind`'s size if it is larger, and encode it
 /// again: JPEG when every pixel is opaque, PNG when any is not. Returns the
 /// type and the new bytes; nothing of the upload but its pixels survives.
-pub fn normalize(kind: Kind, bytes: &[u8]) -> anyhow::Result<(&'static str, Vec<u8>)> {
+pub(crate) fn normalize(kind: Kind, bytes: &[u8]) -> anyhow::Result<(&'static str, Vec<u8>)> {
     use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 
     if bytes.len() > MAX_UPLOAD_BYTES {
@@ -363,9 +363,15 @@ fn fit(picture: &image::DynamicImage, target: (u32, u32)) -> image::DynamicImage
     let (tw, th) = (u64::from(target.0), u64::from(target.1));
     // The widest crop that has the target's shape and fits.
     let (cw, ch) = if u64::from(w) * th > u64::from(h) * tw {
-        (((u64::from(h) * tw) / th).max(1) as u32, h)
+        (
+            u32::try_from(((u64::from(h) * tw) / th).max(1)).unwrap_or(w),
+            h,
+        )
     } else {
-        (w, ((u64::from(w) * th) / tw).max(1) as u32)
+        (
+            w,
+            u32::try_from(((u64::from(w) * th) / tw).max(1)).unwrap_or(h),
+        )
     };
     let cropped = picture.crop_imm((w - cw) / 2, (h - ch) / 2, cw, ch);
     if cw > target.0 {
@@ -394,8 +400,7 @@ impl Profiles {
     pub fn from_env() -> Profiles {
         Profiles::new(
             std::env::var_os("LOSOS_PROFILES_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(DEFAULT_DIR)),
+                .map_or_else(|| PathBuf::from(DEFAULT_DIR), PathBuf::from),
         )
     }
 
@@ -418,7 +423,7 @@ impl Profiles {
         self.dir.join(format!("{version}.{}", kind.as_str()))
     }
 
-    fn remove_file(&self, path: &Path) {
+    fn remove_file(path: &Path) {
         match std::fs::remove_file(path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -464,21 +469,23 @@ impl Profiles {
     }
 
     /// `name`'s profile, or an empty one.
+    /// # Errors
+    /// When the profile exists but cannot be read.
     pub fn get(&self, name: &str) -> anyhow::Result<Profile> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self.read()?.people.remove(name).unwrap_or_default())
     }
 
     /// Every profile anyone has set, by name.
-    pub fn all(&self) -> anyhow::Result<BTreeMap<String, Profile>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn all(&self) -> anyhow::Result<BTreeMap<String, Profile>> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self.read()?.people)
     }
 
     /// Change the words and colour of `name`'s profile. `listed` says, under
     /// the store's lock, whether `name` is still on the box: a person taken
     /// off while the change was on its way gets no profile back.
-    pub fn set_details(
+    pub(crate) fn set_details(
         &self,
         name: &str,
         details: &Details,
@@ -494,7 +501,7 @@ impl Profiles {
             .as_deref()
             .map(|a| one_line(a, MAX_ABOUT_CHARS, "a few words about you"))
             .transpose()?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if !listed()? {
             return Err(crate::people::Refused::Unknown(name.to_string()).into());
         }
@@ -517,7 +524,12 @@ impl Profiles {
     /// Store a new picture of `kind` for `name`, made from `bytes` by
     /// [`normalize`].
     #[cfg(test)]
-    pub fn put_image(&self, name: &str, kind: Kind, bytes: &[u8]) -> anyhow::Result<Profile> {
+    pub(crate) fn put_image(
+        &self,
+        name: &str,
+        kind: Kind,
+        bytes: &[u8],
+    ) -> anyhow::Result<Profile> {
         Profiles::check_name(name)?;
         let picture = normalize(kind, bytes)?;
         self.put_normalized(name, kind, picture, || Ok(true))
@@ -527,7 +539,7 @@ impl Profiles {
     /// asked under the store's lock, as for [`Profiles::set_details`], so an
     /// upload that was still being decoded when its person was taken off
     /// leaves nothing behind.
-    pub fn put_normalized(
+    pub(crate) fn put_normalized(
         &self,
         name: &str,
         kind: Kind,
@@ -535,7 +547,7 @@ impl Profiles {
         listed: impl FnOnce() -> anyhow::Result<bool>,
     ) -> anyhow::Result<Profile> {
         Profiles::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if !listed()? {
             return Err(crate::people::Refused::Unknown(name.to_string()).into());
         }
@@ -554,19 +566,19 @@ impl Profiles {
         });
         let out = profile.clone();
         if let Err(e) = self.write(&doc) {
-            self.remove_file(&path);
+            Self::remove_file(&path);
             return Err(e);
         }
         if let Some(old) = old {
-            self.remove_file(&self.image_path(kind, old.version));
+            Self::remove_file(&self.image_path(kind, old.version));
         }
         Ok(out)
     }
 
     /// Take `name`'s picture of `kind` away. Doing it twice is not an error.
-    pub fn remove_image(&self, name: &str, kind: Kind) -> anyhow::Result<Profile> {
+    pub(crate) fn remove_image(&self, name: &str, kind: Kind) -> anyhow::Result<Profile> {
         Profiles::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.remove_locked(name, kind)
     }
 
@@ -580,13 +592,15 @@ impl Profiles {
         };
         let out = profile.clone();
         self.write(&doc)?;
-        self.remove_file(&self.image_path(kind, old.version));
+        Self::remove_file(&self.image_path(kind, old.version));
         Ok(out)
     }
 
     /// The bytes and type of `name`'s picture of `kind` at `version`, if that
     /// is the one they have: an older or a made-up `?v=` is not found, so
     /// nothing is cached for good under a URL that names other bytes.
+    /// # Errors
+    /// When the picture exists but cannot be read.
     pub fn read_image(
         &self,
         name: &str,
@@ -594,7 +608,7 @@ impl Profiles {
         version: u64,
     ) -> anyhow::Result<Option<(String, Vec<u8>)>> {
         Profiles::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(stored) = self
             .read()?
             .people
@@ -614,9 +628,9 @@ impl Profiles {
     /// Forget everything about `name`, for a person taken off the box.
     /// Call it after the person is gone from the people file: it waits for
     /// a change already under way, and every later one is refused.
-    pub fn forget(&self, name: &str) -> anyhow::Result<()> {
+    pub(crate) fn forget(&self, name: &str) -> anyhow::Result<()> {
         Profiles::check_name(name)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         for kind in [Kind::Picture, Kind::Banner] {
             self.remove_locked(name, kind)?;
         }
@@ -632,6 +646,8 @@ impl Profiles {
 mod tests {
     use super::*;
     use image::{DynamicImage, GenericImageView, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
+    #[cfg(test)]
+    mod removal;
 
     fn store() -> (assert_fs::TempDir, Profiles) {
         let dir = assert_fs::TempDir::new().unwrap();
@@ -649,7 +665,7 @@ mod tests {
         }
     }
 
-    fn encode(picture: DynamicImage, format: ImageFormat) -> Vec<u8> {
+    fn encode(picture: &DynamicImage, format: ImageFormat) -> Vec<u8> {
         let mut out = Vec::new();
         picture
             .write_to(&mut Cursor::new(&mut out), format)
@@ -669,7 +685,7 @@ mod tests {
                 Rgb([30, 30, 200])
             }
         });
-        let jpeg = encode(DynamicImage::ImageRgb8(img), ImageFormat::Jpeg);
+        let jpeg = encode(&DynamicImage::ImageRgb8(img), ImageFormat::Jpeg);
         // Exif: "Exif\0\0", a little-endian TIFF header, one IFD with the
         // orientation and a GPS IFD pointer, then the GPS IFD with a
         // latitude reference and a marker string where the position goes.
@@ -700,7 +716,7 @@ mod tests {
         app1.extend_from_slice(&tiff);
         let mut out = jpeg[..2].to_vec();
         out.extend_from_slice(&[0xff, 0xe1]);
-        out.extend_from_slice(&((app1.len() + 2) as u16).to_be_bytes());
+        out.extend_from_slice(&u16::try_from(app1.len() + 2).unwrap().to_be_bytes());
         out.extend_from_slice(&app1);
         out.extend_from_slice(&jpeg[2..]);
         out
@@ -744,7 +760,7 @@ mod tests {
                 Rgb([0, 0, 0])
             }
         });
-        let wide = encode(DynamicImage::ImageRgb8(wide), ImageFormat::Png);
+        let wide = encode(&DynamicImage::ImageRgb8(wide), ImageFormat::Png);
         let picture = decode(&normalize(Kind::Picture, &wide).unwrap().1);
         assert_eq!(picture.dimensions(), (512, 512));
         assert!(
@@ -759,7 +775,7 @@ mod tests {
     #[test]
     fn a_small_picture_is_cropped_but_never_scaled_up() {
         let small = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(300, 200, Rgb([9, 9, 9]))),
+            &DynamicImage::ImageRgb8(RgbImage::from_pixel(300, 200, Rgb([9, 9, 9]))),
             ImageFormat::Png,
         );
         assert_eq!(
@@ -779,7 +795,7 @@ mod tests {
         });
         let (kind, bytes) = normalize(
             Kind::Picture,
-            &encode(DynamicImage::ImageRgba8(clear), ImageFormat::Png),
+            &encode(&DynamicImage::ImageRgba8(clear), ImageFormat::Png),
         )
         .unwrap();
         assert_eq!(kind, "image/png");
@@ -788,7 +804,7 @@ mod tests {
         let solid = RgbaImage::from_pixel(64, 64, Rgba([10, 20, 30, 255]));
         let (kind, _) = normalize(
             Kind::Picture,
-            &encode(DynamicImage::ImageRgba8(solid), ImageFormat::Png),
+            &encode(&DynamicImage::ImageRgba8(solid), ImageFormat::Png),
         )
         .unwrap();
         assert_eq!(kind, "image/jpeg");
@@ -814,7 +830,7 @@ mod tests {
         // A valid PNG header for 20000 x 20000 pixels and a few bytes of
         // data: decoding it would ask for 1.6 GB.
         let mut png = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(1, 1, Rgb([0, 0, 0]))),
+            &DynamicImage::ImageRgb8(RgbImage::from_pixel(1, 1, Rgb([0, 0, 0]))),
             ImageFormat::Png,
         );
         // IHDR's width and height sit at bytes 16..24; its CRC at 29..33.
@@ -936,7 +952,7 @@ mod tests {
     fn a_replaced_or_removed_picture_never_gets_its_url_back() {
         let (dir, profiles) = store();
         let png = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
+            &DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
             ImageFormat::Png,
         );
         let first = profiles.put_image("eva", Kind::Picture, &png).unwrap();
@@ -1000,7 +1016,7 @@ mod tests {
     fn a_name_taken_again_never_gets_the_old_versions() {
         let (dir, profiles) = store();
         let png = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
+            &DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
             ImageFormat::Png,
         );
         let old = profiles.put_image("eva", Kind::Picture, &png).unwrap();
@@ -1015,84 +1031,5 @@ mod tests {
             .read_image("eva", Kind::Picture, old)
             .unwrap()
             .is_none());
-    }
-
-    #[test]
-    fn a_change_for_someone_taken_off_meanwhile_leaves_nothing() {
-        let (dir, profiles) = store();
-        let png = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
-            ImageFormat::Png,
-        );
-        // The upload was decoded while eva was still listed; by the time it
-        // is stored she is not.
-        let picture = normalize(Kind::Picture, &png).unwrap();
-        let said = profiles
-            .put_normalized("eva", Kind::Picture, picture, || Ok(false))
-            .unwrap_err();
-        assert!(
-            said.downcast_ref::<crate::people::Refused>().is_some(),
-            "{said}"
-        );
-        let said = profiles
-            .set_details(
-                "eva",
-                &Details {
-                    pronouns: Some("she/her".into()),
-                    ..Details::default()
-                },
-                || Ok(false),
-            )
-            .unwrap_err();
-        assert!(
-            said.downcast_ref::<crate::people::Refused>().is_some(),
-            "{said}"
-        );
-        assert!(files(&dir).is_empty(), "{:?}", files(&dir));
-        assert!(!profiles.all().unwrap().contains_key("eva"));
-    }
-
-    #[test]
-    fn a_refused_upload_leaves_the_old_picture() {
-        let (_d, profiles) = store();
-        let png = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
-            ImageFormat::Png,
-        );
-        let before = profiles.put_image("eva", Kind::Picture, &png).unwrap();
-        assert!(profiles
-            .put_image("eva", Kind::Picture, b"GIF89a broken")
-            .is_err());
-        assert_eq!(profiles.get("eva").unwrap(), before);
-        let v = before.picture.unwrap().version;
-        assert!(profiles
-            .read_image("eva", Kind::Picture, v)
-            .unwrap()
-            .is_some());
-    }
-
-    #[test]
-    fn a_name_that_is_not_one_never_becomes_a_path() {
-        let (_d, profiles) = store();
-        assert!(profiles.read_image("../state", Kind::Picture, 1).is_err());
-        assert!(profiles
-            .put_image("../../etc/x", Kind::Banner, b"")
-            .is_err());
-    }
-
-    #[test]
-    fn forgetting_a_person_takes_their_files_too() {
-        let (dir, profiles) = store();
-        let png = encode(
-            DynamicImage::ImageRgb8(RgbImage::from_pixel(40, 40, Rgb([1, 2, 3]))),
-            ImageFormat::Png,
-        );
-        profiles.put_image("eva", Kind::Picture, &png).unwrap();
-        profiles.put_image("eva", Kind::Banner, &png).unwrap();
-        let oma = profiles.put_image("oma", Kind::Picture, &png).unwrap();
-        profiles.forget("eva").unwrap();
-        let oma = oma.picture.unwrap().version;
-        assert_eq!(files(&dir), [format!("{oma}.picture")]);
-        assert!(!profiles.all().unwrap().contains_key("eva"));
     }
 }

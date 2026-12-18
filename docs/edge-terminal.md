@@ -54,10 +54,9 @@ unexpired; the edge does not check the root's signature on itself, the
 boxes do. `tenants` is `[{id, hostname, seenAgoSecs, via}]`. `enrolled`,
 `routes` and `domains` are counts, or null where that opt-in is off.
 
-Both secret paths run `losos-seal-credential`, the script the Actions
-workflow reaches over SSH, through `systemd-run --pipe --wait`. That puts it
-outside the registrar's sandbox (the registrar cannot see the Stripe gate's
-blobs) and outside its cgroup. `GET` runs `losos-seal-credential --list`,
+Both secret paths run `losos-seal-credential` through
+`systemd-run --pipe --wait`. That puts it outside the registrar's sandbox
+and outside its cgroup. `GET` runs `losos-seal-credential --list`,
 which prints names and modification times only. `POST` passes the value on
 the script's stdin, never in an argument, the environment or a file, and the
 script checks its shape against the entry's `pattern` before it seals

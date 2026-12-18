@@ -10,7 +10,12 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo};
 
 impl Repo {
-    pub fn push_git(&self, store: &mut FsStore, jobs: usize, target_arg: &str) -> Result<()> {
+    pub(crate) fn push_git(
+        &self,
+        store: &mut FsStore,
+        jobs: usize,
+        target_arg: &str,
+    ) -> Result<()> {
         let mut target = self.resolve_target(target_arg);
         // A local path target that does not exist yet becomes a fresh
         // bare repo, mirroring `sync push`; URLs (LosOS Repos, ssh) are

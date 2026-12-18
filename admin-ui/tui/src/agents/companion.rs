@@ -1,8 +1,8 @@
-//! The companion's sign-in: OAuth with LosOS Login, the box's own sign-in.
+//! The companion's sign-in: OAuth with `LosOS` Login, the box's own sign-in.
 //!
 //! [`start`] and [`finish`] run once, in `losos agents install`: the device code flow
 //! (RFC 8628) as the public client `losos-companion`. The terminal shows a
-//! link and a code; the person opens it, signs in to LosOS Login with their
+//! link and a code; the person opens it, signs in to `LosOS` Login with their
 //! password and their second factor when they have one, and approves the
 //! companion on its consent page. The box hands back an access token for an
 //! hour and a refresh token for 30 days, kept in the Secret Service as one
@@ -12,7 +12,7 @@
 //!
 //! [`Link`] is what `losos mcp` calls the box with: plain HTTPS, the box's
 //! certificate pinned as at login, the access token as a Bearer header,
-//! refreshed when it runs out. LosOS Login hands out a new refresh token
+//! refreshed when it runs out. `LosOS` Login hands out a new refresh token
 //! with every refresh and takes the old one back, and a refresh token used
 //! twice ends the whole sign-in, so a refresh happens under a lock file and
 //! starts by reading the keychain again: another AI tool's `losos mcp` may
@@ -77,6 +77,7 @@ fn ten_minutes() -> u64 {
 
 impl DeviceCode {
     /// The link to open: with the code in it, when the box gives one.
+    #[must_use]
     pub fn link(&self) -> &str {
         self.verification_uri_complete
             .as_deref()
@@ -95,6 +96,7 @@ struct Tokens {
 }
 
 /// A client for the box: its certificate pinned when login pinned one.
+#[must_use]
 pub fn http_for(tls_pin: Option<&str>) -> Http {
     Http::new(tls_pin.map_or(Trust::Public, |p| Trust::Pinned(p.to_string())))
 }
@@ -137,6 +139,8 @@ fn oauth_error(r: &Response) -> String {
 }
 
 /// Ask the box for a device code.
+/// # Errors
+/// When the box cannot be reached or refuses the request.
 pub fn start(http: &Http, url: &str) -> Result<DeviceCode> {
     let r = post_form(
         http,
@@ -156,6 +160,8 @@ pub fn start(http: &Http, url: &str) -> Result<DeviceCode> {
 
 /// Wait for the person to approve `code`, asking every `interval` seconds
 /// as the box said, and keep the tokens it then hands out.
+/// # Errors
+/// When the code expires, is denied, or the box cannot be reached.
 pub fn finish(
     http: &Http,
     url: &str,
@@ -253,6 +259,7 @@ fn signed_out(url: &str) -> Problem {
 /// Hand both tokens back to the box (RFC 7009): the box ends the sign-in.
 /// False when it did not answer; the keychain item goes either way, and
 /// the sign-in then lasts until it runs out.
+#[must_use]
 pub fn sign_out(c: &Companion) -> bool {
     let http = http_for(c.tls_pin.as_deref());
     let mut ended = true;
@@ -304,7 +311,10 @@ impl Link {
     /// one in the keychain, refreshed when it is about to run out (or
     /// `force`, after the box refused it).
     fn current(&self, force: bool) -> Result<Companion> {
-        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        let mut held = self
+            .held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let fresh = |c: &Companion| c.expires_at - EARLY_SECS > (self.now)();
         if let Some(c) = held.as_ref() {
             if !force && fresh(c) {
@@ -336,7 +346,7 @@ impl Link {
         Ok(c)
     }
 
-    fn send(&self, c: &Companion, method: &str, path: &str) -> Result<Response> {
+    fn send(c: &Companion, method: &str, path: &str) -> Result<Response> {
         if !method.eq_ignore_ascii_case("GET") {
             return Err(Problem::new(
                 "losos::agents",
@@ -356,10 +366,10 @@ impl Link {
 impl Transport for Link {
     fn request(&self, method: &str, path: &str, _body: Value) -> Result<Answer> {
         let c = self.current(false)?;
-        let mut r = self.send(&c, method, path)?;
+        let mut r = Self::send(&c, method, path)?;
         if r.status == 401 {
             let c = self.current(true)?;
-            r = self.send(&c, method, path)?;
+            r = Self::send(&c, method, path)?;
         }
         let body = serde_json::from_str(&r.body).unwrap_or(Value::String(r.body));
         Ok(Answer {
@@ -370,6 +380,10 @@ impl Transport for Link {
     }
 }
 
+/// # Errors
+/// When the keychain refuses the item.
+/// # Panics
+/// Never: a companion always serialises.
 pub fn put(keychain: &dyn Keychain, companion: &Companion) -> Result<()> {
     let json = serde_json::to_string(companion).expect("a companion serialises");
     keychain.store(
@@ -383,6 +397,8 @@ pub fn put(keychain: &dyn Keychain, companion: &Companion) -> Result<()> {
     )
 }
 
+/// # Errors
+/// When the keychain cannot be read.
 pub fn get(keychain: &dyn Keychain, url: &str) -> Result<Option<Companion>> {
     Ok(keychain
         .lookup(&[("service", SERVICE), ("kind", KIND), ("url", url)])?
@@ -390,6 +406,8 @@ pub fn get(keychain: &dyn Keychain, url: &str) -> Result<Option<Companion>> {
 }
 
 /// Every companion this computer keeps, by URL.
+/// # Errors
+/// When the keychain cannot be read.
 pub fn list(keychain: &dyn Keychain) -> Result<Vec<Companion>> {
     let mut all: Vec<Companion> = keychain
         .search(&[("service", SERVICE), ("kind", KIND)])?
@@ -400,40 +418,11 @@ pub fn list(keychain: &dyn Keychain) -> Result<Vec<Companion>> {
     Ok(all)
 }
 
+/// # Errors
+/// When the keychain refuses to clear the item.
 pub fn forget(keychain: &dyn Keychain, url: &str) -> Result<()> {
     keychain.clear(&[("service", SERVICE), ("kind", KIND), ("url", url)])
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_link_with_the_code_in_it_comes_first() {
-        let mut code: DeviceCode = serde_json::from_value(serde_json::json!({
-            "device_code": "authelia_dc_x",
-            "user_code": "RDQXQRJZ",
-            "verification_uri": "https://box.local/auth/consent/openid/device-authorization",
-            "verification_uri_complete": "https://box.local/auth/consent/openid/device-authorization?user_code=RDQXQRJZ",
-            "interval": 10,
-            "expires_in": 599,
-        }))
-        .unwrap();
-        assert!(code.link().ends_with("?user_code=RDQXQRJZ"));
-        code.verification_uri_complete = None;
-        assert!(code.link().ends_with("/device-authorization"));
-        let bare: DeviceCode = serde_json::from_value(serde_json::json!({
-            "device_code": "d", "user_code": "u", "verification_uri": "https://b/x",
-        }))
-        .unwrap();
-        assert_eq!((bare.interval, bare.expires_in), (5, 600));
-    }
-
-    #[test]
-    fn a_form_is_escaped() {
-        assert_eq!(
-            form(&[("scope", SCOPE), ("client_id", CLIENT_ID)]),
-            "scope=openid+profile+offline_access&client_id=losos-companion"
-        );
-    }
-}
+mod tests;

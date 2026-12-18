@@ -13,16 +13,11 @@
 #     file came with.
 #
 # The pictures (`together-matus`, `together-eva`) are the pull request's.
-# Like nix/tests/diagrams.nix it builds the admin UI without the GPU canvas
-# (nix/tests/diagrams-common.nix); the two share that build.
 { pkgs }:
 
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
-  common = import ./diagrams-common.nix {
-    inherit pkgs;
-    shipped = lososPkgs.losos-admin-ui;
-  };
+  common = import ./diagrams-common.nix { inherit pkgs; };
 
   together = pkgs.writeShellScriptBin "diagrams-together" ''
     export PLAYWRIGHT_CORE=${pkgs.playwright-driver}/index.mjs
@@ -47,7 +42,7 @@ let
         hostName = name;
         backend.package = lososPkgs.losos-ctl;
         backend.plugins = lososPkgs.losos-plugins;
-        admin.ui = common.ui;
+        admin.ui = lososPkgs.losos-admin-ui;
         git.enable = false;
         cloud.enable = true;
         cloud.mesh.enable = true;

@@ -12,12 +12,11 @@ Needs [Bun](https://bun.sh) (the repo standard; deps are bun-managed).
 
 ```sh
 bun install
-bun run build      # tsc twice + build.ts into dist/
+bun run build      # build.ts into dist/
 bun run dev        # dev.ts on Bun.serve, hot reload; proxies APIs to a box
 ```
 
-`bun run build` typechecks the sources and the build scripts, then runs
-`bun build.ts`. `bun run dev` serves every page, with `LOSOS_API_ORIGIN`
+`bun run build` runs `bun build.ts`. `bun run dev` serves every page, with `LOSOS_API_ORIGIN`
 naming the box to proxy APIs to.
 
 The retired Expo phone screens (`src/mobile/`, `src/app/(mobile)/`, the
@@ -59,5 +58,5 @@ Apple it follows the system: Apple publishes no API for its system-wide
 Liquid Glass level, so the app follows Reduce Transparency (no blur when
 it is on), and the in-app slider is an optional on-device override.
 
-Typecheck is `bun run typecheck`. The admin browser tests are
-`bun run test:browser`.
+The admin browser tests are `bun run test:browser`. Nothing but Bun and
+Cargo lints this repository, so there is no separate typecheck.

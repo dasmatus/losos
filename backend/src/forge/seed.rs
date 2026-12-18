@@ -11,8 +11,9 @@
 //! start, when lososd makes the owner, or when they first sign in — moves
 //! it under their name and records them as owner and administrator.
 
-use super::db::{Repo, User, Visibility};
+use super::db::Visibility;
 use super::server::State;
+use crate::cloud::convert::Signed;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -75,11 +76,10 @@ pub fn ensure(state: &State) {
 /// Whether this service was asked to seed the box. The unit sets
 /// `LOSOS_REPOS_SEED_URL`; a test that starts `losos-repos` does not, so it never
 /// fetches the upstream repository.
-pub fn configured() -> bool {
+pub(crate) fn configured() -> bool {
     std::env::var("LOSOS_REPOS_SEED_URL")
         .or_else(|_| std::env::var("LOSOS_GIT_SEED_URL"))
-        .ok()
-        .is_some_and(|url| !url.trim().is_empty())
+        .is_ok_and(|url| !url.trim().is_empty())
 }
 
 fn ensure_from(state: &State, url: &str) {
@@ -155,22 +155,21 @@ fn ensure_inner(state: &State, url: &str) -> anyhow::Result<()> {
         anyhow::bail!("the seed clone is missing");
     }
 
-    let repo = match state.store.repo(&user.login, REPO_NAME)? {
-        Some(r) => r,
-        None => {
-            let branch = default_branch(state, &dest);
-            let repo = state.store.create_repo(
-                user.id,
-                REPO_NAME,
-                "The LosOS source, cloned onto this box.",
-                Visibility::Private,
-                &branch,
-                None,
-            )?;
-            let _ = super::server::clear_hooks(&dest);
-            let _ = state.git.configure(&dest);
-            repo
-        }
+    let repo = if let Some(r) = state.store.repo(&user.login, REPO_NAME)? {
+        r
+    } else {
+        let branch = default_branch(state, &dest);
+        let repo = state.store.create_repo(
+            user.id,
+            REPO_NAME,
+            "The LosOS source, cloned onto this box.",
+            Visibility::Private,
+            &branch,
+            None,
+        )?;
+        let _ = super::server::clear_hooks(&dest);
+        let _ = state.git.configure(&dest);
+        repo
     };
     let _ = state.git.set_origin(&dest, url);
     rec.owner = Some(user.login.clone());
@@ -225,7 +224,10 @@ pub fn status(state: &State) -> Status {
 }
 
 /// The seed repository, when it has been given to someone.
-pub fn assigned_repo(state: &State) -> anyhow::Result<Option<(User, Repo)>> {
+#[cfg(test)]
+pub(crate) fn assigned_repo(
+    state: &State,
+) -> anyhow::Result<Option<(super::db::User, super::db::Repo)>> {
     let Some(rec) = load(state) else {
         return Ok(None);
     };
@@ -287,17 +289,17 @@ fn chrono_like(secs: u64) -> String {
     let hour = rem / 3600;
     let min = (rem % 3600) / 60;
     let sec = rem % 60;
-    let (year, month, day) = civil_from_days(days as i64);
+    let (year, month, day) = civil_from_days(days.signed());
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{min:02}:{sec:02}Z")
 }
 
 fn civil_from_days(z: i64) -> (i32, u32, u32) {
     // Howard Hinnant's civil-from-days, shifted from Unix epoch.
-    let z = z + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = (z - era * 146097) as u32;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe as i32 + era as i32 * 400;
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = u32::try_from(z - era * 146_097).unwrap_or(0);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = i32::try_from(yoe).unwrap_or(0) + i32::try_from(era).unwrap_or(0) * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let d = doy - (153 * mp + 2) / 5 + 1;
@@ -320,119 +322,4 @@ fn save(state: &State, rec: &Record) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::forge::db::Store;
-    use crate::forge::gitcmd::{Git, Signature};
-    use crate::forge::reviewer::worker::Handle;
-    use crate::forge::{matrix, Config};
-
-    fn box_at(dir: &Path) -> State {
-        std::fs::create_dir_all(dir).unwrap();
-        State {
-            config: Config {
-                state_dir: dir.to_path_buf(),
-                git: PathBuf::from("git"),
-                speedrun: None,
-                require_sign_in: false,
-                default_private: true,
-                push_create: false,
-                base_path: "/repos".into(),
-                matrix: matrix::MatrixConfig::default(),
-            },
-            store: Store::open(&dir.join("git.db")).unwrap(),
-            git: Git::new("git", dir),
-            admin_hash: "x".into(),
-            reviewer: Handle::from_env(),
-        }
-    }
-
-    fn source_repo(dir: &Path) -> PathBuf {
-        let src = dir.join("upstream");
-        let git = Git::new("git", dir);
-        git.init_bare(&src, "main").unwrap();
-        git.initial_commit(
-            &src,
-            "main",
-            "# LosOS\n",
-            &Signature {
-                name: "Matus".into(),
-                email: "matus@localhost".into(),
-            },
-        )
-        .unwrap();
-        src
-    }
-
-    #[test]
-    fn a_clone_waits_for_the_first_person_then_is_theirs() {
-        let dir = std::env::temp_dir().join(format!("losos-seed-{}-a", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let src = source_repo(&dir);
-        let url = src.to_string_lossy().into_owned();
-        let state = box_at(&dir.join("box"));
-
-        ensure_from(&state, &url);
-        let st = status(&state);
-        assert!(st.cloned, "{st:?}");
-        assert!(!st.assigned);
-        assert_eq!(st.sync, "waiting");
-        assert!(st.owner.is_none());
-        assert!(assigned_repo(&state).unwrap().is_none());
-        assert!(cloned(&pending_path(&state)));
-
-        state.store.ensure_user("eva", "Eva Novak", "").unwrap();
-        ensure_from(&state, &url);
-        let st = status(&state);
-        assert_eq!(st.owner.as_deref(), Some("eva"));
-        assert!(st.assigned);
-        assert_eq!(st.sync, "ready");
-        assert_eq!(st.name, "losos");
-        let (user, repo) = assigned_repo(&state).unwrap().unwrap();
-        assert_eq!(user.login, "eva");
-        assert_eq!(repo.name, "losos");
-        assert_eq!(repo.owner, "eva");
-        let dest = state.config.repo_path("eva", "losos");
-        assert!(cloned(&dest));
-        assert!(!cloned(&pending_path(&state)));
-        assert_eq!(
-            state.git.origin_url(&dest).as_deref(),
-            Some(src.to_string_lossy().as_ref())
-        );
-
-        ensure_from(&state, &url);
-        assert_eq!(status(&state).owner.as_deref(), Some("eva"));
-        assert_eq!(state.store.repos_of(user.id).unwrap().len(), 1);
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_person_already_there_gets_the_clone_at_once() {
-        let dir = std::env::temp_dir().join(format!("losos-seed-{}-b", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let src = source_repo(&dir);
-        let url = src.to_string_lossy().into_owned();
-        let state = box_at(&dir.join("box"));
-        state.store.ensure_user("matus", "Matus", "").unwrap();
-        ensure_from(&state, &url);
-        let st = status(&state);
-        assert_eq!(st.owner.as_deref(), Some("matus"));
-        assert!(st.assigned && st.cloned);
-        assert_eq!(st.sync, "ready");
-        assert!(cloned(&state.config.repo_path("matus", "losos")));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_remote_person_is_not_the_owner() {
-        let s = Store::in_memory().unwrap();
-        s.ensure_remote_user("@eva:kitchenbox.local", "Eva")
-            .unwrap();
-        assert!(s.first_local_user().unwrap().is_none());
-        s.ensure_user("jana", "Jana", "").unwrap();
-        assert_eq!(s.first_local_user().unwrap().unwrap().login, "jana");
-    }
-}
+mod tests;

@@ -1,7 +1,8 @@
-use super::*;
+use super::{params, Delivery, Follower, Result, Store, Text};
+use crate::cloud::convert::Signed;
 
 impl Store {
-    pub fn follow(&self, author: &str, actor: &str, inbox: &str) -> Result<()> {
+    pub(crate) fn follow(&self, author: &str, actor: &str, inbox: &str) -> Result<()> {
         self.db().execute(
             "INSERT INTO followers (author, actor, inbox, created) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (author, actor) DO UPDATE SET inbox = excluded.inbox",
@@ -10,7 +11,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn unfollow(&self, author: &str, actor: &str) -> Result<()> {
+    pub(crate) fn unfollow(&self, author: &str, actor: &str) -> Result<()> {
         self.db().execute(
             "DELETE FROM followers WHERE author = ?1 AND actor = ?2",
             params![author, actor],
@@ -18,7 +19,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn followers(&self, author: &str) -> Result<Vec<Follower>> {
+    pub(crate) fn followers(&self, author: &str) -> Result<Vec<Follower>> {
         let db = self.db();
         let mut stmt =
             db.prepare("SELECT actor, inbox FROM followers WHERE author = ?1 ORDER BY created")?;
@@ -34,7 +35,7 @@ impl Store {
     }
 
     /// Queues `body` for each inbox, once per inbox.
-    pub fn queue(&self, author: &str, inboxes: &[String], body: &str) -> Result<()> {
+    pub(crate) fn queue(&self, author: &str, inboxes: &[String], body: &str) -> Result<()> {
         let mut db = self.db();
         let tx = db.transaction()?;
         let mut seen = std::collections::BTreeSet::new();
@@ -51,13 +52,13 @@ impl Store {
     }
 
     /// The deliveries whose time has come.
-    pub fn due(&self, limit: usize) -> Result<Vec<Delivery>> {
+    pub(crate) fn due(&self, limit: usize) -> Result<Vec<Delivery>> {
         let db = self.db();
         let mut stmt = db.prepare(
             "SELECT id, author, inbox, body, attempts FROM deliveries WHERE due <= ?1 ORDER BY due LIMIT ?2",
         )?;
         let rows = stmt
-            .query_map(params![Text::now(), limit as i64], |r| {
+            .query_map(params![Text::now(), limit.signed()], |r| {
                 Ok(Delivery {
                     id: r.get(0)?,
                     author: r.get(1)?,
@@ -71,7 +72,7 @@ impl Store {
     }
 
     /// A delivery that arrived, or that has been tried long enough.
-    pub fn delivered(&self, id: i64) -> Result<()> {
+    pub(crate) fn delivered(&self, id: i64) -> Result<()> {
         self.db()
             .execute("DELETE FROM deliveries WHERE id = ?1", [id])?;
         Ok(())
@@ -79,7 +80,7 @@ impl Store {
 
     /// A delivery that did not arrive: tried again later, a little later
     /// each time, and dropped after about two days of tries.
-    pub fn retry(&self, id: i64, attempts: i64) -> Result<()> {
+    pub(crate) fn retry(&self, id: i64, attempts: i64) -> Result<()> {
         if attempts >= 12 {
             return self.delivered(id);
         }

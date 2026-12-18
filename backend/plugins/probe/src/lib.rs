@@ -2,7 +2,7 @@
 //! lososd's tests (`backend/tests/plugins.rs`) can show what the host
 //! allows, refuses and survives. Not in the losos-plugins package.
 
-use losos_plugin::{cache, clock, config, dispatch, exec, fs, http, jobs, lock, Plugin};
+use losos_plugin::{exec, fs, http, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Plugin};
 use losos_plugin::{Principal, Request, Response};
 use serde_json::{json, Value};
 
@@ -22,9 +22,87 @@ fn s(doc: &Value, key: &str) -> String {
 
 struct Probe;
 
+impl Probe {
+    /// The routes that try one host import each: files, programs, HTTP,
+    /// locks, the cache, jobs and dispatch.
+    fn host_call(req: &Request, doc: &Value) -> Option<Response> {
+        Some(match req.route.as_str() {
+            "/api/probe/read" => {
+                result(Fs::read(&s(doc, "path")).map(|b| String::from_utf8_lossy(&b).into_owned()))
+            }
+            "/api/probe/write" => result(
+                Fs::write(
+                    &s(doc, "path"),
+                    s(doc, "data").as_bytes(),
+                    fs::WriteOptions::secret(),
+                )
+                .map(|()| true),
+            ),
+            "/api/probe/exec" => {
+                let args: Vec<String> = doc
+                    .get("args")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(String::from)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                result(
+                    exec::Command::new(&s(doc, "program"))
+                        .args(args)
+                        .output()
+                        .map(|o| o.stdout_string()),
+                )
+            }
+            "/api/probe/http" => result(
+                http::Request::get(&s(doc, "url"))
+                    .fetch(1024 * 1024)
+                    .map(|r| json!({ "status": r.status, "body": r.text() })),
+            ),
+            "/api/probe/lock" => result(Lock::acquire(&s(doc, "name")).map(|_g| true)),
+            "/api/probe/hold" => {
+                // Hold the lock for a while, so a second call has to wait.
+                let r = Lock::acquire("probe").map(|_g| {
+                    Clock::sleep_ms(500);
+                    true
+                });
+                result(r)
+            }
+            "/api/probe/cache" => {
+                if let Some(v) = doc.get("set").and_then(Value::as_str) {
+                    Cache::set("k", v.as_bytes(), 0);
+                }
+                Response::ok(&json!({
+                    "value": Cache::get("k").map(|b| String::from_utf8_lossy(&b).into_owned())
+                }))
+            }
+            "/api/probe/job" => {
+                result(Jobs::spawn("mark", s(doc, "path").as_bytes()).map(|()| true))
+            }
+            "/api/probe/dispatch" => {
+                let mut inner = req.clone();
+                inner.method = "GET".to_string();
+                inner.path = s(doc, "path");
+                inner.route = String::new();
+                inner.body = Vec::new();
+                result(
+                    Dispatch::call(inner)
+                        .map(|r| json!({ "status": r.status, "body": r.json_value() })),
+                )
+            }
+            _ => return None,
+        })
+    }
+}
+
 impl Plugin for Probe {
     fn handle(req: Request) -> Response {
         let doc = req.json_value();
+        if let Some(answer) = Probe::host_call(&req, &doc) {
+            return answer;
+        }
         match req.route.as_str() {
             "/api/probe/echo" => {
                 let who = match &req.caller.principal {
@@ -52,72 +130,7 @@ impl Plugin for Probe {
             }
             "/api/probe/items/new" => Response::ok(&json!({ "id": null, "new": true })),
             "/api/probe/open" => Response::bytes(200, "text/plain", b"open".to_vec()),
-            "/api/probe/config" => Response::ok(&json!({ "dir": config::get("dir") })),
-            "/api/probe/read" => {
-                result(fs::read(&s(&doc, "path")).map(|b| String::from_utf8_lossy(&b).into_owned()))
-            }
-            "/api/probe/write" => result(
-                fs::write(
-                    &s(&doc, "path"),
-                    s(&doc, "data").as_bytes(),
-                    fs::WriteOptions::secret(),
-                )
-                .map(|()| true),
-            ),
-            "/api/probe/exec" => {
-                let args: Vec<String> = doc
-                    .get("args")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(Value::as_str)
-                            .map(String::from)
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                result(
-                    exec::Command::new(&s(&doc, "program"))
-                        .args(args)
-                        .output()
-                        .map(|o| o.stdout_string()),
-                )
-            }
-            "/api/probe/http" => result(
-                http::Request::get(&s(&doc, "url"))
-                    .fetch(1024 * 1024)
-                    .map(|r| json!({ "status": r.status, "body": r.text() })),
-            ),
-            "/api/probe/lock" => result(lock::acquire(&s(&doc, "name")).map(|_g| true)),
-            "/api/probe/hold" => {
-                // Hold the lock for a while, so a second call has to wait.
-                let r = lock::acquire("probe").map(|_g| {
-                    clock::sleep_ms(500);
-                    true
-                });
-                result(r)
-            }
-            "/api/probe/cache" => {
-                if let Some(v) = doc.get("set").and_then(Value::as_str) {
-                    cache::set("k", v.as_bytes(), 0);
-                }
-                Response::ok(&json!({
-                    "value": cache::get("k").map(|b| String::from_utf8_lossy(&b).into_owned())
-                }))
-            }
-            "/api/probe/job" => {
-                result(jobs::spawn("mark", s(&doc, "path").as_bytes()).map(|()| true))
-            }
-            "/api/probe/dispatch" => {
-                let mut inner = req.clone();
-                inner.method = "GET".to_string();
-                inner.path = s(&doc, "path");
-                inner.route = String::new();
-                inner.body = Vec::new();
-                result(
-                    dispatch::call(inner)
-                        .map(|r| json!({ "status": r.status, "body": r.json_value() })),
-                )
-            }
+            "/api/probe/config" => Response::ok(&json!({ "dir": Config::get("dir") })),
             "/api/probe/spin" => loop {
                 std::hint::black_box(0u64);
             },
@@ -130,22 +143,22 @@ impl Plugin for Probe {
             }
             "/api/probe/panic" => panic!("asked to"),
             "/api/probe/time" => Response::ok(
-                &json!({ "now": clock::now(), "random": losos_plugin::random::hex(8) }),
+                &json!({ "now": Clock::now(), "random": losos_plugin::Random::hex(8) }),
             ),
             _ => Response::error(404, "not found"),
         }
     }
 
     fn tick(timer: &str) {
-        if let Some(dir) = config::get("dir") {
-            let _ = fs::append(&fs::join(&dir, "ticks"), format!("{timer}\n").as_bytes());
+        if let Some(dir) = Config::get("dir") {
+            let _ = Fs::append(&Fs::join(&dir, "ticks"), format!("{timer}\n").as_bytes());
         }
     }
 
     fn run(kind: &str, input: &[u8]) {
         if kind == "mark" {
             let path = String::from_utf8_lossy(input).into_owned();
-            let _ = fs::write(&path, b"done", fs::WriteOptions::secret());
+            let _ = Fs::write(&path, b"done", fs::WriteOptions::secret());
         }
     }
 }

@@ -46,8 +46,10 @@ fn to_js(e: impl std::fmt::Display) -> JsError {
     JsError::new(&e.to_string())
 }
 
-/// A document as `Rendered` JSON. `flavour` is "mdx" or "md". A document
-/// that does not parse throws, with the place in the message.
+/// A document as `Rendered` JSON. `flavour` is "mdx" or "md".
+///
+/// # Errors
+/// A document that does not parse throws, with the place in the message.
 #[wasm_bindgen]
 pub fn render(
     source: &str,
@@ -57,8 +59,8 @@ pub fn render(
 ) -> Result<String, JsError> {
     let mut parsed = crate::parse(source, flavour(flavour_name)).map_err(to_js)?;
     parsed.lang = lang;
-    let rendered = match &resolver {
-        Some(r) => parsed.render(r),
+    let rendered = match resolver {
+        Some(r) => parsed.render(&r),
         None => parsed.render(&crate::Plain),
     };
     serde_json::to_string(&rendered).map_err(to_js)
@@ -66,6 +68,9 @@ pub fn render(
 
 /// The parse of a document, as `{ tree, problems }` JSON: mdast with
 /// positions, and the reserved names already refused.
+///
+/// # Errors
+/// As [`render`].
 #[wasm_bindgen]
 pub fn tree(source: &str, flavour_name: &str) -> Result<String, JsError> {
     let parsed = crate::parse(source, flavour(flavour_name)).map_err(to_js)?;
@@ -76,21 +81,26 @@ pub fn tree(source: &str, flavour_name: &str) -> Result<String, JsError> {
     .map_err(to_js)
 }
 
-/// An equation as MathML, the same the box writes; undefined for TeX that
+/// An equation as `MathML`, the same the box writes; undefined for TeX that
 /// does not read, which the page then shows as it is.
 #[wasm_bindgen]
+#[must_use]
 pub fn mathml(tex: &str, block: bool) -> Option<String> {
     crate::mathml(tex, block).ok()
 }
 
 /// A `<Date>`'s words, the same the box writes.
 #[wasm_bindgen]
-pub fn date(value: &str, long: bool, lang: &str) -> String {
-    crate::format_date(value, long, lang)
+#[must_use]
+pub fn date(value: &str, long_form: bool, lang: &str) -> String {
+    crate::format_date(value, long_form, lang)
 }
 
 /// A note as `Rendered` JSON: [`crate::notes::render_note`], Obsidian's
 /// syntax and all. `flavour` is "mdx" (a `.note`) or "md".
+///
+/// # Errors
+/// As [`render`].
 #[wasm_bindgen(js_name = renderNote)]
 pub fn render_note(
     source: &str,
@@ -98,25 +108,28 @@ pub fn render_note(
     resolver: Option<JsResolver>,
 ) -> Result<String, JsError> {
     let flavour = flavour(flavour_name);
-    let rendered = match &resolver {
-        Some(r) => crate::notes::render_note(source, flavour, r),
+    let rendered = match resolver {
+        Some(r) => crate::notes::render_note(source, flavour, &r),
         None => crate::notes::render_note(source, flavour, &crate::Plain),
     }
     .map_err(to_js)?;
     serde_json::to_string(&rendered).map_err(to_js)
 }
 
-/// A `.md` note's text as a `.note`'s: [`crate::notes::to_note`]. Throws,
-/// with the line, when it cannot say the same thing in MDX.
+/// A `.md` note's text as a `.note`'s: [`crate::notes::to_note`].
+///
+/// # Errors
+/// Throws, with the line, when it cannot say the same thing in MDX.
 #[wasm_bindgen(js_name = toNote)]
 pub fn to_note(source: &str) -> Result<String, JsError> {
     crate::notes::to_note(source).map_err(to_js)
 }
 
-/// A page of the admin UI or an app as `Rendered` JSON:
-/// [`crate::page::render_page`] against `registry` (`blocks.json`'s text)
-/// for the page named `page`. Throws for a registry that does not read, a
-/// page it does not list, or a page that does not parse.
+/// A page of the admin UI or an app as `Rendered` JSON: [`crate::page::render_page`]
+/// against `registry` (`blocks.json`'s text) for the page named `page`.
+///
+/// # Errors
+/// A registry that does not read, a page it does not list, or a bad page.
 #[wasm_bindgen]
 pub fn page(source: &str, registry: &str, page: &str) -> Result<String, JsError> {
     let registry = crate::page::Registry::from_json(registry).map_err(to_js)?;

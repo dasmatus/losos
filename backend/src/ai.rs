@@ -65,12 +65,12 @@ pub fn view() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use std::sync::{Mutex, PoisonError};
 
     static LOCK: Mutex<()> = Mutex::new(());
 
     fn with_flags(pairs: &[(&str, Option<&str>)], f: impl FnOnce()) {
-        let _g = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let _g = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         let names = [
             "LOSOS_AI_DISABLE",
             "LOSOS_AI_OFFICE",

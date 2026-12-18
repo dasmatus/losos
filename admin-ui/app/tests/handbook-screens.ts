@@ -320,13 +320,13 @@ const LOOK_TIDE = {
 };
 
 /* GET /api/domains: no official edge in reach (the default, matching
- * EDGE_NONE), an official edge and a box Stripe has not checked, and a
- * checked box with one domain live and one waiting for its CNAME. */
+ * EDGE_NONE), an official edge and a box with no payout address, and a
+ * box with a payout address and one domain live and one waiting for its CNAME. */
 const DOMAINS_OFF = { available: false, reason: "noOfficialEdge" };
 const DOMAINS_UNVOUCHED = {
   available: true,
   eligible: false,
-  reason: "stripeAccount",
+  reason: "noPayout",
   target: null,
   addresses: ["203.0.113.7", "2001:db8::7"],
   max_domains: 5,
@@ -373,7 +373,7 @@ const MARKET_OPEN = {
       kind: "storage",
       unit: "GiB-month",
       unit_price: 12,
-      currency: "eur",
+      currency: "usd",
       available: 400,
     },
     {
@@ -381,14 +381,13 @@ const MARKET_OPEN = {
       kind: "compute",
       unit: "vCPU-hour",
       unit_price: 90,
-      currency: "eur",
+      currency: "usd",
       available: 120,
     },
   ],
   account: {
     fee_bps: 400,
-    currency: "eur",
-    seller_onboarded: false,
+    currency: "usd",
     seller_ready: false,
     can_sell_storage: true,
     can_sell_compute: false,
@@ -412,7 +411,7 @@ const slotOrder = (id: string, extra?: Record<string, unknown>) => ({
   amount: 2000,
   fee: 80,
   seller_net: 1920,
-  currency: "eur",
+  currency: "usd",
   status: "paid",
   created_at: SLOT_END - 30 * 86400,
   paid_at: SLOT_END - 30 * 86400,
@@ -425,7 +424,6 @@ const MARKET_SLOTS = {
   ...MARKET_OPEN,
   account: {
     ...MARKET_OPEN.account,
-    seller_onboarded: true,
     seller_ready: true,
     listings: [
       {
@@ -441,7 +439,7 @@ const MARKET_SLOTS = {
     ],
     sales: [
       slotOrder("ord_sale1", {
-        card: { step: "held" },
+        escrow: { network: "base", deposit: 2000, step: "held" },
         payout_at: SLOT_END + 86400,
       }),
       slotOrder("ord_sale2", {
@@ -450,7 +448,7 @@ const MARKET_SLOTS = {
         fee: 40,
         seller_net: 960,
         expires_at: NOW / 1000 - 3 * 86400,
-        card: { step: "held" },
+        escrow: { network: "base", deposit: 2000, step: "held" },
       }),
     ],
     purchases: [
@@ -458,7 +456,7 @@ const MARKET_SLOTS = {
         kind: "compute",
         unit: "vCPU-hour",
         quantity: 20,
-        card: { step: "settled", reason: "sellerOffline", refund: 1401 },
+        escrow: { network: "base", deposit: 2000, step: "settled", reason: "sellerOffline", refund: 1401 },
       }),
     ],
     payouts: {
@@ -508,7 +506,6 @@ const MARKET_AI = {
   account: {
     ...MARKET_OPEN.account,
     currency: "usd",
-    seller_onboarded: true,
     seller_ready: true,
     usdc: USDC_MAINNET,
   },
@@ -2408,7 +2405,7 @@ const SHOTS: Shot[] = [
   },
   { name: "settings-network-full", path: "/settings/network", full: true },
   {
-    name: "settings-domain-stripe",
+    name: "settings-domain-payout",
     path: "/settings/network",
     full: true,
     edge: EDGE_OFFICIAL,
@@ -2905,7 +2902,7 @@ const SHOTS: Shot[] = [
   },
   {
     name: "chat-super-duper-secure-popup",
-    path: "/chat/",
+    path: "/chat/", timezoneId: "Europe/Bratislava",
     me: CHAT_ME,
     chat: chatSuperDuperSecureSensitive(),
     stub: async (page) => {

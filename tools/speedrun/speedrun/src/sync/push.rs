@@ -10,7 +10,7 @@ use crate::error::{Fail, Result};
 use crate::repo::{FsStore, Repo};
 
 impl Repo {
-    pub fn push(&self, store: &mut FsStore, jobs: usize, remote_path: &Path) -> Result<()> {
+    pub(crate) fn push(&self, store: &mut FsStore, jobs: usize, remote_path: &Path) -> Result<()> {
         let snap = self.ensure_snapshot(store, jobs)?;
         let Some(head) = snap.head else {
             return Err(Fail::new(

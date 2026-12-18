@@ -9,7 +9,8 @@
 #
 #   * no page is wider than a phone's screen, which would make it scroll
 #     sideways;
-#   * every page has the shared sidebar (components/app-sidebar.tsx);
+#   * every page has the shared sidebar (components/app-sidebar.tsx), or
+#     on a phone the bottom bar that opens it;
 #   * a background picture under a Dark picked on the page is veiled dark,
 #     not light.
 #
@@ -31,14 +32,11 @@ let
       name = "admin-home";
       path = "/";
       settle = 1500;
-      # The tiles, once the box has found its apps: both columns in the
-      # same state, not one of them still loading.
+      # The greeting, once the person is known: every variant in the same
+      # state.
       steps = [
         {
-          waitFor = {
-            role = "link";
-            name = "Files";
-          };
+          waitFor.selector = "[data-testid=overview-greeting]";
           timeout = 120000;
         }
       ];
@@ -64,7 +62,9 @@ let
   shot =
     page:
     {
-      waitFor.selector = "[data-slot=sidebar]";
+      # On a phone the sidebar folds into a drawer and the bottom bar
+      # stands in for it.
+      waitFor.selector = "[data-slot=sidebar]:visible, [data-slot=bottom-nav]:visible";
       settle = 800;
     }
     // page;
@@ -243,10 +243,7 @@ let
           settle = 1500;
           steps = [
             {
-              waitFor = {
-                role = "link";
-                name = "Files";
-              };
+              waitFor.selector = "[data-testid=overview-greeting]";
               timeout = 120000;
             }
           ];
@@ -350,6 +347,8 @@ in
 
 pkgs.testers.nixosTest {
   name = "losos-design";
+  # Every page in four looks, then the motion and the film's stills: over an hour under TCG.
+  globalTimeout = 2 * 3600;
 
   nodes = {
     box =

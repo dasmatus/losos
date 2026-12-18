@@ -1,7 +1,7 @@
-use super::*;
+use super::{params, Category, Error, Last, OptionalExtension, Person, Result, Store, Text};
 
 impl Store {
-    pub fn categories(&self) -> Result<Vec<Category>> {
+    pub(crate) fn categories(&self) -> Result<Vec<Category>> {
         let db = self.db();
         let mut stmt = db.prepare(
             "SELECT c.id, c.slug, c.name, c.description, c.kind, c.position,
@@ -43,7 +43,7 @@ impl Store {
         Ok(out)
     }
 
-    pub fn category(&self, slug: &str) -> Result<Category> {
+    pub(crate) fn category(&self, slug: &str) -> Result<Category> {
         self.categories()?
             .into_iter()
             .find(|c| c.slug == slug)
@@ -51,7 +51,7 @@ impl Store {
     }
 
     /// A new category. Administrators only.
-    pub fn add_category(
+    pub(crate) fn add_category(
         &self,
         who: &Person,
         slug: &str,

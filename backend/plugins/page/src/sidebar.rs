@@ -5,6 +5,7 @@
 
 use crate::html::{el, Html};
 use crate::icons;
+use crate::person_menu::PersonMenu;
 use crate::shell::{self, Frame};
 use crate::ui::icon;
 
@@ -109,7 +110,7 @@ impl Sidebar<'_, '_> {
                                     .child(el("span").text(&word)),
                             ),
                     )
-                    .child(Self::search(m.t("palette.open").replace(" ({shortcut})", "")))
+                    .child(Self::search(&m.t("palette.open").replace(" ({shortcut})", "")))
                     .child(
                         shell::prefs_form(f).class("contents").child(
                             el("button")
@@ -130,11 +131,11 @@ impl Sidebar<'_, '_> {
 
     /// The palette's compact button, which is the search page here.
     #[must_use]
-    pub fn search(label: String) -> Html {
+    pub fn search(label: &str) -> Html {
         el("a")
             .attr("href", &format!("{}/search", shell::BASE))
-            .attr("aria-label", &label)
-            .attr("title", &label)
+            .attr("aria-label", label)
+            .attr("title", label)
             .class(shell::SIDEBAR_ICON_BUTTON)
             .class("ml-auto group-data-[collapsible=icon]/sidebar:ml-0")
             .child(icon(icons::SEARCH_01, 16, ""))
@@ -155,7 +156,7 @@ impl Sidebar<'_, '_> {
                     .attr("data-testid", "sidebar-account-footer")
                     .class("flex flex-row items-center gap-1 group-data-[collapsible=icon]/sidebar:flex-col-reverse")
                     .child(match f.person {
-                        Some(p) => shell::person_menu(f, p, true),
+                        Some(p) => PersonMenu { frame: f, person: p, full: true }.render(),
                         None => shell::display_menu(f),
                     }),
             )

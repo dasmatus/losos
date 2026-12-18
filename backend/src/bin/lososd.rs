@@ -19,7 +19,7 @@ use losos_ctl::{config_repo, dbus, http, plugin, supervisor};
 
 fn main() -> std::process::ExitCode {
     // Under systemd each line carries its priority (losos_ctl::trace).
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
 
     match run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
@@ -55,7 +55,7 @@ fn run() -> anyhow::Result<()> {
     // Every plugin is compiled before the first request: a plugin that does
     // not load stops the daemon here, where systemd sees it, rather than
     // leaving a part of the admin API answering 404.
-    let plugins = plugin::Runtime::from_env()?;
+    let plugins = plugin::from_env()?;
 
     // The HTTP server needs an actix `System` (a current-thread runtime with a
     // LocalSet); zbus needs a general tokio runtime. Running both in one

@@ -24,7 +24,7 @@ and pushes with a token of its own, which git asks for as the password:
 `losos repos setup` makes one ([The terminal client](terminal)). The box's own
 configuration is the private repository `notshared/losos-config`
 ([Administration](../in-depth/administration)). Clone addresses follow the
-address you reached the box by. Turn it off in the **Apps** pane if the box is not for code.
+address you reached the box by. Turn it off in the **Store** pane if the box is not for code.
 
 ## LosOS Sheets
 
@@ -33,7 +33,7 @@ grid and a read-only SQL view read the same workbook; an `mdx` column
 renders with the box's sanitizer. Excel files import, and a workbook
 travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
 
-## The Apps pane
+## The Store pane \{#the-apps-pane}
 
 For each app the pane shows whether it is on, and a link. Under them,
 LosOS Cloud and LosOS Repos each have a fold of their own, closed until you
@@ -46,11 +46,21 @@ open it. New apps come from the store, on the same page.
 The Apps pane also lists add-ons for the assistants (MCP servers) and, for
 an administrator, services from Docker Hub. Only entries the box can run
 itself are listed: a package from npm, PyPI or crates.io, or an image. Each
-one runs in a container of its own as the `notshared` account, with no
+one runs in a container of its own, by default as the `notshared` account, with no
 extra privileges and one folder of its own.
 
 An add-on installed into one assistant is that assistant's tool. One
 installed on the whole box is a tool of every assistant.
+
+A service asks which account it runs as. **You** (`notshared`) is the
+default and always there: its files are in your own encrypted folder.
+**Mesh** (`shared`) is offered while the box shares its storage in a mesh,
+and **Local gateways** (`kindashared`) while it shares with the gateways of
+its own network; the service's files are then in that account's folder. A
+side that is off cannot be chosen, and the box refuses it too. When a side
+goes off later, its services stop and start again when it comes back.
+A service runs on that account's own [Docker](../in-depth/docker.md).
+Add-ons always run as `notshared`.
 
 Add-ons come from the community, so they install and run only while the box
 reaches an official edge directly. Behind a local edge gateway, or with no
@@ -77,7 +87,7 @@ not need the edge.
 
 ## Settings for everyone
 
-In the LosOS Cloud and LosOS Repos folds, the Apps pane has the settings that
+In the LosOS Cloud and LosOS Repos folds, the Store pane has the settings that
 hold for every account in each app.
 
 For LosOS Cloud: how many days the trash keeps a deleted file. An empty
@@ -137,7 +147,7 @@ The **Statistics** widget puts the last hour on the Overview. Add it under
 Small apps of your own, a shopping list, a chore chart, a reading list,
 that you describe and the AI on the box writes
 ([Build with AI](../in-depth/widget-builder)). They are under **Your
-apps** on the Apps page. **Make an app** opens the editor. Describe the app
+apps** on the Store page. **Make an app** opens the editor. Describe the app
 on the **Build with AI** tab, or write its code on the **Code** tab. The
 preview beside it is the real app, so you can use it before you save it.
 It forgets what you enter; the saved app keeps its data on the box.

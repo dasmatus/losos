@@ -88,6 +88,12 @@ export function listStoreSkills(
   return storeTransport<StoreList>({ method: "GET", path }, rest);
 }
 
+/** GET /api/store/templates — LosOS Office templates after national
+ *  standards, shipped with the box. */
+export function listStoreTemplates(options: RequestOptions = {}): Promise<StoreList> {
+  return storeTransport<StoreList>({ method: "GET", path: "/api/store/templates" }, options);
+}
+
 /** GET /api/store/installed — everything installed from the store. */
 export function listStoreInstalled(options: RequestOptions = {}): Promise<StoreInstalledList> {
   return storeTransport<StoreInstalledList>({ method: "GET", path: "/api/store/installed" }, options);

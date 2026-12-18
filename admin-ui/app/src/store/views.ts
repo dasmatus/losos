@@ -16,6 +16,7 @@ export type StoreView =
   | "files"
   | "media"
   | "skills"
+  | "templates"
   | "sharing";
 
 export interface StoreViewMeta {
@@ -38,6 +39,7 @@ export const STORE_VIEWS: readonly StoreViewMeta[] = [
   { id: "files", labelKey: "store.view.files", admin: true, serviceCategory: "files" },
   { id: "media", labelKey: "store.view.media", admin: true, serviceCategory: "media" },
   { id: "skills", labelKey: "store.view.skills" },
+  { id: "templates", labelKey: "store.view.templates" },
   { id: "sharing", labelKey: "store.view.sharing" },
 ];
 

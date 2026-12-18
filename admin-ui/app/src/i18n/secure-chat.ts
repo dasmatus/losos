@@ -80,6 +80,7 @@ export default defineMessages({
     de: "Keine Nutzerkennungen; Kontakte kommen nur per Einmal-Einladung dazu. Ende-zu-Ende-Verschlüsselung mit Double Ratchet und Post-Quantum-KEM; Relays können nicht mitlesen. Tor ist standardmäßig an, .onion-Relays werden bevorzugt, damit kein Relay die IP der Box sieht; private Routing ist immer an. Datenbank im Ruhezustand verschlüsselt. Nachrichten berühren nie Matrix/Synapse; nichts verlässt die Box außer verschlüsselt zu SimpleX-Relays; keine Nachrichteninhalte werden protokolliert.",
   },
   "superDuperSecureMessaging.switch": { en: "Switch to SDSMM", sk: "Prepnúť na SDSMM", de: "Zu SDSMM wechseln" },
+  "superDuperSecureMessaging.sendLocked": { en: "Switch to SDSMM to send this", sk: "Na odoslanie prepnite do SDSMM", de: "Wechsle zu SDSMM, um das zu senden" },
   "superDuperSecureMessaging.switchFailed": { en: "The switch did not work. Try again.", sk: "Prepnutie sa nepodarilo. Skúste to znova.", de: "Der Wechsel hat nicht funktioniert. Versuch es noch einmal." },
   "superDuperSecureMessaging.switched": {
     en: "This conversation continues in SDSMM",
@@ -97,41 +98,6 @@ export default defineMessages({
     en: "{name} invites you to SDSMM (super duper secure messaging mode). Open Chat > SDSMM > Use an invitation and paste: {link}\n{join}",
     sk: "{name} vás pozýva do SDSMM (super duper bezpečný režim správ). Otvorte Chat > SDSMM > Použiť pozvánku a vložte: {link}\n{join}",
     de: "{name} lädt dich zu SDSMM ein (super-duper-sicherer Nachrichtenmodus). Öffne Chat > SDSMM > Einladung verwenden und füge ein: {link}\n{join}",
-  },
-  "superDuperSecureMessaging.reason.tax": {
-    en: "This looks like it contains tax details",
-    sk: "Zdá sa, že obsahuje daňové údaje",
-    de: "Das sieht nach Steuerangaben aus",
-  },
-  "superDuperSecureMessaging.reason.finance": {
-    en: "This looks like it contains banking or salary details",
-    sk: "Zdá sa, že obsahuje bankové údaje alebo údaje o mzde",
-    de: "Das sieht nach Bank- oder Gehaltsdaten aus",
-  },
-  "superDuperSecureMessaging.reason.personal": {
-    en: "This looks like it contains personal data (ID numbers, addresses, birth dates)",
-    sk: "Zdá sa, že obsahuje osobné údaje (čísla dokladov, adresy, dátumy narodenia)",
-    de: "Das sieht nach persönlichen Daten aus (Ausweisnummern, Adressen, Geburtsdaten)",
-  },
-  "superDuperSecureMessaging.reason.employment": {
-    en: "This looks like it is about employment or HR records",
-    sk: "Zdá sa, že ide o zamestnanie alebo personálne záznamy",
-    de: "Das sieht nach Arbeitsplatz- oder Personalakten aus",
-  },
-  "superDuperSecureMessaging.reason.health": {
-    en: "This looks like it contains health data",
-    sk: "Zdá sa, že obsahuje zdravotné údaje",
-    de: "Das sieht nach Gesundheitsdaten aus",
-  },
-  "superDuperSecureMessaging.reason.credentials": {
-    en: "This looks like it contains a password or login",
-    sk: "Zdá sa, že obsahuje heslo alebo prihlasovacie údaje",
-    de: "Das sieht nach einem Passwort oder Login aus",
-  },
-  "superDuperSecureMessaging.reason.legal": {
-    en: "This looks legally confidential (e.g. NDA, health data, legal advice, criminal records or family matters)",
-    sk: "Zdá sa byť právne dôverné (napr. NDA, zdravotné údaje, právne poradenstvo, súdne osobné záznamy alebo rodinné záležitosti)",
-    de: "Das sieht rechtlich vertraulich aus (z. B. NDA, Gesundheitsdaten, Rechtsberatung, Strafregister oder Familiensachen)",
   },
   "superDuperSecureMessaging.newGroup": { en: "New group", sk: "Nová skupina", de: "Neue Gruppe" },
   "superDuperSecureMessaging.newGroupLead": {

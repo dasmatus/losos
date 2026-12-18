@@ -10,10 +10,14 @@
 //! copies their logs and plans what their outputs unblock. Nothing is
 //! written on the commit: checks are LosOS Repos' own (`speedrun check`).
 
+#[cfg(test)]
+mod fakes;
+mod keep;
+
 use super::db::{self, Job, NewRun, Run, Store};
 use super::net::{Claimed, EdgeSpec, Forge, Mesh, Report};
 use super::workflow::{self, Event, RunInfo, Workflow};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;
@@ -36,7 +40,7 @@ pub enum Lend {
 }
 
 impl Lend {
-    pub fn parse(s: &str) -> Option<Lend> {
+    pub(crate) fn parse(s: &str) -> Option<Lend> {
         match s {
             "always" => Some(Lend::Always),
             "window" => Some(Lend::Window),
@@ -45,7 +49,7 @@ impl Lend {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Lend::Always => "always",
             Lend::Window => "window",
@@ -63,7 +67,7 @@ fn minutes(hhmm: &str) -> Option<u32> {
 
 /// Whether `now` (minutes after local midnight) is inside `start`..`end`,
 /// a window that may run over midnight.
-pub fn in_window(start: &str, end: &str, now: u32) -> bool {
+pub(crate) fn in_window(start: &str, end: &str, now: u32) -> bool {
     match (minutes(start), minutes(end)) {
         (Some(s), Some(e)) if s <= e => s <= now && now < e,
         (Some(s), Some(e)) => now >= s || now < e,
@@ -193,6 +197,15 @@ pub struct Work {
     pub archive: Vec<u8>,
 }
 
+/// Where a [`Ci`] lives: its folder, its box and what it lends.
+pub struct Place {
+    pub dir: PathBuf,
+    pub box_id: String,
+    pub server_url: String,
+    pub private_on_mesh: bool,
+    pub window: Option<(String, String)>,
+}
+
 pub struct Ci {
     pub store: Store,
     pub mesh: Box<dyn Mesh>,
@@ -224,27 +237,24 @@ pub const DESKTOP_WAIT_SECS: i64 = 24 * 3600;
 pub const DESKTOP_LEASE: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// The placement of a job for the joined computer `computer`.
-pub fn desktop_placement(computer: &str) -> String {
+pub(crate) fn desktop_placement(computer: &str) -> String {
     format!("desktop:{}", computer.to_lowercase())
 }
 
 /// The computer a `desktop:` placement names.
-pub fn desktop_of(placement: &str) -> Option<&str> {
+pub(crate) fn desktop_of(placement: &str) -> Option<&str> {
     placement.strip_prefix("desktop:")
 }
 
 impl Ci {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        store: Store,
-        mesh: Box<dyn Mesh>,
-        forge: Box<dyn Forge>,
-        dir: PathBuf,
-        box_id: String,
-        server_url: String,
-        private_on_mesh: bool,
-        window: Option<(String, String)>,
-    ) -> Ci {
+    pub fn new(store: Store, mesh: Box<dyn Mesh>, forge: Box<dyn Forge>, place: Place) -> Ci {
+        let Place {
+            dir,
+            box_id,
+            server_url,
+            private_on_mesh,
+            window,
+        } = place;
         Ci {
             store,
             mesh,
@@ -272,7 +282,7 @@ impl Ci {
             .unwrap_or(Lend::Window)
     }
 
-    pub fn set_lend(&self, lend: Lend) -> anyhow::Result<()> {
+    pub(crate) fn set_lend(&self, lend: Lend) -> anyhow::Result<()> {
         self.store.set_setting("lend", lend.as_str())
     }
 
@@ -307,7 +317,7 @@ impl Ci {
             return;
         }
         let path = self.log_path(job);
-        let have = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let have = std::fs::metadata(&path).map_or(0, |m| m.len());
         if have >= MAX_LOG_BYTES {
             return;
         }
@@ -317,7 +327,7 @@ impl Ci {
             .append(true)
             .open(&path)
         {
-            let room = (MAX_LOG_BYTES - have) as usize;
+            let room = usize::try_from(MAX_LOG_BYTES - have).unwrap_or(usize::MAX);
             let bytes = text.as_bytes();
             let _ = f.write_all(&bytes[..bytes.len().min(room)]);
             if bytes.len() > room {
@@ -341,14 +351,14 @@ impl Ci {
     // ── events ────────────────────────────────────────────────────────────
 
     /// A push: a run for every workflow it starts.
-    pub fn on_event(&self, inc: &Incoming) -> anyhow::Result<Vec<i64>> {
+    pub(crate) fn on_event(&self, inc: &Incoming) -> anyhow::Result<Vec<i64>> {
         let sha = inc.event.sha().to_string();
         let archive = self.forge.archive(&inc.owner, &inc.repo, &sha)?;
         self.start_runs(inc, &archive, None)
     }
 
     /// `workflow_dispatch`: the Run button on one workflow at one ref.
-    pub fn dispatch(
+    pub(crate) fn dispatch(
         &self,
         owner: &str,
         repo: &str,
@@ -427,7 +437,7 @@ impl Ci {
             };
             let wanted = match &inc.event {
                 Event::Dispatch { .. } => wf.dispatchable(),
-                e => wf.started_by(e),
+                e @ Event::Push { .. } => wf.started_by(e),
             };
             if !wanted {
                 continue;
@@ -448,7 +458,7 @@ impl Ci {
     }
 
     /// A run again, from the same commit and the same event.
-    pub fn rerun(&self, id: i64, actor: &str) -> anyhow::Result<i64> {
+    pub(crate) fn rerun(&self, id: i64, actor: &str) -> anyhow::Result<i64> {
         let run = self
             .store
             .run(id)?
@@ -514,7 +524,7 @@ impl Ci {
     }
 
     /// Stop a run: queued jobs end, running ones are asked to stop.
-    pub fn cancel_run(&self, id: i64, by: &str) -> anyhow::Result<()> {
+    pub(crate) fn cancel_run(&self, id: i64, by: &str) -> anyhow::Result<()> {
         let Some(run) = self.store.run(id)? else {
             anyhow::bail!("there is no run {id}");
         };
@@ -529,14 +539,14 @@ impl Ci {
                 ("box", "running") => {
                     self.cancel
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(job.id);
                 }
                 // The computer hears it on its next report and stops.
                 (p, "running") if desktop_of(p).is_some() => {
                     self.cancel
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(job.id);
                 }
                 ("mesh", _) => {
@@ -584,8 +594,11 @@ impl Ci {
 
     /// Plan what can be planned, hand mesh jobs to the edge, and close the
     /// run when every job is over.
-    pub fn advance(&self, run_id: i64) -> anyhow::Result<()> {
-        let _one = self.advancing.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn advance(&self, run_id: i64) -> anyhow::Result<()> {
+        let _one = self
+            .advancing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Some(run) = self.store.run(run_id)? else {
             return Ok(());
         };
@@ -602,105 +615,7 @@ impl Ci {
         let event = event_from_json(&event).ok_or_else(|| anyhow::anyhow!("unreadable event"))?;
         let github = self.github(&run, &wf, &event);
 
-        loop {
-            let jobs = self.store.jobs(run_id)?;
-            let mut planned_any = false;
-            for key in &wf.jobs {
-                if jobs.iter().any(|j| &j.job_key == key) {
-                    continue;
-                }
-                let needs = workflow::needs_of(wf.job(key));
-                let ready = needs.iter().all(|n| {
-                    let rows: Vec<&Job> = jobs.iter().filter(|j| &j.job_key == n).collect();
-                    !rows.is_empty() && rows.iter().all(|j| db::finished(&j.state))
-                });
-                if !ready {
-                    continue;
-                }
-                let mut ctx = Map::new();
-                let mut needs_failed = false;
-                for n in &needs {
-                    let rows: Vec<&Job> = jobs.iter().filter(|j| &j.job_key == n).collect();
-                    let result = need_result(&rows);
-                    if result != "success" {
-                        needs_failed = true;
-                    }
-                    let mut outputs = Map::new();
-                    for r in &rows {
-                        for (k, v) in &r.outputs {
-                            outputs.insert(k.clone(), v.clone());
-                        }
-                    }
-                    ctx.insert(n.clone(), json!({ "result": result, "outputs": outputs }));
-                }
-                planned_any = true;
-                match workflow::plan_job(&wf, key, &github, &ctx, needs_failed, false) {
-                    Ok(None) => {
-                        self.store.add_job(
-                            run_id,
-                            key,
-                            key,
-                            &Map::new(),
-                            "skipped",
-                            "",
-                            &Value::Null,
-                            false,
-                        )?;
-                    }
-                    Err(why) => {
-                        let job = self.store.add_job(
-                            run_id,
-                            key,
-                            key,
-                            &Map::new(),
-                            "error",
-                            "",
-                            &Value::Null,
-                            false,
-                        )?;
-                        self.append_log(job, &format!("{why}\n"));
-                    }
-                    Ok(Some(list)) => {
-                        for p in list {
-                            let placement = match &p.desktop {
-                                Some(computer) => desktop_placement(computer),
-                                None => self.placement(&run, p.self_hosted).to_string(),
-                            };
-                            let job = self.store.add_job(
-                                run_id,
-                                key,
-                                &p.name,
-                                &p.matrix,
-                                "queued",
-                                &placement,
-                                &p.payload,
-                                p.continue_on_error,
-                            )?;
-                            if placement == "mesh" {
-                                self.submit(&run, job, &p.name, &p.payload, p.timeout_minutes);
-                            } else if let Some(computer) = &p.desktop {
-                                self.append_log(
-                                    job,
-                                    &format!(
-                                        "Waiting for the LosOS Desktop computer {computer}.\n"
-                                    ),
-                                );
-                            } else if p.self_hosted {
-                                self.append_log(
-                                    job,
-                                    "Waiting for this box's runner (runs-on: self-hosted).\n",
-                                );
-                            } else {
-                                self.append_log(job, "Waiting for this box's runner.\n");
-                            }
-                        }
-                    }
-                }
-            }
-            if !planned_any {
-                break;
-            }
-        }
+        while self.plan_round(&run, &wf, &github)? {}
 
         let jobs = self.store.jobs(run_id)?;
         self.fail_fast(&wf, &jobs)?;
@@ -743,8 +658,7 @@ impl Ci {
             let fail_fast = rows[0]
                 .payload
                 .pointer("/contexts/strategy/fail-fast")
-                .map(super::expr::truthy)
-                .unwrap_or(true);
+                .is_none_or(super::expr::truthy);
             let tripped = rows
                 .iter()
                 .any(|j| !j.continue_on_error && matches!(j.state.as_str(), "failure" | "error"));
@@ -756,7 +670,7 @@ impl Ci {
                     (p, "running", _) if p == "box" || desktop_of(p).is_some() => {
                         self.cancel
                             .lock()
-                            .unwrap_or_else(|e| e.into_inner())
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .insert(j.id);
                     }
                     ("mesh", _, Some(edge)) => {
@@ -788,6 +702,7 @@ impl Ci {
                 return;
             }
         };
+        let archive = self.job_archive(run, job, archive);
         let spec = EdgeSpec {
             name: format!("{} / {name}", run.workflow_name)
                 .chars()
@@ -817,8 +732,11 @@ impl Ci {
 
     /// One pass: the edge's word on every mesh job, then every active run
     /// advanced. Called every few seconds by the daemon.
-    pub fn tick(&self) -> anyhow::Result<()> {
-        let _one = self.ticking.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn tick(&self) -> anyhow::Result<()> {
+        let _one = self
+            .ticking
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let open = self.store.open_mesh_jobs()?;
         if !open.is_empty() && self.mesh.reachable() {
             let wanted: Vec<(String, i64)> = open
@@ -863,6 +781,9 @@ impl Ci {
             s @ ("queued" | "running" | "success" | "failure" | "error" | "cancelled") => s,
             _ => return Ok(()),
         };
+        if db::finished(state) && !db::finished(&job.state) {
+            self.collect_artifacts(job);
+        }
         if state != job.state || v.runner.as_deref().is_some_and(|r| r != job.runner) {
             self.store.set_job_state(
                 job.id,
@@ -879,7 +800,7 @@ impl Ci {
 
     /// Work for the runner: this box's queue first, then the edge's, for up
     /// to `wait_secs`.
-    pub fn claim(&self, wait_secs: u32) -> anyhow::Result<Option<Work>> {
+    pub(crate) fn claim(&self, wait_secs: u32) -> anyhow::Result<Option<Work>> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(wait_secs.into());
         loop {
             if let Some(job) = self.store.take_box_job(&self.box_id)? {
@@ -888,12 +809,13 @@ impl Ci {
                     .run(job.run_id)?
                     .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id))?;
                 let archive = std::fs::read(self.archive_path(&run)).unwrap_or_default();
+                let archive = self.job_archive(&run, job.id, archive);
                 self.append_log(job.id, &format!("Taken by this box ({}).\n", self.box_id));
                 let timeout = job
                     .payload
                     .get("timeoutMinutes")
                     .and_then(Value::as_u64)
-                    .unwrap_or(360) as u32;
+                    .map_or(360, |m| u32::try_from(m).unwrap_or(u32::MAX));
                 return Ok(Some(Work {
                     kind: "box",
                     id: job.id.to_string(),
@@ -940,11 +862,11 @@ impl Ci {
     }
 
     /// The runner's report on a job it took. Returns whether to stop it.
-    pub fn report(&self, kind: &str, id: &str, report: &Report) -> anyhow::Result<bool> {
+    pub(crate) fn report(&self, kind: &str, id: &str, report: &Report) -> anyhow::Result<bool> {
         match kind {
             "mesh" => self.mesh.update(id, report),
             "box" => {
-                if id.is_empty() || !id.as_bytes().iter().all(|b| b.is_ascii_digit()) {
+                if id.is_empty() || !id.as_bytes().iter().all(u8::is_ascii_digit) {
                     anyhow::bail!("invalid job id");
                 }
                 let id_num: i64 = id.parse()?;
@@ -971,7 +893,7 @@ impl Ci {
                     )?;
                     self.cancel
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .remove(&id_num);
                     if let Err(e) = self.advance(job.run_id) {
                         tracing::warn!(target: "ci", "run {}: {e:#}", job.run_id);
@@ -982,7 +904,7 @@ impl Ci {
                     || self
                         .cancel
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .contains(&id_num))
             }
             _ => anyhow::bail!("unknown job kind {kind}"),
@@ -994,7 +916,11 @@ impl Ci {
     /// Work for the joined computer `computer`, as lososd relays its ask
     /// (`/api/directory/jobs/claim`), for up to `wait_secs`. The payload is
     /// the computer's alone: its steps are fixed actions, filled in.
-    pub fn claim_desktop(&self, computer: &str, wait_secs: u32) -> anyhow::Result<Option<Work>> {
+    pub(crate) fn claim_desktop(
+        &self,
+        computer: &str,
+        wait_secs: u32,
+    ) -> anyhow::Result<Option<Work>> {
         let placement = desktop_placement(computer);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(wait_secs.into());
         loop {
@@ -1005,14 +931,14 @@ impl Ci {
                     .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id))?;
                 self.heard
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .insert(job.id, std::time::Instant::now());
                 self.append_log(job.id, &format!("Taken by {computer}.\n"));
                 let timeout = job
                     .payload
                     .get("timeoutMinutes")
                     .and_then(Value::as_u64)
-                    .unwrap_or(360) as u32;
+                    .map_or(360, |m| u32::try_from(m).unwrap_or(u32::MAX));
                 return Ok(Some(Work {
                     kind: "desktop",
                     id: job.id.to_string(),
@@ -1034,7 +960,12 @@ impl Ci {
     /// A joined computer's report on a job it took. Returns whether to
     /// stop. A computer reports only on its own jobs, and only while they
     /// run.
-    pub fn report_desktop(&self, computer: &str, id: i64, report: &Report) -> anyhow::Result<bool> {
+    pub(crate) fn report_desktop(
+        &self,
+        computer: &str,
+        id: i64,
+        report: &Report,
+    ) -> anyhow::Result<bool> {
         let Some(job) = self.store.job(id)? else {
             return Ok(true);
         };
@@ -1046,7 +977,7 @@ impl Ci {
         }
         self.heard
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(id, std::time::Instant::now());
         self.append_log(job.id, &report.log);
         if let Some(state) = &report.state {
@@ -1058,11 +989,11 @@ impl Ci {
                 .set_job_state(id, state, None, report.exit_code, report.outputs.as_ref())?;
             self.heard
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&id);
             self.cancel
                 .lock()
-                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(&id);
             if let Err(e) = self.advance(job.run_id) {
                 tracing::warn!(target: "ci", "run {}: {e:#}", job.run_id);
@@ -1072,7 +1003,7 @@ impl Ci {
         Ok(self
             .cancel
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains(&id))
     }
 
@@ -1091,7 +1022,10 @@ impl Ci {
                         format!("{computer} did not ask for this job in a day.")
                     }
                     "running" => {
-                        let mut heard = self.heard.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut heard = self
+                            .heard
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner);
                         let last = *heard.entry(job.id).or_insert_with(std::time::Instant::now);
                         if last.elapsed() <= DESKTOP_LEASE {
                             continue;
@@ -1111,7 +1045,7 @@ impl Ci {
 
     /// After a restart: a box job the runner had is lost with the runner,
     /// so it ends as an error rather than reading `running` forever.
-    pub fn recover(&self) -> anyhow::Result<()> {
+    pub(crate) fn recover(&self) -> anyhow::Result<()> {
         for run in self.store.active_runs()? {
             for job in self.store.jobs(run.id)? {
                 if (job.placement == "box" || desktop_of(&job.placement).is_some())
@@ -1127,9 +1061,10 @@ impl Ci {
     }
 
     /// Housekeeping: old runs and their logs go.
-    pub fn sweep(&self) -> anyhow::Result<()> {
+    pub(crate) fn sweep(&self) -> anyhow::Result<()> {
         for job in self.store.forget_before(db::now() - KEEP_RUNS_SECS)? {
             let _ = std::fs::remove_file(self.log_path(job));
+            self.artifacts().forget(job);
         }
         Ok(())
     }
@@ -1151,121 +1086,15 @@ fn need_result(rows: &[&Job]) -> &'static str {
     }
 }
 
+mod plan;
+
 #[cfg(test)]
 mod tests {
-    use super::super::net::{EdgeJob, RepoInfo};
     use super::*;
+    use serde_json::Map;
     use std::sync::Arc;
 
-    /// id, spec, state, outputs.
-    type EdgeRow = (String, EdgeSpec, String, Option<Map<String, Value>>);
-
-    /// An edge that keeps jobs in memory, and lets the test play the box
-    /// that runs them.
-    #[derive(Default)]
-    struct FakeMesh {
-        up: bool,
-        jobs: Mutex<Vec<EdgeRow>>,
-    }
-
-    impl Mesh for Arc<FakeMesh> {
-        fn reachable(&self) -> bool {
-            self.up
-        }
-        fn submit(&self, spec: &EdgeSpec, _archive: &[u8]) -> anyhow::Result<String> {
-            let mut jobs = self.jobs.lock().unwrap();
-            let id = format!("e{}", jobs.len() + 1);
-            jobs.push((id.clone(), spec.clone(), "queued".into(), None));
-            Ok(id)
-        }
-        fn jobs(&self, wanted: &[(String, i64)]) -> anyhow::Result<Vec<EdgeJob>> {
-            let jobs = self.jobs.lock().unwrap();
-            Ok(wanted
-                .iter()
-                .filter_map(|(id, _)| jobs.iter().find(|j| &j.0 == id))
-                .map(|(id, _, state, outputs)| EdgeJob {
-                    id: id.clone(),
-                    state: state.clone(),
-                    runner: Some("box-2".into()),
-                    exit_code: Some(if state == "failure" { 1 } else { 0 }),
-                    outputs: outputs.clone(),
-                    log: format!("[{state}]\n"),
-                    log_len: 1,
-                })
-                .collect())
-        }
-        fn cancel(&self, id: &str) -> anyhow::Result<()> {
-            for j in self.jobs.lock().unwrap().iter_mut() {
-                if j.0 == id {
-                    j.2 = "cancelled".into();
-                }
-            }
-            Ok(())
-        }
-        fn claim(&self, _foreign: bool, _wait: u32) -> anyhow::Result<Option<Claimed>> {
-            Ok(None)
-        }
-        fn update(&self, _id: &str, _report: &Report) -> anyhow::Result<bool> {
-            Ok(false)
-        }
-    }
-
-    impl FakeMesh {
-        fn finish(&self, name_part: &str, state: &str, outputs: Option<Map<String, Value>>) {
-            for j in self.jobs.lock().unwrap().iter_mut() {
-                if j.1.name.contains(name_part) {
-                    j.2 = state.into();
-                    j.3 = outputs.clone();
-                }
-            }
-        }
-        fn names(&self) -> Vec<String> {
-            self.jobs
-                .lock()
-                .unwrap()
-                .iter()
-                .map(|j| j.1.name.clone())
-                .collect()
-        }
-    }
-
-    struct FakeForge {
-        archive: Vec<u8>,
-    }
-
-    impl Forge for Arc<FakeForge> {
-        fn info(&self, _o: &str, _r: &str, _u: &str, git_ref: &str) -> anyhow::Result<RepoInfo> {
-            Ok(RepoInfo {
-                private: false,
-                default_branch: "main".into(),
-                permission: "admin".into(),
-                r#ref: if git_ref.is_empty() {
-                    "refs/heads/main".into()
-                } else {
-                    git_ref.into()
-                },
-                sha: Some("c".repeat(40)),
-            })
-        }
-        fn archive(&self, _o: &str, _r: &str, _s: &str) -> anyhow::Result<Vec<u8>> {
-            Ok(self.archive.clone())
-        }
-    }
-
-    fn archive(files: &[(&str, &str)]) -> Vec<u8> {
-        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
-            Vec::new(),
-            flate2::Compression::fast(),
-        ));
-        for (path, text) in files {
-            let mut h = tar::Header::new_gnu();
-            h.set_size(text.len() as u64);
-            h.set_mode(0o644);
-            h.set_cksum();
-            tar.append_data(&mut h, path, text.as_bytes()).unwrap();
-        }
-        tar.into_inner().unwrap().finish().unwrap()
-    }
+    use super::fakes::{archive, FakeForge, FakeMesh};
 
     const WF: &str = "
 name: CI
@@ -1314,11 +1143,13 @@ jobs:
             Store::in_memory().unwrap(),
             Box::new(mesh.clone()),
             Box::new(forge.clone()),
-            dir.clone(),
-            "box-1".into(),
-            "https://box-1.local/git".into(),
-            false,
-            Some(("23:00".into(), "07:00".into())),
+            Place {
+                dir: dir.clone(),
+                box_id: "box-1".into(),
+                server_url: "https://box-1.local/git".into(),
+                private_on_mesh: false,
+                window: Some(("23:00".into(), "07:00".into())),
+            },
         );
         (ci, mesh, forge, dir)
     }
@@ -1449,185 +1280,5 @@ jobs:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    #[test]
-    fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
-        let (ci, mesh, _forge, dir) = setup(true);
-        let runs = ci.on_event(&push()).unwrap();
-        assert_eq!(runs.len(), 1);
-        let run = runs[0];
-        // build goes to the mesh, local stays on this box, test waits.
-        assert_eq!(mesh.names(), ["CI / build"]);
-        let jobs = ci.store.jobs(run).unwrap();
-        assert_eq!(jobs.len(), 2);
-        let local = jobs.iter().find(|j| j.job_key == "local").unwrap();
-        assert_eq!(local.placement, "box");
-
-        let mut outs = Map::new();
-        outs.insert("version".into(), json!("1.2"));
-        mesh.finish("build", "success", Some(outs));
-        ci.tick().unwrap();
-        // The matrix is planned with the build's output.
-        assert_eq!(mesh.names().len(), 3);
-        let test = ci
-            .store
-            .jobs(run)
-            .unwrap()
-            .into_iter()
-            .find(|j| j.name == "test (1)")
-            .unwrap();
-        assert_eq!(
-            test.payload
-                .pointer("/contexts/needs/build/outputs/version"),
-            Some(&json!("1.2"))
-        );
-
-        // This box's runner takes the self-hosted job and passes it.
-        let work = ci.claim(0).unwrap().unwrap();
-        assert_eq!(work.kind, "box");
-        assert!(!work.archive.is_empty());
-        let stop = ci
-            .report(
-                "box",
-                &work.id,
-                &Report {
-                    log: "here\n".into(),
-                    state: Some("success".into()),
-                    exit_code: Some(0),
-                    outputs: None,
-                },
-            )
-            .unwrap();
-        assert!(!stop);
-        mesh.finish("test", "success", None);
-        ci.tick().unwrap();
-        let run = ci.store.run(run).unwrap().unwrap();
-        assert_eq!(run.state, "success");
-        assert!(ci.read_log(local.id, 0).contains("here"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn fail_fast_cancels_the_rest_of_the_matrix() {
-        let (ci, mesh, _forge, dir) = setup(true);
-        let run = ci.on_event(&push()).unwrap()[0];
-        mesh.finish("build", "success", None);
-        ci.tick().unwrap();
-        mesh.finish("test (1)", "failure", None);
-        ci.tick().unwrap();
-        let jobs = ci.store.jobs(run).unwrap();
-        let two = jobs.iter().find(|j| j.name == "test (2)").unwrap();
-        assert_eq!(two.state, "cancelled");
-        let work = ci.claim(0).unwrap().unwrap();
-        ci.report(
-            "box",
-            &work.id,
-            &Report {
-                state: Some("success".into()),
-                ..Report::default()
-            },
-        )
-        .unwrap();
-        assert_eq!(ci.store.run(run).unwrap().unwrap().state, "failure");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn without_an_edge_everything_stays_home() {
-        let (ci, mesh, _forge, dir) = setup(false);
-        let run = ci.on_event(&push()).unwrap()[0];
-        assert!(mesh.names().is_empty());
-        assert!(ci
-            .store
-            .jobs(run)
-            .unwrap()
-            .iter()
-            .all(|j| j.placement == "box"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn cancelling_stops_running_box_jobs() {
-        let (ci, _mesh, _forge, dir) = setup(false);
-        let run = ci.on_event(&push()).unwrap()[0];
-        let work = ci.claim(0).unwrap().unwrap();
-        ci.cancel_run(run, "matus").unwrap();
-        assert!(ci.report("box", &work.id, &Report::default()).unwrap());
-        assert_eq!(ci.store.run(run).unwrap().unwrap().state, "cancelled");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn a_broken_workflow_is_a_run_that_never_started() {
-        let (mut ci, _mesh, _forge, dir) = setup(false);
-        let forge = Arc::new(FakeForge {
-            archive: archive(&[(".github/workflows/bad.yml", "on: push\njobs: {}\n")]),
-        });
-        ci.forge = Box::new(forge.clone());
-        let run = ci.on_event(&push()).unwrap()[0];
-        let run = ci.store.run(run).unwrap().unwrap();
-        assert_eq!(run.state, "error");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
-        let (ci, _mesh, _forge, dir) = setup(true);
-        let event = json!({ "kind": "pull_request", "number": 3, "headSha": "b".repeat(40) });
-        let run = ci
-            .store
-            .create_run(
-                &NewRun {
-                    owner: "matus",
-                    repo: "site",
-                    private: false,
-                    workflow_file: ".github/workflows/ci.yml",
-                    workflow_name: "ci",
-                    workflow_text: WF,
-                    event: "pull_request",
-                    event_json: &event.to_string(),
-                    sha: &"b".repeat(40),
-                    git_ref: "refs/pull/3/head",
-                    title: "old",
-                    actor: "eva",
-                },
-                "queued",
-                "",
-            )
-            .unwrap();
-        ci.advance(run).unwrap();
-        let saved = ci.store.run(run).unwrap().unwrap();
-        assert_eq!(saved.state, "cancelled");
-        assert!(saved.message.contains("LosOS Repos checks pull requests"));
-        let again = ci.rerun(run, "matus").unwrap_err().to_string();
-        assert!(again.contains("pull request"), "{again}");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn events_and_windows() {
-        let ev = json!({
-            "kind": "push", "owner": "matus", "repo": "site", "private": true,
-            "ref": "refs/tags/v1", "before": "0".repeat(40), "after": "b".repeat(40),
-            "pusher": "eva",
-        });
-        let inc = parse_event(&ev).unwrap();
-        assert!(inc.private);
-        assert_eq!(inc.event.git_ref(), "refs/tags/v1");
-        assert_eq!(event_from_json(&event_to_json(&inc.event)), Some(inc.event));
-        let pr = json!({
-            "kind": "pull_request", "action": "opened", "owner": "matus", "repo": "site",
-            "number": 3, "headSha": "b".repeat(40),
-        });
-        assert!(
-            parse_event(&pr).is_none(),
-            "checks are speedrun's, not Mesh CI's"
-        );
-        let deleted = json!({ "kind": "push", "owner": "a", "repo": "b", "after": "0".repeat(40) });
-        assert!(parse_event(&deleted).is_none());
-        assert!(in_window("23:00", "07:00", 23 * 60 + 30));
-        assert!(in_window("23:00", "07:00", 60));
-        assert!(!in_window("23:00", "07:00", 12 * 60));
-        assert!(in_window("09:00", "17:00", 9 * 60));
-        assert!(!in_window("09:00", "17:00", 17 * 60));
-    }
+    mod runs;
 }

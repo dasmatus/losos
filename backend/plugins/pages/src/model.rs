@@ -13,7 +13,7 @@
 //! when. A page with no file draws LosOS's default. Every save and reset is
 //! a commit by the administrator who made it.
 
-use losos_mdx::page::{page_id_ok, render_page, Registry};
+use losos_mdx::page::{page_id_ok, render_page, PageSpec, Registry};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -75,14 +75,29 @@ pub type Write = (String, Option<String>);
 /// The repository and LosOS's own files, as the commands need them.
 pub trait Store {
     /// `blocks.json`, as the build wrote it.
+    ///
+    /// # Errors
+    /// Why it was refused, or why the repository failed.
     fn registry(&mut self) -> anyhow::Result<String>;
     /// LosOS's default for a page, as the build wrote it.
+    ///
+    /// # Errors
+    /// Why it was refused, or why the repository failed.
     fn default_source(&mut self, id: &str) -> anyhow::Result<Option<String>>;
     /// A file of the repository.
+    ///
+    /// # Errors
+    /// Why it was refused, or why the repository failed.
     fn read(&mut self, file: &str) -> anyhow::Result<Option<String>>;
     /// Writes and removes files and commits them, with `message`.
+    ///
+    /// # Errors
+    /// Why it was refused, or why the repository failed.
     fn commit(&mut self, writes: &[Write], author: &Author, message: &str) -> anyhow::Result<()>;
     /// The last commits that touched `file`, newest first.
+    ///
+    /// # Errors
+    /// Why it was refused, or why the repository failed.
     fn history(&mut self, file: &str, max: usize) -> anyhow::Result<Vec<Commit>>;
     /// Seconds since the epoch.
     fn now(&mut self) -> u64;
@@ -130,18 +145,18 @@ fn registry(store: &mut dyn Store) -> anyhow::Result<Registry> {
 }
 
 /// The id a route names, if `blocks.json` lists it.
-fn known(registry: &Registry, id: &str) -> Result<(), NoSuchPage> {
-    if page_id_ok(id) && registry.page(id).is_some() {
-        Ok(())
-    } else {
-        Err(NoSuchPage(id.to_string()))
-    }
+fn known<'r>(registry: &'r Registry, id: &str) -> Result<&'r PageSpec, NoSuchPage> {
+    registry
+        .page(id)
+        .filter(|_| page_id_ok(id))
+        .ok_or_else(|| NoSuchPage(id.to_string()))
 }
 
-/// `GET /api/pages`: every changed page as its HTML, for every signed-in
-/// person. A page whose file no longer reads (a block LosOS dropped since)
-/// is drawn with what still reads; a page `blocks.json` no longer lists is
-/// left out.
+/// `GET /api/pages`: every changed page as its HTML. A page whose file no
+/// longer reads is drawn with what still reads; one `blocks.json` no longer
+/// lists is left out.
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_list(store: &mut dyn Store) -> anyhow::Result<Value> {
     let registry = registry(store)?;
     let meta = meta(store);
@@ -163,15 +178,16 @@ pub fn cmd_list(store: &mut dyn Store) -> anyhow::Result<Value> {
             );
         }
     }
-    let style = meta
-        .style
-        .as_ref()
-        .map(|_| Value::String(meta.style_version.to_string()))
-        .unwrap_or(Value::Null);
+    let style = meta.style.as_ref().map_or(Value::Null, |_| {
+        Value::String(meta.style_version.to_string())
+    });
     Ok(json!({ "pages": pages, "style": style }))
 }
 
 /// `GET /api/pages/{page}`: what the editor needs, for administrators.
+///
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_get(store: &mut dyn Store, id: &str) -> anyhow::Result<Value> {
     let registry = registry(store)?;
     known(&registry, id)?;
@@ -191,6 +207,9 @@ pub fn cmd_get(store: &mut dyn Store, id: &str) -> anyhow::Result<Value> {
 }
 
 /// `PUT /api/pages/{page}`: saves a page that reads with no problem.
+///
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_put(
     store: &mut dyn Store,
     id: &str,
@@ -198,11 +217,10 @@ pub fn cmd_put(
     author: &Author,
 ) -> anyhow::Result<Value> {
     let registry = registry(store)?;
-    known(&registry, id)?;
+    let spec = known(&registry, id)?;
     if source.len() > MAX_PAGE {
         return Err(Invalid(format!("the page is over {} KiB", MAX_PAGE / 1024)).into());
     }
-    let spec = registry.page(id).expect("checked above");
     let rendered = render_page(source, spec).map_err(|e| Invalid(e.to_string()))?;
     if let Some(p) = rendered.problems.first() {
         return Err(Invalid(format!(
@@ -241,12 +259,14 @@ pub fn cmd_put(
 
 /// `DELETE /api/pages/{page}`: LosOS's default again. The page's history
 /// stays in the repository.
+///
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_reset(store: &mut dyn Store, id: &str, author: &Author) -> anyhow::Result<Value> {
     let registry = registry(store)?;
-    known(&registry, id)?;
+    let title = &known(&registry, id)?.title;
     let mut meta = meta(store);
     if meta.pages.remove(id).is_some() || store.read(&page_file(id))?.is_some() {
-        let title = &registry.page(id).expect("checked above").title;
         store.commit(
             &[
                 (page_file(id), None),
@@ -261,6 +281,9 @@ pub fn cmd_reset(store: &mut dyn Store, id: &str, author: &Author) -> anyhow::Re
 }
 
 /// `GET /api/pages/style.css`: the administrators' stylesheet, if any.
+///
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_style(store: &mut dyn Store) -> anyhow::Result<Option<String>> {
     if meta(store).style.is_none() {
         return Ok(None);
@@ -269,6 +292,9 @@ pub fn cmd_style(store: &mut dyn Store) -> anyhow::Result<Option<String>> {
 }
 
 /// `PUT /api/pages/style.css`.
+///
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_put_style(store: &mut dyn Store, css: &str, author: &Author) -> anyhow::Result<Value> {
     if css.len() > MAX_STYLE {
         return Err(Invalid(format!("the stylesheet is over {} KiB", MAX_STYLE / 1024)).into());
@@ -302,6 +328,9 @@ pub fn cmd_put_style(store: &mut dyn Store, css: &str, author: &Author) -> anyho
 }
 
 /// `DELETE /api/pages/style.css`.
+///
+/// # Errors
+/// Why it was refused, or why the repository failed.
 pub fn cmd_reset_style(store: &mut dyn Store, author: &Author) -> anyhow::Result<Value> {
     let mut meta = meta(store);
     if meta.style.take().is_some() {
@@ -346,7 +375,7 @@ Change them in Settings, Look, Pages. Every save and reset is a commit here.\n";
 /// Seconds since the epoch as RFC 3339, in UTC.
 #[must_use]
 pub fn rfc3339(secs: u64) -> String {
-    let days = (secs / 86_400) as i64;
+    let days = (secs / 86_400).cast_signed();
     let rest = secs % 86_400;
     // Howard Hinnant's civil_from_days.
     let z = days + 719_468;
@@ -367,233 +396,4 @@ pub fn rfc3339(secs: u64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const REGISTRY: &str = r#"{"pages":{
-        "overview":{"title":"Overview","blocks":{"BoxName":{},"Apps":{"props":{"hideStorage":{"type":"flag"}}}}},
-        "settings.storage":{"title":"Storage","blocks":{"Disk":{}}}
-    }}"#;
-
-    #[derive(Default)]
-    struct Fake {
-        files: BTreeMap<String, String>,
-        defaults: BTreeMap<String, String>,
-        commits: Vec<(String, String, Vec<String>)>,
-        clock: u64,
-    }
-
-    impl Fake {
-        fn new() -> Fake {
-            let mut f = Fake {
-                clock: 1_800_000_000,
-                ..Fake::default()
-            };
-            f.defaults
-                .insert("overview".into(), "<BoxName />\n\n<Apps />\n".into());
-            f.defaults
-                .insert("settings.storage".into(), "<Disk />\n".into());
-            f
-        }
-    }
-
-    impl Store for Fake {
-        fn registry(&mut self) -> anyhow::Result<String> {
-            Ok(REGISTRY.into())
-        }
-        fn default_source(&mut self, id: &str) -> anyhow::Result<Option<String>> {
-            Ok(self.defaults.get(id).cloned())
-        }
-        fn read(&mut self, file: &str) -> anyhow::Result<Option<String>> {
-            Ok(self.files.get(file).cloned())
-        }
-        fn commit(
-            &mut self,
-            writes: &[Write],
-            author: &Author,
-            message: &str,
-        ) -> anyhow::Result<()> {
-            let mut touched = Vec::new();
-            for (file, content) in writes {
-                match content {
-                    Some(c) => {
-                        self.files.insert(file.clone(), c.clone());
-                    }
-                    None => {
-                        self.files.remove(file);
-                    }
-                }
-                touched.push(file.clone());
-            }
-            self.commits
-                .push((author.login.clone(), message.into(), touched));
-            Ok(())
-        }
-        fn history(&mut self, file: &str, max: usize) -> anyhow::Result<Vec<Commit>> {
-            Ok(self
-                .commits
-                .iter()
-                .rev()
-                .filter(|(_, _, t)| t.iter().any(|f| f == file))
-                .take(max)
-                .enumerate()
-                .map(|(n, (by, message, _))| Commit {
-                    commit: format!("c{n}"),
-                    at: String::new(),
-                    by: by.clone(),
-                    message: message.clone(),
-                })
-                .collect())
-        }
-        fn now(&mut self) -> u64 {
-            self.clock
-        }
-    }
-
-    fn admin() -> Author {
-        Author {
-            login: "matus".into(),
-            name: "Matus".into(),
-        }
-    }
-
-    #[test]
-    fn nothing_changed_is_an_empty_list() {
-        let mut s = Fake::new();
-        assert_eq!(
-            cmd_list(&mut s).unwrap(),
-            json!({ "pages": {}, "style": null })
-        );
-    }
-
-    #[test]
-    fn a_saved_page_is_listed_as_its_html_and_committed_with_its_default() {
-        let mut s = Fake::new();
-        let list = cmd_put(
-            &mut s,
-            "overview",
-            "# Hi\r\n\r\n<Apps hideStorage />",
-            &admin(),
-        )
-        .unwrap();
-        let html = list["pages"]["overview"]["html"].as_str().unwrap();
-        assert!(html.contains("<h1 id=\"hi\">Hi</h1>"), "{html}");
-        assert!(html.contains("data-block=\"Apps\""), "{html}");
-        assert_eq!(list["pages"]["overview"]["by"], "matus");
-        assert_eq!(list["pages"]["overview"]["at"], "2027-01-15T08:00:00Z");
-        assert_eq!(s.files["overview.mdx"], "# Hi\n\n<Apps hideStorage />\n");
-        assert_eq!(
-            s.files["defaults/overview.mdx"],
-            "<BoxName />\n\n<Apps />\n"
-        );
-        assert_eq!(s.commits.len(), 1);
-        assert_eq!(s.commits[0].1, "Change the Overview page");
-        cmd_put(&mut s, "overview", "<Apps />", &admin()).unwrap();
-        assert_eq!(s.commits[1].1, "Edit the Overview page");
-    }
-
-    #[test]
-    fn a_page_with_a_problem_is_refused_and_nothing_is_written() {
-        let mut s = Fake::new();
-        let e = cmd_put(&mut s, "overview", "<Apps />\n\n<Script />\n", &admin()).unwrap_err();
-        assert!(e.downcast_ref::<Invalid>().is_some());
-        assert!(e.to_string().contains("line 3, column 1"), "{e}");
-        let e = cmd_put(&mut s, "overview", "{alert(1)}", &admin()).unwrap_err();
-        assert!(e.to_string().contains("expressions"), "{e}");
-        let e = cmd_put(&mut s, "overview", "<Apps>\n\ntext\n", &admin()).unwrap_err();
-        assert!(e.downcast_ref::<Invalid>().is_some(), "{e}");
-        assert!(s.commits.is_empty());
-    }
-
-    #[test]
-    fn only_pages_blocks_json_lists_are_taken() {
-        let mut s = Fake::new();
-        for id in ["mail", "../etc/passwd", "Overview", "a/b", ""] {
-            let e = cmd_put(&mut s, id, "x", &admin()).unwrap_err();
-            assert!(e.downcast_ref::<NoSuchPage>().is_some(), "{id}: {e}");
-            assert!(cmd_get(&mut s, id)
-                .unwrap_err()
-                .downcast_ref::<NoSuchPage>()
-                .is_some());
-        }
-        assert!(s.commits.is_empty());
-    }
-
-    #[test]
-    fn the_editor_sees_the_default_until_a_save_and_when_it_moves_on() {
-        let mut s = Fake::new();
-        let got = cmd_get(&mut s, "overview").unwrap();
-        assert_eq!(got["custom"], false);
-        assert_eq!(got["source"], got["default"]);
-        assert_eq!(got["defaultChanged"], false);
-        cmd_put(&mut s, "overview", "<Apps />\n", &admin()).unwrap();
-        let got = cmd_get(&mut s, "overview").unwrap();
-        assert_eq!(got["custom"], true);
-        assert_eq!(got["source"], "<Apps />\n");
-        assert_eq!(got["defaultChanged"], false);
-        assert_eq!(got["history"][0]["message"], "Change the Overview page");
-        s.defaults.insert("overview".into(), "<BoxName />\n".into());
-        assert_eq!(cmd_get(&mut s, "overview").unwrap()["defaultChanged"], true);
-    }
-
-    #[test]
-    fn a_reset_removes_the_page_and_keeps_its_history() {
-        let mut s = Fake::new();
-        cmd_put(&mut s, "settings.storage", "Hello\n\n<Disk />\n", &admin()).unwrap();
-        let list = cmd_reset(&mut s, "settings.storage", &admin()).unwrap();
-        assert_eq!(list["pages"], json!({}));
-        assert!(!s.files.contains_key("settings.storage.mdx"));
-        assert!(!s.files.contains_key("defaults/settings.storage.mdx"));
-        assert_eq!(
-            s.commits[1].1,
-            "Put the Storage page back to LosOS's default"
-        );
-        // A second reset has nothing to commit.
-        cmd_reset(&mut s, "settings.storage", &admin()).unwrap();
-        assert_eq!(s.commits.len(), 2);
-        assert_eq!(
-            cmd_get(&mut s, "settings.storage").unwrap()["history"]
-                .as_array()
-                .unwrap()
-                .len(),
-            2
-        );
-    }
-
-    #[test]
-    fn the_stylesheet_is_saved_versioned_and_removed() {
-        let mut s = Fake::new();
-        assert_eq!(cmd_style(&mut s).unwrap(), None);
-        let list = cmd_put_style(&mut s, ":root { --accent: red }", &admin()).unwrap();
-        assert_eq!(list["style"], "1");
-        assert_eq!(
-            cmd_style(&mut s).unwrap().as_deref(),
-            Some(":root { --accent: red }\n")
-        );
-        let list = cmd_put_style(&mut s, "body { margin: 0 }", &admin()).unwrap();
-        assert_eq!(list["style"], "2");
-        let list = cmd_reset_style(&mut s, &admin()).unwrap();
-        assert_eq!(list["style"], Value::Null);
-        assert_eq!(cmd_style(&mut s).unwrap(), None);
-        // An empty stylesheet is none.
-        cmd_put_style(&mut s, "a{}", &admin()).unwrap();
-        assert_eq!(
-            cmd_put_style(&mut s, "  \n", &admin()).unwrap()["style"],
-            Value::Null
-        );
-        assert!(cmd_put_style(&mut s, "a\0", &admin()).is_err());
-        assert!(cmd_put_style(&mut s, &"a".repeat(MAX_STYLE + 1), &admin()).is_err());
-    }
-
-    #[test]
-    fn a_page_blocks_json_dropped_is_left_out_of_the_list() {
-        let mut s = Fake::new();
-        cmd_put(&mut s, "overview", "<Apps />\n", &admin()).unwrap();
-        let mut meta = meta(&mut s);
-        meta.pages.insert("gone".into(), Saved::default());
-        s.files.insert(META_FILE.into(), meta_text(&meta));
-        s.files.insert("gone.mdx".into(), "x".into());
-        let list = cmd_list(&mut s).unwrap();
-        assert_eq!(list["pages"].as_object().unwrap().len(), 1);
-    }
-}
+mod tests;

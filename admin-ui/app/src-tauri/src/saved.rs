@@ -7,13 +7,13 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct Saved {
-    pub url: String,
-    pub pin: Option<String>,
+pub(crate) struct Saved {
+    pub(crate) url: String,
+    pub(crate) pin: Option<String>,
 }
 
 /// Boxes saved so far; a missing or unparsable file is an empty list.
-pub fn load(path: &Path) -> Vec<Saved> {
+pub(crate) fn load(path: &Path) -> Vec<Saved> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -22,7 +22,7 @@ pub fn load(path: &Path) -> Vec<Saved> {
 
 /// Remember `url`, opened with `pin`, first; any earlier entry for `url`
 /// is replaced. Written to `<path>.tmp`, then renamed over `path`.
-pub fn remember(path: &Path, url: &str, pin: Option<String>) -> std::io::Result<()> {
+pub(crate) fn remember(path: &Path, url: &str, pin: Option<String>) -> std::io::Result<()> {
     let mut list = load(path);
     list.retain(|saved| saved.url != url);
     list.insert(
@@ -47,7 +47,7 @@ pub fn remember(path: &Path, url: &str, pin: Option<String>) -> std::io::Result<
 }
 
 /// The pinned certificate saved for `url`, if any.
-pub fn pin_for<'a>(list: &'a [Saved], url: &str) -> Option<&'a str> {
+pub(crate) fn pin_for<'a>(list: &'a [Saved], url: &str) -> Option<&'a str> {
     list.iter().find(|saved| saved.url == url)?.pin.as_deref()
 }
 

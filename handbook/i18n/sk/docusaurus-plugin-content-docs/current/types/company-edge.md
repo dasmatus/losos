@@ -98,7 +98,7 @@ vlastník každého zariadenia.
    zariadenia, ktoré edge smeruje, a otvorí tie, ktorých vlastník prepínač
    zapol.
 4. Stránka zariadenia má nastavenia LosOS Cloud a LosOS Repos z panela
-   Aplikácie na zariadení, nainštalované aplikácie a hľadanie aplikácií.
+   Obchod na zariadení, nainštalované aplikácie a hľadanie aplikácií.
    Zmena zariadenie prebuduje rovnako ako zmena urobená priamo na ňom.
 
 ![Stránka zariadenia na firemnom edge: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)

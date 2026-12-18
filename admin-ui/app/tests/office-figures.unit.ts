@@ -27,6 +27,8 @@ const lib = {
   ...(await import('../src/mdx/schema.ts')),
   ...(await import('../src/cloud/office/paper/numbering.ts')),
 };
+const { EditorState, TextSelection } = await import('prosemirror-state');
+const { insertRef } = await import('../src/cloud/office/paper/figure-commands.ts');
 const { parseMdx, fromMdast, toMdx, schema, numberingOf, labelOf, findNumbered, renderMdx } = lib;
 
 const read = (text: string) => {
@@ -139,6 +141,32 @@ check('an address followed by a footnote keeps both', () => {
   const text = 'see https://losos.dasmat.us[^1]\n\n[^1]: Handbook\n';
   const { doc } = read(text);
   assert.equal(toMdx(fresh(doc)), text);
+});
+
+check("a made-up id never takes one an author wrote, as in losos-mdx", () => {
+  const text = '<Figure src="a.png" caption="A" id="figure-2" />\n\n<Figure src="b.png" caption="B" />\n';
+  const ids = numberingOf(read(text).doc).map((e: { id: string }) => e.id);
+  assert.deepEqual(ids, ['figure-2', 'figure-2-2']);
+  const html = renderMdx(text, 'mdx').html;
+  for (const id of ids) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+check('a figure kept as written still takes its number', () => {
+  const text = '<Figure src="a.png">Rich *caption*</Figure>\n\n<Figure src="b.png" caption="Next" />\n';
+  const { doc } = read(text);
+  assert.equal(doc.firstChild?.type.name, 'raw', 'the rich caption is kept as written');
+  const labels = numberingOf(doc).map((e: { kind: string; number: number }) => labelOf(e, 'en'));
+  assert.deepEqual(labels, ['Figure 1', 'Figure 2']);
+  assert.ok(renderMdx(text, 'mdx').html.includes('Figure 2:</span> Next'));
+});
+
+check('a reference pins the id of a figure that had none', () => {
+  const { doc } = read('<Figure src="a.png" caption="A" />\n\n<Figure src="b.png" caption="B" />\n\nSee it.\n');
+  let state = EditorState.create({ doc, selection: TextSelection.atEnd(doc) });
+  assert.ok(insertRef(state, (tr) => (state = state.apply(tr))));
+  const out = toMdx(fresh(state.doc));
+  assert.ok(out.includes('<Figure src="b.png" caption="B" id="figure-2" />'), out);
+  assert.ok(out.includes('<Ref to="figure-2" />'), out);
 });
 
 if (failed > 0) throw new Error(`${failed} failed`);

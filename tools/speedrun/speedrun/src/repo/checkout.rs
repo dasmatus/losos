@@ -12,7 +12,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 impl Repo {
-    pub fn checkout_tree(
+    pub(crate) fn checkout_tree(
         &self,
         store: &mut FsStore,
         tree: ObjectId,
@@ -26,7 +26,7 @@ impl Repo {
     /// blob is left alone, and written files' stats are recorded so the next
     /// snapshot is a stat walk. `seed = false` (cache get into any folder)
     /// drops the cache instead. Writes fan out over `jobs` workers.
-    pub fn checkout_tree_ex(
+    pub(crate) fn checkout_tree_ex(
         &self,
         store: &mut FsStore,
         tree: ObjectId,
@@ -135,7 +135,7 @@ impl FsStore {
     /// other workspace's identical blobs clone from those files
     /// (`copy_file_range` reflink where the filesystem supports it,
     /// plain copy elsewhere — either way no chunk reassembly).
-    pub fn reflink_registry(
+    pub(crate) fn reflink_registry(
         &mut self,
         root: &Path,
         tree: ObjectId,

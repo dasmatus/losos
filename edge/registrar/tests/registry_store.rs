@@ -1,14 +1,12 @@
 //! `registry.json` durability: the state the edge re-attaches from.
 //!
-//! A torn or lost write here is not a cosmetic bug. `Registry::load` fails on
-//! malformed JSON, `serve` propagates that failure, and systemd's
-//! `Restart=always` then restarts the registrar into the same failure every
-//! five seconds — every appliance offline until an operator deletes the file
-//! by hand. A silently *lost* write is worse, because nothing looks broken: a
-//! tenant simply vanishes from the registry and its route disappears at the
-//! next reconcile.
+//! A torn or lost write here is not a cosmetic bug. `Registry::load` fails on malformed JSON,
+//! `serve` propagates that failure, and systemd's `Restart=always` then restarts the registrar
+//! into the same failure every five seconds — every appliance offline until an operator deletes
+//! the file by hand. A silently *lost* write is worse, because nothing looks broken: a tenant
+//! simply vanishes from the registry and its route disappears at the next reconcile.
 
-mod common;
+pub mod common;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -20,12 +18,11 @@ const RANGE: (u16, u16) = (50000, 50100);
 
 /// 32 registrations issued concurrently must all be readable back from disk.
 ///
-/// `persist` used to snapshot the tenant map under the lock, *release* the
-/// lock, and only then write — so two handlers could both snapshot and then
-/// race their writes at the same path, with the later rename carrying the
-/// earlier snapshot. Holding one lock across snapshot+write is what makes this
-/// hold; the count and the distinctness of the ports are the two things a lost
-/// update would break.
+/// `persist` used to snapshot the tenant map under the lock, *release* the lock, and only then
+/// write — so two handlers could both snapshot and then race their writes at the same path, with
+/// the later rename carrying the earlier snapshot. Holding one lock across snapshot+write is what
+/// makes this hold; the count and the distinctness of the ports are the two things a lost update
+/// would break.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_registrations_all_survive_a_load_round_trip() {
     let dir = TempDir::new("registry-concurrent");
@@ -72,12 +69,11 @@ async fn concurrent_registrations_all_survive_a_load_round_trip() {
 /// Two independent writers pounding the same path must never leave a file that
 /// fails to parse.
 ///
-/// This is the second half of the same defect: the atomic-write helper derived
-/// its scratch name with `path.with_extension("tmp")`, so *every* writer of
-/// `registry.json` opened one shared `registry.tmp` with `truncate` — one
-/// writer could rename another's half-written buffer over the target. Unique
-/// `create_new` temp names make the writers independent; whichever wins the
-/// last rename, the file is always a complete registry.
+/// This is the second half of the same defect: the atomic-write helper derived its scratch name
+/// with `path.with_extension("tmp")`, so *every* writer of `registry.json` opened one shared
+/// `registry.tmp` with `truncate` — one writer could rename another's half-written buffer over the
+/// target. Unique `create_new` temp names make the writers independent; whichever wins the last
+/// rename, the file is always a complete registry.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn racing_writers_never_leave_a_torn_registry() {
     let dir = TempDir::new("registry-torn");
@@ -137,7 +133,11 @@ async fn racing_writers_never_leave_a_torn_registry() {
         .expect("read temp dir")
         .filter_map(std::result::Result::ok)
         .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".tmp"))
+        .filter(|name| {
+            std::path::Path::new(name)
+                .extension()
+                .is_some_and(|e| e == "tmp")
+        })
         .collect();
     assert!(
         strays.is_empty(),
@@ -230,7 +230,7 @@ async fn a_full_port_range_is_an_error() {
 /// pruned did not exist while nobody was running.
 #[tokio::test]
 async fn a_snapshot_round_trip_keeps_ports_and_ages_and_prunes_by_ttl() {
-    let ttl = std::time::Duration::from_secs(120);
+    let ttl = std::time::Duration::from_mins(2);
     let dir = TempDir::new("snapshot-round-trip");
     let first = Registry::new(dir.join("a.json"), RANGE);
     assert_eq!(
@@ -301,7 +301,7 @@ async fn a_snapshot_round_trip_keeps_ports_and_ages_and_prunes_by_ttl() {
 #[tokio::test]
 async fn import_drops_what_load_would_drop() {
     use losos_registrar::{ComputeWindow, Snapshot, SnapshotTenant};
-    let ttl = std::time::Duration::from_secs(120);
+    let ttl = std::time::Duration::from_mins(2);
     let dir = TempDir::new("snapshot-validate");
     let registry = Registry::new(dir.join("r.json"), RANGE);
     let mut snapshot = Snapshot::default();

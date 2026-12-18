@@ -133,11 +133,13 @@ is deployed to.
 
 Anza's tool suite builds it for the Solana VM (`cargo-build-sbf`, v4.0.3 in
 CI). The tests load the built program into
-[LiteSVM](https://github.com/LiteSVM/litesvm):
+[LiteSVM](https://github.com/LiteSVM/litesvm). The crate is a member of the
+repository's one Cargo workspace, so the program lands in the root
+`target/deploy/`; run these from the repository root:
 
 ```sh
-cargo build-sbf
-cargo test
+cargo build-sbf --manifest-path edge/contracts/solana/Cargo.toml
+cargo test -p losos-escrow-solana
 ```
 
 `edge/registrar/tests/solana_escrow.rs` then runs a real edge against
@@ -146,7 +148,7 @@ cargo test
 ```sh
 LOSOS_ESCROW_SO=$PWD/target/deploy/losos_escrow.so \
 LOSOS_SOLANA_TEST_VALIDATOR=$(command -v solana-test-validator) \
-  cargo test --manifest-path ../../registrar/Cargo.toml --test solana_escrow
+  cargo test -p losos-registrar --test solana_escrow
 ```
 
 `devenv`'s `test-solana-escrow` runs all three, as CI's `solana-escrow` job
@@ -157,8 +159,8 @@ does.
 1. Build, deploy and compare what is on chain with what you built:
 
    ```sh
-   cargo build-sbf
-   solana program deploy target/deploy/losos_escrow.so --program-id escrow-keypair.json
+   cargo build-sbf --manifest-path edge/contracts/solana/Cargo.toml
+   solana program deploy target/deploy/losos_escrow.so --program-id edge/contracts/solana/escrow-keypair.json
    solana program dump <PROGRAM> on-chain.so
    cmp target/deploy/losos_escrow.so on-chain.so
    ```

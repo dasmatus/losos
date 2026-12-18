@@ -14,16 +14,9 @@
 //!     between an edge and its boxes ([`tunnel`]). The server runs beside
 //!     `serve` on the edge and needs nothing from it but the file; the client
 //!     runs on the box, and on an edge that relays its boxes to a hub.
-//!   * (`serve` also hosts the optional Stripe Connect storage/compute market —
-//!     see [`market`]; its routes answer 503 unless `--market-gate-socket`
-//!     is given. The Stripe key is not held by `serve` at all: see
-//!     [`stripe_gate`].)
-//!   * `stripe-gate` — the separate process that holds the Stripe key and does
-//!     the few Stripe calls the market needs, for `serve`, over a Unix socket.
-//!   * `lab` — runs on the machine a LosOS Lab page is open on (or on a box
-//!     with `losos.lab.libvirt.enable`): boots the Lab's guests under
-//!     libvirt through `virsh` and bridges their consoles and network cards
-//!     to the browser. See [`lab`].
+//!   * (`serve` also hosts the optional storage/compute market, settled in
+//!     USDC and coins — see [`market`]; its routes answer 503 unless
+//!     `--market-usdc` is given.)
 //!   * `join` — runs once per boot on the appliance, before the rke2 agent.
 //!     POSTs `/cluster/join` with the same per-appliance token `announce`
 //!     uses, and writes the mesh node token the edge returns. Bounded retry,
@@ -52,7 +45,6 @@ pub mod calls_relay;
 pub mod ci;
 pub mod coins;
 pub mod config;
-pub mod connect;
 pub mod domains;
 pub mod ech;
 pub mod edge_settings;
@@ -60,15 +52,16 @@ pub mod error;
 pub mod escrow_boxes;
 pub mod evm_tx;
 pub mod exit;
+pub mod failover;
 mod fsutil;
 pub mod gateway;
 pub mod hardware;
 pub mod hidden;
+pub mod hive_beat;
 pub mod identity;
 pub mod idle;
 pub mod inference;
 pub mod join;
-pub mod lab;
 pub mod market;
 pub mod meter;
 pub mod monero;
@@ -89,9 +82,6 @@ pub mod solana;
 pub mod solana_escrow;
 pub mod stablecoin;
 pub mod stats;
-pub mod stripe_gate;
-pub mod stripe_mode;
-pub mod sync;
 pub mod tang;
 pub mod tunnel;
 pub mod vms;

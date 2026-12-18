@@ -12,18 +12,14 @@
 { pkgs }:
 let
   inherit (pkgs) lib;
-  # From admin-ui/design-system/react/bun.lock (nix/bun-deps.nix).
-  nodeModules = import ../bun-deps.nix { inherit pkgs; } {
-    pname = "losos-ds";
-    src = ../../admin-ui/design-system/react;
-    hash = "sha256-BIU4CS53U+8QNlPhX1eBZv+k337P0rqV7mbAct5MgHs=";
-  };
+  # The workspace's one tree, from the root bun.lock (nix/bun-deps.nix).
+  nodeModules = import ../bun-deps.nix { inherit pkgs; };
   pinnedPlaywright =
     (builtins.fromJSON (builtins.readFile ../../admin-ui/design-system/react/package.json))
     .devDependencies.playwright;
 in
 assert lib.assertMsg (pinnedPlaywright == pkgs.playwright-driver.version)
-  "losos-ds-render: package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash below";
+  "losos-ds-render: package.json pins playwright ${pinnedPlaywright} but nixpkgs ships playwright-driver ${pkgs.playwright-driver.version}; bump the devDependency (bun add --dev --exact playwright@${pkgs.playwright-driver.version}) and refresh the node_modules hash in nix/bun-deps.nix";
 pkgs.stdenvNoCC.mkDerivation {
   pname = "losos-ds-render";
   version = "0.1.0";
@@ -49,7 +45,7 @@ pkgs.stdenvNoCC.mkDerivation {
 
   configurePhase = ''
     runHook preConfigure
-    ${nodeModules.install}
+    ${nodeModules.installFor "admin-ui/design-system/react"}
     runHook postConfigure
   '';
   buildPhase = ''

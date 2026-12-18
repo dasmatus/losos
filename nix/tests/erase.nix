@@ -30,16 +30,11 @@
 #   5. a restore with the wrong recovery code is refused in plain words, and
 #      with the right one the files, the database rows and both shared
 #      folders come back, and the box takes the old recovery code again.
-{ pkgs, impermanence }:
+{ pkgs, common }:
 
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
-  lososPersistence =
-    (import ../../modules/impermanence.nix {
-      config = { };
-      inherit (pkgs) lib;
-      inherit pkgs;
-    }).environment.persistence."/persist";
+  lososPersistence = (import ../../modules/impermanence.nix).losos.common.impermanence;
   persistedDirs = builtins.filter (d: d != "/nix") lososPersistence.directories;
 in
 
@@ -50,7 +45,7 @@ pkgs.testers.nixosTest {
     { lib, pkgs, ... }:
     {
       imports = [
-        impermanence.nixosModules.impermanence
+        common.nixosModules.impermanence
         ../../modules/options.nix
         ../../modules/configuration.nix
         ../../modules/daemon.nix

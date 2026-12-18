@@ -23,7 +23,7 @@ pub const MAX_CANDIDATE_BYTES: usize = crate::setup::MAX_PASSWORD_BYTES;
 /// the only checks here are the ones that would make the request itself
 /// malformed — a control character would end a header line early — plus the
 /// length cap nothing was ever set beyond.
-pub fn validate_candidate(password: &str) -> Result<Secret, String> {
+pub(crate) fn validate_candidate(password: &str) -> Result<Secret, String> {
     if password.is_empty() {
         return Err("password must not be empty".to_string());
     }
@@ -48,6 +48,8 @@ pub struct LoginEndpoint {
     pub path: String,
 }
 
+/// # Errors
+/// When the address is not one LosOS Login answers on.
 pub fn parse_login_url(url: &str) -> Result<LoginEndpoint, String> {
     let Some(rest) = url.strip_prefix("http://") else {
         return Err(format!(
@@ -69,7 +71,7 @@ pub fn parse_login_url(url: &str) -> Result<LoginEndpoint, String> {
 
 /// Read the status code off the first line of an HTTP/1.x response, if it
 /// has one.
-pub fn status_code(response: &[u8]) -> Option<u16> {
+pub(crate) fn status_code(response: &[u8]) -> Option<u16> {
     let line = response.split(|b| *b == b'\n').next()?;
     let line = std::str::from_utf8(line).ok()?.trim_end_matches('\r');
     let mut parts = line.splitn(3, ' ');
@@ -83,6 +85,7 @@ pub fn status_code(response: &[u8]) -> Option<u16> {
 /// Standard base64 with padding, as RFC 7617 wants it. Hand-rolled rather
 /// than a crate: it is twelve lines, and a new dependency changes the
 /// `cargoHash` in nix/packages.nix for every builder of this appliance.
+#[must_use]
 pub fn base64(data: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);

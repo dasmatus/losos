@@ -1,0 +1,81 @@
+---
+title: Záverečná práca podľa STN ISO 7144
+standard: STN ISO 7144 (formálna úprava dizertácií), STN 01 6910, references after STN ISO 690
+lang: sk
+page:
+  size: A4
+  margins:
+    top: 25mm
+    right: 25mm
+    bottom: 25mm
+    left: 35mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 1.5
+  align: justify
+  paragraph:
+    indent: 12.5mm
+    spacing: 0pt
+  numbers: bottom-center
+  titlePage: true
+headings:
+  numbered: true
+  sizes:
+    - 16pt
+    - 14pt
+    - 12pt
+  pageBreakBefore: 1
+---
+
+Univerzita v Meste\
+Fakulta informatiky
+
+&nbsp;
+
+# Názov záverečnej práce
+
+Bakalárska práca
+
+&nbsp;
+
+Študijný program: Informatika\
+Školiace pracovisko: Katedra informatiky\
+Školiteľ: doc. Ing. Meno Priezvisko, PhD.
+
+Mesto 2026 · Meno Priezvisko
+
+<PageBreak />
+
+## Abstrakt
+
+Abstrakt v jazyku práce má 100 až 500 slov. Opisuje cieľ, metódy, výsledky a závery práce.
+
+**Kľúčové slová:** formálna úprava, záverečná práca, STN ISO 7144
+
+<PageBreak />
+
+<TableOfContents title="Obsah" />
+
+<PageBreak />
+
+## Úvod
+
+Text sa píše písmom veľkosti 12 bodov s riadkovaním 1,5, zarovnaný do bloku. Ľavý okraj 35 mm nechá miesto na väzbu (25 mm a 10 mm), ostatné okraje sú 25 mm. Strany sa číslujú arabskými číslicami v päte strany; titulný list sa počíta, ale číslo sa na ňom neuvádza.
+
+## Prehľad problematiky
+
+### Súčasný stav
+
+Kapitoly sa číslujú desatinným triedením (1, 1.1, 1.1.1). Každá kapitola prvej úrovne sa začína na novej strane.
+
+Tabuľky a obrázky sa číslujú priebežne; označenie tabuľky je nad ňou, označenie obrázka pod ním.
+
+## Záver
+
+Záver zhŕňa výsledky práce vo vzťahu k cieľom z úvodu.
+
+## Zoznam použitej literatúry
+
+1. MEŠKO, Dušan, KATUŠČÁK, Dušan, FINDRA, Ján a kol. *Akademická príručka*. 3. vyd. Martin: Osveta, 2013. ISBN 978-80-8063-405-8.
+2. STN ISO 690: 2022. *Informácie a dokumentácia. Návod na tvorbu bibliografických odkazov na informačné pramene a ich citovanie.* Bratislava: Úrad pre normalizáciu, metrológiu a skúšobníctvo SR.
+3. PRIEZVISKO, Meno. Názov článku. *Názov časopisu*. 2025, roč. 12, č. 3, s. 45–58. ISSN 1234-5678.

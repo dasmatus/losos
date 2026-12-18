@@ -7,7 +7,7 @@ use super::{err, No};
 use crate::super_duper_secure::{ChatRef, Error};
 
 impl Error {
-    /// 400 for a refused request, 502 for SimpleX's own trouble.
+    /// 400 for a refused request, 502 for `SimpleX`'s own trouble.
     pub(super) fn answer(&self) -> HttpResponse {
         let status = match self {
             Error::Invalid(_) => StatusCode::BAD_REQUEST,
@@ -17,13 +17,13 @@ impl Error {
     }
 }
 
-/// Refusals of a request that never reaches SimpleX.
+/// Refusals of a request that never reaches `SimpleX`.
 pub(super) struct Refusal;
 
 impl Refusal {
     /// 400 with `msg`.
-    pub(super) fn bad(msg: &str) -> No {
-        Box::new(err(StatusCode::BAD_REQUEST, msg))
+    pub(super) fn bad(msg: &str) -> HttpResponse {
+        err(StatusCode::BAD_REQUEST, msg)
     }
 
     /// `kind` (`contact` or `group`) and `id` to a conversation.

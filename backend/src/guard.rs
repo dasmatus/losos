@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Failures a source may make before it is delayed. Generous enough that an
@@ -45,8 +45,8 @@ impl Throttle {
     /// A blocked attempt is refused even with the right token — otherwise the
     /// throttle would only slow down guesses that were already wrong — and is
     /// not counted, so hammering cannot push the window out indefinitely.
-    pub fn check(&self, addr: &str, now: Instant) -> Result<(), Duration> {
-        let sources = self.sources.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn check(&self, addr: &str, now: Instant) -> Result<(), Duration> {
+        let sources = self.sources.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(r) = sources.get(addr) else {
             return Ok(());
         };
@@ -59,7 +59,7 @@ impl Throttle {
     }
 
     pub fn record_failure(&self, addr: &str, now: Instant) {
-        let mut sources = self.sources.lock().unwrap_or_else(|e| e.into_inner());
+        let mut sources = self.sources.lock().unwrap_or_else(PoisonError::into_inner);
         if sources.len() >= MAX_TRACKED && !sources.contains_key(addr) {
             sources.retain(|_, r| now.duration_since(r.last_failure) < FORGET_AFTER);
             if sources.len() >= MAX_TRACKED {
@@ -84,7 +84,7 @@ impl Throttle {
     pub fn record_success(&self, addr: &str) {
         self.sources
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .remove(addr);
     }
 }
@@ -98,7 +98,7 @@ fn delay_for(failures: u32) -> Duration {
 }
 
 /// Whole seconds for a `Retry-After` header, rounded up and at least 1.
-pub fn retry_after_secs(d: Duration) -> u64 {
+pub(crate) fn retry_after_secs(d: Duration) -> u64 {
     (d.as_secs() + u64::from(d.subsec_nanos() > 0)).max(1)
 }
 
@@ -117,12 +117,13 @@ pub struct Audit;
 
 /// One record as a JSON line, newline included. Pure, so it is unit-tested
 /// without touching the filesystem.
+#[must_use]
 pub fn audit_line(ts: &str, route: &str, outcome: &str, remote: &str) -> String {
     audit_line_as(ts, route, outcome, remote, None)
 }
 
 /// [`audit_line`] with the caller's name.
-pub fn audit_line_as(
+pub(crate) fn audit_line_as(
     ts: &str,
     route: &str,
     outcome: &str,
@@ -166,92 +167,4 @@ impl Audit {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const A: &str = "192.168.1.9";
-
-    #[test]
-    fn free_failures_are_not_delayed_then_delay_grows() {
-        let t = Throttle::default();
-        let now = Instant::now();
-        for _ in 0..FREE_FAILURES {
-            assert!(t.check(A, now).is_ok());
-            t.record_failure(A, now);
-        }
-        // Sixth failure is the first to be penalised: 1s, then 2s.
-        assert_eq!(t.check(A, now), Ok(()));
-        t.record_failure(A, now);
-        assert_eq!(t.check(A, now), Err(Duration::from_secs(1)));
-        assert!(t.check(A, now + Duration::from_secs(1)).is_ok());
-        t.record_failure(A, now + Duration::from_secs(1));
-        assert_eq!(
-            t.check(A, now + Duration::from_secs(1)),
-            Err(Duration::from_secs(2))
-        );
-    }
-
-    #[test]
-    fn delay_is_capped_and_other_sources_are_unaffected() {
-        let t = Throttle::default();
-        let now = Instant::now();
-        for _ in 0..40 {
-            t.record_failure(A, now);
-        }
-        assert_eq!(t.check(A, now), Err(MAX_DELAY));
-        assert!(t.check("192.168.1.10", now).is_ok());
-    }
-
-    #[test]
-    fn success_clears_the_history() {
-        let t = Throttle::default();
-        let now = Instant::now();
-        for _ in 0..=FREE_FAILURES {
-            t.record_failure(A, now);
-        }
-        assert!(t.check(A, now).is_err());
-        t.record_success(A);
-        assert!(t.check(A, now).is_ok());
-    }
-
-    #[test]
-    fn tracked_sources_are_bounded() {
-        let t = Throttle::default();
-        let now = Instant::now();
-        for i in 0..MAX_TRACKED + 50 {
-            t.record_failure(&format!("10.0.{}.{}", i / 256, i % 256), now);
-        }
-        assert!(t.sources.lock().unwrap().len() <= MAX_TRACKED);
-    }
-
-    #[test]
-    fn retry_after_rounds_up() {
-        assert_eq!(retry_after_secs(Duration::from_millis(200)), 1);
-        assert_eq!(retry_after_secs(Duration::from_secs(3)), 3);
-        assert_eq!(retry_after_secs(Duration::from_millis(2500)), 3);
-    }
-
-    #[test]
-    fn audit_line_is_one_json_object_per_line_without_extras() {
-        let line = audit_line(
-            "2026-09-30T00:00:00+00:00",
-            "/api/apply",
-            "ok",
-            "192.168.1.9",
-        );
-        assert!(line.ends_with('\n') && line.matches('\n').count() == 1);
-        let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
-        assert_eq!(v["route"], "/api/apply");
-        assert_eq!(v["outcome"], "ok");
-        assert_eq!(v["remote"], "192.168.1.9");
-        assert_eq!(v.as_object().unwrap().len(), 4);
-    }
-
-    #[test]
-    fn audit_line_names_the_caller_once_known() {
-        let line = audit_line_as("t", "/api/grow", "forbidden", "192.168.1.9", Some("eva"));
-        let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
-        assert_eq!(v["who"], "eva");
-        assert_eq!(v.as_object().unwrap().len(), 5);
-    }
-}
+mod tests;

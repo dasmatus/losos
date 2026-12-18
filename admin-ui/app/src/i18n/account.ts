@@ -47,11 +47,6 @@ export default defineMessages({
 
   // ── Details ──────────────────────────────────────────────────────────
   "account.details.title": { en: "Your details", sk: "Vaše údaje", de: "Deine Angaben" },
-  "account.details.signInName": {
-    en: "Sign-in name",
-    sk: "Prihlasovacie meno",
-    de: "Anmeldename",
-  },
   "account.details.name": { en: "Full name", sk: "Celé meno", de: "Vollständiger Name" },
   "account.details.email": { en: "Email address", sk: "E-mailová adresa", de: "E-Mail-Adresse" },
   "account.details.save": { en: "Save", sk: "Uložiť", de: "Speichern" },
@@ -61,9 +56,9 @@ export default defineMessages({
     de: "Deine Angaben sind gespeichert",
   },
   "account.details.caption": {
-    en: "LosOS Cloud and LosOS Repos show the same name and address. Only an administrator can change your sign-in name.",
-    sk: "LosOS Cloud a LosOS Repos zobrazujú to isté meno a adresu. Prihlasovacie meno môže zmeniť iba správca.",
-    de: "LosOS Cloud und LosOS Repos zeigen denselben Namen und dieselbe Adresse. Den Anmeldenamen kann nur ein Administrator ändern.",
+    en: "LosOS Cloud and LosOS Repos show the same name and address. Only an administrator can change your @name.",
+    sk: "LosOS Cloud a LosOS Repos zobrazujú to isté meno a adresu. Vaše @meno môže zmeniť iba správca.",
+    de: "LosOS Cloud und LosOS Repos zeigen denselben Namen und dieselbe Adresse. Deinen @Namen kann nur ein Administrator ändern.",
   },
 
   // ── Password ─────────────────────────────────────────────────────────

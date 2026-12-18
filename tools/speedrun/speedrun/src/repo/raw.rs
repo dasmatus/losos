@@ -11,7 +11,7 @@ use crate::error::{Fail, Result};
 impl FsStore {
     /// Store an object received as its encoded bytes, refusing bytes
     /// that do not hash to `id`; returns the byte count.
-    pub fn put_raw(&mut self, id: &ObjectId, bytes: &[u8]) -> Result<u64> {
+    pub(crate) fn put_raw(&mut self, id: &ObjectId, bytes: &[u8]) -> Result<u64> {
         if ObjectId::from_bytes(bytes) != *id {
             return Err(Fail::new(
                 "speedrun::corrupt-transfer",

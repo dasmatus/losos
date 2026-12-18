@@ -1,0 +1,105 @@
+/* The Repos step: a push lands in a repository, and the issue it closes
+ * moves across the board beside it.
+ *
+ * Same rules as the other scenes (scenes.tsx): a pure function of its frame
+ * on the 120 BPM grid, drawn in the 460 by 304 content box, every word
+ * from the catalogue. The repository and the people are the same box the
+ * other steps show: mattbox, with Matus and Eva. */
+
+import { useT } from "@/lib/i18n-react";
+import { CircleCheck, GitBranch, GitCommitHorizontal } from "@keyline-icons/react";
+import { Glyph } from "./glyph";
+import { BEAT, E, hitPulse, mix, prog } from "./motion";
+import { Face, Heading, Panel, W, type SceneProps } from "./parts";
+
+/** The two halves of the picture: the repository on the left, the board on the right. */
+enum Layout {
+  RepoWidth = 248,
+  BoardX = 262,
+  Top = 28,
+  Row = 30,
+}
+
+export function ReposScene({ frame: f }: SceneProps) {
+  const t = useT();
+
+  // Beat 1 the push lands as a new commit on top; beat 3 its issue leaves
+  // To do and settles in Done, ticked; the end of the loop takes both back.
+  const end = 10 * BEAT;
+  const arrive = prog(f, BEAT, BEAT + 24, E.out) * (1 - prog(f, end, end + 20, E.smooth));
+  const pulse = hitPulse(f - (BEAT + 4), 2, 8);
+  const move = prog(f, 3 * BEAT, 4 * BEAT, E.glide) * (1 - prog(f, end + 10, end + 34, E.glide));
+  const tick = prog(f, 4 * BEAT, 4 * BEAT + 12, E.ui) * (1 - prog(f, end, end + 12, E.ui));
+
+  const commits = [
+    { message: t("tour.scene.commitPosters"), sha: "4c1e9a2", who: "E" },
+    { message: t("tour.scene.commitStart"), sha: "b07d3f1", who: "M" },
+  ];
+  const fresh = { message: t("tour.scene.commitHall"), sha: "9f2a6d0", who: "M" };
+  const column = (W - Layout.BoardX - 8) / 2;
+  const card = { y: Layout.Top + 52, h: 40 };
+  const cardX = mix(Layout.BoardX + 8, Layout.BoardX + column + 16, move);
+
+  const row = (c: { message: string; sha: string; who: string }, y: number) => (
+    <g key={c.sha}>
+      <Face cx={22} cy={y + 15} r={7} initial={c.who} tone={c.who === "M" ? "accent" : "warn"} />
+      <text x="36" y={y + 18} fontSize="9.5" className="fill-ink">
+        {c.message}
+      </text>
+      <text x={Layout.RepoWidth - 12} y={y + 18} fontSize="8.5" textAnchor="end" className="fill-muted font-mono">
+        {c.sha}
+      </text>
+    </g>
+  );
+
+  return (
+    <>
+      <Heading>{t("shell.nav.git")}</Heading>
+
+      {/* The repository: its name and branch, then its newest commits. */}
+      <Panel y={Layout.Top} w={Layout.RepoWidth} h={196} />
+      <g className="text-accent">
+        <Glyph icon={GitBranch} x={12} y={Layout.Top + 11} size={12} />
+      </g>
+      <text x="30" y={Layout.Top + 21} fontSize="10" fontWeight="600" className="fill-ink font-mono">
+        matus/band
+      </text>
+      <text x={Layout.RepoWidth - 12} y={Layout.Top + 21} fontSize="8.5" textAnchor="end" className="fill-muted font-mono">
+        main
+      </text>
+      <line x1="1" y1={Layout.Top + 33.5} x2={Layout.RepoWidth - 1} y2={Layout.Top + 33.5} className="stroke-hair" />
+      <rect x="1" y={Layout.Top + 35} width={Layout.RepoWidth - 2} height={Layout.Row} className="fill-accent-wash" opacity={arrive * (1 - prog(f, 3 * BEAT, 4 * BEAT, E.smooth))} />
+      <g opacity={arrive} transform={`translate(0 ${mix(-8, 0, arrive)})`}>
+        {row(fresh, Layout.Top + 35)}
+      </g>
+      {commits.map((c, i) => row(c, Layout.Top + 35 + (i + arrive) * Layout.Row))}
+      <g className="text-muted" transform={`translate(${Layout.RepoWidth / 2} ${Layout.Top + 170}) scale(${1 + 0.15 * pulse}) translate(-7 -7)`}>
+        <Glyph icon={GitCommitHorizontal} x={0} y={0} size={14} />
+      </g>
+
+      {/* The board: To do and Done, and the issue the push closed. */}
+      <Panel x={Layout.BoardX} y={Layout.Top} w={W - Layout.BoardX} h={196} sunk />
+      {[t("tour.scene.todo"), t("tour.scene.done")].map((name, i) => (
+        <text key={name} x={Layout.BoardX + 10 + i * (column + 8)} y={Layout.Top + 21} fontSize="9" fontWeight="600" className="fill-muted">
+          {name}
+        </text>
+      ))}
+      <rect x={Layout.BoardX + 8.5} y={card.y + 50.5} width={column - 1} height={card.h - 1} rx="5" className="fill-surface stroke-line" />
+      <text x={Layout.BoardX + 16} y={card.y + 74} fontSize="9" className="fill-ink">
+        {t("tour.scene.todo2")}
+      </text>
+      <g transform={`translate(${cardX} ${card.y})`}>
+        <rect x="0.5" y="0.5" width={column - 1} height={card.h - 1} rx="5" className="fill-surface stroke-line" />
+        <text x="8" y="17" fontSize="9" className="fill-ink">
+          {t("tour.scene.todo1")}
+        </text>
+        <text x="8" y="31" fontSize="8" className="fill-muted font-mono">
+          BAND-3
+        </text>
+        <g className="text-ok" opacity={tick}>
+          <Glyph icon={CircleCheck} x={column - 20} y={22} size={11} />
+        </g>
+      </g>
+    </>
+  );
+}

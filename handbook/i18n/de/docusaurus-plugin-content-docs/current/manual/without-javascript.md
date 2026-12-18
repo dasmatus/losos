@@ -33,8 +33,9 @@ wird auf `https://` umgeleitet.
 
 ## Was funktioniert \{#what-works}
 
-- **Übersicht.** Der Name der Box, ob sie antwortet, die Kacheln und wie
-  voll die Festplatte ist.
+- **Übersicht.** Die Begrüßung, ob die Box antwortet, der Weg zu deinen
+  zuletzt geänderten Dateien, Repositorys und Aufgaben, und die schnelle
+  Nachricht, die LosOS Chat öffnet.
 - **Speicher.** Wie viel Platz belegt und frei ist, und das Nutzen der
   Reserve, das vorher nachfragt.
 - **Netzwerk.** Der Name der Box, die Erreichbarkeit von außerhalb deines
@@ -55,7 +56,7 @@ Seiten, und die Seite lädt sich alle paar Sekunden selbst neu, bis der
 Neubau fertig ist, und sagt dann, ob er geklappt hat. **Verwerfen** setzt
 den Bereich zurück.
 
-Seiten, die es hier noch nicht gibt, etwa Apps, Mesh oder LosOS Cloud,
+Seiten, die es hier noch nicht gibt, etwa Store, Mesh oder LosOS Cloud,
 sagen, dass sie JavaScript brauchen, und ändern nichts.
 
 ## Was nicht funktioniert \{#what-does-not-work}

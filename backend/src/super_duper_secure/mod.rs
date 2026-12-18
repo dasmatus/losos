@@ -1,5 +1,5 @@
-//! Super duper secure messaging: one simplex-chat SimpleX CLI per box,
-//! one SimpleX user per LosOS person, beside LosOS Chat and never in it.
+//! Super duper secure messaging: one simplex-chat `SimpleX` CLI per box,
+//! one `SimpleX` user per LosOS person, beside LosOS Chat and never in it.
 //! Every call is serialised (simplex-chat has one active user), switches
 //! to the person's user and reaches only their own conversations. No
 //! message text, link or name is ever logged; errors carry types only.
@@ -35,6 +35,8 @@ use self::{
 /// transport or answer-shape failure; payloads name types, never
 /// message text or links.
 pub trait Transport: Send + Sync {
+    /// # Errors
+    /// When simplex-chat cannot be reached or refuses the command.
     fn call(&self, cmd: &str) -> Result<Value, Error>;
 }
 
@@ -45,11 +47,11 @@ pub enum Error {
     /// broken, never what was sent.
     #[error("invalid input: {0}")]
     Invalid(String),
-    /// SimpleX answered `chatCmdError`; `0` is the error type string
+    /// `SimpleX` answered `chatCmdError`; `0` is the error type string
     /// only, never message text.
     #[error("SimpleX refused: {0}")]
     ChatCmdError(String),
-    /// SimpleX could not be reached or answered something unusable;
+    /// `SimpleX` could not be reached or answered something unusable;
     /// `0` names an error type only.
     #[error("SimpleX error: {0}")]
     SimpleX(String),
@@ -61,10 +63,10 @@ pub enum Error {
     Storage,
 }
 
-/// A SimpleX contact of one person's profile.
+/// A `SimpleX` contact of one person's profile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Contact {
-    /// SimpleX `contactId`, scoped to the person's own profile.
+    /// `SimpleX` `contactId`, scoped to the person's own profile.
     pub id: i64,
     /// The name the contact is shown as.
     pub name: String,
@@ -72,7 +74,7 @@ pub struct Contact {
     pub ready: bool,
 }
 
-/// Which SimpleX conversation a chat operation targets; rendered as
+/// Which `SimpleX` conversation a chat operation targets; rendered as
 /// `@<id>` for a contact, `#<id>` for a group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChatRef {
@@ -100,7 +102,7 @@ impl ChatRef {
         }
     }
 
-    /// `@<id>` / `#<id>`, the SimpleX command form.
+    /// `@<id>` / `#<id>`, the `SimpleX` command form.
     #[must_use]
     pub fn render(self) -> String {
         match self {
@@ -110,7 +112,7 @@ impl ChatRef {
     }
 
     /// Build a [`ChatRef`] from `kind` (`"contact"`|`"group"`) and id.
-    pub fn from_kind(kind: &str, id: i64) -> Result<ChatRef, Error> {
+    pub(crate) fn from_kind(kind: &str, id: i64) -> Result<ChatRef, Error> {
         match kind {
             "contact" => Ok(ChatRef::Contact(id)),
             "group" => Ok(ChatRef::Group(id)),
@@ -132,7 +134,7 @@ impl fmt::Display for ChatRef {
 pub struct Chat {
     /// `"contact"` or `"group"`.
     pub kind: String,
-    /// SimpleX `contactId` / `groupId`, scoped to the profile.
+    /// `SimpleX` `contactId` / `groupId`, scoped to the profile.
     pub id: i64,
     /// The contact or group name shown.
     pub name: String,
@@ -144,7 +146,7 @@ pub struct Chat {
 /// One text message in a conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Message {
-    /// SimpleX `itemId`.
+    /// `SimpleX` `itemId`.
     pub id: i64,
     /// `itemTs`.
     pub at: String,

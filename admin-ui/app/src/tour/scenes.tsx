@@ -24,37 +24,9 @@ import { CATALOGUE, type AppId } from "@/lib/apps";
 import { logoFor } from "@/lib/logo";
 import { describeWindow } from "@/screens/settings/window";
 import { BAR, BEAT, E, clamp, fd, hitPulse, hold, lmix, mix, prog } from "./motion";
-import { Glyph, Hatch, useSvgId, type MiniEntry } from "./mini-page";
-import type { BoxFeatures, Feature } from "./features";
-import { BuilderScene, ChatScene, LendScene, NameScene, ProfileScene, TogetherScene } from "./more-scenes";
-import { Caption, Heading, W, wrap, type SceneProps } from "./parts";
+import { Glyph, Hatch, useSvgId } from "./glyph";
+import { Caption, Heading, W, type SceneProps } from "./parts";
 import { Cloud, File, Folder, GitBranch, MusicNote, Search } from "@keyline-icons/react";
-
-export type SceneId =
-  | "overview"
-  | "together"
-  | "apps"
-  | "storage"
-  | "mesh"
-  | "lend"
-  | "chat"
-  | "byName"
-  | "builder"
-  | "profile"
-  | "history"
-  | "about";
-
-export interface SceneDef {
-  id: SceneId;
-  entry: MiniEntry;
-  /** Frames in one loop: whole bars. */
-  length: number;
-  /** The frame shown when motion is reduced. */
-  still: number;
-  Scene: (props: SceneProps) => React.ReactNode;
-  /** Only on a box that has this feature (features.ts). */
-  needs?: Feature;
-}
 
 /* ── 1. Overview: an app opens from its tile and folds back into it ─────── */
 
@@ -67,7 +39,7 @@ const OVERVIEW_APPS: readonly { id: AppId; name?: MessageKey }[] = [
 ];
 const TILE = { x: 24, y: 60, size: 44, step: 72 } as const;
 
-function OverviewScene({ frame: f }: SceneProps) {
+export function OverviewScene({ frame: f }: SceneProps) {
   const t = useT();
   const apps = OVERVIEW_APPS.flatMap(({ id, name }) => {
     const app = CATALOGUE.find((entry) => entry.id === id);
@@ -236,7 +208,7 @@ function OverviewScene({ frame: f }: SceneProps) {
 
 const QUERY = "jellyfin";
 
-function AppsScene({ frame: f }: SceneProps) {
+export function AppsScene({ frame: f }: SceneProps) {
   const t = useT();
   const slot = (i: number) => ({ x: 22 + i * 92, y: 56 });
 
@@ -365,7 +337,7 @@ function AppsScene({ frame: f }: SceneProps) {
 
 const DISK = { total: 480, yours: 131, lent: 96 } as const;
 
-function StorageScene({ frame: f }: SceneProps) {
+export function StorageScene({ frame: f }: SceneProps) {
   const t = useT();
   const hatch = useSvgId("tour-hatch");
   const free = DISK.total - DISK.yours - DISK.lent;
@@ -447,13 +419,6 @@ function StorageScene({ frame: f }: SceneProps) {
       <text x={W - 55.5} y="138.5" fontSize="9" textAnchor="middle" className="fill-ink">
         {t("panes.storage.useReserve")}
       </text>
-      <text x="2" y="182" fontSize="9" className="fill-muted">
-        {wrap(t("panes.storage.diskCaption"), 84).map((line, i) => (
-          <tspan key={i} x="2" dy={i === 0 ? 0 : 13}>
-            {line}
-          </tspan>
-        ))}
-      </text>
     </>
   );
 }
@@ -467,7 +432,7 @@ function inWindow(hour: number): boolean {
   return WINDOW.start > WINDOW.end ? h >= WINDOW.start || h < WINDOW.end : h >= WINDOW.start && h < WINDOW.end;
 }
 
-function MeshScene({ frame: f }: SceneProps) {
+export function MeshScene({ frame: f }: SceneProps) {
   const t = useT();
   const hatch = useSvgId("tour-hatch");
   const clip = useSvgId("tour-strip");
@@ -593,7 +558,7 @@ const CHANGES: readonly Change[] = [
 const NEW_CHANGE: Change = { subject: "Update to dasmatus/losos main", at: Date.UTC(2026, 9, 14, 3, 0), sha: "4c7e19ab" };
 const ROW = 36;
 
-function HistoryScene({ frame: f }: SceneProps) {
+export function HistoryScene({ frame: f }: SceneProps) {
   const t = useT();
   const locale = useLocale();
   const when = React.useMemo(
@@ -672,7 +637,7 @@ function HistoryScene({ frame: f }: SceneProps) {
 
 /* ── 6. About: the row that opens the tour, and the tour opening ────────── */
 
-function AboutScene({ frame: f }: SceneProps) {
+export function AboutScene({ frame: f }: SceneProps) {
   const t = useT();
   const steps = React.useContext(TourLength);
   const logo = logoFor();
@@ -752,9 +717,6 @@ function AboutScene({ frame: f }: SceneProps) {
         className="stroke-accent"
         opacity={ring * (1 - grow)}
       />
-      <text x="2" y={tourY + 52} fontSize="9" className="fill-muted">
-        {t("panes.about.tourCaption")}
-      </text>
 
       {/* The tour itself, opening out of the row: this very dialog, small. */}
       {grow > 0.001 && (
@@ -764,7 +726,7 @@ function AboutScene({ frame: f }: SceneProps) {
               <rect x={box.x} y={box.y} width={box.w} height={box.h} rx="8" />
             </clipPath>
           </defs>
-          <rect x="-166" y="-42" width="640" height="360" className="fill-black" opacity={0.4 * grow} />
+          <rect x="-166" y="-30" width="640" height="360" className="fill-black" opacity={0.4 * grow} />
           {/* Its fill comes up over the first frames of the growth, so the row
               under it fades out instead of vanishing in one frame. */}
           <rect
@@ -800,37 +762,5 @@ function AboutScene({ frame: f }: SceneProps) {
   );
 }
 
-/* Every step, in the sidebar's order, so the teal entry only ever travels
- * down it. Six are on every box. The rest each need a feature the box
- * reports (features.ts), and each sits by the section it lives in: writing
- * together opens from a document, lending under Market, the name under
- * Network, Build with AI under Look, the profile under Your account and
- * chat under its own entry. */
-export const SCENES: readonly SceneDef[] = [
-  { id: "overview", entry: "overview", length: 3 * BAR, still: BEAT + 20, Scene: OverviewScene },
-  { id: "together", entry: "overview", length: 3 * BAR, still: 6 * BEAT, Scene: TogetherScene, needs: "office" },
-  { id: "apps", entry: "apps", length: 3 * BAR, still: 7 * BEAT + 10, Scene: AppsScene },
-  { id: "storage", entry: "storage", length: 3 * BAR, still: 4 * BEAT, Scene: StorageScene },
-  { id: "mesh", entry: "mesh", length: 4 * BAR, still: 2 * BAR, Scene: MeshScene },
-  { id: "lend", entry: "market", length: 3 * BAR, still: 8 * BEAT, Scene: LendScene, needs: "lend" },
-  { id: "chat", entry: "chat", length: 3 * BAR, still: 7 * BEAT, Scene: ChatScene, needs: "chat" },
-  { id: "byName", entry: "network", length: 3 * BAR, still: 8 * BEAT, Scene: NameScene, needs: "byName" },
-  { id: "builder", entry: "look", length: 3 * BAR, still: 7 * BEAT, Scene: BuilderScene, needs: "builder" },
-  { id: "profile", entry: "account", length: 2 * BAR, still: 5 * BEAT, Scene: ProfileScene, needs: "profile" },
-  { id: "history", entry: "history", length: 3 * BAR, still: 4 * BEAT + 10, Scene: HistoryScene },
-  { id: "about", entry: "about", length: 2 * BAR, still: 4 * BEAT + 10, Scene: AboutScene },
-];
-
-/** The steps this box gets: the six every box has, and each other one only where its feature is. */
-export function scenesFor(features: BoxFeatures): readonly SceneDef[] {
-  return SCENES.filter((scene) => scene.needs === undefined || features[scene.needs]);
-}
-
 /** How many steps the tour on screen has, for the About scene's picture of the tour itself. */
-export const TourLength = React.createContext(SCENES.length);
-
-/** The scene at `index` of `scenes`, clamped into the list. */
-export function sceneAt(scenes: readonly SceneDef[], index: number): SceneDef {
-  const first = scenes[0] as SceneDef;
-  return scenes[Math.min(scenes.length - 1, Math.max(0, index))] ?? first;
-}
+export const TourLength = React.createContext(14);

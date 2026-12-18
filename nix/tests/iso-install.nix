@@ -79,8 +79,8 @@ pkgs.testers.runNixOSTest {
     { modulesPath, ... }:
     {
       imports = [
-        self.inputs.impermanence.nixosModules.impermanence
-        self.inputs.disko.nixosModules.disko
+        self.inputs.common.nixosModules.impermanence
+        self.inputs.common.nixosModules.disko
         "${modulesPath}/profiles/installation-device.nix"
         ../../modules/options.nix
         ../../modules/cache.nix

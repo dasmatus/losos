@@ -2,7 +2,7 @@
 """Recompute the Nix hashes that pin the dependency lock files.
 
 Each lock file below is vendored by a fixed-output derivation whose hash is
-written in a .nix file (`cargoHash`, `pluginsCargoHash`, and the `hash` of each
+written in a .nix file (the Rust workspace's vendor `hash`, and the `outputHash` of the
 Bun workspace's node_modules). When a lock file changes, through a Dependabot
 bump, `cargo update` or `bun install`,
 that hash goes stale: the package fails to build with the right hash in its
@@ -12,8 +12,7 @@ the build fails later, offline, on a missing crate.
 This script builds each affected vendor derivation with a placeholder hash, so
 nothing can be substituted for it, reads the real hash out of Nix's mismatch
 error and writes it over the old value in every tracked .nix file that carries
-it. Two packages that vendor the same lock file (losos-registrar and its static
-build) share one value and move together.
+it. Packages that vendor the same lock file share one value and move together.
 
     fix-hashes.py                 entries whose lock files differ from origin/main
     fix-hashes.py --base REF      ... from REF (merge base), plus uncommitted edits
@@ -36,45 +35,19 @@ SYSTEM = "x86_64-linux"
 # (name, the vendor derivation, derivations that must carry the same hash,
 #  the lock files it vendors)
 CARGO = "cargoDeps.vendorStaging"
-# nix/bun-deps.nix, a passthru of each Bun-built package.
+# nix/bun-deps.nix, the Bun workspace's one tree, a passthru of each
+# Bun-built package.
 BUN = "nodeModules"
 ENTRIES = [
-    ("losos-ctl", f"packages.{SYSTEM}.losos-ctl.{CARGO}", [], ["backend/Cargo.lock"]),
+    # Every Rust package vendors the workspace's one lock
+    # (nix/rust-workspace.nix), so one hash covers them all.
+    ("rust-workspace", f"packages.{SYSTEM}.losos-ctl.{CARGO}", [], ["Cargo.lock"]),
     (
-        "losos-registrar",
-        f"packages.{SYSTEM}.losos-registrar.{CARGO}",
-        [f"packages.{SYSTEM}.losos-registrar-static.{CARGO}"],
-        ["edge/registrar/Cargo.lock"],
+        "losos-node-modules",
+        f"packages.{SYSTEM}.losos-admin-ui.{BUN}",
+        [f"packages.{SYSTEM}.losos-handbook.{BUN}", f"checks.{SYSTEM}.losos-ds-render.{BUN}"],
+        ["bun.lock", "handbook/vendor/braces/package.json"],
     ),
-    (
-        "losos",
-        f"packages.{SYSTEM}.losos.{CARGO}",
-        [
-            f"packages.{SYSTEM}.losos-static.{CARGO}",
-            f"packages.{SYSTEM}.losos-tui-wasm.{CARGO}",
-        ],
-        ["admin-ui/tui/Cargo.lock"],
-    ),
-    (
-        "losos-plugins",
-        f"packages.{SYSTEM}.losos-plugins.{CARGO}",
-        [f"packages.{SYSTEM}.losos-ci-pm-plugin.{CARGO}"],
-        ["backend/plugins/Cargo.lock"],
-    ),
-    ("losos-lab-core", f"packages.{SYSTEM}.losos-lab-core.{CARGO}", [], ["admin-ui/lab/core/Cargo.lock"]),
-    ("losos-lab-virt", f"packages.{SYSTEM}.losos-lab-virt.{CARGO}", [], ["admin-ui/lab/virt-rpc/Cargo.lock"]),
-    ("losos-lab-render", f"packages.{SYSTEM}.losos-lab-render.{CARGO}", [], ["admin-ui/lab/render/Cargo.lock"]),
-    ("losos-mdx-wasm", f"packages.{SYSTEM}.losos-mdx-wasm.{CARGO}", [], ["backend/mdx/Cargo.lock"]),
-    ("losos-sheets-wasm", f"packages.{SYSTEM}.losos-sheets-wasm.{CARGO}", [], ["backend/sheets-core/Cargo.lock"]),
-    ("speedrun", f"packages.{SYSTEM}.speedrun.{CARGO}", [], ["tools/speedrun/speedrun/Cargo.lock"]),
-    ("losos-admin-ui", f"packages.{SYSTEM}.losos-admin-ui.{BUN}", [], ["admin-ui/app/bun.lock"]),
-    (
-        "losos-handbook",
-        f"packages.{SYSTEM}.losos-handbook.{BUN}",
-        [],
-        ["handbook/bun.lock", "handbook/vendor/braces/package.json"],
-    ),
-    ("losos-ds-render", f"checks.{SYSTEM}.losos-ds-render.{BUN}", [], ["admin-ui/design-system/react/bun.lock"]),
 ]
 
 # The fetchers run Python requests and curl inside the sandbox. Where outgoing

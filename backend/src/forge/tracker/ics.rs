@@ -39,14 +39,15 @@ fn day(d: &str) -> String {
 }
 
 fn next_day(d: &str) -> String {
-    chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d")
-        .map(|d| (d + chrono::Duration::days(1)).format("%Y%m%d").to_string())
-        .unwrap_or_else(|_| day(d))
+    chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").map_or_else(
+        |_| day(d),
+        |d| (d + chrono::Duration::days(1)).format("%Y%m%d").to_string(),
+    )
 }
 
 /// One calendar of the issues that have a due date. `host` makes the
 /// event ids unique to the box; `base` is where the pages are.
-pub fn calendar(tickets: &[Ticket], name: &str, host: &str, base: &str) -> String {
+pub(crate) fn calendar(tickets: &[Ticket], name: &str, host: &str, base: &str) -> String {
     let mut out = String::new();
     for l in [
         "BEGIN:VCALENDAR",

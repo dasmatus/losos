@@ -57,14 +57,14 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let mut message = vec![1, 0, readonly, keys.len() as u8];
+    let mut message = vec![1, 0, readonly, u8::try_from(keys.len()).unwrap()];
     for k in &keys {
         message.extend_from_slice(k.as_ref());
     }
     message.extend_from_slice(blockhash.as_ref());
     message.push(1);
-    message.push((keys.len() - 1) as u8);
-    message.push(accounts.len() as u8);
+    message.push(u8::try_from(keys.len() - 1).unwrap());
+    message.push(u8::try_from(accounts.len()).unwrap());
     message.extend_from_slice(&accounts);
     message.push(33);
     message.push(tag);

@@ -10,8 +10,7 @@ mdx:
 ![Der Bereich Markt, wenn eine offizielle Edge erreichbar ist.](@site/docs/img/market-open-de.png)
 
 Ein optionaler Marktplatz, auf dem eine Box freien Speicher oder Rechenleistung
-verkauft und eine andere sie kauft. Käufer zahlen per Karte über **Stripe
-Connect**, wo die Edge Karten annimmt, oder in USDC auf Solana, Base,
+verkauft und eine andere sie kauft. Käufer zahlen in USDC auf Solana, Base,
 Arbitrum oder OP. Die Edge hält jede Zahlung zurück, bis der Zeitraum endet, für den der
 Käufer bezahlt hat, erstattet dem Käufer, wenn die Box des Verkäufers nicht
 mehr liefert, und behält 4 % ein, um ihre Betriebskosten zu decken. Eine Edge
@@ -32,7 +31,7 @@ Ebenen.
 | -------------------------------- | ------------ | ------------------------------------------------ |
 | Die Edge bietet ihn an           | aus          | `losos.edgeGateway.market.enable`                       |
 | Eine Box darf handeln            | aus          | `losos.edgeGateway.tenants.<id>.market`                 |
-| Ein Verkäufer darf anbieten      | geschlossen  | Stripe meldet das verbundene Konto als bereit, oder auf einer Edge mit Coins hat der Verkäufer eine USDC-Auszahlungsadresse oder einen Coin-Schlüssel hinterlegt |
+| Ein Verkäufer darf anbieten      | geschlossen  | der Verkäufer hat eine USDC-Auszahlungsadresse oder einen Coin-Schlüssel hinterlegt |
 
 Eine Box, die nie handelt, ist nicht betroffen. Der Marktplatz ist eine
 Funktion des `losos-registrar` der Edge.
@@ -65,14 +64,7 @@ nachdem, was die Edge erlaubt:
   behält den Rest. Handelt die Edge nicht, kann der Käufer die Einzahlung 33
   Tage nach der Bestellung selbst aus dem Escrow zurückholen. Siehe
   [Mit USDC zahlen](#paying-with-usdc).
-- **Karte, über Stripe Connect.** Auf einer Edge optional. Die Zahlung
-  bleibt auf dem Stripe-Guthaben der Plattform, bis der Zeitraum des Käufers
-  endet. Dann überweist die Edge den Anteil des Verkäufers, erstattet sie
-  oder teilt sie auf, genauso wie beim Escrow. Eine Edge kann nur USDC
-  annehmen, ohne Kartenzahlungen, sodass der Betrieb des Marktplatzes kein
-  Geschäftskonto bei einem Kartenabwickler braucht.
-
-Das sind die einzigen Zahlungswege auf einer Edge, die nicht zusätzlich auf
+Das ist der einzige Zahlungsweg auf einer Edge, die nicht zusätzlich auf
 direkte Zahlungen eingestellt ist. Mit direkten Zahlungen sehen Käufer
 außerdem:
 
@@ -92,30 +84,8 @@ Was direkt gezahlt wird, lässt sich nicht zurückhalten. Ein Käufer, der so
 zahlt, kann daher kein Geld zurückbekommen, wenn die Box des Verkäufers
 offline geht.
 
-Für Kartenzahlungen ist die Edge die Stripe-**Plattform**:
-
-1. Ein Verkäufer durchläuft das Onboarding. Die Edge legt für ihn ein
-   verbundenes Stripe-Express-Konto an, **versieht es mit der UUID der Box**
-   (Metadaten `losos_box_uuid`) und gibt den von Stripe gehosteten
-   Onboarding-Link zurück. Eine Box, die das Onboarding durchlaufen hat, bevor
-   es die Kennzeichnung gab, wird gekennzeichnet, wenn ihr Besitzer die Seite
-   das nächste Mal öffnet.
-2. Stripe teilt der Edge mit (`account.updated`), wann das Konto Überweisungen
-   empfangen kann. Auf einer Edge ohne Coins kann der Verkäufer erst dann
-   etwas anbieten.
-3. Ein Käufer bestellt Einheiten eines Angebots. Die Edge reserviert sie und
-   erstellt eine Stripe Checkout Session als Zahlung an die Plattform, mit
-   der Bestellung als `transfer_group` und dem Konto des Verkäufers und der
-   Gebühr in ihren Metadaten. Beim Verkäufer kommt noch nichts an.
-4. Stripe teilt der Edge mit (`checkout.session.completed`), dass die Zahlung
-   eingegangen ist. Die Bestellung wird `paid`, und ihr Zeitraum beginnt.
-5. Ist der Zeitraum vorbei, überweist die Edge den Anteil des Verkäufers aus
-   dieser Zahlung (`source_transaction`), erstattet dem Käufer oder tut von
-   beidem einen Teil. Die Plattform behält die Gebühr auf das, was der
-   Verkäufer ausgezahlt bekommt.
-
 Die Gebühr beträgt `feeBps` Basispunkte des Bruttobetrags, kaufmännisch
-gerundet. Beim Standardwert 400 bringt ein Verkauf über 20.00 EUR der
+gerundet. Beim Standardwert 400 bringt ein Verkauf über 20.00 USD der
 Plattform 0.80 und dem Verkäufer 19.20. Der konfigurierte Wert ist auf 2000
 (20 %) begrenzt.
 
@@ -164,10 +134,6 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
 - **Der Käufer kann einen Zeitraum, der geliefert wird, nicht kündigen** und
   keine Erstattung anstoßen. Das tun nur die Prüfungen der Edge.
 
-Eine Kartenzahlung, die jemand bei seiner Bank anficht, bleibt Stripe
-überlassen: Die Edge zahlt sie weder aus noch erstattet sie, solange der
-Streitfall offen ist.
-
 ## Was verkauft wird {#what-is-for-sale}
 
 | Art       | Einheit      | Bedeutung                                              |
@@ -180,8 +146,8 @@ Maschinen haben eine eigene Seite, [Virtuelle Maschinen](/in-depth/virtual-machi
 und einen eigenen Bereich in der Admin-Oberfläche.
 
 Preise sind in der kleinsten Einheit (Cent) einer Währung pro Edge angegeben
-(`losos.edgeGateway.market.currency`). Eine einzelne Bestellung muss insgesamt
-mindestens 50 kleinste Einheiten betragen, das Minimum von Stripe.
+(`losos.edgeGateway.market.currency`, `usd`). Eine einzelne Bestellung muss
+insgesamt mindestens 50 kleinste Einheiten betragen.
 
 ## Erfüllung {#fulfilment}
 
@@ -194,7 +160,7 @@ nach Monatsende weiterhin Longhorn-Kapazität.
   `market-<buyer id>` an sowie einen `PersistentVolumeClaim` in der gekauften
   Größe, benannt nach der Bestellung (`ord-...`), aus
   `losos.edgeGateway.market.storageClass` (Standard `longhorn`). Das läuft nach
-  jedem Reconcile-Durchlauf und direkt nach einem Webhook über eine Zahlung.
+  jedem Reconcile-Durchlauf und direkt nachdem die Zahlung bestätigt ist.
   Es ist idempotent, da eine `AlreadyExists`-Antwort als erledigt zählt, und
   wird in jedem Reconcile-Intervall wiederholt, wenn der Apiserver ablehnt.
   Die Bestellung gilt erst als erfüllt, wenn der Claim `Bound` ist. Ein Claim,
@@ -261,12 +227,11 @@ Festplattenfreigabe. Er ist aus dem Bereich Speicher hierher gewandert, weil das
 von Festplattenplatz an andere Boxen und die Bezahlung dafür eine einzige
 Entscheidung sind. Darunter folgt, was der Besitzer gekauft hat, mit Ablauf
 und Volume, und das Regal zum Einkaufen. Für den Verkauf gibt es die
-Einrichtung der Auszahlungen (eine USDC-Adresse, ein Bitcoin- oder
-Monero-Schlüssel und Stripe, wo die Edge Karten annimmt), die offenen
-Plattformgebühren aus Coin-Verkäufen, ein Angebotsformular und die eigenen
-Angebote und Verkäufe des Besitzers. Der Schalter wird angezeigt, ob die Edge
-dieser Box den Marktplatz anbietet oder nicht, denn er ist eine Einstellung
-der Box, nicht der Edge.
+Einrichtung der Auszahlungen (eine USDC-Adresse und ein Bitcoin-, Monero-
+oder Zcash-Schlüssel), die offenen Plattformgebühren aus Coin-Verkäufen, ein
+Angebotsformular und die eigenen Angebote und Verkäufe des Besitzers. Der
+Schalter wird angezeigt, ob die Edge dieser Box den Marktplatz anbietet oder
+nicht, denn er ist eine Einstellung der Box, nicht der Edge.
 
 - Das Angebotsformular bietet nur an, was bereits geteilt wird: Speicher,
   sobald die Box dem Mesh beigetreten ist, Rechenleistung, sobald sie
@@ -281,20 +246,18 @@ der Box, nicht der Edge.
 - Die Gruppe Einnahmen erscheint, sobald ein Verkauf gehalten wird: was für
   laufende Zeiträume gehalten wird, was bereit ist und was unterwegs ist, mit
   einer Schaltfläche Auszahlen, die ausgegraut ist, bis ein Zeitraum endet.
-- Kartenzahlung und Stripe-Onboarding öffnen die eigenen Seiten von Stripe in einem
-  neuen Tab. Nichts in der Admin-UI sieht eine Karte. lososd und danach noch
-  einmal die Seite prüfen, dass der Link eine Seite unter
-  `https://checkout.stripe.com` oder `https://connect.stripe.com` ist, sodass
-  eine kompromittierte Edge den Besitzer nicht auf ein nachgemachtes
-  Kartenformular schicken kann. Eigene Checkout-Domains werden nicht
-  unterstützt.
+- Eine Zahlung öffnet nie eine andere Seite. Die Wallet im Bereich bezahlt
+  die USDC-Rechnung, und lososd lehnt eine Antwort der Edge ab, die den
+  Browser auf eine Seite schicken will.
 - Die Seiten können die Edge nicht selbst aufrufen, da die CSP der Admin-UI
   `connect-src 'self'` ist. Stattdessen leitet `lososd` weiter:
   `GET /api/market` und
-  `POST /api/market/{onboard,listings,listings/close,orders,release}`. Das Relay
-  verwendet die URL des Registrars, die Appliance-ID und das Proxy-Token, die
-  `losos.edgeGateway.tunnel.enable` bereits bereitstellt. Es verlangt https und übergibt
-  das Token an `curl` über stdin statt auf der Kommandozeile.
+  `POST /api/market/{payout,coins/key,listings,listings/close,orders,release}`.
+  Einer Auszahlungsadresse oder einem Coin-Schlüssel fügt lososd die UUID der
+  Box selbst hinzu. Das Relay verwendet die URL des Registrars, die
+  Appliance-ID und das Proxy-Token, die `losos.edgeGateway.tunnel.enable`
+  bereits bereitstellt. Es verlangt https und übergibt das Token an `curl`
+  über stdin statt auf der Kommandozeile.
 - Wo der Marktplatz aus ist (kein Proxy, die Edge hat ihn deaktiviert oder
   dieser Tenant ist nicht freigeschaltet), antwortet `GET /api/market` mit
   `{"available": false}` und Status 200, und der Bereich sagt das auch. Das
@@ -311,200 +274,102 @@ Alle Routen liegen auf der öffentlichen API des Registrars
 | ------------------------------ | ---------- | ---------------------------------------------------- |
 | `GET /market/listings`         | keine      | Was jetzt gekauft werden kann. Nennt keinen Verkäufer |
 | `POST /market/account`         | Token      | Deine Angebote, Käufe, Verkäufe, Ansprüche           |
-| `POST /market/seller/onboard`  | Token      | Stripe-Onboarding starten oder fortsetzen            |
+| `POST /market/payout`          | Token      | `address`, `signature`, `box_uuid`; wohin USDC ausgezahlt wird |
 | `POST /market/listings`        | Token      | `kind`, `unit_price`, `capacity`                     |
 | `POST /market/listings/close`  | Token      | `listing_id`; bezahlte Bestellungen behalten ihre Einheiten; 409, solange ein bezahlter Zeitraum läuft |
-| `POST /market/orders`          | Token      | `listing_id`, `quantity`; liefert eine Checkout-URL  |
+| `POST /market/orders`          | Token      | `listing_id`, `quantity`; liefert die USDC-Rechnung  |
 | `POST /market/sales/release`   | Token      | Zahlt die Verkäufe aus, deren Zeiträume vorbei sind; 409, solange es keine gibt |
 | `POST /market/fees/pay`        | Token      | `tx`, `network`; rechnet eine USDC-Überweisung auf offene Coin-Gebühren an |
-| `POST /market/webhook`         | Signatur   | Stripe-Ereignisse                                    |
 
 Jede Route antwortet mit 503, wenn der Marktplatz aus ist. Auf den
 Token-Routen erhält ein Tenant ohne das `market`-Bit 403. Die öffentliche
-Angebotsansicht und der Webhook gehören keinem Tenant, also passiert ihnen das
-nie. `POST /market/account` liefert die 100 jüngsten Käufe und Verkäufe auf
-jeder Seite, laufende zuerst. Ein geschlossenes Angebot, bei dem niemand
-bestellt hat, wird gelöscht; eines mit Bestellungen bleibt, solange diese
-bestehen. Keine Partei erfährt die Appliance-ID der anderen, und die
-öffentliche Angebotsansicht zeigt nie eine.
-
-Die Edge reserviert Kapazität, wenn sie die Checkout Session erstellt, und
-hält sie, bis Stripe meldet, wie die Session endete: bezahlt
-(`checkout.session.completed`) oder abgebrochen (`checkout.session.expired`,
-gesendet, wenn die 31 Minuten der Session ablaufen). Ein `expired`-Ereignis
-zählt nur, wenn es die Session nennt, die die Bestellung festgehalten hat. Ist
-Stripe zum Erstellen der Session nicht erreichbar, gibt die Edge die Kapazität
-sofort frei, sofern nicht schon eine Zahlung dafür eingegangen ist. Kommt
-keines der beiden Ereignisse je an, verfällt die Reservierung nach dem
-dreitägigen Wiederholungsfenster von Stripe, sodass eine durch einen
-Edge-Ausfall verzögerte Zahlung ihre Einheiten noch unverkauft vorfindet. Der
-nächste Reconcile-Durchlauf verbucht die Bestellung dann als `expired`. Eine
-Zahlung, die noch später eintrifft, wird anerkannt, wenn die Einheiten noch
-frei sind. Andernfalls protokolliert die Edge sie mit ihrer Session-ID, damit
-der Betreiber sie erstatten kann. Zwei Käufer, die um die letzten Einheiten
-konkurrieren, können nicht beide eine Session bekommen.
+Angebotsansicht gehört keinem Tenant, also passiert ihr das nie.
+`POST /market/account` liefert die 100 jüngsten Käufe und Verkäufe auf jeder
+Seite, laufende zuerst. Ein geschlossenes Angebot, bei dem niemand bestellt
+hat, wird gelöscht; eines mit Bestellungen bleibt, solange diese bestehen.
+Keine Partei erfährt die Appliance-ID der anderen, und die öffentliche
+Angebotsansicht zeigt nie eine.
 
 ## Einrichtung für Betreiber {#operator-setup}
 
-Diese Schritte richten Kartenzahlungen ein. Eine Edge, die nur Coins annimmt,
-überspringt sie; diesen Fall beschreiben die Betreiberhinweise beim Quellcode
-(`docs/ci-and-releases.md`).
-
-1. Aktiviere im Stripe-Dashboard **Connect** auf dem Plattformkonto.
-2. Versiegle den geheimen Schlüssel (ein eingeschränkter Schlüssel
-   genügt) mit `systemd-creds` und lies ihn dabei von stdin, damit der
-   Klartext nie die Festplatte berührt:
-
-   ```sh
-   systemd-creds encrypt --name=stripe-secret-key - \
-     /var/secrets/losos-stripe-secret-key.cred
-   ```
-
-   Der Pfad des Blobs ist `losos.edgeGateway.market.stripeSecretKeySealed`, und nur
-   die Gate-Unit entschlüsselt ihn jemals. Der Name muss genau
-   `stripe-secret-key` lauten, denn ein Blob lässt sich nur unter dem Namen
-   entschlüsseln, mit dem er versiegelt wurde.
-3. Leg zwei Webhook-Endpunkte an, beide unter
-   `https://register.<publicDomain>/market/webhook`: einen für Ereignisse auf
-   deinem Konto (`checkout.session.completed`, `checkout.session.expired`) und
-   einen, der auf **events on Connected accounts** (Ereignisse auf verbundenen
-   Konten, `account.updated`) hört. Stripe signiert jeden mit einem eigenen
-   Secret, also versiegle beide `whsec_...`-Secrets, eines pro Zeile,
-   unter dem Namen `stripe-webhook-secret` in
-   `losos.edgeGateway.market.webhookSecretSealed` (Standard
-   `/var/secrets/losos-stripe-webhook-secret.cred`). Die Edge akzeptiert
-   jedes der beiden.
-4. Setze `losos.edgeGateway.market.enable = true` und
-   `losos.edgeGateway.market.returnUrl`, eine absolute http(s)-URL ohne Zugangsdaten
-   und ohne `#fragment` (Bestellung und Status werden als Query-Parameter
-   angehängt).
-5. Setze `losos.edgeGateway.tenants.<id>.market = true` für jede Box, die
+1. Versiegle einen RPC-Endpunkt pro USDC-Netz und den Releaser-Schlüssel, wie
+   es die Betreiberhinweise beim Quellcode (`docs/ci-and-releases.md`)
+   beschreiben, mit `losos edge secret set` aus dem Terminal-Client.
+2. Setze `losos.edgeGateway.market.enable = true` und
+   `losos.edgeGateway.market.usdc.enable = true` mit den Netzen.
+3. Setze `losos.edgeGateway.tenants.<id>.market = true` für jede Box, die
    handeln darf.
 
-:::tip[Im Stripe-Testmodus beginnen]
-Beginne im Stripe-**test mode** (Testmodus). Die Edge wurde bisher nur
-gegen einen Ersatz für Stripe getestet. Der prüft, was die Edge sendet und wie
-sie reagiert, kann aber nicht sagen, ob Stripe es akzeptiert. Das klärt der
-erste Lauf im Testmodus.
+:::tip[Auf Testnetzen beginnen]
+Beginne auf den Testnetzen (Base Sepolia, Solana Devnet). Die Tests der Edge
+laufen gegen einen Ersatz für jede Chain; der erste Lauf auf einem Testnetz
+zeigt, was die echte annimmt.
 :::
 
 ### Testmodus und Live-Modus {#test-mode-and-live-mode}
 
-Die Edge liest den Modus am Schlüssel ab. Schlüssel mit `sk_test_` und
-`rk_test_` betreiben den Marktplatz im Testmodus, `sk_live_` und `rk_live_`
-im Live-Modus, und es gibt keine eigene Einstellung, die dem Schlüssel
-widersprechen könnte. Das Gate schreibt den Modus beim Start ins Log und
-startet nicht mit einem Schlüssel, dessen Modus es nicht lesen kann. Jede
-Antwort des Marktplatzes (`/market/listings`, `/market/account`,
-Onboarding und Checkout) trägt `"mode": "test"` oder `"mode": "live"`.
+Die Edge liest den Modus an ihren USDC-Netzen ab: Testnetze betreiben den
+Marktplatz im Testmodus, Live-Netze im Live-Modus, und eine Mischung lehnt
+der Registrar ab. Jede Antwort des Marktplatzes trägt `"mode": "test"` oder
+`"mode": "live"`.
 
-Jeder Modus führt sein eigenes Buch: `market.json` für live und
-`market-test.json` daneben für test. Live gehen heißt, einen Live-Schlüssel
-zu versiegeln und das Gate neu zu starten. Verkäufer, Angebote und
-Bestellungen aus dem Test bleiben im Testbuch, das Live-Regal beginnt leer,
-und jeder Verkäufer durchläuft das Onboarding mit einem Live-Konto bei Stripe
-neu. Ein Testschlüssel bringt das Testbuch zurück, wie es war. Eine
-`market.json` von vor der Trennung liest die Edge als Live-Buch. Volumes, die
-Testbestellungen belegt haben, bleiben im Mesh, bis der Betreiber sie
-entfernt.
-
-Webhook-Secrets tragen keinen Modus, jedes Stripe-Ereignis schon
-(`livemode`). Ein signiertes Ereignis aus dem anderen Modus heißt, dass
-versiegeltes Webhook-Secret und Schlüssel aus verschiedenen Modi stammen.
-Das Gate lehnt es ab und schreibt ins Log, welches welches ist. Stripe
-wiederholt ein abgelehntes Ereignis drei Tage lang; wird das passende Paar in
-dieser Zeit versiegelt, geht nichts verloren.
+Jeder Modus führt sein eigenes Buch: `market.json` für live und daneben
+`market-test.json` für test. Live gehen heißt, die Live-Netze einzutragen.
+Die Testverkäufer, -angebote und -bestellungen bleiben im Testbuch, das
+Live-Regal beginnt leer, und jeder Verkäufer hinterlegt seine
+Auszahlungsadresse erneut. Trägt man wieder die Testnetze ein, kommt das
+Testbuch so zurück, wie es war. Volumes, die Testbestellungen belegt haben,
+bleiben im Mesh, bis der Betreiber sie entfernt.
 
 ## Sicherheitseigenschaften {#safety-properties}
 
-- Der Webhook wird über die HMAC-Signatur von Stripe über den rohen Body
-  authentifiziert, mit einem Replay-Fenster von fünf Minuten und einer höheren
-  Body-Obergrenze als bei anderen Routen.
-- Stripe kann ein Ereignis doppelt oder in anderer Reihenfolge zustellen. Ein
-  Ereignis, das die Edge schon angewandt hat, wird anhand seiner ID
-  verworfen, und ein `account.updated`, das älter ist als der Kontostand der
-  Edge, wird ignoriert. So nimmt ein verspätetes Ereignis einen bereiten
-  Verkäufer nicht wieder aus dem Angebot.
-- Eine Zahlung zählt nur, wenn Session-ID, Betrag und Währung dem entsprechen,
-  was die Edge für die Bestellung festgehalten hat. Eine Abweichung wird
-  protokolliert und nicht erfüllt. Hat die Edge angehalten, bevor sie die
-  Session-ID notiert hat, wird die ID aus dem signierten Ereignis übernommen,
-  da nur das Gate dieser Edge die Bestellung darin benannt haben kann.
-- **Der Registrar hält nie den Stripe-Schlüssel.** Eine eigene Unit,
-  `losos-stripe-gate` (`losos-registrar stripe-gate`), ist der einzige Prozess,
-  der ihn hat. Der Registrar spricht mit dem Gate über einen Unix-Socket
-  (`/run/losos-stripe-gate/gate.sock`, 0600) und darf nur darum bitten, ein
-  Konto anzulegen, ein Konto zu kennzeichnen, ein Konto zu prüfen, einen
-  Onboarding-Link zu erzeugen, eine Checkout Session zu starten, eine
-  Webhook-Signatur zu verifizieren oder eine gehaltene Zahlung des
-  Marktplatzes abzurechnen. Das Gate lehnt einen Checkout ab, dessen Ziel
-  keine `acct_...`-ID ist, dessen Währung von der konfigurierten abweicht,
-  dessen Gebühr die Obergrenze von 20 % oder den ganzen Betrag übersteigt,
-  dessen Rücksprung-URL keine einfache http(s)-URL ist oder dessen
-  Session-Lebensdauer mehr als einen Tag beträgt. Es lehnt auch einen
-  Stripe-Endpunkt ab, der nicht `https` ist. Zum Abrechnen liest das Gate die
-  Zahlung selbst bei Stripe nach und teilt nur eine Zahlung auf, die es für
-  den Marktplatz erstellt hat, zwischen ihrem Käufer und dem beim Checkout
-  genannten Verkäufer: nie mehr zurück, als gezahlt wurde, nichts zurück,
-  sobald der Verkäufer bezahlt ist, nichts, solange die Zahlung angefochten
-  ist, und jede Erstattung und Überweisung höchstens einmal. Es gibt keine
-  Operation „leite das an Stripe weiter“. Ein kompromittierter Registrar kann
-  daher den Schlüssel nicht lesen, kein Geld irgendwohin schicken außer an
-  ein verbundenes Konto innerhalb der Gebührengrenzen des Gates oder zurück an
-  den Käufer, der es gezahlt hat, und das eigene Geld der Plattform nicht
-  bewegen. Er kann weiterhin Checkouts und Abrechnungen anfordern, denn das
-  ist seine Aufgabe. Beide Units laufen als Prozesse auf
-  derselben Maschine, und root auf der Edge kommt weiterhin an beide heran.
-  Als zweite Schicht markiert die Unit des Registrars die versiegelten Blobs
-  und das Credential-Verzeichnis des Gates als unzugänglich.
-- Die Edge speichert die Stripe-Secrets nie im Klartext. Sie liegen als
-  `systemd-creds`-Blobs vor, versiegelt mit TPM2, wo die Edge eines hat, und
-  sonst mit dem Host-Schlüssel, und erreichen das Gate über
-  `LoadCredentialEncrypted=`. Im Klartext existieren sie nur im privaten
-  Credential-tmpfs dieser Unit, und eine Kopie von `/var` enthält nur
-  Chiffretext. Ein Secret zu rotieren heißt, einen neuen Blob zu versiegeln
-  und `losos-stripe-gate` neu zu starten. Ein fehlender Blob überspringt das
-  Gate, was den Marktplatz abschaltet (503) und sonst nichts. Das Gate ist
-  eine eigene Unit, also bemerkt der Edge-Gateway im Registrar davon nichts.
-- **Das Stripe-Konto trägt die UUID der Box, nicht ihren
+- Eine Zahlung zählt nur, wenn die Chain sie zeigt: die ID der Bestellung,
+  den Betrag, den Escrow und die Adresse des Verkäufers, mit genügend
+  Bestätigungen.
+- **Der Registrar hält keinen Schlüssel, der allein Geld bewegen kann.** Eine
+  Zahlung wartet im Escrow und bewegt sich nur mit zwei von drei Schlüsseln:
+  der Box des Käufers, der Box des Verkäufers und dem Releaser der Edge. Ein
+  kompromittierter Registrar kann die Unterschrift verweigern, aber niemanden
+  bezahlen.
+- Die Edge speichert ihre RPC-Endpunkte und den Releaser-Schlüssel nie im
+  Klartext. Sie liegen als `systemd-creds`-Blobs vor, mit TPM2 versiegelt, wo
+  die Edge eines hat, sonst mit dem Host-Schlüssel, und erreichen den
+  Registrar über `LoadCredentialEncrypted=`. Eine Kopie von `/var` enthält nur
+  Chiffretext. Ein fehlender Blob lässt dieses Netz mit 503 antworten.
+- **Der Marktplatz kennt die Box an ihrer UUID, nicht an ihrem
   Wiederherstellungscode.** Der Wiederherstellungscode ist ein Zugangsnachweis
   und bleibt auf der Box. Die Box sendet einen daraus abgeleiteten
-  Einwegwert, die ersten 16 Bytes von `SHA-256("losos-box-id-v1:" + code)`,
-  formatiert als UUID. Er bleibt über die gesamte Lebensdauer der Installation
-  gleich und verrät nichts, woraus sich der Code rekonstruieren ließe. Der
-  Registrar prüft, dass es eine kanonische UUID ist. Der Browser kann sie nicht
-  wählen, weil lososd sie selbst hinzufügt.
-- Secret-Dateien werden vor der Verwendung auf ihre Form geprüft
-  (`sk_`/`rk_`, `whsec_`).
-- `market.json` hat 0600 und wird atomar geschrieben. Eine Datei, die sich
-  nicht parsen lässt, verhindert den Start der Edge. Sie als leer zu behandeln
-  hieße zu vergessen, wer wofür bezahlt hat.
-- Fehlertexte und Endpunkte von Stripe bleiben im Journal; Aufrufer erhalten
-  eine feste Meldung.
+  Einwegwert, die ersten 16 Bytes von
+  `SHA-256("losos-box-id-v1:" + code)` als UUID formatiert. Er bleibt über die
+  Lebensdauer der Installation gleich und verrät nichts, woraus sich der Code
+  zurückgewinnen ließe. Der Registrar prüft, dass es eine kanonische UUID ist.
+  Der Browser kann sie nicht wählen, denn lososd fügt sie selbst hinzu.
+- `market.json` hat die Rechte 0600 und wird atomar geschrieben. Eine Datei,
+  die sich nicht parsen lässt, hindert die Edge am Start. Sie als leer zu
+  behandeln, würde vergessen, wer wofür bezahlt hat.
+- Fehler von Chain und RPC bleiben im Journal; Aufrufer erhalten eine feste
+  Meldung.
 
 ## Mit USDC zahlen {#paying-with-usdc}
 
-Ein Edge kann Speicher, Rechenleistung und Maschinen in USDC abrechnen statt
-über Stripe. Hardware bleibt bei Stripe. Welche Netze er annimmt, wählt der
-Edge:
+Die Edge rechnet Bestellungen von Speicher, Rechenleistung und Maschinen in
+USDC ab. Welche Netze sie annimmt, wählt sie selbst:
 
-| Netz         | Für einen Test-Edge |
-| ------------ | ------------------- |
-| Base         | Base Sepolia        |
-| Arbitrum One | Arbitrum Sepolia    |
-| OP Mainnet   | OP Sepolia          |
-| Solana       | Solana Devnet       |
+| Netz         | Für eine Test-Edge |
+| ------------ | ------------------ |
+| Base         | Base Sepolia       |
+| Arbitrum One | Arbitrum Sepolia   |
+| OP Mainnet   | OP Sepolia         |
+| Solana       | Solana Devnet      |
 
-Auf Solana hält das Programm `losos-escrow` die Zahlung, wo der Edge eines
+Auf Solana hält das Programm `losos-escrow` die Zahlung, wo die Edge eines
 nennt. Solana rechnet in Sekunden und für einen Bruchteil eines Cents ab,
-deshalb bietet der Bereich es zuerst an. Ein Edge ohne das Programm bietet
-Solana nur an, wenn er auch direkte Zahlungen annimmt, da sich dort nichts
+deshalb bietet der Bereich es zuerst an. Eine Edge ohne das Programm bietet
+Solana nur an, wenn sie auch direkte Zahlungen annimmt, da sich dort nichts
 zurückhalten ließe.
 
-Ein Edge läuft auf Live-Netzen oder auf Testnetzen, nie auf beiden. Bei
-einem Edge, der Karten annimmt, folgt der Modus seinem Stripe-Schlüssel:
-Live-Netze mit einem `sk_live_`-Schlüssel, Testnetze mit `sk_test_`. Ein Edge,
-der nur Coins annimmt, läuft im Modus seiner Netze. Eine Mischung lehnt der Registrar ab, damit keine
+Eine Edge läuft auf Live-Netzen oder auf Testnetzen, nie auf beiden, und im
+Modus ihrer Netze. Eine Mischung lehnt der Registrar ab, damit keine
 Testzahlung im Live-Buch landet. Jedes Netz hat einen eigenen RPC-Endpunkt,
 mit systemd-creds versiegelt und nur vom Registrar gelesen. Die Einrichtung
 beschreiben die Betreiberhinweise beim Quellcode (`docs/ci-and-releases.md`).
@@ -521,7 +386,7 @@ beschreiben die Betreiberhinweise beim Quellcode (`docs/ci-and-releases.md`).
    Browser verschlüsselt. Das Gerät bekommt sie nie.
 2. Der Bereich zeigt das USDC der Wallet auf jedem Netz, daneben die Münze,
    mit der dort Gebühren bezahlt werden: ETH, auf Solana SOL.
-3. Aus dem Angebot bestellen. Es gibt keine Stripe-Seite. Der Bereich zeigt
+3. Aus dem Angebot bestellen. Der Bereich zeigt
    den Betrag in USDC und fragt, auf welchem Netz gezahlt wird. Zuerst bietet
    er den Escrow auf Solana an, außer die Wallet hat das USDC nur auf einem
    anderen Netz; dann das Netz, auf dem die Wallet genug hat, mit der
@@ -708,8 +573,7 @@ nimmt, oder direkt auf einem Edge ohne das Escrow-Programm. Der Edge prüft jede
 Signatur, speichert nur die Adressen. Ein Verkäufer mit nur einer der beiden
 wird nur Käufern auf dieser Art von Netz angeboten.
 Dieselbe Phrase lässt sich in MetaMask, Rabby, Rainbow, Trust Wallet oder
-Phantom importieren, wenn du das Geld ausgeben willst. Für diese Verkäufe gibt
-es kein verbundenes Stripe-Konto.
+Phantom importieren, wenn du das Geld ausgeben willst.
 
 :::warning[Eine hier angelegte Wallet bleibt in einem Browser]
 Eine im Markt angelegte Wallet lebt nur in diesem Browser, deshalb fragt der
@@ -860,6 +724,24 @@ Zahlung werden wie bei Bitcoin behandelt. Die Zahlung ist abgeschirmt, daher
 nennt eine bezahlte Bestellung Zcash als Netz ohne Link zu einem
 Block-Explorer.
 
+## Hardware aus Diagramme {#hardware-from-diagrams}
+
+Mit `losos.lab.ordering.enable` hat LosOS Diagramme eine Schaltfläche
+„Bestellen“, die die Teile eines Diagramms aus dem Hardwarekatalog des
+offiziellen Edge kauft. Der Edge berechnet den Warenkorb selbst aus seinem
+Katalog (`losos.edgeGateway.market.hardware.items`) und lehnt ein Land
+außerhalb von `hardware.countries` ab. Die Bestellung
+(`POST /market/hardware/orders`) speichert die Lieferadresse und die
+Wallet, die zahlen wird, und antwortet mit dem Betrag und den EVM-Netzen,
+die er annimmt. Die Seite sendet dann eine USDC-Überweisung über diesen
+Betrag von dieser Wallet an die Kasse des Edge, aus der eigenen Wallet der
+Box (ihr Passwort öffnet sie) oder aus einer Wallet im Browser, und
+`POST /market/hardware/pay` prüft sie auf der Chain so wie Coin-Gebühren.
+Eine Überweisung zählt einmal, für eine Bestellung. Eine unbezahlte
+Bestellung verfällt nach sieben Tagen. Der Betreiber versendet nach den
+bezahlten Bestellungen im Buch des Edge (`hardware_orders` in
+`market.json`).
+
 ## Plattformgebühren aus Coin-Verkäufen {#platform-fees-on-coin-sales}
 
 Eine Zahlung in Bitcoin, Monero oder Zcash erreicht die Wallet des
@@ -905,18 +787,15 @@ der nur Coins annimmt, kann bis dahin nicht bestellt werden.
 
 ## Nicht abgedeckt {#not-covered}
 
-- **Streitfälle und Erstattungen, die nicht die Edge vorgenommen hat.** Ein
-  Streitfall bei einer Karte wird im Stripe-Dashboard bearbeitet. Eine
-  Erstattung aus einem anderen Grund, nachdem der Verkäufer bezahlt wurde,
-  entscheidet der Betreiber, mit `reverse_transfer`, damit auch der Anteil
-  des Verkäufers zurückkommt.
+- **Streitfälle und Erstattungen, die nicht die Edge vorgenommen hat.** Eine
+  Erstattung, nachdem der Verkäufer bezahlt wurde, ist Sache von Käufer und
+  Verkäufer: Der Escrow hat die Zahlung schon freigegeben.
 - **Messung von Rechenleistung.** Das Rechenleistungsguthaben ist ein
   Ledger-Eintrag, und nichts plant danach, also gibt es nichts zu messen.
   Was sich durchsetzen lässt: Gekaufter Speicher ist auf die Größe seines
   Claims begrenzt, die Backup-Tür ist nach Ende der bezahlten Zeit zu (das
   beschreibt die [Erfüllung](#fulfilment)), und die Replikate einer
   abgelaufenen Maschine werden gestoppt.
-- **Steuern, Rechnungsstellung und Verkäuferprüfung** über das hinaus, was das
-  Onboarding von Stripe leistet. Der Betrieb eines Marktplatzes bringt
+- **Steuern, Rechnungsstellung und Verkäuferprüfung.** Der Betrieb eines Marktplatzes bringt
   rechtliche Pflichten mit sich, die davon abhängen, wo du tätig bist. Dies
   ist ein Experiment, keine Beratung.

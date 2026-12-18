@@ -7,7 +7,7 @@
 //! and `LOSOS_TEST_DATABASE_URL=postgres://losos:losos@127.0.0.1:5433/losos?sslmode=disable`
 //! does the same. The tests share one database, so each uses its own key.
 
-mod common;
+pub mod common;
 
 use axum::http::Method;
 use common::{call, heartbeat_body, host, register_body, TempDir, GOOD_TOKEN};

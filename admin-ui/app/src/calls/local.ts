@@ -11,6 +11,7 @@
  * microphone it starts listening only, and `missing` says which. */
 
 import { BlackBackground, preferredBackground, rememberBackground } from "./background";
+import { holdCapture } from "@/lib/presenting";
 import { CAMERA, MIC } from "./quality";
 import { VoiceChain, type VoicePreset } from "./voice-changer";
 
@@ -39,6 +40,7 @@ export class LocalMedia {
   private camera: MediaStreamTrack | null = null;
   private black: BlackBackground | null = null;
   private screenTrack: MediaStreamTrack | null = null;
+  private releaseCapture: () => void = () => undefined;
   private voice: VoiceChain | null = null;
   private voiceSource: MediaStreamTrack | null = null;
   /* What was asked for and could not be opened. */
@@ -125,7 +127,9 @@ export class LocalMedia {
   }
 
   /* Ask which screen or window to share. The browser's own "Stop sharing"
-   * ends the track, and `onEnded` is told. */
+   * ends the track, and `onEnded` is told. While it lives every page of the
+   * box is in presentation mode (lib/presenting.ts): the shared screen may
+   * well show one of them. */
   async share(onEnded: () => void): Promise<MediaStreamTrack> {
     const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
     const track = display.getVideoTracks()[0];
@@ -133,12 +137,14 @@ export class LocalMedia {
     track.contentHint = "detail";
     track.addEventListener("ended", onEnded);
     this.screenTrack = track;
+    this.releaseCapture = holdCapture(track);
     return track;
   }
 
   stopSharing(): void {
     this.screenTrack?.stop();
     this.screenTrack = null;
+    this.releaseCapture();
   }
 
   /* The track to send for `preset`: the microphone itself for "off", else

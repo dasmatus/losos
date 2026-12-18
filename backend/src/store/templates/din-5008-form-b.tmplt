@@ -1,0 +1,87 @@
+---
+title: Geschäftsbrief nach DIN 5008, Form B
+standard: DIN 5008:2020, Form B, with the DIN 676 address field
+lang: de
+page:
+  size: A4
+  margins:
+    top: 45mm
+    right: 20mm
+    bottom: 20mm
+    left: 25mm
+  font: Arial
+  fontSize: 11pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 11pt
+  numbers: none
+letter:
+  address:
+    top: 45mm
+    left: 20mm
+    width: 85mm
+    height: 45mm
+    zone: 17.7mm
+  info:
+    top: 50mm
+    left: 125mm
+    width: 75mm
+  foldMarks:
+    - 105mm
+    - 210mm
+  holeMark: 148.5mm
+---
+
+<LetterPart part="return">
+
+Muster GmbH · Musterstraße 1 · 12345 Musterstadt
+
+</LetterPart>
+
+<LetterPart part="address">
+
+Frau\
+Erika Beispiel\
+Beispielweg 12\
+10115 Berlin
+
+</LetterPart>
+
+<LetterPart part="info">
+
+Ihr Zeichen: eb\
+Ihre Nachricht vom: 2026-12-01\
+Unser Zeichen: mm-42\
+Unsere Nachricht vom:
+
+Name: Max Muster\
+Telefon: +49 30 1234567\
+E-Mail: max.muster@example.org
+
+Datum: 2026-12-14
+
+</LetterPart>
+
+**Angebot für die Wartung Ihrer Anlage**
+
+Sehr geehrte Frau Beispiel,
+
+vielen Dank für Ihre Anfrage. Der Betreff steht ohne das Wort „Betreff“ fett unter dem Anschriftfeld, die Anrede folgt nach einer Leerzeile, der Text ist linksbündig mit einer Leerzeile zwischen den Absätzen.
+
+Die Falzmarken bei 105 mm und 210 mm und die Lochmarke bei 148,5 mm stehen am linken Blattrand; das Anschriftfeld passt in einen Fensterumschlag DL oder C6/5.
+
+Mit freundlichen Grüßen
+
+Muster GmbH
+
+&nbsp;
+
+&nbsp;
+
+Max Muster\
+Geschäftsführer
+
+**Anlage**\
+Angebot Nr. 2026-117

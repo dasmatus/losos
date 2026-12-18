@@ -19,7 +19,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -138,7 +138,7 @@ impl std::error::Error for BadDetails {}
 
 impl Refused {
     /// 404 for nobody by that name, 409 for everything else.
-    pub fn status(&self) -> u16 {
+    pub(crate) fn status(&self) -> u16 {
         match self {
             Refused::Unknown(_) => 404,
             _ => 409,
@@ -187,14 +187,14 @@ pub struct Person {
 }
 
 impl Person {
-    pub fn is_admin(&self) -> bool {
+    pub(crate) fn is_admin(&self) -> bool {
         self.groups.iter().any(|g| g == ADMINS)
     }
 }
 
 /// A name Authelia and this daemon will both accept: 1 to 32 characters,
 /// lower-case letters, digits, `.`, `-` and `_`, starting with a letter.
-pub fn validate_name(name: &str) -> Result<&str, String> {
+pub(crate) fn validate_name(name: &str) -> Result<&str, String> {
     let ok_start = name.chars().next().is_some_and(|c| c.is_ascii_lowercase());
     let ok_rest = name
         .chars()
@@ -214,7 +214,7 @@ pub fn validate_name(name: &str) -> Result<&str, String> {
 }
 
 /// argon2id with Authelia's defaults (`m=65536,t=3,p=4`, 32-byte key).
-pub fn hash_password(secret: &Secret) -> anyhow::Result<String> {
+pub(crate) fn hash_password(secret: &Secret) -> anyhow::Result<String> {
     use argon2::password_hash::{phc::PasswordHash, PasswordHasher};
     let params = argon2::Params::new(65_536, 3, 4, Some(32))
         .map_err(|e| anyhow::anyhow!("argon2 parameters: {e}"))?;
@@ -227,7 +227,7 @@ pub fn hash_password(secret: &Secret) -> anyhow::Result<String> {
 }
 
 /// Whether `secret` is the password behind `hash`.
-pub fn verify_password(hash: &str, secret: &Secret) -> bool {
+pub(crate) fn verify_password(hash: &str, secret: &Secret) -> bool {
     use argon2::password_hash::{phc::PasswordHash, PasswordVerifier};
     PasswordHash::new(hash).is_ok_and(|parsed| {
         argon2::Argon2::default()
@@ -310,8 +310,7 @@ impl People {
 
     pub fn from_env() -> People {
         let path = std::env::var_os("LOSOS_PEOPLE_FILE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_FILE));
+            .map_or_else(|| PathBuf::from(DEFAULT_FILE), PathBuf::from);
         let group = std::env::var("LOSOS_PEOPLE_GROUP")
             .ok()
             .filter(|g| !g.is_empty());
@@ -322,22 +321,25 @@ impl People {
     }
 
     /// The same file, with the Windows shares kept by `windows`.
+    #[must_use]
     pub fn with_windows(mut self, windows: crate::windows::Windows) -> People {
         self.windows = Some(windows);
         self
     }
 
     /// Whether the Windows shares are on.
-    pub fn windows_on(&self) -> bool {
+    pub(crate) fn windows_on(&self) -> bool {
         self.windows.is_some()
     }
 
     /// Where `name` stands with Windows, while the shares are on.
+    /// # Errors
+    /// When the people file cannot be read.
     pub fn windows_status(&self, name: &str) -> anyhow::Result<Option<crate::windows::Status>> {
         let Some(windows) = &self.windows else {
             return Ok(None);
         };
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let doc = self.read()?;
         Ok(accounts(&doc)
             .into_iter()
@@ -347,9 +349,9 @@ impl People {
 
     /// Write what Samba reads from the file as it is: once at start, since
     /// its accounts live on /run.
-    pub fn sync_windows(&self) -> anyhow::Result<()> {
+    pub(crate) fn sync_windows(&self) -> anyhow::Result<()> {
         if let Some(windows) = &self.windows {
-            let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+            let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
             windows.sync(&accounts(&self.read()?));
         }
         Ok(())
@@ -381,13 +383,12 @@ impl People {
 
     fn write(&self, doc: &Document) -> anyhow::Result<()> {
         use std::io::Write;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
         let path = self.checked_path()?;
         let dir = path.parent().unwrap_or(Path::new("/"));
         std::fs::create_dir_all(dir)?;
         if dir.exists() {
             let dir_meta = std::fs::metadata(dir)?;
-            use std::os::unix::fs::MetadataExt;
             #[cfg(not(debug_assertions))]
             if dir_meta.uid() != 0 {
                 anyhow::bail!(
@@ -508,14 +509,16 @@ impl People {
     }
 
     /// Whether anyone can sign in as an administrator yet.
+    /// # Errors
+    /// When the people file cannot be read.
     pub fn has_admin(&self) -> anyhow::Result<bool> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(any_admin(&self.read()?))
     }
 
     /// Everyone in the file, by name.
-    pub fn list(&self) -> anyhow::Result<Vec<Listed>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn list(&self) -> anyhow::Result<Vec<Listed>> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self
             .read()?
             .users
@@ -534,8 +537,8 @@ impl People {
     /// is: nobody removes themselves, the owner, or the last administrator.
     /// Their accounts in LosOS Cloud and LosOS Repos, and the files in them,
     /// stay where they are.
-    pub fn remove(&self, name: &str, by: Option<&str>) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn remove(&self, name: &str, by: Option<&str>) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let Some(record) = doc.users.get(name) else {
             return Err(Refused::Unknown(name.to_string()).into());
@@ -557,13 +560,13 @@ impl People {
     /// have. Groups that are not access (the owner's mark, anything written
     /// by hand without the `losos-` prefix) stay. Same refusals as
     /// [`People::remove`].
-    pub fn set_access(
+    pub(crate) fn set_access(
         &self,
         name: &str,
         groups: &[String],
         by: Option<&str>,
     ) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let Some(record) = doc.users.get_mut(name) else {
             return Err(Refused::Unknown(name.to_string()).into());
@@ -595,8 +598,13 @@ impl People {
     /// Disable or enable `name`'s account: LosOS Login, which reads the
     /// file on every request, stops letting them in at once. Same refusals
     /// as [`People::remove`] when `by` names who asked.
-    pub fn set_disabled(&self, name: &str, disabled: bool, by: Option<&str>) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn set_disabled(
+        &self,
+        name: &str,
+        disabled: bool,
+        by: Option<&str>,
+    ) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let Some(record) = doc.users.get_mut(name) else {
             return Err(Refused::Unknown(name.to_string()).into());
@@ -618,8 +626,8 @@ impl People {
     }
 
     /// The person signed in as `name`, unless they are unknown or disabled.
-    pub fn get(&self, name: &str) -> anyhow::Result<Option<Person>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn get(&self, name: &str) -> anyhow::Result<Option<Person>> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self
             .read()?
             .users
@@ -634,8 +642,8 @@ impl People {
 
     /// [`People::get`], with the stored hash beside the person, for a
     /// password check outside the lock (`crate::cloud_share`).
-    pub fn with_hash(&self, name: &str) -> anyhow::Result<Option<(Person, String)>> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn with_hash(&self, name: &str) -> anyhow::Result<Option<(Person, String)>> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self
             .read()?
             .users
@@ -654,6 +662,8 @@ impl People {
     }
 
     /// Add `name` with `groups`. Refuses a name already taken.
+    /// # Errors
+    /// When the name is taken or the file cannot be written.
     pub fn add(
         &self,
         name: &str,
@@ -664,7 +674,7 @@ impl People {
     ) -> anyhow::Result<()> {
         let name = validate_name(name).map_err(|e| anyhow::anyhow!(e))?;
         let hash = hash_password(secret)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         if doc.users.contains_key(name) {
             return Err(Refused::Taken(name.to_string()).into());
@@ -691,7 +701,7 @@ impl People {
 
     /// What this box already holds for vouched people, for the sequence and
     /// group checks before a new assertion changes anything.
-    pub fn vouched(&self) -> anyhow::Result<BTreeMap<String, crate::vouched::Existing>> {
+    pub(crate) fn vouched(&self) -> anyhow::Result<BTreeMap<String, crate::vouched::Existing>> {
         Ok(self
             .read()?
             .users
@@ -713,7 +723,7 @@ impl People {
     /// knows, or update its groups and sequence. Local marks and other local
     /// groups stay; self, the owner, the last administrator and a newer
     /// sequence are refused.
-    pub fn vouch(
+    pub(crate) fn vouch(
         &self,
         name: &str,
         display_name: &str,
@@ -740,7 +750,7 @@ impl People {
         if groups.iter().any(|g| g == ADMINS) {
             anyhow::bail!("an assertion cannot grant the administrators group");
         }
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let display = if display_name.trim().is_empty() {
             name.to_string()
@@ -771,7 +781,7 @@ impl People {
             record.vouched_sequence = sequence;
         } else {
             let seed = rand::random::<[u8; 32]>();
-            let secret = Secret::new(&seed.iter().map(|b| format!("{b:02x}")).collect::<String>());
+            let secret = Secret::new(&crate::io_backend::hex(&seed));
             doc.users.insert(
                 name.to_string(),
                 Record {
@@ -792,8 +802,8 @@ impl People {
 
     /// Put `name` in `group` if they are not in it yet. Writes nothing when
     /// they are, so calling it on every start costs a read.
-    pub fn ensure_group(&self, name: &str, group: &str) -> anyhow::Result<()> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn ensure_group(&self, name: &str, group: &str) -> anyhow::Result<()> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let Some(record) = doc.users.get_mut(name) else {
             anyhow::bail!("{name} has no account");
@@ -808,12 +818,15 @@ impl People {
     /// Put each person in exactly the marks `marks` names for them (none
     /// for a person it leaves out). Writes only when something changes, and
     /// says whether it did.
-    pub fn set_marks(&self, marks: &BTreeMap<String, Vec<&'static str>>) -> anyhow::Result<bool> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn set_marks(
+        &self,
+        marks: &BTreeMap<String, Vec<&'static str>>,
+    ) -> anyhow::Result<bool> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let mut changed = false;
         for (name, record) in &mut doc.users {
-            let want = marks.get(name).map(Vec::as_slice).unwrap_or(&[]);
+            let want = marks.get(name).map_or(&[][..], Vec::as_slice);
             let mut next: Vec<String> = record
                 .groups
                 .iter()
@@ -833,7 +846,12 @@ impl People {
     }
 
     /// A person's own name and email address, from their account.
-    pub fn set_details(&self, name: &str, display_name: &str, email: &str) -> anyhow::Result<()> {
+    pub(crate) fn set_details(
+        &self,
+        name: &str,
+        display_name: &str,
+        email: &str,
+    ) -> anyhow::Result<()> {
         let display_name = display_name.trim();
         let email = email.trim();
         if display_name.is_empty() || display_name.chars().count() > 100 {
@@ -845,7 +863,7 @@ impl People {
         if !email.contains('@') || email.contains(char::is_whitespace) || email.len() > 254 {
             anyhow::bail!(BadDetails("that is not an email address".into()));
         }
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let record = doc
             .users
@@ -857,8 +875,8 @@ impl People {
     }
 
     /// Whether `secret` is `name`'s password.
-    pub fn check_password(&self, name: &str, secret: &Secret) -> anyhow::Result<bool> {
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+    pub(crate) fn check_password(&self, name: &str, secret: &Secret) -> anyhow::Result<bool> {
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let doc = self.read()?;
         let ok = doc
             .users
@@ -872,20 +890,22 @@ impl People {
 
     /// A password checked outside the lock against the hash
     /// [`People::with_hash`] gave (`crate::cloud_share`) turned out right.
-    pub fn password_checked(&self, name: &str, secret: &Secret) {
+    pub(crate) fn password_checked(&self, name: &str, secret: &Secret) {
         if self.windows.is_none() {
             return;
         }
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if let Ok(doc) = self.read() {
             self.learn_windows(&doc, name, secret);
         }
     }
 
     /// Replace `name`'s password.
+    /// # Errors
+    /// When the person is unknown or the file cannot be written.
     pub fn set_password(&self, name: &str, secret: &Secret) -> anyhow::Result<()> {
         let hash = hash_password(secret)?;
-        let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
         let record = doc
             .users
@@ -901,6 +921,8 @@ impl People {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod self_service;
 
     fn people() -> (assert_fs::TempDir, People) {
         let dir = assert_fs::TempDir::new().unwrap();
@@ -1138,83 +1160,5 @@ mod tests {
             ["losos-storage", TWO_FACTOR]
         );
         assert_eq!(p.get("matus").unwrap().unwrap().groups, [ADMINS, OWNER]);
-    }
-
-    #[test]
-    fn a_person_sets_their_own_name_and_email_within_limits() {
-        let (_d, p) = people();
-        let s = a_password();
-        p.add("eva", "", "eva@box.local", &s, &[]).unwrap();
-        p.set_details("eva", " Eva Novak ", "eva@example.org")
-            .unwrap();
-        let eva = p.list().unwrap().remove(0);
-        assert_eq!(
-            (eva.display_name.as_str(), eva.email.as_str()),
-            ("Eva Novak", "eva@example.org")
-        );
-        for (name, email) in [
-            ("", "eva@example.org"),
-            ("Eva\nNovak", "eva@example.org"),
-            ("Eva", "not an address"),
-        ] {
-            let e = p.set_details("eva", name, email).unwrap_err();
-            assert!(
-                e.downcast_ref::<BadDetails>().is_some(),
-                "{name:?} {email:?}"
-            );
-        }
-        assert!(p.check_password("eva", &s).unwrap());
-        assert!(!p
-            .check_password("eva", &Secret::new("something else"))
-            .unwrap());
-        assert!(!p.check_password("nobody", &s).unwrap());
-    }
-
-    #[test]
-    fn access_replaces_the_access_groups_and_keeps_the_rest() {
-        let (_d, p) = people();
-        let s = a_password();
-        p.add("matus", "", "", &s, &[ADMINS, OWNER]).unwrap();
-        p.add("eva", "", "", &s, &["losos-backup", "family"])
-            .unwrap();
-        p.set_access(
-            "eva",
-            &["losos-storage".into(), VIEWERS.into()],
-            Some("matus"),
-        )
-        .unwrap();
-        assert_eq!(
-            p.get("eva").unwrap().unwrap().groups,
-            ["family", "losos-storage", VIEWERS]
-        );
-        assert_eq!(
-            refusal(p.set_access("matus", &[], Some("eva")).unwrap_err()),
-            Refused::Owner("matus".into())
-        );
-        assert_eq!(
-            refusal(p.set_access("eva", &[], Some("eva")).unwrap_err()),
-            Refused::Yourself
-        );
-        assert_eq!(
-            refusal(p.set_access("nobody", &[], None).unwrap_err()),
-            Refused::Unknown("nobody".into())
-        );
-        let (_d2, q) = people();
-        q.add("solo", "", "", &s, &[ADMINS]).unwrap();
-        assert_eq!(
-            refusal(q.set_access("solo", &[], None).unwrap_err()),
-            Refused::LastAdmin
-        );
-    }
-
-    #[test]
-    fn a_taken_name_is_a_refusal() {
-        let (_d, p) = people();
-        let s = a_password();
-        p.add("eva", "", "", &s, &[]).unwrap();
-        assert_eq!(
-            refusal(p.add("eva", "", "", &s, &[]).unwrap_err()),
-            Refused::Taken("eva".into())
-        );
     }
 }

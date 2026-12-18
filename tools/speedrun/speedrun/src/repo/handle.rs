@@ -5,7 +5,7 @@ use crate::error::{Fail, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub struct Repo {
+pub(crate) struct Repo {
     /// The current workspace's worktree root.
     pub root: PathBuf,
     /// The main repository root (parent of the common dir).
@@ -18,7 +18,7 @@ pub struct Repo {
 
 // Finding a repository and the paths of its parts.
 impl Repo {
-    pub fn discover(start: &Path) -> Result<Repo> {
+    pub(crate) fn discover(start: &Path) -> Result<Repo> {
         let start = if start.is_absolute() {
             start.to_path_buf()
         } else {
@@ -68,19 +68,19 @@ impl Repo {
         Err(Fail::not_a_repo())
     }
 
-    pub fn store(&self) -> FsStore {
+    pub(crate) fn store(&self) -> FsStore {
         FsStore::new(&self.common)
     }
 
-    pub fn meta_dir(&self, workspace: &str) -> PathBuf {
+    pub(crate) fn meta_dir(&self, workspace: &str) -> PathBuf {
         self.common.join("workspaces").join(workspace)
     }
 
-    pub fn ref_path(&self, workspace: &str) -> PathBuf {
+    pub(crate) fn ref_path(&self, workspace: &str) -> PathBuf {
         self.common.join("refs/workspaces").join(workspace)
     }
 
-    pub fn worktree_root(&self, name: &str) -> PathBuf {
+    pub(crate) fn worktree_root(&self, name: &str) -> PathBuf {
         if name == "main" {
             self.main_root.clone()
         } else {

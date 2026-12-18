@@ -4,10 +4,14 @@
 
 use assert_fs::TempDir;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "store_http/not_an_admin.rs"]
+mod not_an_admin;
 
 const SERVICE_ID: &str = "ins-serviceaaaaaaaa";
 const MCP_ID: &str = "ins-mcpbbbbbbbbbbbb";
@@ -90,12 +94,13 @@ impl Daemon {
         let mut request =
             format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         for (name, value) in headers {
-            request.push_str(&format!("{name}: {value}\r\n"));
+            let _ = write!(request, "{name}: {value}\r\n");
         }
-        request.push_str(&format!(
+        let _ = write!(
+            request,
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
-        ));
+        );
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
@@ -105,7 +110,7 @@ impl Daemon {
         socket.read_to_end(&mut raw).ok()?;
         let raw = String::from_utf8_lossy(&raw);
         let status = raw.split_whitespace().nth(1)?.parse().ok()?;
-        let body = raw.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+        let body = raw.split_once("\r\n\r\n").map_or("", |(_, b)| b);
         Some((
             status,
             serde_json::from_str(body).unwrap_or(Value::String(body.into())),
@@ -165,51 +170,4 @@ fn seeded_store() -> Value {
             }
         ]
     })
-}
-
-#[test]
-fn a_person_who_is_not_an_administrator_is_forbidden_from_store_mutations() {
-    let d = Daemon::start();
-
-    let (status, body) = d.as_person(
-        "eva",
-        "DELETE",
-        &format!("/api/store/installed/{SERVICE_ID}"),
-        "",
-    );
-    assert_eq!(status, 403, "remove a service: {body}");
-
-    let (status, body) = d.as_person(
-        "eva",
-        "POST",
-        "/api/store/share",
-        &json!({ "itemId": "tag-assistant:loso", "mode": "link" }).to_string(),
-    );
-    assert_eq!(status, 403, "create a share: {body}");
-
-    let (status, body) = d.as_person(
-        "eva",
-        "DELETE",
-        &format!("/api/store/share/{SHARE_TOKEN}"),
-        "",
-    );
-    assert_eq!(status, 403, "revoke a share: {body}");
-
-    let (status, body) = d.as_person(
-        "eva",
-        "DELETE",
-        &format!("/api/store/installed/{MCP_ID}"),
-        "",
-    );
-    assert_eq!(status, 200, "remove an MCP still matches install: {body}");
-    assert_eq!(body["deleted"], true);
-
-    let (status, body) = d.as_person(
-        "ada",
-        "DELETE",
-        &format!("/api/store/installed/{SERVICE_ID}"),
-        "",
-    );
-    assert_eq!(status, 200, "an administrator may remove a service: {body}");
-    assert_eq!(body["deleted"], true);
 }

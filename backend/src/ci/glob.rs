@@ -128,14 +128,14 @@ fn walk(p: &[(Atom, Count)], s: &[char]) -> bool {
 }
 
 /// Whether `text` matches one pattern.
-pub fn matches(pattern: &str, text: &str) -> bool {
+pub(crate) fn matches(pattern: &str, text: &str) -> bool {
     let chars: Vec<char> = text.chars().collect();
     walk(&compile(pattern), &chars)
 }
 
 /// Whether `text` passes a list: included by the last pattern that
 /// matches it, where a `!` pattern excludes.
-pub fn filter(patterns: &[String], text: &str) -> bool {
+pub(crate) fn filter(patterns: &[String], text: &str) -> bool {
     let mut included = false;
     for p in patterns {
         match p.strip_prefix('!') {
@@ -170,7 +170,11 @@ mod tests {
 
     #[test]
     fn lists_with_exclusions() {
-        let l = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let l = |v: &[&str]| {
+            v.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>()
+        };
         let pats = l(&["releases/**", "!releases/**-alpha"]);
         assert!(filter(&pats, "releases/10"));
         assert!(!filter(&pats, "releases/10-alpha"));

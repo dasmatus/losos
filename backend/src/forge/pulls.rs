@@ -28,6 +28,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
+mod merge;
+use merge::Merging;
+
 /// The most commits a pull request's page lists.
 const COMMIT_LIMIT: usize = 250;
 
@@ -103,7 +106,7 @@ pub struct Ends {
     pub base: Option<String>,
 }
 
-pub fn ends(state: &State, dir: &std::path::Path, pr: &Issue) -> anyhow::Result<Ends> {
+pub(crate) fn ends(state: &State, dir: &std::path::Path, pr: &Issue) -> anyhow::Result<Ends> {
     if pr.closed {
         return Ok(Ends {
             head: pr.head_sha.clone(),
@@ -135,7 +138,11 @@ pub struct Standing {
     pub fast_forward: bool,
 }
 
-pub fn standing(state: &State, dir: &std::path::Path, pr: &Issue) -> anyhow::Result<Standing> {
+pub(crate) fn standing(
+    state: &State,
+    dir: &std::path::Path,
+    pr: &Issue,
+) -> anyhow::Result<Standing> {
     let ends = ends(state, dir, pr)?;
     let mut s = Standing {
         ends: ends.clone(),
@@ -167,7 +174,7 @@ pub fn standing(state: &State, dir: &std::path::Path, pr: &Issue) -> anyhow::Res
 }
 
 /// The diff a pull request shows: its head against where it left the base.
-pub fn pull_diff(state: &State, repo: &Repo, pr: &Issue) -> anyhow::Result<Vec<FileDiff>> {
+pub(crate) fn pull_diff(state: &State, repo: &Repo, pr: &Issue) -> anyhow::Result<Vec<FileDiff>> {
     let dir = repo_dir(state, repo);
     let ends = ends(state, &dir, pr)?;
     let (Some(head), Some(base)) = (ends.head, ends.base) else {
@@ -409,7 +416,7 @@ fn worktree_json(state: &State, repo: &Repo, branch: Option<&str>) -> anyhow::Re
         .worktrees(repo.id)?
         .into_iter()
         .find(|w| w.branch == branch)
-        .map(|w| {
+        .map_or(Value::Null, |w| {
             json!({
                 "id": w.id,
                 "owner": { "login": w.owner },
@@ -418,11 +425,10 @@ fn worktree_json(state: &State, repo: &Repo, branch: Option<&str>) -> anyhow::Re
                 "head": w.head,
                 "updated_at": w.updated,
             })
-        })
-        .unwrap_or(Value::Null))
+        }))
 }
 
-pub fn pull_json(
+pub(crate) fn pull_json(
     state: &State,
     repo: &Repo,
     pr: &Issue,
@@ -644,10 +650,9 @@ async fn edit_pull(
         body.base.as_deref(),
     )?;
     match body.state.as_deref() {
-        None => {}
         Some("closed") if !pr.closed => {
-            let e = ends(&state, &dir, &pr)?;
-            let shas = match (e.head.as_deref(), e.base.as_deref()) {
+            let pr_ends = ends(&state, &dir, &pr)?;
+            let shas = match (pr_ends.head.as_deref(), pr_ends.base.as_deref()) {
                 (Some(h), Some(b)) => Some((h, b)),
                 _ => None,
             };
@@ -665,7 +670,7 @@ async fn edit_pull(
             state.store.set_closed(pr.id, false, None)?;
             notify_by(&state, "reopened", &repo, &pr, &user.login);
         }
-        Some("open" | "closed") => {}
+        None | Some("open" | "closed") => {}
         Some(other) => return Err(Fail::bad(format!("\"{other}\" is not open or closed."))),
     }
     let pr = state
@@ -745,8 +750,8 @@ struct NewReview {
 }
 
 /// The lines a line comment may sit on: those the diff shows, per side.
-fn commentable(files: &[FileDiff], path: &str, side: Side, line: i64) -> bool {
-    let Some(f) = files.iter().find(|f| f.path == path) else {
+fn commentable(files: &[FileDiff], file_path: &str, side: Side, line: i64) -> bool {
+    let Some(f) = files.iter().find(|f| f.path == file_path) else {
         return false;
     };
     let Some(patch) = f.patch.as_deref() else {
@@ -1121,17 +1126,18 @@ async fn merge_pull(
     let seen = body.head_commit_id.clone();
     let delete_branch = body.delete_branch;
     let merged = web::block(move || {
-        merge(
-            &state2,
-            &repo2,
-            &dir,
-            &pr2,
-            &user,
-            &style,
-            message.as_deref(),
-            seen.as_deref(),
+        Merging {
+            state: &state2,
+            repo: &repo2,
+            dir: &dir,
+            pr: &pr2,
+            user: &user,
+            style: &style,
+            message: message.as_deref(),
+            seen: seen.as_deref(),
             delete_branch,
-        )
+        }
+        .run()
     })
     .await
     .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))??;
@@ -1143,124 +1149,6 @@ async fn merge_pull(
     let mut doc = pull_json(&state, &repo, &pr, p)?;
     doc["sha"] = json!(merged);
     Ok(HttpResponse::Ok().json(doc))
-}
-
-/// The merge itself, off the request thread. Returns the base's new commit.
-#[allow(clippy::too_many_arguments)]
-fn merge(
-    state: &State,
-    repo: &Repo,
-    dir: &std::path::Path,
-    pr: &Issue,
-    user: &User,
-    style: &str,
-    message: Option<&str>,
-    seen: Option<&str>,
-    delete_branch: bool,
-) -> Result<String, Fail> {
-    let (Some(head_branch), Some(base_branch)) =
-        (pr.head_branch.as_deref(), pr.base_branch.as_deref())
-    else {
-        return Err(Fail::bad("The pull request names no branches."));
-    };
-    let head = state
-        .git
-        .commit_of(dir, head_branch)?
-        .ok_or_else(|| Fail::bad("The branch it came from is gone."))?;
-    let base = state
-        .git
-        .commit_of(dir, base_branch)?
-        .ok_or_else(|| Fail::bad(format!("The branch {base_branch} is gone.")))?;
-    if seen.is_some_and(|s| s != head) {
-        return Err(Fail::new(
-            actix_web::http::StatusCode::CONFLICT,
-            "New commits were pushed. Look at them, then merge.",
-        ));
-    }
-    if state.git.is_ancestor(dir, &head, &base)? {
-        state
-            .store
-            .mark_merged(pr.id, &base, &head, &base, Some(user.id))?;
-        return Ok(base);
-    }
-    let who = signature(user);
-    let title = format!("{} (#{})", pr.title, pr.number);
-    let new = match style {
-        "fast-forward" => {
-            if !state.git.is_ancestor(dir, &base, &head)? {
-                return Err(Fail::bad(format!(
-                    "{base_branch} has commits {head_branch} lacks, so it cannot fast-forward. Merge or squash instead."
-                )));
-            }
-            head.clone()
-        }
-        _ => {
-            let m = state.git.merge_tree(dir, &base, &head)?;
-            if !m.conflicts.is_empty() {
-                return Err(Fail::new(
-                    actix_web::http::StatusCode::CONFLICT,
-                    format!(
-                        "These files conflict: {}. Merge {base_branch} into {head_branch} and push.",
-                        m.conflicts.join(", ")
-                    ),
-                ));
-            }
-            if style == "squash" {
-                let mut text = message.map(str::to_string).unwrap_or_else(|| {
-                    let mut t = title.clone();
-                    if let Ok(commits) = state.git.log(dir, Some(&base), &head, COMMIT_LIMIT) {
-                        if !commits.is_empty() {
-                            t.push_str("\n\n");
-                            for c in commits.iter().rev() {
-                                t.push_str(&format!("* {}\n", c.subject));
-                            }
-                        }
-                    }
-                    t
-                });
-                if text.trim().is_empty() {
-                    text = title.clone();
-                }
-                state.git.commit_tree(dir, &m.tree, &[&base], &text, &who)?
-            } else {
-                let text = message.map(str::to_string).unwrap_or_else(|| {
-                    format!(
-                        "Merge pull request #{} from {head_branch}\n\n{}",
-                        pr.number, pr.title
-                    )
-                });
-                state
-                    .git
-                    .commit_tree(dir, &m.tree, &[&base, &head], &text, &who)?
-            }
-        }
-    };
-    state
-        .git
-        .move_branch(dir, base_branch, &new, &base)
-        .map_err(|_| {
-            Fail::new(
-                actix_web::http::StatusCode::CONFLICT,
-                format!("{base_branch} moved while merging. Try again."),
-            )
-        })?;
-    state
-        .store
-        .mark_merged(pr.id, &new, &head, &base, Some(user.id))?;
-    state.store.touch_repo(repo.id)?;
-    if delete_branch && head_branch != repo.default_branch {
-        if let Err(e) = state.git.delete_branch(dir, head_branch, &head) {
-            tracing::warn!(error = ?e, "could not delete the merged branch");
-        }
-    }
-    tracing::info!(
-        repo = format!("{}/{}", repo.owner, repo.name),
-        number = pr.number,
-        style,
-        by = user.login.as_str(),
-        "merged"
-    );
-    Ok(new)
 }
 
 #[derive(Deserialize)]
@@ -1374,38 +1262,4 @@ async fn compare(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn file(patch: &str) -> FileDiff {
-        FileDiff {
-            path: "a.txt".into(),
-            old_path: None,
-            status: "modified",
-            additions: 0,
-            deletions: 0,
-            binary: false,
-            patch: Some(patch.into()),
-            too_large: false,
-        }
-    }
-
-    #[test]
-    fn only_lines_the_diff_shows_take_comments() {
-        let f = [file(
-            "@@ -3,3 +3,4 @@ fn\n one\n-two\n+zwei\n+drei\n three\n",
-        )];
-        // Context: old 3 / new 3.
-        assert!(commentable(&f, "a.txt", Side::New, 3));
-        assert!(commentable(&f, "a.txt", Side::Old, 3));
-        // The removed line is old 4, the two added are new 4 and 5.
-        assert!(commentable(&f, "a.txt", Side::Old, 4));
-        assert!(commentable(&f, "a.txt", Side::New, 4));
-        assert!(commentable(&f, "a.txt", Side::New, 5));
-        // Trailing context: old 5 / new 6.
-        assert!(commentable(&f, "a.txt", Side::New, 6));
-        assert!(!commentable(&f, "a.txt", Side::New, 7));
-        assert!(!commentable(&f, "a.txt", Side::Old, 1));
-        assert!(!commentable(&f, "b.txt", Side::New, 3));
-    }
-}
+mod tests;

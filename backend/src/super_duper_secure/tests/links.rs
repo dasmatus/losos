@@ -62,7 +62,7 @@ fn invalid_links_refused_without_sending_anything() {
     let bridge = Bridge::new(transport.clone(), dir.path().join("users.json"));
 
     let too_long = format!("https://example.com/i#{}", "x".repeat(2048));
-    let mut invalid = vec!["".to_string(), "http://example.com/i#x".to_string()];
+    let mut invalid = vec![String::new(), "http://example.com/i#x".to_string()];
     invalid.extend([
         "HTTPS://example.com/i#x".into(),
         "https://example.com/i".into(),

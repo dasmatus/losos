@@ -1,4 +1,4 @@
-use super::*;
+use super::HttpRequest;
 
 /// The headers nginx sets on every request it sends here.
 #[derive(Clone, Copy)]

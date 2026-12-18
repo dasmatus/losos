@@ -13,6 +13,7 @@ export default defineMessages({
   "look.background.tide": { en: "Tide", sk: "Príliv", de: "Gezeiten" },
   "look.background.grid": { en: "Grid", sk: "Mriežka", de: "Raster" },
   "look.background.dusk": { en: "Dusk", sk: "Súmrak", de: "Abenddämmerung" },
+  "look.background.pixels": { en: "Pixels", sk: "Pixely", de: "Pixel" },
   "look.background.own": { en: "Your own picture", sk: "Vlastný obrázok", de: "Eigenes Bild" },
   "look.background.choose": {
     en: "Choose a picture…",

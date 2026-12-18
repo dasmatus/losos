@@ -8,14 +8,14 @@ use speedrun_core::store::Store;
 use speedrun_core::tree::ChangeKind;
 use tracing::info;
 
-pub enum MergeKind {
+pub(crate) enum MergeKind {
     AlreadyUpToDate,
     FastForward,
     Merged(ObjectId),
 }
 
 impl Repo {
-    pub fn merge_into(
+    pub(crate) fn merge_into(
         &self,
         store: &mut FsStore,
         snap: &Snapshot,
@@ -107,7 +107,7 @@ impl Repo {
     }
 }
 
-pub trait ChangeWord {
+pub(crate) trait ChangeWord {
     fn word(&self) -> &'static str;
 }
 

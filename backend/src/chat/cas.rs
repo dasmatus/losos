@@ -9,7 +9,7 @@ impl Chat {
     /// within a minute, and only for the address it was made for. The
     /// answer is CAS's XML: the person's name, which Synapse maps to their
     /// existing account, and their display name.
-    pub fn cas_validate(&self, ticket: &str, service: &str) -> Result<String, ChatError> {
+    pub(crate) fn cas_validate(&self, ticket: &str, service: &str) -> Result<String, ChatError> {
         let inner = self.inner()?;
         let refuse = |code: &str| {
             Ok(format!(

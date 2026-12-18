@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 /* The sensitive-topic check, in a worker so typing never stutters:
  * `init` and `classify {id, text}` in, `answer {id, label}` out, the label
- * one of the seven categories or `none`. Nothing leaves the page. */
+ * one of the categories or `none`. Nothing leaves the page. */
 
 import { openClassifier, type Classifier } from "./model";
 import type { SensitiveIn, SensitiveOut } from "./detector";

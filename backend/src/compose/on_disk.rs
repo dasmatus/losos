@@ -2,9 +2,9 @@
 //!
 //! The project directory and the app's data folders belong to the app's
 //! user, who can swap any part of them for a symlink at any moment. So the
-//! project is made in root's own [`super::held_dir`] and renamed into place,
-//! and every data folder is opened one level at a time without following
-//! links.
+//! project is made in root's own [`super::held_dir`] and renamed into place
+//! through a handle on its folder, and every data folder is opened one level
+//! at a time without following links.
 
 use super::tree::Tree;
 use super::{held_dir, project_dir, Project, COMPOSE_FILE, FILES_DIR, IMAGES_FILE};
@@ -47,11 +47,12 @@ impl<'a> OnDisk<'a> {
             .map_err(|e| io("keeping root's copy", e))?;
         Tree::own_tree(&staged, self.run_as.uid())
             .map_err(|e| io("handing the project to its user", e))?;
-        let dir = PathBuf::from(project_dir(self.run_as, self.release));
-        if std::fs::symlink_metadata(&dir).is_ok() {
-            std::fs::remove_dir_all(&dir).map_err(|e| io("clearing the old project", e))?;
-        }
-        std::fs::rename(&staged, &dir).map_err(|e| io("putting the project in place", e))?;
+        Tree::swap_in(
+            &PathBuf::from(project_dir(self.run_as, self.release)),
+            &root,
+            self.release,
+        )
+        .map_err(|e| io("putting the project in place", e))?;
         let apps_root = PathBuf::from(self.run_as.apps_root());
         for d in &project.dirs {
             Self::make_owned(&apps_root, Path::new(d), self.run_as.uid()).map_err(|e| {
@@ -173,7 +174,7 @@ impl<'a> OnDisk<'a> {
         Ok(())
     }
 
-    fn open_dir<Fd: rustix::fd::AsFd>(at: Fd, name: &Path) -> std::io::Result<OwnedFd> {
+    pub(super) fn open_dir<Fd: rustix::fd::AsFd>(at: Fd, name: &Path) -> std::io::Result<OwnedFd> {
         let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         Ok(openat(at, name, flags, Mode::empty())?)
     }

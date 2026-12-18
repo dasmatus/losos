@@ -13,10 +13,9 @@ lososPkgs.losos-admin-ui.overrideAttrs (old: {
     LOSOS_NUDITY_MODEL = "${nudityStandIn}";
   };
   preBuild = ''
-    for f in core-pkg/losos_lab_core virt-pkg/losos_lab_virt \
-             render-pkg/webgpu/losos_lab_render render-pkg/webgl2/losos_lab_render; do
+    for f in core-pkg/losos_lab_core; do
       mkdir -p "src/lab/$(dirname "$f")"
-      echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
+      echo 'export default function init() { throw new Error("not in this build"); } export class DiagramCore {}' > "src/lab/$f.js"
       : > "src/lab/''${f}_bg.wasm"
     done
   '';

@@ -98,6 +98,14 @@ außer `host`, `build` (Apps werden nicht auf der Box gebaut), `extends`,
 ein benanntes Volume mit Treiber oder mit `external`, einen Port unter 1024
 oder einen, den die Box behält, und einen Port, den eine andere App nutzt.
 
+Davor liest die Box jeden Schlüssel und Wert der Datei, in jeder Tiefe, und
+lehnt einen ab, der einen Weg zu einer Container-Engine nennt: einen Socket
+von Docker, Podman oder containerd (`docker.sock`, `/run/podman`,
+`/run/containerd`), die Daemon-Ports 2375 und 2376, oder `DOCKER_HOST`,
+`CONTAINER_HOST` oder `PODMAN_HOST`. Ein Container, der eine erreicht, kann
+einen weiteren mit der ganzen Box eingehängt starten, also darf das keine App,
+auch nicht in einem Label oder einem Befehl.
+
 Sie lehnt auch Text ab, der über seinen eigenen Wert in der Unit hinausreichen
 könnte, die die Box für jeden Dienst schreibt: einen Zeilenumbruch oder ein
 anderes Steuerzeichen außer in einem Wort von `command`, einem Wort von
@@ -127,7 +135,7 @@ oder `failed`, mit dem Grund. Derselbe Name noch einmal ersetzt die App und
 behält ihre Daten und ihren Port.
 
 Die App bekommt einen Port aus `losos.apps.ports`, nur aus dem lokalen Netz
-erreichbar. **Entfernen** im Bereich **Apps** oder `POST /api/apps/remove`
+erreichbar. **Entfernen** im Bereich **Store** oder `POST /api/apps/remove`
 hält sie an und schließt den Port. Der Datenordner bleibt.
 
 ## Die eigenen Apps der Box
@@ -156,7 +164,7 @@ Bei jedem Start formt `losos-builtin-board.service` sie wie eine
 installierte App und startet sie. Mit `path` liefert die Eingangstür sie
 dort aus, ohne das Präfix und nur ins lokale Netz, außer mit
 `lanOnly = false`; `locationConfig` fügt dieser Location nginx-Zeilen hinzu. Ihren Namen kann keine installierte App bekommen, und
-der Bereich **Apps** kann sie nicht entfernen.
+der Bereich **Store** kann sie nicht entfernen.
 
 :::caution[Wer ruft an]
 Eine App im Netz des Hosts lauscht auf einem Port, den jeder Prozess auf

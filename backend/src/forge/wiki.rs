@@ -15,7 +15,7 @@
 
 use super::api::{find_repo, need_person, need_scope, seen_by_nobody, visible, Answer};
 use super::db::{Permission, Repo};
-use super::gitcmd::Commit;
+use super::gitcmd::{Commit, FileChange};
 use super::server::{self, Fail, State};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -62,7 +62,7 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 /// A page's name as an address carries it (`Getting-started`,
 /// `guides/Setup`), or why not: parts that are not empty, `.` or `..`, none
 /// starting with a dot, nothing git could read as an option.
-pub fn clean_name(name: &str) -> Result<String, Fail> {
+pub(crate) fn clean_name(name: &str) -> Result<String, Fail> {
     let name = name.trim_matches('/');
     let ok = !name.is_empty()
         && name.len() <= 255
@@ -79,7 +79,8 @@ pub fn clean_name(name: &str) -> Result<String, Fail> {
 
 /// The name a page gets from its title: spaces to dashes, and nothing a
 /// file name or an address would trip on.
-pub fn name_for(title: &str) -> String {
+#[cfg(test)]
+pub(crate) fn name_for(title: &str) -> String {
     let mut out = String::new();
     for c in title.trim().chars() {
         if c.is_whitespace() {
@@ -95,14 +96,17 @@ pub fn name_for(title: &str) -> String {
 }
 
 /// "Getting started" from `guides/Getting-started`.
-pub fn title_of(name: &str) -> String {
+pub(crate) fn title_of(name: &str) -> String {
     name.rsplit('/').next().unwrap_or(name).replace('-', " ")
 }
 
 /// A file of the wiki that is a page, and its name.
 fn page_name(path: &str) -> Option<&str> {
     let lower = path.to_ascii_lowercase();
-    let stem = if lower.ends_with(".md") {
+    let stem = if std::path::Path::new(&lower)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+    {
         &path[..path.len() - 3]
     } else if lower.ends_with(".markdown") {
         &path[..path.len() - 9]
@@ -139,8 +143,7 @@ fn open(state: &State, repo: &Repo) -> Result<Wiki, Fail> {
     let head = state
         .git
         .run(&dir, &["symbolic-ref", "--short", "HEAD"])
-        .map(|s| s.trim().to_string())
-        .unwrap_or_else(|_| BRANCH.to_string());
+        .map_or_else(|_| BRANCH.to_string(), |s| s.trim().to_string());
     let mut branch = head.clone();
     let mut commit = state.git.commit_of(&dir, &head)?;
     // A wiki whose HEAD names a branch it lacks (an old Forgejo wiki on
@@ -227,7 +230,7 @@ async fn overview(
 ) -> Answer {
     let (repo, p) = readable(&req, &state, &path.0, &path.1)?;
     let wiki = open(&state, &repo)?;
-    let list = pages(&state, &wiki)?;
+    let entries = pages(&state, &wiki)?;
     let last = match &wiki.commit {
         Some(c) => state.git.log(&wiki.dir, None, c, 1)?.into_iter().next(),
         None => None,
@@ -237,9 +240,9 @@ async fn overview(
         "writable": p >= Permission::Write,
         "clone_url": wiki_clone_url(&req, &state, &repo),
         "branch": wiki.branch,
-        "home": home(&list),
+        "home": home(&entries),
         "updated": last.as_ref().map(commit_json),
-        "pages": list
+        "pages": entries
             .iter()
             .filter(|p| listed(&p.0))
             .map(|(name, path, _, size)| json!({
@@ -438,8 +441,7 @@ async fn save(
                 format!("Update {}", title_of(&p.0)),
             ),
         ),
-        (Some(_), _) => return Err(changed_meanwhile()),
-        (None, Some(_)) => return Err(changed_meanwhile()),
+        (Some(_), _) | (None, Some(_)) => return Err(changed_meanwhile()),
         (None, None) => (
             format!("{name}.md"),
             message_or(body.message.as_deref(), format!("Add {}", title_of(&name))),
@@ -456,9 +458,11 @@ async fn save(
             &wiki.dir,
             &wiki.branch,
             wiki.commit.as_deref(),
-            &file,
-            Some(text.as_bytes()),
-            &message,
+            &FileChange {
+                path: &file,
+                bytes: Some(text.as_bytes()),
+                message: &message,
+            },
             &who,
         )
         .map_err(|_| changed_meanwhile())?;
@@ -498,9 +502,11 @@ async fn remove(
             &wiki.dir,
             &wiki.branch,
             wiki.commit.as_deref(),
-            &found.1,
-            None,
-            &format!("Delete {}", title_of(&found.0)),
+            &FileChange {
+                path: &found.1,
+                bytes: None,
+                message: &format!("Delete {}", title_of(&found.0)),
+            },
             &super::pulls::signature(&user),
         )
         .map_err(|_| changed_meanwhile())?;
@@ -546,8 +552,8 @@ async fn directory(
         let Some(commit) = wiki.commit.clone() else {
             continue;
         };
-        let list = pages(&state, &wiki)?;
-        let shown: Vec<_> = list.iter().filter(|p| listed(&p.0)).collect();
+        let entries = pages(&state, &wiki)?;
+        let shown: Vec<_> = entries.iter().filter(|p| listed(&p.0)).collect();
         if shown.is_empty() {
             continue;
         }
@@ -564,12 +570,12 @@ async fn directory(
             "visibility": repo.visibility,
             "writable": p >= Permission::Write,
             "pages": shown.len(),
-            "home": home(&list),
+            "home": home(&entries),
             "updated": last.as_ref().map(commit_json),
             "html_url": html_url(&state, &repo),
         }));
         if hits.len() < HIT_LIMIT {
-            hits.extend(find(&state, &repo, &wiki, &commit, &list, q)?);
+            hits.extend(find(&state, &repo, &wiki, &commit, &entries, q)?);
         }
     }
     hits.truncate(HIT_LIMIT);
@@ -650,43 +656,4 @@ fn hit(state: &State, repo: &Repo, name: &str, line: Option<(usize, String)>) ->
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn names_titles_and_files() {
-        assert_eq!(name_for("Getting started"), "Getting-started");
-        assert_eq!(name_for("  What's  new?  "), "What's-new");
-        assert_eq!(name_for("a/b\\c:d"), "abcd");
-        assert_eq!(name_for("..."), "");
-        assert_eq!(title_of("guides/Getting-started"), "Getting started");
-        assert_eq!(page_name("Home.md"), Some("Home"));
-        assert_eq!(page_name("guides/Setup.MD"), Some("guides/Setup"));
-        assert_eq!(page_name("Notes.markdown"), Some("Notes"));
-        assert_eq!(page_name("logo.png"), None);
-        assert_eq!(page_name(".gitea/x.md"), None);
-        assert!(listed("Home") && !listed("_Sidebar") && !listed("guides/_Footer"));
-        assert_eq!(clean_name("/guides/Setup/").unwrap(), "guides/Setup");
-        for bad in [
-            "", "../x", "a/../b", ".hidden", "a//b", "-flag", "a\\b", "a\0b",
-        ] {
-            assert!(clean_name(bad).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn only_raster_pictures_are_served() {
-        assert_eq!(picture_type("beds.png"), Some("image/png"));
-        assert_eq!(picture_type("Guides/photo.JPG"), Some("image/jpeg"));
-        assert_eq!(picture_type("a.webp"), Some("image/webp"));
-        for other in [
-            "drawing.svg",
-            "page.html",
-            "Home.md",
-            "noextension",
-            "x.png.exe",
-        ] {
-            assert_eq!(picture_type(other), None, "{other}");
-        }
-    }
-}
+mod tests;

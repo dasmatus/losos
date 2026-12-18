@@ -6,7 +6,12 @@
 //! does is described in [`losos_ctl::ci`].
 
 use clap::{Parser, Subcommand};
-use losos_ctl::ci::{api, db::Store, dispatch::Ci, net, runner};
+use losos_ctl::ci::{
+    api,
+    db::Store,
+    dispatch::{self, Ci},
+    net, runner,
+};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -118,11 +123,13 @@ fn main() -> anyhow::Result<()> {
                 store,
                 Box::new(net::Edge { config: edge }),
                 Box::new(net::Git { socket: git_socket }),
-                state_dir,
-                box_id,
-                server_url,
-                private_on_mesh,
-                window,
+                dispatch::Place {
+                    dir: state_dir,
+                    box_id,
+                    server_url,
+                    private_on_mesh,
+                    window,
+                },
             );
             api::serve(
                 Arc::new(ci),
@@ -151,7 +158,7 @@ fn main() -> anyhow::Result<()> {
                 .filter_map(|i| i.split_once('='))
                 .map(|(l, i)| (l.trim().to_ascii_lowercase(), i.trim().to_string()))
                 .collect();
-            runner::run(runner::Config {
+            runner::run(&runner::Config {
                 socket,
                 work: work_dir,
                 name,

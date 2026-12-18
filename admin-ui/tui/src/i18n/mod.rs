@@ -49,6 +49,7 @@ pub enum Locale {
 impl Locale {
     pub const ALL: [Locale; 3] = [Locale::En, Locale::Sk, Locale::De];
 
+    #[must_use]
     pub fn code(self) -> &'static str {
         match self {
             Locale::En => "en",
@@ -110,7 +111,7 @@ pub fn with_locale<T>(locale: Locale, f: impl FnOnce() -> T) -> T {
 }
 
 pub fn locale() -> Locale {
-    if let Some(scoped) = SCOPED.with(|s| s.get()) {
+    if let Some(scoped) = SCOPED.with(std::cell::Cell::get) {
         return scoped;
     }
     match CURRENT.load(Ordering::Relaxed) {
@@ -146,7 +147,7 @@ macro_rules! num_arg {
     ($($t:ty),*) => {$(
         impl From<$t> for Arg {
             fn from(v: $t) -> Arg {
-                Arg::Num(v as f64)
+                Arg::Num(num_traits::ToPrimitive::to_f64(&v).unwrap_or(f64::NAN))
             }
         }
     )*};
@@ -167,6 +168,7 @@ fn catalogue() -> &'static Catalogue {
 }
 
 /// True when `key` is in either catalogue.
+#[must_use]
 pub fn has_key(key: &str) -> bool {
     let c = catalogue();
     c.tui.contains_key(key) || c.web.contains_key(key)
@@ -177,7 +179,7 @@ fn plural_category(locale: Locale, count: f64) -> &'static str {
     let whole = count.fract() == 0.0;
     match locale {
         Locale::En | Locale::De => {
-            if whole && count == 1.0 {
+            if whole && (count - 1.0).abs() < f64::EPSILON {
                 "one"
             } else {
                 "other"
@@ -186,7 +188,7 @@ fn plural_category(locale: Locale, count: f64) -> &'static str {
         Locale::Sk => {
             if !whole {
                 "many"
-            } else if count == 1.0 {
+            } else if (count - 1.0).abs() < f64::EPSILON {
                 "one"
             } else if (2.0..=4.0).contains(&count) {
                 "few"
@@ -204,15 +206,13 @@ fn pick(text: Text, locale: Locale, count: Option<f64>) -> &'static str {
             let other = forms
                 .iter()
                 .find(|(f, _)| *f == "other")
-                .map(|(_, s)| *s)
-                .unwrap_or("");
+                .map_or("", |(_, s)| *s);
             let Some(count) = count else { return other };
             let category = plural_category(locale, count);
             forms
                 .iter()
                 .find(|(f, _)| *f == category)
-                .map(|(_, s)| *s)
-                .unwrap_or(other)
+                .map_or(other, |(_, s)| *s)
         }
     }
 }
@@ -234,6 +234,7 @@ fn count_of(vars: &[(&str, Arg)]) -> Option<f64> {
 
 /// The template for `key` in `locale`, plural form chosen, nothing filled.
 /// A key in neither catalogue comes back as itself, which the tests catch.
+#[must_use]
 pub fn template(key: &str, vars: &[(&str, Arg)], locale: Locale) -> String {
     match entry(key) {
         Some((e, _)) => {
@@ -256,23 +257,22 @@ fn interpolate(template: &str, vars: &[(&str, Arg)], locale: Locale) -> String {
         let after = &rest[open + 1..];
         let close = after.find('}');
         let name = close.map(|c| &after[..c]);
-        match name.filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_')) {
-            Some(name) => {
-                match vars.iter().find(|(n, _)| *n == name) {
-                    Some((_, Arg::Str(s))) => out.push_str(s),
-                    Some((_, Arg::Num(n))) => out.push_str(&format_number(*n, locale)),
-                    None => {
-                        out.push('{');
-                        out.push_str(name);
-                        out.push('}');
-                    }
+        if let Some(name) =
+            name.filter(|n| !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || c == '_'))
+        {
+            match vars.iter().find(|(n, _)| *n == name) {
+                Some((_, Arg::Str(s))) => out.push_str(s),
+                Some((_, Arg::Num(n))) => out.push_str(&format_number(*n, locale)),
+                None => {
+                    out.push('{');
+                    out.push_str(name);
+                    out.push('}');
                 }
-                rest = &after[name.len() + 1..];
             }
-            None => {
-                out.push('{');
-                rest = after;
-            }
+            rest = &after[name.len() + 1..];
+        } else {
+            out.push('{');
+            rest = after;
         }
     }
     out.push_str(rest);
@@ -280,6 +280,7 @@ fn interpolate(template: &str, vars: &[(&str, Arg)], locale: Locale) -> String {
 }
 
 /// Translate `key` into the language on screen, filling `vars`.
+#[must_use]
 pub fn tv(key: &str, vars: &[(&str, Arg)]) -> String {
     let locale = locale();
     let text = interpolate(&template(key, vars, locale), vars, locale);
@@ -290,6 +291,7 @@ pub fn tv(key: &str, vars: &[(&str, Arg)]) -> String {
 }
 
 /// Translate `key` into the language on screen.
+#[must_use]
 pub fn t(key: &str) -> String {
     tv(key, &[])
 }
@@ -327,6 +329,7 @@ pub fn plain_dashes(text: &str) -> String {
 }
 
 /// Lower-case and strip diacritics: "Úložisko" -> "ulozisko".
+#[must_use]
 pub fn fold(text: &str) -> String {
     text.to_lowercase()
         .nfd()
@@ -336,6 +339,7 @@ pub fn fold(text: &str) -> String {
 
 /// A number as the language writes it: grouped thousands, its own decimal
 /// mark, at most three decimals.
+#[must_use]
 pub fn format_number(n: f64, locale: Locale) -> String {
     format_number_with(n, locale, None, true)
 }
@@ -350,18 +354,18 @@ fn separators(locale: Locale) -> (&'static str, char) {
 
 /// `places`: exactly that many decimals; `None`: up to three, trailing zeros
 /// dropped.
+#[must_use]
 pub fn format_number_with(n: f64, locale: Locale, places: Option<usize>, group: bool) -> String {
     let (group_sep, decimal) = separators(locale);
-    let fixed = match places {
-        Some(p) => format!("{:.*}", p, n.abs()),
-        None => {
-            let s = format!("{:.3}", n.abs());
-            let s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-            if s.is_empty() {
-                "0".to_string()
-            } else {
-                s
-            }
+    let fixed = if let Some(p) = places {
+        format!("{:.*}", p, n.abs())
+    } else {
+        let s = format!("{:.3}", n.abs());
+        let s = s.trim_end_matches('0').trim_end_matches('.').to_string();
+        if s.is_empty() {
+            "0".to_string()
+        } else {
+            s
         }
     };
     let (int, frac) = match fixed.split_once('.') {
@@ -399,6 +403,7 @@ fn fixed_is_nonzero(int: &str, frac: Option<&str>) -> bool {
 const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
 
 /// Bytes as `df -h` counts them, the web UI's `formatBytes`.
+#[must_use]
 pub fn format_bytes(bytes: Option<f64>) -> String {
     let Some(bytes) = bytes.filter(|b| b.is_finite() && *b >= 0.0) else {
         return "-".to_string();
@@ -413,7 +418,7 @@ pub fn format_bytes(bytes: Option<f64>) -> String {
         value /= 1024.0;
         unit += 1;
     }
-    let places = if value >= 10.0 { 0 } else { 1 };
+    let places = usize::from(value < 10.0);
     format!(
         "{} {}",
         format_number_with(value, locale, Some(places), false),
@@ -423,6 +428,7 @@ pub fn format_bytes(bytes: Option<f64>) -> String {
 
 /// A moment as a short local date and time, the way the web UI's
 /// `toLocaleString(…, {dateStyle: "medium", timeStyle: "short"})` writes it.
+#[must_use]
 pub fn format_when(at: chrono::DateTime<chrono::Utc>) -> String {
     let local = at.with_timezone(&chrono::Local);
     match locale() {
@@ -434,6 +440,7 @@ pub fn format_when(at: chrono::DateTime<chrono::Utc>) -> String {
 
 /// An RFC 3339 time as [`format_when`] writes it, or the text unchanged when
 /// it is not one.
+#[must_use]
 pub fn format_iso(iso: &str) -> String {
     match chrono::DateTime::parse_from_rfc3339(iso) {
         Ok(at) => format_when(at.with_timezone(&chrono::Utc)),
@@ -442,14 +449,18 @@ pub fn format_iso(iso: &str) -> String {
 }
 
 /// Unix seconds as [`format_when`] writes it.
+#[must_use]
 pub fn format_unix(seconds: f64) -> String {
-    match chrono::DateTime::from_timestamp(seconds as i64, 0) {
+    match num_traits::ToPrimitive::to_i64(&seconds)
+        .and_then(|at| chrono::DateTime::from_timestamp(at, 0))
+    {
         Some(at) => format_when(at),
         None => "-".to_string(),
     }
 }
 
 /// Seconds ago, as words: "12 seconds", "4 minutes", "3 hours", "2 days".
+#[must_use]
 pub fn format_ago(seconds: f64) -> String {
     if !seconds.is_finite() || seconds < 0.0 {
         return "-".to_string();
@@ -466,76 +477,4 @@ pub fn format_ago(seconds: f64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_entry_has_its_three_languages_and_an_other_form() {
-        for (key, e) in messages::TUI.iter().chain(web::WEB.iter()) {
-            for text in [e.en, e.sk, e.de] {
-                if let Text::Plural(forms) = text {
-                    assert!(
-                        forms.iter().any(|(f, _)| *f == "other"),
-                        "{key} has no other form"
-                    );
-                }
-            }
-        }
-        let mut seen = std::collections::HashSet::new();
-        for (key, _) in messages::TUI {
-            assert!(seen.insert(*key), "{key} is listed twice");
-            assert!(key.starts_with("tui."), "{key} is not a tui. key");
-        }
-    }
-
-    #[test]
-    fn plurals_follow_each_language() {
-        assert_eq!(
-            template("tui.ago.seconds", &[("count", Arg::Num(1.0))], Locale::En),
-            "{count} second"
-        );
-        assert_eq!(
-            template("tui.ago.seconds", &[("count", Arg::Num(3.0))], Locale::Sk),
-            "{count} sekundy"
-        );
-        assert_eq!(
-            template("tui.ago.seconds", &[("count", Arg::Num(5.0))], Locale::Sk),
-            "{count} sekúnd"
-        );
-        assert_eq!(
-            template("tui.ago.seconds", &[("count", Arg::Num(5.0))], Locale::De),
-            "{count} Sekunden"
-        );
-    }
-
-    #[test]
-    fn numbers_and_sizes_read_as_the_language_writes_them() {
-        assert_eq!(format_number(48213.0, Locale::En), "48,213");
-        assert_eq!(format_number(48213.0, Locale::De), "48.213");
-        assert_eq!(format_number(48213.0, Locale::Sk), "48\u{a0}213");
-        assert_eq!(format_number_with(1.5, Locale::De, Some(1), false), "1,5");
-        set_locale(Locale::En);
-        assert_eq!(format_bytes(Some(131.0 * 1024f64.powi(3))), "131 GB");
-        assert_eq!(format_bytes(Some(1.5 * 1024f64.powi(4))), "1.5 TB");
-        assert_eq!(format_bytes(None), "-");
-    }
-
-    #[test]
-    fn folding_and_dashes() {
-        assert_eq!(fold("Úložisko Sieť"), "ulozisko siet");
-        assert_eq!(plain_dashes("one — two"), "one, two");
-        assert_eq!(
-            interpolate("{a} and {b} {", &[("a", "x".into())], Locale::En),
-            "x and {b} {"
-        );
-    }
-
-    #[test]
-    fn the_locale_comes_from_the_flag_then_the_environment() {
-        let env = |v: &'static str| move |name: &str| (name == "LANG").then(|| v.to_string());
-        assert_eq!(Locale::detect(Some("de"), env("sk_SK.UTF-8")), Locale::De);
-        assert_eq!(Locale::detect(None, env("sk_SK.UTF-8")), Locale::Sk);
-        assert_eq!(Locale::detect(None, env("fr_FR.UTF-8")), Locale::En);
-        assert_eq!(Locale::detect(None, |_| None), Locale::En);
-    }
-}
+mod tests;

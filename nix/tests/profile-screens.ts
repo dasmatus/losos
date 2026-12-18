@@ -4,8 +4,8 @@
  *
  * `after` walks the whole thing: Your account with no picture, the crop
  * dialog for a picture and for a banner, the colour, pronouns and line typed
- * in, the finished profile, the picture in the top bar and in the Users
- * pane. `before` is a box without profiles: Your account and the Users pane
+ * in, the finished profile, the person card at the foot of the sidebar with
+ * the banner behind it and its menu, and the picture in the Users pane. `before` is a box without profiles: Your account and the Users pane
  * as they were, at the same size and in the same state, for a pull
  * request's Before column. */
 
@@ -31,6 +31,9 @@ async function users(page) {
 async function crop(page, kind: string, picture: string, slug: string, title: string) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByTestId(`profile-${kind}-choose`).click();
+  // With LosOS Cloud on the box, Choose is a menu: take this device.
+  const device = page.getByTestId(`profile-${kind}-device`);
+  if (await device.waitFor({ timeout: 3000 }).then(() => true, () => false)) await device.click();
   await (await chooser).setFiles(picture);
   const canvas = page.getByTestId('profile-crop-canvas');
   await canvas.waitFor();
@@ -84,6 +87,23 @@ if (MODE === 'before') {
     targets: { profile: section, choose: page.getByTestId('profile-picture-choose') },
   });
 
+  // Choose is one menu once LosOS Cloud is on the box: this device or LosOS Cloud.
+  const menu = page.getByTestId('profile-picture-device');
+  await page.getByTestId('profile-picture-choose').click();
+  if (await menu.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await shots.take(page, 'choose-menu', 'the Choose menu for the picture', {
+      action: { kind: 'click', target: 'device' },
+      targets: { device: menu, cloud: page.getByTestId('profile-picture-cloud') },
+    });
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+  }
+
+  const details = page.getByTestId('account-details');
+  await details.scrollIntoViewIfNeeded();
+  await shots.take(page, 'details', 'Your details', { targets: { details } });
+  await section.scrollIntoViewIfNeeded();
+
   await crop(page, 'picture', `${PICTURES}/picture.png`, 'crop-picture', 'the crop dialog for the picture');
   await shots.take(page, 'picture-set', 'the picture on the profile card', {
     action: { kind: 'click', target: 'choose' },
@@ -114,6 +134,25 @@ if (MODE === 'before') {
   await shots.take(page, 'profile', 'the finished profile, and the picture in the top bar', {
     targets: { card: page.getByTestId('profile-card'), avatar: page.getByTestId('signed-in-as') },
   });
+
+  // The person card at the foot of the sidebar: the banner blurred behind
+  // it, and the whole card opening the menu.
+  const card = page.getByTestId('signed-in-as');
+  await card.locator('img').evaluateAll((imgs) =>
+    Promise.all(imgs.map((img) => (img as HTMLImageElement).decode().catch(() => undefined))),
+  );
+  await shots.take(page, 'sidebar-card', 'the person card at the foot of the sidebar', {
+    action: { kind: 'click', target: 'card' },
+    targets: { card },
+  });
+  await card.click();
+  const personMenu = page.locator('[data-slot=person-menu]');
+  await personMenu.waitFor();
+  await shots.take(page, 'sidebar-menu', 'the person menu, opened from the card', {
+    targets: { card, menu: personMenu },
+  });
+  await page.keyboard.press('Escape');
+  await personMenu.waitFor({ state: 'hidden' });
 
   await users(page);
   await shots.take(page, 'users', "everyone's picture on the Users pane", {

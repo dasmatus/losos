@@ -5,7 +5,6 @@
 //! listener on a socket only nginx can open. The rules are in
 //! [`losos_ctl::calls`].
 
-use anyhow::Context;
 use clap::Parser;
 use losos_ctl::calls::{guests, person, relay, rooms, server, sfu, tap};
 use std::net::{IpAddr, SocketAddr};
@@ -101,8 +100,12 @@ fn host_addresses() -> anyhow::Result<Vec<IpAddr>> {
     Ok(v)
 }
 
+#[path = "losos-calls/edge_relay.rs"]
+mod edge_relay;
+
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info,str0m=warn");
+    use std::os::unix::fs::PermissionsExt;
+    losos_trace::Stderr::init("info,str0m=warn");
     let cli = Cli::parse();
     str0m::crypto::from_feature_flags().install_process_default();
 
@@ -131,37 +134,7 @@ fn main() -> anyhow::Result<()> {
         tracing::info!("media on udp {addr}, offered as {offered}");
         sockets.push(sfu::Media { socket, offered });
     }
-    let relay = match (
-        &cli.relay,
-        cli.relay_cert,
-        &cli.relay_id,
-        &cli.relay_token_file,
-    ) {
-        (Some(addr), Some(cert_sha256), Some(id), Some(token_file)) => {
-            let token = std::fs::read_to_string(token_file)
-                .with_context(|| format!("reading {}", token_file.display()))?;
-            let (link, incoming) = rt.block_on(relay::connect(relay::Edge {
-                addr,
-                cert_sha256,
-                id,
-                token: token.trim(),
-            }))?;
-            for a in link.addresses() {
-                tracing::info!("media through the edge at {addr}, offered as {a}");
-            }
-            // The edge took this box's port with the connection; without it
-            // nothing can reach a call. Exit, and systemd starts over with
-            // whatever edge the box has then.
-            let watch = link.clone();
-            rt.spawn(async move {
-                let why = watch.closed().await;
-                tracing::error!("the edge relay closed: {why}");
-                std::process::exit(1);
-            });
-            Some((link, incoming))
-        }
-        _ => None,
-    };
+    let relay = cli.relay(&rt)?;
     let config = sfu::Config {
         server_name: cli.server_name.clone(),
         sockets,
@@ -204,7 +177,6 @@ fn main() -> anyhow::Result<()> {
                 let http = http.bind_uds(path)?;
                 // nginx is in the socket's group (modules/calls.nix); nobody
                 // else may open it.
-                use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o660))?;
                 http
             }

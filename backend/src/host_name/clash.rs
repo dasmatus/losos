@@ -10,6 +10,27 @@ use super::HostName;
 use crate::losos::Losos;
 use crate::model::RebuildState;
 
+/// How often the box may draw its name again on its own. Anything on the LAN
+/// can answer for `<name>.local`; without a pace, one that answers for every
+/// name would keep a two-core box rebuilding.
+#[derive(Debug, Clone, Copy)]
+enum Pace {
+    Daily,
+}
+
+impl Pace {
+    fn seconds(self) -> u64 {
+        match self {
+            Pace::Daily => 86_400,
+        }
+    }
+
+    /// Whether a redraw at `last` still holds the next one back at `now`.
+    fn holds(self, last: Option<u64>, now: u64) -> bool {
+        last.is_some_and(|at| now.saturating_sub(at) < self.seconds())
+    }
+}
+
 /// What the box sees of its own name, read fresh on each scan.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sighting {
@@ -23,7 +44,7 @@ pub struct Sighting {
 
 impl Sighting {
     /// Whether another box holds the running name, on the LAN or on an edge.
-    pub fn clashes(&self) -> bool {
+    pub(crate) fn clashes(&self) -> bool {
         let on_lan = self
             .published
             .as_deref()
@@ -38,8 +59,9 @@ impl Sighting {
 
     /// Draw a new name and rebuild when the running name clashes, is one the
     /// box picked, and nobody chose it. `None` when nothing is to be done:
-    /// no clash, a chosen name, a rename already on its way, a busy box.
-    pub fn settle<L: Losos>(&self, l: &mut L) -> anyhow::Result<Option<HostName>> {
+    /// no clash, a chosen name, a rename already on its way, a busy box, or
+    /// a redraw less than a day ago (the box keeps answering as before).
+    pub(crate) fn settle<L: Losos>(&self, l: &mut L) -> anyhow::Result<Option<HostName>> {
         if !self.clashes() {
             return Ok(None);
         }
@@ -56,11 +78,23 @@ impl Sighting {
         if busy || state.host_name_chosen || current.0 != self.running || !current.is_picked() {
             return Ok(None);
         }
-        let next = current.pick_besides(&mut rand::thread_rng());
+        let now = l.now();
+        if Pace::Daily.holds(state.host_name_redrawn_at, now) {
+            tracing::debug!(name = %current.0, "another box holds this name; redrawn less than a day ago, so kept");
+            return Ok(None);
+        }
+        let next = current.pick_besides(&mut rand::rng());
         let body = next.write_into(&before);
         l.write_overrides(&body)?;
         crate::losos::commit_settings(l, "Rename", &before, &body);
-        crate::losos::queue_rebuild(l, "another box holds this name: rebuild started")?;
+        let mut state = l.load_state()?;
+        state.host_name_redrawn_at = Some(now);
+        l.save_state(&state)?;
+        let message = format!(
+            "another box holds {}: this box is now {} ({}.local), rebuild started",
+            current.0, next.0, next.0
+        );
+        crate::losos::queue_rebuild(l, &message)?;
         Ok(Some(next))
     }
 }
@@ -113,7 +147,25 @@ mod tests {
         assert!(f
             .state
             .rebuild
-            .is_some_and(|rb| rb.state == RebuildState::Building));
+            .as_ref()
+            .is_some_and(|rb| rb.state == RebuildState::Building && rb.message.contains(&next.0)));
+        assert_eq!(f.state.host_name_redrawn_at, Some(f.clock));
+    }
+
+    #[test]
+    fn a_name_is_drawn_again_at_most_once_a_day() {
+        let mut f = named("calm-losos");
+        f.state.host_name_redrawn_at = Some(f.clock - 3_600);
+        assert_eq!(
+            lan("calm-losos", "calm-losos2").settle(&mut f).unwrap(),
+            None
+        );
+        assert!(f.state.rebuild.is_none());
+        f.state.host_name_redrawn_at = Some(f.clock - 86_400);
+        assert!(lan("calm-losos", "calm-losos2")
+            .settle(&mut f)
+            .unwrap()
+            .is_some());
     }
 
     #[test]

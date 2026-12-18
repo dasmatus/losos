@@ -1,6 +1,6 @@
-//! Equations as MathML, written here so a page draws them with no script:
-//! browsers lay MathML Core out themselves. math-core turns the TeX into
-//! MathML and keeps the TeX beside it as an annotation, which Pandoc reads
+//! Equations as `MathML`, written here so a page draws them with no script:
+//! browsers lay `MathML` Core out themselves. math-core turns the TeX into
+//! `MathML` and keeps the TeX beside it as an annotation, which Pandoc reads
 //! back on export. Its output still passes the allowlist (`sanitize.rs`).
 
 use math_core::{LatexToMathML, MathCoreConfig, MathDisplay};
@@ -76,7 +76,10 @@ fn nesting(tex: &str) -> usize {
     deepest
 }
 
-/// `tex` as a `<math>` element, or why it cannot be one.
+/// `tex` as a `<math>` element.
+///
+/// # Errors
+/// Why it cannot be one.
 pub fn mathml(tex: &str, block: bool) -> Result<String, String> {
     if tex.len() > MAX_TEX {
         return Err(format!("longer than {MAX_TEX} bytes"));

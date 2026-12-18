@@ -13,7 +13,6 @@
 // does not happen, after a picture of every open page.
 
 const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
-
 const { chromium } = await import(Bun.env.CHAT_PLAYWRIGHT ?? "playwright");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
@@ -55,8 +54,9 @@ async function person(name: string) {
     ignoreHTTPSErrors: true,
     acceptDownloads: true,
   });
+  // Each has taken their tour (src/tour/) here before; first loads are slow under emulation.
+  await context.addInitScript((who) => ["losos-tour", `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, "seen")), name);
   const page = await context.newPage();
-  // The box runs under emulation in the test, so first loads are slow.
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   // What the network did, in <out>/network-<phase>.log, and its tail when
@@ -285,6 +285,27 @@ async function on() {
   await owner.waitForFunction((el) => el?.getAttribute("aria-pressed") === "false", await heart.elementHandle());
   await heart.click();
   await eva.getByRole("log").getByRole("button", { name: /^❤️\s*1$/ }).waitFor();
+  // Any other emoji is one press further: the pill's last button opens the
+  // emoji picker Chat and LosOS Office share, and a search finds it.
+  await evaRow.getByText("Nice. Can we plan the holiday here?").hover();
+  await pill.getByRole("button", { name: "More reactions" }).click();
+  const emojiPicker = owner.locator('[data-slot="emoji-picker"]');
+  await emojiPicker.locator('[data-slot="emoji-grid"] button').first().waitFor();
+  await shot(owner, "emoji-reactions");
+  await emojiPicker.getByRole("searchbox").fill("rocket");
+  await shot(owner, "emoji-reactions-search");
+  await owner.keyboard.press("Enter");
+  await eva.getByRole("log").getByRole("button", { name: /^🚀\s*1$/ }).waitFor();
+  // The composer has the same picker; the emoji goes in where the caret is.
+  await composer.click();
+  await owner.keyboard.insertText("See you there ");
+  await owner.getByRole("button", { name: "Emoji", exact: true }).click();
+  await emojiPicker.getByRole("searchbox").fill("waving hand");
+  await shot(owner, "emoji-composer");
+  await owner.keyboard.press("Enter");
+  await owner.keyboard.press("Enter");
+  await eva.getByRole("log").getByText("See you there 👋").waitFor();
+  await shot(owner, "emoji-sent");
   await evaRow.getByText("Nice. Can we plan the holiday here?").hover();
   await owner.getByRole("button", { name: "Reply in a thread" }).first().click();
   await owner.getByRole("textbox", { name: "Reply in the thread" }).fill("Somewhere with a lake.");

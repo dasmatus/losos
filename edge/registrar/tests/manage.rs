@@ -6,7 +6,9 @@
 //! it the edge's whole range, since a fixed port in the ephemeral range can
 //! already be some other socket's.
 
-mod common;
+pub mod common;
+#[path = "manage/gateway.rs"]
+mod gateway;
 
 use std::sync::{Arc, Mutex};
 
@@ -22,7 +24,7 @@ const TOKEN: &str = "box-token-0123456789abcdef0123456789abcdef";
 /// body.
 type Seen = Arc<Mutex<Vec<(String, String, String, String, String)>>>;
 
-async fn fake_box(listener: tokio::net::TcpListener) -> Seen {
+fn fake_box(listener: tokio::net::TcpListener) -> Seen {
     let seen: Seen = Arc::default();
     let log = seen.clone();
     let app = Router::new().fallback(any(
@@ -111,9 +113,10 @@ async fn a_managed_box_is_listed_and_its_calls_reach_it_with_its_token() {
     assert_eq!(status, 200, "{body}");
     let port = serde_json::from_str::<serde_json::Value>(&body).unwrap()["tunnel_port"]
         .as_u64()
-        .unwrap() as u16;
+        .and_then(|p| u16::try_from(p).ok())
+        .unwrap();
     assert_eq!(port, box_port);
-    let seen = fake_box(box_listener).await;
+    let seen = fake_box(box_listener);
 
     // No key, a wrong key.
     assert_eq!(get(&edge, "/manage/api/boxes", None).await.0, 401);
@@ -383,161 +386,6 @@ async fn statistics_without_traefik_say_why() {
     let doc: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(doc["available"], false);
     assert_eq!(doc["reason"], "this edge does not read Traefik's counters");
-    edge.shutdown().await;
-}
-
-/// The gateway's own settings, which only the manage API changes: no key,
-/// no settings; with it, an uplink is set and cleared and an enrolled box
-/// is forgotten.
-#[tokio::test]
-async fn the_gateway_is_set_up_from_the_page_with_the_key() {
-    let edge = Edge::start_custom("manage-gateway", &[], |opts, dir| {
-        opts.manage = Some(ManageOpts {
-            key_file: dir.path_str("manage-key"),
-            ui_dir: None,
-            traefik_metrics: None,
-        });
-        opts.enrol_dir = Some(dir.path_str("enrolled"));
-        opts.uplink = Some(losos_registrar::relay::UplinkOpts {
-            file: dir.path_str("edge/uplink.json"),
-            tunnel_config: dir.path_str("uplink-tunnel.json"),
-            interval: std::time::Duration::from_secs(3600),
-        });
-    })
-    .await;
-    let key = key(&edge);
-    let send =
-        |method: reqwest::Method, path: &str, k: Option<&str>, body: Option<serde_json::Value>| {
-            let mut req = edge.client.request(method, format!("{}{path}", edge.base));
-            if let Some(k) = k {
-                req = req.bearer_auth(k);
-            }
-            if let Some(b) = body {
-                req = req.json(&b);
-            }
-            async move {
-                let resp = req.send().await.unwrap();
-                (resp.status().as_u16(), resp.text().await.unwrap())
-            }
-        };
-    let uplink = serde_json::json!({
-        "id": "acme",
-        "token": "hub-token",
-        "registrarUrl": "https://register.example.test",
-        "tunnelEndpoint": "relay.example.test:2333",
-    });
-
-    assert_eq!(get(&edge, "/manage/api/gateway", None).await.0, 401);
-    assert_eq!(
-        send(
-            reqwest::Method::PUT,
-            "/manage/api/gateway/uplink",
-            None,
-            Some(uplink.clone())
-        )
-        .await
-        .0,
-        401
-    );
-    assert!(!edge.dir.join("edge/uplink.json").exists());
-
-    let (status, body) = get(&edge, "/manage/api/gateway", Some(&key)).await;
-    assert_eq!(status, 200, "{body}");
-    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert!(v["uplink"]["set"].is_null(), "{v}");
-    assert_eq!(v["enrolled"], serde_json::json!([]));
-
-    // A malformed row is refused and writes nothing.
-    let mut bad = uplink.clone();
-    bad["tunnelEndpoint"] = "relay".into();
-    let (status, body) = send(
-        reqwest::Method::PUT,
-        "/manage/api/gateway/uplink",
-        Some(&key),
-        Some(bad),
-    )
-    .await;
-    assert_eq!(status, 400, "{body}");
-    assert!(!edge.dir.join("edge/uplink.json").exists());
-
-    let (status, body) = send(
-        reqwest::Method::PUT,
-        "/manage/api/gateway/uplink",
-        Some(&key),
-        Some(uplink),
-    )
-    .await;
-    assert_eq!(status, 200, "{body}");
-    let file: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(edge.dir.join("edge/uplink.json")).unwrap()).unwrap();
-    assert_eq!(file["id"], "acme");
-    assert_eq!(
-        std::fs::read_to_string(edge.dir.join("edge/uplink.token")).unwrap(),
-        "hub-token"
-    );
-    let (_, body) = get(&edge, "/manage/api/gateway", Some(&key)).await;
-    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(
-        v["uplink"]["set"]["registrarUrl"], "https://register.example.test",
-        "{v}"
-    );
-
-    // An unknown box enrols on first contact, and the page forgets it.
-    let (status, body) = edge
-        .register("newbox", "newbox.example.test", common::GOOD_TOKEN)
-        .await;
-    assert_eq!(status, 200, "{body}");
-    let (_, body) = get(&edge, "/manage/api/gateway", Some(&key)).await;
-    let v: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(v["enrolled"], serde_json::json!(["newbox"]), "{v}");
-    assert_eq!(
-        send(
-            reqwest::Method::DELETE,
-            "/manage/api/gateway/boxes/newbox",
-            None,
-            None
-        )
-        .await
-        .0,
-        401
-    );
-    let (status, body) = send(
-        reqwest::Method::DELETE,
-        "/manage/api/gateway/boxes/newbox",
-        Some(&key),
-        None,
-    )
-    .await;
-    assert_eq!(status, 200, "{body}");
-    assert_eq!(
-        send(
-            reqwest::Method::DELETE,
-            "/manage/api/gateway/boxes/newbox",
-            Some(&key),
-            None
-        )
-        .await
-        .0,
-        404
-    );
-
-    // Cleared: the file, its tokens and the rendered tunnel config go.
-    std::fs::write(
-        edge.dir.join("uplink-tunnel.json"),
-        r#"{"remote":"relay.example.test:2333","pin":"","services":{}}"#,
-    )
-    .unwrap();
-    let (status, body) = send(
-        reqwest::Method::DELETE,
-        "/manage/api/gateway/uplink",
-        Some(&key),
-        None,
-    )
-    .await;
-    assert_eq!(status, 200, "{body}");
-    assert!(!edge.dir.join("edge/uplink.json").exists());
-    assert!(!edge.dir.join("edge/uplink.token").exists());
-    assert!(!edge.dir.join("uplink-tunnel.json").exists());
     edge.shutdown().await;
 }
 

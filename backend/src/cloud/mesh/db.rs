@@ -4,8 +4,9 @@
 //! Outgoing shares live here until the cloud's `shares` table carries mesh
 //! rows (kind "mesh"); incoming ones stay here (`incoming_mesh`).
 
+use crate::cloud::convert::{Signed, Unsigned};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -158,22 +159,22 @@ pub struct Db {
     conn: Mutex<Connection>,
 }
 
-pub fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs().signed())
 }
 
 impl Db {
-    pub fn open(path: &Path) -> rusqlite::Result<Self> {
+    pub(crate) fn open(path: &Path) -> rusqlite::Result<Self> {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
         Self::with(Connection::open(path)?)
     }
 
-    pub fn memory() -> rusqlite::Result<Self> {
+    #[cfg(test)]
+    pub(crate) fn memory() -> rusqlite::Result<Self> {
         Self::with(Connection::open_in_memory()?)
     }
 
@@ -186,11 +187,11 @@ impl Db {
     }
 
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(|e| e.into_inner())
+        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Remember `name`'s key, or say how it compares to the one we had.
-    pub fn pin(&self, name: &str, key: &str) -> rusqlite::Result<Pin> {
+    pub(crate) fn pin(&self, name: &str, key: &str) -> rusqlite::Result<Pin> {
         let c = self.c();
         let had: Option<String> = c
             .query_row("SELECT key FROM pins WHERE name = ?1", [name], |r| r.get(0))
@@ -217,13 +218,14 @@ impl Db {
     }
 
     /// Forget a box's key: the owner checked the new one some other way.
-    pub fn unpin(&self, name: &str) -> rusqlite::Result<()> {
+    #[cfg(test)]
+    pub(crate) fn unpin(&self, name: &str) -> rusqlite::Result<()> {
         self.c()
             .execute("DELETE FROM pins WHERE name = ?1", [name])?;
         Ok(())
     }
 
-    pub fn add_outgoing(&self, s: &Outgoing) -> rusqlite::Result<()> {
+    pub(crate) fn add_outgoing(&self, s: &Outgoing) -> rusqlite::Result<()> {
         self.c().execute(
             "INSERT INTO outgoing (id, owner, file_id, name, folder, recipient, remote, perm, state, created, owner_address, owner_name)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
@@ -324,21 +326,21 @@ impl Db {
             .unwrap_or_default()
     }
 
-    pub fn set_out_state(&self, id: &str, state: OutState) -> rusqlite::Result<bool> {
+    pub(crate) fn set_out_state(&self, id: &str, state: OutState) -> rusqlite::Result<bool> {
         Ok(self.c().execute(
             "UPDATE outgoing SET state = ?2 WHERE id = ?1",
             params![id, state.as_str()],
         )? > 0)
     }
 
-    pub fn set_out_perm(&self, id: &str, perm: Perm) -> rusqlite::Result<bool> {
+    pub(crate) fn set_out_perm(&self, id: &str, perm: Perm) -> rusqlite::Result<bool> {
         Ok(self.c().execute(
             "UPDATE outgoing SET perm = ?2 WHERE id = ?1",
             params![id, perm_str(perm)],
         )? > 0)
     }
 
-    pub fn remove_outgoing(&self, id: &str) -> rusqlite::Result<bool> {
+    pub(crate) fn remove_outgoing(&self, id: &str) -> rusqlite::Result<bool> {
         Ok(self
             .c()
             .execute("DELETE FROM outgoing WHERE id = ?1", [id])?
@@ -347,7 +349,7 @@ impl Db {
 
     /// Take a share offered by `remote`. An offer it already sent is
     /// updated (name, size, permission), keeping the person's answer.
-    pub fn offer(&self, s: &Incoming) -> rusqlite::Result<()> {
+    pub(crate) fn offer(&self, s: &Incoming) -> rusqlite::Result<()> {
         self.c().execute(
             "INSERT INTO incoming_mesh (id, remote, owner_remote, owner_name, recipient, name, folder, size, perm, state, created, file_id)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'pending', ?10, ?11)
@@ -362,7 +364,7 @@ impl Db {
                 s.recipient,
                 s.name,
                 s.folder,
-                s.size as i64,
+                s.size.signed(),
                 perm_str(s.perm),
                 s.created,
                 s.file_id
@@ -380,7 +382,7 @@ impl Db {
             recipient: r.get(4)?,
             name: r.get(5)?,
             folder: r.get(6)?,
-            size: r.get::<_, i64>(7)? as u64,
+            size: r.get::<_, i64>(7)?.unsigned(),
             perm: perm_parse(&r.get::<_, String>(8)?),
             state: r.get(9)?,
             created: r.get(10)?,
@@ -401,7 +403,7 @@ impl Db {
                 [remote],
                 |r| r.get::<_, i64>(0),
             )
-            .map_or(0, |n| n.max(0) as u64)
+            .map_or(0, |n| n.max(0).unsigned())
     }
 
     pub fn incoming_for(&self, login: &str) -> Vec<Incoming> {
@@ -444,21 +446,26 @@ impl Db {
             .unwrap_or_default()
     }
 
-    pub fn set_in_state(&self, remote: &str, id: &str, state: &str) -> rusqlite::Result<bool> {
+    pub(crate) fn set_in_state(
+        &self,
+        remote: &str,
+        id: &str,
+        state: &str,
+    ) -> rusqlite::Result<bool> {
         Ok(self.c().execute(
             "UPDATE incoming_mesh SET state = ?3 WHERE remote = ?1 AND id = ?2",
             params![remote, id, state],
         )? > 0)
     }
 
-    pub fn set_in_perm(&self, remote: &str, id: &str, perm: Perm) -> rusqlite::Result<bool> {
+    pub(crate) fn set_in_perm(&self, remote: &str, id: &str, perm: Perm) -> rusqlite::Result<bool> {
         Ok(self.c().execute(
             "UPDATE incoming_mesh SET perm = ?3 WHERE remote = ?1 AND id = ?2",
             params![remote, id, perm_str(perm)],
         )? > 0)
     }
 
-    pub fn set_unsynced(&self, id: &str, unsynced: bool) -> rusqlite::Result<()> {
+    pub(crate) fn set_unsynced(&self, id: &str, unsynced: bool) -> rusqlite::Result<()> {
         self.c().execute(
             "UPDATE incoming_mesh SET unsynced = ?2 WHERE id = ?1",
             params![id, unsynced],
@@ -466,7 +473,7 @@ impl Db {
         Ok(())
     }
 
-    pub fn remove_incoming(&self, remote: &str, id: &str) -> rusqlite::Result<bool> {
+    pub(crate) fn remove_incoming(&self, remote: &str, id: &str) -> rusqlite::Result<bool> {
         Ok(self.c().execute(
             "DELETE FROM incoming_mesh WHERE remote = ?1 AND id = ?2",
             params![remote, id],
@@ -475,72 +482,4 @@ impl Db {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_pinned_key_does_not_change_quietly() {
-        let db = Db::memory().unwrap();
-        assert_eq!(db.pin("boxb", "k1").unwrap(), Pin::New);
-        assert_eq!(db.pin("boxb", "k1").unwrap(), Pin::Same);
-        assert_eq!(db.pin("boxb", "k2").unwrap(), Pin::Changed("k1".into()));
-        assert_eq!(db.pinned("boxb").as_deref(), Some("k1"));
-        db.unpin("boxb").unwrap();
-        assert_eq!(db.pin("boxb", "k2").unwrap(), Pin::New);
-    }
-
-    #[test]
-    fn an_offer_sent_twice_keeps_the_answer() {
-        let db = Db::memory().unwrap();
-        let mut s = Incoming {
-            id: "s1".into(),
-            remote: "boxa".into(),
-            owner_remote: "alice@boxa".into(),
-            owner_name: "Alice".into(),
-            recipient: "bob".into(),
-            name: "notes.md".into(),
-            file_id: 4,
-            folder: false,
-            size: 10,
-            perm: Perm::Edit,
-            state: "pending".into(),
-            created: 1,
-            unsynced: false,
-        };
-        db.offer(&s).unwrap();
-        db.set_in_state("boxa", "s1", "accepted").unwrap();
-        s.perm = Perm::Read;
-        db.offer(&s).unwrap();
-        let got = db.incoming_for("bob");
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].state, "accepted");
-        assert_eq!(got[0].perm, Perm::Read);
-        // Another box cannot answer for boxa's share.
-        assert!(!db.set_in_state("boxc", "s1", "declined").unwrap());
-    }
-
-    #[test]
-    fn outgoing_round_trip() {
-        let db = Db::memory().unwrap();
-        let s = Outgoing {
-            id: "x".into(),
-            owner: "alice".into(),
-            owner_address: "alice@boxa".into(),
-            owner_name: "Alice".into(),
-            file_id: 4,
-            name: "n.md".into(),
-            folder: false,
-            recipient: "bob@boxb".into(),
-            remote: "boxb".into(),
-            perm: Perm::Edit,
-            state: OutState::Unsent,
-            created: 5,
-        };
-        db.add_outgoing(&s).unwrap();
-        assert_eq!(db.outgoing("x"), Some(s.clone()));
-        assert_eq!(db.unsent_remotes(), vec!["boxb".to_string()]);
-        db.set_out_state("x", OutState::Pending).unwrap();
-        assert!(db.unsent_to("boxb").is_empty());
-        assert_eq!(db.outgoing_of("alice")[0].state, OutState::Pending);
-    }
-}
+mod tests;

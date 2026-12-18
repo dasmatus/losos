@@ -112,6 +112,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+mod memory;
+pub use memory::MemoryStore;
+
 /// Environment variable `modules/recovery.nix` points at the code file with.
 pub const RECOVERY_FILE_ENV: &str = "LOSOS_RECOVERY_FILE";
 
@@ -138,7 +141,7 @@ const HYPHENS: [usize; 4] = [8, 13, 18, 23];
 /// The lookup itself is split out into [`code_file_from`] so the fallback rule
 /// is testable: `std::env::set_var` is process-global, and in a test binary
 /// that runs its cases on threads it is a race rather than a fixture.
-pub fn code_file() -> PathBuf {
+pub(crate) fn code_file() -> PathBuf {
     code_file_from(std::env::var(RECOVERY_FILE_ENV).ok().as_deref())
 }
 
@@ -166,6 +169,7 @@ pub fn code_file_from(raw: Option<&str>) -> PathBuf {
 /// leaves 122, which is well past anything a person could guess and is what
 /// makes the result recognisable as a UUID to every tool that will ever read it
 /// back.
+#[must_use]
 pub fn format_uuid_v4(mut bytes: [u8; 16]) -> String {
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -196,7 +200,8 @@ fn nibble(n: u8) -> char {
 /// safe — it can only start accepting a file that is already on disk — whereas
 /// *tightening* it retroactively condemns codes owners have already written
 /// down, because a code that stops validating is a code this module mints over.
-/// If UUIDv7 ever looks appealing, accept both; do not swap one for the other.
+/// If `UUIDv7` ever looks appealing, accept both; do not swap one for the other.
+#[must_use]
 pub fn is_well_formed(candidate: &str) -> bool {
     if candidate.len() != UUID_LEN {
         return false;
@@ -249,6 +254,7 @@ pub enum Ensure {
 /// is no file. Trimming happens here so that a trailing newline — which is how
 /// the file is written, and how any text editor would leave it — is not
 /// mistaken for corruption.
+#[must_use]
 pub fn plan_ensure(existing: Option<&str>) -> Ensure {
     match existing {
         None => Ensure::Mint(MintReason::Absent),
@@ -277,10 +283,16 @@ pub trait CodeStore {
     /// Contents of the code file, or `None` if it does not exist. A read error
     /// that is *not* "missing" must be an `Err`, not a `None`: minting over an
     /// EIO would destroy a perfectly good code.
+    /// # Errors
+    /// When the file exists but cannot be read.
     fn read_code(&mut self) -> anyhow::Result<Option<String>>;
     /// Write the code out at 0600, atomically.
+    /// # Errors
+    /// When the file cannot be written.
     fn write_code(&mut self, code: &str) -> anyhow::Result<()>;
     /// 16 bytes of cryptographic randomness.
+    /// # Errors
+    /// When the system random source fails.
     fn fresh_bytes(&mut self) -> anyhow::Result<[u8; 16]>;
 }
 
@@ -313,6 +325,8 @@ impl std::fmt::Debug for Recovery {
 ///
 /// Idempotent by construction: everything after the first successful call takes
 /// the [`Ensure::Keep`] branch and touches nothing.
+/// # Errors
+/// When the code cannot be read or a new one written.
 pub fn ensure_code<S: CodeStore + ?Sized>(store: &mut S) -> anyhow::Result<Recovery> {
     let existing = store.read_code()?;
     match plan_ensure(existing.as_deref()) {
@@ -335,66 +349,5 @@ pub fn ensure_code<S: CodeStore + ?Sized>(store: &mut S) -> anyhow::Result<Recov
             tracing::info!(?reason, "minted the appliance recovery code");
             Ok(Recovery { code, minted: true })
         }
-    }
-}
-
-/// An in-memory [`CodeStore`].
-///
-/// Public rather than `#[cfg(test)]` so the daemon's own test suite can reach
-/// it once `Losos`/`FakeLosos` grow a recovery method — the fake backend has no
-/// business opening `/dev/urandom` either.
-/// `Clone` so it can sit in [`crate::fake::FakeLosos`], which is cloned by the
-/// tests. A clone is an independent store, not a second handle — which is the
-/// right semantics here: two clones model two appliances, and that is exactly
-/// what `two_appliances_do_not_get_the_same_code` needs.
-#[derive(Debug, Default, Clone)]
-pub struct MemoryStore {
-    /// The "file". `None` is a missing file.
-    pub file: Option<String>,
-    /// How many times [`CodeStore::write_code`] ran. The mint-once assertion.
-    pub writes: usize,
-    /// Counter the fake randomness is derived from, so two mints differ.
-    seed: u64,
-}
-
-impl MemoryStore {
-    /// An empty store — no file, as on a fresh appliance.
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    /// A store whose file already holds `contents`, byte for byte.
-    pub fn with_file(contents: &str) -> Self {
-        Self {
-            file: Some(contents.to_string()),
-            ..Self::default()
-        }
-    }
-}
-
-impl CodeStore for MemoryStore {
-    fn read_code(&mut self) -> anyhow::Result<Option<String>> {
-        Ok(self.file.clone())
-    }
-
-    fn write_code(&mut self, code: &str) -> anyhow::Result<()> {
-        self.file = Some(format!("{code}\n"));
-        self.writes += 1;
-        Ok(())
-    }
-
-    /// Not random and not trying to be — a counter run through splitmix64, so
-    /// successive mints differ and every test run produces the same bytes.
-    fn fresh_bytes(&mut self) -> anyhow::Result<[u8; 16]> {
-        let mut out = [0u8; 16];
-        for chunk in out.chunks_mut(8) {
-            self.seed = self.seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = self.seed;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            z ^= z >> 31;
-            chunk.copy_from_slice(&z.to_le_bytes());
-        }
-        Ok(out)
     }
 }

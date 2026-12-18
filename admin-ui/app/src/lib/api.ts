@@ -208,49 +208,8 @@ export function dropToken(): void {
 
 // ── The signed-in person ──────────────────────────────────────────────────
 
-/* People sign in at /auth/, Authelia's page on this box (modules/identity.nix),
- * and its session cookie rides on every /api/ request after that; nginx asks
- * Authelia about each one and lososd knows the person by name. The page holds
- * no secret for it, only what GET /api/me said. The spare key is the other
- * way in, kept in sessionStorage as before, and lososd answers /api/me for
- * it too (`spareKey: true`). */
-export interface Me {
-  /** The sign-in name, or null for the spare key. */
-  name: string | null;
-  displayName: string | null;
-  /** Their profile picture (`/api/profiles/<name>/picture?v=N`), null for
-   *  none, missing for the spare key or an older lososd. */
-  picture?: string | null;
-  /** Their colour, one of ACCENTS. */
-  accent?: Accent;
-  /** Whether they picked it (Your account › Profile) rather than having the
-   *  one their name gives them. Only a picked colour becomes their accent
-   *  (lib/person-accent.ts). Missing on an older lososd. */
-  accentChosen?: boolean;
-  groups: string[];
-  /** In losos-admins, or the spare key: every pane is theirs. */
-  admin: boolean;
-  spareKey: boolean;
-  /** The sections of backend/sections.json this person can use. */
-  sections: string[];
-  /** Whether this box signs people in itself. Only then is there a Users
-   *  pane: a box whose sign-in runs elsewhere has nobody to add here.
-   *  Missing on a box whose lososd predates the field. */
-  standalone?: boolean;
-  /** What LosOS Login's rules hold this person to their own account for
-   *  (backend/src/login.rs). Empty or missing: nothing. */
-  locked?: LoginReason[];
-  /** The apps live on this box now ("mail", "chat", "ci", "cloud"): mail
-   *  and Mesh CI run only while the box shares its storage, chat wherever
-   *  it is on, and their menu entries are drawn only when listed here. */
-  shared?: string[];
-  /** Their role (backend/src/roles.rs); missing on an older lososd. */
-  role?: Role;
-  /** The custom role they hold, by its name. */
-  roleName?: string | null;
-  /** Reports waiting for a moderator, for someone who can act on them. */
-  reports?: number;
-}
+import type { Me } from "@/lib/me";
+export type { Me };
 
 /** What a person is on this box, in rank order (backend/src/roles.rs). */
 export type Role = "guest" | "member" | "moderator" | "admin" | "owner";
@@ -614,7 +573,7 @@ export function apiPath(path: string): string {
   return routeBase !== null && path.startsWith("/api/") ? routeBase + path : path;
 }
 
-async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
+export async function call<T>(path: string, options: CallOptions = {}): Promise<T> {
   const { method = "GET", body, contentType, signal, token, anonymous, ifMatch } = options;
   path = apiPath(path);
 
@@ -1197,8 +1156,6 @@ export interface MarketOrder {
   coin?: CoinPayment | null;
   /** Where an EVM payment held in the escrow is going. */
   escrow?: MarketEscrow | null;
-  /** Where a card payment the platform holds is going. */
-  card?: MarketCardHold | null;
   /** Unix seconds. While the payment is held: when the edge pays the
    *  seller by itself, if the seller has not asked sooner. */
   payout_at?: number | null;
@@ -1207,13 +1164,6 @@ export interface MarketOrder {
 export interface MarketEscrow {
   network: string;
   deposit: number;
-  step: HoldStep;
-  reason?: RefundReason | null;
-  /** On a split, what goes back to the buyer, minor units. */
-  refund?: number | null;
-}
-
-export interface MarketCardHold {
   step: HoldStep;
   reason?: RefundReason | null;
   /** On a split, what goes back to the buyer, minor units. */
@@ -1261,7 +1211,7 @@ export interface CoinPayment {
 export interface MarketAccount {
   fee_bps: number;
   currency: string;
-  seller_onboarded: boolean;
+  /** Buyers can pay this seller: a payout address or coin key is set. */
   seller_ready: boolean;
   can_sell_storage: boolean;
   can_sell_compute: boolean;
@@ -1278,13 +1228,12 @@ export interface MarketAccount {
   /** What this box's sales hold for it. */
   payouts?: MarketPayouts;
   /** The edge also takes payments it cannot hold for the slot (coins, USDC
-   *  on Solana). Off, it offers only cards and USDC on EVM networks. */
+   *  on Solana). Off, it offers only USDC on EVM networks. */
   direct_pay?: boolean;
   /** A seller's box offline this long in a row during a slot refunds its
    *  buyer the share not delivered. */
   offline_refund_secs?: number;
-  /** The seller's USDC address on EVM chains, once they have signed it.
-   *  Absent on Stripe. */
+  /** The seller's USDC address on EVM chains, once they have signed it. */
   payout?: string | null;
   /** The seller's USDC owner on Solana, once they have signed it. */
   payout_solana?: string | null;
@@ -1395,12 +1344,7 @@ export type MarketResponse =
 
 export interface MarketActionResponse {
   available: true;
-  checkout_url?: string;
-  /** POST /api/market/onboard: Stripe's hosted onboarding page, when the
-   *  account is not yet ready. */
-  url?: string | null;
-  ready?: boolean;
-  /** Set when the order is paid in USDC. There is no hosted page. */
+  /** Set on an order: the USDC invoice the owner's wallet pays. */
   stablecoin?: StablecoinInvoice;
 }
 
@@ -1421,11 +1365,6 @@ function marketPost(
     contentType: "application/json",
     body: JSON.stringify(body),
   });
-}
-
-/** POST /api/market/onboard — start or resume Stripe onboarding. */
-export function postMarketOnboard(options: RequestOptions = {}): Promise<MarketActionResponse> {
-  return marketPost("/api/market/onboard", {}, options);
 }
 
 /** POST /api/market/listings — sell what this box already shares. */
@@ -1452,8 +1391,8 @@ export function postMarketRelease(
   return marketPost("/api/market/release", {}, options);
 }
 
-/** POST /api/market/orders — buy. Stripe replies with a Checkout URL; USDC
- *  replies with `stablecoin` and no page. */
+/** POST /api/market/orders — buy. The reply carries the USDC invoice
+ *  (`stablecoin`). */
 export function postMarketOrder(
   listingId: string,
   quantity: number,
@@ -2209,12 +2148,13 @@ export function postAppRemove(release: string, options: RequestOptions = {}): Pr
 /* A domain the owner already has, pointed at this box through an official
  * edge (edge/registrar/src/domains.rs). lososd relays it like the market
  * and asks only an official edge. The edge gives the box a name in its own
- * DNS zone (`target`) once the box's Stripe account is ready, the owner
+ * DNS zone (`target`) once the market can pay the box (a payout address or
+ * coin key), the owner
  * points a CNAME there and publishes the TXT value, and the edge routes the
  * domain when it sees both. Shape: backend/schema.json's domainsResponse. */
 
 export type DomainProblem =
-  | "stripeAccount"
+  | "noPayout"
   | "txtMissing"
   | "txtWrong"
   | "notPointing"
@@ -2243,7 +2183,7 @@ export interface CustomDomain {
   status: "live" | "waiting";
   /** `_losos-challenge.<domain>`. */
   txt_name: string;
-  /** Null while the box's Stripe account is not ready. */
+  /** Null while the market has no payout address or coin key for the box. */
   txt_value: string | null;
   txt_found: boolean;
   points_here: boolean;
@@ -2261,7 +2201,7 @@ export type DomainsResponse =
   | {
       available: true;
       eligible: boolean;
-      reason: "stripeAccount" | null;
+      reason: "noPayout" | null;
       /** `<label>.<zone>`: what a CNAME points at. Null until eligible. */
       target: string | null;
       /** The edge's addresses, for a domain at a zone apex. */
@@ -3807,10 +3747,8 @@ export interface EdgeMarketSettings {
   coin_fee_limit_bps?: number;
   /** How long a box may be offline before its buyers are refunded, in seconds. */
   offline_refund_after_secs?: number;
-  /** The card currency, lower-case ISO 4217. */
+  /** The market's currency, lower-case ISO 4217. */
   currency?: string;
-  /** Where Stripe sends a buyer back to, https only. */
-  return_url?: string;
   /** Pay sellers directly instead of through the platform. */
   direct_pay?: boolean;
 }
@@ -3824,7 +3762,6 @@ export interface EdgeDefaults {
     coin_fee_limit_bps: number | null;
     offline_refund_after_secs: number | null;
     currency: string | null;
-    return_url: string | null;
     direct_pay: boolean | null;
   };
 }
@@ -5149,153 +5086,6 @@ export function postReport(
   options: RequestOptions = {},
 ): Promise<{ id: string }> {
   return postJson("/api/reports", report, options);
-}
-
-// ── Mesh CI (backend/src/ci/, through lososd's ci plugin) ───────────────
-
-export type CiState = "queued" | "running" | "success" | "failure" | "cancelled" | "skipped" | "error";
-export type CiLend = "always" | "window" | "never";
-
-/** GET /api/ci — this box's runner and whether the mesh's queue answers. */
-export interface CiOverview {
-  box: string;
-  lend: CiLend;
-  lendingNow: boolean;
-  window: { start: string; end: string } | null;
-  mesh: boolean;
-  privateOnMesh: boolean;
-  canChange: boolean;
-}
-
-export interface CiJobSummary {
-  name: string;
-  state: CiState;
-  runner: string;
-}
-
-export interface CiRun {
-  id: number;
-  owner: string;
-  repo: string;
-  private: boolean;
-  workflowFile: string;
-  workflowName: string;
-  number: number;
-  event: string;
-  sha: string;
-  gitRef: string;
-  title: string;
-  actor: string;
-  state: CiState;
-  message: string;
-  created: number;
-  started: number | null;
-  finished: number | null;
-}
-
-export interface CiJob {
-  id: number;
-  runId: number;
-  jobKey: string;
-  name: string;
-  matrix: Record<string, unknown>;
-  state: CiState;
-  /** `box`: this box's runner. `mesh`: any box of the mesh. */
-  placement: "box" | "mesh";
-  runner: string;
-  exitCode: number | null;
-  outputs: Record<string, unknown>;
-  continueOnError: boolean;
-  logLen: number;
-  created: number;
-  started: number | null;
-  finished: number | null;
-}
-
-export interface CiRunDetail extends CiRun {
-  jobs: CiJob[];
-  canChange: boolean;
-}
-
-export interface CiLog {
-  state: CiState;
-  from: number;
-  next: number;
-  text: string;
-}
-
-export interface CiWorkflows {
-  ref: string | null;
-  sha: string | null;
-  canRun: boolean;
-  workflows: { file: string; name: string }[];
-}
-
-export function getCi(options: RequestOptions = {}): Promise<CiOverview> {
-  return call<CiOverview>("/api/ci", options);
-}
-
-/** PUT /api/ci/runner — when this box lends its runner. Administrators. */
-export function setCiLend(lend: CiLend): Promise<{ lend: CiLend }> {
-  return call<{ lend: CiLend }>("/api/ci/runner", {
-    method: "PUT",
-    contentType: "application/json",
-    body: JSON.stringify({ lend }),
-  });
-}
-
-/** GET /api/ci/runs — newest first, only repositories this person reads. */
-export function getCiRuns(
-  filter: { owner?: string; repo?: string; before?: number } = {},
-  options: RequestOptions = {},
-): Promise<{ runs: (CiRun & { jobs: CiJobSummary[] })[] }> {
-  const params = new URLSearchParams();
-  if (filter.owner !== undefined && filter.repo !== undefined) {
-    params.set("owner", filter.owner);
-    params.set("repo", filter.repo);
-  }
-  if (filter.before !== undefined) params.set("before", String(filter.before));
-  const query = params.toString();
-  return call(`/api/ci/runs${query === "" ? "" : `?${query}`}`, options);
-}
-
-export function getCiRun(id: number, options: RequestOptions = {}): Promise<CiRunDetail> {
-  return call<CiRunDetail>(`/api/ci/runs/${id}`, options);
-}
-
-/** GET /api/ci/jobs/{id}/log — the log from byte `from` on. */
-export function getCiLog(job: number, from = 0, options: RequestOptions = {}): Promise<CiLog> {
-  return call<CiLog>(`/api/ci/jobs/${job}/log?from=${from}`, options);
-}
-
-export function cancelCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/cancel`, { method: "POST" });
-}
-
-/** POST /api/ci/runs/{id}/rerun — a new run of the same commit. */
-export function rerunCiRun(id: number): Promise<{ id: number }> {
-  return call<{ id: number }>(`/api/ci/runs/${id}/rerun`, { method: "POST" });
-}
-
-/** GET /api/ci/workflows — the workflows of a branch that take workflow_dispatch. */
-export function getCiWorkflows(
-  owner: string,
-  repo: string,
-  ref = "",
-  options: RequestOptions = {},
-): Promise<CiWorkflows> {
-  const params = new URLSearchParams({ owner, repo });
-  if (ref !== "") params.set("ref", ref);
-  return call<CiWorkflows>(`/api/ci/workflows?${params.toString()}`, options);
-}
-
-/** POST /api/ci/dispatch — run a workflow by hand. */
-export function dispatchCi(owner: string, repo: string, workflow: string, ref = ""): Promise<{ id: number }> {
-  return call<{ id: number }>("/api/ci/dispatch", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ owner, repo, workflow, ref }),
-  });
 }
 
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */

@@ -45,7 +45,7 @@ an, weil die Box sie selbst holt, und der Weg der Updates braucht keine Edge.
 | Netzwerk     | Name                        | `losos`, bis du im Assistenten einen festlegst    |
 | Netzwerk     | Verbindung verschlüsseln    | an; das Zertifikat ist das eigene der Box         |
 | Netzwerk     | Auch von außerhalb erreichbar | aus, und genau das macht sie zu einer Box für sich allein |
-| Apps         | LosOS Repos                   | an                                                |
+| Store        | LosOS Repos                   | an                                                |
 | Hardware     | Grafik                      | aus, außer die Box hat eine GPU, die Pods nutzen sollen |
 | Sicherheit   | die vier zusätzlichen Schutzmaßnahmen | aus; jede kostet etwas                  |
 

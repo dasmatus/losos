@@ -4,7 +4,6 @@ import {
   getVms,
   isAbort,
   isUnauthorized,
-  postMarketOnboard,
   postVmImageRemove,
   postVmListing,
   postVmListingClose,
@@ -61,7 +60,6 @@ export interface MachinesData {
   /** The image being sent to the edge, if one is. */
   uploading: Uploading | null;
   refresh: () => void;
-  onboard: () => Promise<MarketActionResponse | null>;
   order: (order: MachineOrder) => Promise<MarketActionResponse | null>;
   list: (priceMinor: number, capacity: number) => Promise<boolean>;
   close: (listingId: string) => Promise<boolean>;
@@ -163,7 +161,6 @@ export function useMachines(enabled: boolean): MachinesData {
     busy,
     uploading,
     refresh,
-    onboard: () => act(() => postMarketOnboard()),
     order: (o) =>
       act(() =>
         postVmOrder({

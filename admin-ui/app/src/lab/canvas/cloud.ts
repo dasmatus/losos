@@ -7,7 +7,6 @@
  * client because the cloud app's reloads the page on a 401, which would
  * throw away an unsaved diagram. */
 
-import { BOX_COPY } from "../shape";
 
 export interface CloudEntry {
   id: number;
@@ -28,13 +27,18 @@ export class CloudFail extends Error {
   }
 }
 
-const BASE = "/cloud/api";
-const q = encodeURIComponent;
+enum Api {
+  Base = "/cloud/api",
+}
+
+function q(part: string): string {
+  return encodeURIComponent(part);
+}
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(BASE + path, { credentials: "same-origin", cache: "no-store", ...init });
+    res = await fetch(Api.Base + path, { credentials: "same-origin", cache: "no-store", ...init });
   } catch {
     throw new CloudFail(0, "network");
   }
@@ -54,9 +58,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 /** Whether LosOS Cloud answers for the person on this page. */
 export async function probeCloud(): Promise<boolean> {
-  if (!BOX_COPY) return false;
   try {
-    const r = await fetch(BASE + "/me", { credentials: "same-origin", cache: "no-store" });
+    const r = await fetch(Api.Base + "/me", { credentials: "same-origin", cache: "no-store" });
     if (!r.ok) return false;
     const me = (await r.json()) as { login?: unknown };
     return typeof me.login === "string";
@@ -65,19 +68,21 @@ export async function probeCloud(): Promise<boolean> {
   }
 }
 
-export const DIAGRAM = /\.canvas$/i;
+export class DiagramFiles {
+  static readonly pattern = /\.canvas$/i;
+}
 
 export async function listFolder(path: string): Promise<CloudEntry[]> {
   const r = await call<{ entries: CloudEntry[] }>(`/files?path=${q(path)}`);
   return r.entries
-    .filter((e) => e.dir || DIAGRAM.test(e.name))
+    .filter((e) => e.dir || DiagramFiles.pattern.test(e.name))
     .sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
 }
 
 export async function readFile(path: string): Promise<{ text: string; etag: string; id?: number }> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}/files/content?path=${q(path)}`, { credentials: "same-origin", cache: "no-store" });
+    res = await fetch(`${Api.Base}/files/content?path=${q(path)}`, { credentials: "same-origin", cache: "no-store" });
   } catch {
     throw new CloudFail(0, "network");
   }
@@ -139,5 +144,5 @@ export async function roomInfo(id: number, share?: string): Promise<RoomInfo | n
 
 /** The room's WebSocket, without the file. */
 export function roomServer(): string {
-  return `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}${BASE}/collab`;
+  return `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}${Api.Base}/collab`;
 }

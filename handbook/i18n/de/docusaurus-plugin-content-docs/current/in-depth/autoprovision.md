@@ -20,12 +20,17 @@ Die drei Teile:
   Installationsmediums: Kernel, initrd und Squashfs-Store für einen
   PXE/iPXE-Client, dessen Autorun in `losos-ctl provision` endet.
 * `losos.autoprovision.enable` — die Synchronisation auf der Box: lososd
-  hält `modules/overrides.nix` dieser Box mit demselben Spiegel in Schritt,
-  sodass eine auf einer Box angewandte Änderung die anderen erreicht.
+  hält `modules/overrides.nix` dieser Box mit den Boxen in Schritt, mit
+  denen sie in [hivemind](hivemind.md) gekoppelt ist, sodass eine auf
+  einer Box angewandte Änderung die anderen erreicht.
 
 ## Der Spiegel
 
-Ein Branch einer Git-Adresse, von jeder Box des Mesh ohne Prompt erreichbar
+Der Spiegel dient nur Maschinen, die noch kein System haben: eine netbootete
+Maschine hat keine gekoppelte Box, die sie fragen könnte. Installierte Boxen
+bleiben über hivemind im Schritt
+([Wie die Boxen im Schritt bleiben](#wie-die-boxen-im-schritt-bleiben)).
+Er ist ein Branch einer Git-Adresse, von jeder Box des Mesh ohne Prompt erreichbar
 (gewöhnliches http(s), ein Bare-Repository auf einem Pfad, oder eine
 SSH-Adresse, die der Daemon ohne Schlüsselfragen öffnet). Alles darauf ist
 innerhalb des Mesh geteilt und nichts darauf ist geheim: LUKS-Schlüssel
@@ -48,21 +53,21 @@ zeige auf ein beliebiges Git-Remote-Repo, das das Mesh erreicht.
 
 ## Signaturen
 
-Kein Wort auf dem Spiegel wird ungeprüft genommen, also muss dem Transport
-niemand vertrauen: einfaches `git://` oder `http://` ist so sicher wie ssh.
-Jede Box mit eingeschaltetem Sync hat ihren eigenen Ed25519-Schlüssel (die
-Zugangsdaten `mesh-config-key`, im Bereich Zugangsdaten), und jede
-Konfiguration, die sie pusht, trägt daneben eine Signatur,
-`modules/overrides.nix.sig`, über den Text, den Namen der Box und den
-Moment des Pushs.
+Kein Wort wird ungeprüft genommen, also muss weder dem Spiegel noch einer
+gekoppelten Box jemand vertrauen: einfaches `git://` oder `http://` ist so
+sicher wie ssh. Jede Box mit eingeschaltetem Sync hat ihren eigenen
+Ed25519-Schlüssel (die Zugangsdaten `mesh-config-key`, im Bereich
+Zugangsdaten), und jede Konfiguration, die sie schreibt, trägt daneben eine
+Signatur, `modules/overrides.nix.sig`, über den Text, den Namen der Box und
+den Moment des Schreibens.
 
-Eine Box nimmt die Konfiguration des Spiegels nur, wenn all das gilt:
+Eine Box nimmt die Konfiguration des Meshs nur, wenn all das gilt:
 
 * die Signatur stammt von einem Schlüssel in
   `losos.autoprovision.trustedKeys` oder von der Box selbst;
 * sie ist nicht mehr als fünf Minuten vor der Uhr der Box datiert und nicht
   älter als die Konfiguration, die die Box schon hat (ein älterer
-  signierter Text, der zurück auf den Spiegel gelegt wird, wird verweigert,
+  signierter Text, der zurückgelegt wird, wird verweigert,
   nicht zurückgerollt);
 * sie lässt die Einstellungen, die bestimmen, wem die Box vertraut, so, wie
   sie auf dieser Box sind: `upgradeFlakeUri`, `cache.*`, `autoprovision.*`
@@ -87,8 +92,8 @@ losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:�
 ```
 
 `trustedKeys` ist die eine autoprovision-Einstellung, die ein Nehmen
-mitbringt, also lernen die anderen Boxen die Liste beim nächsten Push
-dieser Box. Beim ersten Mal vertraut jede Box nur sich selbst: Setze die
+mitbringt, also lernen die anderen Boxen die Liste beim nächsten
+Schreiben dieser Box. Beim ersten Mal vertraut jede Box nur sich selbst: Setze die
 Liste also einmal auf jeder Box, oder provisioniere die anderen von einem
 Spiegel, der sie schon führt.
 
@@ -145,57 +150,61 @@ Platte öffnen; `--tpm`, `--tang-edge` und jedes andere getippte Flag
 
 ## Wie die Boxen im Schritt bleiben
 
-Gib jeder Box den Spiegel unter **Einstellungen → Erweitert**
-(`losos.autoprovision.mirror`) oder im Terminal:
+Jede Box mit `losos.autoprovision.enable` betreibt hivemind und hält darin
+den Konfigurationsordner des Meshs. Kopple die Boxen einmal, wie zwei
+beliebige hivemind-Boxen gekoppelt werden (eine zeigt einen Code, die andere
+tippt ihn ein); von da an sammelt jede Box den Ordner von den Boxen, mit
+denen sie gekoppelt ist, über deren versiegelte Verbindung. Eine aus einem
+Spiegel provisionierte Box hat den Sync standardmäßig an; auf jeder anderen
+Box schalte ihn unter **Einstellungen → Erweitert** ein, oder im Terminal:
 
 ```sh
-losos options set autoprovision.mirror '<die Git-URL, die das Mesh ohne Abfrage erreicht>'
-# optional: der eigene Name der Box auf dem Spiegel, sonst ihr Hostname
+losos options set autoprovision.enable true
+# optional: der eigene Name der Box im Ordner, sonst ihr Hostname
 losos options set autoprovision.box mattbox
 ```
 
-Mit gesetztem `mirror` ist die Synchronisation standardmäßig an, also muss
-`autoprovision.enable` nicht geändert werden (`modules/autoprovision.nix`).
+Jede Box schreibt nur ihre eigene Kopie, `<box>/modules/overrides.nix`
+neben ihrer Signatur, also schreiben zwei Boxen nie dieselbe Datei, und der
+Ordner wird auf jeder Box gleich zusammengeführt. Der Schlüssel des Ordners
+ist auf jeder Box derselbe und kein Geheimnis: er hält, was `/etc/nixos`
+jeder Mesh-Box hält, und was genommen wird, entscheiden die Signaturen,
+nicht der Schlüssel.
 
-lososds Konfigurations-Reconciler — derselbe Thread, der das
-Konfigurations-Repository auf der eigenen LosOS Repos der Box hält — schaut
-auch jede halbe Minute in den Spiegel und entscheidet mit zwei Fakten: der
-Text der Box und der Text des Spiegelkopfs gegen das, was die Box von beiden
-zuletzt aufgeschrieben hat. Beide bewegt sich → der neuere Schreiber
-gewinnt (die Zeit in der Signatur des Kopfs gegen den Moment, in dem
-diese Box zuletzt pushte; ein Kopf, dessen Signatur nicht stimmt, verliert). Nur eine Seite bewegt sich → diese Seite ist die
-Wahrheit; die Box pusht oder nimmt.
+Der Konfigurationsabgleich von lososd — derselbe Thread, der das
+Konfigurations-Repository auf dem eigenen LosOS Repos der Box hält —
+sammelt den Ordner jede halbe Minute und wählt die neueste Kopie, deren
+Signatur hält (nach signierter Zeit, dann nach Boxname, sodass jede Box
+dieselbe wählt). Er entscheidet mit zwei Fakten: dem Text der Box und dieser
+Kopie, gegen das, was er zuletzt von beiden festgehalten hat. Beide bewegt →
+die spätere Signatur gewinnt. Nur eine Seite bewegt → diese Seite ist die
+Wahrheit; die Box schreibt ihre eigene Kopie oder nimmt. Eine Kopie, deren
+Signatur nicht hält, verdeckt nie eine, deren Signatur hält: sie bleibt
+liegen und wird im Bericht genannt.
 
-Ein Nehmen geht durch die Prüfungen unter [Signaturen](#signaturen) und
-dann durch die Tore, durch die jeder Apply geht — die
-Formenprüfung, das Options-Dokument und das Edge-Tor — und wenn etwas
-verweigert wird, bleibt es verweigert mit dem Grund in der `mesh`-Zeile des
-History-Panels (`GET /api/config`, Feld `mesh`). Keine Box pusht je mit
-Kraft. Wenn der Spiegel noch keinen Branch hat, pusht die erste Box, die
-hinsieht, ihre eigene Konfiguration als Seed. Und wenn eine
-provisionierte Box eine Konfiguration installiert hat, die sich später
-bewegt, pusht sie sie beim nächsten Sync zurück und das ganze Mesh baut
-nach; genau das ist der Punkt.
-
-Das History-Panel trägt die Antwort des Spiegels
-neben die des LosOS Repos-Syncs und des veröffentlichten Branches
-(`mesh.sync.state`).
+Ein Nehmen durchläuft die Prüfungen unter [Signaturen](#signaturen) und
+dann die Tore, die jedes Apply durchläuft — die Formprüfung, das
+Optionsdokument und das Edge-Tor — und wird etwas abgelehnt, bleibt es
+abgelehnt, mit dem Grund in der Mesh-Zeile des Verlaufs-Bereichs
+(`GET /api/config`, Feld `mesh`). Hält der Ordner noch keine signierte
+Kopie, schreibt die erste Box, die nachsieht, ihre eigene. Und wenn eine
+provisionierte Box eine Konfiguration installiert, die sich später bewegt,
+schreibt der nächste Sync sie, und jede Box baut damit neu; genau darum
+geht es.
 
 ## Das Zusammenspiel
 
-Alle drei Hüter von `/etc/nixos` laufen auf einem Thread des Daemons und
-nehmen eine State-Lock, damit sie nicht gegenseitig gleichzeitig
-schreiben können:
+Alle drei Hüter von `/etc/nixos` laufen auf einem Daemon-Thread und nehmen
+die eine Zustandssperre, also können sie nicht gleichzeitig schreiben:
 
-* LosOS Repos — die eigene Konfiguration der Box, privat
-  (`losos.configRepo.enable`), deckt jede Datei, die es führt.
-* das veröffentlichte Branch — neue LosOS-Versionen
-  ([Install in depth](install.md)).
-* der Spiegel — nur das `modules/overrides.nix` des *Meshs*; die Fakten
-  einer Maschine kommen nie aus einem `boxes/`-Eintrag zurück.
+* LosOS Repos — die *eigene* Konfiguration dieser Box, privat
+  (`losos.configRepo.enable`), über jede Datei, die sie hält.
+* der veröffentlichte Branch — neue LosOS-Versionen
+  ([Installation im Detail](install.md)).
+* der Ordner des Meshs — nur das `modules/overrides.nix` des *Mesh*;
+  Maschinenfakten reisen nie dorthin.
 
-Ein Spiegel zu veröffentlichen, der für Fremde öffentlich ist, ist genau so
-bewusst wie Speicher verleihen: `losos.autoprovision.enable` ist standardmäßig
-an, sobald `losos.autoprovision.mirror` konfiguriert ist, und sonst aus; die
-Konfiguration des Mesh zu nehmen bedeutet, das zu laufen, was die Boxen
-signieren, denen du vertraust.
+Die Konfiguration eines Meshs zu nehmen heißt, auszuführen, was die Boxen
+signieren, denen du vertraust: `losos.autoprovision.enable` ist aus, solange
+die Box nicht aus einem Spiegel provisioniert wurde oder du es einschaltest,
+und es erreicht nur die Boxen, die du gekoppelt hast.

@@ -15,7 +15,8 @@ use super::super::server::State;
 use super::super::statuses::{self, NewStatus};
 use super::jobs::{Job, Reason};
 use super::{model, patch, review};
-use std::sync::{Condvar, Mutex};
+use crate::cloud::convert::Signed;
+use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 /// The bot account the reviews are posted as.
@@ -38,14 +39,14 @@ pub struct Handle {
 }
 
 impl Handle {
-    pub fn new(config: Option<model::Config>) -> Handle {
+    pub(crate) fn new(config: Option<model::Config>) -> Handle {
         Handle {
             config,
             ..Handle::default()
         }
     }
 
-    pub fn from_env() -> Handle {
+    pub(crate) fn from_env() -> Handle {
         Handle::new(model::Config::from_env())
     }
 
@@ -60,16 +61,16 @@ impl Handle {
     }
 
     pub fn wake(&self) {
-        *self.bell.lock().unwrap_or_else(|p| p.into_inner()) = true;
+        *self.bell.lock().unwrap_or_else(PoisonError::into_inner) = true;
         self.rung.notify_all();
     }
 
     fn wait(&self, at_most: Duration) {
-        let guard = self.bell.lock().unwrap_or_else(|p| p.into_inner());
+        let guard = self.bell.lock().unwrap_or_else(PoisonError::into_inner);
         let (mut guard, _) = self
             .rung
             .wait_timeout_while(guard, at_most, |rung| !*rung)
-            .unwrap_or_else(|p| p.into_inner());
+            .unwrap_or_else(PoisonError::into_inner);
         *guard = false;
     }
 }
@@ -155,7 +156,7 @@ pub fn review_requested(state: &State, repo_id: i64, issue_id: i64, head: &str, 
 /// Listen for pull request events and start the worker thread, on a box
 /// with a code model. What was running when the process stopped is queued
 /// again first.
-pub fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
+pub(crate) fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
     if !state.reviewer.review_on() {
         tracing::info!("LosOS Reviewer is off on this box");
         return Ok(());
@@ -221,14 +222,12 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
             .fail_review_job(job.id, "Build with AI is off on this box.");
         return None;
     };
-    match model::has_model(config) {
-        Ok(true) => {}
-        Ok(false) | Err(_) => {
-            tracing::info!(model = %config.model, "the code model is not there yet; the review waits");
-            status("pending", "Waiting for the box's code model to download");
-            let _ = state.store.put_back_review(job.id);
-            return Some(RETRY);
-        }
+    if let Ok(true) = model::has_model(config) {
+    } else {
+        tracing::info!(model = %config.model, "the code model is not there yet; the review waits");
+        status("pending", "Waiting for the box's code model to download");
+        let _ = state.store.put_back_review(job.id);
+        return Some(RETRY);
     }
     status("pending", "Reading the changes");
     match review_job(state, config, job, &status) {
@@ -321,7 +320,7 @@ fn review_job(
     let total_files = files.iter().filter(|f| f.path.is_some()).count();
     let mut progress = |done: usize, total: usize| {
         let going = store
-            .review_progress(job.id, done as i64, total as i64)
+            .review_progress(job.id, done.signed(), total.signed())
             .unwrap_or(false)
             && store.ai_review(repo.id).unwrap_or(false);
         if going {
@@ -365,7 +364,7 @@ fn review_job(
         &comments,
     )?;
     store.drop_review_request(job.issue_id, bot.id)?;
-    store.finish_review_job(job.id, Some(posted.id), comments.len() as i64)?;
+    store.finish_review_job(job.id, Some(posted.id), comments.len().signed())?;
     tracing::info!(
         repo = %format!("{}/{}", repo.owner, repo.name),
         number,

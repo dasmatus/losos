@@ -3,15 +3,17 @@
 //! * The events socket: LosOS Repos's `POST /events` (`crate::forge::events`).
 //!   Its directory is open to the `losos-ci-events` group, which LosOS Repos
 //!   is in.
-//! * The runner socket: `POST /runner/claim` and `POST /runner/report`, for
-//!   `losos-ci runner` as `shared`. Its directory is open to `shared`.
+//! * The runner socket ([`runner`]): `POST /runner/{claim,report,artifact}`,
+//!   for `losos-ci runner` as `shared`. Its directory is open to `shared`.
 //! * The page socket: the admin pages' `/ci/*`, which lososd's `ci` plugin
 //!   relays from `/api/ci/*` after LosOS Login (or the spare key) let the
 //!   caller in. Root only. The plugin names the person in
 //!   `X-Losos-Person` and says `X-Losos-Admin: 1` for an administrator.
 
+mod artifacts;
+mod runner;
+
 use super::dispatch::{Ci, Lend};
-use super::net::Report;
 use actix_web::http::StatusCode;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use serde::Deserialize;
@@ -22,11 +24,13 @@ use std::sync::Arc;
 
 type Shared = web::Data<Arc<Ci>>;
 
+mod desktop;
+
 fn say(status: StatusCode, message: &str) -> HttpResponse {
     HttpResponse::build(status).json(json!({ "error": message }))
 }
 
-fn failed(e: anyhow::Error) -> HttpResponse {
+fn failed(e: &anyhow::Error) -> HttpResponse {
     tracing::warn!(target: "ci", "{e:#}");
     say(StatusCode::INTERNAL_SERVER_ERROR, &format!("{e:#}"))
 }
@@ -52,113 +56,6 @@ async fn events(ci: Shared, body: web::Json<Value>) -> HttpResponse {
         }
     });
     HttpResponse::Accepted().finish()
-}
-
-// ── the runner ────────────────────────────────────────────────────────────
-
-#[derive(Deserialize)]
-struct ClaimReq {
-    #[serde(default)]
-    wait: u32,
-}
-
-async fn claim(ci: Shared, body: web::Json<ClaimReq>) -> HttpResponse {
-    use base64::Engine as _;
-    let ci = ci.get_ref().clone();
-    let wait = body.wait.min(30);
-    match blocking(move || ci.claim(wait)).await {
-        Ok(Some(w)) => HttpResponse::Ok().json(json!({
-            "kind": w.kind,
-            "id": w.id,
-            "origin": w.origin,
-            "name": w.name,
-            "payload": w.payload,
-            "timeoutSecs": w.timeout_secs,
-            "archive": base64::engine::general_purpose::STANDARD.encode(&w.archive),
-        })),
-        Ok(None) => HttpResponse::NoContent().finish(),
-        Err(e) => failed(e),
-    }
-}
-
-#[derive(Deserialize)]
-struct ReportReq {
-    kind: String,
-    id: String,
-    #[serde(flatten)]
-    report: Report,
-}
-
-async fn report(ci: Shared, body: web::Json<ReportReq>) -> HttpResponse {
-    let ci = ci.get_ref().clone();
-    let body = body.into_inner();
-    match blocking(move || ci.report(&body.kind, &body.id, &body.report)).await {
-        Ok(stop) => HttpResponse::Ok().json(json!({ "stop": stop })),
-        Err(e) => failed(e),
-    }
-}
-
-// ── joined LosOS Desktop computers ────────────────────────────────────────
-
-/// The computer lososd relays for (`X-Losos-Desktop`, from the directory
-/// token it checked). The ci plugin never sends that header and always
-/// sends `X-Losos-Person`, so a person relayed through `/api/ci/*` is
-/// never taken for a computer.
-fn computer(req: &HttpRequest) -> Option<String> {
-    if req.headers().contains_key("x-losos-person") {
-        return None;
-    }
-    let name = req.headers().get("x-losos-desktop")?.to_str().ok()?.trim();
-    (!name.is_empty()).then(|| name.to_string())
-}
-
-async fn desktop_claim(ci: Shared, req: HttpRequest, body: web::Json<ClaimReq>) -> HttpResponse {
-    let Some(computer) = computer(&req) else {
-        return say(StatusCode::FORBIDDEN, "only lososd asks for a computer");
-    };
-    let ci = ci.get_ref().clone();
-    let wait = body.wait.min(30);
-    match blocking(move || ci.claim_desktop(&computer, wait)).await {
-        Ok(Some(w)) => HttpResponse::Ok().json(json!({
-            "id": w.id,
-            "name": w.name,
-            "payload": w.payload,
-            "timeoutSecs": w.timeout_secs,
-        })),
-        Ok(None) => HttpResponse::NoContent().finish(),
-        Err(e) => failed(e),
-    }
-}
-
-#[derive(Deserialize)]
-struct DesktopReportReq {
-    id: String,
-    #[serde(flatten)]
-    report: Report,
-}
-
-async fn desktop_report(
-    ci: Shared,
-    req: HttpRequest,
-    body: web::Json<DesktopReportReq>,
-) -> HttpResponse {
-    let Some(computer) = computer(&req) else {
-        return say(StatusCode::FORBIDDEN, "only lososd reports for a computer");
-    };
-    let body = body.into_inner();
-    let Some(id) = body
-        .id
-        .parse::<i64>()
-        .ok()
-        .filter(|n| *n > 0 && n.to_string() == body.id)
-    else {
-        return say(StatusCode::BAD_REQUEST, "invalid job id");
-    };
-    let ci = ci.get_ref().clone();
-    match blocking(move || ci.report_desktop(&computer, id, &body.report)).await {
-        Ok(stop) => HttpResponse::Ok().json(json!({ "stop": stop })),
-        Err(e) => say(StatusCode::FORBIDDEN, &format!("{e:#}")),
-    }
 }
 
 // ── the admin pages ───────────────────────────────────────────────────────
@@ -212,7 +109,7 @@ async fn overview(ci: Shared, req: HttpRequest) -> HttpResponse {
     .await;
     match r {
         Ok(v) => HttpResponse::Ok().json(v),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -235,7 +132,7 @@ async fn set_lend(ci: Shared, req: HttpRequest, body: web::Json<LendReq>) -> Htt
     let name = lend.as_str();
     match blocking(move || ci.set_lend(lend)).await {
         Ok(()) => HttpResponse::Ok().json(json!({ "lend": name })),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -293,7 +190,7 @@ async fn runs(ci: Shared, req: HttpRequest, q: web::Query<RunsQuery>) -> HttpRes
     .await;
     match r {
         Ok(v) => HttpResponse::Ok().json(v),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -312,6 +209,7 @@ async fn run(ci: Shared, req: HttpRequest, path: web::Path<i64>) -> HttpResponse
         let jobs = ci.store.jobs(id)?;
         let mut v = serde_json::to_value(&run)?;
         v["jobs"] = serde_json::to_value(&jobs)?;
+        v["artifacts"] = serde_json::to_value(ci.run_artifacts(id)?)?;
         v["canChange"] = json!(write);
         Ok(Some(v))
     })
@@ -319,7 +217,7 @@ async fn run(ci: Shared, req: HttpRequest, path: web::Path<i64>) -> HttpResponse
     match r {
         Ok(Some(v)) => HttpResponse::Ok().json(v),
         Ok(None) => say(StatusCode::NOT_FOUND, "There is no such run."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -363,7 +261,7 @@ async fn log(
     match r {
         Ok(Some(v)) => HttpResponse::Ok().json(v),
         Ok(None) => say(StatusCode::NOT_FOUND, "There is no such job."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -409,7 +307,7 @@ async fn change(ci: Shared, req: HttpRequest, id: i64, again: bool) -> HttpRespo
             "Starting and stopping runs takes write access to the repository.",
         ),
         Ok(Err(s)) => say(s, "There is no such run."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -452,7 +350,7 @@ async fn workflows(ci: Shared, req: HttpRequest, q: web::Query<RepoQuery>) -> Ht
     match r {
         Ok(Some(v)) => HttpResponse::Ok().json(v),
         Ok(None) => say(StatusCode::NOT_FOUND, "There is no such repository."),
-        Err(e) => failed(e),
+        Err(e) => failed(&e),
     }
 }
 
@@ -509,11 +407,18 @@ fn page_routes(cfg: &mut web::ServiceConfig) {
         .route("/ci/runs/{id}", web::get().to(run))
         .route("/ci/runs/{id}/cancel", web::post().to(cancel))
         .route("/ci/runs/{id}/rerun", web::post().to(rerun))
+        .route(
+            "/ci/runs/{id}/artifacts/{name}",
+            web::get().to(artifacts::Artifacts::download),
+        )
         .route("/ci/jobs/{id}/log", web::get().to(log))
         .route("/ci/workflows", web::get().to(workflows))
         .route("/ci/dispatch", web::post().to(dispatch))
-        .route("/ci/desktop/claim", web::post().to(desktop_claim))
-        .route("/ci/desktop/report", web::post().to(desktop_report));
+        .route("/ci/desktop/claim", web::post().to(desktop::Desktop::claim))
+        .route(
+            "/ci/desktop/report",
+            web::post().to(desktop::Desktop::report),
+        );
 }
 
 /// Where `serve` listens.
@@ -524,6 +429,8 @@ pub struct Sockets {
 }
 
 /// Serve the three sockets, with the dispatcher ticking beside them.
+/// # Errors
+/// When a socket cannot be bound or the server stops.
 pub fn serve(ci: Arc<Ci>, sockets: Sockets) -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     ci.recover()?;
@@ -574,11 +481,8 @@ pub fn serve(ci: Arc<Ci>, sockets: Sockets) -> anyhow::Result<()> {
         servers.push(listen(
             &sockets.runner,
             0o666,
-            |c| {
-                c.route("/runner/claim", web::post().to(claim))
-                    .route("/runner/report", web::post().to(report));
-            },
-            2 * 1024 * 1024,
+            runner::Runner::routes,
+            34 * 1024 * 1024, // An artifact: 24 MiB in base64.
         )?);
         servers.push(listen(&sockets.page, 0o600, page_routes, 64 * 1024)?);
         for result in futures_util::future::join_all(servers).await {

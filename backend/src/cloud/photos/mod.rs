@@ -18,6 +18,7 @@ pub mod faces;
 pub mod index;
 
 use crate::cloud::auth::Who;
+use crate::cloud::convert::Whole;
 use crate::cloud::store::{Store, StoreError};
 use crate::cloud::Cloud;
 use actix_web::http::{header, StatusCode};
@@ -26,7 +27,7 @@ use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-const SCHEMA: &str = r#"
+const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS photo_meta (
   file_id INTEGER PRIMARY KEY,
   owner   TEXT    NOT NULL,
@@ -61,13 +62,15 @@ CREATE TABLE IF NOT EXISTS photo_faces (
 CREATE INDEX IF NOT EXISTS photo_faces_owner ON photo_faces (owner);
 CREATE INDEX IF NOT EXISTS photo_faces_file ON photo_faces (file_id);
 CREATE INDEX IF NOT EXISTS photo_faces_person ON photo_faces (person);
-"#;
+";
 
 /// The longest name a person can be given.
 const MAX_NAME: usize = 80;
 /// The side of a face's picture in the people strip.
 const FACE_SIDE: u32 = 192;
 
+/// # Errors
+/// When the work it names fails; the error says why.
 pub fn init(store: &Store) -> Result<(), StoreError> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
 }
@@ -99,7 +102,7 @@ pub async fn api(
             };
             let body: Value = match crate::cloud::api::json_body(body).await {
                 Ok(v) => v,
-                Err(r) => return r,
+                Err(r) => return *r,
             };
             let name = body.get("name").and_then(Value::as_str).unwrap_or("");
             answer(name_person(store, login, id, name).map(|id| json!({ "id": id })))
@@ -114,7 +117,7 @@ pub async fn api(
 
 /// Every picture with what it was grouped by, the people, and how far the
 /// pass has got.
-pub fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> {
+pub(crate) fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> {
     store.with_db(|db| {
         let faces_on = db
             .query_row(
@@ -137,9 +140,9 @@ pub fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> {
         )?;
         for row in stmt.query_map(params![owner], |r| Ok((r.get(0)?, r.get(1)?)))? {
             let (file, person): (i64, i64) = row?;
-            let list = in_photo.entry(file).or_default();
-            if !list.contains(&person) {
-                list.push(person);
+            let entries = in_photo.entry(file).or_default();
+            if !entries.contains(&person) {
+                entries.push(person);
             }
         }
 
@@ -166,8 +169,8 @@ pub fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> {
             ))
         })?;
         for row in rows {
-            let (id, path, name, mime, mtime, size, etag, seen, summary, looked) = row?;
-            if !crate::cloud::preview::can_preview(&mime) {
+            let (id, path, name, content_type, mtime, size, etag, seen, summary, looked) = row?;
+            if !crate::cloud::preview::can_preview(&content_type) {
                 continue;
             }
             total += 1;
@@ -176,7 +179,7 @@ pub fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> {
                 done += 1;
             }
             let mut photo = json!({
-                "id": id, "path": path, "name": name, "mime": mime,
+                "id": id, "path": path, "name": name, "mime": content_type,
                 "mtime": mtime, "size": size, "etag": etag,
                 "people": in_photo.remove(&id).unwrap_or_default(),
             });
@@ -222,7 +225,7 @@ fn people(db: &rusqlite::Connection, owner: &str) -> Result<Vec<Value>, StoreErr
 }
 
 /// One picture: its summary, every tag, and its faces.
-pub fn details(store: &Store, owner: &str, file_id: i64) -> Result<Value, StoreError> {
+pub(crate) fn details(store: &Store, owner: &str, file_id: i64) -> Result<Value, StoreError> {
     let entry = store.by_id(owner, file_id)?;
     store.with_db(|db| {
         let meta = db
@@ -263,7 +266,12 @@ pub fn details(store: &Store, owner: &str, file_id: i64) -> Result<Value, StoreE
 
 /// Give a person a name. A name another person already has makes the two
 /// one person; an empty name takes it away. Returns the person's id after.
-pub fn name_person(store: &Store, owner: &str, id: i64, name: &str) -> Result<i64, StoreError> {
+pub(crate) fn name_person(
+    store: &Store,
+    owner: &str,
+    id: i64,
+    name: &str,
+) -> Result<i64, StoreError> {
     let name: String = name.trim().chars().filter(|c| !c.is_control()).collect();
     if name.chars().count() > MAX_NAME {
         return Err(StoreError::BadName);
@@ -292,23 +300,20 @@ pub fn name_person(store: &Store, owner: &str, id: i64, name: &str) -> Result<i6
         };
         // A name someone already has joins the two, under the name as it
         // was first written.
-        let kept = match same {
-            Some(other) => {
-                tx.execute(
-                    "UPDATE photo_faces SET person = ?1 WHERE person = ?2 AND owner = ?3",
-                    params![other, id, owner],
-                )?;
-                tx.execute("DELETE FROM photo_people WHERE id = ?1", params![id])?;
-                index::recentre(&tx, other)?;
-                other
-            }
-            None => {
-                tx.execute(
-                    "UPDATE photo_people SET name = ?1 WHERE id = ?2",
-                    params![name, id],
-                )?;
-                id
-            }
+        let kept = if let Some(other) = same {
+            tx.execute(
+                "UPDATE photo_faces SET person = ?1 WHERE person = ?2 AND owner = ?3",
+                params![other, id, owner],
+            )?;
+            tx.execute("DELETE FROM photo_people WHERE id = ?1", params![id])?;
+            index::recentre(&tx, other)?;
+            other
+        } else {
+            tx.execute(
+                "UPDATE photo_people SET name = ?1 WHERE id = ?2",
+                params![name, id],
+            )?;
+            id
         };
         tx.commit()?;
         Ok(kept)
@@ -380,7 +385,7 @@ fn face_picture(req: &HttpRequest, cloud: &Cloud, owner: &str, id: i64) -> HttpR
 /// The square around a face with some of the head and shoulders, as JPEG.
 fn cut_face(src: &std::path::Path, rect: [f64; 4]) -> Result<Vec<u8>, String> {
     let (img, _) = crate::cloud::preview::open_upright(src)?;
-    let (w, h) = (img.width() as f64, img.height() as f64);
+    let (w, h) = (f64::from(img.width()), f64::from(img.height()));
     let side = (rect[2] * w).max(rect[3] * h) * 1.6;
     let side = side.min(w).min(h).max(1.0);
     let cx = (rect[0] + rect[2] / 2.0) * w;
@@ -388,7 +393,12 @@ fn cut_face(src: &std::path::Path, rect: [f64; 4]) -> Result<Vec<u8>, String> {
     let x = (cx - side / 2.0).clamp(0.0, w - side);
     let y = (cy - side / 2.0).clamp(0.0, h - side);
     let face = img
-        .crop_imm(x as u32, y as u32, side as u32, side as u32)
+        .crop_imm(
+            x.whole_u32(),
+            y.whole_u32(),
+            side.whole_u32(),
+            side.whole_u32(),
+        )
         .resize_exact(FACE_SIDE, FACE_SIDE, image::imageops::FilterType::Triangle);
     let mut out = std::io::Cursor::new(Vec::new());
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
@@ -398,83 +408,4 @@ fn cut_face(src: &std::path::Path, rect: [f64; 4]) -> Result<Vec<u8>, String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn store() -> (tempfile::TempDir, Store) {
-        let d = tempfile::tempdir().unwrap();
-        let s = Store::open(d.path()).unwrap();
-        init(&s).unwrap();
-        s.ensure_home("ana").unwrap();
-        (d, s)
-    }
-
-    fn person(s: &Store, owner: &str, name: &str, v: &[f32], file: i64) -> i64 {
-        s.with_db(|db| {
-            db.execute(
-                "INSERT INTO photo_people (owner, name, centroid) VALUES (?1, ?2, ?3)",
-                params![owner, name, faces::to_blob(v)],
-            )?;
-            let id = db.last_insert_rowid();
-            db.execute(
-                "INSERT INTO photo_faces (owner, file_id, x, y, w, h, score, embedding, person) \
-                 VALUES (?1, ?2, 0.1, 0.1, 0.2, 0.2, 0.9, ?3, ?4)",
-                params![owner, file, faces::to_blob(v), id],
-            )?;
-            Ok(id)
-        })
-        .unwrap()
-    }
-
-    #[test]
-    fn the_same_name_makes_two_people_one() {
-        let (_d, s) = store();
-        let a = person(&s, "ana", "", &[1.0, 0.0], 1);
-        let b = person(&s, "ana", "Bea", &[0.0, 1.0], 2);
-        assert_eq!(name_person(&s, "ana", a, "  bea ").unwrap(), b);
-        let (people, on_b, name): (i64, i64, String) = s
-            .with_db(|db| {
-                Ok((
-                    db.query_row("SELECT COUNT(*) FROM photo_people", [], |r| r.get(0))?,
-                    db.query_row(
-                        "SELECT COUNT(*) FROM photo_faces WHERE person = ?1",
-                        [b],
-                        |r| r.get(0),
-                    )?,
-                    db.query_row("SELECT name FROM photo_people WHERE id = ?1", [b], |r| {
-                        r.get(0)
-                    })?,
-                ))
-            })
-            .unwrap();
-        assert_eq!((people, on_b, name.as_str()), (1, 2, "Bea"));
-    }
-
-    #[test]
-    fn nobody_names_another_persons_people() {
-        let (_d, s) = store();
-        let a = person(&s, "ana", "", &[1.0, 0.0], 1);
-        assert!(matches!(
-            name_person(&s, "eve", a, "Mallory"),
-            Err(StoreError::NotFound)
-        ));
-        assert!(matches!(
-            name_person(&s, "ana", a, &"x".repeat(81)),
-            Err(StoreError::BadName)
-        ));
-        assert_eq!(name_person(&s, "ana", a, "Ana\u{7}").unwrap(), a);
-    }
-
-    #[test]
-    fn a_face_is_cut_square_inside_the_picture() {
-        let d = tempfile::tempdir().unwrap();
-        let src = d.path().join("a.png");
-        image::RgbImage::from_pixel(400, 300, image::Rgb([200, 10, 10]))
-            .save(&src)
-            .unwrap();
-        // A face at the very edge still gives a whole square.
-        let jpg = cut_face(&src, [0.9, 0.0, 0.1, 0.2]).unwrap();
-        let back = image::load_from_memory(&jpg).unwrap();
-        assert_eq!((back.width(), back.height()), (FACE_SIDE, FACE_SIDE));
-    }
-}
+mod tests;

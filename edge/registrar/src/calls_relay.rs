@@ -39,7 +39,7 @@ pub const ALPN: &[u8] = b"losos-calls-relay/1";
 pub const MAX_PACKET: usize = 2048;
 
 /// How long an address that sent to a box's port may be sent to.
-pub const PEER_TTL: Duration = Duration::from_secs(60);
+pub const PEER_TTL: Duration = Duration::from_mins(1);
 
 /// Addresses remembered per box; past this, the stale ones go first.
 const MAX_PEERS: usize = 1024;
@@ -80,13 +80,13 @@ pub struct Info {
 }
 
 impl Relay {
-    pub fn new(opts: CallsRelayOpts) -> Result<Self> {
+    pub(crate) fn new(opts: CallsRelayOpts) -> Result<Self> {
         let made = rcgen::generate_simple_self_signed(vec!["losos-calls-relay".to_string()])
             .into_diagnostic()
             .wrap_err("make the calls relay's certificate")?;
         let cert = made.cert.der().clone();
         let digest = ring::digest::digest(&ring::digest::SHA256, cert.as_ref());
-        let sha256 = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        let sha256 = crate::identity::to_hex(digest.as_ref());
         Ok(Self {
             opts,
             cert,
@@ -95,7 +95,7 @@ impl Relay {
         })
     }
 
-    pub fn info(&self) -> Info {
+    pub(crate) fn info(&self) -> Info {
         Info {
             port: self.opts.listen.port(),
             cert_sha256: self.sha256.clone(),
@@ -138,6 +138,23 @@ impl Relay {
         }
         host_addresses().into_iter().map(|ip| (ip, ip)).collect()
     }
+
+    /// Bind `port` on each address for box `id`: the sockets, and the
+    /// addresses the browsers are told, in the same order.
+    async fn bind_media(&self, port: u16, id: &str) -> (Vec<Arc<UdpSocket>>, Vec<SocketAddr>) {
+        let mut sockets = Vec::new();
+        let mut offered = Vec::new();
+        for (bind, shown) in self.addresses().into_iter().take(256) {
+            match UdpSocket::bind((bind, port)).await {
+                Ok(s) => {
+                    sockets.push(Arc::new(s));
+                    offered.push(SocketAddr::new(shown, port));
+                }
+                Err(e) => tracing::warn!("calls relay: cannot bind {bind}:{port} for {id}: {e}"),
+            }
+        }
+        (sockets, offered)
+    }
 }
 
 /// Interfaces no browser reaches: the mesh's overlays, container bridges.
@@ -159,6 +176,7 @@ fn host_addresses() -> Vec<IpAddr> {
 }
 
 /// The front of a frame: which offered address, then the browser's.
+#[must_use]
 pub fn frame(index: u8, peer: SocketAddr, packet: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(packet.len() + 20);
     out.push(index);
@@ -178,6 +196,7 @@ pub fn frame(index: u8, peer: SocketAddr, packet: &[u8]) -> Vec<u8> {
 }
 
 /// The parts of a frame, or `None` for anything malformed.
+#[must_use]
 pub fn unframe(frame: &[u8]) -> Option<(u8, SocketAddr, &[u8])> {
     let (&index, rest) = frame.split_first()?;
     let (&family, rest) = rest.split_first()?;
@@ -245,7 +264,7 @@ impl Boxes {
 }
 
 /// Accept boxes until the endpoint fails.
-pub async fn run(relay: Arc<Relay>, auth: Auth) -> Result<()> {
+pub(crate) async fn run(relay: Arc<Relay>, auth: Auth) -> Result<()> {
     let endpoint = quinn::Endpoint::server(relay.server_config()?, relay.opts.listen)
         .into_diagnostic()
         .wrap_err_with(|| format!("bind the calls relay on {}", relay.opts.listen))?;
@@ -325,17 +344,7 @@ async fn forward(
     id: &str,
     hello: &mut quinn::SendStream,
 ) -> Result<()> {
-    let mut sockets = Vec::new();
-    let mut offered = Vec::new();
-    for (bind, shown) in relay.addresses().into_iter().take(256) {
-        match UdpSocket::bind((bind, port)).await {
-            Ok(s) => {
-                sockets.push(Arc::new(s));
-                offered.push(SocketAddr::new(shown, port));
-            }
-            Err(e) => tracing::warn!("calls relay: cannot bind {bind}:{port} for {id}: {e}"),
-        }
-    }
+    let (sockets, offered) = relay.bind_media(port, id).await;
     if sockets.is_empty() {
         let _ = hello.write_all(br#"{"error":"no media address"}"#).await;
         let _ = hello.finish();
@@ -350,11 +359,10 @@ async fn forward(
 
     let peers: Arc<Mutex<HashMap<(u8, SocketAddr), Instant>>> = Arc::default();
     let mut tasks = tokio::task::JoinSet::new();
-    for (index, socket) in sockets.iter().enumerate() {
+    for (index, socket) in (0..=u8::MAX).zip(sockets.iter()) {
         let socket = socket.clone();
         let conn = conn.clone();
         let peers = peers.clone();
-        let index = index as u8;
         tasks.spawn(async move {
             let mut buf = vec![0u8; MAX_PACKET + 1];
             loop {
@@ -447,36 +455,4 @@ fn remember(peers: &Mutex<HashMap<(u8, SocketAddr), Instant>>, index: u8, peer: 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn frames_round_trip_for_both_families() {
-        for peer in ["192.0.2.7:51234", "[2001:db8::7]:40000"] {
-            let peer: SocketAddr = peer.parse().unwrap();
-            assert_eq!(
-                unframe(&frame(9, peer, b"dtls")),
-                Some((9, peer, &b"dtls"[..]))
-            );
-        }
-    }
-
-    #[test]
-    fn malformed_frames_are_dropped() {
-        let peer: SocketAddr = "192.0.2.7:1".parse().unwrap();
-        let f = frame(0, peer, b"x");
-        for n in 0..f.len() {
-            assert_eq!(unframe(&f[..n]), None, "cut at {n}");
-        }
-        assert_eq!(unframe(&frame(0, peer, &[0; MAX_PACKET + 1])), None);
-    }
-
-    #[test]
-    fn the_peer_list_stays_bounded() {
-        let peers = Mutex::new(HashMap::new());
-        for port in 0..(MAX_PEERS as u16 + 10) {
-            remember(&peers, 0, SocketAddr::new(Ipv4Addr::LOCALHOST.into(), port));
-        }
-        assert_eq!(peers.lock().unwrap().len(), MAX_PEERS);
-    }
-}
+mod tests;

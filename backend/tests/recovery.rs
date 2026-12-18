@@ -146,7 +146,7 @@ fn the_version_and_variant_nibbles_are_forced_whatever_the_randomness_says() {
 fn the_hex_is_lowercase_and_the_hyphens_are_where_uuids_put_them() {
     let mut bytes = [0u8; 16];
     for (i, b) in bytes.iter_mut().enumerate() {
-        *b = (i as u8) * 17; // 0x00, 0x11, 0x22, ... — every nibble pair legible
+        *b = u8::try_from(i).unwrap() * 17; // 0x00, 0x11, 0x22, ... — every nibble pair legible
     }
     let uuid = format_uuid_v4(bytes);
 

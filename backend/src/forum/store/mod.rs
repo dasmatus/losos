@@ -118,7 +118,7 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub fn slug(self) -> &'static str {
+    pub(crate) fn slug(self) -> &'static str {
         match self {
             Builtin::BlogComments => "blog-comments",
         }
@@ -139,7 +139,7 @@ pub enum Limit {
 }
 
 impl Limit {
-    pub fn size(self) -> usize {
+    pub(crate) fn size(self) -> usize {
         match self {
             Limit::Title => 200,
             Limit::Body => 64 * 1024,

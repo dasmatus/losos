@@ -19,7 +19,7 @@ sidebar gives way to a bar along the bottom of the screen, within reach of
 your thumb: the first four places this person may open, then **More**, which
 brings the whole sidebar up from the bottom. Flick it down to close it. Chat
 and Mail come before the box's own places in that order, so a box that runs
-them puts them in the bar ahead of Apps and Storage.
+them puts them in the bar ahead of Store and Storage.
 
 Which entries you see depends on the box and on your account: an app that is
 not running has no entry, and a person who may not open a pane does not see
@@ -29,20 +29,20 @@ it. A folded entry opens by itself when the page is on one of its entries.
 
 | Section       | What is there                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**  | Whether the box is answering and for how long, the storage card, the app tiles and your board of widgets.                        |
-| **Apps**      | The apps on this box with their settings, the store, and the apps installed from it.                                            |
+| **Overview**  | A greeting, your recent files, a quick message, your repositories with pull requests open, the issues assigned to you, and your widgets. |
+| **Store**     | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
 | **Storage**   | How full the disk is, what is holding the room, and the reserve to claim.                                                        |
 | **Mesh**      | Joining other boxes, the hours this one lends its spare time, **Market** with disk sharing, and **Machines**.                     |
-| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards, and this box's network drawn and simulated.                                  |
+| **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards on an endless canvas, edited together.                                        |
 | **Wiki**      | LosOS Wiki, every wiki on this box.                                                                                              |
 | **Chat**      | LosOS Chat, while chat runs on the box.                                                                                          |
 | **Mail**      | LosOS Mail, while the box shares its storage.                                                                                    |
 | **Contacts**  | LosOS Contacts, while LosOS Cloud runs.                                                                                          |
 | **Calendar**  | LosOS Calendar, while LosOS Cloud runs.                                                                                          |
 | **Mesh CI**   | Workflows on this box, while Mesh CI runs.                                                                                       |
-| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Apps sit on their own in the sidebar, not under this one.       |
+| **Settings**  | The panes listed below, folded under one entry. Storage, Mesh and Store sit on their own in the sidebar, not under this one.       |
 
 **Settings** holds these panes, in this order: Network, Look, Hardware,
 Statistics, Security, Your account, Users, Moderation, Access tokens,
@@ -145,9 +145,9 @@ the toolbar.
 - **A note you are reading**: **Ask AI**, Copy, and a copy of the link to
   the section the words are in.
 - **Cards and arrows in Diagrams**: **Ask AI** when the cards have text, a
-  colour, editing the text of one card, aligning several, an arrow between
-  two cards, grouping, duplicating and deleting. Each one does the same as
-  the inspector's button, so one undo takes it back.
+  colour, editing the text of one card, an arrow between two cards,
+  grouping, duplicating and deleting. Each one does the same as the
+  canvas's own keys and panels, so one undo takes it back.
 
 With Mail or Chat on the box, the bar over text also sends the words by
 mail or in a chat. **Ask AI** shows only while the box's AI is turned on
@@ -172,7 +172,7 @@ every browser you sign in from shows the same pins.
 
 - On the Overview, point at an app tile and click the pin at its corner. A
   pinned tile keeps the pin, in colour.
-- On the Apps page, **Pin** sits beside each installed app.
+- On the Store page, **Pin** sits beside each installed app.
 - The pencil beside **Pinned** opens the full list. There you move a pin up
   or down, unpin it, and pin from four tabs: **Apps**, **Files**, which
   walks the folders of LosOS Cloud, **Repositories**, and **Issues**, which
@@ -203,9 +203,11 @@ again, through the spare-key route in
 
 The first time you reach these pages after setup, a short tour opens over
 the Overview: six steps on every box, and one more for each feature this
-box has ([The first run](../start/first-run) lists them). **Take the tour** under Settings, About opens it
-again. With "reduce motion" set in your system, each step shows a still
-picture instead of a moving one.
+box has ([The first run](../start/first-run) lists them). Someone you added
+gets a shorter tour of their own the first time they sign in, with only
+what they can use. **Take the tour** under Settings, About, or in the menu
+under your name, opens it again. With "reduce motion" set in your system,
+each step shows a still picture instead of a moving one.
 
 ## The mesh banner
 

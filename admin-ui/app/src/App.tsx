@@ -52,7 +52,7 @@ import { followAuth } from "@/lib/look";
 import { followPins } from "@/lib/pins";
 import { followPages, getPagesState, subscribePages } from "@/pages/store";
 import { readProgress } from "@/screens/wizard/progress";
-import { isTourOpen, startTour, subscribeTour } from "@/tour/store";
+import { startTour, useTourOpen } from "@/tour/shell";
 import { openPalette } from "@/palette/store";
 import { PaletteHost } from "@/palette/host";
 import { seededShuffle } from "@/lib/shuffle";
@@ -69,6 +69,8 @@ import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
+import { PixelField } from "@/components/pixel-field/pixel-field";
+import { ShellPixelField } from "@/components/pixel-field/shell-field";
 
 /* Screens load on demand.
  *
@@ -418,7 +420,7 @@ function Shell() {
    * says why instead of failing pane by pane. */
   const me = useMe();
   const held = signedIn && (me?.locked?.length ?? 0) > 0;
-  const tourOpen = React.useSyncExternalStore(subscribeTour, isTourOpen, () => false);
+  const tourOpen = useTourOpen(signedIn && !held && !inSetup);
   // An administrator editing a page (src/pages/editor.tsx): the page keeps
   // drawing beside the panel, so it gives the panel its room.
   const pageEditor = React.useSyncExternalStore(subscribePages, () => getPagesState().editor, () => null);
@@ -440,6 +442,7 @@ function Shell() {
   // wander out of halfway.
   const wizard = inSetup && !gitScreen ? (
     <div className={cn(leaving && "wizard-leave")} inert={leaving}>
+      {!preview && <PixelField />}
       <React.Suspense
         fallback={
           <div className="grid min-h-dvh place-items-center bg-ground text-ink">
@@ -501,6 +504,8 @@ function Shell() {
    * has toolbars and a sidebar of its own, and its own <main>. */
   const editing =
     signedIn && !held && location.pathname.startsWith("/office") && location.hash.length > 1;
+  /* Diagrams is a canvas: it takes the window's height and never scrolls it. */
+  const filling = editing || (signedIn && !held && location.pathname.startsWith("/diagrams"));
 
   const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 
@@ -515,20 +520,21 @@ function Shell() {
       inert={stage === "preview"}
       className={cn(
         "losos-shell min-h-dvh text-ink",
-        editing && "flex h-dvh flex-col",
+        filling && "flex h-dvh flex-col",
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
     >
+      <ShellPixelField signedOut={!signedIn && !gitScreen && stage === undefined} />
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {apple ? (
         <LiquidGlassProvider blur={20} variant="frosted" refraction={0}>
-          <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+          <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
             <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
           </ShellBody>
         </LiquidGlassProvider>
       ) : (
-        <ShellBody sidebar={<AppSidebar />} fill={editing || undefined}>
+        <ShellBody sidebar={<AppSidebar />} fill={filling || undefined}>
           <ShellInner editing={editing} hash={location.hash} signedIn={signedIn} held={held} gitScreen={gitScreen} />
         </ShellBody>
       )}

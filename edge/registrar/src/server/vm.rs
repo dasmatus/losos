@@ -40,7 +40,7 @@ pub(super) const MAX_TRANSFERS: usize = 4;
 
 /// How long a transfer may go without moving a byte before it is dropped:
 /// the slow-loris bound the five-second request budget is everywhere else.
-const TRANSFER_IDLE: Duration = Duration::from_secs(60);
+const TRANSFER_IDLE: Duration = Duration::from_mins(1);
 
 /// The size of one read when serving an upload back.
 const FETCH_CHUNK: usize = 256 * 1024;
@@ -478,7 +478,7 @@ async fn open_part(path: &Path) -> std::io::Result<tokio::fs::File> {
 
 /// `GET /market/vm-images/fetch/{token}`: a stored upload, for CDI's
 /// importer. The token is the credential; it is written only into the
-/// owner's own DataVolumes. Serves one byte range when asked
+/// owner's own `DataVolumes`. Serves one byte range when asked
 /// (`Range: bytes=a-b`), which lets the importer read the QCOW2 in place
 /// rather than download it to scratch space first. `HEAD` answers the size.
 async fn fetch(

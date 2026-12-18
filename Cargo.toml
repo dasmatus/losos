@@ -1,0 +1,157 @@
+# Every Rust crate in this repository, in one workspace with one lock.
+# crates.json says what each one is and which gates cover it; nix/packages.nix
+# builds the shipped ones from this lock.
+[workspace]
+resolver = "2"
+members = [
+  "admin-ui/app/src-tauri",
+  "admin-ui/lab/core",
+  "admin-ui/tui",
+  "backend",
+  "backend/access",
+  "backend/edge-path",
+  "backend/hivemind",
+  "backend/hivemind-server",
+  "backend/mdx",
+  "backend/plugins/anchor",
+  "backend/plugins/assistant",
+  "backend/plugins/basic",
+  "backend/wit-bindgen",
+  "backend/plugins/ci",
+  "backend/plugins/gate",
+  "backend/plugins/hidden",
+  "backend/plugins/look",
+  "backend/plugins/mail",
+  "backend/plugins/names",
+  "backend/plugins/page",
+  "backend/plugins/pages",
+  "backend/plugins/pins",
+  "backend/plugins/pm-ci",
+  "backend/plugins/pm-ci-wit",
+  "backend/plugins/probe",
+  "backend/plugins/problems",
+  "backend/plugins/report",
+  "backend/plugins/statistics",
+  "backend/plugins/widget",
+  "backend/sheets-core",
+  "backend/tear",
+  "edge/contracts/solana",
+  "edge/registrar",
+  "edge/vercel",
+  "tools/cargo-losos-rules",
+  "tools/speedrun/speedrun",
+  "tools/speedrun/speedrun-core",
+  "tools/speedrun/speedrun-tests",
+]
+# A bare `cargo build` at the root leaves out the two crates that need a
+# toolchain of their own: the desktop app (WebKitGTK) and the Solana
+# program (`cargo build-sbf`).
+default-members = [
+  "admin-ui/lab/core",
+  "admin-ui/tui",
+  "backend",
+  "backend/access",
+  "backend/edge-path",
+  "backend/hivemind",
+  "backend/hivemind-server",
+  "backend/mdx",
+  "backend/sheets-core",
+  "backend/tear",
+  "edge/registrar",
+  "edge/vercel",
+  "tools/cargo-losos-rules",
+  "tools/speedrun/speedrun",
+  "tools/speedrun/speedrun-core",
+  "tools/speedrun/speedrun-tests",
+]
+
+# What the plugins inherit (`version.workspace = true` and the rest).
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+# The SDK: the plugin host's imports as plain Rust, and the export macro,
+# losos-project/common's, shared with LosOS Desktop.
+losos-plugin = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-widget = { path = "backend/plugins/widget" }
+losos-names = { path = "backend/plugins/names" }
+losos-page = { path = "backend/plugins/page" }
+losos-report = { path = "backend/plugins/report" }
+# What LosOS's reports share with LosOS Desktop's: the text, fingerprints,
+# redaction and GitHub's device flow, with no I/O.
+losos-report-core = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-gate = { path = "backend/plugins/gate" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+anyhow = "1"
+thiserror = "2"
+
+# The clean-code lints every crate is held to. A crate takes them with
+# `[lints] workspace = true` once it passes them, and until then forbids
+# unsafe_code under its own [lints.rust]; nix/check-crates.ts refuses a
+# member that does neither (docs/decisions/0003-one-cargo-workspace.md).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+
+# rPGP's main branch, pinned by rev: every pgp release (through 0.22.1)
+# still pins ml-dsa 0.0.4 (CVE-2026-24850) and rsa 0.9 (RUSTSEC-2023-0071).
+# Back to a crates.io release once one ships with ml-dsa 0.1.
+[patch.crates-io]
+pgp = { git = "https://github.com/rpgp/rpgp", rev = "eb05aadd5744d8e633cdffa7c34293e7fb99a147" }
+
+# Profiles are the workspace's alone. Release builds are thin-LTO with one
+# codegen unit; the packages below trade speed for size or strip symbols.
+# wasm32-unknown-unknown aborts on panic whatever the profile says. The Nix
+# builds of lososd's plugins set their opt-level "s" (nix/packages.nix,
+# nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no per-package
+# profile can.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+
+[profile.release.package.losos]
+strip = true
+
+[profile.release.package."losos-app"]
+opt-level = "s"
+strip = true
+
+[profile.release.package."losos-edge-vercel"]
+opt-level = 3
+
+[profile.release.package."losos-lab-core"]
+opt-level = "z"
+strip = true
+
+[profile.release.package."losos-mdx"]
+opt-level = "z"
+strip = true
+
+[profile.release.package."losos-sheets-core"]
+opt-level = "z"
+strip = true
+
+[profile.release.package.speedrun]
+opt-level = 3
+strip = true
+
+[profile.release.package."speedrun-core"]
+opt-level = 3
+strip = true

@@ -98,6 +98,14 @@ Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
 zväzok s ovládačom alebo označený ako `external`, port pod 1024 alebo port,
 ktorý si zariadenie necháva, a port, ktorý používa iná aplikácia.
 
+Ešte predtým zariadenie prečíta každý kľúč a hodnotu súboru, v akejkoľvek
+hĺbke, a odmietne ten, ktorý pomenúva cestu ku kontajnerovému enginu: socket
+Dockeru, Podmanu alebo containerd (`docker.sock`, `/run/podman`,
+`/run/containerd`), porty démona 2375 a 2376, alebo `DOCKER_HOST`,
+`CONTAINER_HOST` či `PODMAN_HOST`. Kontajner, ktorý sa k nemu dostane, môže
+spustiť ďalší s pripojeným celým zariadením, preto to nesmie žiadna
+aplikácia, ani v štítku či príkaze.
+
 Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v jednotke, ktorú
 zariadenie zapíše pre každú službu: zalomenie riadka alebo iný riadiaci znak
 kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým a hodnoty v
@@ -125,7 +133,7 @@ najviac 39 malých písmen, číslic alebo pomlčiek. Súbory sú text, najviac
 toho istého názvu znova aplikáciu nahradí a zachová jej dáta aj port.
 
 Aplikácia dostane port z `losos.apps.ports`, dostupný iba z lokálnej siete.
-**Odstrániť** na paneli **Aplikácie** alebo `POST /api/apps/remove` ju
+**Odstrániť** na paneli **Obchod** alebo `POST /api/apps/remove` ju
 zastaví a port zatvorí. Priečinok s dátami zostane.
 
 ## Vlastné aplikácie zariadenia
@@ -154,7 +162,7 @@ Pri každom štarte ju `losos-builtin-board.service` upraví ako
 nainštalovanú aplikáciu a spustí. S `path` ju vstupná brána podáva na tejto
 ceste, bez predpony a iba do lokálnej siete, ak nie je `lanOnly = false`;
 `locationConfig` pridá do tej location riadky nginx.
-Jej názov si nainštalovaná aplikácia nemôže vziať a panel **Aplikácie** ju
+Jej názov si nainštalovaná aplikácia nemôže vziať a panel **Obchod** ju
 nemôže odstrániť.
 
 :::caution[Kto volá]

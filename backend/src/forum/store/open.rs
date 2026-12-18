@@ -1,14 +1,21 @@
-use super::*;
+use super::{
+    params, Connection, Error, Migration, Mutex, MutexGuard, OptionalExtension, Path, Result,
+    Store, Text,
+};
+use std::sync::PoisonError;
 
 impl Store {
     /// Opens (or makes) the file and brings its schema up to date.
+    /// # Errors
+    /// When the work it names fails; the error says why.
     pub fn open(path: &Path) -> Result<Store> {
         let conn = Connection::open(path)?;
         Store::init(conn)
     }
 
     /// A store that lives only as long as the process, for tests.
-    pub fn memory() -> Result<Store> {
+    #[cfg(test)]
+    pub(crate) fn memory() -> Result<Store> {
         Store::init(Connection::open_in_memory()?)
     }
 
@@ -30,15 +37,13 @@ impl Store {
     }
 
     pub(super) fn db(&self) -> MutexGuard<'_, Connection> {
-        self.conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     // ── people ───────────────────────────────────────────────────────────
 
     /// Remembers a person LosOS Login named, and the name they go by.
-    pub fn saw(&self, name: &str, display: &str) -> Result<()> {
+    pub(crate) fn saw(&self, name: &str, display: &str) -> Result<()> {
         self.db().execute(
             "INSERT INTO people (name, display, seen) VALUES (?1, ?2, ?3)
              ON CONFLICT (name) DO UPDATE SET display = excluded.display, seen = excluded.seen",
@@ -48,7 +53,7 @@ impl Store {
     }
 
     /// Whether the forum has seen this person: a blog exists only for them.
-    pub fn known(&self, name: &str) -> Result<bool> {
+    pub(crate) fn known(&self, name: &str) -> Result<bool> {
         Ok(self
             .db()
             .query_row("SELECT 1 FROM people WHERE name = ?1", [name], |_| Ok(()))
@@ -57,7 +62,7 @@ impl Store {
     }
 
     /// The name a person goes by, or their sign-in name.
-    pub fn display(&self, name: &str) -> Result<String> {
+    pub(crate) fn display(&self, name: &str) -> Result<String> {
         let display: Option<String> = self
             .db()
             .query_row("SELECT display FROM people WHERE name = ?1", [name], |r| {
@@ -69,9 +74,9 @@ impl Store {
             .unwrap_or_else(|| name.to_string()))
     }
 
-    /// The person's ActivityPub key pair (PEM), made by `make` the first
+    /// The person's `ActivityPub` key pair (PEM), made by `make` the first
     /// time it is asked for and kept.
-    pub fn keys(
+    pub(crate) fn keys(
         &self,
         name: &str,
         make: impl FnOnce() -> Result<(String, String)>,

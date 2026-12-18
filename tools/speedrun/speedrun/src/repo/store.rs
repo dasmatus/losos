@@ -45,7 +45,7 @@ impl PresentSet {
     }
 }
 
-pub struct FsStore {
+pub(crate) struct FsStore {
     pub objects_dir: PathBuf,
     pub common: PathBuf,
     /// Fanout subdirs already created by this process (256 possible).
@@ -67,7 +67,7 @@ pub struct FsStore {
 
 // Opening a store and knowing which objects it holds.
 impl FsStore {
-    pub fn new(common: &Path) -> FsStore {
+    pub(crate) fn new(common: &Path) -> FsStore {
         FsStore {
             objects_dir: common.join("objects"),
             common: common.to_path_buf(),
@@ -82,7 +82,7 @@ impl FsStore {
 
     /// A store whose objects dir is known empty (a just-initialised
     /// clone destination): seeds the present-set without a scan.
-    pub fn new_known_empty(common: &Path) -> FsStore {
+    pub(crate) fn new_known_empty(common: &Path) -> FsStore {
         let mut store = FsStore::new(common);
         store.present = Some(PresentSet::seeded(HashSet::new()));
         store
@@ -91,7 +91,7 @@ impl FsStore {
     /// A store seeded from a snapshot the caller already scanned
     /// (sync planning): workers share the `Arc` instead of each
     /// rescanning the destination.
-    pub fn with_shared_present(common: &Path, present: Arc<HashSet<ObjectId>>) -> FsStore {
+    pub(crate) fn with_shared_present(common: &Path, present: Arc<HashSet<ObjectId>>) -> FsStore {
         let mut store = FsStore::new(common);
         store.present = Some(PresentSet {
             base: Some(present),
@@ -136,7 +136,7 @@ impl FsStore {
     /// Record that `id` was deleted from this store by this process
     /// (gc): a shared base cannot be shrunk, so materialise it into
     /// `own` on first removal.
-    pub fn note_removed(&mut self, id: ObjectId) {
+    pub(crate) fn note_removed(&mut self, id: ObjectId) {
         if let Some(p) = &mut self.present {
             if p.base.is_some() {
                 let base = p.base.take().unwrap();
@@ -146,7 +146,7 @@ impl FsStore {
         }
     }
 
-    pub fn scan_objects(&self) -> BTreeSet<ObjectId> {
+    pub(crate) fn scan_objects(&self) -> BTreeSet<ObjectId> {
         self.scan_set().into_iter().collect()
     }
 

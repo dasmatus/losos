@@ -7,7 +7,7 @@
 
 pub mod model;
 
-use losos_plugin::{config, fs, lock, Plugin, Request, Response};
+use losos_plugin::{fs, Config, Fs, Lock, Plugin, Request, Response};
 use model::{BackgroundChoice, Invalid, Look, LookPatch, Mine, Store, Whose};
 
 /// The files, from the manifest's config.
@@ -20,27 +20,27 @@ pub struct FileStore {
 impl FileStore {
     fn from_config() -> Self {
         FileStore {
-            look: config::get_or("lookFile", "/var/lib/losos/look.json"),
-            background: config::get_or("backgroundFile", "/var/lib/losos/background.img"),
-            looks: config::get_or("looksDir", "/var/lib/losos/looks"),
+            look: Config::get_or("lookFile", "/var/lib/losos/look.json"),
+            background: Config::get_or("backgroundFile", "/var/lib/losos/background.img"),
+            looks: Config::get_or("looksDir", "/var/lib/losos/looks"),
         }
     }
 
     /// A person's file, `<name>.json` or `<name>.img`; the name has passed
     /// [`model::is_person_name`].
     fn person_file(&self, name: &str, ext: &str) -> String {
-        fs::join(&self.looks, &format!("{name}.{ext}"))
+        Fs::join(&self.looks, &format!("{name}.{ext}"))
     }
 
     /// Whether `looks/` is there yet: a path under a root needs the root to
     /// exist, and nobody has a look of their own on a fresh box.
     fn has_looks(&self) -> bool {
-        fs::exists(&self.looks).unwrap_or(false)
+        Fs::exists(&self.looks).unwrap_or(false)
     }
 
     /// Make `looks/` before the first person's file goes into it.
     fn make_looks(&self) -> anyhow::Result<()> {
-        fs::create_dir(&self.looks, Some(0o700))?;
+        Fs::create_dir(&self.looks, Some(0o700))?;
         Ok(())
     }
 
@@ -54,9 +54,9 @@ impl FileStore {
 
 impl Store for FileStore {
     fn load_look(&mut self) -> Look {
-        match fs::read_optional(&self.look) {
+        match Fs::read_optional(&self.look) {
             Ok(Some(bytes)) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                losos_plugin::log::warn(&format!(
+                losos_plugin::Log::warn(&format!(
                     "unreadable look file {}; using the plain look: {e}",
                     self.look
                 ));
@@ -64,7 +64,7 @@ impl Store for FileStore {
             }),
             Ok(None) => Look::default(),
             Err(e) => {
-                losos_plugin::log::warn(&format!(
+                losos_plugin::Log::warn(&format!(
                     "look file {} unreadable; using the plain look: {e}",
                     self.look
                 ));
@@ -75,7 +75,7 @@ impl Store for FileStore {
 
     fn save_look(&mut self, look: &Look) -> anyhow::Result<()> {
         let bytes = serde_json::to_vec(look)?;
-        fs::write(&self.look, &bytes, fs::WriteOptions::secret())?;
+        Fs::write(&self.look, &bytes, fs::WriteOptions::secret())?;
         Ok(())
     }
 
@@ -84,16 +84,16 @@ impl Store for FileStore {
             return None;
         }
         let path = self.person_file(name, "json");
-        match fs::read_optional(&path) {
+        match Fs::read_optional(&path) {
             Ok(Some(bytes)) => Some(serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                losos_plugin::log::warn(&format!(
+                losos_plugin::Log::warn(&format!(
                     "unreadable look file {path}; using the plain look: {e}"
                 ));
                 Mine::default()
             })),
             Ok(None) => None,
             Err(e) => {
-                losos_plugin::log::warn(&format!(
+                losos_plugin::Log::warn(&format!(
                     "look file {path} unreadable; using the plain look: {e}"
                 ));
                 Some(Mine::default())
@@ -104,7 +104,7 @@ impl Store for FileStore {
     fn save_person(&mut self, name: &str, mine: &Mine) -> anyhow::Result<()> {
         let bytes = serde_json::to_vec(mine)?;
         self.make_looks()?;
-        fs::write(
+        Fs::write(
             &self.person_file(name, "json"),
             &bytes,
             fs::WriteOptions::secret(),
@@ -116,7 +116,7 @@ impl Store for FileStore {
         if name.is_some() {
             self.make_looks()?;
         }
-        fs::write(&self.picture(name), bytes, fs::WriteOptions::secret())?;
+        Fs::write(&self.picture(name), bytes, fs::WriteOptions::secret())?;
         Ok(())
     }
 
@@ -124,14 +124,14 @@ impl Store for FileStore {
         if name.is_some() && !self.has_looks() {
             return Ok(None);
         }
-        Ok(fs::read_optional(&self.picture(name))?)
+        Ok(Fs::read_optional(&self.picture(name))?)
     }
 
     fn remove_picture(&mut self, name: Option<&str>) -> anyhow::Result<()> {
         if name.is_some() && !self.has_looks() {
             return Ok(());
         }
-        fs::remove_if_present(&self.picture(name))?;
+        Fs::remove_if_present(&self.picture(name))?;
         Ok(())
     }
 }
@@ -151,7 +151,7 @@ fn answer(result: anyhow::Result<serde_json::Value>) -> Response {
 /// Run `f` on the store with the look's lock held, so two changes at once
 /// cannot lose one of them.
 fn locked(f: impl FnOnce(&mut FileStore) -> anyhow::Result<serde_json::Value>) -> Response {
-    match lock::acquire("look") {
+    match Lock::acquire("look") {
         Ok(_guard) => answer(f(&mut FileStore::from_config())),
         Err(e) => Response::failed(&e),
     }

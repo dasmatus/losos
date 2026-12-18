@@ -22,3 +22,8 @@ hint is open.
 A plate of salmon, cut out of a photo taken by the project's author, who
 owns it. The admin pages and the handbook show it on 31 October only.
 `plate-128.png` is the same picture at 128 px.
+
+## The LosOS app's icons
+
+`admin-ui/app/src-tauri/icons/` is the same salmon on the admin pages'
+accent colour, drawn for each platform by `make.py` there.

@@ -10,7 +10,7 @@ use crate::http::Server;
 use crate::mirror::Mirror;
 
 #[derive(Subcommand)]
-pub enum MirrorCmd {
+pub(crate) enum MirrorCmd {
     /// Create an empty bare store.
     Init { store: PathBuf },
     /// Bring the store's refs and objects in line with a git
@@ -30,7 +30,7 @@ pub enum MirrorCmd {
 }
 
 #[derive(Subcommand)]
-pub enum ServeCmd {
+pub(crate) enum ServeCmd {
     /// List the store's workspaces and their heads.
     Refs {
         #[arg(long)]
@@ -60,7 +60,7 @@ pub enum ServeCmd {
 }
 
 impl MirrorCmd {
-    pub fn run(self) -> Result<()> {
+    pub(crate) fn run(self) -> Result<()> {
         match self {
             MirrorCmd::Init { store } => {
                 Mirror::new(&store).init()?;
@@ -78,7 +78,7 @@ impl MirrorCmd {
 }
 
 impl ServeCmd {
-    pub fn run(self) -> Result<()> {
+    pub(crate) fn run(self) -> Result<()> {
         match self {
             ServeCmd::Refs { store, git_dir } => Server::new(&store, git_dir.as_deref()).refs(),
             ServeCmd::Upload { store, git_dir } => Server::new(&store, git_dir.as_deref()).upload(),

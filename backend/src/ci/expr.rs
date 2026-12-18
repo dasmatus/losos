@@ -29,7 +29,7 @@ pub struct Scope<'a> {
 }
 
 impl<'a> Scope<'a> {
-    pub fn new(contexts: &'a Map<String, Value>) -> Scope<'a> {
+    pub(crate) fn new(contexts: &'a Map<String, Value>) -> Scope<'a> {
         Scope {
             contexts,
             failed: false,
@@ -57,140 +57,6 @@ enum Tok {
     Op(&'static str),
 }
 
-fn lex(src: &str) -> Result<Vec<Tok>, String> {
-    let chars: Vec<char> = src.chars().collect();
-    let mut i = 0;
-    let mut out = Vec::new();
-    while i < chars.len() {
-        let c = chars[i];
-        if c.is_whitespace() {
-            i += 1;
-            continue;
-        }
-        match c {
-            '\'' => {
-                let mut s = String::new();
-                i += 1;
-                loop {
-                    match chars.get(i) {
-                        None => return Err("a string is not closed".into()),
-                        Some('\'') if chars.get(i + 1) == Some(&'\'') => {
-                            s.push('\'');
-                            i += 2;
-                        }
-                        Some('\'') => {
-                            i += 1;
-                            break;
-                        }
-                        Some(&ch) => {
-                            s.push(ch);
-                            i += 1;
-                        }
-                    }
-                }
-                out.push(Tok::Str(s));
-            }
-            '.' if !chars.get(i + 1).is_some_and(char::is_ascii_digit)
-                || out.last().is_some_and(|t| {
-                    matches!(t, Tok::Ident(_) | Tok::RBracket | Tok::RParen | Tok::Star)
-                }) =>
-            {
-                out.push(Tok::Dot);
-                i += 1;
-            }
-            '*' => {
-                out.push(Tok::Star);
-                i += 1;
-            }
-            '[' => {
-                out.push(Tok::LBracket);
-                i += 1;
-            }
-            ']' => {
-                out.push(Tok::RBracket);
-                i += 1;
-            }
-            '(' => {
-                out.push(Tok::LParen);
-                i += 1;
-            }
-            ')' => {
-                out.push(Tok::RParen);
-                i += 1;
-            }
-            ',' => {
-                out.push(Tok::Comma);
-                i += 1;
-            }
-            '!' if chars.get(i + 1) == Some(&'=') => {
-                out.push(Tok::Op("!="));
-                i += 2;
-            }
-            '!' => {
-                out.push(Tok::Not);
-                i += 1;
-            }
-            '=' if chars.get(i + 1) == Some(&'=') => {
-                out.push(Tok::Op("=="));
-                i += 2;
-            }
-            '<' | '>' => {
-                let eq = chars.get(i + 1) == Some(&'=');
-                out.push(Tok::Op(match (c, eq) {
-                    ('<', true) => "<=",
-                    ('<', false) => "<",
-                    ('>', true) => ">=",
-                    _ => ">",
-                }));
-                i += if eq { 2 } else { 1 };
-            }
-            '&' if chars.get(i + 1) == Some(&'&') => {
-                out.push(Tok::Op("&&"));
-                i += 2;
-            }
-            '|' if chars.get(i + 1) == Some(&'|') => {
-                out.push(Tok::Op("||"));
-                i += 2;
-            }
-            c if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' => {
-                let start = i;
-                i += 1;
-                while i < chars.len()
-                    && (chars[i].is_ascii_alphanumeric()
-                        || chars[i] == '.'
-                        || ((chars[i] == '-' || chars[i] == '+')
-                            && matches!(chars[i - 1], 'e' | 'E')))
-                {
-                    i += 1;
-                }
-                let text: String = chars[start..i].iter().collect();
-                out.push(Tok::Num(
-                    parse_number(&text).ok_or_else(|| format!("{text} is not a number"))?,
-                ));
-            }
-            c if c.is_alphabetic() || c == '_' => {
-                let start = i;
-                while i < chars.len()
-                    && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '-')
-                {
-                    i += 1;
-                }
-                let word: String = chars[start..i].iter().collect();
-                out.push(match word.as_str() {
-                    "null" => Tok::Null,
-                    "true" => Tok::Bool(true),
-                    "false" => Tok::Bool(false),
-                    "NaN" => Tok::Num(f64::NAN),
-                    "Infinity" => Tok::Num(f64::INFINITY),
-                    _ => Tok::Ident(word),
-                });
-            }
-            other => return Err(format!("unexpected {other:?}")),
-        }
-    }
-    Ok(out)
-}
-
 fn parse_number(text: &str) -> Option<f64> {
     let t = text.trim();
     if t.is_empty() {
@@ -201,9 +67,13 @@ fn parse_number(text: &str) -> Option<f64> {
         None => (false, t.strip_prefix('+').unwrap_or(t)),
     };
     let v = if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
-        i64::from_str_radix(hex, 16).ok()? as f64
+        i64::from_str_radix(hex, 16)
+            .ok()?
+            .to_string()
+            .parse()
+            .ok()?
     } else if let Some(oct) = body.strip_prefix("0o") {
-        i64::from_str_radix(oct, 8).ok()? as f64
+        i64::from_str_radix(oct, 8).ok()?.to_string().parse().ok()?
     } else if body == "Infinity" {
         f64::INFINITY
     } else {
@@ -244,9 +114,9 @@ impl Parser {
         self.at += 1;
         t
     }
-    fn expect(&mut self, t: Tok) -> Result<(), String> {
+    fn expect(&mut self, t: &Tok) -> Result<(), String> {
         match self.next() {
-            Some(got) if got == t => Ok(()),
+            Some(got) if got == *t => Ok(()),
             got => Err(format!("expected {t:?}, found {got:?}")),
         }
     }
@@ -308,11 +178,11 @@ impl Parser {
                     self.at += 1;
                     if self.peek() == Some(&Tok::Star) {
                         self.at += 1;
-                        self.expect(Tok::RBracket)?;
+                        self.expect(&Tok::RBracket)?;
                         node = Node::Star(Box::new(node));
                     } else {
                         let index = self.or()?;
-                        self.expect(Tok::RBracket)?;
+                        self.expect(&Tok::RBracket)?;
                         node = Node::Index(Box::new(node), Box::new(index));
                     }
                 }
@@ -328,24 +198,24 @@ impl Parser {
             Some(Tok::Str(s)) => Ok(Node::Lit(Value::String(s))),
             Some(Tok::LParen) => {
                 let inner = self.or()?;
-                self.expect(Tok::RParen)?;
+                self.expect(&Tok::RParen)?;
                 Ok(inner)
             }
             Some(Tok::Ident(name)) => {
                 if self.peek() == Some(&Tok::LParen) {
                     self.at += 1;
                     let mut args = Vec::new();
-                    if self.peek() != Some(&Tok::RParen) {
+                    if self.peek() == Some(&Tok::RParen) {
+                        self.at += 1;
+                    } else {
                         loop {
                             args.push(self.or()?);
                             match self.next() {
-                                Some(Tok::Comma) => continue,
+                                Some(Tok::Comma) => {}
                                 Some(Tok::RParen) => break,
                                 t => return Err(format!("expected , or ), found {t:?}")),
                             }
                         }
-                    } else {
-                        self.at += 1;
                     }
                     Ok(Node::Call(name.to_ascii_lowercase(), args))
                 } else {
@@ -359,7 +229,7 @@ impl Parser {
 
 fn parse(src: &str) -> Result<Node, String> {
     let mut p = Parser {
-        toks: lex(src)?,
+        toks: lex::Lexer::lex(src)?,
         at: 0,
     };
     let node = p.or()?;
@@ -370,17 +240,23 @@ fn parse(src: &str) -> Result<Node, String> {
 }
 
 fn num(n: f64) -> Value {
+    whole(n).map_or_else(
+        || serde_json::Number::from_f64(n).map_or(Value::Null, Value::Number),
+        Value::from,
+    )
+}
+
+/// `n` as an integer, when it is a whole number an `f64` holds exactly.
+fn whole(n: f64) -> Option<i64> {
     if n.fract() == 0.0 && n.abs() < 9.0e15 {
-        Value::from(n as i64)
+        format!("{n:.0}").parse().ok()
     } else {
-        serde_json::Number::from_f64(n)
-            .map(Value::Number)
-            .unwrap_or(Value::Null)
+        None
     }
 }
 
 /// GitHub's truthiness.
-pub fn truthy(v: &Value) -> bool {
+pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -401,14 +277,14 @@ fn to_number(v: &Value) -> f64 {
 }
 
 /// How a value reads when it lands in a string: `${{ }}` in text.
-pub fn to_text(v: &Value) -> String {
+pub(crate) fn to_text(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
         Value::Bool(b) => b.to_string(),
-        Value::Number(n) => match n.as_f64() {
-            Some(f) if f.fract() == 0.0 && f.abs() < 9.0e15 => (f as i64).to_string(),
-            _ => n.to_string(),
-        },
+        Value::Number(n) => n
+            .as_f64()
+            .and_then(whole)
+            .map_or_else(|| n.to_string(), |i| i.to_string()),
         Value::String(s) => s.clone(),
         other => serde_json::to_string_pretty(other).unwrap_or_default(),
     }
@@ -515,12 +391,10 @@ fn eval(node: &Node, scope: &Scope<'_>) -> Result<Value, String> {
             let base = eval(base, scope)?;
             match (&base, eval(index, scope)?) {
                 (Value::Array(items), i) => {
-                    let n = to_number(&i);
-                    if n >= 0.0 && n.fract() == 0.0 {
-                        items.get(n as usize).cloned().unwrap_or(Value::Null)
-                    } else {
-                        Value::Null
-                    }
+                    let at = whole(to_number(&i)).and_then(|n| usize::try_from(n).ok());
+                    at.and_then(|n| items.get(n))
+                        .cloned()
+                        .unwrap_or(Value::Null)
                 }
                 (_, key) => prop(&base, &to_text(&key)),
             }
@@ -604,7 +478,7 @@ fn call(name: &str, args: &[Value], scope: &Scope<'_>) -> Result<Value, String> 
 }
 
 /// Evaluate one expression (without the `${{ }}`).
-pub fn evaluate(src: &str, scope: &Scope<'_>) -> Result<Value, String> {
+pub(crate) fn evaluate(src: &str, scope: &Scope<'_>) -> Result<Value, String> {
     eval(&parse(src)?, scope)
 }
 
@@ -626,8 +500,8 @@ fn uses_status(node: &Node) -> bool {
 
 /// An `if:`: a bare expression or one in `${{ }}`, with `success() &&`
 /// in front unless it checks the status itself. Missing is `success()`.
-pub fn condition(src: Option<&str>, scope: &Scope<'_>) -> Result<bool, String> {
-    let src = src.map(str::trim).unwrap_or("");
+pub(crate) fn condition(src: Option<&str>, scope: &Scope<'_>) -> Result<bool, String> {
+    let src = src.map_or("", str::trim);
     let inner = match src.strip_prefix("${{").and_then(|s| s.strip_suffix("}}")) {
         Some(e) if !e.contains("${{") => e.trim(),
         _ if src.contains("${{") => {
@@ -649,7 +523,7 @@ pub fn condition(src: Option<&str>, scope: &Scope<'_>) -> Result<bool, String> {
 }
 
 /// Replace every `${{ ... }}` in `text` with its value.
-pub fn interpolate(text: &str, scope: &Scope<'_>) -> Result<String, String> {
+pub(crate) fn interpolate(text: &str, scope: &Scope<'_>) -> Result<String, String> {
     let mut out = String::new();
     let mut rest = text;
     while let Some(start) = rest.find("${{") {
@@ -682,7 +556,7 @@ fn closing(s: &str) -> Option<usize> {
 /// A value from the workflow with every string in it interpolated. A
 /// string that is one whole `${{ }}` keeps the value's type, as GitHub
 /// does for `strategy.matrix: ${{ fromJSON(...) }}`.
-pub fn interpolate_value(v: &Value, scope: &Scope<'_>) -> Result<Value, String> {
+pub(crate) fn interpolate_value(v: &Value, scope: &Scope<'_>) -> Result<Value, String> {
     Ok(match v {
         Value::String(s) => {
             let t = s.trim();
@@ -708,103 +582,6 @@ pub fn interpolate_value(v: &Value, scope: &Scope<'_>) -> Result<Value, String> 
     })
 }
 
+mod lex;
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn ctx() -> Map<String, Value> {
-        json!({
-            "github": { "ref": "refs/heads/main", "event_name": "push", "sha": "abc" },
-            "matrix": { "os": "ubuntu", "node": 20 },
-            "env": { "NAME": "LosOS" },
-            "steps": { "build": { "outputs": { "size": "12" }, "outcome": "success" } },
-            "needs": { "a": { "result": "success" }, "b": { "result": "failure" } },
-            "list": [{ "name": "x" }, { "name": "y" }],
-        })
-        .as_object()
-        .unwrap()
-        .clone()
-    }
-
-    fn ev(src: &str) -> Value {
-        let c = ctx();
-        evaluate(src, &Scope::new(&c)).unwrap()
-    }
-
-    #[test]
-    fn literals_and_operators() {
-        assert_eq!(ev("1 == 1.0"), json!(true));
-        assert_eq!(ev("'abc' == 'ABC'"), json!(true));
-        assert_eq!(ev("'1' == 1"), json!(true));
-        assert_eq!(ev("null == 0"), json!(true));
-        assert_eq!(ev("'' || 'fallback'"), json!("fallback"));
-        assert_eq!(ev("'x' && 'y'"), json!("y"));
-        assert_eq!(ev("!0"), json!(true));
-        assert_eq!(ev("0x10 > 15"), json!(true));
-        assert_eq!(ev("'it''s'"), json!("it's"));
-        assert_eq!(ev("-1.5 < 0"), json!(true));
-        assert_eq!(ev("(1 == 2) || (2 >= 2)"), json!(true));
-    }
-
-    #[test]
-    fn contexts() {
-        assert_eq!(ev("github.ref"), json!("refs/heads/main"));
-        assert_eq!(ev("github['event_name']"), json!("push"));
-        assert_eq!(ev("matrix.node"), json!(20));
-        assert_eq!(ev("steps.build.outputs.size"), json!("12"));
-        assert_eq!(ev("steps.missing.outputs.size"), json!(null));
-        assert_eq!(ev("list.*.name"), json!(["x", "y"]));
-        assert_eq!(ev("list[1].name"), json!("y"));
-        assert_eq!(ev("contains(needs.*.result, 'failure')"), json!(true));
-        assert_eq!(ev("GITHUB.REF"), json!("refs/heads/main"));
-    }
-
-    #[test]
-    fn functions() {
-        assert_eq!(ev("contains('Hello world', 'WORLD')"), json!(true));
-        assert_eq!(ev("startsWith(github.ref, 'refs/heads/')"), json!(true));
-        assert_eq!(ev("endsWith('a.tar.gz', '.GZ')"), json!(true));
-        assert_eq!(
-            ev("format('{0} on {1}{{x}}', env.NAME, matrix.os)"),
-            json!("LosOS on ubuntu{x}")
-        );
-        assert_eq!(ev("join(list.*.name, '+')"), json!("x+y"));
-        assert_eq!(ev("fromJSON('{\"a\":[1,2]}').a[1]"), json!(2));
-        assert_eq!(ev("toJSON(matrix.node)"), json!("20"));
-        assert_eq!(ev("hashFiles('**/Cargo.lock')"), json!(""));
-    }
-
-    #[test]
-    fn conditions() {
-        let c = ctx();
-        let ok = Scope::new(&c);
-        let failed = Scope {
-            failed: true,
-            ..Scope::new(&c)
-        };
-        assert!(condition(None, &ok).unwrap());
-        assert!(!condition(None, &failed).unwrap());
-        assert!(condition(Some("github.event_name == 'push'"), &ok).unwrap());
-        assert!(!condition(Some("github.event_name == 'push'"), &failed).unwrap());
-        assert!(condition(Some("${{ failure() }}"), &failed).unwrap());
-        assert!(condition(Some("always()"), &failed).unwrap());
-        assert!(!condition(Some("${{ github.ref == 'refs/heads/dev' }}"), &ok).unwrap());
-    }
-
-    #[test]
-    fn interpolation() {
-        let c = ctx();
-        let s = Scope::new(&c);
-        assert_eq!(
-            interpolate("node-${{ matrix.node }} on ${{ matrix.os }}", &s).unwrap(),
-            "node-20 on ubuntu"
-        );
-        assert_eq!(interpolate("${{ '}}' }}", &s).unwrap(), "}}");
-        assert_eq!(
-            interpolate_value(&json!("${{ fromJSON('[1,2]') }}"), &s).unwrap(),
-            json!([1, 2])
-        );
-        assert!(interpolate("${{ nope( }}", &s).is_err());
-    }
-}
+mod tests;

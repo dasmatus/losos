@@ -3,49 +3,8 @@
 //! its props are strings checked here, and the HTML each one becomes is
 //! written by `render`, not by the document.
 
-/// What a prop may hold.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Prop {
-    /// Any text, written out escaped.
-    Text,
-    /// One of these words.
-    Choice(&'static [&'static str]),
-    /// A link: http, https, mailto, or a path the resolver takes.
-    Url,
-    /// A picture or other file, resolved like a Markdown image.
-    File,
-    /// Present or not, with no value (`<Details open>`).
-    Flag,
-    /// A whole number from 1 to 1000 (a cell's span).
-    Number,
-    /// A date, `YYYY-MM-DD`.
-    Date,
-}
-
-impl Prop {
-    /// Whether `value` is one this prop takes. Flags take none.
-    pub fn accepts(self, value: &str) -> bool {
-        match self {
-            Prop::Text | Prop::Url | Prop::File => true,
-            Prop::Choice(words) => words.contains(&value),
-            Prop::Flag => false,
-            Prop::Number => {
-                value.len() <= 4
-                    && value.bytes().all(|b| b.is_ascii_digit())
-                    && value.parse::<u32>().is_ok_and(|n| (1..=1000).contains(&n))
-            }
-            Prop::Date => {
-                let b = value.as_bytes();
-                b.len() == 10
-                    && b[4] == b'-'
-                    && b[7] == b'-'
-                    && b.iter()
-                        .enumerate()
-                        .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
-            }
-        }
-    }
-}
+mod prop;
+pub use prop::Prop;
 
 /// One element a document may write.
 #[derive(Debug)]
@@ -57,6 +16,7 @@ pub struct Component {
 }
 
 impl Component {
+    #[must_use]
     pub fn prop(&self, name: &str) -> Option<Prop> {
         self.props.iter().find(|(n, _)| *n == name).map(|(_, p)| *p)
     }
@@ -164,6 +124,22 @@ pub const COMPONENTS: &[Component] = &[
         name: "Header",
         props: &[],
         required: &[],
+    },
+    Component {
+        name: "LetterPart",
+        props: &[(
+            "part",
+            Prop::Choice(&[
+                "return",
+                "address",
+                "info",
+                "reference",
+                "date",
+                "head",
+                "signature",
+            ]),
+        )],
+        required: &["part"],
     },
     Component {
         name: "Footer",
@@ -288,6 +264,6 @@ pub const INTRINSIC: &[Component] = &[
 ];
 
 /// The element a JSX name stands for, if a document may use it.
-pub fn find(name: &str) -> Option<&'static Component> {
+pub(crate) fn find(name: &str) -> Option<&'static Component> {
     COMPONENTS.iter().chain(INTRINSIC).find(|c| c.name == name)
 }

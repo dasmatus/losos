@@ -36,7 +36,7 @@ fn is_app_path(p: &str) -> bool {
 }
 
 impl ComposeRequest {
-    pub fn parse(body: &Value) -> anyhow::Result<Self> {
+    pub(crate) fn parse(body: &Value) -> anyhow::Result<Self> {
         let release = body
             .get("release")
             .and_then(Value::as_str)

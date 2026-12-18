@@ -457,7 +457,7 @@ impl Ring {
         json!({
             "available": true,
             "reason": null,
-            "since": r.started.map(|s| rfc3339(s as u64)),
+            "since": r.started.map(|s| rfc3339(format!("{:.0}", s.trunc()).parse().unwrap_or(0))),
             "totals": {
                 "requests": r.requests.round(),
                 "clientErrors": r.codes[2].round(),
@@ -486,7 +486,7 @@ fn round_ms(ms: f64) -> f64 {
 /// Seconds since the Unix epoch as RFC 3339 in UTC, `1970-01-01T00:00:00Z`.
 #[must_use]
 pub fn rfc3339(secs: u64) -> String {
-    let days = (secs / 86_400) as i64;
+    let days = i64::try_from(secs / 86_400).unwrap_or(i64::MAX);
     let rem = secs % 86_400;
     // Howard Hinnant's civil_from_days.
     let z = days + 719_468;

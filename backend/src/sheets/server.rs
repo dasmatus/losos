@@ -12,6 +12,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
+mod routes;
+use routes::Routes;
+
 #[derive(Deserialize)]
 struct Named {
     name: String,
@@ -95,115 +98,10 @@ pub fn configure(prefix: &str, dir: PathBuf) -> impl FnOnce(&mut web::ServiceCon
     let prefix = prefix.to_string();
     move |cfg| {
         cfg.app_data(web::Data::new(dir))
-            .route(&format!("{prefix}/health"), web::get().to(health))
-            .route(
-                &format!("{prefix}/workbooks"),
-                web::get().to(list_workbooks),
-            )
-            .route(
-                &format!("{prefix}/workbooks"),
-                web::post().to(create_workbook),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets"),
-                web::get().to(list_sheets),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets"),
-                web::post().to(create_sheet),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}"),
-                web::patch().to(update_sheet),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}"),
-                web::delete().to(delete_sheet),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields"),
-                web::post().to(add_field),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields/{{field}}"),
-                web::patch().to(update_field),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/fields/{{field}}"),
-                web::delete().to(delete_field),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/styles"),
-                web::put().to(set_styles),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/merges/set"),
-                web::post().to(set_merge),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/merges/clear"),
-                web::post().to(clear_merge),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/charts"),
-                web::get().to(list_charts),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/charts"),
-                web::post().to(set_chart),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/charts/{{chart}}"),
-                web::delete().to(remove_chart),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/export.csv"),
-                web::get().to(export_csv),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/rows"),
-                web::get().to(rows),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/rows/shift"),
-                web::post().to(shift_row),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/sheets/{{sheet}}/cells"),
-                web::put().to(set_cell),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/formula/sql"),
-                web::post().to(formula_sql),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/query"),
-                web::post().to(query),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/mdx/render"),
-                web::post().to(render_mdx),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/export"),
-                web::get().to(export),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/export.xlsx"),
-                web::get().to(export_xlsx),
-            )
-            .route(
-                &format!("{prefix}/workbooks/{{id}}/export.ods"),
-                web::get().to(export_ods),
-            )
-            .route(
-                &format!("{prefix}/import/excel"),
-                web::post().to(import_excel),
-            )
-            .route(
-                &format!("{prefix}/import/sheets"),
-                web::post().to(import_sheets),
-            );
+            .route(&format!("{prefix}/health"), web::get().to(health));
+        Routes::workbooks(cfg, &prefix);
+        Routes::sheet(cfg, &prefix);
+        Routes::workbook(cfg, &prefix);
     }
 }
 

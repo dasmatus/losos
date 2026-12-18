@@ -8,10 +8,14 @@
 //! what the daemon sees.
 
 use assert_fs::TempDir;
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "admin_api/audit.rs"]
+mod audit;
 
 /// How long to wait for the daemon to answer on `/api/health`.
 const BOOT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -109,13 +113,13 @@ impl Daemon {
         let mut request =
             format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         if let Some(value) = authorization {
-            request.push_str(&format!("Authorization: {value}\r\n"));
+            let _ = write!(request, "Authorization: {value}\r\n");
         }
         if body.is_some() {
             request.push_str("Content-Type: application/json\r\n");
         }
         let body = body.unwrap_or_default();
-        request.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+        let _ = write!(request, "Content-Length: {}\r\n\r\n", body.len());
         request.push_str(body);
 
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
@@ -150,7 +154,7 @@ impl Response {
     fn parse(raw: &[u8]) -> Option<Response> {
         let text = String::from_utf8_lossy(raw);
         let status = text.split_whitespace().nth(1)?.parse().ok()?;
-        let body = text.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
+        let body = text.split_once("\r\n\r\n").map_or("", |(_, b)| b);
         Some(Response {
             status,
             body: body.to_string(),
@@ -352,28 +356,5 @@ fn wrong_owner_passwords_are_throttled_though_the_token_is_right() {
             .request("GET", "/api/state", Some(&right), None)
             .status,
         200
-    );
-}
-
-#[test]
-fn mutating_routes_still_answer_when_the_audit_log_cannot_be_written() {
-    // The audit path is fixed at /var/lib/losos/audit.log, which a test runner
-    // usually cannot write. A failed append is journalled and must never turn
-    // into a failed request; the append itself is covered by the guard.rs
-    // unit tests.
-    let daemon = Daemon::start(None);
-    let token = daemon.token();
-    let right = format!("Bearer {token}");
-    let bad = format!("Bearer {}", flip_last(&token));
-
-    assert_eq!(
-        daemon.request("POST", "/api/grow", Some(&bad), None).status,
-        401
-    );
-    assert_eq!(
-        daemon
-            .request("POST", "/api/change", Some(&right), Some("{}"))
-            .status,
-        400
     );
 }

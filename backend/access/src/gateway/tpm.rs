@@ -5,12 +5,12 @@
 //! cryptography do not justify a TSS. The box never talks to a TPM. It reads
 //! what the gateway's TPM produced ([`Public`], [`Attest`], [`Signature`]),
 //! and makes the one input the gateway's TPM has to decrypt
-//! ([`make_credential`]), which is TPM2_MakeCredential done in software, as
+//! ([`make_credential`]), which is `TPM2_MakeCredential` done in software, as
 //! `tpm2_makecredential --tcti none` does it.
 
-use cipher::{AsyncStreamCipher, KeyIvInit};
-use hmac::{Hmac, Mac};
-use rand::{CryptoRng, RngCore};
+use cipher::KeyIvInit;
+use hmac::{Hmac, KeyInit, Mac};
+use rand::CryptoRng;
 use sha2::{Digest, Sha256};
 
 pub const ALG_RSA: u16 = 0x0001;
@@ -24,7 +24,7 @@ pub const ECC_NIST_P256: u16 = 0x0003;
 
 /// `TPM_GENERATED_VALUE`: the first word of anything the TPM itself made.
 /// A restricted signing key refuses to sign data that starts with it, which
-/// is why a quote signed by one can only have come from TPM2_Quote.
+/// is why a quote signed by one can only have come from `TPM2_Quote`.
 pub const GENERATED: u32 = 0xff54_4347;
 pub const ST_ATTEST_QUOTE: u16 = 0x8018;
 
@@ -152,6 +152,9 @@ pub struct Public {
 impl Public {
     /// Parse a `TPM2B_PUBLIC`, as `tpm2_createek -u` and `tpm2_createak -u`
     /// write it.
+    ///
+    /// # Errors
+    /// Why the TPM's bytes do not hold.
     pub fn from_tpm2b(bytes: &[u8]) -> R<Public> {
         let mut r = Reader::new(bytes);
         let area = r.sized()?;
@@ -230,6 +233,9 @@ impl Public {
 
     /// The object's name: its name algorithm, then that hash of the public
     /// area. What credential activation binds and a quote's signer names.
+    ///
+    /// # Errors
+    /// Why the TPM's bytes do not hold.
     pub fn name(&self) -> R<Vec<u8>> {
         if self.name_alg != ALG_SHA256 {
             return Err(TpmError::Unsupported("a name algorithm other than SHA-256"));
@@ -240,6 +246,7 @@ impl Public {
     }
 
     /// The `TPM2B_PUBLIC` bytes again.
+    #[must_use]
     pub fn to_tpm2b(&self) -> Vec<u8> {
         sized(&self.area)
     }
@@ -247,6 +254,9 @@ impl Public {
 
 /// Is `ak` an attestation key: a restricted P-256 ECDSA signing key with
 /// SHA-256, fixed to its TPM.
+///
+/// # Errors
+/// Why the TPM's bytes do not hold.
 pub fn check_ak(ak: &Public) -> R<()> {
     if ak.attributes & AK_ATTRIBUTES != AK_ATTRIBUTES || ak.attributes & DECRYPT != 0 {
         return Err(TpmError::Crypto(
@@ -267,7 +277,7 @@ pub fn check_ak(ak: &Public) -> R<()> {
 
 // ── credential activation ─────────────────────────────────────────────────
 
-/// KDFa (TPM 2.0 part 1, 11.4.10.2): SP 800-108 counter mode over
+/// `KDFa` (TPM 2.0 part 1, 11.4.10.2): SP 800-108 counter mode over
 /// HMAC-SHA-256. `label` is given without its terminating NUL, which this
 /// adds, as the specification counts it part of the label.
 fn kdfa(key: &[u8], label: &str, context_u: &[u8], context_v: &[u8], bits: u32) -> Vec<u8> {
@@ -275,8 +285,7 @@ fn kdfa(key: &[u8], label: &str, context_u: &[u8], context_v: &[u8], bits: u32) 
     let mut out = Vec::with_capacity(bytes + 32);
     let mut counter: u32 = 1;
     while out.len() < bytes {
-        let mut mac =
-            <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes a key of any length");
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes a key of any length");
         mac.update(&counter.to_be_bytes());
         mac.update(label.as_bytes());
         mac.update(&[0]);
@@ -298,11 +307,16 @@ fn kdfa(key: &[u8], label: &str, context_u: &[u8], context_v: &[u8], bits: u32) 
 /// lives in the same TPM as the endorsement key the maker certified: only
 /// that TPM can turn the credential back into `secret`, and it does so only
 /// for an object whose name matches.
+/// # Errors
+/// Why the TPM's bytes do not hold.
+///
+/// # Panics
+/// Why the TPM's bytes do not hold.
 pub fn make_credential(
     ek: &Public,
     name: &[u8],
     secret: &[u8],
-    rng: &mut (impl CryptoRng + RngCore),
+    rng: &mut impl CryptoRng,
 ) -> R<(Vec<u8>, Vec<u8>)> {
     let Key::Rsa {
         modulus,
@@ -327,27 +341,27 @@ pub fn make_credential(
 
     let mut seed = [0u8; 32];
     rng.fill_bytes(&mut seed);
-    let public = rsa::RsaPublicKey::new(
-        rsa::BigUint::from_bytes_be(modulus),
-        rsa::BigUint::from(*exponent),
+    let public = rsa::PublicKey::new(
+        rsa::BoxedUint::from_be_slice_vartime(modulus),
+        rsa::BoxedUint::from(*exponent),
     )
     .map_err(|_| TpmError::Crypto("the endorsement key is not a usable RSA key"))?;
     let encrypted_seed = public
         .encrypt(
             rng,
-            rsa::Oaep::new_with_label::<Sha256, _>("IDENTITY\0"),
+            rsa::Oaep::<Sha256>::new_with_label(&b"IDENTITY\0"[..]),
             &seed,
         )
         .map_err(|_| TpmError::Crypto("RSA-OAEP failed"))?;
 
     let sym_key = kdfa(&seed, "STORAGE", name, &[], 128);
     let mut enc_identity = sized(secret);
-    cfb_mode::Encryptor::<aes::Aes128>::new(sym_key.as_slice().into(), &[0u8; 16].into())
+    cfb_mode::Encryptor::<aes::Aes128>::new_from_slices(&sym_key, &[0u8; 16])
+        .expect("KDFa gives a 16-byte key")
         .encrypt(&mut enc_identity);
 
     let hmac_key = kdfa(&seed, "INTEGRITY", &[], &[], 256);
-    let mut mac =
-        <Hmac<Sha256> as Mac>::new_from_slice(&hmac_key).expect("HMAC takes a key of any length");
+    let mut mac = Hmac::<Sha256>::new_from_slice(&hmac_key).expect("HMAC takes any key");
     mac.update(&enc_identity);
     mac.update(name);
     let outer = mac.finalize().into_bytes();
@@ -368,6 +382,9 @@ pub fn credential_file(id_object: &[u8], encrypted_secret: &[u8]) -> Vec<u8> {
 }
 
 /// Split a `tpm2_makecredential -o` file into its two blobs.
+///
+/// # Errors
+/// Why the TPM's bytes do not hold.
 pub fn parse_credential_file(bytes: &[u8]) -> R<(Vec<u8>, Vec<u8>)> {
     let mut r = Reader::new(bytes);
     if r.u32()? != CREDENTIAL_FILE_MAGIC || r.u32()? != CREDENTIAL_FILE_VERSION {
@@ -396,6 +413,10 @@ pub struct Attest {
 }
 
 impl Attest {
+    /// Read a `TPMS_ATTEST`.
+    ///
+    /// # Errors
+    /// Why the TPM's bytes do not hold.
     pub fn parse(bytes: &[u8]) -> R<Attest> {
         let mut r = Reader::new(bytes);
         if r.u32()? != GENERATED {
@@ -450,6 +471,10 @@ pub struct Signature {
 }
 
 impl Signature {
+    /// Read a `TPMT_SIGNATURE`.
+    ///
+    /// # Errors
+    /// Why the TPM's bytes do not hold.
     pub fn parse(bytes: &[u8]) -> R<Signature> {
         let mut r = Reader::new(bytes);
         if r.u16()? != ALG_ECDSA || r.u16()? != ALG_SHA256 {
@@ -479,17 +504,20 @@ fn left_pad_32(v: &[u8]) -> R<[u8; 32]> {
 
 /// Check that `ak` signed `attest`. The attestation key's shape is checked
 /// separately ([`check_ak`]).
+///
+/// # Errors
+/// Why the TPM's bytes do not hold.
 pub fn verify_quote(ak: &Public, attest: &[u8], sig: &Signature) -> R<()> {
     use p256::ecdsa::signature::Verifier;
     let Key::Ecc { x, y, .. } = &ak.key else {
         return Err(TpmError::Unsupported("an attestation key that is not ECC"));
     };
-    let point = p256::EncodedPoint::from_affine_coordinates(
+    let point = p256::Sec1Point::from_affine_coordinates(
         &left_pad_32(x)?.into(),
         &left_pad_32(y)?.into(),
         false,
     );
-    let key = p256::ecdsa::VerifyingKey::from_encoded_point(&point)
+    let key = p256::ecdsa::VerifyingKey::from_sec1_point(&point)
         .map_err(|_| TpmError::Crypto("the attestation key is not a point on P-256"))?;
     let signature =
         p256::ecdsa::Signature::from_scalars(left_pad_32(&sig.r)?, left_pad_32(&sig.s)?)
@@ -518,121 +546,4 @@ pub fn pcr_digest(values: &[[u8; 32]]) -> [u8; 32] {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-
-    /// Made by `tpm2_createek -G rsa` and `tpm2_createak -G ecc -g sha256 -s
-    /// ecdsa` on swtpm, then a `tpm2_quote -l sha256:4,11,15 -q
-    /// 00112233…eeff` after extending PCR 15 with sha256("hello").
-    pub(crate) mod vectors {
-        include!("testdata/swtpm.rs");
-    }
-
-    fn hex(s: &str) -> Vec<u8> {
-        hex::decode(s).unwrap()
-    }
-
-    #[test]
-    fn the_keys_parse_and_their_names_are_what_the_tpm_said() {
-        let ek = Public::from_tpm2b(&hex(vectors::EK_PUB)).unwrap();
-        assert!(matches!(
-            ek.key,
-            Key::Rsa {
-                bits: 2048,
-                exponent: 65_537,
-                symmetric: Some((ALG_AES, 128)),
-                ..
-            }
-        ));
-        let ak = Public::from_tpm2b(&hex(vectors::AK_PUB)).unwrap();
-        check_ak(&ak).unwrap();
-        assert_eq!(hex::encode(ak.name().unwrap()), vectors::AK_NAME);
-        assert_eq!(ak.to_tpm2b(), hex(vectors::AK_PUB));
-        // An EK is a decryption key: never an attestation key.
-        assert!(check_ak(&ek).is_err());
-    }
-
-    #[test]
-    fn the_quote_verifies_and_carries_the_nonce_and_the_pcr_digest() {
-        let ak = Public::from_tpm2b(&hex(vectors::AK_PUB)).unwrap();
-        let attest_bytes = hex(vectors::ATTEST);
-        let sig = Signature::parse(&hex(vectors::SIG)).unwrap();
-        verify_quote(&ak, &attest_bytes, &sig).unwrap();
-        let attest = Attest::parse(&attest_bytes).unwrap();
-        assert_eq!(attest.extra_data, hex(vectors::QUALIFYING));
-        assert_eq!(attest.selection, vec![(ALG_SHA256, vec![4, 11, 15])]);
-        let values = hex(vectors::PCR_VALUES);
-        let values: Vec<[u8; 32]> = values
-            .chunks(32)
-            .map(|c| <[u8; 32]>::try_from(c).unwrap())
-            .collect();
-        assert_eq!(attest.pcr_digest, pcr_digest(&values));
-        // PCR 15 was extended once, with sha256("hello"), from zero.
-        assert_eq!(
-            values[2],
-            extend(&[0; 32], &Sha256::digest(b"hello")),
-            "the PCR 15 replay"
-        );
-
-        // One flipped bit anywhere and it does not.
-        let mut forged = attest_bytes.clone();
-        let last = forged.len() - 1;
-        forged[last] ^= 1;
-        assert!(verify_quote(&ak, &forged, &sig).is_err());
-        let ek = Public::from_tpm2b(&hex(vectors::EK_PUB)).unwrap();
-        assert!(verify_quote(&ek, &attest_bytes, &sig).is_err());
-    }
-
-    #[test]
-    fn a_credential_file_round_trips_and_ours_has_the_tools_shape() {
-        let (id, secret) = parse_credential_file(&hex(vectors::CREDENTIAL_FILE)).unwrap();
-        assert_eq!(credential_file(&id, &secret), hex(vectors::CREDENTIAL_FILE));
-
-        let ek = Public::from_tpm2b(&hex(vectors::EK_PUB)).unwrap();
-        let mut rng = rand::thread_rng();
-        let (ours_id, ours_secret) =
-            make_credential(&ek, &hex(vectors::AK_NAME), &[7; 32], &mut rng).unwrap();
-        // The same sizes as the tool's: the HMAC, the encrypted 32-byte
-        // secret with its size, and a 2048-bit RSA block.
-        assert_eq!(ours_id.len(), id.len());
-        assert_eq!(ours_secret.len(), secret.len());
-        assert_eq!(&ours_id[..4], &id[..4]);
-    }
-
-    /// Writes a credential for a live TPM's keys, for the vector script
-    /// to activate on swtpm: `GW_EK` (tpm2_createek -u), `GW_NAME`
-    /// (tpm2_createak -n), `GW_OUT`. The secret is 32 bytes of 7.
-    #[test]
-    #[ignore = "run by the swtpm vector script"]
-    fn make_credential_for_a_live_tpm() {
-        let ek =
-            Public::from_tpm2b(&std::fs::read(std::env::var("GW_EK").unwrap()).unwrap()).unwrap();
-        let name = std::fs::read(std::env::var("GW_NAME").unwrap()).unwrap();
-        let (id, secret) = make_credential(&ek, &name, &[7; 32], &mut rand::thread_rng()).unwrap();
-        std::fs::write(
-            std::env::var("GW_OUT").unwrap(),
-            credential_file(&id, &secret),
-        )
-        .unwrap();
-    }
-
-    #[test]
-    fn kdfa_matches_the_specification_example_shape() {
-        // Deterministic, sized as asked, and label-sensitive.
-        let a = kdfa(&[1; 32], "STORAGE", b"name", &[], 128);
-        let b = kdfa(&[1; 32], "INTEGRITY", b"name", &[], 128);
-        assert_eq!(a.len(), 16);
-        assert_ne!(a, b);
-        assert_eq!(kdfa(&[1; 32], "INTEGRITY", &[], &[], 256).len(), 32);
-    }
-
-    #[test]
-    fn garbage_is_refused_not_panicked_on() {
-        for bytes in [&[][..], &[0, 5, 1][..], &[0xff; 3][..]] {
-            assert!(Public::from_tpm2b(bytes).is_err());
-            assert!(Attest::parse(bytes).is_err());
-            assert!(Signature::parse(bytes).is_err());
-            assert!(parse_credential_file(bytes).is_err());
-        }
-    }
-}
+pub(crate) mod tests;

@@ -5,8 +5,7 @@
  * only to a box that shares its disk, so most boxes get a reason instead. */
 
 import { getVms, isUnauthorized, type VmUnavailableReason } from "@/lib/api";
-import { BOX_COPY } from "../shape";
-import type { LabStore } from "../store";
+import type { DiagramStore } from "../store";
 
 export interface MachineInfo {
   order: string;
@@ -26,7 +25,9 @@ export type MachinesView =
   | { state: "failed" }
   | { state: "ready"; images: { id: string; name: string }[]; machines: MachineInfo[] };
 
-const EVERY_MS = 20_000;
+enum Every {
+  Ms = 20_000,
+}
 
 async function read(): Promise<MachinesView> {
   try {
@@ -57,8 +58,7 @@ async function read(): Promise<MachinesView> {
 }
 
 /** Starts the reads; once per page. */
-export function watchMachines(s: LabStore): void {
-  if (!BOX_COPY) return;
+export function watchMachines(s: DiagramStore): void {
   s.machines = { state: "loading" };
   let timer = 0;
   const tick = async () => {
@@ -73,7 +73,7 @@ export function watchMachines(s: LabStore): void {
     }
   };
   void tick();
-  timer = window.setInterval(() => void tick(), EVERY_MS);
+  timer = window.setInterval(() => void tick(), Every.Ms);
 }
 
 /** The machine a card stands for, from its `losos.machine`. */

@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    el, icons, ui, CategoryView, Context, Html, Links, Messages, Pieces, PostView, Site, Size,
+    Variant, Views, Words,
+};
 
 // ── The blogs ───────────────────────────────────────────────────────────
 
@@ -60,10 +63,10 @@ impl Views {
             &cat.description,
         ));
         out.push(Pieces::notices(m, c));
-        let last = messages.last().map_or(0, |p| p.id);
+        let newest = messages.last().map_or(0, |p| p.id);
         let list = el("ol")
             .attr("data-forum-messages", &base)
-            .attr("data-after", &last.to_string())
+            .attr("data-after", &newest.to_string())
             .attr("aria-live", "polite")
             .class(
                 "flex flex-col gap-0.5 rounded-card border border-line bg-surface p-2 shadow-card",

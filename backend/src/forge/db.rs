@@ -6,10 +6,12 @@
 //! writes durable without a server. The schema grows by appending to
 //! [`MIGRATIONS`]; `PRAGMA user_version` records how many have run.
 
+use crate::cloud::convert::{Index, Signed};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
+use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 /// Each entry runs once, in order, inside one transaction with the version
 /// bump. Never edit one that has shipped; add another.
@@ -245,7 +247,7 @@ pub struct User {
 
 impl User {
     /// Whether this is a person from another box.
-    pub fn is_remote(&self) -> bool {
+    pub(crate) fn is_remote(&self) -> bool {
         self.matrix_id.is_some()
     }
 }
@@ -291,7 +293,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub fn parse(s: &str) -> Option<Permission> {
+    pub(crate) fn parse(s: &str) -> Option<Permission> {
         match s {
             "read" => Some(Permission::Read),
             "write" => Some(Permission::Write),
@@ -300,7 +302,7 @@ impl Permission {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Permission::None => "none",
             Permission::Read => "read",
@@ -483,7 +485,7 @@ fn unique_violation(e: &rusqlite::Error) -> bool {
 
 /// SHA-256 of a token, hex. Tokens are 160 random bits, so a plain hash is
 /// enough to keep a copy of the database from opening anything.
-pub fn token_hash(token: &str) -> String {
+pub(crate) fn token_hash(token: &str) -> String {
     hex(ring::digest::digest(&ring::digest::SHA256, token.as_bytes()).as_ref())
 }
 
@@ -493,18 +495,19 @@ pub fn token_hash(token: &str) -> String {
 ///
 /// Both sides are hashes; only calls where one side is the offered
 /// secret's hash must come through here.
-pub fn token_hash_matches(a: &str, b: &str) -> bool {
+pub(crate) fn token_hash_matches(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
 /// Forgejo's hash of a token: PBKDF2-HMAC-SHA256, 10 000 rounds, 50 bytes,
 /// hex. Tokens a Forgejo box made were imported with it and their salt, so
 /// the computers that hold them keep working.
+#[must_use]
 pub fn forgejo_token_hash(token: &str, salt: &str) -> String {
     let mut out = [0u8; 50];
     ring::pbkdf2::derive(
         ring::pbkdf2::PBKDF2_HMAC_SHA256,
-        std::num::NonZeroU32::new(10_000).expect("non-zero"),
+        std::num::NonZeroU32::MIN.saturating_add(9_999),
         salt.as_bytes(),
         token.as_bytes(),
         &mut out,
@@ -539,13 +542,16 @@ fn legacy_token(conn: &Connection, value: &str) -> anyhow::Result<Option<Token>>
     Ok(None)
 }
 
-pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 /// A new token: 20 random bytes as 40 hex characters, the shape git
 /// credential helpers and Forgejo's tokens had.
-pub fn new_token() -> anyhow::Result<String> {
+pub(crate) fn new_token() -> anyhow::Result<String> {
     use ring::rand::SecureRandom;
     let mut bytes = [0u8; 20];
     ring::rand::SystemRandom::new()
@@ -555,12 +561,15 @@ pub fn new_token() -> anyhow::Result<String> {
 }
 
 impl Store {
+    /// # Errors
+    /// When the work it names fails; the error says why.
     pub fn open(path: &Path) -> anyhow::Result<Store> {
         let conn = Connection::open(path)?;
         Store::init(conn)
     }
 
-    pub fn in_memory() -> anyhow::Result<Store> {
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> anyhow::Result<Store> {
         Store::init(Connection::open_in_memory()?)
     }
 
@@ -569,10 +578,10 @@ impl Store {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        for (i, sql) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(version.index()) {
             let tx = conn.transaction()?;
             tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", (i + 1) as i64)?;
+            tx.pragma_update(None, "user_version", (i + 1).signed())?;
             tx.commit()?;
         }
         Ok(Store {
@@ -583,12 +592,12 @@ impl Store {
     pub(crate) fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
         // A panic while the lock was held leaves a connection that is still
         // consistent (every write is a statement or a transaction).
-        self.conn.lock().unwrap_or_else(|p| p.into_inner())
+        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     // ── Accounts ──────────────────────────────────────────────────────────
 
-    pub fn user(&self, login: &str) -> anyhow::Result<Option<User>> {
+    pub(crate) fn user(&self, login: &str) -> anyhow::Result<Option<User>> {
         Ok(self
             .conn()
             .query_row(
@@ -599,7 +608,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn user_by_id(&self, id: i64) -> anyhow::Result<Option<User>> {
+    pub(crate) fn user_by_id(&self, id: i64) -> anyhow::Result<Option<User>> {
         Ok(self
             .conn()
             .query_row(
@@ -610,7 +619,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn users(&self) -> anyhow::Result<Vec<User>> {
+    pub(crate) fn users(&self) -> anyhow::Result<Vec<User>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {USER_COLS} FROM users ORDER BY lower_login"
@@ -621,7 +630,7 @@ impl Store {
 
     /// The first person of this box, by account id: not a bot, not someone
     /// from another box. None while nobody has signed in yet.
-    pub fn first_local_user(&self) -> anyhow::Result<Option<User>> {
+    pub(crate) fn first_local_user(&self) -> anyhow::Result<Option<User>> {
         Ok(self
             .conn()
             .query_row(
@@ -638,7 +647,12 @@ impl Store {
 
     /// The account `login`, made if it is not there. A name or address
     /// given replaces the one on record; an empty one leaves it.
-    pub fn ensure_user(&self, login: &str, full_name: &str, email: &str) -> anyhow::Result<User> {
+    pub(crate) fn ensure_user(
+        &self,
+        login: &str,
+        full_name: &str,
+        email: &str,
+    ) -> anyhow::Result<User> {
         crate::forge::names::owner(login).map_err(|e| anyhow::anyhow!(e))?;
         {
             let conn = self.conn();
@@ -670,7 +684,11 @@ impl Store {
     /// the `@` (`eva:kitchenbox.local` becomes `eva@kitchenbox.local`), a
     /// name [`crate::forge::names::owner`] never allows, so it cannot be
     /// an account of this box.
-    pub fn ensure_remote_user(&self, matrix_id: &str, full_name: &str) -> anyhow::Result<User> {
+    pub(crate) fn ensure_remote_user(
+        &self,
+        matrix_id: &str,
+        full_name: &str,
+    ) -> anyhow::Result<User> {
         let login = super::matrix::login_of(matrix_id)
             .ok_or_else(|| anyhow::anyhow!("{matrix_id} is not a chat address"))?;
         {
@@ -698,7 +716,7 @@ impl Store {
             .ok_or_else(|| anyhow::anyhow!("the account {login} is not {matrix_id}'s"))
     }
 
-    pub fn user_by_matrix_id(&self, matrix_id: &str) -> anyhow::Result<Option<User>> {
+    pub(crate) fn user_by_matrix_id(&self, matrix_id: &str) -> anyhow::Result<Option<User>> {
         Ok(self
             .conn()
             .query_row(
@@ -709,7 +727,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn set_admin(&self, user_id: i64, admin: bool) -> anyhow::Result<()> {
+    pub(crate) fn set_admin(&self, user_id: i64, admin: bool) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE users SET is_admin = ?2 WHERE id = ?1",
             params![user_id, admin],
@@ -721,7 +739,7 @@ impl Store {
 
     /// A new token for `user_id`, and its value, which is never stored and
     /// never shown again.
-    pub fn create_token(
+    pub(crate) fn create_token(
         &self,
         user_id: i64,
         name: &str,
@@ -759,7 +777,7 @@ impl Store {
     }
 
     /// Whose token `value` is, and the token. Marks it used.
-    pub fn token_owner(&self, value: &str) -> anyhow::Result<Option<(User, Token)>> {
+    pub(crate) fn token_owner(&self, value: &str) -> anyhow::Result<Option<(User, Token)>> {
         let conn = self.conn();
         let token = conn
             .query_row(
@@ -786,7 +804,7 @@ impl Store {
         Ok(Some((user, token)))
     }
 
-    pub fn tokens(&self, user_id: i64) -> anyhow::Result<Vec<Token>> {
+    pub(crate) fn tokens(&self, user_id: i64) -> anyhow::Result<Vec<Token>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, user_id, name, last_eight, created, scopes, last_used
@@ -797,7 +815,7 @@ impl Store {
     }
 
     /// Delete a token by its id or its name. Whether there was one.
-    pub fn delete_token(&self, user_id: i64, id_or_name: &str) -> anyhow::Result<bool> {
+    pub(crate) fn delete_token(&self, user_id: i64, id_or_name: &str) -> anyhow::Result<bool> {
         let n = match id_or_name.parse::<i64>() {
             Ok(id) => self.conn().execute(
                 "DELETE FROM tokens WHERE user_id = ?1 AND (id = ?2 OR name = ?3)",
@@ -813,7 +831,7 @@ impl Store {
 
     // ── Repositories ──────────────────────────────────────────────────────
 
-    pub fn repo(&self, owner: &str, name: &str) -> anyhow::Result<Option<Repo>> {
+    pub(crate) fn repo(&self, owner: &str, name: &str) -> anyhow::Result<Option<Repo>> {
         Ok(self
             .conn()
             .query_row(
@@ -827,7 +845,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn repo_by_id(&self, id: i64) -> anyhow::Result<Option<Repo>> {
+    pub(crate) fn repo_by_id(&self, id: i64) -> anyhow::Result<Option<Repo>> {
         Ok(self
             .conn()
             .query_row(
@@ -842,7 +860,7 @@ impl Store {
     }
 
     /// Every repository, for an administrator and for the start-up scan.
-    pub fn all_repos(&self) -> anyhow::Result<Vec<Repo>> {
+    pub(crate) fn all_repos(&self) -> anyhow::Result<Vec<Repo>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {REPO_COLS} FROM repos r JOIN users u ON u.id = r.owner_id
@@ -853,7 +871,7 @@ impl Store {
     }
 
     /// The repositories `owner_id` owns.
-    pub fn repos_of(&self, owner_id: i64) -> anyhow::Result<Vec<Repo>> {
+    pub(crate) fn repos_of(&self, owner_id: i64) -> anyhow::Result<Vec<Repo>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {REPO_COLS} FROM repos r JOIN users u ON u.id = r.owner_id
@@ -864,7 +882,7 @@ impl Store {
     }
 
     /// The repositories `user_id` works on as a collaborator.
-    pub fn repos_shared_with(&self, user_id: i64) -> anyhow::Result<Vec<Repo>> {
+    pub(crate) fn repos_shared_with(&self, user_id: i64) -> anyhow::Result<Vec<Repo>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {REPO_COLS} FROM repos r JOIN users u ON u.id = r.owner_id
@@ -875,7 +893,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn create_repo(
+    pub(crate) fn create_repo(
         &self,
         owner_id: i64,
         name: &str,
@@ -916,7 +934,7 @@ impl Store {
     }
 
     /// Change what is said about a repository. `None` leaves a field.
-    pub fn update_repo(
+    pub(crate) fn update_repo(
         &self,
         id: i64,
         name: Option<&str>,
@@ -963,7 +981,7 @@ impl Store {
     }
 
     /// The repository's chat room, or none.
-    pub fn set_chat_room(&self, id: i64, room: Option<&str>) -> anyhow::Result<()> {
+    pub(crate) fn set_chat_room(&self, id: i64, room: Option<&str>) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE repos SET chat_room = ?2 WHERE id = ?1",
             params![id, room],
@@ -972,7 +990,7 @@ impl Store {
     }
 
     /// A push landed.
-    pub fn touch_repo(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn touch_repo(&self, id: i64) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE repos SET updated = ?2 WHERE id = ?1",
             params![id, super::now()],
@@ -980,7 +998,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn delete_repo(&self, id: i64) -> anyhow::Result<()> {
+    pub(crate) fn delete_repo(&self, id: i64) -> anyhow::Result<()> {
         self.conn()
             .execute("DELETE FROM repos WHERE id = ?1", [id])?;
         Ok(())
@@ -988,7 +1006,7 @@ impl Store {
 
     // ── Collaborators ─────────────────────────────────────────────────────
 
-    pub fn collaborators(&self, repo_id: i64) -> anyhow::Result<Vec<(User, Permission)>> {
+    pub(crate) fn collaborators(&self, repo_id: i64) -> anyhow::Result<Vec<(User, Permission)>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT u.id, u.login, u.full_name, u.email, u.is_admin, u.created, u.is_bot,
@@ -1006,7 +1024,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn collaborator(&self, repo_id: i64, user_id: i64) -> anyhow::Result<Permission> {
+    pub(crate) fn collaborator(&self, repo_id: i64, user_id: i64) -> anyhow::Result<Permission> {
         let p: Option<String> = self
             .conn()
             .query_row(
@@ -1019,7 +1037,7 @@ impl Store {
             .unwrap_or(Permission::None))
     }
 
-    pub fn set_collaborator(
+    pub(crate) fn set_collaborator(
         &self,
         repo_id: i64,
         user_id: i64,
@@ -1072,7 +1090,7 @@ impl Store {
     }
 
     /// A repository's issues, newest first.
-    pub fn issues(&self, repo_id: i64, filter: IssueFilter) -> anyhow::Result<Vec<Issue>> {
+    pub(crate) fn issues(&self, repo_id: i64, filter: IssueFilter) -> anyhow::Result<Vec<Issue>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {ISSUE_COLS} FROM issues i LEFT JOIN users u ON u.id = i.poster_id
@@ -1088,7 +1106,7 @@ impl Store {
             .collect()
     }
 
-    pub fn issue(&self, repo_id: i64, number: i64) -> anyhow::Result<Option<Issue>> {
+    pub(crate) fn issue(&self, repo_id: i64, number: i64) -> anyhow::Result<Option<Issue>> {
         let conn = self.conn();
         let issue = conn
             .query_row(
@@ -1103,7 +1121,7 @@ impl Store {
         issue.map(|i| Store::fill_issue(&conn, i)).transpose()
     }
 
-    pub fn issue_by_id(&self, id: i64) -> anyhow::Result<Option<Issue>> {
+    pub(crate) fn issue_by_id(&self, id: i64) -> anyhow::Result<Option<Issue>> {
         let conn = self.conn();
         let issue = conn
             .query_row(
@@ -1118,7 +1136,7 @@ impl Store {
         issue.map(|i| Store::fill_issue(&conn, i)).transpose()
     }
 
-    pub fn comments(&self, issue_id: i64) -> anyhow::Result<Vec<Comment>> {
+    pub(crate) fn comments(&self, issue_id: i64) -> anyhow::Result<Vec<Comment>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT c.id, COALESCE(u.login, c.poster_name), c.body, c.created, c.updated
@@ -1137,7 +1155,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn labels(&self, repo_id: i64) -> anyhow::Result<Vec<Label>> {
+    pub(crate) fn labels(&self, repo_id: i64) -> anyhow::Result<Vec<Label>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, color, description FROM labels WHERE repo_id = ?1 ORDER BY name",
@@ -1154,7 +1172,7 @@ impl Store {
     }
 
     /// An attachment and the repository its issue is in.
-    pub fn attachment(&self, uuid: &str) -> anyhow::Result<Option<(Attachment, i64)>> {
+    pub(crate) fn attachment(&self, uuid: &str) -> anyhow::Result<Option<(Attachment, i64)>> {
         Ok(self
             .conn()
             .query_row(
@@ -1178,7 +1196,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn attachments(&self, issue_id: i64) -> anyhow::Result<Vec<Attachment>> {
+    pub(crate) fn attachments(&self, issue_id: i64) -> anyhow::Result<Vec<Attachment>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT uuid, issue_id, comment_id, name, size, created FROM attachments
@@ -1228,7 +1246,7 @@ impl Visibility {
     ];
 
     /// The order, private = 0, internal = 1, public = 2.
-    pub fn rank(self) -> u8 {
+    pub(crate) fn rank(self) -> u8 {
         match self {
             Visibility::Private => 0,
             Visibility::Internal => 1,
@@ -1236,7 +1254,7 @@ impl Visibility {
         }
     }
 
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Visibility::Private => "private",
             Visibility::Internal => "internal",
@@ -1246,7 +1264,7 @@ impl Visibility {
 
     /// The shared parser: exactly `private`, `internal`, `public`; any
     /// other value, including old level names, is `None`.
-    pub fn parse(s: &str) -> Option<Visibility> {
+    pub(crate) fn parse(s: &str) -> Option<Visibility> {
         match s {
             "private" => Some(Visibility::Private),
             "internal" => Some(Visibility::Internal),
@@ -1256,7 +1274,7 @@ impl Visibility {
     }
 
     /// Forgejo's `private` flag, for a caller that sends only that.
-    pub fn from_private(private: bool) -> Visibility {
+    pub(crate) fn from_private(private: bool) -> Visibility {
         if private {
             Visibility::Private
         } else {
@@ -1292,7 +1310,7 @@ pub enum ReviewState {
 }
 
 impl ReviewState {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             ReviewState::Approved => "approved",
             ReviewState::ChangesRequested => "changes_requested",
@@ -1300,7 +1318,7 @@ impl ReviewState {
         }
     }
 
-    pub fn parse(s: &str) -> Option<ReviewState> {
+    pub(crate) fn parse(s: &str) -> Option<ReviewState> {
         match s {
             "approved" => Some(ReviewState::Approved),
             "changes_requested" => Some(ReviewState::ChangesRequested),
@@ -1320,14 +1338,14 @@ pub enum Side {
 }
 
 impl Side {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Side::Old => "old",
             Side::New => "new",
         }
     }
 
-    pub fn parse(s: &str) -> Option<Side> {
+    pub(crate) fn parse(s: &str) -> Option<Side> {
         match s {
             "old" => Some(Side::Old),
             "new" => Some(Side::New),
@@ -1433,7 +1451,7 @@ impl Store {
 
     /// A new issue, or with `pull` (head, base) a pull request, numbered
     /// after the repository's last one of either kind.
-    pub fn create_issue(
+    pub(crate) fn create_issue(
         &self,
         repo_id: i64,
         poster_id: i64,
@@ -1474,7 +1492,7 @@ impl Store {
     }
 
     /// A new title, description or base branch; `None` leaves each.
-    pub fn edit_issue(
+    pub(crate) fn edit_issue(
         &self,
         issue_id: i64,
         title: Option<&str>,
@@ -1494,7 +1512,7 @@ impl Store {
 
     /// Close or reopen. A pull request keeps the head and base it was
     /// closed at, `(head, base)`.
-    pub fn set_closed(
+    pub(crate) fn set_closed(
         &self,
         issue_id: i64,
         closed: bool,
@@ -1514,7 +1532,7 @@ impl Store {
 
     /// A pull request merged: by `by` through the pages, or by a push that
     /// put its head into the base (`by` unknown).
-    pub fn mark_merged(
+    pub(crate) fn mark_merged(
         &self,
         issue_id: i64,
         merge_commit: &str,
@@ -1532,7 +1550,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn add_comment(
+    pub(crate) fn add_comment(
         &self,
         issue_id: i64,
         poster_id: i64,
@@ -1562,7 +1580,7 @@ impl Store {
 
     /// A review with its line comments, in one transaction. A review by
     /// someone who was asked for one answers the request.
-    pub fn create_review(
+    pub(crate) fn create_review(
         &self,
         issue_id: i64,
         reviewer_id: i64,
@@ -1617,7 +1635,7 @@ impl Store {
     }
 
     /// A pull request's reviews, oldest first.
-    pub fn reviews(&self, issue_id: i64) -> anyhow::Result<Vec<Review>> {
+    pub(crate) fn reviews(&self, issue_id: i64) -> anyhow::Result<Vec<Review>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {REVIEW_COLS} FROM reviews r LEFT JOIN users u ON u.id = r.reviewer_id
@@ -1628,7 +1646,7 @@ impl Store {
     }
 
     /// A pull request's line comments, replies included, oldest first.
-    pub fn review_comments(&self, issue_id: i64) -> anyhow::Result<Vec<LineComment>> {
+    pub(crate) fn review_comments(&self, issue_id: i64) -> anyhow::Result<Vec<LineComment>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
             "SELECT {LINE_COLS} FROM review_comments c LEFT JOIN users u ON u.id = c.poster_id
@@ -1638,7 +1656,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn review_comment(&self, id: i64) -> anyhow::Result<Option<LineComment>> {
+    pub(crate) fn review_comment(&self, id: i64) -> anyhow::Result<Option<LineComment>> {
         Ok(self
             .conn()
             .query_row(
@@ -1654,7 +1672,7 @@ impl Store {
 
     /// An answer in the thread `reply_to` starts (or belongs to): same
     /// file, line and commit, no review of its own.
-    pub fn reply_review_comment(
+    pub(crate) fn reply_review_comment(
         &self,
         reply_to: i64,
         poster_id: i64,
@@ -1689,7 +1707,7 @@ impl Store {
     }
 
     /// Mark a thread (named by any of its comments) resolved or open again.
-    pub fn set_resolved(
+    pub(crate) fn set_resolved(
         &self,
         comment_id: i64,
         by: Option<i64>,
@@ -1709,7 +1727,7 @@ impl Store {
     }
 
     /// Ask `user_id` to review; asking again renews the request.
-    pub fn request_review(
+    pub(crate) fn request_review(
         &self,
         issue_id: i64,
         user_id: i64,
@@ -1726,7 +1744,7 @@ impl Store {
     }
 
     /// Who was asked to review and has not yet, oldest request first.
-    pub fn review_requests(&self, issue_id: i64) -> anyhow::Result<Vec<User>> {
+    pub(crate) fn review_requests(&self, issue_id: i64) -> anyhow::Result<Vec<User>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT u.id, u.login, u.full_name, u.email, u.is_admin, u.created, u.is_bot,
@@ -1738,7 +1756,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn drop_review_request(&self, issue_id: i64, user_id: i64) -> anyhow::Result<bool> {
+    pub(crate) fn drop_review_request(&self, issue_id: i64, user_id: i64) -> anyhow::Result<bool> {
         Ok(self.conn().execute(
             "DELETE FROM review_requests WHERE issue_id = ?1 AND user_id = ?2",
             params![issue_id, user_id],
@@ -1746,7 +1764,7 @@ impl Store {
     }
 
     /// The account a program acts as, made if missing and marked a bot.
-    pub fn ensure_bot(&self, login: &str, full_name: &str) -> anyhow::Result<User> {
+    pub(crate) fn ensure_bot(&self, login: &str, full_name: &str) -> anyhow::Result<User> {
         let user = self.ensure_user(login, full_name, "")?;
         self.conn()
             .execute("UPDATE users SET is_bot = 1 WHERE id = ?1", [user.id])?;
@@ -1758,7 +1776,7 @@ impl Store {
 
     /// What a push from one worktree said: which branch it is on now, at
     /// which commit.
-    pub fn record_worktree(
+    pub(crate) fn record_worktree(
         &self,
         repo_id: i64,
         user_id: i64,
@@ -1778,7 +1796,7 @@ impl Store {
     }
 
     /// A repository's worktrees, the latest push first.
-    pub fn worktrees(&self, repo_id: i64) -> anyhow::Result<Vec<Worktree>> {
+    pub(crate) fn worktrees(&self, repo_id: i64) -> anyhow::Result<Vec<Worktree>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT w.id, w.repo_id, u.login, w.computer, w.name, w.branch, w.head, w.updated
@@ -1800,7 +1818,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    pub fn delete_worktree(&self, repo_id: i64, id: i64) -> anyhow::Result<bool> {
+    pub(crate) fn delete_worktree(&self, repo_id: i64, id: i64) -> anyhow::Result<bool> {
         Ok(self.conn().execute(
             "DELETE FROM worktrees WHERE repo_id = ?1 AND id = ?2",
             params![repo_id, id],
@@ -1809,125 +1827,4 @@ impl Store {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn token_hashes_compare_in_constant_time_shape() {
-        let h = token_hash("admintoken");
-        assert!(token_hash_matches(&token_hash("admintoken"), &h));
-        assert!(!token_hash_matches(&token_hash("wrong"), &h));
-        assert!(!token_hash_matches("short", &h));
-    }
-
-    #[test]
-    fn accounts_are_made_once_and_keep_their_case() {
-        let s = Store::in_memory().unwrap();
-        let a = s.ensure_user("Jana", "Jana Novak", "").unwrap();
-        let b = s.ensure_user("jana", "", "jana@example.org").unwrap();
-        assert_eq!(a.id, b.id);
-        assert_eq!(b.login, "Jana");
-        assert_eq!(
-            b.full_name, "Jana Novak",
-            "an empty name leaves the old one"
-        );
-        assert_eq!(b.email, "jana@example.org");
-        assert!(s.ensure_user("settings", "", "").is_err());
-    }
-
-    #[test]
-    fn tokens_are_stored_as_hashes_and_found_by_value() {
-        let s = Store::in_memory().unwrap();
-        let u = s.ensure_user("notshared", "", "").unwrap();
-        let (t, value) = s
-            .create_token(u.id, "LosOS on laptop", &["write:repository".into()])
-            .unwrap();
-        assert_eq!(value.len(), 40);
-        assert_eq!(t.last_eight, value[32..]);
-        assert_eq!(t.scopes, vec!["write:repository".to_string()]);
-        let err = s.create_token(u.id, "LosOS on laptop", &[]).unwrap_err();
-        assert!(err.downcast_ref::<Exists>().is_some());
-        let (who, found) = s.token_owner(&value).unwrap().unwrap();
-        assert_eq!(who.login, "notshared");
-        assert!(found.last_used.is_none(), "the row read before the touch");
-        assert!(s.tokens(u.id).unwrap()[0].last_used.is_some());
-        assert!(s.token_owner("nope").unwrap().is_none());
-        let stored: String = s
-            .conn()
-            .query_row("SELECT hash FROM tokens", [], |r| r.get(0))
-            .unwrap();
-        assert_ne!(stored, value);
-        assert!(s.delete_token(u.id, "LosOS on laptop").unwrap());
-        assert!(!s.delete_token(u.id, "LosOS on laptop").unwrap());
-        assert!(s.token_owner(&value).unwrap().is_none());
-    }
-
-    #[test]
-    fn forgejo_tokens_open_with_their_old_value() {
-        let s = Store::in_memory().unwrap();
-        let u = s.ensure_user("matus", "", "").unwrap();
-        let value = "0123456789abcdef0123456789abcdef89abcdef";
-        let salt = "Xy3kQ9mW2p";
-        s.conn()
-            .execute(
-                "INSERT INTO tokens (user_id, name, hash, last_eight, scopes, created, salt)
-                 VALUES (?1, 'laptop', ?2, '89abcdef', 'write:repository', '2026-01-01T00:00:00Z', ?3)",
-                params![u.id, forgejo_token_hash(value, salt), salt],
-            )
-            .unwrap();
-        let (who, t) = s.token_owner(value).unwrap().unwrap();
-        assert_eq!((who.login.as_str(), t.name.as_str()), ("matus", "laptop"));
-        assert!(s
-            .token_owner("ffffffffffffffffffffffffffffffff89abcdef")
-            .unwrap()
-            .is_none());
-        assert!(s.token_owner("short").unwrap().is_none());
-    }
-
-    #[test]
-    fn repositories_are_unique_per_owner_whatever_the_case() {
-        let s = Store::in_memory().unwrap();
-        let u = s.ensure_user("notshared", "", "").unwrap();
-        let v = s.ensure_user("jana", "", "").unwrap();
-        let r = s
-            .create_repo(u.id, "Losos-Config", "", Visibility::Private, "main", None)
-            .unwrap();
-        assert_eq!(r.owner, "notshared");
-        assert!(s
-            .create_repo(u.id, "losos-config", "", Visibility::Private, "main", None)
-            .unwrap_err()
-            .downcast_ref::<Exists>()
-            .is_some());
-        s.create_repo(v.id, "losos-config", "", Visibility::Public, "main", None)
-            .unwrap();
-        assert_eq!(
-            s.repo("NOTSHARED", "losos-config").unwrap().unwrap().id,
-            r.id
-        );
-        s.update_repo(
-            r.id,
-            Some("config"),
-            Some("mine"),
-            Some(Visibility::Internal),
-            Some("trunk"),
-        )
-        .unwrap();
-        let r = s.repo("notshared", "config").unwrap().unwrap();
-        assert_eq!(
-            (
-                r.description.as_str(),
-                r.private,
-                r.visibility,
-                r.default_branch.as_str()
-            ),
-            ("mine", true, Visibility::Internal, "trunk")
-        );
-        s.set_collaborator(r.id, v.id, Permission::Write).unwrap();
-        assert_eq!(s.collaborator(r.id, v.id).unwrap(), Permission::Write);
-        assert_eq!(s.repos_shared_with(v.id).unwrap().len(), 1);
-        s.set_collaborator(r.id, v.id, Permission::None).unwrap();
-        assert_eq!(s.collaborator(r.id, v.id).unwrap(), Permission::None);
-        s.delete_repo(r.id).unwrap();
-        assert!(s.repo("notshared", "config").unwrap().is_none());
-    }
-}
+mod tests;

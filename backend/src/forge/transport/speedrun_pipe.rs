@@ -9,7 +9,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
 use super::super::server::{self, State};
-use super::speedrun::{RepoPath, SpeedrunCalls};
+use super::speedrun::{RepoPath, SpeedrunCalls, Verb};
 use super::{authorize, internal, pushed, Allowed, Answer, Service};
 
 impl SpeedrunCalls {
@@ -95,7 +95,7 @@ impl SpeedrunCalls {
             Ok(b) => b,
             Err(e) => return internal(e),
         };
-        let verb = if receive { "receive" } else { "upload" };
+        let verb = Verb::of(service);
         let (mut child, mut stdout) =
             match Self::start(Self::serve(&state, &bin, verb, &dir), payload) {
                 Ok(v) => v,
@@ -112,7 +112,9 @@ impl SpeedrunCalls {
             // Nothing to say is only right from a speedrun that succeeded.
             match child.wait().await {
                 Ok(status) if status.success() => {}
-                Ok(status) => return internal(format!("speedrun serve {verb} exited {status}")),
+                Ok(status) => {
+                    return internal(format!("speedrun serve {} exited {status}", verb.word()))
+                }
                 Err(e) => return internal(e),
             }
         }

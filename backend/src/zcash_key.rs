@@ -29,7 +29,7 @@ const SEED: &str =
     "that looks like a seed phrase; never send it to anyone. Send the unified viewing key (uview… or uivk…)";
 
 /// Why `key` is not a unified viewing key the box should send, if it is not.
-pub fn check(key: &str) -> Result<(), &'static str> {
+pub(crate) fn check(key: &str) -> Result<(), &'static str> {
     let key = key.trim();
     let lower = key.to_ascii_lowercase();
     if SECRET_PREFIXES.iter().any(|p| lower.starts_with(p)) {

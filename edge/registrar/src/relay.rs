@@ -281,7 +281,12 @@ impl Enrolment {
     /// Record `id` with `hostname` and `token`. Refuses (returns `false`,
     /// writes nothing) when the id is already enrolled: a second first
     /// contact is somebody else, and the first box keeps its name.
-    pub async fn enrol(&self, id: &str, hostname: &str, token: &str) -> std::io::Result<bool> {
+    pub(crate) async fn enrol(
+        &self,
+        id: &str,
+        hostname: &str,
+        token: &str,
+    ) -> std::io::Result<bool> {
         self.insert(id, hostname, token, "on first contact").await
     }
 
@@ -289,7 +294,7 @@ impl Enrolment {
     /// (`crate::secondary`), so it is let in here with the token it already
     /// holds. Same rule as [`Enrolment::enrol`]: an id this edge gateway knows is
     /// never overwritten.
-    pub async fn adopt(
+    pub(crate) async fn adopt(
         &self,
         id: &str,
         hostname: &str,
@@ -301,7 +306,7 @@ impl Enrolment {
     }
 
     /// The token `id` enrolled with, when it is enrolled here.
-    pub async fn token(&self, id: &str) -> std::io::Result<Option<String>> {
+    pub(crate) async fn token(&self, id: &str) -> std::io::Result<Option<String>> {
         if !self.read().await?.0.contains_key(id) {
             return Ok(None);
         }
@@ -344,7 +349,7 @@ impl Enrolment {
 
     /// Point an enrolled id at a new hostname. `false` when the id is not
     /// enrolled or already has that name (no write either way).
-    pub async fn rehost(&self, id: &str, hostname: &str) -> std::io::Result<bool> {
+    pub(crate) async fn rehost(&self, id: &str, hostname: &str) -> std::io::Result<bool> {
         let _guard = self.lock.lock().await;
         let mut file = self.read().await?;
         match file.0.get_mut(id) {
@@ -356,7 +361,7 @@ impl Enrolment {
     }
 
     /// Drop an enrolled id and its token file: what forgetting a box on the manage page does.
-    pub async fn forget(&self, id: &str) -> std::io::Result<bool> {
+    pub(crate) async fn forget(&self, id: &str) -> std::io::Result<bool> {
         let _guard = self.lock.lock().await;
         let mut file = self.read().await?;
         if file.0.remove(id).is_none() {
@@ -372,7 +377,7 @@ impl Enrolment {
     }
 
     /// The enrolled ids with their hostnames, sorted.
-    pub async fn list(&self) -> std::io::Result<Vec<(String, String)>> {
+    pub(crate) async fn list(&self) -> std::io::Result<Vec<(String, String)>> {
         Ok(self
             .read()
             .await?
@@ -391,6 +396,8 @@ impl Enrolment {
 }
 
 /// The `enrol` subcommand (`crate::opts::EnrolOpts`).
+/// # Errors
+/// When an id is not an appliance id or not enrolled here.
 pub async fn run(opts: crate::opts::EnrolOpts) -> miette::Result<()> {
     use crate::opts::EnrolOpts;
     use miette::{miette, IntoDiagnostic};
@@ -418,105 +425,4 @@ pub async fn run(opts: crate::opts::EnrolOpts) -> miette::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_uplink_file_from_before_the_quic_tunnel_still_reads() {
-        let old = r#"{"registrar_url":"https://register.losos.cfd",
-            "rathole_endpoint":"edge.losos.cfd:2333","id":"acme",
-            "token_file":"/var/lib/losos-edge/uplink.token",
-            "noise_public_key_file":"/var/lib/losos-edge/hub-noise.pub"}"#;
-        let f: UplinkFile = serde_json::from_str(old).unwrap();
-        assert_eq!(f.tunnel_endpoint, "edge.losos.cfd:2333");
-        assert_eq!(f.pin_file, "/var/secrets/losos-uplink-tunnel-pin");
-    }
-
-    #[test]
-    fn labels_and_names() {
-        assert!(dns_label("mattbox"));
-        assert!(dns_label("box-01"));
-        assert!(!dns_label("MattBox"));
-        assert!(!dns_label("a.b"));
-        assert!(!dns_label("-a"));
-        assert!(!dns_label(""));
-        assert!(dns_name("mattbox.acme.losos.cfd"));
-        assert!(!dns_name("mattbox..acme"));
-    }
-
-    #[test]
-    fn one_label_under_the_zone_and_no_more() {
-        assert!(hostname_in_zone("mattbox.acme.losos.cfd", "acme.losos.cfd"));
-        assert!(hostname_in_zone(
-            "mattbox.acme.losos.cfd",
-            "acme.losos.cfd."
-        ));
-        assert!(!hostname_in_zone("acme.losos.cfd", "acme.losos.cfd"));
-        assert!(!hostname_in_zone("a.b.acme.losos.cfd", "acme.losos.cfd"));
-        assert!(!hostname_in_zone("mattboxacme.losos.cfd", "acme.losos.cfd"));
-        assert!(!hostname_in_zone(
-            "mattbox.other.losos.cfd",
-            "acme.losos.cfd"
-        ));
-        assert!(!hostname_in_zone("mattbox.acme.losos.cfd", ""));
-    }
-
-    #[test]
-    fn refusals_name_the_rule() {
-        let ok = RelayTenant {
-            id: "mattbox".into(),
-            hostname: "mattbox.acme.losos.cfd".into(),
-            pass: None,
-            tls: None,
-        };
-        assert_eq!(refusal(&ok, "acme.losos.cfd", false), None);
-        assert!(refusal(&ok, "acme.losos.cfd", true)
-            .unwrap()
-            .contains("direct tenant"));
-        let bad_id = RelayTenant {
-            id: "Matt.Box".into(),
-            ..ok.clone()
-        };
-        assert!(refusal(&bad_id, "acme.losos.cfd", false)
-            .unwrap()
-            .contains("DNS label"));
-        let bad_host = RelayTenant {
-            hostname: "mattbox.losos.cfd".into(),
-            ..ok
-        };
-        assert!(refusal(&bad_host, "acme.losos.cfd", false)
-            .unwrap()
-            .contains("relay zone"));
-    }
-
-    #[tokio::test]
-    async fn enrolment_is_first_come_and_forgettable() {
-        let dir = std::env::temp_dir().join(format!(
-            "losos-enrol-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ));
-        let e = Enrolment::new(&dir);
-        assert!(e.list().await.unwrap().is_empty());
-        assert!(e
-            .enrol("mattbox", "mattbox.acme.losos.cfd", "t0ken")
-            .await
-            .unwrap());
-        assert!(!e.enrol("mattbox", "other", "another").await.unwrap());
-        let token = std::fs::read_to_string(dir.join("mattbox.token")).unwrap();
-        assert_eq!(token.trim(), "t0ken");
-        assert!(e.rehost("mattbox", "mb.acme.losos.cfd").await.unwrap());
-        assert!(!e.rehost("mattbox", "mb.acme.losos.cfd").await.unwrap());
-        assert_eq!(
-            e.list().await.unwrap(),
-            vec![("mattbox".to_string(), "mb.acme.losos.cfd".to_string())]
-        );
-        assert!(e.owns(&dir.join("mattbox.token")));
-        assert!(e.forget("mattbox").await.unwrap());
-        assert!(!e.forget("mattbox").await.unwrap());
-        assert!(!dir.join("mattbox.token").exists());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;

@@ -22,7 +22,7 @@ pub const MAX_INVITED: usize = 100;
 /// Guest links one call may have out at once.
 pub const MAX_INVITES: usize = 16;
 /// A guest link opens its call for this long after it was made.
-pub const INVITE_TTL: Duration = Duration::from_secs(12 * 3600);
+pub const INVITE_TTL: Duration = Duration::from_hours(12);
 /// A guest's name, as the others see it.
 pub const MAX_GUEST_NAME: usize = 40;
 /// A call nobody joined is dropped after this.
@@ -35,7 +35,7 @@ pub const EMPTY_TTL: Duration = Duration::from_secs(30);
 pub struct UserId(String);
 
 impl UserId {
-    pub fn parse(s: &str) -> Result<Self, Refusal> {
+    pub(crate) fn parse(s: &str) -> Result<Self, Refusal> {
         let rest = s.strip_prefix('@').ok_or(Refusal::BadUser)?;
         let (local, server) = rest.split_once(':').ok_or(Refusal::BadUser)?;
         let local_ok = !local.is_empty()
@@ -52,11 +52,11 @@ impl UserId {
         Ok(UserId(s.to_owned()))
     }
 
-    pub fn server(&self) -> &str {
+    pub(crate) fn server(&self) -> &str {
         self.0.split_once(':').map(|(_, s)| s).unwrap_or_default()
     }
 
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -73,7 +73,7 @@ impl fmt::Display for UserId {
 pub struct CallId(pub String);
 
 impl CallId {
-    pub fn parse(s: &str) -> Result<Self, Refusal> {
+    pub(crate) fn parse(s: &str) -> Result<Self, Refusal> {
         if s.len() == 32
             && s.bytes()
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -112,13 +112,9 @@ pub struct Guest {
 }
 
 impl Member {
-    pub fn is_guest(&self) -> bool {
-        self.guest.is_some()
-    }
-
     /// Someone of the room: not a guest, not an agent. A call lasts as long
     /// as one of them is in it.
-    pub fn is_person(&self) -> bool {
+    pub(crate) fn is_person(&self) -> bool {
         self.guest.is_none() && !self.agent
     }
 }
@@ -173,7 +169,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    pub fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             Refusal::BadUser => "badUser",
             Refusal::BadRoom => "badRoom",
@@ -198,7 +194,7 @@ impl Refusal {
     }
 
     /// The HTTP status a refusal answers with.
-    pub fn status(self) -> u16 {
+    pub(crate) fn status(self) -> u16 {
         match self {
             Refusal::Unauthenticated => 401,
             Refusal::NotLocal
@@ -243,33 +239,35 @@ pub struct Calls {
 
 impl Calls {
     /// `server_name` is this box's homeserver: only its people start calls.
-    pub fn new(server_name: &str) -> Self {
+    pub(crate) fn new(server_name: &str) -> Self {
         Calls {
             server_name: server_name.to_owned(),
             calls: HashMap::new(),
         }
     }
 
-    pub fn get(&self, id: &CallId) -> Option<&Call> {
+    pub(crate) fn get(&self, id: &CallId) -> Option<&Call> {
         self.calls.get(id)
     }
 
-    pub fn len(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
         self.calls.len()
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
         self.calls.is_empty()
     }
 
     /// Start a call, or hand back the one the room already has: a room has
-    /// one call at a time, its MatrixRTC slot, so two people who start at
+    /// one call at a time, its `MatrixRTC` slot, so two people who start at
     /// once land in the same call. `invited` is the room's members as the
     /// homeserver named them to the SFU ([`super::rooms`]); the caller is
     /// added, and a call already going takes the fresh list in place of
     /// its old one, so someone who left the room is no longer let in. The
     /// answer is the call and whether it is new.
-    pub fn create(
+    pub(crate) fn create(
         &mut self,
         id: CallId,
         creator: UserId,
@@ -320,7 +318,7 @@ impl Calls {
     }
 
     /// Let `user` in as participant `pid`, or say why not.
-    pub fn admit(
+    pub(crate) fn admit(
         &mut self,
         id: &CallId,
         pid: ParticipantId,
@@ -354,7 +352,7 @@ impl Calls {
 
     /// Open call `id` to one guest at a time on `invite`, at the asking of
     /// `pid`, who must be `user` in the call and no guest.
-    pub fn invite(
+    pub(crate) fn invite(
         &mut self,
         id: &CallId,
         pid: ParticipantId,
@@ -377,7 +375,7 @@ impl Calls {
     }
 
     /// Let a guest in as `pid` on `invite`, under `name`, or say why not.
-    pub fn admit_guest(
+    pub(crate) fn admit_guest(
         &mut self,
         id: &CallId,
         pid: ParticipantId,
@@ -389,12 +387,12 @@ impl Calls {
         let name = name.trim();
         if name.is_empty()
             || name.chars().count() > MAX_GUEST_NAME
-            || name.chars().any(|c| c.is_control())
+            || name.chars().any(char::is_control)
         {
             return Err(Refusal::BadName);
         }
         let call = self.calls.get_mut(id).ok_or(Refusal::NoSuchCall)?;
-        if !call.invites.get(invite).is_some_and(|until| *until > now) {
+        if call.invites.get(invite).is_none_or(|until| *until <= now) {
             return Err(Refusal::NotInvited);
         }
         // A link needs someone of the room in the call to let its guest in.
@@ -445,7 +443,7 @@ impl Calls {
     }
 
     /// Whether anyone of the room, not only guests, is in call `id`.
-    pub fn has_people(&self, id: &CallId) -> bool {
+    pub(crate) fn has_people(&self, id: &CallId) -> bool {
         self.calls
             .get(id)
             .is_some_and(|c| c.members.values().any(Member::is_person))
@@ -470,7 +468,7 @@ impl Calls {
     /// Mark `pid`, who must be `user` in call `id`, as streaming the call.
     /// One stream per call: a second member is refused until the first
     /// stops.
-    pub fn go_live(
+    pub(crate) fn go_live(
         &mut self,
         id: &CallId,
         pid: ParticipantId,
@@ -503,7 +501,8 @@ impl Calls {
     }
 
     /// The call `pid` is in.
-    pub fn call_of(&self, pid: ParticipantId) -> Option<(&CallId, &Call)> {
+    #[cfg(test)]
+    pub(crate) fn call_of(&self, pid: ParticipantId) -> Option<(&CallId, &Call)> {
         self.calls
             .iter()
             .find(|(_, c)| c.members.contains_key(&pid))
@@ -730,7 +729,7 @@ mod tests {
     fn the_box_hosts_at_most_max_calls() {
         let mut calls = Calls::new("b");
         let now = Instant::now();
-        for n in 0..MAX_CALLS as u8 {
+        for n in 0..u8::try_from(MAX_CALLS).unwrap() {
             calls
                 .create(cid(n), uid("@m:b"), &room(n), BTreeSet::new(), true, now)
                 .unwrap();

@@ -1,0 +1,47 @@
+---
+title: Invoice, US
+standard: Common US business practice (no federal invoice law); state sales tax shown separately
+lang: en-US
+page:
+  size: Letter
+  margins:
+    top: 25.4mm
+    right: 25.4mm
+    bottom: 25.4mm
+    left: 25.4mm
+  font: Arial
+  fontSize: 10pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 8pt
+  numbers: none
+---
+
+# Invoice 2026-0117
+
+| From | Bill to |
+|---|---|
+| **Example Inc.** | **Sample Supply Co.** |
+| 100 Main Street, Springfield, IL 62701 | 200 Market Street, Chicago, IL 60601 |
+| EIN 12-3456789 | Purchase order 4512 |
+
+| Invoice date | Service date | Terms | Due date |
+|---|---|---|---|
+| December 14, 2026 | December 12, 2026 | Net 15 | December 29, 2026 |
+
+| Description | Quantity | Unit price | Amount |
+|---|---|---|---|
+| Equipment service | 2 hours | $60.00 | $120.00 |
+| Air filter | 4 | $12.50 | $50.00 |
+
+| Summary | Amount |
+|---|---|
+| Subtotal | $170.00 |
+| Sales tax on taxable items | $0.00 |
+| **Total due** | **$170.00** |
+
+Pay by ACH to routing number 071000013, account 1234567890, or by check to Example Inc. Please write the invoice number on your payment.
+
+No federal law sets the contents of an invoice in the United States. Show the sales tax your state and city charge on taxable items as its own line, and keep the invoice with your records.

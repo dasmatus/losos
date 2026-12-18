@@ -64,7 +64,7 @@ impl Server<'_> {
     /// Take a pack and move workspaces. With a git repository, under
     /// the mirror's lock the store first catches up with git, then the
     /// workspaces move, then git is brought in line.
-    pub fn receive(&self) -> Result<()> {
+    pub(crate) fn receive(&self) -> Result<()> {
         let mirror = Mirror::new(self.common);
         let lock = self.git_dir.map(|_| mirror.lock()).transpose()?;
         if let (Some(lock), Some(git_dir)) = (&lock, self.git_dir) {

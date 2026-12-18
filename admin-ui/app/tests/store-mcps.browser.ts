@@ -9,11 +9,10 @@ import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, shellRoutes, type ShellMe } from './harness.ts';
 import { stubStoreApi, type StoreStub } from './store-stub.ts';
+import { toursSeen } from './tours-seen';
 
 declare global {
-  interface Window {
-    __violations: string[];
-  }
+  interface Window { __violations: string[] }
 }
 
 const TOKEN = 'a'.repeat(64);
@@ -56,6 +55,7 @@ interface Opened {
 
 async function openApps(tag?: unknown): Promise<Opened> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+  await toursSeen(page);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {

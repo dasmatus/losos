@@ -12,7 +12,7 @@ use speedrun_core::tree::FileMap;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-pub struct Snapshot {
+pub(crate) struct Snapshot {
     pub head: Option<ObjectId>,
     pub created: bool,
     pub tree: ObjectId,

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { useSendLocked } from "./secure/send-lock";
 import type { MatrixClient, MatrixEvent, Room } from "matrix-js-sdk";
 import { CloudPicker } from "@/components/cloud-picker";
 import { Masked, useDetailsCheck } from "@/components/details";
@@ -19,8 +19,9 @@ import { sendFile } from "./media";
 import { plainBody, sendContent } from "./model";
 import { TypingNotifier } from "./typing";
 import { Button } from "@/components/ui/button";
+import { EmojiButton } from "@/emoji/emoji-button";
+import { insertAtCaret } from "@/emoji/insert";
 import { Cloud, Mic, Paperclip, Send, X } from "@keyline-icons/react";
-
 export interface ComposerProps {
   client: MatrixClient;
   room: Room;
@@ -74,6 +75,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
   const [uploading, setUploading] = React.useState(0);
   const sendCheck = useSendCheck();
   const detailsCheck = useDetailsCheck();
+  const locked = useSendLocked(client, room);
 
   React.useEffect(() => {
     if (editing !== null) {
@@ -129,7 +131,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
 
   const send = async (): Promise<void> => {
     const body = text.trim();
-    if (body === "") return;
+    if (body === "" || locked) return;
     // Card and ID numbers are asked about first; "Don't send" keeps the text.
     if (!(await detailsCheck.check(body))) return;
     setText("");
@@ -163,7 +165,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
   };
 
   const attach = async (list: FileList | File[]): Promise<void> => {
-    const chosen = [...list];
+    const chosen = locked ? [] : [...list];
     setUploading((n) => n + chosen.length);
     for (const file of chosen) {
       try {
@@ -193,7 +195,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
         for (const track of stream.getTracks()) track.stop();
         setRecording(null);
         const duration = Date.now() - started;
-        if (duration < 700) return;
+        if (duration < 700 || locked) return;
         const blob = new Blob(chunks, { type: type.split(";")[0] });
         setUploading((n) => n + 1);
         sendFile(client, room.roomId, blob, t("chat.composer.voiceName"), {
@@ -212,6 +214,12 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
     } catch {
       toast.error(t("chat.composer.noMic"), undefined, { help: "chat" });
     }
+  };
+
+  // An emoji goes in where the caret was, and the caret lands after it.
+  const insertEmoji = (emoji: string): void => {
+    insertAtCaret(area.current, text, emoji, setText);
+    typing(true);
   };
 
   const banner =
@@ -249,11 +257,11 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
             event.currentTarget.value = "";
           }}
         />
-        <Button variant="ghost" size="icon-sm" aria-label={t("chat.composer.attach")} title={t("chat.composer.attach")} onClick={() => files.current?.click()} disabled={editing !== null}>
+        <Button variant="ghost" size="icon-sm" aria-label={t("chat.composer.attach")} title={t(locked ? "superDuperSecureMessaging.sendLocked" : "chat.composer.attach")} onClick={() => files.current?.click()} disabled={editing !== null || locked} data-attach-locked={locked || undefined}>
           <KeylineIcon icon={Paperclip} className="size-4" />
         </Button>
         {cloud && (
-          <Button variant="ghost" size="icon-sm" aria-label={t("chat.composer.fromCloud")} title={t("chat.composer.fromCloud")} onClick={() => setPicking(true)} disabled={editing !== null}>
+          <Button variant="ghost" size="icon-sm" aria-label={t("chat.composer.fromCloud")} title={t(locked ? "superDuperSecureMessaging.sendLocked" : "chat.composer.fromCloud")} onClick={() => setPicking(true)} disabled={editing !== null || locked}>
             <KeylineIcon icon={Cloud} className="size-4" />
           </Button>
         )}
@@ -306,18 +314,19 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           }}
         />
         {mentions.picker}
+        <EmojiButton onPick={insertEmoji} returnFocus={() => area.current?.focus()} disabled={recording !== null} />
         {text.trim() === "" && editing === null ? (
           <Button variant="ghost" size="icon-sm"
-           
+            disabled={locked && recording === null} data-record-locked={(locked && recording === null) || undefined}
             className={cn(recording !== null && "bg-crit text-surface hover:bg-crit hover:text-surface")}
             aria-label={recording !== null ? t("chat.composer.stopRecording") : t("chat.composer.record")}
-            title={recording !== null ? t("chat.composer.stopRecording") : t("chat.composer.record")}
+            title={recording !== null ? t("chat.composer.stopRecording") : t(locked ? "superDuperSecureMessaging.sendLocked" : "chat.composer.record")}
             onClick={() => void record()}
           >
             <KeylineIcon icon={Mic} className="size-4" />
           </Button>
         ) : (
-          <Button variant="ghost" size="icon-sm" className={cn("text-accent")} aria-label={t("chat.composer.send")} title={t("chat.composer.send")} onClick={() => void send()}>
+          <Button variant="ghost" size="icon-sm" className={cn("text-accent")} aria-label={t("chat.composer.send")} title={t(locked ? "superDuperSecureMessaging.sendLocked" : "chat.composer.send")} disabled={locked} data-send-locked={locked || undefined} onClick={() => void send()}>
             <KeylineIcon icon={Send} className="size-4" />
           </Button>
         )}

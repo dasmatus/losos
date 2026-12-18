@@ -14,11 +14,10 @@ use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
 use losos_ctl::install_report;
 use losos_ctl::install_screen;
-use losos_ctl::install_unlock;
 use losos_ctl::installer::{parse_tang, resolve_tpm, staged_claim, Tang};
 use losos_ctl::installer_io::{
-    booted_in_bios, load_gpg_keys, options_from_env, request_edge_tang, run_install,
-    secure_boot_state, tpm_present, Splash,
+    booted_in_bios, load_gpg_keys, request_edge_tang, run_install, secure_boot_state, tpm_present,
+    Flags, Splash,
 };
 use losos_ctl::model::Mode;
 use losos_ctl::overrides::validate_apply;
@@ -148,16 +147,16 @@ enum Command {
     /// Check, as lososd does for an official edge, that an edge's https://
     /// name validates under DNSSEC and its HTTPS record carries an Encrypted
     /// Client Hello key. Runs locally with lososd's resolver settings
-    /// ($LOSOS_EDGE_DNS_*); exits 1 when the name does not pass.
+    /// ($`LOSOS_EDGE_DNS`_*); exits 1 when the name does not pass.
     EdgeDomain {
         /// The edge's URL, as its passport names it.
         url: String,
     },
 }
 
-/// Flags for the installer. Runs locally; never touches the bus.
+/// Where the installer seals the disk key.
 #[derive(Args)]
-struct InstallArgs {
+struct SealArgs {
     /// Seal the disk key to the TPM2 chip. Default wherever a chip is visible;
     /// with this flag a missing chip is an error instead of a keyfile install.
     #[arg(long, conflicts_with = "no_tpm")]
@@ -166,6 +165,25 @@ struct InstallArgs {
     /// TPM2 chip, even where one exists.
     #[arg(long)]
     no_tpm: bool,
+}
+
+/// The firmware the installed box boots with.
+#[derive(Args)]
+struct FirmwareArgs {
+    /// Install for legacy BIOS (GRUB). Default: whatever firmware booted this
+    /// medium.
+    #[arg(long, conflicts_with = "uefi")]
+    bios: bool,
+    /// Install for UEFI (systemd-boot); requires this medium to boot in UEFI mode.
+    #[arg(long)]
+    uefi: bool,
+}
+
+/// Flags for the installer. Runs locally; never touches the bus.
+#[derive(Args)]
+struct InstallArgs {
+    #[command(flatten)]
+    seal: SealArgs,
     /// Open the disk only with the TPM2 AND this Tang server on the box's
     /// network (Clevis). URL#THUMBPRINT, the thumbprint from tang-show-keys
     /// on the server. Repeat for more servers; any one of them will do.
@@ -184,13 +202,8 @@ struct InstallArgs {
     /// only keeps the automatic disk unlock off the edge's Tang key.
     #[arg(long, conflicts_with = "tang_edge")]
     edgeless: bool,
-    /// Install for legacy BIOS (GRUB). Default: whatever firmware booted this
-    /// medium.
-    #[arg(long, conflicts_with = "uefi")]
-    bios: bool,
-    /// Install for UEFI (systemd-boot); requires this medium to boot in UEFI mode.
-    #[arg(long)]
-    uefi: bool,
+    #[command(flatten)]
+    firmware: FirmwareArgs,
     /// Override drive auto-detection with a comma-separated list.
     #[arg(long, value_name = "A,/dev/b,...", value_parser = parse_drives)]
     drives: Option<DriveList>,
@@ -231,17 +244,17 @@ fn parse_host_name(name: &str) -> Result<String, String> {
 #[derive(Args)]
 struct ProvisionArgs {
     /// The mesh's configuration mirror (a git URL). Default: the medium's
-    /// (LOSOS_MESH_CONFIG_URL, the module's losos.autoprovision.mirror).
+    /// (`LOSOS_MESH_CONFIG_URL`, the module's losos.autoprovision.mirror).
     #[arg(long)]
     mirror: Option<String>,
     /// A name of this machine's own on the mirror: lowercase letters, digits
-    /// and dashes. Default: the medium's (LOSOS_MESH_CONFIG_BOX), then
+    /// and dashes. Default: the medium's (`LOSOS_MESH_CONFIG_BOX`), then
     /// `box-<first 8 hex of the machine id>`.
     #[arg(long)]
     name: Option<String>,
     /// A key the mirror's configuration must be signed with
     /// (`ed25519:<base64>`, a mesh box's `key` in GET /api/config). Repeat
-    /// for more. Default: the medium's (LOSOS_MESH_TRUSTED_KEYS).
+    /// for more. Default: the medium's (`LOSOS_MESH_TRUSTED_KEYS`).
     #[arg(long = "mesh-key", value_name = "KEY")]
     mesh_keys: Vec<String>,
     #[command(flatten)]
@@ -334,14 +347,14 @@ fn select_firmware(explicit: Option<bool>, interactive: bool) -> std::io::Result
 
 /// Read one line from stdin, giving up after `timeout`.
 ///
-/// poll(2) rather than a reader thread: a thread left blocked in read_line
+/// poll(2) rather than a reader thread: a thread left blocked in `read_line`
 /// after a timeout would keep reading the terminal for the rest of the
 /// install; disko and systemd-cryptenroll inherit it, and nothing may read
 /// from it under them. (Neither prompts any more — both modes format from
 /// the generated keyfile — but a stray reader would still eat the first
 /// line typed at a later `nmtui`.)
 /// The terminal is in canonical mode, so a readable stdin holds one whole
-/// line and read_line does not buffer past it.
+/// line and `read_line` does not buffer past it.
 fn read_stdin_line(timeout: Duration) -> std::io::Result<MenuInput> {
     use rustix::event::{poll, PollFd, PollFlags, Timespec};
     let stdin = std::io::stdin();
@@ -353,22 +366,20 @@ fn read_stdin_line(timeout: Duration) -> std::io::Result<MenuInput> {
             tv_nsec: 0,
         });
         let mut fds = [PollFd::new(&stdin, PollFlags::IN)];
-        match poll(&mut fds, Some(&wait)) {
-            // A signal is not an answer: wait out the rest of the deadline.
-            Err(rustix::io::Errno::INTR) => continue,
-            other => break other?,
+        // A signal is not an answer: wait out the rest of the deadline.
+        let polled = poll(&mut fds, Some(&wait));
+        if polled != Err(rustix::io::Errno::INTR) {
+            break polled?;
         }
     };
-    match ready {
-        0 => Ok(MenuInput::Timeout),
-        _ => {
-            let mut line = String::new();
-            if stdin.read_line(&mut line)? == 0 {
-                Ok(MenuInput::Eof)
-            } else {
-                Ok(MenuInput::Line(line))
-            }
-        }
+    if ready == 0 {
+        return Ok(MenuInput::Timeout);
+    }
+    let mut line = String::new();
+    if stdin.read_line(&mut line)? == 0 {
+        Ok(MenuInput::Eof)
+    } else {
+        Ok(MenuInput::Line(line))
     }
 }
 
@@ -500,7 +511,7 @@ fn splash_firmware(splash: Splash) -> Option<bool> {
         FIRMWARE_MENU_TIMEOUT.as_secs()
     );
     let key = splash.key(Some("123"), Some(FIRMWARE_MENU_TIMEOUT), |left| {
-        let secs = left.as_secs_f64().ceil() as u64;
+        let secs = left.as_secs() + u64::from(left.subsec_nanos() > 0);
         splash.show(&install_screen::firmware_menu(banner, secs));
     });
     let mode = key.as_deref().and_then(FirmwareMode::parse);
@@ -566,12 +577,11 @@ fn install_failed_with(
             (None, None) => install_screen::Offer::None,
         };
         let rows = install_screen::failed_with(error, &lines, &offer);
-        match (target, report) {
-            (Some(target), Some(report)) => offer_report(splash, &rows, &target, &report),
-            _ => {
-                splash.show(&rows);
-                splash.key(None, None, |_| {});
-            }
+        if let (Some(target), Some(report)) = (target, report) {
+            offer_report(splash, &rows, &target, &report);
+        } else {
+            splash.show(&rows);
+            splash.key(None, None, |_| {});
         }
     }
     ExitCode::FAILURE
@@ -706,7 +716,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     // Line-buffering matters when stdout is a pipe: block buffering would
     // hold the installer's own progress lines until exit, after the output
     // of the subprocesses they announce.
-    let explicit_bios = match (args.bios, args.uefi) {
+    let explicit_bios = match (args.firmware.bios, args.firmware.uefi) {
         (true, _) => Some(true),
         (_, true) => Some(false),
         _ => None,
@@ -738,73 +748,11 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    // How the disk is unlocked, decided silently: a flag typed on the
-    // command line wins, then a fixed preset baked into the medium, then
-    // the installer decides by itself (the edge's Tang key when the
-    // medium's edge answers /health and the install is not edgeless,
-    // otherwise the TPM2, or the keyfile where no chip is visible). The
-    // choice goes to the install log and tty2 only.
-    let mut want_tpm = args.tpm;
-    let mut want_no_tpm = args.no_tpm;
-    let mut want_tang = args.tang.clone();
-    let mut want_tang_edge = args.tang_edge.clone();
-    let flags_given = want_tpm || want_no_tpm || !want_tang.is_empty() || want_tang_edge.is_some();
-    if on_installer_iso && !flags_given && args.emit_target.is_none() {
-        let env = |k: &str| std::env::var(k).ok();
-        let preset = match install_unlock::preset(
-            env("LOSOS_UNLOCK").as_deref(),
-            env("LOSOS_UNLOCK_TANG").as_deref(),
-        ) {
-            Ok(p) => p,
-            Err(e) => return install_failed(splash, &e),
-        };
-        let registrar = env("LOSOS_REGISTRAR_URL").unwrap_or_default();
-        let edge_named = losos_ctl::installer::edge_base(&registrar).is_ok();
-        let chip = tpm_present();
-        let (mode, why) = match preset.fixed {
-            Some(install_unlock::Mode::TangEdge) if args.edgeless => {
-                return install_failed(
-                    splash,
-                    "--edgeless and LOSOS_UNLOCK=tang-edge contradict each other: an edgeless box cannot seal its disk to an edge",
-                );
-            }
-            Some(mode) => (Some(mode), "preset on this medium"),
-            None if args.edgeless => (
-                install_unlock::automatic(true, false, chip),
-                "edgeless install, so never the edge",
-            ),
-            None => {
-                let answers = edge_named && chip && edge_answers(&registrar);
-                (
-                    install_unlock::automatic(false, answers, chip),
-                    if answers {
-                        "the edge answered /health"
-                    } else if !chip {
-                        "no TPM2 chip, so never the edge"
-                    } else {
-                        "no edge answered"
-                    },
-                )
-            }
-        };
-        if let Some(mode) = mode {
-            match install_unlock::plan(mode, &preset, edge_named) {
-                Ok(plan) => {
-                    want_tpm = plan.explicit_tpm == Some(true);
-                    want_no_tpm = plan.explicit_tpm == Some(false);
-                    want_tang = plan.tang;
-                    want_tang_edge = plan.tang_edge.then(String::new);
-                }
-                Err(e) => return install_failed(splash, &e),
-            }
-        }
-        log_only(&install_unlock::log_line(mode, why));
-    }
-    let explicit_tpm = match (want_tpm, want_no_tpm) {
-        (true, _) => Some(true),
-        (_, true) => Some(false),
-        _ => None,
+    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso) {
+        Ok(choice) => choice,
+        Err(e) => return install_failed(splash, &e),
     };
+    let explicit_tpm = choice.explicit_tpm();
     let tpm = match resolve_tpm(explicit_tpm, tpm_present()) {
         Ok(tpm) => tpm,
         Err(e) => return install_failed(splash, &e),
@@ -813,22 +761,23 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         Ok(keys) => keys,
         Err(e) => return install_failed(splash, &e),
     };
-    let mut opts = options_from_env(
+    let mut opts = Flags {
         tpm,
-        want_tang,
+        tang: choice.tang,
         bios,
-        args.drives.clone().map(|d| d.0),
-        args.no_install,
-        args.disko_script.clone(),
-        args.emit_target.clone(),
+        drives: args.drives.clone().map(|d| d.0),
+        no_install: args.no_install,
+        disko_script: args.disko_script.clone(),
+        emit_target: args.emit_target.clone(),
         gpg_keys,
-    );
+    }
+    .into_options();
     opts.edgeless = args.edgeless;
     opts.host_name = args
         .host_name
         .clone()
-        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::thread_rng()).0);
-    if let Some(edge) = &want_tang_edge {
+        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::rng()).0);
+    if let Some(edge) = &choice.tang_edge {
         if !opts.tpm {
             return install_failed(
                 splash,
@@ -859,32 +808,12 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         Ok(()) => {
             if let Some(splash) = splash {
                 let installed = !opts.no_install && opts.disko_script.is_none();
-                let target = install_report::target();
-                let report = target
-                    .as_ref()
-                    .and_then(|_| install::spike_report(&spikes, &install_report::system(), true));
-                let offer = if report.is_some() {
-                    install_screen::Offer::Report
-                } else {
-                    install_screen::Offer::None
-                };
-                let lines: Vec<String> = spikes.iter().map(install::Spike::line).collect();
-                let rows = install_screen::finished_with(installed, opts.tpm, &lines, &offer);
-                match (target, report) {
-                    (Some(target), Some(report)) => offer_report(splash, &rows, &target, &report),
-                    _ => {
-                        splash.show(&rows);
-                        splash.key(None, None, |_| {});
-                    }
+                finished::Finished {
+                    splash,
+                    installed,
+                    tpm: opts.tpm,
                 }
-                if installed {
-                    // The medium can come out now; nothing on it is
-                    // needed again. If the restart fails, the login
-                    // wrapper takes over with a shell.
-                    let _ = std::process::Command::new("systemctl")
-                        .arg("reboot")
-                        .status();
-                }
+                .show(&spikes);
             }
             ExitCode::SUCCESS
         }
@@ -961,123 +890,10 @@ fn provision_flow(provision: &ProvisionArgs) -> ExitCode {
     }
 }
 
+#[path = "losos-ctl/finished.rs"]
+mod finished;
 #[cfg(test)]
-mod tests {
-    use super::{prompt_firmware, validate_firmware_choice, Cli, Command, FirmwareMode, MenuInput};
-    use clap::Parser;
-    use std::time::Duration;
-
-    #[test]
-    fn firmware_choices_resolve_as_expected() {
-        assert_eq!(FirmwareMode::parse("1"), Some(FirmwareMode::Bios));
-        assert_eq!(FirmwareMode::parse("2"), Some(FirmwareMode::Uefi));
-        assert_eq!(FirmwareMode::parse("3"), Some(FirmwareMode::Autodetect));
-        assert_eq!(FirmwareMode::parse(""), Some(FirmwareMode::Autodetect));
-        assert_eq!(FirmwareMode::parse("4"), None);
-
-        assert_eq!(FirmwareMode::Bios.bios_override(), Some(true));
-        assert_eq!(FirmwareMode::Uefi.bios_override(), Some(false));
-        assert_eq!(FirmwareMode::Autodetect.bios_override(), None);
-    }
-
-    #[test]
-    fn uefi_install_requires_uefi_booted_installer() {
-        assert!(validate_firmware_choice(Some(false), true).is_err());
-        assert!(validate_firmware_choice(Some(false), false).is_ok());
-        assert!(validate_firmware_choice(Some(true), true).is_ok());
-        assert!(validate_firmware_choice(None, true).is_ok());
-    }
-
-    /// A scripted line source: each call pops the next answer.
-    fn script(mut answers: Vec<MenuInput>) -> impl FnMut(Duration) -> std::io::Result<MenuInput> {
-        answers.reverse();
-        move |_| Ok(answers.pop().unwrap_or(MenuInput::Eof))
-    }
-
-    #[test]
-    fn firmware_menu_retries_then_takes_a_valid_choice() {
-        let mut out = Vec::new();
-        let read = script(vec![
-            MenuInput::Line("x\n".into()),
-            MenuInput::Line("1\n".into()),
-        ]);
-        let got = prompt_firmware(read, Duration::from_secs(5), &mut out).unwrap();
-        assert_eq!(got, Some(true));
-        assert!(String::from_utf8(out)
-            .unwrap()
-            .contains("Choose 1, 2, or 3."));
-    }
-
-    #[test]
-    fn firmware_menu_autodetects_on_timeout_and_on_eof() {
-        // Unattended boot: nobody types, so the menu must not block the install.
-        let mut out = Vec::new();
-        let got = prompt_firmware(script(vec![MenuInput::Timeout]), Duration::ZERO, &mut out);
-        assert_eq!(got.unwrap(), None);
-        assert!(String::from_utf8(out).unwrap().contains("autodetecting"));
-
-        let got = prompt_firmware(script(vec![]), Duration::from_secs(5), &mut Vec::new());
-        assert_eq!(got.unwrap(), None);
-    }
-
-    #[test]
-    fn firmware_menu_deadline_is_overall() {
-        // Each re-prompt gets only what is left, never a fresh 30 s.
-        let mut budgets = Vec::new();
-        let mut first = true;
-        let read = |left: Duration| {
-            budgets.push(left);
-            if std::mem::take(&mut first) {
-                std::thread::sleep(Duration::from_millis(20));
-                Ok(MenuInput::Line("nope\n".into()))
-            } else {
-                Ok(MenuInput::Timeout)
-            }
-        };
-        prompt_firmware(read, Duration::from_millis(200), &mut Vec::new()).unwrap();
-        assert!(budgets[1] < budgets[0], "{budgets:?}");
-    }
-
-    fn install_drives(argv: &[&str]) -> Option<Vec<String>> {
-        let cli = Cli::try_parse_from(argv).unwrap();
-        match cli.command {
-            Command::Install(args) => args.drives.map(|d| d.0),
-            _ => panic!("not the install subcommand"),
-        }
-    }
-
-    #[test]
-    fn provision_takes_a_mirror_and_the_installer_flags() {
-        let cli = Cli::try_parse_from([
-            "losos-ctl",
-            "provision",
-            "--mirror",
-            "https://mirror.example/mesh.git",
-            "--name",
-            "lease-3",
-            "--drives",
-            "vdb",
-        ])
-        .unwrap();
-        match cli.command {
-            Command::Provision(p) => {
-                assert_eq!(p.mirror.as_deref(), Some("https://mirror.example/mesh.git"));
-                assert_eq!(p.name.as_deref(), Some("lease-3"));
-                assert_eq!(p.install.drives.map(|d| d.0), Some(vec!["vdb".to_string()]));
-            }
-            _ => panic!("not the provision subcommand"),
-        }
-    }
-
-    #[test]
-    fn drives_flag_parses_a_comma_list() {
-        // clap reads `Option<Vec<_>>` as "many values of _", so a parser that
-        // returns the whole Vec panicked on first access instead of parsing.
-        assert_eq!(
-            install_drives(&["losos-ctl", "install", "--drives", "vdb, /dev/vdc,,"]),
-            Some(vec!["vdb".to_string(), "/dev/vdc".to_string()])
-        );
-        assert_eq!(install_drives(&["losos-ctl", "install"]), None);
-        assert!(Cli::try_parse_from(["losos-ctl", "install", "--drives", " , "]).is_err());
-    }
-}
+#[path = "losos-ctl/tests.rs"]
+mod tests;
+#[path = "losos-ctl/unlock_choice.rs"]
+mod unlock_choice;

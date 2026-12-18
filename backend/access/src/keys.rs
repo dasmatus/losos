@@ -16,6 +16,9 @@ use pgp::types::{KeyDetails, VerifyingKey};
 
 use crate::{fingerprint_hex, post_quantum::HybridSubkey};
 
+mod ring;
+pub use ring::Keyring;
+
 #[derive(Debug, thiserror::Error)]
 pub enum KeyError {
     #[error("{0}")]
@@ -34,7 +37,7 @@ fn pgp_err(what: &str) -> impl Fn(pgp::errors::Error) -> KeyError + '_ {
     move |e| KeyError::Pgp(format!("{what}: {e}"))
 }
 
-/// This server's own OpenPGP key: an Ed25519 primary that signs every
+/// This server's own `OpenPGP` key: an Ed25519 primary that signs every
 /// answer, a Curve25519 subkey and an ML-KEM-768+X25519 one (RFC 9980).
 pub struct HostKey {
     pub(crate) secret: SignedSecretKey,
@@ -45,8 +48,11 @@ pub struct HostKey {
 
 impl HostKey {
     /// A new key with `user_id` on it (`LosOS box <hostname>`).
+    ///
+    /// # Errors
+    /// Why the key cannot be used.
     pub fn generate(user_id: &str) -> Result<HostKey, KeyError> {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let subkey = SubkeyParamsBuilder::default()
             .key_type(KeyType::ECDH(ECCCurve::Curve25519Legacy))
             .can_sign(false)
@@ -70,6 +76,9 @@ impl HostKey {
     }
 
     /// Parse an armoured secret key, as [`HostKey::armored_secret`] writes it.
+    ///
+    /// # Errors
+    /// Why the key cannot be used.
     pub fn from_armored(text: &str) -> Result<HostKey, KeyError> {
         let (secret, _) = SignedSecretKey::from_string(text).map_err(pgp_err("the host key"))?;
         secret
@@ -100,6 +109,8 @@ impl HostKey {
     /// The key at `path`, made and written (mode 0600) when the file does
     /// not exist yet. A file that exists but does not parse is an error,
     /// never a reason to make a new key: the owner pinned the old one.
+    /// # Errors
+    /// Why the key cannot be used.
     pub fn load_or_create(path: &Path, user_id: &str) -> Result<HostKey, KeyError> {
         match std::fs::read_to_string(path) {
             Ok(text) => HostKey::upgraded(path, HostKey::from_armored(&text)?),
@@ -120,6 +131,10 @@ impl HostKey {
         }
     }
 
+    /// The key, armoured.
+    ///
+    /// # Errors
+    /// Why the key could not be armoured.
     pub fn armored_secret(&self) -> Result<String, KeyError> {
         self.secret
             .to_armored_string(ArmorOptions::default())
@@ -137,6 +152,9 @@ impl HostKey {
 
     /// The public half as a [`SeededKey`], so tests can play the server's
     /// part from the other side.
+    ///
+    /// # Errors
+    /// Why the key cannot be used.
     pub fn as_seeded(&self) -> Result<SeededKey, KeyError> {
         SeededKey::from_key(self.public.clone())
     }
@@ -178,7 +196,7 @@ impl std::fmt::Debug for SeededKey {
         f.debug_struct("SeededKey")
             .field("fingerprint", &self.fingerprint)
             .field("user_ids", &self.user_ids)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -234,57 +252,4 @@ pub(crate) fn encryption_subkeys(key: &SignedPublicKey) -> Vec<&SignedPublicSubK
         .collect()
 }
 
-/// The owner's seeded keys, in the order they were listed.
-#[derive(Clone, Debug, Default)]
-pub struct Keyring {
-    keys: Vec<SeededKey>,
-}
-
 const BEGIN: &str = "-----BEGIN PGP PUBLIC KEY BLOCK-----";
-
-impl Keyring {
-    /// Every public key block in `text`, which may hold several one after
-    /// another (`losos.access.gpgKeys` is a list, written out joined). A
-    /// block that does not parse, or a key that could never be answered,
-    /// fails the whole ring: a typo in the seed should be loud at start,
-    /// not a key that silently never works.
-    pub fn parse(text: &str) -> Result<Keyring, KeyError> {
-        let mut keys: Vec<SeededKey> = Vec::new();
-        for block in text.split(BEGIN).skip(1) {
-            let armored = format!("{BEGIN}{block}");
-            let (key, _) =
-                SignedPublicKey::from_string(&armored).map_err(pgp_err("a seeded GPG key"))?;
-            let seeded = SeededKey::from_key(key)?;
-            if !keys.iter().any(|k| k.fingerprint == seeded.fingerprint) {
-                keys.push(seeded);
-            }
-        }
-        Ok(Keyring { keys })
-    }
-
-    /// The ring at `path`; no file is an empty ring (no keys were seeded).
-    pub fn load(path: &Path) -> Result<Keyring, KeyError> {
-        match std::fs::read_to_string(path) {
-            Ok(text) => Keyring::parse(&text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Keyring::default()),
-            Err(source) => Err(KeyError::Io {
-                what: format!("reading {}", path.display()),
-                source,
-            }),
-        }
-    }
-
-    pub fn keys(&self) -> &[SeededKey] {
-        &self.keys
-    }
-
-    pub fn get(&self, fingerprint: &str) -> Option<&SeededKey> {
-        self.keys
-            .iter()
-            .find(|k| k.fingerprint.eq_ignore_ascii_case(fingerprint))
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.keys.is_empty()
-    }
-}

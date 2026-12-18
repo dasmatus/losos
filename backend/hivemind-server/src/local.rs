@@ -13,7 +13,7 @@ use crate::remote::Dialled;
 use crate::service::Service;
 
 impl Service {
-    fn hive(&self, open: &Open) -> Hive<FileStore, Aes256Gcm> {
+    pub(crate) fn hive(&self, open: &Open) -> Hive<FileStore, Aes256Gcm> {
         Hive {
             key: PersonKey::from_master(&open.key),
             cipher: Aes256Gcm,
@@ -22,7 +22,7 @@ impl Service {
         }
     }
 
-    async fn here(&self, person: &str) -> Result<Option<(Role, Head)>, Error> {
+    pub(crate) async fn here(&self, person: &str) -> Result<Option<(Role, Head)>, Error> {
         let found = self
             .index
             .person(person)
@@ -44,16 +44,17 @@ impl Service {
         }
     }
 
-    /// Write `body` at the open path on the person's home box; the new root.
+    /// Write `body` at the open path on the person's home box, or in this
+    /// box's copy of a shared folder; the new root.
     ///
     /// # Errors
     /// [`Error::WrongId`] on a candidate, which takes no writes yet.
     pub async fn write(&self, open: &Open, body: &[u8]) -> Result<[u8; 32], Error> {
         let mut hive = self.hive(open);
-        let head = match self.here(&open.person).await? {
+        let (role, head) = match self.here(&open.person).await? {
             Some((Role::Candidate, _)) => return Err(Error::WrongId),
-            Some((Role::Home, head)) => Some(head),
-            None => None,
+            Some((role, head)) => (role, Some(head)),
+            None => (Role::Home, None),
         };
         let root = match &head {
             Some(h) => h.root,
@@ -76,7 +77,7 @@ impl Service {
             |h| h.advanced(root, self.me),
         );
         self.index
-            .set_person(&open.person, Role::Home, &next.encode())
+            .set_person(&open.person, role, &next.encode())
             .await
             .map_err(|_| Error::Storage)?;
         Ok(root.0)
@@ -97,7 +98,7 @@ impl Service {
             if ids.is_empty() {
                 break;
             }
-            if role == Role::Home {
+            if role != Role::Candidate {
                 return Err(Error::Missing);
             }
             if link.is_none() {

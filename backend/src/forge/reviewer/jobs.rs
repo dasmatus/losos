@@ -135,7 +135,7 @@ fn job_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Job> {
 impl Store {
     /// Whether the repository asked for AI review. Off until someone with
     /// admin rights on it turns it on.
-    pub fn ai_review(&self, repo_id: i64) -> anyhow::Result<bool> {
+    pub(crate) fn ai_review(&self, repo_id: i64) -> anyhow::Result<bool> {
         Ok(self
             .conn()
             .query_row(
@@ -148,7 +148,7 @@ impl Store {
     }
 
     /// Turn AI review on or off. Off also drops every review still waiting.
-    pub fn set_ai_review(&self, repo_id: i64, on: bool) -> anyhow::Result<()> {
+    pub(crate) fn set_ai_review(&self, repo_id: i64, on: bool) -> anyhow::Result<()> {
         let conn = self.conn();
         conn.execute(
             "UPDATE repos SET ai_review = ?2 WHERE id = ?1",
@@ -174,7 +174,7 @@ impl Store {
     /// Put a review in the queue. Whatever was waiting or running for the
     /// same pull request is superseded: only the newest head is worth the
     /// box's time.
-    pub fn queue_review(
+    pub(crate) fn queue_review(
         &self,
         repo_id: i64,
         issue_id: i64,
@@ -203,7 +203,7 @@ impl Store {
     }
 
     /// The pull request was closed or merged: nothing for it waits any more.
-    pub fn drop_reviews(&self, issue_id: i64) -> anyhow::Result<()> {
+    pub(crate) fn drop_reviews(&self, issue_id: i64) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE review_jobs SET state = 'superseded', finished = ?2
              WHERE issue_id = ?1 AND state IN ('queued', 'reviewing')",
@@ -212,7 +212,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn review_job(&self, id: i64) -> anyhow::Result<Option<Job>> {
+    pub(crate) fn review_job(&self, id: i64) -> anyhow::Result<Option<Job>> {
         Ok(self
             .conn()
             .query_row(
@@ -224,7 +224,7 @@ impl Store {
     }
 
     /// The newest review of a pull request, whatever its state.
-    pub fn last_review_job(&self, issue_id: i64) -> anyhow::Result<Option<Job>> {
+    pub(crate) fn last_review_job(&self, issue_id: i64) -> anyhow::Result<Option<Job>> {
         Ok(self
             .conn()
             .query_row(
@@ -240,7 +240,7 @@ impl Store {
 
     /// The head the reviewer last finished reviewing, for a push to be
     /// reviewed from there.
-    pub fn last_reviewed_head(&self, issue_id: i64) -> anyhow::Result<Option<String>> {
+    pub(crate) fn last_reviewed_head(&self, issue_id: i64) -> anyhow::Result<Option<String>> {
         Ok(self
             .conn()
             .query_row(
@@ -253,7 +253,7 @@ impl Store {
     }
 
     /// How many reviews wait before this one.
-    pub fn reviews_ahead(&self, job_id: i64) -> anyhow::Result<i64> {
+    pub(crate) fn reviews_ahead(&self, job_id: i64) -> anyhow::Result<i64> {
         Ok(self.conn().query_row(
             "SELECT COUNT(*) FROM review_jobs
              WHERE id < ?1 AND state IN ('queued', 'reviewing')",
@@ -263,7 +263,7 @@ impl Store {
     }
 
     /// Take the oldest waiting review and mark it running.
-    pub fn next_review_job(&self) -> anyhow::Result<Option<Job>> {
+    pub(crate) fn next_review_job(&self) -> anyhow::Result<Option<Job>> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let job = tx
@@ -292,7 +292,7 @@ impl Store {
     }
 
     /// After a restart: what was running starts again.
-    pub fn requeue_reviews(&self) -> anyhow::Result<usize> {
+    pub(crate) fn requeue_reviews(&self) -> anyhow::Result<usize> {
         Ok(self.conn().execute(
             "UPDATE review_jobs SET state = 'queued', started = NULL
              WHERE state = 'reviewing'",
@@ -302,7 +302,7 @@ impl Store {
 
     /// How far a running review is. Returns false when it was superseded
     /// meanwhile, so the worker stops asking.
-    pub fn review_progress(
+    pub(crate) fn review_progress(
         &self,
         job_id: i64,
         files_done: i64,
@@ -316,7 +316,7 @@ impl Store {
         Ok(n > 0)
     }
 
-    pub fn finish_review_job(
+    pub(crate) fn finish_review_job(
         &self,
         job_id: i64,
         review_id: Option<i64>,
@@ -331,7 +331,7 @@ impl Store {
     }
 
     /// Back in the queue, at its old place: the model was not ready.
-    pub fn put_back_review(&self, job_id: i64) -> anyhow::Result<()> {
+    pub(crate) fn put_back_review(&self, job_id: i64) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE review_jobs SET state = 'queued', started = NULL
              WHERE id = ?1 AND state = 'reviewing'",
@@ -341,7 +341,7 @@ impl Store {
     }
 
     /// The number a pull request has in its repository.
-    pub fn issue_number(&self, issue_id: i64) -> anyhow::Result<Option<i64>> {
+    pub(crate) fn issue_number(&self, issue_id: i64) -> anyhow::Result<Option<i64>> {
         Ok(self
             .conn()
             .query_row("SELECT number FROM issues WHERE id = ?1", [issue_id], |r| {
@@ -350,7 +350,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn fail_review_job(&self, job_id: i64, error: &str) -> anyhow::Result<()> {
+    pub(crate) fn fail_review_job(&self, job_id: i64, error: &str) -> anyhow::Result<()> {
         self.conn().execute(
             "UPDATE review_jobs SET state = 'failed', error = ?2, finished = ?3
              WHERE id = ?1 AND state = 'reviewing'",

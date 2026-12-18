@@ -67,24 +67,50 @@ function boxReadyFor(feature: AiFeature, assistant: AssistantStatus | null, trac
   return true;
 }
 
-let aiViewPromise: Promise<AiView | null> | null = null;
-
-function loadAiView(): Promise<AiView | null> {
-  aiViewPromise ??= getAi().then(
-    (view) => view,
-    () => null,
-  );
-  return aiViewPromise;
+/* A read that failed is not kept: the next caller asks the box again, so a
+ * page that loaded during a restart finds AI once the box is back. */
+export function retryingLoader<T>(read: () => Promise<T>): () => Promise<T | null> {
+  let pending: Promise<T | null> | null = null;
+  return () => {
+    pending ??= read().then(
+      (value) => value,
+      () => {
+        pending = null;
+        return null;
+      },
+    );
+    return pending;
+  };
 }
 
-let assistantPromise: Promise<AssistantStatus | null> | null = null;
+const loadAiView = retryingLoader<AiView>(getAi);
+const loadAssistantStatus = retryingLoader<AssistantStatus>(getAssistant);
 
-function loadAssistantStatus(): Promise<AssistantStatus | null> {
-  assistantPromise ??= getAssistant().then(
-    (status) => status,
-    () => null,
-  );
-  return assistantPromise;
+enum Retry {
+  AfterMs = 15_000,
+}
+
+/* Keeps asking until the box answers, then hands the answer to the page. */
+function useLoaded<T>(load: () => Promise<T | null>, wanted: boolean): T | null | undefined {
+  const [value, setValue] = React.useState<T | null | undefined>(undefined);
+  React.useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      void load().then((loaded) => {
+        if (!live) return;
+        setValue(loaded);
+        if (loaded === null) timer = setTimeout(ask, Retry.AfterMs);
+      });
+    };
+    ask();
+    return () => {
+      live = false;
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [load, wanted]);
+  return value;
 }
 
 const BASE = `${(import.meta.env?.BASE_URL ?? "/")}`;
@@ -126,31 +152,10 @@ export async function checkAiRoute(
 }
 
 export function useAiRoute(feature: AiFeature): AiRoute {
-  const [view, setView] = React.useState<AiView | null | undefined>(undefined);
-  const [assistant, setAssistant] = React.useState<AssistantStatus | null | undefined>(undefined);
+  const view = useLoaded(loadAiView, true);
+  const assistant = useLoaded(loadAssistantStatus, isAskFeature(feature));
   const [preference] = usePlacement();
   const { home } = React.useContext(TrackerContext);
-
-  React.useEffect(() => {
-    let live = true;
-    void loadAiView().then((loaded) => {
-      if (live) setView(loaded);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    if (!isAskFeature(feature)) return;
-    let live = true;
-    void loadAssistantStatus().then((loaded) => {
-      if (live) setAssistant(loaded);
-    });
-    return () => {
-      live = false;
-    };
-  }, [feature]);
 
   const viewLoaded = view !== undefined;
   const aiOn = viewLoaded ? aiOnFromView(view ?? null) : false;

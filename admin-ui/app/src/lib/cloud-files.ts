@@ -27,6 +27,14 @@ export function cloudAvailable(): Promise<boolean> {
   return reachable;
 }
 
+/** The files the person changed last, for the Overview. Asks whether
+ *  Cloud answers first: Cloud's own client reloads the page on a 401,
+ *  which a signed-out page behind the sign-in dialog must not do. */
+export async function recentCloudFiles(signal?: AbortSignal): Promise<Entry[]> {
+  if (!(await cloudAvailable())) throw cloudFail(401, "unauthorized");
+  return (await cloud.recent(signal)).entries;
+}
+
 /** The folders other apps save into, by app. Plain names in the person's
  *  home, so they are where a person looks for them. */
 export const INBOX_FOLDERS = { mail: "Mail", chat: "Chat" } as const;

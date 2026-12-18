@@ -3,9 +3,9 @@
 
 use actix_web::{web, App, HttpServer};
 use clap::Parser;
-use losos_ctl::logs::catalogue::Catalogue;
 use losos_ctl::logs::lososd::Lososd;
-use losos_ctl::logs::server::{routes, Reader};
+use losos_ctl::logs::server::{routes, Reader, Spare, DEFAULT_UNIT};
+use losos_logs::{Catalogue, Journal, Logs};
 use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -39,15 +39,25 @@ struct Cli {
 }
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     let cli = Cli::parse();
+    // lososd alone, for a box whose list is missing or unreadable.
+    let catalogue = Catalogue::load(&cli.units).unwrap_or_else(|e| {
+        tracing::warn!(path = %cli.units.display(), error = %e, "no usable unit list");
+        Catalogue::single(DEFAULT_UNIT, "lososd.service")
+    });
     let reader = web::Data::new(Reader {
-        journalctl: cli.journalctl,
-        catalogue: Catalogue::load(&cli.units),
-        token_file: cli.token_file,
+        logs: Logs::new(
+            Journal::new(cli.journalctl),
+            catalogue,
+            Spare {
+                token_file: cli.token_file,
+                identity: cli.identity,
+            },
+            DEFAULT_UNIT,
+        ),
         lososd: cli.lososd.map(Lososd::new),
         ui_dir: cli.ui,
-        identity: cli.identity,
         office: cli.office,
     });
     let _ = std::fs::remove_file(&cli.socket);

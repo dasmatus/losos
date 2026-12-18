@@ -1,9 +1,9 @@
 //! Everything the pages ask of the box, behind one trait so the pages can
 //! be drawn in a test from fixtures: lososd's own routes as the caller
-//! ([`losos_plugin::dispatch`]), LosOS Login's API, the built admin page's
+//! ([`losos_plugin::Dispatch`]), LosOS Login's API, the built admin page's
 //! files and whether LosOS Cloud and LosOS Repos are running.
 
-use losos_plugin::{config, dispatch, fs, http, Caller, Request};
+use losos_plugin::{http, Caller, Config, Dispatch, Fs, Request};
 use serde_json::Value;
 
 /// One answer from lososd: its status and its JSON (or `Null`).
@@ -112,13 +112,13 @@ impl Host for Real {
             body: body.to_vec(),
             caller: self.caller.clone(),
         };
-        match dispatch::call(request) {
+        match Dispatch::call(request) {
             Ok(r) => Answer {
                 status: r.status,
                 json: serde_json::from_slice(&r.body).unwrap_or(Value::Null),
             },
             Err(e) => {
-                losos_plugin::log::warn(&format!("{method} {path} did not answer: {e}"));
+                losos_plugin::Log::warn(&format!("{method} {path} did not answer: {e}"));
                 Answer {
                     status: 502,
                     json: Value::Null,
@@ -135,7 +135,7 @@ impl Host for Real {
         session: Option<&str>,
         body: Option<&Value>,
     ) -> Option<LoginAnswer> {
-        let base = config::get("login")?;
+        let base = Config::get("login")?;
         let mut req = http::Request::new(method, &format!("{base}/auth/api/{path}"))
             .header("x-forwarded-host", &forwarded.host)
             .header("x-forwarded-proto", &forwarded.proto)
@@ -165,14 +165,14 @@ impl Host for Real {
                     .collect(),
             }),
             Err(e) => {
-                losos_plugin::log::warn(&format!("LosOS Login did not answer {path}: {e}"));
+                losos_plugin::Log::warn(&format!("LosOS Login did not answer {path}: {e}"));
                 None
             }
         }
     }
 
     fn key_opens(&mut self, key: &str) -> bool {
-        let base = config::get_or("api", "http://127.0.0.1:8082");
+        let base = Config::get_or("api", "http://127.0.0.1:8082");
         http::Request::get(&format!("{base}/api/me"))
             .header("authorization", &format!("Bearer {key}"))
             .timeout_ms(10_000)
@@ -185,16 +185,16 @@ impl Host for Real {
     }
 
     fn ui_file(&mut self, path: &str) -> Option<Vec<u8>> {
-        let root = config::get("ui")?;
-        fs::read_optional(&fs::join(&root, path)).ok().flatten()
+        let root = Config::get("ui")?;
+        Fs::read_optional(&Fs::join(&root, path)).ok().flatten()
     }
 
     fn apps_running(&mut self) -> (bool, bool) {
-        let up = |key: &str| config::get(key).is_some_and(|p| fs::exists(&p).unwrap_or(false));
+        let up = |key: &str| Config::get(key).is_some_and(|p| Fs::exists(&p).unwrap_or(false));
         (up("cloudSocket"), up("gitSocket"))
     }
 
     fn office_folder(&mut self) -> bool {
-        config::get("officeSocket").is_some_and(|p| fs::exists(&p).unwrap_or(false))
+        Config::get("officeSocket").is_some_and(|p| Fs::exists(&p).unwrap_or(false))
     }
 }

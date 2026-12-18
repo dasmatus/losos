@@ -1,6 +1,6 @@
-use super::*;
+use super::{json, Actor, Value, Vocabulary};
 
-/// WebFinger: how another server finds a blog's actor from `name@host`.
+/// `WebFinger`: how another server finds a blog's actor from `name@host`.
 pub struct WebFinger;
 
 impl WebFinger {
@@ -13,7 +13,7 @@ impl WebFinger {
         (at.eq_ignore_ascii_case(host) && !name.is_empty()).then_some(name)
     }
 
-    /// The WebFinger document that points at `name`'s actor.
+    /// The `WebFinger` document that points at `name`'s actor.
     #[must_use]
     pub fn document(origin: &str, host: &str, name: &str) -> Value {
         let actor = Actor { origin, name };

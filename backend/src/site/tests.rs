@@ -1,0 +1,111 @@
+use super::*;
+use crate::overrides::{lookup_nix, DEFAULT_OVERRIDES_NIX};
+use serde_json::json;
+
+fn doc() -> OptionsDoc {
+    serde_json::from_value(json!({
+            "version": 1,
+            "options": [
+                { "name": "cloud.trashDays", "group": "cloud",
+                  "editor": { "kind": "int", "min": 1, "max": 3650 }, "nixType": "int" },
+                { "name": "repos.site.defaultPrivate", "group": "repos",
+                  "editor": { "kind": "enum", "values": ["last", "private", "public"] }, "nixType": "enum" },
+                { "name": "repos.site.requireSignIn", "group": "repos",
+                  "editor": { "kind": "bool" }, "nixType": "bool" },
+                { "name": "hostName", "group": "general",
+                  "editor": { "kind": "str" }, "nixType": "str" },
+                { "name": "repos.site.fixedOne", "group": "repos",
+                  "editor": { "kind": "bool" }, "nixType": "bool", "fixed": "installer" }
+            ]
+        }))
+        .expect("a test document")
+}
+
+#[test]
+fn only_the_two_apps_settings_are_site_settings() {
+    assert!(is_site("cloud.trashDays"));
+    assert!(is_site("repos.site.defaultPrivate"));
+    assert!(is_site("ai.disable"));
+    assert!(is_site("ai.office.enable"));
+    assert!(is_site("assistant.enable"));
+    assert!(is_site("builder.enable"));
+    assert!(!is_site("repos.site."));
+    assert!(!is_site("repos.siteX.a"));
+    assert!(!is_site("cloud.trashDaysX"));
+    assert!(!is_site("hostName"));
+    assert!(!is_site("sharingMyStorage"));
+    assert!(!is_site("cloud.enable"));
+}
+
+#[test]
+fn the_view_carries_only_site_options() {
+    let v = view(&doc(), DEFAULT_OVERRIDES_NIX);
+    let names: Vec<&str> = v["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["name"].as_str().unwrap())
+        .collect();
+    assert!(!names.contains(&"hostName"), "{names:?}");
+    assert!(names.contains(&"cloud.trashDays"));
+    assert_eq!(v["stray"], json!([]));
+}
+
+#[test]
+fn each_change_is_checked_by_name_and_kind() {
+    let d = doc();
+    assert!(check(&d, "cloud.trashDays", Some("30")).is_ok());
+    assert!(check(&d, "cloud.trashDays", None).is_ok());
+    assert!(check(&d, "cloud.trashDays", Some("0")).is_err());
+    assert!(check(&d, "cloud.trashDays", Some("30; losos.hostName = \"x\"")).is_err());
+    assert!(
+        check(&d, "git.site.defaultPrivate", Some("\"public\"")).is_ok(),
+        "legacy spelling canonicalises"
+    );
+    assert!(check(
+        &d,
+        "repos.site.defaultPrivate",
+        Some("\"public\"; losos.hostName = \"x\"")
+    )
+    .is_err());
+    assert!(check(&d, "repos.site.defaultPrivate", Some("\"pub\nlic\"")).is_err());
+    assert!(check(
+        &d,
+        "repos.site.defaultPrivate",
+        Some("\"${builtins.readFile \"/x\"}\"")
+    )
+    .is_err());
+    assert!(check(&d, "hostName", Some("\"x\"")).is_err());
+    assert!(check(&d, "repos.site.notDeclared", Some("1")).is_err());
+    assert!(check(&d, "repos.site.fixedOne", Some("true")).is_err());
+}
+
+#[test]
+fn a_patch_touches_only_the_named_lines() {
+    let one = patch(
+        DEFAULT_OVERRIDES_NIX,
+        &[("cloud.trashDays".into(), Some("30".into()))],
+    )
+    .unwrap();
+    assert_eq!(lookup_nix("cloud.trashDays", &one).as_deref(), Some("30"));
+    assert_eq!(lookup_nix("hostName", &one).as_deref(), Some("\"losos\""));
+    assert!(one.trim_end().ends_with('}'));
+    assert_eq!(
+        crate::overrides::assignments(&one).len(),
+        crate::overrides::assignments(DEFAULT_OVERRIDES_NIX).len() + 1
+    );
+
+    let two = patch(&one, &[("cloud.trashDays".into(), Some("60".into()))]).unwrap();
+    assert_eq!(lookup_nix("cloud.trashDays", &two).as_deref(), Some("60"));
+    assert_eq!(two.matches("trashDays").count(), 1);
+
+    let back = patch(&two, &[("cloud.trashDays".into(), None)]).unwrap();
+    assert_eq!(back, DEFAULT_OVERRIDES_NIX);
+}
+
+#[test]
+fn a_shared_line_is_refused_not_half_rewritten() {
+    let body = "{ ... }:\n{\n  losos.hostName = \"a\"; losos.cloud.trashDays = 5;\n}\n";
+    assert!(patch(body, &[("cloud.trashDays".into(), Some("9".into()))]).is_err());
+    assert!(patch(body, &[("cloud.trashDays".into(), None)]).is_err());
+}

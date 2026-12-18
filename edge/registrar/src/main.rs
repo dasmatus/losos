@@ -55,7 +55,7 @@ async fn async_main() -> ExitCode {
     // Skip the program name; the rest is the subcommand + its flags.
     let args: Vec<String> = std::env::args().skip(1).collect();
     match parse(args) {
-        Ok(Mode::Serve(opts)) => match losos_registrar::server::run(opts).await {
+        Ok(Mode::Serve(opts)) => match losos_registrar::server::run(*opts).await {
             Ok(()) => ExitCode::SUCCESS,
             // `{:?}` on a miette::Report renders the full diagnostic + cause
             // chain via the `fancy` handler.
@@ -103,13 +103,6 @@ async fn async_main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Ok(Mode::StripeGate(opts)) => match losos_registrar::stripe_gate::run(opts).await {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                tracing::error!(target: Action::Market.target(), "stripe gate: {:?}", e);
-                ExitCode::FAILURE
-            }
-        },
         Ok(Mode::Join(opts)) => match losos_registrar::join::run(opts).await {
             Ok(()) => ExitCode::SUCCESS,
             // Non-zero on purpose: `losos-mesh-join.service` is `Requires=`d by
@@ -117,13 +110,6 @@ async fn async_main() -> ExitCode {
             // starting with no token instead of wedging silently.
             Err(e) => {
                 tracing::error!(target: Action::Join.target(), "{:?}", e);
-                ExitCode::FAILURE
-            }
-        },
-        Ok(Mode::Lab(opts)) => match losos_registrar::lab::run(opts).await {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                tracing::error!(target: Action::Lab.target(), "{:?}", e);
                 ExitCode::FAILURE
             }
         },

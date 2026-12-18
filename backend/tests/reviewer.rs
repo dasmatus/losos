@@ -3,12 +3,18 @@
 //! kind of question: one true finding, one about a line that is not there,
 //! a sentence per file.
 
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+#[path = "reviewer/asked.rs"]
+mod asked;
+#[path = "reviewer/comments.rs"]
+mod comments;
 
 struct Server {
     child: Child,
@@ -136,13 +142,14 @@ fn http(
 ) -> (u16, String) {
     let mut req = format!("{method} {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n");
     if let Some(a) = auth {
-        req.push_str(&format!("Authorization: {a}\r\n"));
+        let _ = write!(req, "Authorization: {a}\r\n");
     }
     if let Some(b) = body {
-        req.push_str(&format!(
+        let _ = write!(
+            req,
             "Content-Type: application/json\r\nContent-Length: {}\r\n",
             b.len()
-        ));
+        );
     }
     req.push_str("\r\n");
     if let Some(b) = body {
@@ -221,261 +228,6 @@ fn account(s: &Server, login: &str, admin: bool) -> String {
 }
 
 const BACKUP: &str = "import shutil\n\n\ndef backup(source, target, keep=[]):\n    \"\"\"Copy source to target, keeping the newest copies.\"\"\"\n    keep.append(target)\n    copied = shutil.copytree(source, target + \".new\")\n    if copied:\n        shutil.rmtree(target)\n    return keep\n";
-
-#[test]
-fn a_repository_that_asks_for_it_gets_a_review_from_the_box() {
-    let dir = scratch("review");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let ollama = stand_in(asked.clone());
-    let s = start(&dir, Some(&format!("http://127.0.0.1:{ollama}")));
-    let owner = format!("token {}", account(&s, "notshared", true));
-    let jana_token = account(&s, "jana", false);
-    let jana = format!("token {jana_token}");
-    let api = |method: &str, path: &str, auth: &str, body: Option<&str>| {
-        let (status, text) = http(
-            s.port,
-            method,
-            &format!("/api/v1/repos/notshared/app{path}"),
-            Some(auth),
-            body,
-        );
-        (status, json(&text))
-    };
-    let (status, body) = http(
-        s.port,
-        "POST",
-        "/api/v1/user/repos",
-        Some(&owner),
-        Some(r#"{"name":"app","private":true,"auto_init":true}"#),
-    );
-    assert_eq!(status, 201, "{body}");
-    assert_eq!(
-        json(&body)["ai_review"],
-        false,
-        "off until someone turns it on"
-    );
-    let (status, _) = api(
-        "PUT",
-        "/collaborators/jana",
-        &owner,
-        Some(r#"{"permission":"write"}"#),
-    );
-    assert!(status == 204 || status == 200, "{status}");
-
-    // Only the repository's administrators turn it on.
-    let (status, _) = api("PUT", "/ai-review", &jana, Some(r#"{"enabled":true}"#));
-    assert_eq!(status, 403);
-    let (status, setting) = api("PUT", "/ai-review", &owner, Some(r#"{"enabled":true}"#));
-    assert_eq!(status, 200, "{setting}");
-    assert_eq!(setting["enabled"], true);
-    assert_eq!(setting["available"], true);
-    assert_eq!(setting["model"], "qwen2.5-coder:1.5b");
-    let (_, setting) = api("GET", "/ai-review", &jana, None);
-    assert_eq!(setting["canChange"], false);
-
-    // Jana pushes a branch and opens a pull request.
-    let url = format!(
-        "http://jana:{jana_token}@127.0.0.1:{}/notshared/app.git",
-        s.port
-    );
-    git(&dir, &["clone", "-q", &url, "work"]);
-    let work = dir.join("work");
-    git(&work, &["checkout", "-q", "-b", "backup"]);
-    std::fs::write(work.join("backup.py"), BACKUP).unwrap();
-    std::fs::write(work.join("BACKUP.md"), "Runs every night.\n").unwrap();
-    git(&work, &["add", "."]);
-    git(&work, &["commit", "-qm", "Back up the data folder"]);
-    git(&work, &["push", "-q", "-u", "origin", "backup"]);
-    let (status, pr) = api(
-        "POST",
-        "/pulls",
-        &jana,
-        Some(r#"{"title":"Back up the data folder","head":"backup","base":"main"}"#),
-    );
-    assert_eq!(status, 201, "{pr}");
-    let n = pr["number"].as_i64().unwrap();
-
-    let wait_done = |reviews: usize| {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        loop {
-            let (_, doc) = api("GET", &format!("/pulls/{n}/reviews"), &jana, None);
-            let by_bot = doc
-                .as_array()
-                .map(|all| {
-                    all.iter()
-                        .filter(|r| r["user"]["login"] == "losos-reviewer")
-                        .cloned()
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            if by_bot.len() >= reviews {
-                return by_bot;
-            }
-            assert!(Instant::now() < deadline, "no review came: {doc}");
-            std::thread::sleep(Duration::from_millis(100));
-        }
-    };
-
-    let reviews = wait_done(1);
-    let review = &reviews[0];
-    assert_eq!(review["state"], "commented", "it never approves");
-    assert_eq!(
-        review["user"]["is_bot"], true,
-        "the pages mark it as the bot"
-    );
-    assert_eq!(review["user"]["full_name"], "LosOS Reviewer");
-    let body = review["body"].as_str().unwrap();
-    assert!(body.starts_with("## Pull request overview"), "{body}");
-    assert!(
-        body.contains("Adds a nightly backup of the data folder and documents it."),
-        "{body}"
-    );
-    assert!(
-        body.contains("looked at 2 of 2 changed files and left 2 comments"),
-        "{body}"
-    );
-    assert!(
-        body.contains("| `backup.py` | Adds a backup that copies"),
-        "{body}"
-    );
-    assert!(body.contains("Reviewed on this box by qwen2.5-coder:1.5b"));
-
-    // The box's check on line 4 and the model's finding on line 9; the
-    // model's line 40 is not in the diff and is gone.
-    let (_, lines) = api("GET", &format!("/pulls/{n}/comments"), &jana, None);
-    let lines = lines.as_array().unwrap().clone();
-    let at: Vec<(String, i64)> = lines
-        .iter()
-        .map(|c| {
-            (
-                c["path"].as_str().unwrap().to_string(),
-                c["line"].as_i64().unwrap(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        at,
-        vec![("backup.py".to_string(), 4), ("backup.py".to_string(), 9)]
-    );
-    assert!(lines
-        .iter()
-        .all(|c| c["user"]["login"] == "losos-reviewer" && c["user"]["is_bot"] == true));
-    assert!(lines[0]["body"]
-        .as_str()
-        .unwrap()
-        .contains("Default to `None`"));
-    assert!(lines[1]["body"]
-        .as_str()
-        .unwrap()
-        .contains("check the result of the copy"));
-
-    // Progress and the result are on the head commit, for the Checks box.
-    let head = pr["head"]["sha"].as_str().unwrap().to_string();
-    let (_, statuses) = api("GET", &format!("/commits/{head}/statuses"), &jana, None);
-    let mine = statuses["statuses"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["context"] == "LosOS Reviewer")
-        .cloned()
-        .unwrap();
-    assert_eq!(mine["state"], "success");
-    assert_eq!(mine["description"], "Left 2 comments");
-    assert_eq!(
-        mine["targetUrl"],
-        format!("/repos/notshared/app/pulls/{n}/files")
-    );
-    let (_, progress) = api("GET", &format!("/pulls/{n}/ai-review"), &jana, None);
-    assert_eq!(progress["state"], "done");
-    assert_eq!(progress["filesTotal"], 2);
-    assert_eq!(progress["comments"], 2);
-
-    // It was among the reviewers while it worked; the review answers that.
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let (_, doc) = api("GET", &format!("/pulls/{n}"), &jana, None);
-        let bot = doc["reviewers"]
-            .as_array()
-            .and_then(|all| all.iter().find(|r| r["login"] == "losos-reviewer"))
-            .cloned()
-            .unwrap_or_default();
-        if bot["requested"] == false {
-            assert_eq!(bot["state"], "commented", "{doc}");
-            break;
-        }
-        assert!(Instant::now() < deadline, "still asked: {doc}");
-        std::thread::sleep(Duration::from_millis(50));
-    }
-
-    // People answer and resolve its comments like anyone's.
-    let first = lines[0]["id"].as_i64().unwrap();
-    let (status, _) = api(
-        "POST",
-        &format!("/pulls/{n}/comments"),
-        &jana,
-        Some(&format!(
-            r#"{{"in_reply_to":{first},"body":"Right, fixed."}}"#
-        )),
-    );
-    assert_eq!(status, 201);
-    let (status, resolved) = api(
-        "PATCH",
-        &format!("/pulls/comments/{first}"),
-        &jana,
-        Some(r#"{"resolved":true}"#),
-    );
-    assert_eq!(status, 200, "{resolved}");
-
-    // Anyone asks it again, and it reviews the whole pull request again.
-    let (status, doc) = api(
-        "POST",
-        &format!("/pulls/{n}/requested_reviewers"),
-        &jana,
-        Some(r#"{"reviewers":["losos-reviewer"]}"#),
-    );
-    assert_eq!(status, 200, "{doc}");
-    let reviews = wait_done(2);
-    assert!(!reviews[1]["body"]
-        .as_str()
-        .unwrap()
-        .contains("since the last review"));
-
-    // A push is reviewed from the last reviewed head.
-    std::fs::write(work.join("BACKUP.md"), "Runs every night at two.\n").unwrap();
-    git(&work, &["commit", "-qam", "Say when"]);
-    git(&work, &["push", "-q"]);
-    let reviews = wait_done(3);
-    let body = reviews[2]["body"].as_str().unwrap();
-    assert!(
-        body.contains("These are the commits pushed since the last review."),
-        "{body}"
-    );
-    assert!(body.contains("looked at 1 of 1 changed file"), "{body}");
-
-    // Every question kept to the builder's context size and to loopback.
-    let all = asked.lock().unwrap().clone();
-    assert!(all.iter().all(|r| r["options"]["num_ctx"] == 12288));
-    let asked_before = all.len();
-
-    // Turned off, a push gets no review.
-    let (status, _) = api("PUT", "/ai-review", &owner, Some(r#"{"enabled":false}"#));
-    assert_eq!(status, 200);
-    std::fs::write(work.join("BACKUP.md"), "Runs every night at three.\n").unwrap();
-    git(&work, &["commit", "-qam", "Later"]);
-    git(&work, &["push", "-q"]);
-    std::thread::sleep(Duration::from_secs(2));
-    let (_, progress) = api("GET", &format!("/pulls/{n}/ai-review"), &jana, None);
-    assert_ne!(progress["state"], "queued");
-    assert_ne!(progress["state"], "reviewing");
-    assert_eq!(asked.lock().unwrap().len(), asked_before);
-    let (status, _) = api(
-        "POST",
-        &format!("/pulls/{n}/requested_reviewers"),
-        &jana,
-        Some(r#"{"reviewers":["losos-reviewer"]}"#),
-    );
-    assert_eq!(status, 422, "it cannot be asked while it is off");
-}
 
 #[test]
 fn without_a_code_model_the_setting_cannot_be_turned_on() {

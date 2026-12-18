@@ -4,6 +4,7 @@
 //! same `Remote-User` boundary nginx uses.
 
 use assert_fs::TempDir;
+use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
@@ -82,10 +83,10 @@ impl Daemon {
         let mut raw =
             format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
         if let Some(user) = user {
-            raw.push_str(&format!("Remote-User: {user}\r\n"));
+            let _ = write!(raw, "Remote-User: {user}\r\n");
         }
         raw.push_str("Content-Type: application/json\r\n");
-        raw.push_str(&format!("Content-Length: {}\r\n\r\n{body}", body.len()));
+        let _ = write!(raw, "Content-Length: {}\r\n\r\n{body}", body.len());
         let mut socket = TcpStream::connect(("127.0.0.1", self.port)).ok()?;
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))

@@ -23,26 +23,6 @@ let
       ];
     }).config;
 
-  torOff =
-    (self.nixosConfigurations.install.extendModules {
-      modules = [
-        {
-          losos.superDuperSecureMessaging.enable = true;
-          losos.superDuperSecureMessaging.tor.enable = false;
-        }
-      ];
-    }).config;
-
-  suggestionsOff =
-    (self.nixosConfigurations.install.extendModules {
-      modules = [
-        {
-          losos.superDuperSecureMessaging.enable = true;
-          losos.superDuperSecureMessaging.suggestions.enable = false;
-        }
-      ];
-    }).config;
-
   ssvc = on.systemd.services.${serviceName} or { };
   dbKey = on.losos.credentials.entries.simplex-db-key;
   scfg = ssvc.serviceConfig or { };
@@ -52,15 +32,8 @@ let
 
   flags = senv.LOSOS_SIMPLEX_FLAGS or "";
 
-  torSvc = torOff.systemd.services.${serviceName} or { };
-  torFlags = (torSvc.environment or { }).LOSOS_SIMPLEX_FLAGS or "";
-  torAfter = torSvc.after or [ ];
-  torWants = torSvc.wants or [ ];
-
   fwOn = on.networking.firewall.extraCommands or "";
   fwStopOn = on.networking.firewall.extraStopCommands or "";
-  fwTorOff = torOff.networking.firewall.extraCommands or "";
-  fwStopTorOff = torOff.networking.firewall.extraStopCommands or "";
 
   port = on.losos.superDuperSecureMessaging.port;
   torSocksPort = on.losos.superDuperSecureMessaging.tor.socksPort;
@@ -72,9 +45,6 @@ let
   lososdEnv = on.systemd.services.lososd.environment or { };
   stockServices = stock.systemd.services;
   stockLososdEnv = stockServices.lososd.environment or { };
-
-  suggestionsOffEnv = suggestionsOff.systemd.services.lososd.environment or { };
-  suggestionsOffLocations = suggestionsOff.services.nginx.virtualHosts."losos-front".locations or { };
 
   apiRule = lib.concatStringsSep " " [
     "OUTPUT -o lo -p tcp -d 127.0.0.1 --dport ${toString port}"
@@ -90,11 +60,24 @@ let
 
   suggestionsEnv = lososdEnv.LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS or "";
   stockSuggestionsEnv = stockLososdEnv.LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS or "0";
-  suggestionsOffEnvValue = suggestionsOffEnv.LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS or "";
   sensitiveAlias = sensitiveLocation.alias or "";
   sensitiveExtraConfig = sensitiveLocation.extraConfig or "";
 
   lanOnly = import ../../modules/lan-only.nix;
+
+  # The mode with Tor or the suggestions switched off.
+  switchesHold = import ./super-duper-secure-eval-switches.nix {
+    inherit
+      lib
+      self
+      must
+      serviceName
+      suggestionsPath
+      apiRule
+      torSocksRule
+      torSocksPort
+      ;
+  };
 in
 # The stock install (enable unset) has no such service.
 assert must (
@@ -175,40 +158,6 @@ assert must (lib.hasInfix "iptables -w -D ${torSocksRule}" fwOn)
   "no iptables -w -D for the Tor SOCKS rule";
 assert must (lib.hasInfix "iptables -w -D ${torSocksRule}" fwStopOn)
   "no iptables -w -D for the Tor SOCKS rule in extraStopCommands";
-# tor.enable = false: no Tor anywhere.
-assert must (
-  !(lib.hasInfix "--socks-proxy" torFlags)
-) "tor off still passes --socks-proxy: ${torFlags}";
-assert must (
-  !(lib.hasInfix "--socks-mode" torFlags)
-) "tor off still passes --socks-mode: ${torFlags}";
-assert must (
-  !(lib.hasInfix "--host-mode" torFlags)
-) "tor off still passes --host-mode: ${torFlags}";
-assert must (
-  !(lib.hasInfix "--tcp-timeout" torFlags)
-) "tor off still passes --tcp-timeout: ${torFlags}";
-assert must (lib.hasInfix "--smp-proxy always" torFlags)
-  "tor off loses --smp-proxy always: ${torFlags}";
-assert must (lib.hasInfix "--smp-proxy-fallback no" torFlags)
-  "tor off loses --smp-proxy-fallback no: ${torFlags}";
-assert must (!(lib.elem "tor.service" torAfter)) "tor off still orders after tor.service";
-assert must (!(lib.elem "tor.service" torWants)) "tor off still wants tor.service";
-assert must (!torOff.services.tor.enable) "tor off still enables services.tor";
-assert must (!torOff.services.tor.client.enable) "tor off still enables services.tor.client";
-assert must (
-  !(lib.hasInfix "iptables -w -I ${torSocksRule}" fwTorOff)
-) "tor off still inserts the Tor SOCKS rule";
-assert must (
-  !(lib.hasInfix "iptables -w -D ${torSocksRule}" fwTorOff)
-) "tor off still deletes the Tor SOCKS rule";
-assert must (
-  !(lib.hasInfix "iptables -w -D ${torSocksRule}" fwStopTorOff)
-) "tor off still removes the Tor SOCKS rule on stop";
-assert must (
-  !(lib.hasInfix "--dport ${toString torSocksPort}" fwTorOff)
-) "tor off has a rule for the Tor SOCKS port";
-assert must (lib.hasInfix "iptables -w -I ${apiRule}" fwTorOff) "tor off loses the API rule";
 # Sensitive-topic suggestions (nix/sensitive-model.nix, /sensitive/ LAN only).
 assert must (
   frontLocations ? ${suggestionsPath}
@@ -220,16 +169,11 @@ assert must (lib.hasSuffix "losos-sensitive-model/" sensitiveAlias)
   }, not the losos-sensitive-model linkFarm";
 assert must (sensitiveExtraConfig == lanOnly) "sensitive location is not LAN-only like /voice/";
 assert must (suggestionsEnv == "1") "LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS is not \"1\"";
-assert must (
-  suggestionsOffEnvValue == "0"
-) "suggestions off does not set LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS=0";
-assert must (
-  !(suggestionsOffLocations ? ${suggestionsPath})
-) "suggestions off still serves ${suggestionsPath}";
 assert must on.losos.superDuperSecureMessaging.suggestions.enable
   "suggestions.enable default is off";
 assert must on.losos.superDuperSecureMessaging.tor.enable "tor.enable default is off";
 assert must on.losos.superDuperSecureMessaging.enable "enable did not take";
+assert switchesHold;
 
 pkgs.runCommand "losos-super-duper-secure-eval" { } ''
   echo "Super duper secure messaging mode checks hold" > $out

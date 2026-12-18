@@ -9,6 +9,10 @@
 //!   push <person> <box>[,<box>...]     -> ok            (home under load)
 //!   signed-in <person> <box>           -> ok <dropped>  (home)
 //!   end <person>                       -> ok            (candidate)
+//!   share <folder> <key>               -> ok <root>     (every paired box)
+//!   list <folder> <key> <path or />    -> ok <name>,... (a shared folder)
+//!
+//! A shared folder ([`crate::shared`]) takes `write` and `read` too.
 
 use crate::hex::Hex;
 
@@ -22,6 +26,8 @@ pub enum Command {
     Push { person: String, to: Vec<String> },
     SignedIn { person: String, at: String },
     End { person: String },
+    Share { session: Open },
+    List { session: Open },
 }
 
 /// A person's hive opened for one request: their id, key and a path.
@@ -68,12 +74,30 @@ impl Command {
                 at: (*at).into(),
             }),
             ["end", p] => Ok(Self::End { person: person(p)? }),
+            ["share", p, key] => Ok(Self::Share {
+                session: Open::whole(person(p)?, key)?,
+            }),
+            ["list", p, key, "/"] => Ok(Self::List {
+                session: Open::whole(person(p)?, key)?,
+            }),
+            ["list", p, key, path] => Ok(Self::List {
+                session: Open::parse(person(p)?, key, path)?,
+            }),
             _ => Err("unknown command"),
         }
     }
 }
 
 impl Open {
+    /// A whole folder rather than one path in it.
+    fn whole(person: String, key: &str) -> Result<Self, &'static str> {
+        Ok(Self {
+            person,
+            key: Hex::key(key).ok_or("key")?,
+            path: Vec::new(),
+        })
+    }
+
     fn parse(person: String, key: &str, path: &str) -> Result<Self, &'static str> {
         let path: Vec<String> = path
             .split('/')
@@ -120,5 +144,10 @@ mod tests {
         assert!(Command::parse(&format!("read\tab\t{key}\t../etc")).is_err());
         assert!(Command::parse("read\tab\tzz\ta").is_err());
         assert!(Command::parse("rm\t-rf").is_err());
+        assert!(Command::parse(&format!("list\tab\t{key}\t../x")).is_err());
+        let Ok(Command::List { session }) = Command::parse(&format!("list\tab\t{key}\t/")) else {
+            panic!("list")
+        };
+        assert!(session.path.is_empty());
     }
 }

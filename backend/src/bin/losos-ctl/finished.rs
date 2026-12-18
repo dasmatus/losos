@@ -1,0 +1,46 @@
+//! The installer's last screen on the medium's splash: what happened, the
+//! memory and processor spikes, and the offer to send a report.
+
+use super::offer_report;
+use losos_ctl::install_report;
+use losos_ctl::install_screen;
+use losos_ctl::installer_io::Splash;
+use losos_report::install;
+
+/// A finished install, shown on the splash.
+pub(crate) struct Finished {
+    pub(crate) splash: Splash,
+    /// The disk was written, not only planned.
+    pub(crate) installed: bool,
+    pub(crate) tpm: bool,
+}
+
+impl Finished {
+    /// Show the result, wait for a key, and restart when a disk was written.
+    pub(crate) fn show(&self, spikes: &[install::Spike]) {
+        let target = install_report::target();
+        let report = target
+            .as_ref()
+            .and_then(|_| install::spike_report(spikes, &install_report::system(), true));
+        let offer = if report.is_some() {
+            install_screen::Offer::Report
+        } else {
+            install_screen::Offer::None
+        };
+        let lines: Vec<String> = spikes.iter().map(install::Spike::line).collect();
+        let rows = install_screen::finished_with(self.installed, self.tpm, &lines, &offer);
+        if let (Some(target), Some(report)) = (target, report) {
+            offer_report(self.splash, &rows, &target, &report);
+        } else {
+            self.splash.show(&rows);
+            self.splash.key(None, None, |_| {});
+        }
+        if self.installed {
+            // The medium can come out now; nothing on it is needed again.
+            // If the restart fails, the login wrapper takes over with a shell.
+            let _ = std::process::Command::new("systemctl")
+                .arg("reboot")
+                .status();
+        }
+    }
+}

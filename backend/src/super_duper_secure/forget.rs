@@ -1,17 +1,17 @@
-//! A removed person's SimpleX profile goes with them: a later person of
+//! A removed person's `SimpleX` profile goes with them: a later person of
 //! the same name starts with no contacts, groups or history of theirs.
 
 use serde_json::Value;
 
 use super::bridge::{Held, UsersFile};
-use super::*;
+use super::{Answer, Bridge, Error, Transport};
 
 impl<T: Transport> Bridge<T> {
-    /// Deletes the person's SimpleX user with its relay queues and drops
+    /// Deletes the person's `SimpleX` user with its relay queues and drops
     /// them from the users file; nothing to do for someone never mapped.
     /// simplex-chat refuses to delete its active user, so another one is
     /// made active first.
-    pub fn forget(&self, person: &str) -> Result<(), Error> {
+    pub(crate) fn forget(&self, person: &str) -> Result<(), Error> {
         let _guard = self.lock.held();
         let users_file = UsersFile(&self.users_file);
         let mut users = users_file.read()?;

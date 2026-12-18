@@ -1,4 +1,4 @@
-//! Setting up this computer for LosOS Cloud and LosOS Repos: `losos cloud
+//! Setting up this computer for `LosOS` Cloud and `LosOS` Repos: `losos cloud
 //! setup`, `losos repos setup` and the This computer pane.
 //!
 //! The box makes a credential of this computer's own (`POST
@@ -6,14 +6,14 @@
 //! computer so the owner can revoke it on its own, and the client puts it
 //! where the desktop's own tools look:
 //!
-//! - LosOS Cloud: the app password goes into the Secret Service twice, once
-//!   as this client's item and once in the shape GVfs looks up before it
+//! - `LosOS` Cloud: the app password goes into the Secret Service twice, once
+//!   as this client's item and once in the shape `GVfs` looks up before it
 //!   asks for a password (`org.gnome.keyring.NetworkPassword`: user, server,
 //!   protocol `http`, the realm the server names, authtype `basic`, the port
 //!   with the scheme's default filled in). A bookmark in the GTK bookmarks
-//!   file puts LosOS Cloud in the file manager's sidebar, and opening it
+//!   file puts `LosOS` Cloud in the file manager's sidebar, and opening it
 //!   mounts the files with no password typed.
-//! - LosOS Repos: the token goes into the Secret Service, and git's global
+//! - `LosOS` Repos: the token goes into the Secret Service, and git's global
 //!   configuration gets a credential helper for the box's address that is
 //!   this program (`losos repos credential`), so a clone or a push asks the
 //!   keychain and nothing is written to a file. A box with its own
@@ -38,9 +38,9 @@ use crate::tr;
 use crate::vault::HostRecord;
 
 const SERVICE: &str = "losos";
-/// The schema GVfs, and libsecret's compatibility API with it, look up.
+/// The schema `GVfs`, and libsecret's compatibility API with it, look up.
 const NETWORK_SCHEMA: &str = "org.gnome.keyring.NetworkPassword";
-/// LosOS Cloud's WebDAV realm, for when the probe gets no answer.
+/// `LosOS` Cloud's `WebDAV` realm, for when the probe gets no answer.
 const DEFAULT_REALM: &str = "LosOS Cloud";
 /// What the bookmark is called in the file manager.
 const BOOKMARK_NAME: &str = "LosOS Cloud";
@@ -55,6 +55,31 @@ pub enum Service {
 }
 
 impl Service {
+    /// Ask the box for the credential, with the owner's password.
+    fn mint(self, transport: &dyn Transport, password: &str, device: &str) -> Result<Value> {
+        let answer = transport.request(
+            "POST",
+            self.path(),
+            json!({ "password": password, "device": device }),
+        )?;
+        if answer.status == 403 && answer.body.get("wrongPassword") == Some(&json!(true)) {
+            return Err(Problem::new(
+                "losos::password",
+                tr!("tui.computer.wrongPassword"),
+            ));
+        }
+        if answer.status == 409
+            && (answer.body.get("reposOff") == Some(&json!(true))
+                || answer.body.get("gitOff") == Some(&json!(true)))
+        {
+            return Err(Problem::new("losos::git", tr!("tui.computer.gitOff")));
+        }
+        if answer.status == 404 {
+            return Err(Problem::new("losos::box", tr!("tui.computer.tooOld")));
+        }
+        answer.into_result()
+    }
+
     fn path(self) -> &'static str {
         match self {
             Service::Cloud => "/api/devices/cloud",
@@ -95,7 +120,7 @@ impl Computer {
         self.env.get(name).cloned().filter(|v| !v.is_empty())
     }
 
-    /// The name this computer goes by in LosOS Cloud's and LosOS Repos's
+    /// The name this computer goes by in `LosOS` Cloud's and `LosOS` Repos's
     /// lists: `--device`, else `$LOSOS_DEVICE`, else the hostname, made to
     /// fit the box's rule.
     pub fn device_name(&self, given: Option<&str>) -> String {
@@ -115,6 +140,8 @@ impl Computer {
     }
 
     /// Whether each of the two is set up for `host` on this computer.
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn status(&self, host: &HostRecord) -> Result<(Option<Credential>, Option<Credential>)> {
         let read = |kind: &str| -> Result<Option<Credential>> {
             Ok(self
@@ -125,38 +152,11 @@ impl Computer {
         Ok((read("cloud")?, read("git")?))
     }
 
-    /// Ask the box for the credential, with the owner's password.
-    fn mint(
-        &self,
-        transport: &dyn Transport,
-        service: Service,
-        password: &str,
-        device: &str,
-    ) -> Result<Value> {
-        let answer = transport.request(
-            "POST",
-            service.path(),
-            json!({ "password": password, "device": device }),
-        )?;
-        if answer.status == 403 && answer.body.get("wrongPassword") == Some(&json!(true)) {
-            return Err(Problem::new(
-                "losos::password",
-                tr!("tui.computer.wrongPassword"),
-            ));
-        }
-        if answer.status == 409
-            && (answer.body.get("reposOff") == Some(&json!(true))
-                || answer.body.get("gitOff") == Some(&json!(true)))
-        {
-            return Err(Problem::new("losos::git", tr!("tui.computer.gitOff")));
-        }
-        if answer.status == 404 {
-            return Err(Problem::new("losos::box", tr!("tui.computer.tooOld")));
-        }
-        answer.into_result()
-    }
-
     /// `losos cloud setup`.
+    /// # Errors
+    /// When the box refuses, or the keychain or a file cannot be written.
+    /// # Panics
+    /// Never: a credential always serialises.
     pub fn cloud_setup(
         &self,
         host: &HostRecord,
@@ -164,7 +164,7 @@ impl Computer {
         password: &str,
         device: &str,
     ) -> Result<Done> {
-        let answer = self.mint(transport, Service::Cloud, password, device)?;
+        let answer = Service::Cloud.mint(transport, password, device)?;
         let field = |k: &str| {
             answer
                 .get(k)
@@ -232,6 +232,10 @@ impl Computer {
     }
 
     /// `losos repos setup`.
+    /// # Errors
+    /// When the box refuses, or the keychain or a file cannot be written.
+    /// # Panics
+    /// Never: a credential always serialises.
     pub fn git_setup(
         &self,
         host: &HostRecord,
@@ -239,7 +243,7 @@ impl Computer {
         password: &str,
         device: &str,
     ) -> Result<Done> {
-        let answer = self.mint(transport, Service::Repos, password, device)?;
+        let answer = Service::Repos.mint(transport, password, device)?;
         let field = |k: &str| {
             answer
                 .get(k)
@@ -324,9 +328,7 @@ impl Computer {
     /// How git runs this program again.
     fn program(&self) -> String {
         self.var("LOSOS_SELF").unwrap_or_else(|| {
-            std::env::current_exe()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|_| "losos".into())
+            std::env::current_exe().map_or_else(|_| "losos".into(), |p| p.display().to_string())
         })
     }
 
@@ -356,6 +358,8 @@ impl Computer {
     /// `losos repos credential get`: git's credential protocol, answered from
     /// the keychain. `store` and `erase` are taken and ignored: the token is
     /// the box's to revoke and `losos repos setup` makes it again.
+    /// # Errors
+    /// When the keychain cannot be read.
     pub fn repos_credential(&self, action: &str, input: &str) -> Result<String> {
         if action != "get" {
             return Ok(String::new());
@@ -385,6 +389,7 @@ impl Computer {
 
 /// A hostname as the box takes it: letters, digits, dots, dashes and
 /// underscores, at most 48 characters, never empty.
+#[must_use]
 pub fn device_name(raw: &str) -> String {
     let cleaned: String = raw
         .trim()
@@ -407,13 +412,14 @@ pub fn device_name(raw: &str) -> String {
 }
 
 /// The address Files opens: `davs://user@host/path` (`dav://` over http).
+#[must_use]
 pub fn dav_location(base: &url::Url, user: &str, path: &str) -> String {
     let scheme = if base.scheme() == "https" {
         "davs"
     } else {
         "dav"
     };
-    let port = base.port().map(|p| format!(":{p}")).unwrap_or_default();
+    let port = base.port().map_or_default(|p| format!(":{p}"));
     format!(
         "{scheme}://{user}@{}{port}{path}",
         base.host_str().unwrap_or_default()
@@ -431,6 +437,7 @@ fn git_authority(base: &url::Url) -> String {
 }
 
 /// The `realm` of a `WWW-Authenticate: Basic realm="..."` challenge.
+#[must_use]
 pub fn realm(header: &str) -> Option<String> {
     let at = header.to_ascii_lowercase().find("realm=")?;
     let rest = &header[at + "realm=".len()..];
@@ -476,6 +483,7 @@ fn shell_quote(s: &str) -> String {
 
 /// `sha256//<base64>` of a certificate's public key, as git's
 /// `http.pinnedPubkey` (libcurl's `CURLOPT_PINNEDPUBLICKEY`) takes it.
+#[must_use]
 pub fn pinned_public_key(cert_der: &[u8]) -> Option<String> {
     let spki = subject_public_key_info(cert_der)?;
     Some(format!("sha256//{}", base64(&Sha256::digest(spki))))
@@ -483,6 +491,7 @@ pub fn pinned_public_key(cert_der: &[u8]) -> Option<String> {
 
 /// The `subjectPublicKeyInfo` of an X.509 certificate, DER: the seventh
 /// element of `tbsCertificate`, after the optional version.
+#[must_use]
 pub fn subject_public_key_info(cert: &[u8]) -> Option<&[u8]> {
     let (_, certificate, _) = element(cert)?;
     let (_, tbs, _) = element(certificate)?;
@@ -549,68 +558,4 @@ fn base64(data: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hostnames_become_device_names() {
-        assert_eq!(device_name("jana-laptop\n"), "jana-laptop");
-        assert_eq!(device_name("a/b:c"), "a-b-c");
-        assert_eq!(device_name("  "), "computer");
-        assert_eq!(device_name(&"x".repeat(60)).len(), 48);
-    }
-
-    #[test]
-    fn the_files_address_follows_the_box_address() {
-        let https = url::Url::parse("https://box.local").unwrap();
-        assert_eq!(
-            dav_location(&https, "notshared", "/remote.php/dav/files/notshared/"),
-            "davs://notshared@box.local/remote.php/dav/files/notshared/"
-        );
-        let http = url::Url::parse("http://192.168.1.4:8080").unwrap();
-        assert_eq!(
-            dav_location(&http, "u", "/p/"),
-            "dav://u@192.168.1.4:8080/p/"
-        );
-        assert_eq!(git_authority(&http), "192.168.1.4:8080");
-        assert_eq!(git_authority(&https), "box.local");
-    }
-
-    #[test]
-    fn realms_are_read_off_the_challenge() {
-        assert_eq!(
-            realm(r#"Basic realm="LosOS Cloud", charset="UTF-8""#).as_deref(),
-            Some("LosOS Cloud")
-        );
-        assert_eq!(realm("Basic realm=Plain").as_deref(), Some("Plain"));
-        assert_eq!(realm("Bearer"), None);
-    }
-
-    #[test]
-    fn helpers_are_quoted_for_the_shell() {
-        assert_eq!(shell_quote("/usr/bin/losos"), "/usr/bin/losos");
-        assert_eq!(shell_quote("/home/a b/losos"), "'/home/a b/losos'");
-        assert_eq!(shell_quote("/x/it's"), r"'/x/it'\''s'");
-    }
-
-    #[test]
-    fn base64_matches_the_rfc() {
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64(b"fooba"), "Zm9vYmE=");
-        assert_eq!(base64(b"foob"), "Zm9vYg==");
-    }
-
-    #[test]
-    fn bookmarks_are_added_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("gtk-3.0/bookmarks");
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(&file, "file:///home/me/Music").unwrap();
-        add_bookmark(&file, "davs://u@box.local/p/").unwrap();
-        add_bookmark(&file, "davs://u@box.local/p/").unwrap();
-        assert_eq!(
-            std::fs::read_to_string(&file).unwrap(),
-            "file:///home/me/Music\ndavs://u@box.local/p/ LosOS Cloud\n"
-        );
-    }
-}
+mod tests;

@@ -1,4 +1,4 @@
-//! OpenPGP in LosOS Mail: the public half, on the box.
+//! `OpenPGP` in LosOS Mail: the public half, on the box.
 //!
 //! **Where the private key lives.** A person's key is made, or imported, in
 //! their browser (OpenPGP.js, `admin-ui/app/src/mail/pgp.ts`), and it is
@@ -105,7 +105,7 @@ impl PublicKey {
 
 /// The address in a user ID: `Name <a@b>`, or the whole ID when it is an
 /// address.
-pub fn uid_email(uid: &str) -> Option<String> {
+pub(crate) fn uid_email(uid: &str) -> Option<String> {
     let inner = match (uid.rfind('<'), uid.rfind('>')) {
         (Some(a), Some(b)) if a < b => &uid[a + 1..b],
         _ => uid.trim(),
@@ -173,7 +173,7 @@ pub struct Own {
 /// Check a person's key before the box keeps it: the public key is whole
 /// and has their `address`, and the private key is the same key, every
 /// part of it locked with a passphrase.
-pub fn check_own(public: &str, locked: &str, address: &str) -> Result<Own, Refused> {
+pub(crate) fn check_own(public: &str, locked: &str, address: &str) -> Result<Own, Refused> {
     if public.len() > MAX_KEY || locked.len() > MAX_KEY {
         return refuse(413, "that key is larger than a mail key needs to be");
     }
@@ -245,14 +245,14 @@ fn zbase32(bytes: &[u8]) -> String {
 
 /// The file name WKD gives the local part of an address: SHA-1 of it in
 /// lower case, in z-base-32.
-pub fn wkd_hash(local: &str) -> String {
+pub(crate) fn wkd_hash(local: &str) -> String {
     zbase32(&sha1::Sha1::digest(local.to_lowercase().as_bytes()))
 }
 
 /// Whether `domain` is one the box may ask over the internet: a dotted name
 /// of letters, digits and hyphens, not an address, not a name that only
 /// means something on this network.
-pub fn public_domain(domain: &str) -> bool {
+pub(crate) fn public_domain(domain: &str) -> bool {
     let d = domain.trim_end_matches('.').to_ascii_lowercase();
     d.contains('.')
         && d.len() <= 253
@@ -271,7 +271,7 @@ pub fn public_domain(domain: &str) -> bool {
 }
 
 /// The two places WKD says to look, advanced first.
-pub fn wkd_urls(email: &str) -> Option<[String; 2]> {
+pub(crate) fn wkd_urls(email: &str) -> Option<[String; 2]> {
     let (local, domain) = email.rsplit_once('@')?;
     let domain = domain.to_ascii_lowercase();
     if !public_domain(&domain) {
@@ -302,7 +302,7 @@ fn percent(s: &str) -> String {
 /// The `Autocrypt:` header's value for a message from `addr`, folded so
 /// no line passes 78 characters: `keydata` is base64, which ignores the
 /// folding whitespace.
-pub fn autocrypt_header(addr: &str, key: &[u8]) -> String {
+pub(crate) fn autocrypt_header(addr: &str, key: &[u8]) -> String {
     let data = base64::engine::general_purpose::STANDARD.encode(key);
     let mut out = format!(" addr={addr}; prefer-encrypt=mutual; keydata=");
     for chunk in data.as_bytes().chunks(72) {
@@ -315,7 +315,7 @@ pub fn autocrypt_header(addr: &str, key: &[u8]) -> String {
 /// The address and key in an `Autocrypt:` header, or `None` when the
 /// header is not one Level 1 may use: no `addr` or `keydata`, or an
 /// attribute it does not know that does not start with `_`.
-pub fn parse_autocrypt(value: &str) -> Option<(String, Vec<u8>)> {
+pub(crate) fn parse_autocrypt(value: &str) -> Option<(String, Vec<u8>)> {
     let mut addr = None;
     let mut keydata = None;
     for part in value.split(';') {
@@ -343,7 +343,7 @@ pub fn parse_autocrypt(value: &str) -> Option<(String, Vec<u8>)> {
 /// that address: `KEY` as a `data:` URI (vCard 4) or `ENCODING=b` (vCard
 /// 3), or an armoured block in the value. A `KEY` that is a web address is
 /// not fetched.
-pub fn vcard_keys(card: &str, email: &str) -> Vec<Vec<u8>> {
+pub(crate) fn vcard_keys(card: &str, email: &str) -> Vec<Vec<u8>> {
     // Unfold: a line that starts with a space or a tab continues the last.
     let mut lines: Vec<String> = Vec::new();
     for raw in card.split('\n') {
@@ -576,7 +576,7 @@ fn write_file(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
 }
 
 impl Keys {
-    pub fn new(
+    pub(crate) fn new(
         dir: PathBuf,
         wkd: PathBuf,
         domain: String,
@@ -618,7 +618,7 @@ impl Keys {
     }
 
     /// The URL the box's WKD answers `person`'s key at.
-    pub fn wkd_url(&self, person: &str) -> String {
+    pub(crate) fn wkd_url(&self, person: &str) -> String {
         format!(
             "https://{}/.well-known/openpgpkey/hu/{}?l={}",
             self.domain,
@@ -628,13 +628,13 @@ impl Keys {
     }
 
     /// `person`'s public key, if they set one.
-    pub fn public(&self, person: &str) -> Option<PublicKey> {
+    pub(crate) fn public(&self, person: &str) -> Option<PublicKey> {
         let bytes = std::fs::read(self.home(person).ok()?.join("public.pgp")).ok()?;
         read_public(&bytes).into_iter().next()
     }
 
     /// Everything about `person`'s own key, or `None` before they set one.
-    pub fn mine(&self, person: &str) -> Result<Option<Mine>, Refused> {
+    pub(crate) fn mine(&self, person: &str) -> Result<Option<Mine>, Refused> {
         let Some(public) = self.public(person) else {
             return Ok(None);
         };
@@ -671,7 +671,7 @@ impl Keys {
     /// Keep `person`'s key: the locked private key sealed with `sealed_to`
     /// (or, on a box with no credential store, as it came, already locked),
     /// the public key beside it and in the WKD.
-    pub fn set(
+    pub(crate) fn set(
         &self,
         person: &str,
         own: &Own,
@@ -680,32 +680,29 @@ impl Keys {
         let home = self.home(person)?;
         std::fs::create_dir_all(&home).map_err(|e| broken("make the key folder", e))?;
         let _ = std::fs::set_permissions(&self.dir, std::fs::Permissions::from_mode(0o700));
-        match sealed_to {
-            Some(key) => {
-                self.seal
-                    .seal(
-                        &Keys::credential_name(person),
-                        key,
-                        own.locked.as_bytes(),
-                        &home.join("locked.cred"),
-                    )
-                    .map_err(|e| broken("seal the private key", e))?;
-                // systemd-creds leaves its file to the umask.
-                std::fs::set_permissions(
-                    home.join("locked.cred"),
-                    std::fs::Permissions::from_mode(0o600),
+        if let Some(key) = sealed_to {
+            self.seal
+                .seal(
+                    &Keys::credential_name(person),
+                    key,
+                    own.locked.as_bytes(),
+                    &home.join("locked.cred"),
                 )
+                .map_err(|e| broken("seal the private key", e))?;
+            // systemd-creds leaves its file to the umask.
+            std::fs::set_permissions(
+                home.join("locked.cred"),
+                std::fs::Permissions::from_mode(0o600),
+            )
+            .map_err(|e| broken("keep the private key", e))?;
+            write_file(&home.join("sealed-to"), key.as_arg().as_bytes(), 0o600)
                 .map_err(|e| broken("keep the private key", e))?;
-                write_file(&home.join("sealed-to"), key.as_arg().as_bytes(), 0o600)
-                    .map_err(|e| broken("keep the private key", e))?;
-                let _ = std::fs::remove_file(home.join("locked.asc"));
-            }
-            None => {
-                write_file(&home.join("locked.asc"), own.locked.as_bytes(), 0o600)
-                    .map_err(|e| broken("keep the private key", e))?;
-                let _ = std::fs::remove_file(home.join("locked.cred"));
-                let _ = std::fs::remove_file(home.join("sealed-to"));
-            }
+            let _ = std::fs::remove_file(home.join("locked.asc"));
+        } else {
+            write_file(&home.join("locked.asc"), own.locked.as_bytes(), 0o600)
+                .map_err(|e| broken("keep the private key", e))?;
+            let _ = std::fs::remove_file(home.join("locked.cred"));
+            let _ = std::fs::remove_file(home.join("sealed-to"));
         }
         let binary = own.public.binary();
         write_file(&home.join("public.pgp"), &binary, 0o600)
@@ -714,6 +711,8 @@ impl Keys {
     }
 
     /// Forget `person`'s key, and take it out of the WKD.
+    /// # Errors
+    /// When the key store cannot be written.
     pub fn remove(&self, person: &str) -> Result<(), Refused> {
         let home = self.home(person)?;
         for f in ["public.pgp", "locked.cred", "locked.asc", "sealed-to"] {
@@ -822,11 +821,11 @@ impl Keys {
         }
     }
 
-    /// The keys `person` may encrypt to `email` with, or check its
-    /// signatures against, best first. On this box's own domain only the
-    /// box answers; otherwise Contacts and Autocrypt, and only when neither
-    /// knows a key, the recipient's WKD and then the keyserver.
-    /// `contacts` asks LosOS Contacts for the cards that hold the address.
+    /// The keys `person` may encrypt to `email` with, or check it against,
+    /// best first: on the box's own domain the box alone; else `contacts`
+    /// (LosOS Contacts' cards) and Autocrypt, then WKD and the keyserver.
+    /// # Errors
+    /// When the key store cannot be read.
     pub fn find(
         &self,
         person: &str,
@@ -895,9 +894,11 @@ mod tests {
     use pgp::composed::{EncryptionCaps, KeyType, SecretKeyParamsBuilder, SubkeyParamsBuilder};
     use pgp::crypto::ecc_curve::ECCCurve;
     use std::sync::{Arc, Mutex};
+    #[cfg(test)]
+    mod outside_keys;
 
     fn key(uid: &str, password: Option<&str>) -> SignedSecretKey {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let sub = SubkeyParamsBuilder::default()
             .key_type(KeyType::ECDH(ECCCurve::Curve25519Legacy))
             .can_encrypt(EncryptionCaps::All)
@@ -1056,14 +1057,14 @@ mod tests {
     #[derive(Default)]
     struct Jar(Mutex<BTreeMap<PathBuf, Vec<u8>>>);
 
-    impl crate::credentials::Seal for Arc<Jar> {
+    impl crate::credentials::Seal for Jar {
         fn seal(
             &self,
             _name: &str,
             _key: crate::credentials::Key,
             value: &[u8],
             out: &Path,
-        ) -> anyhow::Result<()> {
+        ) -> std::io::Result<()> {
             std::fs::write(out, b"sealed")?;
             self.0
                 .lock()
@@ -1071,15 +1072,15 @@ mod tests {
                 .insert(out.to_path_buf(), value.to_vec());
             Ok(())
         }
-        fn open(&self, _name: &str, path: &Path) -> anyhow::Result<Vec<u8>> {
+        fn open(&self, _name: &str, path: &Path) -> std::io::Result<Vec<u8>> {
             self.0
                 .lock()
                 .unwrap()
                 .get(path)
                 .cloned()
-                .ok_or_else(|| anyhow::anyhow!("not sealed"))
+                .ok_or_else(|| std::io::Error::other("not sealed"))
         }
-        fn restart(&self, _units: &[String]) -> anyhow::Result<()> {
+        fn restart(&self, _units: &[String]) -> std::io::Result<()> {
             Ok(())
         }
     }
@@ -1154,97 +1155,5 @@ mod tests {
             .find("adam", "eva@mattbox.home.arpa", Vec::new)
             .unwrap()
             .is_empty());
-    }
-
-    #[test]
-    fn outside_keys_come_from_contacts_autocrypt_wkd_then_the_keyserver() {
-        let (keys, _, web, _) = store("find");
-        let friend = key("Friend <friend@example.org>", None);
-        let bin = friend.to_public_key().to_bytes().unwrap();
-        let fp = format!("{:X}", friend.fingerprint());
-
-        // Nothing anywhere: WKD (both methods), then the keyserver.
-        assert!(keys
-            .find("eva", "friend@example.org", Vec::new)
-            .unwrap()
-            .is_empty());
-        let asked = web.1.lock().unwrap().clone();
-        assert_eq!(asked.len(), 3, "{asked:?}");
-        assert!(asked[0].starts_with("https://openpgpkey.example.org/"));
-        assert!(asked[1].starts_with("https://example.org/"));
-        assert_eq!(
-            asked[2],
-            "https://keys.example.net/vks/v1/by-email/friend%40example.org"
-        );
-
-        // The direct method answers.
-        web.0.lock().unwrap().insert(asked[1].clone(), bin.clone());
-        let found = keys.find("eva", "friend@example.org", Vec::new).unwrap();
-        assert_eq!((found.len(), found[0].source), (1, Source::Wkd));
-        assert_eq!(found[0].fingerprint, fp);
-
-        // A key WKD serves for some other address is not taken.
-        let stranger = key("Stranger <x@example.org>", None);
-        web.0.lock().unwrap().insert(
-            asked[1].clone(),
-            stranger.to_public_key().to_bytes().unwrap(),
-        );
-        assert!(keys
-            .find("eva", "friend@example.org", Vec::new)
-            .unwrap()
-            .is_empty());
-
-        // Autocrypt: learned from the sender's own mail, newer wins, and the
-        // web is not asked once it is known.
-        let header = autocrypt_header("friend@example.org", &bin);
-        keys.learn(
-            "eva",
-            "eva@mattbox.home.arpa",
-            "Friend@example.org",
-            "2026-10-22T08:00:00Z",
-            &header,
-        );
-        web.1.lock().unwrap().clear();
-        let found = keys.find("eva", "friend@example.org", Vec::new).unwrap();
-        assert_eq!((found.len(), found[0].source), (1, Source::Autocrypt));
-        assert!(web.1.lock().unwrap().is_empty());
-        // An older message does not replace it; a header for someone else
-        // than the sender is ignored.
-        let stranger_header = autocrypt_header(
-            "friend@example.org",
-            &stranger.to_public_key().to_bytes().unwrap(),
-        );
-        keys.learn(
-            "eva",
-            "eva@mattbox.home.arpa",
-            "friend@example.org",
-            "2026-10-21T08:00:00Z",
-            &stranger_header,
-        );
-        keys.learn(
-            "eva",
-            "eva@mattbox.home.arpa",
-            "mallory@example.org",
-            "2026-10-23T08:00:00Z",
-            &stranger_header,
-        );
-        let found = keys.find("eva", "friend@example.org", Vec::new).unwrap();
-        assert_eq!(found[0].fingerprint, fp);
-        // Adam learned nothing.
-        assert!(keys.peers("adam").is_empty());
-
-        // A contact card's key comes first.
-        let card_key = key("Friend <friend@example.org>", None);
-        let card = format!(
-            "BEGIN:VCARD\nEMAIL:friend@example.org\nKEY;ENCODING=b:{}\nEND:VCARD\n",
-            base64::engine::general_purpose::STANDARD
-                .encode(card_key.to_public_key().to_bytes().unwrap())
-        );
-        let found = keys
-            .find("eva", "friend@example.org", || vec![card])
-            .unwrap();
-        assert_eq!(found.len(), 2);
-        assert_eq!(found[0].source, Source::Contacts);
-        assert_eq!(found[1].source, Source::Autocrypt);
     }
 }

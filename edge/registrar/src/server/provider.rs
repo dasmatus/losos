@@ -54,14 +54,20 @@ pub struct Discovery(Arc<RwLock<Sources>>);
 
 impl Discovery {
     pub(super) fn set_tenants(&self, routes: Routes) -> bool {
-        let mut s = self.0.write().unwrap_or_else(|p| p.into_inner());
+        let mut s = self
+            .0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let changed = s.tenants.as_ref() != Some(&routes);
         s.tenants = Some(routes);
         changed
     }
 
     pub(super) fn set_names(&self, names: std::collections::BTreeMap<String, Vec<String>>) {
-        self.0.write().unwrap_or_else(|p| p.into_inner()).names = names;
+        self.0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .names = names;
     }
 
     /// The public names of box `id`, sorted; empty for one this edge does
@@ -70,7 +76,7 @@ impl Discovery {
     pub fn names_of(&self, id: &str) -> Vec<String> {
         self.0
             .read()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .names
             .get(id)
             .cloned()
@@ -78,14 +84,20 @@ impl Discovery {
     }
 
     pub(super) fn set_vms(&self, routes: Routes) -> bool {
-        let mut s = self.0.write().unwrap_or_else(|p| p.into_inner());
+        let mut s = self
+            .0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let changed = s.vms != routes;
         s.vms = routes;
         changed
     }
 
     pub(super) fn set_hidden(&self, routes: Routes) -> bool {
-        let mut s = self.0.write().unwrap_or_else(|p| p.into_inner());
+        let mut s = self
+            .0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let changed = s.hidden != routes;
         s.hidden = routes;
         changed
@@ -94,7 +106,7 @@ impl Discovery {
     pub(super) fn set_offline_url(&self, url: String) {
         self.0
             .write()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .offline_url = Some(url);
     }
 
@@ -102,7 +114,10 @@ impl Discovery {
     /// reconcile pass.
     #[must_use]
     pub fn document(&self) -> Option<String> {
-        let s = self.0.read().unwrap_or_else(|p| p.into_inner());
+        let s = self
+            .0
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let tenants = s.tenants.as_ref()?;
         // Only the boxes get the offline page: a machine is not a box.
         let boxes = match &s.offline_url {
@@ -116,7 +131,10 @@ impl Discovery {
     /// names excluded).
     #[must_use]
     pub fn hosts(&self) -> Vec<String> {
-        let s = self.0.read().unwrap_or_else(|p| p.into_inner());
+        let s = self
+            .0
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         s.tenants.as_ref().map(Routes::hosts).unwrap_or_default()
     }
 
@@ -124,7 +142,10 @@ impl Discovery {
     /// ([`Routes::hosts_by_service`]).
     #[must_use]
     pub fn hosts_by_service(&self) -> std::collections::BTreeMap<String, String> {
-        let s = self.0.read().unwrap_or_else(|p| p.into_inner());
+        let s = self
+            .0
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut hosts = s.vms.hosts_by_service();
         if let Some(tenants) = &s.tenants {
             hosts.extend(tenants.hosts_by_service());
@@ -333,41 +354,4 @@ footer {{ margin-top: 24px; font-size: 0.8rem; color: var(--muted); }}
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_language_follows_the_visitors_order() {
-        let mut h = HeaderMap::new();
-        assert_eq!(Lang::from_headers(&h), Lang::En);
-        h.insert(
-            header::ACCEPT_LANGUAGE,
-            HeaderValue::from_static("fr-FR, de-AT;q=0.8, sk;q=0.5"),
-        );
-        assert_eq!(Lang::from_headers(&h), Lang::De);
-        h.insert(
-            header::ACCEPT_LANGUAGE,
-            HeaderValue::from_static("sk-SK,sk;q=0.9,en;q=0.8"),
-        );
-        assert_eq!(Lang::from_headers(&h), Lang::Sk);
-        h.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("ja"));
-        assert_eq!(Lang::from_headers(&h), Lang::En);
-    }
-
-    #[test]
-    fn nothing_is_published_before_the_first_pass() {
-        let d = Discovery::default();
-        assert_eq!(d.document(), None);
-        d.set_tenants(Routes::default());
-        assert_eq!(d.document().as_deref(), Some("{}"));
-    }
-
-    #[test]
-    fn the_page_names_a_plain_host_only() {
-        let page = offline_page(Lang::En, Some("mattbox.losos.cfd"), "502");
-        assert!(page.contains("<strong>mattbox.losos.cfd</strong>"));
-        assert!(page.contains("502 · LosOS edge"));
-        let page = offline_page(Lang::En, None, "504");
-        assert!(page.contains("at this address"));
-    }
-}
+mod tests;

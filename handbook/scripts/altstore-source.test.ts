@@ -30,7 +30,7 @@ test('lists published releases with an .ipa, newest first', () => {
   expect(app.versions.map((v) => v.version)).toEqual(['0.7.0', '0.6.1']);
   expect(app.versions[0].downloadURL).toEndWith('/v0.7.0/losos-ios-v0.7.0.ipa');
   expect(app.versions[0].minOSVersion).toBe(MIN_IOS);
-  expect(app.iconURL).toContain('/v0.7.0/admin-ui/app/src-tauri/icons/icon.png');
+  expect(app.iconURL).toEndWith('/main/admin-ui/app/src-tauri/icons/ios/AppIcon-1024.png');
 });
 
 test('ignores an .ipa named for another tag', () => {

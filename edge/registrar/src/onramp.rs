@@ -6,7 +6,7 @@
 //! partner's RSA key and hands back Binance's checkout link. The buyer signs
 //! in to Binance there, passes Binance's identity and anti-money-laundering
 //! checks, pays, and Binance withdraws the USDC to the address in the order.
-//! LosOS holds no money and learns no identity: what comes back is the
+//! `LosOS` holds no money and learns no identity: what comes back is the
 //! order's status, the amount and the withdrawal's transaction.
 //!
 //! The partner key and Binance's access token are systemd credentials read
@@ -126,7 +126,7 @@ pub fn parse_public_key(text: &str) -> Option<Vec<u8>> {
     rsa_public_key(key).then(|| key.to_vec())
 }
 
-/// A PKCS#1 RSAPublicKey: a SEQUENCE of the modulus, 1024 bits or more, and
+/// A PKCS#1 `RSAPublicKey`: a SEQUENCE of the modulus, 1024 bits or more, and
 /// the exponent, with nothing after it.
 fn rsa_public_key(key: &[u8]) -> bool {
     let Some((0x30, body, [])) = der(key) else {
@@ -492,7 +492,7 @@ impl Onramp {
         self.rng
             .fill(&mut raw)
             .map_err(|_| OnrampError::Store("no randomness".into()))?;
-        let id: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+        let id = crate::identity::to_hex(&raw);
         let data = self
             .call(
                 PRE_ORDER,

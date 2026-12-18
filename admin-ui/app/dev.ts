@@ -17,7 +17,7 @@ import diagrams from "./diagrams/index.html";
 import guest from "./guest.html";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { appFrame, classicScripts, copiedFiles, themeBoot } from "./build";
-import { devWorkers, settings, workers } from "./bundler";
+import { devWorkers, workers } from "./bundler";
 
 const root = import.meta.dirname;
 const api = Bun.env["LOSOS_API_ORIGIN"] ?? "http://127.0.0.1:8082";
@@ -122,8 +122,6 @@ const server = Bun.serve({
     "/repos/api/*": proxy(api),
     "/wiki/*": page("wiki"),
     "/calls/guest/*": page("guest"),
-    // The hosted copy's own page; on a box, the SPA's screen.
-    "/diagrams/*": settings().LAB_HOSTED ? page("diagrams") : publicOr("index"),
     "/*": publicOr("index"),
   },
 });

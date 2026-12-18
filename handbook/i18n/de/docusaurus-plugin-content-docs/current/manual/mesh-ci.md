@@ -145,10 +145,41 @@ Log sagt es, wo sie vorkommen:
 
 - `actions/checkout` tut nichts: die Dateien des Commits liegen schon im
   Arbeitsordner;
-- `actions/cache`, `upload-artifact` und `download-artifact` behalten
-  nichts;
+- `actions/cache` behält nichts;
 - `secrets` ist leer, `schedule` löst nie aus, und wiederverwendbare
   Workflows (`jobs.<id>.uses`) werden abgelehnt.
+
+## Artefakte \{#artifacts}
+
+`actions/upload-artifact` behält Dateien beim Lauf, und
+`actions/download-artifact` gibt sie einem späteren Job desselben Laufs,
+mit `name` und `path` wie auf GitHub. Die Dateien landen immer auf der
+Box, die den Lauf gestartet hat, auch wenn eine andere Box des Mesh sie
+gebaut hat: die Edge hält sie nur, bis diese Box sie abgeholt hat. Die
+Seite des Laufs listet sie, jede als `.tar.gz` zum Herunterladen. Ein
+Artefakt darf bis zu 24 MiB groß sein, ein Job kann 16 behalten, und sie
+verschwinden mit dem Lauf.
+
+## Mit Nix bauen \{#building-with-nix}
+
+Das eigene Image von LosOS enthält Nix mit eingeschalteten Flakes, also
+kann ein Schritt selbst `nix build` ausführen. Der Schritt
+`losos/nix-build` tut das und behält das Ergebnis als Artefakt des
+Laufs:
+
+```yaml
+- uses: losos/nix-build@v1
+  id: site
+  with:
+    flake: .#site       # Standard ist .#default
+    name: site          # das Artefakt; Standard ist nix-build
+- run: ls "${{ steps.site.outputs.path }}"
+```
+
+Ein Ordner kommt als seine Dateien zurück. Ein Ergebnis, das eine Datei
+ist, etwa ein Image aus `dockerTools`, behält seinen Namen, also ist das
+Artefakt eines Images bereit für `podman load`. Für das, was Nix gebaut
+hat, gelten die Grenzen eines Artefakts.
 
 ## Container und pm \{#containers-and-pm}
 

@@ -35,7 +35,7 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 }
 
 /// A path inside a repository as a request gave it, or why not.
-pub fn clean_path(path: &str) -> Result<String, Fail> {
+pub(crate) fn clean_path(path: &str) -> Result<String, Fail> {
     let path = path.trim_matches('/');
     if path.is_empty() {
         return Ok(String::new());
@@ -88,13 +88,13 @@ async fn branches(
 ) -> Answer {
     let repo = readable(&req, &state, &path.0, &path.1)?;
     let dir = dir_of(&state, &repo);
-    let mut list = Vec::new();
+    let mut entries = Vec::new();
     for r in state.git.refs(&dir)? {
         let Some(name) = r.name.strip_prefix("refs/heads/") else {
             continue;
         };
         let last = state.git.log(&dir, None, &r.sha, 1)?.into_iter().next();
-        list.push(json!({
+        entries.push(json!({
             "name": name,
             "default": name == repo.default_branch,
             "commit": {
@@ -105,13 +105,13 @@ async fn branches(
             },
         }));
     }
-    list.sort_by_key(|b| {
+    entries.sort_by_key(|b| {
         (
             !b["default"].as_bool().unwrap_or(false),
             b["name"].as_str().unwrap_or("").to_lowercase(),
         )
     });
-    Ok(HttpResponse::Ok().json(list))
+    Ok(HttpResponse::Ok().json(entries))
 }
 
 fn looks_binary(bytes: &[u8]) -> bool {

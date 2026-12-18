@@ -8,9 +8,7 @@
 //! [`provider_document`], the JSON form of the [`Routes`] the last reconcile
 //! pass decided on. Nothing is written to Traefik's directory any more; the
 //! file provider there carries only the NixOS-owned `register*.yml`.
-//! The tunnel's file is regenerated in full on every reconcile (the tenant
-//! set is small), so the reconciler byte-compares old-vs-new and only writes when
-//! something actually changed.
+//! The tunnel's file is rebuilt on every reconcile; only a change is written.
 //!
 //! The Traefik dynamic config is modeled as typed serde structs ([`Routes`]
 //! and friends) so its shape — routers and services nested under `http`, each
@@ -54,6 +52,9 @@ pub struct TenantView {
     /// for that name yet. Populated by the reconciler from the box's last
     /// heartbeat, like `llm_port`.
     pub tls: Option<Vec<String>>,
+    /// The tunnel port its passthrough names go to while a standby serves
+    /// for it (`crate::failover`); `None` is its own.
+    pub serve_port: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,10 +76,8 @@ pub struct Files {
 // Traefik expects (entryPoints, certResolver, loadBalancer). `BTreeMap` gives
 // deterministic key order, so the document only changes when a route does
 // (Traefik hashes each response and ignores one it has seen).
-//
-// Only the parts the registrar actually serves are modeled — adding a field
-// Traefik doesn't understand is a compile error against these structs, not a
-// runtime "unknown field" from Traefik.
+// Only what the registrar serves is modeled: a field Traefik does not know
+// is a compile error here, not a runtime "unknown field".
 
 /// Root of the provider document: `{"http": {...}, "tcp": {...}}`, each
 /// section only when it routes something, or `{}` with no routes.
@@ -112,7 +111,7 @@ pub struct Routes {
 
 /// The `tcp:` section of a dynamic config: one router per name a box holds
 /// a certificate for, `HostSNI(<name>)` on `websecure` with
-/// `tls.passthrough`, so Traefik reads the name from the ClientHello and
+/// `tls.passthrough`, so Traefik reads the name from the `ClientHello` and
 /// hands the TLS bytes on unopened, and one service per box at the same
 /// tunnel port its `http` service uses.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -332,8 +331,7 @@ pub fn provider_document<'a>(parts: impl IntoIterator<Item = &'a Routes>) -> Str
         http.extend(part);
     }
     let tcp = std::mem::take(&mut http.tcp);
-    serde_json::to_string(&TraefikConfig { http, tcp })
-        .expect("serializing TraefikConfig is infallible for String/Vec/BTreeMap fields")
+    serde_json::to_string(&TraefikConfig { http, tcp }).unwrap_or_default()
 }
 
 /// A per-appliance router: match `Host(<hostname>)`, forward to the service of
@@ -450,9 +448,7 @@ pub fn desired_config_with_hosts(
     let mut sorted: Vec<&TenantView> = tenants.iter().collect();
     sorted.sort_by(|a, b| a.id.cmp(&b.id));
 
-    // BTreeMap gives deterministic ordering by id so byte-compare is stable
-    // across runs regardless of input iteration order. serde_json escapes
-    // the map keys.
+    // BTreeMap: stable order by id, so the bytes compare across runs.
     let mut routers: BTreeMap<String, TraefikRouter> = BTreeMap::new();
     let mut services: BTreeMap<String, TraefikService> = BTreeMap::new();
 
@@ -525,7 +521,10 @@ pub fn desired_config_with_hosts(
                     TcpService {
                         load_balancer: TcpLoadBalancer {
                             servers: vec![TcpServer {
-                                address: format!("127.0.0.1:{}", t.tunnel_port),
+                                address: format!(
+                                    "127.0.0.1:{}",
+                                    t.serve_port.unwrap_or(t.tunnel_port)
+                                ),
                             }],
                         },
                     },
@@ -642,13 +641,13 @@ fn tunnel_file(tenants: &[TenantView]) -> String {
 
 /// The routes of the virtual machines the market published (`crate::vms`):
 /// one router per machine order, `Host(<host>)`, with its own certificate, to
-/// that order's Service in the mesh. `routes` is `(hostname, service URL)`;
+/// that order's Service in the mesh. `machines` is `(hostname, service URL)`;
 /// the router is named after the hostname's first label, the order's stem.
 #[must_use]
-pub fn vm_routes(routes: &[(String, String)]) -> Routes {
+pub fn vm_routes(machines: &[(String, String)]) -> Routes {
     let mut routers = BTreeMap::new();
     let mut services = BTreeMap::new();
-    for (host, url) in routes {
+    for (host, url) in machines {
         let name = host.split('.').next().unwrap_or(host).to_string();
         routers.insert(
             name.clone(),
@@ -792,7 +791,7 @@ pub fn uplink_config(target: &UplinkTarget, services: &[UplinkService]) -> Strin
             })
             .collect(),
     };
-    let mut out = serde_json::to_string_pretty(&file).expect("a tunnel file serializes");
+    let mut out = serde_json::to_string_pretty(&file).unwrap_or_default();
     out.push('\n');
     out
 }

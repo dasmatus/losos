@@ -105,7 +105,7 @@ fn prose(text: &str) -> impl Iterator<Item = &str> {
 
 /// Every issue `text` names, once each, in the order first named. One
 /// named both ways closes.
-pub fn references(text: &str) -> Vec<Reference> {
+pub(crate) fn references(text: &str) -> Vec<Reference> {
     let mut out: Vec<Reference> = Vec::new();
     for line in prose(text) {
         let mut closing = false;
@@ -143,7 +143,7 @@ pub fn references(text: &str) -> Vec<Reference> {
 }
 
 /// The people `text` mentions: `@eva`, lower case, once each.
-pub fn mentions(text: &str) -> Vec<String> {
+pub(crate) fn mentions(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for line in prose(text) {
         for (i, _) in line.match_indices('@') {

@@ -266,7 +266,7 @@ function PeopleSection({
                   <p className="truncate text-sm leading-snug text-ink">{person.displayName}</p>
                   <p className="truncate text-[12.5px] leading-snug text-muted">
                     {person.name}
-                    {person.email.length > 0 && ` · ${person.email}`}
+                    {person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">

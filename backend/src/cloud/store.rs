@@ -5,9 +5,9 @@
 //!
 //!   * a **file id** that never changes while the file lives, across renames
 //!     and moves, and is never handed out twice;
-//!   * an **ETag** that changes on every write to the file, and on a folder
+//!   * an **`ETag`** that changes on every write to the file, and on a folder
 //!     whenever anything below it changes. The desktop client walks only the
-//!     folders whose ETag moved since its last run, so a change that does not
+//!     folders whose `ETag` moved since its last run, so a change that does not
 //!     reach the root is a change that never syncs;
 //!   * the size (a folder's is the sum below it), the mtime the client set,
 //!     and a SHA-1 of the content.
@@ -20,13 +20,17 @@
 //! rows; the upload itself is streamed to a temporary file first
 //! ([`Store::temp_file`]), outside the lock.
 
+use crate::cloud::convert::{Index, Signed, Unsigned};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+mod commit;
+pub(crate) use commit::Commit;
 
 /// One file or folder.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -125,21 +129,19 @@ pub struct Written {
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs().signed())
 }
 
 fn now_micros() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_micros() as u64)
-        .unwrap_or(0)
+        .map_or(0, |d| u64::try_from(d.as_micros()).unwrap_or(u64::MAX))
 }
 
 /// A login the store keeps a home for. The same shape nginx accepts from
 /// LosOS Login (modules/identity.nix), so a name never becomes a path
 /// component it should not be.
-pub fn valid_owner(owner: &str) -> bool {
+pub(crate) fn valid_owner(owner: &str) -> bool {
     let mut chars = owner.chars();
     matches!(chars.next(), Some('a'..='z'))
         && owner.len() <= 64
@@ -147,7 +149,7 @@ pub fn valid_owner(owner: &str) -> bool {
 }
 
 /// One path component.
-pub fn valid_name(name: &str) -> bool {
+pub(crate) fn valid_name(name: &str) -> bool {
     !name.is_empty()
         && name != "."
         && name != ".."
@@ -174,7 +176,7 @@ fn with_tail(name: &str, tail: &str) -> String {
 
 /// Normalise a client path: strip slashes at both ends, refuse empty
 /// components, `.` and `..`. The root is `""`.
-pub fn clean_path(path: &str) -> Result<String> {
+pub(crate) fn clean_path(path: &str) -> Result<String> {
     let mut out = Vec::new();
     for part in path.split('/') {
         if part.is_empty() {
@@ -188,18 +190,18 @@ pub fn clean_path(path: &str) -> Result<String> {
     Ok(out.join("/"))
 }
 
-pub fn parent_of(path: &str) -> Option<&str> {
+pub(crate) fn parent_of(path: &str) -> Option<&str> {
     if path.is_empty() {
         return None;
     }
-    Some(path.rsplit_once('/').map(|(p, _)| p).unwrap_or(""))
+    Some(path.rsplit_once('/').map_or("", |(p, _)| p))
 }
 
-pub fn name_of(path: &str) -> &str {
-    path.rsplit_once('/').map(|(_, n)| n).unwrap_or(path)
+pub(crate) fn name_of(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |(_, n)| n)
 }
 
-pub fn join(dir: &str, name: &str) -> String {
+pub(crate) fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() {
         name.to_owned()
     } else {
@@ -208,12 +210,12 @@ pub fn join(dir: &str, name: &str) -> String {
 }
 
 /// `path` is `dir` or below it.
-pub fn is_within(path: &str, dir: &str) -> bool {
+pub(crate) fn is_within(path: &str, dir: &str) -> bool {
     dir.is_empty() || path == dir || path.starts_with(&format!("{dir}/"))
 }
 
 /// A content type from the name, for the client's icon and the browser.
-pub fn mime_for(name: &str, dir: bool) -> String {
+pub(crate) fn mime_for(name: &str, dir: bool) -> String {
     if dir {
         return "httpd/unix-directory".into();
     }
@@ -279,7 +281,7 @@ pub fn mime_for(name: &str, dir: bool) -> String {
     m.into()
 }
 
-const SCHEMA: &str = r#"
+const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -316,7 +318,7 @@ CREATE TABLE IF NOT EXISTS trash (
   stored   TEXT    NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS trash_owner ON trash (owner);
-"#;
+";
 
 const COLUMNS: &str =
     "f.id, f.owner, f.path, f.name, f.dir, f.size, f.mtime, f.etag, f.mime, f.checksum, \
@@ -329,7 +331,7 @@ fn row_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
         path: row.get(2)?,
         name: row.get(3)?,
         dir: row.get::<_, i64>(4)? != 0,
-        size: row.get::<_, i64>(5)?.max(0) as u64,
+        size: row.get::<_, i64>(5)?.max(0).unsigned(),
         mtime: row.get(6)?,
         etag: row.get(7)?,
         mime: row.get(8)?,
@@ -344,7 +346,7 @@ fn row_trashed(row: &rusqlite::Row<'_>) -> rusqlite::Result<Trashed> {
         original: row.get(1)?,
         name: row.get(2)?,
         dir: row.get::<_, i64>(3)? != 0,
-        size: row.get::<_, i64>(4)?.max(0) as u64,
+        size: row.get::<_, i64>(4)?.max(0).unsigned(),
         deleted: row.get(5)?,
         stored: row.get(6)?,
     })
@@ -372,13 +374,15 @@ fn map_io(e: std::io::Error) -> StoreError {
 impl Store {
     /// Open (or create) the store under `root`, with its database at
     /// `<root>/cloud.db` unless `db` names another file.
-    pub fn open(root: &Path) -> Result<Store> {
+    pub(crate) fn open(root: &Path) -> Result<Store> {
         Self::open_waiting(root, std::time::Duration::from_secs(10))
     }
 
     /// [`Store::open`] for a background job, which waits up to `wait` for
     /// the server's writes (its start-up after a boot can hold the database
     /// for a while on a slow box) rather than failing on a locked database.
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn open_waiting(root: &Path, wait: std::time::Duration) -> Result<Store> {
         fs::create_dir_all(root)?;
         let conn = Connection::open(root.join("cloud.db"))?;
@@ -392,21 +396,20 @@ impl Store {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
-        let instance = match conn
+        let instance = if let Some(v) = conn
             .query_row("SELECT value FROM meta WHERE key = 'instance'", [], |r| {
                 r.get::<_, String>(0)
             })
             .optional()?
         {
-            Some(v) => v,
-            None => {
-                let v = format!("oc{}", crate::cloud::util::random_token(10).to_lowercase());
-                conn.execute(
-                    "INSERT INTO meta (key, value) VALUES ('instance', ?1)",
-                    params![v],
-                )?;
-                v
-            }
+            v
+        } else {
+            let v = format!("oc{}", crate::cloud::util::random_token(10).to_lowercase());
+            conn.execute(
+                "INSERT INTO meta (key, value) VALUES ('instance', ?1)",
+                params![v],
+            )?;
+            v
         };
         Ok(Store {
             root: root.to_path_buf(),
@@ -418,8 +421,8 @@ impl Store {
 
     /// The other tables of the cloud live in the same database file; the
     /// modules that own them run their schema through this.
-    pub fn with_db<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn with_db<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         f(&mut db)
     }
 
@@ -459,7 +462,7 @@ impl Store {
     }
 
     /// The owner's folder for upload chunks, made on first use.
-    pub fn uploads_dir(&self, owner: &str) -> Result<PathBuf> {
+    pub(crate) fn uploads_dir(&self, owner: &str) -> Result<PathBuf> {
         let p = self.home(owner).join("uploads");
         fs::create_dir_all(&p)?;
         Ok(p)
@@ -471,13 +474,15 @@ impl Store {
 
     /// A temporary file on the same filesystem as the owner's files, so the
     /// commit is a rename. Removed on drop unless committed.
-    pub fn temp_file(&self, owner: &str) -> Result<tempfile::NamedTempFile> {
+    pub(crate) fn temp_file(&self, owner: &str) -> Result<tempfile::NamedTempFile> {
         let dir = self.uploads_dir(owner)?;
         Ok(tempfile::Builder::new().prefix(".part-").tempfile_in(dir)?)
     }
 
     /// Make sure the owner has a home and a row for its root. Returns the
     /// root entry.
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn ensure_home(&self, owner: &str) -> Result<Entry> {
         if !valid_owner(owner) {
             return Err(StoreError::BadName);
@@ -485,7 +490,7 @@ impl Store {
         let files = self.disk_path(owner, "");
         fs::create_dir_all(&files)?;
         fs::create_dir_all(self.trash_dir(owner))?;
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(e) = get(&db, owner, "")? {
             return Ok(e);
         }
@@ -508,13 +513,15 @@ impl Store {
         Ok(e)
     }
 
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn stat(&self, owner: &str, path: &str) -> Result<Entry> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         get(&db, owner, path)?.ok_or(StoreError::NotFound)
     }
 
-    pub fn by_id(&self, owner: &str, id: i64) -> Result<Entry> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn by_id(&self, owner: &str, id: i64) -> Result<Entry> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         db.query_row(
             &format!("SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND f.id = ?2"),
             params![owner, id],
@@ -526,8 +533,8 @@ impl Store {
 
     /// An entry by id alone, for the modules that resolve a file before
     /// they know whose it is (shares, office sessions).
-    pub fn by_id_any(&self, id: i64) -> Result<Entry> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn by_id_any(&self, id: i64) -> Result<Entry> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         db.query_row(
             &format!("SELECT {COLUMNS} FROM files f WHERE f.id = ?1"),
             params![id],
@@ -538,8 +545,8 @@ impl Store {
     }
 
     /// The children of a folder, folders first, then by name.
-    pub fn list(&self, owner: &str, path: &str) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn list(&self, owner: &str, path: &str) -> Result<Vec<Entry>> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = get(&db, owner, path)?.ok_or(StoreError::NotFound)?;
         if !dir.dir {
             return Err(StoreError::Conflict);
@@ -552,8 +559,8 @@ impl Store {
     }
 
     /// Everything below a folder, depth first, the folder itself excluded.
-    pub fn walk(&self, owner: &str, path: &str) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn walk(&self, owner: &str, path: &str) -> Result<Vec<Entry>> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND (?2 = '' OR substr(f.path, 1, length(?2) + 1) = ?2 || '/') AND f.path != ?2 ORDER BY f.path"
         ))?;
@@ -562,8 +569,8 @@ impl Store {
     }
 
     /// Files whose name contains `q`, newest first.
-    pub fn search(&self, owner: &str, q: &str, limit: usize) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn search(&self, owner: &str, q: &str, limit: usize) -> Result<Vec<Entry>> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let pattern = format!(
             "%{}%",
             q.replace('\\', "\\\\")
@@ -573,34 +580,34 @@ impl Store {
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND f.path != '' AND f.name LIKE ?2 ESCAPE '\\' ORDER BY f.mtime DESC LIMIT ?3"
         ))?;
-        let rows = stmt.query_map(params![owner, pattern, limit as i64], row_entry)?;
+        let rows = stmt.query_map(params![owner, pattern, limit.signed()], row_entry)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Files changed most recently, folders left out.
-    pub fn recent(&self, owner: &str, limit: usize) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn recent(&self, owner: &str, limit: usize) -> Result<Vec<Entry>> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND f.dir = 0 ORDER BY f.mtime DESC LIMIT ?2"
         ))?;
-        let rows = stmt.query_map(params![owner, limit as i64], row_entry)?;
+        let rows = stmt.query_map(params![owner, limit.signed()], row_entry)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Files of one kind (`image/`, `video/`), newest first.
-    pub fn by_mime_prefix(
+    pub(crate) fn by_mime_prefix(
         &self,
         owner: &str,
         prefixes: &[&str],
         limit: usize,
     ) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut out = Vec::new();
         for prefix in prefixes {
             let mut stmt = db.prepare(&format!(
                 "SELECT {COLUMNS} FROM files f WHERE f.owner = ?1 AND f.dir = 0 AND substr(f.mime, 1, length(?2)) = ?2 ORDER BY f.mtime DESC LIMIT ?3"
             ))?;
-            let rows = stmt.query_map(params![owner, prefix, limit as i64], row_entry)?;
+            let rows = stmt.query_map(params![owner, prefix, limit.signed()], row_entry)?;
             for r in rows {
                 out.push(r?);
             }
@@ -610,8 +617,8 @@ impl Store {
         Ok(out)
     }
 
-    pub fn favorites(&self, owner: &str) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn favorites(&self, owner: &str) -> Result<Vec<Entry>> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut stmt = db.prepare(&format!(
             "SELECT {COLUMNS} FROM files f JOIN favorites v ON v.file = f.id AND v.owner = f.owner WHERE f.owner = ?1 ORDER BY f.dir DESC, f.name COLLATE NOCASE"
         ))?;
@@ -619,8 +626,8 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn set_favorite(&self, owner: &str, path: &str, on: bool) -> Result<Entry> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn set_favorite(&self, owner: &str, path: &str, on: bool) -> Result<Entry> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let e = get(&db, owner, path)?.ok_or(StoreError::NotFound)?;
         if on {
             db.execute(
@@ -636,7 +643,7 @@ impl Store {
         get(&db, owner, path)?.ok_or(StoreError::NotFound)
     }
 
-    /// New ETag on the entry at `path` and every folder above it, folder
+    /// New `ETag` on the entry at `path` and every folder above it, folder
     /// sizes recomputed from their children, folder mtimes set to `t`.
     fn propagate(&self, tx: &Transaction<'_>, owner: &str, path: &str, t: i64) -> Result<()> {
         let mut cur = Some(path.to_owned());
@@ -676,11 +683,11 @@ impl Store {
         }
     }
 
-    pub fn mkdir(&self, owner: &str, path: &str) -> Result<Entry> {
+    pub(crate) fn mkdir(&self, owner: &str, path: &str) -> Result<Entry> {
         if path.is_empty() {
             return Err(StoreError::Exists);
         }
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let tx = db.transaction()?;
         if get(&tx, owner, path)?.is_some() {
             return Err(StoreError::Exists);
@@ -700,7 +707,7 @@ impl Store {
     }
 
     /// Make every missing folder on the way to `path` (a folder itself).
-    pub fn mkdir_all(&self, owner: &str, path: &str) -> Result<Entry> {
+    pub(crate) fn mkdir_all(&self, owner: &str, path: &str) -> Result<Entry> {
         let mut cur = String::new();
         for part in path.split('/').filter(|p| !p.is_empty()) {
             cur = join(&cur, part);
@@ -718,28 +725,28 @@ impl Store {
 
     /// Put the content in `temp` at `path`, replacing a file there.
     ///
-    /// `if_match` is the ETag the client last saw (refused with
-    /// [`StoreError::Precondition`] if it moved), `if_none_match_any` is
-    /// `If-None-Match: *` (refused if anything is there). `mtime` is the
-    /// client's own, else now. The old content becomes a version.
-    #[allow(clippy::too_many_arguments)]
-    pub fn commit_file(
+    /// A moved `if_match` or anything under `If-None-Match: *` is refused
+    /// with [`StoreError::Precondition`]. The old content becomes a version.
+    pub(crate) fn commit_file(
         &self,
         owner: &str,
         path: &str,
         temp: tempfile::NamedTempFile,
-        mtime: Option<i64>,
-        if_match: Option<&str>,
-        if_none_match_any: bool,
-        checksum: Option<String>,
+        how: Commit<'_>,
     ) -> Result<Written> {
+        let Commit {
+            mtime,
+            if_match,
+            if_none_match_any,
+            checksum,
+        } = how;
         if path.is_empty() {
             return Err(StoreError::Conflict);
         }
         let size = temp.as_file().metadata()?.len();
         let t = now();
         let mtime = mtime.unwrap_or(t);
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let tx = db.transaction()?;
         let existing = get(&tx, owner, path)?;
         if let Some(tag) = if_match {
@@ -760,23 +767,23 @@ impl Store {
             self.keep_version(owner, old);
         }
         let file = temp.persist(&disk).map_err(|e| map_io(e.error))?;
-        let when = UNIX_EPOCH + std::time::Duration::from_secs(mtime.max(0) as u64);
+        let when = UNIX_EPOCH + std::time::Duration::from_secs(mtime.max(0).unsigned());
         let _ = file.set_modified(when);
         drop(file);
-        let mime = mime_for(name_of(path), false);
+        let content_type = mime_for(name_of(path), false);
         let created = existing.is_none();
         match existing {
             Some(old) => {
                 tx.execute(
                     "UPDATE files SET size = ?1, mtime = ?2, mime = ?3, checksum = ?4 WHERE id = ?5",
-                    params![size as i64, mtime, mime, checksum, old.id],
+                    params![size.signed(), mtime, content_type, checksum, old.id],
                 )?;
             }
             None => {
                 tx.execute(
                     "INSERT INTO files (owner, path, parent, name, dir, size, mtime, etag, mime, checksum, created)
                      VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8, ?9, ?10)",
-                    params![owner, path, parent.id, name_of(path), size as i64, mtime, self.new_etag(), mime, checksum, t],
+                    params![owner, path, parent.id, name_of(path), size.signed(), mtime, self.new_etag(), content_type, checksum, t],
                 )?;
             }
         }
@@ -787,15 +794,15 @@ impl Store {
     }
 
     /// Set a file's mtime, as a client asks after a move or through
-    /// PROPPATCH. The ETag moves with it, so the change syncs.
-    pub fn set_mtime(&self, owner: &str, path: &str, mtime: i64) -> Result<Entry> {
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    /// PROPPATCH. The `ETag` moves with it, so the change syncs.
+    pub(crate) fn set_mtime(&self, owner: &str, path: &str, mtime: i64) -> Result<Entry> {
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let tx = db.transaction()?;
         let e = get(&tx, owner, path)?.ok_or(StoreError::NotFound)?;
         if e.mtime == mtime {
             return Ok(e);
         }
-        let when = UNIX_EPOCH + std::time::Duration::from_secs(mtime.max(0) as u64);
+        let when = UNIX_EPOCH + std::time::Duration::from_secs(mtime.max(0).unsigned());
         if let Ok(f) = fs::File::options()
             .write(true)
             .open(self.disk_path(owner, path))
@@ -822,6 +829,8 @@ impl Store {
     }
 
     /// Write a small file from memory, through the same commit.
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn write_bytes(&self, owner: &str, path: &str, bytes: &[u8]) -> Result<Written> {
         let mut temp = self.temp_file(owner)?;
         temp.write_all(bytes)?;
@@ -830,19 +839,21 @@ impl Store {
             owner,
             path,
             temp,
-            None,
-            None,
-            false,
-            Some(format!("SHA1:{sum}")),
+            Commit {
+                checksum: Some(format!("SHA1:{sum}").as_str()),
+                ..Commit::default()
+            },
         )
     }
 
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn read_bytes(&self, owner: &str, path: &str) -> Result<Vec<u8>> {
         let e = self.stat(owner, path)?;
         if e.dir {
             return Err(StoreError::Conflict);
         }
-        let mut buf = Vec::with_capacity(e.size as usize);
+        let mut buf = Vec::with_capacity(e.size.index());
         fs::File::open(self.disk_path(owner, path))
             .map_err(map_io)?
             .read_to_end(&mut buf)?;
@@ -879,12 +890,14 @@ impl Store {
     }
 
     /// Earlier contents of the file at `path`, newest first.
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn versions(&self, owner: &str, path: &str) -> Result<Vec<Version>> {
         let e = self.stat(owner, path)?;
-        self.versions_of(owner, e.id)
+        Ok(self.versions_of(owner, e.id))
     }
 
-    pub fn versions_of(&self, owner: &str, id: i64) -> Result<Vec<Version>> {
+    pub(crate) fn versions_of(&self, owner: &str, id: i64) -> Vec<Version> {
         let dir = self.versions_dir(owner, id);
         let mut out = Vec::new();
         if let Ok(rd) = fs::read_dir(&dir) {
@@ -892,7 +905,7 @@ impl Store {
                 let Some(mtime) = e.file_name().to_str().and_then(|n| n.parse().ok()) else {
                     continue;
                 };
-                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                let size = e.metadata().map_or(0, |m| m.len());
                 out.push(Version {
                     mtime,
                     size,
@@ -901,10 +914,10 @@ impl Store {
             }
         }
         out.sort_by_key(|e| std::cmp::Reverse(e.mtime));
-        Ok(out)
+        out
     }
 
-    pub fn version_path(&self, owner: &str, id: i64, mtime: i64) -> Result<PathBuf> {
+    pub(crate) fn version_path(&self, owner: &str, id: i64, mtime: i64) -> Result<PathBuf> {
         let p = self.versions_dir(owner, id).join(mtime.to_string());
         if p.is_file() {
             Ok(p)
@@ -914,7 +927,7 @@ impl Store {
     }
 
     /// Put an earlier content back; the current one becomes a version.
-    pub fn restore_version(&self, owner: &str, id: i64, mtime: i64) -> Result<Entry> {
+    pub(crate) fn restore_version(&self, owner: &str, id: i64, mtime: i64) -> Result<Entry> {
         let e = self.by_id(owner, id)?;
         let from = self.version_path(owner, id, mtime)?;
         let mut temp = self.temp_file(owner)?;
@@ -925,10 +938,11 @@ impl Store {
             owner,
             &e.path,
             temp,
-            Some(mtime),
-            None,
-            false,
-            Some(format!("SHA1:{sum}")),
+            Commit {
+                mtime: Some(mtime),
+                checksum: Some(format!("SHA1:{sum}").as_str()),
+                ..Commit::default()
+            },
         )?;
         let _ = fs::remove_file(&from);
         Ok(w.entry)
@@ -937,11 +951,16 @@ impl Store {
     /// Move to the trash bin. The rows go, the bytes move to
     /// `<owner>/trash/<name>.d<time>`, and a `trash` row remembers where
     /// they came from.
-    pub fn delete(&self, owner: &str, path: &str, if_match: Option<&str>) -> Result<Trashed> {
+    pub(crate) fn delete(
+        &self,
+        owner: &str,
+        path: &str,
+        if_match: Option<&str>,
+    ) -> Result<Trashed> {
         if path.is_empty() {
             return Err(StoreError::Conflict);
         }
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let tx = db.transaction()?;
         let e = get(&tx, owner, path)?.ok_or(StoreError::NotFound)?;
         if let Some(tag) = if_match {
@@ -962,7 +981,7 @@ impl Store {
         self.drop_rows(&tx, owner, path)?;
         tx.execute(
             "INSERT INTO trash (owner, original, name, dir, size, deleted, stored) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![owner, path, e.name, e.dir as i64, e.size as i64, t, stored],
+            params![owner, path, e.name, i64::from(e.dir), e.size.signed(), t, stored],
         )?;
         let id = tx.last_insert_rowid();
         if let Some(parent) = parent_of(path) {
@@ -1007,7 +1026,7 @@ impl Store {
     /// Take a file or folder from elsewhere on the same disk straight into
     /// the trash bin (a rename), as if it had been deleted from `original`
     /// at `deleted`. The Nextcloud import moves Nextcloud's trash in so.
-    pub fn adopt_trashed(
+    pub(crate) fn adopt_trashed(
         &self,
         owner: &str,
         from: &Path,
@@ -1036,10 +1055,10 @@ impl Store {
             n += 1;
         }
         fs::rename(from, trash.join(&stored)).map_err(map_io)?;
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         db.execute(
             "INSERT INTO trash (owner, original, name, dir, size, deleted, stored) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![owner, original, name, meta.is_dir() as i64, size as i64, deleted, stored],
+            params![owner, original, name, i64::from(meta.is_dir()), size.signed(), deleted, stored],
         )?;
         Ok(Trashed {
             id: db.last_insert_rowid(),
@@ -1052,8 +1071,10 @@ impl Store {
         })
     }
 
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn trash(&self, owner: &str) -> Result<Vec<Trashed>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut stmt = db.prepare(
             "SELECT id, original, name, dir, size, deleted, stored FROM trash WHERE owner = ?1 ORDER BY deleted DESC, id DESC",
         )?;
@@ -1061,8 +1082,8 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn trashed(&self, owner: &str, id: i64) -> Result<Trashed> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn trashed(&self, owner: &str, id: i64) -> Result<Trashed> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         db.query_row(
             "SELECT id, original, name, dir, size, deleted, stored FROM trash WHERE owner = ?1 AND id = ?2",
             params![owner, id],
@@ -1072,8 +1093,8 @@ impl Store {
         .ok_or(StoreError::NotFound)
     }
 
-    pub fn trashed_by_stored(&self, owner: &str, stored: &str) -> Result<Trashed> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+    pub(crate) fn trashed_by_stored(&self, owner: &str, stored: &str) -> Result<Trashed> {
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         db.query_row(
             "SELECT id, original, name, dir, size, deleted, stored FROM trash WHERE owner = ?1 AND stored = ?2",
             params![owner, stored],
@@ -1090,7 +1111,7 @@ impl Store {
     /// Put a trashed entry back where it was, or at `to` if given. A missing
     /// parent folder is made again; a name taken in the meantime gets
     /// " (restored)" added.
-    pub fn restore(&self, owner: &str, id: i64, to: Option<&str>) -> Result<Entry> {
+    pub(crate) fn restore(&self, owner: &str, id: i64, to: Option<&str>) -> Result<Entry> {
         let t = self.trashed(owner, id)?;
         let mut target = match to {
             Some(p) => p.to_owned(),
@@ -1128,7 +1149,7 @@ impl Store {
         )
         .map_err(map_io)?;
         {
-            let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+            let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
             db.execute(
                 "DELETE FROM trash WHERE owner = ?1 AND id = ?2",
                 params![owner, id],
@@ -1139,7 +1160,7 @@ impl Store {
     }
 
     /// Delete a trashed entry for good.
-    pub fn purge(&self, owner: &str, id: i64) -> Result<()> {
+    pub(crate) fn purge(&self, owner: &str, id: i64) -> Result<()> {
         let t = self.trashed(owner, id)?;
         let p = self.trash_disk_path(owner, &t);
         if t.dir {
@@ -1147,7 +1168,7 @@ impl Store {
         } else {
             let _ = fs::remove_file(&p);
         }
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         db.execute(
             "DELETE FROM trash WHERE owner = ?1 AND id = ?2",
             params![owner, id],
@@ -1155,7 +1176,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn empty_trash(&self, owner: &str) -> Result<usize> {
+    pub(crate) fn empty_trash(&self, owner: &str) -> Result<usize> {
         let all = self.trash(owner)?;
         for t in &all {
             self.purge(owner, t.id)?;
@@ -1164,7 +1185,7 @@ impl Store {
     }
 
     /// Trash older than `days` goes for good. Returns how many.
-    pub fn expire_trash(&self, owner: &str, days: i64) -> Result<usize> {
+    pub(crate) fn expire_trash(&self, owner: &str, days: i64) -> Result<usize> {
         let cutoff = now() - days * 86_400;
         let old: Vec<i64> = self
             .trash(owner)?
@@ -1178,10 +1199,16 @@ impl Store {
         Ok(old.len())
     }
 
-    /// Move or rename. The entry keeps its file id and its ETag; both
+    /// Move or rename. The entry keeps its file id and its `ETag`; both
     /// parents' chains get new ones. `overwrite` replaces what is at `to`
     /// (into the trash).
-    pub fn rename(&self, owner: &str, from: &str, to: &str, overwrite: bool) -> Result<Written> {
+    pub(crate) fn rename(
+        &self,
+        owner: &str,
+        from: &str,
+        to: &str,
+        overwrite: bool,
+    ) -> Result<Written> {
         if from.is_empty() || to.is_empty() {
             return Err(StoreError::Conflict);
         }
@@ -1206,7 +1233,7 @@ impl Store {
             Err(StoreError::NotFound) => false,
             Err(e) => return Err(e),
         };
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let tx = db.transaction()?;
         let e = get(&tx, owner, from)?.ok_or(StoreError::NotFound)?;
         let parent = Self::parent_row(&tx, owner, to)?;
@@ -1243,7 +1270,13 @@ impl Store {
     }
 
     /// Copy a file or a whole folder. Copies get new file ids.
-    pub fn copy(&self, owner: &str, from: &str, to: &str, overwrite: bool) -> Result<Written> {
+    pub(crate) fn copy(
+        &self,
+        owner: &str,
+        from: &str,
+        to: &str,
+        overwrite: bool,
+    ) -> Result<Written> {
         if from.is_empty() || to.is_empty() {
             return Err(StoreError::Conflict);
         }
@@ -1261,7 +1294,7 @@ impl Store {
             Err(e) => return Err(e),
         };
         {
-            let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+            let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
             Self::parent_row(&db, owner, to)?;
         }
         if src.dir {
@@ -1291,20 +1324,21 @@ impl Store {
             owner,
             to,
             temp,
-            Some(src.mtime),
-            None,
-            false,
-            src.checksum.clone(),
+            Commit {
+                mtime: Some(src.mtime),
+                checksum: src.checksum.as_deref(),
+                ..Commit::default()
+            },
         )
     }
 
     /// Bring the rows of one entry (and everything below it) in line with
     /// the disk: new files get rows, vanished ones lose them, a file whose
-    /// size or mtime changed gets a new ETag. Then the chain above it.
-    pub fn scan_path(&self, owner: &str, path: &str) -> Result<usize> {
+    /// size or mtime changed gets a new `ETag`. Then the chain above it.
+    pub(crate) fn scan_path(&self, owner: &str, path: &str) -> Result<usize> {
         let disk = self.disk_path(owner, path);
         let mut changed = 0;
-        let mut db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let mut db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let tx = db.transaction()?;
         let t = now();
         changed += self.scan_rec(&tx, owner, path, &disk, t)?;
@@ -1319,6 +1353,8 @@ impl Store {
     }
 
     /// The whole home.
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn scan(&self, owner: &str) -> Result<usize> {
         self.scan_path(owner, "")
     }
@@ -1352,8 +1388,7 @@ impl Store {
             .modified()
             .ok()
             .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(t);
+            .map_or(t, |d| d.as_secs().signed());
         let mut changed = 0;
         let row = get(tx, owner, path)?;
         match &row {
@@ -1365,7 +1400,7 @@ impl Store {
             Some(r) if !dir && (r.size != meta.len() || r.mtime != mtime) => {
                 tx.execute(
                     "UPDATE files SET size = ?1, mtime = ?2, etag = ?3, checksum = NULL WHERE id = ?4",
-                    params![meta.len() as i64, mtime, self.new_etag(), r.id],
+                    params![meta.len().signed(), mtime, self.new_etag(), r.id],
                 )?;
                 changed += 1;
             }
@@ -1382,7 +1417,7 @@ impl Store {
                 tx.execute(
                     "INSERT INTO files (owner, path, parent, name, dir, size, mtime, etag, mime, checksum, created)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, ?10)",
-                    params![owner, path, parent_id, name, dir as i64, if dir { 0 } else { meta.len() as i64 }, mtime, self.new_etag(), mime_for(name, dir), t],
+                    params![owner, path, parent_id, name, i64::from(dir), if dir { 0 } else { meta.len().signed() }, mtime, self.new_etag(), mime_for(name, dir), t],
                 )?;
                 changed += 1;
             }
@@ -1407,7 +1442,7 @@ impl Store {
                 let rows = stmt.query_map(params![id], |r| {
                     Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
                 })?;
-                rows.filter_map(|r| r.ok())
+                rows.filter_map(std::result::Result::ok)
                     .filter(|(_, n)| !seen.contains(n))
                     .map(|(p, _)| p)
                     .collect()
@@ -1427,23 +1462,23 @@ impl Store {
     }
 
     /// The logins that have a home.
+    /// # Errors
+    /// A path that is not there or not allowed, or a database or disk error.
     pub fn owners(&self) -> Result<Vec<String>> {
-        let db = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         let mut stmt = db.prepare("SELECT owner FROM files WHERE path = '' ORDER BY owner")?;
         let rows = stmt.query_map([], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Bytes used by the owner's files.
-    pub fn used(&self, owner: &str) -> Result<u64> {
+    pub(crate) fn used(&self, owner: &str) -> Result<u64> {
         Ok(self.stat(owner, "")?.size)
     }
 
     /// Bytes free on the filesystem the store is on.
     pub fn free(&self) -> u64 {
-        rustix::fs::statvfs(&self.root)
-            .map(|s| s.f_bavail.saturating_mul(s.f_frsize))
-            .unwrap_or(0)
+        rustix::fs::statvfs(&self.root).map_or(0, |s| s.f_bavail.saturating_mul(s.f_frsize))
     }
 }
 
@@ -1454,7 +1489,7 @@ fn walkdir_size(dir: &Path) -> u64 {
         for e in rd.flatten() {
             match e.file_type() {
                 Ok(t) if t.is_dir() => total += walkdir_size(&e.path()),
-                Ok(t) if t.is_file() => total += e.metadata().map(|m| m.len()).unwrap_or(0),
+                Ok(t) if t.is_file() => total += e.metadata().map_or(0, |m| m.len()),
                 _ => {}
             }
         }
@@ -1463,385 +1498,4 @@ fn walkdir_size(dir: &Path) -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn store() -> (tempfile::TempDir, Store) {
-        let dir = tempfile::tempdir().unwrap();
-        let s = Store::open(dir.path()).unwrap();
-        s.ensure_home("alice").unwrap();
-        (dir, s)
-    }
-
-    fn put(s: &Store, path: &str, body: &[u8]) -> Written {
-        s.write_bytes("alice", path, body).unwrap()
-    }
-
-    #[test]
-    fn paths_are_cleaned_and_bad_names_refused() {
-        assert_eq!(clean_path("/a//b/").unwrap(), "a/b");
-        assert_eq!(clean_path("").unwrap(), "");
-        assert!(clean_path("a/../b").is_err());
-        assert!(clean_path("a/./b").is_err());
-        assert!(clean_path("a/ b").is_err());
-        assert!(valid_owner("notshared"));
-        assert!(!valid_owner("../x"));
-        assert!(!valid_owner("Alice"));
-    }
-
-    #[test]
-    fn office_documents_are_text() {
-        assert_eq!(mime_for("Plan.paper", false), "text/vnd.losos.paper");
-        assert_eq!(mime_for("Talk.SLIDES", false), "text/vnd.losos.slides");
-        assert_eq!(mime_for("Title.TMPLT", false), "text/vnd.losos.tmplt");
-        assert_eq!(
-            mime_for("Plan.paperx", false),
-            "application/vnd.losos.paper+tar+xz"
-        );
-        assert_eq!(
-            mime_for("Talk.SLIDESX", false),
-            "application/vnd.losos.slides+tar+xz"
-        );
-        assert_eq!(
-            mime_for("Title.tmpltx", false),
-            "application/vnd.losos.tmplt+tar+xz"
-        );
-        assert_eq!(mime_for("Notes.md", false), "text/markdown");
-    }
-
-    #[test]
-    fn a_write_changes_every_etag_up_to_the_root() {
-        let (_d, s) = store();
-        s.mkdir("alice", "a").unwrap();
-        s.mkdir("alice", "a/b").unwrap();
-        s.mkdir("alice", "c").unwrap();
-        let before: Vec<String> = ["", "a", "a/b", "c"]
-            .iter()
-            .map(|p| s.stat("alice", p).unwrap().etag)
-            .collect();
-        put(&s, "a/b/f.txt", b"hello");
-        let after: Vec<String> = ["", "a", "a/b", "c"]
-            .iter()
-            .map(|p| s.stat("alice", p).unwrap().etag)
-            .collect();
-        assert_ne!(before[0], after[0]);
-        assert_ne!(before[1], after[1]);
-        assert_ne!(before[2], after[2]);
-        assert_eq!(before[3], after[3], "a sibling folder keeps its ETag");
-        assert_eq!(s.stat("alice", "").unwrap().size, 5);
-        assert_eq!(s.stat("alice", "a").unwrap().size, 5);
-    }
-
-    #[test]
-    fn an_overwrite_keeps_the_id_and_changes_the_etag() {
-        let (_d, s) = store();
-        let one = put(&s, "f.txt", b"one").entry;
-        let two = put(&s, "f.txt", b"two two");
-        assert!(!two.created);
-        assert_eq!(one.id, two.entry.id);
-        assert_ne!(one.etag, two.entry.etag);
-        assert_eq!(two.entry.size, 7);
-        assert_eq!(s.read_bytes("alice", "f.txt").unwrap(), b"two two");
-        let versions = s.versions("alice", "f.txt").unwrap();
-        assert_eq!(versions.len(), 1);
-        assert_eq!(versions[0].size, 3);
-    }
-
-    #[test]
-    fn if_match_guards_an_overwrite() {
-        let (_d, s) = store();
-        let e = put(&s, "f.txt", b"one").entry;
-        let temp = s.temp_file("alice").unwrap();
-        let r = s.commit_file("alice", "f.txt", temp, None, Some("nope"), false, None);
-        assert!(matches!(r, Err(StoreError::Precondition)));
-        let temp = s.temp_file("alice").unwrap();
-        let r = s.commit_file("alice", "f.txt", temp, None, Some(&e.etag), false, None);
-        assert!(r.is_ok());
-        let temp = s.temp_file("alice").unwrap();
-        let r = s.commit_file("alice", "f.txt", temp, None, None, true, None);
-        assert!(matches!(r, Err(StoreError::Precondition)));
-    }
-
-    #[test]
-    fn a_write_into_a_missing_folder_is_a_conflict() {
-        let (_d, s) = store();
-        let temp = s.temp_file("alice").unwrap();
-        let r = s.commit_file("alice", "nope/f.txt", temp, None, None, false, None);
-        assert!(matches!(r, Err(StoreError::Conflict)));
-    }
-
-    #[test]
-    fn a_move_keeps_ids_below_and_moves_both_chains() {
-        let (_d, s) = store();
-        s.mkdir("alice", "from").unwrap();
-        s.mkdir("alice", "to").unwrap();
-        s.mkdir("alice", "from/dir").unwrap();
-        let f = put(&s, "from/dir/f.txt", b"abc").entry;
-        let dir = s.stat("alice", "from/dir").unwrap();
-        let from_tag = s.stat("alice", "from").unwrap().etag;
-        let to_tag = s.stat("alice", "to").unwrap().etag;
-        let moved = s
-            .rename("alice", "from/dir", "to/dir2", false)
-            .unwrap()
-            .entry;
-        assert_eq!(moved.id, dir.id);
-        assert_eq!(moved.etag, dir.etag, "the moved folder keeps its ETag");
-        let f2 = s.stat("alice", "to/dir2/f.txt").unwrap();
-        assert_eq!(f2.id, f.id);
-        assert_ne!(s.stat("alice", "from").unwrap().etag, from_tag);
-        assert_ne!(s.stat("alice", "to").unwrap().etag, to_tag);
-        assert_eq!(s.stat("alice", "from").unwrap().size, 0);
-        assert_eq!(s.stat("alice", "to").unwrap().size, 3);
-        assert!(s.disk_path("alice", "to/dir2/f.txt").is_file());
-        assert!(matches!(
-            s.stat("alice", "from/dir"),
-            Err(StoreError::NotFound)
-        ));
-    }
-
-    #[test]
-    fn a_folder_cannot_move_into_itself() {
-        let (_d, s) = store();
-        s.mkdir("alice", "a").unwrap();
-        assert!(matches!(
-            s.rename("alice", "a", "a/b", false),
-            Err(StoreError::Loop)
-        ));
-    }
-
-    #[test]
-    fn a_move_onto_a_name_needs_overwrite() {
-        let (_d, s) = store();
-        put(&s, "a.txt", b"a");
-        put(&s, "b.txt", b"b");
-        assert!(matches!(
-            s.rename("alice", "a.txt", "b.txt", false),
-            Err(StoreError::Precondition)
-        ));
-        let w = s.rename("alice", "a.txt", "b.txt", true).unwrap();
-        assert!(!w.created);
-        assert_eq!(s.read_bytes("alice", "b.txt").unwrap(), b"a");
-        assert_eq!(s.trash("alice").unwrap().len(), 1);
-    }
-
-    #[test]
-    fn a_copy_makes_new_ids() {
-        let (_d, s) = store();
-        s.mkdir("alice", "a").unwrap();
-        let f = put(&s, "a/f.txt", b"abc").entry;
-        s.copy("alice", "a", "b", false).unwrap();
-        let g = s.stat("alice", "b/f.txt").unwrap();
-        assert_ne!(f.id, g.id);
-        assert_eq!(s.read_bytes("alice", "b/f.txt").unwrap(), b"abc");
-        assert_eq!(s.stat("alice", "").unwrap().size, 6);
-    }
-
-    #[test]
-    fn delete_goes_to_the_trash_and_restores_with_a_new_id() {
-        let (_d, s) = store();
-        s.mkdir("alice", "a").unwrap();
-        put(&s, "a/f.txt", b"abc");
-        let root_tag = s.stat("alice", "").unwrap().etag;
-        let t = s.delete("alice", "a", None).unwrap();
-        assert_ne!(s.stat("alice", "").unwrap().etag, root_tag);
-        assert_eq!(s.stat("alice", "").unwrap().size, 0);
-        assert!(s.stat("alice", "a/f.txt").is_err());
-        assert_eq!(s.trash("alice").unwrap()[0].original, "a");
-        let back = s.restore("alice", t.id, None).unwrap();
-        assert_eq!(back.path, "a");
-        assert_eq!(s.read_bytes("alice", "a/f.txt").unwrap(), b"abc");
-        assert!(s.trash("alice").unwrap().is_empty());
-    }
-
-    #[test]
-    fn moving_what_is_not_there_leaves_the_destination_alone() {
-        let (_d, s) = store();
-        put(&s, "keep.txt", b"important");
-        assert!(matches!(
-            s.rename("alice", "missing.txt", "keep.txt", true),
-            Err(StoreError::NotFound)
-        ));
-        assert_eq!(s.read_bytes("alice", "keep.txt").unwrap(), b"important");
-        assert!(s.trash("alice").unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_folder_is_never_moved_or_copied_onto_its_own_parent() {
-        let (_d, s) = store();
-        s.mkdir("alice", "a").unwrap();
-        s.mkdir("alice", "a/b").unwrap();
-        put(&s, "a/b/f.txt", b"inner");
-        put(&s, "a/top.txt", b"top");
-        assert!(matches!(
-            s.rename("alice", "a/b", "a", true),
-            Err(StoreError::Loop)
-        ));
-        assert!(matches!(
-            s.copy("alice", "a/b", "a", true),
-            Err(StoreError::Loop)
-        ));
-        assert_eq!(s.read_bytes("alice", "a/b/f.txt").unwrap(), b"inner");
-        assert_eq!(s.read_bytes("alice", "a/top.txt").unwrap(), b"top");
-        assert!(s.trash("alice").unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_name_of_the_longest_length_can_be_deleted_and_restored() {
-        let (_d, s) = store();
-        let name = format!("{}.txt", "n".repeat(251));
-        assert_eq!(name.len(), 255);
-        put(&s, &name, b"x");
-        let t = s.delete("alice", &name, None).unwrap();
-        assert!(t.stored.len() <= 255);
-        assert!(s.trash_disk_path("alice", &t).exists());
-        // The name is taken again before the restore: the new one is made
-        // by adding to the old, and must fit as well.
-        put(&s, &name, b"y");
-        let back = s.restore("alice", t.id, None).unwrap();
-        assert!(back.name.len() <= 255);
-        assert_eq!(s.read_bytes("alice", &back.path).unwrap(), b"x");
-        assert_eq!(s.read_bytes("alice", &name).unwrap(), b"y");
-    }
-
-    #[test]
-    fn names_with_a_tail_are_cut_on_a_character_boundary() {
-        let name = "é".repeat(127);
-        assert_eq!(name.len(), 254);
-        let cut = with_tail(&name, ".d1762000000");
-        assert!(cut.len() <= 255);
-        assert!(cut.ends_with(".d1762000000"));
-        assert_eq!(with_tail("f.txt", ".d1"), "f.txt.d1");
-    }
-
-    #[test]
-    fn a_restore_onto_a_taken_name_gets_a_new_one() {
-        let (_d, s) = store();
-        put(&s, "f.txt", b"old");
-        let t = s.delete("alice", "f.txt", None).unwrap();
-        put(&s, "f.txt", b"new");
-        let back = s.restore("alice", t.id, None).unwrap();
-        assert_eq!(back.path, "f (restored).txt");
-    }
-
-    #[test]
-    fn purge_and_expiry() {
-        let (_d, s) = store();
-        put(&s, "f.txt", b"x");
-        let t = s.delete("alice", "f.txt", None).unwrap();
-        assert!(s.trash_disk_path("alice", &t).exists());
-        assert_eq!(s.expire_trash("alice", 30).unwrap(), 0);
-        assert_eq!(s.expire_trash("alice", -1).unwrap(), 1);
-        assert!(!s.trash_disk_path("alice", &t).exists());
-    }
-
-    #[test]
-    fn scan_picks_up_changes_made_on_disk() {
-        let (_d, s) = store();
-        put(&s, "keep.txt", b"k");
-        let root = s.stat("alice", "").unwrap().etag;
-        fs::create_dir(s.disk_path("alice", "new")).unwrap();
-        fs::write(s.disk_path("alice", "new/x.txt"), b"hello").unwrap();
-        assert!(s.scan("alice").unwrap() > 0);
-        assert_eq!(s.stat("alice", "new/x.txt").unwrap().size, 5);
-        assert_ne!(s.stat("alice", "").unwrap().etag, root);
-        assert_eq!(s.stat("alice", "").unwrap().size, 6);
-        fs::remove_file(s.disk_path("alice", "keep.txt")).unwrap();
-        s.scan("alice").unwrap();
-        assert!(s.stat("alice", "keep.txt").is_err());
-        let again = s.stat("alice", "").unwrap().etag;
-        assert_eq!(s.scan("alice").unwrap(), 0, "a second scan finds nothing");
-        assert_eq!(s.stat("alice", "").unwrap().etag, again);
-    }
-
-    #[test]
-    fn a_home_with_files_already_on_disk_is_scanned_on_first_use() {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("bob/files/Photos")).unwrap();
-        fs::write(dir.path().join("bob/files/Photos/a.jpg"), b"jpeg").unwrap();
-        let s = Store::open(dir.path()).unwrap();
-        let root = s.ensure_home("bob").unwrap();
-        assert_eq!(root.size, 4);
-        let e = s.stat("bob", "Photos/a.jpg").unwrap();
-        assert_eq!(e.mime, "image/jpeg");
-    }
-
-    #[test]
-    fn a_background_job_waits_for_the_servers_write() {
-        let dir = tempfile::tempdir().unwrap();
-        drop(Store::open(dir.path()).unwrap());
-        let server = Connection::open(dir.path().join("cloud.db")).unwrap();
-        server.execute_batch("BEGIN IMMEDIATE").unwrap();
-        let done = std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(300));
-            server.execute_batch("COMMIT").unwrap();
-        });
-        let s = Store::open_waiting(dir.path(), std::time::Duration::from_secs(5)).unwrap();
-        s.ensure_home("bob").unwrap();
-        done.join().unwrap();
-    }
-
-    #[test]
-    fn ids_survive_a_reopen_and_are_not_reused() {
-        let dir = tempfile::tempdir().unwrap();
-        let (id, instance) = {
-            let s = Store::open(dir.path()).unwrap();
-            s.ensure_home("alice").unwrap();
-            let e = s.write_bytes("alice", "f", b"1").unwrap().entry;
-            s.delete("alice", "f", None).unwrap();
-            (e.id, s.instance().to_owned())
-        };
-        let s = Store::open(dir.path()).unwrap();
-        assert_eq!(s.instance(), instance);
-        let e = s.write_bytes("alice", "g", b"1").unwrap().entry;
-        assert!(e.id > id);
-        assert!(s.oc_id(e.id).ends_with(&instance));
-        assert!(s.oc_id(e.id).starts_with("0000000"));
-    }
-
-    #[test]
-    fn favorites_search_and_recent() {
-        let (_d, s) = store();
-        put(&s, "Report.odt", b"r");
-        put(&s, "photo.jpg", b"p");
-        s.set_favorite("alice", "photo.jpg", true).unwrap();
-        assert_eq!(s.favorites("alice").unwrap()[0].name, "photo.jpg");
-        assert!(s.stat("alice", "photo.jpg").unwrap().favorite);
-        assert_eq!(s.search("alice", "repo", 10).unwrap()[0].name, "Report.odt");
-        assert!(s.search("alice", "%", 10).unwrap().is_empty());
-        assert_eq!(s.recent("alice", 10).unwrap().len(), 2);
-        assert_eq!(
-            s.by_mime_prefix("alice", &["image/"], 10).unwrap()[0].name,
-            "photo.jpg"
-        );
-        s.set_favorite("alice", "photo.jpg", false).unwrap();
-        assert!(s.favorites("alice").unwrap().is_empty());
-    }
-
-    #[test]
-    fn versions_are_capped_and_restorable() {
-        let (_d, s) = store();
-        for i in 0..(VERSIONS_KEPT + 5) {
-            let temp = {
-                let mut t = s.temp_file("alice").unwrap();
-                t.write_all(format!("v{i}").as_bytes()).unwrap();
-                t
-            };
-            s.commit_file(
-                "alice",
-                "f.txt",
-                temp,
-                Some(1000 + i as i64),
-                None,
-                false,
-                None,
-            )
-            .unwrap();
-        }
-        let v = s.versions("alice", "f.txt").unwrap();
-        assert_eq!(v.len(), VERSIONS_KEPT);
-        let e = s.stat("alice", "f.txt").unwrap();
-        let oldest = v.last().unwrap().mtime;
-        s.restore_version("alice", e.id, oldest).unwrap();
-        assert_eq!(s.read_bytes("alice", "f.txt").unwrap(), b"v4");
-    }
-}
+mod tests;

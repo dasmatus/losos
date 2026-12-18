@@ -323,12 +323,12 @@ next start; LosOS Repos serves the repositories meanwhile.
 
 ### Box-wide app settings
 
-The Apps pane carries the settings that hold for everyone on LosOS Cloud
+The Store pane carries the settings that hold for everyone on LosOS Cloud
 and LosOS Repos, the ones each app otherwise keeps on its own administration
 pages. Each field is an option, `losos.cloud.trashDays` or one under
 `losos.repos.site.*`, so it goes through Apply, the gate, History and the
 configuration repository like any other setting. The Advanced pane shows
-their values and links to the app's fold on the Apps pane (`/apps#cloud`,
+their values and links to the app's fold on the Store pane (`/apps#cloud`,
 `/apps#git`) instead of drawing a second editor (`ON_PANE` in
 `admin-ui/app/src/lib/option-value.ts`).
 
@@ -350,7 +350,7 @@ there is no page inside it to change them from.
 Everything an account sets for itself stays in the app. In LosOS Repos, the
 owner's account is the administrator. LosOS Cloud has no administrator
 inside it at all. LosOS Login decides who may use it, and everything
-box-wide is a setting on the Apps pane.
+box-wide is a setting on the Store pane.
 :::
 
 ## Backup, restore and erase

@@ -107,7 +107,7 @@ entscheidet der Besitzer jeder Box.
    an. Die Seite listet die Boxen, die die Edge weiterleitet, und öffnet die,
    deren Besitzer den Schalter eingeschaltet hat.
 4. Die Seite einer Box hat die Einstellungen von LosOS Cloud und LosOS Repos
-   aus dem Bereich Apps der Box, ihre installierten Apps und die App-Suche.
+   aus dem Bereich Store der Box, ihre installierten Apps und die App-Suche.
    Eine Änderung baut die Box neu, wie eine Änderung auf der Box selbst.
 
 ![Die Seite einer Box auf der Firmen-Edge: Einstellungen von LosOS Cloud und LosOS Repos, die installierten Apps und die App-Suche.](@site/docs/img/edge-manage-box-de.png)

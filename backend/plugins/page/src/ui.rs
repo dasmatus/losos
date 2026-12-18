@@ -123,7 +123,7 @@ pub fn badge(tone: Tone, text: &str) -> Html {
         .into()
 }
 
-/// components/ui/badge.tsx's StatusDot.
+/// components/ui/badge.tsx's `StatusDot`.
 #[must_use]
 pub fn dot(state: &str) -> Html {
     let c = match state {
@@ -379,7 +379,7 @@ pub fn switch(
         .into()
 }
 
-/// rows.tsx's SwitchRow: a title, a line under it, a switch on the right.
+/// rows.tsx's `SwitchRow`: a title, a line under it, a switch on the right.
 #[must_use]
 pub fn switch_row(
     id: &str,
@@ -443,7 +443,7 @@ pub fn input(id: &str, name: &str, value: &str) -> El {
         .class("h-9 min-w-0 rounded-control border border-line bg-surface px-3 text-sm text-ink placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-muted/60 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 disabled:cursor-not-allowed disabled:bg-sunk disabled:text-faint aria-invalid:border-crit aria-invalid:ring-2 aria-invalid:ring-crit/25")
 }
 
-/// components/ui/native-select.tsx's NativeSelect, as wide as its cell.
+/// components/ui/native-select.tsx's `NativeSelect`, as wide as its cell.
 /// `options` are (value, label) pairs; the one equal to `selected` is chosen.
 #[must_use]
 pub fn native_select(id: &str, name: &str, options: &[(String, String)], selected: &str) -> Html {
@@ -472,7 +472,7 @@ pub fn native_select(id: &str, name: &str, options: &[(String, String)], selecte
         .into()
 }
 
-/// field.tsx's FieldLabel, the vertical kind a form field has.
+/// field.tsx's `FieldLabel`, the vertical kind a form field has.
 #[must_use]
 pub fn field_label(for_id: &str, text: &str) -> Html {
     el("label")
@@ -635,7 +635,7 @@ pub fn progress_sweep(label: &str, class: &str) -> Html {
         .into()
 }
 
-/// components/ui/scroll-area.tsx's LogView: lososd's last words.
+/// components/ui/scroll-area.tsx's `LogView`: lososd's last words.
 #[must_use]
 pub fn log_view(text: &str) -> Html {
     el("div")

@@ -15,7 +15,7 @@ pub mod base64;
 pub mod model;
 pub mod sieve;
 
-use losos_plugin::{cache, config, fs, http, lock, Plugin, Request, Response};
+use losos_plugin::{http, Cache, Config, Fs, Lock, Plugin, Request, Response};
 use model::{odd, refuse, Refused, Server};
 use serde_json::{json, Value};
 
@@ -53,9 +53,9 @@ fn not_up() -> Refused {
 
 impl Live {
     fn open(req: &Request) -> Result<Live, Refused> {
-        let url = config::get("url").filter(|u| !u.is_empty());
-        let file = config::get("secretFile").filter(|f| !f.is_empty());
-        let domain = config::get("domain").filter(|d| !d.is_empty());
+        let url = Config::get("url").filter(|u| !u.is_empty());
+        let file = Config::get("secretFile").filter(|f| !f.is_empty());
+        let domain = Config::get("domain").filter(|d| !d.is_empty());
         let (Some(url), Some(file), Some(domain)) = (url, file, domain) else {
             return refuse(404, "there is no mail on this box");
         };
@@ -71,7 +71,7 @@ impl Live {
                 )
             }
         };
-        let secret = fs::read_string(&file)
+        let secret = Fs::read_string(&file)
             .map(|s| s.trim().to_string())
             .ok()
             .filter(|s| !s.is_empty())
@@ -83,13 +83,12 @@ impl Live {
             account: String::new(),
         };
         let key = format!("account:{}", person.name);
-        live.account = match cache::get(&key) {
-            Some(a) => String::from_utf8_lossy(&a).into_owned(),
-            None => {
-                let a = live.session()?;
-                cache::set(&key, a.as_bytes(), ACCOUNT_SECS);
-                a
-            }
+        live.account = if let Some(a) = Cache::get(&key) {
+            String::from_utf8_lossy(&a).into_owned()
+        } else {
+            let a = live.session()?;
+            Cache::set(&key, a.as_bytes(), ACCOUNT_SECS);
+            a
         };
         Ok(live)
     }
@@ -101,7 +100,7 @@ impl Live {
             .timeout_ms(20_000)
     }
 
-    fn fetch(&self, req: http::Request) -> Result<http::Response, Refused> {
+    fn fetch(req: &http::Request) -> Result<http::Response, Refused> {
         let resp = req.fetch(MAX_ANSWER).map_err(|e| Refused {
             detail: Some(format!("reaching the mail server: {e}")),
             ..not_up()
@@ -117,7 +116,7 @@ impl Live {
 
     /// The person's mail account id.
     fn session(&self) -> Result<String, Refused> {
-        let resp = self.fetch(self.request("GET", "/jmap/session"))?;
+        let resp = Self::fetch(&self.request("GET", "/jmap/session"))?;
         let doc: Value = resp.json().ok_or_else(|| odd("session JSON"))?;
         doc.pointer("/primaryAccounts/urn:ietf:params:jmap:mail")
             .and_then(Value::as_str)
@@ -133,7 +132,7 @@ impl Server for Live {
 
     fn jmap(&mut self, calls: Vec<Value>) -> Result<Value, Refused> {
         let body = json!({ "using": USING, "methodCalls": calls });
-        let resp = self.fetch(self.request("POST", "/jmap/").json(&body))?;
+        let resp = Self::fetch(&self.request("POST", "/jmap/").json(&body))?;
         resp.json().ok_or_else(|| odd("JMAP JSON"))
     }
 
@@ -143,7 +142,8 @@ impl Server for Live {
             .request("POST", &path)
             .header("content-type", kind)
             .body(bytes.to_vec());
-        let doc: Value = self.fetch(req)?.json().ok_or_else(|| odd("upload JSON"))?;
+        let resp = Self::fetch(&req)?;
+        let doc: Value = resp.json().ok_or_else(|| odd("upload JSON"))?;
         doc.get("blobId")
             .and_then(Value::as_str)
             .map(str::to_string)
@@ -159,7 +159,7 @@ impl Server for Live {
             self.account,
             sieve::SCRIPT_NAME
         );
-        Ok(self.fetch(self.request("GET", &path))?.body)
+        Ok(Self::fetch(&self.request("GET", &path))?.body)
     }
 }
 
@@ -168,7 +168,7 @@ fn answer(r: Result<Value, Refused>) -> Response {
         Ok(v) => Response::ok(&v),
         Err(e) => {
             if let Some(d) = &e.detail {
-                losos_plugin::log::warn(d);
+                losos_plugin::Log::warn(d);
             }
             Response::json(e.status, &json!({ "error": e.message, "code": e.code }))
         }
@@ -185,7 +185,7 @@ fn folder_id(req: &Request) -> Result<String, Refused> {
 
 /// Anything that changes the script or empties a folder, one at a time.
 fn locked(work: impl FnOnce() -> Result<Value, Refused>) -> Result<Value, Refused> {
-    let _guard = lock::acquire("mail").map_err(|e| Refused {
+    let _guard = Lock::acquire("mail").map_err(|e| Refused {
         detail: Some(format!("the mail lock: {e}")),
         ..not_up()
     })?;

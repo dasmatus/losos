@@ -13,7 +13,7 @@
 //!     The edge publishes `_losos-edge._tcp` over mDNS
 //!     (`losos.edgeGateway.lan.advertise` in `modules/edge.nix`), with a `url=`
 //!     TXT record naming its registrar API. The box already runs
-//!     systemd-resolved with MulticastDNS on for its own `.local` name, so
+//!     systemd-resolved with `MulticastDNS` on for its own `.local` name, so
 //!     the browse is two Varlink calls on resolved's socket
 //!     (`io.systemd.Resolve.BrowseServices`, then `ResolveService` per
 //!     instance): no extra binary on the unit path, and nothing the box was
@@ -52,9 +52,10 @@
 //! socket and the subprocesses are in `io_backend.rs` behind
 //! [`crate::losos::Losos::edge_status`]. The probes shell out to curl for the
 //! reasons in `catalogue.rs`; the browse speaks Varlink itself, because it is
-//! a NUL-terminated JSON message on a local socket, which std and serde_json
+//! a NUL-terminated JSON message on a local socket, which std and `serde_json`
 //! already cover, and resolved ships no command that browses and exits.
 
+use std::fmt::Write as _;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -130,7 +131,7 @@ pub struct EdgeRequired {
 ///
 /// `cluster.shareCompute` is not listed: the mesh pane already refuses it
 /// without `cluster.enable`, and gating the parent gates the child.
-pub fn turning_on(current: &Settings, desired: &Settings) -> Option<&'static str> {
+pub(crate) fn turning_on(current: &Settings, desired: &Settings) -> Option<&'static str> {
     if desired.sharing_my_storage && !current.sharing_my_storage {
         return Some("losos.sharingMyStorage");
     }
@@ -176,7 +177,7 @@ pub fn edgeless() -> bool {
 /// What `GET /api/edge` reports on an edgeless box: nothing in reach,
 /// nothing searched, and `edgeless: true` beside it (`cmd_edge`).
 #[must_use]
-pub fn edgeless_status() -> EdgeStatus {
+pub(crate) fn edgeless_status() -> EdgeStatus {
     serde_json::from_value(json!({ "reachable": false, "edges": [], "lan_searched": false }))
         .expect("the empty edge status deserialises")
 }
@@ -244,7 +245,7 @@ pub fn check_edgeless(
             setting: "losos.sharingLocally",
         });
     }
-    if desired.proxy_enable && !current.proxy_enable {
+    if desired.proxy_enable.on() && !current.proxy_enable.on() {
         return Err(EdgelessRefusal {
             setting: "losos.edgeGateway.tunnel.enable",
         });
@@ -330,8 +331,15 @@ pub struct SharingNow {
     pub paused: bool,
     /// An edge has answered at least once since sharing was turned on.
     pub edge_seen: bool,
-    /// A rebuild is running: nothing is written over it.
-    pub building: bool,
+    /// Whether a rebuild is running: nothing is written over one.
+    pub rebuild: RebuildNow,
+}
+
+/// Whether a rebuild is running as the scanner looks at sharing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RebuildNow {
+    Idle,
+    Running,
 }
 
 /// What the scanner does about sharing after a scan.
@@ -350,7 +358,7 @@ pub enum SharingStep {
 
 /// The rule, with `pause_after` 0 meaning never pause. Call it after
 /// [`OutageClock::observe`].
-pub fn sharing_step(
+pub(crate) fn sharing_step(
     sharing: SharingNow,
     clock: &OutageClock,
     now: u64,
@@ -359,7 +367,7 @@ pub fn sharing_step(
     if sharing.paused && sharing.on {
         return SharingStep::Forget;
     }
-    if sharing.building {
+    if sharing.rebuild == RebuildNow::Running {
         return SharingStep::Nothing;
     }
     if sharing.paused {
@@ -443,7 +451,7 @@ pub fn check_mesh(overrides: &str) -> Result<(), MeshNotReady> {
     if !desired.cluster_enable {
         return Ok(());
     }
-    if !desired.proxy_enable {
+    if !desired.proxy_enable.on() {
         return Err(MeshNotReady::ProxyOff);
     }
     let name = mesh_node_name(overrides);
@@ -472,7 +480,7 @@ pub const VARLINK_MAX_MESSAGE: u64 = 1024 * 1024;
 /// for a stream of replies, which `BrowseServices` requires (resolved
 /// answers anything else with `org.varlink.service.ExpectedMore`).
 #[must_use]
-pub fn varlink_call(method: &str, parameters: Value, more: bool) -> Vec<u8> {
+pub fn varlink_call(method: &str, parameters: &Value, more: bool) -> Vec<u8> {
     let mut call = json!({ "method": method, "parameters": parameters });
     if more {
         call["more"] = Value::Bool(true);
@@ -605,7 +613,7 @@ pub fn to_resolve(present: &Present) -> Vec<Instance> {
 }
 
 /// The parameters of the `ResolveService` call for one instance. `family` 0
-/// (AF_UNSPEC) asks for both address families, and `flags` 0 keeps the TXT
+/// (`AF_UNSPEC`) asks for both address families, and `flags` 0 keeps the TXT
 /// and address lookups resolved does by default.
 #[must_use]
 pub fn resolve_parameters(instance: &Instance) -> Value {
@@ -724,13 +732,13 @@ pub fn path_env(path: &EdgePath, tunnel_pin: Option<&str>) -> String {
     );
     // A DNS label, checked when it was read off the edge.
     if let Some(cluster) = &path.cluster {
-        out.push_str(&format!("LOSOS_EDGE_PATH_CLUSTER={cluster}\n"));
+        let _ = writeln!(out, "LOSOS_EDGE_PATH_CLUSTER={cluster}");
     }
     if let Some(cluster) = &path.official_cluster {
-        out.push_str(&format!("LOSOS_EDGE_PATH_OFFICIAL_CLUSTER={cluster}\n"));
+        let _ = writeln!(out, "LOSOS_EDGE_PATH_OFFICIAL_CLUSTER={cluster}");
     }
     if let Some(pin) = tunnel_pin {
-        out.push_str(&format!("LOSOS_EDGE_PATH_TUNNEL_PIN={pin}\n"));
+        let _ = writeln!(out, "LOSOS_EDGE_PATH_TUNNEL_PIN={pin}");
     }
     out
 }
@@ -866,7 +874,7 @@ pub fn check_path_connect<'a>(status: &'a EdgeStatus, url: &str) -> anyhow::Resu
         .iter()
         .find(|e| e.url.trim_end_matches('/') == url)
         .ok_or_else(|| PathNotInReach(url.to_string()))?;
-    if edge.disabled() || edge.tunnel.as_deref().is_none_or(|t| t.is_empty()) {
+    if edge.disabled() || edge.tunnel.as_deref().is_none_or(str::is_empty) {
         return Err(PathNotUsable(url.to_string()).into());
     }
     Ok(edge)
@@ -945,7 +953,7 @@ pub struct DisabledGateway {
     pub url: String,
     /// The TPM's endorsement key name ([`gwcheck::Introduced::ek_id`]).
     pub ek_id: String,
-    /// The owner's OpenPGP fingerprint.
+    /// The owner's `OpenPGP` fingerprint.
     pub fingerprint: String,
     pub code: String,
     pub reason: String,
@@ -1032,7 +1040,7 @@ impl Vetter {
         wire: &impl Wire,
         nonce: &str,
         now: u64,
-        rng: &mut (impl rand::CryptoRng + rand::RngCore),
+        rng: &mut impl rand::CryptoRng,
     ) -> (Option<Gateway>, bool) {
         if let Some(d) = self.ledger.find(url, None, None) {
             return (Some(d.into()), false);
@@ -1429,6 +1437,8 @@ pub fn manager_active(managed_by: Option<&str>, status: &EdgeStatus) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(test)]
+    mod trusted_gateway;
     #[test]
     fn edgeless_is_exactly_one() {
         assert!(super::edgeless_from(Some("1")));
@@ -1469,7 +1479,7 @@ mod tests {
             ..off.clone()
         };
         let proxy = Settings {
-            proxy_enable: true,
+            proxy_enable: crate::model::Switch::On,
             ..off.clone()
         };
         assert_eq!(
@@ -1553,7 +1563,7 @@ mod tests {
             on,
             paused,
             edge_seen: true,
-            building: false,
+            rebuild: RebuildNow::Idle,
         }
     }
 
@@ -1617,13 +1627,13 @@ mod tests {
     #[test]
     fn a_rebuild_in_flight_is_never_written_over() {
         let mut now = sharing(true, false);
-        now.building = true;
+        now.rebuild = RebuildNow::Running;
         assert_eq!(
             sharing_step(now, &clock(false, 0), 10_000, 600),
             SharingStep::Nothing
         );
         let mut paused = sharing(false, true);
-        paused.building = true;
+        paused.rebuild = RebuildNow::Running;
         assert_eq!(
             sharing_step(paused, &clock(true, 0), 10_000, 600),
             SharingStep::Nothing
@@ -1903,7 +1913,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
     }
 
     /// The whole pure path of a browse: the browse reply, the instances it
-    /// leaves to resolve, and each one's resolve reply, as io_backend.rs
+    /// leaves to resolve, and each one's resolve reply, as `io_backend.rs`
     /// runs them.
     fn browse() -> Vec<Advert> {
         let mut present = Present::new();
@@ -2374,11 +2384,11 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
     fn a_varlink_call_is_json_and_a_nul() {
         let bytes = varlink_call(
             "io.systemd.Resolve.BrowseServices",
-            browse_parameters(),
+            &browse_parameters(),
             true,
         );
         assert_eq!(bytes.last(), Some(&0));
-        assert_eq!(bytes.iter().filter(|b| **b == 0).count(), 1);
+        assert!(!bytes[..bytes.len() - 1].contains(&0));
         let call: Value = serde_json::from_slice(&bytes[..bytes.len() - 1]).unwrap();
         assert_eq!(call["method"], "io.systemd.Resolve.BrowseServices");
         assert_eq!(
@@ -2395,7 +2405,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         };
         let once = varlink_call(
             "io.systemd.Resolve.ResolveService",
-            resolve_parameters(&instance),
+            &resolve_parameters(&instance),
             false,
         );
         let call: Value = serde_json::from_slice(&once[..once.len() - 1]).unwrap();
@@ -2480,7 +2490,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let wire = FakeWire::new(Ok(Some("{}".into())));
         let mut v = Vetter::new(None, Ledger::default());
         assert_eq!(
-            v.vet(GW, &wire, "00", 1, &mut rand::thread_rng()),
+            v.vet(GW, &wire, &rand::random::<u64>().to_string(), 1, &mut rand::rng()),
             (None, false)
         );
         assert_eq!(wire.asked.get(), 0);
@@ -2492,7 +2502,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         for answer in [Ok(None), Err("timed out".to_string())] {
             let wire = FakeWire::new(answer);
             assert_eq!(
-                v.vet(GW, &wire, "00", 1, &mut rand::thread_rng()),
+                v.vet(GW, &wire, &rand::random::<u64>().to_string(), 1, &mut rand::rng()),
                 (None, false)
             );
             assert_eq!(wire.asked.get(), 1);
@@ -2504,7 +2514,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let wire = FakeWire::new(Ok(Some("{\"settings\":1}".into())));
         let mut v = Vetter::new(Some(Anchors::default()), Ledger::default());
         for round in 1..=2 {
-            let (g, changed) = v.vet(GW, &wire, "00", round, &mut rand::thread_rng());
+            let (g, changed) =
+                v.vet(GW, &wire, &rand::random::<u64>().to_string(), round, &mut rand::rng());
             assert!(!changed);
             match g {
                 Some(Gateway::Refused { code, .. }) => assert_eq!(code, "malformed"),
@@ -2522,7 +2533,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             disabled: vec![disabled_entry()],
         };
         let mut v = Vetter::new(Some(Anchors::default()), ledger.clone());
-        let (g, changed) = v.vet(GW, &wire, "00", 5, &mut rand::thread_rng());
+        let (g, changed) = v.vet(GW, &wire, "00", 5, &mut rand::rng());
         assert!(!changed);
         assert_eq!(wire.asked.get(), 0);
         assert!(matches!(g, Some(Gateway::Disabled { ref code, .. }) if code == "tainted"));
@@ -3271,59 +3282,19 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         }
     }
 
-    fn trusted() -> Option<Gateway> {
-        Some(Gateway::Trusted {
+    fn trusted() -> Gateway {
+        Gateway::Trusted {
             owner: "Owner <o@example.test>".into(),
             fingerprint: "AB".into(),
             image: "gateway".into(),
             tls_key: String::new(),
-        })
+        }
     }
 
     fn code(g: Option<Gateway>) -> String {
         match g {
             Some(Gateway::Refused { code, .. }) => code,
             other => panic!("not refused: {other:?}"),
-        }
-    }
-
-    #[test]
-    fn a_trusted_gateway_keeps_its_trust_only_at_a_signed_ech_name() {
-        let pass = DomainCheck {
-            signed: true,
-            ech: true,
-        };
-        let url = "https://register.example.test";
-        let mut asked = None;
-        let held = hold_to_domain(url, trusted(), |n| {
-            asked = Some(n.to_string());
-            pass
-        });
-        assert_eq!(held, trusted());
-        assert_eq!(asked.as_deref(), Some("register.example.test"));
-
-        let unsigned = hold_to_domain(url, trusted(), |_| DomainCheck::default());
-        assert_eq!(code(unsigned), "domainUnsigned");
-        let no_ech = hold_to_domain(url, trusted(), |_| DomainCheck {
-            signed: true,
-            ech: false,
-        });
-        assert_eq!(code(no_ech), "domainNoEch");
-        let plain = hold_to_domain("http://register.example.test", trusted(), |_| pass);
-        assert_eq!(code(plain), "domainNotHttps");
-    }
-
-    #[test]
-    fn only_a_trusted_gateway_is_looked_up() {
-        let refused = Some(Gateway::Refused {
-            code: "unknownImage".into(),
-            reason: "r".into(),
-        });
-        for g in [None, refused] {
-            let out = hold_to_domain("https://register.example.test", g.clone(), |_| {
-                panic!("looked up")
-            });
-            assert_eq!(out, g);
         }
     }
 }

@@ -158,7 +158,7 @@ console.log('admin-ui pages checks');
 
 await check('a page nobody changed draws its blocks and nothing around them', async () => {
   const { page, errors } = await open();
-  await hostName(page).waitFor();
+  await page.getByTestId('overview-greeting').waitFor();
   assert.equal(await page.locator('.mdx-page-text').count(), 0, 'a default page has no text of its own');
   assert.equal(await page.locator('losos-block').count(), 0, 'a placeholder reached the page');
   assert.equal(await page.locator('html').getAttribute('data-page'), 'overview');
@@ -174,7 +174,7 @@ await check('the box compiles the defaults the bundle carries', async () => {
   assert.deepEqual(problems, []);
   assert.equal(
     html.replace(/\s+/g, ''),
-    ['BoxName', 'Applying', 'Apps', 'Glance']
+    ['Greeting', 'Applying', 'Setup', 'RecentFiles', 'QuickMessage', 'Repos', 'Boards', 'Glance']
       .map((b) => `<losos-blockdata-block="${b}"data-props="{}"></losos-block>`)
       .join(''),
   );
@@ -247,7 +247,7 @@ await check('only administrators see the Pages section', async () => {
   await section.waitFor();
   assert.ok(await section.getByText('Overview').isVisible());
   assert.ok(await section.getByText('Storage').isVisible());
-  assert.equal(await section.getByText('As shipped').count(), 2);
+  assert.equal(await section.getByText('As shipped').count(), 3);
   await admin.page.close();
 
   const viewer = await open({
@@ -289,7 +289,7 @@ await check('the editor docks beside the page, previews each change and saves it
   assert.equal(writes.length, 1);
   assert.equal(writes[0]![0], 'PUT');
   assert.equal(writes[0]![1], '/api/pages/overview');
-  assert.match((writes[0]![2] as { source: string }).source, /^## Hello from the editor\n\n<BoxName \/>/);
+  assert.match((writes[0]![2] as { source: string }).source, /^## Hello from the editor\n\n<Greeting \/>/);
 
   // Closed, the page draws what was saved.
   await dock.getByRole('button', { name: 'Close' }).click();

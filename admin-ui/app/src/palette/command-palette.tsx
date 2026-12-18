@@ -11,6 +11,8 @@ import { fileTypeIcon } from "@/lib/file-icons";
 import { getTheme, subscribeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { appActions } from "./app-actions";
+import { remoteItems, remoteNote, textNote, type Note } from "./remote-rows";
 import { actionItems, appItems, pageItems, pinItems, rank, type GroupId, type Item, type Target } from "./items";
 import {
   cloudTextHref,
@@ -25,7 +27,6 @@ import {
   searchRepos,
   searchWorkbooks,
   useRemote,
-  type Remote,
 } from "./sources";
 import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { closePalette, paletteState, subscribePalette } from "./store";
@@ -56,6 +57,7 @@ import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Search } from 
  * those in a new tab). */
 
 const GROUP_TITLE: Record<GroupId, MessageKey> = {
+  here: "palette.group.actions",
   pins: "pins.title",
   pages: "palette.group.pages",
   people: "palette.group.people",
@@ -69,7 +71,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
+const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
@@ -77,13 +79,12 @@ const TEXT_MIN = 3;
 
 /** Before anything is typed: the pins, where to go, a few repositories,
  *  the open issues given to the person, what to do. */
-const IDLE_GROUPS: readonly GroupId[] = ["pins", "pages", "repos", "issues", "actions"];
+const IDLE_GROUPS: readonly GroupId[] = ["here", "pins", "pages", "repos", "issues", "actions"];
 
 interface Group {
   id: GroupId;
   items: Item[];
-  /** A line in place of, or under, the rows: still looking, or why not. */
-  note: { text: string; busy: boolean } | null;
+  note: Note;
 }
 
 export default function CommandPalette() {
@@ -148,6 +149,11 @@ function PaletteBody({ initial }: { initial: string }) {
   const cloudText = useRemote(true, query, TEXT_MIN, searchCloudText);
   const gitText = useRemote(true, query, TEXT_MIN, searchGitText);
   const pins = React.useSyncExternalStore(subscribePins, getPinsState, getServerPinsState);
+  // The open app's own actions, listed first: its strip keeps only a few.
+  const inApp = appActions();
+  const here: Item[] = (inApp?.actions ?? [])
+    .filter((action) => action.hidden !== true)
+    .map((action) => ({ id: `here-${action.id}`, group: "here", title: action.title, icon: action.icon, keys: action.keys, words: action.words, target: { kind: "run", run: action.run } }));
   const pinned = pinItems(
     pins.pins.flatMap((pin) => {
       const view = viewPin(pin, pins.installed, pins.names);
@@ -208,6 +214,7 @@ function PaletteBody({ initial }: { initial: string }) {
     }
   };
 
+  push("here", typed ? rank(here, query) : here);
   push("pins", typed ? rank(pinned, query) : pinned);
   // Before anything is typed the pages are a plain list of where to go;
   // the line under each name is for telling matches apart.
@@ -407,7 +414,7 @@ function PaletteBody({ initial }: { initial: string }) {
               role="presentation"
               className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium tracking-wide text-faint"
             >
-              {t(GROUP_TITLE[group.id])}
+              {group.id === "here" ? inApp?.name : t(GROUP_TITLE[group.id])}
             </div>
             {group.items.map((item) => (
               <Option
@@ -561,62 +568,6 @@ function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavi
       target.run();
       return;
   }
-}
-
-/* A remote group's rows. An answer to an earlier query stays on screen
- * while the next is on its way, narrowed to what is typed now, so the list
- * does not blink at every key and Enter never opens a row that no longer
- * matches. */
-function remoteItems<T>(
-  remote: Remote<T>,
-  query: string,
-  toItem: (value: T) => Item,
-  keep: (value: T) => boolean = () => true,
-): Item[] {
-  if (remote.kind !== "ready") return [];
-  const items = remote.items.filter(keep).map(toItem);
-  return remote.query === query.trim() ? items : rank(items, query);
-}
-
-interface NoteKeys {
-  busy: MessageKey;
-  signIn?: MessageKey;
-  notUp?: MessageKey;
-  failed: MessageKey;
-}
-
-/* What a remote group says instead of rows. Loading says so only while
- * there is nothing yet to show; an empty answer says nothing at all, since
- * "no files match" next to three pages that do would be noise. */
-function remoteNote<T>(remote: Remote<T>, keys: NoteKeys, t: ReturnType<typeof useT>): Group["note"] {
-  switch (remote.kind) {
-    case "loading":
-      return { text: t(keys.busy), busy: true };
-    case "blocked": {
-      // A box without LosOS Repos simply has no repositories to list.
-      if (remote.reason === "noGit") return null;
-      const key = remote.reason === "signIn" ? keys.signIn : keys.notUp;
-      return key === undefined ? null : { text: t(key), busy: false };
-    }
-    case "failed":
-      return { text: t(keys.failed), busy: false };
-    default:
-      return null;
-  }
-}
-
-/* The text group's one line for both searches: looking while neither has
- * anything to show yet, then that the cloud index is still being built, then
- * a failure. A search the box does not run (off, no LosOS Repos, not up yet)
- * says nothing; the other one still lists its hits. */
-function textNote<A, B>(cloud: Remote<A>, git: Remote<B>, t: ReturnType<typeof useT>): Group["note"] {
-  const shown = (r: Remote<unknown>): boolean => r.kind === "ready" && r.items.length > 0;
-  if ((cloud.kind === "loading" || git.kind === "loading") && !shown(cloud) && !shown(git)) {
-    return { text: t("palette.text.looking"), busy: true };
-  }
-  if (cloud.kind === "ready" && cloud.partial) return { text: t("palette.text.partial"), busy: false };
-  if (cloud.kind === "failed" || git.kind === "failed") return { text: t("palette.text.failed"), busy: false };
-  return null;
 }
 
 /** "/Documents/Taxes/x.pdf" -> "/Documents/Taxes". */

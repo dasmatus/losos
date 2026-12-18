@@ -14,6 +14,15 @@
     disko.url = "github:nix-community/disko";
     disko.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Code LosOS shares with LosOS Desktop (see its README). Its disko and
+    # impermanence follow the two above, so each is imported once.
+    common = {
+      url = "git+https://github.com/losos-project/common?shallow=1";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.disko.follows = "disko";
+      inputs.impermanence.follows = "impermanence";
+    };
+
     # pm, the LosOS package manager (nix/pm.nix): Mesh CI starts each job's
     # containers through it and builds workflows' pm recipes with it. Its
     # source only, built here with this flake's nixpkgs. Pinned to the newest
@@ -28,15 +37,6 @@
     # Pinned by rev like pm above: main moves on its own schedule and a
     # ref-following input would rebuild the package (and drag a fetch) on
     # every eval.
-
-    # Code LosOS shares with LosOS Desktop: the brand (the salmon, the
-    # palette, the boot pictures, the boot screen and the start-up sound),
-    # the kernel hardening that modules/hardening.nix sets, and the problem
-    # report core (crates/report, a Cargo git dependency of the backend).
-    common = {
-      url = "git+https://github.com/losos-project/common?shallow=1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
 
     # devenv is deliberately NOT a flake input. The dev environment lives in
     # devenv.nix, driven by the devenv CLI against devenv.yaml (standalone
@@ -80,10 +80,9 @@
     {
       self,
       nixpkgs,
-      impermanence,
-      disko,
-      pm,
       common,
+      pm,
+      ...
     }:
     let
       system = "x86_64-linux";
@@ -238,8 +237,8 @@
           inherit system;
           specialArgs.self = self;
           modules = [
-            impermanence.nixosModules.impermanence
-            disko.nixosModules.disko
+            common.nixosModules.impermanence
+            common.nixosModules.disko
             (
               {
                 lib,
@@ -415,8 +414,8 @@
           inherit system;
           specialArgs.self = self;
           modules = [
-            impermanence.nixosModules.impermanence
-            disko.nixosModules.disko
+            common.nixosModules.impermanence
+            common.nixosModules.disko
             (
               {
                 modulesPath,
@@ -522,8 +521,8 @@
           # reach self.packages.${system}.{losos-ctl,losos-admin-ui}.
           specialArgs.self = self;
           modules = [
-            impermanence.nixosModules.impermanence
-            disko.nixosModules.disko
+            common.nixosModules.impermanence
+            common.nixosModules.disko
             # The kernel hardening modules/hardening.nix sets.
             common.nixosModules.hardening
             ./modules/options.nix
@@ -634,10 +633,6 @@
             ./modules/forum.nix
             # Its files in Windows' Network view, as an SMB share.
             ./modules/windows.nix
-            # LosOS Lab's guests under libvirt on the box (losos.lab.libvirt,
-            # off by default): the `losos-registrar lab` helper lososd relays
-            # /api/lab to.
-            ./modules/lab.nix
             # LosOS Repos, the box's Git server (backend/src/forge/).
             ./modules/repos.nix
             # LosOS Mail: Stalwart as the shared user, only while sharing.
@@ -653,6 +648,7 @@
             # (losos.autoprovision.*, backend/src/autoprovision.rs).
             ./modules/autoprovision.nix
             # modules/overrides.nix is imported through onBox below, never here.
+            common.nixosModules.updates
             ./modules/updates.nix
             ./modules/logs.nix
             # Settings › Logs: the journal for the admin pages, apart from
@@ -767,17 +763,17 @@
             inherit pkgs;
             src = ./.;
           }).bendProofs;
-        losos-install = import ./nix/tests/install.nix { inherit pkgs disko; };
+        losos-install = import ./nix/tests/install.nix { inherit pkgs common; };
         # The real installer from the branch, offline, then the installed disk
         # booted on its own (nix/tests/iso-install.nix).
         losos-iso-install = import ./nix/tests/iso-install.nix { inherit pkgs self; };
-        losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs disko; };
+        losos-tpm-unlock = import ./nix/tests/tpm.nix { inherit pkgs common; };
         # losos.tpm.tang: the TPM2 and a Tang server on the network, the
         # recovery code at the console without one.
-        losos-network-unlock = import ./nix/tests/network-unlock.nix { inherit pkgs disko; };
+        losos-network-unlock = import ./nix/tests/network-unlock.nix { inherit pkgs common; };
         # losos-install --tang-edge: the edge is the box's Tang server, and
         # refuses it once the owner reports it stolen.
-        losos-edge-unlock = import ./nix/tests/edge-unlock.nix { inherit pkgs disko; };
+        losos-edge-unlock = import ./nix/tests/edge-unlock.nix { inherit pkgs common; };
         # The edge-prefilled medium (nixosConfigurations.iso-edge): the autorun
         # install starts itself on a chip and asks the medium's edge, and a
         # chip-less box stops with a reason and touches nothing disks.
@@ -788,10 +784,10 @@
         # each unit's start timed apart, which is what the conversion is
         # for.
         losos-quadlets = import ./nix/tests/quadlets.nix { inherit pkgs; };
-        # The store's sync worker (modules/quadlets.nix), no VM: records as
-        # lososd writes them become one hardened unit each, and records that
-        # ask for a privilege become none.
+        # The store's sync worker (modules/quadlets.nix), no VM, then a service
+        # on docker-notshared in a VM (nix/tests/store-docker.nix).
         losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
+        losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
         # The add-on gate on the Apps pane, and the pull request's pictures
         # (nix/tests/store-gate.nix).
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
@@ -819,7 +815,7 @@
         losos-binance-onramp = import ./nix/tests/binance-onramp.nix { inherit pkgs; };
         losos-ds-render = import ./nix/tests/design-system.nix { inherit pkgs; };
         losos-front-vhost = import ./nix/tests/front-vhost.nix { inherit pkgs; };
-        losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs impermanence; };
+        losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs common; };
         losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
         losos-hardening = import ./nix/tests/hardening.nix {
           inherit pkgs;
@@ -831,8 +827,8 @@
         # The local copy of the binary caches on /persist (modules/cache.nix).
         losos-nix-cache = import ./nix/tests/nix-cache.nix { inherit pkgs; };
         losos-tour = import ./nix/tests/tour.nix { inherit pkgs; };
-        # The wizard's last step: signed in by the page itself, the desktop
-        # behind the card, and "Let's go" (nix/tests/setup-desktop.nix).
+        losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
+        # The wizard's last step, "Let's go" included (nix/tests/setup-desktop.nix).
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };
         # The game a long wait offers, played during a real wizard wait and a
         # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
@@ -870,15 +866,15 @@
         # Problem reports: the box's list and a report sent to a stand-in GitHub.
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
-        # The box ends its own TLS and the edge passes it through unread
-        # (modules/public-tls.nix, edge/registrar/src/passthrough.rs).
+        # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
+        losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
+        losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,
         # light, dark and without JavaScript (nix/tests/handbook.nix).
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
-        # The explanations that open at the cursor, before and after
-        # (nix/tests/hints.nix).
+        # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
         # The banner a box off the mesh shows over every page, both states
@@ -887,6 +883,9 @@
         # The phone's bottom bar and its sheet on a real box, with the pull
         # request's pictures (nix/tests/bottom-nav.nix).
         losos-bottom-nav = import ./nix/tests/bottom-nav.nix { inherit pkgs; };
+        # Presentation mode: Alt+Shift+H paints Your account's secrets as
+        # bars; the output holds the pull request's pictures.
+        losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
         # The admin pages with JavaScript off, from sign-in to a rebuild, with
         # the pull request's pictures (nix/tests/no-js.nix).
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
@@ -894,6 +893,10 @@
         # menu, a background picture each, with the pull request's pictures
         # (nix/tests/person-look.nix).
         losos-person-look = import ./nix/tests/person-look.nix { inherit pkgs; };
+        # The moving pixel field behind the wizard and the shell, in both
+        # themes and a person's own colour, with the pull request's pictures
+        # (nix/tests/pixel-field).
+        losos-pixel-field = import ./nix/tests/pixel-field { inherit pkgs; };
         # The pages as MDX: an administrator's page and stylesheet saved as
         # commits, drawn with JavaScript on and off, and the editor beside
         # the page, with the pull request's pictures (nix/tests/pages.nix).
@@ -959,16 +962,15 @@
         # One file through Mail, LosOS Cloud, Notes and the box's AI on one
         # box, with the pull request's pictures (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
-        # Gemma answers the apps, the coder builds, one model in memory at
-        # a time on a 4 GiB box (nix/tests/assistant-models.nix).
+        # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
+        losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
-        # Apps run as notshared on rootless Podman, with no cluster: the
-        # box's own, one in the LosOS app format and a chart from the
-        # search (nix/tests/podman-apps.nix).
+        # Apps run as notshared on rootless Podman, with no cluster: the box's
+        # own and one in the LosOS app format (nix/tests/podman-apps.nix).
         losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
         # What an app may write into the units root makes of it: a line
         # break, a quote or a flag stays inside its value, and root makes
@@ -994,14 +996,15 @@
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
-        # hivemind: three boxes pair, a candidate reads lazily and drops
-        # its copy (nix/tests/hivemind.nix).
+        # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        losos-erase = import ./nix/tests/erase.nix { inherit pkgs impermanence; };
+        # Rootless Docker per account, and a Swarm of two boxes.
+        losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
+        losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh: through the edge's backup
         # door to a rest-server per order, ciphertext only on the volume and
         # on the edge (nix/tests/mesh-backup.nix).
-        losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs impermanence; };
+        losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances joined to one mesh cluster: both register with the
         # Longhorn disk-contribution label and can reach each other on the mesh
         # LAN. The Longhorn chart and real volume replication are out of scope
@@ -1018,6 +1021,8 @@
         losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
         # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
         losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
+        # The store's document templates, added and opened in Office (nix/tests/office-templates.nix).
+        losos-office-templates = import ./nix/tests/office-templates.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route
         # (nix/tests/sheets.nix).
         losos-sheets = import ./nix/tests/sheets.nix {
@@ -1057,8 +1062,8 @@
         # Two of three keys move an escrowed payment: an edge, the buyer's
         # box and the seller's box on a local chain (nix/tests/market-escrow.nix).
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
-        losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs disko common; };
-        losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs disko common; };
+        losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
+        losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
         # LosOS Repos: Forgejo's repositories moved in, the configuration
         # repository's round trip through lososd, clone and push through
         # nginx, and who it believes (nix/tests/repos.nix).

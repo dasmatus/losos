@@ -1,4 +1,4 @@
-use super::*;
+use super::{ap, store, Actor, Forum};
 
 // ── Deliveries ────────────────────────────────────────────────────────────
 
@@ -8,6 +8,8 @@ pub struct Deliverer;
 impl Deliverer {
     /// One pass over the deliveries whose time has come: each is signed with
     /// its author's key and posted, or tried again later.
+    /// # Errors
+    /// When the work it names fails; the error says why.
     pub fn deliver(f: &Forum) -> store::Result<usize> {
         let Some(origin) = f.federating() else {
             return Ok(0);
@@ -15,12 +17,9 @@ impl Deliverer {
         let due = f.store.due(20)?;
         let n = due.len();
         for d in due {
-            let (_, private) = match f.store.keys(&d.author, ap::Federation::make_keys) {
-                Ok(k) => k,
-                Err(_) => {
-                    f.store.delivered(d.id)?;
-                    continue;
-                }
+            let Ok((_, private)) = f.store.keys(&d.author, ap::Federation::make_keys) else {
+                f.store.delivered(d.id)?;
+                continue;
             };
             let actor = Actor {
                 origin: &origin,

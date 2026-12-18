@@ -397,7 +397,7 @@ fn localize(mut cmd: clap::Command, path: &[&str]) -> clap::Command {
     for name in names {
         let mut sub_path = path.to_vec();
         sub_path.push(&name);
-        let sub_path: Vec<&str> = sub_path.to_vec();
+        let sub_path: Vec<&str> = sub_path.clone();
         cmd = cmd.mut_subcommand(&name, |s| localize(s, &sub_path));
     }
     cmd.subcommand_help_heading(t("tui.help.commands"))
@@ -408,6 +408,7 @@ fn localize(mut cmd: clap::Command, path: &[&str]) -> clap::Command {
 }
 
 /// The command with the catalogue's words on it.
+#[must_use]
 pub fn localized() -> clap::Command {
     // The second line of the root's usage lines up under the first, after
     // the heading in whichever language it is.
@@ -426,6 +427,8 @@ fn with_usage_heading(heading: usize) -> clap::Command {
 }
 
 /// Parse `args` (the program's name first) with the localized command.
+/// # Errors
+/// When `args` do not parse, or ask for help or the version.
 pub fn parse(args: &[String]) -> Result<Cli, clap::Error> {
     use clap::error::ErrorKind;
     let for_errors = || with_usage_heading("Usage".len());
@@ -453,6 +456,7 @@ pub fn parse(args: &[String]) -> Result<Cli, clap::Error> {
 }
 
 /// `--lang` before clap runs, so clap's own help is in that language too.
+#[must_use]
 pub fn lang_flag(args: &[String]) -> Option<String> {
     let mut iter = args.iter().skip(1);
     while let Some(arg) = iter.next() {
@@ -470,111 +474,4 @@ pub fn lang_flag(args: &[String]) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn args(list: &[&str]) -> Vec<String> {
-        std::iter::once("losos")
-            .chain(list.iter().copied())
-            .map(str::to_string)
-            .collect()
-    }
-
-    #[test]
-    fn the_command_is_consistent() {
-        localized().debug_assert();
-    }
-
-    #[test]
-    fn the_old_command_lines_still_parse() {
-        let cli = parse(&args(&[
-            "login",
-            "https://box.local",
-            "--fingerprint",
-            "AB CD",
-        ]))
-        .unwrap();
-        assert!(matches!(
-            cli.command,
-            Some(Command::Login {
-                fingerprint: Some(_),
-                ..
-            })
-        ));
-        let cli = parse(&args(&["call", "GET", "/api/state", "--host", "box.local"])).unwrap();
-        assert_eq!(cli.global.host.as_deref(), Some("box.local"));
-        let cli = parse(&args(&["edge", "escrow", "releaser", "--new"])).unwrap();
-        assert!(matches!(
-            cli.command,
-            Some(Command::Edge {
-                command: EdgeCommand::Escrow {
-                    command: EscrowCommand::Releaser {
-                        make: true,
-                        replace: false
-                    }
-                }
-            })
-        ));
-        let cli = parse(&args(&["key", "import", "--gpg", "me@example.org"])).unwrap();
-        assert!(matches!(
-            cli.command,
-            Some(Command::Key {
-                command: KeyCommand::Import {
-                    gpg: Some(_),
-                    file: None
-                }
-            })
-        ));
-        let cli = parse(&args(&["https://box.local"])).unwrap();
-        assert_eq!(cli.url.as_deref(), Some("https://box.local"));
-        assert!(cli.command.is_none());
-        let cli = parse(&args(&["ci", "setup", "--edge", "e.example"])).unwrap();
-        assert!(
-            matches!(cli.command, Some(Command::Ci { command: CiCommand::Setup { ref repo, .. } }) if repo == "dasmatus/losos")
-        );
-        let cli = parse(&args(&["cloud", "setup", "--device", "work pc"])).unwrap();
-        assert!(
-            matches!(cli.command, Some(Command::Cloud { command: CloudCommand::Setup { device: Some(ref d) } }) if d == "work pc")
-        );
-        let cli = parse(&args(&["git", "credential", "get"])).unwrap();
-        assert!(matches!(
-            cli.command,
-            Some(Command::Repos {
-                command: ReposCommand::Credential { .. }
-            })
-        ));
-        let cli = parse(&args(&["agents", "install", "codex", "zed", "--yes"])).unwrap();
-        assert!(
-            matches!(cli.command, Some(Command::Agents { command: Some(AgentsCommand::Install { ref tools, yes: true }) }) if tools == &["codex", "zed"])
-        );
-        let cli = parse(&args(&["agents"])).unwrap();
-        assert!(matches!(
-            cli.command,
-            Some(Command::Agents { command: None })
-        ));
-        let cli = parse(&args(&["mcp", "--host", "box.local"])).unwrap();
-        assert!(matches!(cli.command, Some(Command::Mcp)));
-        assert!(parse(&args(&["edge", "escrow", "releaser", "--new", "--replace"])).is_err());
-        assert!(parse(&args(&["key", "import"])).is_err());
-    }
-
-    #[test]
-    fn help_is_in_the_language_asked_for() {
-        assert_eq!(
-            lang_flag(&args(&["--lang", "sk", "hosts"])).as_deref(),
-            Some("sk")
-        );
-        assert_eq!(
-            lang_flag(&args(&["hosts", "--lang=de"])).as_deref(),
-            Some("de")
-        );
-        let help = crate::i18n::with_locale(crate::i18n::Locale::De, || {
-            localized().render_help().to_string()
-        });
-        assert!(help.contains(&crate::i18n::template(
-            "tui.help.cmd.hosts",
-            &[],
-            crate::i18n::Locale::De
-        )));
-    }
-}
+mod tests;

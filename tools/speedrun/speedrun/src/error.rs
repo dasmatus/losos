@@ -8,14 +8,14 @@ use std::fmt;
 use miette::Diagnostic;
 
 #[derive(Debug, Clone)]
-pub struct Fail {
+pub(crate) struct Fail {
     pub message: String,
     pub code: &'static str,
     pub help: Option<String>,
 }
 
 impl Fail {
-    pub fn new(code: &'static str, message: impl Into<String>) -> Fail {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Fail {
         Fail {
             message: message.into(),
             code,
@@ -23,12 +23,12 @@ impl Fail {
         }
     }
 
-    pub fn help(mut self, help: impl Into<String>) -> Fail {
+    pub(crate) fn help(mut self, help: impl Into<String>) -> Fail {
         self.help = Some(help.into());
         self
     }
 
-    pub fn not_a_repo() -> Fail {
+    pub(crate) fn not_a_repo() -> Fail {
         Fail::new("speedrun::not-a-repo", "not inside a speedrun repository")
             .help("run `speedrun init` here or in a parent directory")
     }
@@ -54,24 +54,24 @@ impl Diagnostic for Fail {
     }
 }
 
-pub type Result<T> = std::result::Result<T, Fail>;
+pub(crate) type Result<T> = std::result::Result<T, Fail>;
 
 /// The part of speedrun a failure comes from, named by its code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Area {
+pub(crate) enum Area {
     Mirror,
     Http,
 }
 
 impl Area {
-    pub fn code(self) -> &'static str {
+    pub(crate) fn code(self) -> &'static str {
         match self {
             Area::Mirror => "speedrun::mirror",
             Area::Http => "speedrun::http",
         }
     }
 
-    pub fn fail(self, message: impl Into<String>) -> Fail {
+    pub(crate) fn fail(self, message: impl Into<String>) -> Fail {
         Fail::new(self.code(), message)
     }
 }
