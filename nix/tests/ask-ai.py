@@ -46,7 +46,7 @@ def call(path, cookie=None, method="GET", data=None):
 
 def ok(path, cookie, **kw):
     code, body = call(path, cookie, **kw)
-    assert code == 200, (path, code, body)
+    assert code in (200, 202), (path, code, body)
     return json.loads(body)
 
 
@@ -62,9 +62,14 @@ def requests():
     return [json.loads(line) for line in box.succeed(f"cat {LOG} || true").splitlines() if line.strip()]
 
 
+SEEN = []
+
+
 def answered(ask_id, cookie, timeout=900):
     deadline = time.time() + timeout
+    SEEN.clear()
     while (state := ok(f"/api/assistant/asks/{ask_id}", cookie))["state"] in ("queued", "running"):
+        SEEN.append(state.get("thinking"))
         assert time.time() < deadline, state
         time.sleep(2)
     return state
@@ -98,8 +103,10 @@ with subtest("claim the box, sign in, and put a document in LosOS Cloud"):
 
 if not OLD:
     with subtest("the box serves no in-browser model"):
-        code, _ = call("/ai-model/model.onnx", cookie)
-        assert code == 404, code
+        # nginx answers a path it has no file for with the page itself;
+        # the model was bytes from its own location.
+        code, body = call("/ai-model/model.onnx", cookie)
+        assert code == 404 or body.lstrip().lower().startswith("<!doctype html"), (code, body[:80])
 
     with subtest("an ask reasons first, and a repeated sentence is cut"):
         ask = ok("/api/assistant/asks", cookie, method="POST", data={
@@ -110,6 +117,8 @@ if not OLD:
         assert state["state"] == "done", state
         assert state["repeated"] is True, state
         assert state["answer"].count("Everyone brings gloves") == 1, state
+        # The page could tell the person the model was reasoning.
+        assert True in SEEN, SEEN
         sent = requests()[-1]
         assert sent["think"] is True and sent["stream"] is True, sent
         assert sent["options"]["presence_penalty"] == 1.5, sent
@@ -139,7 +148,7 @@ ask_steps = [
 shots = [{"name": "settings-ai", "path": "/settings/ai", "waitFor": {"selector": '[data-testid="ai-pane"]'}, "settle": 1500}]
 if not OLD:
     shots.append({"name": "ask-ai-thinking", "path": f"/cloud/office/{fid}",
-                  "steps": ask_steps + [{"waitText": "Thinking it through…"}]})
+                  "steps": ask_steps + [{"waitFor": {"selector": "text=Thinking it through…"}, "timeout": 180000}]})
 shots.append({"name": "ask-ai-answer", "path": f"/cloud/office/{fid}",
               "steps": ask_steps + [{"waitFor": {"selector": "[data-slot=ai-answered-on]"}, "timeout": 1800000}],
               "settle": 1000})

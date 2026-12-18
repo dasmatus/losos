@@ -11,7 +11,8 @@
 #
 #   assistant-model-stand-in.py PORT MODEL RULES_JSON
 #
-# RULES_JSON is a list of {"when": word, "answer": text, "thinking": text?};
+# RULES_JSON is a list of {"when": word, "answer": text, "thinking": text?,
+# "pace": seconds per reasoning chunk?};
 # a rule's thinking is streamed first, slowly, when the request asks the
 # model to think (`"think": true`). Every request is
 # appended to /var/lib/assistant-stand-in/requests.jsonl, so the test can
@@ -69,16 +70,18 @@ class Ollama(http.server.BaseHTTPRequestHandler):
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
 
-        def chunk(obj):
-            line = (json.dumps(obj) + "\n").encode()
+        def chunk(obj, pad=0):
+            line = (json.dumps(obj) + " " * pad + "\n").encode()
             self.wfile.write(f"{len(line):x}\r\n".encode() + line + b"\r\n")
             self.wfile.flush()
 
         time.sleep(1)
         # Reasoning comes slower, so a page can be seen while it lasts.
         for i in range(0, len(thinking), CHARS):
-            chunk({"model": model, "message": {"role": "assistant", "content": "", "thinking": thinking[i : i + CHARS]}, "done": False})
-            time.sleep(10 / TOKENS_PER_S)
+            # Padded: the plugin host reads curl's output through a pipe,
+            # which hands it on in blocks of a few kilobytes.
+            chunk({"model": model, "message": {"role": "assistant", "content": "", "thinking": thinking[i : i + CHARS]}, "done": False}, 4096)
+            time.sleep(rule.get("pace", 10 / TOKENS_PER_S))
         for i in range(0, len(answer), CHARS):
             chunk({"model": model, "message": {"role": "assistant", "content": answer[i : i + CHARS]}, "done": False})
             time.sleep(1 / TOKENS_PER_S)

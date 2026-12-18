@@ -29,6 +29,8 @@ let
     builtins.toJSON [
       {
         when = "allotment";
+        # Two minutes of reasoning under TCG, long enough to be pictured.
+        pace = 2;
         thinking = "The person wants a short summary of the picked lines. They meet on Saturday at nine at the allotment and stay until lunch. Everyone brings gloves, a spade and water. Eva brings seedlings. Two sentences are enough. ";
         answer = "The group meets at the allotment on Saturday at nine and stays until lunch. Everyone brings gloves, a spade and water, and Eva brings the seedlings from her balcony. Everyone brings gloves, a spade and water, and Eva brings the seedlings from her balcony. Everyone brings gloves";
       }
@@ -57,6 +59,7 @@ pkgs.testers.nixosTest {
           "daemon"
           "identity"
           "cloud"
+          "config-repo"
         ]
         ++ lib.optional old (from "modules/on-device-ai.nix");
       networking.hostName = "mattbox";
@@ -67,6 +70,8 @@ pkgs.testers.nixosTest {
         admin.ui = import (from "nix/tests/admin-ui-without-lab.nix") lososPkgs.losos-admin-ui;
         cloud.enable = true;
         git.enable = false;
+        # The master switch off, as on a box whose owner uses Ask AI.
+        ai.disable = false;
       }
       # Reasoning is off by default; on here, so the page shows it.
       // lib.optionalAttrs (!old) { ai.thinking = true; };
