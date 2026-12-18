@@ -9,6 +9,8 @@
  * draw is kept as `raw`, its source untouched, never dropped. */
 
 import { Schema, type DOMOutputSpec, type NodeSpec, type MarkSpec } from "prosemirror-model";
+import { cellNodes } from "./table-cells";
+import { trackerNodes } from "./tracker-schema";
 
 export const CALLOUT_TYPES = ["note", "tip", "important", "warning", "caution"] as const;
 export const SLIDE_LAYOUTS = ["title", "content", "two-columns", "picture"] as const;
@@ -18,21 +20,6 @@ export const DATE_FORMATS = ["short", "long"] as const;
 export const FIGURE_KINDS = ["figure", "table", "listing"] as const;
 
 const block = (tag: string, cls: string): DOMOutputSpec => [tag, { class: cls }, 0];
-
-const cellAttrs = {
-  colspan: { default: 1 },
-  rowspan: { default: 1 },
-  colwidth: { default: null },
-  align: { default: null as string | null },
-};
-
-const cellDOM = (tag: string) => (n: { attrs: Record<string, unknown> }): DOMOutputSpec => {
-  const a: Record<string, string> = {};
-  if (n.attrs["colspan"] !== 1) a["colspan"] = String(n.attrs["colspan"]);
-  if (n.attrs["rowspan"] !== 1) a["rowspan"] = String(n.attrs["rowspan"]);
-  if (n.attrs["align"]) a["class"] = `is-align-${String(n.attrs["align"])}`;
-  return [tag, a, 0];
-};
 
 const nodes: Record<string, NodeSpec> = {
   doc: { content: "front_matter? block+" },
@@ -118,22 +105,7 @@ const nodes: Record<string, NodeSpec> = {
     parseDOM: [{ tag: "table" }],
   },
   table_row: { content: "(table_cell | table_header)*", tableRole: "row", toDOM: () => ["tr", 0], parseDOM: [{ tag: "tr" }] },
-  table_cell: {
-    content: "paragraph",
-    attrs: cellAttrs,
-    tableRole: "cell",
-    isolating: true,
-    toDOM: cellDOM("td"),
-    parseDOM: [{ tag: "td" }],
-  },
-  table_header: {
-    content: "paragraph",
-    attrs: cellAttrs,
-    tableRole: "header_cell",
-    isolating: true,
-    toDOM: cellDOM("th"),
-    parseDOM: [{ tag: "th" }],
-  },
+  ...cellNodes(),
 
   footnote_definition: {
     group: "block",
@@ -250,6 +222,7 @@ const nodes: Record<string, NodeSpec> = {
     toDOM: () => ["span", { class: "mdx-embed" }],
   },
   raw_inline: { group: "inline", inline: true, atom: true, attrs: { source: { default: "" } }, toDOM: (n) => ["code", { class: "paper-raw" }, String(n.attrs["source"])] },
+  ...trackerNodes(),
 };
 
 const simple = (tag: string, cls?: string): MarkSpec => ({
