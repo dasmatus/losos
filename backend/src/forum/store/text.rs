@@ -41,7 +41,8 @@ impl Text {
     /// A person's words as the box shows them. Raw HTML in Markdown is allowed
     /// and goes through losos-mdx's sanitizer with everything else.
     pub(crate) fn render(body: &str, flavour: Flavour) -> Result<String> {
-        losos_mdx::render(body, flavour, &Plain)
+        flavour
+            .render(body, &Plain)
             .map(|r| r.html)
             .map_err(|e| Error::Invalid(format!("the text could not be read: {e:?}")))
     }

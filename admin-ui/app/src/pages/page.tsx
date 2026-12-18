@@ -72,7 +72,7 @@ function parse(html: string): ChildNode[] {
   return [...doc.body.childNodes];
 }
 
-/** The elements the crate writes (backend/mdx/src/sanitize.rs). Anything
+/** The elements the crate writes (common's crates/mdx/src/sanitize/). Anything
  *  else is drawn as its children. */
 const TAGS = new Set([
   "a", "abbr", "aside", "blockquote", "br", "caption", "code", "del", "details", "div", "em",

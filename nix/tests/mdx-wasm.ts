@@ -6,7 +6,7 @@
 
 const [dir, asserts] = (Bun.argv.slice(2) as [string, string]);
 const { default: assert } = await import(asserts);
-const { default: init, render, tree } = await import(`${dir}/losos_mdx.js`);
+const { default: init, Mdx: { render, tree } } = await import(`${dir}/losos_mdx.js`);
 await init({ module_or_path: await Bun.file(`${dir}/losos_mdx_bg.wasm`).bytes() });
 
 const vault = {

@@ -13,7 +13,7 @@
 //! when. A page with no file draws LosOS's default. Every save and reset is
 //! a commit by the administrator who made it.
 
-use losos_mdx::page::{page_id_ok, render_page, PageSpec, Registry};
+use losos_mdx::page::{PageSpec, Registry};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -148,7 +148,7 @@ fn registry(store: &mut dyn Store) -> anyhow::Result<Registry> {
 fn known<'r>(registry: &'r Registry, id: &str) -> Result<&'r PageSpec, NoSuchPage> {
     registry
         .page(id)
-        .filter(|_| page_id_ok(id))
+        .filter(|_| Registry::page_id_ok(id))
         .ok_or_else(|| NoSuchPage(id.to_string()))
 }
 
@@ -171,7 +171,7 @@ pub fn cmd_list(store: &mut dyn Store) -> anyhow::Result<Value> {
         // A file that read when it was saved and no longer does (a build
         // since moved the syntax) leaves the default drawn until an
         // administrator saves it again.
-        if let Ok(rendered) = render_page(&source, spec) {
+        if let Ok(rendered) = spec.render(&source) {
             pages.insert(
                 id.clone(),
                 json!({ "html": rendered.html, "at": saved.at, "by": saved.by }),
@@ -221,7 +221,7 @@ pub fn cmd_put(
     if source.len() > MAX_PAGE {
         return Err(Invalid(format!("the page is over {} KiB", MAX_PAGE / 1024)).into());
     }
-    let rendered = render_page(source, spec).map_err(|e| Invalid(e.to_string()))?;
+    let rendered = spec.render(source).map_err(|e| Invalid(e.to_string()))?;
     if let Some(p) = rendered.problems.first() {
         return Err(Invalid(format!(
             "line {}, column {}: {}",

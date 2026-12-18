@@ -17,7 +17,7 @@
 
 import type { Page, Route } from "playwright";
 import { launch, serve } from "./harness.ts";
-import { initSync as initMdx, page as renderMdxPage } from "../src/mdx/pkg/losos_mdx.js";
+import { initSync as initMdx, Mdx } from "../src/mdx/pkg/losos_mdx.js";
 
 /* The same wasm renderer the box uses for a changed page's HTML, and the
  * registry of each page's blocks, for shots that stub the pages plugin. */
@@ -26,7 +26,7 @@ initMdx({
 });
 const PAGES_REGISTRY = await Bun.file(new URL("../src/pages/blocks.json", import.meta.url)).text();
 const renderedPage = (source: string, id: string): string =>
-  (JSON.parse(renderMdxPage(source, PAGES_REGISTRY, id)) as { html: string }).html;
+  (JSON.parse(Mdx.page(source, PAGES_REGISTRY, id)) as { html: string }).html;
 
 type Rect = { x: number; y: number; width: number; height: number };
 

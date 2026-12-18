@@ -3,7 +3,7 @@
  * address, a comment's text, a table's caption and its rows and columns.
  * Each field writes its component's prop as it is typed. What the strip
  * offers for each part is the table below, the same props losos-mdx
- * checks (backend/mdx/src/components.rs). */
+ * checks (losos-project/common, crates/mdx/src/element.rs). */
 
 import * as React from "react";
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, mergeCells, splitCell } from "prosemirror-tables";

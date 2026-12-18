@@ -43,19 +43,18 @@ forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/mdx`
-(`losos-mdx`, MDX and Markdown to sanitized HTML for Office and Notes, also
-built for the browser with its `wasm` feature), `backend/plugins/*`
+and `backend/hivemind-server`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
-wasm32), `backend/sheets-core` (the Sheets formula grammar, also built to
-wasm), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
+wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
 `admin-ui/lab/core` (built for wasm32), the Solana escrow program
 `edge/contracts/solana` (`cargo build-sbf`, outside the flake), and the
 LosOS app's Tauri 2 shell `admin-ui/app/src-tauri` (formatted, linted,
 tested and built by `.github/workflows/native-app.yml`, whose runners carry
 the WebKitGTK the devenv does not); `crates.json` lists which gates cover
-each. All of them must pass clippy with `-D warnings` and rustfmt; the git hooks
+each. The MDX renderer (`losos-mdx`) and the Sheets formula grammar
+(`losos-sheets-core`) come from losos-project/common as git dependencies,
+built to wasm by `nix/common-wasm.nix`. All of them must pass clippy with `-D warnings` and rustfmt; the git hooks
 in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
 `clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for

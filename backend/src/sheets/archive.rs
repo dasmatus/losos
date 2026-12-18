@@ -7,7 +7,7 @@
 //! allowlist, never executed.
 
 use crate::sheets::store::{self, Store};
-use losos_mdx::{render, Flavour, Plain};
+use losos_mdx::{Flavour, Limit, Plain};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -40,13 +40,13 @@ struct Manifest {
 /// # Errors
 /// When the work it names fails; the error says why.
 pub fn render_mdx(source: &str) -> Result<Value, String> {
-    if source.len() > losos_mdx::MAX_SOURCE {
-        return Err(format!(
-            "MDX is over the {} byte limit",
-            losos_mdx::MAX_SOURCE
-        ));
+    let max = Limit::Source.get();
+    if source.len() > max {
+        return Err(format!("MDX is over the {max} byte limit"));
     }
-    let rendered = render(source, Flavour::Mdx, &Plain).map_err(|e| e.to_string())?;
+    let rendered = Flavour::Mdx
+        .render(source, &Plain)
+        .map_err(|e| e.to_string())?;
     serde_json::to_value(rendered).map_err(|e| e.to_string())
 }
 
@@ -257,7 +257,7 @@ pub fn import_sheets(path: &Path, root: &Path) -> Result<store::Workbook, String
         .get("document.mdx")
         .ok_or_else(|| "no document.mdx in the archive".to_string())?;
     let document = std::str::from_utf8(document).map_err(|e| e.to_string())?;
-    if document.len() > losos_mdx::MAX_SOURCE * 4 {
+    if document.len() > Limit::Source.get() * 4 {
         return Err("MDX document is too large".to_string());
     }
     // Validate every cell through the sanitizer before writing anything.

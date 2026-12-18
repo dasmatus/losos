@@ -11,7 +11,7 @@
 //! The screens: the firmware menu with its countdown, the install's steps
 //! with the current one marked, the wait for a network, and how it ended.
 
-use crate::installer::InstallAction;
+use crate::installer::{Extra, Step as PlanStep};
 
 /// One row of the panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,14 +150,14 @@ const FINISH: Step = Step {
 };
 
 /// The step an action opens, for the actions that open one.
-fn opens(action: &InstallAction) -> Option<Step> {
+fn opens(action: &PlanStep<Extra>) -> Option<Step> {
     match action {
-        InstallAction::CloneFlake(..) => Some(DOWNLOAD),
-        InstallAction::LayProvision(..) => Some(MESH),
-        InstallAction::RunDisko(_) | InstallAction::RunDiskoScript(_) => Some(DISKS),
-        InstallAction::EnrollTpm(..) => Some(SEAL),
-        InstallAction::RunNixosInstall(_) => Some(SYSTEM),
-        InstallAction::LayFlake(..) => Some(FINISH),
+        PlanStep::FetchConfig(..) => Some(DOWNLOAD),
+        PlanStep::Custom(Extra::LayProvision(..)) => Some(MESH),
+        PlanStep::Format(..) => Some(DISKS),
+        PlanStep::EnrollTpm(..) => Some(SEAL),
+        PlanStep::Install(..) => Some(SYSTEM),
+        PlanStep::LayConfig(..) => Some(FINISH),
         _ => None,
     }
 }
@@ -167,7 +167,7 @@ fn opens(action: &InstallAction) -> Option<Step> {
 /// The small actions between two steps (writing the target file, the
 /// keyfile, the bind mount) belong to the step that follows them, since
 /// they prepare it; the ones after the last step belong to the last step.
-pub fn steps(acts: &[InstallAction]) -> (Vec<Step>, Vec<usize>) {
+pub fn steps(acts: &[PlanStep<Extra>]) -> (Vec<Step>, Vec<usize>) {
     let list: Vec<Step> = acts.iter().filter_map(opens).collect();
     let mut owner = vec![0; acts.len()];
     let mut next = list.len();

@@ -61,6 +61,16 @@ jobs:
       - name: install wasm-bindgen-cli
         run: cargo install wasm-bindgen-cli --version 0.2.127
 
+      # mdx and sheets-core are losos-project/common's crates. This job has
+      # no Nix to copy the flake's packages, so lab-core.ts builds them from
+      # a checkout of common at the revision flake.lock pins.
+      - name: check out losos-project/common at the flake's pin
+        run: |
+          rev=$(jq -r '.nodes.common.locked.rev' flake.lock)
+          git clone --quiet --filter=blob:none https://github.com/losos-project/common "$RUNNER_TEMP/common"
+          git -C "$RUNNER_TEMP/common" checkout --quiet "$rev"
+          echo "LOSOS_COMMON=$RUNNER_TEMP/common" >> "$GITHUB_ENV"
+
       # Same through-build pipeline as the admin UI checks: the wasm
       # packages, then the bundle.
       - name: build lab packages

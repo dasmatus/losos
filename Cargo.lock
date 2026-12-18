@@ -6324,9 +6324,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-backup"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-credentials"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -6357,10 +6366,12 @@ dependencies = [
  "k256 0.14.0",
  "kamadak-exif",
  "losos-access",
+ "losos-backup",
  "losos-credentials",
  "losos-edge-path",
  "losos-gate",
  "losos-grow",
+ "losos-install-core",
  "losos-logs",
  "losos-mdx",
  "losos-names",
@@ -6469,7 +6480,7 @@ dependencies = [
 [[package]]
 name = "losos-grow"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 
 [[package]]
 name = "losos-hivemind"
@@ -6496,6 +6507,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-install-core"
+version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-lab-core"
 version = "0.1.0"
 dependencies = [
@@ -6506,7 +6526,7 @@ dependencies = [
 [[package]]
 name = "losos-logs"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "chrono",
  "form_urlencoded",
@@ -6518,6 +6538,7 @@ dependencies = [
 [[package]]
 name = "losos-mdx"
 version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "ammonia",
  "markdown",
@@ -6525,7 +6546,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -6542,7 +6562,7 @@ dependencies = [
 [[package]]
 name = "losos-plugin"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "serde",
  "serde_json",
@@ -6607,7 +6627,7 @@ dependencies = [
 [[package]]
 name = "losos-plugin-host"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "rustix 1.1.6",
  "serde",
@@ -6703,7 +6723,7 @@ dependencies = [
 [[package]]
 name = "losos-redact"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "regex",
 ]
@@ -6761,7 +6781,7 @@ dependencies = [
 [[package]]
 name = "losos-report-core"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "serde_json",
 ]
@@ -6769,9 +6789,9 @@ dependencies = [
 [[package]]
 name = "losos-sheets-core"
 version = "0.1.0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "serde_json",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -6787,7 +6807,7 @@ dependencies = [
 [[package]]
 name = "losos-trace"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -6796,7 +6816,7 @@ dependencies = [
 [[package]]
 name = "losos-unit-watch"
 version = "0.1.0"
-source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"
+source = "git+https://github.com/losos-project/common?rev=8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e#8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e"
 
 [[package]]
 name = "losos-widget"
