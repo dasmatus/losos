@@ -23,7 +23,11 @@ name:
 
   # Under TCG the whole appliance can take udev past the driver's five
   # minutes for the serial port, and the test shell needs that port.
-  systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce 1200;
+  # The same for a start: Synapse alone took over five minutes there.
+  systemd.settings.Manager = {
+    DefaultDeviceTimeoutSec = lib.mkForce 1200;
+    DefaultTimeoutStartSec = lib.mkForce 1800;
+  };
 
   # VM-only adaptations. All cloud, daemon, identity, TLS, nginx,
   # hardening and persistence modules above stay in force.

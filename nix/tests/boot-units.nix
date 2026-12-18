@@ -50,7 +50,9 @@ pkgs.testers.nixosTest {
             unit = fields.get("Id", "")
             if not unit:
                 continue
-            if fields.get("ActiveState") == "failed" or fields.get("Result", "success") != "success":
+            # A unit still starting has not shown it can: wait on it too.
+            state = fields.get("ActiveState")
+            if state in ("failed", "activating") or fields.get("Result", "success") != "success":
                 bad.append(unit)
         return bad
 
