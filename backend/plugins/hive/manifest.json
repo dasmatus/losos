@@ -1,0 +1,19 @@
+{
+  "name": "hive",
+  "description": "The boxes this one is paired with in hivemind, whether the edge has moved its people to one of them, and pairing another box.",
+  "routes": [
+    { "method": "GET", "path": "/api/hive" },
+    { "method": "POST", "path": "/api/hive/code" },
+    { "method": "POST", "path": "/api/hive/pair", "maxBody": 1024 }
+  ],
+  "files": [
+    { "path": "${LOSOS_HIVEMIND_EDGE_DIR:-/run/losos-hivemind}/edge.json", "access": "ro" },
+    { "path": "${LOSOS_HIVEMIND_EDGE_DIR:-/run/losos-hivemind}/candidates", "access": "ro" }
+  ],
+  "exec": ["losos-hivemind"],
+  "limits": { "memoryMiB": 16, "timeoutSecs": 45 },
+  "config": {
+    "edgeFile": "${LOSOS_HIVEMIND_EDGE_DIR:-/run/losos-hivemind}/edge.json",
+    "candidatesFile": "${LOSOS_HIVEMIND_EDGE_DIR:-/run/losos-hivemind}/candidates"
+  }
+}

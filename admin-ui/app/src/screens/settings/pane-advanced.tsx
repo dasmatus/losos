@@ -38,7 +38,7 @@ import {
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { paneById } from "./panes";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 import { Alert as AlertIcon, Info, X } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
@@ -175,10 +175,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
       )}
 
       {groups.map(([group, rows]) => (
-        <PaneSection key={group}>
-          <GroupTitle>
-            <span className="numeric">{group === "general" ? t("advanced.group.general") : `losos.${group}`}</span>
-          </GroupTitle>
+        <PaneSection key={group} title={group === "general" ? t("advanced.group.general") : `losos.${group}`}>
           <Group>
             {rows.map((option, index) => (
               <OptionRow
@@ -195,8 +192,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
       ))}
 
       {strays.length > 0 && query.length === 0 && (
-        <PaneSection>
-          <GroupTitle>{t("advanced.stray.title")}</GroupTitle>
+        <PaneSection title={t("advanced.stray.title")}>
           <Group className="border-crit/35">
             {strays.map((stray, index) => (
               <Row key={stray.key} last={index === strays.length - 1} data-option={stray.key} data-kind="stray">
