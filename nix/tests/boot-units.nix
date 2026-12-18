@@ -18,6 +18,9 @@ pkgs.testers.nixosTest {
     { lib, ... }:
     {
       imports = [ (import ./appliance-vm.nix { inherit self; } "losos") ];
+      # Under TCG this whole system can take udev past the driver's five
+      # minutes for the serial port, and the test shell needs that port.
+      systemd.settings.Manager.DefaultDeviceTimeoutSec = lib.mkForce 1200;
       # The AI master switch and Build with AI are off by default; with
       # them the box runs Ollama and the model pull too.
       losos.ai.disable = false;
