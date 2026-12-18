@@ -6,6 +6,7 @@
 
 import access from "./access";
 import account from "./account";
+import ownFactors from "./own-factors";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -133,6 +134,7 @@ export const MESSAGES = {
   ...users,
   ...moderation,
   ...account,
+  ...ownFactors,
   ...profile,
   ...diagrams,
   ...diagramsCards,
