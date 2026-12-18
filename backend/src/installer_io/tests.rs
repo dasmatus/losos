@@ -1,20 +1,20 @@
-use super::{flake_host, keyfile_text, wait_for_host, IoInstall, KEYFILE_RANDOM_BYTES};
-use crate::installer::Install;
+use super::{flake_host, wait_for_host};
+use losos_install_core::Keyfile;
 use std::time::Duration;
 
 #[test]
 fn keyfile_survives_bash_command_substitution() {
     // Every byte value, including NUL and newline, which bash's
     // `$(cat file)` would drop; the written text must carry none.
-    let random: Vec<u8> = (0..=255u8).cycle().take(KEYFILE_RANDOM_BYTES).collect();
-    let text = keyfile_text(&random);
-    assert_eq!(text.len(), 2 * KEYFILE_RANDOM_BYTES);
+    let random: Vec<u8> = (0..=255u8).cycle().take(Keyfile::Random.count()).collect();
+    let text = Keyfile::text(&random);
+    assert_eq!(text.len(), 2 * Keyfile::Random.count());
     assert!(text.bytes().all(|b| b.is_ascii_hexdigit()), "{text}");
     // What `echo -n "$(cat file)"` hands cryptsetup at format time.
     let as_bash_sees_it: String = text.chars().filter(|&c| c != '\0').collect();
     assert_eq!(as_bash_sees_it.trim_end_matches('\n'), text);
     // And it is the random bytes, not a constant.
-    assert_ne!(keyfile_text(&[1, 2, 3]), keyfile_text(&[3, 2, 1]));
+    assert_ne!(Keyfile::text(&[1, 2, 3]), Keyfile::text(&[3, 2, 1]));
 }
 
 #[test]
@@ -25,9 +25,9 @@ fn a_generated_keyfile_is_hex_owner_only_and_left_alone_when_present() {
     let dir = std::env::temp_dir().join(format!("losos-keyfile-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let path = dir.join("keys").join("persist-keyfile");
-    IoInstall::default().ensure_keyfile(&path).unwrap();
+    Keyfile::create(&path, &mut std::fs::File::open("/dev/urandom").unwrap()).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(text.len(), 2 * KEYFILE_RANDOM_BYTES);
+    assert_eq!(text.len(), 2 * Keyfile::Random.count());
     assert!(text.bytes().all(|b| b.is_ascii_hexdigit()), "{text}");
     assert_eq!(
         std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
@@ -42,7 +42,7 @@ fn a_generated_keyfile_is_hex_owner_only_and_left_alone_when_present() {
         0o700
     );
     // A second run keeps the key the volume was formatted with.
-    IoInstall::default().ensure_keyfile(&path).unwrap();
+    Keyfile::create(&path, &mut std::fs::File::open("/dev/urandom").unwrap()).unwrap();
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     std::fs::remove_dir_all(&dir).unwrap();
 }

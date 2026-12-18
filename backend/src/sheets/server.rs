@@ -464,7 +464,7 @@ async fn formula_sql(
     answer(move || {
         store::id_ok(&sheet)?;
         let _ = Store::open(&dir, &id)?;
-        let sql = losos_sheets_core::to_sql(&source, &format!("s_{sheet}"))?;
+        let sql = losos_sheets_core::Formula::to_sql(&source, &format!("s_{sheet}"))?;
         Ok(json!({ "sql": sql }))
     })
     .await

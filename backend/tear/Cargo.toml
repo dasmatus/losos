@@ -9,7 +9,7 @@ license = "AGPL-3.0-or-later"
 
 [dev-dependencies]
 losos-edge-path = { path = "../edge-path" }
-losos-sheets-core = { path = "../sheets-core" }
+losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
 serde_json = "1"
 tear-pbt = { git = "https://github.com/anomalyco/tear", rev = "0ec1fd441f5b0ab795ccaf195c20804da3d31a1a" }
 
