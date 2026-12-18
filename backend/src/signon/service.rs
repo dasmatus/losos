@@ -3,6 +3,8 @@
 //! throttle.
 
 use super::audit::Event;
+use super::factor::pending::Pending;
+use super::factor::seal::SealKey;
 use super::rules::{Decision, Level};
 use super::store::{Session, Store};
 use super::throttle::{Key, Throttle};
@@ -30,9 +32,12 @@ pub struct Verdict {
 
 /// The sign-in service.
 pub struct Service {
-    people: People,
-    store: Store,
-    throttle: Throttle,
+    pub(super) people: People,
+    pub(super) store: Store,
+    pub(super) throttle: Throttle,
+    /// Seals authenticator app secrets; none, and no app can be added.
+    pub(super) seal: Option<SealKey>,
+    pub(super) pending: Pending,
     /// One password hash at a time: each costs 64 MiB.
     hashing: Mutex<()>,
     /// Checked when the name is unknown, so both cost the same time.
@@ -47,12 +52,27 @@ impl Service {
             people,
             store,
             throttle: Throttle::default(),
+            seal: None,
+            pending: Pending::default(),
             hashing: Mutex::new(()),
             decoy: OnceLock::new(),
         }
     }
 
-    fn password_matches(&self, hash: Option<&str>, password: &crate::setup::Secret) -> bool {
+    /// The same service, sealing app secrets with `key`.
+    #[must_use]
+    pub fn with_seal(self, key: SealKey) -> Service {
+        Service {
+            seal: Some(key),
+            ..self
+        }
+    }
+
+    pub(super) fn password_matches(
+        &self,
+        hash: Option<&str>,
+        password: &crate::setup::Secret,
+    ) -> bool {
         let _one = self
             .hashing
             .lock()
@@ -139,7 +159,10 @@ impl Service {
             let _ = self.store.end_person(&session.name);
             return nobody;
         };
-        let decision = Decision::of(&person.groups, session.level, path);
+        let mut decision = Decision::of(&person.groups, session.level, path);
+        if session.level < Level::TwoFactor && self.has_factor(&person.name) {
+            decision = Decision::SignIn;
+        }
         let email = self.email_of(&person.name);
         Verdict {
             decision,

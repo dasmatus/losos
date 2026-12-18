@@ -1,0 +1,128 @@
+//! Second factors in the session file, beside the sessions: one sealed
+//! authenticator app secret per person, any number of passkeys, and the
+//! random handle each person's passkeys carry. Plain SQL over a borrowed
+//! connection, so `losos-login` and lososd ([`crate::login`]) share it.
+
+use rusqlite::{params, Connection, OptionalExtension};
+
+/// A person's authenticator app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppRow {
+    pub sealed: Vec<u8>,
+    pub created: u64,
+    pub used_step: Option<u64>,
+}
+
+/// One passkey or security key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PasskeyRow {
+    pub id: Vec<u8>,
+    pub name: String,
+    pub label: String,
+    pub cose: Vec<u8>,
+    pub sign_count: u32,
+    pub created: u64,
+    pub used: Option<u64>,
+}
+
+/// What a person has, without any secret.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Summary {
+    pub app: bool,
+    pub passkeys: Vec<String>,
+}
+
+/// The factor tables through one connection.
+pub struct Rows<'c> {
+    pub(super) conn: &'c Connection,
+}
+
+impl<'c> Rows<'c> {
+    #[must_use]
+    pub fn new(conn: &'c Connection) -> Rows<'c> {
+        Rows { conn }
+    }
+
+    pub(super) fn stamp(seconds: u64) -> i64 {
+        i64::try_from(seconds).unwrap_or(i64::MAX)
+    }
+
+    pub(super) fn seconds(stamp: i64) -> u64 {
+        u64::try_from(stamp).unwrap_or(0)
+    }
+
+    /// Make the tables if they are missing.
+    ///
+    /// # Errors
+    /// When SQLite fails.
+    pub fn create(&self) -> rusqlite::Result<()> {
+        self.conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS totp (
+               name TEXT PRIMARY KEY, sealed BLOB NOT NULL, created INTEGER NOT NULL,
+               used_step INTEGER);
+             CREATE TABLE IF NOT EXISTS passkeys (
+               id BLOB PRIMARY KEY, name TEXT NOT NULL, label TEXT NOT NULL, cose BLOB NOT NULL,
+               sign_count INTEGER NOT NULL, created INTEGER NOT NULL, used INTEGER);
+             CREATE INDEX IF NOT EXISTS passkeys_name ON passkeys (name);
+             CREATE TABLE IF NOT EXISTS passkey_people (
+               name TEXT PRIMARY KEY, handle BLOB NOT NULL UNIQUE);",
+        )
+    }
+
+    /// `name`'s authenticator app, if they added one.
+    ///
+    /// # Errors
+    /// When SQLite fails.
+    pub fn app(&self, name: &str) -> rusqlite::Result<Option<AppRow>> {
+        self.conn
+            .query_row(
+                "SELECT sealed, created, used_step FROM totp WHERE name = ?1",
+                params![name],
+                |row| {
+                    Ok(AppRow {
+                        sealed: row.get(0)?,
+                        created: Self::seconds(row.get(1)?),
+                        used_step: row.get::<_, Option<i64>>(2)?.map(Self::seconds),
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// Keep `sealed` as `name`'s app, replacing one they had, with the
+    /// step its first code was taken in.
+    ///
+    /// # Errors
+    /// When SQLite fails.
+    pub fn put_app(&self, name: &str, sealed: &[u8], step: u64, now: u64) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO totp (name, sealed, created, used_step) VALUES (?1, ?2, ?3, ?4)",
+            params![name, sealed, Self::stamp(now), Self::stamp(step)],
+        )?;
+        Ok(())
+    }
+
+    /// Take `step` as used for `name`'s app; false when that step or a
+    /// later one was taken already, so a code is good once.
+    ///
+    /// # Errors
+    /// When SQLite fails.
+    pub fn use_step(&self, name: &str, step: u64) -> rusqlite::Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE totp SET used_step = ?2 WHERE name = ?1 AND (used_step IS NULL OR used_step < ?2)",
+            params![name, Self::stamp(step)],
+        )?;
+        Ok(changed == 1)
+    }
+
+    /// Remove `name`'s app; whether there was one.
+    ///
+    /// # Errors
+    /// When SQLite fails.
+    pub fn remove_app(&self, name: &str) -> rusqlite::Result<bool> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM totp WHERE name = ?1", params![name])?
+            > 0)
+    }
+}
