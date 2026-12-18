@@ -213,20 +213,13 @@ pkgs.testers.nixosTest {
             )
             code, body = call(m, "POST", "/api/setup/claim", data={"name": name, "password": password})
             assert code == 200, (m.name, code, body)
-            m.wait_for_unit("authelia-losos.service")
+            m.wait_for_unit("losos-login.service")
             m.wait_for_open_port(9091)
-            mark = m.succeed(
-                "journalctl -u authelia-losos -n 0 --show-cursor | sed -n 's/^-- cursor: //p'"
-            ).strip()
             code, body = call(
                 m, "POST", "/api/account", sign_in(m),
                 {"displayName": display, "email": f"{name}@{m.name}.local"},
             )
             assert code == 200, (m.name, code, body)
-            m.wait_until_succeeds(
-                f"journalctl -u authelia-losos --after-cursor='{mark}' | grep -q 'Reloaded successfully'",
-                timeout=120,
-            )
 
     with subtest("Matus has a profile picture; Eva keeps the colour her name gives"):
         code, body = call(

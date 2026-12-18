@@ -4,6 +4,7 @@
 use actix_web::web;
 use losos_ctl::people::People;
 use losos_ctl::setup::validate_password;
+use losos_ctl::signon::factor::seal::SealKey;
 use losos_ctl::signon::service::Service;
 use losos_ctl::signon::store::Store;
 use losos_ctl::signon::token::Token;
@@ -23,7 +24,9 @@ impl Eva {
         people
             .add("eva", "Eva Nová", "eva@example.org", &secret, groups)
             .expect("add");
-        let service = Service::new(people, Store::memory().expect("store"));
+        let key = SealKey::from_material(Token::fresh().expect("random").expose().as_bytes())
+            .expect("a key");
+        let service = Service::new(people, Store::memory().expect("store")).with_seal(key);
         Eva {
             service: web::Data::new(service),
             password,

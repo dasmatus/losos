@@ -732,9 +732,9 @@ let
 
   '';
 
-  storeRefuse = ip: ''
-    ip${ip}tables -w -D INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset 2> /dev/null || true
-    ip${ip}tables -w -I INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset
+  storeRefuse = tool: ''
+    ${tool} -w -D INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset 2> /dev/null || true
+    ${tool} -w -I INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset
   '';
 
 in
@@ -959,8 +959,8 @@ in
       # that range away from the LAN; the daemon reaches it on loopback.
       networking.firewall = lib.mkIf config.networking.firewall.enable {
         extraCommands = ''
-          ${storeRefuse "4"}
-          ${storeRefuse "6"}
+          ${storeRefuse "iptables"}
+          ${storeRefuse "ip6tables"}
         '';
         extraStopCommands = ''
           iptables -w -D INPUT ! -i lo -p tcp --dport ${toString storeCfg.mcpPorts.from}:${toString storeCfg.mcpPorts.to} -j REJECT --reject-with tcp-reset 2> /dev/null || true

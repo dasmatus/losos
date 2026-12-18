@@ -54,9 +54,8 @@ def capture(plan, out):
 with subtest("Matus claims the box, and Eva is added"):
     laptop.wait_until_succeeds(f"curl -sfk {BASE}/api/setup/claim | jq -e .ready", timeout=900)
     call("/api/setup/claim", method="POST", data={"name": "matus", "password": PASSWORD})
-    box.wait_for_unit("authelia-losos.service")
+    box.wait_for_unit("losos-login.service")
     box.wait_for_open_port(9091)
-    box.wait_until_succeeds(f"grep -q \"domain: '{HOST}'\" /run/losos-identity/session.yml")
     matus = sign_in("matus", PASSWORD)
     call("/api/account", matus, method="POST", data={"displayName": "Matus", "email": "matus@mattbox.local"})
     call("/api/people", matus, method="POST", data={"name": "eva", "displayName": "Eva",
