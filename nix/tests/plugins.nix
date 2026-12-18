@@ -222,7 +222,7 @@ pkgs.testers.nixosTest {
         look = json.loads(body)
         assert look["personal"] is True, look
         assert look["background"]["url"] == "/api/look/background/matus?v=1", look
-        assert look["shipped"] == ["tide", "grid", "dusk"], look
+        assert look["shipped"] == ["tide", "grid", "dusk", "pixels"], look
         code, _ = api("/api/look/background/matus?v=1", cookie, extra="-o /tmp/got.png")
         assert code == 200, code
         laptop.succeed("cmp /tmp/bg.png /tmp/got.png")

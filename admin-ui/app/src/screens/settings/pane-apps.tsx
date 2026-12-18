@@ -7,7 +7,7 @@ import type { InstalledApp } from "@/lib/api";
 import { useInstalledApps } from "./use-installed-apps";
 import { InstalledRow } from "./installed-row";
 import { RemoveAppDialog } from "./remove-app-dialog";
-import { Group, GroupCaption, GroupTitle, PaneSection, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, StackRow } from "./rows";
 import { hasSiteSettings, SiteSettings } from "./site-settings";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import type { SettingsForm } from "./use-settings-form";
@@ -103,8 +103,7 @@ export function BoxApps({
   if (records.length === 0 && installed.state.kind !== "failed") return null;
 
   return (
-    <PaneSection>
-      <GroupTitle>{t("install.installed")}</GroupTitle>
+    <PaneSection title={t("install.installed")}>
       <Group>
         {installed.state.kind === "failed" ? (
           <StackRow last>

@@ -36,7 +36,7 @@ import type { AccessExpiry, AccessKey, AccessResponse, AccessScope, AccessToken 
 import { intlTag, type MessageKey } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { copyText } from "@/screens/wizard/copy";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import { useAccess, type AccessData } from "./use-access";
 import { CircleCheck, Copy, Key } from "@keyline-icons/react";
 
@@ -141,8 +141,7 @@ function HostKeySection({ view }: { view: AccessResponse }) {
   const t = useT();
   const fingerprint = view.hostKey?.fingerprint ?? "";
   return (
-    <PaneSection data-testid="access-host-key">
-      <GroupTitle>{t("access.host.title")}</GroupTitle>
+    <PaneSection data-testid="access-host-key" title={t("access.host.title")}>
       <Group>
         <Row last className="max-sm:flex-col max-sm:items-start max-sm:gap-1">
           <RowText title={t("access.host.fingerprint")} />
@@ -172,8 +171,7 @@ function KeysSection({ keys }: { keys: AccessKey[] }) {
   const t = useT();
   const day = useDay();
   return (
-    <PaneSection data-testid="access-keys">
-      <GroupTitle>{t("access.keys.title")}</GroupTitle>
+    <PaneSection data-testid="access-keys" title={t("access.keys.title")}>
       {keys.length === 0 ? (
         <Empty className="bg-surface" data-testid="access-keys-empty">
           <EmptyHeader>
@@ -240,8 +238,7 @@ function TokensSection({
   const now = Date.now() / 1000;
 
   return (
-    <PaneSection data-testid="access-tokens">
-      <GroupTitle>{t("access.tokens.title")}</GroupTitle>
+    <PaneSection data-testid="access-tokens" title={t("access.tokens.title")}>
       <Group>
         {view.tokens.length === 0 ? (
           <Row last>
@@ -399,8 +396,7 @@ function NewTokenSection({
       : undefined;
 
   return (
-    <PaneSection data-testid="access-form">
-      <GroupTitle>{t("access.form.title")}</GroupTitle>
+    <PaneSection data-testid="access-form" title={t("access.form.title")}>
       {created !== null && <CreatedToken token={created} onDone={() => setCreated(null)} />}
       <form
         onSubmit={(event) => {

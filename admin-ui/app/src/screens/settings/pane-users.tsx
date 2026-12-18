@@ -33,7 +33,7 @@ import { Link } from "react-router-dom";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
 import { usePeople, type PeopleData } from "./use-people";
 import { Users } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
@@ -246,8 +246,7 @@ function PeopleSection({
   const resetBodyId = React.useId();
 
   return (
-    <PaneSection data-testid="users-people">
-      <GroupTitle>{t("users.list.title")}</GroupTitle>
+    <PaneSection data-testid="users-people" title={t("users.list.title")}>
       <Group>
         {view.people.map((person) => {
           const owner = person.groups.includes(OWNER);
@@ -553,8 +552,7 @@ const TABLE: { what: MessageKey; cells: Record<Role, Cell> }[] = [
 function RoleTableSection() {
   const t = useT();
   return (
-    <PaneSection data-testid="users-role-table">
-      <GroupTitle>{t("roles.table.title")}</GroupTitle>
+    <PaneSection data-testid="users-role-table" title={t("roles.table.title")}>
       <Group className="overflow-x-auto">
         <Table>
           <TableHeader>
@@ -606,8 +604,7 @@ function CustomRolesSection({
   const titleId = React.useId();
   const bodyId = React.useId();
   return (
-    <PaneSection data-testid="users-roles">
-      <GroupTitle>{t("roles.custom.title")}</GroupTitle>
+    <PaneSection data-testid="users-roles" title={t("roles.custom.title")}>
       {roles.length === 0 ? (
         <Empty className="bg-surface">
           <EmptyHeader>
@@ -1079,8 +1076,7 @@ function RulesSection({
   };
 
   return (
-    <PaneSection data-testid="users-rules">
-      <GroupTitle>{t("users.rules.title")}</GroupTitle>
+    <PaneSection data-testid="users-rules" title={t("users.rules.title")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -1201,8 +1197,7 @@ function NewPersonSection({
   };
 
   return (
-    <PaneSection data-testid="users-form">
-      <GroupTitle>{t("users.form.title")}</GroupTitle>
+    <PaneSection data-testid="users-form" title={t("users.form.title")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();

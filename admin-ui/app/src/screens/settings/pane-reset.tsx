@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n-react";
 import { EraseSection } from "./erase-section";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 import { useBackup } from "./use-backup";
 import { Alert } from "@keyline-icons/react";
@@ -52,8 +52,7 @@ export function ResetPane({ form }: { form: SettingsForm }) {
 
   return (
     <>
-      <PaneSection>
-        <GroupTitle>{t("panes.reset.startOver")}</GroupTitle>
+      <PaneSection title={t("panes.reset.startOver")}>
         <Group className="border-crit/35">
           <Row last>
             <RowText

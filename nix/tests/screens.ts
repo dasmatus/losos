@@ -83,6 +83,14 @@ export class Shots {
       reducedMotion: 'reduce',
       ignoreHTTPSErrors: true,
     });
+    // Every settings fold open, so a setting is reachable without its section's click.
+    await this.context.addInitScript(() => {
+      try {
+        localStorage.setItem('losos-settings-folds', 'open');
+      } catch {
+        // about:blank has no storage.
+      }
+    });
     // Under TCG a page takes its time.
     this.context.setDefaultTimeout(120_000);
     return this.context.newPage();

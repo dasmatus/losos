@@ -1,7 +1,7 @@
 import * as React from "react";
 import { NoTpmNotice, runsWithoutTpm } from "@/components/no-tpm-notice";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
 /* The four extra protections, and what each one costs.
@@ -37,9 +37,8 @@ export function SecurityPane({ form }: { form: SettingsForm }) {
   const disabled = form.locked || !form.ready;
 
   return (
-    <PaneSection>
+    <PaneSection title={t("panes.security.group")}>
       {runsWithoutTpm(form.options) && <NoTpmNotice className="mb-5" />}
-      <GroupTitle>{t("panes.security.group")}</GroupTitle>
       <Group>
         <SwitchRow
           id={usbguardId}

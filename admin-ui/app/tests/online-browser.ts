@@ -13,6 +13,17 @@ export async function launch({ args = [] as string[] }: { args?: string[] } = {}
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
     const context = await newContext(films.options(options));
+    /* Every settings fold open (screens/settings/folds.tsx's "Open all"),
+     * so a check reaches any setting without opening its section first.
+     * A check of the folds as shipped sets `losos-check-folds-shipped` and
+     * reloads. */
+    await context.addInitScript(() => {
+      try {
+        if (localStorage.getItem('losos-check-folds-shipped') === null) localStorage.setItem('losos-settings-folds', 'open');
+      } catch {
+        // about:blank has no storage.
+      }
+    });
     films.watch(context);
     const sessions: CDPSession[] = [];
     let offline = options?.offline === true;

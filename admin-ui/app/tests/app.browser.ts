@@ -2948,7 +2948,7 @@ await check('while a change is applied, backups, restores and the erase wait and
   await page.close();
   const reset = await open({ path: '/settings/reset', stored: true, backup: BACKUP_SET, status });
   await reset.page.getByText('Backups, restores and the erase wait until it is done.').waitFor();
-  assert.ok(await reset.page.getByRole('button', { name: /^Erase/ }).first().isDisabled(), 'an erase can start during a rebuild');
+  assert.ok(await reset.page.locator('[data-slot=accordion-content]').getByRole('button', { name: /^Erase/ }).first().isDisabled(), 'an erase can start during a rebuild');
   await reset.page.close();
 });
 

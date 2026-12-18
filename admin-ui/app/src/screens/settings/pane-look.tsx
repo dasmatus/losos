@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { addHand, removeHandTiles } from "@/lib/widgets";
 import { PAGE_IDS, type PageId } from "@/pages/page";
 import { getPagesState, openPageEditor, subscribePages } from "@/pages/store";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import { Alert, Delete, ImageArrowUp, Pen, Plus } from "@keyline-icons/react";
 
 /* The Look pane: what sits behind the page, and the widgets written by hand.
@@ -159,8 +159,7 @@ export function LookPane({ locked }: { locked: boolean }) {
         </div>
       )}
 
-      <PaneSection>
-        <GroupTitle>{t(personal ? "look.background.groupMine" : "look.background.group")}</GroupTitle>
+      <PaneSection title={t(personal ? "look.background.groupMine" : "look.background.group")}>
         <Group>
           <StackRow>
             <div
@@ -288,15 +287,10 @@ export function LookPane({ locked }: { locked: boolean }) {
       </PaneSection>
 
       {widgets && (
-      <PaneSection>
-        <GroupTitle>
-          {t("look.widgets.group")}
-          {look !== null && (
-            <span className="numeric ml-2 text-faint">
-              {t("look.widgets.count", { count: look.widgets.length, max: limits.widgets })}
-            </span>
-          )}
-        </GroupTitle>
+      <PaneSection
+        title={t("look.widgets.group")}
+        badge={look === null ? undefined : t("look.widgets.count", { count: look.widgets.length, max: limits.widgets })}
+      >
         <Group>
           {(look?.widgets.length ?? 0) === 0 && (
             <Row>
@@ -400,8 +394,7 @@ function PagesSection({ locked }: { locked: boolean }) {
   if (me?.admin !== true) return null;
   const name = (id: PageId): string => t(`pages.page.${id}` as MessageKey);
   return (
-    <PaneSection data-testid="pages-section">
-      <GroupTitle>{t("pages.group")}</GroupTitle>
+    <PaneSection data-testid="pages-section" title={t("pages.group")}>
       <Group>
         {PAGE_IDS.map((id) => (
           <Row key={id}>

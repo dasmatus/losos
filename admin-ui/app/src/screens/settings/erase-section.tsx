@@ -18,7 +18,6 @@ import { formatMinutes } from "./format";
 import {
   Group,
   GroupCaption,
-  GroupTitle,
   PaneSection,
   Row,
   RowText,
@@ -67,8 +66,7 @@ export function EraseSection({
 
   if (backup.state.kind !== "ready") {
     return (
-      <PaneSection data-testid="erase">
-        <GroupTitle>{t("panes.erase.title")}</GroupTitle>
+      <PaneSection data-testid="erase" title={t("panes.erase.title")}>
         <Group>
           <Row last>
             <RowText
@@ -94,8 +92,7 @@ export function EraseSection({
 
   return (
     <>
-      <PaneSection data-testid="erase">
-        <GroupTitle>{t("panes.erase.title")}</GroupTitle>
+      <PaneSection data-testid="erase" title={t("panes.erase.title")}>
         {view.erase !== null ? (
           <Underway erase={view.erase} seconds={seconds} gone={backup.gone} backup={backup} />
         ) : (
@@ -221,8 +218,7 @@ function LastErase({ report }: { report: EraseOutside }) {
     new Date(report.erasedAt * 1000),
   );
   return (
-    <PaneSection data-testid="erase-report">
-      <GroupTitle>{t("panes.erase.report.title")}</GroupTitle>
+    <PaneSection data-testid="erase-report" title={t("panes.erase.report.title")}>
       <Group>
         <Row>
           <RowText title={t("panes.erase.report.when")} />

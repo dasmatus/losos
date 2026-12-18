@@ -3,7 +3,7 @@ import { FieldError, Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { DomainsSection } from "./domains-section";
 import { HiddenSection } from "./hidden-section";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, SwitchRow } from "./rows";
 import { BoolRow, slotFor } from "./site-settings";
 import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
@@ -41,8 +41,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
 
   return (
     <>
-      <PaneSection>
-        <GroupTitle>{t("panes.network.name")}</GroupTitle>
+      <PaneSection title={t("panes.network.name")}>
         <Group>
           <Row>
             <RowText htmlFor={nameId} title={t("panes.network.called")} />
@@ -74,8 +73,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
         <GroupCaption>{t("panes.network.nameCaption")}</GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.network.reaching")}</GroupTitle>
+      <PaneSection title={t("panes.network.reaching")}>
         <Group>
           <SwitchRow
             id={proxyId}
@@ -92,8 +90,7 @@ export function NetworkPane({ form }: { form: SettingsForm }) {
       </PaneSection>
 
       {windows !== null && (
-        <PaneSection data-testid="network-windows">
-          <GroupTitle>{t("panes.network.windows.title")}</GroupTitle>
+        <PaneSection data-testid="network-windows" title={t("panes.network.windows.title")}>
           <Group>
             <BoolRow
               id={windowsId}

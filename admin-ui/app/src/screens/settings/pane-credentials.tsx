@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/progress";
 import type { Credential, CredentialKey } from "@/lib/api";
 import { intlTag } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import {
   APP_ORDER,
   appTitle,
@@ -108,8 +108,7 @@ function groupByApp(list: Credential[]): [string, Credential[]][] {
 function SealSection({ sealedWith, count }: { sealedWith: CredentialKey; count: number }) {
   const t = useT();
   return (
-    <PaneSection data-testid="credentials-seal">
-      <GroupTitle>{t("credentials.seal.title")}</GroupTitle>
+    <PaneSection data-testid="credentials-seal" title={t("credentials.seal.title")}>
       <Group>
         <Row last>
           <RowText
@@ -159,8 +158,7 @@ function AppSection({
   const bodyId = React.useId();
 
   return (
-    <PaneSection data-testid="credentials-app" data-app={app}>
-      <GroupTitle>{appTitle(app)}</GroupTitle>
+    <PaneSection data-testid="credentials-app" data-app={app} title={appTitle(app)}>
       <Group>
         {list.map((c, i) => (
           <StackRow

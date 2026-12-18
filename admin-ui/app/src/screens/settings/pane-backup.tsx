@@ -30,7 +30,6 @@ import { formatBytes } from "./format";
 import {
   Group,
   GroupCaption,
-  GroupTitle,
   PaneSection,
   Row,
   RowText,
@@ -265,8 +264,7 @@ function TargetSection({
     const bought = target.bought;
     const order = volumes.find((o) => o.id === bought.order);
     return (
-      <PaneSection data-testid="backup-bought">
-        <GroupTitle>{t("panes.backup.target.title")}</GroupTitle>
+      <PaneSection data-testid="backup-bought" title={t("panes.backup.target.title")}>
         <Group>
           <Row>
             <RowText
@@ -311,8 +309,7 @@ function TargetSection({
   }
   if (!editing && target !== null) {
     return (
-      <PaneSection data-testid="backup-target">
-        <GroupTitle>{t("panes.backup.target.title")}</GroupTitle>
+      <PaneSection data-testid="backup-target" title={t("panes.backup.target.title")}>
         <Group>
           <Row>
             <RowText title={t("panes.backup.target.endpoint")} />
@@ -384,8 +381,7 @@ function TargetSection({
   return (
     <>
       {offered.length > 0 && (
-        <PaneSection data-testid="backup-bought-offer">
-          <GroupTitle>{t("panes.backup.bought.title")}</GroupTitle>
+        <PaneSection data-testid="backup-bought-offer" title={t("panes.backup.bought.title")}>
           <Group>
             {offered.map((o, i) => (
               <Row key={o.id} last={i === offered.length - 1}>
@@ -407,8 +403,7 @@ function TargetSection({
           <GroupCaption>{t("panes.backup.bought.caption")}</GroupCaption>
         </PaneSection>
       )}
-    <PaneSection data-testid="backup-target-form">
-      <GroupTitle>{t(offered.length > 0 ? "panes.backup.target.orBucket" : "panes.backup.target.title")}</GroupTitle>
+    <PaneSection data-testid="backup-target-form" title={t(offered.length > 0 ? "panes.backup.target.orBucket" : "panes.backup.target.title")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -591,8 +586,7 @@ function CodeSection({ locked }: { locked: boolean }) {
   };
 
   return (
-    <PaneSection data-testid="backup-code">
-      <GroupTitle>{t("panes.backup.code.title")}</GroupTitle>
+    <PaneSection data-testid="backup-code" title={t("panes.backup.code.title")}>
       <Group>
         <Row last>
           <RowText
@@ -646,8 +640,7 @@ function BackupsSection({
   const last = view.last;
 
   return (
-    <PaneSection data-testid="backup-runs">
-      <GroupTitle>{t("panes.backup.runs.title")}</GroupTitle>
+    <PaneSection data-testid="backup-runs" title={t("panes.backup.runs.title")}>
       <Group>
         <Row>
           <RowText
@@ -721,8 +714,7 @@ function RestoreSection({
   const shaped = CODE_SHAPE.test(code.trim().toLowerCase());
 
   return (
-    <PaneSection data-testid="backup-restore">
-      <GroupTitle>{t("panes.backup.restore.title")}</GroupTitle>
+    <PaneSection data-testid="backup-restore" title={t("panes.backup.restore.title")}>
       <Group>
         {job?.state === "running" && (
           <Row data-testid="restore-running">

@@ -40,9 +40,9 @@ const LOOKS = {
 function init({ token, theme }: { token: string; theme: string }) {
   try {
     sessionStorage.setItem("losos-token", token);
-    localStorage.setItem("losos-theme", theme);
-    localStorage.setItem("losos-lang", "en");
-    localStorage.setItem("losos-tour", "seen");
+    // Every settings fold open, so the market's sections are all in view.
+    const kept = { "losos-theme": theme, "losos-lang": "en", "losos-tour": "seen", "losos-settings-folds": "open" };
+    for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
   } catch {}
   const hide = () => {
     try {

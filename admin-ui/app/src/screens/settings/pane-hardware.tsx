@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
 /* One switch, and it is honest about being one switch.
@@ -18,8 +18,7 @@ export function HardwarePane({ form }: { form: SettingsForm }) {
   const disabled = form.locked || !form.ready;
 
   return (
-    <PaneSection>
-      <GroupTitle>{t("panes.hardware.graphics")}</GroupTitle>
+    <PaneSection title={t("panes.hardware.graphics")}>
       <Group>
         <SwitchRow
           id={gpuId}

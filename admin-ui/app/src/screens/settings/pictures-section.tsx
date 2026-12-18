@@ -6,7 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, type AgeMark, type PictureBlur } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { savePictureSettings, trustSender, usePictureSettings } from "@/lib/pictures";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import { X } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 
@@ -68,8 +68,7 @@ export function PicturesSection({ disabled }: { disabled: boolean }) {
 
   const off = disabled || busy;
   return (
-    <PaneSection data-testid="account-pictures">
-      <GroupTitle>{t("pictures.settings.title")}</GroupTitle>
+    <PaneSection data-testid="account-pictures" title={t("pictures.settings.title")}>
       <Group>
         <StackRow>
           <div className="flex flex-wrap items-center justify-between gap-3">

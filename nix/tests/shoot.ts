@@ -96,6 +96,14 @@ const context = await browser.newContext({
   reducedMotion: "reduce",
   ignoreHTTPSErrors: true,
 });
+// Every settings fold open, so a setting is reachable without its section's click.
+await context.addInitScript(() => {
+  try {
+    localStorage.setItem('losos-settings-folds', 'open');
+  } catch {
+    // about:blank has no storage.
+  }
+});
 if (user) {
   // LosOS Login's own first-factor call: the session cookie lands in this
   // context, as it would after the sign-in page.

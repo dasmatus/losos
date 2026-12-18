@@ -125,8 +125,7 @@ function ReportsSection({ view, data, disabled }: { view: ModerationView; data: 
   const open = view.reports.filter((r) => r.state === "open");
   const closed = view.reports.filter((r) => r.state !== "open").slice(0, 10);
   return (
-    <PaneSection data-testid="moderation-reports">
-      <GroupTitle>{t("moderation.reports.title")}</GroupTitle>
+    <PaneSection data-testid="moderation-reports" title={t("moderation.reports.title")}>
       {open.length === 0 && (
         <Empty className="bg-surface" data-testid="moderation-reports-empty">
           <EmptyHeader>
@@ -291,8 +290,7 @@ function PeopleSection({ view, data, disabled }: { view: ModerationView; data: M
   const t = useT();
   const [holding, setHolding] = React.useState<{ kind: "mute" | "suspend"; person: ModerationPerson } | null>(null);
   return (
-    <PaneSection data-testid="moderation-people">
-      <GroupTitle>{t("moderation.people.title")}</GroupTitle>
+    <PaneSection data-testid="moderation-people" title={t("moderation.people.title")}>
       <Group>
         {view.people.map((person, i) => (
           <StackRow key={person.name} last={i === view.people.length - 1} className="gap-1.5" data-testid="moderation-person" data-person={person.name}>
@@ -516,8 +514,7 @@ function LogSection({ view }: { view: ModerationView }) {
   const who = (by: string) =>
     by === "box" ? t("moderation.log.box") : by === "spare-key" ? t("moderation.log.spareKey") : nameOf(view, by);
   return (
-    <PaneSection data-testid="moderation-log">
-      <GroupTitle>{t("moderation.log.title")}</GroupTitle>
+    <PaneSection data-testid="moderation-log" title={t("moderation.log.title")}>
       {view.log.length === 0 ? (
         <Empty className="bg-surface">
           <EmptyHeader>
