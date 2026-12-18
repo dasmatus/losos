@@ -6,6 +6,8 @@ use crate::Keys;
 use losos_plugin::{Caller, Person, Principal, Request};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Default)]
 struct Memory {
@@ -68,13 +70,20 @@ impl Call {
         )
     }
 
-    fn seal(host: &str, iv: char) -> Value {
+    fn seal(host: &str) -> Value {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos();
+        let count = NEXT.fetch_add(1, Ordering::Relaxed);
+        let iv = format!("{now:08x}{count:08x}");
         json!({
             "version": 1,
             "rpId": host,
             "credentialId": format!("Y3JlZGVudGlhbC1pZC0x{host}").replace('.', "-"),
             "salt": "A".repeat(43),
-            "iv": iv.to_string().repeat(16),
+            "iv": iv,
             "ciphertext": "c".repeat(64),
         })
     }
@@ -83,7 +92,7 @@ impl Call {
 #[test]
 fn a_person_saves_and_reads_their_own_seal() {
     let mut store = Memory::default();
-    let put = json!({ "seal": Call::seal("box.local", 'a') });
+    let put = json!({ "seal": Call::seal("box.local") });
     let (status, body) = Call::run(&mut store, Call::person("eva"), "PUT", &put);
     assert_eq!(status, 200, "{body}");
     let (_, mine) = Call::run(&mut store, Call::person("eva"), "GET", &Value::Null);
@@ -112,27 +121,21 @@ fn nobody_but_a_person_reaches_the_keys() {
 fn one_seal_per_passkey_and_fresh_starts_over() {
     let mut store = Memory::default();
     let eva = || Call::person("eva");
-    Call::run(
-        &mut store,
-        eva(),
-        "PUT",
-        &json!({ "seal": Call::seal("box.local", 'a') }),
-    );
-    Call::run(
-        &mut store,
-        eva(),
-        "PUT",
-        &json!({ "seal": Call::seal("box.local", 'b') }),
-    );
+    let first = json!({ "seal": Call::seal("box.local") });
+    let second = Call::seal("box.local");
+    let second_iv = second["iv"].clone();
+    assert_ne!(first["seal"]["iv"], second["iv"]);
+    Call::run(&mut store, eva(), "PUT", &first);
+    Call::run(&mut store, eva(), "PUT", &json!({ "seal": second }));
     let (_, body) = Call::run(
         &mut store,
         eva(),
         "PUT",
-        &json!({ "seal": Call::seal("10.0.0.2", 'a') }),
+        &json!({ "seal": Call::seal("10.0.0.2") }),
     );
     assert_eq!(body["seals"].as_array().unwrap().len(), 2);
-    assert_eq!(body["seals"][0]["iv"], "b".repeat(16));
-    let fresh = json!({ "seal": Call::seal("box.local", 'c'), "fresh": true });
+    assert_eq!(body["seals"][0]["iv"], second_iv);
+    let fresh = json!({ "seal": Call::seal("box.local"), "fresh": true });
     let (_, body) = Call::run(&mut store, eva(), "PUT", &fresh);
     assert_eq!(body["seals"].as_array().unwrap().len(), 1);
     let (_, gone) = Call::run(&mut store, eva(), "DELETE", &Value::Null);
@@ -150,7 +153,7 @@ fn a_misshapen_seal_is_refused() {
         ("ciphertext", json!("")),
     ];
     for (field, value) in bad {
-        let mut seal = Call::seal("box.local", 'a');
+        let mut seal = Call::seal("box.local");
         seal[field] = value;
         let (status, body) = Call::run(
             &mut store,
@@ -177,7 +180,7 @@ fn a_person_keeps_at_most_sixteen_passkeys() {
             &mut store,
             Call::person("eva"),
             "PUT",
-            &json!({ "seal": Call::seal(&format!("h{n}.local"), 'a') }),
+            &json!({ "seal": Call::seal(&format!("h{n}.local")) }),
         );
         assert_eq!(status, 200);
     }
@@ -185,7 +188,7 @@ fn a_person_keeps_at_most_sixteen_passkeys() {
         &mut store,
         Call::person("eva"),
         "PUT",
-        &json!({ "seal": Call::seal("one-more.local", 'a') }),
+        &json!({ "seal": Call::seal("one-more.local") }),
     );
     assert_eq!(status, 400);
 }
