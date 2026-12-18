@@ -6,7 +6,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { nixUnquote, toLiteral } from "@/lib/option-value";
 import { cn } from "@/lib/utils";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, SwitchRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 
 /* The box-wide settings of LosOS Cloud and LosOS Repos, on the Apps pane,
@@ -111,8 +111,7 @@ export function SiteSettings({
   return (
     <>
       {app === "cloud" && cloudRows && (
-        <PaneSection data-testid="site-cloud">
-          <GroupTitle>{title ?? t("cloudApps.settings.title")}</GroupTitle>
+        <PaneSection data-testid="site-cloud" title={title ?? t("cloudApps.settings.title")}>
           <Group>
             {cloud.trash !== null && (
               <NumberRow
@@ -130,8 +129,7 @@ export function SiteSettings({
       )}
 
       {app === "repos" && reposRows && (
-        <PaneSection data-testid="site-repos">
-          <GroupTitle>{title ?? t("cloudApps.settings.title")}</GroupTitle>
+        <PaneSection data-testid="site-repos" title={title ?? t("cloudApps.settings.title")}>
           <Group>
             {repos.signIn !== null && (
               <BoolRow
