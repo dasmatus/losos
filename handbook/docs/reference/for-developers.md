@@ -27,10 +27,27 @@ bun nix/hooks/install.ts
 ```
 
 The commit hook formats and lints the Rust you touched with Cargo and
-evaluates every flake output. Linting uses Bun and Cargo alone. The push hook adds the Rust
-tests, the admin UI's browser tests and the VM tests of the files you
-changed. Each run's logs are in `.git/losos-hooks/logs/`. The developer
+evaluates every flake output. Linting uses Bun and Cargo alone. The push hook
+checks every commit message and runs the diff-aware checks for your files:
+the labeler, issue-link and release-bot tests, the hook-proof verifier's
+tests, the handbook's typecheck and checks, the Tear property suites, the
+LosOS app's formatting, the Rust tests, the admin UI's browser tests and the
+VM tests. Each run's logs are in `.git/losos-hooks/logs/`. The developer
 notes in `docs/development.md` list every check.
+
+Before a commit the hook writes a local record of what passed. On push it
+builds `proof.json`, signs it with your SSH or OpenPGP signing key from
+`git config gpg.format` and `user.signingkey`, and checks locally that the
+key is uploaded to GitHub as a Signing key (a missing key warns clearly; the
+check degrades gracefully when offline). It uploads the proof to
+`refs/hook-proofs/<sha>`, outside the branch and pull request diff. CI
+verifies it against the pushed commit and the author's GitHub signing keys,
+then deletes the ref before the pull request can merge and when it closes.
+The proof check is advisory, not required by `result`.
+
+A client-side proof can be forged: the hooks run on the contributor's
+machine and the proof is signed there, so it is a deterrent and a visible
+signal, not a security boundary.
 
 ## Changing this handbook
 

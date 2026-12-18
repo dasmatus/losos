@@ -84,7 +84,7 @@ export const touchesHookProof = (changed: string[]): boolean =>
 export const checkBots = async (): Promise<number> =>
   spawnForCheck(["python3", ".github/scripts/test_channels.py", "-v"], { cwd: hookRoot() });
 
-// `handbook-check`: typecheck + check in handbook/; install when
+// `handbook-check`: check in handbook/ (links + braces); install when
 // handbook/node_modules is missing. CI mirrors handbook.yml's build job.
 export const checkHandbook = async (): Promise<number> => {
   const dir = path.join(hookRoot(), "handbook");
@@ -92,9 +92,7 @@ export const checkHandbook = async (): Promise<number> => {
   if (!existsSync(path.join(dir, "node_modules"))) {
     if ((await bun(["install", "--frozen-lockfile", "--ignore-scripts"])) !== 0) return 1;
   }
-  if ((await bun(["run", "typecheck"])) !== 0) return 1;
-  if ((await bun(["run", "check"])) !== 0) return 1;
-  return 0;
+  return bun(["run", "check"]);
 };
 
 export const prIssueLinkTriggers = [

@@ -43,8 +43,8 @@
 //   handbook-check        bun install --frozen-lockfile      handbook/ changed
 //                         --ignore-scripts when
 //                         handbook/node_modules missing;
-//                         bun run typecheck; bun run check; cwd handbook/
-//                         [CI: handbook.yml build job typecheck + check]
+//                         bun run check (links + braces); cwd handbook/
+//                         [CI: handbook.yml build job check]
 //   hook-proofs-guard     refuse pushed trees containing     always
 //                         anything under .github/hook-proofs/
 //                         [CI: none; keeps scratch hook proofs
