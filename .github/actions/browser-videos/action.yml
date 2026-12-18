@@ -1,0 +1,90 @@
+name: "Upload the browser checks' videos"
+description: >
+  Uploads the films the Playwright checks record (admin-ui/app/tests/video.ts,
+  one .webm per page, named after its check file and check) as an artifact,
+  the first failed check's video unzipped beside it, and lists them all in
+  the job summary, one fold per check file.
+  Give `dir` when the checks ran outside Nix. For the Nix check, give
+  `result`: a passing build keeps them in result/videos, and a failed one,
+  built with --keep-failed, in the build directory its log names.
+
+inputs:
+  name:
+    description: "The artifact's name."
+    required: true
+  dir:
+    description: "A folder of videos the checks wrote directly."
+    required: false
+    default: ""
+  result:
+    description: "The out link of the Nix check (nix build -o)."
+    required: false
+    default: ""
+  log:
+    description: "The Nix build's log, which names a kept build directory."
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: collect the videos
+      id: collect
+      shell: bash
+      env:
+        DIR: ${{ inputs.dir }}
+        RESULT: ${{ inputs.result }}
+        LOG: ${{ inputs.log }}
+      run: |
+        set -euo pipefail
+        out="$RUNNER_TEMP/browser-videos"
+        rm -rf "$out"
+        mkdir -p "$out"
+        if [ -n "$DIR" ] && [ -d "$DIR" ]; then
+          cp -r "$DIR"/. "$out"/
+        elif [ -n "$RESULT" ] && [ -d "$RESULT/videos" ]; then
+          cp -rL "$RESULT/videos"/. "$out"/
+        elif [ -n "$LOG" ] && [ -f "$LOG" ]; then
+          # "note: keeping build directory "/…"" from --keep-failed (older Nix
+          # quotes it with '). It belongs to the build users: read it as root.
+          { grep -oE "keeping build directory ['\"][^'\"]*" "$LOG" || true; } | sed -E "s/.*['\"]//" |
+            while read -r kept; do
+              found=$(sudo find "$kept" -maxdepth 3 -type d -name videos 2>/dev/null | head -n 1 || true)
+              if [ -n "$found" ]; then sudo cp -r "$found"/. "$out"/; fi
+            done
+          sudo chown -R "$(id -u):$(id -g)" "$out"
+        fi
+        rm -rf "$out/.raw"
+        count=$(find "$out" -name '*.webm' | wc -l)
+        echo "$count videos"
+        echo "count=$count" >> "$GITHUB_OUTPUT"
+        first=$(find "$out" -name index.json -print0 | sort -z | xargs -0 -r jq -r \
+          'input_filename as $f | .[] | select(.failed) | ($f | sub("index.json$"; "")) + .video' | head -n 1 || true)
+        echo "failed=$first" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v7
+      id: zip
+      if: steps.collect.outputs.count != '0'
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/browser-videos
+        retention-days: 7
+        # WebM is compressed already.
+        compression-level: 0
+    # Unzipped, so it plays in the browser; v7 names it after the file.
+    - uses: actions/upload-artifact@v7
+      id: failed
+      if: steps.collect.outputs.failed != ''
+      with:
+        path: ${{ steps.collect.outputs.failed }}
+        archive: false
+        retention-days: 7
+    - name: list the videos in the job summary
+      if: steps.collect.outputs.count != '0'
+      shell: bash
+      env:
+        OUT: ${{ runner.temp }}/browser-videos
+        NAME: ${{ inputs.name }}
+        ZIP_URL: ${{ steps.zip.outputs.artifact-url }}
+        FAIL_URL: ${{ steps.failed.outputs.artifact-url }}
+        FAIL_NAME: ${{ steps.collect.outputs.failed }}
+      run: bash "$GITHUB_ACTION_PATH/summary.sh"
