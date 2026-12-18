@@ -42,7 +42,7 @@ const fullPatterns = [
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
-const pkgs = ["flake.nix", "nix/packages.nix", "nix/bun-deps.nix", ...bunWorkspace];
+const pkgs = ["flake.nix", "nix/packages.nix", "nix/bun-deps.nix", "nix/common.nix", ...bunWorkspace];
 
 const tuiReads = [
   "admin-ui/app/src/i18n/*",
@@ -68,7 +68,6 @@ const lanePatterns: Record<Lane, string[]> = {
   tear: [
     "backend/tear/*",
     "backend/edge-path/*",
-    "backend/sheets-core/*",
     "tools/speedrun/*",
   ],
   rust: [
@@ -85,7 +84,7 @@ const lanePatterns: Record<Lane, string[]> = {
     // it, so a changed list wants the crates re-linted.
     "crates.json",
   ],
-  wasm: ["backend/plugins/*", "backend/mdx/*", "backend/sheets-core/*", "admin-ui/lab/*", "admin-ui/tui/*"],
+  wasm: ["backend/plugins/*", "admin-ui/lab/*", "admin-ui/tui/*"],
   solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*"],
   evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", ...bunWorkspace],
   eval: [
@@ -123,8 +122,6 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/access/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/mdx/*",
-    "backend/sheets-core/*",
     "modules/options.nix",
     "nix/options-doc.nix",
     "nix/tests/admin-ui.nix",
@@ -206,8 +203,6 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "handbook/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/mdx/*",
-    "backend/sheets-core/*",
     "modules/options.nix",
     "nix/options-doc.nix",
     "nix/tests/admin-ui.nix",

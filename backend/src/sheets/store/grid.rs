@@ -137,8 +137,11 @@ impl Store {
                     continue;
                 };
                 let current = &all[index];
-                match losos_sheets_core::evaluate(source, &current.to_string(), &table.to_string())
-                {
+                match losos_sheets_core::Formula::evaluate(
+                    source,
+                    &current.to_string(),
+                    &table.to_string(),
+                ) {
                     Ok(text) => {
                         if let Ok(value) = serde_json::from_str::<Value>(&text) {
                             if let Some(Value::Object(cell)) = cells.get_mut(&field.column) {
