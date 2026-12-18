@@ -124,3 +124,26 @@ fn challenges_are_taken_once_and_in_time() {
     assert!(pending.held_app("eva", 699).is_some());
     assert!(pending.held_app("eva", 700).is_none());
 }
+
+#[test]
+fn a_session_file_from_before_carried_passkeys_keeps_its_keys() {
+    let conn = Connection::open_in_memory().expect("db");
+    conn.execute_batch(
+        "CREATE TABLE passkeys (
+           id BLOB PRIMARY KEY, name TEXT NOT NULL, label TEXT NOT NULL, cose BLOB NOT NULL,
+           sign_count INTEGER NOT NULL, created INTEGER NOT NULL, used INTEGER);
+         INSERT INTO passkeys VALUES (x'0102', 'eva', 'laptop', x'09', 3, 5, NULL);",
+    )
+    .expect("old table");
+    let rows = Rows::new(&conn);
+    rows.create().expect("tables");
+    rows.create().expect("twice");
+    let kept = rows.passkey(&[1, 2]).expect("read").expect("there");
+    assert_eq!((kept.label.as_str(), kept.sign_count), ("laptop", 3));
+    rows.handle_or("eva", b"hers").expect("handle");
+    assert_eq!(
+        rows.handle_of(&[1, 2], "eva").expect("read").as_deref(),
+        Some(&b"hers"[..])
+    );
+    assert!(rows.serves(&[1, 2], "any.name").expect("read"));
+}

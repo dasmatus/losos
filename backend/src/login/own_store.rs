@@ -4,23 +4,23 @@
 //! removes them all for an administrator's reset; it never needs a secret.
 
 use super::sqlite_file::SqliteFile;
-use super::{Factors, SignIn};
+use super::Factors;
 use crate::signon::factor::rows::Rows;
 
 /// `losos-login`'s session file.
-pub struct OwnStore {
+pub(super) struct OwnStore {
     file: SqliteFile,
 }
 
 impl OwnStore {
     #[must_use]
-    pub fn new(file: SqliteFile) -> OwnStore {
+    pub(super) fn new(file: SqliteFile) -> OwnStore {
         OwnStore { file }
     }
 
     /// `name`'s factors; none before `losos-login` made its file.
     #[must_use]
-    pub fn factors(&self, name: &str) -> Factors {
+    pub(super) fn factors(&self, name: &str) -> Factors {
         // Read-write: a read-only connection cannot open a WAL file whose
         // shared-memory file is missing.
         let summary = self
@@ -32,7 +32,6 @@ impl OwnStore {
         Factors {
             app: summary.app,
             passkeys: summary.passkeys,
-            service: SignIn::LososLogin,
         }
     }
 
@@ -40,7 +39,7 @@ impl OwnStore {
     ///
     /// # Errors
     /// When the file cannot be written.
-    pub fn reset(&self, name: &str) -> anyhow::Result<()> {
+    pub(super) fn reset(&self, name: &str) -> anyhow::Result<()> {
         let done = match self.file.open(true) {
             Some(conn) => Rows::new(&conn)
                 .remove_all(name)

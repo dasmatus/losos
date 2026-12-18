@@ -1,6 +1,7 @@
-//! The sign-in page's markup: plain HTML and one stylesheet. Its one
-//! script only shows the passkey button; with JavaScript off the form
-//! works the same, so Tor Browser at its safest and I2P can sign in.
+//! The sign-in page's markup: plain HTML and one stylesheet. Its two
+//! scripts only show the passkey button and the moving pixel field; with
+//! JavaScript off the form works the same, so Tor Browser at its safest
+//! and I2P can sign in.
 
 use std::fmt::Write;
 
@@ -70,6 +71,7 @@ impl Page {
 <link rel="stylesheet" href="/auth/tokens.css">
 <link rel="stylesheet" href="/auth/login.css">
 <script src="/auth/passkey.js" defer></script>
+<script src="/auth/field.js" defer></script>
 </head>
 <body>
 <main class="stage">
@@ -138,8 +140,9 @@ mod tests {
     fn has_no_inline_script_and_no_inline_style() {
         let page = Page::default().render();
         assert!(!page.contains("<script>"));
-        assert_eq!(page.matches("<script").count(), 1);
+        assert_eq!(page.matches("<script").count(), 2);
         assert!(page.contains("<script src=\"/auth/passkey.js\" defer>"));
+        assert!(page.contains("<script src=\"/auth/field.js\" defer>"));
         assert!(!page.contains("style="));
         assert!(!page.contains("<style"));
         assert!(!page.contains("Create an account"));

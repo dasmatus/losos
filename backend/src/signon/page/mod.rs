@@ -21,11 +21,15 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 /// Files the page shows that this build does not carry: the box's
-/// palette (`/auth/tokens.css`) and the salmon (`/auth/salmon.png`).
+/// palette (`/auth/tokens.css`), the salmon (`/auth/salmon.png`), and the
+/// admin pages' pixel field (`/auth/field.js`) with its still frame
+/// (`/auth/pixels.svg`).
 #[derive(Debug, Clone, Default)]
 pub struct Assets {
     pub tokens: Option<PathBuf>,
     pub logo: Option<PathBuf>,
+    pub field: Option<PathBuf>,
+    pub still: Option<PathBuf>,
 }
 
 /// The page's query.
@@ -61,6 +65,8 @@ impl SignInPage {
             .route("/auth/tokens.css", web::get().to(Self::palette))
             .route("/auth/salmon.png", web::get().to(Self::logo))
             .route("/auth/passkey.js", web::get().to(Self::script))
+            .route("/auth/field.js", web::get().to(Self::field))
+            .route("/auth/pixels.svg", web::get().to(Self::still))
             .route("/auth/second", web::post().to(Self::submit_second));
     }
 

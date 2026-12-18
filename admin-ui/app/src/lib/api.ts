@@ -376,8 +376,8 @@ export function useMe(): Me | null {
   return React.useSyncExternalStore(subscribeAuth, getMe, getMe);
 }
 
-/** The https address of this page, which Authelia sends the browser back to.
- *  Authelia works over https only; the box serves both. The fragment goes
+/** The https address of this page, which LosOS Login sends the browser back to.
+ *  LosOS Login works over https only; the box serves both. The fragment goes
  *  too: it names the open document in Documents. */
 function httpsHere(): string {
   const { host, pathname, search, hash } = window.location;
@@ -385,10 +385,10 @@ function httpsHere(): string {
 }
 
 /* The session cookie is https only, so a page on plain http cannot tell a
- * signed-in person from a stranger. Sending them straight to Authelia would
+ * signed-in person from a stranger. Sending them straight to LosOS Login would
  * show someone who already has a session its second-factor page, so the
  * plain page goes to its own https address first, marked `?signin`; there
- * the dialog goes on to Authelia by itself only if nobody is signed in. */
+ * the dialog goes on to LosOS Login by itself only if nobody is signed in. */
 const SIGN_IN_MARK = "signin";
 
 function takeSignInMark(): boolean {
@@ -407,7 +407,7 @@ export function sentToSignIn(): boolean {
   return cameToSignIn;
 }
 
-/** Authelia's sign-in page, coming back here afterwards; from plain http,
+/** LosOS Login's sign-in page, coming back here afterwards; from plain http,
  *  this page's https address first. */
 export function signInUrl(): string {
   if (window.location.protocol === "http:") {
@@ -418,7 +418,7 @@ export function signInUrl(): string {
   return `https://${window.location.host}/auth/?rd=${encodeURIComponent(httpsHere())}`;
 }
 
-/** Whether the box's sign-in page answers. Authelia starts after the box
+/** Whether the box's sign-in page answers. LosOS Login starts after the box
  *  does, and until it answers nginx says 502; the sign-in dialog waits with
  *  a spinner rather than send anyone to an error page. */
 export async function signInPageReady(signal?: AbortSignal): Promise<boolean> {
@@ -432,7 +432,7 @@ export async function signInPageReady(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
-/** Sign out: forget the key, and end the Authelia session if there is one. */
+/** Sign out: forget the key, and end the LosOS Login session if there is one. */
 export function signOut(): void {
   const session = me !== null && !me.spareKey;
   dropToken();
@@ -528,7 +528,7 @@ export function subscribeAuth(onChange: () => void): () => void {
 }
 
 /** For useSyncExternalStore: whether this tab is signed in, by the spare
- *  key it holds or by an Authelia session GET /api/me confirmed. */
+ *  key it holds or by a LosOS Login session GET /api/me confirmed. */
 export function hasToken(): boolean {
   return getToken() !== null || me !== null;
 }
@@ -659,7 +659,7 @@ export interface ClaimState {
   /** Why not yet, in a sentence for the owner, when `ready` is false. */
   waitingFor?: string | null;
   /** Whether anyone can sign in as an administrator yet. False on a box set
-   *  up before sign-in went through Authelia; its owner makes the first
+   *  up before sign-in went through LosOS Login; its owner makes the first
    *  account with the spare key (`makeFirstAccount`). */
   people?: boolean;
 }
@@ -2888,7 +2888,7 @@ export interface Account {
   name: string;
   displayName: string;
   email: string;
-  factors: { app: boolean; passkeys: string[]; service?: "authelia" | "lososLogin" };
+  factors: { app: boolean; passkeys: string[] };
   /** Seconds since 1970. */
   passwordSetAt: number;
   /** When the password runs out, or null when it does not. */
@@ -2907,12 +2907,6 @@ export function postAccount(
   options: RequestOptions = {},
 ): Promise<{ name: string; displayName: string; email: string }> {
   return postJson("/api/account", details, options);
-}
-
-/** POST /api/account/code — the one-time code LosOS Login last made for
- *  them, behind their password. 403 `wrongPassword`, 404 `noCode`. */
-export function postAccountCode(password: string, options: RequestOptions = {}): Promise<{ code: string }> {
-  return postJson("/api/account/code", { password }, options);
 }
 
 // ── Windows network share ─────────────────────────────────────────────────
@@ -3078,11 +3072,6 @@ export function postHold(
   return postJson(`/api/moderation/${kind}`, body, options);
 }
 
-/** LosOS Login's own page for adding an authenticator app or a passkey. */
-export function twoFactorSettingsUrl(): string {
-  return `https://${window.location.host}/auth/settings/two-factor-authentication`;
-}
-
 // ── Sign-in ───────────────────────────────────────────────────────────────
 
 /* Probe a pasted token against a cheap authed route and store it if lososd
@@ -3104,7 +3093,7 @@ export async function signIn(candidate: string, options: RequestOptions = {}): P
 }
 
 /* POST /api/setup/claim with the spare key: the first account on a box that
- * was set up before people signed in through Authelia. The password becomes
+ * was set up before people signed in through LosOS Login. The password becomes
  * that person's sign-in password. */
 export async function makeFirstAccount(
   name: string,
