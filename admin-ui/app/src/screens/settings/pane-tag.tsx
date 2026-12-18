@@ -23,7 +23,7 @@ import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import { unslothModelsByTps, ollamaModelId, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
 import { BotAvatar, BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { Pen, Plus, X } from "@keyline-icons/react";
 
 /* Assistants (backend/src/tag.rs): the assistants people tag in LosOS Chat and the
@@ -105,7 +105,7 @@ function TagEditor({ view, onSaved, locked }: TagEditorProps) {
   };
 
   return (
-    <PaneSection>
+    <>
       <BotsSection view={view} locked={locked} save={save} onEdit={setEditing} />
       <ClearanceSection view={view} locked={locked} save={save} />
       <SkillsSection view={view} locked={locked} save={save} />
@@ -123,7 +123,7 @@ function TagEditor({ view, onSaved, locked }: TagEditorProps) {
           }}
         />
       )}
-    </PaneSection>
+    </>
   );
 }
 
@@ -141,9 +141,8 @@ function BotsSection({
 }) {
   const t = useT();
   return (
-    <>
-      <div className="flex items-center justify-between gap-2 px-1.5">
-        <GroupTitle className="pb-0">{t("tag.bots.title")}</GroupTitle>
+    <PaneSection title={t("tag.bots.title")} hint={t("tag.bots.summary")}>
+      <div className="flex justify-end px-1.5 pb-2">
         <Button size="sm" disabled={locked} onClick={() => onEdit("new")}>
           <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("tag.bots.new")}
@@ -159,8 +158,7 @@ function BotsSection({
           <BotRow key={bot.slug} bot={bot} last={index === view.assistants.length - 1} locked={locked} save={save} onEdit={onEdit} />
         ))}
       </Group>
-      <GroupCaption>{t("tag.bots.summary")}</GroupCaption>
-    </>
+    </PaneSection>
   );
 }
 
@@ -224,9 +222,8 @@ function BotRow({
 function ClearanceSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {
   const t = useT();
   return (
-    <Group>
-      <GroupTitle>{t("tag.clearance.title")}</GroupTitle>
-      <GroupCaption>{t("tag.clearance.summary")}</GroupCaption>
+    <PaneSection title={t("tag.clearance.title")} hint={t("tag.clearance.summary")}>
+      <Group>
       <StackRow last>
         <VisibilityField
           value={view.clearance}
@@ -236,7 +233,8 @@ function ClearanceSection({ view, locked, save }: { view: TagView; locked: boole
           onChange={(next) => void save(() => putTagClearance(next))}
         />
       </StackRow>
-    </Group>
+      </Group>
+    </PaneSection>
   );
 }
 
@@ -248,9 +246,8 @@ function SkillsSection({ view, locked, save }: { view: TagView; locked: boolean;
   const [prompt, setPrompt] = React.useState("");
   const addable = slug.trim() !== "" && display.trim() !== "" && prompt.trim() !== "" && !locked;
   return (
-    <Group>
-      <GroupTitle>{t("tag.skills.title")}</GroupTitle>
-      <GroupCaption>{t("tag.skills.summary")}</GroupCaption>
+    <PaneSection title={t("tag.skills.title")} hint={t("tag.skills.summary")}>
+      <Group>
       <ul>
         {view.skills.map((skill, index) => (
           <SkillRow key={`${skill.owner}/${skill.slug}`} skill={skill} last={index === view.skills.length - 1} save={save} />
@@ -277,7 +274,8 @@ function SkillsSection({ view, locked, save }: { view: TagView; locked: boolean;
         </div>
         <Input aria-label={t("tag.skills.prompt")} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={t("tag.skills.prompt")} className="min-w-0 flex-1" disabled={locked} />
       </form>
-    </Group>
+      </Group>
+    </PaneSection>
   );
 }
 
@@ -305,9 +303,8 @@ function AsksSection({ view }: { view: TagView }) {
     ...view.conversations.map((one) => ({ id: one.id, kind: t("tag.asks.done"), person: one.person, assistant: one.assistant, question: one.question, answer: one.answer, state: "done" })),
   ];
   return (
-    <Group>
-      <GroupTitle>{t("tag.asks.title")}</GroupTitle>
-      <GroupCaption>{t("tag.asks.summary")}</GroupCaption>
+    <PaneSection title={t("tag.asks.title")} hint={t("tag.asks.summary")}>
+      <Group>
       <ul>
         {rows.length === 0 && (
           <Row last>
@@ -326,6 +323,7 @@ function AsksSection({ view }: { view: TagView }) {
           </Row>
         ))}
       </ul>
-    </Group>
+      </Group>
+    </PaneSection>
   );
 }

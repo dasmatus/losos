@@ -310,16 +310,14 @@ try {
       const page = await context.newPage();
       // What the browser has kept for the page (a shot's `storage`, key to
       // string), as an owner's own browser would have it: the Overview's
-      // board, for one, lives only there.
-      if (shot.storage) {
-        await page.addInitScript((items) => {
-          try {
-            for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-          } catch {
-            // about:blank has no storage.
-          }
-        }, shot.storage);
-      }
+      // board, for one, lives only there. Every settings fold starts open.
+      await page.addInitScript((items) => {
+        try {
+          for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+        } catch {
+          // about:blank has no storage.
+        }
+      }, { "losos-settings-folds": "open", ...shot.storage });
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(String(e)));
       // Without a script the page cannot count its own refusals.

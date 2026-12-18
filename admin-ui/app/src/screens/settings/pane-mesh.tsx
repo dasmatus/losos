@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { HourStrip } from "./hour-strip";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import { describeWindow } from "./window";
 import { fmt } from "@/widgets/format";
 import { useEdge, type EdgeView } from "./use-edge";
@@ -461,11 +461,10 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
       }
     };
     return (
-      <PaneSection>
-        <GroupTitle className="flex items-center gap-2">
-          {t("panes.mesh.edge.listTitle")}
-          {looking ? <Spinner size={14} label={t("panes.mesh.edge.looking")} /> : null}
-        </GroupTitle>
+      <PaneSection
+        title={t("panes.mesh.edge.listTitle")}
+        badge={looking ? <Spinner size={14} label={t("panes.mesh.edge.looking")} className="inline-block align-middle" /> : undefined}
+      >
         <TooltipProvider>
           <Group data-edge-list="found">
             {pausedAt !== null && <PausedRow at={pausedAt} reachable />}
@@ -584,8 +583,7 @@ export function EdgeGroup({ view }: { view: EdgeView }) {
     mark = "searching";
   }
   return (
-    <PaneSection>
-      <GroupTitle>{t("panes.mesh.edge.title")}</GroupTitle>
+    <PaneSection title={t("panes.mesh.edge.title")}>
       <Group>
         {pausedAt !== null && <PausedRow at={pausedAt} reachable={false} />}
         <Row last data-edge={mark} data-discovery={discovery}>
@@ -629,8 +627,7 @@ export function ClusterGroup({ view, locked }: { view: EdgeView; locked: boolean
     }
   };
   return (
-    <PaneSection>
-      <GroupTitle>{t("panes.mesh.cluster.title")}</GroupTitle>
+    <PaneSection title={t("panes.mesh.cluster.title")}>
       <Group>
         {rows.map((c, i) => {
           const isMine = c.name === mine;
@@ -702,8 +699,7 @@ export function LocalShareGroup({ view, form }: { view: EdgeView; form: Settings
           ? "kindashared"
           : null;
   return (
-    <PaneSection data-section="local-share">
-      <GroupTitle>{t("panes.mesh.local.title")}</GroupTitle>
+    <PaneSection data-section="local-share" title={t("panes.mesh.local.title")}>
       <Group>
         {paused !== null && (
           <Row data-local-sharing="paused">
@@ -785,8 +781,7 @@ export function ManageGroup({ view, locked }: { view: EdgeView; locked: boolean 
     }
   };
   return (
-    <PaneSection>
-      <GroupTitle>{t("panes.mesh.manage.title")}</GroupTitle>
+    <PaneSection title={t("panes.mesh.manage.title")}>
       <Group>
         <SwitchRow
           id={id}
@@ -855,8 +850,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
       <LocalShareGroup view={edge} form={form} />
       {!edgeless && <ManageGroup view={edge} locked={form.locked} />}
 
-      <PaneSection>
-        <GroupTitle>{t("panes.mesh.otherBoxes")}</GroupTitle>
+      <PaneSection title={t("panes.mesh.otherBoxes")}>
         <Group>
           <SwitchRow
             id={joinId}
@@ -877,8 +871,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
         <GroupCaption>{t("panes.mesh.joinCaption")}</GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.mesh.spareTime")}</GroupTitle>
+      <PaneSection title={t("panes.mesh.spareTime")}>
         <Group>
           <SwitchRow
             id={shareId}
