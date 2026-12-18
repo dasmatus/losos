@@ -83,14 +83,14 @@ pub fn certifies(cert: &Certificate, ek: &Public) -> Result<(), CertError> {
         return Err(CertError::WrongKey);
     };
     let spki = cert
-        .tbs_certificate
-        .subject_public_key_info
+        .tbs_certificate()
+        .subject_public_key_info()
         .to_der()
         .map_err(|_| CertError::Malformed)?;
-    let key = rsa::RsaPublicKey::from_public_key_der(&spki).map_err(|_| CertError::WrongKey)?;
-    let theirs = key.n().to_bytes_be();
-    let ours = rsa::BigUint::from_bytes_be(modulus).to_bytes_be();
-    if theirs == ours && key.e() == &rsa::BigUint::from(*exponent) {
+    let key = rsa::PublicKey::from_public_key_der(&spki).map_err(|_| CertError::WrongKey)?;
+    let ours = rsa::BoxedUint::from_be_slice_vartime(modulus).to_be_bytes_trimmed_vartime();
+    let e = rsa::BoxedUint::from(*exponent).to_be_bytes_trimmed_vartime();
+    if key.n_bytes() == ours && key.e_bytes() == e {
         Ok(())
     } else {
         Err(CertError::WrongKey)
@@ -98,9 +98,9 @@ pub fn certifies(cert: &Certificate, ek: &Public) -> Result<(), CertError> {
 }
 
 fn is_ca(cert: &Certificate) -> bool {
-    cert.tbs_certificate
-        .extensions
-        .iter()
+    cert.tbs_certificate()
+        .extensions()
+        .into_iter()
         .flatten()
         .find(|e| e.extn_id.to_string() == BASIC_CONSTRAINTS)
         .and_then(|e| BasicConstraints::from_der(e.extn_value.as_bytes()).ok())
@@ -109,20 +109,20 @@ fn is_ca(cert: &Certificate) -> bool {
 
 /// Did `issuer` sign `cert`?
 fn signed_by(cert: &Certificate, issuer: &Certificate) -> Result<bool, CertError> {
-    if cert.tbs_certificate.issuer != issuer.tbs_certificate.subject {
+    if cert.tbs_certificate().issuer() != issuer.tbs_certificate().subject() {
         return Ok(false);
     }
     let tbs = cert
-        .tbs_certificate
+        .tbs_certificate()
         .to_der()
         .map_err(|_| CertError::Malformed)?;
-    let sig = cert.signature.raw_bytes();
+    let sig = cert.signature().raw_bytes();
     let spki = issuer
-        .tbs_certificate
-        .subject_public_key_info
+        .tbs_certificate()
+        .subject_public_key_info()
         .to_der()
         .map_err(|_| CertError::Malformed)?;
-    let alg = cert.signature_algorithm.oid.to_string();
+    let alg = cert.signature_algorithm().oid.to_string();
     Ok(match alg.as_str() {
         RSA_SHA256 => rsa_verify::<sha2::Sha256>(&spki, &tbs, sig),
         RSA_SHA384 => rsa_verify::<sha2::Sha384>(&spki, &tbs, sig),
@@ -138,7 +138,7 @@ where
 {
     use rsa::pkcs8::DecodePublicKey;
     use rsa::signature::Verifier;
-    let Ok(key) = rsa::RsaPublicKey::from_public_key_der(spki) else {
+    let Ok(key) = rsa::PublicKey::from_public_key_der(spki) else {
         return false;
     };
     let Ok(sig) = rsa::pkcs1v15::Signature::try_from(sig) else {

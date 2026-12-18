@@ -13,6 +13,7 @@ import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
 import emoji from "./emoji";
+import gifs from "./gifs";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import secureChatLaw from "./secure-chat-law";
@@ -55,6 +56,7 @@ import office from "./office";
 import paper from "./paper";
 import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
+import paperPublish from "./paper-publish";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
@@ -145,6 +147,7 @@ export const MESSAGES = {
   ...manage,
   ...chat,
   ...emoji,
+  ...gifs,
   ...secureChat,
   ...secureChatLaw,
   ...secureChatLawEea,
@@ -154,6 +157,7 @@ export const MESSAGES = {
   ...paper,
   ...paperComments,
   ...paperFigures,
+  ...paperPublish,
   ...mail,
   ...contacts,
   ...calendar,
