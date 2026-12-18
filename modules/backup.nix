@@ -534,7 +534,7 @@ let
       done
       if [ -s "$staged/identity/users.yml" ]; then
         install -D -m 0640 "$staged/identity/users.yml" /var/lib/losos-identity/users.yml
-        chgrp authelia-losos /var/lib/losos-identity/users.yml 2>/dev/null || true
+        chgrp ${config.systemd.services.lososd.environment.LOSOS_PEOPLE_GROUP or "authelia-losos"} /var/lib/losos-identity/users.yml 2>/dev/null || true
       fi
       if [ -s "$staged/identity/proxy-token" ]; then
         install -D -m 0600 "$staged/identity/proxy-token" ${lib.escapeShellArg proxyToken}
