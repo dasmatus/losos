@@ -269,7 +269,7 @@ it.
 ### History and LosOS Repos
 
 Every Apply, storage change and factory reset is one commit in `/etc/nixos`,
-the repository `losos-ctl install` made. The commit is named after the
+the repository the installer made. The commit is named after the
 settings it changed, `Change hostName, cluster.enable`, with the before and
 after of each in the body. **Settings, History** lists the last forty.
 

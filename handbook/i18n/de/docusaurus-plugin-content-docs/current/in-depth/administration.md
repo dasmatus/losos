@@ -302,7 +302,7 @@ Appliance es nie liest.
 
 Jedes Apply, jede Speicheränderung und jedes Zurücksetzen auf
 Werkseinstellungen ist ein Commit in `/etc/nixos`, dem Repository, das
-`losos-ctl install` angelegt hat. Der Commit ist nach den Einstellungen
+der Installer angelegt hat. Der Commit ist nach den Einstellungen
 benannt, die er geändert hat, `Change hostName, cluster.enable`, mit dem
 Vorher und Nachher jeder Einstellung im Body. **Einstellungen, Historie** listet
 die letzten vierzig.

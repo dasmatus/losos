@@ -119,8 +119,8 @@ ako záchranný slot, ktorým sa overuje `losos-ctl grow`. Väzba na PCR zámern
 neexistuje. Zariadenie sa aktualizuje samo bez obsluhy a nemá shell, z ktorého by sa
 dalo zotaviť zo zablokovania.
 
-Ak inštalačné médium nevidí `/dev/tpmrm0`, alebo s `losos-ctl install
---no-tpm`, je zariadenie v režime kľúčového súboru. `install-target.nix` nastaví
+Ak inštalačné médium nevidí `/dev/tpmrm0`, alebo keď sa na obrazovke
+inštalátora zvolí súbor s kľúčom, je zariadenie v režime kľúčového súboru. `install-target.nix` nastaví
 `tpm.enable = false` a kľúčový súbor ide do initrd ako
 `/crypto_keyfile.bin` na nešifrovanom ESP. Dva tvary crypttab sa navzájom
 vylučujú: systemd-cryptsetup, ktorý dostane kľúčový súbor *aj* `tpm2-device=`,
