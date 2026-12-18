@@ -29,14 +29,27 @@ impl Catalogue {
     /// in `crate::agents` rule out before a build ships.
     #[must_use]
     pub fn load() -> Catalogue {
-        let table: Table =
-            serde_json::from_str(include_str!("../../agents.json")).expect("agents.json parses");
         let schema: Value =
             serde_json::from_str(include_str!("../../schema.json")).expect("schema.json parses");
+        Catalogue::with(&schema)
+    }
+
+    /// The catalogue without the bodies `schema.json` documents: enough to
+    /// place a call, at a tenth of the parsing.
+    /// # Panics
+    /// When `agents.json` does not parse, as [`Catalogue::load`].
+    #[must_use]
+    pub fn bare() -> Catalogue {
+        Catalogue::with(&Value::Null)
+    }
+
+    fn with(schema: &Value) -> Catalogue {
+        let table: Table =
+            serde_json::from_str(include_str!("../../agents.json")).expect("agents.json parses");
         let tools = table
             .tools
             .into_iter()
-            .map(|(name, entry)| Catalogue::tool(&schema, name, entry))
+            .map(|(name, entry)| Catalogue::tool(schema, name, entry))
             .collect();
         Catalogue {
             tools,

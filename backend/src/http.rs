@@ -181,11 +181,9 @@ impl Principal {
     fn is_admin(&self) -> bool {
         match self {
             Principal::Spare => true,
-            Principal::Person(p) => p.is_admin(),
-            Principal::Edge
-            | Principal::Companion(_)
-            | Principal::Backups(_)
-            | Principal::Directory(_) => false,
+            // The companion's person is shaped by their grants already.
+            Principal::Person(p) | Principal::Companion(p) => p.is_admin(),
+            Principal::Edge | Principal::Backups(_) | Principal::Directory(_) => false,
         }
     }
 
@@ -305,7 +303,7 @@ fn identify(api: &Api, req: &HttpRequest) -> Option<Principal> {
         let grant = api.companion.check(token, host)?;
         return match (lookup(&grant.person)?, grant.client) {
             (Principal::Person(p), crate::companion::Client::Companion) => {
-                Some(Principal::Companion(p))
+                Some(Principal::Companion(crate::agents::GrantFile::agent(p)))
             }
             (Principal::Person(p), crate::companion::Client::Backups) => {
                 Some(Principal::Backups(p))
