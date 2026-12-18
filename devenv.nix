@@ -232,17 +232,11 @@ in
     set -e
     for m in backend/plugins/*/Cargo.toml; do echo "── $m (wasm32)"
       cargo clippy --manifest-path "$m" --target wasm32-unknown-unknown --all-targets -- -D warnings; done
-    echo "── backend/mdx (wasm32)"
-    cargo clippy --manifest-path backend/mdx/Cargo.toml \
-      --target wasm32-unknown-unknown --features wasm -- -D warnings
-    echo "── backend/sheets-core (wasm32)"
-    cargo clippy --manifest-path backend/sheets-core/Cargo.toml \
-      --target wasm32-unknown-unknown --features wasm -- -D warnings
     echo "── admin-ui/lab/core (wasm32)"
     cargo clippy --manifest-path admin-ui/lab/core/Cargo.toml \
       --target wasm32-unknown-unknown --lib -- -D warnings
   '';
-  scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins and the browser builds of losos-mdx, sheets-core and Diagrams' core, all wasm32.";
+  scripts.lint-wasm.description = "clippy -D warnings on lososd's plugins and the browser build of Diagrams' core, both wasm32 (losos-mdx and sheets-core are linted in losos-project/common).";
 
   # The registrar's Bitcoin and Monero orders run against real regtest
   # nodes (edge/registrar/tests/{bitcoin,monero}.rs), and its Tang keys
