@@ -1,5 +1,6 @@
 //! The files the sign-in pages load: their stylesheet and script, built
-//! in, and the box's palette and salmon, read from the files given.
+//! in, and the box's palette, salmon and pixel field, read from the files
+//! given.
 
 use super::{Assets, SignInPage};
 use actix_web::{web, HttpResponse};
@@ -20,9 +21,24 @@ impl SignInPage {
 
     /// The salmon beside the name; 404 when this build was given none.
     pub async fn logo(assets: web::Data<Assets>) -> HttpResponse {
-        match Self::read(assets.logo.clone()).await {
+        Self::file(assets.logo.clone(), "image/png").await
+    }
+
+    /// The admin pages' moving pixel field, drawn behind the page; 404
+    /// when this build was given none, and the still frame stays.
+    pub async fn field(assets: web::Data<Assets>) -> HttpResponse {
+        Self::file(assets.field.clone(), "text/javascript; charset=utf-8").await
+    }
+
+    /// The field's still frame, the page's background without a script.
+    pub async fn still(assets: web::Data<Assets>) -> HttpResponse {
+        Self::file(assets.still.clone(), "image/svg+xml").await
+    }
+
+    async fn file(path: Option<PathBuf>, kind: &'static str) -> HttpResponse {
+        match Self::read(path).await {
             Some(bytes) => HttpResponse::Ok()
-                .content_type("image/png")
+                .content_type(kind)
                 .insert_header(("Cache-Control", "public, max-age=86400"))
                 .body(bytes),
             None => HttpResponse::NotFound().finish(),

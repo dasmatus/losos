@@ -54,6 +54,7 @@ impl SecondPage {
 <link rel="stylesheet" href="/auth/tokens.css">
 <link rel="stylesheet" href="/auth/login.css">
 <script src="/auth/passkey.js" defer></script>
+<script src="/auth/field.js" defer></script>
 </head>
 <body>
 <main class="stage">

@@ -194,15 +194,11 @@ für den Ersatzschlüssel, der kein Konto hat.
 - **Passwort**: wann du es zuletzt geändert hast und wann es abläuft, wenn
   die Box diese Regel hat. Ein neues Passwort folgt denselben Regeln wie das
   erste und öffnet auch LosOS Cloud und LosOS Repos.
-- **Zwei-Faktor-Anmeldung**: ob du eine Authenticator-App hast und wie
-  viele Passkeys. **LosOS Login öffnen** öffnet die eigene Seite von LosOS
-  Login in einem neuen Tab, wo du sie hinzufügst oder entfernst. Mit einem
-  davon fragt LosOS Login bei jeder Anmeldung nach dem Passwort danach.
-- **Einmalcode**: LosOS Login verlangt einen Code, bevor es deine zweiten
-  Faktoren ändert, und würde ihn sonst per E-Mail schicken. Die Box
-  verschickt keine E-Mails, also fordere den Code auf der Seite von LosOS
-  Login an, komm hierher zurück, gib dein Passwort ein und wähle **Code
-  zeigen**.
+- **Zwei-Faktor-Anmeldung**: deine Authenticator-App und deine Passkeys.
+  Du fügst sie direkt hier hinzu oder entfernst sie. Vor einer Änderung
+  fragt die Box nach deinem Passwort, außer du hast es in den letzten fünf
+  Minuten eingegeben. Mit einem davon fragt LosOS Login bei jeder Anmeldung
+  nach dem Passwort danach.
 
 ## Anmelderegeln \{#sign-in-rules}
 

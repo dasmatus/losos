@@ -359,7 +359,7 @@ pkgs.testers.nixosTest {
                     m, "POST", "/api/setup/claim", data={"name": name, "password": password}
                 )
                 assert code == 200, (m.name, code, body)
-                m.wait_for_unit("authelia-losos.service")
+                m.wait_for_unit("losos-login.service")
                 m.wait_for_open_port(9091)
                 cookies[m.name] = sign_in(m)
 
