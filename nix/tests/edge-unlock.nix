@@ -20,7 +20,7 @@
 #   6. the owner takes the report back and the box opens unattended again.
 {
   pkgs,
-  disko,
+  common,
 }:
 
 let
@@ -96,7 +96,7 @@ pkgs.testers.nixosTest {
         # nix/tests/virtiofs.nix: the closure this node installs is too many
         # inodes for virtiofsd under a 20000-descriptor limit.
         (import ./virtiofs.nix pkgs)
-        disko.nixosModules.disko
+        common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
         ../../modules/boot.nix
@@ -106,8 +106,6 @@ pkgs.testers.nixosTest {
 
       losos.installer.package = lososPkgs.losos-ctl;
       losos.targetDrives = [ "/dev/vdb" ];
-      # The medium's edge, which `--tang-edge` with no address asks.
-      losos.edgeGateway.registrarUrl = edgeUrl;
 
       disko.enableConfig = false;
 
@@ -200,7 +198,8 @@ pkgs.testers.nixosTest {
     machine.wait_for_unit("multi-user.target")
 
     with subtest("--tang-edge asks the edge, needs the TPM, and stops on an edge that is not there"):
-        machine.succeed("losos-install --tang-edge --emit-target /tmp/edge.nix")
+        # The address the edge-prefilled medium wraps in, for `--tang-edge` with none.
+        machine.succeed("LOSOS_REGISTRAR_URL=${edgeUrl} losos-install --tang-edge --emit-target /tmp/edge.nix")
         target = machine.succeed("cat /tmp/edge.nix")
         m = re.search(r'\{ url = "${edgeUrl}/tang/([0-9a-f]{32})"; thumbprint = "([A-Za-z0-9_-]+)"; edge = true; \}', target)
         assert m, target

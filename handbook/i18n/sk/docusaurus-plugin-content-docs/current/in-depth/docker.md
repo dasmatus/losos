@@ -42,6 +42,46 @@ beží na sieti hostiteľa, ako to formát aplikácií už vyžaduje. rootlesski
 démonovi vlastný sieťový menný priestor cez pasta. Port, ktorý tam kontajner
 otvorí, sa otvorí aj na zariadení.
 
+## Služby z obchodu
+
+Služba z panela Obchod beží na Dockeri účtu, pod ktorým beží. Synchronizácia
+obchodu zapíše pre každú službu jednu jednotku,
+`losos-store-service-<id>`, ktorá spustí kontajner ako `docker-<účet>` na
+sieti hostiteľa, bez oprávnení navyše a bez nových privilégií. Hodnoty služby
+k nej prídu ako poverenie jednotky, nikdy v jej texte. Jej `/data` je jej
+vlastný priečinok v dátovej doméne účtu. Domovský priečinok účtu zostáva
+zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
+`docker-<účet>` cez neho k tomuto priečinku, ale nedovolí mu ho vypísať, a
+nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
+Podmane ako `notshared`. `nix/tests/store-docker.nix` takto spustí službu.
+
+## KVM
+
+Ak má box `/dev/kvm`, démon predvolene spúšťa kontajnery v KVM: crun,
+zavolaný ako `krun`, spustí každý kontajner ako malý vlastný virtuálny
+stroj (libkrun) s procesmi kontajnera vnútri. Proces, ktorý z kontajnera
+unikne, skončí v jadre toho stroja, nie v jadre boxu. Sokety stroja sa
+prenášajú do sieťového menného priestoru démona, takže služba na sieti
+hostiteľa stále odpovedá na adresách boxu. Stroj služby z obchodu dostane
+jeden virtuálny procesor a najviac 512 MiB pamäte a box mu stránku pridelí,
+až keď ju stroj použije.
+
+Box bez `/dev/kvm` (starší procesor alebo virtuálny stroj bez vnorenej
+virtualizácie) spúšťa kontajnery cez runc ako doteraz, rovnako ako box v
+emulátore, napríklad v QEMU bez KVM, ktorého `/dev/kvm` stroj libkrun
+nespustí. Modul KVM procesora sa môže načítať chvíľu po štarte démona;
+démon naň počká a raz sa reštartuje, aby ho prevzal.
+`losos.docker.kvm = false` ponechá runc všade. `docker info` ukáže, ktorý
+runtime démon zvolil.
+
+VMM, ktorý libkrun spúšťa, je vlastný proces kontajnera. Ostáva v menných
+priestoroch kontajnera, beží ako `docker-<account>` bez oprávnení (capabilities)
+a bez nových privilégií, pod filtrom seccomp od Dockeru a vidí len súbory
+kontajnera a jeho `/data`. Vnorená virtualizácia ostáva vypnutá. Jednotka
+celého démona povoľuje zo zariadení len `/dev/kvm` a `/dev/net/tun`, necháva
+`/usr`, `/boot` a `/etc` len na čítanie, zatvára moduly jadra, log jadra a
+hodiny a povoľuje len sokety Unix, IP a netlink.
+
 ## Swarm
 
 Ten istý démon môže byť správcom alebo pracovníkom Swarmu. Rola sa volí až za

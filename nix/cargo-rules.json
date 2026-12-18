@@ -664,47 +664,6 @@
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/plugins/sdk/src/cache.rs": {
-      "free-function": 5
-    },
-    "backend/plugins/sdk/src/clock.rs": {
-      "free-function": 4
-    },
-    "backend/plugins/sdk/src/config.rs": {
-      "free-function": 2
-    },
-    "backend/plugins/sdk/src/dispatch.rs": {
-      "free-function": 1
-    },
-    "backend/plugins/sdk/src/fs.rs": {
-      "free-function": 15
-    },
-    "backend/plugins/sdk/src/jobs.rs": {
-      "free-function": 1
-    },
-    "backend/plugins/sdk/src/lib.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/plugins/sdk/src/lock.rs": {
-      "free-function": 2,
-      "short-name": 1
-    },
-    "backend/plugins/sdk/src/log.rs": {
-      "free-function": 5
-    },
-    "backend/plugins/sdk/src/random.rs": {
-      "free-function": 3
-    },
-    "backend/plugins/sdk/src/request.rs": {
-      "free-function": 1,
-      "short-name": 3
-    },
-    "backend/plugins/sdk/src/units.rs": {
-      "free-function": 3
-    },
     "backend/plugins/statistics/src/lib.rs": {
       "constant": 1,
       "free-function": 3,
@@ -1238,10 +1197,9 @@
       "short-name": 3
     },
     "backend/src/credentials.rs": {
-      "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "constant": 1,
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/dbus.rs": {
       "free-function": 2,
@@ -1520,7 +1478,7 @@
       "short-name": 3
     },
     "backend/src/grow.rs": {
-      "constant": 5,
+      "constant": 3,
       "free-function": 3,
       "long-doc-comment": 2,
       "short-name": 1
@@ -1540,8 +1498,8 @@
     },
     "backend/src/http.rs": {
       "constant": 30,
-      "free-function": 314,
-      "long-doc-comment": 19,
+      "free-function": 312,
+      "long-doc-comment": 18,
       "short-name": 18
     },
     "backend/src/ical.rs": {
@@ -1596,17 +1554,6 @@
       "free-function": 5,
       "long-doc-comment": 1
     },
-    "backend/src/logs/catalogue.rs": {
-      "constant": 2,
-      "free-function": 1,
-      "long-doc-comment": 1
-    },
-    "backend/src/logs/journal.rs": {
-      "constant": 5,
-      "free-function": 6,
-      "long-doc-comment": 2,
-      "short-name": 6
-    },
     "backend/src/logs/lososd.rs": {
       "constant": 1,
       "free-function": 1
@@ -1614,15 +1561,11 @@
     "backend/src/logs/mod.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/logs/redact.rs": {
-      "constant": 11,
-      "long-doc-comment": 1
-    },
     "backend/src/logs/server.rs": {
       "constant": 4,
-      "free-function": 20,
-      "long-doc-comment": 2,
-      "short-name": 19
+      "free-function": 19,
+      "long-doc-comment": 1,
+      "short-name": 18
     },
     "backend/src/losos.rs": {
       "constant": 5,
@@ -1711,9 +1654,9 @@
     },
     "backend/src/office_rooms.rs": {
       "constant": 3,
-      "free-function": 9,
+      "free-function": 5,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 1
     },
     "backend/src/options.rs": {
       "constant": 3,
@@ -1744,46 +1687,9 @@
       "long-doc-comment": 1,
       "short-name": 2
     },
-    "backend/src/plugin/exec.rs": {
-      "constant": 2,
-      "free-function": 5,
-      "short-name": 1
-    },
-    "backend/src/plugin/files.rs": {
-      "constant": 1,
-      "free-function": 16,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/src/plugin/host.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "short-name": 1
-    },
-    "backend/src/plugin/manifest.rs": {
-      "constant": 3,
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
     "backend/src/plugin/mod.rs": {
       "constant": 1,
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
-    "backend/src/plugin/net.rs": {
-      "constant": 2,
-      "free-function": 3,
-      "long-doc-comment": 1
-    },
-    "backend/src/plugin/trust.rs": {
-      "free-function": 2,
-      "long-doc-comment": 1
-    },
-    "backend/src/plugin/units.rs": {
-      "free-function": 7,
-      "long-doc-comment": 1
+      "free-function": 2
     },
     "backend/src/profiles.rs": {
       "constant": 9,
@@ -1902,8 +1808,8 @@
     },
     "backend/src/supervisor.rs": {
       "constant": 4,
-      "free-function": 17,
-      "long-doc-comment": 7
+      "free-function": 14,
+      "long-doc-comment": 5
     },
     "backend/src/tag.rs": {
       "constant": 28,
@@ -1959,10 +1865,6 @@
       "free-function": 7,
       "long-doc-comment": 1,
       "short-name": 3
-    },
-    "backend/src/trace.rs": {
-      "free-function": 2,
-      "long-doc-comment": 1
     },
     "backend/src/user_apps.rs": {
       "constant": 10,

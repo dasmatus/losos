@@ -898,7 +898,7 @@ mod tests {
     mod outside_keys;
 
     fn key(uid: &str, password: Option<&str>) -> SignedSecretKey {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let sub = SubkeyParamsBuilder::default()
             .key_type(KeyType::ECDH(ECCCurve::Curve25519Legacy))
             .can_encrypt(EncryptionCaps::All)
@@ -1057,14 +1057,14 @@ mod tests {
     #[derive(Default)]
     struct Jar(Mutex<BTreeMap<PathBuf, Vec<u8>>>);
 
-    impl crate::credentials::Seal for Arc<Jar> {
+    impl crate::credentials::Seal for Jar {
         fn seal(
             &self,
             _name: &str,
             _key: crate::credentials::Key,
             value: &[u8],
             out: &Path,
-        ) -> anyhow::Result<()> {
+        ) -> std::io::Result<()> {
             std::fs::write(out, b"sealed")?;
             self.0
                 .lock()
@@ -1072,15 +1072,15 @@ mod tests {
                 .insert(out.to_path_buf(), value.to_vec());
             Ok(())
         }
-        fn open(&self, _name: &str, path: &Path) -> anyhow::Result<Vec<u8>> {
+        fn open(&self, _name: &str, path: &Path) -> std::io::Result<Vec<u8>> {
             self.0
                 .lock()
                 .unwrap()
                 .get(path)
                 .cloned()
-                .ok_or_else(|| anyhow::anyhow!("not sealed"))
+                .ok_or_else(|| std::io::Error::other("not sealed"))
         }
-        fn restart(&self, _units: &[String]) -> anyhow::Result<()> {
+        fn restart(&self, _units: &[String]) -> std::io::Result<()> {
             Ok(())
         }
     }

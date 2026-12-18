@@ -1,11 +1,8 @@
-//! The LosOS companion's tokens, as a real `lososd` meets them: a Bearer
-//! header with a LosOS Login access token, asked about at a stand-in for
-//! LosOS Login's introspection endpoint (`src/companion.rs`).
-//!
-//! The stand-in knows four tokens: one LosOS Login issued to the
-//! companion for `ada`, one to LosOS Desktop's backups for her, one it
-//! issued to some other client, and one it no longer counts. It records each question, so the test can see the
-//! host the token was asked about at and the client lososd asked as.
+//! The LosOS companion's tokens as a real `lososd` meets them: a Bearer
+//! LosOS Login access token, asked about at a stand-in for its
+//! introspection endpoint (`src/companion.rs`). The stand-in knows a
+//! companion token for `ada`, a backups one, another client's and a dead
+//! one, and records each question with its host and asking client.
 
 use assert_fs::TempDir;
 use serde_json::{json, Value};
@@ -16,6 +13,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[path = "companion/agent_tools.rs"]
+mod agent_tools;
 #[path = "companion/backups_token.rs"]
 mod backups_token;
 
@@ -85,7 +84,7 @@ fn chrono_now() -> i64 {
 struct Daemon {
     child: Child,
     port: u16,
-    _dir: TempDir,
+    dir: TempDir,
 }
 
 impl Drop for Daemon {
@@ -132,7 +131,7 @@ impl Daemon {
         let d = Daemon {
             child: cmd.spawn().unwrap(),
             port,
-            _dir: dir,
+            dir,
         };
         let deadline = Instant::now() + Duration::from_secs(30);
         while Instant::now() < deadline {

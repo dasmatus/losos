@@ -22,17 +22,12 @@ in
     enable = true;
     efiSupport = false;
     devices = lib.mkDefault [ (builtins.head config.losos.targetDrives) ];
-    configurationLimit = 5;
   };
 
-  # Keep the last five generations in the boot menu, on either loader (the
-  # GRUB half is in the block above). The ESP is 500 MiB (disko.nix) and
-  # every nightly rebuild that lands a new linuxPackages_latest kernel copies
-  # a kernel and an initrd into it; with no cap the ESP fills in months and
-  # `nixos-rebuild switch` fails on the bootloader step, on a box with no
-  # shell. The store side is nix.gc in updates.nix; this is the half that
-  # frees the ESP, and the two are kept together in nix/tests/invariants.nix.
-  boot.loader.systemd-boot.configurationLimit = 5;
+  # Both loaders keep the last five generations in the boot menu
+  # (losos.common.updates.generations, set in updates.nix): the ESP is
+  # 500 MiB (disko.nix) and every nightly rebuild that lands a new
+  # linuxPackages_latest kernel copies a kernel and an initrd into it.
 
   # Latest upstream kernel. The losos appliance runs on repurposed mini-PCs
   # whose NVMe/Wi-Fi/sleep hardware quirks are fixed fastest in mainline, so
@@ -99,22 +94,11 @@ in
     "vmw_pvscsi"
   ];
 
-  # Keyfile path: inject the keyfile from the host into the initrd. The TPM
-  # path needs no secret — the key lives in the LUKS2 header, sealed by TPM2 —
-  # and must declare none: /etc/keys/persist-keyfile exists on that path too
-  # (the recovery slot inside /persist), and an entry here would bake it onto
-  # the ESP. nix/tests/invariants.nix asserts the set is empty.
-  boot.initrd.secrets =
-    if useTpm then { } else { "/crypto_keyfile.bin" = "/etc/keys/persist-keyfile"; };
-
-  # Point the initrd unlock of `persist` (whose device entry disko generates
-  # from the layout) at that baked-in secret. Deliberately NOT expressed as
-  # disko's settings.keyFile: disko reuses that value at *format* time with
-  # precedence over passwordFile, and /crypto_keyfile.bin only ever exists
-  # inside the initrd — formatting on the installer would fail.
-  boot.initrd.luks.devices.persist.keyFile = lib.mkIf (!useTpm) "/crypto_keyfile.bin";
+  # The keyfile path's initrd secret and the TPM2 path's crypttab token are
+  # set in disko.nix (losos.common.disko.persist.encryption.unlock).
 
   # impermanence bind-mounts from /persist, so /persist must be mounted before
-  # the sysroot is populated.
+  # the sysroot is populated. losos.common.impermanence marks it too; this
+  # line keeps it for the tests that import boot.nix without impermanence.
   fileSystems."/persist".neededForBoot = true;
 }

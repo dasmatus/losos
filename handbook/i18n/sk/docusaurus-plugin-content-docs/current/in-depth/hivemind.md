@@ -11,8 +11,8 @@ Hivemind je spôsob, akým jeden box obsluhuje ľudí iného boxu, ktorý je
 príliš vyťažený, a akým sa bude replikovať spoločné úložisko medzi boxmi.
 Jeho jadro, formát a pravidlá synchronizácie, je v `backend/hivemind`;
 služba, ktorá drží úle na boxe a hovorí so spárovanými boxmi,
-`losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge a
-replikované zväzky sú na ňom postavené v ďalších vydaniach.
+`losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge je
+postavený na ňom (nižšie); replikované zväzky prídu v ďalšom vydaní.
 
 ## Objekty
 
@@ -73,8 +73,10 @@ sa verzie stretnú.
 
 Dva boxy si dôverujú, až keď ich vlastník spáruje. Jeden box ukáže kód z
 20 znakov; vlastník ho napíše na druhom. Každá strana dokáže, že kód pozná,
-nad vlastným verejným kľúčom, takže box uprostred bez kódu nemôže podstrčiť
-svoj kľúč za žiadnu z nich. Kód platí raz, správny či nesprávny, a desať
+nad vlastným menom, adresou spojenia a verejným kľúčom, takže box uprostred
+bez kódu nemôže podstrčiť za žiadnu z nich ani svoj kľúč, ani svoju adresu.
+Box zapisuje pod číslom odvodeným z kľúča, nie z mena, takže dva boxy s
+rovnakým menom si nikdy neprepíšu úpravy. Kód platí raz, správny či nesprávny, a desať
 minút. Cesta párovania odpovedá, len kým sa kód ukazuje.
 
 ## Spojenie
@@ -96,6 +98,18 @@ boxom, ktoré navrhne edge, a box, na ktorom sa človek prihlási, si stiahne
 len to, čo otvorí. Ostatní kandidáti svoju kópiu hneď zmažú; ten použitý ju
 zmaže na konci relácie. Údaje iných ľudí prijme len box, ktorý zdieľa svoje
 úložisko, a drží len zapečatené objekty, ku ktorým nemá kľúč.
+
+## Prepnutie pri záťaži
+
+Každý heartbeat povie edgeu, aký je box vyťažený, a od hivemindu jeho kľúč,
+či zdieľa úložisko a s ktorými boxmi je spárovaný. Keď je box minútu
+vyťaženejší ako 1,5 na jadro alebo jeho heartbeat mešká minútu, edge pošle
+jeho mená jednému spárovanému boxu, ktorý zdieľa úložisko a s ktorým sa
+spárovali navzájom, a vráti ich, keď je domáci box päť minút pokojný. Edge
+stále len prepúšťa TLS: domáci box už predtým poslal svoje certifikáty po
+spárovanom spojení a záložný box s nimi odpovedá na mená domáceho. Kým je
+box vyťažený, odpoveď na heartbeat menuje kandidátov a domáci box im odovzdá
+svojich ľudí ako vyššie. Edge nedrží žiadny kľúč a nič nečíta.
 
 ## Zdieľané priečinky
 

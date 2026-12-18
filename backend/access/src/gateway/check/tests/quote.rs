@@ -36,7 +36,7 @@ fn a_quote_for_another_nonce_is_forged_and_a_wrong_secret_too() {
         1_800_000_000,
     )
     .unwrap();
-    let (ch, _) = challenge(&intro, test_nonce(), &mut rand::thread_rng()).unwrap();
+    let (ch, _) = challenge(&intro, test_nonce(), &mut rand::rng()).unwrap();
     let values = hex::decode(vectors::PCR_VALUES).unwrap();
     let pcrs = BTreeMap::from([
         ("4".to_string(), hex::encode(&values[..32])),

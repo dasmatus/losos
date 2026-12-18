@@ -24,15 +24,16 @@ impl Running {
         let control = dir.join(format!("{name}.sock"));
         let desk = UnixListener::bind(&control).expect("control");
         let objects = dir.join(name);
+        let signer = Signer::generate().expect("key");
         let service = Arc::new(Service {
+            me: Service::writer_id(&signer.public()),
             name: name.into(),
             url: url.clone(),
-            signer: Signer::generate().expect("key"),
+            signer,
             index: Index::open(&dir.join(format!("{name}.db")))
                 .await
                 .expect("index"),
             objects: objects.clone(),
-            me: Service::writer_id(name),
             pairing: Pairing::default(),
             standby: name != "home.local",
         });

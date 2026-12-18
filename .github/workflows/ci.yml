@@ -130,9 +130,8 @@ jobs:
   pins:
     name: "pins: the three locks agree · crates.json covers every Cargo.toml · files within 200 lines"
     runs-on: ubuntu-latest
-    # Two gates that need no nix (jq and bun ship on the runner image), the
-    # same scripts devenv's `check-pins`/`check-crates` and the pre-commit
-    # hook run:
+    # Gates that need no nix (bun ships on the runner image), the same
+    # scripts devenv's `check-*` scripts and the pre-commit hook run:
     #
     # nix/check-pins.ts — flake.lock pins the nixpkgs that builds the
     # appliance, devenv.yaml and devenv.lock the one that lints and tests
@@ -143,8 +142,9 @@ jobs:
     # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list,
     # names every Cargo.toml.
     #
-    # nix/check-lines.ts — no file is over 200 lines, and the ones that were
-    # longer when the rule came in (nix/line-limit.json) do not grow.
+    # nix/check-lines.ts, nix/check-rules.ts — no file over 200 lines, short
+    # TypeScript doc comments, enums; the files that broke a rule when it
+    # came in (nix/line-limit.json, nix/code-rules.json) do not get worse.
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -152,7 +152,7 @@ jobs:
           bun-version: latest
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
-      - run: bun nix/check-lines.ts
+      - run: bun test ./nix/code-rules && bun nix/check-lines.ts && bun nix/check-rules.ts
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
@@ -706,10 +706,8 @@ jobs:
     # must run), so its outcome goes out here and `result` fails on it.
     outputs:
       playwright: ${{ steps.build-admin-ui-check.outcome }}
-    # With the calls browser checks the job took about 41 minutes on a warm
-    # run and hit 60 on a slow runner. It has since outgrown 90 too: the run
-    # of 2026-11-10 12:06 was cancelled mid "build the Playwright check" at
-    # 90:17, so 120 is the re-time.
+    # With the calls browser checks the job took about 41 minutes warm and
+    # outgrew 90 on a slow runner, so 120 is the re-time.
     permissions:
       contents: read
       issues: write
@@ -769,21 +767,23 @@ jobs:
           name: losos-registrar-dev-machine
           path: dev-machine
           retention-days: 1
-      # The Playwright suite (admin-ui/app/tests/*.browser.ts) against the
-      # production bundle, in headless chromium from nixpkgs. No /dev/kvm
-      # needed, unlike the VM tests. Reuses the node_modules fetched just above.
+      # The Playwright suite (admin-ui/app/tests/*.browser.ts) in headless
+      # chromium from nixpkgs, no /dev/kvm; its videos are kept on red too.
       - name: build the Playwright check
         id: build-admin-ui-check
         continue-on-error: true
         run: |
           set -o pipefail
-          nix build .#checks.x86_64-linux.losos-admin-ui -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
+          nix build .#checks.x86_64-linux.losos-admin-ui --keep-failed -o result-playwright -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       - name: file an issue for the failed nix build
         if: steps.build-admin-ui-check.outcome == 'failure'
         continue-on-error: true
         uses: ./.github/actions/nix-build-failure
         with:
           target: .#checks.x86_64-linux.losos-admin-ui
+      - uses: ./.github/actions/browser-videos
+        if: ${{ !cancelled() }}
+        with: { name: playwright-videos, result: result-playwright, log: "${{ runner.temp }}/nix-build.log" }
       # Export the built SPA and the handbook for the iso job, exactly as the
       # losos-ctl job exports its crate and for the same reason. flake.nix
       # puts both in isoImage.storeContents, so without this the ISO job

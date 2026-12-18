@@ -5,7 +5,7 @@
 
 pub mod model;
 
-use losos_plugin::{config, fs, lock, Plugin, Request, Response};
+use losos_plugin::{fs, Config, Fs, Lock, Plugin, Request, Response};
 use model::{Invalid, Pins, Store};
 
 /// `pins.json`, from the manifest's config.
@@ -16,16 +16,16 @@ pub struct FileStore {
 impl FileStore {
     fn from_config() -> Self {
         FileStore {
-            path: config::get_or("pinsFile", "/var/lib/losos/pins.json"),
+            path: Config::get_or("pinsFile", "/var/lib/losos/pins.json"),
         }
     }
 }
 
 impl Store for FileStore {
     fn load(&mut self) -> Pins {
-        match fs::read_optional(&self.path) {
+        match Fs::read_optional(&self.path) {
             Ok(Some(bytes)) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                losos_plugin::log::warn(&format!(
+                losos_plugin::Log::warn(&format!(
                     "unreadable pins file {}; showing none: {e}",
                     self.path
                 ));
@@ -33,7 +33,7 @@ impl Store for FileStore {
             }),
             Ok(None) => Pins::default(),
             Err(e) => {
-                losos_plugin::log::warn(&format!(
+                losos_plugin::Log::warn(&format!(
                     "pins file {} unreadable; showing none: {e}",
                     self.path
                 ));
@@ -45,7 +45,7 @@ impl Store for FileStore {
     fn save(&mut self, pins: &Pins) -> anyhow::Result<()> {
         let bytes = serde_json::to_vec(pins)?;
         // Only lososd and the root backup read it.
-        fs::write(&self.path, &bytes, fs::WriteOptions::secret())?;
+        Fs::write(&self.path, &bytes, fs::WriteOptions::secret())?;
         Ok(())
     }
 }
@@ -63,7 +63,7 @@ impl Plugin for PinsPlugin {
                     Ok(pins) => pins,
                     Err(e) => return refused(&e),
                 };
-                match lock::acquire("pins") {
+                match Lock::acquire("pins") {
                     Ok(_guard) => match model::cmd_put_pins(&mut FileStore::from_config(), &pins) {
                         Ok(v) => Response::ok(&v),
                         Err(e) => refused(&e),

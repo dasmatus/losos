@@ -893,8 +893,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
             if nonce.is_empty() {
                 return None;
             }
-            let (gateway, changed) =
-                vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rngs::OsRng);
+            let (gateway, changed) = vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rng());
             ledger_changed |= changed;
             if domain_check_on() {
                 crate::edge::hold_to_domain(url, gateway, check_domain)
@@ -1823,7 +1822,7 @@ pub(crate) fn scrub_backup_target(
     path: &Path,
     target: &crate::backup::Target,
 ) -> anyhow::Result<()> {
-    let creds = crate::credentials::Credentials::from_env();
+    let creds = crate::credentials::from_env();
     if creds.registry()?.is_none() || creds.get(crate::backup::CREDENTIAL)?.is_none() {
         return Ok(());
     }
@@ -3412,7 +3411,7 @@ impl Losos for IoLosos {
         // written by an older build still carries it: once the boot unit
         // has sealed the keys, the file loses its copy.
         if target.secret_access_key.is_empty() {
-            let creds = crate::credentials::Credentials::from_env();
+            let creds = crate::credentials::from_env();
             if let Some(env) = creds.get(crate::backup::CREDENTIAL)? {
                 target.secret_access_key =
                     crate::backup::secret_from_env(&String::from_utf8_lossy(&env))
@@ -3430,7 +3429,7 @@ impl Losos for IoLosos {
     ) -> anyhow::Result<()> {
         let files = BackupFiles::from_env();
         if let Some(t) = target {
-            let creds = crate::credentials::Credentials::from_env();
+            let creds = crate::credentials::from_env();
             creds
                 .put(crate::backup::CREDENTIAL, t.env_file().as_bytes())?
                 .map_err(anyhow::Error::new)?;
@@ -3438,7 +3437,7 @@ impl Losos for IoLosos {
             public.secret_access_key.clear();
             atomic_write_secret(&files.target, &serde_json::to_vec_pretty(&public)?)
         } else {
-            crate::credentials::Credentials::from_env().remove(crate::backup::CREDENTIAL)?;
+            crate::credentials::from_env().remove(crate::backup::CREDENTIAL)?;
             remove_if_present(&files.target)
         }
     }
