@@ -5,7 +5,7 @@ import { isAbort } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { getHive, type HivePeer, type HiveView } from "./hive-api";
 import { HivePairing } from "./hive-pairing";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 
 /* Settings › Mesh › Hive: the boxes this one is paired with in hivemind
  * (modules/hivemind.nix, handbook in-depth/hivemind). A paired box that
@@ -96,8 +96,7 @@ export function HiveSection({ locked }: { locked: boolean }) {
   }, [locked, round]);
 
   return (
-    <PaneSection data-testid="mesh-hive">
-      <GroupTitle hint={t("hive.caption")}>{t("hive.title")}</GroupTitle>
+    <PaneSection data-testid="mesh-hive" title={t("hive.title")} hint={t("hive.caption")}>
       <Group>
         <Peers view={view} />
       </Group>
