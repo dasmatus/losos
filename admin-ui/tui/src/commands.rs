@@ -1061,16 +1061,9 @@ fn device_setup(
     let session = transport_for(io, &record)?;
     let computer = io.computer();
     let device = computer.device_name(device);
-    let password = io.secret(&tr!("tui.computer.passwordPrompt"))?;
-    if password.is_empty() {
-        return Err(Problem::new(
-            "losos::password",
-            tr!("tui.computer.emptyPassword"),
-        ));
-    }
     match service {
         Service::Cloud => {
-            let done = computer.cloud_setup(&record, session.as_ref(), &password, &device)?;
+            let done = computer.cloud_setup(&record, session.as_ref(), &device)?;
             io.line(tr!("tui.computer.cloudDone", device = &device));
             io.line(tr!("tui.computer.cloudWhere", location = &done.location));
             if done.own_certificate {
@@ -1079,7 +1072,7 @@ fn device_setup(
             io.line(tr!("tui.computer.cloudRevoke", device = &device));
         }
         Service::Repos => {
-            let done = computer.git_setup(&record, session.as_ref(), &password, &device)?;
+            let done = computer.git_setup(&record, session.as_ref(), &device)?;
             io.line(tr!("tui.computer.gitDone", device = &device));
             io.line(tr!(
                 "tui.computer.gitWhere",

@@ -14,10 +14,9 @@ use std::io::Read;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rustls::client::WebPkiServerVerifier;
-use rustls::crypto::CryptoProvider;
-use rustls::RootCertStore;
+use rustls::{client::WebPkiServerVerifier, crypto::CryptoProvider, RootCertStore};
 
+mod agent;
 mod verifier;
 use verifier::Verifier;
 
@@ -102,7 +101,7 @@ impl Http {
             .dangerous()
             .with_custom_certificate_verifier(verifier.clone())
             .with_no_client_auth();
-        let agent = ureq::AgentBuilder::new()
+        let agent = agent::Agent::builder()
             .tls_config(Arc::new(config))
             .timeout_connect(Duration::from_secs(15))
             .timeout(Duration::from_secs(120))

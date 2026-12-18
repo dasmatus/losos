@@ -51,6 +51,13 @@ losos
 LosOS Login antwortet nicht auf bloßem `http://`; die Box leitet diese
 Adresse nach `https://` weiter.
 
+Ein Name, der auf `.local` endet, funktioniert auf jedem Rechner, auch auf
+einem, der solche Namen nicht selbst auflösen kann. `losos` fragt zuerst
+das Netz nach der Box mit diesem Namen, so wie die Box sich selbst ankündigt,
+und fragt die eigene Namensauflösung des Rechners nur, wenn keine Box
+antwortet. Ein Name, der auch dann nichts findet, sagt das. Die Adresse der
+Box von ihrem Bildschirm, etwa `https://192.168.1.20`, geht auch.
+
 Beim ersten Mal, wenn das Zertifikat der Box ihr eigenes ist, zeigt `losos`
 den SHA-256-Fingerabdruck des Zertifikats. Vergleiche ihn mit dem, den dein
 Browser für die Box zeigt, und sag ja, wenn sie übereinstimmen. Danach
@@ -127,10 +134,11 @@ losos cloud setup
 losos repos setup
 ```
 
-Jedes fragt nach deinem LosOS-Passwort, dem, mit dem du dich bei LosOS Login
-anmeldest, und richtet den Rechner ein, auf dem du es ausführst. Der Bereich
-**Dieser Computer** der vollen Ansicht tut dasselbe mit einer Taste. Ein
-Administrator kann sie ausführen.
+Jedes richtet den Rechner, auf dem du es ausführst, mit der Anmeldung ein,
+die `losos login` gemacht hat, also fragt keines nach deinem Passwort. Der
+Bereich **Dieser Computer** der vollen Ansicht tut dasselbe mit einer Taste.
+Jede Person bekommt ihr eigenes App-Passwort für LosOS Cloud und ihr eigenes
+Token für LosOS Repos, in ihren eigenen Konten.
 
 `cloud setup` bittet die Box um ein App-Passwort nur für diesen Rechner und
 hält es im Schlüsselbund, wo der Dateimanager danach sucht. LosOS Cloud

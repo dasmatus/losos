@@ -20,6 +20,8 @@ impl Job {
     ) -> Result<(Option<String>, Vec<&'static str>), String> {
         let post = |path: &str, body: Value| transport.post(path, body).map_err(|p| p.message);
         Ok(match self {
+            // The app runs this one itself: it writes to this computer.
+            Job::SetUp(_) => (None, Vec::new()),
             Job::Grow => {
                 let grown = post("/api/grow", Value::Null)?;
                 let said = if grown["grew"] == Value::Bool(true) {
