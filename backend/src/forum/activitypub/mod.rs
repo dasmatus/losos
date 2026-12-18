@@ -11,8 +11,8 @@ use rsa::pkcs8::{
     DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey, LineEnding,
 };
 use rsa::sha2::{Digest, Sha256};
-use rsa::signature::{SignatureEncoding, Signer, Verifier};
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::signature::{RandomizedSigner, SignatureEncoding, Verifier};
+use rsa::{PrivateKey, PublicKey};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::net::{IpAddr, ToSocketAddrs};
@@ -81,9 +81,9 @@ impl Federation {
 
     /// A new key pair for a person, as PEM (public SPKI, private PKCS#8).
     pub(crate) fn make_keys() -> Result<(String, String)> {
-        let private = RsaPrivateKey::new(&mut rand::rngs::OsRng, 2048)
+        let private = PrivateKey::new(&mut rand::rng(), 2048)
             .map_err(|e| Error::Store(format!("no key: {e}")))?;
-        let public = RsaPublicKey::from(&private)
+        let public = PublicKey::from(&private)
             .to_public_key_pem(LineEnding::LF)
             .map_err(|e| Error::Store(e.to_string()))?;
         let private = private

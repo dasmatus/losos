@@ -20,6 +20,7 @@ members = [
   "backend/plugins/ci",
   "backend/plugins/gate",
   "backend/plugins/hidden",
+  "backend/plugins/hive",
   "backend/plugins/look",
   "backend/plugins/mail",
   "backend/plugins/names",
@@ -103,6 +104,12 @@ all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 perf = { level = "deny", priority = -1 }
 too_many_lines = "deny"
+
+# rPGP's main branch, pinned by rev: every pgp release (through 0.22.1)
+# still pins ml-dsa 0.0.4 (CVE-2026-24850) and rsa 0.9 (RUSTSEC-2023-0071).
+# Back to a crates.io release once one ships with ml-dsa 0.1.
+[patch.crates-io]
+pgp = { git = "https://github.com/rpgp/rpgp", rev = "eb05aadd5744d8e633cdffa7c34293e7fb99a147" }
 
 # Profiles are the workspace's alone. Release builds are thin-LTO with one
 # codegen unit; the packages below trade speed for size or strip symbols.

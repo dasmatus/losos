@@ -11,25 +11,22 @@ use losos::computer::{pinned_public_key, subject_public_key_info};
 use losos::keychain::{Keychain, MemoryKeychain};
 use serde_json::{json, Value};
 
-const PASSWORD: &str = "Zqx-marmalade-77-parapet";
-
-/// The box's two device routes; every body they were sent is kept.
+/// The box's session route; every body it was sent is kept. A computer
+/// called "old box" stands for a box from before the route, which has none.
 fn device_handler(seen: Arc<Mutex<Vec<Value>>>) -> Box<crate::common::Handler> {
     Box::new(move |method, path, body| {
         seen.lock().unwrap().push(body.clone());
-        let right = body["password"] == json!(PASSWORD);
-        match (method, path) {
-            ("POST", "/api/devices/cloud") if right => (
+        if body["device"] == "old box" {
+            return (404, json!({ "error": "no such route" }));
+        }
+        match (method, path, body["only"].as_str()) {
+            ("POST", "/api/devices/backups", Some("cloud")) => (
                 200,
-                json!({ "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }),
+                json!({ "cloud": { "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }, "repos": null }),
             ),
-            ("POST", "/api/devices/repos") if right => (
+            ("POST", "/api/devices/backups", Some("repos")) => (
                 200,
-                json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" }),
-            ),
-            ("POST", "/api/devices/cloud" | "/api/devices/repos") => (
-                403,
-                json!({ "error": "that password was not accepted", "wrongPassword": true }),
+                json!({ "cloud": null, "repos": { "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" } }),
             ),
             _ => (404, json!({ "error": "no such route" })),
         }
@@ -102,7 +99,7 @@ fn git_config(home: &Path, name: &str) -> Vec<String> {
 #[test]
 fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
     let s = logged_in();
-    let r = s.client.run(&["cloud", "setup"], PASSWORD);
+    let r = s.client.run(&["cloud", "setup"], "");
     assert_eq!(r.code, 0, "{}", r.err);
     let port = url::Url::parse(&s.host.url).unwrap().port().unwrap();
     let location = format!("davs://notshared@127.0.0.1:{port}/remote.php/dav/files/notshared/");
@@ -111,9 +108,11 @@ fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
     assert!(r.out.contains("certificate"), "{}", r.out);
     assert!(r.out.contains("LosOS on work pc"), "{}", r.out);
 
-    // The box was asked with the password and this computer's name.
+    // The box was asked with the login session and this computer's name,
+    // for the one credential, and no password was asked for.
     let sent = s.seen.lock().unwrap().last().cloned().unwrap();
-    assert_eq!(sent, json!({ "password": PASSWORD, "device": "work pc" }));
+    assert_eq!(sent, json!({ "device": "work pc", "only": "cloud" }));
+    assert!(!r.out.contains("password:"), "{}", r.out);
 
     // GVfs finds the app password by exactly these attributes before it
     // asks: the realm the WebDAV challenge names, the port filled in.
@@ -148,7 +147,7 @@ fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
         format!("{location} LosOS Cloud\n")
     );
     // Again: one bookmark still, and the credential replaced.
-    let r = s.client.run(&["cloud", "setup"], PASSWORD);
+    let r = s.client.run(&["cloud", "setup"], "");
     assert_eq!(r.code, 0, "{}", r.err);
     assert_eq!(
         std::fs::read_to_string(&bookmarks).unwrap().lines().count(),
@@ -157,19 +156,15 @@ fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
 }
 
 #[test]
-fn a_wrong_password_sets_up_nothing() {
+fn a_box_without_the_route_sets_up_nothing_and_asks_no_password() {
     let s = logged_in();
     let before = s.keychain.len();
-    let r = s.client.run(&["cloud", "setup"], "not-the-password");
-    assert_eq!(r.code, 1);
-    assert!(
-        r.err.contains("not the password of LosOS Cloud"),
-        "{}",
-        r.err
-    );
-    assert!(r.err.contains("losos::password"), "{}", r.err);
-    let r = s.client.run(&["git", "setup"], "not-the-password");
-    assert_eq!(r.code, 1);
+    for service in ["cloud", "git"] {
+        let r = s.client.run(&[service, "setup", "--device", "old box"], "");
+        assert_eq!(r.code, 1);
+        assert!(r.err.contains("after an update"), "{}", r.err);
+        assert!(!r.out.contains("password"), "{}", r.out);
+    }
     assert_eq!(s.keychain.len(), before, "nothing was stored");
     assert!(!s.home.path().join("config/gtk-3.0/bookmarks").exists());
     assert!(!s.home.path().join("gitconfig").exists());
@@ -178,9 +173,7 @@ fn a_wrong_password_sets_up_nothing() {
 #[test]
 fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
     let s = logged_in();
-    let r = s
-        .client
-        .run(&["git", "setup", "--device", "laptop"], PASSWORD);
+    let r = s.client.run(&["git", "setup", "--device", "laptop"], "");
     assert_eq!(r.code, 0, "{}", r.err);
     let git_url = format!("{}/repos", s.host.url);
     assert!(
@@ -190,7 +183,7 @@ fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
         r.out
     );
     let sent = s.seen.lock().unwrap().last().cloned().unwrap();
-    assert_eq!(sent["device"], "laptop");
+    assert_eq!(sent, json!({ "device": "laptop", "only": "repos" }));
 
     let home = s.home.path();
     assert_eq!(
@@ -235,7 +228,7 @@ fn git_setup_makes_this_program_git_s_credential_helper_for_the_box() {
     assert_eq!((r.code, r.out.as_str()), (0, ""));
 
     // Setting up again leaves one helper, not two.
-    let r = s.client.run(&["git", "setup"], PASSWORD);
+    let r = s.client.run(&["git", "setup"], "");
     assert_eq!(r.code, 0, "{}", r.err);
     assert_eq!(
         git_config(home, &format!("credential.{git_url}.helper")).len(),
