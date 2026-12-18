@@ -463,12 +463,13 @@ pub fn check_mesh(overrides: &str) -> Result<(), MeshNotReady> {
 
 // ── the LAN browse, over resolved's Varlink ─────────────────────────────────
 //
-// Varlink is JSON over a stream socket, each message ended by a NUL byte. A call is `{"method",
-// "parameters", "more"?}`; a reply is `{"parameters", "continues"?}` or `{"error",
-// "parameters"?}`. The field names below are systemd 261's `io.systemd.Resolve` interface
-// (src/shared/varlink-io.systemd.Resolve.c), what resolved itself checks replies against.
-// io_backend.rs owns the socket; everything it reads comes through here, so a reply of the wrong
-// shape is a test case, not a panic.
+// Varlink is JSON over a stream socket, each message ended by a NUL byte. A
+// call is `{"method", "parameters", "more"?}`; a reply is `{"parameters",
+// "continues"?}` or `{"error", "parameters"?}`. The field names below are
+// systemd 261's `io.systemd.Resolve` interface
+// (src/shared/varlink-io.systemd.Resolve.c), what resolved itself checks
+// replies against. io_backend.rs owns the socket; everything it reads comes
+// through here, so a reply of the wrong shape is a test case, not a panic.
 
 /// Upper bound on one Varlink message. A browse reply is a few hundred bytes
 /// per instance and a resolve reply a few hundred more; anything near this is
@@ -708,10 +709,11 @@ pub fn advert_from_resolved(name: &str, parameters: &Value) -> Option<Advert> {
 
 // ── the path, as the tunnel units read it ──────────────────────────────────
 //
-// lososd tells modules/proxy.nix's two units which edge to dial through one file on /run, in
-// systemd EnvironmentFile= syntax, and drives the units when it changes. The rendering and the
-// decision are here so they can be tested without a systemd; the file writes and `systemctl` calls
-// are in io_backend.rs.
+// lososd tells modules/proxy.nix's two units which edge to dial through one
+// file on /run, in systemd EnvironmentFile= syntax, and drives the units when
+// it changes. The rendering and the decision are here so they can be tested
+// without a systemd; the file writes and `systemctl` calls are in
+// io_backend.rs.
 
 /// The env file for a chosen path. Every value is one the box constructed
 /// from a validated URL or endpoint (`plain_http_url`, `plain_endpoint`) or
@@ -921,17 +923,20 @@ pub fn drive(prev_env: Option<&str>, had_none: bool, next_env: Option<&str>) -> 
 
 // ── gateways: an edge that proves what it runs ────────────────────────────
 //
-// Anyone may run an edge. A box trusts one with trading, and calls it `official`, only when the
-// edge proves with its TPM that it runs a LosOS gateway image this box knows, under its owner's
-// signed OpenPGP passport, paying LosOS's share to the addresses this box ships, with nothing
-// changed since it booted (backend/access/src/gateway/check.rs for the checks,
-// edge/registrar/src/gateway.rs for the gateway's half). Two round trips: `GET /passport?nonce=`
-// and `POST /passport/attest`.
+// Anyone may run an edge. A box trusts one with trading, and calls it
+// `official`, only when the edge proves with its TPM that it runs a LosOS
+// gateway image this box knows, under its owner's signed OpenPGP passport,
+// paying LosOS's share to the addresses this box ships, with nothing changed
+// since it booted (backend/access/src/gateway/check.rs for the checks,
+// edge/registrar/src/gateway.rs for the gateway's half). Two round trips:
+// `GET /passport?nonce=` and `POST /passport/attest`.
 //
-// A gateway that proves it was tampered with is disabled on this box for good, by its URL, its TPM
-// and its owner's key, in `/var/lib/losos/gateways.json`. Every other refusal (an image or a TPM
-// maker the box does not know yet, changed payout addresses) is shown and asked again on the next
-// check. A trusted gateway is not asked again for [`TRUST_SECS`].
+// A gateway that proves it was tampered with is disabled on this box for
+// good, by its URL, its TPM and its owner's key, in
+// `/var/lib/losos/gateways.json`. Every other refusal (an image or a TPM
+// maker the box does not know yet, changed payout addresses) is shown and
+// asked again on the next check. A trusted gateway is not asked again for
+// [`TRUST_SECS`].
 
 pub use losos_access::gateway::check::Anchors;
 use losos_access::gateway::check::{self as gwcheck, AttestAnswer, Hello, Refusal};
@@ -1659,6 +1664,7 @@ mod tests {
     }
 
     use super::*;
+    use rand::{random, rng};
     use std::net::IpAddr;
 
     #[test]
@@ -2480,18 +2486,12 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         }
     }
 
-    fn nonce() -> String {
-        rand::random::<u64>().to_string()
-    }
-
     #[test]
     fn a_box_with_no_anchors_asks_no_edge_anything() {
         let wire = FakeWire::new(Ok(Some("{}".into())));
         let mut v = Vetter::new(None, Ledger::default());
-        assert_eq!(
-            v.vet(GW, &wire, &nonce(), 1, &mut rand::rng()),
-            (None, false)
-        );
+        let answer = v.vet(GW, &wire, &random::<u64>().to_string(), 1, &mut rng());
+        assert_eq!(answer, (None, false));
         assert_eq!(wire.asked.get(), 0);
     }
 
@@ -2500,10 +2500,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let mut v = Vetter::new(Some(Anchors::default()), Ledger::default());
         for answer in [Ok(None), Err("timed out".to_string())] {
             let wire = FakeWire::new(answer);
-            assert_eq!(
-                v.vet(GW, &wire, &nonce(), 1, &mut rand::rng()),
-                (None, false)
-            );
+            let answer = v.vet(GW, &wire, &random::<u64>().to_string(), 1, &mut rng());
+            assert_eq!(answer, (None, false));
             assert_eq!(wire.asked.get(), 1);
         }
     }
@@ -2513,7 +2511,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let wire = FakeWire::new(Ok(Some("{\"settings\":1}".into())));
         let mut v = Vetter::new(Some(Anchors::default()), Ledger::default());
         for round in 1..=2 {
-            let (g, changed) = v.vet(GW, &wire, &nonce(), round, &mut rand::rng());
+            let (g, changed) = v.vet(GW, &wire, &random::<u64>().to_string(), round, &mut rng());
             assert!(!changed);
             match g {
                 Some(Gateway::Refused { code, .. }) => assert_eq!(code, "malformed"),
@@ -2531,7 +2529,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             disabled: vec![disabled_entry()],
         };
         let mut v = Vetter::new(Some(Anchors::default()), ledger.clone());
-        let (g, changed) = v.vet(GW, &wire, "00", 5, &mut rand::rng());
+        let (g, changed) = v.vet(GW, &wire, &random::<u64>().to_string(), 5, &mut rng());
         assert!(!changed);
         assert_eq!(wire.asked.get(), 0);
         assert!(matches!(g, Some(Gateway::Disabled { ref code, .. }) if code == "tainted"));

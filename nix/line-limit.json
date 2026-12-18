@@ -480,7 +480,7 @@
     "backend/src/config_repo.rs": 790,
     "backend/src/contacts.rs": 265,
     "backend/src/directory.rs": 380,
-    "backend/src/edge.rs": 3298,
+    "backend/src/edge.rs": 3296,
     "backend/src/erase.rs": 1154,
     "backend/src/escrow_key.rs": 344,
     "backend/src/fake.rs": 1004,
