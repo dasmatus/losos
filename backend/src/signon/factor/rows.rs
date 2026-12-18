@@ -66,7 +66,8 @@ impl<'c> Rows<'c> {
              CREATE INDEX IF NOT EXISTS passkeys_name ON passkeys (name);
              CREATE TABLE IF NOT EXISTS passkey_people (
                name TEXT PRIMARY KEY, handle BLOB NOT NULL UNIQUE);",
-        )
+        )?;
+        self.add_carried_columns()
     }
 
     /// `name`'s authenticator app, if they added one.
