@@ -27,6 +27,7 @@
 
 pub mod access;
 pub mod add_disk;
+pub mod agents;
 pub mod ai;
 pub mod app_names;
 pub mod app_repo;
@@ -64,6 +65,7 @@ pub mod hardware_order;
 pub mod host_name;
 pub mod http;
 pub mod ical;
+pub mod install_console;
 pub mod install_report;
 pub mod install_screen;
 pub mod install_unlock;

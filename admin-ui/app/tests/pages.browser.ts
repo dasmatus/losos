@@ -14,7 +14,7 @@
 import type { Page, Route } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, SHELL_ME, type ShellMe } from './harness.ts';
-import { initSync, page as renderPage } from '../src/mdx/pkg/losos_mdx.js';
+import { initSync, Mdx } from '../src/mdx/pkg/losos_mdx.js';
 
 declare global {
   interface Window {
@@ -34,7 +34,7 @@ interface Rendered {
 }
 
 function render(source: string, id = 'overview'): Rendered {
-  return JSON.parse(renderPage(source, REGISTRY, id)) as Rendered;
+  return JSON.parse(Mdx.page(source, REGISTRY, id)) as Rendered;
 }
 
 const TOKEN = 'a'.repeat(64);

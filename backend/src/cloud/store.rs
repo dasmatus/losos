@@ -224,7 +224,7 @@ pub(crate) fn mime_for(name: &str, dir: bool) -> String {
         Some("txt" | "log") => "text/plain",
         Some("md" | "markdown" | "note") => "text/markdown",
         // LosOS Office's own documents and presentations: MDX
-        // (backend/mdx), text the shared editor opens as well.
+        // (losos-mdx), text the shared editor opens as well.
         Some("paper") => "text/vnd.losos.paper",
         Some("slides") => "text/vnd.losos.slides",
         Some("tmplt") => "text/vnd.losos.tmplt",

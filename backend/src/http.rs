@@ -181,11 +181,9 @@ impl Principal {
     fn is_admin(&self) -> bool {
         match self {
             Principal::Spare => true,
-            Principal::Person(p) => p.is_admin(),
-            Principal::Edge
-            | Principal::Companion(_)
-            | Principal::Backups(_)
-            | Principal::Directory(_) => false,
+            // The companion's person is shaped by their grants already.
+            Principal::Person(p) | Principal::Companion(p) => p.is_admin(),
+            Principal::Edge | Principal::Backups(_) | Principal::Directory(_) => false,
         }
     }
 
@@ -305,7 +303,7 @@ fn identify(api: &Api, req: &HttpRequest) -> Option<Principal> {
         let grant = api.companion.check(token, host)?;
         return match (lookup(&grant.person)?, grant.client) {
             (Principal::Person(p), crate::companion::Client::Companion) => {
-                Some(Principal::Companion(p))
+                Some(Principal::Companion(crate::agents::GrantFile::agent(p)))
             }
             (Principal::Person(p), crate::companion::Client::Backups) => {
                 Some(Principal::Backups(p))
@@ -4705,9 +4703,8 @@ fn post_set_password_inner(api: &Api, body: &[u8]) -> HttpResponse {
 async fn post_device_backups(
     api: web::Data<Api>,
     req: HttpRequest,
-    body: web::Bytes,
+    body: web::Json<crate::losos::device_backups::ask::Ask>,
 ) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"device": "..."}"#;
     guarded_as(&api, &req, "/api/devices/backups", true, |who| {
         let (Principal::Backups(person) | Principal::Person(person)) = who else {
             return err(
@@ -4715,13 +4712,8 @@ async fn post_device_backups(
                 "backups sign in as a person, through LosOS Login",
             );
         };
-        let Some(device) = serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|d| d.get("device")?.as_str().map(str::to_string))
-        else {
-            return err(StatusCode::BAD_REQUEST, SHAPE);
-        };
-        if let Err(e) = crate::devices::validate_device(&device) {
+        let (device, only) = (body.device.as_str(), body.only());
+        if let Err(e) = crate::devices::validate_device(device) {
             return err(StatusCode::BAD_REQUEST, &e);
         }
         // A signed-in route lets a locked account through to its own pages;
@@ -4734,7 +4726,7 @@ async fn post_device_backups(
         }
         match api
             .backend
-            .serialized(|l| crate::losos::cmd_device_backups(l, person, &device))
+            .serialized(|l| crate::losos::device_backups::Backups::mint(l, person, device, only))
         {
             Ok(v) => HttpResponse::Ok().json(v),
             Err(e) => error_response(&e),
@@ -4935,7 +4927,7 @@ fn post_device_inner(api: &Api, kind: &str, client: &str, body: &[u8]) -> HttpRe
     if let Err(e) = crate::devices::validate_device(device) {
         return err(StatusCode::BAD_REQUEST, &e);
     }
-    if !matches!(kind, "cloud" | "git") {
+    if !matches!(kind, "cloud" | "repos" | "git") {
         return err(StatusCode::NOT_FOUND, "no such device credential");
     }
     // The owner's password, as LosOS Login knows it. Wrong guesses are

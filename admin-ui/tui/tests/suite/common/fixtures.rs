@@ -502,13 +502,10 @@ fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
             doc["job"] = json!("job-7");
             (200, doc)
         }
-        ("POST", "/api/devices/cloud") => (
+        ("POST", "/api/devices/backups") => (
             200,
-            json!({ "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" }),
-        ),
-        ("POST", "/api/devices/repos") => (
-            200,
-            json!({ "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" }),
+            json!({ "cloud": { "user": "notshared", "appPassword": "AbCd-EfGh-1234", "path": "/remote.php/dav/files/notshared/" },
+                    "repos": { "user": "notshared", "token": "9f8e7d6c5b4a", "path": "/repos/" } }),
         ),
         ("GET" | "POST", _) => (404, json!({ "error": format!("no route {p}") })),
         _ => (405, json!({ "error": "method" })),
