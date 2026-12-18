@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/progress";
 import type { BoundWallet, CustomDomain, DomainProblem, DomainWalletSeen } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { DomainWallet } from "./domain-wallet";
 import { useDomains } from "./use-domains";
 
@@ -161,8 +161,7 @@ export function DomainsSection({ locked }: { locked: boolean }) {
 
   return (
     <>
-      <PaneSection data-testid="custom-domains">
-        <GroupTitle>{t("panes.network.domains.title")}</GroupTitle>
+      <PaneSection data-testid="custom-domains" title={t("panes.network.domains.title")}>
         {body}
         <GroupCaption>{t("panes.network.domains.caption")}</GroupCaption>
       </PaneSection>
