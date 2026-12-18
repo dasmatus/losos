@@ -1770,7 +1770,7 @@
       },
       "GET /api/chat": {
         "auth": true,
-        "out": "{\"available\": bool, \"reason\": \"up\"|\"starting\", \"serverName\": \"...\", \"federation\": bool}",
+        "out": "{\"available\": bool, \"reason\": \"up\"|\"starting\", \"serverName\": \"...\", \"federation\": bool, \"gifs\": {\"giphy\": null|{\"key\": \"...\", \"rating\": \"g\"|\"pg\"|\"pg-13\"|\"r\"}, \"tenor\": bool}}",
         "note": "LosOS Chat (backend/src/chat.rs, modules/chat.nix): whether the homeserver answers, and the part after the colon in every user ID. 404 {\"error\"} when chat is not live on this box: it is off, or the box does not both share its storage and belong to a mesh."
       },
       "GET /api/chat/people": {
