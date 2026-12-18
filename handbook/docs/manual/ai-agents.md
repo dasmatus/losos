@@ -11,8 +11,8 @@ slug: /manual/ai-agents
 The terminal client can find the AI tools on your computer and put the
 **LosOS companion** in them. The companion lets a tool look through your
 files in LosOS Cloud and your repositories in LosOS Repos, so you can ask it
-about your own notes and code. It can only look. It cannot change, move or
-delete anything on the box.
+about your own notes and code, and do more on the box when you let it. Out
+of the box it only looks.
 
 This runs on your computer, in the terminal client, because the admin pages
 cannot look at your computer. The companion signs in with LosOS Login, the
@@ -92,22 +92,28 @@ among them, only in folders you trust.
 
 ## What the companion can do
 
-Once it is in, the tool has these tools from the companion:
+Once it is in, the tool gets one tool from the companion for each thing the
+box does: LosOS Cloud files, photos, calendars and contacts, LosOS Repos,
+LosOS Mail, LosOS Chat, Office, the apps, the box's settings and the rest.
+Each says what it does and what it needs, so you can just ask.
 
-- list a folder in LosOS Cloud, find files by name, and search the text
-  inside them;
-- list your repositories in LosOS Repos and search the code on their
-  default branches;
-- list your folders in LosOS Mail, search a folder, and read a message,
-  which stays unread for you;
-- say how the box is doing, and which account the companion reads as.
+Reads always work. A tool that changes something works only once you let
+your AI tools change things; until then the box answers it with "your AI
+tools only read". A tool that cannot be undone, such as deleting a file or
+sending a mail, also needs your yes each time: the AI tool has to ask you
+and name the tool when it calls it. Messages in super duper secure
+messaging mode (SDSMM) stay closed to AI tools unless you open them too.
+
+Some things are never a tool: making access tokens or app passwords,
+passwords and sign-in, the recovery code, and what your AI tools may do.
 
 LosOS Mail is there only on a box that shares its storage in a mesh. Notes
 are files in LosOS Cloud, so the companion finds and searches them with the
 Cloud tools.
 
-The companion reads what you can read. A person with their own account on
-the box gets their own files, not yours.
+The companion acts as you. A person with their own account on the box gets
+their own files, not yours, and an administrator's pages only when that
+person allows it.
 
 ## How it stays safe
 
@@ -116,11 +122,10 @@ browser, and LosOS Login gives the companion two tokens: one that opens the
 box for an hour, and one that gets a new pair when that runs out. If the
 companion goes 30 days without being used, it has to sign in again.
 
-The box lets those tokens read files, repositories, mail and the box's status, and
-nothing else, even when you are an administrator. The companion sends only
-reads, and the box refuses anything more. A person whose account is waiting
-for a second step or a new password cannot sign the companion in until that
-is done.
+The box checks every call those tokens make against what you allowed, so
+the companion reaches nothing you did not let it reach. A person whose
+account is waiting for a second step or a new password cannot sign the
+companion in until that is done.
 
 The tokens are kept in your desktop's keychain, the same place the terminal
 client keeps everything else. The client never writes them into an AI tool's
