@@ -28,6 +28,7 @@ import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
 import contacts from "./contacts";
+import folds from "./folds";
 import forum from "./forum";
 import games from "./games";
 import git from "./repos";
@@ -163,6 +164,7 @@ export const MESSAGES = {
   ...calendar,
   ...menu,
   ...ci,
+  ...folds,
   ...forum,
   ...mention,
   ...games,
