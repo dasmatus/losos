@@ -1902,10 +1902,9 @@ fn session_bus(env: &HashMap<String, String>) -> Option<String> {
 
 /// `losos mcp`: serve the companion's tools on stdin and stdout.
 fn mcp(io: &mut Io, host: Option<&str>) -> Result<u8> {
-    // An AI tool may start the server with a few variables only (Codex
-    // passes HOME, PATH and little else), and none of them says where the
-    // session bus is, which the keychain is reached over. It is where
-    // systemd puts it, then. Nothing else runs yet to see the change.
+    // An AI tool may start the server with a few variables only (Codex passes
+    // HOME, PATH and little else), none saying where the session bus (the
+    // keychain's way) is: it is where systemd puts it. Nothing else runs yet.
     if io.var("DBUS_SESSION_BUS_ADDRESS").is_none() {
         if let Some(bus) = session_bus(&io.env) {
             tracing::debug!(%bus, "no session bus in the environment");
@@ -1915,7 +1914,8 @@ fn mcp(io: &mut Io, host: Option<&str>) -> Result<u8> {
     }
     let keychain = io.keychain.clone();
     let host = host.map(str::to_string);
-    let lock = io.desk().companion_dir()?.join("refresh.lock");
+    let dir = io.desk().companion_dir()?;
+    let lock = dir.join("refresh.lock");
     let connect = move || -> Result<Box<dyn Transport>> {
         let url = kept_companion(keychain.as_ref(), host.as_deref())?.url;
         Ok(Box::new(companion::Link::new(
@@ -1925,7 +1925,7 @@ fn mcp(io: &mut Io, host: Option<&str>) -> Result<u8> {
             losos_access::now_secs,
         )))
     };
-    let mut server = agents::mcp::Server::new(Box::new(connect));
+    let mut server = agents::mcp::Server::new(Box::new(connect)).keeping(dir.join("tools.json"));
     let input = io::BufReader::new(&mut io.stdin);
     server
         .serve(input, &mut io.out)

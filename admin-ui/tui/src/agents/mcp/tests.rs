@@ -1,72 +1,130 @@
-use super::*;
+use serde_json::{json, Value};
 
-#[test]
-fn every_tool_reads_a_route_the_companion_reaches() {
-    for t in MCP_TOOLS {
-        assert!(
-            losos_access::COMPANION_ROUTES.contains(&t.route),
-            "{} reads {}, which the box keeps from the companion",
-            t.name,
-            t.route
-        );
-        let given: Map<String, Value> = t
-            .params
-            .iter()
-            .map(|p| (p.name.into(), json!("x1")))
-            .collect();
-        let path = t.path(&Value::Object(given)).unwrap();
-        assert!(losos_access::companion_route("GET", &path), "{path}");
-    }
-    // The list of the box's tools is read by the client, not a tool.
-    for route in losos_access::COMPANION_ROUTES
-        .iter()
-        .filter(|r| **r != "/api/agents/tools")
+use super::BoxTool;
+
+fn tool(name: &str, method: &str, path: &str, kind: &str, query: &[&str], raw: bool) -> BoxTool {
+    let mut properties = serde_json::Map::new();
+    let mut required = Vec::new();
+    for part in path
+        .split('/')
+        .filter_map(|p| p.strip_prefix('{')?.strip_suffix('}'))
     {
-        assert!(
-            MCP_TOOLS.iter().any(|t| t.route == *route),
-            "{route} is open to the companion but no tool reads it"
-        );
+        properties.insert(part.into(), json!({ "type": "string" }));
+        required.push(json!(part));
     }
+    for key in query {
+        properties.insert((*key).into(), json!({ "type": "string" }));
+    }
+    if method != "GET" && method != "DELETE" {
+        properties.insert("body".into(), json!({}));
+    }
+    if kind == "destructive" {
+        properties.insert("confirm".into(), json!({ "const": name }));
+        required.push(json!("confirm"));
+    }
+    BoxTool::from_listing(&json!({
+        "name": name,
+        "inputSchema": { "type": "object", "properties": properties, "required": required },
+        "_meta": {
+            "losos/method": method, "losos/path": path, "losos/kind": kind,
+            "losos/query": query, "losos/rawBody": raw,
+        },
+    }))
+    .unwrap()
 }
 
 #[test]
-fn a_message_id_fills_its_segment_and_nothing_more() {
-    let read = tool("mail_read").unwrap();
-    assert_eq!(
-        read.path(&json!({ "id": "Ma1b-2_c" })).unwrap(),
-        "/api/mail/messages/Ma1b-2_c"
+fn an_id_fills_its_segment_and_nothing_more() {
+    let read = tool(
+        "mail_read",
+        "GET",
+        "/api/mail/messages/{id}",
+        "read",
+        &[],
+        false,
     );
-    for bad in ["../settings", "m1/html", "m1?x=1", "m 1", ""] {
-        assert!(read.path(&json!({ "id": bad })).is_err(), "{bad}");
+    let call = read.call(&json!({ "id": "Ma1b-2_c" })).unwrap();
+    assert_eq!(call.method, "GET");
+    assert_eq!(call.path, "/api/mail/messages/Ma1b-2_c");
+    assert_eq!(call.body, Value::Null);
+    assert_eq!(call.confirm, None);
+    for bad in ["../settings", "m1/html", "m1?x=1", "m 1", "", "..", "."] {
+        assert!(read.call(&json!({ "id": bad })).is_err(), "{bad}");
     }
-    let search = tool("mail_search").unwrap();
-    assert_eq!(
-        search
-            .path(&json!({ "folder": "inbox1", "query": "invoice" }))
-            .unwrap(),
-        "/api/mail/messages?mailbox=inbox1&q=invoice"
-    );
-    assert!(search.path(&json!({ "query": "invoice" })).is_err());
+    assert!(read.call(&json!({})).is_err());
+    assert!(read.call(&json!({ "id": 3 })).is_err());
 }
 
 #[test]
-fn arguments_become_a_query_and_nothing_else() {
-    let find = tool("cloud_find_files").unwrap();
-    assert_eq!(
-        find.path(&json!({ "query": "tax 2025 & more" })).unwrap(),
-        "/api/cloud/files?q=tax+2025+%26+more"
+fn arguments_become_a_query_and_strangers_are_refused() {
+    let find = tool(
+        "cloud_files",
+        "GET",
+        "/api/cloud/files",
+        "read",
+        &["q", "path"],
+        false,
     );
-    assert!(find.path(&json!({})).is_err());
-    assert!(find.path(&json!({ "query": "  " })).is_err());
-    assert!(find.path(&json!({ "query": 3 })).is_err());
-    assert!(find.path(&json!({ "query": "a", "path": "/" })).is_err());
-    assert!(find.path(&json!({ "query": "x".repeat(501) })).is_err());
-    let list = tool("cloud_list_folder").unwrap();
-    assert_eq!(list.path(&Value::Null).unwrap(), "/api/cloud/files");
-    assert_eq!(
-        list.path(&json!({ "path": "/Documents/Á b" })).unwrap(),
-        "/api/cloud/files?path=%2FDocuments%2F%C3%81+b"
+    let call = find.call(&json!({ "q": "tax 2025 & more" })).unwrap();
+    assert_eq!(call.path, "/api/cloud/files?q=tax+2025+%26+more");
+    let call = find
+        .call(&json!({ "path": "/Documents/Á b", "q": "  " }))
+        .unwrap();
+    assert_eq!(call.path, "/api/cloud/files?path=%2FDocuments%2F%C3%81+b");
+    assert_eq!(find.call(&Value::Null).unwrap().path, "/api/cloud/files");
+    assert!(find.call(&json!({ "owner": "x" })).is_err());
+    assert!(find.call(&json!(["q"])).is_err());
+}
+
+#[test]
+fn a_body_is_json_or_the_raw_text_a_route_reads() {
+    let post = tool("pictures_set", "POST", "/api/pictures", "write", &[], false);
+    let call = post
+        .call(&json!({ "body": { "blur": "strangers" } }))
+        .unwrap();
+    assert_eq!(call.body, json!({ "blur": "strangers" }));
+    assert!(!call.raw);
+    assert!(post.call(&json!({ "body": "blur" })).is_err());
+    let apply = tool(
+        "settings_apply",
+        "POST",
+        "/api/apply",
+        "destructive",
+        &[],
+        true,
     );
-    let repos = tool("git_list_repositories").unwrap();
-    assert_eq!(repos.path(&json!({})).unwrap(), "/api/repos/repos");
+    let call = apply
+        .call(&json!({ "body": "{ }", "confirm": "settings_apply" }))
+        .unwrap();
+    assert_eq!(call.body, json!("{ }"));
+    assert!(call.raw);
+    assert!(apply
+        .call(&json!({ "body": {}, "confirm": "settings_apply" }))
+        .is_err());
+}
+
+#[test]
+fn a_destructive_call_carries_its_own_name_as_the_confirmation() {
+    let stop = tool(
+        "tag_ask_stop",
+        "DELETE",
+        "/api/tag/asks/{id}",
+        "destructive",
+        &[],
+        false,
+    );
+    let asked = json!({ "id": "a1", "confirm": "tag_ask_stop" });
+    assert_eq!(
+        stop.call(&asked).unwrap().confirm.as_deref(),
+        Some("tag_ask_stop")
+    );
+    let unasked = stop.call(&json!({ "id": "a1" })).unwrap_err();
+    assert!(unasked.contains("cannot be undone"), "{unasked}");
+    assert!(stop.call(&json!({ "id": "a1", "confirm": "yes" })).is_err());
+}
+
+#[test]
+fn a_listing_without_its_route_is_no_tool() {
+    assert!(BoxTool::from_listing(&json!({ "name": "x" })).is_none());
+    assert!(BoxTool::from_listing(&json!({ "name": "x", "_meta": {} })).is_none());
 }

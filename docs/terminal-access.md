@@ -262,22 +262,26 @@ token (30 days from its last use, rotated at every refresh). Both go into
 the `companion` keychain item and nowhere else; no AI tool's settings hold
 them.
 
-`losos mcp` sends each read as `GET` with `Authorization: Bearer
-<access token>`, straight to the box's API over the pinned certificate (no
-envelope). nginx lets a Bearer request through its authz location, and
-lososd takes a token that is not the spare key only from loopback, only
-under LosOS Login, and only in its `authelia_at_` shape: it asks LosOS Login
-about it (`/auth/api/oidc/introspection` as the confidential client
-`lososd`, whose secret the identity setup unit makes; the request's own
-host, because the issuer is per host) and keeps the answer for at most a
-minute and never past the token's expiry. A live token issued to
-`losos-companion` is the person it names, as the principal `Companion`,
-which is never an administrator and reaches only `GET` on
-`losos_access::COMPANION_ROUTES` (`/api/me`, `/api/status`, the two cloud
-and the two Git routes, and `/api/mail`, `/api/mail/messages` and
-`/api/mail/messages/{id}`, where `{id}` is one segment of letters, digits,
-`-` and `_`); everything else is 403. `/api/me` says `"companion": true`. A
-message the companion opens is not marked read.
+`losos mcp` lists the box's tools from `GET /api/agents/tools` (one per
+route of its API, `backend/agents.json`; the last list is kept in the
+companion's folder for a box out of reach) and sends each call with
+`Authorization: Bearer <access token>`, straight to the box's API over the
+pinned certificate (no envelope). nginx lets a Bearer request through its
+authz location, and lososd takes a token that is not the spare key only
+from loopback, only under LosOS Login, and only in its `authelia_at_`
+shape: it asks LosOS Login about it (`/auth/api/oidc/introspection` as the
+confidential client `lososd`, whose secret the identity setup unit makes;
+the request's own host, because the issuer is per host) and keeps the
+answer for at most a minute and never past the token's expiry. A live
+token issued to `losos-companion` is the person it names, as the principal
+`Companion`. It reaches only routes listed as tools, never the ones marked
+`never` (tokens, passwords, recovery, clearances, the grants themselves),
+and within those what the person allows in `agent-grants.json`: reads
+always, writes with `write`, administrator routes with `admin`, SDSMM with
+`secure`. A destructive tool needs `X-Losos-Confirm: <tool name>`, which
+`losos mcp` sends only when the agent passes `confirm` with that name.
+Everything else is 403 with `"agents": true`. `/api/me` says
+`"companion": true`. A message the companion opens is not marked read.
 
 A refresh is made under a lock file in the companion's folder, after reading
 the keychain again, because LosOS Login ends the whole sign-in when a used

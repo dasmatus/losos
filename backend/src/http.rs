@@ -156,8 +156,8 @@ pub(crate) enum Principal {
     /// `sections.json` lists under `edge`, and nothing admin.
     Edge,
     /// The LosOS companion in someone's AI tools, as the person who signed
-    /// it in: GET on `losos_access::COMPANION_ROUTES` only, and within
-    /// those what the person may read.
+    /// it in: the routes `backend/agents.json` lists as tools, within what
+    /// the person may do and let their AI tools do (`agents::Grants`).
     Companion(crate::people::Person),
     /// A computer's backups, as the person LosOS Login signed them in as
     /// (`losos_access::BACKUPS_CLIENT_ID`): `POST /api/devices/backups`

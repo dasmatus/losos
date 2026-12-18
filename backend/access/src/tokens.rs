@@ -399,53 +399,5 @@ pub fn backups_route(method: &str, path: &str) -> bool {
     method.eq_ignore_ascii_case("POST") && path == BACKUPS_ROUTE
 }
 
-/// Every route a LosOS companion token reaches, all reads: who it acts as,
-/// the box's health and tools, the person's files, repositories and mail.
-/// Matched exactly, with any query string; `{id}` stands for one segment of
-/// letters, digits, `-` and `_`. The companion's own tool table
-/// (`admin-ui/tui/src/agents/mcp.rs`) has a test that holds the two together.
-pub const COMPANION_ROUTES: &[&str] = &[
-    "/api/me",
-    "/api/agents/tools",
-    "/api/status",
-    "/api/cloud/files",
-    "/api/cloud/text",
-    "/api/repos/repos",
-    "/api/repos/text",
-    "/api/mail",
-    "/api/mail/messages",
-    "/api/mail/messages/{id}",
-];
-
-/// May a companion token make this call? GET only, on one of
-/// [`COMPANION_ROUTES`], after the same shape checks as [`path_allowed`].
-#[must_use]
-pub fn companion_route(method: &str, path: &str) -> bool {
-    let route = path.split('?').next().unwrap_or(path);
-    method.eq_ignore_ascii_case("GET")
-        && path_allowed(path, &["/api/"], &[])
-        && COMPANION_ROUTES.iter().any(|r| route_matches(r, route))
-}
-
-fn route_matches(pattern: &str, route: &str) -> bool {
-    let (mut p, mut r) = (pattern.split('/'), route.split('/'));
-    loop {
-        match (p.next(), r.next()) {
-            (None, None) => return true,
-            (Some("{id}"), Some(seg)) => {
-                let fits = !seg.is_empty()
-                    && seg
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-                if !fits {
-                    return false;
-                }
-            }
-            (Some(a), Some(b)) if a == b => {}
-            _ => return false,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests;

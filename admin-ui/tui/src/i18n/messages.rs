@@ -1758,11 +1758,6 @@ messages! {
         sk: "Pomocník už nie je prihlásený do {url}.",
         de: "Der Begleiter ist nicht mehr bei {url} angemeldet.",
     },
-    "tui.agents.readOnly" => {
-        en: "The companion only reads, so it sends no {method}.",
-        sk: "Pomocník iba číta, preto neposiela {method}.",
-        de: "Der Begleiter liest nur, also sendet er kein {method}.",
-    },
     "tui.agents.keychainLabel" => {
         en: "LosOS companion for {url}",
         sk: "Pomocník LosOS pre {url}",

@@ -127,6 +127,7 @@ impl BoxLink {
             &format!("{}{path}", self.url),
             &held.access_token,
             encoded.as_deref(),
+            &[],
         )
         .map_err(|e| unreachable(&self.url, e))
     }
