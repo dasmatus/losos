@@ -2,8 +2,8 @@
 #
 # Imported by both systems; modules/live-branding.nix adds what only the
 # installer medium shows. The salmon, the palette and the pictures drawn
-# from them come from losos-project/common (losos.common.branding); the
-# GRUB theme here is LosOS's own. The tag comes from nix/version.nix and is the
+# from them come from losos-project/common (losos.common.branding), the
+# GRUB theme with LosOS's name and tag on it. The tag comes from nix/version.nix and is the
 # system label, so the boot menu entries, the toplevel's store name and the
 # console banners carry it. os-release keeps NixOS's VERSION and VERSION_ID
 # and adds the tag as IMAGE_VERSION.
@@ -13,23 +13,12 @@
 # Internal names stay too: the `nixos` user, /etc/nixos, the kernel's
 # version string and the boot units nixpkgs names after itself ("NixOS
 # Activation").
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 
 let
   inherit (config.system.nixos) release;
   version = import ../nix/version.nix;
-  inherit (config.losos.common.branding) art palette;
-  inherit (palette)
-    ground
-    ink
-    muted
-    accent
-    ;
+  inherit (config.losos.common.branding.palette) ground accent;
 
   # "#rrggbb" as the "r;g;b" a terminal escape wants.
   rgb =
@@ -40,91 +29,9 @@ let
       5
     ];
 
-  # The boot menu in the lower half of the screen, under the logo. GRUB
-  # stretches the background to its 1024x768 mode (gfxmodeBios).
-  grubTheme = pkgs.writeText "theme.txt" ''
-    title-text: ""
-    desktop-image: "background.png"
-    desktop-color: "${ground}"
-
-    + boot_menu {
-      left = 22%
-      width = 56%
-      top = 50%
-      height = 32%
-      item_font = "DejaVu Sans Regular 16"
-      selected_item_font = "DejaVu Sans Bold 16"
-      item_color = "${ink}"
-      selected_item_color = "${ground}"
-      selected_item_pixmap_style = "select_*.png"
-      item_height = 32
-      item_padding = 12
-      item_spacing = 6
-      icon_width = 0
-      icon_height = 0
-      item_icon_space = 0
-      scrollbar = false
-    }
-
-    + label {
-      left = 0
-      width = 100%
-      top = 88%
-      align = "center"
-      id = "__timeout__"
-      text = "Starting in %d s"
-      color = "${muted}"
-      font = "DejaVu Sans Regular 14"
-    }
-  '';
-
-  # The salmon, the name and the tag above the menu.
-  grubBackground = art.card {
-    name = "losos-grub-background.png";
-    size = "1024x768";
-    inherit ground;
-    box = "280x190";
-    top = 70;
-    lines = [
-      {
-        text = "LosOS";
-        y = 272;
-        size = 52;
-        colour = ink;
-        bold = true;
-      }
-      {
-        text = version;
-        y = 344;
-        size = 18;
-        colour = muted;
-      }
-    ];
-  };
-
-  # The GRUB theme an installed box boots with on a BIOS machine.
-  grub =
-    pkgs.runCommand "losos-grub-theme"
-      {
-        nativeBuildInputs = [
-          pkgs.imagemagick
-          pkgs.grub2
-        ];
-      }
-      ''
-        mkdir $out
-        cp ${grubBackground} $out/background.png
-
-        # The highlight behind the selected entry, as GRUB's nine-piece box.
-        for piece in c n s e w ne nw se sw; do
-          magick -size 4x4 xc:'${accent}' PNG24:$out/select_$piece.png
-        done
-
-        grub-mkfont -s 16 -r 0x20-0x17F -o $out/dejavu-regular-16.pf2 ${art.typeface.regular}
-        grub-mkfont -s 14 -r 0x20-0x17F -o $out/dejavu-regular-14.pf2 ${art.typeface.regular}
-        grub-mkfont -s 16 -r 0x20-0x17F -o $out/dejavu-bold-16.pf2 ${art.typeface.bold}
-        cp ${grubTheme} $out/theme.txt
-      '';
+  # The GRUB theme an installed box boots with on a BIOS machine: common's
+  # menu on the salmon card, with LosOS and the tag above it.
+  inherit (config.losos.common.branding.grub) theme;
 in
 {
   # The boot menu entries (systemd-boot, GRUB, syslinux) and os-release NAME.
@@ -169,9 +76,13 @@ in
 
   # GRUB is the box's loader on a BIOS machine (modules/boot.nix). systemd-boot,
   # the UEFI one, shows text only and takes its entry titles from distroName.
+  losos.common.branding.grub = {
+    name = "LosOS";
+    inherit version;
+  };
   boot.loader.grub = {
-    theme = grub;
-    splashImage = "${grub}/background.png";
+    inherit theme;
+    splashImage = "${theme}/background.png";
     backgroundColor = ground;
   };
 }

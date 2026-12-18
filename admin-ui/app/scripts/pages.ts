@@ -33,10 +33,10 @@ function parser(root: string): Promise<PageFn> {
     const pkg = `${root}/src/mdx/pkg`;
     const mod = (await import(`${pkg}/losos_mdx.js`)) as {
       initSync: (input: { module: Uint8Array }) => unknown;
-      page: PageFn;
+      Mdx: { page: PageFn };
     };
     mod.initSync({ module: await Bun.file(`${pkg}/losos_mdx_bg.wasm`).bytes() });
-    return mod.page;
+    return mod.Mdx.page;
   })();
   return loaded;
 }

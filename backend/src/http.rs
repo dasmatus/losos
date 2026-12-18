@@ -4639,9 +4639,8 @@ fn post_set_password_inner(api: &Api, body: &[u8]) -> HttpResponse {
 async fn post_device_backups(
     api: web::Data<Api>,
     req: HttpRequest,
-    body: web::Bytes,
+    body: web::Json<crate::losos::device_backups::ask::Ask>,
 ) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"device": "...", "only": "cloud" | "repos"}"#;
     guarded_as(&api, &req, "/api/devices/backups", true, |who| {
         let (Principal::Backups(person) | Principal::Person(person)) = who else {
             return err(
@@ -4649,10 +4648,7 @@ async fn post_device_backups(
                 "backups sign in as a person, through LosOS Login",
             );
         };
-        let Some(ask) = crate::losos::device_backups::ask::Ask::read(&body) else {
-            return err(StatusCode::BAD_REQUEST, SHAPE);
-        };
-        let (device, only) = (ask.device.as_str(), ask.only());
+        let (device, only) = (body.device.as_str(), body.only());
         if let Err(e) = crate::devices::validate_device(device) {
             return err(StatusCode::BAD_REQUEST, &e);
         }
