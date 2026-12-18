@@ -34,6 +34,7 @@ import { StatisticsPane } from "./settings/pane-statistics";
 import { StoragePane } from "./settings/pane-storage";
 import { DEFAULT_PANE, paneById, type SettingsPaneId } from "./settings/panes";
 import { PaneHeader } from "./settings/rows";
+import { PaneFolds } from "./settings/folds";
 import { useSettingsForm, type SettingsForm } from "./settings/use-settings-form";
 import { useStorage, type Storage } from "./settings/use-storage";
 import { Alert, Lock } from "@keyline-icons/react";
@@ -80,12 +81,11 @@ export default function Settings({ pane = DEFAULT_PANE }: SettingsProps) {
         {form.locked && <LockedNotice />}
         {form.loadError !== null && <LoadErrorNotice message={form.loadError} />}
 
-        {/* Keyed on the pane id so React remounts the subtree and the
-            crossfade replays. `animate-fade-in` is disabled wholesale by the
-            stylesheet's prefers-reduced-motion block — there is no per-
-            component guard to forget here. */}
+        {/* Keyed on the pane id so React remounts the subtree, the crossfade
+            replays and the folds start afresh. The stylesheet's
+            prefers-reduced-motion block turns `animate-fade-in` off. */}
         <div key={current} className="animate-fade-in">
-          <Pane id={current} form={form} storage={storage} />
+          <PaneFolds><Pane id={current} form={form} storage={storage} /></PaneFolds>
         </div>
 
         <ApplyBar form={form} />

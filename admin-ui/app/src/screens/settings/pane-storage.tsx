@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n-react";
 import { AddDiskDialog } from "./add-disk-dialog";
 import { CapacityMeter } from "./capacity-meter";
 import { formatBytes } from "./format";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 import type { Storage } from "./use-storage";
 import { Page, type BlockMap } from "@/pages/page";
@@ -63,8 +63,7 @@ function Disk({ form, storage }: StoragePaneProps) {
 
   return (
     <>
-      <PaneSection>
-        <GroupTitle>{t("panes.storage.disk")}</GroupTitle>
+      <PaneSection title={t("panes.storage.disk")}>
         <Group>
           <StackRow>
             <CapacityMeter facts={storage.facts} source={storage.source} />

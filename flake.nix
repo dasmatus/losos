@@ -868,6 +868,7 @@
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
         losos-edge-failover = import ./nix/tests/edge-failover.nix { inherit pkgs; };
+        losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,
@@ -876,8 +877,7 @@
         # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
-        # The banner a box off the mesh shows over every page, both states
-        # and the dismissal, with the pull request's pictures (nix/tests/mesh-notice.nix).
+        # The off-mesh banner, both states and the dismissal (nix/tests/mesh-notice.nix).
         losos-mesh-notice = import ./nix/tests/mesh-notice.nix { inherit pkgs; };
         # The phone's bottom bar and its sheet on a real box, with the pull
         # request's pictures (nix/tests/bottom-nav.nix).
