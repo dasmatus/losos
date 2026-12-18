@@ -13,7 +13,6 @@
 // does not happen, after a picture of every open page.
 
 const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
-
 const { chromium } = await import(Bun.env.CHAT_PLAYWRIGHT ?? "playwright");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
@@ -51,12 +50,13 @@ async function person(name: string) {
     colorScheme: "dark",
     locale: "en-US",
     timezoneId: "Europe/Bratislava",
-    reducedMotion: "reduce",
-    ignoreHTTPSErrors: true,
-    acceptDownloads: true,
+    reducedMotion: "reduce", ignoreHTTPSErrors: true, acceptDownloads: true,
+    // Settings folds open and the member tour seen, so neither covers a page.
+    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: Object.entries({ "losos-settings-folds": "open", "losos-tour": "seen", [`losos-tour:${name}`]: "seen" }).map(([key, value]) => ({ name: key, value })) }] },
   });
+  // Each has taken their tour (src/tour/) here before; first loads are slow under emulation.
+  await context.addInitScript((who) => ["losos-tour", `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, "seen")), name);
   const page = await context.newPage();
-  // The box runs under emulation in the test, so first loads are slow.
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   // What the network did, in <out>/network-<phase>.log, and its tail when

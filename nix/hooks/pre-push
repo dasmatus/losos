@@ -11,8 +11,8 @@
 //   pre-commit's gates    rustfmt, clippy, pins, crates,     as in pre-commit
 //                         hashes, the eval lane
 //   test:<crate>          cargo test, each crate reached     rust lane
-//   clippy-wasm           clippy for wasm32: the plugins,    wasm lane
-//                         losos-mdx and Diagrams' core
+//   clippy-wasm           clippy for wasm32: the plugins     wasm lane
+//                         and Diagrams' core
 //   admin-ui              nix build .#checks…losos-admin-ui: ui lane
 //                         the built SPA (bun.lock, build.ts)
 //                         and its Playwright suite
@@ -370,7 +370,6 @@ const gates = async (changed: string[], base: string, localSha: string): Promise
       for (const c of hookCrates().filter((c) => c.startsWith("backend/plugins/"))) {
         if ((await wasm(c, "--all-targets")) !== 0) return 1;
       }
-      if ((await wasm("backend/mdx", "--features", "wasm")) !== 0) return 1;
       if ((await wasm("admin-ui/lab/core", "--lib")) !== 0) return 1;
       // The TUI's wasm build is nix's losos-tui-wasm (the browser bundle
       // install.ts serves beside the boxes' pages). The window in Cargo.toml

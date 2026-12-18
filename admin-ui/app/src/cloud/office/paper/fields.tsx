@@ -3,26 +3,21 @@
  * address, a comment's text, a table's caption and its rows and columns.
  * Each field writes its component's prop as it is typed. What the strip
  * offers for each part is the table below, the same props losos-mdx
- * checks (backend/mdx/src/components.rs). */
+ * checks (losos-project/common, crates/mdx/src/element.rs). */
 
-import * as React from "react";
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, mergeCells, splitCell } from "prosemirror-tables";
 import type { Mark, MarkType, Node as PMNode } from "prosemirror-model";
 import { NodeSelection, type Command, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { ALIGNS, CALLOUT_TYPES, CHART_TYPES, DATE_FORMATS, FIGURE_KINDS, SLIDE_LAYOUTS, schema } from "@/mdx/schema";
 import { markRange } from "./commands";
 import { STEP } from "./sync";
-
-type Field =
-  | { name: string; label: MessageKey; kind: "text" | "date" | "code" }
-  | { name: string; label: MessageKey; kind: "flag" }
-  | { name: string; label: MessageKey; kind: "choice"; choices: readonly string[]; words?: (v: string) => MessageKey; optional?: boolean };
+import { FieldInput, type Field } from "./field-input";
+import { askPick } from "./tracker-insert";
 
 const CALLOUT_WORD = (v: string) => `office.md.callout.${v}` as MessageKey;
 const FIGURE_WORD = (v: string) => `paper.figureKind.${v}` as MessageKey;
@@ -83,6 +78,11 @@ const NODE_FIELDS: Record<string, Field[]> = {
   table: [
     { name: "caption", label: "paper.field.caption", kind: "text" },
     { name: "id", label: "paper.field.id", kind: "text" },
+  ],
+  issue: [{ name: "id", label: "paper.field.issue", kind: "text" }],
+  board: [
+    { name: "title", label: "office.picker.title", kind: "text" },
+    { name: "layout", label: "office.picker.layout", kind: "choice", choices: ["list", "board"], words: (v) => (v === "board" ? "office.picker.columns" : "office.picker.list"), optional: true },
   ],
   raw: [{ name: "source", label: "paper.field.source", kind: "code" }],
   raw_inline: [{ name: "source", label: "paper.field.source", kind: "code" }],
@@ -172,6 +172,11 @@ export function Fields({ view, state, readOnly }: { view: EditorView | null; sta
       {target?.fields.map((f) => (
         <FieldInput key={`${name}-${f.name}`} field={f} value={(attrs as Record<string, unknown>)[f.name]} onChange={(v) => set(f.name, v)} />
       ))}
+      {target?.kind === "node" && (name === "issue" || name === "board") && (
+        <Button variant="ghost" size="sm" onClick={() => askPick(view, { kind: name, pos: target.pos })} data-action="pick">
+          {t("paper.field.change")}
+        </Button>
+      )}
       {table && (
         <span className="flex flex-wrap items-center gap-1" data-testid="paper-table-tools">
           {(
@@ -198,59 +203,6 @@ export function Fields({ view, state, readOnly }: { view: EditorView | null; sta
         </Button>
       )}
     </div>
-  );
-}
-
-function FieldInput({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
-  const t = useT();
-  const id = React.useId();
-  const label = (
-    <label htmlFor={id} className="text-muted">
-      {t(field.label)}
-    </label>
-  );
-  if (field.kind === "flag") {
-    return (
-      <span className="flex items-center gap-1.5">
-        <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} data-field={field.name} />
-        {label}
-      </span>
-    );
-  }
-  if (field.kind === "choice") {
-    return (
-      <span className="flex items-center gap-1.5">
-        {label}
-        <NativeSelect
-          id={id}
-          className="w-36 [&_select]:h-8"
-          value={typeof value === "string" ? value : ""}
-          data-field={field.name}
-          onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
-        >
-          {field.optional && <NativeSelectOption value="">—</NativeSelectOption>}
-          {field.choices.map((c) => (
-            <NativeSelectOption key={c} value={c}>
-              {field.words ? t(field.words(c)) : c}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </span>
-    );
-  }
-  return (
-    <span className={field.kind === "code" ? "flex min-w-64 flex-1 items-center gap-1.5" : "flex items-center gap-1.5"}>
-      {label}
-      <Input
-        id={id}
-        type={field.kind === "date" ? "date" : "text"}
-        className={field.kind === "code" ? "h-8 flex-1 font-code" : "h-8 w-48"}
-        value={typeof value === "string" ? value : ""}
-        spellCheck={field.kind !== "code"}
-        data-field={field.name}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </span>
   );
 }
 

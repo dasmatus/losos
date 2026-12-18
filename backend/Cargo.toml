@@ -68,20 +68,25 @@ losos-access = { path = "access" }
 # so that LosOS Desktop's network machine picks an edge the same way.
 losos-edge-path = { path = "edge-path" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
-losos-trace = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
-losos-grow = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
-losos-credentials = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
-losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-grow = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-credentials = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-backup = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-logs = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-mdx = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
 # Problem reports (src/install_report.rs): the installer writes and sends
 # them with the same crate the box's problems plugin uses, so the two read
 # alike and the same failure is one GitHub issue.
 losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
-rand = "0.8"
-# ActivityPub HTTP signatures (rsa-sha256) for the blogs, already in the
-# lock through pgp.
-rsa = { version = "0.9", features = ["sha2"] }
+rand = "0.10"
+# ActivityPub HTTP signatures (rsa-sha256) for the blogs; 0.10, as 0.9's
+# private-key operations leak timing (RUSTSEC-2023-0071).
+rsa = "0.10"
 
 # What a hand-written widget may hold, shared with the look plugin so the
 # builder and the store refuse the same things in the same words.
@@ -95,17 +100,12 @@ losos-gate = { workspace = true }
 # (src/logs/, the losos-logs binary) in the same markup as lososd's basic
 # plugin, so the page and its sidebar look alike while lososd is down.
 losos-page = { path = "plugins/page" }
-# LosOS Sheets: the MDX renderer is shared with Office and Notes (one
-# sanitizer), and the formula grammar is shared with the browser's wasm.
-losos-mdx = { path = "mdx" }
-losos-sheets-core = { path = "sheets-core" }
-losos-logs = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
 # The store's launch checks (src/store/launch.rs).
 regex = "1"
 
 # The Monero key check (`monero_key.rs`): the key the owner pasted must be
 # the address's view key, never its spend key, before it goes to the edge.
-# The access crate's pgp keeps dalek 4 in the lock file beside this one.
+# The same major as the access crate's rPGP, so the lock keeps one copy.
 curve25519-dalek = "5"
 
 # Text inside the owner's files for the admin pages' palette
@@ -190,7 +190,7 @@ if-addrs = "0.16"
 # provider above. rustls is declared with the mesh link.
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 # The plugin runtime (src/plugin/): host and WIT contract are common's.
-losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "807c97a0d9ff0fd3cf561eed681baf75964d2da0" }
+losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
 
 # LosOS Repos (src/forge/, the losos-repos binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in

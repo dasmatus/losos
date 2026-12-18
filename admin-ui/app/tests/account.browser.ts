@@ -3,10 +3,9 @@
  *
  * What is checked: the pane is in the sidebar for a person with the Own
  * account section and never for the spare key; the details and a new
- * password each go out as their own request, only once they pass; the
- * one-time code comes back behind the password, and a wrong password or no
- * code yet says so; LosOS Login's own page is one link away; someone a rule
- * holds sees this pane at every address and nothing else in the sidebar,
+ * password each go out as their own request, only once they pass; a
+ * second factor is removed right on the pane, after the password is typed
+ * again, and a wrong password says so; someone a rule holds sees this pane at every address and nothing else in the sidebar,
  * and the rest opens once the box lets them go; Slovak names the pane; and
  * none of it adds to the Content-Security-Policy violations a plain load
  * logs.
@@ -54,12 +53,14 @@ interface OpenOptions {
   locked?: string[];
   spareKey?: boolean;
   locale?: string;
+  /** When LosOS Login's own list says the app was added, or null. */
+  ownApp?: number | null;
 }
 
 /* Eva, who may change her own account and her backups, signed in through
  * LosOS Login. `locked` is what a rule holds her for; `spareKey` signs in
  * with the spare key instead. */
-async function open({ path = '/settings/account', locked = [], spareKey = false, locale = 'en-US' }: OpenOptions = {}) {
+async function open({ path = '/settings/account', locked = [], spareKey = false, locale = 'en-US', ownApp = null }: OpenOptions = {}) {
   const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 }, locale }));
   const page = await context.newPage();
   const errors: string[] = [];
@@ -69,7 +70,8 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
     displayName: 'Eva Novak',
     email: 'eva@mattbox.local',
     app: false,
-    code: null as string | null,
+    ownApp,
+    elevated: false,
   };
   const posts: { path: string; body: unknown }[] = [];
   const body = (route: Route) =>
@@ -131,12 +133,20 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
       banner: null,
     }),
   );
-  await page.route('**/api/account/code', (route) => {
+  // LosOS Login's own routes, as backend/src/signon/manage/ answers them.
+  await page.route('**/auth/api/user/factors', (route) => json(route, 200, { status: 'OK', data: { app: box.ownApp, passkeys: [], appAvailable: true } }));
+  await page.route('**/auth/api/user/session/elevation', (route) => {
     const b = body(route);
-    posts.push({ path: '/api/account/code', body: b });
-    if (b.password !== GOOD_PASSWORD) return json(route, 403, { error: 'that is not your password', wrongPassword: true });
-    if (box.code === null) return json(route, 404, { error: 'no code yet', noCode: true });
-    return json(route, 200, { code: box.code });
+    posts.push({ path: '/auth/api/user/session/elevation', body: b });
+    box.elevated ||= b.password === GOOD_PASSWORD;
+    if (box.elevated) return json(route, 200, { status: 'OK', data: { elevatedUntil: SET_AT + 300 } });
+    return json(route, 401, { status: 'KO', data: { reason: 'refused' } });
+  });
+  await page.route('**/auth/api/secondfactor/totp', (route) => {
+    posts.push({ path: '/auth/api/secondfactor/totp', body: route.request().method() });
+    if (!box.elevated) return json(route, 403, { status: 'KO', data: { reason: 'elevation' } });
+    box.ownApp = null;
+    return json(route, 200, { status: 'OK' });
   });
   await page.route('**/api/set-password', (route) => {
     const b = body(route);
@@ -223,32 +233,22 @@ await check('the details go out once they changed, and the password once it pass
   await context.close();
 });
 
-await check('the one-time code comes back behind the password', async () => {
-  const { page, context, box } = await open();
-  const row = page.getByTestId('account-code');
-  await row.waitFor();
-  const link = page.getByTestId('account-open-login');
-  assert.equal(await link.getAttribute('href'), `https://${new URL(origin).host}/auth/settings/two-factor-authentication`);
-  assert.equal(await link.getAttribute('target'), '_blank');
-  assert.equal(await page.getByTestId('account-app').innerText(), 'Not added');
-
-  await page.getByTestId('account-code-password').fill('not-it');
-  await page.getByTestId('account-code-show').click();
-  await page.getByTestId('account-code-error').waitFor();
-  assert.equal(await page.getByTestId('account-code-error').innerText(), 'That is not your password.');
-
-  await page.getByTestId('account-code-password').fill(GOOD_PASSWORD);
-  await page.getByTestId('account-code-show').click();
-  await page.waitForFunction(() =>
-    document.querySelector('[data-testid="account-code-error"]')?.textContent?.startsWith('LosOS Login has not made a code'),
-  );
-
-  box.code = 'K7QX2M9P';
-  await page.getByTestId('account-code-password').fill(GOOD_PASSWORD);
-  await page.getByTestId('account-code-show').click();
-  await page.getByTestId('account-code-value').waitFor();
-  assert.equal(await page.getByTestId('account-code-value').innerText(), 'K7QX2M9P');
-  assert.equal(await page.getByTestId('account-code-password').inputValue(), '', 'the password stayed in the field');
+await check('a second factor is removed on the pane, behind the password', async () => {
+  const { page, context, errors, posts } = await open({ ownApp: SET_AT });
+  assert.equal(await page.getByTestId('account-app').innerText(), 'Added');
+  await page.getByTestId('own-factors-app-remove').click();
+  const confirm = page.getByTestId('own-factors-confirm');
+  await confirm.waitFor();
+  await page.getByTestId('own-factors-password').fill('not-it');
+  await page.getByTestId('own-factors-password-go').click();
+  await confirm.getByText('That password is not right.').waitFor();
+  await page.getByTestId('own-factors-password').fill(GOOD_PASSWORD);
+  await page.getByTestId('own-factors-password-go').click();
+  await confirm.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('[data-testid="account-app"]')?.textContent === 'Not added');
+  const [totp, elevate] = ['/auth/api/secondfactor/totp', '/auth/api/user/session/elevation'];
+  assert.deepEqual(posts.map((p) => p.path), [totp, elevate, elevate, totp]);
+  assert.deepEqual(errors, []);
   await context.close();
 });
 
@@ -261,7 +261,7 @@ await check('someone a rule holds sees only their account, until they comply', a
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
   await page.getByTestId('account-held').waitFor();
 
-  // They add an authenticator app on LosOS Login's page, in another tab.
+  // They add an authenticator app, in another tab.
   box.app = true;
   box.locked = [];
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -286,7 +286,7 @@ await check('a password that ran out is changed from the notice', async () => {
 
 await check('an explanation opens at the cursor with the salmon cursor, and on keyboard focus under the title', async () => {
   const { page, context, errors } = await open();
-  const title = page.locator('h2[aria-describedby]').filter({ hasText: /^Password$/ });
+  const title = page.locator('h2 [data-slot=accordion-title]').filter({ hasText: /^Password$/ });
   await title.scrollIntoViewIfNeeded();
   const box = await title.boundingBox();
   assert.ok(box, 'the group title has no box');
@@ -304,7 +304,7 @@ await check('an explanation opens at the cursor with the salmon cursor, and on k
   assert.doesNotMatch(await title.evaluate((el) => getComputedStyle(el).cursor), /image-set/);
   // A key first, so the focus below counts as the keyboard's (:focus-visible).
   await page.keyboard.press('Shift');
-  await title.focus();
+  await page.locator('h2 [data-slot=accordion-trigger]').filter({ hasText: /^Password$/ }).focus();
   await popup.waitFor({ timeout: 2000 });
   await page.keyboard.press('Escape');
   await popup.waitFor({ state: 'detached', timeout: 2000 });

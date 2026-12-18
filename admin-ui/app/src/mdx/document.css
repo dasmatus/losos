@@ -1,11 +1,12 @@
 /* The components an MDX document (.note, .paper, .slides, .tmplt) may use, as
- * losos-mdx (backend/mdx) writes them: Notes and LosOS Office draw the
+ * losos-mdx (losos-project/common) writes them: Notes and LosOS Office draw the
  * same HTML, so they share this sheet. Plain CSS on the palette in
  * tokens.css; no component needs a script to be read, so tabs and details
  * open without one. `:where` keeps the selectors as weak as the page's own,
  * so a page can restyle any of them. */
 
 @import "./chart.css";
+@import "./tracker.css";
 
 :where(.mdx-document, .note-body) .mdx-details {
   border: 1px solid var(--hair);

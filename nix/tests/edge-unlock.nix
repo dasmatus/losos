@@ -96,6 +96,7 @@ pkgs.testers.nixosTest {
         # nix/tests/virtiofs.nix: the closure this node installs is too many
         # inodes for virtiofsd under a 20000-descriptor limit.
         (import ./virtiofs.nix pkgs)
+        ./grub-unlock-entry.nix
         common.nixosModules.disko
         ../../modules/options.nix
         ../../modules/disko.nix
@@ -106,8 +107,6 @@ pkgs.testers.nixosTest {
 
       losos.installer.package = lososPkgs.losos-ctl;
       losos.targetDrives = [ "/dev/vdb" ];
-      # The medium's edge, which `--tang-edge` with no address asks.
-      losos.edgeGateway.registrarUrl = edgeUrl;
 
       disko.enableConfig = false;
 
@@ -200,7 +199,8 @@ pkgs.testers.nixosTest {
     machine.wait_for_unit("multi-user.target")
 
     with subtest("--tang-edge asks the edge, needs the TPM, and stops on an edge that is not there"):
-        machine.succeed("losos-install --tang-edge --emit-target /tmp/edge.nix")
+        # The address the edge-prefilled medium wraps in, for `--tang-edge` with none.
+        machine.succeed("LOSOS_REGISTRAR_URL=${edgeUrl} losos-install --tang-edge --emit-target /tmp/edge.nix")
         target = machine.succeed("cat /tmp/edge.nix")
         m = re.search(r'\{ url = "${edgeUrl}/tang/([0-9a-f]{32})"; thumbprint = "([A-Za-z0-9_-]+)"; edge = true; \}', target)
         assert m, target
@@ -245,11 +245,9 @@ pkgs.testers.nixosTest {
 
     with subtest("the JWE rides in the unlock entry's initrd"):
         machine.succeed("/run/current-system/bin/switch-to-configuration boot")
-        entry = machine.succeed("grep -l '^title NixOS (unlock)$' /boot/loader/entries/*.conf").strip()
-        assert entry.count("\n") == 0, entry
-        entry_id = entry.rsplit("/", 1)[1]
-        machine.succeed(f"bootctl set-default {entry_id}")
-        machine.succeed(f"sed -i 's|^default .*|default {entry_id}|' /boot/loader/loader.conf")
+        # GRUB lists the default system (0), then its specialisations.
+        machine.succeed("grep -m2 '^menuentry ' /boot/grub/grub.cfg | tail -1 | grep -q unlock")
+        machine.succeed("${pkgs.grub2}/bin/grub-editenv /boot/grub/grubenv set saved_entry=1")
         machine.succeed("sync")
 
     def opened_unattended():

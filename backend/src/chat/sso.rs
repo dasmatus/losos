@@ -120,7 +120,7 @@ impl Chat {
         let token = inner.as_token()?;
         self.account(&token, &person.name, &person.display_name)?;
         let mut bytes = [0u8; 24];
-        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut bytes);
+        rand::fill(&mut bytes);
         let ticket: String = std::iter::once("ST-".to_string())
             .chain(bytes.iter().map(|b| format!("{b:02x}")))
             .collect();

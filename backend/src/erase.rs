@@ -208,7 +208,7 @@ pub(crate) fn cmd_backup_target<L: Losos>(
         );
     }
     let stored = l.backup_target()?;
-    let target = input.into_target(stored.as_ref())?;
+    let target = crate::backup::Target::from_input(input, stored.as_ref())?;
     l.write_backup_target(Some(&target))?;
     Ok(json!({ "target": target.public() }))
 }
@@ -232,7 +232,7 @@ pub(crate) fn cmd_backup_target_bought<L: Losos>(l: &mut L, order: &str) -> anyh
         .into());
     }
     let Some(config) = l.market_config() else {
-        return Err(Invalid("this box has no edge to keep backups on").into());
+        return Err(Invalid::Said("this box has no edge to keep backups on").into());
     };
     let target = crate::backup::Target::bought(order, &config.registrar_url)?;
     let code = l.recovery_code()?;
@@ -276,7 +276,7 @@ pub(crate) fn cmd_backup_target_clear<L: Losos>(l: &mut L) -> anyhow::Result<Val
 pub(crate) fn cmd_backup_run<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     ensure_idle(l)?;
     if l.backup_target()?.is_none() {
-        return Err(Invalid("set up a bucket first").into());
+        return Err(Invalid::Said("set up a bucket first").into());
     }
     // The repository password is the recovery code; make sure there is one
     // before the script goes looking for it.
@@ -289,13 +289,14 @@ pub(crate) fn cmd_backup_run<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// recovery code of the box that made it.
 pub(crate) fn cmd_restore<L: Losos>(l: &mut L, code: &str) -> anyhow::Result<Value> {
     let Some(code) = crate::backup::normalise_code(code) else {
-        return Err(
-            Invalid("a recovery code looks like 0f8fad5b-d9cb-469f-a165-70867728950e").into(),
-        );
+        return Err(Invalid::Said(
+            "a recovery code looks like 0f8fad5b-d9cb-469f-a165-70867728950e",
+        )
+        .into());
     };
     ensure_idle(l)?;
     if l.backup_target()?.is_none() {
-        return Err(Invalid("set up the bucket the backup is in first").into());
+        return Err(Invalid::Said("set up the bucket the backup is in first").into());
     }
     l.write_restore_code(Some(&code))?;
     match start_job(l, Kind::Restore) {
@@ -426,7 +427,7 @@ pub(crate) fn cmd_erase<L: Losos>(l: &mut L, backup: bool) -> anyhow::Result<Val
     let now = l.now();
     let erase = if backup {
         if l.backup_target()?.is_none() {
-            return Err(Invalid("set up a bucket first, or erase without a backup").into());
+            return Err(Invalid::Said("set up a bucket first, or erase without a backup").into());
         }
         l.recovery_code()?;
         let job = start_job(l, Kind::Backup)?;
@@ -674,7 +675,7 @@ fn leave_and_reset<L: Losos>(l: &mut L, mut e: Erase) -> anyhow::Result<()> {
     save_erase(l, &e)?;
     let before = l.read_overrides()?;
     // The next owner gets a box with a name of its own, drawn afresh.
-    let defaults = crate::host_name::HostName::pick(&mut rand::thread_rng())
+    let defaults = crate::host_name::HostName::pick(&mut rand::rng())
         .write_into(crate::overrides::DEFAULT_OVERRIDES_NIX);
     l.write_overrides(&defaults)?;
     crate::losos::commit_settings(l, "Erase", &before, &defaults);
@@ -700,17 +701,14 @@ mod tests {
     fn with_bucket() -> FakeLosos {
         let mut f = FakeLosos::new();
         f.state.claimed = true;
-        f.backup_target = Some(
-            crate::backup::TargetInput {
-                endpoint: "https://s3.example.org".into(),
-                bucket: "box-backups".into(),
-                access_key_id: "AKIDEXAMPLE".into(),
-                secret_access_key: Some("secretEXAMPLE".into()),
-                ..Default::default()
-            }
-            .into_target(None)
-            .unwrap(),
-        );
+        let input = crate::backup::TargetInput {
+            endpoint: "https://s3.example.org".into(),
+            bucket: "box-backups".into(),
+            access_key_id: "AKIDEXAMPLE".into(),
+            secret_access_key: Some("secretEXAMPLE".into()),
+            ..Default::default()
+        };
+        f.backup_target = crate::backup::Target::from_input(input, None).ok();
         f
     }
 
@@ -904,7 +902,7 @@ mod tests {
         assert_eq!(out["target"]["hasSecret"], true);
         assert!(!out.to_string().contains("secretEXAMPLE"));
         assert_eq!(
-            f.backup_target.as_ref().unwrap().secret_access_key,
+            f.backup_target.as_ref().unwrap().bucket.secret_access_key,
             "secretEXAMPLE"
         );
     }

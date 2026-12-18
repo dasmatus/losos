@@ -45,7 +45,7 @@ akomkoľvek inom štarte cez BIOS.
 
 :::warning[Nainštalované zariadenie potrebuje Secure Boot vypnutý]
 Čo pokryté **nie je**, je nainštalovaný systém. Zariadenie štartuje cez
-systemd-boot zo svojho vlastného disku. Podpísaný nie je ani tento zavádzač,
+GRUB zo svojho vlastného disku. Podpísaný nie je ani tento zavádzač,
 ani jadrá, ktoré inštalujú jeho nočné prestavby, takže samotné zariadenie
 potrebuje na štart Secure Boot **vypnutý**. Dnes je postup takýto: zapíšte
 certifikát, naštartujte USB kľúč so zapnutým Secure Boot, aby firmvér

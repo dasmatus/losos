@@ -8,7 +8,7 @@ mod charts;
 mod grid;
 mod shift;
 use crate::cloud::convert::{Index, Signed, Unsigned};
-use rand::Rng;
+use rand::RngExt;
 use rusqlite::types::Value as Sql;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
@@ -114,7 +114,7 @@ fn field_letter(position: usize) -> String {
 }
 
 fn safe_id() -> String {
-    let n: u64 = rand::thread_rng().gen();
+    let n: u64 = rand::rng().random();
     format!("{n:016x}")
 }
 
@@ -413,7 +413,7 @@ impl Store {
             if !text.starts_with('=') {
                 return Err("a formula must start with =".to_string());
             }
-            losos_sheets_core::to_sql(text, &t)?;
+            losos_sheets_core::Formula::to_sql(text, &t)?;
         }
         let tx = self.conn.transaction().map_err(|e| e.to_string())?;
         tx.execute(

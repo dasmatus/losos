@@ -210,7 +210,7 @@ async function open({
   invoice = INVOICE,
   now = null,
   cloud = null,
-  // A person signed in through the box's sign-in page (Authelia's cookie),
+  // A person signed in through the box's sign-in page (LosOS Login's cookie),
   // as GET /api/me describes them; null for none.
   person = null,
   claim = { claimed: true },
@@ -733,7 +733,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Sections', exa
 console.log('admin-ui app browser checks');
 
 /* Signed out, the gate sends the browser to the box's sign-in page
- * (Authelia at /auth/, https only) and back here afterwards; the spare key
+ * (LosOS Login at /auth/, https only) and back here afterwards; the spare key
  * stays behind a link for when that page is down. */
 const PASSWORD = 'Correct-horse battery staple 1';
 async function openGate(options: OpenOptions = {}) {
@@ -752,7 +752,7 @@ async function openGate(options: OpenOptions = {}) {
 /* This harness serves plain http. There the session cookie (https only)
  * never arrives, so Sign in first goes to the same page on https, marked
  * ?signin, where a person who has a session is simply in and a stranger
- * goes on to the sign-in page without a second click. Straight to Authelia,
+ * goes on to the sign-in page without a second click. Straight to LosOS Login,
  * a person with a session would get its second-factor page. */
 await check('signed out on plain http, Sign in goes to the same page on https, marked to go on', async () => {
   const { page, portal, secure } = await openGate({ path: '/storage#here' });
@@ -881,7 +881,7 @@ await check('the right spare key opens the app and is kept for the tab', async (
   await page.close();
 });
 
-/* A box claimed before sign-in went through Authelia has nobody to sign
+/* A box claimed before sign-in went through LosOS Login has nobody to sign
  * in as. The prompt asks its owner for a name and a password, with the
  * spare key as proof, and lososd makes them the first administrator. */
 await check('a box with nobody to sign in as makes its first administrator with the spare key', async () => {
@@ -2948,7 +2948,7 @@ await check('while a change is applied, backups, restores and the erase wait and
   await page.close();
   const reset = await open({ path: '/settings/reset', stored: true, backup: BACKUP_SET, status });
   await reset.page.getByText('Backups, restores and the erase wait until it is done.').waitFor();
-  assert.ok(await reset.page.getByRole('button', { name: /^Erase/ }).first().isDisabled(), 'an erase can start during a rebuild');
+  assert.ok(await reset.page.locator('[data-slot=accordion-content]').getByRole('button', { name: /^Erase/ }).first().isDisabled(), 'an erase can start during a rebuild');
   await reset.page.close();
 });
 

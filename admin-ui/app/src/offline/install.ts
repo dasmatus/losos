@@ -5,25 +5,33 @@
  * "Install LosOS" in its own banner. Safari on iOS and iPadOS never fires it:
  * there the banner explains Share, then Add to Home Screen. Anywhere else
  * without the event (Firefox, a web view such as the LosOS app's) nothing is
- * offered. Dismissal is remembered in this browser. */
+ * offered. Where the browser does not trust the box's certificate it never
+ * fires either, and only makes a shortcut: the banner then offers to trust
+ * the box first ("trust"). Each dismissal is remembered in this browser. */
 
-export type InstallOffer = "none" | "prompt" | "ios";
+import { certificateRefused, subscribeCertificate } from "./trust";
+
+export type InstallOffer = "none" | "prompt" | "ios" | "trust";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-const DISMISSED_KEY = "losos.installOffer.dismissed";
+/** Where each dismissal is remembered. */
+enum Dismissed {
+  Install = "losos.installOffer.dismissed",
+  Trust = "losos.installOffer.trustDismissed",
+}
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let offer: InstallOffer = "none";
 let listening = false;
 const listeners = new Set<() => void>();
 
-function dismissed(): boolean {
+function dismissed(key: Dismissed): boolean {
   try {
-    return window.localStorage.getItem(DISMISSED_KEY) === "1";
+    return window.localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
@@ -31,7 +39,7 @@ function dismissed(): boolean {
 
 export function dismissInstallOffer(): void {
   try {
-    window.localStorage.setItem(DISMISSED_KEY, "1");
+    window.localStorage.setItem(offer === "trust" ? Dismissed.Trust : Dismissed.Install, "1");
   } catch {
     /* private window: hidden for this page only */
   }
@@ -52,7 +60,9 @@ export function isIos(nav: Pick<Navigator, "userAgent" | "platform" | "maxTouchP
 }
 
 function compute(): InstallOffer {
-  if (dismissed() || installed()) return "none";
+  // Before `installed()`: a shortcut window of an untrusted box is one too.
+  if (certificateRefused()) return dismissed(Dismissed.Trust) ? "none" : "trust";
+  if (dismissed(Dismissed.Install) || installed()) return "none";
   if (deferred !== null) return "prompt";
   if (isIos()) return "ios";
   return "none";
@@ -82,6 +92,7 @@ export function watchInstallPrompt(): void {
     deferred = event as BeforeInstallPromptEvent;
     setOffer(compute());
   });
+  subscribeCertificate(() => setOffer(compute()));
   window.addEventListener("appinstalled", () => {
     deferred = null;
     dismissInstallOffer();

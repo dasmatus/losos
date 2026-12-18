@@ -26,7 +26,7 @@ import { intlTag } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
 import { nixUnquote } from "@/lib/option-value";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { SelectRow, slotFor } from "./site-settings";
 import type { SettingsForm } from "./use-settings-form";
 import { Alert as AlertIcon } from "@keyline-icons/react";
@@ -161,8 +161,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
 
   return (
     <>
-      <PaneSection>
-        <GroupTitle>{t("history.repo.title")}</GroupTitle>
+      <PaneSection title={t("history.repo.title")}>
         <Group>
           {repo !== null && (
             <Row>
@@ -206,8 +205,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
       </PaneSection>
 
       {repo !== null && (
-        <PaneSection>
-          <GroupTitle>{t("history.sync.title")}</GroupTitle>
+        <PaneSection title={t("history.sync.title")}>
           <Group>
             <Row last>
               <RowText
@@ -242,8 +240,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
         </PaneSection>
       )}
 
-      <PaneSection>
-        <GroupTitle>{t("history.update.title")}</GroupTitle>
+      <PaneSection title={t("history.update.title")}>
         <Group>
           {channel !== null && config.upstream.url !== null && (
             <SelectRow
@@ -301,8 +298,7 @@ export function HistoryPane({ form }: { form: SettingsForm }) {
         <GroupCaption>{config.upstream.url === null ? t("history.update.off") : t("history.update.caption")}</GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("history.commits.title")}</GroupTitle>
+      <PaneSection title={t("history.commits.title")}>
         <Group>
           {config.log.length === 0 ? (
             <Row last>

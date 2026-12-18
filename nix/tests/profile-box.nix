@@ -1,5 +1,5 @@
 # The box both profile tests boot (nix/tests/profiles.nix asserts,
-# nix/tests/profile-screens.nix takes pictures): Authelia, lososd and
+# nix/tests/profile-screens.nix takes pictures): LosOS Login, lososd and
 # nginx's front vhost in its container shape, the way nix/tests/identity.nix
 # sets it up.
 {

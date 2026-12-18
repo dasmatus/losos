@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -231,7 +231,7 @@ impl Tokens {
         if records.len() >= MAX_TOKENS {
             return Err(TokenError::Full);
         }
-        let mut random = rand::thread_rng();
+        let mut random = rand::rng();
         let id = loop {
             let mut bytes = [0u8; ID_HEX / 2];
             random.fill_bytes(&mut bytes);
@@ -397,54 +397,6 @@ pub const BACKUPS_ROUTE: &str = "/api/devices/backups";
 #[must_use]
 pub fn backups_route(method: &str, path: &str) -> bool {
     method.eq_ignore_ascii_case("POST") && path == BACKUPS_ROUTE
-}
-
-/// Every route a LosOS companion token reaches on a box, all of them reads:
-/// who it acts as, the box's health, and the person's files and
-/// repositories. Matched exactly, with any query string. A route an AI tool
-/// should reach is added here and to the companion's own tool table
-/// (`admin-ui/tui/src/agents/mcp.rs`), whose test holds the two together.
-/// `{id}` stands for one path segment of letters, digits, `-` and `_`.
-pub const COMPANION_ROUTES: &[&str] = &[
-    "/api/me",
-    "/api/status",
-    "/api/cloud/files",
-    "/api/cloud/text",
-    "/api/repos/repos",
-    "/api/repos/text",
-    "/api/mail",
-    "/api/mail/messages",
-    "/api/mail/messages/{id}",
-];
-
-/// May a companion token make this call? GET only, on one of
-/// [`COMPANION_ROUTES`], after the same shape checks as [`path_allowed`].
-#[must_use]
-pub fn companion_route(method: &str, path: &str) -> bool {
-    let route = path.split('?').next().unwrap_or(path);
-    method.eq_ignore_ascii_case("GET")
-        && path_allowed(path, &["/api/"], &[])
-        && COMPANION_ROUTES.iter().any(|r| route_matches(r, route))
-}
-
-fn route_matches(pattern: &str, route: &str) -> bool {
-    let (mut p, mut r) = (pattern.split('/'), route.split('/'));
-    loop {
-        match (p.next(), r.next()) {
-            (None, None) => return true,
-            (Some("{id}"), Some(seg)) => {
-                let fits = !seg.is_empty()
-                    && seg
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-                if !fits {
-                    return false;
-                }
-            }
-            (Some(a), Some(b)) if a == b => {}
-            _ => return false,
-        }
-    }
 }
 
 #[cfg(test)]

@@ -1,70 +1,60 @@
-# Sign-in: LosOS Login, the box's own Authelia, in front of the admin pages.
+# Sign-in: LosOS Login, the box's own sign-in service, in front of the
+# admin pages.
 #
 # People sign in once, at https://<host>/auth/, with a name and a password,
-# and Authelia's session cookie opens every admin route after that. nginx
-# asks Authelia about each /api/ request (auth_request) and hands lososd the
-# answer as `Remote-User`; lososd looks the person up and lets them through
-# to the sections their groups open (backend/sections.json,
+# and LosOS Login's session cookie opens every admin route after that. nginx
+# asks LosOS Login about each /api/ request (auth_request) and hands lososd
+# the answer as `Remote-User`; lososd looks the person up and lets them
+# through to the sections their groups open (backend/sections.json,
 # backend/src/sections.rs). The first person, made by the first-run claim,
 # is in losos-admins.
+#
+# The service itself, `losos-login` (backend/src/signon/), is set up in
+# modules/login.nix. This file keeps the nginx side, the people file's
+# folder and lososd's secret for asking about tokens.
 #
 # Three things keep this from locking the owner out of a box with no shell:
 #
 #   * The spare key still works. A request carrying `Authorization: Bearer`
-#     skips Authelia (the `if` in the authz location below) and lososd checks
-#     the token itself, so the printed key opens the box while Authelia is
-#     down, misconfigured or not yet started.
+#     skips LosOS Login (the `if` in the authz location below) and lososd
+#     checks the token itself, so the printed key opens the box while LosOS
+#     Login is down or not yet started.
 #   * The public routes (the claim, health, the terminal's two) never ask
-#     Authelia at all. They are the `public` entries of sections.json, read
-#     here, so nginx and lososd cannot disagree on them.
-#   * Authelia starts only once the people file exists. Its file backend
-#     refuses to start with nobody in it, and without the file it would
-#     write an example account of its own. lososd writes the file at the
-#     claim, and the path unit below starts Authelia when it appears.
+#     LosOS Login at all. They are the `public` entries of sections.json,
+#     read here, so nginx and lososd cannot disagree on them.
+#   * LosOS Login starts only once the people file exists, so a box that is
+#     not claimed yet has nobody to sign in. lososd writes the file at the
+#     claim, and a path unit starts the service when it appears.
 #
 # lososd is the only writer of the people file (backend/src/people.rs):
-# argon2id hashes in Authelia's format, JSON (which is YAML), root-owned and
-# readable by Authelia's group. Authelia watches it and reloads on change.
-# Password change and reset inside Authelia are off: there is no mail on
-# the box, and lososd owns the file. Authenticator apps and passkeys are
-# Authelia's own (its settings page); lososd reads which ones each person
-# has, and sets the rules an administrator chose (backend/src/login.rs).
+# argon2id hashes, JSON, root-owned and readable by LosOS Login's group.
+# There is no password reset by mail: there is no mail on the box, and
+# lososd owns the file. Authenticator apps and passkeys are kept by LosOS
+# Login; lososd reads which ones each person has, and sets the rules an
+# administrator chose (backend/src/login.rs).
 #
-# The session cookie needs a domain per name the box is opened by:
-# <host>.local, each LAN address, and the public names an edge routes to the
-# box (its tunnel name and the owner's own domains, which lososd writes to
-# /var/lib/losos-public-names). Those change at runtime, so they are
-# rendered into /run by a small unit, re-rendered by a timer and whenever
-# the public names change, and Authelia is restarted when the set changes.
-# Authelia wants https for all of it, so /auth/ redirects plain http to
-# https, and the admin UI does the same before it sends anyone to sign in.
+# The session cookie is host-only, so it needs no list of names: it works
+# on <host>.local, each LAN address and every public name an edge routes to
+# the box. It is Secure, so /auth/ redirects plain http to https, and the
+# admin UI does the same before it sends anyone to sign in.
 #
 # LosOS Login answers from anywhere, the tunnel included, because LosOS
-# cloud and LosOS Repos have no sign-in page of their own any more: their
+# Cloud and LosOS Repos have no sign-in page of their own any more: their
 # sign-in pages always send people here. The edge ends TLS and sends the
 # request on as http from 127.0.0.1, with `X-Forwarded-Proto: https`; that
 # header is believed from loopback only (`$losos_proto`). The admin pages
 # stay on the LAN (modules/lan-only.nix).
 #
-# The portal is Authelia's own web app built with the LosOS palette, logo
-# and name (admin-ui/themes/default.nix, `authelia`).
-#
-# LosOS Login is also the OAuth provider of the LosOS companion
-# in people's AI tools (`losos agents install`, backend/src/companion.rs)
-# and of the terminal (`losos login`, client `losos-tui`). Both sign in
-# with the device code flow: the terminal shows a link and a code, the
-# person approves it here with their password, their second factor when
-# they have one, and a consent page, and the client gets an access token
-# for an hour and a refresh token for 30 days. Its calls come as
-# `Authorization: Bearer authelia_at_…`, which nginx passes on like the
-# spare key, and lososd asks LosOS Login about each token (introspection,
-# as the confidential client `lososd`). A companion token reads a few
-# routes as that person. A terminal token is the person, so their role
-# applies. LosOS Desktop's backups sign in the same way as another
-# client, `losos-backups`, with a ten-minute token and no refresh, good
-# for one route that makes that person's own LosOS Cloud app password and
-# LosOS Repos token (`POST /api/devices/backups`). The keys and the secrets
-# are made here on first start.
+# LosOS Login is also the OAuth provider of the LosOS companion in
+# people's AI tools (`losos agents install`, backend/src/companion.rs), of
+# the terminal (`losos login`) and of LosOS Desktop's backups
+# (modules/login-clients.nix). All sign in with the device code flow: the
+# client shows a link and a code, and the person approves it here with
+# their password and their second factor when they have one. Their calls
+# come as `Authorization: Bearer losos_at_…`, which nginx passes on like
+# the spare key, and lososd asks LosOS Login about each token
+# (introspection, as the confidential client `lososd`). The secret for
+# that is made here on first start.
 {
   config,
   lib,
@@ -74,7 +64,6 @@
 
 let
   cfg = config.losos.identity;
-  themes = import ../admin-ui/themes { inherit pkgs; };
   sections = lib.importJSON ../backend/sections.json;
   # The paths of the public routes, each once.
   allPublic = lib.unique (
@@ -102,38 +91,24 @@ let
       lib.subtractLists throughEdge publicPaths
     else
       publicPaths;
-  fqdn = "${config.losos.hostName}.local";
   apiPort = config.losos.admin.apiPort;
   inherit (cfg) port;
-  user = "authelia-losos";
-  dir = "/var/lib/losos-identity";
-  peopleFile = "${dir}/users.yml";
-  # Where an older build kept Authelia's secrets as plaintext; the
+  # Where an older build kept its sign-in secrets as plaintext; the
   # credential store adopts them from here (modules/credentials.nix). Only
   # the digest of lososd's client secret stays: it is a hash, not a secret.
   secretsDir = "/var/secrets/losos-identity";
-  runDir = "/run/losos-identity";
-  sessionFile = "${runDir}/session.yml";
-  # lososd's own OAuth client secret, and the hash LosOS Login checks it by.
-  lososdSecret = "${secretsDir}/oidc-lososd";
+  # The hash LosOS Login checks lososd's own OAuth client secret by.
   lososdDigest = "${secretsDir}/oidc-lososd.digest";
-  # Where LosOS Login keeps its sessions: a Redis of its own, on a socket
-  # only Authelia's group opens. Authelia's in-memory store keys a session
-  # by a string that shares bytes with the request buffer, so the next
-  # request rewrites the key and someone else's sign-in silently ends.
-  sessionRedis = "losos-login";
-  sessionSocket = "/run/redis-${sessionRedis}/redis.sock";
+  dir = "/var/lib/losos-identity";
+  peopleFile = "${dir}/users.yml";
   lanOnly = import ./lan-only.nix;
-  # The owner's live custom domains, a JSON list lososd writes
-  # (backend/src/io_backend.rs, DEFAULT_PUBLIC_NAMES_FILE).
-  publicNamesFile = "/var/lib/losos-public-names/domains.json";
-  # The name the edge routes to this box through the tunnel.
-  tunnelName = lib.optionalString config.losos.edgeGateway.tunnel.enable config.losos.edgeGateway.hostname;
   # The box's own Tor and I2P addresses, and those an edge made for it
   # (modules/hidden-lib.nix).
   hidden = import ./hidden-lib.nix { inherit lib pkgs; };
   # The box's own TLS for its public names (modules/public-tls.nix).
   publicTls = import ./public-tls-lib.nix { inherit lib; };
+  # The group the people file is readable by: LosOS Login's own.
+  fileGroup = "losos-login";
 
   # What an app's sign-in page shows when LosOS Login cannot sign the person
   # in: while it starts (`waiting`, which asks again by itself), and for a
@@ -236,7 +211,7 @@ let
   # LosOS Forum (modules/forum.nix) asks the same question on every request.
   anyAppSignIn = appSignIn.repos || appSignIn.cloud || config.lososInternal.forum.live;
 
-  # Ask Authelia about the request nginx is handling, as the /api/
+  # Ask LosOS Login about the request nginx is handling, as the /api/
   # question below does.
   # Every one of these asks is a subrequest of the request it is about, and
   # nginx holds that request's Content-Length to the asking location's
@@ -253,12 +228,9 @@ let
     proxy_set_header X-Forwarded-For $remote_addr;
   '';
 
-  package = pkgs.authelia.override {
-    authelia-web = themes.authelia.web pkgs.authelia.web;
-  };
 
   # Who nginx says is calling, on every location that proxies to lososd.
-  # Empty when Authelia was skipped (the spare key) or not asked (a public
+  # Empty when LosOS Login was skipped (the spare key) or not asked (a public
   # route), and nginx sends no header for an empty value, so whatever the
   # client put in either header never reaches lososd.
   passPerson = ''
@@ -271,7 +243,7 @@ let
       return 301 https://$host$request_uri;
     }
   '';
-  askAuthelia = ''
+  askSignIn = ''
     auth_request /internal/losos-authz;
     auth_request_set $losos_user $upstream_http_remote_user;
     auth_request_set $losos_groups $upstream_http_remote_groups;
@@ -293,469 +265,61 @@ let
     proxy_read_timeout 600s;
     proxy_send_timeout 600s;
   '';
-
-  renderSession = pkgs.writeShellApplication {
-    name = "losos-identity-session";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.diffutils
-      pkgs.gawk
-      pkgs.gnugrep
-      pkgs.iproute2
-      pkgs.jq
-      pkgs.systemd
-    ];
-    text = ''
-      install -d -m 0750 -o root -g ${fileGroup} ${runDir}
-      names=(${lib.escapeShellArg fqdn})
-      while read -r addr; do
-        names+=("''${addr%%/*}")
-      done < <(ip -4 -o addr show scope global | awk '{print $4}')
-      # The names an edge routes here. Plain host names only, whatever the
-      # file says: each goes into YAML below.
-      public=()
-      for n in ${lib.escapeShellArg tunnelName} \
-        $(jq -r '.[]? | strings' ${publicNamesFile} 2>/dev/null || true) \
-        $(jq -r '.[]? | .tor, .i2p | strings' ${hidden.addressesFile} 2>/dev/null || true) \
-        $(jq -r '.tor, .i2p | strings' ${hidden.edgeFile} 2>/dev/null || true); do
-        if [ -n "$n" ] && [ "''${#n}" -le 253 ] &&
-          printf '%s' "$n" | grep -Eqx '[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+'; then
-          public+=("$n")
-        fi
-      done
-      tmp=$(mktemp ${runDir}/.session.XXXXXX)
-      {
-        echo "session:"
-        echo "  cookies:"
-        for n in "''${names[@]}"; do
-          echo "    - domain: '$n'"
-          echo "      authelia_url: 'https://$n/auth'"
-          echo "      default_redirection_url: 'https://$n/'"
-        done
-        # The admin pages answer on the LAN only, so from outside a sign-in
-        # with nowhere else to go lands in LosOS Cloud.
-        for n in $(printf '%s\n' "''${public[@]}" | sort -u); do
-          echo "    - domain: '$n'"
-          echo "      authelia_url: 'https://$n/auth'"
-          echo "      default_redirection_url: 'https://$n/cloud/'"
-        done
-      } > "$tmp"
-      chgrp ${fileGroup} "$tmp"
-      chmod 0640 "$tmp"
-      if cmp -s "$tmp" ${sessionFile}; then
-        rm -f "$tmp"
-      else
-        mv "$tmp" ${sessionFile}
-        echo "sign-in answers on: ''${names[*]}"
-        # --no-block: Authelia starts after this unit, so a restart that
-        # waited here would wait on itself, leaving Authelia stopped.
-        systemctl --no-block try-restart authelia-losos.service
-      fi
-    '';
-  };
-
-  # The native unit's ordering, in one place: the unit below and, when
-  # LosOS Login runs as a Podman quadlet (lososInternal.quadlets), the
-  # generated unit that takes its name carry the same.
-  autheliaAfter = [
-    "losos-identity-setup.service"
-    "redis-${sessionRedis}.service"
-  ];
-  autheliaWants = [ "losos-identity-setup.service" ];
-  autheliaRequires = [ "redis-${sessionRedis}.service" ];
-
-  # The group everything here is readable by: Authelia's own user and
-  # group — or, when the sign-in stack runs as a Podman quadlet
-  # (lososInternal.quadlets), the account the container runs as, in whose
-  # place the people file, the session file and the redis socket must be
-  # readable.
-  fileGroup =
-    if config.lososInternal.quadlets.enable then config.lososInternal.quadlets.user else user;
 in
 {
   # The credential store every secret here lives in.
-  imports = [ ./credentials.nix ];
+  imports = [
+    ./credentials.nix
+    ./identity-credentials.nix
+    ./login.nix
+    ./login-import.nix
+  ];
 
   config = lib.mkIf enabled {
-    services.authelia.instances.losos = {
-      enable = true;
-      inherit package;
-      # Every secret is a credential (below): systemd opens them into the
-      # unit's credential directory, and Authelia reads them from there
-      # through its `_FILE` variables and, for the signing key, a template.
-      secrets.manual = true;
-      environmentVariables = {
-        AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE = "%d/authelia-jwt";
-        AUTHELIA_SESSION_SECRET_FILE = "%d/authelia-session";
-        AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE = "%d/authelia-storage";
-        AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE = "%d/authelia-oidc-hmac";
-        X_AUTHELIA_CONFIG_FILTERS = "template";
-      };
-      settingsFiles = [
-        sessionFile
-        # The signing key, from the credential directory. secrets.manual
-        # drops the module's own copy of this file.
-        (pkgs.writeText "oidc-jwks.yaml" ''
-          identity_providers:
-            oidc:
-              jwks:
-                - key: {{ mustEnv "CREDENTIALS_DIRECTORY" | printf "%s/authelia-oidc-jwks" | secret | mindent 10 "|" | msquote }}
-        '')
-      ];
-      settings = {
-        theme = "auto";
-        server = {
-          address = "tcp://127.0.0.1:${toString port}/auth";
-          asset_path = themes.authelia.assets;
-        };
-        log.level = "info";
-        # The box may have no internet, and the check only warns.
-        ntp.disable_startup_check = true;
-        authentication_backend = {
-          password_reset.disable = true;
-          password_change.disable = true;
-          # Look the person up on every request, not every five minutes: a
-          # person removed on the Users pane loses LosOS Cloud and LosOS Repos
-          # at their next click, and a changed group reaches nginx at once.
-          # The file backend keeps everyone in memory, so it costs nothing.
-          refresh_interval = "always";
-          file = {
-            path = peopleFile;
-            watch = true;
-          };
-        };
-        # Everyone with an account may pass; lososd decides what each person
-        # may do (backend/sections.json). Two marks lososd keeps in the people
-        # file come first (backend/src/login.rs): a person a rule holds to
-        # their own account gets no LosOS Cloud, LosOS Repos, wiki or
-        # knowledge base, and a person with an authenticator app or a passkey
-        # is asked for it. The apps are the same list as losos-login's
-        # (backend/src/signon/rules.rs, `AppPath`). Authelia cleans the path
-        # before it matches, and `/+` holds any repeated slash besides.
-        access_control = {
-          default_policy = "deny";
-          rules = [
-            {
-              domain_regex = ".*";
-              subject = [ "group:losos-locked" ];
-              resources = [ "^/+(nextcloud|git|cloud|repos|wiki|kb)([/?].*)?$" ];
-              policy = "deny";
-            }
-            {
-              domain_regex = ".*";
-              subject = [ "group:losos-two-factor" ];
-              policy = "two_factor";
-            }
-            {
-              domain_regex = ".*";
-              policy = "one_factor";
-            }
-          ];
-        };
-        # Adding or removing a second factor asks for a one-time code, which
-        # Authelia mails; the box has no mail, so the notifier below writes
-        # it to a file and lososd hands it to the person behind their
-        # password (POST /api/account/code). Always asked, a second factor
-        # or not, so that code is the only way to change one.
-        identity_validation.elevated_session = {
-          require_second_factor = false;
-          skip_second_factor = false;
-        };
-        totp.issuer = "LosOS";
-        webauthn = {
-          display_name = "LosOS Login";
-          enable_passkey_login = true;
-        };
-        session = {
-          name = "losos_session";
-          expiration = "12h";
-          inactivity = "2h";
-          remember_me = "1M";
-          redis.host = sessionSocket;
-        };
-        storage.local.path = "/var/lib/authelia-losos/db.sqlite3";
-        notifier.filesystem.filename = "/var/lib/authelia-losos/notifications.txt";
-        # The LosOS companion (see the header). The client ids are
-        # losos_access::COMPANION_CLIENT_ID and backend/src/companion.rs.
-        identity_providers.oidc = {
-          lifespans.custom.companion = {
-            access_token = "1h";
-            refresh_token = "30d";
-          };
-          # The terminal (`losos login`) uses the same lifetimes as the
-          # companion: an hour, then a refresh token of 30 days.
-          lifespans.custom.tui = {
-            access_token = "1h";
-            refresh_token = "30d";
-          };
-          # A computer's backups sign in once, fetch their credentials
-          # (POST /api/devices/backups) and keep nothing of LosOS Login's.
-          lifespans.custom.backups.access_token = "10m";
-          # The same two marks as access_control above: a person held to
-          # their own account gets no companion and no terminal, and a person with a second
-          # factor approves it with that factor.
-          authorization_policies.losos = {
-            default_policy = "one_factor";
-            rules = [
-              {
-                policy = "deny";
-                subject = "group:losos-locked";
-              }
-              {
-                policy = "two_factor";
-                subject = "group:losos-two-factor";
-              }
-            ];
-          };
-          clients = [
-            {
-              client_id = "losos-companion";
-              client_name = "LosOS companion";
-              public = true;
-              token_endpoint_auth_method = "none";
-              authorization_policy = "losos";
-              lifespan = "companion";
-              consent_mode = "explicit";
-              grant_types = [
-                "urn:ietf:params:oauth:grant-type:device_code"
-                "refresh_token"
-              ];
-              response_types = [ ];
-              redirect_uris = [ ];
-              scopes = [
-                "openid"
-                "profile"
-                "offline_access"
-              ];
-            }
-            {
-              # The terminal (losos_access::TUI_CLIENT_ID). Same device-code
-              # sign-in as the companion. lososd treats the token as the
-              # person, so their role applies (backend/src/http.rs).
-              client_id = "losos-tui";
-              client_name = "LosOS terminal";
-              public = true;
-              token_endpoint_auth_method = "none";
-              authorization_policy = "losos";
-              lifespan = "tui";
-              consent_mode = "explicit";
-              grant_types = [
-                "urn:ietf:params:oauth:grant-type:device_code"
-                "refresh_token"
-              ];
-              response_types = [ ];
-              redirect_uris = [ ];
-              scopes = [
-                "openid"
-                "profile"
-                "offline_access"
-              ];
-            }
-            {
-              # LosOS Desktop's backups (losos_access::BACKUPS_CLIENT_ID): the
-              # same device code sign-in as the companion, for one call that
-              # makes the person's own LosOS Cloud and LosOS Repos credentials.
-              client_id = "losos-backups";
-              client_name = "LosOS Desktop backups";
-              public = true;
-              token_endpoint_auth_method = "none";
-              authorization_policy = "losos";
-              lifespan = "backups";
-              consent_mode = "explicit";
-              grant_types = [ "urn:ietf:params:oauth:grant-type:device_code" ];
-              response_types = [ ];
-              redirect_uris = [ ];
-              scopes = [
-                "openid"
-                "profile"
-              ];
-            }
-            {
-              # Introspection only: lososd asks about the companion's and the
-              # backups' tokens.
-              client_id = "lososd";
-              client_name = "lososd";
-              client_secret = ''{{ mustEnv "CREDENTIALS_DIRECTORY" | printf "%s/oidc-lososd-digest" | secret }}'';
-              public = false;
-              token_endpoint_auth_method = "client_secret_basic";
-              introspection_endpoint_auth_method = "client_secret_basic";
-              authorization_policy = "one_factor";
-              grant_types = [ "client_credentials" ];
-              response_types = [ ];
-              redirect_uris = [ ];
-              scopes = [ ];
-            }
-          ];
-        };
-      };
-    };
-
-    # Run as Authelia's group, because Authelia runs with PrivateUsers and
-    # sees no other group: the socket is 0660 to it and to nobody else.
-    services.redis.servers.${sessionRedis} = {
-      enable = true;
-      group = fileGroup;
-      unixSocket = sessionSocket;
-      unixSocketPerm = 660;
-    };
-
     systemd.services.losos-identity-setup = {
-      description = "Prepare sign-in: the session domains";
+      description = "Prepare sign-in: the people file's folder and lososd's client secret";
       wantedBy = [ "multi-user.target" ];
       # lososd too: it reads the client secret this unit may make again.
       before = [
-        "authelia-losos.service"
+        "losos-login.service"
         "lososd.service"
       ];
-      after = [
-        "network.target"
-        "losos-credentials.service"
-      ];
+      after = [ "losos-credentials.service" ];
       wants = [ "losos-credentials.service" ];
       serviceConfig = {
         Type = "oneshot";
         UMask = "0077";
       };
-      path = [
-        pkgs.coreutils
-        pkgs.gnused
-        package
-      ];
+      path = [ pkgs.coreutils ];
       script = ''
         install -d -m 0700 ${secretsDir}
         # lososd's client secret is a credential, the digest LosOS Login
-        # checks it by a file beside the old secrets. They are made together,
-        # so the secret is never on a command line. Whenever the sealed
-        # secret is missing or newer than the digest (the store made or
-        # adopted it at boot), both are made again here and the secret is
+        # checks it by a file beside the old secrets: the secret's SHA-256
+        # in hex, which is enough for 32 random bytes. They are made
+        # together, so the secret is never on a command line. Whenever the
+        # sealed secret is missing or newer than the digest (the store made
+        # or adopted it at boot), both are made again here and the secret is
         # sealed in place; lososd, ordered after this unit, reads the new one.
+        # A digest an older build made (PBKDF2) is still read as it is.
         blob=/etc/credstore.encrypted/oidc-lososd
         if [ ! -s ${lososdDigest} ] || [ ! -s "$blob" ] || [ "$blob" -nt ${lososdDigest} ]; then
-          made=$(authelia crypto hash generate pbkdf2 --variant sha512 \
-            --random --random.length 64)
-          printf '%s' "$made" | sed -n 's/^Random Password: //p' | tr -d '\n' \
+          secret=$(head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n')
+          printf '%s' "$secret" \
             | systemd-creds --no-ask-password --with-key="$(cat /run/losos-credentials/key)" \
               --tpm2-pcrs= --name=oidc-lososd encrypt - "$blob.new"
-          printf '%s' "$made" | sed -n 's/^Digest: //p' | tr -d '\n' > ${lososdDigest}.tmp
+          printf '%s' "$secret" | sha256sum | cut -d' ' -f1 | tr -d '\n' > ${lososdDigest}.tmp
+          unset secret
           [ -s "$blob.new" ] && [ -s ${lososdDigest}.tmp ]
           chmod 0600 "$blob.new"
           mv -f "$blob.new" "$blob"
           mv -f ${lososdDigest}.tmp ${lososdDigest}
           if systemctl -q is-active lososd.service; then
-            systemctl --no-block try-restart lososd.service authelia-losos.service
+            systemctl --no-block try-restart lososd.service losos-login.service
           fi
         fi
-        # lososd writes the people file here; Authelia reads it.
+        # lososd writes the people file here; LosOS Login reads it.
         install -d -m 0750 -o root -g ${fileGroup} ${dir}
-        ${lib.getExe renderSession}
       '';
-    };
-
-    # The public names change when the owner adds or drops a domain, and
-    # when Tor, I2P or an edge make the box an address.
-    systemd.paths.losos-identity-public-names = {
-      description = "Re-render sign-in's session domains when the public names change";
-      wantedBy = [ "multi-user.target" ];
-      pathConfig = {
-        PathChanged = [
-          publicNamesFile
-          hidden.addressesFile
-          hidden.edgeFile
-        ];
-        Unit = "losos-identity-setup.service";
-      };
-    };
-
-    # The LAN addresses change at runtime; follow them.
-    systemd.timers.losos-identity-setup = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnUnitActiveSec = "2min";
-        OnBootSec = "2min";
-      };
-    };
-
-    losos.credentials.entries = {
-      authelia-jwt = {
-        app = "login";
-        description = "Signs the links LosOS Login sends to confirm who someone is.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        rotate = true;
-        legacy = [ "${secretsDir}/jwt" ];
-      };
-      authelia-session = {
-        app = "login";
-        description = "Protects the sessions of LosOS Login. A new one signs everyone out.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        rotate = true;
-        legacy = [ "${secretsDir}/session" ];
-      };
-      # Not rotatable from the pane: Authelia encrypts its database with it,
-      # and a new key without `authelia storage encryption change-key` is a
-      # database it can no longer open.
-      authelia-storage = {
-        app = "login";
-        description = "Encrypts what LosOS Login stores: second factors and passkeys.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/storage" ];
-      };
-      # Signs the companion's tokens; a new one would sign every companion
-      # out, so the pane leaves both alone.
-      authelia-oidc-hmac = {
-        app = "login";
-        description = "Signs the tokens LosOS Login gives the AI agent companion.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/oidc-hmac" ];
-      };
-      authelia-oidc-jwks = {
-        app = "login";
-        description = "The private key LosOS Login signs its identity tokens with.";
-        format = "rsa-2048";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/oidc-jwks.pem" ];
-      };
-      # Made again with its digest by losos-identity-setup above.
-      oidc-lososd = {
-        app = "login";
-        description = "lososd's own secret for asking LosOS Login about a companion token.";
-        format = "hex-64";
-        services = [ "lososd" ];
-        legacy = [ lososdSecret ];
-      };
-    };
-
-    systemd.services.authelia-losos = {
-      after = autheliaAfter;
-      wants = autheliaWants;
-      requires = autheliaRequires;
-      serviceConfig.LoadCredential = [ "oidc-lososd-digest:${lososdDigest}" ];
-      # Not before the claim: see the header.
-      unitConfig.ConditionPathExists = peopleFile;
-    };
-
-    # When LosOS Login runs as a Podman quadlet (lososInternal.quadlets),
-    # the native unit above is disabled and the generated one carries this
-    # ordering, condition and credential instead. Same names, same
-    # machinery: the credential store's entries for authelia-losos apply to
-    # the generated unit, which keeps the native unit's name.
-    lososInternal.quadlets.autheliaUnit = {
-      after = autheliaAfter;
-      wants = autheliaWants;
-      requires = autheliaRequires;
-      conditionPathExists = peopleFile;
-      loadCredentials = [ "oidc-lososd-digest:${lososdDigest}" ];
-    };
-    systemd.paths.losos-identity = {
-      description = "Start sign-in once the box has its first person";
-      wantedBy = [ "multi-user.target" ];
-      pathConfig = {
-        PathExists = peopleFile;
-        Unit = "authelia-losos.service";
-      };
     };
 
     systemd.services.lososd.environment = {
@@ -763,9 +327,10 @@ in
       LOSOS_PEOPLE_GROUP = fileGroup;
       # lososd believes `Remote-User` only when this is set, so a box
       # without this module ignores the header whoever sends it.
-      LOSOS_IDENTITY = "authelia";
-      LOSOS_AUTHELIA_DB = "/var/lib/authelia-losos/db.sqlite3";
-      LOSOS_AUTHELIA_NOTES = "/var/lib/authelia-losos/notifications.txt";
+      LOSOS_IDENTITY = "losos-login";
+      # LosOS Login's sessions and second factors, which lososd reads for
+      # the account pages (backend/src/login.rs).
+      LOSOS_LOGIN_STORE = "/var/lib/losos-login/sessions.sqlite3";
       # How lososd asks LosOS Login about a companion token.
       LOSOS_LOGIN_ADDR = "127.0.0.1:${toString port}";
       # Where the pages without JavaScript (backend/plugins/basic/) sign
@@ -773,6 +338,7 @@ in
       LOSOS_LOGIN_URL = "http://127.0.0.1:${toString port}";
       LOSOS_OIDC_SECRET_FILE = "%d/oidc-lososd";
     };
+
 
     # The scheme the person's browser used. The edge ends TLS and sends the
     # request through the tunnel as http from 127.0.0.1 with
@@ -871,8 +437,8 @@ in
       }
       // {
         # The portal: sign-in page, its API and assets, from anywhere (see
-        # the header). https only, because Authelia's cookies are Secure and
-        # it refuses an http address; behind the edge the browser's https
+        # the header). https only, because LosOS Login's cookie is Secure;
+        # behind the edge the browser's https
         # arrives as `$losos_proto`.
         "/auth/" = {
           proxyPass = "http://127.0.0.1:${toString port}";
@@ -890,7 +456,7 @@ in
         };
         # Whether the portal answers yet, over http too: the admin pages ask
         # before they send anyone to sign in, and wait with a spinner while
-        # Authelia starts (nginx answers 502 until it does).
+        # LosOS Login starts (nginx answers 502 until it does).
         "= /auth/api/health" = {
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/health";
         };
@@ -898,16 +464,17 @@ in
         # header is the spare key, or a LosOS Login access token (the
         # companion, the terminal or a computer's backups) that lososd
         # asks LosOS Login about itself, so it skips this question and the
-        # box stays reachable with the spare key when Authelia is down.
+        # box stays reachable with the spare key when LosOS Login is down.
         #
         # Only a bearer that is *shaped* like one of those credentials
         # skips it: the spare key is 64 hex characters
         # (nix/tests/admin-ui.nix), a joined computer's token is
         # `losos_dir_<id>_<secret>` with both parts hex
         # (backend/src/directory.rs), a LosOS Login token starts with
-        # `authelia_at_` (backend/src/companion.rs). Anything else — a
-        # typo, garbage, a header an attacker attaches to probe lososd —
-        # gets the ordinary Authelia question, which refuses it, instead
+        # `losos_at_` (`authelia_at_` for the last tokens of an older build,
+        # backend/src/companion.rs). Anything else (a typo, garbage, a
+        # header an attacker attaches to probe lososd) gets the ordinary
+        # question, which refuses it, instead
         # of an automatic pass to lososd: lososd stays the judge of the
         # tokens that can actually be one, and no request reaches it
         # carrying a credential shape neither side knows.
@@ -915,10 +482,10 @@ in
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/authz/auth-request";
           extraConfig = ''
             internal;
-            if ($http_authorization ~* "^bearer (authelia_at_[A-Za-z0-9._-]+|losos_dir_[0-9a-f]{8}_[0-9a-f]{40}|[0-9a-f]{64})$") {
+            if ($http_authorization ~* "^bearer ((losos|authelia)_at_[A-Za-z0-9._-]+|losos_dir_[0-9a-f]{8}_[0-9a-f]{40}|[0-9a-f]{64})$") {
               return 200;
             }
-            # Authelia down (starting, restarting) is "not signed in", not a
+            # LosOS Login down (starting, restarting) is "not signed in", not a
             # 500: the admin pages then wait for LosOS Login with a spinner.
             proxy_intercept_errors on;
             error_page 500 502 503 504 = @losos-authz-down;
@@ -928,10 +495,10 @@ in
         "@losos-authz-down".extraConfig = "return 401;";
         # The same question for the pages without JavaScript, whose spare
         # key is a cookie (modules/containers.nix turns it into the Bearer
-        # header). The skip is on the spare key's own shape — the store
+        # header). The skip is on the spare key's own shape: the store
         # makes it 64 hex characters (nix/tests/admin-ui.nix, an adopted
-        # older tokenFile is the same) — so an arbitrary cookie value gets
-        # the ordinary Authelia question instead of a pass to lososd. A 401
+        # older tokenFile is the same), so an arbitrary cookie value gets
+        # the ordinary question instead of a pass to lososd. A 401
         # there is their own sign-in page.
         "= /internal/losos-basic-authz" = {
           proxyPass = "http://127.0.0.1:${toString port}/auth/api/authz/auth-request";
@@ -952,9 +519,9 @@ in
           auth_request_set $losos_groups $upstream_http_remote_groups;
           ${passPerson}
         '';
-        "/api/".extraConfig = askAuthelia;
-        "= /api/vms/images".extraConfig = askAuthelia;
-        "= /api/market/llm/chat".extraConfig = askAuthelia;
+        "/api/".extraConfig = askSignIn;
+        "= /api/vms/images".extraConfig = askSignIn;
+        "= /api/market/llm/chat".extraConfig = askSignIn;
       }
       # LosOS Login's cookie is Secure, so the pages without JavaScript are
       # https too, the sign-in steps first.
@@ -971,7 +538,7 @@ in
           (_: {
             extraConfig = basicHttps;
           })
-      # The public routes, past Authelia. Exact matches beat the /api/ prefix.
+      # The public routes, past LosOS Login. Exact matches beat the /api/ prefix.
       // lib.genAttrs (map (p: "= ${p}") lanPublicPaths) (_: {
         proxyPass = "http://127.0.0.1:${toString apiPort}";
         extraConfig = toLososd;

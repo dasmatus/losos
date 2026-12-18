@@ -31,7 +31,7 @@ nix build .#checks.x86_64-linux.losos-install       # installer, keyfile, BIOS
 nix build .#checks.x86_64-linux.losos-tpm-unlock    # installer, swtpm unlock
 nix build .#checks.x86_64-linux.losos-iso-install   # the real installer offline, then boot the disk
 nix build .#checks.x86_64-linux.losos-network-unlock # --tang: TPM2 + Tang, recovery code
-nix build .#checks.x86_64-linux.losos-identity      # LosOS Login (Authelia), sections
+nix build .#checks.x86_64-linux.losos-identity      # LosOS Login (losos-login), sections
 bun run dev | build | test:browser                  # in admin-ui/app
 cargo test --manifest-path admin-ui/tui/Cargo.toml  # losos, the terminal client
 ```
@@ -43,19 +43,18 @@ forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/mdx`
-(`losos-mdx`, MDX and Markdown to sanitized HTML for Office and Notes, also
-built for the browser with its `wasm` feature), `backend/plugins/*`
+and `backend/hivemind-server`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
-wasm32), `backend/sheets-core` (the Sheets formula grammar, also built to
-wasm), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
+wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
 `admin-ui/lab/core` (built for wasm32), the Solana escrow program
 `edge/contracts/solana` (`cargo build-sbf`, outside the flake), and the
 LosOS app's Tauri 2 shell `admin-ui/app/src-tauri` (formatted, linted,
 tested and built by `.github/workflows/native-app.yml`, whose runners carry
 the WebKitGTK the devenv does not); `crates.json` lists which gates cover
-each. All of them must pass clippy with `-D warnings` and rustfmt; the git hooks
+each. The MDX renderer (`losos-mdx`) and the Sheets formula grammar
+(`losos-sheets-core`) come from losos-project/common as git dependencies,
+built to wasm by `nix/common-wasm.nix`. All of them must pass clippy with `-D warnings` and rustfmt; the git hooks
 in `nix/hooks`, `lint` and CI each check it. `lint-wasm` and CI's
 `clippy-wasm` also lint the Diagrams core for wasm32. `nix develop` is a toolchain-only shell for people without devenv.
 The git hooks (`nix/hooks`, `docs/development.md`) replay CI's lanes for
@@ -173,9 +172,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   fetches nothing; turn-based only under reduced motion, and the end of
   the wait stops it. `nix/tests/wait-game.nix` plays it during a real
   claim wait and a real rebuild unit, and films it.
-- `identity.nix` (`losos.identity.enable`): sign-in is LosOS Login
-  (Authelia) on `127.0.0.1:9091`, its page at `https://<host>/auth/` (https
-  only), over the people file `/var/lib/losos-identity/users.yml` that
+- `identity.nix` + `login.nix` (`losos.identity.enable`): sign-in is LosOS
+  Login, the box's own `losos-login` (`backend/src/signon/`, unit
+  `losos-login.service`, sessions, second factors and OAuth tokens in SQLite
+  under `/var/lib/losos-login`) on `127.0.0.1:9091`, its page at
+  `https://<host>/auth/` (https only), over the people file `/var/lib/losos-identity/users.yml` that
   lososd alone writes (`backend/src/people.rs`, argon2id). nginx asks it
   before every `/api/` request and passes `Remote-User`; a Bearer request
   (the spare key) skips it. `backend/sections.json`, read by
@@ -758,12 +759,12 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 11. Keep `/status.php`, `/remote.php/`, `/ocs/`, `/index.php/`,
     `/public.php/` and `/nextcloud/` routed to LosOS Cloud. Phones and
     desktops set up against Nextcloud keep calling them.
-12. Sign-in is LosOS Login (Authelia) at `/auth/` over the people file
-    lososd writes. Keep the spare-key Bearer bypass in the authz location
-    and the spare-key path in the dialog. lososd trusts `Remote-User` only
-    from loopback with `LOSOS_IDENTITY=authelia`. Authelia must start only
-    after `users.yml` exists: an empty users map is fatal and a missing file
-    makes it write an example account.
+12. Sign-in is LosOS Login (`losos-login.service`) at `/auth/` over the
+    people file lososd writes. Keep the spare-key Bearer bypass in the authz
+    location and the spare-key path in the dialog. lososd trusts
+    `Remote-User` only from loopback with `LOSOS_IDENTITY=losos-login`.
+    losos-login starts only after `users.yml` exists: before the claim there
+    is nobody to sign in.
 13. The keyfile is 4096 hex characters, no NUL, no newline, at
     `/etc/keys/persist-keyfile`. disko reads it through
     `<(echo -n "$(cat FILE)")`, the initrd and cryptenroll read it raw, and
@@ -1258,16 +1259,17 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   it with `allow 127.0.0.1` exposes the whole admin surface to the internet
   whenever `losos.proxy.enable` is on. Test against lososd's :8082 directly,
   or curl with a LAN source address.
-- **Sign-in is LosOS Login (Authelia), over a people file lososd writes.**
-  nginx asks Authelia (`modules/identity.nix`) before every `/api/` request
-  and passes `Remote-User`, which lososd believes only from loopback with
-  `LOSOS_IDENTITY=authelia`. lososd alone writes
-  `/var/lib/losos-identity/users.yml` (`backend/src/people.rs`), and
-  Authelia starts only once it exists: an empty users map is fatal, and with
-  no file Authelia writes an example account. A Bearer request skips
-  Authelia and lososd checks the token itself, so the spare key opens the
-  box while Authelia is down; keep that bypass and the dialog's spare-key
-  path. `backend/sections.json` decides who may call what, for lososd and
+- **Sign-in is LosOS Login (`losos-login`), over a people file lososd writes.**
+  nginx asks LosOS Login (`modules/identity.nix`, `modules/login.nix`)
+  before every `/api/` request and passes `Remote-User`, which lososd
+  believes only from loopback with `LOSOS_IDENTITY=losos-login`. lososd
+  alone writes `/var/lib/losos-identity/users.yml` (`backend/src/people.rs`),
+  and `losos-login.service` starts only once it exists. A box that ran
+  Authelia has its second factors carried over once by
+  `losos-login-import` (`modules/login-import.nix`). A Bearer request skips
+  LosOS Login and lososd checks the token itself, so the spare key opens
+  the box while LosOS Login is down; keep that bypass and the dialog's
+  spare-key path. `backend/sections.json` decides who may call what, for lososd and
   nginx alike; a route missing from it is admin only. `signin.rs` is left
   for the shape check of a password one of the owner's computers offers
   (`crate::devices`) and the LosOS Repos requests: never `curl -u`, and
