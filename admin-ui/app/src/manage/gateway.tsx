@@ -27,7 +27,7 @@ import {
   type GatewaySettings,
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 
@@ -79,8 +79,7 @@ export function GatewaySection() {
   const { settings } = state;
   return (
     <>
-      <PaneSection data-testid="gateway">
-        <GroupTitle>{t("manage.gateway.title")}</GroupTitle>
+      <PaneSection data-testid="gateway" title={t("manage.gateway.title")}>
         <Group>
           <Row>
             <RowText title={t("manage.gateway.name")} />
@@ -420,8 +419,11 @@ function EdgeSettingsGroup({
   const marketDefaults = edge.defaults.market;
 
   return (
-    <PaneSection data-testid="edge-settings">
-      <GroupTitle hint={<>{t("manage.edge.caption")} {claimed && t("manage.edge.intro")}</>}>{t("manage.edge.title")}</GroupTitle>
+    <PaneSection
+      data-testid="edge-settings"
+      title={t("manage.edge.title")}
+      hint={<>{t("manage.edge.caption")} {claimed && t("manage.edge.intro")}</>}
+    >
       <Group>
         {!claimed ? (
           <StackRow last>
@@ -539,8 +541,7 @@ function Uplink({
   };
 
   return (
-    <PaneSection data-testid="uplink">
-      <GroupTitle>{t("manage.uplink.title")}</GroupTitle>
+    <PaneSection data-testid="uplink" title={t("manage.uplink.title")}>
       <Group>
         {set === null ? (
           <Row last={!editing}>
@@ -704,8 +705,7 @@ function Cluster({ joined, onChange }: { joined: GatewayCluster | null; onChange
   };
 
   return (
-    <PaneSection data-testid="cluster">
-      <GroupTitle>{t("manage.cluster.title")}</GroupTitle>
+    <PaneSection data-testid="cluster" title={t("manage.cluster.title")}>
       <Group>
         {joined === null ? (
           <Row last={form === null}>
@@ -848,8 +848,7 @@ function ClusterForm({ joining, onCancel, onSaved }: { joining: boolean; onCance
 function MainCluster({ rows }: { rows: GatewayMainRow[] }) {
   const t = useT();
   return (
-    <PaneSection data-testid="main-cluster">
-      <GroupTitle>{t("manage.main.title")}</GroupTitle>
+    <PaneSection data-testid="main-cluster" title={t("manage.main.title")}>
       <Group>
         {rows.map((r, index) => (
           <Row key={`${r.site}/${r.gateway}`} last={index === rows.length - 1}>
@@ -884,8 +883,7 @@ function Enrolled({ ids, onChange }: { ids: string[]; onChange: () => void }) {
     }
   };
   return (
-    <PaneSection data-testid="enrolled">
-      <GroupTitle>{t("manage.enrolled.title")}</GroupTitle>
+    <PaneSection data-testid="enrolled" title={t("manage.enrolled.title")}>
       <Group>
         {ids.map((id, index) => (
           <Row key={id} last={index === ids.length - 1}>

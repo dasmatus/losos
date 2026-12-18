@@ -19,9 +19,9 @@ export const PATTERNS: Record<Category, Record<Language, string[]>> = {
     sk: ["(?:som|je)\\s+(?:gay|lesba|bisexual\\w*|transrod\\w*)", "vstupil\\w*(?:\\s+som)?\\s+do\\s+odborov", "moje\\s+(?:nabozenstvo|politicke\\s+nazory)", "geneticky\\s+test"],
   },
   criminal: {
-    en: ["criminal\\s+record", "(?:was|got)\\s+convicted", "previous\\s+convictions?", "on\\s+probation"],
-    de: ["vorbestraft", "fuhrungszeugnis", "fuehrungszeugnis", "verurteilt\\s+wegen", "auf\\s+bewahrung"],
-    sk: ["regist\\w*\\s+trestov", "vypis\\s+z\\s+registra\\s+trestov", "odsuden\\w*\\s+za", "podmienecne\\s+odsuden\\w*", "trestny\\s+zaznam"],
+    en: ["criminal\\s+record", "(?:was|got)\\s+convicted", "previous\\s+convictions?", "on\\s+probation", "tax\\s+(?:fraud|evasion)", "evad\\w*\\s+(?:the\\s+|our\\s+|my\\s+)?taxes", "money\\s+laundering", "launder\\w*\\s+(?:the\\s+)?money"],
+    de: ["vorbestraft", "fuhrungszeugnis", "fuehrungszeugnis", "verurteilt\\s+wegen", "auf\\s+bewahrung", "steuerhinterziehung", "steuerbetrug", "steuern\\s+hinterziehen", "geldwasche"],
+    sk: ["regist\\w*\\s+trestov", "vypis\\s+z\\s+registra\\s+trestov", "odsuden\\w*\\s+za", "podmienecne\\s+odsuden\\w*", "trestny\\s+zaznam", "danov\\w*\\s+podvod\\w*", "skrat\\w*\\s+dan\\w*", "pran\\w*\\s+(?:spinavych\\s+)?penazi"],
   },
   identity: {
     en: ["passport\\s+number", "id\\s+card\\s+number", "social\\s+security\\s+number", "birth\\s+number"],
