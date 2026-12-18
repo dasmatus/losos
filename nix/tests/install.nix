@@ -167,8 +167,8 @@ pkgs.testers.nixosTest {
     installer.succeed("test ! -e /tmp/forced-tpm.nix")
 
     # Explicit BIOS must override autodetection. UEFI cannot be selected when
-    # the installer itself was booted in BIOS mode, because bootctl needs EFI
-    # variables to install the firmware boot entry.
+    # the installer itself was booted in BIOS mode, because grub-install needs
+    # EFI variables to write the firmware boot entry.
     installer.succeed(
         "losos-install --bios --emit-target /tmp/forced-bios.nix",
     )

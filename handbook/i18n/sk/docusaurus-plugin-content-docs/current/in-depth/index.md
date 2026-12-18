@@ -55,6 +55,8 @@ oddiele `/persist`.
   Cloud a kartami strojov.
 - [Hardening](/in-depth/hardening.md). Predvolený základ zabezpečenia a voliteľné
   prepínače.
+- [Hodnotenie štartu](/in-depth/boot-assessment.md). GRUB počíta pokusy novej
+  generácie a sám sa vráti k poslednej dobrej.
 - [TPM a kľúč disku](/reference/tpm.md). Čo čip robí a čo stráca zariadenie,
   ktoré ho nemá.
 - [Bezpečnostný model](/reference/security-model.md). Čo je a čo nie je chránené.

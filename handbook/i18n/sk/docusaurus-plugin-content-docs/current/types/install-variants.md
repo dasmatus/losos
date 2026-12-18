@@ -38,8 +38,9 @@ nie je v poriadku. Pozrite si [Zaseknuté na výzve na heslo](../troubleshooting
 
 ## UEFI alebo BIOS \{#uefi-or-bios}
 
-Toto je jediná otázka, ktorú inštalátor kladie. **UEFI** dostane
-systemd-boot. **BIOS** dostane GRUB a 1 MiB bootovací oddiel na prvom disku.
+Toto je jediná otázka, ktorú inštalátor kladie. Oba režimy štartujú cez
+GRUB. **UEFI** ho dá do ESP. **BIOS** pridá 1 MiB bootovací oddiel na prvom
+disku.
 **Autodetect** zvolí režim, v ktorom bol naštartovaný USB kľúč, a ponuka ho
 po 30 sekundách vyberie sama, takže inštalácia prebehne aj bez obsluhy. UEFI
 vyžaduje, aby bol v režime UEFI naštartovaný aj samotný USB kľúč. Na kľúči
