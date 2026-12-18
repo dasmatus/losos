@@ -47,7 +47,7 @@ bei jedem anderen BIOS-Start.
 
 :::warning[Die installierte Box braucht Secure Boot aus]
 **Nicht** abgedeckt ist das installierte System. Die Box startet mit
-systemd-boot von ihrer eigenen Festplatte. Weder dieser Bootloader noch die
+GRUB von ihrer eigenen Festplatte. Weder dieser Bootloader noch die
 Kernel, die ihre nächtlichen Neubauten installieren, sind signiert, also
 braucht die Box selbst Secure Boot **ausgeschaltet**, um zu starten. Heute
 sieht der Ablauf so aus: Zertifikat eintragen, den Stick mit eingeschaltetem
