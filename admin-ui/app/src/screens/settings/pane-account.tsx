@@ -28,7 +28,7 @@ import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
 import { PicturesSection } from "./pictures-section";
 import { ProfileImageRow } from "./profile-image-row";
@@ -262,8 +262,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
   );
 
   return (
-    <PaneSection data-testid="account-profile">
-      <GroupTitle hint={t("profile.caption")}>{t("profile.title")}</GroupTitle>
+    <PaneSection data-testid="account-profile" title={t("profile.title")} hint={t("profile.caption")}>
       <ProfileCard profile={preview} data-testid="profile-card" />
       <input
         ref={fileRef}
@@ -432,8 +431,7 @@ function DetailsSection({
   };
 
   return (
-    <PaneSection data-testid="account-details">
-      <GroupTitle hint={t("account.details.caption")}>{t("account.details.title")}</GroupTitle>
+    <PaneSection data-testid="account-details" title={t("account.details.title")} hint={t("account.details.caption")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -506,8 +504,7 @@ function PasswordSection({
   };
 
   return (
-    <PaneSection data-testid="account-password">
-      <GroupTitle hint={t("account.password.caption")}>{t("account.password.title")}</GroupTitle>
+    <PaneSection data-testid="account-password" title={t("account.password.title")} hint={t("account.password.caption")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -561,17 +558,12 @@ function FactorsSection({ account, disabled }: { account: Account; disabled: boo
   const t = useT();
   const { app, passkeys } = account.factors;
   return (
-    <PaneSection data-testid="account-factors">
-      <GroupTitle
-        hint={
+    <PaneSection data-testid="account-factors" title={t("account.factors.title")} hint={
           <>
             {t("account.factors.caption")}
             {account.rules.twoFactor && ` ${t("account.factors.required")}`}
           </>
-        }
-      >
-        {t("account.factors.title")}
-      </GroupTitle>
+        }>
       <Group>
         <Row>
           <RowText title={t("account.factors.app")} />
@@ -740,8 +732,7 @@ function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string })
   };
 
   return (
-    <PaneSection data-testid="account-windows">
-      <GroupTitle hint={t("account.windows.caption")}>{t("account.windows.title")}</GroupTitle>
+    <PaneSection data-testid="account-windows" title={t("account.windows.title")} hint={t("account.windows.caption")}>
       <Group>
         <Row>
           <RowText title={t("account.windows.address")} />

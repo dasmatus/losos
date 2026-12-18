@@ -83,7 +83,7 @@ impl Sighting {
             tracing::debug!(name = %current.0, "another box holds this name; redrawn less than a day ago, so kept");
             return Ok(None);
         }
-        let next = current.pick_besides(&mut rand::thread_rng());
+        let next = current.pick_besides(&mut rand::rng());
         let body = next.write_into(&before);
         l.write_overrides(&body)?;
         crate::losos::commit_settings(l, "Rename", &before, &body);

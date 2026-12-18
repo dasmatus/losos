@@ -42,7 +42,6 @@ import { BoxApps } from "@/screens/settings/pane-apps";
 import {
   Group,
   GroupCaption,
-  GroupTitle,
   PaneHeader,
   PaneSection,
   Row,
@@ -438,8 +437,7 @@ function BoxParts() {
           </div>
         </PaneSection>
       ) : form.options.options.length === 0 ? (
-        <PaneSection>
-          <GroupTitle>LosOS Cloud · LosOS Repos</GroupTitle>
+        <PaneSection title="LosOS Cloud · LosOS Repos">
           <GroupCaption>{t("manage.site.none")}</GroupCaption>
         </PaneSection>
       ) : (

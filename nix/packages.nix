@@ -211,9 +211,8 @@ let
   # lososd's plugins (backend/plugins/README.md): every crate of that
   # workspace but the test-only probe, built for wasm32 and wrapped as a
   # component, each beside its manifest. lososd loads this directory and
-  # nothing else (losos.backend.plugins). Plain rustPlatform like the Lab's
-  # crates: rustc links wasm32 with rust-lld, not mold. `names` lets a test
-  # build a set with the probe in it.
+  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
+  # wasm32 with rust-lld, not mold. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -227,6 +226,7 @@ let
         "statistics"
         "problems"
         "hidden"
+        "hive"
         "basic"
         "pages"
       ],

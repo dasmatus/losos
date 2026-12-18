@@ -11,13 +11,13 @@ pub(crate) fn owner_key(user_id: &str) -> SignedSecretKey {
         .primary_user_id(user_id.into())
         .build()
         .unwrap()
-        .generate(rand::thread_rng())
+        .generate(&mut rand::rng())
         .unwrap()
 }
 
 pub(crate) fn sign(key: &SignedSecretKey, text: &str) -> String {
     DetachedSignature::sign_binary_data(
-        rand::thread_rng(),
+        &mut rand::rng(),
         &key.primary_key,
         &Password::empty(),
         HashAlgorithm::Sha256,
