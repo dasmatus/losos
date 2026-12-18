@@ -150,11 +150,11 @@ let
 
       # ── 4. EFI variables ──────────────────────────────────────────────────
       #
-      # systemd-boot still installs into the ESP, but nothing may write EFI
-      # variables: the build VM has no efivarfs, and a QCOW2 has no NVRAM of
-      # its own anyway — boot entries live in the OVMF_VARS file the host
-      # passes to QEMU. mkForce because modules/boot.nix wants this true, and
-      # on real hardware it should stay true.
+      # GRUB still installs into the ESP, but nothing may write EFI variables:
+      # the build VM has no efivarfs, and a QCOW2 has no NVRAM of its own anyway
+      # (OVMF starts the copy modules/boot.nix keeps at the removable path).
+      # mkForce because modules/boot.nix wants this true, and on real hardware
+      # it should stay true.
       boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
 
       # A serial console, so `qemu -nographic` shows the boot and a CI-less
@@ -217,7 +217,7 @@ let
     format = "qcow2";
     inherit label;
 
-    # GPT with an ESP, because the appliance boots systemd-boot on UEFI and a
+    # GPT with an ESP, because the appliance boots GRUB on UEFI and a
     # demo that boots by some other path demonstrates some other system.
     partitionTableType = "efi";
     # 256M (the default) fits two generations of an initrd for
@@ -233,7 +233,7 @@ let
     diskSize = 20480;
 
     # The bootloader step runs in a throwaway VM; 1024 MiB (the default) is
-    # thin for nixos-enter plus systemd-boot's builder over a store this size.
+    # thin for nixos-enter plus GRUB's menu builder over a store this size.
     memSize = 2048;
 
     # No nixpkgs channel inside the image. It would add a full copy of the
@@ -262,7 +262,7 @@ let
   # purpose (see modules/containers.nix), so `-nic user` is not an incidental
   # choice here.
   #
-  # UEFI, because the appliance boots systemd-boot: OVMF_CODE as read-only
+  # UEFI, because the appliance boots GRUB on UEFI: OVMF_CODE as read-only
   # pflash, and a private writable copy of OVMF_VARS for the boot entry —
   # which is the NVRAM the image itself cannot have.
   vmRun =

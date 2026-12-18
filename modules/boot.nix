@@ -13,21 +13,39 @@ let
   bios = config.losos.bios;
 in
 {
-  # UEFI: systemd-boot in the ESP. Legacy BIOS (losos.bios): GRUB written to
-  # the first target drive, whose BIOS boot partition disko.nix creates. /boot
-  # stays the same vfat partition either way, so the layout below is shared.
-  boot.loader.systemd-boot.enable = !bios;
-  boot.loader.efi.canTouchEfiVariables = !bios;
-  boot.loader.grub = lib.mkIf bios {
+  # GRUB on either firmware. UEFI: GRUB in the ESP, with a firmware boot
+  # entry and a copy at the removable path (below). Legacy BIOS
+  # (losos.bios): GRUB written to the first target drive, whose BIOS boot
+  # partition disko.nix creates. /boot is the same vfat partition either
+  # way, which is also where GRUB keeps the environment block that boot
+  # assessment counts tries in (modules/boot-assessment.nix): GRUB can
+  # write it there, and could not on LUKS or LVM.
+  boot.loader.grub = {
     enable = true;
-    efiSupport = false;
-    devices = lib.mkDefault [ (builtins.head config.losos.targetDrives) ];
+    efiSupport = !bios;
+    devices = lib.mkDefault (
+      if bios then [ (builtins.head config.losos.targetDrives) ] else [ "nodev" ]
+    );
+    # Firmware that forgets its boot entries (a cleared CMOS, a board that
+    # keeps only the removable path) still finds GRUB at
+    # EFI/BOOT/BOOTX64.EFI. grub-install writes its image only when GRUB
+    # itself changes, so the copy is refreshed on every install.
+    extraInstallCommands = lib.mkIf (!bios) ''
+      grub_efi=${config.boot.loader.efi.efiSysMountPoint}/EFI/${config.system.nixos.distroName}-boot/grubx64.efi
+      removable=${config.boot.loader.efi.efiSysMountPoint}/EFI/BOOT/BOOTX64.EFI
+      if [ -e "$grub_efi" ] && ! ${pkgs.diffutils}/bin/cmp -s "$grub_efi" "$removable"; then
+        ${pkgs.coreutils}/bin/mkdir -p "''${removable%/*}"
+        ${pkgs.coreutils}/bin/cp "$grub_efi" "$removable.tmp"
+        ${pkgs.coreutils}/bin/mv "$removable.tmp" "$removable"
+      fi
+    '';
   };
+  boot.loader.efi.canTouchEfiVariables = !bios;
 
-  # Both loaders keep the last five generations in the boot menu
-  # (losos.common.updates.generations, set in updates.nix): the ESP is
-  # 500 MiB (disko.nix) and every nightly rebuild that lands a new
-  # linuxPackages_latest kernel copies a kernel and an initrd into it.
+  # The menu keeps the last five generations (losos.common.updates.generations,
+  # set in updates.nix): the ESP is 500 MiB (disko.nix) and every nightly
+  # rebuild that lands a new linuxPackages_latest kernel copies a kernel and
+  # an initrd into it.
 
   # Latest upstream kernel. The losos appliance runs on repurposed mini-PCs
   # whose NVMe/Wi-Fi/sleep hardware quirks are fixed fastest in mainline, so
