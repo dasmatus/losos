@@ -705,12 +705,12 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
               history.current?.redo();
               view?.focus();
             }}
-            onPicture={() => fileInput.current?.click()}
-            onPageSetup={() => setSetup(true)}
+            onPicture={() => fileInput.current?.click()} onPageSetup={() => setSetup(true)}
             onFind={(replace) => openFind.current(replace)}
             onShortcuts={() => setShortcuts(true)}
             zoom={zoom}
             onZoom={setZoom}
+            onFromTemplate={kind === "tmplt" ? () => navigate(`/office/new?template=${entry.id}`) : null}
             filmstrip={showFilmstrip}
             onFilmstrip={setShowFilmstrip}
             comments={showComments}

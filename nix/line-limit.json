@@ -73,7 +73,7 @@
     "admin-ui/app/src/cloud/dialogs.tsx": 407,
     "admin-ui/app/src/cloud/entries.tsx": 388,
     "admin-ui/app/src/cloud/entry-menu.tsx": 256,
-    "admin-ui/app/src/cloud/files.tsx": 329,
+    "admin-ui/app/src/cloud/files.tsx": 327,
     "admin-ui/app/src/cloud/mesh/share-dialog.tsx": 263,
     "admin-ui/app/src/cloud/mesh/shared.tsx": 306,
     "admin-ui/app/src/cloud/notes/page.tsx": 975,

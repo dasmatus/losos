@@ -68,9 +68,33 @@ export async function templates(s, p, base: string, old: boolean) {
     page: p.getByTestId("paper-page"),
   });
 
+  await openFile(p, base, Sample.Letterhead);
+  await waitPaper(p, Sample.Letterhead);
+  const fromThis = p.locator("[data-testid=paper-toolbar] [data-action=fromTemplate]");
+  await s.take(p, "template-open", old ? "an open template" : "an open template: New document from this template on its toolbar", { kind: old ? "none" : "click", target: "fromThis" }, {
+    toolbar: p.getByTestId("paper-toolbar"),
+    ...(old ? {} : { fromThis }),
+  });
+
   await p.goto(`${base}/cloud/files`);
   const row = p.locator(`[data-entry="${Sample.Letterhead}"]`);
   await row.waitFor();
+  await row.getByRole("checkbox").check();
+  const bar = p.locator("[data-selection]");
+  const pick = bar.getByRole("button", { name: "New document from template" });
+  await s.take(p, "template-selection", old ? "a template picked in the list" : "a template picked: New document from template in the selection bar", { kind: old ? "none" : "click", target: "pick" }, {
+    bar,
+    ...(old ? {} : { pick }),
+  });
+  await row.getByRole("checkbox").uncheck();
+  const arrow = p.locator("[data-new=from-template]");
+  if (!old) await arrow.click();
+  const listed = p.locator(`[data-template="${Sample.Letterhead}"]`);
+  await s.take(p, "template-new-menu", old ? "the files bar's New document" : "the arrow beside New document lists the templates here and in Templates", { kind: old ? "none" : "click", target: "listed" }, {
+    newDoc: p.getByRole("button", { name: "New document" }).first(),
+    ...(old ? {} : { listed }),
+  });
+  if (!old) await p.keyboard.press("Escape");
   await row.click({ button: "right" });
   const menu = p.locator('[data-slot="context-menu"], [data-row-menu]').first();
   await menu.waitFor();

@@ -134,7 +134,7 @@ headings:
 ---
 ```
 
-`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže priniesť štýly ani skript.
+`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Rovnaká položka je aj v lište, ktorá sa ukáže pri vybranej šablóne, otvorená šablóna má **Nový dokument z tejto šablóny** v paneli nástrojov aj v palete príkazov a šípka vedľa **Nový dokument** v LosOS Cloud ukáže šablóny v otvorenom priečinku a v priečinku `Templates` na najvyššej úrovni. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže priniesť štýly ani skript.
 
 | Vlastnosť | Hodnoty |
 | --- | --- |
