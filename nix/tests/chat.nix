@@ -99,10 +99,10 @@ pkgs.testers.nixosTest {
           backend.plugins = lososPkgs.losos-plugins;
           admin.ui = ui;
           git.enable = false;
-          # A box that is alone: no mesh, no edge, no shared storage. Chat
-          # runs all the same.
-          # LosOS Cloud, for sending files from it and keeping files in it.
-          cloud.enable = true;
+          # Alone (no mesh, edge or shared storage), chat runs all the same.
+          cloud.enable = true; # LosOS Cloud: send files from it, keep them in it.
+          # SDSMM's own tests cover its notice; here it shifts the page mid-step.
+          superDuperSecureMessaging.suggestions.enable = false;
         };
         # The same box with chat switched off, and with the box in a mesh
         # and sharing; the test switches to each and back
