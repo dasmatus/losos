@@ -178,7 +178,7 @@ pkgs.testers.nixosTest {
         )
         body, status = out.rsplit("\n", 1)
         assert status == "200", out
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
 
     def sign_in(name, password):
@@ -194,19 +194,12 @@ pkgs.testers.nixosTest {
 
     with subtest("a second person, added on the Users pane"):
         cookie = sign_in("juraj", PASSWORD)
-        mark = box.succeed(
-            "journalctl -u authelia-losos -n 0 --show-cursor | sed -n 's/^-- cursor: //p'"
-        ).strip()
         person = {"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local", "password": EVA, "groups": []}
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people -H 'Cookie: {cookie}'"
             f" -H 'Content-Type: application/json' -d '{json.dumps(person)}'"
         )
         assert out.rsplit("\n", 1)[1] == "200", out
-        box.wait_until_succeeds(
-            f"journalctl -u authelia-losos --after-cursor='{mark}' | grep -q 'Reloaded successfully'",
-            timeout=60,
-        )
 
     with subtest("the apps find a server where they look for one"):
         status = json.loads(curl(f"-f {BASE}/status.php"))

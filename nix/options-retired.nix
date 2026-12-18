@@ -14,4 +14,5 @@
   "apps.quadlets" = "retired: every app runs as Podman quadlets; accepted and ignored";
   "tag.spilloverStart" = "retired: nothing read it; accepted and ignored";
   "tag.spilloverPressured" = "retired: nothing read it; accepted and ignored";
+  "identity.engine" = "retired: LosOS Login is the only sign-in";
 }

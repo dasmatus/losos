@@ -395,9 +395,8 @@ pkgs.testers.nixosTest {
                           data={"name": "juraj", "password": PASSWORD})
         assert code == 200, (code, body)
         spare = json.loads(body)["token"]
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
-        box.wait_until_succeeds(f"grep -q \"domain: '{HOST}'\" /run/losos-identity/session.yml")
         juraj = sign_in("juraj", PASSWORD)
         ok("/api/account", juraj, method="POST",
            data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})

@@ -403,10 +403,9 @@ let
         )
         reply, code = out.rsplit("\n", 1)
         assert code == "200", (code, reply)
-        boxa.wait_for_unit("authelia-losos.service")
+        boxa.wait_for_unit("losos-login.service")
         boxa.systemctl("start losos-identity-setup.service")
-        boxa.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        boxa.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        boxa.wait_until_succeeds("systemctl is-active losos-login.service")
         boxa.wait_for_open_port(9091)
 
     def capture(name, plan="/etc/losos-test/plan-pages.json", timeout=1800):

@@ -130,8 +130,6 @@ pkgs.testers.nixosTest {
           homeMode = "700";
         };
         systemd.tmpfiles.rules = [ "d /home/shared/data 0700 shared shared -" ];
-        services.authelia.instances.losos.settings.server.endpoints.rate_limits.session_elevation_start.enable =
-          false;
         security.pki.certificateFiles = [ "${fixture}/ca.pem" ];
         networking.extraHosts = outsideHosts;
         environment.systemPackages = [
@@ -323,11 +321,10 @@ pkgs.testers.nixosTest {
             extra=f"-H 'Host: {BOX}'",
         )
         assert code == 200, (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         matus = sign_in("matus", PASSWORD)
         code, body = api(

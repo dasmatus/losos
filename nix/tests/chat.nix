@@ -233,23 +233,6 @@ pkgs.testers.nixosTest {
         assert m, f"no session cookie for {name}: {head}"
         return m.group(1)
 
-    def reloads():
-        """How often Authelia has re-read users.yml so far."""
-        out = box.succeed(
-            "journalctl -u authelia-losos.service --no-pager 2>/dev/null"
-            " | grep -c 'Reloaded successfully' || true"
-        )
-        return int(out.strip() or 0)
-
-    def wait_for_reload(before, seconds=120):
-        """lososd writes users.yml in place so Authelia's file watcher sees a
-        Write event; wait for that reload instead of guessing at a sleep."""
-        box.wait_until_succeeds(
-            "test $(journalctl -u authelia-losos.service --no-pager 2>/dev/null"
-            f" | grep -c 'Reloaded successfully' || true) -gt {before}",
-            timeout=seconds,
-        )
-
     def session(cookie):
         code, body = call("/api/chat/session", cookie, method="POST", data={})
         assert code == 200, (code, body)
@@ -288,14 +271,12 @@ pkgs.testers.nixosTest {
         )
         assert code == 200, (code, body)
         spare = json.loads(body)["token"]
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
-        box.wait_until_succeeds(f"grep -q \"domain: '{HOST}'\" /run/losos-identity/session.yml")
         juraj = sign_in("juraj", PASSWORD)
         code, body = call("/api/account", juraj, method="POST",
                           data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})
         assert code == 200, (code, body)
-        before = reloads()
         code, body = call(
             "/api/people",
             juraj,
@@ -305,8 +286,6 @@ pkgs.testers.nixosTest {
         )
         assert code == 200, (code, body)
         box.wait_until_succeeds(f"grep -q eva {PEOPLE}")
-        wait_for_reload(before)
-        print(f"probe: Authelia reloaded users.yml, {reloads()} reloads so far")
         eva = sign_in("eva", EVA_PASSWORD)
 
     with subtest("a box that is alone runs Synapse as the owner, in the owner's data folder"):
@@ -506,7 +485,6 @@ pkgs.testers.nixosTest {
         while run.poll() is None and time.monotonic() - began < 1800:
             print(box.execute(
                 "uptime; free -m | sed -n 2p; top -bn1 -o %CPU | sed -n 8,13p; "
-                "${pkgs.redis}/bin/redis-cli -s /run/redis-*/redis.sock info clients | grep connected_clients; "
                 "curl -so /dev/null -w 'synapse versions %{time_total}s\\n' http://127.0.0.1:8008/_matrix/client/versions"
             )[1])
             time.sleep(15)
@@ -515,7 +493,7 @@ pkgs.testers.nixosTest {
         print(done.stdout)
         print(done.stderr)
         if done.returncode != 0:
-            print(box.execute("journalctl -b --no-pager -o cat -n 1500 -u lososd -u losos-chat -u authelia-losos -u nginx")[1])
+            print(box.execute("journalctl -b --no-pager -o cat -n 1500 -u lososd -u losos-chat -u losos-login -u nginx")[1])
         assert done.returncode == 0, f"the chat page, {phase}: {done.stderr[-2000:]}"
 
     with subtest("with chat switched off there is no chat anywhere"):

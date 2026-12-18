@@ -17,7 +17,20 @@
 { pkgs, self }:
 
 let
-  box = import ./edgeless-box.nix { inherit pkgs self; };
+  box =
+    name:
+    { lib, pkgs, ... }:
+    {
+      imports = [ (import ./appliance-vm.nix { inherit self; } name) ];
+      # extendModules' additions are not in _module.args.modules, so state the
+      # edgeless target itself beside the base list it extends.
+      losos.edgeless = lib.mkForce true;
+      environment.systemPackages = [
+        pkgs.curl
+        pkgs.jq
+        pkgs.sqlite
+      ];
+    };
   screens = import ./screens { inherit pkgs; };
 in
 
@@ -49,36 +62,9 @@ pkgs.testers.nixosTest {
     import time
 
     ${screens.handbookScript}
+    ${builtins.readFile ./edgeless-mesh/pictures.py}
 
-    # Presenter-only hooks. An ordinary flake check has no DEMO directory:
-    # it opens no host ports, writes no credentials and never waits here.
-    DEMO = os.environ.get("LOSOS_EDGELESS_DEMO_DIR")
-    PAUSE = os.environ.get("LOSOS_EDGELESS_DEMO_PAUSE") == "1"
-    PORTS = {"teambox": 18081, "labbox": 18082}
-    sequence = 0
-
-    def note(path, text):
-        if DEMO:
-            fd = os.open(os.path.join(DEMO, path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(text)
-
-    def event(step, caption):
-        global sequence
-        sequence += 1
-        print(f"\n=== {step}: {caption}\n")
-        if not DEMO:
-            return
-        fd = os.open(
-            os.path.join(DEMO, "timeline.jsonl"),
-            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
-            0o600,
-        )
-        with os.fdopen(fd, "a") as f:
-            f.write(json.dumps({"n": sequence, "step": step, "caption": caption, "t": time.time()}) + "\n")
-        if PAUSE:
-            while not os.path.exists(os.path.join(DEMO, f"ack-{sequence}")):
-                time.sleep(1)
+    ${builtins.readFile ./edgeless-mesh/presenter.py}
 
     boxa, boxb = teambox, labbox
     BOXES = {"teambox": boxa, "labbox": boxb}
@@ -206,6 +192,14 @@ pkgs.testers.nixosTest {
         # first shell wait, so boot one after the other.
         for m in BOXES.values():
             m.start()
+            # The driver waits five minutes for the test shell; a whole
+            # appliance under emulation can take longer.
+            for attempt in range(8):
+                try:
+                    m.connect()
+                    break
+                except RuntimeError as e:
+                    print(f"{m.name}: shell not up yet (try {attempt + 1}): {e}")
             m.succeed("true")
             m.wait_for_unit("losos-cloud.service", timeout=900)
             m.wait_for_unit("lososd.service")
@@ -262,7 +256,7 @@ pkgs.testers.nixosTest {
                     m, "POST", "/api/setup/claim", data={"name": name, "password": password}
                 )
                 assert code == 200, (m.name, code, body)
-                m.wait_for_unit("authelia-losos.service")
+                m.wait_for_unit("losos-login.service")
                 m.wait_for_open_port(9091)
                 cookies[m.name] = sign_in(m)
 
@@ -353,21 +347,7 @@ pkgs.testers.nixosTest {
                 timeout=180,
             )
         with subtest("the handbook's pictures of the edgeless mesh"):
-            handbook_pictures(laptop, "https://teambox.local", "juraj", PEOPLE[boxa][1], [
-                {"name": "mesh-edgeless", "path": "/mesh", "waitFor": {"selector": "main"}, "settle": 2000},
-            ])
-            # The second call copies into handbook/ again: set the first aside.
-            first = laptop.out_dir / "handbook-teambox"
-            if (laptop.out_dir / "handbook").exists():
-                (laptop.out_dir / "handbook").rename(first)
-            handbook_pictures(laptop, "https://labbox.local", "eva", PEOPLE[boxb][1], [
-                {"name": "edgeless-shared", "path": "/cloud/shared",
-                 "storage": {"losos-tour:eva": "seen"},
-                 "waitFor": {"text": "Booth plan.md"}, "settle": 1500},
-            ])
-            for png in first.glob("*/*.png"):
-                (laptop.out_dir / "handbook" / png.parent.name).mkdir(parents=True, exist_ok=True)
-                png.rename(laptop.out_dir / "handbook" / png.parent.name / png.name)
+            edgeless_pictures(PEOPLE[boxa][1], PEOPLE[boxb][1])
         event("3", "Juraj shared Booth plan.md from teambox; Eva accepted it and downloaded the exact file on labbox.")
 
         with subtest("both databases pin exactly the key the peer advertises"):
