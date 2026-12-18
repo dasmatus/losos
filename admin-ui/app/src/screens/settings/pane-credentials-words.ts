@@ -10,15 +10,12 @@ import { t, type MessageKey } from "@/lib/i18n";
 
 const KNOWN = {
   "admin-token": "credentials.name.adminToken",
-  "authelia-jwt": "credentials.name.autheliaJwt",
-  "authelia-session": "credentials.name.autheliaSession",
   "authelia-storage": "credentials.name.autheliaStorage",
+  "login-factor-key": "credentials.name.loginFactorKey",
   "mail-master": "credentials.name.mailMaster",
   "backup-bucket": "credentials.name.backupBucket",
   "market-escrow-key": "credentials.name.marketEscrowKey",
   "mesh-config-key": "credentials.name.meshConfigKey",
-  "authelia-oidc-hmac": "credentials.name.autheliaOidcHmac",
-  "authelia-oidc-jwks": "credentials.name.autheliaOidcJwks",
   "oidc-lososd": "credentials.name.oidcLososd",
 } as const satisfies Record<string, string>;
 

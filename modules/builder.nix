@@ -14,8 +14,9 @@
 #
 # The model is not in the store or on the installer medium.
 # `losos-ai-model` writes the name to /run/losos/ai-model.env and
-# `losos-ai-model-pull` pulls it once, the first time the box is online,
-# into /var/lib (on /persist). Until then the pages say it is downloading.
+# `losos-ai-model-pull` pulls it once the box is online (its timer tries
+# again every 5 minutes) into /var/lib (on /persist). Until then the pages
+# say it is downloading.
 #
 # Once loaded it stays loaded for an hour after the last ask
 # (`OLLAMA_KEEP_ALIVE=1h`): 0.9 or 2.1 GB for the two `auto` picks. Loading
@@ -125,8 +126,9 @@ in
       };
     };
 
-    # Pulls the picked model once, the first time the box is online, in
-    # place of nixpkgs' loader, which needs the name at build time.
+    # Pulls the picked model once the box is online, in place of nixpkgs'
+    # loader, which needs the name at build time. Offline it warns and the
+    # timer tries again: a failed unit would fail every rebuild's switch.
     systemd.services.losos-ai-model-pull = {
       description = "Pull the box's language model";
       wantedBy = [ "multi-user.target" ];
@@ -140,14 +142,25 @@ in
         "ollama.service"
         "losos-ai-model.service"
       ];
-      environment.OLLAMA_HOST = "127.0.0.1:${toString port}";
+      # The client panics without HOME unless it is told the models' folder.
+      environment = {
+        OLLAMA_HOST = "127.0.0.1:${toString port}";
+        OLLAMA_MODELS = config.services.ollama.models;
+      };
       serviceConfig = {
         Type = "oneshot";
         EnvironmentFile = modelFile;
-        ExecStart = "${config.services.ollama.package}/bin/ollama pull \${LOSOS_AI_MODEL}";
-        Restart = "on-failure";
-        RestartSec = 60;
       };
+      script = ''
+        ollama=${config.services.ollama.package}/bin/ollama
+        "$ollama" show "$LOSOS_AI_MODEL" > /dev/null 2>&1 && exit 0
+        "$ollama" pull "$LOSOS_AI_MODEL" && exit 0
+        echo "<4>could not pull $LOSOS_AI_MODEL; trying again in 5 minutes"
+      '';
+    };
+    systemd.timers.losos-ai-model-pull = {
+      wantedBy = [ "timers.target" ];
+      timerConfig.OnUnitInactiveSec = "5min";
     };
 
     # Wanted, never required, and the file optional: a picker that fails

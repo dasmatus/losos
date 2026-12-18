@@ -159,10 +159,9 @@ pkgs.testers.nixosTest {
             f"-d '{json.dumps({'name': 'matus', 'password': PASSWORD})}'"
         )
         assert code == "200", code
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -skf https://{BOX}/auth/api/health", timeout=120)
         matus = sign_in("matus", PASSWORD)

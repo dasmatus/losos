@@ -180,10 +180,12 @@ box's own accounts.
 
 Each person with the `losos-account` group (Own account on the Users pane)
 keeps their own name, email address and password through `GET` and
-`POST /api/account`. LosOS Login keeps their authenticator app and passkeys
-in its own database; adding or removing one needs a one-time code it would
-normally mail, so its notifier writes the code to a file and
-`POST /api/account/code` hands it back behind the person's password. An
+`POST /api/account`. LosOS Login, the box's own sign-in service, keeps
+their authenticator app and passkeys in its own database under
+`/var/lib/losos-login`, and seals each app's secret with a key from the
+credential store. The Your account pane adds and removes them through LosOS
+Login's own API, after the person types their password again; that holds
+for five minutes. An
 administrator sets two rules with `POST /api/people/rules`: two-factor
 sign-in for everyone, and passwords that run out after a number of days.
 lososd marks the people file with two groups: `losos-two-factor` for

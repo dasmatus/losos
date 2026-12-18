@@ -137,8 +137,6 @@ pkgs.testers.nixosTest {
           StateDirectory = "assistant-stand-in";
         };
       };
-      services.authelia.instances.losos.settings.server.endpoints.rate_limits.session_elevation_start.enable =
-        false;
       environment.systemPackages = [
         pkgs.jq
         pkgs.curl
@@ -277,7 +275,7 @@ pkgs.testers.nixosTest {
         )
         code, body = api("/api/setup/claim", method="POST", data={"name": "matus", "password": PASSWORD})
         assert code == 200, (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         matus = sign_in("matus", PASSWORD)
         code, body = api(
