@@ -530,9 +530,6 @@
     "admin-ui/app/src/offline/db.ts": {
       "constant": 6
     },
-    "admin-ui/app/src/offline/install.ts": {
-      "constant": 1
-    },
     "admin-ui/app/src/offline/reachability.ts": {
       "constant": 3
     },

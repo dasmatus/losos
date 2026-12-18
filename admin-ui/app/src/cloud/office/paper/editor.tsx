@@ -16,6 +16,7 @@
  * header, footer and page numbers in the margins. */
 
 import * as React from "react";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { useNavigate } from "react-router-dom";
 import { baseKeymap, chainCommands, exitCode } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
@@ -219,9 +220,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     return () => ac.abort();
   }, [entry.id]);
 
-  React.useEffect(() => {
-    document.title = `${shownName(entry.name)} · LosOS`;
-  }, [entry.name]);
+  useDocumentTitle(`${shownName(entry.name)} · LosOS`);
 
   const login = meta === null ? null : loginOf(meta.me.address);
   const [profile, setProfile] = React.useState<Profile | null>(null);

@@ -27,6 +27,22 @@ export default defineMessages({
     de: "Die LosOS-App ist für alle, die beim Arbeiten auch synchronisieren möchten.",
   },
   "offline.install.action": { en: "Install", sk: "Nainštalovať", de: "Installieren" },
+  "offline.trust.title": {
+    en: "Trust this box to install LosOS",
+    sk: "Dôverujte tomuto zariadeniu a nainštalujte LosOS",
+    de: "Vertraue dieser Box, um LosOS zu installieren",
+  },
+  "offline.trust.body": {
+    en: "This browser does not trust the box's certificate yet. Until it does, it only makes a shortcut instead of installing the app, and pages do not open offline. Trust the certificate once on this device, then restart the browser.",
+    sk: "Tento prehliadač zatiaľ nedôveruje certifikátu zariadenia. Kým mu nebude dôverovať, namiesto inštalácie aplikácie vytvorí len odkaz a stránky sa neotvoria offline. Raz na tomto zariadení certifikátu dôverujte a potom prehliadač reštartujte.",
+    de: "Dieser Browser vertraut dem Zertifikat der Box noch nicht. Bis dahin legt er statt der App nur eine Verknüpfung an, und Seiten öffnen sich nicht offline. Vertraue dem Zertifikat einmal auf diesem Gerät und starte den Browser dann neu.",
+  },
+  "offline.trust.action": { en: "Trust this box", sk: "Dôverovať tomuto zariadeniu", de: "Dieser Box vertrauen" },
+  "offline.trust.unavailable": {
+    en: "The certificate can be fetched only on the box's own network.",
+    sk: "Certifikát sa dá stiahnuť len v sieti zariadenia.",
+    de: "Das Zertifikat lässt sich nur im Netzwerk der Box abrufen.",
+  },
 
   "offline.sync.synced": { en: "Synced", sk: "Synchronizované", de: "Synchronisiert" },
   "offline.sync.offline": { en: "Offline", sk: "Offline", de: "Offline" },

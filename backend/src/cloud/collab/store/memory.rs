@@ -68,6 +68,14 @@ impl MemStore {
         etag
     }
 
+    /// Report another size than the bytes have, as a packed document's
+    /// archive does: its pictures count, its text is what opens.
+    pub(crate) fn report_size(&self, file: FileId, size: u64) {
+        if let Some((info, _, _)) = self.lock().files.get_mut(&file) {
+            info.size = size;
+        }
+    }
+
     /// The bytes as they stand, for assertions.
     pub(crate) fn content(&self, file: FileId) -> String {
         String::from_utf8_lossy(&self.lock().files[&file].1).into_owned()

@@ -755,7 +755,8 @@
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI (no KVM) never
       # builds.
-      checks.${system} = {
+      # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
         # The Bend law gate (nix/bend.nix): every law LAWS.bend states must
         # have a proof in PROOF.bend, or the build fails. No VM, no network.
         losos-bend-proofs =
