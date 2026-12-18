@@ -27,6 +27,9 @@ pub mod envelope;
 pub mod http;
 pub mod i18n;
 pub mod keychain;
+/// `.local` names over mDNS, which the static build's resolver cannot ask.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod local_name;
 pub mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod num;
