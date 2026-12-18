@@ -15,7 +15,7 @@ import type { MarketAccount, MarketOrder, MarketShelfListing, VmCatalogue, VmMac
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { paneHref } from "@/lib/routes";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import { formatBytes, useMachines, type MachinesData } from "./machines";
 import { formatDay, formatMoney, minorDigits, toMinorUnits, ORDER_STATUS } from "./market";
 import { rememberInvoice } from "./usdc-wallet";
@@ -245,8 +245,7 @@ function StartSection({
   };
 
   return (
-    <PaneSection>
-      <GroupTitle>{t("machines.start.title")}</GroupTitle>
+    <PaneSection title={t("machines.start.title")}>
       <Group data-testid="machines-start">
         <Row>
           <RowText
@@ -455,8 +454,7 @@ function MineSection({
   const mine = account.purchases.filter((order) => order.kind === "vm" && order.vm != null);
   if (mine.length === 0) return null;
   return (
-    <PaneSection>
-      <GroupTitle>{t("machines.mine.title")}</GroupTitle>
+    <PaneSection title={t("machines.mine.title")}>
       <Group data-testid="machines-mine">
         {mine.map((order, i) => (
           <MachineRow
@@ -591,8 +589,7 @@ function ImagesSection({
   };
 
   return (
-    <PaneSection>
-      <GroupTitle>{t("machines.images.title")}</GroupTitle>
+    <PaneSection title={t("machines.images.title")}>
       <Group data-testid="machines-images">
         <StackRow last={uploads.length === 0 && machines.uploading === null}>
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -724,8 +721,7 @@ function HostSection({
   };
 
   return (
-    <PaneSection>
-      <GroupTitle>{t("machines.host.title")}</GroupTitle>
+    <PaneSection title={t("machines.host.title")}>
       <Group data-testid="machines-host">
         {!account.seller_ready && (
           <Row last={own.length === 0}>

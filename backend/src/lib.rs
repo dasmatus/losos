@@ -27,6 +27,7 @@
 
 pub mod access;
 pub mod add_disk;
+pub mod agents;
 pub mod ai;
 pub mod app_names;
 pub mod app_repo;

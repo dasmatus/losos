@@ -6607,6 +6607,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-hive"
+version = "0.1.0"
+dependencies = [
+ "losos-plugin",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-plugin-host"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=807c97a0d9ff0fd3cf561eed681baf75964d2da0#807c97a0d9ff0fd3cf561eed681baf75964d2da0"

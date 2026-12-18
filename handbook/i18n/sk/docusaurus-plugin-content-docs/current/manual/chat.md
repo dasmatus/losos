@@ -99,8 +99,8 @@ prihlásením. Nikto vám ich neobnoví, ani správca boxu.
 Super duper bezpečný režim správ pridáva samostatné SimpleX konverzácie,
 jedna na jedného aj v skupinách, vedľa obyčajného Matrix chatu: žiadne
 používateľské identifikátory, jednorazové pozvánky, Double-ratchet šifrovanie
-od konca po koniec s postkvantovou ochranou, Tor; len text. Je nepovinný,
-zapnúť sa dá v **Nastavenia** > **Funkcie**. Viac v časti [Super duper
+od konca po koniec s postkvantovou ochranou, Tor; len text. Je predvolene zapnutý,
+vypnúť sa dá v **Nastavenia** > **Funkcie**. Viac v časti [Super duper
 bezpečný režim správ](super-duper-secure-messaging).
 
 ## Písanie ľuďom
