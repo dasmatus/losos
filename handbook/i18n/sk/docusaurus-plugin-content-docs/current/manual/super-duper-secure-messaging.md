@@ -8,7 +8,7 @@ slug: /manual/super-duper-secure-messaging
 
 Super duper bezpečný režim správ (SDSMM) pridáva do [Chatu](chat) samostatné
 konverzácie SimpleX vedľa vašich miestností a priamych správ Matrix. Je
-nepovinný; obyčajný chat sa nemení. Konverzácie sú jedna na jedného aj v
+predvolene zapnutý; obyčajný chat sa nemení. Konverzácie sú jedna na jedného aj v
 skupinách. Zatiaľ len text: žiadne súbory; hovory zostávajú v Matrix.
 
 ## Čo to zaručuje
@@ -30,14 +30,14 @@ skupinách. Zatiaľ len text: žiadne súbory; hovory zostávajú v Matrix.
   nedotýka Synapse ani Matrix; zo zariadenia neodchádza nič iné než dáta
   šifrované pre relaye SimpleX.
 
-## Zapnutie
+## Vypnutie
 
-Otvorte **Nastavenia** > **Funkcie** a zapnite **Super duper bezpečný
-režim správ**. Chat je predvolene zapnutý; tento režim ho potrebuje.
+Je zapnutý všade, kde je zapnutý chat. Vypnete ho v **Nastavenia** >
+**Funkcie** prepínačom **Super duper bezpečný režim správ**.
 
 Možnosti Nix, ktoré možno nastaviť aj v **Nastavenia** > **Rozšírené**:
 
-- `losos.superDuperSecureMessaging.enable` zapne Super duper bezpečný režim správ, ak je zapnuté `losos.chat.enable`.
+- `losos.superDuperSecureMessaging.enable` spúšťa Super duper bezpečný režim správ, kým je zapnuté `losos.chat.enable`; predvolene je zapnutý.
 - `losos.superDuperSecureMessaging.tor.enable` posiela každé spojenie s relayami SimpleX cez Tor a uprednostňuje `.onion` adresy; je predvolene zapnuté.
 - `losos.superDuperSecureMessaging.tor.socksPort` nastavuje Tor SOCKS port zariadenia na loopbacku len pre simplex-chat; je `9065`.
 - `losos.superDuperSecureMessaging.smpServers` určuje relay servery SimpleX SMP, ktoré sa použijú namiesto predvolených serverov SimpleX; prázdny zoznam ponechá predvolené servery.

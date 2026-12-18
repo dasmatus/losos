@@ -79,7 +79,7 @@ The lock button in the bar at the top opens **Secure messages** at any time. It 
 Super duper secure messaging mode adds separate SimpleX conversations,
 one-to-one and in groups, beside ordinary Matrix chat: no user
 identifiers, one-time invitations, double-ratchet end-to-end encryption
-with post-quantum protection, Tor; text only. It is opt-in, switched on
+with post-quantum protection, Tor; text only. It is on by default, switched off
 under **Settings** > **Features**. See [Super duper secure messaging
 mode](super-duper-secure-messaging).
 

@@ -8,7 +8,7 @@ slug: /manual/super-duper-secure-messaging
 
 Super-duper-sicherer Nachrichtenmodus (SDSMM) fügt [Chat](chat) eigene
 SimpleX-Unterhaltungen hinzu, direkte wie Gruppenunterhaltungen, neben
-deinen Matrix-Räumen und Direktnachrichten. Er ist optional; normaler
+deinen Matrix-Räumen und Direktnachrichten. Er ist standardmäßig an; normaler
 Chat ändert sich nicht. Zunächst nur Text: keine Dateien; Anrufe bleiben
 in Matrix.
 
@@ -32,16 +32,15 @@ in Matrix.
   protokolliert; nichts berührt Synapse oder Matrix; von der Box geht
   nichts anderes aus als für SimpleX-Relays verschlüsselte Daten.
 
-## Einschalten
+## Ausschalten
 
-Öffne **Einstellungen** > **Funktionen** und schalte **Super-duper-sicherer
-Nachrichtenmodus** ein. Chat ist standardmäßig an; dieser Modus braucht
-ihn.
+Er ist überall an, wo Chat an ist. Zum Ausschalten öffne **Einstellungen** >
+**Funktionen** und schalte **Super-duper-sicherer Nachrichtenmodus** aus.
 
 Die Nix-Optionen, die auch unter **Einstellungen** > **Erweitert** gesetzt
 werden können:
 
-- `losos.superDuperSecureMessaging.enable` schaltet Super-duper-sicherer Nachrichtenmodus ein, wenn `losos.chat.enable` eingeschaltet ist.
+- `losos.superDuperSecureMessaging.enable` lässt Super-duper-sicherer Nachrichtenmodus laufen, solange `losos.chat.enable` an ist; standardmäßig an.
 - `losos.superDuperSecureMessaging.tor.enable` schickt jede Verbindung zu SimpleX-Relays durch Tor und bevorzugt `.onion`-Adressen; standardmäßig ist es eingeschaltet.
 - `losos.superDuperSecureMessaging.tor.socksPort` setzt den SOCKS-Port von Tor auf dem Loopback-Interface der Box nur für simplex-chat; er ist `9065`.
 - `losos.superDuperSecureMessaging.smpServers` listet SimpleX-SMP-Relay-Server, die statt der vorgegebenen Server von SimpleX verwendet werden; eine leere Liste behält die Vorgaben.

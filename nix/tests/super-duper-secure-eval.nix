@@ -79,17 +79,17 @@ let
       ;
   };
 in
-# The stock install (enable unset) has no such service.
+# The stock install runs it: on by default wherever chat is (Matus, 12-17).
 assert must (
-  !(stockServices ? ${serviceName})
-) "the stock install runs Super duper secure messaging mode";
+  stockServices ? ${serviceName}
+) "the stock install does not run Super duper secure messaging mode";
 assert must (
-  !(stock.losos.credentials.entries ? simplex-db-key)
-) "the stock install keeps a SimpleX key";
-assert must (stockSuggestionsEnv == "0") "stock LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS is not \"0\"";
+  stock.losos.credentials.entries ? simplex-db-key
+) "the stock install keeps no SimpleX key";
+assert must (stockSuggestionsEnv == "1") "stock LOSOS_SUPER_DUPER_SECURE_SUGGESTIONS is not \"1\"";
 assert must (
-  !stock.losos.superDuperSecureMessaging.enable
-) "stock install has Super duper secure messaging mode on";
+  stock.losos.superDuperSecureMessaging.enable
+) "stock install has Super duper secure messaging mode off";
 # enable = true: the service exists, statically, as its own user.
 assert must (
   on.systemd.services ? ${serviceName}
