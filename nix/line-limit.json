@@ -711,7 +711,7 @@
     "nix/demo/edgeless/bootstrap.ts": 497,
     "nix/disk-images.nix": 496,
     "nix/fast-build.nix": 275,
-    "nix/hooks/pre-push": 337,
+    "nix/hooks/pre-push": 216,
     "nix/options-doc.nix": 335,
     "nix/packages.nix": 685,
     "nix/tests/agents.nix": 442,
