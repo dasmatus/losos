@@ -474,11 +474,8 @@ images
     passthru.nodeModules = bunDeps;
   };
 
-  # The LosOS look for LosOS Login: the admin SPA's tokens.css plus its
-  # mapping onto it. Consumed by modules/identity.nix through
-  # admin-ui/themes/default.nix,
-  # not through this attribute; it is exported so the files can be built and
-  # read on their own.
+  # LosOS Login's logo and favicon (admin-ui/themes/default.nix), exported
+  # so the files can be built and read on their own.
   losos-themes = (import ./../admin-ui/themes { inherit pkgs; }).package;
 
   losos-plugins = lososPlugins { };

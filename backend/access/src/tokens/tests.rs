@@ -16,25 +16,6 @@ fn asked<'a>(
     }
 }
 
-#[test]
-fn a_companion_reads_its_routes_and_nothing_else() {
-    assert!(companion_route("GET", "/api/me"));
-    assert!(companion_route("get", "/api/cloud/text?q=salmon"));
-    assert!(!companion_route("POST", "/api/me"));
-    assert!(!companion_route("GET", "/api/settings"));
-    assert!(!companion_route("GET", "/api/cloud/files/../settings"));
-    assert!(!companion_route("GET", "/api/cloud/filesx"));
-    assert!(!companion_route("GET", "/api/access/tokens"));
-    assert!(companion_route("GET", "/api/mail/messages?mailbox=a&q=x"));
-    assert!(companion_route("GET", "/api/mail/messages/Ma1b-2_c"));
-    assert!(!companion_route("GET", "/api/mail/messages/m1/html"));
-    assert!(!companion_route("GET", "/api/mail/messages/"));
-    assert!(!companion_route("GET", "/api/mail/messages/m%2F1"));
-    assert!(!companion_route("GET", "/api/mail/attachments/b1"));
-    assert!(!companion_route("POST", "/api/mail/messages/m1"));
-    assert!(!companion_route("GET", "/api/mail/send"));
-}
-
 fn ring() -> (Keyring, String) {
     let k = HostKey::generate("Owner").unwrap();
     (

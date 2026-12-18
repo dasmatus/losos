@@ -23,6 +23,7 @@ import {
 import { insertFigureBox, insertList, insertRef } from "./figure-commands";
 import type { Kind } from "./new";
 import { STEP } from "./sync";
+import { askPick } from "./tracker-insert";
 
 export interface InsertItem {
   id: string;
@@ -81,6 +82,8 @@ export function insertItems({ view, kind, me, t, onPicture }: InsertContext): In
     ],
     [{ id: "mention", label: "paper.insert.mention", run: () => run(insertNode(nodes["mention"]!.create({ login: me }))) }, undefined],
     [{ id: "date", label: "paper.insert.date", run: () => run(insertNode(nodes["date"]!.create({ value: today(), format: "long" }))) }, undefined],
+    [{ id: "issue", label: "paper.insert.issue", run: () => view !== null && askPick(view, { kind: "issue" }) }, undefined],
+    [{ id: "board", label: "paper.insert.board", run: () => view !== null && askPick(view, { kind: "board" }) }, undefined],
     [{ id: "embed", label: "paper.insert.embed", run: () => run(insertNode(nodes["embed"]!.create({ href: "https://", title: "" }))) }, undefined],
     [{ id: "notes", label: "paper.insert.notes", run: () => run(insertContainer("notes")) }, "slides"],
   ];

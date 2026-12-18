@@ -68,6 +68,16 @@ Zertifikatseinstellungen, ein Handy hat seine Sicherheitseinstellungen.
 - **Chrome meldet, das Zertifikat sei „für diesen Namen nicht gültig“**
   nach einer Umbenennung: dieselbe Ursache, dieselbe Lösung.
 
+## LosOS als App installieren \{#installing-losos-as-an-app}
+
+Ein Browser, der dem Zertifikat nicht vertraut, installiert LosOS nicht als
+App. Chrome und Edge legen stattdessen eine Verknüpfung an: Sie öffnet sich
+in einem Fenster mit „Nicht sicher“ in der Leiste, und Seiten öffnen sich
+nicht offline. LosOS zeigt dann ein Banner **Dieser Box vertrauen**, das
+denselben Schritt wie der Assistent öffnet. Installiere das Zertifikat,
+starte den Browser neu, entferne die Verknüpfung und installiere LosOS
+erneut.
+
 ## Soll ich die Warnung einfach wegklicken? \{#should-i-just-click-through}
 
 In deinem eigenen LAN, bei einer Box, die du selbst installiert hast, ist
