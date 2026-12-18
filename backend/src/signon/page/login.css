@@ -91,6 +91,9 @@ h1 { margin: 0; font-size: 2.25rem; font-weight: 500; line-height: 1.15; }
 }
 
 .go:hover { opacity: .92; }
+
+/* The second choice of a form with two, such as Deny beside Allow. */
+.go.quiet { color: var(--ink, #e2e8ee); background: transparent; border: 1px solid var(--line, #212c36); }
 .go:active { transform: scale(.98); }
 
 .help { margin: 2rem 0 0; text-align: center; color: var(--muted, #94a2b0); }

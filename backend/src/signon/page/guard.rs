@@ -13,7 +13,7 @@ impl SignInPage {
         "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     }
 
-    pub(super) fn guarded(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {
+    pub fn guarded(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {
         builder
             .insert_header(("Content-Security-Policy", Self::policy()))
             .insert_header(("X-Frame-Options", "DENY"))
