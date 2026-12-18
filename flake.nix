@@ -817,10 +817,7 @@
         losos-front-vhost = import ./nix/tests/front-vhost.nix { inherit pkgs; };
         losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs common; };
         losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
-        losos-hardening = import ./nix/tests/hardening.nix {
-          inherit pkgs;
-          commonHardening = common.nixosModules.hardening;
-        };
+        losos-hardening = import ./nix/tests/hardening.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-resize = import ./nix/tests/resize.nix { inherit pkgs; };
         losos-tls = import ./nix/tests/tls.nix { inherit pkgs; };
         losos-setup = import ./nix/tests/setup.nix { inherit pkgs; };
@@ -836,6 +833,7 @@
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
+        losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
         # pickers in Mail and Chat (nix/tests/contacts.nix).
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
