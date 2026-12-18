@@ -163,12 +163,12 @@ await check('the seal, the groups in order and every row render', async () => {
   assert.deepEqual(titles, ['This box', 'LosOS Login', 'LosOS Mail', 'Backups', 'Market', 'weather']);
 
   const spare = await row(page, 'admin-token').innerText();
-  for (const part of ['Spare key', 'Made by the box', 'Moved from a plain file', 'Read by lososd.service']) {
-    assert.ok(spare.includes(part), `${part} missing:\n${spare}`);
-  }
+  for (const part of ['Spare key', 'Made by the box', 'Moved from a plain file', 'Read by lososd.service']) assert.ok(spare.includes(part), `${part} missing:\n${spare}`);
   assert.ok(!spare.includes('Made again at boot'), spare);
-  const session = await row(page, 'authelia-session').innerText();
-  for (const part of ['Sessions', 'Made again at boot', 'Changed']) assert.ok(session.includes(part), `${part} missing:\n${session}`);
+  const own = await row(page, 'oidc-lososd').innerText();
+  for (const part of ["Admin pages' own key", 'Made again at boot', 'Changed']) assert.ok(own.includes(part), `${part} missing:\n${own}`);
+  const factorKey = await row(page, 'login-factor-key').innerText();
+  for (const part of ['Authenticator apps', 'Seals the authenticator app secrets', 'Read by losos-login.service']) assert.ok(factorKey.includes(part), `${part} missing:\n${factorKey}`);
   assert.ok((await row(page, 'mail-master').innerText()).includes('Read by lososd.service, losos-mail.service'));
   const bucket = await row(page, 'backup-bucket').innerText();
   assert.ok(bucket.includes('Bucket keys') && bucket.includes('Not set'), bucket);
@@ -179,12 +179,11 @@ await check('the seal, the groups in order and every row render', async () => {
   assert.ok((await row(page, 'weather-feed').innerText()).includes('The key of the weather service the Overview tile reads.'));
 
   // Make new on the two rotatable rows only; the bucket keys link the Backup pane.
-  const makers = await page.getByRole('button', { name: 'Make new' }).count();
-  assert.equal(makers, 2);
-  for (const name of ['authelia-session', 'weather-feed']) {
+  assert.equal(await page.getByRole('button', { name: 'Make new' }).count(), 2);
+  for (const name of ['oidc-lososd', 'weather-feed']) {
     assert.equal(await row(page, name).getByRole('button', { name: 'Make new' }).count(), 1, name);
   }
-  for (const name of ['admin-token', 'authelia-storage', 'mail-master', 'backup-bucket', 'market-escrow-key']) {
+  for (const name of ['admin-token', 'login-factor-key', 'mail-master', 'backup-bucket', 'market-escrow-key']) {
     assert.equal(await row(page, name).getByRole('button').count(), 0, name);
   }
   assert.equal(await row(page, 'backup-bucket').getByRole('link', { name: 'Set up' }).getAttribute('href'), '/settings/backup');
@@ -210,11 +209,11 @@ await check('a box without a TPM says its own key seals them', async () => {
 
 await check('a new value asks first and sends the name alone', async () => {
   const { page, context, errors, posts } = await open();
-  const session = row(page, 'authelia-session');
+  const session = row(page, 'oidc-lososd');
   await session.getByRole('button', { name: 'Make new' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Make a new value for Sessions?' });
+  const dialog = page.getByRole('dialog', { name: "Make a new value for Admin pages' own key?" });
   await dialog.waitFor();
-  assert.ok((await dialog.innerText()).includes('Everyone is signed out, you too'));
+  assert.ok((await dialog.innerText()).includes('The admin pages restart.'));
   await dialog.getByRole('button', { name: 'Keep it' }).click();
   await dialog.waitFor({ state: 'hidden' });
   assert.deepEqual(posts, [], 'Keep it sent a request');
@@ -222,8 +221,8 @@ await check('a new value asks first and sends the name alone', async () => {
   await session.getByRole('button', { name: 'Make new' }).click();
   await dialog.waitFor();
   await dialog.getByRole('button', { name: 'Make a new one' }).click();
-  await page.getByText('Made a new value for Sessions.', { exact: true }).waitFor({ timeout: 3000 });
-  assert.deepEqual(posts, [{ name: 'authelia-session', method: 'POST', body: '' }]);
+  await page.getByText("Made a new value for Admin pages' own key.", { exact: true }).waitFor({ timeout: 3000 });
+  assert.deepEqual(posts, [{ name: 'oidc-lososd', method: 'POST', body: '' }]);
   // The list is read again: the boot mark is gone.
   await session.getByText('Made again at boot').waitFor({ state: 'detached', timeout: 3000 });
   assert.deepEqual(await violations(page), BASELINE, 'the dialog added CSP violations');
