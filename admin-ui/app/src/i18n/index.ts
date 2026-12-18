@@ -6,6 +6,7 @@
 
 import access from "./access";
 import account from "./account";
+import ownFactors from "./own-factors";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -13,6 +14,7 @@ import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
 import emoji from "./emoji";
+import gifs from "./gifs";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import secureChatLaw from "./secure-chat-law";
@@ -128,6 +130,7 @@ export const MESSAGES = {
   ...users,
   ...moderation,
   ...account,
+  ...ownFactors,
   ...profile,
   ...diagrams,
   ...diagramsCards,
@@ -144,6 +147,7 @@ export const MESSAGES = {
   ...manage,
   ...chat,
   ...emoji,
+  ...gifs,
   ...secureChat,
   ...secureChatLaw,
   ...secureChatLawEea,

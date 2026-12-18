@@ -1,6 +1,6 @@
-//! The sign-in page's markup: plain HTML, no script, one stylesheet. The
-//! same page with JavaScript on or off, so Tor Browser at its safest and
-//! I2P get exactly what everyone else does.
+//! The sign-in page's markup: plain HTML and one stylesheet. Its one
+//! script only shows the passkey button; with JavaScript off the form
+//! works the same, so Tor Browser at its safest and I2P can sign in.
 
 use std::fmt::Write;
 
@@ -69,6 +69,7 @@ impl Page {
 <title>Sign in · LosOS Login</title>
 <link rel="stylesheet" href="/auth/tokens.css">
 <link rel="stylesheet" href="/auth/login.css">
+<script src="/auth/passkey.js" defer></script>
 </head>
 <body>
 <main class="stage">
@@ -97,6 +98,8 @@ impl Page {
 <label class="keep"><input type="checkbox" name="remember" value="1"> Keep me signed in for a month</label>
 <button type="submit" class="go">Continue</button>
 </form>
+<button type="button" class="passkey" data-passkey="first" hidden>Sign in with a passkey</button>
+<p class="notice" role="alert" data-passkey-notice hidden></p>
 <p class="help">Can't sign in? <a href="/handbook/manual/sign-in-and-spare-key">Get help</a></p>
 </section>
 <aside class="brand">
@@ -132,9 +135,11 @@ mod tests {
     }
 
     #[test]
-    fn has_no_script_and_no_inline_style() {
+    fn has_no_inline_script_and_no_inline_style() {
         let page = Page::default().render();
-        assert!(!page.contains("<script"));
+        assert!(!page.contains("<script>"));
+        assert_eq!(page.matches("<script").count(), 1);
+        assert!(page.contains("<script src=\"/auth/passkey.js\" defer>"));
         assert!(!page.contains("style="));
         assert!(!page.contains("<style"));
         assert!(!page.contains("Create an account"));
