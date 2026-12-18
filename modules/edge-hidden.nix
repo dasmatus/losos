@@ -8,7 +8,8 @@
 #
 # The registrar (edge/registrar/src/hidden.rs) writes the live boxes to
 # /var/lib/losos-registrar/hidden/services.json on every reconcile, and
-# losos-hidden-sync (modules/hidden-lib.nix) makes one onion service and one
+# losos-hidden-sync (losos-project/common's hidden-services module,
+# modules/hidden-lib.nix says how) makes one onion service and one
 # I2P server tunnel per box from it. Every one of them delivers to the same
 # two loopback ports, Traefik's `losos-hidden` (port 80 of an address, plain
 # http) and `losos-hidden-tls` (port 443, Traefik's own certificate)
@@ -22,25 +23,23 @@
 #
 # A box learns its addresses from the answer to its heartbeat and keeps them
 # for its Network page and LosOS Login (edge/registrar/src/announce.rs).
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 
 let
   cfg = config.losos.edgeGateway.hidden;
   on = config.losos.edgeGateway.enable && (cfg.tor.enable || cfg.i2p.enable);
-  hidden = import ./hidden-lib.nix { inherit lib pkgs; };
 in
 {
-  config = lib.mkIf on (
-    hidden.config {
-      tor = cfg.tor.enable;
-      i2p = cfg.i2p.enable;
+  imports = [ "${import ../nix/common.nix}/modules/hidden-services" ];
+
+  config = lib.mkIf on {
+    losos.common.hiddenServices = {
+      tor.enable = cfg.tor.enable;
+      i2p = {
+        inherit (cfg.i2p) enable;
+        hops = config.lososInternal.hidden.i2pHops;
+      };
       servicesFile = "/var/lib/losos-registrar/hidden/services.json";
-      hops = config.lososInternal.hidden.i2pHops;
-    }
-  );
+    };
+  };
 }

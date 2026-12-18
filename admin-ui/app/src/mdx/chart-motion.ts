@@ -1,5 +1,5 @@
 /* Charts that move. losos-mdx draws every chart as finished SVG
- * (backend/mdx/src/figures/chart.rs), which is all a page with no script
+ * (common's crates/mdx/src/figures/chart.rs), which is all a page with no script
  * shows. Here that drawing is animated: drawn in when it comes on screen,
  * or each time a slide shows it, and moved from the old values to the new
  * ones when its data changes in the editor. Only the Web Animations API

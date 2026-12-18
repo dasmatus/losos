@@ -3,8 +3,9 @@
 # With either switch on, the box has an address on that network: a `.onion`
 # name, a `.b32.i2p` name. Each reaches what the box's public name reaches
 # through an edge, LosOS Cloud, LosOS Repos and LosOS Login, and never the
-# admin pages, with no edge and no open port. The daemons and the list they
-# serve are modules/hidden-lib.nix; this file is what the box adds.
+# admin pages, with no edge and no open port. The daemons are
+# losos-project/common's hidden-services module (modules/hidden-lib.nix says
+# how); this file hands it the box's list and adds the TLS half.
 #
 # Where a visitor lands. Port 80 of the address goes to 127.0.0.1:8480 and
 # port 443 to 127.0.0.1:8443, both on loopback only, so nothing on the LAN
@@ -42,15 +43,6 @@ let
   on = cfg.tor.enable || cfg.i2p.enable;
   hidden = import ./hidden-lib.nix { inherit lib pkgs; };
   tlsDir = "${hidden.state}/tls";
-  servicesFile = pkgs.writeText "losos-hidden-services.json" (
-    builtins.toJSON [
-      {
-        id = "front";
-        http = hidden.plainPort;
-        https = hidden.streamPort;
-      }
-    ]
-  );
   nginxGroup = config.services.nginx.group;
   boxTls = "/var/lib/losos-tls";
 
@@ -117,14 +109,26 @@ let
   };
 in
 {
+  imports = [ "${import ../nix/common.nix}/modules/hidden-services" ];
+
   config = lib.mkIf on (
     lib.mkMerge [
-      (hidden.config {
-        tor = cfg.tor.enable;
-        i2p = cfg.i2p.enable;
-        inherit servicesFile;
-        hops = config.lososInternal.hidden.i2pHops;
-      })
+      {
+        losos.common.hiddenServices = {
+          tor.enable = cfg.tor.enable;
+          i2p = {
+            inherit (cfg.i2p) enable;
+            hops = config.lososInternal.hidden.i2pHops;
+          };
+          services = [
+            {
+              id = "front";
+              http = hidden.plainPort;
+              https = hidden.streamPort;
+            }
+          ];
+        };
+      }
       {
         systemd.services.losos-hidden-tls = {
           description = "TLS for this box's Tor and I2P addresses";

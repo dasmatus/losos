@@ -1,5 +1,5 @@
 /* The charts of an MDX document, part of document.css: the frame of a
- * chart losos-mdx (backend/mdx/src/figures/chart.rs) draws, its SVG's
+ * chart losos-mdx (common's crates/mdx/src/figures/chart.rs) draws, its SVG's
  * marks, grid, text and legend, and the classes chart-motion.ts animates. */
 
 :where(.mdx-document, .note-body) .mdx-chart {
