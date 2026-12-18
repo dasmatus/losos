@@ -805,9 +805,9 @@ pkgs.testers.nixosTest {
             ignore_https_errors=True,
             **({"record_video_dir": f"{FILM}/raw", "record_video_size": {"width": 2560, "height": 1800}} if name == "matus" and FILMING else {}),
         )
+        context.add_init_script(f"for (const k of ['losos-tour', 'losos-tour:{name}']) localStorage.setItem(k, 'seen');")  # tour taken
         if name == "matus":
             clip_start["matus"] = time.time()
-        if name == "matus":
             context.add_init_script(SLIDE)
         page = context.new_page()
         page.set_default_timeout(90000)
