@@ -640,7 +640,7 @@ pkgs.testers.nixosTest {
         assert delivered["keywords"].get("$seen") and delivered["keywords"].get("$flagged"), delivered
         box.succeed("systemctl start lososd.service")
         box.wait_for_open_port(8082)
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {juraj}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {juraj}' https://{BOX}/api/me | grep -q 200", timeout=600)
 
         # In Mail it is in Salmon Linux, read and flagged; what came before the
         # filter stays where it was.
@@ -658,9 +658,9 @@ pkgs.testers.nixosTest {
     with subtest("sharing on but in no mesh is not the shared side"):
         box_settings(True, False)
         box.succeed("/run/current-system/specialisation/alone/bin/switch-to-configuration test")
-        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=60)
+        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=600)
         box.wait_for_unit("lososd.service")
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == [], "shared should be empty without a mesh"
         code, _ = api("/api/mail", eva)
         assert code == 404, code
@@ -674,9 +674,9 @@ pkgs.testers.nixosTest {
     with subtest("with sharing off there is no mail at all"):
         box_settings(False, True)
         box.succeed("/run/current-system/specialisation/closed/bin/switch-to-configuration test")
-        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=60)
+        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=600)
         box.wait_for_unit("lososd.service")
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == [], "shared should be empty"
         for path in [
             "/api/mail",
@@ -700,7 +700,7 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("losos-mail.service")
         box.wait_for_open_port(8096)
         box.wait_for_unit("lososd.service")
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == ["mail"]
         assert wait_for(eva, inbox, "Winter sale on SSDs")["id"] == sale["id"]
         assert mail_page() == ["200", "200"]

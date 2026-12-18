@@ -2,8 +2,7 @@
 // another box signing in with their chat address, and a repository's room
 // in LosOS Chat on both boxes. nix/tests/repos-federation.nix runs it in its
 // laptop VM against the two boxes' own nginx, in phases, with the test's
-// own requests in between; the same pictures serve the pull request and the
-// launch film.
+// own requests in between.
 //
 //   bun repos-federation-shots.ts OUT PHASE [--old] [--commit SHA] [--test NAME]
 //
@@ -21,7 +20,6 @@
 //   chat     Matus: the repository's room in mattbox's chat;
 //   before   with --old, the pages before this change: the visitor's
 //            repository page, the owner's settings and his repository.
-//
 // The window is 1280 x 900 at twice the pixels, dark, en-US, reduced motion,
 // Europe/Bratislava.
 
@@ -138,6 +136,8 @@ async function signIn(page, base, [name, password]) {
 async function room(s, p) {
   await p.goto(`${MATT}${REPO}/settings`);
   const card = p.locator("[data-chat-room-setting]");
+  await card.waitFor({ state: "attached" }); // its settings fold starts closed
+  if (!(await card.isVisible())) await p.getByRole("button", { name: "Chat room" }).click();
   await card.waitFor();
   await card.scrollIntoViewIfNeeded();
   const toggle = card.getByRole("switch");
