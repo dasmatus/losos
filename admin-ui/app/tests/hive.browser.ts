@@ -89,6 +89,8 @@ await check('the paired boxes are listed, and the one serving this box\'s people
   assert.match(await rows.nth(1).innerText(), /Serving this box's people/);
   assert.doesNotMatch(await rows.nth(0).innerText(), /Serving/);
   assert.equal(await section.getByTestId('hive-standby').innerText(), 'Can stand in');
+  // A fold of the Mesh page like its other sections, its title the trigger.
+  assert.equal(await section.getAttribute('data-fold'), 'Hive');
   await shoot(page, 'hive-paired');
   await context.close();
 });

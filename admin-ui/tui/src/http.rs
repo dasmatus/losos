@@ -134,19 +134,8 @@ impl Http {
         self.send(self.agent.get(url).set("Accept", accept), None)
     }
 
-    /// A GET with a Bearer token: the companion's calls.
-    /// # Errors
-    /// When the host cannot be reached or answers an error.
-    pub fn get_bearer(&self, url: &str, accept: &str, token: &str) -> Result<Response, HttpError> {
-        let request = self
-            .agent
-            .get(url)
-            .set("Accept", accept)
-            .set("Authorization", &format!("Bearer {token}"));
-        self.send(request, None)
-    }
-
-    /// `method` with a Bearer token. `body` is sent when present.
+    /// `method` with a Bearer token and any `extra` headers. `body` is sent
+    /// when present.
     /// # Errors
     /// When the host cannot be reached or answers an error.
     pub fn exchange(
@@ -155,12 +144,16 @@ impl Http {
         url: &str,
         token: &str,
         body: Option<&str>,
+        extra: &[(&str, &str)],
     ) -> Result<Response, HttpError> {
         let mut request = self
             .agent
             .request(method, url)
             .set("Accept", "application/json")
             .set("Authorization", &format!("Bearer {token}"));
+        for (name, value) in extra {
+            request = request.set(name, value);
+        }
         if body.is_some() {
             request = request.set("Content-Type", "application/json");
         }

@@ -148,6 +148,22 @@ headings:
 
 Obsah vynechá titulnú stranu a začína kapitolami, s ich číslami, ak sú číslované.
 
+### Úlohy a tabule z Repos
+
+Dokument aj prezentácia môžu ukázať úlohy z [LosOS Repos](issues.md) tak, ako práve sú. **Vložiť → Úloha** otvorí hľadanie v úlohách, ktoré smiete vidieť: napíšte pár slov alebo kľúč, zúžte ho podľa projektu, stavu, človeka alebo štítku a jednu vyberte. **Vložiť → Tabuľa úloh** vezme tie isté filtre a pridá všetky úlohy, ktoré im zodpovedajú, ako zoznam alebo ako stĺpec pre každý stav, s vlastným názvom. Keď ju na stránke vyberiete, **Zmeniť…** v lište pod hlavnou lištou otvorí hľadanie znova.
+
+Obe zostávajú živé. Stránka ich načíta znova každú pol minútu a vždy, keď sa k nej vrátite, takže stav, názov alebo štítok zmenený v Repos sa ukáže bez znovuotvorenia dokumentu. Každý ich vidí tak, ako mu to Repos dovolí: úloha, ktorú nesmiete vidieť, ukáže svoj kľúč a **Nedostupné** a nič viac, a tabuľa také úlohy vynechá. Kópia bez skriptu, napríklad výtlačok alebo export, má namiesto nich odkaz na úlohu alebo na vyfiltrovaný zoznam.
+
+V súbore sú to samouzatváracie prvky:
+
+```mdx
+Čakáme na <Issue id="LOS-12" />.
+
+<Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="Moje chyby" />
+```
+
+`state` berie `open`, `closed`, `backlog`, `unstarted`, `started`, `done` a `canceled`; `assignee` berie prihlasovacie mená, `me` a `none`; `project`, `state`, `assignee` a `label` berú viac hodnôt oddelených čiarkami. `q` uchová hľadané slová a `limit` obmedzí tabuľu (50, ak neurčí inak).
+
 ## Spoločná práca \{#working-together}
 
 Keď ten istý dokument otvorí druhý človek, ste obaja v tej istej kópii.

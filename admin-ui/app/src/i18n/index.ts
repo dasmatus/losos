@@ -6,6 +6,7 @@
 
 import access from "./access";
 import account from "./account";
+import ownFactors from "./own-factors";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -59,6 +60,7 @@ import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import paperPublish from "./paper-publish";
 import paperTemplates from "./paper-templates";
+import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
@@ -133,6 +135,7 @@ export const MESSAGES = {
   ...users,
   ...moderation,
   ...account,
+  ...ownFactors,
   ...profile,
   ...diagrams,
   ...diagramsCards,
@@ -161,6 +164,7 @@ export const MESSAGES = {
   ...paperFigures,
   ...paperPublish,
   ...paperTemplates,
+  ...officeEmbeds,
   ...mail,
   ...contacts,
   ...calendar,

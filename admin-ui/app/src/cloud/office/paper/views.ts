@@ -17,10 +17,12 @@ import { layoutOf } from "./layout";
 import type { Node as PMNode } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
-import { formatDate, mathml } from "@/mdx/wasm";
+import { formatDate } from "@/mdx/wasm";
 import { chartView } from "./chart-view";
+import { equation } from "./equation-view";
 import { lofView } from "./figures";
 import { kindOf } from "./numbering";
+import { trackerViews } from "./tracker-views";
 
 export interface ViewContext {
   /** The address of a picture the document names, or null for one that
@@ -81,19 +83,6 @@ export function docLang(doc: PMNode): string | null {
   return /^lang:\s*["']?([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*)/m.exec(String(first.attrs["yaml"]))?.[1] ?? null;
 }
 
-/** An equation as MathML, or its TeX as it is when it does not read. */
-function equation(cls: string, tag: "div" | "span", tex: string, block: boolean, placeholder: string): HTMLElement {
-  const d = el(tag, cls);
-  if (tex === "") {
-    d.append(el("span", "paper-placeholder", placeholder));
-    return d;
-  }
-  const m = mathml(tex, block);
-  if (m === null) d.append(el("code", "language-math", tex));
-  else d.innerHTML = m;
-  return d;
-}
-
 /** A heading's id as losos-mdx makes it (render.rs, `slug`). */
 export function slug(text: string): string {
   let out = "";
@@ -152,6 +141,7 @@ export function nodeViews(ctx: ViewContext): Record<string, Factory> {
   };
 
   return {
+    ...trackerViews(),
     callout: container(
       "callout",
       "aside",

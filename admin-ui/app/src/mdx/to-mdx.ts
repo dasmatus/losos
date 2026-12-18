@@ -8,27 +8,11 @@
  * cells). tests/mdx-editor.unit.mjs reads every form back. */
 
 import type { Mark, Node as PMNode } from "prosemirror-model";
-import { escapeText } from "./escape";
+import { escapeText, props } from "./escape";
 import { sourceOf } from "./from-mdast";
+import { trackerMdx } from "./tracker-schema";
 
-export { escapeText };
-
-/** `"` and `&` as the JSX reader decodes them; nothing else needs it. */
-function attrValue(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-}
-
-/** ` name="value"` for each prop with a value, ` name` for a flag that is
- * on, nothing for an empty or off one. */
-export function props(list: [string, string | boolean | number | null | undefined][]): string {
-  let out = "";
-  for (const [name, value] of list) {
-    if (value === true) out += ` ${name}`;
-    else if (typeof value === "number") out += ` ${name}="${value}"`;
-    else if (typeof value === "string" && value !== "") out += ` ${name}="${attrValue(value)}"`;
-  }
-  return out;
-}
+export { escapeText, props };
 
 function codeSpan(text: string): string {
   const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
@@ -131,7 +115,7 @@ function leaf(node: PMNode, lineStart: boolean, ctx: InlineContext): string {
     case "raw_inline":
       return a["source"] ?? "";
     default:
-      return node.textContent;
+      return trackerMdx(node) ?? node.textContent;
   }
 }
 
@@ -348,7 +332,7 @@ export function block(node: PMNode): string {
     case "raw":
       return (s("source") ?? "").replace(/\s+$/, "");
     default:
-      return node.textContent;
+      return trackerMdx(node) ?? node.textContent;
   }
 }
 

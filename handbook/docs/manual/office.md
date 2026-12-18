@@ -148,6 +148,22 @@ headings:
 
 A table of contents leaves the title page out and starts at the chapters, with their numbers when they are numbered.
 
+### Issues and boards from Repos
+
+A document or a presentation can show issues from [LosOS Repos](issues.md) as they are now. **Insert → Issue** opens a search over the issues you may see: type a few words or a key, narrow it by project, state, person or label, and pick one. **Insert → Issue board** takes the same filters and adds every issue they match, as a list or as a column per state, with a title of your own. Select one in the page and **Change…** in the bar under the strip opens the search again.
+
+Both stay live. The page reads them again every half minute and whenever you come back to it, so a state, a title or a label changed in Repos shows without reopening the document. Each person sees them as Repos lets them: an issue you may not see shows its key and **Not available**, and nothing else of it, and a board leaves such issues out. A copy without script, such as a printout or an export, has a link to the issue or to the filtered list instead.
+
+In the file they are self-closing elements:
+
+```mdx
+Waiting on <Issue id="LOS-12" />.
+
+<Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="My bugs" />
+```
+
+`state` takes `open`, `closed`, `backlog`, `unstarted`, `started`, `done` and `canceled`; `assignee` takes logins, `me` and `none`; `project`, `state`, `assignee` and `label` take several values separated by commas. `q` keeps search words and `limit` caps the board (50 unless it says).
+
 ## Working together
 
 When a second person opens the same document, both of you are in the same
