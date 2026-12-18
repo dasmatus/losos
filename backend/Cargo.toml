@@ -78,10 +78,10 @@ losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "807
 losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
-rand = "0.8"
-# ActivityPub HTTP signatures (rsa-sha256) for the blogs, already in the
-# lock through pgp.
-rsa = { version = "0.9", features = ["sha2"] }
+rand = "0.10"
+# ActivityPub HTTP signatures (rsa-sha256) for the blogs; 0.10, as 0.9's
+# private-key operations leak timing (RUSTSEC-2023-0071).
+rsa = "0.10"
 
 # What a hand-written widget may hold, shared with the look plugin so the
 # builder and the store refuse the same things in the same words.
@@ -105,7 +105,7 @@ regex = "1"
 
 # The Monero key check (`monero_key.rs`): the key the owner pasted must be
 # the address's view key, never its spend key, before it goes to the edge.
-# The access crate's pgp keeps dalek 4 in the lock file beside this one.
+# The same major as the access crate's rPGP, so the lock keeps one copy.
 curve25519-dalek = "5"
 
 # Text inside the owner's files for the admin pages' palette
