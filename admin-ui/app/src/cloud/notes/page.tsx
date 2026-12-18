@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { useHref, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { KeylineIcon } from "@/lib/icon";
@@ -315,10 +316,8 @@ export function NotesPage() {
     return () => window.clearTimeout(timer);
   }, [hash, rendered?.html, view]);
 
-  React.useEffect(() => {
-    const name = path === null ? (vault?.index.name ?? root) : displayName({ path, title: null });
-    document.title = `${name} · ${t("notes.title")} · LosOS Cloud`;
-  }, [path, vault?.index.name, root, t]);
+  const titled = path === null ? (vault?.index.name ?? root) : displayName({ path, title: null });
+  useDocumentTitle(`${titled} · ${t("notes.title")} · LosOS Cloud`);
 
   const create = async (target?: string) => {
     if (vault === null) return;

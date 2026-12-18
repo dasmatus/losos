@@ -6,6 +6,10 @@
 
 use std::io;
 
+use super::room::MAX_TEXT;
+use crate::cloud::convert::Index;
+use crate::office::archive::MAX_PACKED;
+
 /// A file or folder's integer id in the cloud.
 pub type FileId = i64;
 
@@ -22,6 +26,17 @@ pub struct FileInfo {
     pub folder: bool,
     pub size: u64,
     pub etag: String,
+}
+
+impl FileInfo {
+    /// Whether the file is small enough to read as text. A packed Office
+    /// document's size counts its pictures, so it is held to the archive's
+    /// cap; the document inside meets the text limit once unpacked.
+    pub(crate) fn may_open(&self) -> bool {
+        let packed = crate::office::archive::is_packed(&self.name);
+        let cap = if packed { MAX_PACKED } else { MAX_TEXT };
+        self.size.index() <= cap
+    }
 }
 
 /// What a person may do with a file.
