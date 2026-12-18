@@ -12,31 +12,40 @@ pub struct SqliteFile {
 }
 
 impl SqliteFile {
-    const TRUSTED_BASE_DIR: &'static str = "/var/lib/losos-login";
-    const DEFAULT_DB_PATH: &'static str = "/var/lib/losos-login/sessions.sqlite3";
-
-    fn sanitize_sqlite_path(path: PathBuf) -> PathBuf {
-        let trusted_base = Path::new(Self::TRUSTED_BASE_DIR);
-        if path.is_absolute()
-            && path.starts_with(trusted_base)
-            && path
-                .components()
-                .all(|c| !matches!(c, Component::ParentDir | Component::CurDir))
-        {
-            return path;
-        }
-        tracing::warn!(
-            path = ?path,
-            "rejecting untrusted sqlite path; falling back to default login store path"
-        );
-        PathBuf::from(Self::DEFAULT_DB_PATH)
-    }
-
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> SqliteFile {
-        SqliteFile {
-            path: Self::sanitize_sqlite_path(path.into()),
+        SqliteFile { path: path.into() }
+    }
+
+    /// The path in the environment variable `name`, kept as `inside` keeps
+    /// it; `fallback` when the variable is unset or empty.
+    #[must_use]
+    pub fn from_env(name: &str, fallback: &Path) -> SqliteFile {
+        std::env::var_os(name)
+            .filter(|value| !value.is_empty())
+            .map_or_else(
+                || SqliteFile::new(fallback),
+                |value| SqliteFile::inside(PathBuf::from(value), fallback),
+            )
+    }
+
+    /// `path` when it lies inside `fallback`'s folder with no `.` or `..`
+    /// in it, else `fallback`: the path comes from the unit's environment,
+    /// and a root daemon opens and chowns what it names.
+    #[must_use]
+    pub fn inside(path: PathBuf, fallback: &Path) -> SqliteFile {
+        let folder = fallback.parent().unwrap_or(fallback);
+        let plain = path
+            .components()
+            .all(|part| !matches!(part, Component::ParentDir | Component::CurDir));
+        if path.is_absolute() && plain && path.starts_with(folder) {
+            return SqliteFile { path };
         }
+        tracing::warn!(
+            ?path,
+            "LOSOS_LOGIN_STORE is outside LosOS Login's folder; using the default"
+        );
+        SqliteFile::new(fallback)
     }
 
     #[must_use]
@@ -90,6 +99,34 @@ impl SqliteFile {
                     tracing::warn!(error = ?e, "could not hand a database journal back to LosOS Login");
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SqliteFile;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn only_a_plain_path_inside_the_folder_is_kept() {
+        let fallback = Path::new("/var/lib/losos-login/sessions.sqlite3");
+        let kept = |path: &str| {
+            SqliteFile::inside(PathBuf::from(path), fallback)
+                .path()
+                .to_owned()
+        };
+        assert_eq!(
+            kept("/var/lib/losos-login/other.sqlite3"),
+            Path::new("/var/lib/losos-login/other.sqlite3")
+        );
+        for refused in [
+            "/etc/shadow",
+            "/var/lib/losos-login/../x",
+            "relative.sqlite3",
+            "/var/lib/losos-login-evil/x",
+        ] {
+            assert_eq!(kept(refused), fallback, "{refused}");
         }
     }
 }

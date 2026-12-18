@@ -258,16 +258,15 @@ pkgs.testers.nixosTest {
         print(printed)
         assert "SHA-256 fingerprint is" in printed, printed
         link = next(w for w in printed.split() if "user_code=" in w)
-        assert link.startswith(f"{URL}/auth/consent/openid/device-authorization?user_code="), link
+        assert link.startswith(f"{URL}/auth/device?user_code="), link
         code = link.rsplit("=", 1)[1]
         assert f"shows the code {code}" in printed, printed
         page = link[len(URL):]
-        # LosOS Login's pages keep their own headers: the admin page's
-        # `base-uri 'none'` would drop their `<base href>`, and every page
-        # below /auth/ would load its scripts from the wrong folder.
+        # LosOS Login's pages keep their own policy, not the admin page's
+        # (whose `form-action 'none'` would refuse the Allow button).
         headers = laptop.succeed(f"curl -sk -D - -o /dev/null '{link}'").lower()
         policies = [h for h in headers.splitlines() if h.startswith("content-security-policy:")]
-        assert len(policies) == 1 and "base-uri 'self'" in policies[0], headers
+        assert len(policies) == 1 and "form-action 'self'" in policies[0], headers
         plan = {
             "width": 1280,
             "height": 800,
@@ -283,8 +282,8 @@ pkgs.testers.nixosTest {
                     "path": page,
                     "waitFor": {"text": "LosOS companion"},
                     "steps": [
-                        {"click": {"selector": "button:has-text('Accept')"}},
-                        {"waitText": "Consent has been accepted and processed"},
+                        {"click": {"selector": "button[value=approve]"}},
+                        {"waitText": "LosOS companion is signed in"},
                     ],
                 },
             ],

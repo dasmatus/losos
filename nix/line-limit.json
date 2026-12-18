@@ -716,7 +716,7 @@
     "nix/hooks/pre-push": 347,
     "nix/options-doc.nix": 335,
     "nix/packages.nix": 685,
-    "nix/tests/agents.nix": 443,
+    "nix/tests/agents.nix": 442,
     "nix/tests/app-builder.nix": 328,
     "nix/tests/app-builder/shots.ts": 281,
     "nix/tests/apps-together.nix": 402,

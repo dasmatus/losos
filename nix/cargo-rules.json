@@ -317,7 +317,6 @@
     "backend/access/src/tokens.rs": {
       "constant": 11,
       "free-function": 6,
-      "long-doc-comment": 1,
       "short-name": 2
     },
     "backend/build.rs": {
@@ -1839,8 +1838,7 @@
       "constant": 1
     },
     "backend/tests/companion.rs": {
-      "constant": 4,
-      "long-doc-comment": 1
+      "constant": 4
     },
     "backend/tests/config_repo_git.rs": {
       "long-doc-comment": 1

@@ -105,12 +105,6 @@ pub struct Login {
     lock: Mutex<()>,
 }
 
-fn env_path(name: &str, default: &str) -> PathBuf {
-    std::env::var_os(name)
-        .filter(|v| !v.is_empty())
-        .map_or_else(|| PathBuf::from(default), PathBuf::from)
-}
-
 pub(crate) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -133,7 +127,13 @@ impl Login {
         let dir = people
             .parent()
             .map_or_else(|| PathBuf::from(DEFAULT_DIR), Path::to_path_buf);
-        Login::new(dir, env_path("LOSOS_LOGIN_STORE", DEFAULT_STORE))
+        let store =
+            sqlite_file::SqliteFile::from_env("LOSOS_LOGIN_STORE", Path::new(DEFAULT_STORE));
+        Login {
+            dir,
+            store: OwnStore::new(store),
+            lock: Mutex::new(()),
+        }
     }
 
     fn read_json<T: for<'de> Deserialize<'de> + Default>(&self, file: &str) -> T {
