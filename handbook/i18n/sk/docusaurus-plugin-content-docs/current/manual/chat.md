@@ -157,6 +157,37 @@ Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
 ![Konverzácia s Evou v LosOS Chat, kým píše: Eva píše… pod jej menom v zozname a nad poľom na písanie, reakcia a odpoveď vo vlákne pod jej správou, obrázok, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
 
+## GIFy
+
+Správca môže ľuďom dovoliť posielať GIFy z GIPHY, z Tenoru alebo z oboch.
+Dovtedy sú oba vypnuté, pretože GIF je obrázok od firmy mimo boxu a tá firma
+vidí, kto si ho pozerá.
+
+**GIPHY.** Získajte kľúč API na vývojárskom paneli GIPHY, potom v
+Nastavenia › Rozšírené nastavte naň `chat.gifs.giphy.key`, zapnite
+`chat.gifs.giphy.enable` a v `chat.gifs.giphy.rating` vyberte najsilnejšie
+hodnotenie, ktoré môže vyhľadávanie ukázať (predvolene `g`). Tlačidlo GIF
+vedľa tlačidla emoji v poli na písanie potom hľadá na GIPHY alebo ukáže, čo
+je práve populárne, a kliknutím GIF pošlete. Podmienky GIPHY chcú, aby
+vyhľadávanie aj každý obrázok išli z prehliadača priamo do GIPHY, nikdy cez
+box, takže GIPHY vidí, čo ľudia hľadajú a ktoré GIFy si pozerajú. Box si
+nenechá žiadnu kópiu: správa obsahuje id GIFu a odkaz naň na GIPHY a iné
+aplikácie pre Matrix ukážu tento odkaz. Značka GIPHY ostáva v spodnej časti
+výberu; podržte ukazovateľ nad značkou vedľa nej a prečítate si, čo ide do
+GIPHY, a kliknutím otvoríte podmienky a zásady ochrany súkromia GIPHY. Nový
+kľúč GIPHY obmedzuje na 100 vyhľadávaní za hodinu pre celý box; GIPHY to
+zruší, keď aplikáciu schváli.
+
+**Tenor.** Google v júni 2026 zavrel vyhľadávanie Tenoru pre iné aplikácie,
+preto karta Tenor vo výbere otvorí vlastnú stránku Tenoru na novej karte.
+Skopírujte tam odkaz na GIF a vložte ho ako správu. So zapnutým
+`chat.gifs.tenor.enable` ukáže LosOS Chat taký odkaz ako vlastné vloženie
+GIFu od Tenoru. Toto vloženie načíta sledovače Googlu a Facebooku každému,
+kto ho uvidí, a funguje len v prehliadačoch založených na Chromiu (Chrome,
+Edge, Brave a aplikácia LosOS vo Windows); iné prehliadače ukážu odkaz.
+
+V Super duper bezpečnom režime správ sa GIFy nikdy neponúkajú.
+
 ## Iné aplikácie pre Matrix
 
 Iné aplikácie pre Matrix, napríklad Element v telefóne alebo v počítači,
