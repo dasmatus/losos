@@ -153,6 +153,37 @@ A small row of faces under a message shows who has read up to there.
 
 ![A conversation with Eva in LosOS Chat while she writes: Eva is typing… under her name in the list and above the box you write in, a reaction and a reply in a thread under her message, a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
 
+## GIFs
+
+An administrator can let people send GIFs, from GIPHY, from Tenor, or both.
+Both are off until then, because a GIF is a picture from a company outside
+the box, and that company sees who looks at it.
+
+**GIPHY.** Get an API key on GIPHY's developer dashboard, then on
+Settings › Advanced set `chat.gifs.giphy.key` to it, turn on
+`chat.gifs.giphy.enable`, and pick the strongest rating searches may show
+with `chat.gifs.giphy.rating` (`g` unless you change it). The GIF button
+beside the emoji button in the composer then searches GIPHY, or shows what
+is trending, and a click sends the GIF. GIPHY's terms want the search and
+every picture to go straight from each browser to GIPHY, never through the
+box, so GIPHY sees what people search for and which GIFs they look at. The
+box keeps no copy: the message holds the GIF's id and a link to it on GIPHY,
+and other Matrix apps show that link. GIPHY's mark stays at the foot of
+the picker; hover the mark beside it to read what goes to GIPHY, and click
+it for GIPHY's terms and privacy policy. A new key is limited by GIPHY to
+100 searches an hour for the whole box; GIPHY lifts that once it approves
+the app.
+
+**Tenor.** Google closed Tenor's search to other apps in June 2026, so the
+picker's Tenor tab opens Tenor's own site in a new tab. Copy a GIF's link
+there and paste it as a message. With `chat.gifs.tenor.enable` on, LosOS
+Chat shows such a link as Tenor's own embed of the GIF. That embed loads
+Google's and Facebook's trackers for everyone who sees it, and it works in
+Chromium-based browsers only (Chrome, Edge, Brave and the LosOS app on
+Windows); other browsers show the link.
+
+GIFs are never offered in Super duper secure messaging mode.
+
 ## Other Matrix apps
 
 Other Matrix apps, such as Element on a phone or a computer, sign in to the
