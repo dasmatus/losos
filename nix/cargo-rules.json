@@ -70,16 +70,10 @@
       "constant": 6,
       "free-function": 16,
       "long-doc-comment": 1,
-      "short-name": 5
+      "short-name": 4
     },
     "admin-ui/tui/src/agents/jsonc.rs": {
       "free-function": 12
-    },
-    "admin-ui/tui/src/agents/mcp.rs": {
-      "constant": 5,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 1
     },
     "admin-ui/tui/src/agents/mod.rs": {
       "constant": 6,
@@ -315,9 +309,8 @@
       "long-doc-comment": 1
     },
     "backend/access/src/tokens.rs": {
-      "constant": 11,
-      "free-function": 6,
-      "long-doc-comment": 1,
+      "constant": 10,
+      "free-function": 4,
       "short-name": 2
     },
     "backend/build.rs": {
@@ -357,6 +350,75 @@
     },
     "backend/hivemind/src/object.rs": {
       "short-name": 2
+    },
+    "backend/mdx/src/components.rs": {
+      "constant": 9,
+      "free-function": 1
+    },
+    "backend/mdx/src/date.rs": {
+      "constant": 4,
+      "free-function": 3
+    },
+    "backend/mdx/src/figures/chart_data.rs": {
+      "short-name": 2
+    },
+    "backend/mdx/src/figures/chart_marks.rs": {
+      "short-name": 4
+    },
+    "backend/mdx/src/lib.rs": {
+      "constant": 2,
+      "free-function": 7,
+      "long-doc-comment": 1
+    },
+    "backend/mdx/src/math.rs": {
+      "constant": 3,
+      "free-function": 3
+    },
+    "backend/mdx/src/notes/convert.rs": {
+      "free-function": 10,
+      "long-doc-comment": 1,
+      "short-name": 2
+    },
+    "backend/mdx/src/notes/draw.rs": {
+      "constant": 3,
+      "free-function": 11,
+      "short-name": 4
+    },
+    "backend/mdx/src/notes/mod.rs": {
+      "free-function": 2,
+      "long-doc-comment": 1
+    },
+    "backend/mdx/src/notes/pass.rs": {
+      "constant": 8,
+      "free-function": 28,
+      "long-doc-comment": 1,
+      "short-name": 3
+    },
+    "backend/mdx/src/page.rs": {
+      "constant": 4,
+      "free-function": 12,
+      "long-doc-comment": 1,
+      "short-name": 1
+    },
+    "backend/mdx/src/render.rs": {
+      "constant": 4,
+      "free-function": 11,
+      "short-name": 1
+    },
+    "backend/mdx/src/sanitize.rs": {
+      "constant": 6,
+      "free-function": 9,
+      "long-doc-comment": 1
+    },
+    "backend/mdx/src/wasm.rs": {
+      "free-function": 9,
+      "short-name": 1
+    },
+    "backend/mdx/tests/hostile.rs": {
+      "constant": 4
+    },
+    "backend/mdx/tests/page.rs": {
+      "constant": 1
     },
     "backend/plugins/anchor/src/lib.rs": {
       "constant": 7,
@@ -1412,7 +1474,7 @@
     },
     "backend/src/http.rs": {
       "constant": 29,
-      "free-function": 312,
+      "free-function": 311,
       "long-doc-comment": 18,
       "short-name": 18
     },
@@ -1462,8 +1524,8 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 6,
-      "free-function": 5,
+      "constant": 4,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/logs/lososd.rs": {
@@ -1839,8 +1901,7 @@
       "constant": 1
     },
     "backend/tests/companion.rs": {
-      "constant": 4,
-      "long-doc-comment": 1
+      "constant": 4
     },
     "backend/tests/config_repo_git.rs": {
       "long-doc-comment": 1

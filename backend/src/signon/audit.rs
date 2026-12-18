@@ -15,6 +15,16 @@ pub enum Event {
     WhileBanned,
     /// The person ended their session.
     SignedOut,
+    /// A right code or passkey at the second step.
+    SecondStep,
+    /// A wrong code or passkey at the second step, or at a passkey sign-in.
+    SecondRefused,
+    /// A passkey alone began a session.
+    PasskeySignIn,
+    /// The person added an authenticator app or a passkey.
+    FactorAdded,
+    /// The person removed one.
+    FactorRemoved,
 }
 
 impl Event {
@@ -27,16 +37,26 @@ impl Event {
             Self::Banned => "banned",
             Self::WhileBanned => "while-banned",
             Self::SignedOut => "signed-out",
+            Self::SecondStep => "second-step",
+            Self::SecondRefused => "second-refused",
+            Self::PasskeySignIn => "passkey-signed-in",
+            Self::FactorAdded => "factor-added",
+            Self::FactorRemoved => "factor-removed",
         }
     }
 
     /// Write the event for `name` from `address` to the journal.
     pub fn record(self, name: &str, address: &str) {
         match self {
-            Self::SignedIn | Self::SignedOut => {
+            Self::SignedIn
+            | Self::SignedOut
+            | Self::SecondStep
+            | Self::PasskeySignIn
+            | Self::FactorAdded
+            | Self::FactorRemoved => {
                 tracing::info!(target: "audit", event = self.as_str(), name, address);
             }
-            Self::Refused | Self::Banned | Self::WhileBanned => {
+            Self::Refused | Self::Banned | Self::WhileBanned | Self::SecondRefused => {
                 tracing::warn!(target: "audit", event = self.as_str(), name, address);
             }
         }

@@ -34,7 +34,7 @@ let
   inherit (config.losos.common.branding.grub) theme;
 in
 {
-  # The boot menu entries (systemd-boot, GRUB, syslinux) and os-release NAME.
+  # The boot menu entries (GRUB, syslinux) and os-release NAME.
   system.nixos.distroName = "LosOS";
   system.nixos.label = version;
   system.image.version = version;
@@ -74,8 +74,7 @@ in
     "ffffff"
   ];
 
-  # GRUB is the box's loader on a BIOS machine (modules/boot.nix). systemd-boot,
-  # the UEFI one, shows text only and takes its entry titles from distroName.
+  # GRUB is the box's loader on BIOS and UEFI machines alike (modules/boot.nix).
   losos.common.branding.grub = {
     name = "LosOS";
     inherit version;

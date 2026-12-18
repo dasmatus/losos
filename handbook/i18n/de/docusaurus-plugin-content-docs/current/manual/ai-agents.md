@@ -10,8 +10,8 @@ Der Terminal-Client findet die KI-Werkzeuge auf deinem Computer und kann
 den **LosOS-Begleiter** in sie einbauen. Mit dem Begleiter kann ein
 Werkzeug deine Dateien in LosOS Cloud und deine Repositories in LosOS Repos
 durchsehen, sodass du es nach deinen eigenen Notizen und deinem Code fragen
-kannst. Er kann nur schauen. Auf der Box ändert, verschiebt oder löscht er
-nichts.
+kannst, und auf der Box mehr tun, wenn du es erlaubst. Am Anfang schaut er
+nur.
 
 Das läuft auf deinem Computer, im Terminal-Client, weil die Admin-Seiten
 nicht in deinen Computer sehen. Der Begleiter meldet sich mit LosOS Login
@@ -94,22 +94,31 @@ vertraust.
 
 ## Was der Begleiter kann
 
-Sobald er drin ist, hat das Werkzeug diese Werkzeuge vom Begleiter:
+Sobald er drin ist, bekommt das Werkzeug vom Begleiter ein Werkzeug für
+jede Sache, die die Box kann: Dateien, Fotos, Kalender und Kontakte in
+LosOS Cloud, LosOS Repos, LosOS Mail, LosOS Chat, Office, die Apps, die
+Einstellungen der Box und den Rest. Jedes sagt, was es tut und was es
+braucht, also kannst du einfach fragen.
 
-- einen Ordner in LosOS Cloud auflisten, Dateien nach Namen finden und in
-  ihrem Text suchen;
-- deine Repositories in LosOS Repos auflisten und im Code ihrer
-  Standard-Branches suchen;
-- deine Ordner in LosOS Mail auflisten, in einem Ordner suchen und eine
-  Nachricht lesen, die für dich ungelesen bleibt;
-- sagen, wie es der Box geht und mit welchem Konto der Begleiter liest.
+Lesen geht immer. Ein Werkzeug, das etwas ändert, geht erst, wenn du
+deinen KI-Werkzeugen Änderungen erlaubst; bis dahin antwortet die Box,
+dass deine KI-Werkzeuge nur lesen. Ein Werkzeug, das sich nicht rückgängig
+machen lässt, etwa eine Datei löschen oder eine Mail senden, braucht
+zusätzlich jedes Mal dein Ja: Das KI-Werkzeug muss dich fragen und das
+Werkzeug beim Aufruf nennen. Supersichere Nachrichten bleiben für
+KI-Werkzeuge zu, bis du auch sie öffnest.
+
+Manches ist nie ein Werkzeug: Zugangstokens und App-Passwörter erstellen,
+Passwörter und Anmeldung, der Wiederherstellungscode und das, was deine
+KI-Werkzeuge dürfen.
 
 LosOS Mail gibt es nur auf einer Box, die ihren Speicher in einem Mesh
 teilt. Notizen sind Dateien in LosOS Cloud, also findet und durchsucht der
 Begleiter sie mit den Cloud-Werkzeugen.
 
-Der Begleiter liest, was du lesen kannst. Jemand mit eigenem Konto auf der
-Box bekommt seine eigenen Dateien, nicht deine.
+Der Begleiter handelt als du. Jemand mit eigenem Konto auf der Box bekommt
+seine eigenen Dateien, nicht deine, und die Administratorseiten nur, wenn
+diese Person es erlaubt.
 
 ## Warum das sicher ist
 
@@ -118,11 +127,10 @@ LosOS Login ein, und LosOS Login gibt dem Begleiter zwei Tokens: eines
 öffnet die Box für eine Stunde, das andere holt danach ein neues Paar.
 Wird der Begleiter 30 Tage lang nicht benutzt, muss er sich neu anmelden.
 
-Die Box lässt diese Tokens Dateien, Repositories, Mail und den Zustand der Box
-lesen, sonst nichts, auch wenn du Administrator bist. Der Begleiter sendet
-nur Lesezugriffe, und die Box lehnt alles andere ab. Wer bei seinem Konto
-noch einen zweiten Schritt oder ein neues Passwort einrichten muss, kann
-den Begleiter erst danach anmelden.
+Die Box prüft jeden Aufruf mit diesen Tokens gegen das, was du erlaubt
+hast, also erreicht der Begleiter nichts, was du ihm nicht freigegeben
+hast. Wer bei seinem Konto noch einen zweiten Schritt oder ein neues
+Passwort einrichten muss, kann den Begleiter erst danach anmelden.
 
 Die Tokens liegen im Schlüsselbund deiner Arbeitsumgebung, dort, wo der
 Terminal-Client auch alles andere aufbewahrt. In die Einstellungen eines

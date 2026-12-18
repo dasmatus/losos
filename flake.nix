@@ -541,14 +541,14 @@
             # modules/impermanence.nix about a file that has to outlive a
             # factory reset — see that module's header.
             ./modules/recovery.nix
-            # Imported by `install` only, never by `iso`: the live medium must
-            # keep squashfs loadable and its module policy permissive, and
-            # hardening an installer that is discarded at the end of the
-            # install protects nothing.
+            # Imported by `install` only, never by `iso`: the live medium must keep
+            # squashfs loadable and its module policy permissive, and hardening an
+            # installer that is discarded at the end of the install protects nothing.
             ./modules/hardening.nix
             ./modules/impermanence.nix
             ./modules/disko.nix
             ./modules/boot.nix
+            ./modules/boot-assessment.nix
             # losos.tpm.tang: the disk opens only with the TPM2 and a Tang
             # server on the box's own network.
             ./modules/network-unlock.nix
@@ -755,7 +755,8 @@
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
       # at its top what it asserts. Most boot VMs, which CI (no KVM) never
       # builds.
-      checks.${system} = {
+      # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
+      checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
         # The Bend law gate (nix/bend.nix): every law LAWS.bend states must
         # have a proof in PROOF.bend, or the build fails. No VM, no network.
         losos-bend-proofs =
@@ -1013,14 +1014,6 @@
         # its sandbox, PDFs, a changed file, the Git search and who may ask
         # (nix/tests/search.nix).
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
-        # Collabora-backed Office VM tests removed with native LosOS Office.
-        # Markdown documents and presentations in native LosOS Office
-        # (nix/tests/office-markdown.nix).
-        losos-office-markdown = import ./nix/tests/office-markdown.nix { inherit pkgs; };
-        # LosOS Office's own .paper/.slides/.tmplt documents (nix/tests/office-paper.nix).
-        losos-office-paper = import ./nix/tests/office-paper.nix { inherit pkgs; };
-        # The store's document templates, added and opened in Office (nix/tests/office-templates.nix).
-        losos-office-templates = import ./nix/tests/office-templates.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route
         # (nix/tests/sheets.nix).
         losos-sheets = import ./nix/tests/sheets.nix {
@@ -1038,9 +1031,6 @@
           sheetsWasm = self.packages.${system}.losos-sheets-wasm;
           mdxWasm = self.packages.${system}.losos-mdx-wasm;
         };
-        # Legacy Office files become native .paper/.slides through prepare and
-        # create, with no Collabora backend (nix/tests/office-import.nix).
-        losos-office-import = import ./nix/tests/office-import.nix { inherit pkgs; };
         losos-quick-actions = import ./nix/tests/quick-actions.nix { inherit pkgs; };
         # Not a VM: losos-mdx's browser package in Node, against the crate's
         # own expectations and its limits inside a wasm stack
@@ -1112,10 +1102,10 @@
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
-        # Two full edgeless appliances discover one another over mDNS, share
-        # a file, and refuse a changed box key in both handshake directions
-        # (nix/tests/edgeless-mesh.nix).
+        # Two edgeless appliances over mDNS: share, then refuse a changed key.
         losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
+        # The appliance boots with no failed unit and switches to a changed one.
+        losos-boot-units = import ./nix/tests/boot-units.nix { inherit pkgs self; };
         # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
         # unlock or to run, and the stock box is untouched
         # (nix/tests/edgeless-eval.nix).

@@ -249,10 +249,9 @@ pkgs.testers.nixosTest {
         )
         body, code = out.rsplit("\n", 1)
         assert code == "200", (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         box.succeed("mkdir -p /etc/nixos/modules && install -m 0644 ${overrides} /etc/nixos/modules/overrides.nix")
 

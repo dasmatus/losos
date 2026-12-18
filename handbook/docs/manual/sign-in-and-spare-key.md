@@ -179,14 +179,10 @@ the spare key, which has no account.
 - **Password**: when you last changed it and when it runs out, if the box
   has that rule. A new password follows the same rules as the first one, and
   opens LosOS Cloud and LosOS Repos too.
-- **Two-factor sign-in**: whether you have an authenticator app and how many
-  passkeys. **Open LosOS Login** opens LosOS Login's own page in a new tab,
-  where you add or remove them. With either one, LosOS Login asks for it
-  after your password every time you sign in.
-- **One-time code**: LosOS Login asks for a code before it changes your
-  second factors, and normally sends it by email. The box sends no email, so
-  ask LosOS Login for the code on its page, then come back here, type your
-  password and choose **Show the code**.
+- **Two-factor sign-in**: your authenticator app and your passkeys. Add or
+  remove them right here. Before a change the box asks for your password,
+  unless you typed it in the last five minutes. With either one, LosOS Login
+  asks for it after your password every time you sign in.
 
 ## Sign-in rules
 

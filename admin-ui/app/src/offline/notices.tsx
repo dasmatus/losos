@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CloudOff, Download, X } from "@keyline-icons/react";
+import { CloudOff, Download, ShieldLock, X } from "@keyline-icons/react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,8 @@ import {
   subscribeInstallOffer,
 } from "./install";
 import { getReach, probeBox, startReachability, subscribeReach } from "./reachability";
+
+const TrustDialog = React.lazy(() => import("./trust-dialog"));
 
 /* The banners over the page for offline mode and for installing the web app
  * as a PWA. Both are the web app's Alert, like the mesh notice beside them. */
@@ -49,14 +51,26 @@ export function OfflineBanner() {
 export function InstallOffer() {
   const t = useT();
   const offer = React.useSyncExternalStore(subscribeInstallOffer, getInstallOffer, () => "none" as const);
+  const [trusting, setTrusting] = React.useState(false);
   if (offer === "none") return null;
+  const trust = offer === "trust";
   return (
     <Alert role="status" data-testid="install-offer" data-offer={offer} className="mb-4 pr-11">
-      <KeylineIcon icon={Download} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-      <AlertTitle>{t("offline.install.title")}</AlertTitle>
+      <KeylineIcon icon={trust ? ShieldLock : Download} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <AlertTitle>{t(trust ? "offline.trust.title" : "offline.install.title")}</AlertTitle>
       <AlertDescription>
-        <p>{offer === "ios" ? t("offline.install.ios") : t("offline.install.body")}</p>
-        <p>{t("offline.install.lososApp")}</p>
+        <p>{trust ? t("offline.trust.body") : offer === "ios" ? t("offline.install.ios") : t("offline.install.body")}</p>
+        {!trust && <p>{t("offline.install.lososApp")}</p>}
+        {trust && (
+          <Button size="sm" className="mt-1 w-fit justify-self-start" data-testid="trust-action" onClick={() => setTrusting(true)}>
+            {t("offline.trust.action")}
+          </Button>
+        )}
+        {trusting && (
+          <React.Suspense fallback={null}>
+            <TrustDialog open={trusting} onOpenChange={setTrusting} />
+          </React.Suspense>
+        )}
         {offer === "prompt" && (
           <Button size="sm" className="mt-1 w-fit justify-self-start" data-testid="install-action" onClick={() => void promptInstall()}>
             {t("offline.install.action")}
