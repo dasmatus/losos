@@ -95,7 +95,7 @@ fn matched_takes_the_tools_own_entry() {
 
 #[test]
 fn the_tools_list_is_one_answer() {
-    let list = tool_list();
+    let list = tool_list("");
     assert_eq!(list["tools"].as_array().unwrap().len(), tools().len());
     assert_eq!(list["tools"][0]["name"], "box_status");
     assert!(list["tools"][0]["inputSchema"].is_object());
