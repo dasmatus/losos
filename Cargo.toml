@@ -20,6 +20,7 @@ members = [
   "backend/plugins/ci",
   "backend/plugins/gate",
   "backend/plugins/hidden",
+  "backend/plugins/hive",
   "backend/plugins/look",
   "backend/plugins/mail",
   "backend/plugins/names",

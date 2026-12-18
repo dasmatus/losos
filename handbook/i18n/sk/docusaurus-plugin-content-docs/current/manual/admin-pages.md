@@ -34,7 +34,7 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
 | **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať.                                                              |
-| **Mesh**       | Pripojenie k ďalším zariadeniam, hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**.     |
+| **Mesh**       | Pripojenie k ďalším zariadeniam, spárované zariadenia (**Úľ**), hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**.     |
 | **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty na nekonečnom plátne, upravované spolu.                                         |
 | **Wiki**       | LosOS Wiki, všetky wikiny na tomto zariadení.                                                                                     |
 | **Chat**       | LosOS Chat, keď na zariadení beží chat.                                                                                           |

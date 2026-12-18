@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use losos_hivemind::hybrid::Signer;
+use losos_hivemind_server::ask::Ask;
 use losos_hivemind_server::index::Index;
 use losos_hivemind_server::pair_link::Pairing;
 use losos_hivemind_server::service::Service;
@@ -33,11 +34,15 @@ impl Config {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    let control = Config::var("LOSOS_HIVEMIND_CONTROL", "/run/losos-hivemind/control.sock");
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(ask) = Ask::from_args(&args) {
+        return ask.run(&control);
+    }
     let state = PathBuf::from(Config::var(
         "LOSOS_HIVEMIND_STATE",
         "/var/lib/losos-hivemind",
     ));
-    let control = Config::var("LOSOS_HIVEMIND_CONTROL", "/run/losos-hivemind/control.sock");
     let listen = Config::var("LOSOS_HIVEMIND_LISTEN", "0.0.0.0:2334");
     let name = Config::var("LOSOS_HIVEMIND_NAME", "losos.local");
     let url = Config::var("LOSOS_HIVEMIND_URL", &format!("ws://{name}:2334"));

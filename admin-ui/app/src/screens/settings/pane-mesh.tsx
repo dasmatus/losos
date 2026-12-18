@@ -10,15 +10,9 @@ import { cn } from "@/lib/utils";
 import { Rich, useT } from "@/lib/i18n-react";
 import { postEdgeCluster, postEdgeManage, postEdgePath, useMe, type EdgeDiscoveryState, type EdgePath, type EdgeProxy, type EdgeResponse, type EdgeTier, type PublicTls } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
+import { HiveSection } from "./hive-section";
 import { HourStrip } from "./hour-strip";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import { describeWindow } from "./window";
@@ -849,6 +843,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
       {!edgeless && <ClusterGroup view={edge} locked={form.locked} />}
       <LocalShareGroup view={edge} form={form} />
       {!edgeless && <ManageGroup view={edge} locked={form.locked} />}
+      <HiveSection locked={form.locked} />
 
       <PaneSection title={t("panes.mesh.otherBoxes")}>
         <Group>
