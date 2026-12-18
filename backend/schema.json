@@ -1747,6 +1747,11 @@
         "in": "{\"user\":\"...\" (optional, defaults to notshared),\"password\":\"...\"}",
         "out": "setPasswordResponse"
       },
+      "GET /api/agents/tools": {
+        "auth": true,
+        "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/method\", \"losos/path\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool, \"losos/query\": [...], \"losos/rawBody\": bool}>]}",
+        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A destructive tool's inputSchema requires `confirm`, the tool's own name. The list is advice: every call is still checked as any other request."
+      },
       "GET /api/me": {
         "auth": true,
         "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"banner\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",

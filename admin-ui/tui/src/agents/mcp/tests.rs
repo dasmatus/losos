@@ -17,7 +17,11 @@ fn every_tool_reads_a_route_the_companion_reaches() {
         let path = t.path(&Value::Object(given)).unwrap();
         assert!(losos_access::companion_route("GET", &path), "{path}");
     }
-    for route in losos_access::COMPANION_ROUTES {
+    // The list of the box's tools is read by the client, not a tool.
+    for route in losos_access::COMPANION_ROUTES
+        .iter()
+        .filter(|r| **r != "/api/agents/tools")
+    {
         assert!(
             MCP_TOOLS.iter().any(|t| t.route == *route),
             "{route} is open to the companion but no tool reads it"
