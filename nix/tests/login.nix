@@ -136,7 +136,9 @@ pkgs.testers.nixosTest {
 
         with subtest("the page signs in without JavaScript"):
             page = curl(f"https://{BOX}/auth/")
-            assert "<script" not in page and 'action="/auth/"' in page, page
+            # The form is plain HTML; the only script is the passkey button's.
+            assert 'method="post" action="/auth/"' in page, page
+            assert re.findall(r"<script[^>]*>", page) in ([], ['<script src="/auth/passkey.js" defer>']), page
             assert status(f"https://{BOX}/api/me") == "401"
             form = f"--data-urlencode username=matus --data-urlencode password={PASSWORD}"
             head = curl(
