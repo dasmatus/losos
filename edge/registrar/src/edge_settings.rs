@@ -54,7 +54,6 @@ pub fn defaults_from_args(args: &[String]) -> Value {
             "coin_fee_limit_bps": num("--market-coin-fee-limit"),
             "offline_refund_after_secs": secs(flag(args, "--market-offline-refund-after")),
             "currency": flag(args, "--market-currency"),
-            "return_url": flag(args, "--market-return-url"),
             "direct_pay": args.iter().any(|a| a == "--market-direct-pay"),
         },
     })
@@ -94,7 +93,6 @@ pub fn apply(mut args: Vec<String>, edge: &EdgeSettings) -> (Vec<String>, Vec<&'
         coin_fee_limit_bps,
         offline_refund_after_secs,
         currency,
-        return_url,
         direct_pay,
     } = &edge.market;
     if market_on {
@@ -113,10 +111,6 @@ pub fn apply(mut args: Vec<String>, edge: &EdgeSettings) -> (Vec<String>, Vec<&'
         if let Some(v) = currency {
             set(&mut args, "--market-currency", v.clone());
             took.push("market.currency");
-        }
-        if let Some(v) = return_url {
-            set(&mut args, "--market-return-url", v.clone());
-            took.push("market.return_url");
         }
         if let Some(on) = direct_pay {
             args.retain(|a| a != "--market-direct-pay");
@@ -170,7 +164,7 @@ pub fn image_defaults() -> Value {
 /// A new settings file for the owner to sign: the measured one with its
 /// passport and fees unchanged and `edge` replaced. Pretty JSON with a
 /// trailing newline, as the settings command writes.
-pub fn draft(measured_text: &str, edge: EdgeSettings) -> Result<String, String> {
+pub(crate) fn draft(measured_text: &str, edge: EdgeSettings) -> Result<String, String> {
     edge.validate()?;
     let mut settings: Settings = serde_json::from_str(measured_text)
         .map_err(|e| format!("the measured settings could not be read: {e}"))?;
@@ -229,13 +223,7 @@ mod tests {
         })
         .is_err());
         assert!(e(MarketSettings {
-            return_url: Some("http://x".into()),
-            ..Default::default()
-        })
-        .is_err());
-        assert!(e(MarketSettings {
-            return_url: Some("https://shop.example/m".into()),
-            currency: Some("eur".into()),
+            currency: Some("usd".into()),
             ..Default::default()
         })
         .is_ok());

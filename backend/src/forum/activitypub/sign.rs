@@ -8,7 +8,7 @@ pub struct SignatureHeader {
     pub signature: Vec<u8>,
 }
 
-/// HTTP signatures, dates and WebFinger, as Mastodon speaks them.
+/// HTTP signatures, dates and `WebFinger`, as Mastodon speaks them.
 pub struct Signatures;
 
 impl Signatures {
@@ -65,7 +65,7 @@ impl Signatures {
     }
 
     /// The `Signature` header for a POST of `body` to `url`.
-    pub fn sign_post(
+    pub(crate) fn sign_post(
         private_pem: &str,
         key_id: &str,
         url: &str,
@@ -91,8 +91,9 @@ impl Signatures {
         let names = ["(request-target)", "host", "date", "digest"];
         let text = Signatures::signing_string("post", &path, &headers, &names);
         let key =
-            RsaPrivateKey::from_pkcs8_pem(private_pem).map_err(|e| Error::Store(e.to_string()))?;
-        let signature = SigningKey::<Sha256>::new(key).sign(text.as_bytes());
+            PrivateKey::from_pkcs8_pem(private_pem).map_err(|e| Error::Store(e.to_string()))?;
+        let signature =
+            SigningKey::<Sha256>::new(key).sign_with_rng(&mut rand::rng(), text.as_bytes());
         let signature = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
         let mut out: Vec<(String, String)> = headers
             .into_iter()
@@ -119,7 +120,7 @@ impl Signatures {
             match k.trim() {
                 "keyId" => key_id = Some(v.to_string()),
                 "headers" => {
-                    names = Some(v.split_whitespace().map(str::to_ascii_lowercase).collect())
+                    names = Some(v.split_whitespace().map(str::to_ascii_lowercase).collect());
                 }
                 "signature" => {
                     signature = base64::engine::general_purpose::STANDARD.decode(v).ok();
@@ -138,7 +139,7 @@ impl Signatures {
     /// it covers must include the target, the host, the date and the body's
     /// digest, the date must be within an hour, and the digest must be the
     /// body's.
-    pub fn verify(
+    pub(crate) fn verify(
         sig: &SignatureHeader,
         public_pem: &str,
         path: &str,
@@ -170,10 +171,8 @@ impl Signatures {
         }
         let names: Vec<&str> = sig.headers.iter().map(String::as_str).collect();
         let text = Signatures::signing_string("post", path, headers, &names);
-        let key = RsaPublicKey::from_public_key_pem(public_pem)
-            .or_else(|_| {
-                <RsaPublicKey as rsa::pkcs1::DecodeRsaPublicKey>::from_pkcs1_pem(public_pem)
-            })
+        let key = PublicKey::from_public_key_pem(public_pem)
+            .or_else(|_| <PublicKey as rsa::pkcs1::DecodeRsaPublicKey>::from_pkcs1_pem(public_pem))
             .map_err(|e| Error::Invalid(format!("not a key: {e}")))?;
         let signature = Signature::try_from(sig.signature.as_slice())
             .map_err(|_| Error::Invalid("not a signature".into()))?;

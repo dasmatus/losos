@@ -29,7 +29,7 @@ pub const NOT_ON_THIS_HOST: [&str; 4] = [
     "tunnel server (QUIC and TCP, long-lived connections)",
     "Traefik with per-tenant Let's Encrypt certificates",
     "rke2 mesh control plane",
-    "Stripe gate (Unix socket, systemd credentials)",
+    "market (chain endpoints, releaser key in systemd credentials)",
 ];
 
 #[derive(Debug, Serialize)]

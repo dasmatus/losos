@@ -1,5 +1,5 @@
-//! The blogs on the fediverse: each blog is an ActivityPub actor found by
-//! WebFinger, and a reply lands in the post's Forum topic. Requests are
+//! The blogs on the fediverse: each blog is an `ActivityPub` actor found by
+//! `WebFinger`, and a reply lands in the post's Forum topic. Requests are
 //! signed as Mastodon reads them (draft-cavage, rsa-sha256). Keys are
 //! fetched over https from public addresses only, with curl pinned by
 //! `--resolve`, so a stranger cannot make the box call into its own LAN.
@@ -11,15 +11,15 @@ use rsa::pkcs8::{
     DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey, LineEnding,
 };
 use rsa::sha2::{Digest, Sha256};
-use rsa::signature::{SignatureEncoding, Signer, Verifier};
-use rsa::{RsaPrivateKey, RsaPublicKey};
+use rsa::signature::{RandomizedSigner, SignatureEncoding, Verifier};
+use rsa::{PrivateKey, PublicKey};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::net::{IpAddr, ToSocketAddrs};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-/// The names ActivityPub gives to things, spelled as servers expect them.
+/// The names `ActivityPub` gives to things, spelled as servers expect them.
 #[derive(Clone, Copy)]
 pub enum Vocabulary {
     /// The media type of every activity and actor.
@@ -69,21 +69,21 @@ pub use remote::*;
 pub use sign::*;
 pub use webfinger::*;
 
-/// What every ActivityPub exchange starts from.
+/// What every `ActivityPub` exchange starts from.
 pub struct Federation;
 
 impl Federation {
-    /// Whether an `Accept` header asks for ActivityPub rather than a page.
+    /// Whether an `Accept` header asks for `ActivityPub` rather than a page.
     #[must_use]
     pub fn wants_activity(accept: &str) -> bool {
         accept.contains("application/activity+json") || accept.contains("application/ld+json")
     }
 
     /// A new key pair for a person, as PEM (public SPKI, private PKCS#8).
-    pub fn make_keys() -> Result<(String, String)> {
-        let private = RsaPrivateKey::new(&mut rand::rngs::OsRng, 2048)
+    pub(crate) fn make_keys() -> Result<(String, String)> {
+        let private = PrivateKey::new(&mut rand::rng(), 2048)
             .map_err(|e| Error::Store(format!("no key: {e}")))?;
-        let public = RsaPublicKey::from(&private)
+        let public = PublicKey::from(&private)
             .to_public_key_pem(LineEnding::LF)
             .map_err(|e| Error::Store(e.to_string()))?;
         let private = private

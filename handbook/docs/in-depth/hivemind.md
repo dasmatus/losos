@@ -11,8 +11,8 @@ Hivemind is how one box serves the people of another box that is too
 busy, and how pooled storage will be replicated between boxes. Its core,
 the format and the sync rules, is in `backend/hivemind`; the service that
 keeps hives on a box and talks to paired boxes, `losos-hivemind`, is in
-`backend/hivemind-server`. The edge's failover and replicated volumes are
-built on top of it in later releases.
+`backend/hivemind-server`. The edge's failover is built on it (below);
+replicated volumes come in a later release.
 
 ## Objects
 
@@ -70,8 +70,10 @@ versions meet.
 
 Two boxes trust each other only once their owner pairs them. One box shows
 a 20-character code; the owner types it on the other. Each side proves it
-knows the code over its own public key, so a box in the middle without the
-code cannot put its key in place of either. A code works once, right or
+knows the code over its own name, link address and public key, so a box in
+the middle without the code can put neither its key nor its address in
+place of either side's. A box writes under an id drawn from its key, not its
+name, so two boxes with the same name never overwrite each other's edits. A code works once, right or
 wrong, and for ten minutes. The pairing path answers only while a code is
 showing.
 
@@ -94,3 +96,26 @@ the edge suggests, and the box they sign in on fetches only what they open.
 The other candidates delete their copy at once; the one they used deletes
 it when the session ends. Only a box that shares its storage takes in
 other people's data, and it holds only sealed objects it has no key for.
+
+## Failover
+
+Each heartbeat tells the edge how busy the box is and, from hivemind, its
+key, whether it shares its storage and which boxes it is paired with. When
+a box has been busier than 1.5 per core for a minute, or its heartbeat is a
+minute late, the edge sends its names to one paired box that shares its
+storage, both sides having paired each other, and goes back once the home
+box has been calm for five minutes. The edge still only passes TLS
+through: before that, the home box has sent its own certificates over the
+paired link, and the standby answers at the home's names with them. While
+busy, the heartbeat's answer names the candidates, and the home box hands
+its people to them as above. The edge holds no key and reads nothing.
+
+## Shared folders
+
+A shared folder belongs to no person and has no home box: every paired box
+that holds it keeps its own copy and writes into it. A box gathers the
+folder by asking each paired box for its head, fetching only the objects it
+does not hold and merging, so writes made on different boxes all stay. The
+mesh's configuration ([Autoprovision](autoprovision.md)) is one: each box
+writes only its own place in it, signed, and the box that reads it decides
+by the signatures what to take.

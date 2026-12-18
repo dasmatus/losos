@@ -40,6 +40,8 @@ There are also some pre-push changes THAT YOU SHOULD NEVER EVER SKIP UNDER ANY C
 
 - Never commit or push with `--no-verify` or `LOSOS_HOOKS_SKIP` to get past a red check you caused; skip only a check that is red on `main` too, and say which in the PR.
 - Both rebuild paths (the box's nightly `system.autoUpgrade` and lososd's rebuild) are `--impure` on purpose: the published tree carries neither the box's `modules/install-target.nix` nor its `modules/overrides.nix`, so only an impure evaluation can read the live copies from `/etc/nixos`. Dropping the flag resets every setting on the box. Don't "clean it up".
+- No file is over 200 lines, and no function is over 100 (clippy's `too_many_lines`, denied in every crate). A person has to be able to read and maintain this code without an AI. Split by purpose: each new file does one job and its name says which. `nix/check-lines.ts` enforces the file limit in pre-commit, `devenv test` and CI; the files that were already longer are listed in `nix/line-limit.json` and may only shrink (`bun nix/check-lines.ts --update` after a split). Clippy's `all`, `pedantic`, `perf` and `too_many_lines` are denied, with no `allow` or `expect` attribute anywhere: a long function is split, a warning is fixed.
+- In TypeScript too, doc comments are at most five lines and there are no constants, only enums. `nix/check-rules.ts` enforces it with the baseline `nix/code-rules.json`, which may only shrink.
 - Use the repo's pinned bend (see below). A locally installed newer bend can pass locally and fail the pinned gate.
 
 # Bend

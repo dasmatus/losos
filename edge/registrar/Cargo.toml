@@ -9,12 +9,10 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 # "signal": the serve loop installs a SIGTERM/SIGINT handler for graceful
-# shutdown. "process": `lab` drives libvirt through the `virsh` CLI and
-# nothing else in this crate spawns a child.
+# shutdown. "process": the operator's sealing scripts and Tang's tools run
+# as children.
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "fs", "io-util", "signal", "process"] }
-# "ws": `lab` bridges a guest's serial console and network cards to the
-# browser over WebSockets.
-axum = { version = "0.8", features = ["ws"] }
+axum = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # reqwest 0.13's rustls feature selects aws-lc-rs, the same provider the
@@ -30,7 +28,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # route the public internet can reach. Already in the lock tree through the
 # crypto crates, so making it direct adds no vendored crate.
 subtle = "2"
-# HMAC-SHA256 for Stripe webhook signatures, and the CSPRNG for order ids.
+# HMAC-SHA256 for the relay pass and signing nonces, and the CSPRNG for order ids.
 # ring stays a direct dependency for these and the pinned SHA-256 checks even
 # though rustls now uses aws-lc-rs; it is already in the lock tree.
 ring = "0.17"
@@ -41,8 +39,8 @@ k256 = { version = "0.14", features = ["ecdsa"] }
 sha3 = "0.12"
 # Monero orders (`monero.rs`): the point of a seller's view key, checked
 # against their address, and the digest sign-in of the wallet service. The
-# access crate's pgp still pulls in the previous major of each (dalek 4,
-# md-5 0.10), so both versions are in the lock tree until pgp moves.
+# access crate's rPGP (main, pinned in the root Cargo.toml) takes the same
+# majors, so the lock tree keeps one copy of each.
 curve25519-dalek = "5"
 md-5 = "0.11"
 # Zcash orders (`zcash.rs`): a seller's unified viewing key decoded and its
@@ -59,14 +57,14 @@ tonic = { version = "0.14", default-features = false, features = ["channel", "co
 tonic-prost = "0.14"
 prost = "0.14"
 # `stream::unfold` turns a buyer's stored disk image into a response body
-# (`server/vm.rs`). Already in the lock tree through axum's "ws".
+# (`server/vm.rs`). Already in the lock tree through axum.
 futures-util = { version = "0.3", default-features = false }
 # The terminal envelope (`crate::operator`): the same OpenPGP code the box
 # uses, from the box's crate tree, so the two sides cannot drift.
 losos-access = { path = "../../backend/access" }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
-rand = "0.8"
+rand = "0.10"
 # Call media for the boxes behind this edge (`calls_relay`): QUIC to each
 # box, a self-signed certificate made at start, and the interfaces the
 # browsers reach. aws-lc-rs's default exchanges offer X25519MLKEM768 first,
@@ -89,11 +87,6 @@ base64 = "0.23"
 [dev-dependencies]
 # Paused time for the CI queue's lease and grace tests (`ci.rs`).
 tokio = { version = "1", features = ["test-util"] }
-# tests/lab.rs talks to the helper's console and NIC WebSockets as the
-# browser would. Both are already in the lock tree through axum's "ws" and
-# reqwest, so the test client vendors nothing new.
-tokio-tungstenite = "0.30"
-futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 # tests/zcash.rs serves compact blocks from in-process lightwalletd stand-ins,
 # and builds the Orchard and Ironwood notes it puts in them.
 tonic = { version = "0.14", default-features = false, features = ["server", "router", "codegen"] }
@@ -102,11 +95,8 @@ tonic = { version = "0.14", default-features = false, features = ["server", "rou
 # the access crate's pgp.
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "getrandom"] }
 
-# Crate-wide lint policy: forbid unsafe, surface stray pub items and stale
-# extern crates. Per-contributor clippy config is intentionally NOT used.
-[lints.rust]
-unsafe_code = "forbid"
-unreachable_pub = "warn"
+[lints]
+workspace = true
 
 [lib]
 path = "src/lib.rs"
@@ -114,7 +104,3 @@ path = "src/lib.rs"
 [[bin]]
 name = "losos-registrar"
 path = "src/main.rs"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"

@@ -38,7 +38,7 @@ pub(crate) fn md_to_mdx(source: &str) -> Result<String, Refused> {
 
 fn convert(source: &str, md: &ParseOptions, entities: bool) -> Result<String, Refused> {
     let tree = to_mdast(source, md).map_err(|m| Refused {
-        line: m.place.as_ref().map(|p| line_of(p)).unwrap_or(1),
+        line: m.place.as_ref().map_or(1, |p| line_of(p)),
         reason: m.reason.clone(),
     })?;
     let mut edits = Vec::new();

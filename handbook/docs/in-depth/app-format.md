@@ -92,6 +92,13 @@ The box refuses, with a sentence naming the service and the key:
 volume with a driver or one marked `external`, a port below 1024 or one the
 box keeps, and a port another app uses.
 
+Before any of that, the box reads every key and value of the file, at any
+depth, and refuses one that names a way into a container engine: a Docker,
+Podman or containerd socket (`docker.sock`, `/run/podman`, `/run/containerd`),
+the daemon ports 2375 and 2376, or `DOCKER_HOST`, `CONTAINER_HOST` or
+`PODMAN_HOST`. A container that can reach one can start another with the
+whole box mounted, so no app may, not even in a label or a command.
+
 It also refuses text that could reach past its own value in the unit the
 box writes for each service: a line break or other control character
 anywhere but in a `command` word, an `entrypoint` word after the first or
@@ -120,7 +127,7 @@ the reason. Sending the same name again replaces the app and keeps its data
 and its port.
 
 The app gets a port from `losos.apps.ports`, reachable from the local
-network only. **Remove** on the **Apps** pane, or `POST /api/apps/remove`,
+network only. **Remove** on the **Store** pane, or `POST /api/apps/remove`,
 stops it and closes the port. The data folder stays.
 
 ## The box's own apps
@@ -149,7 +156,7 @@ At every boot `losos-builtin-board.service` shapes it like an installed app
 and starts it. With `path`, the front door serves it there, with the prefix
 stripped, to the LAN only unless `lanOnly = false`; `locationConfig` adds
 nginx lines to that location. Its name
-cannot be taken by an installed app, and the **Apps** pane cannot remove it.
+cannot be taken by an installed app, and the **Store** pane cannot remove it.
 
 :::caution[Who is calling]
 An app on the host network listens on a port every process on the box can

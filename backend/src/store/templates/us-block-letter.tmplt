@@ -1,0 +1,50 @@
+---
+title: Business letter, block format
+standard: US business letter, full block format (Letter, one-inch margins)
+lang: en-US
+page:
+  size: Letter
+  margins:
+    top: 25.4mm
+    right: 25.4mm
+    bottom: 25.4mm
+    left: 25.4mm
+  font: Times New Roman
+  fontSize: 12pt
+  lineSpacing: 1
+  align: left
+  paragraph:
+    indent: 0mm
+    spacing: 12pt
+  numbers: none
+---
+
+Example Company, Inc.\
+100 Main Street\
+Springfield, IL 62701
+
+December 14, 2026
+
+Ms. Jane Sample\
+Director of Operations\
+Sample Supply Co.\
+200 Market Street\
+Chicago, IL 60601
+
+Dear Ms. Sample:
+
+In the full block format every line starts at the left margin. The letter is single spaced, with one blank line between the parts and between paragraphs, and the date is written out.
+
+Leave about four lines between the complimentary close and the typed name so there is room to sign. Enclosures and copies follow the signature block.
+
+Sincerely,
+
+&nbsp;
+
+&nbsp;
+
+John Example\
+Operations Manager
+
+Enclosure: Proposal 2026-117\
+cc: Pat Doe

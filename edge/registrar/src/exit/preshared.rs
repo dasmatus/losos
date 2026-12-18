@@ -1,6 +1,6 @@
-//! The WireGuard preshared key a computer may send with its enrolment.
+//! The `WireGuard` preshared key a computer may send with its enrolment.
 //!
-//! WireGuard's handshake is X25519 alone, so a recording of the tunnel can
+//! `WireGuard`'s handshake is X25519 alone, so a recording of the tunnel can
 //! be opened by whoever later breaks X25519. A preshared key is mixed into
 //! every handshake; it arrives over the edge's TLS, whose key exchange is
 //! X25519MLKEM768 (`modules/tls-groups.nix`), so it holds as long as that does.

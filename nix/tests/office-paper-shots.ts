@@ -144,7 +144,7 @@ async function opened(p, press: () => Promise<void>) {
 /** Waits for the editor, live with the box and drawn. */
 async function waitPaper(p, name: string) {
   await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name }).waitFor();
+  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
   await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
   await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
   await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
@@ -215,7 +215,12 @@ async function after(s, p, base: string) {
   await p.keyboard.type("Bring a hat if it is sunny.");
   await caretAfter(p, "everyone");
   await p.keyboard.press("End");
-  await p.keyboard.type(".");
+  await p.keyboard.type(". ");
+  // An emoji from the picker LosOS Chat shares, put in as text.
+  await p.getByTestId("paper-toolbar").getByRole("button", { name: "Emoji", exact: true }).first().click();
+  await p.locator("[data-slot=emoji-picker]").getByRole("searchbox").fill("tomato");
+  await s.take(p, "emoji", "the emoji picker on the Home bar", { kind: "none" });
+  await p.keyboard.press("Enter");
 
   // Each component goes in after the block the cursor is in, so they are
   // put in from the end of that paragraph, last first, and the footnote's

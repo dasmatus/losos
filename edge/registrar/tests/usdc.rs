@@ -12,174 +12,29 @@
 //! second stand-in answers as a Solana cluster: its genesis hash and parsed
 //! transactions, for the same rules on the second family.
 
-mod common;
+pub mod common;
 
-use common::coins::start_stripe;
-
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-
-use axum::extract::State;
-use axum::response::IntoResponse;
-use axum::{Json, Router};
+use common::chain::{hex, keccak, start_chain, word_u, Chain, LOCAL_GENESIS, PAY, TREASURY};
+use common::escrow::{auth, receipt, set_payout, start_boxes, wallet, with};
 use common::{Edge, KubeStub, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use k256::ecdsa::SigningKey;
 use losos_registrar::solana::base58_encode;
 use losos_registrar::stablecoin::{
-    network, order_id_hash_hex, payout_message, refund_deadline, UsdcChain, UsdcOpts, BASE_SEPOLIA,
+    network, order_id_hash_hex, payout_message, refund_deadline, UsdcChain, BASE_SEPOLIA,
     USDC_BASE_SEPOLIA, USDC_SOLANA_DEVNET,
 };
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{json, Value};
-use sha3::{Digest, Keccak256};
 
-const PAY: &str = "0x1111111111111111111111111111111111111111";
-const TREASURY: &str = "0x4444444444444444444444444444444444444444";
-const HELD_TOPIC: &str =
-    "Held(uint256,bytes32,address,address,uint256,uint256,uint64,address,address)";
-/// Anvil's first key, as the edge's releaser.
-const RELEASER_KEY: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
-const RELEASER: &str = "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
 /// `release(uint256,bytes[])`, `refund(uint256,bytes[])`,
 /// `settle(uint256,uint256,bytes[])`.
 const RELEASE: &str = "1aa4c26a";
 const REFUND: &str = "1df60d97";
 const SETTLE: &str = "0e0f4b0c";
-/// The two boxes, each with its escrow key's wallet seed.
-const BOXES: [(&str, &str, u8); 2] = [
-    ("seller-box", GOOD_TOKEN, 201),
-    ("buyer-box", OTHER_TOKEN, 202),
-];
 const DAY: u64 = 24 * 60 * 60;
 const SOL_TREASURY: &str = "5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG";
 const SOL_BUYER: &str = "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH";
-/// A local validator's genesis, which the test network is configured with.
-const LOCAL_GENESIS: &str = "DhAHV5FNDCT3mnxKYD4jGR9Luk9eA9TTjxHG557JT2Bm";
 
-#[derive(Clone)]
-struct Chain {
-    inner: Arc<Mutex<ChainState>>,
-}
-
-struct ChainState {
-    chain_id: u64,
-    usdc: String,
-    treasury: String,
-    head: u64,
-    receipts: HashMap<String, Value>,
-    releaser: String,
-    /// `eth_getCode` by lowercase address; an account without code if absent.
-    code: HashMap<String, String>,
-    /// Deposit states the escrow reports; held if absent.
-    deposits: HashMap<u64, u8>,
-    /// Raw transactions the edge sent, in order.
-    sent: Vec<String>,
-    /// Solana: what `getGenesisHash` answers, and `getTransaction` results.
-    genesis: String,
-    transactions: HashMap<String, Value>,
-}
-
-impl Chain {
-    fn set(&self, f: impl FnOnce(&mut ChainState)) {
-        f(&mut self.inner.lock().expect("chain not poisoned"));
-    }
-}
-
-async fn rpc(State(chain): State<Chain>, Json(req): Json<Value>) -> impl IntoResponse {
-    let st = chain.inner.lock().expect("chain not poisoned");
-    let word = |address: &str| format!("0x000000000000000000000000{}", &address[2..]);
-    let result = match req["method"].as_str().unwrap_or("") {
-        "eth_chainId" => json!(format!("0x{:x}", st.chain_id)),
-        "eth_blockNumber" => json!(format!("0x{:x}", st.head)),
-        "eth_call" => match req["params"][0]["data"].as_str().unwrap_or("") {
-            "0x3e413bee" => json!(word(&st.usdc)),
-            "0x61d027b3" => json!(word(&st.treasury)),
-            "0x02691bcb" => json!(word(&st.releaser)),
-            data if data.starts_with("0xb02c43d0") => {
-                let id = u64::from_str_radix(&data[data.len() - 16..], 16).unwrap();
-                let state = st.deposits.get(&id).copied().unwrap_or(1);
-                json!(format!(
-                    "0x{}{}",
-                    "0".repeat(64 * 6),
-                    word_u(u128::from(state))
-                ))
-            }
-            _ => Value::Null,
-        },
-        "eth_getCode" => json!(st
-            .code
-            .get(req["params"][0].as_str().unwrap_or(""))
-            .cloned()
-            .unwrap_or_else(|| "0x".to_string())),
-        "eth_getTransactionCount" => json!(format!("0x{:x}", st.sent.len())),
-        "eth_estimateGas" => json!("0x15f90"),
-        "eth_getBlockByNumber" => json!({ "baseFeePerGas": "0x3b9aca00" }),
-        "eth_maxPriorityFeePerGas" => json!("0xf4240"),
-        "eth_sendRawTransaction" => {
-            drop(st);
-            let raw = req["params"][0].as_str().unwrap_or("").to_string();
-            let bytes: Vec<u8> = (2..raw.len())
-                .step_by(2)
-                .map(|i| u8::from_str_radix(&raw[i..i + 2], 16).unwrap())
-                .collect();
-            chain.set(|c| c.sent.push(raw));
-            return Json(json!({
-                "jsonrpc": "2.0",
-                "id": req["id"],
-                "result": format!("0x{}", hex(&keccak(&bytes))),
-            }));
-        }
-        "eth_getTransactionReceipt" => st
-            .receipts
-            .get(req["params"][0].as_str().unwrap_or(""))
-            .cloned()
-            .unwrap_or(Value::Null),
-        "getGenesisHash" => json!(st.genesis),
-        "getTransaction" => {
-            // The edge must ask for what is confirmed, parsed.
-            assert_eq!(req["params"][1]["commitment"], "confirmed");
-            assert_eq!(req["params"][1]["encoding"], "jsonParsed");
-            st.transactions
-                .get(req["params"][0].as_str().unwrap_or(""))
-                .cloned()
-                .unwrap_or(Value::Null)
-        }
-        _ => Value::Null,
-    };
-    Json(json!({ "jsonrpc": "2.0", "id": req["id"], "result": result }))
-}
-
-async fn start_chain() -> (Chain, String) {
-    let chain = Chain {
-        inner: Arc::new(Mutex::new(ChainState {
-            chain_id: BASE_SEPOLIA,
-            usdc: USDC_BASE_SEPOLIA.to_string(),
-            treasury: TREASURY.to_string(),
-            head: 100,
-            receipts: HashMap::new(),
-            releaser: RELEASER.to_string(),
-            code: HashMap::new(),
-            deposits: HashMap::new(),
-            sent: Vec::new(),
-            genesis: LOCAL_GENESIS.to_string(),
-            transactions: HashMap::new(),
-        })),
-    };
-    let app = Router::new()
-        .route("/", axum::routing::post(rpc))
-        .with_state(chain.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind the chain stub");
-    let port = listener.local_addr().expect("local_addr").port();
-    tokio::spawn(async move {
-        let _ = axum::serve(listener, app).await;
-    });
-    (chain, format!("http://127.0.0.1:{port}/"))
-}
-
-/// Answers nothing: USDC orders never reach Stripe, and the gate only needs
-/// a test-mode key to tell the registrar which ledger it is on.
 fn tenants() -> Vec<TenantSpec> {
     vec![
         TenantSpec::new("seller-box", "seller.example", GOOD_TOKEN).with_market(),
@@ -188,13 +43,7 @@ fn tenants() -> Vec<TenantSpec> {
 }
 
 async fn start(tag: &str, rpc_url: &str, state: Option<&Value>) -> Edge {
-    start_with_cards(tag, rpc_url, state, true).await
-}
-
-/// As [`start`]; `cards: false` is an edge with no Stripe account, whose gate
-/// is stopped before the first request.
-async fn start_with_cards(tag: &str, rpc_url: &str, state: Option<&Value>, cards: bool) -> Edge {
-    start_full(tag, rpc_url, state, cards, false, mesh("Bound").await).await
+    start_full(tag, rpc_url, state, false, mesh("Bound").await).await
 }
 
 /// The mesh apiserver stand-in, its claims in `phase`. A storage order's
@@ -207,86 +56,62 @@ async fn mesh(phase: &str) -> &'static KubeStub {
 /// As [`start`], also taking Bitcoin through a node that never answers:
 /// enough for the edge to offer the coin and refuse it before asking.
 async fn start_with_btc(tag: &str, rpc_url: &str, state: Option<&Value>) -> Edge {
-    start_full(tag, rpc_url, state, true, true, mesh("Bound").await).await
+    start_full(tag, rpc_url, state, true, mesh("Bound").await).await
 }
 
 async fn start_full(
     tag: &str,
     rpc_url: &str,
     state: Option<&Value>,
-    cards: bool,
     btc: bool,
     kube: &KubeStub,
 ) -> Edge {
-    start_opts(tag, rpc_url, state, cards, btc, kube, true, true).await
+    start_opts(tag, rpc_url, state, btc, kube, true, true).await
 }
 
 /// As [`start_full`]; `direct_pay: false` is the default edge, which takes
 /// only payments it can hold for a slot. `boxes: false` leaves the two
-/// boxes' signing to the test ([`box_pass`]).
-#[allow(clippy::too_many_arguments)]
+/// boxes' signing to the test.
 async fn start_opts(
     tag: &str,
     rpc_url: &str,
     state: Option<&Value>,
-    cards: bool,
     btc: bool,
     kube: &KubeStub,
     direct_pay: bool,
     boxes: bool,
 ) -> Edge {
-    let stripe = start_stripe().await;
-    let rpc_url = rpc_url.to_string();
     let kube_api = kube.base.clone();
-    let mut edge = Edge::start_market_full(
+    let edge = Edge::start_market_full(
         tag,
         &tenants(),
-        &stripe,
+        rpc_url,
         &[("seller-box", false)],
         state,
         move |opts, dir| {
-            std::fs::write(dir.join("usdc-rpc-url"), &rpc_url).expect("write rpc url");
-            std::fs::write(dir.join("usdc-releaser-key"), RELEASER_KEY).expect("write key");
             std::fs::write(dir.join("kube.token"), common::KUBE_TOKEN).expect("kube token");
             opts.kube_api = kube_api;
             opts.kube_token_file = Some(dir.path_str("kube.token"));
             let market = opts.market.as_mut().expect("market on");
-            market.currency = "usd".to_string();
             market.direct_pay = direct_pay;
-            if !cards {
-                market.cards = false;
-                market.gate_socket = dir.path_str("no-gate.sock");
-            }
-            market.usdc = Some(UsdcOpts {
-                chains: vec![
-                    UsdcChain {
-                        network: network("base-sepolia").unwrap(),
-                        rpc_file: dir.path_str("usdc-rpc-url"),
-                        pay: Some(PAY.to_string()),
-                        treasury: TREASURY.to_string(),
-                        genesis: None,
-                    },
-                    // The same stand-in, so it answers Base Sepolia's chain
-                    // id: a payment reported as Arbitrum is on another chain.
-                    UsdcChain {
-                        network: network("arbitrum-sepolia").unwrap(),
-                        rpc_file: dir.path_str("usdc-rpc-url"),
-                        pay: Some(PAY.to_string()),
-                        treasury: TREASURY.to_string(),
-                        genesis: None,
-                    },
-                    UsdcChain {
-                        network: network("solana-devnet").unwrap(),
-                        rpc_file: dir.path_str("usdc-rpc-url"),
-                        pay: None,
-                        treasury: SOL_TREASURY.to_string(),
-                        genesis: Some(LOCAL_GENESIS.to_string()),
-                    },
-                ],
-                ens_rpc_file: None,
-                price_sources: silent_prices(),
-                releaser_file: Some(dir.path_str("usdc-releaser-key")),
-            });
+            market.usdc.chains.extend([
+                // The same stand-in, so it answers Base Sepolia's chain
+                // id: a payment reported as Arbitrum is on another chain.
+                UsdcChain {
+                    network: network("arbitrum-sepolia").unwrap(),
+                    rpc_file: dir.path_str("usdc-rpc-url"),
+                    pay: Some(PAY.to_string()),
+                    treasury: TREASURY.to_string(),
+                    genesis: None,
+                },
+                UsdcChain {
+                    network: network("solana-devnet").unwrap(),
+                    rpc_file: dir.path_str("usdc-rpc-url"),
+                    pay: None,
+                    treasury: SOL_TREASURY.to_string(),
+                    genesis: Some(LOCAL_GENESIS.to_string()),
+                },
+            ]);
             if btc {
                 market.btc = Some(losos_registrar::bitcoin::BtcOpts {
                     rpc: "http://127.0.0.1:9".to_string(),
@@ -297,147 +122,25 @@ async fn start_opts(
         },
     )
     .await;
-    if !cards {
-        edge.stop_gate().await;
-    }
-    register_boxes(&edge.client, &edge.base).await;
     if boxes {
-        let (client, base) = (edge.client.clone(), edge.base.clone());
-        tokio::spawn(async move {
-            loop {
-                box_pass(&client, &base).await;
-                tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-            }
-        });
+        start_boxes(&edge).await;
+    } else {
+        register_boxes(&edge).await;
     }
     edge
 }
 
 /// Each box registers its escrow key, as lososd does on its first pass.
-async fn register_boxes(client: &reqwest::Client, base: &str) {
-    for (id, token, seed) in BOXES {
-        let (_, address) = wallet(seed);
-        let r = client
-            .post(format!("{base}/market/escrow/decisions"))
-            .json(&with(auth(id, token), json!({ "evm": address })))
-            .send()
-            .await
-            .expect("the edge answers");
-        assert_eq!(r.status(), 200, "{}", r.text().await.unwrap_or_default());
+async fn register_boxes(edge: &Edge) {
+    for (id, token, seed) in common::escrow::BOXES {
+        let body = with(auth(id, token), json!({ "evm": wallet(seed).1 }));
+        let (status, text) = edge.post("/market/escrow/decisions", body).await;
+        assert_eq!(status, 200, "{text}");
     }
-}
-
-/// One pass of both boxes: each signs every decision the edge has waiting
-/// for it, the way lososd's market loop does. Returns how many it signed.
-async fn box_pass(client: &reqwest::Client, base: &str) -> usize {
-    let mut signed = 0;
-    for (id, token, seed) in BOXES {
-        let (key, address) = wallet(seed);
-        let Ok(r) = client
-            .post(format!("{base}/market/escrow/decisions"))
-            .json(&with(auth(id, token), json!({ "evm": address })))
-            .send()
-            .await
-        else {
-            continue;
-        };
-        let Ok(decisions) = r.json::<Vec<Value>>().await else {
-            continue;
-        };
-        for d in decisions {
-            let escrow =
-                losos_registrar::stablecoin::address_bytes(d["escrow"].as_str().unwrap()).unwrap();
-            let refund: u64 = d["refund"].as_str().unwrap().parse().unwrap();
-            let deposit = d["deposit"].as_u64().unwrap();
-            let digest = losos_registrar::escrow_boxes::evm_digest(
-                d["chainId"].as_u64().unwrap(),
-                escrow,
-                deposit,
-                u128::from(refund),
-            );
-            let (sig, recid) = key.sign_prehash_recoverable(&digest);
-            let signature = format!("0x{}{:02x}", hex(&sig.to_bytes()), u8::from(recid) + 27);
-            let r = client
-                .post(format!("{base}/market/escrow/sign"))
-                .json(&with(
-                    auth(id, token),
-                    json!({
-                        "network": d["network"],
-                        "deposit": deposit,
-                        "refund": refund,
-                        "signature": signature,
-                    }),
-                ))
-                .send()
-                .await;
-            if r.is_ok_and(|r| r.status() == 204) {
-                signed += 1;
-            }
-        }
-    }
-    signed
-}
-
-fn auth(id: &str, token: &str) -> Value {
-    json!({ "appliance_id": id, "token": token })
-}
-
-fn with(mut base: Value, extra: Value) -> Value {
-    if let (Some(b), Some(e)) = (base.as_object_mut(), extra.as_object()) {
-        for (k, v) in e {
-            b.insert(k.clone(), v.clone());
-        }
-    }
-    base
 }
 
 fn parse(body: &str) -> Value {
     serde_json::from_str(body).unwrap_or_else(|_| panic!("not JSON: {body}"))
-}
-
-fn keccak(data: &[u8]) -> [u8; 32] {
-    Keccak256::digest(data).into()
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-/// A wallet: its lowercase address and a `personal_sign` of `message`.
-fn wallet(seed: u8) -> (SigningKey, String) {
-    let mut secret = [0u8; 32];
-    secret[31] = seed;
-    let key = SigningKey::from_bytes((&secret).into()).expect("key");
-    let point = key.verifying_key().to_sec1_point(false);
-    let address = format!("0x{}", hex(&keccak(&point.as_bytes()[1..])[12..]));
-    (key, address)
-}
-
-fn personal_sign(key: &SigningKey, message: &str) -> String {
-    let mut data = format!("\x19Ethereum Signed Message:\n{}", message.len()).into_bytes();
-    data.extend_from_slice(message.as_bytes());
-    let (signature, recid) = key.sign_prehash_recoverable(&keccak(&data));
-    format!(
-        "0x{}{:02x}",
-        hex(&signature.to_bytes()),
-        u8::from(recid) + 27
-    )
-}
-
-async fn set_payout(edge: &Edge, seed: u8) -> String {
-    let (key, address) = wallet(seed);
-    let signature = personal_sign(&key, &payout_message(BASE_SEPOLIA, &address));
-    let (status, body) = edge
-        .post(
-            "/market/payout",
-            with(
-                auth("seller-box", GOOD_TOKEN),
-                json!({ "address": address, "signature": signature }),
-            ),
-        )
-        .await;
-    assert_eq!(status, 204, "{body}");
-    address
 }
 
 /// List 100 GiB at 5 cents and order `quantity` of it. The invoice.
@@ -463,51 +166,7 @@ async fn order(edge: &Edge, quantity: u64) -> Value {
         )
         .await;
     assert_eq!(status, 201, "{body}");
-    let checkout = parse(&body);
-    assert!(checkout.get("checkout_url").is_none(), "{checkout}");
-    checkout["stablecoin"].clone()
-}
-
-fn word_u(n: u128) -> String {
-    format!("{n:064x}")
-}
-
-/// A mined `LososEscrow.pay` holding `invoice` for `seller` as deposit
-/// `deposit`, in block `block`.
-fn receipt(invoice: &Value, seller: &str, block: u64, deposit: u8) -> Value {
-    let gross: u128 = invoice["gross"].as_str().unwrap().parse().unwrap();
-    let fee: u128 = invoice["fee"].as_str().unwrap().parse().unwrap();
-    let deadline = u128::from(invoice["deadline"].as_u64().unwrap());
-    let boxes = invoice["chains"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| c["buyer_box"].is_string())
-        .expect("an escrowed network");
-    let buyer_box = boxes["buyer_box"].as_str().unwrap();
-    let seller_box = boxes["seller_box"].as_str().unwrap();
-    json!({
-        "status": "0x1",
-        "blockNumber": format!("0x{block:x}"),
-        "logs": [{
-            "address": PAY,
-            "topics": [
-                format!("0x{}", hex(&keccak(HELD_TOPIC.as_bytes()))),
-                format!("0x{}", word_u(u128::from(deposit))),
-                invoice["order_id_hash"],
-                "0x0000000000000000000000003333333333333333333333333333333333333333",
-            ],
-            "data": format!(
-                "0x000000000000000000000000{}{}{}{}000000000000000000000000{}000000000000000000000000{}",
-                &seller[2..],
-                word_u(gross),
-                word_u(fee),
-                word_u(deadline),
-                &buyer_box[2..],
-                &seller_box[2..],
-            ),
-        }],
-    })
+    parse(&body)["stablecoin"].clone()
 }
 
 /// The escrow calls the edge has sent, as `(selector, deposit)`.
@@ -553,7 +212,7 @@ fn aged(mut ledger: Value, secs: u64) -> Value {
 async fn later(edge: Edge, tag: &str, url: &str, secs: u64, kube: &KubeStub) -> Edge {
     let ledger = aged(ledger(&edge), secs);
     edge.shutdown().await;
-    start_full(tag, url, Some(&ledger), true, false, kube).await
+    start_full(tag, url, Some(&ledger), false, kube).await
 }
 
 /// Wait until the order's volume is bound: what was bought exists.
@@ -820,17 +479,7 @@ async fn a_payment_counts_once_it_has_a_block_on_top() {
 async fn the_edge_alone_moves_no_deposit() {
     let (chain, url) = start_chain().await;
     let kube = mesh("Bound").await;
-    let edge = start_opts(
-        "usdc-two-of-three",
-        &url,
-        None,
-        true,
-        false,
-        kube,
-        true,
-        false,
-    )
-    .await;
+    let edge = start_opts("usdc-two-of-three", &url, None, false, kube, true, false).await;
     let seller = set_payout(&edge, 7).await;
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
@@ -854,7 +503,6 @@ async fn the_edge_alone_moves_no_deposit() {
         "usdc-two-of-three-later",
         &url,
         Some(&ledger),
-        true,
         false,
         kube,
         true,
@@ -955,7 +603,7 @@ async fn the_seller_is_paid_only_once_the_storage_exists() {
     let (chain, url) = start_chain().await;
     // The mesh takes the claim but cannot bind it yet: no volume to give.
     let kube = mesh("Pending").await;
-    let edge = start_full("usdc-undelivered", &url, None, true, false, kube).await;
+    let edge = start_full("usdc-undelivered", &url, None, false, kube).await;
     let seller = set_payout(&edge, 7).await;
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
@@ -997,7 +645,7 @@ async fn the_seller_is_paid_only_once_the_storage_exists() {
 async fn the_seller_is_paid_once_the_slot_with_its_storage_is_over() {
     let (chain, url) = start_chain().await;
     let kube = mesh("Pending").await;
-    let edge = start_full("usdc-bound-late", &url, None, true, false, kube).await;
+    let edge = start_full("usdc-bound-late", &url, None, false, kube).await;
     let seller = set_payout(&edge, 7).await;
     let invoice = order(&edge, 40).await;
     let order_id = invoice["order_id"].as_str().unwrap().to_string();
@@ -1019,20 +667,19 @@ async fn the_seller_is_paid_once_the_slot_with_its_storage_is_over() {
 }
 
 #[tokio::test]
-async fn an_edge_without_a_stripe_account_takes_usdc() {
+async fn the_market_takes_the_mode_of_its_networks() {
     let (chain, url) = start_chain().await;
-    let edge = start_with_cards("usdc-no-cards", &url, None, false).await;
-    // The mode comes from the networks, not from a Stripe key.
+    let edge = start("usdc-mode", &url, None).await;
     let (status, body) = edge
         .post("/market/account", auth("seller-box", GOOD_TOKEN))
         .await;
     assert_eq!(status, 200, "{body}");
     assert_eq!(parse(&body)["mode"], "test", "{body}");
-    // Card payouts are not offered.
+    // There is no card onboarding to ask for.
     let (status, body) = edge
         .post("/market/seller/onboard", auth("seller-box", GOOD_TOKEN))
         .await;
-    assert_eq!(status, 503, "{body}");
+    assert_eq!(status, 404, "{body}");
 
     let seller = set_payout(&edge, 7).await;
     let invoice = order(&edge, 40).await;
@@ -1047,7 +694,7 @@ async fn an_edge_without_a_stripe_account_takes_usdc() {
     sends_nothing(&chain).await;
     let ledger = aged(ledger(&edge), 31 * DAY + 60);
     edge.shutdown().await;
-    let edge = start_with_cards("usdc-no-cards-later", &url, Some(&ledger), false).await;
+    let edge = start("usdc-mode-later", &url, Some(&ledger)).await;
     assert_eq!(wait_sent(&chain, 1).await, [(RELEASE.to_string(), 1)]);
     mine_sent(&chain, "0x1");
     wait_step(&edge, &order_id, "released").await;
@@ -1571,41 +1218,36 @@ async fn the_relay_picks_the_network_and_names_need_an_endpoint() {
     edge.shutdown().await;
 }
 
+/// Mainnet and the test networks never share a ledger: an edge whose
+/// networks are live opens `market.json` and leaves the test one alone.
 #[tokio::test]
-async fn live_networks_open_no_market_behind_a_test_key() {
-    // The real boxes pay on mainnet; an edge that lists Base while its
-    // Stripe key is a test key would mix the ledgers, so it trades nothing.
+async fn live_networks_open_the_live_ledger_and_keep_the_test_one() {
     let (_chain, url) = start_chain().await;
-    let stripe = start_stripe().await;
+    let edge = start("usdc-test-ledger", &url, None).await;
+    set_payout(&edge, 7).await;
+    order(&edge, 40).await;
+    let test_ledger = ledger(&edge);
+    edge.shutdown().await;
     let edge = Edge::start_market_full(
-        "usdc-live-test-key",
+        "usdc-live-ledger",
         &tenants(),
-        &stripe,
+        &url,
         &[("seller-box", false)],
-        None,
-        move |opts, dir| {
-            std::fs::write(dir.join("usdc-rpc-url"), &url).expect("write rpc url");
+        Some(&test_ledger),
+        |opts, _| {
             let market = opts.market.as_mut().expect("market on");
-            market.currency = "usd".to_string();
-            market.usdc = Some(UsdcOpts {
-                chains: vec![UsdcChain {
-                    network: network("base").unwrap(),
-                    rpc_file: dir.path_str("usdc-rpc-url"),
-                    pay: Some(PAY.to_string()),
-                    treasury: TREASURY.to_string(),
-                    genesis: None,
-                }],
-                ens_rpc_file: None,
-                price_sources: silent_prices(),
-                releaser_file: Some(dir.path_str("usdc-releaser-key")),
-            });
+            market.usdc.chains[0].network = network("base").unwrap();
         },
     )
     .await;
     let (status, body) = edge
-        .post("/market/account", auth("buyer-box", OTHER_TOKEN))
+        .post("/market/account", auth("seller-box", GOOD_TOKEN))
         .await;
-    assert_eq!(status, 503, "{body}");
+    assert_eq!(status, 200, "{body}");
+    let answer = parse(&body);
+    assert_eq!(answer["mode"], "live", "{answer}");
+    assert_eq!(answer["listings"], json!([]), "{answer}");
+    assert_eq!(ledger(&edge), test_ledger);
     edge.shutdown().await;
 }
 
@@ -2000,19 +1642,6 @@ async fn a_small_debt_stops_coin_payments_after_thirty_days() {
     edge.shutdown().await;
 }
 
-/// Price sources that never answer: these tests need no ETH or SOL price.
-fn silent_prices() -> [losos_registrar::coins::PriceSource; 2] {
-    use losos_registrar::coins::PriceSource;
-    [
-        PriceSource::Kraken {
-            base: "http://127.0.0.1:9".to_string(),
-        },
-        PriceSource::CoinGecko {
-            base: "http://127.0.0.1:9".to_string(),
-        },
-    ]
-}
-
 /// `ledger` with the seller's box seen offline for `streak` seconds in a
 /// row and `offline` in all, the last check `ago` seconds back.
 fn with_presence(mut ledger: Value, streak: u64, offline: u64, ago: u64) -> Value {
@@ -2054,7 +1683,7 @@ async fn a_box_offline_for_a_day_refunds_what_it_did_not_deliver() {
     kube.set_node("seller-box", false, false);
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), DAY - 100, DAY - 100, 200);
     edge.shutdown().await;
-    let edge = start_full("usdc-offline-later", &url, Some(&ledger), true, false, kube).await;
+    let edge = start_full("usdc-offline-later", &url, Some(&ledger), false, kube).await;
     // Twenty days still to come and the day it was down (a little over, by
     // the last pass): just over 21 of 30 days of the 2 USD go back to the
     // buyer, rounded up to the cent; the seller keeps the rest.
@@ -2088,7 +1717,7 @@ async fn a_box_that_comes_back_in_time_keeps_its_buyer() {
     let kube = mesh("Bound").await;
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), DAY - 100, DAY - 100, 200);
     edge.shutdown().await;
-    let edge = start_full("usdc-back-later", &url, Some(&ledger), true, false, kube).await;
+    let edge = start_full("usdc-back-later", &url, Some(&ledger), false, kube).await;
     sends_nothing(&chain).await;
     assert_eq!(purchase(&edge, &order_id).await["escrow"]["step"], "held");
     // The count in a row starts over; what it was down in all stays.
@@ -2111,7 +1740,7 @@ async fn a_box_down_a_minute_a_day_is_refunded_after_two_days_in_all() {
     kube.set_node("seller-box", false, true);
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), 3_600, 2 * DAY - 100, 200);
     edge.shutdown().await;
-    let edge = start_full("usdc-blink-later", &url, Some(&ledger), true, false, kube).await;
+    let edge = start_full("usdc-blink-later", &url, Some(&ledger), false, kube).await;
     assert_eq!(wait_sent(&chain, 1).await, [(SETTLE.to_string(), 1)]);
     // Twenty days to come and two down: 22 of 30, rounded up to the cent.
     assert_eq!(settled_refund(&chain), 1_470_000);
@@ -2127,15 +1756,7 @@ async fn an_edge_that_was_down_counts_none_of_it_against_the_seller() {
     kube.set_node("seller-box", false, false);
     let ledger = with_presence(aged(ledger(&edge), 10 * DAY), DAY - 100, DAY - 100, 7_200);
     edge.shutdown().await;
-    let edge = start_full(
-        "usdc-edge-down-later",
-        &url,
-        Some(&ledger),
-        true,
-        false,
-        kube,
-    )
-    .await;
+    let edge = start_full("usdc-edge-down-later", &url, Some(&ledger), false, kube).await;
     sends_nothing(&chain).await;
     assert_eq!(purchase(&edge, &order_id).await["escrow"]["step"], "held");
     edge.shutdown().await;
@@ -2148,7 +1769,6 @@ async fn an_edge_takes_only_payments_it_can_hold_unless_told_otherwise() {
         "usdc-held-only",
         &url,
         None,
-        true,
         true,
         mesh("Bound").await,
         false,

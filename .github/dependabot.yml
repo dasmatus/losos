@@ -8,10 +8,9 @@
 version: 2
 updates:
   - package-ecosystem: "cargo"
+    # One workspace, one Cargo.lock at the root.
     directories:
-      - "/backend"
-      - "/edge/registrar"
-      - "/edge/vercel"
+      - "/"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -47,9 +46,9 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "bun"
+    # One workspace: the root package.json and its one bun.lock.
     directories:
-      - "/admin-ui/app"
-      - "/admin-ui/design-system/react"
+      - "/"
     schedule:
       interval: "weekly"
       day: "monday"

@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use tracing::info;
 
-pub trait RepoInit {
+pub(crate) trait RepoInit {
     /// Create the common-dir skeleton at `common` (idempotent).
     fn init_common(&self) -> Result<()>;
 

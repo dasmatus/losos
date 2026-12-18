@@ -177,7 +177,7 @@ fn ensure_idle<L: Losos>(l: &mut L) -> anyhow::Result<()> {
 
 /// `GET /api/backup`: the bucket (without its secret), the last backup, the
 /// current job, and any erase under way.
-pub fn cmd_backup<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_backup<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let target = l.backup_target()?;
     let last = l.backup_report()?;
     let s = l.load_state()?;
@@ -194,7 +194,7 @@ pub fn cmd_backup<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 /// `POST /api/backup/target`: set the bucket. The secret may be left out to
 /// keep the stored one.
-pub fn cmd_backup_target<L: Losos>(
+pub(crate) fn cmd_backup_target<L: Losos>(
     l: &mut L,
     input: crate::backup::TargetInput,
 ) -> anyhow::Result<Value> {
@@ -220,7 +220,7 @@ pub fn cmd_backup_target<L: Losos>(
 /// or one chosen while no official edge is in reach, is kept all the same:
 /// a restore's code opens a door keyed before, and choosing it again keys
 /// it once the edge answers.
-pub fn cmd_backup_target_bought<L: Losos>(l: &mut L, order: &str) -> anyhow::Result<Value> {
+pub(crate) fn cmd_backup_target_bought<L: Losos>(l: &mut L, order: &str) -> anyhow::Result<Value> {
     if l.load_state()?
         .backup_job
         .as_ref()
@@ -258,7 +258,7 @@ pub fn cmd_backup_target_bought<L: Losos>(l: &mut L, order: &str) -> anyhow::Res
 
 /// `DELETE /api/backup/target`: forget the bucket. The backups in it stay
 /// where they are; only this box stops writing there.
-pub fn cmd_backup_target_clear<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_backup_target_clear<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
     if s.backup_job.as_ref().is_some_and(Job::running) {
         return Err(
@@ -273,7 +273,7 @@ pub fn cmd_backup_target_clear<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 }
 
 /// `POST /api/backup/run`: back up now.
-pub fn cmd_backup_run<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_backup_run<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     ensure_idle(l)?;
     if l.backup_target()?.is_none() {
         return Err(Invalid("set up a bucket first").into());
@@ -287,7 +287,7 @@ pub fn cmd_backup_run<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 /// `POST /api/backup/restore`: pull the latest backup back, opened with the
 /// recovery code of the box that made it.
-pub fn cmd_restore<L: Losos>(l: &mut L, code: &str) -> anyhow::Result<Value> {
+pub(crate) fn cmd_restore<L: Losos>(l: &mut L, code: &str) -> anyhow::Result<Value> {
     let Some(code) = crate::backup::normalise_code(code) else {
         return Err(
             Invalid("a recovery code looks like 0f8fad5b-d9cb-469f-a165-70867728950e").into(),
@@ -421,7 +421,7 @@ fn erase_view(e: &Erase, now: u64) -> Value {
 }
 
 /// `POST /api/erase`: start an erase, with or without a backup first.
-pub fn cmd_erase<L: Losos>(l: &mut L, backup: bool) -> anyhow::Result<Value> {
+pub(crate) fn cmd_erase<L: Losos>(l: &mut L, backup: bool) -> anyhow::Result<Value> {
     ensure_idle(l)?;
     let now = l.now();
     let erase = if backup {
@@ -459,7 +459,7 @@ pub fn cmd_erase<L: Losos>(l: &mut L, backup: bool) -> anyhow::Result<Value> {
 
 /// `POST /api/erase/cancel`: stop an erase that has not reached the edge
 /// yet, or dismiss one that failed.
-pub fn cmd_erase_cancel<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+pub(crate) fn cmd_erase_cancel<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let mut s = l.load_state()?;
     let Some(e) = s.erase.clone() else {
         return Ok(json!({ "erase": null }));
@@ -674,7 +674,7 @@ fn leave_and_reset<L: Losos>(l: &mut L, mut e: Erase) -> anyhow::Result<()> {
     save_erase(l, &e)?;
     let before = l.read_overrides()?;
     // The next owner gets a box with a name of its own, drawn afresh.
-    let defaults = crate::host_name::HostName::pick(&mut rand::thread_rng())
+    let defaults = crate::host_name::HostName::pick(&mut rand::rng())
         .write_into(crate::overrides::DEFAULT_OVERRIDES_NIX);
     l.write_overrides(&defaults)?;
     crate::losos::commit_settings(l, "Erase", &before, &defaults);
@@ -685,7 +685,7 @@ fn leave_and_reset<L: Losos>(l: &mut L, mut e: Erase) -> anyhow::Result<()> {
 
 /// One step of everything this module drives: the running job, then the
 /// erase. lososd calls it every [`TICK_EVERY`].
-pub fn tick<L: Losos>(l: &mut L) -> anyhow::Result<()> {
+pub(crate) fn tick<L: Losos>(l: &mut L) -> anyhow::Result<()> {
     poll_job(l)?;
     drive_erase(l)
 }

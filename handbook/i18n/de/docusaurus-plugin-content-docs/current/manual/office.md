@@ -80,7 +80,11 @@ deinen Computern holen sich den neuen.
 
 ### Eigene Dokumente und Präsentationen
 
-Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Seine Leiste hat Register. **Start** behält Rückgängig und Wiederholen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen und das Einfügen-Menü. **Einfügen** legt direkt eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, einen Seitenumbruch, eine Fußnote, einen Kommentar oder Sprechernotizen ein. **Format** ändert eine Vorlage oder entfernt die Formatierung einer Auswahl. **Ansicht** zoomt die Seite, blendet den Folienbereich oder die Kommentare aus, druckt und präsentiert.
+Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Eine Leiste über der Seite hat jedes Werkzeug einmal: Rückgängig, Wiederholen und Suchen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen, das Menü **Einfügen** (eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, ein Seitenumbruch, eine Fußnote, ein Kommentar oder Sprechernotizen), die Seiteneinrichtung oder das Folienlayout, die Bereiche für Kommentare und Folien und den Zoom. Drucken und Präsentieren stehen neben dem Namen des Dokuments. Solange ein Dokument offen ist, listet die Befehlspalette (**Strg Umschalt P**) dieselben Aktionen und einige, die die Leiste auslässt, etwa Suchen und Ersetzen oder eine Folie verschieben.
+
+Um eine Stelle zu kommentieren, markiere sie, drücke in der Leiste darüber **Kommentar**, schreibe den Kommentar und drücke Enter. In einem Dokument geht der Kommentar auch in den Raum des Dokuments in LosOS Chat, mit einem Link zurück zur Stelle. Der Bereich **Kommentare** neben der Seite listet alle Kommentare; **Erledigt** entfernt einen, sobald er geklärt ist.
+
+**Veröffentlichen** neben dem Namen des Dokuments stellt ein Dokument in deinen Blog oder eröffnet damit ein Thema im Forum. Die erste Überschrift wird zum Titel, den du vorher noch ändern kannst.
 
 **Strg F** findet Wörter auf der Seite. Die Leiste zählt die Treffer, springt zum vorherigen oder nächsten und ersetzt einen oder alle. Treffer werden auf der Seite markiert, aber nicht in die Datei geschrieben. Eine Leiste unten zählt Wörter, Zeichen und Seiten oder Folien und zeigt den aktuellen Zoom. Der Zoom läuft von 50 % bis 200 %, die Seite behält ihre Proportionen.
 
@@ -104,7 +108,7 @@ In der Datei ist es eine Zeile:
 
 Ein Bild, Diagramm oder eine Tabelle mit Beschriftung bekommt eine Nummer: **Abbildung 1**, **Tabelle 1** und bei Code **Listing 1**. Die Nummern folgen der Reihenfolge auf der Seite und ändern sich von selbst, wenn etwas verschoben wird. In einem englischen Dokument heißen sie **Figure 1** und **Table 1**, in einem slowakischen **Obr. 1** und **Tabuľka 1** (die Sprache des Dokuments ist `lang` in seinen Eigenschaften).
 
-**Einfügen → Nummerierte Abbildung** legt eine Beschriftung um die Tabelle oder den Codeblock, in dem der Cursor steht, oder um die markierten Absätze. Die Beschriftung steht unter einem Bild und über einer Tabelle oder Code. Geben Sie ihr in der Leiste unter dem Menüband einen **Namen für Verweise**, und **Einfügen → Querverweis** schreibt ihre Nummer als Link in den Text, immer aktuell. **Einfügen → Abbildungsverzeichnis** und **Tabellenverzeichnis** listen alle nummerierten Einträge mit Beschriftung.
+**Einfügen → Nummerierte Abbildung** legt eine Beschriftung um die Tabelle oder den Codeblock, in dem der Cursor steht, oder um die markierten Absätze. Die Beschriftung steht unter einem Bild und über einer Tabelle oder Code. Geben Sie ihr in der Leiste unter der Werkzeugleiste einen **Namen für Verweise**, und **Einfügen → Querverweis** schreibt ihre Nummer als Link in den Text, immer aktuell. **Einfügen → Abbildungsverzeichnis** und **Tabellenverzeichnis** listen alle nummerierten Einträge mit Beschriftung.
 
 In der Datei sind es Komponenten:
 
@@ -221,7 +225,7 @@ das Dokument, die es selbst öffnen dürfen.
 
 `losos.office.folder` nennt einen Ordner auf der Box, dessen Dokumente
 LosOS Office selbst bearbeitet, statt der Dokumente in LosOS Cloud. In der Seitenleiste
-erscheint dann nach **Apps** der Eintrag **Dokumente**, für alle, die sich
+erscheint dann nach **Store** der Eintrag **Dokumente**, für alle, die sich
 anmelden. Er listet die Dokumente im Ordner und in den Ordnern darin auf
 und öffnet jedes im Editor. Wie die übrigen Verwaltungsseiten antwortet er
 nur im eigenen Netz der Box. Das ist für eine Box gedacht, die einen Ordner mit Dokumenten für

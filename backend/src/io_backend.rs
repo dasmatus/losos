@@ -9,16 +9,19 @@
 //! config truncated by a crash or by two concurrent writers would fail every
 //! later rebuild with nobody able to log in and repair it.
 
+mod edge_path;
+
 use crate::losos::Losos;
 use crate::model::State;
 use crate::overrides::DEFAULT_OVERRIDES_NIX;
 use crate::supervisor;
 use anyhow::Context;
+use std::fmt::Write as _;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Where everything lives. Resolved once from the environment.
 #[derive(Debug, Clone)]
@@ -44,17 +47,23 @@ pub(crate) fn env_or(key: &str, default: &str) -> String {
 /// `N` bytes from the system's random source.
 pub(crate) fn random_bytes<const N: usize>() -> anyhow::Result<[u8; N]> {
     ring::rand::generate(&ring::rand::SystemRandom::new())
-        .map(|r| r.expose())
+        .map(ring::rand::Random::expose)
         .map_err(|_| anyhow::anyhow!("the system random source failed"))
 }
 
 /// Lowercase hex.
 pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+            let _ = write!(out, "{b:02x}");
+            out
+        })
 }
 
 impl Paths {
     /// Resolve from the environment, falling back to the appliance defaults.
+    #[must_use]
     pub fn from_env() -> Self {
         Paths {
             state_dir: PathBuf::from(env_or("LOSOS_STATE_DIR", "/var/lib/losos")),
@@ -74,76 +83,83 @@ impl Paths {
         }
     }
 
+    #[must_use]
     pub fn state_file(&self) -> PathBuf {
         self.state_dir.join("state.json")
     }
 
+    #[must_use]
     pub fn rebuild_log(&self) -> PathBuf {
         self.state_dir.join("rebuild.log")
     }
 
     /// The owner's own apps (`crate::user_apps`), beside the state.
-    pub fn user_apps_file(&self) -> PathBuf {
+    pub(crate) fn user_apps_file(&self) -> PathBuf {
         self.state_dir.join("user-apps.json")
     }
 
     /// One app's data. The id is checked (`user_apps::is_app_id`) before
     /// it gets here, so it is a file name.
-    pub fn app_data_file(&self, id: &str) -> PathBuf {
+    pub(crate) fn app_data_file(&self, id: &str) -> PathBuf {
         self.state_dir.join("user-apps").join(format!("{id}.json"))
     }
 
     /// One app's repository (`crate::app_repo`), bare, beside its data.
     /// The id is checked like [`Paths::app_data_file`]'s.
+    #[must_use]
     pub fn app_repo_dir(&self, id: &str) -> PathBuf {
         self.state_dir.join("user-apps").join(format!("{id}.git"))
     }
 
     /// How the last configuration sync went (`crate::config_repo`).
-    pub fn sync_report_file(&self) -> PathBuf {
+    pub(crate) fn sync_report_file(&self) -> PathBuf {
         self.state_dir.join("config-sync.json")
     }
 
     /// How the last look at the published branch went (`cmd_config_update`).
-    pub fn upstream_report_file(&self) -> PathBuf {
+    pub(crate) fn upstream_report_file(&self) -> PathBuf {
         self.state_dir.join("config-upstream.json")
     }
 
     /// How the last look at the mesh mirror went (`crate::autoprovision`).
-    pub fn mesh_report_file(&self) -> PathBuf {
+    pub(crate) fn mesh_report_file(&self) -> PathBuf {
         self.state_dir.join("mesh-sync.json")
     }
 
     /// The git credential store for LosOS Repos, written from the bot token
     /// before each fetch or push. 0600, in the daemon's 0700 state directory.
-    pub fn git_credentials_file(&self) -> PathBuf {
+    pub(crate) fn git_credentials_file(&self) -> PathBuf {
         self.state_dir.join("git-credentials")
     }
 
     /// The `Authorization` header curl reads for LosOS Repos's API, written
     /// from the bot token before each request so it is in no argv.
-    pub fn git_header_file(&self) -> PathBuf {
+    pub(crate) fn git_header_file(&self) -> PathBuf {
         self.state_dir.join("git-auth")
     }
 
     /// Where an older build kept a LosOS Cloud app password for the pin
     /// picker; removed at start, since the picker asks over the socket now.
+    #[must_use]
     pub fn retired_cloud_key_file(&self) -> PathBuf {
         self.state_dir.join("cloud-key")
     }
 
     /// The app store's aggregate (`/var/lib/losos/store/store.json` on a box).
     /// The Nix/quadlet worker reads it and one file per installed item.
+    #[must_use]
     pub fn store_dir(&self) -> PathBuf {
         self.state_dir.join("store")
     }
 
+    #[must_use]
     pub fn store_file(&self) -> PathBuf {
         self.store_dir().join("store.json")
     }
 
     /// The id comes from `store::validate_id` before it gets here, so it is
     /// one safe file name and cannot step out of `store/installed/`.
+    #[must_use]
     pub fn store_installed_file(&self, id: &str) -> PathBuf {
         self.store_dir()
             .join("installed")
@@ -167,8 +183,7 @@ fn temp_path(path: &Path) -> PathBuf {
     let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let name = path
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "losos".to_string());
+        .map_or_else(|| "losos".to_string(), |n| n.to_string_lossy().into_owned());
     path.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()))
 }
 
@@ -343,7 +358,7 @@ pub(crate) fn write_atomically(
         match std::fs::File::open(dir).and_then(|d| d.sync_all()) {
             Ok(()) => {}
             Err(e) => {
-                tracing::debug!(dir = %dir.display(), error = %e, "could not fsync directory")
+                tracing::debug!(dir = %dir.display(), error = %e, "could not fsync directory");
             }
         }
     }
@@ -356,6 +371,8 @@ pub(crate) fn write_atomically(
 /// The rename is atomic on POSIX, so a reader either sees the whole old file or
 /// the whole new one — never a truncated config, and never a blend of two
 /// concurrent writers.
+/// # Errors
+/// When the file cannot be written, synced or renamed.
 pub fn atomic_write(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     write_atomically(path, content, 0o644, 0o755, None)
 }
@@ -366,7 +383,7 @@ pub fn atomic_write(path: &Path, content: &[u8]) -> anyhow::Result<()> {
 /// Creating it world-readable and chmodding afterwards leaves a window in which
 /// any local process can read it, and a token that was ever readable is a token
 /// to rotate.
-pub fn atomic_write_secret(path: &Path, content: &[u8]) -> anyhow::Result<()> {
+pub(crate) fn atomic_write_secret(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     write_atomically(path, content, 0o600, 0o700, None)
 }
 
@@ -384,7 +401,7 @@ pub struct FileCodeStore {
 impl FileCodeStore {
     /// The path `modules/recovery.nix` puts in the unit's environment, falling
     /// back to [`crate::recovery::DEFAULT_RECOVERY_FILE`].
-    pub fn from_env() -> Self {
+    pub(crate) fn from_env() -> Self {
         Self {
             path: crate::recovery::code_file(),
         }
@@ -431,7 +448,7 @@ fn curl_get_bounded(url: &str, max_bytes: usize, timeout_secs: u32) -> anyhow::R
 /// old to browse answers `MethodNotFound`). The caller reports that as
 /// unsearched rather than empty. `Some` of what was found otherwise, which
 /// is empty when nothing answered inside [`crate::edge::BROWSE_SETTLE`]: resolved sends no
-/// reply at all until it sees an instance, and with MulticastDNS off on
+/// reply at all until it sees an instance, and with `MulticastDNS` off on
 /// every link it stays silent the same way, so silence reads as a LAN with
 /// no edge on it.
 ///
@@ -471,7 +488,7 @@ fn browse_lan_at(
     };
     if let Err(e) = browser.send(
         "io.systemd.Resolve.BrowseServices",
-        edge::browse_parameters(),
+        &edge::browse_parameters(),
         true,
     ) {
         tracing::info!(error = %e, "the browse could not be sent to systemd-resolved; the LAN was not searched");
@@ -529,7 +546,7 @@ fn resolve_instance(
     let reply = VarlinkConn::open(socket, deadline).and_then(|mut conn| {
         conn.send(
             "io.systemd.Resolve.ResolveService",
-            crate::edge::resolve_parameters(instance),
+            &crate::edge::resolve_parameters(instance),
             false,
         )?;
         conn.receive(deadline)
@@ -593,7 +610,7 @@ impl VarlinkConn {
     fn send(
         &mut self,
         method: &str,
-        parameters: serde_json::Value,
+        parameters: &serde_json::Value,
         more: bool,
     ) -> std::io::Result<()> {
         self.reader
@@ -611,9 +628,8 @@ impl VarlinkConn {
         deadline: std::time::Instant,
     ) -> std::io::Result<Option<Result<crate::edge::VarlinkReply, String>>> {
         use std::io::{BufRead, Read};
-        let left = match Self::left(deadline) {
-            Ok(left) => left,
-            Err(_) => return Ok(None),
+        let Ok(left) = Self::left(deadline) else {
+            return Ok(None);
         };
         self.reader.get_ref().set_read_timeout(Some(left))?;
         let mut message = Vec::new();
@@ -667,7 +683,7 @@ fn edge_probe(url: &str) -> Option<EdgeProbe> {
         .output();
     match out {
         Ok(out) if out.status.success() => {
-            let latency_ms = start.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+            let latency_ms = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
             Some(EdgeProbe {
                 latency_ms,
                 version: crate::edge::parse_health_version(&String::from_utf8_lossy(&out.stdout)),
@@ -837,7 +853,7 @@ fn fresh_nonce() -> String {
         tracing::warn!("the system random source failed; no gateway is checked this scan");
         return String::new();
     }
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    hex(&bytes)
 }
 
 /// One complete scan: the LAN browse, the configured URL from
@@ -854,14 +870,14 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     let nonce = fresh_nonce();
-    let mut vetter = vetter().lock().unwrap_or_else(|p| p.into_inner());
+    let mut vetter = vetter().lock().unwrap_or_else(PoisonError::into_inner);
     let mut ledger_changed = false;
     let probes = std::sync::Mutex::new(std::collections::HashMap::<String, EdgeProbe>::new());
     let answered = |url: &str| match edge_probe(url) {
         Some(p) => {
             probes
                 .lock()
-                .unwrap_or_else(|p| p.into_inner())
+                .unwrap_or_else(PoisonError::into_inner)
                 .insert(url.to_string(), p);
             true
         }
@@ -877,8 +893,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
             if nonce.is_empty() {
                 return None;
             }
-            let (gateway, changed) =
-                vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rngs::OsRng);
+            let (gateway, changed) = vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rng());
             ledger_changed |= changed;
             if domain_check_on() {
                 crate::edge::hold_to_domain(url, gateway, check_domain)
@@ -888,9 +903,9 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
         },
         now,
     );
-    let probed = probes.into_inner().unwrap_or_else(|p| p.into_inner());
+    let answers = probes.into_inner().unwrap_or_else(PoisonError::into_inner);
     for edge in &mut status.edges {
-        if let Some(p) = probed.get(&edge.url) {
+        if let Some(p) = answers.get(&edge.url) {
             edge.latency_ms = Some(p.latency_ms);
             edge.version = p.version.clone();
         }
@@ -1050,37 +1065,11 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
     let had_none = none_file.exists();
 
     let action = crate::edge::drive(prev.as_deref(), had_none, next.as_deref());
-    let written = match &next {
-        Some(env) => {
-            let mut ok = true;
-            if had_none {
-                if let Err(e) = std::fs::remove_file(&none_file) {
-                    tracing::error!(error = %e, path = %none_file.display(), "could not clear the no-edge marker");
-                    ok = false;
-                }
-            }
-            if prev.as_deref() != Some(env.as_str()) {
-                if let Err(e) = atomic_write(&path_file, env.as_bytes()) {
-                    tracing::error!(error = %e, path = %path_file.display(), "could not write the edge path");
-                    ok = false;
-                }
-            }
-            ok
-        }
-        None => {
-            let mut ok = true;
-            if !had_none {
-                if let Err(e) = atomic_write(&none_file, b"") {
-                    tracing::error!(error = %e, path = %none_file.display(), "could not write the no-edge marker");
-                    ok = false;
-                }
-            }
-            if prev.is_some() {
-                let _ = std::fs::remove_file(&path_file);
-            }
-            ok
-        }
+    let files = edge_path::EdgePathFiles {
+        path_file,
+        none_file,
     };
+    let written = files.write(prev.as_deref(), had_none, next.as_deref());
     if !written {
         return;
     }
@@ -1089,42 +1078,12 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
         crate::edge::Drive::Stop => "stop",
         crate::edge::Drive::Nothing => return,
     };
-    match &status.path {
-        Some(p) => {
-            tracing::info!(edge = %p.url, tunnel = %p.tunnel, source = ?p.source, "edge path: {verb} the tunnel units")
-        }
-        None => tracing::info!("no edge in reach: {verb} the tunnel units"),
+    if let Some(p) = &status.path {
+        tracing::info!(edge = %p.url, tunnel = %p.tunnel, source = ?p.source, "edge path: {verb} the tunnel units");
+    } else {
+        tracing::info!("no edge in reach: {verb} the tunnel units");
     }
-    let out = std::process::Command::new("systemctl")
-        .args([verb, "--no-block"])
-        .args(crate::edge::PATH_UNITS)
-        .output();
-    let done = match out {
-        Ok(o) if o.status.success() => true,
-        Ok(o) => {
-            tracing::error!(
-                stderr = %String::from_utf8_lossy(&o.stderr).trim(),
-                "systemctl {verb} of the tunnel units failed"
-            );
-            false
-        }
-        Err(e) => {
-            tracing::error!(error = %e, "could not run systemctl for the tunnel units");
-            false
-        }
-    };
-    // What is on disk says what the units were told. A systemctl that did
-    // not finish (lososd stopped under it, say) leaves the file of a path
-    // the units never took, and the next scan would find nothing to do:
-    // take it back so that scan asks again.
-    if !done {
-        let undo = if next.is_some() {
-            &path_file
-        } else {
-            &none_file
-        };
-        let _ = std::fs::remove_file(undo);
-    }
+    files.tell_units(verb, next.as_deref());
     // Into another secondary cluster: the mesh join runs again against it,
     // and the agent follows (modules/cluster.nix). `try-restart` leaves a box
     // whose mesh is off alone.
@@ -1452,7 +1411,7 @@ fn curl_git(
     let token = read_bot_token(repo)?;
     let mut header = format!("Authorization: token {token}\n");
     if let Some(person) = op.acting_as() {
-        header.push_str(&format!("X-Losos-As: {person}\n"));
+        let _ = writeln!(header, "X-Losos-As: {person}");
     }
     atomic_write_secret(&paths.git_header_file(), header.as_bytes())
         .context("writing the LosOS Repos header file")?;
@@ -1564,7 +1523,9 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
 /// LosOS Repos with the bot token, writing the store it names. Nothing when
 /// the configuration repository is not on LosOS Repos.
 fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
-    let Some(repo) = crate::config_repo::RepoConfig::from_env().filter(|r| r.via_server()) else {
+    let Some(repo) = crate::config_repo::RepoConfig::from_env()
+        .filter(super::config_repo::RepoConfig::via_server)
+    else {
         return Ok(Vec::new());
     };
     let token = read_bot_token(&repo)?;
@@ -1680,11 +1641,6 @@ fn git_scratch(paths: &Paths, index: &Path, args: &[&str]) -> anyhow::Result<Str
 const FETCHED_REF: &str = "refs/losos/fetched";
 const UPSTREAM_REF: &str = "refs/losos/upstream";
 const FOLLOWED_REF: &str = "refs/losos/followed";
-/// Where a fetch of the mesh mirror's branch is kept (crate::autoprovision).
-const MIRROR_FETCHED_REF: &str = "refs/losos/provision-mirror";
-/// The universal empty tree, for a mirror push onto a branch that does not
-/// exist yet.
-const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 /// A ref's commit, `None` when the ref does not exist.
 fn git_ref(paths: &Paths, name: &str) -> anyhow::Result<Option<String>> {
@@ -1783,6 +1739,8 @@ pub fn read_state(path: &Path) -> State {
 }
 
 /// Persist the state atomically.
+/// # Errors
+/// When the state file cannot be written.
 pub fn write_state(path: &Path, s: &State) -> anyhow::Result<()> {
     let bytes = serde_json::to_vec(s).context("encoding state")?;
     atomic_write(path, &bytes)
@@ -1815,7 +1773,7 @@ pub struct BackupFiles {
 }
 
 impl BackupFiles {
-    pub fn from_env() -> Self {
+    pub(crate) fn from_env() -> Self {
         let var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
         BackupFiles {
             target: PathBuf::from(env_or(
@@ -1841,17 +1799,17 @@ impl BackupFiles {
         }
     }
 
-    pub fn log(&self) -> PathBuf {
+    pub(crate) fn log(&self) -> PathBuf {
         self.dir.join("job.log")
     }
 
     /// Written by the backup script after a successful run.
-    pub fn report(&self) -> PathBuf {
+    pub(crate) fn report(&self) -> PathBuf {
         self.dir.join("last.json")
     }
 
     /// Where the restore script leaves the `overrides.nix` it brought back.
-    pub fn restored_overrides(&self) -> PathBuf {
+    pub(crate) fn restored_overrides(&self) -> PathBuf {
         self.dir.join("restored-overrides.nix")
     }
 }
@@ -1860,8 +1818,11 @@ impl BackupFiles {
 /// keys are sealed in the credential store. Called at start as well, so the
 /// plaintext goes on the first boot of a new build and not on the next visit
 /// to the Backups pane.
-pub fn scrub_backup_target(path: &Path, target: &crate::backup::Target) -> anyhow::Result<()> {
-    let creds = crate::credentials::Credentials::from_env();
+pub(crate) fn scrub_backup_target(
+    path: &Path,
+    target: &crate::backup::Target,
+) -> anyhow::Result<()> {
+    let creds = crate::credentials::from_env();
     if creds.registry()?.is_none() || creds.get(crate::backup::CREDENTIAL)?.is_none() {
         return Ok(());
     }
@@ -1873,7 +1834,7 @@ pub fn scrub_backup_target(path: &Path, target: &crate::backup::Target) -> anyho
 }
 
 /// [`scrub_backup_target`] for whatever bucket file is there.
-pub fn scrub_backup_target_at_start() {
+pub(crate) fn scrub_backup_target_at_start() {
     let path = BackupFiles::from_env().target;
     let Ok(Some(text)) = read_if_present(&path, "reading the backup target") else {
         return;
@@ -1898,6 +1859,7 @@ pub fn scrub_backup_target_at_start() {
 /// them. The script carries its own PATH (it is a
 /// `writeShellApplication`), so unlike a rebuild nothing of lososd's is
 /// passed on.
+#[must_use]
 pub fn backup_launch_args(
     files: &BackupFiles,
     kind: crate::backup::Kind,
@@ -1933,6 +1895,7 @@ fn apps_dir() -> PathBuf {
 /// else from the app's record, so nothing the owner typed is an argument.
 /// `CollectMode` lets the next job for the same app reuse the unit name
 /// after a failed one.
+#[must_use]
 pub fn app_launch_args(
     release: &str,
     action: crate::apps::Action,
@@ -2000,6 +1963,7 @@ pub struct IoLosos {
 impl IoLosos {
     /// A backend and a fresh lock. Call this **once** per process and clone the
     /// result; two separately constructed backends do not serialise each other.
+    #[must_use]
     pub fn new(paths: Paths) -> Self {
         let (edge_watch, _) = tokio::sync::watch::channel(0);
         IoLosos {
@@ -2017,6 +1981,7 @@ impl IoLosos {
     }
 
     /// A receiver that fires whenever [`IoLosos::notify_edge`] runs.
+    #[must_use]
     pub fn subscribe_edge(&self) -> tokio::sync::watch::Receiver<u64> {
         self.edge_watch.subscribe()
     }
@@ -2024,7 +1989,7 @@ impl IoLosos {
     /// Look for an edge gateway now and remember the answer. What the scanner
     /// thread calls on its cadence, and what `edge_status` falls back to
     /// before the thread's first pass.
-    pub fn scan_edge(&self) -> crate::edge::EdgeStatus {
+    pub(crate) fn scan_edge(&self) -> crate::edge::EdgeStatus {
         self.scanning.store(true, Ordering::Release);
         self.notify_edge();
         let status = self.scan_edge_inner();
@@ -2039,7 +2004,7 @@ impl IoLosos {
         // does not run.
         if crate::edge::edgeless() {
             let status = crate::edge::edgeless_status();
-            *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+            *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
             self.notify_edge();
             return status;
         }
@@ -2051,7 +2016,7 @@ impl IoLosos {
             lan_searched = status.lan_searched,
             "edge scan"
         );
-        *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+        *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
         drive_edge_path(&status);
         self.publish_managed();
         status
@@ -2178,6 +2143,8 @@ impl IoLosos {
     /// The owner moves the box to `cluster`, or lets it settle anew
     /// (`None`): written down, then the path is chosen again from the last
     /// scan and the tunnel units follow at once.
+    /// # Errors
+    /// When the choice cannot be written down.
     pub fn set_edge_cluster(
         &self,
         cluster: Option<&str>,
@@ -2192,7 +2159,7 @@ impl IoLosos {
         }
         let mut status = self.edge_cached();
         self.route_edge(&mut status);
-        *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+        *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
         drive_edge_path(&status);
         self.publish_managed();
         self.notify_edge();
@@ -2202,7 +2169,10 @@ impl IoLosos {
     /// The owner connects to the discovered gateway at `url`, or forgets
     /// that preference (`None`). A local gateway also becomes this box's
     /// cluster. The last scan is routed again and the tunnel units follow.
-    pub fn set_edge_path(&self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
+    pub(crate) fn set_edge_path(
+        &self,
+        url: Option<&str>,
+    ) -> anyhow::Result<crate::edge::EdgeStatus> {
         match url {
             Some(u) => {
                 let status = self.edge_cached();
@@ -2224,7 +2194,7 @@ impl IoLosos {
         }
         let mut status = self.edge_cached();
         self.route_edge(&mut status);
-        *self.edge.lock().unwrap_or_else(|p| p.into_inner()) = Some(status.clone());
+        *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
         drive_edge_path(&status);
         self.publish_managed();
         self.notify_edge();
@@ -2234,7 +2204,7 @@ impl IoLosos {
     /// Whether the company edge in use may manage this box now
     /// (`crate::edge::manager_active`): the owner switched it on for this
     /// very edge, and it is still the path.
-    pub fn edge_manager_active(&self) -> bool {
+    pub(crate) fn edge_manager_active(&self) -> bool {
         let managed_by = read_state(&self.paths.state_file()).managed_by;
         managed_by.is_some()
             && crate::edge::manager_active(managed_by.as_deref(), &self.edge_cached())
@@ -2245,7 +2215,7 @@ impl IoLosos {
     /// modules/proxy.nix passes as `--managed-file`). The file only lets the
     /// edge show the box's settings; what the edge may do is decided here, on
     /// every call, by [`IoLosos::edge_manager_active`].
-    pub fn publish_managed(&self) {
+    pub(crate) fn publish_managed(&self) {
         let Some(file) = std::env::var("LOSOS_EDGE_MANAGED_FILE")
             .ok()
             .filter(|v| !v.is_empty())
@@ -2271,7 +2241,7 @@ impl IoLosos {
     fn edge_cached(&self) -> crate::edge::EdgeStatus {
         self.edge
             .lock()
-            .unwrap_or_else(|p| p.into_inner())
+            .unwrap_or_else(PoisonError::into_inner)
             .clone()
             .unwrap_or_else(crate::edge::EdgeStatus::unknown)
     }
@@ -2298,6 +2268,8 @@ impl IoLosos {
     /// prevents.
     ///
     /// Not reentrant — never call it from inside `f`.
+    /// # Errors
+    /// When the command fails.
     pub fn serialized<T>(
         &self,
         f: impl FnOnce(&mut IoLosos) -> anyhow::Result<T>,
@@ -2558,7 +2530,7 @@ impl Losos for IoLosos {
                 &["hash-object", "-w", "--stdin"],
                 Some(text.as_bytes()),
             )?;
-            listing.push_str(&format!("100644 blob {blob}\t{name}\0"));
+            let _ = write!(listing, "100644 blob {blob}\t{name}\0");
         }
         let tree = app_git_ok(
             &self.paths,
@@ -2777,13 +2749,13 @@ impl Losos for IoLosos {
     }
 
     fn run_add_disk(&mut self, argv: &[String]) -> anyhow::Result<()> {
-        let (cmd, args) = argv.split_first().context("an empty command")?;
+        let (program, arguments) = argv.split_first().context("an empty command")?;
         anyhow::ensure!(
-            cmd == "pvcreate" || cmd == "vgextend",
-            "add-disk runs only pvcreate and vgextend, not {cmd}"
+            program == "pvcreate" || program == "vgextend",
+            "add-disk runs only pvcreate and vgextend, not {program}"
         );
-        let out = std::process::Command::new(cmd)
-            .args(args)
+        let out = std::process::Command::new(program)
+            .args(arguments)
             .stdin(std::process::Stdio::null())
             .output()
             .with_context(|| format!("running {}", argv.join(" ")))?;
@@ -2815,9 +2787,9 @@ impl Losos for IoLosos {
 
     fn run_grow(&mut self, action: &crate::grow::GrowAction) -> anyhow::Result<()> {
         let argv = crate::grow::action_argv(action);
-        let (cmd, args) = argv.split_first().expect("action_argv is never empty");
-        let out = std::process::Command::new(cmd)
-            .args(args)
+        let (program, arguments) = argv.split_first().expect("action_argv is never empty");
+        let out = std::process::Command::new(program)
+            .args(arguments)
             .output()
             .with_context(|| format!("running {}", argv.join(" ")))?;
         if !out.status.success() {
@@ -2837,8 +2809,8 @@ impl Losos for IoLosos {
         //
         // A subprocess rather than statvfs(2) because the alternative is a new
         // crate dependency, and backend/Cargo.toml declares its whole set up
-        // front specifically so Cargo.lock — and the cargoHash pinned in
-        // nix/packages.nix — settles once. The other three steps here are
+        // front specifically so Cargo.lock — and the vendor hash pinned in
+        // nix/rust-workspace.nix — settles once. The other three steps here are
         // subprocesses anyway.
         df_persist("size")
     }
@@ -3363,42 +3335,11 @@ impl Losos for IoLosos {
         crate::autoprovision::Mesh::from_env()
     }
 
-    fn mesh_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>> {
-        // Shallow and into a ref of its own, like the published tree: the
-        // box carries what plan_mesh compares, never the mirror's history,
-        // and fetching here leaves the LosOS Repos sync's refs alone.
-        let refspec = format!("+refs/heads/{branch}:{MIRROR_FETCHED_REF}");
-        let out = git(
-            &self.paths,
-            false,
-            &[
-                "ls-remote",
-                "-q",
-                "--heads",
-                url,
-                &format!("refs/heads/{branch}"),
-            ],
-        )?;
-        if !out.status.success() {
-            return Err(crate::config_repo::NotUp(format!(
-                "the mesh mirror could not be reached ({})",
-                first_line(&out.stderr)
-            ))
-            .into());
-        }
-        if String::from_utf8_lossy(&out.stdout).trim().is_empty() {
-            return Ok(None);
-        }
-        git_ok(
-            &self.paths,
-            false,
-            &["fetch", "-q", "--depth", "1", "--no-tags", url, &refspec],
-        )?;
-        Ok(Some(git_ok(
-            &self.paths,
-            false,
-            &["rev-parse", MIRROR_FETCHED_REF],
-        )?))
+    fn mesh_copies(
+        &mut self,
+        mesh: &crate::autoprovision::Mesh,
+    ) -> anyhow::Result<Vec<crate::mesh_folder::MeshCopy>> {
+        crate::mesh_folder::MeshFolder::new(&mesh.control).copies()
     }
 
     fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
@@ -3433,73 +3374,14 @@ impl Losos for IoLosos {
         )
     }
 
-    fn mesh_push(
+    fn mesh_publish(
         &mut self,
-        url: &str,
-        branch: &str,
-        base: Option<&str>,
-        commit: &crate::autoprovision::MeshCommit,
-    ) -> anyhow::Result<String> {
-        // One commit the box makes in its own object store and pushes: the
-        // tree is the mirror head's (or nothing, seeding), with only
-        // modules/overrides.nix and its signature replaced — a registration
-        // record untouched, the branch fast-forward only.
-        let empty = EMPTY_TREE;
-        let base_tree = match base {
-            Some(b) => format!("{b}^{{tree}}"),
-            None => empty.to_string(),
-        };
-        std::fs::create_dir_all(&self.paths.state_dir)
-            .with_context(|| format!("creating {}", self.paths.state_dir.display()))?;
-        let index = self.paths.state_dir.join("mesh.push.index");
-        let _ = std::fs::remove_file(&index);
-        let staging = self.paths.state_dir.join("mesh-push-overrides.nix");
-        let files = [
-            (crate::autoprovision::OVERRIDES_PATH, commit.text.as_str()),
-            (crate::mesh_sign::Seal::path(), commit.seal.as_str()),
-        ];
-        let tree = (|| -> anyhow::Result<String> {
-            git_scratch(&self.paths, &index, &["read-tree", &base_tree])?;
-            for (path, text) in files {
-                atomic_write_secret(&staging, text.as_bytes())?;
-                let blob = git_ok(
-                    &self.paths,
-                    false,
-                    &["hash-object", "-w", "--", &staging.to_string_lossy()],
-                )?;
-                git_scratch(
-                    &self.paths,
-                    &index,
-                    &[
-                        "update-index",
-                        "--add",
-                        "--cacheinfo",
-                        &format!("100644,{blob},{path}"),
-                    ],
-                )?;
-            }
-            git_scratch(&self.paths, &index, &["write-tree"])
-        })();
-        let _ = std::fs::remove_file(&index);
-        let _ = std::fs::remove_file(&staging);
-        let tree = tree?;
-        let (subject, body) = (commit.subject.as_str(), commit.body.as_str());
-        let sha = match base {
-            Some(b) => git_ok(
-                &self.paths,
-                false,
-                &["commit-tree", &tree, "-p", b, "-m", subject, "-m", body],
-            )?,
-            None => git_ok(
-                &self.paths,
-                false,
-                &["commit-tree", &tree, "-m", subject, "-m", body],
-            )?,
-        };
-        let refspec = format!("{sha}:refs/heads/{branch}");
-        git_ok(&self.paths, false, &["push", "-q", url, &refspec])?;
-        tracing::info!(sha = %sha, branch, "pushed to the mesh mirror");
-        Ok(sha)
+        mesh: &crate::autoprovision::Mesh,
+        copy: &crate::mesh_folder::MeshCopy,
+    ) -> anyhow::Result<()> {
+        crate::mesh_folder::MeshFolder::new(&mesh.control).publish(copy)?;
+        tracing::info!(box_name = %copy.box_name, "wrote this box's copy to the mesh's folder");
+        Ok(())
     }
 
     fn load_mesh_report(&mut self) -> anyhow::Result<Option<crate::config_repo::SyncReport>> {
@@ -3528,15 +3410,15 @@ impl Losos for IoLosos {
         // The secret key is sealed; the file only says which bucket. One
         // written by an older build still carries it: once the boot unit
         // has sealed the keys, the file loses its copy.
-        if !target.secret_access_key.is_empty() {
-            scrub_backup_target(&path, &target)?;
-        } else {
-            let creds = crate::credentials::Credentials::from_env();
+        if target.secret_access_key.is_empty() {
+            let creds = crate::credentials::from_env();
             if let Some(env) = creds.get(crate::backup::CREDENTIAL)? {
                 target.secret_access_key =
                     crate::backup::secret_from_env(&String::from_utf8_lossy(&env))
                         .unwrap_or_default();
             }
+        } else {
+            scrub_backup_target(&path, &target)?;
         }
         Ok(Some(target))
     }
@@ -3546,20 +3428,17 @@ impl Losos for IoLosos {
         target: Option<&crate::backup::Target>,
     ) -> anyhow::Result<()> {
         let files = BackupFiles::from_env();
-        match target {
-            Some(t) => {
-                let creds = crate::credentials::Credentials::from_env();
-                creds
-                    .put(crate::backup::CREDENTIAL, t.env_file().as_bytes())?
-                    .map_err(anyhow::Error::new)?;
-                let mut public = t.clone();
-                public.secret_access_key.clear();
-                atomic_write_secret(&files.target, &serde_json::to_vec_pretty(&public)?)
-            }
-            None => {
-                crate::credentials::Credentials::from_env().remove(crate::backup::CREDENTIAL)?;
-                remove_if_present(&files.target)
-            }
+        if let Some(t) = target {
+            let creds = crate::credentials::from_env();
+            creds
+                .put(crate::backup::CREDENTIAL, t.env_file().as_bytes())?
+                .map_err(anyhow::Error::new)?;
+            let mut public = t.clone();
+            public.secret_access_key.clear();
+            atomic_write_secret(&files.target, &serde_json::to_vec_pretty(&public)?)
+        } else {
+            crate::credentials::from_env().remove(crate::backup::CREDENTIAL)?;
+            remove_if_present(&files.target)
         }
     }
 
@@ -3722,6 +3601,8 @@ fn holds(dev: &crate::add_disk::Probe, device: &str) -> bool {
 mod tests {
     use super::*;
     use crate::model::{Mode, Rebuild, RebuildState};
+    #[cfg(test)]
+    mod state_file;
 
     fn tmpdir() -> PathBuf {
         let d = std::env::temp_dir().join(format!(
@@ -3808,10 +3689,9 @@ mod tests {
     #[test]
     fn the_browse_finds_the_edges_still_there_and_resolves_each_once() {
         let socket = fake_resolved("found", &[EDGE_BROWSE, GONE_BROWSE], |name| match name {
-            "edge demo" => Some(EDGE_RESOLVED),
-            // Answered like a live edge, so resolving it by mistake would
-            // show as a second advert.
-            "gone" => Some(EDGE_RESOLVED),
+            // "gone" is answered like a live edge, so resolving it by
+            // mistake would show as a second advert.
+            "edge demo" | "gone" => Some(EDGE_RESOLVED),
             _ => Some(NO_SUCH_RECORD),
         });
         let adverts = browse_lan_at(&socket, SETTLE, CEILING).expect("the LAN was searched");
@@ -3953,62 +3833,5 @@ mod tests {
         std::os::unix::fs::symlink(dir.join("nowhere.json"), &p).unwrap();
         assert!(read_state(&p).claimed);
         std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn explicit_unclaimed_on_disk_reads_as_claimed() {
-        // Written by a build that serialised the old default on every save.
-        let p = tmpdir().join("explicit-false.json");
-        std::fs::write(&p, br#"{"mode":"local","sharing":false,"claimed":false}"#).unwrap();
-        assert!(read_state(&p).claimed);
-        std::fs::remove_file(&p).ok();
-    }
-
-    #[test]
-    fn missing_state_file_reads_as_default() {
-        let p = tmpdir().join("does-not-exist.json");
-        assert_eq!(read_state(&p), State::default());
-    }
-
-    #[test]
-    fn corrupt_state_file_reads_as_default_but_claimed() {
-        let p = tmpdir().join("corrupt.json");
-        std::fs::write(&p, b"{ this is not json").unwrap();
-        assert_eq!(
-            read_state(&p),
-            State {
-                claimed: true,
-                ..State::default()
-            }
-        );
-        std::fs::remove_file(&p).ok();
-    }
-
-    #[test]
-    fn state_round_trips_through_the_file() {
-        let p = tmpdir().join("round-trip.json");
-        let s = State {
-            mode: Mode::Mesh,
-            sharing: true,
-            rebuild: Some(Rebuild {
-                job: "job-7".into(),
-                state: RebuildState::Building,
-                progress: 0,
-                message: "rebuild started".into(),
-            }),
-            claimed: true,
-            backup_job: None,
-            erase: None,
-            owner: Some("matus".into()),
-            managed_by: Some("http://office.local:8443".into()),
-            sharing_paused_at: Some(1_700_000_000),
-            sharing_edge_seen: true,
-            local_sharing_paused_at: Some(1_700_000_100),
-            local_sharing_edge_seen: true,
-            host_name_chosen: true,
-        };
-        write_state(&p, &s).unwrap();
-        assert_eq!(read_state(&p), s);
-        std::fs::remove_file(&p).ok();
     }
 }

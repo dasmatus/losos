@@ -1,6 +1,7 @@
 //! What this box does with each frame a paired box sends. Objects stay
 //! sealed: this side never needs a person's key to keep, send or drop
-//! them. Only a home box may tell a candidate to drop a person.
+//! them. Only a home box may tell a candidate to drop a person. A shared
+//! folder's head goes to any paired box that asks.
 
 use std::path::PathBuf;
 
@@ -38,7 +39,15 @@ impl Boxes<'_> {
                 Ok(Vec::new())
             }
             Frame::Want { person, ids } => Ok(self.answer(&person, &ids)),
-            Frame::Objects { person, .. } if !self.sent_by_home(peer, &person).await? => {
+            Frame::Ask { person } => {
+                let found = self.index.person(&person).await;
+                let head = match found.map_err(|_| Error::Storage)? {
+                    Some((Role::Shared, head)) => head,
+                    _ => Vec::new(),
+                };
+                Ok(vec![Frame::Head { person, head }])
+            }
+            Frame::Objects { person, .. } if !self.takes_objects(peer, &person).await? => {
                 Ok(Vec::new())
             }
             Frame::Objects { person, objects } => {
@@ -52,6 +61,10 @@ impl Boxes<'_> {
                     .add_usage(&person, bytes)
                     .await
                     .map_err(|_| Error::Storage)?;
+                Ok(Vec::new())
+            }
+            Frame::Cert { name, chain, key } => {
+                self.hold_cert(peer, &name, &chain, &key)?;
                 Ok(Vec::new())
             }
             Frame::Drop { person } => {
@@ -90,6 +103,15 @@ impl Boxes<'_> {
                 .map_err(|_| Error::Storage)?;
         }
         Ok(())
+    }
+
+    /// Objects of a shared folder come from any paired box; a person's
+    /// only from the box recorded as their home.
+    async fn takes_objects(&self, peer: &str, person: &str) -> Result<bool, Error> {
+        if self.role(person).await? == Some(Role::Shared) {
+            return Ok(true);
+        }
+        self.sent_by_home(peer, person).await
     }
 
     /// Whether `peer` is the box recorded as `person`'s home here.

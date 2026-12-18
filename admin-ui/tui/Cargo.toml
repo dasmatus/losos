@@ -10,9 +10,6 @@ description = "Manage LosOS boxes and edges from a terminal, without SSH"
 license = "AGPL-3.0-or-later"
 build = "build.rs"
 
-# Its own lock and its own workspace, like every crate in this repository.
-[workspace]
-
 [[bin]]
 name = "losos"
 path = "src/main.rs"
@@ -37,12 +34,14 @@ rustls = { version = "0.23", default-features = false, features = ["std", "tls12
 webpki-roots = "0.26"
 url = "2"
 # The versions losos-access and rPGP already use.
-rand = "0.8"
-sha2 = "0.10"
+rand = "0.10"
+sha2 = "0.11"
 hex = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 unicode-normalization = "0.1"
 unicode-width = "0.2"
+# Number conversions without `as`; chrono already builds it.
+num-traits = { version = "0.2", default-features = false }
 
 # ratatui/crossterm split by target. crossterm 0.29 has no wasm32 sys
 # backend at all (its cursor/terminal/event sys re-exports are unix/windows
@@ -68,6 +67,8 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] 
 # there is no unix family). No crossterm/TTY backend on wasm32.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }
+# rand 0.10 and rPGP draw from getrandom 0.4, which names its shim wasm_js.
+getrandom-04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
 ring = { version = "0.17", features = ["wasm32_unknown_unknown_js"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 ratatui = { version = "0.30", default-features = false, features = [] }
@@ -83,10 +84,5 @@ tiny_http = { version = "0.12", features = ["ssl-rustls"] }
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
 tempfile = "3"
 
-[profile.release]
-strip = true
-lto = "thin"
-codegen-units = 1
-
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true

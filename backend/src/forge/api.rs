@@ -18,6 +18,7 @@ use super::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 /// What the version route says — the tag the tree is (backend/build.rs
 /// generates `losos::version::VERSION` from nix/version.nix, so it matches
@@ -137,7 +138,7 @@ pub(super) fn seen_by_nobody(state: &State, c: &Caller) -> Result<(), Fail> {
 
 /// An account as others see it; the address only for the account itself
 /// and the administrator.
-pub fn user_json(u: &User, viewer: &Caller) -> Value {
+pub(crate) fn user_json(u: &User, viewer: &Caller) -> Value {
     let own = viewer.user().is_some_and(|v| v.id == u.id) || viewer.is_site_admin();
     json!({
         "id": u.id,
@@ -166,7 +167,7 @@ pub(super) fn clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String
 
 pub fn repo_json(req: &HttpRequest, state: &State, repo: &Repo, permission: Permission) -> Value {
     let dir = state.config.repo_path(&repo.owner, &repo.name);
-    let empty = state.git.refs(&dir).map(|r| r.is_empty()).unwrap_or(true);
+    let empty = state.git.refs(&dir).map_or(true, |r| r.is_empty());
     let base = state.config.base_path.trim_end_matches('/');
     json!({
         "id": repo.id,
@@ -211,7 +212,7 @@ fn token_json(t: &super::db::Token) -> Value {
 /// Make a repository under `owner`: the record, then the bare repository,
 /// then (with `readme`) a first commit. A failure on disk takes the record
 /// back out, so the two never disagree.
-pub fn create_repo(
+pub(crate) fn create_repo(
     state: &State,
     owner: &User,
     name: &str,
@@ -220,7 +221,7 @@ pub fn create_repo(
     default_branch: &str,
     readme: bool,
 ) -> anyhow::Result<Repo> {
-    super::names::repo(name).map_err(|e| anyhow::anyhow!(e))?;
+    super::names::Place::check(&owner.login, name).map_err(|e| anyhow::anyhow!(e))?;
     super::names::branch(default_branch).map_err(|e| anyhow::anyhow!(e))?;
     let repo = state.store.create_repo(
         owner.id,
@@ -240,7 +241,7 @@ pub fn create_repo(
         if readme {
             let mut text = format!("# {name}\n");
             if !description.is_empty() {
-                text.push_str(&format!("\n{description}\n"));
+                let _ = write!(text, "\n{description}\n");
             }
             let who = Signature {
                 name: if owner.full_name.is_empty() {
@@ -664,22 +665,21 @@ async fn put_collaborator(
     // A person from another box can be added by their chat address
     // (`@eva:kitchenbox.local`, or the login it makes) before they ever
     // signed in here.
-    let who = match state.store.user(&path.2)? {
-        Some(u) => u,
-        None => {
-            let id = if path.2.starts_with('@') {
-                path.2.clone()
-            } else {
-                match path.2.split_once('@') {
-                    Some((local, server)) => format!("@{local}:{server}"),
-                    None => return Err(Fail::not_found("account")),
-                }
-            };
-            if super::matrix::split_id(&id).is_none() {
-                return Err(Fail::not_found("account"));
+    let who = if let Some(u) = state.store.user(&path.2)? {
+        u
+    } else {
+        let id = if path.2.starts_with('@') {
+            path.2.clone()
+        } else {
+            match path.2.split_once('@') {
+                Some((local, server)) => format!("@{local}:{server}"),
+                None => return Err(Fail::not_found("account")),
             }
-            state.store.ensure_remote_user(&id, "")?
+        };
+        if super::matrix::split_id(&id).is_none() {
+            return Err(Fail::not_found("account"));
         }
+        state.store.ensure_remote_user(&id, "")?
     };
     if who.id == repo.owner_id {
         return Err(Fail::bad("The owner already has every right."));
@@ -956,7 +956,7 @@ pub(super) fn base(state: &State) -> String {
     state.config.base_path.trim_end_matches('/').to_string()
 }
 
-async fn issues_of(
+fn issues_of(
     req: &HttpRequest,
     path: &(String, String),
     query: &IssueQuery,
@@ -1002,7 +1002,7 @@ async fn list_issues(
     query: web::Query<IssueQuery>,
     state: web::Data<State>,
 ) -> Answer {
-    issues_of(&req, &path, &query, &state, None).await
+    issues_of(&req, &path, &query, &state, None)
 }
 
 async fn list_pulls(
@@ -1011,7 +1011,7 @@ async fn list_pulls(
     query: web::Query<IssueQuery>,
     state: web::Data<State>,
 ) -> Answer {
-    issues_of(&req, &path, &query, &state, Some(true)).await
+    issues_of(&req, &path, &query, &state, Some(true))
 }
 
 fn find_issue(
@@ -1166,10 +1166,7 @@ async fn create_status(
     if let Some(why) = body.fault() {
         return Err(Fail::bad(why));
     }
-    let who = c
-        .user()
-        .map(|u| u.login.clone())
-        .unwrap_or_else(|| "admin".into());
+    let who = c.user().map_or_else(|| "admin".into(), |u| u.login.clone());
     super::statuses::set(&state.store, repo.id, &path.2, &body, &who)?;
     super::events::status(
         &repo,

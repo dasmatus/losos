@@ -28,7 +28,7 @@ impl McpEntry {
     }
 
     /// Whether this entry is granted to the assistant `slug` by itself.
-    pub fn grants(&self, slug: &str) -> bool {
+    pub(crate) fn grants(&self, slug: &str) -> bool {
         self.granted
             .iter()
             .any(|named| named == Grant::EveryAssistant.as_str() || named == slug)

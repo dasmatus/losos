@@ -70,6 +70,7 @@
 //! then the one with the fewest findings.
 
 use std::collections::VecDeque;
+use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -80,12 +81,14 @@ use serde_json::{json, Value};
 
 use losos_widget::{is_file_name, validate_files, WidgetFile, ENTRY_FILE, MAX_FILES};
 
+mod run;
+
 /// What the model is told before a widget, as chat turns.
 pub const WIDGET_PROMPT: &str = include_str!("builder-widget-prompt.md");
 /// What the model is told before an app, as chat turns.
 pub const APP_PROMPT: &str = include_str!("builder-app-prompt.md");
 /// The model Ollama serves when the configuration names none: the
-/// builder's default (`losos.builder.model` in `modules/options.nix`).
+/// builder's default (`losos.ai.model` in `modules/options.nix`).
 /// Must stay in lock-step with that option's default.
 pub const DEFAULT_MODEL: &str = "qwen3.5:0.8b";
 /// The context window when the configuration names none, in tokens. Either
@@ -621,26 +624,28 @@ pub fn user_message(req: &Request) -> String {
     let noun = req.kind.noun();
     let mut text = format!("{}\n", req.prompt);
     if let Some(base) = &req.base {
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "\nChange this {noun}, the one the owner has now, and keep what the request does not ask to change. Answer with the whole changed {noun}.\n\n"
-        ));
+        );
         let named = base.len() > 1;
         for file in base {
             // The names are checked (`is_file_name`), so they need no quoting.
             if named {
-                text.push_str(&format!("File: {}\n", file.name));
+                let _ = writeln!(text, "File: {}", file.name);
             }
-            text.push_str(&format!(
-                "```{}\n{}\n```\n",
+            let _ = writeln!(
+                text,
+                "```{}\n{}\n```",
                 fence_language(&file.name),
                 file.content.trim_end()
-            ));
+            );
         }
     }
-    text.push_str(&match req.kind {
-        Kind::Widget => format!("\nWrite the summary in {lang}."),
-        Kind::App => format!("\nWrite the app's words and the summary in {lang}."),
-    });
+    let _ = match req.kind {
+        Kind::Widget => write!(text, "\nWrite the summary in {lang}."),
+        Kind::App => write!(text, "\nWrite the app's words and the summary in {lang}."),
+    };
     text
 }
 
@@ -985,11 +990,12 @@ fn repair_note(kind: Kind, problems: &[String], request: &str) -> String {
     }
     // The request again, last: a small model asked for a fix three turns
     // in drifts towards the examples it was shown first.
-    note.push_str(&format!(
+    let _ = write!(
+        note,
         "Send the whole {noun} again with them fixed, in the same shape: {}. It is still the {noun} for: {}",
         kind.shape(),
         request.trim()
-    ));
+    );
     note
 }
 
@@ -1353,218 +1359,14 @@ fn run(
     slot: &Arc<Mutex<Option<Child>>>,
     shared: &Arc<Mutex<Inner>>,
 ) {
-    let update = |f: &mut dyn FnMut(&mut Build)| {
-        let mut inner = lock(shared);
-        if let Some(b) = inner.builds.iter_mut().find(|b| b.id == id) {
-            f(b);
-        }
-    };
-    let stopped = || {
-        lock(shared)
-            .builds
-            .iter()
-            .any(|b| b.id == id && b.status == Status::Stopped)
-    };
-    let begin = |kind: StepKind| {
-        update(&mut |b| {
-            b.steps.push(Step::new(kind));
-            if matches!(kind, StepKind::Write | StepKind::Fix) {
-                b.fixing = kind == StepKind::Fix;
-                b.lines = 0;
-            }
-        });
-    };
-    let end = |problems: &[String], shown: Vec<String>, skipped: bool| {
-        let mut shown = Some(shown);
-        update(&mut |b| {
-            if let Some(step) = b.steps.last_mut() {
-                step.running = false;
-                step.problems = problems.to_vec();
-                step.shown = shown.take().unwrap_or_default();
-                step.skipped = skipped;
-            }
-        });
-    };
-    let mut progress = |text: &str| {
-        let lines = u32::try_from(text.lines().count()).unwrap_or(u32::MAX);
-        update(&mut |b| b.lines = lines);
-    };
-    let fixes = match req.kind {
-        Kind::Widget => WIDGET_FIXES,
-        Kind::App => APP_FIXES,
-    };
-
-    let mut kept: Option<Kept> = None;
-    let mut failure: Option<anyhow::Error> = None;
-    let mut repair: Option<Repair> = None;
-    for round in 0..=fixes {
-        if stopped() {
-            break;
-        }
-        begin(if round == 0 {
-            StepKind::Write
-        } else {
-            StepKind::Fix
-        });
-        let answer = match stream(config, req, repair.as_ref(), slot, &mut progress) {
-            Ok(answer) => answer,
-            Err(e) => {
-                end(&[], Vec::new(), false);
-                if kept.is_none() {
-                    failure = Some(e);
-                } else {
-                    tracing::warn!(error = ?e, "a build's fix failed");
-                }
-                break;
-            }
-        };
-        end(&[], Vec::new(), false);
-        if stopped() {
-            break;
-        }
-
-        let (_, made) = judge(req.kind, &answer);
-        begin(StepKind::Check);
-        let mut findings = match &made {
-            _ if answer.looped => Vec::new(),
-            Ok(work) => {
-                let mut found = work.problems.clone();
-                let text: String = work
-                    .files
-                    .iter()
-                    .map(|f| f.content.as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                if let Some(example) = copied_example(req.kind, &text, &req.prompt) {
-                    let noun = req.kind.noun();
-                    found.push(format!(
-                        "This is the example from the instructions, the {noun} for \"{example}\", not the {noun} that was asked for. Write the {noun} for what was asked."
-                    ));
-                }
-                found
-            }
-            Err(Fault::NoApp) => {
-                vec!["The answer has no ```jsx code block with the app in it.".to_string()]
-            }
-            Err(_) => Vec::new(),
-        };
-        end(&findings, Vec::new(), false);
-
-        if let (
-            Ok(Work {
-                code: Some(code), ..
-            }),
-            true,
-        ) = (&made, findings.is_empty() && !answer.looped)
-        {
-            begin(StepKind::Try);
-            let trial = format!("t{round}");
-            update(&mut |b| {
-                b.code = Some(code.clone());
-                b.trial = Some(Trial {
-                    id: trial.clone(),
-                    code: code.clone(),
-                });
-            });
-            let report = wait_for_report(config, shared, id, &trial, &stopped);
-            update(&mut |b| b.trial = None);
-            match report {
-                Some(report) => {
-                    let found = try_problems(&report);
-                    end(&found, report.shown, false);
-                    findings.extend(found);
-                }
-                None => end(&[], Vec::new(), true),
-            }
-        }
-
-        let better = kept
-            .as_ref()
-            .is_none_or(|k| rank(&made, findings.len()) >= rank(&k.made, k.findings.len()));
-        let note = if answer.looped {
-            Some(loop_note(req.kind))
-        } else if findings.is_empty() {
-            None
-        } else {
-            Some(repair_note(req.kind, &findings, &req.prompt))
-        };
-        let text = answer.text.clone();
-        if better {
-            kept = Some(Kept {
-                answer,
-                made,
-                findings,
-            });
-        }
-        // A widget answer that made no widget at all rarely does better a
-        // second time; nothing found wrong needs no fix.
-        let Some(note) = note else { break };
-        if round == fixes {
-            break;
-        }
-        tracing::info!(round, note = %note, "a build goes back to the model");
-        repair = Some(Repair { answer: text, note });
+    run::Run {
+        config,
+        req,
+        id,
+        slot,
+        shared,
     }
-
-    let mut inner = lock(shared);
-    inner.running = None;
-    inner.report = None;
-    let Some(build) = inner.builds.iter_mut().find(|b| b.id == id) else {
-        return;
-    };
-    build.trial = None;
-    if build.status == Status::Stopped {
-        return;
-    }
-    build.finished_at = Some(now());
-    build.fixing = false;
-    match (kept, failure) {
-        (
-            Some(Kept {
-                answer,
-                made,
-                findings,
-            }),
-            _,
-        ) => {
-            let (parsed, _) = judge(req.kind, &answer);
-            build.at_limit = answer.at_limit || answer.looped;
-            build.notes = parsed.summary.clone();
-            build.name = parsed.name.clone();
-            match made {
-                Ok(work) => {
-                    if !findings.is_empty() {
-                        tracing::info!(problems = ?findings, "a build kept work with mistakes");
-                    }
-                    build.status = Status::Done;
-                    build.files = Some(work.files);
-                    build.code = work.code;
-                    build.problems = findings;
-                }
-                Err(fault) => {
-                    tracing::info!(?fault, "a build made nothing");
-                    build.status = Status::Failed;
-                    build.fault = Some(fault);
-                    build.code = None;
-                }
-            }
-        }
-        (None, Some(e)) => {
-            tracing::warn!(error = ?e, "a build failed");
-            build.status = Status::Failed;
-            // Ollama says "model requires more system memory (…) than is
-            // available (…)" when the box has too little free.
-            build.fault = Some(if format!("{e:#}").contains("memory") {
-                Fault::Memory
-            } else {
-                Fault::Upstream
-            });
-        }
-        (None, None) => {
-            build.status = Status::Failed;
-            build.fault = Some(Fault::Upstream);
-        }
-    }
+    .go();
 }
 
 /// Wait for the page's report on `trial`, until [`Config::try_wait`] runs
@@ -1691,6 +1493,8 @@ fn stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod second_turn;
 
     fn req(prompt: &str) -> Value {
         json!({ "prompt": prompt })
@@ -1698,7 +1502,7 @@ mod tests {
 
     #[test]
     fn the_fallback_model_matches_the_box_default() {
-        // Must stay in lock-step with `losos.builder.model` in modules/options.nix.
+        // Must stay in lock-step with `losos.ai.model` in modules/options.nix.
         assert_eq!(DEFAULT_MODEL, "qwen3.5:0.8b");
     }
 
@@ -2127,33 +1931,4 @@ mod tests {
     }
 
     const ANSWER_WITH_BRACES: &str = "a\n}\n}\n}\nb\n}\n}\n";
-
-    #[test]
-    fn a_second_turn_shows_the_model_its_answer_and_what_is_wrong() {
-        let config = Config {
-            url: "http://127.0.0.1:11434".into(),
-            model: DEFAULT_MODEL.into(),
-            context: DEFAULT_CONTEXT,
-            try_wait: Duration::from_secs(1),
-        };
-        let r = parse_request(&req("a clock")).unwrap();
-        let repair = Repair {
-            answer: "x".repeat(MAX_REPAIR_CHARS + 50),
-            note: repair_note(Kind::Widget, &["one".into()], "a clock"),
-        };
-        let body = chat_body(&config, &r, Some(&repair));
-        let messages = body["messages"].as_array().unwrap();
-        assert_eq!(messages.len(), 10);
-        assert_eq!(messages[8]["role"], "assistant");
-        assert_eq!(
-            messages[8]["content"].as_str().unwrap().len(),
-            MAX_REPAIR_CHARS
-        );
-        assert_eq!(
-            messages[9]["content"],
-            "Your widget has these mistakes:\n- one\nSend the whole widget again with them fixed, in the same shape: one ```html code block, then the Summary: line. It is still the widget for: a clock"
-        );
-        assert!(repair_note(Kind::App, &["two".into()], " a list\n").ends_with("one ```jsx code block, then the Name: and Summary: lines. It is still the app for: a list"));
-        assert!(loop_note(Kind::App).contains(".map"));
-    }
 }

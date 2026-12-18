@@ -10,16 +10,21 @@
  * television (lib/tv.ts), so a set does not paint the desk and
  * then jump to the 10-foot view.
  *
- * Keep it importing nothing but lib/theme.ts, lib/person-accent.ts and
- * lib/tv.ts, and keep all three free of React: whatever this file reaches
+ * It starts presentation mode's watch too (lib/presenting.ts), so a page
+ * loaded while presenting paints its secrets as bars from the first frame.
+ *
+ * Keep it importing nothing but lib/theme.ts, lib/person-accent.ts,
+ * lib/tv.ts and lib/presenting.ts, and keep all four free of React: whatever this file reaches
  * ends up inlined into that script, and a
  * blocking script in <head> is the one place in the app where every byte is
  * paid for before the user sees anything.
  */
 import { applyStoredPersonAccent } from "./lib/person-accent";
+import { watchPresenting } from "./lib/presenting";
 import { applyStoredTheme } from "./lib/theme";
 import { applyStoredTvLayout } from "./lib/tv";
 
 applyStoredTheme();
 applyStoredPersonAccent();
 applyStoredTvLayout();
+watchPresenting();

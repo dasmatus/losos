@@ -56,7 +56,7 @@ flagRoom(room, 'tax', storage);
 assert.equal(readFlagged(room, storage), 'tax');
 assert.equal(storage.getItem(flaggedKey(room)), 'tax');
 assert.equal(readFlagged(room, storage), 'tax');
-flagRoom(room, 'legal', storage);
+flagRoom(room, 'secrecy', storage);
 assert.equal(readFlagged(room, storage), 'tax');
 
 const switchedRef = { kind: 'contact', id: 42 } as const;

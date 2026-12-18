@@ -1,0 +1,106 @@
+---
+title: Docker pro Konto
+sidebar_position: 11
+mdx:
+  format: md
+---
+
+# Docker pro Konto
+
+Jedes Konto auf einer Box, das Container ausführt, hat einen eigenen
+Docker-Daemon. Der Daemon läuft ohne root, als Systembenutzer, der nur für ihn
+angelegt wird:
+
+| Konto | Daemon-Benutzer | Läuft, solange |
+| --- | --- | --- |
+| `notshared` | `docker-notshared` | immer |
+| `shared` | `docker-shared` | die Box ihren Speicher in einem Mesh teilt |
+| `kindashared` | `docker-kindashared` | die Box mit ihren lokalen Gateways teilt |
+
+## Warum ein eigener Benutzer
+
+Der Daemon-Benutzer ist nicht das Konto. Er hat keinen Home-Ordner, kein
+Passwort und keine Login-Shell und besitzt nichts außer seinem Image-Speicher
+unter `/var/lib/losos-docker/<Konto>`. Ein Container läuft als dieser Benutzer
+oder als eine seiner Sub-IDs (ab 500000, 600000 und 700000), nie als root. Ein
+Prozess, der aus einem Container ausbricht, landet bei einem Benutzer, der die
+Dateien des Kontos nicht lesen kann.
+
+## Nur lososd spricht mit ihm
+
+Der Socket ist `/run/losos-docker/<Konto>/docker.sock`, in einem Ordner mit
+Modus 700, der dem Daemon-Benutzer gehört. Nur dieser Benutzer und root können
+ihn öffnen. lososd läuft als root und ist damit der einzige Weg hinein. Keine
+App, keine Gruppe und kein TCP-Port erreicht einen Daemon, auch das Konto
+selbst nicht. Das [App-Format](app-format.md) lehnt jede Compose-Datei ab, die
+den Socket oder die Adresse einer Container-Engine nennt, also kann eine App
+keinen verlangen.
+
+## Netzwerk
+
+Docker ohne root hat auf einer Box keine Bridges und keine Overlay-Netze. Jeder
+Dienst läuft im Netz des Hosts, wie es das App-Format schon verlangt.
+rootlesskit gibt dem Daemon über pasta einen eigenen Netzwerk-Namespace. Ein
+Port, den ein Container dort öffnet, wird auch auf der Box geöffnet.
+
+## Dienste aus dem Store
+
+Ein Dienst aus dem Bereich Store läuft auf dem Docker des Kontos, unter dem
+er läuft. Der Sync des Stores schreibt pro Dienst eine Unit,
+`losos-store-service-<id>`, die den Container als `docker-<Konto>` im
+Netzwerk des Hosts startet, ohne Capabilities und ohne neue Privilegien. Die
+Werte des Dienstes erreichen ihn als Credential der Unit, nie im Text der
+Unit. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
+Das Home des Kontos bleibt für seine Gruppe und alle anderen zu: Eine
+Zugriffsliste lässt `docker-<Konto>` durch es hindurch bis zu diesem Ordner,
+ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
+das Konto lesbar. Add-ons laufen weiter auf Podman als
+`notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
+
+## KVM
+
+Hat die Box `/dev/kvm`, startet ein Daemon seine Container standardmäßig in
+KVM: crun, als `krun` aufgerufen, bootet jeden Container als eigene kleine
+virtuelle Maschine (libkrun) mit den Prozessen des Containers darin. Ein
+Prozess, der aus dem Container ausbricht, landet im Kernel dieser Maschine,
+nicht in dem der Box. Die Sockets der Maschine werden in den
+Netzwerk-Namespace des Daemons getragen, ein Dienst im Host-Netz antwortet
+also weiter auf den Adressen der Box. Die Maschine eines Store-Dienstes
+bekommt eine virtuelle CPU und höchstens 512 MiB Speicher, und die Box gibt
+ihr eine Seite erst, wenn die Maschine sie benutzt.
+
+Eine Box ohne `/dev/kvm` (ein alter Prozessor oder eine virtuelle Maschine
+ohne verschachtelte Virtualisierung) startet ihre Container wie bisher mit
+runc, ebenso eine Box in einem Emulator wie QEMU ohne KVM, dessen
+`/dev/kvm` die Maschine von libkrun nicht ausführen kann. Das KVM-Modul des
+Prozessors kann kurz nach dem Daemon laden; der Daemon wartet darauf und
+startet einmal neu, um es zu übernehmen. `losos.docker.kvm = false` behält überall runc. `docker info` zeigt,
+welche Runtime ein Daemon gewählt hat.
+
+Der VMM, den libkrun startet, ist der eigene Prozess des Containers. Er
+behält die Namespaces des Containers, läuft als `docker-<account>` ohne
+Capabilities und ohne neue Privilegien unter dem seccomp-Filter von Docker
+und sieht nur die Dateien des Containers und sein `/data`. Verschachtelte
+Virtualisierung bleibt aus. Um den ganzen Daemon herum erlaubt seine Unit
+als Geräte nur `/dev/kvm` und `/dev/net/tun`, hält `/usr`, `/boot` und
+`/etc` schreibgeschützt, sperrt Kernelmodule, das Kernel-Log und die Uhr
+und erlaubt nur Unix-, IP- und Netlink-Sockets.
+
+## Swarm
+
+Derselbe Daemon kann Swarm-Manager oder -Worker sein. Die Rolle wird erst zur
+Laufzeit gewählt, also startet jede Box dasselbe Image. Swarm lauscht auf
+allen Adressen im Namespace und gibt die LAN-Adresse der Box bekannt. Port 2377
+erreicht den Manager dann wie jeder andere Container-Port.
+
+`nix/tests/docker-accounts.nix` startet zwei Boxen. Es prüft, welche Daemons
+laufen, wem sie gehören und wer ihre Sockets öffnen kann. Dann verbindet es die
+beiden `notshared`-Daemons zu einem Swarm und startet einen Dienst, der auf
+beiden Boxen antwortet.
+
+## Grenzen
+
+Der Daemon hat keinen systemd-Benutzermanager, den er um Scopes bitten könnte,
+also legt er Container mit dem Treiber `cgroupfs` in die eigene cgroup der
+Unit. Speicher- und CPU-Limits pro Container gelten noch nicht. Die Limits der
+Unit gelten für alle Container des Kontos zusammen.

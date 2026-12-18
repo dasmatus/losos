@@ -22,10 +22,9 @@ as `checks`, and `devenv shell vm-tests` runs them.
 
 ## The Rust
 
-No Cargo workspace, on purpose
-([why](decisions/0001-not-a-cargo-workspace.md));
-[`crates.json`](../crates.json) is the one list, and devenv, the git
-hooks and CI take their crate lists from it.
+One Cargo workspace ([why](decisions/0003-one-cargo-workspace.md));
+[`crates.json`](../crates.json) says which gates cover each crate, and
+devenv, the git hooks and CI take their crate lists from it.
 
 | Crate | Is | Eaten by |
 |---|---|---|
@@ -43,7 +42,7 @@ SQLite rather than a Turso client are recorded in
 | `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |
 | `edge/contracts/solana` | the escrow program | the registrar settles through it |
 | `admin-ui/tui` | `losos`, the terminal client | you, from your own machine |
-| `admin-ui/lab/{core,virt-rpc,render}` | LosOS Lab's wasm pieces | the Lab page |
+| `admin-ui/lab/core` | LosOS Diagrams' model in wasm | the Diagrams page |
 | `admin-ui/app/src-tauri` | the LosOS app's Tauri 2 desktop shell | built by `.github/workflows/native-app.yml` |
 
 ## Where a change lands

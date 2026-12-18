@@ -6,28 +6,28 @@
 //! stable name inside a zone the edge itself serves, which is what the
 //! owner's domain points at.
 //!
-//! # What the edge publishes, and why from Stripe data
+//! # What the edge publishes, and for whom
 //!
 //! The edge's zone (`--dns-zone`, e.g. `boxes.losos.cfd`, rendered by
 //! [`crate::zone`] and served by Knot on the edge) carries one name per box:
 //! [`box_label`] of the box's UUID. That UUID is the one-way derivative of
-//! the recovery code that the box wrote onto its Stripe connected account
-//! when it onboarded (`backend/src/boxid.rs`); the edge has it from its
-//! market store. The name is published only while that account is *ready*
-//! (Stripe has checked the person behind it: details submitted, payouts
-//! enabled, transfers active) and carries that box UUID. So a public name the
-//! edge hands out always traces back to a person Stripe has identified, and
-//! a box nobody has vouched for gets no name and no custom domain.
+//! the recovery code (`backend/src/boxid.rs`) that the box sends with its
+//! payout address or coin key; the edge has it from its market store. The
+//! name is published only while buyers can pay the box: a USDC payout
+//! address its wallet signed, or a watch-only key for a coin the edge takes.
+//! So every public name the edge hands out belongs to a box that trades on
+//! it, and a box that does not gets no name and no custom domain.
 //!
-//! None of the Stripe data is published as such. The account id appears only
-//! inside [`challenge_token`], a hash the owner copies into their own zone.
+//! Neither the payout address nor the tenant id is published as such. The
+//! tenant id appears only inside [`challenge_token`], a hash the owner
+//! copies into their own zone.
 //!
 //! # Proving a domain
 //!
 //! The owner adds two records at their DNS provider:
 //!
 //! * `_losos-challenge.<domain> TXT "losos-domain-v1=<token>"`, where the
-//!   token binds the domain, the box UUID and the Stripe account id. Only the
+//!   token binds the domain, the box UUID and the box's tenant id. Only the
 //!   box's owner can read it (it comes back on their own authenticated
 //!   `/domains/list`), and it changes if any of the three changes, so a TXT
 //!   record left behind by an earlier owner or another box proves nothing.
@@ -42,8 +42,8 @@
 //!
 //! A live domain is looked up again every [`LIVE_RECHECK_SECS`]. A record that
 //! has gone away takes it offline after [`LAPSE_AFTER`] failed checks in a row
-//! (one DNS hiccup must not take a website down); a Stripe account that is no
-//! longer ready takes it offline at once, because that is local data and not
+//! (one DNS hiccup must not take a website down); a box buyers can no
+//! longer pay takes it offline at once, because that is local data and not
 //! a guess.
 //!
 //! # Paying a box by its name
@@ -156,7 +156,7 @@ impl DomainsOpts {
 
 /// The name a box gets in the edge's zone: 16 hex characters of a SHA-256 of
 /// its UUID. Stable for the life of the installation, short enough to type,
-/// and not the UUID itself, which also sits on the Stripe account.
+/// and not the UUID itself, which also sits in the market store.
 #[must_use]
 pub fn box_label(box_uuid: &str) -> String {
     let d = digest(
@@ -167,12 +167,12 @@ pub fn box_label(box_uuid: &str) -> String {
 }
 
 /// The value of the owner's TXT record: binds the domain, the box UUID and
-/// the Stripe account, opaque to anyone who reads the record.
+/// the box's tenant id, opaque to anyone who reads the record.
 #[must_use]
-pub fn challenge_token(domain: &str, box_uuid: &str, account_id: &str) -> String {
+pub fn challenge_token(domain: &str, box_uuid: &str, tenant: &str) -> String {
     let d = digest(
         &SHA256,
-        format!("losos-domain-v1\n{domain}\n{box_uuid}\n{account_id}\n").as_bytes(),
+        format!("losos-domain-v2\n{domain}\n{box_uuid}\n{tenant}\n").as_bytes(),
     );
     format!(
         "{CHALLENGE_PREFIX}{}",
@@ -204,7 +204,7 @@ pub fn in_zone(fqdn: &str, zone: &str) -> Option<String> {
 }
 
 /// The names the edge serves for a box in its own zone: its hostname, when
-/// that lies inside the zone, and its label once Stripe vouches for it.
+/// that lies inside the zone, and its label once buyers can pay it.
 #[must_use]
 pub fn box_names(
     opts: &DomainsOpts,
@@ -286,8 +286,9 @@ pub fn normalize_domain(raw: &str, opts: &DomainsOpts) -> Result<String, DomainE
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Problem {
-    /// The box has no ready Stripe account carrying its UUID.
-    StripeAccount,
+    /// Buyers cannot pay the box: no payout address or coin key, or none
+    /// sent with its UUID.
+    NoPayout,
     /// No TXT record at `_losos-challenge.<domain>`.
     TxtMissing,
     /// A TXT record is there, but not this box's token.
@@ -427,23 +428,22 @@ pub struct DomainsState {
     pub published: BTreeMap<String, Published>,
 }
 
-/// What the box's Stripe account looks like to the edge, reduced to the two
-/// facts this module uses.
+/// A box buyers can pay, reduced to the two facts this module uses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vouched {
     pub box_uuid: String,
-    pub account_id: String,
+    pub tenant: String,
 }
 
 impl Vouched {
-    /// `Some` only for a ready account that carries a well-formed box UUID.
+    /// `Some` only for a seller buyers can pay (the market hands out no
+    /// other) that sent a well-formed box UUID.
     #[must_use]
-    pub fn from_seller(seller: Option<&crate::market::Seller>) -> Option<Self> {
-        let s = seller?;
-        let uuid = s.box_uuid.as_deref()?;
-        (s.ready && crate::market::valid_box_uuid(uuid)).then(|| Self {
+    pub fn from_seller(tenant: &str, seller: Option<&crate::market::Seller>) -> Option<Self> {
+        let uuid = seller?.box_uuid.as_deref()?;
+        crate::market::valid_box_uuid(uuid).then(|| Self {
             box_uuid: uuid.to_string(),
-            account_id: s.account_id.clone(),
+            tenant: tenant.to_string(),
         })
     }
 }
@@ -468,7 +468,7 @@ pub struct Observed {
 
 /// The pure half of a check: given what DNS said, the claim's next state.
 ///
-/// `vouched` is the box's Stripe data right now (`None`: not ready),
+/// `vouched` is the box as a seller right now (`None`: buyers cannot pay it),
 /// `wallet` the address bound to the box's names, `taken_elsewhere` whether
 /// another tenant has this domain live.
 #[must_use]
@@ -498,7 +498,7 @@ pub fn evaluate(
         next.failures = 0;
         next.txt_found = false;
         next.points_here = false;
-        next.problem = Some(Problem::StripeAccount);
+        next.problem = Some(Problem::NoPayout);
         return next;
     };
     if taken_elsewhere {
@@ -508,7 +508,7 @@ pub fn evaluate(
         return next;
     }
 
-    let expected = challenge_token(&claim.domain, &v.box_uuid, &v.account_id);
+    let expected = challenge_token(&claim.domain, &v.box_uuid, &v.tenant);
     let target = opts.target_for(&v.box_uuid);
 
     let txt = observed.txt.as_ref().map(|records| {
@@ -727,8 +727,8 @@ pub struct DomainView {
     pub status: &'static str,
     /// `_losos-challenge.<domain>`.
     pub txt_name: String,
-    /// The TXT value to publish; `None` while the box has no ready Stripe
-    /// account, since the token is made from it.
+    /// The TXT value to publish; `None` while buyers cannot pay the box,
+    /// since the token is made from its UUID.
     pub txt_value: Option<String>,
     pub txt_found: bool,
     pub points_here: bool,
@@ -755,8 +755,8 @@ pub struct WalletView {
 /// `POST /domains/list`, and the answer to every change.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct DomainsView {
-    /// Whether this box may add a domain: its Stripe account is ready and
-    /// carries its UUID.
+    /// Whether this box may add a domain: buyers can pay it and it sent its
+    /// UUID.
     pub eligible: bool,
     /// Why not, when not.
     pub reason: Option<Problem>,
@@ -806,11 +806,11 @@ pub fn view(
             domain: c.domain.clone(),
             status: if c.live() { "live" } else { "waiting" },
             txt_name: format!("{CHALLENGE_LABEL}.{}", c.domain),
-            txt_value: vouched.map(|v| challenge_token(&c.domain, &v.box_uuid, &v.account_id)),
+            txt_value: vouched.map(|v| challenge_token(&c.domain, &v.box_uuid, &v.tenant)),
             txt_found: c.txt_found,
             points_here: c.points_here,
             problem: if vouched.is_none() {
-                Some(Problem::StripeAccount)
+                Some(Problem::NoPayout)
             } else {
                 c.problem
             },
@@ -822,7 +822,7 @@ pub fn view(
     domains.sort_by(|a, b| a.domain.cmp(&b.domain));
     DomainsView {
         eligible: vouched.is_some(),
-        reason: vouched.is_none().then_some(Problem::StripeAccount),
+        reason: vouched.is_none().then_some(Problem::NoPayout),
         target: vouched.map(|v| opts.target_for(&v.box_uuid)),
         addresses,
         max_domains: MAX_PER_TENANT,
@@ -1212,7 +1212,7 @@ mod tests {
     fn vouched() -> Vouched {
         Vouched {
             box_uuid: UUID.to_string(),
-            account_id: "acct_1Abc".to_string(),
+            tenant: "a".to_string(),
         }
     }
 
@@ -1225,7 +1225,7 @@ mod tests {
 
     fn good(o: &DomainsOpts, domain: &str) -> Observed {
         Observed {
-            txt: Ok(vec![challenge_token(domain, UUID, "acct_1Abc")]),
+            txt: Ok(vec![challenge_token(domain, UUID, "a")]),
             addrs: Ok(vec![
                 (5, format!("{}.", o.target_for(UUID))),
                 (1, "203.0.113.7".to_string()),
@@ -1326,7 +1326,7 @@ mod tests {
         assert_eq!(v.names, vec!["mattbox.boxes.losos.cfd".to_string()]);
         assert_eq!(v.wallet, None);
         // A hostname outside the zone is not the edge's to sign for; the
-        // label joins once Stripe vouches.
+        // label joins once buyers can pay it.
         let v = view(
             &s,
             "mattbox",
@@ -1482,19 +1482,19 @@ mod tests {
     }
 
     #[test]
-    fn the_token_binds_domain_box_and_stripe_account() {
-        let t = challenge_token("cloud.example.org", UUID, "acct_1");
+    fn the_token_binds_domain_box_and_tenant() {
+        let t = challenge_token("cloud.example.org", UUID, "tenant-1");
         assert!(t.starts_with(CHALLENGE_PREFIX));
         assert_eq!(t.len(), CHALLENGE_PREFIX.len() + 32);
-        assert!(!t.contains("acct_1"));
-        assert_ne!(t, challenge_token("www.example.org", UUID, "acct_1"));
-        assert_ne!(t, challenge_token("cloud.example.org", UUID, "acct_2"));
+        assert!(!t.contains("tenant-1"));
+        assert_ne!(t, challenge_token("www.example.org", UUID, "tenant-1"));
+        assert_ne!(t, challenge_token("cloud.example.org", UUID, "tenant-2"));
         assert_ne!(
             t,
             challenge_token(
                 "cloud.example.org",
                 "0b1c2d3e-4f50-4617-8899-aabbccddeef0",
-                "acct_1"
+                "tenant-1"
             )
         );
     }
@@ -1572,7 +1572,7 @@ mod tests {
             txt: Ok(vec![challenge_token(
                 "cloud.example.org",
                 UUID,
-                "acct_other",
+                "tenant-other",
             )]),
             ..good(&o, "cloud.example.org")
         };
@@ -1589,7 +1589,7 @@ mod tests {
             &good(&o, "cloud.example.org"),
             200,
         );
-        assert_eq!(w.problem, Some(Problem::StripeAccount));
+        assert_eq!(w.problem, Some(Problem::NoPayout));
         assert_eq!(w.verified_at, None);
 
         let w = evaluate(
@@ -1658,7 +1658,7 @@ mod tests {
             600,
         );
         assert!(!c3.live());
-        // Stripe no longer vouching: offline at once, no grace.
+        // No longer payable: offline at once, no grace.
         let s = evaluate(
             &c,
             None,
@@ -1727,12 +1727,12 @@ mod tests {
     }
 
     #[test]
-    fn the_view_hides_the_token_until_stripe_vouches() {
+    fn the_view_hides_the_token_until_buyers_can_pay() {
         let o = opts();
         let s = add(&DomainsState::default(), "a", "x.example.org", 0).unwrap();
         let v = view(&s, "a", None, None, &o);
         assert!(!v.eligible);
-        assert_eq!(v.reason, Some(Problem::StripeAccount));
+        assert_eq!(v.reason, Some(Problem::NoPayout));
         assert_eq!(v.target, None);
         assert_eq!(v.domains[0].txt_value, None);
         assert_eq!(v.domains[0].txt_name, "_losos-challenge.x.example.org");
@@ -1741,7 +1741,7 @@ mod tests {
         assert_eq!(v.target.as_deref(), Some(o.target_for(UUID).as_str()));
         assert_eq!(
             v.domains[0].txt_value.as_deref(),
-            Some(challenge_token("x.example.org", UUID, "acct_1Abc").as_str())
+            Some(challenge_token("x.example.org", UUID, "a").as_str())
         );
         assert_eq!(v.addresses, ["203.0.113.7", "2001:db8::7"]);
         assert!(view(&s, "b", None, Some(&vouched()), &o).domains.is_empty());
@@ -1783,19 +1783,17 @@ mod tests {
     }
 
     #[test]
-    fn only_a_ready_account_with_the_box_uuid_vouches() {
+    fn only_a_payable_seller_with_the_box_uuid_vouches() {
         use crate::market::Seller;
-        let s = |ready, uuid: Option<&str>| Seller {
-            account_id: "acct_1".to_string(),
-            ready,
+        let s = |uuid: Option<&str>| Seller {
             box_uuid: uuid.map(str::to_string),
-            payout: None,
+            payout: Some("0x00000000000000000000000000000000000000aa".to_string()),
             payout_solana: None,
         };
-        assert!(Vouched::from_seller(Some(&s(true, Some(UUID)))).is_some());
-        assert!(Vouched::from_seller(Some(&s(false, Some(UUID)))).is_none());
-        assert!(Vouched::from_seller(Some(&s(true, None))).is_none());
-        assert!(Vouched::from_seller(Some(&s(true, Some("not-a-uuid")))).is_none());
-        assert!(Vouched::from_seller(None).is_none());
+        let v = Vouched::from_seller("t", Some(&s(Some(UUID)))).unwrap();
+        assert_eq!((v.box_uuid.as_str(), v.tenant.as_str()), (UUID, "t"));
+        assert!(Vouched::from_seller("t", Some(&s(None))).is_none());
+        assert!(Vouched::from_seller("t", Some(&s(Some("not-a-uuid")))).is_none());
+        assert!(Vouched::from_seller("t", None).is_none());
     }
 }

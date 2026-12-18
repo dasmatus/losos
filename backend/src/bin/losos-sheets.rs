@@ -58,7 +58,7 @@ enum Commands {
         #[arg(long)]
         out: PathBuf,
     },
-    /// Write a workbook as an OpenDocument .ods file.
+    /// Write a workbook as an `OpenDocument` .ods file.
     ExportOds {
         id: String,
         #[arg(long)]
@@ -77,7 +77,7 @@ enum Commands {
 }
 
 fn main() -> Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     let cli = Cli::parse();
     match cli.command {
         Commands::Serve {

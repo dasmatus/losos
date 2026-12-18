@@ -24,6 +24,7 @@
 import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { showsWizard } from './wizard-shown.ts';
 
 const { origin, close: closeServer } = await serve();
 const browser = await launch();
@@ -174,11 +175,12 @@ console.log('admin-ui browser checks');
 
 await check('a box nobody has set up opens the wizard, not a key prompt', async () => {
   const { page, errors } = await open({ claimed: false });
-  const text = await page.locator('body').innerText();
+  const shown = await showsWizard(page);
   assert.ok(
-    /Trust this box/i.test(text),
+    shown,
     `expected the wizard's first step; page errors: ${JSON.stringify(errors)}`,
   );
+  const text = await page.locator('body').innerText();
   assert.ok(
     !/Sign in to this box|spare admin key/i.test(text),
     'a fresh box must never ask for the admin key: nothing on the appliance prints it',
@@ -315,11 +317,8 @@ await check('no em dash reappears in the wizard copy', async () => {
 for (const path of ['/settings', '/settings/reset', '/storage', '/mesh', '/apps']) {
   await check(`an unclaimed box shows setup at ${path}, not the page`, async () => {
     const { page } = await open({ claimed: false, path });
-    const text = await page.locator('body').innerText();
-    assert.ok(
-      /Trust this box/i.test(text),
-      `${path} reached the app on a box with no owner`,
-    );
+    const shown = await showsWizard(page);
+    assert.ok(shown, `${path} reached the app on a box with no owner`);
     await page.close();
   });
 }

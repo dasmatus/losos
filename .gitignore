@@ -61,3 +61,4 @@ __pycache__/
 /p-*
 
 .tear-failures/
+/node_modules

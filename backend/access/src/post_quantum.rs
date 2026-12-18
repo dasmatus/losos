@@ -1,7 +1,7 @@
 //! The host key's post-quantum encryption subkey: ML-KEM-768+X25519 as
 //! RFC 9980 defines it, beside the Curve25519 one. A request sealed to it
 //! stays closed to someone who records it today and has a quantum computer
-//! later; a client that does not know the algorithm (GnuPG 2.4, OpenPGP.js
+//! later; a client that does not know the algorithm (`GnuPG` 2.4, OpenPGP.js
 //! 6) skips the subkey and keeps sealing to the classical one.
 
 use std::path::Path;
@@ -68,7 +68,7 @@ impl HybridSubkey {
     pub(crate) fn bind(secret: &mut SignedSecretKey) -> Result<(), KeyError> {
         let pgp =
             |what: &'static str| move |e: pgp::errors::Error| KeyError::Pgp(format!("{what}: {e}"));
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         let (public_params, secret_params) = KeyType::MlKem768X25519
             .generate(&mut rng)
             .map_err(pgp("generating the post-quantum subkey"))?;

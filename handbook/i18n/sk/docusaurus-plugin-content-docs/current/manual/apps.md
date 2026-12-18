@@ -26,7 +26,7 @@ pushuje s vlastným tokenom, ktorý si git pýta ako heslo: vyrobí ho
 zariadenia je súkromný repozitár `notshared/losos-config`
 ([Správa](../in-depth/administration)). Adresy na klonovanie sa riadia
 adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Repos na paneli
-**Aplikácie**.
+**Obchod**.
 
 ## LosOS Sheets
 
@@ -35,7 +35,7 @@ Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Tabuľka
 sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
 ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
 
-## Panel Aplikácie \{#the-apps-pane}
+## Panel Obchod \{#the-apps-pane}
 
 Pri každej aplikácii panel ukazuje, či je zapnutá, a odkaz. Pod nimi majú
 LosOS Cloud aj LosOS Repos vlastnú rozbaľovaciu sekciu, zavretú, kým ju
@@ -48,11 +48,21 @@ neotvoríte. Nové aplikácie prichádzajú z obchodu na tej istej stránke.
 Panel Aplikácie uvádza aj doplnky pre asistentov (servery MCP) a pre
 správcu aj služby z Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
 sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
-kontajneri ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
+kontajneri, predvolene ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
 priečinkom.
 
 Doplnok nainštalovaný do jedného asistenta je nástrojom tohto asistenta.
 Doplnok nainštalovaný na celý box je nástrojom všetkých asistentov.
+
+Služba sa pýta, pod ktorým účtom beží. **Vy** (`notshared`) je predvolený a
+vždy k dispozícii: jej súbory sú vo vašom vlastnom šifrovanom priečinku.
+**Mesh** (`shared`) sa ponúka, kým box zdieľa úložisko v sieti mesh, a
+**Lokálne brány** (`kindashared`), kým zdieľa s bránami vlastnej siete;
+súbory služby sú potom v priečinku tohto účtu. Stranu, ktorá je vypnutá,
+nemôžete zvoliť a box ju tiež odmietne. Keď sa strana neskôr vypne, jej
+služby sa zastavia a znova sa spustia, keď sa vráti. Služba beží na
+vlastnom [Dockeri](../in-depth/docker.md) daného účtu. Doplnky bežia vždy ako
+`notshared`.
 
 Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
 sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge
@@ -77,7 +87,7 @@ nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
 
 ## Nastavenia pre všetkých \{#settings-for-everyone}
 
-V sekciách LosOS Cloud a LosOS Repos má panel Aplikácie nastavenia, ktoré
+V sekciách LosOS Cloud a LosOS Repos má panel Obchod nastavenia, ktoré
 platia pre každý účet v danej aplikácii.
 
 Pre LosOS Cloud: koľko dní kôš drží vymazaný súbor. Prázdne pole ho drží
@@ -139,7 +149,7 @@ Widget **Štatistiky** ukáže poslednú hodinu na Prehľade. Pridáte ho cez
 Malé vlastné aplikácie, nákupný zoznam, rozpis domácich prác, zoznam kníh,
 ktoré opíšete a AI na zariadení napíše
 ([Vytvoriť s AI](../in-depth/widget-builder)). Sú pod **Vaše aplikácie** na
-stránke Aplikácie. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
+stránke Obchod. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
 karte **Vytvoriť s AI** alebo napíšte jej kód na karte **Kód**. Náhľad vedľa
 je skutočná aplikácia, takže ju môžete používať ešte pred uložením. Čo do
 nej zadáte, zabudne; uložená aplikácia si údaje drží na zariadení.

@@ -1,5 +1,5 @@
 //! The parts of Nextcloud's own API the desktop and phone apps need before
-//! they get to WebDAV: discovery, sign-in and the account.
+//! they get to `WebDAV`: discovery, sign-in and the account.
 //!
 //!   * `GET /status.php` says a server is here and which version it speaks;
 //!   * `GET /ocs/v{1,2}.php/cloud/capabilities` says what it can do, and the
@@ -18,11 +18,13 @@
 //! `statuscode`, v2 answers with the real HTTP status.
 
 use crate::cloud::auth::{Via, Who};
+use crate::cloud::convert::Float;
 use crate::cloud::util::xml_escape;
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{HttpRequest, HttpResponse};
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 /// The Nextcloud version the server reports. The apps warn about servers
 /// they think too old, so it is a current one; the box speaks the client
@@ -121,7 +123,12 @@ fn is_v2(req: &HttpRequest) -> bool {
 }
 
 /// An OCS answer: `data` on success, or a failure with `status` and a message.
-pub fn ocs(req: &HttpRequest, status: StatusCode, message: &str, data: Value) -> HttpResponse {
+pub(crate) fn ocs(
+    req: &HttpRequest,
+    status: StatusCode,
+    message: &str,
+    data: &Value,
+) -> HttpResponse {
     let v2 = is_v2(req);
     let ok = status.is_success();
     let code = if v2 {
@@ -150,7 +157,7 @@ pub fn ocs(req: &HttpRequest, status: StatusCode, message: &str, data: Value) ->
         let mut out = String::from(r#"<?xml version="1.0"?>"#);
         out.push_str("\n<ocs>");
         to_xml("meta", &meta, &mut out);
-        to_xml("data", &data, &mut out);
+        to_xml("data", data, &mut out);
         out.push_str("</ocs>\n");
         HttpResponse::build(http)
             .content_type("application/xml; charset=utf-8")
@@ -172,25 +179,31 @@ fn to_xml(name: &str, v: &Value, out: &mut String) {
     };
     match v {
         Value::Null => {
-            out.push_str(&format!("<{tag}/>"));
+            let _ = write!(out, "<{tag}/>");
         }
         Value::Object(map) => {
-            out.push_str(&format!("<{tag}>"));
+            let _ = write!(out, "<{tag}>");
             for (k, v) in map {
                 to_xml(k, v, out);
             }
-            out.push_str(&format!("</{tag}>"));
+            let _ = write!(out, "</{tag}>");
         }
         Value::Array(items) => {
-            out.push_str(&format!("<{tag}>"));
+            let _ = write!(out, "<{tag}>");
             for v in items {
                 to_xml("element", v, out);
             }
-            out.push_str(&format!("</{tag}>"));
+            let _ = write!(out, "</{tag}>");
         }
-        Value::Bool(b) => out.push_str(&format!("<{tag}>{}</{tag}>", if *b { 1 } else { 0 })),
-        Value::Number(n) => out.push_str(&format!("<{tag}>{n}</{tag}>")),
-        Value::String(s) => out.push_str(&format!("<{tag}>{}</{tag}>", xml_escape(s))),
+        Value::Bool(b) => {
+            let _ = write!(out, "<{tag}>{}</{tag}>", i32::from(*b));
+        }
+        Value::Number(n) => {
+            let _ = write!(out, "<{tag}>{n}</{tag}>");
+        }
+        Value::String(s) => {
+            let _ = write!(out, "<{tag}>{}</{tag}>", xml_escape(s));
+        }
     }
 }
 
@@ -199,7 +212,7 @@ pub fn user(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
     let free = cloud.store.free();
     let total = used.saturating_add(free);
     let relative = if total > 0 {
-        (used as f64 / total as f64 * 10000.0).round() / 100.0
+        (used.float() / total.float() * 10000.0).round() / 100.0
     } else {
         0.0
     };
@@ -207,7 +220,7 @@ pub fn user(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
         req,
         StatusCode::OK,
         "",
-        json!({
+        &json!({
             "enabled": true,
             "storageLocation": "",
             "id": who.login,
@@ -240,7 +253,7 @@ pub fn user(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
 /// A name for the Devices list from what the app calls itself:
 /// "Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud, nixos)" is the desktop
 /// client on Linux, "Nextcloud-android/3.30.0" the Android app.
-pub fn device_name(agent: &str) -> String {
+pub(crate) fn device_name(agent: &str) -> String {
     let lower = agent.to_ascii_lowercase();
     let os = if lower.contains("windows") {
         Some("Windows")
@@ -282,7 +295,7 @@ pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResp
             req,
             StatusCode::FORBIDDEN,
             "already an app password",
-            Value::Null,
+            &Value::Null,
         );
     }
     let client = device_name(
@@ -295,8 +308,8 @@ pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResp
         .auth
         .new_app_password(&cloud.store, &who.login, &client)
     {
-        Ok((_, pw)) => ocs(req, StatusCode::OK, "", json!({ "apppassword": pw })),
-        Err(_) => ocs(req, StatusCode::INTERNAL_SERVER_ERROR, "", Value::Null),
+        Ok((_, pw)) => ocs(req, StatusCode::OK, "", &json!({ "apppassword": pw })),
+        Err(_) => ocs(req, StatusCode::INTERNAL_SERVER_ERROR, "", &Value::Null),
     }
 }
 
@@ -304,17 +317,17 @@ pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResp
 pub fn delete_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
     match who.via {
         Via::AppPassword(id) => {
-            let _ = cloud.auth.revoke(&cloud.store, &who.login, id);
-            ocs(req, StatusCode::OK, "", json!([]))
+            let _ = crate::cloud::auth::Auth::revoke(&cloud.store, &who.login, id);
+            ocs(req, StatusCode::OK, "", &json!([]))
         }
-        Via::Header => ocs(req, StatusCode::FORBIDDEN, "no app password", Value::Null),
+        Via::Header => ocs(req, StatusCode::FORBIDDEN, "no app password", &Value::Null),
     }
 }
 
 /// The origin the client reached the box on, for the addresses Login Flow
 /// v2 hands back. nginx passes the scheme it saw (behind the edge, the
 /// browser's) in `X-Forwarded-Proto`.
-pub fn origin(req: &HttpRequest) -> String {
+pub(crate) fn origin(req: &HttpRequest) -> String {
     let scheme = req
         .headers()
         .get("x-forwarded-proto")
@@ -340,7 +353,7 @@ pub fn flow_start(req: &HttpRequest, cloud: &Cloud) -> HttpResponse {
             .and_then(|v| v.to_str().ok())
             .unwrap_or(""),
     );
-    match cloud.auth.start_flow(&cloud.store, &client) {
+    match crate::cloud::auth::Auth::start_flow(&cloud.store, &client) {
         Ok((poll, login)) => {
             let o = origin(req);
             HttpResponse::Ok().json(json!({
@@ -364,7 +377,7 @@ pub fn flow_poll(req: &HttpRequest, cloud: &Cloud, body: &[u8]) -> HttpResponse 
                 .into_owned()
         })
         .unwrap_or_default();
-    match cloud.auth.poll_flow(&cloud.store, &token) {
+    match crate::cloud::auth::Auth::poll_flow(&cloud.store, &token) {
         Ok(Some((login, pw))) => HttpResponse::Ok().json(json!({
             "server": origin(req),
             "loginName": login,
@@ -376,38 +389,4 @@ pub fn flow_poll(req: &HttpRequest, cloud: &Cloud, body: &[u8]) -> HttpResponse 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn devices_get_a_readable_name() {
-        assert_eq!(
-            device_name("Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud, nixos)"),
-            "Nextcloud desktop on Linux"
-        );
-        assert_eq!(
-            device_name("Mozilla/5.0 (Windows) mirall/3.16.0 (Nextcloud)"),
-            "Nextcloud desktop on Windows"
-        );
-        assert_eq!(
-            device_name("Mozilla/5.0 (Android) Nextcloud-android/3.30.0"),
-            "Nextcloud on Android"
-        );
-        assert_eq!(device_name(""), "A device");
-        assert_eq!(device_name("curl/8.0"), "curl/8.0");
-    }
-
-    #[test]
-    fn ocs_xml_turns_lists_into_elements() {
-        let mut out = String::new();
-        to_xml(
-            "data",
-            &json!({"a": [1, 2], "b": true, "c": "x<y"}),
-            &mut out,
-        );
-        assert_eq!(
-            out,
-            "<data><a><element>1</element><element>2</element></a><b>1</b><c>x&lt;y</c></data>"
-        );
-    }
-}
+mod tests;

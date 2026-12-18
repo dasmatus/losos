@@ -27,7 +27,7 @@ eigene Konfiguration der Box ist das private Repository
 `notshared/losos-config` ([Administration](../in-depth/administration)).
 Clone-Adressen folgen der Adresse, über die du die Box erreicht hast.
 Schalte es im Bereich
-**Apps** ab, wenn die Box nicht für Code gedacht ist.
+**Store** ab, wenn die Box nicht für Code gedacht ist.
 
 ## LosOS Sheets
 
@@ -37,7 +37,7 @@ Arbeitsmappe; eine `mdx`-Spalte wird mit dem Sanitizer des Geräts gerendert.
 Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
 `.sheets`-Datei (tar.xz) übertragen. Details unter [LosOS Sheets](sheets).
 
-## Der Bereich Apps \{#the-apps-pane}
+## Der Bereich Store \{#the-apps-pane}
 
 Für jede App zeigt der Bereich, ob sie an ist, und einen Link. Darunter haben LosOS
 Cloud und LosOS Repos je einen eigenen ausklappbaren Abschnitt, geschlossen,
@@ -50,12 +50,23 @@ bis du ihn öffnest. Neue Apps kommen aus dem Store auf derselben Seite.
 Der Bereich Apps listet auch Add-ons für die Assistenten (MCP-Server) und,
 für Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
 selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
-Jedes läuft in einem eigenen Container als Konto `notshared`, ohne
+Jedes läuft in einem eigenen Container, sofern nicht anders gewählt als Konto `notshared`, ohne
 zusätzliche Rechte und mit einem eigenen Ordner.
 
 Ein Add-on, das in einen Assistenten installiert ist, ist dessen Werkzeug.
 Eines, das auf der ganzen Box installiert ist, ist ein Werkzeug aller
 Assistenten.
+
+Ein Dienst fragt, unter welchem Konto er läuft. **Du** (`notshared`) ist
+voreingestellt und immer da: Seine Dateien liegen in deinem eigenen
+verschlüsselten Ordner. **Mesh** (`shared`) steht zur Wahl, solange die Box
+ihren Speicher in einem Mesh teilt, und **Lokale Gateways** (`kindashared`),
+solange sie mit den Gateways ihres eigenen Netzwerks teilt; die Dateien des
+Dienstes liegen dann im Ordner dieses Kontos. Eine Seite, die aus ist, kannst
+du nicht wählen, und die Box lehnt sie auch ab. Geht eine Seite später aus,
+halten ihre Dienste an und starten wieder, wenn sie zurückkommt. Ein Dienst
+läuft auf dem eigenen [Docker](../in-depth/docker.md) dieses Kontos. Add-ons
+laufen immer als `notshared`.
 
 Add-ons kommen aus der Community, deshalb werden sie nur installiert und
 ausgeführt, solange die Box einen offiziellen Edge direkt erreicht. Hinter
@@ -83,7 +94,7 @@ Add-ons nicht auf. Dienste und Skills brauchen den Edge nicht.
 
 ## Einstellungen für alle \{#settings-for-everyone}
 
-In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Apps die
+In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Store die
 Einstellungen, die für jedes Konto in der jeweiligen App gelten.
 
 Für LosOS Cloud: wie viele Tage der Papierkorb eine gelöschte Datei behält.
@@ -147,7 +158,7 @@ unter **Widget hinzufügen** hinzu. Ein Klick darauf öffnet die Seite.
 Kleine eigene Apps, eine Einkaufsliste, ein Putzplan, eine Leseliste,
 die du beschreibst und die KI auf der Box schreibt
 ([Mit KI bauen](../in-depth/widget-builder)). Sie stehen unter **Deine Apps**
-auf der Seite Apps. **App erstellen** öffnet den Editor: Beschreibe die App
+auf der Seite Store. **App erstellen** öffnet den Editor: Beschreibe die App
 im Tab **Mit KI bauen** oder schreibe ihren Code im Tab **Code**. Die
 Vorschau daneben ist die echte App, du kannst sie also vor dem Speichern
 benutzen. Was du dort eingibst, vergisst sie; die gespeicherte App behält

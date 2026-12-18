@@ -1,4 +1,4 @@
-use super::*;
+use super::{Assets, Context, Gate, Messages, Person, Prefs, Viewer};
 
 /// The parts of a page every handler needs.
 pub(super) struct Ctx {

@@ -18,7 +18,7 @@ fn cell_text(row: &Value, col: &str) -> String {
         .map(|v| match v {
             Value::String(s) => s.clone(),
             Value::Number(n) if n.as_f64().is_some_and(|f| f.fract() == 0.0) => {
-                format!("{}", n.as_f64().unwrap() as i64)
+                format!("{:.0}", n.as_f64().unwrap())
             }
             other => other.to_string(),
         })
@@ -122,7 +122,7 @@ fn xlsx_import_keeps_types_values_and_formulas() {
     let file = dir.path().join("sample.xlsx");
     fs::write(&file, xlsx()).unwrap();
     let (book, notes) = excel::import_excel(&file, dir.path(), "Sample").unwrap();
-    assert!(notes.is_empty(), "unexpected notes: {:?}", notes);
+    assert!(notes.is_empty(), "unexpected notes: {notes:?}");
     let s = Store::open(dir.path(), &book.id).unwrap();
     let sheets = s.list_sheets().unwrap();
     assert_eq!(sheets.len(), 1);
@@ -150,14 +150,14 @@ fn push_u16(v: &mut Vec<u8>, n: u16) {
 fn record(id: u16, data: &[u8]) -> Vec<u8> {
     let mut v = Vec::new();
     push_u16(&mut v, id);
-    push_u16(&mut v, data.len() as u16);
+    push_u16(&mut v, u16::try_from(data.len()).unwrap());
     v.extend_from_slice(data);
     v
 }
 fn biff_text(text: &str) -> Vec<u8> {
     let chars = text.encode_utf16().collect::<Vec<_>>();
     let mut v = Vec::new();
-    push_u16(&mut v, chars.len() as u16);
+    push_u16(&mut v, u16::try_from(chars.len()).unwrap());
     v.push(1); // UTF-16LE
     for c in chars {
         push_u16(&mut v, c);
@@ -227,7 +227,7 @@ fn xls() -> Vec<u8> {
     file[fat + 4..fat + 8].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
     for i in 2..(2 + sectors) {
         let next = if i + 1 < 2 + sectors {
-            (i + 1) as u32
+            u32::try_from(i + 1).unwrap()
         } else {
             0xFFFF_FFFE
         };
@@ -742,14 +742,12 @@ fn hostile_archives_are_refused() {
         let target = tempfile::tempdir().unwrap();
         assert!(
             archive::import_sheets(&path, target.path()).is_err(),
-            "hostile archive {} was accepted",
-            i
+            "hostile archive {i} was accepted"
         );
         assert_eq!(
             fs::read_dir(target.path()).unwrap().count(),
             0,
-            "hostile archive {} wrote a file",
-            i
+            "hostile archive {i} wrote a file"
         );
     }
 

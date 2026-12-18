@@ -173,6 +173,15 @@ const nodes: Record<string, NodeSpec> = {
   notes: { group: "block", content: "block+", defining: true, toDOM: () => block("aside", "mdx-speaker-notes") },
   page_header: { group: "block", content: "inline*", defining: true, toDOM: () => block("header", "mdx-page-header") },
   page_footer: { group: "block", content: "inline*", defining: true, toDOM: () => block("footer", "mdx-page-footer") },
+  /** A letter template's block (`<LetterPart>`): where it sits on the
+   * sheet comes from the front matter (cloud/office/paper/letter.ts). */
+  letter_part: {
+    group: "block",
+    content: "block+",
+    defining: true,
+    attrs: { part: { default: "address" } },
+    toDOM: (n) => ["div", { class: `letter-part letter-${String(n.attrs["part"])}`, "data-letter-part": String(n.attrs["part"]) }, 0],
+  },
 
   figure: {
     group: "block",
@@ -206,7 +215,7 @@ const nodes: Record<string, NodeSpec> = {
   raw: {
     group: "block",
     atom: true,
-    attrs: { source: { default: "" } },
+    attrs: { source: { default: "" }, number: { default: null } }, // number: raw-number.ts
     toDOM: (n) => ["pre", { class: "paper-raw" }, String(n.attrs["source"])],
   },
 
