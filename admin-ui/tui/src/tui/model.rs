@@ -106,6 +106,8 @@ pub enum Job {
     SetEdgePath {
         url: Option<String>,
     },
+    /// Set this computer up for one of the two, with the login session.
+    SetUp(crate::computer::Service),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,8 +122,6 @@ pub enum EditTarget {
     Secret(String),
     /// The disk's name typed back, to erase and add the disk at this path.
     AddDisk(String),
-    /// The owner's password, to set up this computer for one of the two.
-    Computer(crate::computer::Service),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

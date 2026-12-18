@@ -13,6 +13,7 @@ import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
 import emoji from "./emoji";
+import gifs from "./gifs";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import secureChatLaw from "./secure-chat-law";
@@ -22,10 +23,12 @@ import ci from "./ci";
 import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
 import credentials from "./credentials";
+import hive from "./hive";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
 import contacts from "./contacts";
+import folds from "./folds";
 import forum from "./forum";
 import games from "./games";
 import git from "./repos";
@@ -125,6 +128,7 @@ export const MESSAGES = {
   ...advanced,
   ...access,
   ...credentials,
+  ...hive,
   ...logs,
   ...problems,
   ...users,
@@ -146,6 +150,7 @@ export const MESSAGES = {
   ...manage,
   ...chat,
   ...emoji,
+  ...gifs,
   ...secureChat,
   ...secureChatLaw,
   ...secureChatLawEea,
@@ -161,6 +166,7 @@ export const MESSAGES = {
   ...calendar,
   ...menu,
   ...ci,
+  ...folds,
   ...forum,
   ...mention,
   ...games,

@@ -31,8 +31,11 @@ devenv, the git hooks and CI take their crate lists from it.
 | `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
-| `backend/mdx` | Markdown and MDX to sanitized HTML | LosOS Office, Notes and Sheets, as wasm in the browser |
-| `backend/sheets-core` | the Sheets formula grammar (SQL + wasm evaluation) | the Sheets service and the CSR page |
+
+losos-mdx (Markdown and MDX to sanitized HTML) and losos-sheets-core (the
+Sheets formula grammar) live in losos-project/common (`crates/mdx`,
+`crates/sheets-core`) and are taken by git; their browser builds are
+`.#losos-mdx-wasm` and `.#losos-sheets-wasm`.
 
 The Sheets data model, the `.sheets` format and why the local store uses
 SQLite rather than a Turso client are recorded in

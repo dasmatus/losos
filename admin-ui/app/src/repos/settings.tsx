@@ -11,6 +11,8 @@ import { git, type Repo } from "./api";
 import { ChatRoomSetting } from "./chat-room";
 import { explain, NotFound, RepoHeader, VisibilityField, WithRepo } from "./parts";
 import { gp } from "./paths";
+import { PaneFolds } from "@/screens/settings/folds";
+import { PaneSection } from "@/screens/settings/rows";
 
 /* A repository's own settings, for the people who administer it: its
  * name, its description, who may see it, its room in LosOS Chat, and
@@ -34,48 +36,51 @@ function Settings({ repo, reload }: { repo: Repo; reload: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <RepoHeader repo={repo} />
-      <form
-        className="flex max-w-xl flex-col gap-4 rounded-card border border-line bg-surface p-4"
-        data-repo-settings
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!changed || busy) return;
-          setBusy(true);
-          git.editRepo(repo.owner.login, repo.name, { name: name.trim(), description, visibility }).then(
-            (next) => {
-              setBusy(false);
-              toast.success(t("git.settings.saved"));
-              // A new name is a new route, which loads the repository again;
-              // the same name stays on this route, so it is loaded here.
-              if (next.name === repo.name) reload();
-              else navigate(gp(`/${next.owner.login}/${next.name}/settings`), { replace: true });
-            },
-            (err: unknown) => {
-              setBusy(false);
-              setError(explain(err));
-            },
-          );
-        }}
-      >
-        <h2 className="text-[14px] font-semibold">{t("git.settings.title")}</h2>
-        <Field invalid={error !== null}>
-          <FieldLabel htmlFor={`${id}-name`}>{t("git.repos.name")}</FieldLabel>
-          <Input id={`${id}-name`} value={name} autoComplete="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
-          {error !== null && <FieldError>{error}</FieldError>}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-description`}>{t("git.repos.description")}</FieldLabel>
-          <Textarea id={`${id}-description`} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
-        </Field>
-        <VisibilityField value={visibility} onChange={setVisibility} />
-        <div className="flex justify-end">
-          <Button type="submit" disabled={!changed || busy}>
-            {t("git.settings.save")}
-          </Button>
-        </div>
-      </form>
-      <ChatRoomSetting repo={repo} reload={reload} />
-      <AiReviewSetting owner={repo.owner.login} repo={repo.name} />
+      <PaneFolds className="max-w-xl">
+        <PaneSection title={t("git.settings.title")}>
+          <form
+            className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
+            data-repo-settings
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!changed || busy) return;
+              setBusy(true);
+              git.editRepo(repo.owner.login, repo.name, { name: name.trim(), description, visibility }).then(
+                (next) => {
+                  setBusy(false);
+                  toast.success(t("git.settings.saved"));
+                  // A new name is a new route, which loads the repository again;
+                  // the same name stays on this route, so it is loaded here.
+                  if (next.name === repo.name) reload();
+                  else navigate(gp(`/${next.owner.login}/${next.name}/settings`), { replace: true });
+                },
+                (err: unknown) => {
+                  setBusy(false);
+                  setError(explain(err));
+                },
+              );
+            }}
+          >
+            <Field invalid={error !== null}>
+              <FieldLabel htmlFor={`${id}-name`}>{t("git.repos.name")}</FieldLabel>
+              <Input id={`${id}-name`} value={name} autoComplete="off" spellCheck={false} onChange={(e) => setName(e.target.value)} />
+              {error !== null && <FieldError>{error}</FieldError>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-description`}>{t("git.repos.description")}</FieldLabel>
+              <Textarea id={`${id}-description`} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+            <VisibilityField value={visibility} onChange={setVisibility} />
+            <div className="flex justify-end">
+              <Button type="submit" disabled={!changed || busy}>
+                {t("git.settings.save")}
+              </Button>
+            </div>
+          </form>
+        </PaneSection>
+        <ChatRoomSetting repo={repo} reload={reload} />
+        <AiReviewSetting owner={repo.owner.login} repo={repo.name} />
+      </PaneFolds>
     </div>
   );
 }

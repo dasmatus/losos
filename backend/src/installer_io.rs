@@ -1,4 +1,6 @@
-//! The real [`Install`] implementation, and the `losos-ctl install` entry point.
+//! The installer medium's side of `losos-ctl install`: the splash, the
+//! console's commands, the network wait before the clone, and the entry
+//! point that walks losos-install-core's plan through [`Console`].
 //!
 //! Every external command is invoked with an argument list, never a shell
 //! string, so there is no quoting to get wrong on a path that formats disks.
@@ -8,12 +10,12 @@
 //! terminal-sensitive output and prompts working on tty1 while tty2 remains a
 //! readable command log. Outside the installer ISO, stdio is inherited normally.
 
+use crate::install_console::Console;
 use crate::install_screen::{self, Progress, Row};
-use crate::installer::{
-    execute, plan_install, resolve_drives, BlockDev, Install, LsblkOutput, Options, Tang,
-};
+use crate::installer::{plan_install, BlockDev, Options, Tang};
 use crate::io_backend::{atomic_write, env_or};
 use anyhow::{bail, Context};
+use losos_install_core::{Keyfile, Lsblk, Machine, Note, Step};
 use std::io::{Read, Write};
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
@@ -30,42 +32,11 @@ pub const DEFAULT_KEYFILE: &str = "/etc/keys/persist-keyfile";
 pub const DEFAULT_TARGET_REL: &str = "modules/install-target.nix";
 /// Where `--disko-script` writes the rendered target.
 pub const DEFAULT_EMIT_FILE: &str = "/tmp/losos-install-target.nix";
-/// Random bytes drawn for a generated keyfile. The file itself is their hex
-/// spelling, so it is twice this long; see `keyfile_text`.
-const KEYFILE_RANDOM_BYTES: usize = 2048;
 /// How long to wait for the flake's host to resolve before giving up, in
 /// seconds. Overridable with `LOSOS_NETWORK_TIMEOUT`.
 const DEFAULT_NETWORK_TIMEOUT_SECS: u64 = 600;
 /// Attempts at the clone itself once the host resolves.
 const CLONE_ATTEMPTS: u32 = 3;
-
-/// The production installer, and the boot screen it reports to when the
-/// medium's splash hosts it.
-#[derive(Default)]
-pub struct IoInstall {
-    screen: Option<(Splash, Progress)>,
-}
-
-impl IoInstall {
-    fn set_activity(&mut self, activity: Option<&str>) {
-        if let Some((splash, progress)) = self.screen.as_mut() {
-            progress.activity = activity.map(str::to_owned);
-            splash.show(&install_screen::progress(progress));
-        }
-    }
-
-    fn run_with_activity(
-        &mut self,
-        activity: &str,
-        exe: &str,
-        args: &[&str],
-    ) -> anyhow::Result<()> {
-        self.set_activity(Some(activity));
-        let result = run_live(exe, args);
-        self.set_activity(None);
-        result
-    }
-}
 
 /// The installer medium's boot screen, when it is the one on tty1.
 ///
@@ -158,7 +129,7 @@ impl Splash {
 }
 
 /// Write an installer message to tty1 and, on the installer ISO, tty2.
-fn log_line(message: &str) {
+pub(crate) fn log_line(message: &str) {
     println!("{message}");
     if std::env::var_os("LOSOS_INSTALLER_ISO").is_some() {
         crate::install_report::keep_line(message);
@@ -183,7 +154,7 @@ fn shell_quote(value: &str) -> String {
 /// and any interactive prompt must still receive keyboard input. `script`
 /// forwards the PTY to tty1 while recording the same stream on tty2. Outside
 /// the installer ISO (where tty2 may not exist), use ordinary inherited stdio.
-fn run_live(exe: &str, args: &[&str]) -> anyhow::Result<()> {
+pub(crate) fn run_live(exe: &str, args: &[&str]) -> anyhow::Result<()> {
     let status =
         if std::env::var_os("LOSOS_INSTALLER_ISO").is_some() && Path::new("/dev/tty2").exists() {
             let command = std::iter::once(exe)
@@ -219,7 +190,7 @@ fn run_live(exe: &str, args: &[&str]) -> anyhow::Result<()> {
 }
 
 /// Run a command quietly, surfacing stderr only if it fails.
-fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
+pub(crate) fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
     let out = Command::new(exe)
         .args(args)
         .output()
@@ -235,52 +206,9 @@ fn run_quiet(exe: &str, args: &[&str]) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Make a directory owner-only (0700).
-fn owner_only_dir(p: &Path) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::create_dir_all(p)?;
-    std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700))?;
-    Ok(())
-}
-
-/// The keyfile's contents for `random` bytes of entropy: their lowercase hex
-/// spelling, no newline.
-///
-/// The same file is read twice by two different readers, and they must see
-/// the same bytes. At boot, stage 1 feeds `/crypto_keyfile.bin` to cryptsetup
-/// as is, and so do `systemd-cryptenroll --unlock-key-file` (the TPM path's
-/// enrolment) and `cryptsetup resize`. At format time, disko's luks `passwordFile` becomes
-/// `<(echo -n "$(cat file)")` (lib/types/luks.nix), and bash's command
-/// substitution drops every NUL byte and any trailing newlines. With raw
-/// `/dev/urandom` output the volume was therefore formatted with a key that
-/// was *not* the file's contents (4096 random bytes lose about 16 NULs), and
-/// the first boot of a fresh install sat at "Please enter passphrase for disk
-/// persist" with no passphrase anyone could type. Hex is NUL-free and
-/// newline-free, so it survives the substitution byte for byte;
-/// `nix/tests/install.nix` asserts the generated file opens the volume.
-fn keyfile_text(random: &[u8]) -> String {
-    use std::fmt::Write;
-    random
-        .iter()
-        .fold(String::with_capacity(random.len() * 2), |mut s, b| {
-            let _ = write!(s, "{b:02x}");
-            s
-        })
-}
-
-/// Make a file owner-only (0600). It holds a LUKS key.
-fn owner_only_file(p: &Path) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600))?;
-    Ok(())
-}
-
-impl Install for IoInstall {
-    fn write_file_atomic(&mut self, path: &Path, text: &str) -> anyhow::Result<()> {
-        atomic_write(path, text.as_bytes())
-    }
-
-    fn name_box(&mut self, work: &Path, name: &str) -> anyhow::Result<()> {
+impl Console {
+    /// Write the box's name into the clone's overrides.
+    pub(crate) fn name_box(work: &Path, name: &str) -> anyhow::Result<()> {
         let file = work.join(crate::autoprovision::OVERRIDES_PATH);
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("reading {}", file.display()))?;
@@ -288,10 +216,10 @@ impl Install for IoInstall {
         atomic_write(&file, named.as_bytes())
     }
 
-    fn lay_provision(&mut self, stage: &Path, work: &Path) -> anyhow::Result<()> {
+    /// The mesh's staged configuration becomes this box's own.
+    pub(crate) fn lay_provision(stage: &Path, work: &Path) -> anyhow::Result<()> {
         let src = stage.join(crate::autoprovision::STAGE_OVERRIDES_FILE);
         let dst = work.join(crate::autoprovision::OVERRIDES_PATH);
-        self.set_activity(Some("Reading the mesh's configuration"));
         log_line(&format!(
             "autoprovision: {} becomes this box's own",
             crate::autoprovision::OVERRIDES_PATH
@@ -303,7 +231,6 @@ impl Install for IoInstall {
                 dst.display()
             )
         })?;
-        self.set_activity(None);
         Ok(())
     }
 
@@ -314,11 +241,8 @@ impl Install for IoInstall {
     /// Every way this can fail ends the function with a warning: the record
     /// it writes is bookkeeping for the mesh, and the running box repeats it
     /// every mesh sync push. The install it describes is already on the disk.
-    fn register_provision(&mut self, stage: &Path, work: &Path, mirror: &str, name: &str) {
-        self.set_activity(Some("Recording the box on the mirror"));
-        let done = register_box(stage, work, mirror, name);
-        self.set_activity(None);
-        match done {
+    pub(crate) fn register_provision(stage: &Path, work: &Path, mirror: &str, name: &str) {
+        match register_box(stage, work, mirror, name) {
             Ok(()) => log_line(&format!(
                 "autoprovision: {} is on the mirror under {}/",
                 name,
@@ -330,287 +254,99 @@ impl Install for IoInstall {
         }
     }
 
-    /// Generate the LUKS keyfile unless one already exists.
-    fn ensure_keyfile(&mut self, path: &Path) -> anyhow::Result<()> {
-        if path.exists() {
-            return Ok(());
-        }
-        log_line(&format!("losos-install: generating {}", path.display()));
-        if let Some(dir) = path.parent() {
-            owner_only_dir(dir)?;
-        }
-        let mut buf = vec![0u8; KEYFILE_RANDOM_BYTES];
-        {
-            std::fs::File::open("/dev/urandom")?.read_exact(&mut buf)?;
-        }
-        std::fs::write(path, keyfile_text(&buf))?;
-        owner_only_file(path)
-    }
-
-    fn run_disko_script(&mut self, path: &Path) -> anyhow::Result<()> {
-        self.run_with_activity(
-            "Partitioning and formatting disks",
-            &path.to_string_lossy(),
-            &[],
-        )
-    }
-
-    /// Clone the flake, then drop the clone's `.git`.
-    ///
-    /// This is not tidiness. Nix's git fetcher exposes only *tracked* files to
-    /// flake evaluation, and `install-target.nix` is written into the clone
-    /// after this returns — with `.git` present it would be invisible to
-    /// `disko --flake` and `nixos-install --flake`, the `builtins.pathExists`
-    /// guard in flake.nix would read false, and the build would fall back to
-    /// the default target drive and TPM mode. That means formatting the wrong
-    /// disk. Without `.git` the work dir is a plain path flake and every file
-    /// in it is visible.
+    /// Clone the flake: `argv` is the plan's `git clone [--branch B] URL
+    /// WORK`, run with git's progress.
     ///
     /// The autorun ISO starts this from tty1's autologin, which getty reaches
     /// long before `NetworkManager` has a DHCP lease, so the first clone used to
     /// die with "Could not resolve host" and drop the owner to a root shell.
     /// It now waits for the flake's host to resolve, then retries the clone a
     /// couple of times for a flaky first connection. Nothing destructive has
-    /// run by this point, so waiting is always safe.
-    fn clone_flake(&mut self, url: &str, branch: Option<&str>, work: &Path) -> anyhow::Result<()> {
+    /// run by this point, so waiting is always safe. A channel branch the
+    /// remote does not have falls back to its default branch.
+    pub(crate) fn clone_flake(&mut self, argv: &[String]) -> anyhow::Result<()> {
+        let [.., url, work] = argv else {
+            bail!("the clone has no URL and directory: {}", argv.join(" "));
+        };
+        let work = Path::new(work);
+        let branch = argv
+            .iter()
+            .position(|a| a == "--branch")
+            .and_then(|i| argv.get(i + 1));
         self.set_activity(Some("Checking network connection"));
         if let Some(host) = flake_host(url) {
-            let secs = std::env::var("LOSOS_NETWORK_TIMEOUT")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(DEFAULT_NETWORK_TIMEOUT_SECS);
-            let screen = &mut self.screen;
-            let waited = wait_for_host(&host, Duration::from_secs(secs), |s| {
-                if let Some((splash, p)) = screen.as_mut() {
-                    p.network_wait = Some(s);
-                    splash.show(&install_screen::progress(p));
-                }
-            });
-            if let Some((splash, p)) = self.screen.as_mut() {
-                if p.network_wait.take().is_some() && waited.is_ok() {
-                    splash.show(&install_screen::progress(p));
-                }
-            }
-            waited?;
+            self.wait_for_network(&host)?;
         }
         self.set_activity(Some("Downloading repository"));
         let branch = branch.filter(|b| !channel_missing(url, b));
-        let mut args = vec!["clone", "--progress", "--depth", "1"];
+        let mut clone = vec!["clone", "--progress", "--depth", "1"];
         if let Some(b) = branch {
-            args.extend(["--branch", b]);
+            clone.extend(["--branch", b.as_str()]);
         }
         let work_arg = work.to_string_lossy().into_owned();
-        args.extend([url, work_arg.as_str()]);
+        clone.extend([url.as_str(), work_arg.as_str()]);
         let mut attempt = 1;
         loop {
             if work.exists() {
                 std::fs::remove_dir_all(work)
                     .with_context(|| format!("clearing {}", work.display()))?;
             }
-            match run_live("git", &args) {
+            match run_live("git", &clone) {
                 Ok(()) => break,
                 Err(e) if attempt < CLONE_ATTEMPTS => {
-                    log_line(&format!(
-                        "losos-install: clone attempt {attempt} of {CLONE_ATTEMPTS} failed, retrying: {e:#}"
-                    ));
+                    log_line(&format!("losos-install: clone attempt {attempt} of {CLONE_ATTEMPTS} failed, retrying: {e:#}"));
                     std::thread::sleep(Duration::from_secs(5 * u64::from(attempt)));
                     attempt += 1;
                 }
                 Err(e) => return Err(e),
             }
         }
-        self.set_activity(Some("Preparing downloaded repository"));
-        let git_dir = work.join(".git");
-        if git_dir.exists() {
-            std::fs::remove_dir_all(&git_dir)
-                .with_context(|| format!("removing {}", git_dir.display()))?;
-        }
         self.set_activity(None);
         Ok(())
     }
 
-    /// Format and mount.
-    ///
-    /// `--yes-wipe-all-disks` is required: disko's combined destroy mode
-    /// otherwise prompts for confirmation on stdin, and an unattended run reads
-    /// EOF and aborts. This *is* the destructive unattended installer, so the
-    /// confirmation is answered up front.
-    fn run_disko(&mut self, work: &Path) -> anyhow::Result<()> {
-        let flake = format!("{}#install", work.to_string_lossy());
-        self.run_with_activity(
-            "Partitioning, encrypting and mounting disks",
-            "disko",
-            &[
-                "--mode",
-                "destroy,format,mount",
-                "--yes-wipe-all-disks",
-                "--flake",
-                &flake,
-            ],
-        )
-    }
-
-    /// Bind `src` (under the mounted `/mnt/persist`) onto `dst` (under the
-    /// `/mnt` tmpfs), creating both first.
-    fn bind_mount(&mut self, src: &Path, dst: &Path) -> anyhow::Result<()> {
-        std::fs::create_dir_all(src)?;
-        std::fs::create_dir_all(dst)?;
-        run_quiet(
-            "mount",
-            &["--bind", &src.to_string_lossy(), &dst.to_string_lossy()],
-        )
-    }
-
-    fn run_nixos_install(&mut self, work: &Path) -> anyhow::Result<()> {
-        let flake = format!("{}#install", work.to_string_lossy());
-        // The GHCR cache proxy serves signed on-demand artifacts. Pass it
-        // explicitly so nixos-install uses it even when the invocation
-        // overrides options; the Pages fallback was removed because it is
-        // unreliable.
-        // The running medium's modules/cache.nix sets the same list; pass it
-        // explicitly so a nix.conf override on the target cannot skip the proxy.
-        let substituters = "http://127.0.0.1:8787";
-        log_line("losos-install: starting nixos-install");
-        log_line(&format!(
-            "losos-install: substituters {substituters} (GHCR cache proxy)"
-        ));
-        log_line("losos-install: live nix output follows on this console");
-        self.run_with_activity(
-            "Substituting the system from the binary cache",
-            "nixos-install",
-            &[
-                "--flake",
-                &flake,
-                "--no-root-passwd",
-                "--option",
-                "extra-substituters",
-                substituters,
-                "--option",
-                "fallback",
-                "false",
-                "--option",
-                "always-allow-substitutes",
-                "true",
-            ],
-        )
-    }
-
-    /// Copy the flake to `/persist/etc/nixos` and make it a git repo, so the
-    /// `git+file:///etc/nixos` auto-upgrade has something to track.
-    fn lay_flake(&mut self, work: &Path, dest: &Path) -> anyhow::Result<()> {
-        if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)?;
+    /// Wait for `host` to resolve, showing the wait on the splash.
+    fn wait_for_network(&mut self, host: &str) -> anyhow::Result<()> {
+        let secs = std::env::var("LOSOS_NETWORK_TIMEOUT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(DEFAULT_NETWORK_TIMEOUT_SECS);
+        let screen = &mut self.screen;
+        let waited = wait_for_host(host, Duration::from_secs(secs), |s| {
+            if let Some((splash, p)) = screen.as_mut() {
+                p.network_wait = Some(s);
+                splash.show(&install_screen::progress(p));
+            }
+        });
+        if let Some((splash, p)) = self.screen.as_mut() {
+            if p.network_wait.take().is_some() && waited.is_ok() {
+                splash.show(&install_screen::progress(p));
+            }
         }
-        if dest.exists() {
-            std::fs::remove_dir_all(dest)?;
-        }
-        run_quiet(
-            "cp",
-            &["-a", &work.to_string_lossy(), &dest.to_string_lossy()],
-        )?;
-        run_quiet("chmod", &["-R", "u+w", &dest.to_string_lossy()])?;
+        waited
+    }
 
-        let d = dest.to_string_lossy().to_string();
-        let git = |args: &[&str]| -> anyhow::Result<()> {
-            let mut full = vec!["-C", &d];
-            full.extend_from_slice(args);
-            run_quiet("git", &full)
+    /// Move the splash's mark to plan step `step`, noting it for a problem
+    /// report the first time.
+    fn show_step(&mut self, step: usize, noted: &mut Option<usize>) {
+        let Some((splash, p)) = self.screen.as_mut() else {
+            return;
         };
-        git(&["init", "-q"])?;
-        git(&["add", "-A"])?;
-        git(&[
-            "-c",
-            "user.email=losos@local",
-            "-c",
-            "user.name=losos-install",
-            "commit",
-            "-qm",
-            "losos install",
-        ])
-    }
-
-    fn copy_keyfile(&mut self, src: &Path, dst: &Path) -> anyhow::Result<()> {
-        if let Some(dir) = dst.parent() {
-            owner_only_dir(dir)?;
+        if *noted != Some(step) {
+            *noted = Some(step);
+            if let Some(s) = p.steps.get(step) {
+                crate::install_report::note_step(s.doing, step + 1, p.steps.len());
+            }
         }
-        std::fs::copy(src, dst)
-            .with_context(|| format!("copying {} to {}", src.display(), dst.display()))?;
-        owner_only_file(dst)
-    }
-
-    /// Seal a LUKS2 token to the TPM2, unattended.
-    ///
-    /// `--unlock-key-file` authenticates with the keyfile the volume was just
-    /// formatted with, so nothing is typed. `--tpm2-pcrs=` (empty) binds the
-    /// token to no PCRs, on purpose: this box updates its firmware,
-    /// bootloader and kernel unattended and has no shell to recover from,
-    /// so a token bound to PCR 0 or 7 would
-    /// lock the owner out on the first firmware update. What the chip buys
-    /// without PCRs is that the disk alone (pulled, cloned, imaged) is
-    /// unreadable; a thief who takes the whole box keeps the chip and is
-    /// outside this threat model, as docs/security-model.md says.
-    ///
-    /// Inherited stdio: the tool prints what it sealed, and that belongs on
-    /// the installer console.
-    fn enroll_tpm(&mut self, device: &Path, keyfile: &Path) -> anyhow::Result<()> {
-        let unlock = format!("--unlock-key-file={}", keyfile.display());
-        self.run_with_activity(
-            "Sealing the disk key to the TPM",
-            "systemd-cryptenroll",
-            &[
-                "--tpm2-device=auto",
-                "--tpm2-pcrs=",
-                &unlock,
-                &device.to_string_lossy(),
-            ],
-        )
-    }
-
-    /// Seal the keyfile with Clevis to the TPM2 and a Tang server.
-    ///
-    /// The keyfile goes in on stdin and the JWE comes out on stdout into a
-    /// 0600 file, so the key is never an argument. The policy carries each
-    /// server's thumbprint, so Clevis checks the advertisement against it and
-    /// asks nothing; `-y` only covers the TPM2 pin's own question. A server
-    /// that cannot be reached fails the install here, before the long copy.
-    fn bind_tang(&mut self, keyfile: &Path, jwe: &Path, policy: &str) -> anyhow::Result<()> {
-        use std::os::unix::fs::OpenOptionsExt;
-        if let Some(dir) = jwe.parent() {
-            owner_only_dir(dir)?;
+        if p.current != step {
+            p.current = step;
+            splash.show(&install_screen::progress(p));
         }
-        let out = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(jwe)
-            .with_context(|| format!("creating {}", jwe.display()))?;
-        let input = std::fs::File::open(keyfile)
-            .with_context(|| format!("opening {}", keyfile.display()))?;
-        self.set_activity(Some("Sealing the disk key to the TPM and a Tang server"));
-        let status = Command::new("clevis")
-            .args(["encrypt", "sss", policy, "-y"])
-            .stdin(input)
-            .stdout(out)
-            .status();
-        self.set_activity(None);
-        let status = status.context("running clevis")?;
-        if !status.success() {
-            let _ = std::fs::remove_file(jwe);
-            bail!(
-                "clevis encrypt failed ({status}): is a Tang server reachable at the address given?"
-            );
-        }
-        Ok(())
-    }
-
-    fn log_info(&mut self, msg: &str) {
-        log_line(msg);
     }
 }
 
 /// Build and push the registration commit (see
-/// `IoInstall::register_provision` above).
+/// `Console::register_provision` above).
 fn register_box(stage: &Path, work: &Path, mirror: &str, name: &str) -> anyhow::Result<()> {
     use crate::autoprovision::{BRANCH, STAGE_OVERRIDES_FILE, TARGET_PATH};
 
@@ -823,7 +559,8 @@ fn read_block_devices() -> anyhow::Result<Vec<BlockDev>> {
             String::from_utf8_lossy(&out.stderr)
         );
     }
-    let parsed: LsblkOutput = serde_json::from_slice(&out.stdout).with_context(|| {
+    let text = String::from_utf8_lossy(&out.stdout);
+    let parsed = Lsblk::parse(&text).with_context(|| {
         format!(
             "could not parse lsblk output: {}",
             String::from_utf8_lossy(&out.stdout)
@@ -995,8 +732,9 @@ impl Flags {
 /// address to `claim` (0600, `{"url", "claim"}`); the edge keeps only its
 /// SHA-256. Runs before anything is planned, so an
 /// edge that does not answer stops the install before any disk is touched.
+///
 /// # Errors
-/// When the edge cannot be reached or its answer is refused.
+/// The edge did not answer, or the claim could not be written.
 pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
     use std::os::unix::fs::OpenOptionsExt;
     let base = crate::installer::edge_base(base).map_err(anyhow::Error::msg)?;
@@ -1041,7 +779,7 @@ pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
     let tang = crate::installer::edge_tang(&base, &String::from_utf8_lossy(&out.stdout))
         .map_err(anyhow::Error::msg)?;
     if let Some(dir) = claim.parent() {
-        owner_only_dir(dir)?;
+        Keyfile::private_dir(dir).map_err(|e| anyhow::anyhow!(e.to_string()))?;
     }
     let mut f = std::fs::OpenOptions::new()
         .write(true)
@@ -1068,8 +806,9 @@ pub fn request_edge_tang(base: &str, claim: &Path) -> anyhow::Result<Tang> {
 /// armoured public keys that parse and could be answered; one that does not
 /// stops the install before any disk is touched, because a box seeded with
 /// a key that never works has no other way to get one.
+///
 /// # Errors
-/// When a file cannot be read or holds no usable key.
+/// A file cannot be read or holds no usable key.
 pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut all: Vec<PathBuf> = files.to_vec();
     if let Some(medium) = std::env::var_os("LOSOS_INSTALL_GPG_KEYS_FILE") {
@@ -1120,8 +859,9 @@ pub fn load_gpg_keys(files: &[PathBuf]) -> Result<Vec<String>, String> {
 /// transport, provisions nothing.
 ///
 /// Returns the stage root, the directory the install plan lays from.
+///
 /// # Errors
-/// When the mirror yields nothing or cannot be read.
+/// The mirror cannot be read, is unsigned or is signed by no trusted key.
 pub fn stage_provision(
     mirror: &str,
     name: &str,
@@ -1175,7 +915,7 @@ pub fn stage_provision(
     ) else {
         bail!(
             "the mirror's {BRANCH} has no {OVERRIDES_PATH}: the mesh's shared configuration is missing - let a box's mesh sync seed it"
-        )
+        );
     };
     if trusted.is_empty() {
         bail!(
@@ -1228,48 +968,59 @@ pub fn stage_provision(
     Ok(stage.to_path_buf())
 }
 
-/// Plan and run an install. Devices are only enumerated when auto-detecting,
-/// so `--drives` works where `lsblk` fails or is absent. Under the splash
-/// the panel shows the plan's steps, its mark on the one that runs.
+/// Plan and run an install.
+///
+/// Devices are only enumerated when auto-detecting, so `--drives` works on a
+/// machine where `lsblk` would fail or is absent. Under the splash the
+/// panel shows the plan's steps, moving its mark as each one starts.
+///
 /// # Errors
-/// When planning or any step fails.
+/// Planning or any step of the plan failed.
 pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()> {
     let devs = match opts.drives {
         Some(_) => Vec::new(),
         None => read_block_devices()?,
     };
-    let acts = plan_install(opts, &devs).map_err(|e| anyhow::anyhow!(e))?;
-    let Some(splash) = splash.filter(|_| opts.emit_target.is_none()) else {
-        return execute(&mut IoInstall::default(), &acts);
-    };
-    let (steps, owner) = install_screen::steps(&acts);
-    let progress = Progress {
-        steps,
-        current: 0,
-        drives: resolve_drives(opts, &devs).map_err(|e| anyhow::anyhow!(e))?,
-        tpm: opts.tpm,
-        network_wait: None,
-        activity: Some("Preparing installer".into()),
-    };
-    splash.show(&install_screen::progress(&progress));
-    let mut io = IoInstall {
-        screen: Some((splash, progress)),
+    let plan = plan_install(opts, &devs).map_err(anyhow::Error::msg)?;
+    let (steps, owner) = install_screen::steps(&plan.0);
+    let screen = splash.filter(|_| opts.emit_target.is_none()).map(|splash| {
+        let drives = plan
+            .0
+            .iter()
+            .find_map(|s| match s {
+                Step::Note(Note::Drives(d)) => Some(d.clone()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let progress = Progress {
+            steps,
+            current: 0,
+            drives,
+            tpm: opts.tpm,
+            network_wait: None,
+            activity: Some("Preparing installer".into()),
+        };
+        splash.show(&install_screen::progress(&progress));
+        (splash, progress)
+    });
+    let mut machine = Machine {
+        runner: Console {
+            opts: opts.clone(),
+            screen,
+        },
+        entropy: PathBuf::from("/dev/urandom"),
+        committer: Options::committer(),
     };
     let mut noted = None;
-    for (act, &step) in acts.iter().zip(&owner) {
-        if let Some((splash, p)) = io.screen.as_mut() {
-            if noted != Some(step) {
-                noted = Some(step);
-                if let Some(s) = p.steps.get(step) {
-                    crate::install_report::note_step(s.doing, step + 1, p.steps.len());
-                }
-            }
-            if p.current != step {
-                p.current = step;
-                splash.show(&install_screen::progress(p));
+    for (step, &at) in plan.0.iter().zip(&owner) {
+        machine.runner.show_step(at, &mut noted);
+        if let Step::EnsureKeyfile(path) = step {
+            if !path.exists() {
+                log_line(&format!("losos-install: generating {}", path.display()));
             }
         }
-        execute(&mut io, std::slice::from_ref(act))?;
+        step.run(&mut machine)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     }
     Ok(())
 }

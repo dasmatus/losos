@@ -50,6 +50,13 @@ losos
 does not answer on plain `http://`; the box sends that address on to
 `https://`.
 
+A name ending in `.local` works on any computer, even one that cannot look
+such names up itself. `losos` asks the network for the box by that name
+first, the way the box announces itself, and asks the computer's own
+lookup only when no box answers. A name that still finds nothing says so.
+The box's address from its screen, such as `https://192.168.1.20`, works
+too.
+
 The first time, if the box's certificate is its own, `losos` shows the
 certificate's SHA-256 fingerprint. Compare it with the one your browser
 shows for the box, and say yes if they match. From then on `losos` talks
@@ -121,10 +128,10 @@ losos cloud setup
 losos repos setup
 ```
 
-Each asks for your LosOS password, the one you sign in to LosOS Login
-with, and sets up the computer you run it on. The **This computer** pane
-of the full-screen view does the same with one key. An administrator is who
-can run them.
+Each sets up the computer you run it on with the sign-in `losos login`
+made, so neither asks for your password. The **This computer** pane of the
+full-screen view does the same with one key. Each person gets their own
+LosOS Cloud app password and LosOS Repos token, in their own accounts.
 
 `cloud setup` asks the box for an app password for this computer alone
 and keeps it in the keychain where the file manager looks for it. LosOS
