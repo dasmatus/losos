@@ -119,3 +119,13 @@ does not hold and merging, so writes made on different boxes all stay. The
 mesh's configuration ([Autoprovision](autoprovision.md)) is one: each box
 writes only its own place in it, signed, and the box that reads it decides
 by the signatures what to take.
+
+## In the admin pages
+
+**Mesh** has a **Hive** section. It lists the boxes this one is paired
+with and the address each one's link answers on, and it marks the box the
+edge has this box's people on while it is busy. It also says whether this
+box stands in for others, which it does only while it shares its storage.
+Under the list, **Show a code** shows this box's pairing code, and the
+form beside it pairs with a box that shows one: type that box's name, such
+as `other-box.local`, and its code. Only administrators see the section.

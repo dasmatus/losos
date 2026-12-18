@@ -230,9 +230,6 @@
     "admin-ui/tui/tests/suite/common/mod.rs": {
       "constant": 2
     },
-    "admin-ui/tui/tests/suite/computer.rs": {
-      "constant": 1
-    },
     "admin-ui/tui/tests/suite/envelope.rs": {
       "constant": 1
     },

@@ -1,4 +1,4 @@
-/* The rules' strong signals: two positives per legal ground per language.
+/* The rules' strong signals: positives per legal ground per language.
  * Negatives, identifiers and the combined decision: sensitive-detector.unit.ts.
  *   bun tests/sensitive-rules.unit.ts */
 
@@ -20,9 +20,9 @@ const POSITIVES: Record<Category, { en: string[]; de: string[]; sk: string[] }> 
     sk: ["Som gay, nikomu to nehovor.", "Vstúpil som do odborov."],
   },
   criminal: {
-    en: ["He has a criminal record.", "She was convicted of fraud."],
-    de: ["Er ist vorbestraft.", "Sie wurde verurteilt wegen Betrugs."],
-    sk: ["Má záznam v registri trestov.", "Bol odsúdený za krádež."],
+    en: ["He has a criminal record.", "She was convicted of fraud.", "Let's commit tax fraud.", "We could launder the money."],
+    de: ["Er ist vorbestraft.", "Sie wurde verurteilt wegen Betrugs.", "Lass uns Steuern hinterziehen.", "Das ist Geldwäsche."],
+    sk: ["Má záznam v registri trestov.", "Bol odsúdený za krádež.", "Poďme spáchať daňový podvod.", "Skrátime daň, nikto to nezistí."],
   },
   identity: {
     en: ["What is your passport number?", "Write your social security number here."],

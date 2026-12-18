@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 import {
   Group,
   GroupCaption,
-  GroupTitle,
   PaneSection,
   Row,
   RowText,
@@ -226,8 +225,7 @@ function Ready({ stats }: { stats: Statistics }) {
         </div>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("statistics.hour.title")}</GroupTitle>
+      <PaneSection title={t("statistics.hour.title")}>
         <Group className="px-4 pt-4 pb-3">
           <MinuteChart minutes={stats.perMinute} height={96} className="h-32" />
           <div className="mt-2 flex justify-between text-[12px] text-muted">
@@ -238,8 +236,7 @@ function Ready({ stats }: { stats: Statistics }) {
         </Group>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("statistics.codes.title")}</GroupTitle>
+      <PaneSection title={t("statistics.codes.title")}>
         <Group>
           <Row>
             <div className="w-full py-1.5">
@@ -277,8 +274,7 @@ function Ready({ stats }: { stats: Statistics }) {
       {/* Traefik's metrics carry no HTTP version, so only a place that
        * counts protocols another way sends them; the box sends none. */}
       {protocolTotal > 0 && (
-        <PaneSection>
-          <GroupTitle>{t("statistics.protocols.title")}</GroupTitle>
+        <PaneSection title={t("statistics.protocols.title")}>
           <Group>
             <Row>
               <div className="w-full py-1.5">
@@ -318,8 +314,7 @@ function Ready({ stats }: { stats: Statistics }) {
         </PaneSection>
       )}
 
-      <PaneSection>
-        <GroupTitle>{t("statistics.routes.title")}</GroupTitle>
+      <PaneSection title={t("statistics.routes.title")}>
         <Group>
           {routes.length === 0 ? (
             <Row last>
