@@ -61,6 +61,17 @@ impl Answer {
     }
 }
 
+/// One request, ready to send: a JSON body, or the text a route reads raw,
+/// and for a destructive call the tool's name the person agreed to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    pub method: String,
+    pub path: String,
+    pub body: Value,
+    pub raw: bool,
+    pub confirm: Option<String>,
+}
+
 /// Anything that can carry a call: the envelope, or a table of answers in
 /// tests and the screenshots.
 pub trait Transport: Send + Sync {
@@ -78,6 +89,14 @@ pub trait Transport: Send + Sync {
     /// When the call fails or the host answers with a problem.
     fn post(&self, path: &str, body: Value) -> Result<Value> {
         self.request("POST", path, body)?.into_result()
+    }
+
+    /// A whole call. Only a carrier that can say so passes on the raw text
+    /// and the confirmation; the rest send the body as JSON.
+    /// # Errors
+    /// When the host cannot be reached or its answer cannot be opened.
+    fn call(&self, call: &Call) -> Result<Answer> {
+        self.request(&call.method, &call.path, call.body.clone())
     }
 }
 
