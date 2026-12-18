@@ -25,7 +25,7 @@ Repozitár nemôže nahradiť fyzické a administratívne kroky zadania:
 2. Skontrolovať jazykovú a administratívnu úpravu podľa pravidiel školy pre záverečné práce.
 3. Vyexportovať prezentáciu z `.slides` do podoby, ktorú škola požaduje na odovzdanie.
 4. Vypáliť CD alebo USB s textom práce a príslušnými súbormi.
-5. Nechať písomnú časť zviazáť, priložiť zadanie a odovzdať konzultantovi do 22. marca 2027 do 13:00 spolu s produktom.
+5. Nechať písomnú časť zviazať, priložiť zadanie a odovzdať konzultantovi do 22. marca 2027 do 13:00 spolu s produktom.
 
 ## Poznámka k overeniu
 
