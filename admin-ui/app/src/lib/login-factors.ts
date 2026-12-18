@@ -1,5 +1,5 @@
 /* LosOS Login's own second factors (losos-login, backend/src/signon/manage/):
- * listed, added and removed under /auth/api/ at Authelia's paths. Each change
+ * listed, added and removed under /auth/api/. Each change
  * needs the password typed again in the last five minutes; a refusal names
  * its reason ("elevation", "secondFactor", "refused", "banned", ...). */
 

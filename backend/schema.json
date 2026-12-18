@@ -1766,7 +1766,7 @@
       "GET /api/me": {
         "auth": true,
         "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"banner\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",
-        "note": "Who is calling (backend/src/http.rs, get_me). A person signed in at the box's sign-in page (Authelia at /auth/) arrives as the Remote-User nginx sets from Authelia's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=authelia), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). A company edge the owner lets manage the box (POST /api/edge/manage) answers with edge true, name null, admin false and the sections it may use. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
+        "note": "Who is calling (backend/src/http.rs, get_me). A person signed in at the box's sign-in page (LosOS Login at /auth/) arrives as the Remote-User nginx sets from LosOS Login's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=losos-login), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). A company edge the owner lets manage the box (POST /api/edge/manage) answers with edge true, name null, admin false and the sections it may use. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
       },
       "GET /api/chat": {
         "auth": true,
@@ -1843,7 +1843,7 @@
         "auth": true,
         "in": "{\"twoFactor\": bool, \"passwordDays\": 0..1200}",
         "out": "{\"twoFactor\": bool, \"passwordDays\": n}",
-        "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and Authelia keeps them out of LosOS Cloud and LosOS Repos, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
+        "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and LosOS Login keeps them out of LosOS Cloud and LosOS Repos, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
       },
       "POST /api/people/two-factor/reset": {
         "auth": true,
@@ -1906,7 +1906,7 @@
       },
       "GET /api/account": {
         "auth": true,
-        "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\", \"factors\": {\"app\": bool, \"passkeys\": [\"...\"], \"service\": \"authelia\"|\"lososLogin\"}, \"passwordSetAt\": seconds, \"passwordExpiresAt\": seconds|null, \"rules\": {\"twoFactor\": bool, \"passwordDays\": n}, \"locked\": [\"twoFactor\"|\"password\"]}",
+        "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\", \"factors\": {\"app\": bool, \"passkeys\": [\"...\"]}, \"passwordSetAt\": seconds, \"passwordExpiresAt\": seconds|null, \"rules\": {\"twoFactor\": bool, \"passwordDays\": n}, \"locked\": [\"twoFactor\"|\"password\"]}",
         "note": "The caller's own account on LosOS Login, for Your account. Section account; a person a rule holds reaches it whatever their sections. 409 for the spare key, which has no account, and on a box that does not sign people in itself."
       },
       "POST /api/account": {
@@ -1914,12 +1914,6 @@
         "in": "{\"displayName\": \"...\", \"email\": \"...\"}",
         "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\"}",
         "note": "The caller's own name (1 to 100 characters, one line) and email address. LosOS Cloud and LosOS Repos get them too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
-      },
-      "POST /api/account/code": {
-        "auth": true,
-        "in": "{\"password\": \"...\"}",
-        "out": "{\"code\": \"...\"}",
-        "note": "The one-time code LosOS Login last made for the caller, which it asks for before they add or remove an authenticator app or a passkey. The box sends no email, so the code is read from Authelia's notification file, behind the caller's password. 403 with wrongPassword:true, 404 with noCode:true. Section account."
       },
       "GET /api/recovery": {
         "auth": true,

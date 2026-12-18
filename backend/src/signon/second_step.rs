@@ -124,6 +124,11 @@ impl Service {
             .ok()?
             .into_iter()
             .map(|key| key.id)
+            .filter(|id| {
+                self.store
+                    .rows(|rows| rows.serves(id, &party.id))
+                    .unwrap_or(false)
+            })
             .collect();
         let purpose = Purpose::Second {
             digest: token.digest(),
@@ -162,7 +167,13 @@ impl Service {
             .rows(|rows| rows.passkey(&asserted.id))
             .ok()
             .flatten();
-        let stored = stored.filter(|key| key.name == name);
+        let stored = stored.filter(|key| {
+            key.name == name
+                && self
+                    .store
+                    .rows(|rows| rows.serves(&key.id, &party.id))
+                    .unwrap_or(false)
+        });
         let count = stored
             .as_ref()
             .and_then(|key| asserted.verify(&party, &key.cose, key.sign_count, false));

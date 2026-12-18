@@ -53,10 +53,14 @@ impl Service {
         };
         let handle = self
             .store
-            .rows(|rows| rows.handle(&key.name))
+            .rows(|rows| rows.handle_of(&key.id, &key.name))
             .ok()
             .flatten();
-        let same_person = handle.is_some() && asserted.user_handle == handle;
+        let serves = self
+            .store
+            .rows(|rows| rows.serves(&key.id, &party.id))
+            .unwrap_or(false);
+        let same_person = serves && handle.is_some() && asserted.user_handle == handle;
         let count = asserted.verify(&party, &key.cose, key.sign_count, true);
         let person = self.people.get(&key.name).ok().flatten();
         let (Some(count), Some(person), true) = (count, person, same_person) else {

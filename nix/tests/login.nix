@@ -1,20 +1,13 @@
-# nixos-test-vms config for LosOS Login's own sign-in service
-# (modules/login.nix, losos.identity.engine = "losos-login").
+# nixos-test-vms config for LosOS Login, the box's own sign-in service
+# (modules/login.nix).
 #
-# A box with the real admin UI behind losos-login in Authelia's place, and a
-# laptop with a browser on the LAN. It checks what the engine switch
-# promises: losos-login waits for the claim, nginx sends /auth/ and its
-# question before every /api/ request to it, the page signs a person in
-# without JavaScript, a wrong password and a form from another site are
-# refused, a made-up `Remote-User` is dropped, and signing out ends the
-# session. Authelia and its Redis do not run.
-#
-# `engine` picks the program, so the same box with "authelia" shows the
-# page it replaces; the pictures of /auth/ land in the output's `shots`.
-{
-  pkgs,
-  engine ? "losos-login",
-}:
+# A box with the real admin UI behind losos-login, and a laptop with a
+# browser on the LAN. It checks that losos-login waits for the claim, nginx
+# sends /auth/ and its question before every /api/ request to it, the page
+# signs a person in without JavaScript, a wrong password and a form from
+# another site are refused, a made-up `Remote-User` is dropped, and signing
+# out ends the session. The pictures of /auth/ land in the output's `shots`.
+{ pkgs }:
 
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
@@ -72,7 +65,6 @@ pkgs.testers.nixosTest {
           backend.package = lososPkgs.losos-ctl;
           admin.ui = lososPkgs.losos-admin-ui;
           git.enable = false;
-          identity.engine = engine;
         };
         systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
         virtualisation = {
@@ -99,8 +91,7 @@ pkgs.testers.nixosTest {
     BOX = "192.168.1.1"
     PASSWORD = "Correct-Horse-Battery-9"
     PEOPLE = "/var/lib/losos-identity/users.yml"
-    NEW = "${engine}" == "losos-login"
-    UNIT = "losos-login.service" if NEW else "authelia-losos.service"
+    UNIT = "losos-login.service"
 
     start_all()
     box.wait_for_unit("lososd.service")
@@ -127,41 +118,42 @@ pkgs.testers.nixosTest {
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=120)
 
-    if NEW:
-        with subtest("Authelia and its Redis are not there"):
-            box.fail("systemctl cat authelia-losos.service")
-            box.fail("systemctl cat redis-losos-login.service")
-            group = box.succeed(f"stat -c %G {PEOPLE}").strip()
-            assert group == "losos-login", group
+    with subtest("the people file is LosOS Login's to read"):
+        group = box.succeed(f"stat -c %G {PEOPLE}").strip()
+        assert group == "losos-login", group
 
-        with subtest("the page signs in without JavaScript"):
-            page = curl(f"https://{BOX}/auth/")
-            # The form is plain HTML; the only script is the passkey button's.
-            assert 'method="post" action="/auth/"' in page, page
-            assert re.findall(r"<script[^>]*>", page) in ([], ['<script src="/auth/passkey.js" defer>']), page
-            assert status(f"https://{BOX}/api/me") == "401"
-            form = f"--data-urlencode username=matus --data-urlencode password={PASSWORD}"
-            head = curl(
-                f"-D - -o /dev/null https://{BOX}/auth/ -H 'Origin: https://{BOX}' {form}"
-                " --data-urlencode rd=https://192.168.1.1/settings/account"
-            )
-            assert re.search(r"(?m)^HTTP/\S+ 303", head), head
-            assert re.search(r"(?im)^location: https://192\.168\.1\.1/settings/account", head), head
-            found = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
-            assert found, head
-            cookie = found.group(1)
-            me = json.loads(curl(f"-f https://{BOX}/api/me -H 'Cookie: {cookie}'"))
-            assert me["name"] == "matus" and me["admin"] is True, me
+    with subtest("the page signs in without JavaScript"):
+        page = curl(f"https://{BOX}/auth/")
+        # The form is plain HTML; the scripts are the passkey button's and
+        # the pixel field's, both files of the box.
+        assert 'method="post" action="/auth/"' in page, page
+        scripts = ['<script src="/auth/passkey.js" defer>', '<script src="/auth/field.js" defer>']
+        assert re.findall(r"<script[^>]*>", page) == scripts, page
+        for path in ["field.js", "pixels.svg"]:
+            assert status(f"https://{BOX}/auth/{path}") == "200", path
+        assert status(f"https://{BOX}/api/me") == "401"
+        form = f"--data-urlencode username=matus --data-urlencode password={PASSWORD}"
+        head = curl(
+            f"-D - -o /dev/null https://{BOX}/auth/ -H 'Origin: https://{BOX}' {form}"
+            " --data-urlencode rd=https://192.168.1.1/settings/account"
+        )
+        assert re.search(r"(?m)^HTTP/\S+ 303", head), head
+        assert re.search(r"(?im)^location: https://192\.168\.1\.1/settings/account", head), head
+        found = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
+        assert found, head
+        cookie = found.group(1)
+        me = json.loads(curl(f"-f https://{BOX}/api/me -H 'Cookie: {cookie}'"))
+        assert me["name"] == "matus" and me["admin"] is True, me
 
-        with subtest("a wrong password, a foreign form and a made-up person are refused"):
-            wrong = "--data-urlencode username=matus --data-urlencode password=Not-It-123"
-            assert status(f"https://{BOX}/auth/ -H 'Origin: https://{BOX}' {wrong}") == "401"
-            assert status(f"https://{BOX}/auth/ -H 'Origin: https://evil.example' {form}") == "403"
-            assert status(f"https://{BOX}/api/me -H 'Remote-User: matus'") == "401"
+    with subtest("a wrong password, a foreign form and a made-up person are refused"):
+        wrong = "--data-urlencode username=matus --data-urlencode password=Not-It-123"
+        assert status(f"https://{BOX}/auth/ -H 'Origin: https://{BOX}' {wrong}") == "401"
+        assert status(f"https://{BOX}/auth/ -H 'Origin: https://evil.example' {form}") == "403"
+        assert status(f"https://{BOX}/api/me -H 'Remote-User: matus'") == "401"
 
-        with subtest("signing out ends the session"):
-            curl(f"-f -X POST https://{BOX}/auth/api/logout -H 'Cookie: {cookie}'")
-            assert status(f"https://{BOX}/api/me -H 'Cookie: {cookie}'") == "401"
+    with subtest("signing out ends the session"):
+        curl(f"-f -X POST https://{BOX}/auth/api/logout -H 'Cookie: {cookie}'")
+        assert status(f"https://{BOX}/api/me -H 'Cookie: {cookie}'") == "401"
 
     with subtest("pictures of the sign-in page"):
         laptop.succeed(f"losos-capture --base https://{BOX} --plan ${plan} --out /tmp/shots")

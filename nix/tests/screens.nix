@@ -132,7 +132,7 @@ pkgs.testers.nixosTest {
             "curl -skf -X POST https://mattbox.local/api/setup/claim"
             f" -H 'Content-Type: application/json' -d '{body}'"
         )
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
 
     with subtest("the shots"):
