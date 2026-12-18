@@ -45,6 +45,7 @@ impl AppState {
             tenants: Arc::new(TenantCache::default()),
             limiter: Arc::new(Semaphore::new(MAX_INFLIGHT)),
             last_shed: Arc::new(std::sync::Mutex::new(None)),
+            failover: Arc::default(),
             market,
             onramp,
             inference,

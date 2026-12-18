@@ -56,7 +56,7 @@ impl Sweep {
 }
 
 fn main() -> anyhow::Result<()> {
-    losos_ctl::trace::init("info");
+    losos_trace::Stderr::init("info");
     let cli = Cli::parse();
     let service = web::Data::new(Service::new(
         People::new(cli.people, None),

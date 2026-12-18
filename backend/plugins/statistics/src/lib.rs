@@ -11,13 +11,13 @@
 pub mod model;
 pub mod prom;
 
-use losos_plugin::{cache, clock, config, http, log, Plugin, Request, Response};
+use losos_plugin::{http, Cache, Clock, Config, Log, Plugin, Request, Response};
 use model::Ring;
 
 const RING: &str = "ring";
 
 fn traefik() -> Option<String> {
-    config::get("traefik").filter(|u| !u.trim().is_empty())
+    Config::get("traefik").filter(|u| !u.trim().is_empty())
 }
 
 fn read_metrics(base: &str) -> Result<model::Snapshot, String> {
@@ -28,18 +28,18 @@ fn read_metrics(base: &str) -> Result<model::Snapshot, String> {
     if !answer.is_success() {
         return Err(format!("Traefik answered {}", answer.status));
     }
-    Ok(model::snapshot(&prom::parse(&answer.text()), clock::now()))
+    Ok(model::snapshot(&prom::parse(&answer.text()), Clock::now()))
 }
 
 fn sample() {
     let Some(base) = traefik() else { return };
     match read_metrics(&base) {
         Ok(snap) => {
-            let mut ring: Ring = cache::get_json(RING).unwrap_or_default();
+            let mut ring: Ring = Cache::get_json(RING).unwrap_or_default();
             ring.push(snap);
-            cache::set_json(RING, &ring, 0);
+            Cache::set_json(RING, &ring, 0);
         }
-        Err(e) => log::debug(&format!("no sample this minute: {e}")),
+        Err(e) => Log::debug(&format!("no sample this minute: {e}")),
     }
 }
 
@@ -58,7 +58,7 @@ impl Plugin for StatisticsPlugin {
         let live = match read_metrics(&base) {
             Ok(s) => s,
             Err(e) => {
-                log::warn(&format!("reading Traefik's metrics: {e}"));
+                Log::warn(&format!("reading Traefik's metrics: {e}"));
                 return Response::ok(&model::unavailable(
                     "The part of the box that opens the apps' ports is not answering yet.",
                 ));
@@ -71,7 +71,7 @@ impl Plugin for StatisticsPlugin {
             .and_then(|a| a.json::<serde_json::Value>())
             .map(|v| model::ports(&v))
             .unwrap_or_default();
-        let ring: Ring = cache::get_json(RING).unwrap_or_default();
+        let ring: Ring = Cache::get_json(RING).unwrap_or_default();
         Response::ok(&model::report(&live, &ring, &ports))
     }
 

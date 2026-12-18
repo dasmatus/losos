@@ -83,6 +83,7 @@ impl Tenants {
                 tunnel_port: v.tunnel_port,
                 token: token.to_string(),
                 llm_port: None,
+                serve_port: None,
                 tls: v.tls.clone(),
             });
         }
@@ -134,6 +135,7 @@ impl Tenants {
                 tunnel_port: r.tunnel_port,
                 token,
                 llm_port: None,
+                serve_port: None,
                 tls: r.tls,
             });
         }
