@@ -69,12 +69,44 @@ fn only_repos_on_a_box_without_losos_repos_says_so() {
     );
 }
 
-#[test]
-fn the_body_is_read_strictly() {
+/// The extractor's answer for one body: the device and `only`, or the refusal.
+async fn read(body: &'static str) -> (u16, String) {
     use super::ask::Ask;
-    let ask = Ask::read(br#"{"device":"laptop","only":"repos"}"#).unwrap();
-    assert_eq!((ask.device.as_str(), ask.only()), ("laptop", Some("repos")));
-    assert_eq!(Ask::read(br#"{"device":"laptop"}"#).unwrap().only(), None);
-    assert!(Ask::read(br#"{"device":"laptop","only":"mail"}"#).is_none());
-    assert!(Ask::read(b"[]").is_none());
+    use actix_web::{test as call, web, App};
+    let echo = |ask: web::Json<Ask>| async move { format!("{} {:?}", ask.device, ask.only()) };
+    let app = call::init_service(
+        App::new().service(
+            web::resource("/")
+                .app_data(Ask::config())
+                .route(web::post().to(echo)),
+        ),
+    )
+    .await;
+    let req = call::TestRequest::post()
+        .uri("/")
+        .insert_header(("content-type", "application/json"))
+        .set_payload(body)
+        .to_request();
+    let answer = call::call_service(&app, req).await;
+    let status = answer.status().as_u16();
+    (
+        status,
+        String::from_utf8(call::read_body(answer).await.to_vec()).unwrap(),
+    )
+}
+
+#[actix_web::test]
+async fn the_body_is_read_strictly() {
+    let shape = serde_json::json!({ "error": super::ask::Ask::shape() }).to_string();
+    let repos = read(r#"{"device":"laptop","only":"repos"}"#).await;
+    assert_eq!(repos, (200, "laptop Some(\"repos\")".to_owned()));
+    assert_eq!(
+        read(r#"{"device":"laptop"}"#).await,
+        (200, "laptop None".to_owned())
+    );
+    assert_eq!(
+        read(r#"{"device":"laptop","only":"mail"}"#).await,
+        (400, shape.clone())
+    );
+    assert_eq!(read("[]").await, (400, shape));
 }

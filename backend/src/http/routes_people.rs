@@ -101,7 +101,11 @@ impl Routes {
                 "/api/login-devices/self/duress",
                 web::post().to(post_login_device_duress),
             )
-            .route("/api/devices/backups", web::post().to(post_device_backups))
+            .service(
+                web::resource("/api/devices/backups")
+                    .app_data(crate::losos::device_backups::ask::Ask::config())
+                    .route(web::post().to(post_device_backups)),
+            )
             .route(
                 "/api/devices/directory",
                 web::get().to(get_device_directory),
