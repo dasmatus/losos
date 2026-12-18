@@ -20,8 +20,8 @@ use x509_cert::Certificate;
 pub fn spki_pin(der: &[u8]) -> Result<String, String> {
     let cert = Certificate::from_der(der).map_err(|e| format!("not a certificate: {e}"))?;
     let spki = cert
-        .tbs_certificate
-        .subject_public_key_info
+        .tbs_certificate()
+        .subject_public_key_info()
         .to_der()
         .map_err(|e| format!("the key: {e}"))?;
     Ok(base64::engine::general_purpose::STANDARD.encode(Sha256::digest(spki)))

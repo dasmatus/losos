@@ -8,7 +8,7 @@ mod charts;
 mod grid;
 mod shift;
 use crate::cloud::convert::{Index, Signed, Unsigned};
-use rand::Rng;
+use rand::RngExt;
 use rusqlite::types::Value as Sql;
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
@@ -114,7 +114,7 @@ fn field_letter(position: usize) -> String {
 }
 
 fn safe_id() -> String {
-    let n: u64 = rand::thread_rng().gen();
+    let n: u64 = rand::rng().random();
     format!("{n:016x}")
 }
 
