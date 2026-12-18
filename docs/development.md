@@ -367,17 +367,16 @@ this is the reasoning behind it.
   "Fixing" it with `allow 127.0.0.1` exposes the whole admin interface to the
   internet whenever `losos.proxy.enable` is on. Test against lososd's :8082
   directly, or curl with a LAN source address.
-- **Sign-in is LosOS Login (Authelia), over a people file lososd writes.**
-  People sign in at `https://<host>/auth/` (`modules/identity.nix`). nginx asks Authelia
-  before every `/api/` request (`auth_request`) and passes `Remote-User`,
-  which lososd believes only from loopback and only with
-  `LOSOS_IDENTITY=authelia`. lososd is the only writer of
-  `/var/lib/losos-identity/users.yml` (`backend/src/people.rs`, argon2id
-  hashes), and Authelia must start only after that file exists. Its file
-  backend refuses an empty users map, and with no file it writes an example
-  account of its own. A request with `Authorization: Bearer` skips Authelia
-  in the authz location and lososd checks the token itself, which is what
-  keeps the spare key working while Authelia is down; keep that bypass, and
+- **Sign-in is LosOS Login (`losos-login`), over a people file lososd writes.**
+  People sign in at `https://<host>/auth/` (`modules/identity.nix`,
+  `modules/login.nix`). nginx asks LosOS Login before every `/api/` request
+  (`auth_request`) and passes `Remote-User`, which lososd believes only from
+  loopback and only with `LOSOS_IDENTITY=losos-login`. lososd is the only
+  writer of `/var/lib/losos-identity/users.yml` (`backend/src/people.rs`,
+  argon2id hashes), and `losos-login.service` starts only after that file
+  exists. A request with `Authorization: Bearer` skips LosOS Login in the
+  authz location and lososd checks the token itself, which is what keeps
+  the spare key working while LosOS Login is down; keep that bypass, and
   keep the spare-key path in the sign-in dialog. Who may call what is
   `backend/sections.json`, read by lososd (`backend/src/sections.rs`) and by
   nginx; a route missing there is admin only. `nix/tests/identity.nix` boots it.
