@@ -84,7 +84,7 @@ pub fn import_excel(
                 };
                 let formula = imported.formulas.get(&(row_index, *col));
                 let stored = if let Some(source) = formula {
-                    match losos_sheets_core::to_sql(source, &format!("s_{}", sheet.id)) {
+                    match losos_sheets_core::Formula::to_sql(source, &format!("s_{}", sheet.id)) {
                         Ok(_) => Value::String(format!("={source}")),
                         Err(e) => {
                             notes.push(ImportNote {

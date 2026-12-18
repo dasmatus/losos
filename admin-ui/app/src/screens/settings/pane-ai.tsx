@@ -2,7 +2,7 @@ import { HelpLink } from "@/components/ui/help-link";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { paneHref } from "@/lib/routes";
-import { Group, GroupCaption, GroupTitle, PaneSection, SwitchRow } from "./rows";
+import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type SiteForm } from "./site-settings";
 
 /* The AI master switch and each feature's own toggle.
@@ -49,8 +49,7 @@ export function AiPane({ form }: { form: SiteForm }) {
   return (
     <>
       {master !== null && (
-        <PaneSection data-testid="ai-pane">
-          <GroupTitle hint={t("settings.ai.master.hint")}>{t("settings.ai.master.group")}</GroupTitle>
+        <PaneSection data-testid="ai-pane" title={t("settings.ai.master.group")} hint={t("settings.ai.master.hint")}>
           <Group>
             <SwitchRow
               id="ai-disable"
@@ -68,8 +67,7 @@ export function AiPane({ form }: { form: SiteForm }) {
       )}
 
       {office !== null && (
-        <PaneSection>
-          <GroupTitle>{t("settings.ai.office.group")}</GroupTitle>
+        <PaneSection title={t("settings.ai.office.group")}>
           <Group>
             <SwitchRow
               id="ai-office"
@@ -98,8 +96,7 @@ export function AiPane({ form }: { form: SiteForm }) {
       )}
 
       {experimental.length > 0 && (
-        <PaneSection>
-          <GroupTitle hint={t("settings.ai.experimental.hint")}>{t("settings.ai.experimental.group")}</GroupTitle>
+        <PaneSection title={t("settings.ai.experimental.group")} hint={t("settings.ai.experimental.hint")}>
           <Group>
             {experimental.map(({ row, slot }, index) => (
               <SwitchRow

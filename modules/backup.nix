@@ -1,7 +1,9 @@
 # Backups to an S3 bucket, restoring them, and the boot-time wipe of an erase.
 #
 # lososd decides (backend/src/backup.rs, backend/src/erase.rs); this module
-# provides what it starts. Three pieces:
+# provides what it starts. The two scripts are losos-project/common's backup
+# module (losos.common.backup) with LosOS's folders and hooks; the put-back
+# half of a restore is modules/backup-restore.nix. Three pieces:
 #
 #   losos-backup     a script lososd runs as a `systemd-run` transient unit
 #                    (one unit per job, `losos-backup-<job>`). It dumps the
@@ -59,27 +61,15 @@ let
     else
       pkgs.postgresql_18;
 
-  # The scripts' working directory: the job log, the last report, and the
-  # staging directories. The wipe deletes it with the rest, since a staging
-  # copy of the databases is the owner's data.
-  workDir = "/var/lib/losos-backup";
+  # The scripts' working directory (common's default): the job log, the
+  # last report, and the staging directories. The wipe deletes it with the
+  # rest, since a staging copy of the databases is the owner's data.
+  inherit (config.losos.common.backup) workDir scripts;
   # What an erase gave up outside the box, as counts. The wipe keeps it
   # (modules/factory-wipe.nix), so the next owner (or the same one) can see
   # it happened.
   eraseDir = "/var/lib/losos-erase";
 
-  # The local cluster's containerd (modules/cluster.nix, `localCriSocket`),
-  # not rke2's: the box's own pods are the ones holding the app data.
-  localCri = "unix:///run/containerd/containerd.sock";
-
-  # Where everything lives. Absolute, because restic stores absolute paths
-  # and a restore puts each one back where it came from.
-  appDirs = [
-    "/var/lib/losos-cloud"
-    "/var/lib/losos-repos"
-    "/var/lib/losos-sheets"
-    "/var/lib/losos-forum"
-  ];
   # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
   # file is copied with SQLite's own backup into the staging folder, and the
   # three files restic would read mid-write are left out of the copy.
@@ -95,7 +85,6 @@ let
   # each other, so the server stops for the moment a local copy takes.
   mail = config.lososInternal.mail.live;
   mailStore = "/home/shared/data/mail/store";
-  mailPlanMarker = "/home/shared/data/mail/plan.sha256";
 
   # Opening the fscrypt domain for the length of a copy, and closing it again
   # only if it was closed before. Linux gives no ciphertext for a locked
@@ -173,35 +162,13 @@ let
         close_domain_${u}() { :; }
       '';
 
-  # restic's S3 options from the two variables lososd writes beside the keys
-  # (backup.rs, `Target::env_file`). Only the data packs take a Glacier
-  # class; restic keeps its own metadata in Standard, so opening the
-  # repository and checking a code stay instant. GLACIER and DEEP_ARCHIVE
-  # packs are not readable until AWS thaws them: a restore turns on restic's
-  # `s3-restore` feature, which asks for the thaw at AWS's Standard tier
-  # (3 to 5 hours for Flexible Retrieval, up to 12 for Deep Archive) and
-  # waits up to 48 hours, and tidying old backups never repacks,
-  # which would need a thaw as well.
-  #
-  # The keys first, out of the job's credential directory: the lines
-  # `Target::env_file` writes, each name checked here as well, so the file
-  # can only ever set these six.
-  #
   # Storage bought on the mesh (backup.rs, `BoughtStorage`) is a restic REST
-  # repository behind the edge's backup door, and its file holds no secret,
-  # only the order (LOSOS_DOOR_ORDER). The door's password is made here
-  # from the code file the job is given, as backup.rs's `door_secret` does:
-  # the box's own code for a backup, the code the owner typed for a
+  # repository behind the edge's backup door, and its credential holds no
+  # secret, only the order (LOSOS_DOOR_ORDER). The door's password is made
+  # here from the code file the job is given, as backup.rs's `door_secret`
+  # does: the box's own code for a backup, the code the owner typed for a
   # restore, so a new box opens the old one's door with the old code.
-  s3Fns = ''
-    bucket="''${CREDENTIALS_DIRECTORY:?no credentials}/backup-bucket"
-    while IFS='=' read -r k v; do
-      case "$k" in
-        RESTIC_REPOSITORY | AWS_ACCESS_KEY_ID | AWS_SECRET_ACCESS_KEY | AWS_DEFAULT_REGION | LOSOS_S3_STORAGE_CLASS | LOSOS_S3_THAW | LOSOS_DOOR_ORDER)
-          export "$k=$v"
-          ;;
-      esac
-    done < "$bucket"
+  doorFn = ''
     if [ -n "''${LOSOS_DOOR_ORDER:-}" ]; then
       code=$(tr -d '[:space:]' < "''${RESTIC_PASSWORD_FILE:?}")
       export RESTIC_REST_USERNAME="$LOSOS_DOOR_ORDER"
@@ -209,364 +176,154 @@ let
       export RESTIC_REST_PASSWORD
       unset code
     fi
-    s3opts=()
-    if [ -n "''${LOSOS_S3_STORAGE_CLASS:-}" ]; then
-      s3opts+=(-o "s3.storage-class=$LOSOS_S3_STORAGE_CLASS")
-    fi
-    thaw=''${LOSOS_S3_THAW:-0}
   '';
 
-  common = [
-    pkgs.restic
-    pkgs.coreutils
-    pkgs.findutils
-    pkgs.gnugrep
-    pkgs.jq
-    pkgs.util-linux
-    pkgs.systemd
-    pkgs.rsync
-    pkgs.sqlite
-    pg
-  ]
-  ++ lib.optional fscryptOn fs.package
-  ++ lib.optional k3s pkgs.cri-tools;
-
-  backupScript = pkgs.writeShellApplication {
-    name = "losos-backup";
-    runtimeInputs = common;
-    text = ''
-      dir=''${LOSOS_BACKUP_DIR:?}
-      stage="$dir/stage"
-      umask 077
-      # A transient unit has no HOME, and restic wants a cache directory.
-      export RESTIC_CACHE_DIR="$dir/cache"
-      ${s3Fns}
-      ${domainFns}
-      # The staging copy holds database dumps: it never outlives the run.
-      trap 'close_domains; rm -rf "$stage"' EXIT
-
-      echo "backup: checking the bucket"
-      if ! probe=$(restic cat config 2>&1 >/dev/null); then
-        case "$probe" in
-          *"Is there a repository"* | *"unable to open config file"* | *"config file does not exist"*)
-            echo "backup: first backup to this bucket, creating the repository"
-            restic "''${s3opts[@]}" init
-            ;;
-          *)
-            echo "$probe" >&2
-            exit 1
-            ;;
-        esac
-      fi
-
-      rm -rf "$stage"
-      mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
-
-      if [ -f ${cloudDb} ]; then
-        echo "backup: copying LosOS Cloud's database"
-        sqlite3 ${cloudDb} ".backup '$stage/databases/cloud.db'"
-      fi
-
-      if [ -f ${gitDb} ]; then
-        echo "backup: copying LosOS Repos's records"
-        sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
-      fi
-
-      # LosOS Sheets' workbooks (modules/sheets.nix) are SQLite in WAL mode
-      # too, one file per workbook, so each gets SQLite's own consistent copy.
-      if [ -d /var/lib/losos-sheets ]; then
-        echo "backup: copying LosOS Sheets' workbooks"
-        mkdir -p "$stage/sheets"
-        for db in /var/lib/losos-sheets/*.db; do
-          [ -f "$db" ] || continue
-          sqlite3 "$db" ".backup '$stage/sheets/$(basename "$db")'"
-        done
-      fi
-
-      # LosOS Forum (modules/forum.nix), one SQLite file in WAL mode.
-      if [ -f ${forumDb} ]; then
-        echo "backup: copying LosOS Forum and the blogs"
-        mkdir -p "$stage/forum"
-        sqlite3 ${forumDb} ".backup '$stage/forum/forum.sqlite'"
-      fi
-
-      if [ -f /etc/nixos/modules/overrides.nix ]; then
-        cp /etc/nixos/modules/overrides.nix "$stage/settings/overrides.nix"
-      fi
-      for f in look.json background.img; do
-        if [ -f "/var/lib/losos/$f" ]; then
-          cp "/var/lib/losos/$f" "$stage/look/$f"
-        fi
-      done
-      # The people who sign in (modules/identity.nix): names, groups and
-      # password hashes.
-      if [ -f /var/lib/losos-identity/users.yml ]; then
-        cp /var/lib/losos-identity/users.yml "$stage/identity/users.yml"
-      fi
-      if [ -s ${lib.escapeShellArg proxyToken} ]; then
-        cp ${lib.escapeShellArg proxyToken} "$stage/identity/proxy-token"
-      fi
-
-      ${lib.optionalString mail ''
-        if [ -d ${mailStore} ]; then
-          echo "backup: copying LosOS Mail, which pauses for the copy"
-          mail_was_up=0
-          if systemctl is-active --quiet losos-mail.service; then
-            mail_was_up=1
-            systemctl stop losos-mail.service
-          fi
-          cp -a --reflink=auto ${mailStore} "$stage/mail" || copied=no
-          if [ "$mail_was_up" = 1 ]; then
-            systemctl start losos-mail.service || true
-          fi
-          if [ "''${copied:-}" = no ]; then
-            echo "backup: LosOS Mail could not be copied" >&2
-            exit 1
-          fi
-        fi
-      ''}
-      paths=("$stage")
-      for p in ${lib.escapeShellArgs appDirs}; do
-        if [ -d "$p" ]; then
-          paths+=("$p")
-        fi
-      done
-      open_domains
-      paths+=("''${policies[@]}")
-
-      echo "backup: copying ''${#paths[@]} folders"
-      summary=$(restic "''${s3opts[@]}" backup --json --quiet --tag losos \
-        --exclude '${cloudDb}' --exclude '${cloudDb}-wal' --exclude '${cloudDb}-shm' \
-        --exclude '/var/lib/losos-cloud/.previews' --exclude '/var/lib/losos-cloud/*/uploads' \
-        --exclude '/var/lib/losos-sheets/*.db' --exclude '/var/lib/losos-sheets/*.db-wal' \
-        --exclude '/var/lib/losos-sheets/*.db-shm' \
-        --exclude '${forumDb}' --exclude '${forumDb}-wal' --exclude '${forumDb}-shm' \
-        "''${paths[@]}" | jq -c 'select(.message_type == "summary")')
-      close_domains
-      rm -rf "$stage"
-
-      jq -n --argjson s "$summary" --arg now "$(date +%s)" \
-        '{time: ($now | tonumber), snapshot: $s.snapshot_id,
-          files: $s.total_files_processed, bytes: $s.total_bytes_processed}' \
-        > "$dir/last.json.tmp"
-      mv "$dir/last.json.tmp" "$dir/last.json"
-      echo "backup: done, snapshot $(jq -r .snapshot_id <<<"$summary" | cut -c1-8)"
-
-      # Keep the last seven. A failure here leaves the new snapshot safe.
-      # In a class that needs a thaw, only packs nothing uses are deleted.
-      tidy=()
-      if [ "$thaw" = 1 ]; then
-        tidy+=(--max-repack-size 0)
-      fi
-      restic "''${s3opts[@]}" forget --quiet --tag losos --keep-last 7 --prune "''${tidy[@]}" \
-        || echo "backup: older backups could not be tidied away this time" >&2
-    '';
+  # What a restore stops and puts back besides the folders.
+  restore = import ./backup-restore.nix {
+    inherit
+      lib
+      domains
+      mail
+      k3s
+      cloudDb
+      gitDb
+      forumDb
+      mailStore
+      proxyToken
+      ;
+    # The group LosOS Login's engine reads the people file as.
+    peopleGroup =
+      if config.losos.identity.engine == "losos-login" then "losos-login" else "authelia-losos";
   };
 
-  restoreScript = pkgs.writeShellApplication {
-    name = "losos-restore";
-    runtimeInputs = common;
-    text = ''
-      dir=''${LOSOS_BACKUP_DIR:?}
-      out="$dir/restore"
-      umask 077
-      export RESTIC_CACHE_DIR="$dir/cache"
-      ${s3Fns}
-      ${domainFns}
+  # The databases and settings, into the staging folder the copy takes.
+  prepare = ''
+    mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
-      stopped=()
-      start_apps() {
-        if [ "''${#stopped[@]}" -gt 0 ]; then
-          echo "restore: starting the apps"
-          systemctl start "''${stopped[@]}" || true
-          stopped=()
-        fi
-      }
-      cleanup() {
-        close_domains
-        start_apps
-        rm -rf "$out"
-      }
-      trap cleanup EXIT
+    if [ -f ${cloudDb} ]; then
+      echo "backup: copying LosOS Cloud's database"
+      sqlite3 ${cloudDb} ".backup '$stage/databases/cloud.db'"
+    fi
 
-      rm -rf "$out"
-      mkdir -p "$out"
-      if [ "$thaw" = 1 ]; then
-        export RESTIC_FEATURES=s3-restore
-        s3opts+=(-o s3.enable-restore=true -o s3.restore-timeout=48h)
-        echo "restore: asking AWS to thaw the backup; this takes hours"
-      fi
-      echo "restore: fetching the latest backup"
-      restic "''${s3opts[@]}" restore latest --tag losos --target "$out"
-      staged="$out$dir/stage"
+    if [ -f ${gitDb} ]; then
+      echo "backup: copying LosOS Repos's records"
+      sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
+    fi
 
-      echo "restore: stopping the apps"
-      for unit in losos-cloud.service losos-repos.service losos-sheets.service losos-forum.service ${lib.optionalString mail "losos-mail.service"} k3s.service; do
-        if systemctl is-active --quiet "$unit"; then
-          systemctl stop "$unit" || true
-          stopped+=("$unit")
-        fi
+    # LosOS Sheets' workbooks (modules/sheets.nix) are SQLite in WAL mode
+    # too, one file per workbook, so each gets SQLite's own consistent copy.
+    if [ -d /var/lib/losos-sheets ]; then
+      echo "backup: copying LosOS Sheets' workbooks"
+      mkdir -p "$stage/sheets"
+      for db in /var/lib/losos-sheets/*.db; do
+        [ -f "$db" ] || continue
+        sqlite3 "$db" ".backup '$stage/sheets/$(basename "$db")'"
       done
-      ${lib.optionalString k3s ''
-        # Stopping k3s leaves its pods running; stop them through the
-        # runtime so nothing writes while the files are swapped.
-        crictl --runtime-endpoint ${localCri} pods --quiet \
-          | xargs -r crictl --runtime-endpoint ${localCri} stopp || true
-      ''}
+    fi
 
-      for p in ${lib.escapeShellArgs appDirs}; do
-        src="$out$p"
-        # A backup from before the rename holds LosOS Git's state
-        # under its old name; it goes back under the new one.
-        if [ "$p" = "/var/lib/losos-repos" ] && [ ! -d "$src" ] && [ -d "$out/var/lib/losos-git" ]; then
-          src="$out/var/lib/losos-git"
-          echo "restore: putting back $p (from the pre-rename backup)"
+    # LosOS Forum (modules/forum.nix), one SQLite file in WAL mode.
+    if [ -f ${forumDb} ]; then
+      echo "backup: copying LosOS Forum and the blogs"
+      mkdir -p "$stage/forum"
+      sqlite3 ${forumDb} ".backup '$stage/forum/forum.sqlite'"
+    fi
+
+    if [ -f /etc/nixos/modules/overrides.nix ]; then
+      cp /etc/nixos/modules/overrides.nix "$stage/settings/overrides.nix"
+    fi
+    for f in look.json background.img; do
+      if [ -f "/var/lib/losos/$f" ]; then
+        cp "/var/lib/losos/$f" "$stage/look/$f"
+      fi
+    done
+    # The people who sign in (modules/identity.nix): names, groups and
+    # password hashes.
+    if [ -f /var/lib/losos-identity/users.yml ]; then
+      cp /var/lib/losos-identity/users.yml "$stage/identity/users.yml"
+    fi
+    if [ -s ${lib.escapeShellArg proxyToken} ]; then
+      cp ${lib.escapeShellArg proxyToken} "$stage/identity/proxy-token"
+    fi
+
+    ${lib.optionalString mail ''
+      if [ -d ${mailStore} ]; then
+        echo "backup: copying LosOS Mail, which pauses for the copy"
+        mail_was_up=0
+        if systemctl is-active --quiet losos-mail.service; then
+          mail_was_up=1
+          systemctl stop losos-mail.service
         fi
-        if [ -d "$src" ]; then
-          echo "restore: putting back $p"
-          mkdir -p "$p"
-          rsync -aHAX --numeric-ids --delete "$src/" "$p/"
+        cp -a --reflink=auto ${mailStore} "$stage/mail" || copied=no
+        if [ "$mail_was_up" = 1 ]; then
+          systemctl start losos-mail.service || true
         fi
-      done
-      if [ -f "$staged/databases/cloud.db" ]; then
-        echo "restore: putting back LosOS Cloud's database"
-        rm -f ${cloudDb}-wal ${cloudDb}-shm
-        install -m 0600 "$staged/databases/cloud.db" ${cloudDb}
-        chown --reference=/var/lib/losos-cloud ${cloudDb}
-      fi
-
-      if [ -s "$staged/git/git.db" ]; then
-        echo "restore: putting back LosOS Repos's records"
-        rm -f ${gitDb}-wal ${gitDb}-shm
-        # losos-repos's uid and gid (modules/repos.nix).
-        install -m 0600 -o 1003 -g 1003 "$staged/git/git.db" ${gitDb}
-      fi
-
-      if [ -d "$staged/sheets" ]; then
-        echo "restore: putting back LosOS Sheets' workbooks"
-        mkdir -p /var/lib/losos-sheets
-        rm -f /var/lib/losos-sheets/*.db-wal /var/lib/losos-sheets/*.db-shm
-        for db in "$staged"/sheets/*.db; do
-          [ -f "$db" ] || continue
-          name=$(basename "$db")
-          install -m 0600 "$db" "/var/lib/losos-sheets/$name"
-          chown --reference=/var/lib/losos-sheets "/var/lib/losos-sheets/$name"
-        done
-      fi
-
-      if [ -s "$staged/forum/forum.sqlite" ]; then
-        echo "restore: putting back LosOS Forum and the blogs"
-        mkdir -p /var/lib/losos-forum
-        rm -f ${forumDb}-wal ${forumDb}-shm
-        install -m 0600 "$staged/forum/forum.sqlite" ${forumDb}
-        chown --reference=/var/lib/losos-forum ${forumDb}
-      fi
-
-      # A backup from before LosOS Repos holds Forgejo's folder and database
-      # and no git.db. Both go back as Forgejo left them, LosOS Repos's own
-      # records go, and LosOS Repos's import (modules/repos.nix) carries them
-      # over again, as it did on the upgrade.
-      legacy=0
-      if [ ! -s "$staged/git/git.db" ] && [ -d "$out/var/lib/forgejo" ]; then
-        legacy=1
-        echo "restore: this backup is from before LosOS Repos; putting back Forgejo's data to import"
-        mkdir -p /var/lib/forgejo
-        rsync -aHAX --numeric-ids --delete "$out/var/lib/forgejo/" /var/lib/forgejo/
-        rm -rf /var/lib/losos-repos/repositories /var/lib/losos-repos/forgejo
-        rm -f ${gitDb} ${gitDb}-wal ${gitDb}-shm
-        if [ -s "$staged/databases/forgejo.pgdump" ]; then
-          if systemctl is-active --quiet postgresql.service; then
-            echo "restore: loading Forgejo's database for the import"
-            runuser -u postgres -- dropdb --if-exists forgejo
-            runuser -u postgres -- createdb forgejo
-            runuser -u postgres -- pg_restore --no-owner --dbname=forgejo < "$staged/databases/forgejo.pgdump"
-          else
-            echo "restore: Forgejo's database needs Postgres, which this box no longer runs; only its repositories come back" >&2
-          fi
+        if [ "''${copied:-}" = no ]; then
+          echo "backup: LosOS Mail could not be copied" >&2
+          exit 1
         fi
       fi
-
-      if systemctl is-active --quiet postgresql.service; then
-        for dump in "$staged"/databases/*.pgdump; do
-          [ -e "$dump" ] || continue
-          db=$(basename "$dump" .pgdump)
-          [ "$db" = forgejo ] && continue
-          if runuser -u postgres -- psql -tAc "select 1 from pg_database where datname = '$db'" | grep -cx 1 >/dev/null; then
-            echo "restore: loading the $db database"
-            runuser -u postgres -- pg_restore --clean --if-exists --dbname="$db" < "$dump"
-          else
-            echo "restore: this box has no $db database; skipped" >&2
-          fi
-        done
-      fi
-
-      ${lib.concatMapStrings (d: ''
-        shopt -s nullglob
-        sources=("$out"/persist/home/${d.user}/data/*/${d.user})
-        shopt -u nullglob
-        if [ "''${#sources[@]}" -gt 0 ]; then
-          open_domain_${d.user}
-          if [ -n "$policy_${d.user}" ]; then
-            echo "restore: putting back the ${d.user} folder"
-            rsync -aHAX --numeric-ids --delete "''${sources[0]}/" "$policy_${d.user}/"
-          else
-            echo "restore: the ${d.user} folder is not set up on this box yet; skipped" >&2
-          fi
-          close_domain_${d.user}
-        fi
-      '') domains}
-
-      ${lib.optionalString mail ''
-        if [ -d "$staged/mail" ]; then
-          echo "restore: putting back LosOS Mail"
-          mkdir -p ${mailStore}
-          rsync -aHAX --numeric-ids --delete "$staged/mail/" ${mailStore}/
-          chown -R shared:shared ${mailStore}
-          # The restored settings may be older than this build's plan:
-          # the next start applies it again.
-          rm -f ${mailPlanMarker}
-        fi
-      ''}
-      for f in look.json background.img; do
-        if [ -f "$staged/look/$f" ]; then
-          install -m 0600 "$staged/look/$f" "/var/lib/losos/$f"
-        fi
-      done
-      if [ -s "$staged/identity/users.yml" ]; then
-        install -D -m 0640 "$staged/identity/users.yml" /var/lib/losos-identity/users.yml
-        chgrp authelia-losos /var/lib/losos-identity/users.yml 2>/dev/null || true
-      fi
-      if [ -s "$staged/identity/proxy-token" ]; then
-        install -D -m 0600 "$staged/identity/proxy-token" ${lib.escapeShellArg proxyToken}
-      fi
-      # The code that opened this backup becomes the box's code, so the box
-      # keeps the identity the backup had and its next backup goes to the
-      # same repository.
-      install -D -m 0600 "''${RESTIC_PASSWORD_FILE:?}" /var/secrets/losos-recovery-code
-      if [ -f "$staged/settings/overrides.nix" ]; then
-        install -m 0600 "$staged/settings/overrides.nix" "$dir/restored-overrides.nix"
-      fi
-      if [ "$legacy" = 1 ]; then
-        echo "restore: carrying Forgejo's records into LosOS Repos"
-        systemctl start losos-repos-forgejo-import.service \
-          || echo "restore: the import did not finish; LosOS Repos tries it again when it next starts" >&2
-      fi
-      echo "restore: done"
-    '';
-  };
-
+    ''}
+  '';
 in
 {
-  # The credential store every secret here lives in, and the wipe.
+  # The credential store every secret here lives in, the wipe, and the
+  # scripts.
   imports = [
     ./credentials.nix
     ./factory-wipe.nix
+    "${import ../nix/common.nix}/modules/backup"
   ];
 
   config = lib.mkIf enabled {
+    losos.common.backup = {
+      enable = true;
+      variables = [ "LOSOS_DOOR_ORDER" ];
+      # Where everything lives. Absolute, because restic stores absolute
+      # paths and a restore puts each one back where it came from.
+      paths = [
+        "/var/lib/losos-cloud"
+        "/var/lib/losos-repos"
+        "/var/lib/losos-sheets"
+        "/var/lib/losos-forum"
+      ];
+      exclude = [
+        cloudDb
+        "${cloudDb}-wal"
+        "${cloudDb}-shm"
+        "/var/lib/losos-cloud/.previews"
+        "/var/lib/losos-cloud/*/uploads"
+        "/var/lib/losos-sheets/*.db"
+        "/var/lib/losos-sheets/*.db-wal"
+        "/var/lib/losos-sheets/*.db-shm"
+        forumDb
+        "${forumDb}-wal"
+        "${forumDb}-shm"
+      ];
+      extraPackages = [
+        pkgs.sqlite
+        pg
+      ]
+      ++ lib.optional fscryptOn fs.package
+      ++ lib.optional k3s pkgs.cri-tools;
+      hooks = {
+        preamble = domainFns;
+        credential = doorFn;
+        inherit prepare;
+        # Both data domains go with the copy, opened for it if they were
+        # locked, and are closed again on the way out.
+        open = ''
+          open_domains
+          paths+=("''${policies[@]}")
+        '';
+        close = "close_domains";
+        inherit (restore) stopped putBack;
+      };
+      restore = { inherit (restore) stopUnits; };
+    };
+
     systemd.services.lososd.environment = {
-      LOSOS_BACKUP_SCRIPT = lib.getExe backupScript;
-      LOSOS_RESTORE_SCRIPT = lib.getExe restoreScript;
+      LOSOS_BACKUP_SCRIPT = lib.getExe scripts.backup;
+      LOSOS_RESTORE_SCRIPT = lib.getExe scripts.restore;
       LOSOS_BACKUP_DIR = workDir;
       LOSOS_ERASE_GRACE_SECS = toString (config.losos.reset.graceMinutes * 60);
       LOSOS_ERASE_REPORT = "${eraseDir}/report.json";
@@ -581,9 +338,6 @@ in
       legacy = [ "/var/secrets/losos-backup.env" ];
     };
 
-    systemd.tmpfiles.rules = [
-      "d ${workDir} 0700 root root -"
-      "d ${eraseDir} 0700 root root -"
-    ];
+    systemd.tmpfiles.rules = [ "d ${eraseDir} 0700 root root -" ];
   };
 }

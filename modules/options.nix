@@ -2911,15 +2911,15 @@ in
     # ── Super duper secure messaging mode (modules/super-duper-secure-messaging.nix) ──
     superDuperSecureMessaging.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
-        Run Super duper secure messaging mode: separate, opt-in conversations
+        Run Super duper secure messaging mode: separate conversations
         in chat beside the Matrix rooms, carried by SimpleX relays. No user
         identifiers at all: no phone number, no username, no ID; contacts are
         added only by a one-time invitation link (or its QR code) passed out
         of band. Messages are end-to-end encrypted; relay (SMP) servers
         cannot read them; nothing touches Synapse or Matrix, and nothing
-        leaves the box except encrypted to SimpleX relays. Opt-in, sits
+        leaves the box except encrypted to SimpleX relays. On by default, sits
         alongside ordinary chat, which is unchanged. Only takes effect with
         losos.chat.enable. Text only for now.
       '';

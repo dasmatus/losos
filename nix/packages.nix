@@ -63,12 +63,12 @@
 #   losos-lab-core — LosOS Diagrams' core in Rust (admin-ui/lab/core/),
 #                built for wasm32 and run through wasm-bindgen. Diagrams is
 #                a screen of the admin UI at /diagrams and imports it.
-#   losos-mdx-wasm — losos-mdx (backend/mdx/), MDX and Markdown to sanitized
-#                HTML, as the wasm-bindgen package Notes and LosOS Office
-#                import, so the browser renders with the box's own code.
-#   losos-sheets-wasm — losos-sheets-core (backend/sheets-core/), the formula
-#                engine as a wasm-bindgen package LosOS Sheets imports, so
-#                the browser previews a formula with the box's own code.
+#   losos-mdx-wasm — losos-mdx (common's crates/mdx), MDX and Markdown to
+#                sanitized HTML, as the wasm-bindgen package Notes and LosOS
+#                Office import, so the browser renders with the box's code.
+#   losos-sheets-wasm — losos-sheets-core (common's crates/sheets-core), the
+#                formula engine as a wasm-bindgen package LosOS Sheets
+#                imports, so the browser previews a formula with the box's code.
 #   losos-sign-iso — signs the installer ISO's UEFI loader in place with the
 #                Secure Boot db key, after `nix build`, so the key never
 #                enters a store (modules/secure-boot.nix, nix/sign-iso.ts).
@@ -85,6 +85,8 @@
   # losos-project/pm's source (the flake's `pm` input). The tests that
   # import this file directly pass none and get no pm.
   pmSrc ? null,
+  # losos-project/common at flake.lock's rev, for its two wasm packages.
+  commonSrc ? import ./common.nix,
   ...
 }:
 
@@ -174,14 +176,14 @@ let
   };
   labCorePkg = labPkg "core" losos-lab-core;
 
-  # losos-mdx for the browser (backend/mdx/README.md): the same parser and
-  # allowlist the box renders documents with, so a page's preview and an
-  # export cannot disagree. Notes and LosOS Office import it.
-  losos-mdx-wasm = labWasm {
+  # A crate of losos-project/common as a wasm-bindgen web package.
+  commonWasm = import ./common-wasm.nix { inherit pkgs lib commonSrc; };
+  # losos-mdx for the browser (common's crates/mdx/README.md): the same
+  # parser and allowlist the box renders documents with, so a page's preview
+  # and an export cannot disagree. Notes and LosOS Office import it.
+  losos-mdx-wasm = commonWasm {
     pname = "losos-mdx-wasm";
-    package = "losos-mdx";
-    wasm = "losos_mdx";
-    features = [ "wasm" ];
+    crate = "losos-mdx";
   };
   # Copied to src/mdx/pkg (gitignored; `bun run mdx` writes it in a
   # checkout) by both builds of the UI, in preConfigure rather than preBuild:
@@ -193,14 +195,12 @@ let
     chmod -R u+w src/mdx/pkg
   '';
 
-  # The formula engine of LosOS Sheets (backend/sheets-core), built for
-  # the browser with the same wasm-bindgen CLI as losos-mdx. The CSR page
-  # evaluates a formula locally before the service commits it.
-  losos-sheets-wasm = labWasm {
+  # The formula engine of LosOS Sheets (common's crates/sheets-core), built
+  # for the browser the same way as losos-mdx. The CSR page evaluates a
+  # formula locally before the service commits it.
+  losos-sheets-wasm = commonWasm {
     pname = "losos-sheets-wasm";
-    package = "losos-sheets-core";
-    wasm = "losos_sheets_core";
-    features = [ "wasm" ];
+    crate = "losos-sheets-core";
   };
   sheetsPkg = ''
     mkdir -p src/sheets/pkg
@@ -211,9 +211,8 @@ let
   # lososd's plugins (backend/plugins/README.md): every crate of that
   # workspace but the test-only probe, built for wasm32 and wrapped as a
   # component, each beside its manifest. lososd loads this directory and
-  # nothing else (losos.backend.plugins). Plain rustPlatform like the Lab's
-  # crates: rustc links wasm32 with rust-lld, not mold. `names` lets a test
-  # build a set with the probe in it.
+  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
+  # wasm32 with rust-lld, not mold. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -227,6 +226,7 @@ let
         "statistics"
         "problems"
         "hidden"
+        "hive"
         "basic"
         "pages"
       ],
