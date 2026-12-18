@@ -1,4 +1,4 @@
-/* losos-mdx in the page (backend/mdx/README.md): the same parser and
+/* losos-mdx in the page (losos-project/common, crates/mdx/README.md): the same parser and
  * allowlist the box renders documents with, so the editor, a preview and
  * an export cannot disagree. The module is ./pkg (gitignored; `bun run
  * mdx` writes it in a checkout, the Nix build copies it in), loaded once
@@ -8,7 +8,7 @@
  * page's strings count UTF-16 units, so `tree` turns every offset into one
  * of those before anything here reads it. */
 
-import init, { date as dateWords, mathml as mathmlOf, page as pageJson, render as renderJson, tree as treeJson } from "./pkg/losos_mdx.js";
+import init, { Mdx } from "./pkg/losos_mdx.js";
 import wasmUrl from "./pkg/losos_mdx_bg.wasm?url";
 
 export type Flavour = "mdx" | "md";
@@ -83,25 +83,25 @@ export function loadMdx(): Promise<unknown> {
 /** `lang` is the reader's language, for a `<Date>` in a document that
  * names none of its own. */
 export function renderMdx(source: string, flavour: Flavour, resolver?: Resolver, lang?: string): Rendered {
-  return JSON.parse(renderJson(source, flavour, resolver ?? null, lang ?? null)) as Rendered;
+  return JSON.parse(Mdx.render(source, flavour, resolver ?? null, lang ?? null)) as Rendered;
 }
 
 /** An equation as the MathML the box writes, or null for TeX that does
  * not read. */
 export function mathml(tex: string, block: boolean): string | null {
-  return mathmlOf(tex, block) ?? null;
+  return Mdx.mathml(tex, block) ?? null;
 }
 
 /** A `<Date>` in words, as the box writes it. */
 export function formatDate(value: string, long: boolean, lang: string): string {
-  return dateWords(value, long, lang);
+  return Mdx.date(value, long, lang);
 }
 
 /** A page of the admin UI (src/pages/README.md) as the box reads it:
  *  `registry` is blocks.json as text. Throws on a page id it does not
  *  list. */
 export function renderPage(source: string, registry: string, id: string): { html: string; problems: Problem[] } {
-  return JSON.parse(pageJson(source, registry, id)) as { html: string; problems: Problem[] };
+  return JSON.parse(Mdx.page(source, registry, id)) as { html: string; problems: Problem[] };
 }
 
 /** Byte offset to UTF-16 index, for every byte offset of `source`. */
@@ -147,7 +147,7 @@ function convert(node: RawNode, map: Uint32Array): MdNode {
 /** The parse of `source`: the tree, and what was refused. Throws, with the
  * line and column in the message, on a document that does not parse. */
 export function parseMdx(source: string, flavour: Flavour): { tree: MdNode; problems: Problem[] } {
-  const raw = JSON.parse(treeJson(source, flavour)) as { tree: RawNode | null; problems: Problem[] };
+  const raw = JSON.parse(Mdx.tree(source, flavour)) as { tree: RawNode | null; problems: Problem[] };
   if (raw.tree == null) {
     return { tree: { type: "root", start: 0, end: 0 }, problems: raw.problems ?? [] };
   }
