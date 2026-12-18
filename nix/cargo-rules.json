@@ -230,9 +230,6 @@
     "admin-ui/tui/tests/suite/common/mod.rs": {
       "constant": 2
     },
-    "admin-ui/tui/tests/suite/computer.rs": {
-      "constant": 1
-    },
     "admin-ui/tui/tests/suite/envelope.rs": {
       "constant": 1
     },
@@ -2090,7 +2087,7 @@
     "edge/registrar/src/opts.rs": {
       "constant": 2,
       "free-function": 26,
-      "long-doc-comment": 14,
+      "long-doc-comment": 13,
       "short-name": 7
     },
     "edge/registrar/src/passthrough.rs": {
@@ -2133,7 +2130,7 @@
     "edge/registrar/src/server.rs": {
       "constant": 22,
       "free-function": 107,
-      "long-doc-comment": 23,
+      "long-doc-comment": 22,
       "short-name": 4
     },
     "edge/registrar/src/server/ci.rs": {

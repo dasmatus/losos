@@ -18,21 +18,20 @@ impl PluginRoute {
     ) -> crate::plugin::wit::Caller {
         use crate::plugin::wit as t;
         let principal = match who {
-            None => t::Principal::Anonymous,
+            // Backups and a joined computer reach no plugin route, and a
+            // plugin's own calls would run with this caller: nobody, then.
+            None | Some(Principal::Backups(_) | Principal::Directory(_)) => t::Principal::Anonymous,
             Some(Principal::Spare) => t::Principal::Spare,
             Some(Principal::Edge) => t::Principal::Edge,
-            // No plugin route is a companion route (`guarded_at` refuses it
-            // before a plugin is asked), and a plugin's own calls would run
-            // with this caller: nobody, then.
-            Some(Principal::Companion(_) | Principal::Backups(_) | Principal::Directory(_)) => {
-                t::Principal::Anonymous
+            // The companion is its person, as their grants shape them.
+            Some(Principal::Person(p) | Principal::Companion(p)) => {
+                t::Principal::Person(t::Person {
+                    name: p.name.clone(),
+                    display_name: p.display_name.clone(),
+                    groups: p.groups.clone(),
+                    admin: p.is_admin(),
+                })
             }
-            Some(Principal::Person(p)) => t::Principal::Person(t::Person {
-                name: p.name.clone(),
-                display_name: p.display_name.clone(),
-                groups: p.groups.clone(),
-                admin: p.is_admin(),
-            }),
         };
         t::Caller {
             principal,

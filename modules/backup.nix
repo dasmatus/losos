@@ -191,6 +191,9 @@ let
       mailStore
       proxyToken
       ;
+    # The group LosOS Login's engine reads the people file as.
+    peopleGroup =
+      if config.losos.identity.engine == "losos-login" then "losos-login" else "authelia-losos";
   };
 
   # The databases and settings, into the staging folder the copy takes.

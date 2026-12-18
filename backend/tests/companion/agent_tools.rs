@@ -41,13 +41,23 @@ fn the_spare_key_lists_every_tool_and_the_companion_its_own() {
         "mail_send"
     );
 
-    // The companion only reads, so it is offered only its own reads.
-    let (status, own) = d.call("GET", "/api/agents/tools", Some(ADA));
-    assert_eq!(status, 200, "{own}");
-    let own = names(&own);
+    // With nothing granted the companion reads, and is offered only reads.
+    let (status, listing) = d.call("GET", "/api/agents/tools", Some(ADA));
+    assert_eq!(status, 200, "{listing}");
+    for tool in listing["tools"].as_array().unwrap() {
+        assert_eq!(
+            tool["annotations"]["readOnlyHint"], true,
+            "{}",
+            tool["name"]
+        );
+    }
+    let own = names(&listing);
     assert!(own.iter().any(|n| n == "mail_read"), "{own:?}");
-    assert!(!own.iter().any(|n| n == "mail_send"), "{own:?}");
-    assert!(own.len() < 15, "{own:?}");
+    assert!(own.iter().any(|n| n == "settings"), "{own:?}");
+    assert!(
+        !own.iter().any(|n| n == "mail_send" || n == "sdsmm_chats"),
+        "{own:?}"
+    );
 
     assert_eq!(d.call("GET", "/api/agents/tools", None).0, 401);
 }

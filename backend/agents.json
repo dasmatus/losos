@@ -45,7 +45,8 @@
     "POST /api/tag/clearance": "would let an AI tool raise its own clearance",
     "PUT /api/vms/images": "uploads disk image bytes",
     "POST /api/windows": "sets the Windows sign-in",
-    "GET /api/agents/tools": "the list these tools come from"
+    "GET /api/agents/grants": "what the person lets their AI tools do",
+    "POST /api/agents/grants": "an AI tool may not widen its own reach"
   },
   "tools": {
     "access_tokens": { "route": "GET /api/access", "kind": "read", "does": "The box's key, the seeded keys and the personal access tokens, without their values: a person's own, an administrator's everyone's." },
@@ -55,6 +56,7 @@
     "account_banner_remove": { "route": "DELETE /api/account/banner", "kind": "destructive", "does": "Take the person's own profile banner down." },
     "account_picture_remove": { "route": "DELETE /api/account/picture", "kind": "destructive", "does": "Take the person's own profile picture down." },
     "account_profile_update": { "route": "POST /api/account/profile", "kind": "write", "does": "Change the person's own profile: pronouns, about text and accent colour.", "body": "{\"pronouns\"?, \"about\"?, \"accent\"?}" },
+    "agent_tools": { "route": "GET /api/agents/tools", "kind": "read", "does": "The tools this box offers the person's AI tools, with what each changes." },
     "ai_features": { "route": "GET /api/ai", "kind": "read", "does": "The box's AI master switch and each AI feature as it is now." },
     "anchor_agents": { "route": "GET /api/anchor/agents", "kind": "read", "does": "The agents of LosOS Anchor the person can add to a session." },
     "anchor_agent_save": { "route": "POST /api/anchor/agents", "kind": "write", "does": "Add or replace one LosOS Anchor agent.", "body": "{\"slug\", \"display\", \"title\", \"description\"}" },
