@@ -781,7 +781,7 @@
     "nix/tests/edge-statistics.nix": 258,
     "nix/tests/edge-unlock.nix": 306,
     "nix/tests/edge-vm.nix": 380,
-    "nix/tests/edgeless-mesh.nix": 445,
+    "nix/tests/edgeless-mesh.nix": 453,
     "nix/tests/erase.nix": 437,
     "nix/tests/fixtures/office-import/generate.py": 223,
     "nix/tests/front-vhost.nix": 481,

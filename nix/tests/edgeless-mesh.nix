@@ -204,6 +204,14 @@ pkgs.testers.nixosTest {
         # first shell wait, so boot one after the other.
         for m in BOXES.values():
             m.start()
+            # The driver waits five minutes for the test shell; a whole
+            # appliance under emulation can take longer.
+            for attempt in range(8):
+                try:
+                    m.connect()
+                    break
+                except RuntimeError as e:
+                    print(f"{m.name}: shell not up yet (try {attempt + 1}): {e}")
             m.succeed("true")
             m.wait_for_unit("losos-cloud.service", timeout=900)
             m.wait_for_unit("lososd.service")
