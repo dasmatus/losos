@@ -6,8 +6,8 @@ photo on a transparent ground, 512 px square (CREDITS.md has the source).
 It lives in losos-project/common (modules/branding/art/salmon.png), the
 flake's `common` input, and this script is given its path.
 This script embeds it in each mark as a data: URI, so every SVG is
-self-contained and still draws where it is served on its own (Authelia's
-sign-in page). The PNGs and the .ico the sign-in page also wants are
+self-contained and still draws where it is served on its own (LosOS
+Login's page). The PNGs and the .ico the sign-in page also wants are
 rasterized from these SVGs at build time (admin-ui/themes/default.nix), so
 only the SVGs and the cut-outs are committed.
 

@@ -127,8 +127,6 @@ pkgs.testers.nixosTest {
         };
         systemd.tmpfiles.rules = [ "d /home/shared/data 0700 shared shared -" ];
         systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
-        services.authelia.instances.losos.settings.server.endpoints.rate_limits.session_elevation_start.enable =
-          false;
         environment.systemPackages = [ pkgs.jq ];
         virtualisation = {
           memorySize = 2048;
@@ -262,10 +260,9 @@ pkgs.testers.nixosTest {
         laptop.wait_until_succeeds(f"curl -sfk https://{BOX}/api/setup/claim | jq -e .ready", timeout=300)
         code, body = api("/api/setup/claim", method="POST", data={"name": "matus", "password": PASSWORD})
         assert code == 200, (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -skf https://{BOX}/auth/api/health", timeout=120)
         matus = sign_in("matus", PASSWORD)
