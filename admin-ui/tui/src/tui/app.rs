@@ -618,6 +618,7 @@ impl App {
     fn run(&mut self, then: Then) {
         match then {
             Then::Apply => self.apply(),
+            Then::Job(Job::SetUp(service)) => self.set_up(service),
             Then::Job(job) => {
                 self.modal = Some(Modal::Busy(t("ui.working")));
                 self.start(job);
@@ -704,26 +705,21 @@ impl App {
                 path,
                 confirm: value.trim().to_string(),
             }),
-            EditTarget::Computer(service) => self.set_up(service, value),
         }
     }
 
     /// Set this computer up for one of the two, off the screen's thread.
-    fn set_up(&mut self, service: Service, password: String) {
+    fn set_up(&mut self, service: Service) {
         let Some(computer) = self.computer.clone() else {
             return;
         };
-        if password.is_empty() {
-            self.say(Tone::Crit, t("tui.computer.emptyPassword"), "");
-            return;
-        }
         let host = self.host.clone();
         let device = self.local.device.clone();
         self.modal = Some(Modal::Busy(t("ui.working")));
         self.spawn(move |transport| {
             let done = match service {
-                Service::Cloud => computer.cloud_setup(&host, transport, &password, &device),
-                Service::Repos => computer.git_setup(&host, transport, &password, &device),
+                Service::Cloud => computer.cloud_setup(&host, transport, &device),
+                Service::Repos => computer.git_setup(&host, transport, &device),
             };
             let said = done
                 .map(|_| {
