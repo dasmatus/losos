@@ -1,17 +1,17 @@
 # nixos-test-vms config for sign-in (modules/identity.nix).
 #
-# Authelia in front of the admin API, lososd behind it, nginx between them,
+# LosOS Login in front of the admin API, lososd behind it, nginx between them,
 # and a laptop on the LAN that does what a browser does: claims the box,
 # signs in at /auth/, and calls the API with the session cookie. Every part
 # of this fails closed in a way nothing at build time can see, so it is a
 # booted test:
 #
-#   * Authelia must not start before the claim (it would write an example
-#     account of its own) and must start after it without a reboot;
-#   * the people file lososd writes must be one Authelia reads, hash
+#   * LosOS Login must not start before the claim (there is nobody to sign
+#     in) and must start after it without a reboot;
+#   * the people file lososd writes must be one LosOS Login reads, hash
 #     included;
 #   * nginx must pass the person on and drop a `Remote-User` a client made
-#     up, and must let the spare key past Authelia;
+#     up, and must let the spare key past LosOS Login;
 #   * the sections in backend/sections.json must hold: a person in
 #     losos-backup reaches the backup routes and nothing an administrator
 #     owns;
@@ -19,11 +19,10 @@
 #     anyone but an administrator, and never touch the owner;
 #   * a password change and a removed account must take effect at once,
 #     in the admin pages and in the apps;
-#   * a person's own account: their name and address, the one-time code
-#     LosOS Login asks for before a second factor is added (the box has no
-#     mail, so lososd hands it out behind their password), an authenticator
-#     app added through LosOS Login's own API and then asked for at every
-#     sign-in, and an administrator's reset of it;
+#   * a person's own account: their name and address, an authenticator
+#     app added through LosOS Login's own API behind their password typed
+#     again and then asked for at every sign-in, and an administrator's
+#     reset of it;
 #   * the two rules an administrator sets, two-factor sign-in and passwords
 #     that run out, hold a person to their own account and out of the apps
 #     until they comply, and let them go the moment they do.
@@ -71,10 +70,6 @@ pkgs.testers.nixosTest {
           repos.site.requireSignIn = true;
         };
         systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
-        # The script asks for more one-time codes from one address than
-        # LosOS Login allows in five minutes (three).
-        services.authelia.instances.losos.settings.server.endpoints.rate_limits.session_elevation_start.enable =
-          false;
         environment.systemPackages = [ pkgs.jq ];
         virtualisation = {
           memorySize = 1536;
@@ -128,20 +123,6 @@ pkgs.testers.nixosTest {
         assert m, f"no session cookie for {name}: {head}"
         return m.group(1)
 
-    def journal_mark():
-        """Where Authelia's journal ends now; see reloaded_since."""
-        return box.succeed(
-            "journalctl -u authelia-losos -n 0 --show-cursor | sed -n 's/^-- cursor: //p'"
-        ).strip()
-
-    def reloaded_since(mark):
-        """Wait until Authelia has read the people file again after `mark`."""
-        box.wait_until_succeeds(
-            f"journalctl -u authelia-losos --after-cursor='{mark}'"
-            " | grep -q 'Reloaded successfully'",
-            timeout=60,
-        )
-
     def api(path, cookie=None, method="GET", data=None, extra=""):
         args = f"-X {method} https://{BOX}{path} {extra}"
         if cookie:
@@ -152,10 +133,10 @@ pkgs.testers.nixosTest {
         body, code = out.rsplit("\n", 1)
         return int(code), body
 
-    with subtest("before the claim nobody can sign in and Authelia stays off"):
+    with subtest("before the claim nobody can sign in and LosOS Login stays off"):
         box.fail(f"test -e {PEOPLE}")
-        box.succeed("systemctl is-active losos-identity.path")
-        box.fail("systemctl is-active authelia-losos.service")
+        box.succeed("systemctl is-active losos-login.path")
+        box.fail("systemctl is-active losos-login.service")
         state = json.loads(curl(f"https://{BOX}/api/setup/claim"))
         assert state["claimed"] is False and state["people"] is False, state
         code, _ = api("/api/state")
@@ -177,20 +158,14 @@ pkgs.testers.nixosTest {
         matus = people["users"]["matus"]
         assert matus["groups"] == ["losos-admins", "losos-owner"], matus
         assert matus["password"].startswith("$argon2id$v=19$m=65536,t=3,p=4$"), matus
-        assert box.succeed(f"stat -c '%a %U %G' {PEOPLE}").strip() == "640 root authelia-losos"
+        assert box.succeed(f"stat -c '%a %U %G' {PEOPLE}").strip() == "640 root losos-login"
         assert json.loads(box.succeed("cat /var/lib/losos/state.json"))["owner"] == "matus"
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         state = json.loads(curl(f"https://{BOX}/api/setup/claim"))
         assert state["claimed"] is True and state["people"] is True, state
 
-    with subtest("the session cookie works for the box's address"):
-        box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
-        box.wait_for_open_port(9091)
-
-    with subtest("signed out, the API sends the browser to Authelia"):
+    with subtest("signed out, the API sends the browser to LosOS Login"):
         code, _ = api("/api/state")
         assert code == 401, code
         # A made-up person in a header is not a sign-in.
@@ -217,20 +192,20 @@ pkgs.testers.nixosTest {
         assert api("/api/state", cookie)[0] == 200
         assert api("/api/options", cookie)[0] != 403
 
-    with subtest("the spare key opens the box without Authelia"):
+    with subtest("the spare key opens the box without LosOS Login"):
         code, body = api("/api/me", extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 200 and json.loads(body)["spareKey"] is True, (code, body)
         assert status(f"http://{BOX}/auth/api/health") == "200"
-        box.systemctl("stop authelia-losos.service")
+        box.systemctl("stop losos-login.service")
         code, _ = api("/api/state", extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 200, code
         # The admin pages ask this, over plain http too, and wait while it
         # is not 200 rather than send anyone to an error page.
         assert status(f"http://{BOX}/auth/api/health") == "502"
-        # Without the key, Authelia being down reads as signed out, not 500.
+        # Without the key, LosOS Login being down reads as signed out, not 500.
         code, _ = api("/api/me")
         assert code == 401, code
-        box.systemctl("start authelia-losos.service")
+        box.systemctl("start losos-login.service")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
         # The spare key cannot make a second first administrator.
@@ -275,7 +250,6 @@ pkgs.testers.nixosTest {
             assert code == want, (data, code, body)
         assert box.succeed(f"sha256sum {PEOPLE}") == before
         # Eva arrives through the Users pane's own route.
-        mark = journal_mark()
         code, body = api(
             "/api/people",
             cookie,
@@ -289,10 +263,9 @@ pkgs.testers.nixosTest {
             },
         )
         assert code == 200, (code, body)
-        reloaded_since(mark)
         file = json.loads(box.succeed(f"cat {PEOPLE}"))
         assert file["users"]["eva"]["groups"] == ["losos-backup"], file
-        assert box.succeed(f"stat -c '%a %U %G' {PEOPLE}").strip() == "640 root authelia-losos"
+        assert box.succeed(f"stat -c '%a %U %G' {PEOPLE}").strip() == "640 root losos-login"
         audit = box.succeed("grep '/api/people' /var/lib/losos/audit.log")
         assert '"who":"matus"' in audit and '"outcome":"ok"' in audit, audit
 
@@ -382,23 +355,9 @@ pkgs.testers.nixosTest {
             return 200, body
 
     with subtest("LosOS Login answers through the tunnel, and the apps send people there"):
+        # The owner's domain. LosOS Login's cookie is host-only, so it
+        # needs no list of names to sign people in there.
         public = "cloud.example.org"
-        # The owner's domain, which lososd lists for the apps; LosOS Login
-        # takes cookies for it (and restarts; sign-ins outlive that).
-        mark = journal_mark()
-        box.succeed(
-            f"install -d /var/lib/losos-public-names && echo '[\"{public}\", \"bad name\"]'"
-            " > /var/lib/losos-public-names/domains.json"
-        )
-        box.wait_until_succeeds(f"grep -q \"domain: '{public}'\" /run/losos-identity/session.yml")
-        box.fail("grep -q 'bad name' /run/losos-identity/session.yml")
-        box.wait_until_succeeds(
-            f"journalctl -u authelia-losos --after-cursor='{mark}' | grep -q 'Startup complete'",
-            timeout=120,
-        )
-        laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
-        # The sessions are in LosOS Login's Redis, so the restart ended none.
-        assert api("/api/state", cookie)[0] == 200
         # Through the tunnel: LosOS Login, on the public name.
         code, where = tunnel("/repos/", public)
         assert code == 302, (code, where)
@@ -407,7 +366,7 @@ pkgs.testers.nixosTest {
         # plain http through the tunnel goes to https, and a LAN client
         # cannot claim https it does not have.
         code, body = tunnel("/auth/", public)
-        assert code == 200 and f'<base href="https://{public}/auth/"' in body, (code, body[:200])
+        assert code == 200 and 'action="/auth/"' in body, (code, body[:200])
         assert tunnel("/auth/", public, proto="http")[0] == 301
         assert status(f"-H 'X-Forwarded-Proto: https' http://{BOX}/auth/") == "301"
         body = json.dumps({"username": "eva", "password": "Eva-Long-Password-3"})
@@ -415,21 +374,21 @@ pkgs.testers.nixosTest {
             f"curl -s -D - -o /dev/null -H 'Host: {public}' -H 'X-Forwarded-Proto: https'"
             f" -H 'Content-Type: application/json' -d '{body}' http://127.0.0.1/auth/api/firstfactor"
         )
-        m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+);.*domain={}".format(re.escape(public)), head)
-        assert m, head
+        m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
+        assert m and "domain=" not in m.group(0).lower(), head
         outside = m.group(1)
         code, sent = tunnel("/repos/api/v1/user", public, outside)
         assert git(answer=(code, sent))[0] == "eva", (code, sent)
         # The admin pages stay on the LAN.
         assert tunnel("/api/state", public, outside)[0] == 403
         # LosOS Login down: a page that waits for it, nobody named.
-        box.systemctl("stop losos-identity.path authelia-losos.service")
+        box.systemctl("stop losos-login.path losos-login.service")
         code, _ = app("/repos/", cookie)
         assert code == 503, code
         page = laptop.succeed("cat /tmp/app")
         assert "LosOS Login is starting" in page and 'http-equiv="refresh"' in page, page
         assert git(cookie) == (None, None, None)
-        box.systemctl("start authelia-losos.service losos-identity.path")
+        box.systemctl("start losos-login.service losos-login.path")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
         cookie = sign_in("matus", PASSWORD)
@@ -450,13 +409,11 @@ pkgs.testers.nixosTest {
         assert code == "401", code
 
     with subtest("a box claimed before losos-owner existed gets it on start"):
-        mark = journal_mark()
         box.succeed(
             "jq '.users.matus.groups = [\"losos-admins\"]' /var/lib/losos-identity/users.yml > /tmp/u.yml"
-            " && install -m 0640 -g authelia-losos /tmp/u.yml /var/lib/losos-identity/.users.tmp"
+            " && install -m 0640 -g losos-login /tmp/u.yml /var/lib/losos-identity/.users.tmp"
             " && mv /var/lib/losos-identity/.users.tmp /var/lib/losos-identity/users.yml"
         )
-        reloaded_since(mark)
         box.systemctl("restart lososd.service")
         box.wait_until_succeeds(
             "jq -e '.users.matus.groups == [\"losos-admins\", \"losos-owner\"]'"
@@ -464,13 +421,11 @@ pkgs.testers.nixosTest {
         )
 
     with subtest("a person changes their own password and it takes at once"):
-        mark = journal_mark()
         code, body = api(
             "/api/set-password", eva, method="POST", data={"password": "Eva-New-Password-44"}
         )
         assert code == 200, (code, body)
         assert json.loads(body) == {"name": "eva", "changed": True}, body
-        reloaded_since(mark)
         eva = sign_in("eva", "Eva-New-Password-44")
         assert api("/api/me", eva)[0] == 200
 
@@ -484,13 +439,11 @@ pkgs.testers.nixosTest {
         me = json.loads(api("/api/me", eva)[1])
         assert me["groups"] == ["losos-storage", "losos-viewers"], me
         assert api("/api/grow", eva, method="POST")[0] != 403
-        mark = journal_mark()
         code, body = api(
             "/api/people/password", cookie, method="POST",
             data={"name": "eva", "password": "Eva-Reset-Password-55"},
         )
         assert code == 200, (code, body)
-        reloaded_since(mark)
         eva = sign_in("eva", "Eva-Reset-Password-55")
         # The owner keeps their account, access and password, and nobody
         # changes or removes themselves.
@@ -548,33 +501,33 @@ pkgs.testers.nixosTest {
         n = struct.unpack(">I", mac[at:at + 4])[0] & 0x7FFFFFFF
         return f"{n % 1000000:06d}"
 
-    def authelia(path, cookie, method="POST", data=None):
-        """LosOS Login's own API, as its settings page calls it. Asking for
-        and answering an elevation gives the session a new id, the way a
-        browser follows Set-Cookie, so the cookie comes back too."""
+    def login_api(path, cookie, method="POST", data=None):
+        """LosOS Login's own API, as its settings page calls it. The cookie
+        comes back too, a new one when the answer sets one, the way a
+        browser follows Set-Cookie."""
         code, body = api(f"/auth/api{path}", cookie, method=method, data=data,
-                         extra="-D /tmp/authelia-head")
+                         extra="-D /tmp/login-head")
         m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)",
-                      laptop.succeed("cat /tmp/authelia-head"))
+                      laptop.succeed("cat /tmp/login-head"))
         return code, (json.loads(body) if body.strip() else {}), (m.group(1) if m else cookie)
 
-    def add_app(cookie, password):
+    def add_app(cookie, password, wrong_first=False):
         """Add an authenticator app the way LosOS Login's settings page does:
-        a one-time code first, read from the box behind the password. Returns
-        the app's secret and the session's new cookie."""
-        code, body, cookie = authelia("/user/session/elevation", cookie)
-        assert code == 200, (code, body)
-        code, body = api("/api/account/code", cookie, method="POST", data={"password": password})
-        assert code == 200, (code, body)
-        otc = json.loads(body)["code"]
-        assert re.fullmatch(r"[A-Z0-9]{6,32}", otc), otc
-        code, body, cookie = authelia("/user/session/elevation", cookie, method="PUT", data={"otc": otc})
+        the password typed again first, then the app's secret and its first
+        code. Returns the app's secret and the session's cookie."""
+        code, body, cookie = login_api("/secondfactor/totp/register", cookie, method="PUT")
+        assert code == 403 and body["data"]["reason"] == "elevation", (code, body)
+        if wrong_first:
+            # Once only: three wrong passwords from one address are a ban.
+            code, body, cookie = login_api("/user/session/elevation", cookie,
+                                           data={"password": "Not-The-Password-1"})
+            assert code == 400, (code, body)
+        code, body, cookie = login_api("/user/session/elevation", cookie, data={"password": password})
         assert code == 200 and body["status"] == "OK", (code, body)
-        code, body, cookie = authelia("/secondfactor/totp/register", cookie, method="PUT",
-                              data={"algorithm": "SHA1", "length": 6, "period": 30})
+        code, body, cookie = login_api("/secondfactor/totp/register", cookie, method="PUT")
         assert code == 200, (code, body)
         secret = body["data"]["base32_secret"]
-        code, body, cookie = authelia("/secondfactor/totp/register", cookie, data={"token": totp(secret)})
+        code, body, cookie = login_api("/secondfactor/totp/register", cookie, data={"token": totp(secret)})
         assert code == 200 and body["status"] == "OK", (code, body)
         return secret, cookie
 
@@ -631,7 +584,6 @@ pkgs.testers.nixosTest {
         }
 
     with subtest("a person with Own account sets their own name and address"):
-        mark = journal_mark()
         for name, pw, access in [("oma", "Oma-Long-Password-6", ["losos-account"]),
                                  ("ivo", "Ivo-Long-Password-8", ["losos-backup"])]:
             code, body = api("/api/people", cookie, method="POST", data={
@@ -639,7 +591,6 @@ pkgs.testers.nixosTest {
                 "password": pw, "groups": access,
             })
             assert code == 200, (code, body)
-        reloaded_since(mark)
         oma = sign_in("oma", "Oma-Long-Password-6")
         ivo = sign_in("ivo", "Ivo-Long-Password-8")
         # A password alone opens the LAN WebDAV share for someone with no
@@ -669,35 +620,15 @@ pkgs.testers.nixosTest {
         assert as_spare("/api/account")[0] == 409
         assert api("/api/account", cookie)[0] == 200
 
-    with subtest("the one-time code reaches only its owner, behind their password"):
-        code, body = api("/api/account/code", oma, method="POST",
-                         data={"password": "Oma-Long-Password-6"})
-        assert code == 404 and json.loads(body)["noCode"] is True, (code, body)
-        code, body, oma = authelia("/user/session/elevation", oma)
-        assert code == 200, (code, body)
-        code, body = api("/api/account/code", oma, method="POST",
-                         data={"password": "Wrong-Password-1234"})
-        assert code == 403 and json.loads(body)["wrongPassword"] is True, (code, body)
-        # The code was sent to Oma's address, not Matus's.
-        code, body = api("/api/account/code", cookie, method="POST", data={"password": PASSWORD})
-        assert code == 404, (code, body)
-        code, body = api("/api/account/code", oma, method="POST",
-                         data={"password": "Oma-Long-Password-6"})
-        assert code == 200, (code, body)
-        otc = json.loads(body)["code"]
-        box.succeed(f"grep -qx '{otc}' /var/lib/authelia-losos/notifications.txt")
-        box.succeed("grep -q 'oma@example.org' /var/lib/authelia-losos/notifications.txt")
-
     with subtest("an authenticator app is asked for at every sign-in once added"):
         # Nobody turns on a rule that would hold them at once.
         code, body = api("/api/people/rules", cookie, method="POST", data={"twoFactor": True})
         assert code == 409 and json.loads(body)["needsOwnFactor"] is True, (code, body)
-        matus_app, cookie = add_app(cookie, PASSWORD)
+        matus_app, cookie = add_app(cookie, PASSWORD, wrong_first=True)
         wait_marks("matus", has=["losos-two-factor"])
         assert groups("matus") == ["losos-admins", "losos-owner", "losos-two-factor"]
-        # The session that added it signed in with a password alone.
-        eventually(lambda: api("/api/state", cookie)[0] == 401)
-        cookie = second_factor(cookie, matus_app)
+        # The session that added it proved the app with its first code, so
+        # it counts as signed in with both steps.
         assert api("/api/state", cookie)[0] == 200
         mine = json.loads(api("/api/account", cookie)[1])
         assert mine["factors"]["app"] is True and mine["locked"] == [], mine
@@ -758,7 +689,6 @@ pkgs.testers.nixosTest {
         # Oma adds an app and is let go.
         oma_app, oma = add_app(oma, "Oma-Long-Password-6")
         wait_marks("oma", has=["losos-two-factor"], lacks=["losos-locked"])
-        oma = second_factor(oma, oma_app)
         me = json.loads(api("/api/me", oma)[1])
         assert me["locked"] == [] and me["sections"] == ["account"], me
         assert api("/api/state", oma)[0] == 200
@@ -775,11 +705,15 @@ pkgs.testers.nixosTest {
         assert json.loads(api("/api/me", oma)[1])["locked"] == ["twoFactor"]
         # Root wrote LosOS Login's database; LosOS Login still owns every
         # file of it, and adds the new app.
-        box.succeed("test -z \"$(find /var/lib/authelia-losos/ ! -user authelia-losos)\"")
+        box.succeed("test -z \"$(find /var/lib/losos-login/ ! -user losos-login)\"")
         oma_app, oma = add_app(oma, "Oma-Long-Password-6")
         wait_marks("oma", has=["losos-two-factor"], lacks=["losos-locked"])
-        oma = second_factor(oma, oma_app)
         assert api("/api/state", oma)[0] == 200
+        # A new sign-in asks for the new app.
+        again = sign_in("oma", "Oma-Long-Password-6")
+        assert api("/api/state", again)[0] == 401
+        again = second_factor(again, oma_app)
+        assert api("/api/state", again)[0] == 200
 
     with subtest("passwords run out after the days an administrator sets"):
         code, body = api("/api/people/rules", cookie, method="POST",

@@ -506,11 +506,8 @@ pkgs.testers.runNixOSTest (
               "curl -skf -X POST https://mattbox.local/api/setup/claim"
               f" -H 'Content-Type: application/json' -d '{body}'"
           )
-          box.wait_for_unit("authelia-losos.service")
+          box.wait_for_unit("losos-login.service")
           box.wait_for_open_port(9091)
-          # LosOS Login sets cookies for the box's own addresses too.
-          box.wait_until_succeeds(f"grep -qF \"domain: '{ONION}'\" /run/losos-identity/session.yml")
-          box.wait_until_succeeds(f"grep -qF \"domain: '{B32}'\" /run/losos-identity/session.yml")
 
       def fetch(proxy, url, extra="", timeout=900):
           """Retries until the network has carried the request once."""
@@ -568,7 +565,6 @@ pkgs.testers.runNixOSTest (
           box.wait_until_succeeds(
               f"jq -e '.tor == \"{made['tor']}\" and .i2p == \"{made['i2p']}\"' /var/lib/losos-hidden/edge.json"
           )
-          box.wait_until_succeeds(f"grep -qF \"domain: '{made['tor']}'\" /run/losos-identity/session.yml")
           # The public entry points know nothing of them.
           code = edge.succeed(
               f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Host: {made['tor']}' https://127.0.0.1/"
