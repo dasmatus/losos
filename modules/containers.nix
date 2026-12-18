@@ -283,18 +283,18 @@ let
   # Rust crypto), plus blob: media for the voice messages and videos it
   # decrypts or downloads (an authenticated download is a fetch with a
   # header, shown from a blob: URL) and for the camera and microphone of a
-  # call. connect-src 'self': the homeserver is this origin's /_matrix/.
+  # call. connect-src 'self' is /_matrix/; GIFs add hosts (options-chat-gifs.nix).
   chatCsp = lib.concatStringsSep "; " [
     "default-src 'none'"
     "script-src 'self' 'wasm-unsafe-eval'"
     "style-src 'self'"
-    "img-src 'self' data: blob:"
+    "img-src 'self' data: blob:${config.lososInternal.chatGifs.img}"
     "media-src 'self' blob:"
     "font-src 'self'"
-    "connect-src 'self'"
+    "connect-src 'self'${config.lososInternal.chatGifs.connect}"
     "frame-ancestors 'none'"
     "base-uri 'none'"
-    "form-action 'none'"
+    "form-action 'none'${config.lososInternal.chatGifs.frame}"
   ];
 
   # The pages for a browser that runs no JavaScript (/basic/, drawn by

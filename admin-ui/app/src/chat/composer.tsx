@@ -20,6 +20,7 @@ import { plainBody, sendContent } from "./model";
 import { TypingNotifier } from "./typing";
 import { Button } from "@/components/ui/button";
 import { EmojiButton } from "@/emoji/emoji-button";
+import { GifButton } from "./gifs/gif-button";
 import { insertAtCaret } from "@/emoji/insert";
 import { Cloud, Mic, Paperclip, Send, X } from "@keyline-icons/react";
 export interface ComposerProps {
@@ -33,8 +34,7 @@ export interface ComposerProps {
   editing: MatrixEvent | null;
   onDone: () => void;
   placeholder: string;
-  /** One seed to type out, from the suggestion's pill or a link: applied
-   *  once, then handed back cleared. */
+  /** One seed to type out (a pill or a link): applied once, then cleared. */
   seed?: { text: string; nonce: number } | null;
   onSeedApplied?: () => void;
   onDraftChange?: (text: string) => void;
@@ -314,7 +314,7 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
           }}
         />
         {mentions.picker}
-        <EmojiButton onPick={insertEmoji} returnFocus={() => area.current?.focus()} disabled={recording !== null} />
+        <EmojiButton onPick={insertEmoji} returnFocus={() => area.current?.focus()} disabled={recording !== null} /><GifButton client={client} roomId={room.roomId} relation={relationFor(threadRoot, threadLatest, replyTo)} onSent={onDone} disabled={recording !== null || editing !== null || locked} />
         {text.trim() === "" && editing === null ? (
           <Button variant="ghost" size="icon-sm"
             disabled={locked && recording === null} data-record-locked={(locked && recording === null) || undefined}

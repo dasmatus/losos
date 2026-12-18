@@ -174,6 +174,41 @@ gelesen hat.
 
 ![Eine Unterhaltung mit Eva in LosOS Chat, während sie schreibt: Eva schreibt… unter ihrem Namen in der Liste und über dem Eingabefeld, eine Reaktion und eine Antwort in einem Thread unter ihrer Nachricht, ein Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
 
+## GIFs
+
+Eine Administratorin oder ein Administrator kann erlauben, GIFs zu senden,
+von GIPHY, von Tenor oder von beiden. Bis dahin ist beides aus, denn ein GIF
+ist ein Bild einer Firma außerhalb der Box, und diese Firma sieht, wer es
+anschaut.
+
+**GIPHY.** Hol dir einen API-Schlüssel im Entwickler-Dashboard von GIPHY,
+setz dann unter Einstellungen › Erweitert `chat.gifs.giphy.key` darauf,
+schalte `chat.gifs.giphy.enable` ein und wähl mit `chat.gifs.giphy.rating`
+die stärkste Altersfreigabe, die eine Suche zeigen darf (ohne Änderung `g`).
+Die GIF-Taste neben der Emoji-Taste im Eingabefeld sucht dann auf GIPHY
+oder zeigt, was gerade beliebt ist, und ein Klick sendet das GIF. Die
+Bedingungen von GIPHY wollen, dass die Suche und jedes Bild direkt vom
+Browser zu GIPHY gehen, nie über die Box, also sieht GIPHY, wonach gesucht
+wird und welche GIFs angeschaut werden. Die Box behält keine Kopie: Die
+Nachricht enthält die ID des GIFs und einen Link darauf bei GIPHY, und
+andere Matrix-Apps zeigen diesen Link. Das Zeichen von GIPHY bleibt unten im
+Auswahlfenster; fahr mit dem Zeiger über das Zeichen daneben, um zu lesen,
+was zu GIPHY geht, und klick darauf für die Bedingungen und die
+Datenschutzerklärung von GIPHY. Einen neuen Schlüssel begrenzt GIPHY auf
+100 Suchen pro Stunde für die ganze Box; GIPHY hebt das auf, sobald es die
+App freigibt.
+
+**Tenor.** Google hat die Suche von Tenor im Juni 2026 für andere Apps
+geschlossen, daher öffnet der Tenor-Tab im Auswahlfenster die Seite von
+Tenor in einem neuen Tab. Kopier dort den Link eines GIFs und füg ihn als
+Nachricht ein. Mit `chat.gifs.tenor.enable` zeigt LosOS Chat so einen Link
+als Tenors eigene Einbettung des GIFs. Diese Einbettung lädt die Tracker von
+Google und Facebook für alle, die sie sehen, und funktioniert nur in
+Chromium-basierten Browsern (Chrome, Edge, Brave und die LosOS-App unter
+Windows); andere Browser zeigen den Link.
+
+Im Super-duper-sicheren Nachrichtenmodus werden GIFs nie angeboten.
+
 ## Andere Matrix-Apps
 
 Andere Matrix-Apps wie Element auf dem Handy oder dem Computer melden sich
