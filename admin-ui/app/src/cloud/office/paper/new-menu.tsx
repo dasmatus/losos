@@ -23,10 +23,14 @@ export function NewDocument({ here, onBlank, disabled }: { here: readonly Entry[
   const [shared, setShared] = React.useState<Entry[]>([]);
   const onOpenChange = (open: boolean) => {
     if (!open) return;
-    cloud.list("Templates").then(
-      (listed) => setShared(templatesIn(listed.entries)),
-      () => setShared([]),
-    );
+    // Asked only when the folder is there, so a box without one logs no 404.
+    cloud
+      .list("")
+      .then((top) => (top.entries.some((e) => e.dir && e.name === "Templates") ? cloud.list("Templates") : { entries: [] }))
+      .then(
+        (listed) => setShared(templatesIn(listed.entries)),
+        () => setShared([]),
+      );
   };
   const seen = new Set<number>();
   const templates = [...templatesIn(here), ...shared].filter((e) => !seen.has(e.id) && seen.add(e.id));
