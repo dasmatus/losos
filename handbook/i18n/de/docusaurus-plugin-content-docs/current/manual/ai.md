@@ -88,20 +88,22 @@ heruntergeladen. Ein Browser, in dem noch das kleine Modell einer älteren
 Version liegt, löscht es beim nächsten Öffnen von LosOS. Unter jeder
 Antwort steht im Dialog **Auf der Box beantwortet**.
 
-## Erst nachdenken, und keine Schleifen \{#thinking-first-and-no-loops}
+## Keine Schleifen, und Nachdenken, wenn du willst \{#no-loops-and-thinking-if-you-want-it}
 
 Ein so kleines Modell wie Qwen 3.5 0.8B kann hängen bleiben und denselben
-Satz immer wieder schreiben. Deshalb lässt die Box es vor der Antwort
-nachdenken, mit den Sampling-Werten, die Qwen dafür empfiehlt, und achtet
-darauf, was es schreibt:
+Satz immer wieder schreiben. Die Box achtet deshalb auf jede Antwort,
+während sie entsteht:
 
-- Das Nachdenken ist auf 512 Token begrenzt, auf einer Box mit zwei Kernen
-  und ohne Grafikkarte weniger als eine Minute. Solange es nachdenkt, zeigt
-  der Dialog **Denkt darüber nach…**.
-- Wiederholt sich das Nachdenken oder läuft es über diese Grenze, hält die
-  Box es an und stellt dieselbe Frage noch einmal ohne Nachdenken, sodass du
-  trotzdem eine Antwort bekommst.
 - Strafen für wiederholte Wörter und Stoppmarken verhindern, dass die
   Antwort nur die Frage wiederholt.
 - Fängt die Antwort trotzdem an, einen Satz zu wiederholen, wird sie direkt
   davor abgeschnitten, und der Dialog sagt das.
+
+**Vor der Antwort nachdenken** unter Einstellungen › KI lässt das Modell
+zuerst nachdenken, mit den Sampling-Werten, die Qwen dafür empfiehlt. Es
+ist standardmäßig aus, weil es auf einer kleinen Box langsam ist: Das
+Nachdenken ist auf 512 Token begrenzt, etwa anderthalb Minuten pro Antwort
+auf zwei Kernen ohne Grafikkarte. Solange es nachdenkt, zeigt der Dialog
+**Denkt darüber nach…**. Wiederholt sich das Nachdenken oder läuft es über
+die Grenze, hält die Box es an und stellt dieselbe Frage noch einmal ohne
+Nachdenken, sodass du trotzdem eine Antwort bekommst.

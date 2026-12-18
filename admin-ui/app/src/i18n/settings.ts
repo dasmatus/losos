@@ -250,6 +250,12 @@ export default defineMessages({
     sk: "Vybraný text sa dá poslať vlastnému modelu zariadenia, ktorého odpoveď môže nahradiť výber. Toto je funkcia AI, ktorá na novom zariadení funguje.",
     de: "Markierter Text kann an das eigene Modell der Box gehen, dessen Antwort die Markierung ersetzen kann. Das ist die KI-Funktion, die auf einer neuen Box funktioniert.",
   },
+  "settings.ai.thinking.title": { en: "Think before answering", sk: "Premýšľať pred odpoveďou", de: "Vor der Antwort nachdenken" },
+  "settings.ai.thinking.detail": {
+    en: "The model reasons first. Answers can take a minute or more on a small box.",
+    sk: "Model najprv premýšľa. Na malom zariadení môže odpoveď trvať minútu aj dlhšie.",
+    de: "Das Modell denkt zuerst nach. Auf einer kleinen Box kann eine Antwort eine Minute oder länger dauern.",
+  },
   "settings.ai.experimental.group": { en: "Experimental", sk: "Experimentálne", de: "Experimentell" },
   "settings.ai.experimental.hint": {
     en: "These features do not work properly yet. They stay off until you turn them on.",

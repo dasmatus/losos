@@ -165,6 +165,7 @@ in
         // lib.optionalAttrs needsAssistant {
           LOSOS_ASSISTANT_URL = url;
           LOSOS_ASSISTANT_CONTEXT = toString context;
+          LOSOS_ASSISTANT_THINKING = if ai.thinking then "1" else "0";
         };
     };
 

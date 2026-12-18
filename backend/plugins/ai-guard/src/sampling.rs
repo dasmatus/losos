@@ -49,6 +49,17 @@ impl Penalty {
 }
 
 impl Mode {
+    /// The modes an ask tries in turn: reasoning first only where the
+    /// owner turned it on (`losos.ai.thinking`), plain after it or alone.
+    #[must_use]
+    pub fn order(thinking: bool) -> &'static [Mode] {
+        if thinking {
+            &[Mode::Thinking, Mode::Plain]
+        } else {
+            &[Mode::Plain]
+        }
+    }
+
     #[must_use]
     pub fn think(self) -> bool {
         self == Mode::Thinking

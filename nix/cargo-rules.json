@@ -1333,8 +1333,7 @@
     },
     "backend/src/forge/reviewer/model.rs": {
       "constant": 1,
-      "free-function": 4,
-      "long-doc-comment": 1
+      "free-function": 4
     },
     "backend/src/forge/reviewer/patch.rs": {
       "constant": 3,

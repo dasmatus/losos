@@ -80,3 +80,9 @@ fn an_answer_that_repeats_is_cut_and_marked() {
     );
     assert!(turn.repeated());
 }
+
+#[test]
+fn reasoning_is_tried_only_where_it_is_on() {
+    assert_eq!(Mode::order(true), &[Mode::Thinking, Mode::Plain]);
+    assert_eq!(Mode::order(false), &[Mode::Plain]);
+}

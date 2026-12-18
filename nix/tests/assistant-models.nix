@@ -11,8 +11,8 @@
 #   * the assistant plugin, the builder and LosOS Tag are handed the one
 #     model and the one window, picked by memory, and a 4 GiB box gets 0.8B;
 #   * Ollama keeps it loaded and reports the tool calling Tag relies on;
-#   * a question through /api/assistant is answered by it, reasoning
-#     first within its bound, without repeating itself;
+#   * a question through /api/assistant is answered by it without
+#     reasoning first (`ai.thinking` is off) and without repeating itself;
 #   * a Build with AI shaped request afterwards does not load the model
 #     again, and the box never runs out of memory.
 #

@@ -37,11 +37,16 @@ EOF
     }
 
     fn config(&self) -> Config {
+        self.config_thinking(true)
+    }
+
+    fn config_thinking(&self, thinking: bool) -> Config {
         Config {
             url: "http://127.0.0.1:11434".into(),
             model: "qwen3.5:0.8b".into(),
             context: 12288,
             curl: self.dir.path().join("curl").to_string_lossy().into_owned(),
+            thinking,
         }
     }
 
@@ -106,4 +111,17 @@ fn no_answer_at_all_is_an_error() {
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let stand = Stand::new(&[&refs, &refs]);
     assert!(stand.config().answer("sys", "Task: plant", 200).is_err());
+}
+
+#[test]
+fn with_thinking_off_the_model_answers_at_once() {
+    let lines = [said("- Dig the bed", false), said("", true)];
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let stand = Stand::new(&[&refs]);
+    let answer = stand
+        .config_thinking(false)
+        .answer("sys", "Task: plant", 200)
+        .expect("an answer");
+    assert_eq!(answer, "- Dig the bed");
+    assert_eq!(stand.body(0)["think"], false);
 }

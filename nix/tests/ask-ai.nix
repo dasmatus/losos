@@ -4,7 +4,7 @@
 # model under TCG takes hours. It checks that
 #
 #   * the box serves no in-browser model any more (/ai-model/ is gone);
-#   * an ask reasons first, and the page says so while it does;
+#   * with `ai.thinking` on, an ask reasons first, and the page says so;
 #   * an answer that repeats a sentence is cut there and the page says so;
 #   * reasoning that loops is stopped, and the box asks again without it,
 #     so the person still gets an answer.
@@ -67,12 +67,15 @@ pkgs.testers.nixosTest {
         admin.ui = import (from "nix/tests/admin-ui-without-lab.nix") lososPkgs.losos-admin-ui;
         cloud.enable = true;
         git.enable = false;
-      };
+      }
+      # Reasoning is off by default; on here, so the page shows it.
+      // lib.optionalAttrs (!old) { ai.thinking = true; };
       systemd.services.lososd.environment = {
         # What modules/builder.nix sets, pointed at the stand-in.
         LOSOS_ASSISTANT_URL = "http://127.0.0.1:11434";
         LOSOS_ASSISTANT_MODEL = model;
         LOSOS_ASSISTANT_CONTEXT = "8192";
+        LOSOS_ASSISTANT_THINKING = "1";
       };
       systemd.services.assistant-model-stand-in = {
         wantedBy = [ "multi-user.target" ];

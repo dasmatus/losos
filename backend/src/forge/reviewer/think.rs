@@ -21,7 +21,7 @@ impl Config {
     /// # Errors
     /// When curl or Ollama fails, or the model gives no answer.
     pub fn answer(&self, system: &str, user: &str, max_tokens: u32) -> anyhow::Result<String> {
-        for mode in [Mode::Thinking, Mode::Plain] {
+        for &mode in Mode::order(self.thinking) {
             let mut turn = Turn::new(mode);
             if self.stream(&mut turn, system, user, max_tokens)? == Step::Again {
                 continue;

@@ -1,9 +1,9 @@
 //! One ask answered: streamed from Ollama into the cache, the model
-//! reasoning first and asked again without it when the reasoning runs away,
+//! reasoning first where the owner allows it, asked again without when it runs away,
 //! and the answer cut where it begins to repeat (`losos_ai_guard`).
 
 use crate::model::{Ask, Kept};
-use crate::{context, model_name, save, stop_key, WRITE_EVERY_MS};
+use crate::{context, env_flag, model_name, save, stop_key, WRITE_EVERY_MS};
 use losos_ai_guard::{Chunk, Mode, Step, Turn};
 use losos_plugin::{http, Cache, Clock};
 
@@ -15,7 +15,7 @@ impl Kept {
     pub fn answer(&mut self, ask: &Ask, url: &str) -> Result<(), String> {
         self.state.state = "running".into();
         save(self);
-        for mode in [Mode::Thinking, Mode::Plain] {
+        for &mode in Mode::order(env_flag("thinking") == Some(true)) {
             let mut turn = Turn::new(mode);
             let step = self.stream(ask, url, &mut turn)?;
             self.state.thinking = false;

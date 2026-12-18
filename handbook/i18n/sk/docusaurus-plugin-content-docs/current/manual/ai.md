@@ -89,18 +89,20 @@ nesťahuje. Prehliadač, v ktorom ešte zostal malý model zo staršej verzie,
 ho zmaže pri ďalšom otvorení LosOS. Pod každou odpoveďou dialóg uvádza
 **Odpovedalo sa na boxe**.
 
-## Najprv premýšľa, a neopakuje sa \{#thinking-first-and-no-loops}
+## Bez opakovania, a premýšľanie, ak ho chcete \{#no-loops-and-thinking-if-you-want-it}
 
 Taký malý model ako Qwen 3.5 0.8B sa vie zaseknúť a opakovať tú istú vetu
-stále dokola. Zariadenie ho preto nechá pred odpoveďou premýšľať, s
-nastavením vzorkovania, ktoré na to odporúča Qwen, a sleduje, čo píše:
+stále dokola. Zariadenie preto sleduje každú odpoveď, kým sa píše:
 
-- Premýšľanie má strop 512 tokenov, na zariadení s dvoma jadrami a bez
-  grafickej karty to je menej ako minúta. Kým premýšľa, dialóg ukazuje
-  **Premýšľa nad tým…**.
-- Ak sa premýšľanie opakuje alebo prekročí strop, zariadenie ho zastaví a
-  položí tú istú otázku znova bez premýšľania, takže odpoveď aj tak dostanete.
 - Penalizácia opakovaných slov a zastavovacie značky bránia tomu, aby
   odpoveď len zopakovala otázku.
 - Ak sa odpoveď predsa začne opakovať, odreže sa tesne pred opakovanou vetou
   a dialóg to oznámi.
+
+**Premýšľať pred odpoveďou** v Nastaveniach › AI nechá model najprv
+premýšľať, s nastavením vzorkovania, ktoré na to odporúča Qwen. Predvolene
+je vypnuté, lebo na malom zariadení je pomalé: premýšľanie má strop 512
+tokenov, na dvoch jadrách bez grafickej karty asi minútu a pol na odpoveď.
+Kým premýšľa, dialóg ukazuje **Premýšľa nad tým…**. Ak sa premýšľanie
+opakuje alebo prekročí strop, zariadenie ho zastaví a položí tú istú otázku
+znova bez premýšľania, takže odpoveď aj tak dostanete.

@@ -37,6 +37,7 @@ export function AiPane({ form }: { form: SiteForm }) {
   const disabled = form.locked || !form.ready;
   const master = slotFor(form, MASTER);
   const office = slotFor(form, OFFICE.name);
+  const thinking = slotFor(form, "ai.thinking");
   const experimental = EXPERIMENTAL.flatMap((row) => {
     const slot = slotFor(form, row.name);
     return slot === null ? [] : [{ row, slot }];
@@ -78,8 +79,20 @@ export function AiPane({ form }: { form: SiteForm }) {
               checked={office.raw === "true"}
               disabled={disabled || masterOn}
               onCheckedChange={(on) => office.set(on ? "true" : "false")}
-              last
+              last={thinking === null}
             />
+            {thinking !== null && (
+              <SwitchRow
+                id="ai-thinking"
+                option="ai.thinking"
+                title={t("settings.ai.thinking.title")}
+                description={masterOn ? t("settings.ai.needsMaster") : t("settings.ai.thinking.detail")}
+                checked={thinking.raw === "true"}
+                disabled={disabled || masterOn}
+                onCheckedChange={(on) => thinking.set(on ? "true" : "false")}
+                last
+              />
+            )}
           </Group>
         </PaneSection>
       )}

@@ -82,19 +82,20 @@ holds the small model an earlier version kept there deletes it the next
 time it opens LosOS. The dialog says **Answered on the box** under each
 answer.
 
-## Thinking first, and no loops
+## No loops, and thinking if you want it
 
 A model as small as Qwen 3.5 0.8B can get stuck saying the same sentence
-again and again. So the box asks it to think before it answers, with the
-sampling Qwen recommends for that, and watches what it writes:
+again and again. The box watches every answer as it is written:
 
-- The thinking is capped at 512 tokens, under a minute on a box with two
-  cores and no graphics card. While it thinks, the dialog says **Thinking
-  it through…**.
-- If the thinking repeats itself or runs past that cap, the box stops it
-  and asks the same question again without thinking, so you still get an
-  answer.
 - Penalties against repeated words and stop markers keep the answer from
   echoing the question.
 - If the answer starts to repeat a sentence anyway, it is cut right before
   the repeat, and the dialog says so.
+
+**Think before answering** in Settings › AI lets the model reason first,
+with the sampling Qwen recommends for that. It is off by default because
+it is slow on a small box: the thinking is capped at 512 tokens, about a
+minute and a half per answer on two cores with no graphics card. While it
+thinks, the dialog says **Thinking it through…**. If the thinking repeats
+itself or runs past the cap, the box stops it and asks the same question
+again without thinking, so you still get an answer.

@@ -94,7 +94,7 @@ with subtest("claim the box"):
 
 box.systemctl("start memory-sampler.service")
 
-with subtest("Ask AI answers a question about a message, reasoning first"):
+with subtest("Ask AI answers a question about a message"):
     start = int(time.time())
     ask = api("/api/assistant/asks", token, method="POST", data={
         "question": "In one sentence: when and where do they meet?",
@@ -110,8 +110,7 @@ with subtest("Ask AI answers a question about a message, reasoning first"):
         print("Ask AI:", state, "in", took, "s")
         assert state["state"] == "done", state
         assert len(state["answer"].strip()) > 10, state
-        # The real model, asked to reason, does not loop: the guard had
-        # nothing to cut, and the reasoning stayed within its bound.
+        # The real model does not loop here: the guard had nothing to cut.
         assert state.get("repeated") is not True, state
     else:
         # Emulated without KVM, the model reads the prompt at well under
