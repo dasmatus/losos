@@ -17,7 +17,7 @@
 # file as the unit starts and puts the plaintext in the unit's own credential
 # directory (/run/credentials/<unit>/<name>, $CREDENTIALS_DIRECTORY, %d in a
 # unit file), readable by that unit alone and gone when it stops. The service
-# is told the path, never the value: Authelia gets `..._FILE=%d/authelia-jwt`,
+# is told the path, never the value: LosOS Login gets `%d/login-factor-key`,
 # lososd `LOSOS_ADMIN_TOKEN_FILE=%d/admin-token`. Nothing reads the store
 # directly but PID 1, this module's boot unit and lososd.
 #

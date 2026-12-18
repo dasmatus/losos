@@ -2,7 +2,6 @@
   "about": "Which lososd routes AI tools reach as MCP tools. Read by lososd (src/agents/). Every route backend/sections.json names, other than 'public' and 'internal' ones, is here exactly once: as a tool under 'tools', or under 'never' with the reason it is not one. A tool's 'kind' is 'read' (changes nothing), 'write' (changes something the person can see and undo) or 'destructive' (deletes, pays, sends something off the box, or changes the whole box), and a destructive call has to be confirmed by name. 'secure' marks the super duper secure messaging routes, which a person opens to AI tools separately. 'query' names the query parameters a tool takes, 'body' says what JSON body it takes, and 'raw' sends the body as text instead.",
   "never": {
     "POST /api/access/tokens": "makes a personal access token",
-    "POST /api/account/code": "shows the one-time sign-in code",
     "PUT /api/account/banner": "uploads picture bytes",
     "PUT /api/account/picture": "uploads picture bytes",
     "POST /api/backup/restore": "takes the recovery code",

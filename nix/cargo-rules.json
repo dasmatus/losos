@@ -70,16 +70,10 @@
       "constant": 6,
       "free-function": 16,
       "long-doc-comment": 1,
-      "short-name": 5
+      "short-name": 4
     },
     "admin-ui/tui/src/agents/jsonc.rs": {
       "free-function": 12
-    },
-    "admin-ui/tui/src/agents/mcp.rs": {
-      "constant": 5,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 1
     },
     "admin-ui/tui/src/agents/mod.rs": {
       "constant": 6,
@@ -315,8 +309,8 @@
       "long-doc-comment": 1
     },
     "backend/access/src/tokens.rs": {
-      "constant": 11,
-      "free-function": 6,
+      "constant": 10,
+      "free-function": 4,
       "short-name": 2
     },
     "backend/build.rs": {
@@ -356,6 +350,15 @@
     },
     "backend/hivemind/src/object.rs": {
       "short-name": 2
+    },
+    "backend/mdx/src/components.rs": {
+      "constant": 9,
+      "free-function": 1
+    },
+    "backend/mdx/src/render.rs": {
+      "constant": 4,
+      "free-function": 11,
+      "short-name": 1
     },
     "backend/plugins/anchor/src/lib.rs": {
       "constant": 7,
@@ -1411,7 +1414,7 @@
     },
     "backend/src/http.rs": {
       "constant": 29,
-      "free-function": 312,
+      "free-function": 311,
       "long-doc-comment": 18,
       "short-name": 18
     },
@@ -1461,8 +1464,8 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 6,
-      "free-function": 5,
+      "constant": 4,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/logs/lososd.rs": {
