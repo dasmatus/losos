@@ -53,6 +53,7 @@ export const HANDBOOK_ENTRIES = {
   "custom-domain": "types/official-edge/",
   "edge-manages-box": "types/company-edge/",
   "edge-tiers": "in-depth/edge-federation/",
+  hivemind: "in-depth/hivemind/",
   tpm: "reference/tpm/",
   credentials: "reference/credentials/",
   "problem-reports": "manual/problem-reports/",

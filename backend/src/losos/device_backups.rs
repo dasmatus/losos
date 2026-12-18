@@ -10,8 +10,16 @@ use crate::devices::{
 use crate::pins::CloudRequest;
 use serde_json::{json, Value};
 
+/// The LosOS Repos half of a mint: not asked for (`only` named LosOS
+/// Cloud), off on this box, or what LosOS Repos answered.
+enum Repos {
+    NotAsked,
+    Off,
+    Asked(Minted),
+}
+
 /// One mint: who it is for, under which account, and the credentials' name.
-pub(super) struct Backups<'a, L: Losos> {
+pub struct Backups<'a, L: Losos> {
     pub(super) appliance: &'a mut L,
     person: &'a crate::people::Person,
     owner: bool,
@@ -20,11 +28,15 @@ pub(super) struct Backups<'a, L: Losos> {
 }
 
 impl<'a, L: Losos> Backups<'a, L> {
-    /// Mint both credentials for `device`, as [`super::cmd_device_backups`].
-    pub(super) fn mint(
+    /// Mint both credentials for `device`, as [`super::cmd_device_backups`],
+    /// or only the one `only` names (`cloud` or `repos`).
+    /// # Errors
+    /// When no credential asked for can be made.
+    pub fn mint(
         appliance: &'a mut L,
         person: &'a crate::people::Person,
         device: &str,
+        only: Option<&str>,
     ) -> anyhow::Result<Value> {
         let device = validate_device(device).map_err(|error| anyhow::anyhow!(error))?;
         let owner = person
@@ -44,8 +56,13 @@ impl<'a, L: Losos> Backups<'a, L> {
             account,
             name,
         };
-        let cloud = backups.cloud();
-        let (git, git_account) = backups.git();
+        let cloud = (only != Some("repos")).then(|| backups.cloud());
+        let (git, git_account) = if only == Some("cloud") {
+            (Repos::NotAsked, String::new())
+        } else {
+            let (git, account) = backups.git();
+            (git.map_or(Repos::Off, Repos::Asked), account)
+        };
         let out = backups.answer(cloud, git, &git_account)?;
         tracing::info!(
             device = device.as_str(),
@@ -138,33 +155,37 @@ impl<'a, L: Losos> Backups<'a, L> {
         crate::app_names::git(self.appliance, &profile).map(|_| ())
     }
 
-    /// The answer the computer gets, or why there is none now.
+    /// The answer the computer gets, or why there is none; `cloud: None` was not asked.
     fn answer(
         &self,
-        cloud: Minted,
-        git: Option<Minted>,
+        cloud: Option<Minted>,
+        git: Repos,
         git_account: &str,
     ) -> anyhow::Result<Value> {
         let mut out = json!({ "cloud": null, "repos": null });
         let mut why = Vec::new();
+        // Only LosOS Repos asked for, on a box without it: `reposOff` says so.
+        let repos_off_alone = cloud.is_none() && matches!(git, Repos::Off);
         match cloud {
-            Minted::Credential(app_password) => {
+            None => {}
+            Some(Minted::Credential(app_password)) => {
                 out["cloud"] = json!({
                     "user": self.account,
                     "appPassword": app_password,
                     "path": dav_path(&self.account),
                 });
             }
-            other => why.push(refusal_sentence(other)),
-        }
-        match git {
-            None => out["reposOff"] = Value::Bool(true),
-            Some(Minted::Credential(token)) => {
-                out["repos"] = json!({ "user": git_account, "token": token, "path": REPOS_PATH });
-            }
             Some(other) => why.push(refusal_sentence(other)),
         }
-        if out["cloud"].is_null() && out["repos"].is_null() {
+        match git {
+            Repos::Off => out["reposOff"] = Value::Bool(true),
+            Repos::NotAsked => {}
+            Repos::Asked(Minted::Credential(token)) => {
+                out["repos"] = json!({ "user": git_account, "token": token, "path": REPOS_PATH });
+            }
+            Repos::Asked(other) => why.push(refusal_sentence(other)),
+        }
+        if out["cloud"].is_null() && out["repos"].is_null() && !repos_off_alone {
             return Err(crate::setup::NotReady(why.join(" ")).into());
         }
         if !why.is_empty() {
@@ -173,3 +194,7 @@ impl<'a, L: Losos> Backups<'a, L> {
         Ok(out)
     }
 }
+
+pub mod ask;
+#[cfg(test)]
+mod tests;

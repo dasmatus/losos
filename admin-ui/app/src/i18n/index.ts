@@ -24,10 +24,12 @@ import ci from "./ci";
 import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
 import credentials from "./credentials";
+import hive from "./hive";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
 import contacts from "./contacts";
+import folds from "./folds";
 import forum from "./forum";
 import games from "./games";
 import git from "./repos";
@@ -125,6 +127,7 @@ export const MESSAGES = {
   ...advanced,
   ...access,
   ...credentials,
+  ...hive,
   ...logs,
   ...problems,
   ...users,
@@ -163,6 +166,7 @@ export const MESSAGES = {
   ...calendar,
   ...menu,
   ...ci,
+  ...folds,
   ...forum,
   ...mention,
   ...games,
