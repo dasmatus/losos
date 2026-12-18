@@ -40,8 +40,7 @@ impl Service {
                 let why: Vec<&str> = answer
                     .get("problems")
                     .and_then(Value::as_array)
-                    .map(|problems| problems.iter().filter_map(Value::as_str).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|problems| problems.iter().filter_map(Value::as_str).collect());
                 Err(Problem::new(
                     "losos::box",
                     if why.is_empty() {
