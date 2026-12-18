@@ -19,8 +19,11 @@ use std::path::PathBuf;
 #[command(version, about = "Sign people in to the box for nginx")]
 struct Cli {
     /// The Unix socket nginx asks.
+    #[arg(long, required_unless_present = "listen", conflicts_with = "listen")]
+    socket: Option<PathBuf>,
+    /// A loopback address to listen on instead, as Authelia did.
     #[arg(long)]
-    socket: PathBuf,
+    listen: Option<std::net::SocketAddr>,
     /// The people file lososd writes.
     #[arg(long)]
     people: PathBuf,
@@ -73,19 +76,29 @@ fn main() -> anyhow::Result<()> {
         tokens: cli.tokens,
         logo: cli.logo,
     };
-    let _ = std::fs::remove_file(&cli.socket);
     actix_web::rt::System::new().block_on(async move {
         let server = HttpServer::new(move || {
             App::new()
                 .configure(|cfg| Route::register(cfg, service.clone()))
                 .configure(|cfg| SignInPage::register(cfg, assets.clone()))
         })
-        .workers(2)
-        .bind_uds(&cli.socket)?;
-        // Owner and group (nginx's) only.
-        std::fs::set_permissions(&cli.socket, std::fs::Permissions::from_mode(0o660))?;
-        tracing::info!(socket = %cli.socket.display(), "sign-in up");
-        server.run().await
+        .workers(2);
+        let server = match (cli.listen, cli.socket) {
+            (Some(address), _) => {
+                tracing::info!(%address, "sign-in up");
+                server.bind(address)?
+            }
+            (None, Some(socket)) => {
+                let _ = std::fs::remove_file(&socket);
+                let server = server.bind_uds(&socket)?;
+                // Owner and group (nginx's) only.
+                std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o660))?;
+                tracing::info!(socket = %socket.display(), "sign-in up");
+                server
+            }
+            (None, None) => anyhow::bail!("give --socket or --listen"),
+        };
+        server.run().await.map_err(anyhow::Error::from)
     })?;
     Ok(())
 }

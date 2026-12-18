@@ -62,10 +62,12 @@ export function isPaletteModK(event: KeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k";
 }
 
-/** A colon typed outside anything that takes text: opens the palette. */
+/** A colon typed outside anything that takes text: opens the palette.
+ *  The innermost target, since a shadow root (the chat composer's editor)
+ *  hands the window its host instead. */
 export function isPaletteColon(event: KeyboardEvent): boolean {
   if (event.key !== ":" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return false;
-  return !takesText(event.target);
+  return !takesText(event.composedPath()[0] ?? event.target);
 }
 
 function takesText(target: EventTarget | null): boolean {
