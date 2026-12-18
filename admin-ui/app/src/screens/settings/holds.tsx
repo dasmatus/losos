@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import type { MarketOrder, MarketOwnListing, MarketPayouts, RefundReason } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
+import { Group, PaneSection, Row, RowText, RowValue } from "./rows";
 import { formatDay, formatMoney } from "./market";
 
 /* Market payments are held until the buyer's period ends (the edge's
@@ -93,8 +93,7 @@ export function EarningsSection({
   const t = useT();
   const hours = Math.max(1, Math.round(offlineSecs / 3600));
   return (
-    <PaneSection>
-      <GroupTitle>{t("panes.market.earnings.title")}</GroupTitle>
+    <PaneSection title={t("panes.market.earnings.title")}>
       <Group data-testid="market-earnings">
         <Row>
           <RowText title={t("panes.market.earnings.held")} hint={t("panes.market.earnings.heldDetail", { hours })} />

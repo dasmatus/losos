@@ -1,18 +1,14 @@
-//! `losos-login`: LosOS Login's sign-in service, on a Unix socket nginx
-//! reaches, apart from lososd ([`losos_ctl::signon`]).
+//! `losos-login`: LosOS Login's sign-in service, apart from lososd
+//! ([`losos_ctl::signon`]). It answers nginx on a Unix socket or a
+//! loopback port ([`losos_ctl::signon::serve`]).
 
 #![forbid(unsafe_code)]
 #![deny(clippy::all, clippy::pedantic, clippy::perf, clippy::too_many_lines)]
 
-use actix_web::{web, App, HttpServer};
 use clap::Parser;
-use losos_ctl::people::People;
-use losos_ctl::signon::factor::seal::SealKey;
-use losos_ctl::signon::http::{Asked, Route};
-use losos_ctl::signon::page::{Assets, SignInPage};
-use losos_ctl::signon::service::Service;
-use losos_ctl::signon::store::Store;
-use std::os::unix::fs::PermissionsExt;
+use losos_ctl::signon::page::Assets;
+use losos_ctl::signon::serve::{Listen, Serve};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -21,15 +17,15 @@ struct Cli {
     /// The Unix socket nginx asks.
     #[arg(long, required_unless_present = "listen", conflicts_with = "listen")]
     socket: Option<PathBuf>,
-    /// A loopback address to listen on instead, as Authelia did.
+    /// A loopback address to answer on instead of a socket.
     #[arg(long)]
-    listen: Option<std::net::SocketAddr>,
+    listen: Option<SocketAddr>,
     /// The people file lososd writes.
-    #[arg(long)]
-    people: PathBuf,
+    #[arg(long, required = true)]
+    people: Option<PathBuf>,
     /// The session file, made if missing; second factors are kept in it.
-    #[arg(long)]
-    sessions: PathBuf,
+    #[arg(long, required = true)]
+    sessions: Option<PathBuf>,
     /// The key authenticator app secrets are sealed with (made if missing).
     /// Without it, people can use passkeys but cannot add an app.
     #[arg(long)]
@@ -40,65 +36,39 @@ struct Cli {
     /// The salmon shown beside the name on the page.
     #[arg(long)]
     logo: Option<PathBuf>,
+    /// The OAuth clients (JSON); with it, the device code endpoints answer.
+    #[arg(long, requires = "grants")]
+    oauth_clients: Option<PathBuf>,
+    /// The OAuth tokens file, made if missing.
+    #[arg(long, requires = "oauth_clients")]
+    grants: Option<PathBuf>,
 }
 
-/// How often expired sessions are swept, in seconds.
-#[derive(Clone, Copy)]
-enum Sweep {
-    Every,
-}
-
-impl Sweep {
-    fn seconds(self) -> u64 {
-        match self {
-            Self::Every => 600,
-        }
-    }
-
-    fn start(self, service: web::Data<Service>) {
-        std::thread::spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_secs(self.seconds()));
-            service.sweep(Asked::now());
-        });
+impl Cli {
+    fn serve(self) -> anyhow::Result<Serve> {
+        let listen = match (self.listen, self.socket) {
+            (Some(address), _) => Listen::Port(address),
+            (None, Some(socket)) => Listen::Socket(socket),
+            (None, None) => anyhow::bail!("give --socket or --listen"),
+        };
+        let (Some(people), Some(sessions)) = (self.people, self.sessions) else {
+            anyhow::bail!("--people and --sessions are needed");
+        };
+        Ok(Serve {
+            listen,
+            people,
+            sessions,
+            factor_key: self.factor_key,
+            assets: Assets {
+                tokens: self.tokens,
+                logo: self.logo,
+            },
+            oauth: self.oauth_clients.zip(self.grants),
+        })
     }
 }
 
 fn main() -> anyhow::Result<()> {
     losos_trace::Stderr::init("info");
-    let cli = Cli::parse();
-    let mut service = Service::new(People::new(cli.people, None), Store::open(&cli.sessions)?);
-    if let Some(path) = &cli.factor_key {
-        service = service.with_seal(SealKey::load(path)?);
-    }
-    let service = web::Data::new(service);
-    Sweep::Every.start(service.clone());
-    let assets = Assets {
-        tokens: cli.tokens,
-        logo: cli.logo,
-    };
-    actix_web::rt::System::new().block_on(async move {
-        let server = HttpServer::new(move || {
-            App::new()
-                .configure(|cfg| Route::register(cfg, service.clone()))
-                .configure(|cfg| SignInPage::register(cfg, assets.clone()))
-        })
-        .workers(2);
-        let server = match (cli.listen, cli.socket) {
-            (Some(address), _) => {
-                tracing::info!(%address, "sign-in up");
-                server.bind(address)?
-            }
-            (None, Some(socket)) => {
-                let _ = std::fs::remove_file(&socket);
-                let server = server.bind_uds(&socket)?;
-                // Owner and group (nginx's) only.
-                std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o660))?;
-                tracing::info!(socket = %socket.display(), "sign-in up");
-                server
-            }
-            (None, None) => anyhow::bail!("give --socket or --listen"),
-        };
-        server.run().await.map_err(anyhow::Error::from)
-    })?;
-    Ok(())
+    Cli::parse().serve()?.run()
 }
