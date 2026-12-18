@@ -6,6 +6,7 @@
   imports = [
     ./options-ai.nix
     ./options-docker.nix
+    ./options-chat-gifs.nix
     ./apps/internal-options.nix
     # LosOS Login is the box's own service now; Authelia is gone.
     (lib.mkRemovedOptionModule [

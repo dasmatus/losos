@@ -14,6 +14,7 @@ import calendar from "./calendar";
 import calls from "./calls";
 import chat from "./chat";
 import emoji from "./emoji";
+import gifs from "./gifs";
 import chatTags from "./chat-tags";
 import secureChat from "./secure-chat";
 import secureChatLaw from "./secure-chat-law";
@@ -146,6 +147,7 @@ export const MESSAGES = {
   ...manage,
   ...chat,
   ...emoji,
+  ...gifs,
   ...secureChat,
   ...secureChatLaw,
   ...secureChatLawEea,

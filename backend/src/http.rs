@@ -2750,7 +2750,7 @@ async fn get_chat(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     // /internal/chat/authz included.
     let api = api.clone();
     match web::block(move || api.chat.view()).await {
-        Ok(view) => HttpResponse::Ok().json(view),
+        Ok(view) => HttpResponse::Ok().json(crate::chat_gifs::ChatGifs::from_env().joined_to(view)),
         Err(_) => HttpResponse::ServiceUnavailable().finish(),
     }
 }
