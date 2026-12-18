@@ -232,7 +232,6 @@
     "POST /api/people/two-factor/reset": "admin",
     "GET /api/account": "account",
     "POST /api/account": "account",
-    "POST /api/account/code": "account",
     "POST /api/account/profile": "account",
     "PUT /api/account/picture": "account",
     "DELETE /api/account/picture": "account",

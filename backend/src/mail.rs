@@ -6,7 +6,7 @@
 //! no mail here at all, page and API included. It listens on loopback only.
 //! This daemon is the one client it has: the Mail page calls
 //! `/api/mail/*`, and each call is made here, in JMAP, as the person
-//! Authelia signed in.
+//! LosOS Login signed in.
 //!
 //! **Who a call is made as.** Stalwart's administrator, named in its
 //! environment, may sign in as `<address>%<admin>` and act as the account

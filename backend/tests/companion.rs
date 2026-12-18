@@ -126,7 +126,7 @@ impl Daemon {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         if identity {
-            cmd.env("LOSOS_IDENTITY", "authelia");
+            cmd.env("LOSOS_IDENTITY", "losos-login");
         }
         std::fs::create_dir_all(dir.path().join("state")).unwrap();
         let d = Daemon {

@@ -41,6 +41,12 @@ struct Cli {
     /// The salmon shown beside the name on the page.
     #[arg(long)]
     logo: Option<PathBuf>,
+    /// The admin pages' pixel field as one script, drawn behind the page.
+    #[arg(long)]
+    field: Option<PathBuf>,
+    /// The field's still frame, shown without JavaScript.
+    #[arg(long)]
+    field_still: Option<PathBuf>,
     /// The OAuth clients (JSON); with it, the device code endpoints answer.
     #[arg(long, requires = "grants")]
     oauth_clients: Option<PathBuf>,
@@ -117,6 +123,8 @@ impl Cli {
             assets: Assets {
                 tokens: self.tokens,
                 logo: self.logo,
+                field: self.field,
+                still: self.field_still,
             },
             oauth: self.oauth_clients.zip(self.grants),
         })
