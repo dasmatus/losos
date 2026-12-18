@@ -74,6 +74,7 @@
 
 let
   cfg = config.losos.identity;
+  authelia = cfg.engine == "authelia";
   themes = import ../admin-ui/themes { inherit pkgs; };
   sections = lib.importJSON ../backend/sections.json;
   # The paths of the public routes, each once.
@@ -370,15 +371,17 @@ let
   # place the people file, the session file and the redis socket must be
   # readable.
   fileGroup =
-    if config.lososInternal.quadlets.enable then config.lososInternal.quadlets.user else user;
+    if !authelia then "losos-login"
+    else if config.lososInternal.quadlets.enable then config.lososInternal.quadlets.user
+    else user;
 in
 {
   # The credential store every secret here lives in.
-  imports = [ ./credentials.nix ];
+  imports = [ ./credentials.nix ./identity-credentials.nix ./login.nix ];
 
   config = lib.mkIf enabled {
     services.authelia.instances.losos = {
-      enable = true;
+      enable = authelia;
       inherit package;
       # Every secret is a credential (below): systemd opens them into the
       # unit's credential directory, and Authelia reads them from there
@@ -593,7 +596,7 @@ in
     # Run as Authelia's group, because Authelia runs with PrivateUsers and
     # sees no other group: the socket is 0660 to it and to nobody else.
     services.redis.servers.${sessionRedis} = {
-      enable = true;
+      enable = authelia;
       group = fileGroup;
       unixSocket = sessionSocket;
       unixSocketPerm = 660;
@@ -675,60 +678,7 @@ in
       };
     };
 
-    losos.credentials.entries = {
-      authelia-jwt = {
-        app = "login";
-        description = "Signs the links LosOS Login sends to confirm who someone is.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        rotate = true;
-        legacy = [ "${secretsDir}/jwt" ];
-      };
-      authelia-session = {
-        app = "login";
-        description = "Protects the sessions of LosOS Login. A new one signs everyone out.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        rotate = true;
-        legacy = [ "${secretsDir}/session" ];
-      };
-      # Not rotatable from the pane: Authelia encrypts its database with it,
-      # and a new key without `authelia storage encryption change-key` is a
-      # database it can no longer open.
-      authelia-storage = {
-        app = "login";
-        description = "Encrypts what LosOS Login stores: second factors and passkeys.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/storage" ];
-      };
-      # Signs the companion's tokens; a new one would sign every companion
-      # out, so the pane leaves both alone.
-      authelia-oidc-hmac = {
-        app = "login";
-        description = "Signs the tokens LosOS Login gives the AI agent companion.";
-        format = "hex-64";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/oidc-hmac" ];
-      };
-      authelia-oidc-jwks = {
-        app = "login";
-        description = "The private key LosOS Login signs its identity tokens with.";
-        format = "rsa-2048";
-        services = [ "authelia-losos" ];
-        legacy = [ "${secretsDir}/oidc-jwks.pem" ];
-      };
-      # Made again with its digest by losos-identity-setup above.
-      oidc-lososd = {
-        app = "login";
-        description = "lososd's own secret for asking LosOS Login about a companion token.";
-        format = "hex-64";
-        services = [ "lososd" ];
-        legacy = [ lososdSecret ];
-      };
-    };
-
-    systemd.services.authelia-losos = {
+    systemd.services.authelia-losos = lib.mkIf authelia {
       after = autheliaAfter;
       wants = autheliaWants;
       requires = autheliaRequires;
@@ -749,7 +699,7 @@ in
       conditionPathExists = peopleFile;
       loadCredentials = [ "oidc-lososd-digest:${lososdDigest}" ];
     };
-    systemd.paths.losos-identity = {
+    systemd.paths.losos-identity = lib.mkIf authelia {
       description = "Start sign-in once the box has its first person";
       wantedBy = [ "multi-user.target" ];
       pathConfig = {
@@ -763,7 +713,7 @@ in
       LOSOS_PEOPLE_GROUP = fileGroup;
       # lososd believes `Remote-User` only when this is set, so a box
       # without this module ignores the header whoever sends it.
-      LOSOS_IDENTITY = "authelia";
+      LOSOS_IDENTITY = cfg.engine;
       LOSOS_AUTHELIA_DB = "/var/lib/authelia-losos/db.sqlite3";
       LOSOS_AUTHELIA_NOTES = "/var/lib/authelia-losos/notifications.txt";
       # How lososd asks LosOS Login about a companion token.

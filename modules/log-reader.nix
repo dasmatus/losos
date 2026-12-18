@@ -51,7 +51,7 @@ let
     {
       id = "login";
       units = [
-        "authelia-losos.service"
+        "authelia-losos.service" "losos-login.service"
         "losos-identity-setup.service"
       ];
     }
