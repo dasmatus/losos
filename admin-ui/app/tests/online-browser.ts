@@ -5,13 +5,15 @@
  * LOSOS_CHROMIUM names a chromium binary when Playwright's own is missing. */
 
 import { chromium, type Browser, type CDPSession } from 'playwright';
+import { films } from './video.ts';
 
 export async function launch({ args = [] as string[] }: { args?: string[] } = {}): Promise<Browser> {
   const executablePath: string | undefined = Bun.env.LOSOS_CHROMIUM || undefined;
   const browser = await chromium.launch({ chromiumSandbox: false, executablePath, args });
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
-    const context = await newContext(options);
+    const context = await newContext(films.options(options));
+    films.watch(context);
     const sessions: CDPSession[] = [];
     let offline = options?.offline === true;
     const newPage = context.newPage.bind(context);
@@ -37,6 +39,7 @@ export async function launch({ args = [] as string[] }: { args?: string[] } = {}
     page.on('close', () => void context.close().catch(() => {}));
     return page;
   };
+  films.finishOnClose(browser);
   return browser;
 }
 

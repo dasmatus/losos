@@ -4,6 +4,7 @@
  * failure cannot hide another's. */
 
 import { type ElementHandle, type Locator, type Page, type Route } from 'playwright';
+import { films } from './video.ts';
 
 const DIST = 'dist';
 const TYPES: Record<string, string> = {
@@ -336,14 +337,10 @@ export async function pickFiles(input: Locator | ElementHandle<Element>, files: 
 
 export { launch } from './online-browser';
 
-/* boundingBox() is not a wait: it asks CDP's DOM.getBoxModel through a
- * may-fail send, and an element between a React commit and the frame's next
- * layout has no layout object yet, so the call comes back null — the
- * "loaded runner" race of the 2026-11-10 run (office-markdown lost it twice
- * since). A check that reads a box for its assertions reads it here: poll
- * until the page has laid the element out, which lands within a frame.
- * A box that never comes (display:none, removed) fails the check with the
- * locator named, instead of a null deref pages later. */
+/* boundingBox() is not a wait: an element between a React commit and the
+ * frame's next layout has no layout object yet, so it comes back null. A
+ * check that reads a box polls here until the page has laid it out; one
+ * that never comes fails the check with the locator named. */
 export async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
   for (let attempt = 0; attempt < 50; attempt++) {
     const b = await locator.boundingBox();
@@ -363,11 +360,13 @@ export function runner(): CheckRunner {
   const only: string | undefined = Bun.env.LOSOS_ONLY;
   const check = async (name: string, fn: () => void | Promise<void>) => {
     if (only && !name.includes(only)) return;
+    films.check = name;
     try {
       await fn();
       console.log(`  ok   ${name}`);
     } catch (e) {
       failures.push(`${name}: ${(e as Error).message}`);
+      films.failed.add(name);
       console.log(`  FAIL ${name}\n       ${(e as Error).message}`);
     }
   };

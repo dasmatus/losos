@@ -288,7 +288,7 @@
     "admin-ui/app/tests/fixtures/voice/harness.ts": 364,
     "admin-ui/app/tests/games.browser.ts": 461,
     "admin-ui/app/tests/handbook-screens.ts": 3422,
-    "admin-ui/app/tests/harness.ts": 387,
+    "admin-ui/app/tests/harness.ts": 386,
     "admin-ui/app/tests/logs.browser.ts": 263,
     "admin-ui/app/tests/look.browser.ts": 765,
     "admin-ui/app/tests/mail-pgp.unit.ts": 265,
