@@ -50,6 +50,7 @@ impl Store {
                remember INTEGER NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL);
              CREATE INDEX IF NOT EXISTS sessions_name ON sessions (name);",
         )?;
+        super::factor::rows::Rows::new(&conn).create()?;
         Ok(Store {
             conn: Mutex::new(conn),
         })
@@ -65,7 +66,7 @@ impl Store {
         u64::try_from(stamp).unwrap_or(0)
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
+    pub(super) fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

@@ -6,9 +6,8 @@
 //! password and their second factor when they have one, and approves the
 //! companion on its consent page. The box hands back an access token for an
 //! hour and a refresh token for 30 days, kept in the Secret Service as one
-//! `kind=companion` item per box. The box takes the access token for a few
-//! read-only routes as that person and nothing else
-//! (`losos_access::COMPANION_ROUTES`, `backend/src/companion.rs`).
+//! `kind=companion` item per box. The box takes the access token as that
+//! person, for what they let their AI tools do (`backend/src/agents/`).
 //!
 //! [`Link`] is what `losos mcp` calls the box with: plain HTTPS, the box's
 //! certificate pinned as at login, the access token as a Bearer header,
@@ -26,7 +25,6 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::envelope::{Answer, Transport};
 use crate::http::{Http, HttpError, Response, Trust};
 use crate::keychain::Keychain;
 use crate::problem::{Problem, Result};
@@ -345,39 +343,6 @@ impl Link {
         *held = Some(c.clone());
         Ok(c)
     }
-
-    fn send(c: &Companion, method: &str, path: &str) -> Result<Response> {
-        if !method.eq_ignore_ascii_case("GET") {
-            return Err(Problem::new(
-                "losos::agents",
-                tr!("tui.agents.readOnly", method = method),
-            ));
-        }
-        http_for(c.tls_pin.as_deref())
-            .get_bearer(
-                &format!("{}{path}", c.url),
-                "application/json",
-                &c.access_token,
-            )
-            .map_err(|e| unreachable(&c.url, e))
-    }
-}
-
-impl Transport for Link {
-    fn request(&self, method: &str, path: &str, _body: Value) -> Result<Answer> {
-        let c = self.current(false)?;
-        let mut r = Self::send(&c, method, path)?;
-        if r.status == 401 {
-            let c = self.current(true)?;
-            r = Self::send(&c, method, path)?;
-        }
-        let body = serde_json::from_str(&r.body).unwrap_or(Value::String(r.body));
-        Ok(Answer {
-            status: r.status,
-            body,
-            sealed: false,
-        })
-    }
 }
 
 /// # Errors
@@ -424,5 +389,6 @@ pub fn forget(keychain: &dyn Keychain, url: &str) -> Result<()> {
     keychain.clear(&[("service", SERVICE), ("kind", KIND), ("url", url)])
 }
 
+mod link_call;
 #[cfg(test)]
 mod tests;

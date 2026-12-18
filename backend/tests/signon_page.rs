@@ -31,6 +31,8 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     let dir = tempfile::tempdir().expect("dir");
     let tokens_file = dir.path().join("tokens.css");
     std::fs::write(&tokens_file, ":root { --accent: #0e6e7d; }").expect("tokens");
+    let field_file = dir.path().join("field.js");
+    std::fs::write(&field_file, "(()=>{})();").expect("field");
     let eva = Eva::on(&dir, &[]);
     let s = eva.service;
     let app = init_service(
@@ -42,6 +44,8 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
                     Assets {
                         tokens: Some(tokens_file.clone()),
                         logo: None,
+                        field: Some(field_file.clone()),
+                        still: None,
                     },
                 );
             }),
@@ -57,10 +61,13 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
     )
     .await;
     assert_eq!(shown.status(), StatusCode::OK);
-    assert!(header(&shown, "content-security-policy").contains("style-src 'self'"));
+    let policy = header(&shown, "content-security-policy");
+    assert!(policy.contains("style-src 'self'") && policy.contains("script-src 'self'"));
     let html = String::from_utf8(read_body(shown).await.to_vec()).expect("utf-8");
     assert!(html.contains("to abcdefghij.onion") && html.contains("value=\"/cloud/\""));
-    assert!(!html.contains("<script"));
+    assert!(!html.contains("<script>"), "no inline script");
+    assert!(html.contains("data-passkey=\"first\" hidden"));
+    assert!(html.contains("<script src=\"/auth/field.js\" defer>"));
 
     let palette = call_service(
         &app,
@@ -78,6 +85,15 @@ async fn the_form_signs_in_without_a_script_and_goes_back() {
         StatusCode::NOT_FOUND,
         "no salmon given, none served"
     );
+    let field = call_service(&app, TestRequest::get().uri("/auth/field.js").to_request()).await;
+    assert!(header(&field, "content-type").starts_with("text/javascript"));
+    assert_eq!(read_body(field).await, "(()=>{})();");
+    let still = call_service(
+        &app,
+        TestRequest::get().uri("/auth/pixels.svg").to_request(),
+    )
+    .await;
+    assert_eq!(still.status(), StatusCode::NOT_FOUND, "no still given");
 
     let signed = call_service(
         &app,
