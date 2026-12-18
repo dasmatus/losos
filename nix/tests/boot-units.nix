@@ -58,7 +58,14 @@ pkgs.testers.nixosTest {
         return bad
 
     def check_units(stage):
+        # A unit its own Restart= brings back counts as up; under TCG
+        # rootless Docker's containerd can miss its first start-up window.
+        deadline = time.monotonic() + 1200
         bad = bad_units()
+        while bad and time.monotonic() < deadline:
+            print(f"{stage}: waiting on {bad}")
+            time.sleep(30)
+            bad = bad_units()
         for unit in bad:
             print(box.execute(f"systemctl status --no-pager --lines=40 {unit}")[1])
         assert not bad, f"{stage}: units failed: {bad}"
