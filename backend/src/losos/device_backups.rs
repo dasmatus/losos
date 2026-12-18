@@ -155,8 +155,7 @@ impl<'a, L: Losos> Backups<'a, L> {
         crate::app_names::git(self.appliance, &profile).map(|_| ())
     }
 
-    /// The answer the computer gets, or why there is none now; `cloud` is
-    /// `None` when it was not asked for.
+    /// The answer the computer gets, or why there is none; `cloud: None` was not asked.
     fn answer(
         &self,
         cloud: Option<Minted>,
@@ -196,5 +195,6 @@ impl<'a, L: Losos> Backups<'a, L> {
     }
 }
 
+pub mod ask;
 #[cfg(test)]
 mod tests;

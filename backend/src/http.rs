@@ -4715,10 +4715,10 @@ async fn post_device_backups(
                 "backups sign in as a person, through LosOS Login",
             );
         };
-        let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let (Some(device), only) = (doc["device"].as_str(), doc["only"].as_str()) else {
+        let Some(ask) = crate::losos::device_backups::ask::Ask::read(&body) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
+        let (device, only) = (ask.device.as_str(), ask.only());
         if let Err(e) = crate::devices::validate_device(device) {
             return err(StatusCode::BAD_REQUEST, &e);
         }

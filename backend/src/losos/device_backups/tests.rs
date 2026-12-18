@@ -68,3 +68,13 @@ fn only_repos_on_a_box_without_losos_repos_says_so() {
         appliance.cloud_calls
     );
 }
+
+#[test]
+fn the_body_is_read_strictly() {
+    use super::ask::Ask;
+    let ask = Ask::read(br#"{"device":"laptop","only":"repos"}"#).unwrap();
+    assert_eq!((ask.device.as_str(), ask.only()), ("laptop", Some("repos")));
+    assert_eq!(Ask::read(br#"{"device":"laptop"}"#).unwrap().only(), None);
+    assert!(Ask::read(br#"{"device":"laptop","only":"mail"}"#).is_none());
+    assert!(Ask::read(b"[]").is_none());
+}
