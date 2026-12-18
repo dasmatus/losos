@@ -64,6 +64,15 @@ has its own certificate settings, and a phone has its security settings.
 - **Chrome says the certificate is "not valid for this name"** after a
   rename: same cause, same fix.
 
+## Installing LosOS as an app
+
+A browser that does not trust the certificate will not install LosOS as an
+app. Chrome and Edge make a shortcut instead: it opens in a window with
+"Not secure" in its bar, and pages do not open offline. LosOS shows a
+**Trust this box** banner in that case, which opens the same step as the
+wizard. Install the certificate, restart the browser, remove the shortcut,
+and install LosOS again.
+
 ## Should I just click through?
 
 On your own LAN, for a box you installed yourself, clicking through once is
