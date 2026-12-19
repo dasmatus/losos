@@ -129,13 +129,13 @@ impl Splash {
 }
 
 /// Write an installer message to tty1 and, on the installer ISO, tty2.
-pub(crate) fn log_line(message: &str) {
+pub fn log_line(message: &str) {
     println!("{message}");
+    crate::install_watch::Watch::push_log(message);
     if std::env::var_os("LOSOS_INSTALLER_ISO").is_some() {
         crate::install_report::keep_line(message);
     }
-    // Always attempt tty2 on the installer ISO so the live log is not
-    // dependent on the calling context or PTY setup.
+    // Always attempt tty2 on the installer ISO, independent of the PTY setup.
     if std::env::var_os("LOSOS_INSTALLER_ISO").is_some() || Path::new("/dev/tty2").exists() {
         if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty2") {
             let _ = writeln!(tty, "{message}");
@@ -311,24 +311,17 @@ impl Console {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(DEFAULT_NETWORK_TIMEOUT_SECS);
-        let screen = &mut self.screen;
         let waited = wait_for_host(host, Duration::from_secs(secs), |s| {
-            if let Some((splash, p)) = screen.as_mut() {
-                p.network_wait = Some(s);
-                splash.show(&install_screen::progress(p));
-            }
+            self.set_network_wait(Some(s));
         });
-        if let Some((splash, p)) = self.screen.as_mut() {
-            if p.network_wait.take().is_some() && waited.is_ok() {
-                splash.show(&install_screen::progress(p));
-            }
-        }
+        self.set_network_wait(None);
         waited
     }
 
     /// Move the splash's mark to plan step `step`, noting it for a problem
     /// report the first time.
     fn show_step(&mut self, step: usize, noted: &mut Option<usize>) {
+        self.set_current(step);
         let Some((splash, p)) = self.screen.as_mut() else {
             return;
         };
@@ -983,15 +976,17 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
     };
     let plan = plan_install(opts, &devs).map_err(anyhow::Error::msg)?;
     let (steps, owner) = install_screen::steps(&plan.0);
+    let drives = plan
+        .0
+        .iter()
+        .find_map(|s| match s {
+            Step::Note(Note::Drives(d)) => Some(d.clone()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    crate::install_watch::Watch::set_plan(&steps, drives.clone(), opts.tpm);
+    crate::install_watch::Watch::update_progress(0, Some("Preparing installer".into()), None);
     let screen = splash.filter(|_| opts.emit_target.is_none()).map(|splash| {
-        let drives = plan
-            .0
-            .iter()
-            .find_map(|s| match s {
-                Step::Note(Note::Drives(d)) => Some(d.clone()),
-                _ => None,
-            })
-            .unwrap_or_default();
         let progress = Progress {
             steps,
             current: 0,
@@ -1007,6 +1002,9 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
         runner: Console {
             opts: opts.clone(),
             screen,
+            current: 0,
+            activity: Some("Preparing installer".into()),
+            network_wait: None,
         },
         entropy: PathBuf::from("/dev/urandom"),
         committer: Options::committer(),

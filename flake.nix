@@ -257,6 +257,7 @@
                 # both built from the same Rust crate). installer.nix packages
                 # it; self.packages is in scope via specialArgs.
                 losos.installer.package = self.packages.${system}.losos-ctl;
+                losos.installer.uiPackage = self.packages.${system}.losos-admin-ui;
                 # Booting the ISO runs the installer on tty1, under the boot
                 # screen where it draws, which presents the firmware-mode menu
                 # before destructive work.
@@ -283,9 +284,7 @@
                 # store, and nix copies rather than builds anything it already
                 # has.
                 #
-                # Cheap, unlike embedding the whole appliance closure: this is
-                # one small output, so the medium stays well inside GitHub's
-                # 2 GiB per-asset release limit.
+                # Cheap: one small output, well inside GitHub's 2 GiB release limit.
                 isoImage.storeContents = [
                   self.packages.${system}.losos-admin-ui
                   # Same argument: the handbook is a Docusaurus build, its
@@ -322,6 +321,7 @@
             ./modules/cache.nix
             ./modules/disko.nix
             ./modules/installer.nix
+            ./modules/installer-watch.nix
             # The medium's UEFI loader as one signable unified kernel image
             # in place of GRUB, so a firmware under Secure Boot can verify
             # it. `nix build` leaves it unsigned; CI and the release job

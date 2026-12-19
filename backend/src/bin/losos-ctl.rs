@@ -1,14 +1,8 @@
-//! `losos-ctl` — the facade CLI.
-//!
-//! Most subcommands relay to `lososd` over the system bus and print the JSON it
-//! replies with, followed by a newline. The daemon does the privileged work;
-//! this binary needs nothing but the right to send on the bus.
-//!
-//! `install` is the exception: it runs entirely locally. It is the installer
-//! ISO's entry point, where there is no daemon and no bus to talk to.
-//!
-//! `--json` is accepted on the read-only subcommands and does nothing: output
-//! has always been JSON, and the flag exists so older callers keep working.
+//! `losos-ctl` — the facade CLI: most subcommands relay to `lososd` over the
+//! system bus and print its JSON reply. The daemon does the privileged work.
+//! `install` is the exception: it runs entirely locally on the installer ISO,
+//! where there is no daemon and no bus to talk to. `--json` is accepted on the
+//! read-only subcommands and does nothing: output has always been JSON.
 
 use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
@@ -23,7 +17,7 @@ use losos_ctl::model::Mode;
 use losos_ctl::overrides::validate_apply;
 use losos_report::{install, Progress, Report, Target};
 use std::io::{IsTerminal, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -75,19 +69,15 @@ enum Command {
     /// this subcommand.
     FactoryReset,
     /// Grow /persist into the volume group's unallocated extents.
-    ///
-    /// Online: nothing is unmounted and no rebuild is triggered. The space
-    /// comes from the margin modules/disko.nix leaves at install time
-    /// (losos.storage.fillPercent); when that is exhausted, add a disk with
-    /// pvcreate and vgextend and run this again.
+    /// Online: nothing is unmounted and no rebuild is triggered. Space comes
+    /// from the margin modules/disko.nix leaves (losos.storage.fillPercent);
+    /// when exhausted, add a disk with pvcreate and vgextend and rerun.
     Grow,
     /// Replace the owner's password, read from stdin: the one LosOS Login
-    /// checks and their LosOS Repos account's.
-    ///
-    /// Replaces it; there is no way to read the existing one out.
-    ///
-    /// Stdin and not a flag: /proc/<pid>/cmdline is world-readable, so
-    /// `--password hunter2` would publish it to every process on the box.
+    /// checks and their LosOS Repos account's. There is no way to read the
+    /// existing one out. Stdin and not a flag: /proc/<pid>/cmdline is
+    /// world-readable, so `--password hunter2` would publish it to every
+    /// process on the box.
     ///
     ///   printf %s 'correct horse battery staple' | losos-ctl set-password
     SetPassword {
@@ -96,15 +86,11 @@ enum Command {
         user: String,
     },
     /// Print the appliance recovery code, minting one on first use.
-    ///
     /// Stable for the life of the installation: the same code comes back on
-    /// every later call, and there is no subcommand that replaces it. That is
-    /// the point — a code that could be rotated is a code the owner's written
-    /// copy stops matching.
-    ///
-    /// It survives `factory-reset` (which rewrites state.json and
-    /// overrides.nix, not /var/secrets) and is destroyed only by a reinstall,
-    /// which is the one event it exists for.
+    /// every later call, and there is no subcommand that replaces it. It
+    /// survives `factory-reset` (which rewrites state.json and overrides.nix,
+    /// not /var/secrets) and is destroyed only by a reinstall, the one event
+    /// it exists for.
     Recovery {
         #[arg(long, hide = true)]
         json: bool,
@@ -225,6 +211,23 @@ struct InstallArgs {
     /// a fresh <adjective>-losos. An admin can rename it in Settings.
     #[arg(long, value_name = "NAME", value_parser = parse_host_name)]
     host_name: Option<String>,
+}
+
+impl InstallArgs {
+    fn tang_edge(edge: &str, keyfile: &Path, tpm: bool) -> Result<Tang, String> {
+        if !tpm {
+            return Err(
+                "--tang-edge needs the TPM2: the disk key is sealed to the chip AND the edge"
+                    .to_owned(),
+            );
+        }
+        let edge = if edge.is_empty() {
+            std::env::var("LOSOS_REGISTRAR_URL").unwrap_or_default()
+        } else {
+            edge.to_owned()
+        };
+        request_edge_tang(&edge, &staged_claim(keyfile)).map_err(|e| format!("{e:#}"))
+    }
 }
 
 /// `--host-name`: one DNS label, as an Apply would take it.
@@ -688,25 +691,20 @@ fn run(cli: Cli) -> Result<(), BackendFailure> {
 /// The installer half, shared verbatim by `install` and `provision`:
 /// a provision only stages first.
 fn install_flow(args: &InstallArgs) -> ExitCode {
-    // Line-buffering matters when stdout is a pipe: block buffering would
-    // hold the installer's own progress lines until exit, after the output
-    // of the subprocesses they announce.
-    let explicit_bios = match (args.firmware.bios, args.firmware.uefi) {
-        (true, _) => Some(true),
-        (_, true) => Some(false),
-        _ => None,
-    };
+    // Line-buffering keeps the installer's progress visible when stdout is a pipe.
+    let explicit_bios = args
+        .firmware
+        .bios
+        .then_some(true)
+        .or_else(|| args.firmware.uefi.then_some(false));
     let on_installer_iso = std::env::var_os("LOSOS_INSTALLER_ISO").is_some();
-    // The medium's boot screen, when it hosts the installer: the menu,
-    // the steps and the result go on its panel, and keys come from it.
+    // The medium's boot screen hosts the menu, steps, result and keys.
     let splash = Splash::detect().filter(|_| on_installer_iso && args.emit_target.is_none());
     let interactive = on_installer_iso
         && std::io::stdin().is_terminal()
         && std::io::stdout().is_terminal()
         && args.emit_target.is_none();
-    // Whether the firmware verified this medium before starting it, on
-    // the screen before anything else: it is the one place the person
-    // who booted the stick can read it (modules/secure-boot.nix).
+    // The boot screen shows whether the firmware verified this medium.
     if on_installer_iso {
         println!("{}", secure_boot_state().banner());
     }
@@ -754,27 +752,21 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         .clone()
         .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::rng()).0);
     if let Some(edge) = &choice.tang_edge {
-        if !opts.tpm {
-            return install_failed(
-                splash,
-                "--tang-edge needs the TPM2: the disk key is sealed to the chip AND the edge",
-            );
-        }
-        let edge = if edge.is_empty() {
-            std::env::var("LOSOS_REGISTRAR_URL").unwrap_or_default()
-        } else {
-            edge.clone()
-        };
-        match request_edge_tang(&edge, &staged_claim(&opts.keyfile)) {
-            Ok(t) => opts.tang.push(t),
-            Err(e) => return install_failed(splash, &format!("{e:#}")),
+        match InstallArgs::tang_edge(edge, &opts.keyfile, opts.tpm) {
+            Ok(tang) => opts.tang.push(tang),
+            Err(e) => return install_failed(splash, &e),
         }
     }
-    // Memory and processor, sampled while the install runs: the medium
-    // runs from memory, so a spike is worth hearing about even when the
-    // install finishes.
+    // Sample memory and processor while the install runs from memory.
     let watch = on_installer_iso.then(install_report::Watch::start);
-    let result = run_install(&opts, splash);
+    let watcher = (on_installer_iso && opts.emit_target.is_none())
+        .then(|| losos_ctl::install_watch::Watch::start_from_env(&opts.host_name))
+        .flatten();
+    for url in watcher.iter().flat_map(|watcher| watcher.urls()) {
+        losos_ctl::installer_io::log_line(&format!("losos-install: watch this install at {url}"));
+    }
+    let result = run_install(&opts, splash)
+        .inspect_err(|e| losos_ctl::install_watch::Watch::mark_failed(&format!("{e:#}")));
     let spikes = watch.map(install_report::Watch::finish).unwrap_or_default();
     let disks = opts
         .drives
@@ -782,8 +774,9 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
         .map_or_else(|| "picked by the installer".to_owned(), |d| d.join(", "));
     match result {
         Ok(()) => {
+            let installed = !opts.no_install && opts.disko_script.is_none();
+            losos_ctl::install_watch::Watch::mark_succeeded(installed);
             if let Some(splash) = splash {
-                let installed = !opts.no_install && opts.disko_script.is_none();
                 finished::Finished {
                     splash,
                     installed,
