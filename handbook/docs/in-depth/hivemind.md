@@ -129,3 +129,5 @@ box stands in for others, which it does only while it shares its storage.
 Under the list, **Show a code** shows this box's pairing code, and the
 form beside it pairs with a box that shows one: type that box's name, such
 as `other-box.local`, and its code. Only administrators see the section.
+
+![The Hive section on the Mesh page showing this box marked Can stand in, paired boxes attic.local and garage.local with garage.local marked Serving this box's people, Show a code, and the pairing form.](../img/mesh-hive.png)

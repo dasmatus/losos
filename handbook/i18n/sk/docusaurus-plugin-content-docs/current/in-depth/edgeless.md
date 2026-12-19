@@ -14,6 +14,8 @@ to záloha pre sieť (mesh), ktorá musí fungovať skôr, než bude edge hotov�
 Všetko, čo zariadenie robí samo, funguje ďalej a zariadenia v tej istej sieti
 sa stále nájdu a komunikujú spolu.
 
+![Stránka Mesh na zariadení bez edge brány s hlásením, že zariadenie beží bez okrajovej brány, bez tunela a mesh klastra, so sivými prepínačmi siete a meshu.](@site/docs/img/mesh-edgeless-sk.png)
+
 ## Čo funguje a čo nie
 
 | | Zariadenie bez edgeu |
