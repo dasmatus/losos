@@ -31,6 +31,8 @@ Solange der Modus an ist, steht neben der Glocke unten in der Seitenleiste
 ein Zeichen mit einem durchgestrichenen Auge. Halte den Zeiger darüber, um
 zu sehen, warum er an ist.
 
+![Einstellungen, Dein Konto im Präsentationsmodus: Die Felder für E-Mail-Adresse und neues Passwort sind mit gestreiften Balken verdeckt und neben der Glocke unten in der Seitenleiste sitzt ein durchgestrichenes Auge.](@site/docs/img/presentation-mode-de.png)
+
 ## Ein- und ausschalten
 
 - Drück auf jeder Seite **Alt+Shift+H** (auf einem Mac

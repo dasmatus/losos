@@ -14,6 +14,8 @@ die Edge fertig ist. Alles, was die Box selbst erledigt, funktioniert weiter,
 Boxen im selben Netz finden und erreichen einander weiterhin, und sie können
 im LAN ein Docker-Swarm-Mesh starten oder ihm beitreten.
 
+![Die Mesh-Seite auf einer Box ohne Edge-Gateway mit dem Hinweis, dass die Box ohne Edge-Gateway, Tunnel und Mesh-Cluster läuft, und ausgegrauten Netzwerk- und Mesh-Schaltern.](@site/docs/img/mesh-edgeless-de.png)
+
 ## Was funktioniert und was nicht
 
 | | Edgelose Box |

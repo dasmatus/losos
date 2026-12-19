@@ -60,6 +60,8 @@ ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
 `notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
 
+![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Paperless-ngx und Immich zum Installieren.](@site/docs/img/store-services-de.png)
+
 ## KVM
 
 Hat die Box `/dev/kvm`, startet ein Daemon seine Container standardmäßig in

@@ -48,6 +48,8 @@ Kópia diskového kľúča zostáva aj vnútri šifrovaného zväzku na
 zväzku. Zvonku zväzok otvoriť nedokáže, pretože je v ňom.
 :::
 
+![Dokončenie inštalátora na počítači s čipom TPM2 so zobrazením /dev/tpm0 a tokenu LUKS2 systemd-tpm2 na šifrovanom zväzku.](@site/docs/img/install-done-tpm.png)
+
 ## Čo stráca zariadenie bez TPM \{#what-a-box-without-a-tpm-gives-up}
 
 Inštalátor zväzok šifruje stále rovnako. Mení sa to, kde je kľúč pri štarte.
@@ -148,6 +150,8 @@ Server kľúč nikdy nevidí. Dozvie sa iba to, že zariadenie naštartovalo.
 
 Ako samotné TPM, aj toto nastavenie je v `modules/install-target.nix`
 (`tpm.tang`), takže zapnúť alebo vypnúť ho možno iba novou inštaláciou.
+
+![Výzva na zadanie prístupovej frázy disku pri štarte s logom LosOS nad textom Please enter passphrase for disk persist.](@site/docs/img/passphrase-prompt.png)
 
 ## Disk sa otvorí cez edge \{#opening-the-disk-with-the-edge}
 

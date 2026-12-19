@@ -14,6 +14,8 @@ skôr, než bude edge hotový. Všetko, čo zariadenie robí samo, funguje ďale
 zariadenia v tej istej sieti sa stále nájdu a komunikujú spolu a môžu v LAN
 spustiť alebo sa pripojiť k sieti Docker Swarm.
 
+![Stránka Mesh na zariadení bez edge brány s hlásením, že zariadenie beží bez okrajovej brány, bez tunela a mesh klastra, so sivými prepínačmi siete a meshu.](@site/docs/img/mesh-edgeless-sk.png)
+
 ## Čo funguje a čo nie
 
 | | Zariadenie bez edgeu |

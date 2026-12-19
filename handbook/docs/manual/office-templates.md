@@ -15,6 +15,8 @@ Cloud, where LosOS Office opens it. Installing again keeps the copy you
 have, so your changes to a template are never overwritten. The templates
 come with the box; listing and installing them reaches nothing outside it.
 
+![Store, Templates showing Letters and applications with DIN 5008 Form B, Uradny list STN 01 6910 and ONORM A 1080 alongside Install buttons, plus Academic work and For companies sections.](../img/store-templates.png)
+
 ## Letters and applications
 
 | Template | Country | Layout |

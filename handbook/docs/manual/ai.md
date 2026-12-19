@@ -13,6 +13,8 @@ new box pulls no model, starts none, and hides the Ask AI buttons.
 
 Turn the master switch off to let each feature follow its own switch.
 
+![Settings, AI showing the Turn off all AI master switch enabled, with Ask AI in LosOS Office and the experimental switches below it greyed out.](../img/settings-ai.png)
+
 ## What works today
 
 **Ask AI in LosOS Office** is the feature that works. With the master

@@ -31,6 +31,8 @@ the pages still open, and a banner at the top says **Offline**. The browser
 checks whether it can reach the box again, and the banner goes by itself
 once it can.
 
+![The Overview page offline, with an Offline banner at the top saying the box cannot be reached and saved pages still open, a Try again button, and an Offline badge at the foot of the sidebar.](../img/offline-banner.png)
+
 Offline, the web app opens for the person who was signed in on this box
 last. It remembers only who that was, never a password or a key, and
 forgets it when they sign out. Someone who has not signed in on this

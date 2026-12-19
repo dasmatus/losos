@@ -31,6 +31,8 @@ weiterhin, wenn die Box nicht erreichbar ist, und ein Banner oben zeigt
 **Offline**. Der Browser prüft, ob die Box wieder erreichbar ist, und das
 Banner verschwindet von selbst, sobald sie es ist.
 
+![Die Übersicht im Offline-Zustand mit einem Offline-Banner oben, dem Hinweis, dass gespeicherte Seiten weiter öffnen, einer Schaltfläche zum erneuten Versuch und der Offline-Anzeige unten in der Seitenleiste.](@site/docs/img/offline-banner-de.png)
+
 Offline öffnet sich die Web-App für die Person, die sich zuletzt an dieser
 Box angemeldet hat. Sie merkt sich nur, wer das war, nie ein Passwort oder
 einen Schlüssel, und vergisst es bei der Abmeldung. Wer sich in diesem

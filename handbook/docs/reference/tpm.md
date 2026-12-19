@@ -46,6 +46,8 @@ to resize the volume.
 It cannot open the volume from outside, because it is inside it.
 :::
 
+![The installer finishing on a machine with a TPM2 chip, showing /dev/tpm0 and a LUKS2 systemd-tpm2 token on the encrypted volume.](../img/install-done-tpm.png)
+
 ## What a box without a TPM gives up
 
 The installer still encrypts the volume the same way. What changes is where
@@ -147,6 +149,8 @@ What that changes:
 
 Like the TPM itself, the setting is in `modules/install-target.nix`
 (`tpm.tang`), so the way to turn it on or off is a reinstall.
+
+![The disk passphrase prompt on boot showing the LosOS logo above Please enter passphrase for disk persist.](../img/passphrase-prompt.png)
 
 ## Opening the disk with the edge
 

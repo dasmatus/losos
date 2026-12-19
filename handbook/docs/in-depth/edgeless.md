@@ -13,6 +13,8 @@ fallback for a mesh that has to work before the edge does. Everything the box
 does on its own keeps working, boxes on the same network still find and talk
 to each other, and they can start or join a Docker Swarm mesh on the LAN.
 
+![The Mesh page on an edgeless box: This box runs without an edge gateway, no tunnel or mesh cluster, and the network and mesh switches greyed out.](../img/mesh-edgeless.png)
+
 ## What works, and what does not
 
 | | Edgeless box |
