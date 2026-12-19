@@ -3,8 +3,7 @@
 //!
 //! The objects are kept as the text the client sent, byte for byte; only
 //! what a query needs (component, UID, first and last moment) is read out
-//! of it. [`crate::cloud::caldav`] serves this over `CalDAV` and `CardDAV`,
-//! and [`crate::cloud::import`] fills it from a Nextcloud database.
+//! of it. [`crate::cloud::caldav`] serves this over `CalDAV` and `CardDAV`.
 
 use crate::cloud::store::{Result, Store, StoreError};
 use crate::cloud::util::{now, sha1_hex};
@@ -67,13 +66,6 @@ impl Kind {
             Kind::AddressBook
         } else {
             Kind::Calendar
-        }
-    }
-    /// The file extension clients give objects of this kind.
-    pub(crate) fn ext(self) -> &'static str {
-        match self {
-            Kind::Calendar => "ics",
-            Kind::AddressBook => "vcf",
         }
     }
 }
@@ -161,8 +153,8 @@ fn object_row(r: &rusqlite::Row) -> rusqlite::Result<Object> {
     })
 }
 
-/// A name a collection or object may have: what Nextcloud and the apps
-/// make (letters, digits, `-`, `_`, `.`, `@`, `+`), nothing that walks.
+/// A name a collection or object may have: what the apps make (letters,
+/// digits, `-`, `_`, `.`, `@`, `+`), nothing that walks.
 pub(crate) fn valid_uri(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 255
@@ -188,7 +180,7 @@ pub(crate) fn collections(store: &Store, owner: &str, kind: Kind) -> Result<Vec<
 }
 
 /// The person's collections, with the first calendar and address book made
-/// for them if they have none, as Nextcloud does.
+/// for them if they have none.
 pub(crate) fn ensure_defaults(store: &Store, owner: &str) -> Result<()> {
     if collections(store, owner, Kind::Calendar)?.is_empty() {
         create(

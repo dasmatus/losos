@@ -2,22 +2,19 @@
 //!
 //! `serve` is the systemd unit (`modules/cloud.nix`); `scan` brings the
 //! table in line with files changed on disk; `photos` reads the pictures'
-//! tags and faces; `import` moves a Nextcloud
-//! data folder's files in. The rules are in [`losos_ctl::cloud`].
+//! tags and faces. The rules are in [`losos_ctl::cloud`].
 
 use clap::{Parser, Subcommand};
 use losos_ctl::cloud::{self, Cloud, Config};
 use std::path::PathBuf;
 
-#[path = "losos-cloud/import.rs"]
-mod import;
 #[path = "losos-cloud/serve.rs"]
 mod serve;
 
 #[derive(Parser)]
 #[command(
     version,
-    about = "LosOS Cloud: files, WebDAV and the Nextcloud app protocol"
+    about = "LosOS Cloud: files, WebDAV and the app protocol"
 )]
 struct Cli {
     /// Where the files and the database are.
@@ -63,12 +60,6 @@ enum Cmd {
         #[arg(long, default_value = "losos-cloud")]
         name: String,
     },
-    /// Move everything out of a Nextcloud: with `--dump`, first its
-    /// calendars, contacts, boards and trash bin from a dump of its database
-    /// (`modules/cloud.nix` makes it), then every person's files out of its
-    /// data folder (`<from>/<login>/files/`). Files already in the cloud
-    /// keep their place; a name taken gets the Nextcloud copy beside it.
-    Import(import::ImportArgs),
 }
 
 fn main() -> anyhow::Result<()> {
@@ -120,6 +111,5 @@ fn main() -> anyhow::Result<()> {
             println!("{pw}");
             Ok(())
         }
-        Cmd::Import(args) => args.run(&cli.root),
     }
 }

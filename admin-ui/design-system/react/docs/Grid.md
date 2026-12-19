@@ -6,7 +6,7 @@ Responsive card grid (`div.grid`, `role="list"`): auto-fill columns of at least 
 
 ```tsx
 <Grid>
-  <Card title="Nextcloud" status={<StatusDot state="up" label="Up" />}>…</Card>
-  <Card title="Forgejo" status={<StatusDot state="down" label="Down" />}>…</Card>
+  <Card title="LosOS Cloud" status={<StatusDot state="up" label="Up" />}>…</Card>
+  <Card title="LosOS Repos" status={<StatusDot state="down" label="Down" />}>…</Card>
 </Grid>
 ```

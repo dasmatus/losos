@@ -1,12 +1,12 @@
 //! A repository's wiki: pages of Markdown in a Git repository of their
-//! own, `<name>.wiki.git` beside the code, as Forgejo and GitHub keep
-//! them. A box that came from Forgejo already has its wikis there.
+//! own, `<name>.wiki.git` beside the code, as GitHub keeps
+//! them. A box that already has its wikis there keeps them.
 //!
 //! Whoever may read the repository reads its wiki, and whoever may push to
 //! it writes the wiki, in the browser (these routes) or with git
 //! (`git clone https://<box>/git/<owner>/<name>.wiki.git`, [`super::transport`]).
 //! A page is one file, `Getting-started.md` for "Getting started";
-//! `_Sidebar.md` and `_Footer.md` frame every page, as on Forgejo.
+//! `_Sidebar.md` and `_Footer.md` frame every page, as on GitHub.
 //!
 //! A wiki is a space of LosOS Wiki: edited in the admin UI's `/wikis`, read
 //! as a site of its own at `/wiki/<owner>/<name>/`. `GET /api/v1/wikis` lists
@@ -146,8 +146,8 @@ fn open(state: &State, repo: &Repo) -> Result<Wiki, Fail> {
         .map_or_else(|_| BRANCH.to_string(), |s| s.trim().to_string());
     let mut branch = head.clone();
     let mut commit = state.git.commit_of(&dir, &head)?;
-    // A wiki whose HEAD names a branch it lacks (an old Forgejo wiki on
-    // `master` with HEAD at `main`): its one branch.
+    // A wiki whose HEAD names a branch it lacks (an old wiki on `master`
+    // with HEAD at `main`): its one branch.
     if commit.is_none() {
         if let Some(r) = state
             .git

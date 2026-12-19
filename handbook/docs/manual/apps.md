@@ -10,8 +10,8 @@ slug: /manual/apps
 
 Your files, photos, calendars, contacts and boards, at
 `https://<address>/cloud/`. Everyone who can sign in with LosOS Login
-([Signing in](sign-in-and-spare-key)) gets their own. The Nextcloud desktop
-client and phone apps sync with it, and calendar apps reach it over CalDAV
+([Signing in](sign-in-and-spare-key)) gets their own. The LosOS app syncs
+with it, and calendar apps reach it over CalDAV
 and CardDAV. [LosOS Cloud](losos-cloud) has the details. On the Overview,
 the **Files** and **Photos** tiles open it.
 

@@ -308,16 +308,6 @@ let
 in
 {
   config = lib.mkMerge [
-    # A box that ran Nextcloud or Forgejo as a pod still has their manifest
-    # links. They go on every box, so a later local cluster never starts
-    # them; Forgejo's would hold port 3000, where LosOS Repos listens.
-    {
-      systemd.tmpfiles.rules = [
-        "r ${staticPodDir}/nextcloud.yaml"
-        "r ${staticPodDir}/forgejo.yaml"
-      ];
-    }
-
     # ── LOCAL cluster: the apps of the box's shared side ────────────────────
     (lib.mkIf localEnabled {
       assertions = [
@@ -425,7 +415,7 @@ in
         # over in the rendered script:
         #
         #   grep -Fxq   the ref is matched whole and literally. A substring
-        #               match would let losos.local/forgejo:<old tag> satisfy
+        #               match would let losos.local/app:<old tag> satisfy
         #               the test for a new one, and the box would go on running
         #               the previous image with nothing to suggest why. This is
         #               also what makes the unit idempotent and cheap: on every

@@ -4,7 +4,7 @@
 
 **Goal:** Extract a token-driven design system (`design-system/tokens.css` + `losos.css`) that admin-ui consumes with zero build step, plus a dev-machine-only React wrapper package for claude.ai/design.
 
-**Architecture:** CSS-first. Two plain stylesheets become the single source of visual truth, unified to the dashboard's Forgejo flavor; the three existing per-page stylesheets are deleted and both pages link the shared ones via a new nginx `/ds/` alias. A thin React package (`design-system/react`) renders the exact same class names for the design agent; it never enters the Nix closure.
+**Architecture:** CSS-first. Two plain stylesheets become the single source of visual truth, unified to the dashboard's LosOS Repos flavor; the three existing per-page stylesheets are deleted and both pages link the shared ones via a new nginx `/ds/` alias. A thin React package (`design-system/react`) renders the exact same class names for the design agent; it never enters the Nix closure.
 
 **Tech Stack:** Plain CSS (custom properties, `color-mix()`), NixOS modules/nginx, TypeScript + React 19 + esbuild (dev machine only).
 
@@ -35,7 +35,7 @@
 ```css
 /* losos design tokens — the single source of the visual vocabulary.
  * Every color literal in the design system lives here; losos.css and
- * consumers reference only var(--ls-*). Forgejo-flavored (see
+ * consumers reference only var(--ls-*). LosOS Repos-flavored (see
  * docs/superpowers/specs/2026-08-21-design-system-design.md). */
 :root {
   /* ── Color ─────────────────────────────────────────────────────── */
@@ -101,7 +101,7 @@ git commit -m "feat(design-system): add token stylesheet"
 - Consumes: `tokens.css` variables (loaded by pages as a separate `<link>`, so no `@import` here).
 - Produces: every component class both pages and the React layer use.
 
-- [ ] **Step 1: Write the file** — exact content (merged from `admin-ui/common.css`, `admin-ui/dashboard/style.css`, `admin-ui/settings/style.css`; Forgejo wins all conflicts; `.open` renamed `.btn-outline`; the two `.error-banner` blocks merged with pinned font-size):
+- [ ] **Step 1: Write the file** — exact content (merged from `admin-ui/common.css`, `admin-ui/dashboard/style.css`, `admin-ui/settings/style.css`; LosOS Repos wins all conflicts; `.open` renamed `.btn-outline`; the two `.error-banner` blocks merged with pinned font-size):
 
 ```css
 /* losos design system — every component class for the admin UI pages
@@ -778,7 +778,7 @@ with:
 <link rel="stylesheet" href="/ds/losos.css">
 ```
 
-- [ ] **Step 2: Rename the four action links** — `class="open"` → `class="btn-outline"` on all four anchors (Nextcloud `href="/nextcloud"`, Forgejo `href="/forgejo/"`, Settings `href="/settings"`, Tahoe `id="link-tahoe"`). Verify: `grep -c 'class="open"' admin-ui/dashboard/index.html` → `0`; `grep -c 'btn-outline' admin-ui/dashboard/index.html` → `4`.
+- [ ] **Step 2: Rename the four action links** — `class="open"` → `class="btn-outline"` on all four anchors (LosOS Cloud `href="/cloud"`, LosOS Repos `href="/repos/"`, Settings `href="/settings"`, Tahoe `id="link-tahoe"`). Verify: `grep -c 'class="open"' admin-ui/dashboard/index.html` → `0`; `grep -c 'btn-outline' admin-ui/dashboard/index.html` → `4`.
 
 - [ ] **Step 3: Delete the page stylesheet**
 
@@ -866,7 +866,7 @@ git commit -m "chore(design-system): devshell node, docs, gitignore"
 - [ ] **Step 1: Serve the built package** — Run: `nix build .#losos-admin-ui && nix run nixpkgs#python3 -- -m http.server 8090 --directory result`
   Note: this serves the package root, so `/ds/*.css`, `/common.js` resolve; open `http://localhost:8090/dashboard/` and `http://localhost:8090/settings/`. Page JS may 404 (`/app.js` is root-relative behind nginx) — irrelevant for a styling check; the API-dependent widgets just stay in their initial state.
 
-- [ ] **Step 2: Eyeball against the approved design** — Dashboard: must look exactly as before (Forgejo flavor IS the token set; check cards, dots, chips, the four outline buttons). Settings: Forgejo blue links/focus/active-sidebar/primary-button, `#2ecc71` toggle-on, `#e5534b` danger, 8px group corners, 15px body. This is the human gate from the spec — pause for the user's confirmation before continuing to Phase B.
+- [ ] **Step 2: Eyeball against the approved design** — Dashboard: must look exactly as before (LosOS Repos flavor IS the token set; check cards, dots, chips, the four outline buttons). Settings: LosOS Repos blue links/focus/active-sidebar/primary-button, `#2ecc71` toggle-on, `#e5534b` danger, 8px group corners, 15px body. This is the human gate from the spec — pause for the user's confirmation before continuing to Phase B.
 
 - [ ] **Step 3: Regression check** — Run: `nix build .#checks.x86_64-linux.losos-admin-daemon` → Expected: builds green (it boots no nginx/SPA; this is the canary that nothing unrelated broke).
 
@@ -1092,11 +1092,11 @@ import {
 } from '../src/index';
 
 expectMarkup(
-  <Card title="Nextcloud" status={<StatusDot state="up" label="running" />}>
+  <Card title="LosOS Cloud" status={<StatusDot state="up" label="running" />}>
     <Desc>Files</Desc>
-    <ChipRow><Chip>/nextcloud</Chip></ChipRow>
+    <ChipRow><Chip>/cloud</Chip></ChipRow>
   </Card>,
-  'class="card"', 'role="listitem"', 'class="card-head"', '<h2>Nextcloud</h2>',
+  'class="card"', 'role="listitem"', 'class="card-head"', '<h2>LosOS Cloud</h2>',
   'class="status"', 'data-state="up"', 'class="desc"', 'class="chip-row"', 'class="chip"');
 expectMarkup(<HintCard>Sign in first.</HintCard>, 'class="hint-card"');
 expectMarkup(<SysList><SysRow label="Hostname"><Chip>losos</Chip></SysRow></SysList>,
@@ -1277,7 +1277,7 @@ import {
 
 expectMarkup(<Button>Apply</Button>, 'class="btn-primary"');
 expectMarkup(<Button variant="danger">Reset…</Button>, 'class="btn-danger"');
-expectMarkup(<Button variant="outline" href="/nextcloud">Open</Button>,
+expectMarkup(<Button variant="outline" href="/cloud">Open</Button>,
   'class="btn-outline"', '<a ');
 expectMarkup(<Button block>Unlock</Button>, 'btn-primary btn-block');
 expectMarkup(

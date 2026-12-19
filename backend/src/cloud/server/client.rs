@@ -1,4 +1,4 @@
-//! The Nextcloud addresses: the redirects and what a signed-in app asks.
+//! The app addresses: the redirects and what a signed-in app asks.
 
 use super::routing::Routing;
 use crate::cloud::auth::Who;
@@ -7,7 +7,7 @@ use actix_web::http::{header, StatusCode};
 use actix_web::{HttpRequest, HttpResponse};
 
 impl Routing {
-    /// Nextcloud's addresses that only send the apps elsewhere.
+    /// The app addresses that only send the apps elsewhere.
     pub(super) fn redirect(path: &str) -> Option<HttpResponse> {
         // The address the apps open the browser at: the web app's connect page,
         // which nginx puts behind LosOS Login.
@@ -22,7 +22,7 @@ impl Routing {
             return Some(HttpResponse::NotFound().finish());
         }
         // Login Flow v1, which the phone apps open in a web view: the same
-        // page, which hands the app its password through an nc:// address.
+        // page, which hands the app its password through a client address.
         if path == "/index.php/login/flow" {
             return Some(
                 HttpResponse::Found()
@@ -30,7 +30,7 @@ impl Routing {
                     .finish(),
             );
         }
-        // Nextcloud's own pages, as the apps link them: the web app instead.
+        // The legacy web pages, as the apps link them: the web app instead.
         if path == "/index.php/apps/files"
             || path.starts_with("/index.php/apps/files/")
             || path == "/index.php"
@@ -54,9 +54,9 @@ impl Routing {
         None
     }
 
-    /// What Nextcloud's apps ask of a signed-in person: who they are, their
-    /// app password, and thumbnails.
-    pub(super) fn nextcloud_signed_in(
+    /// What the apps ask of a signed-in person: who they are, their app
+    /// password, and thumbnails.
+    pub(super) fn client_signed_in(
         req: &HttpRequest,
         cloud: &Cloud,
         who: &Who,

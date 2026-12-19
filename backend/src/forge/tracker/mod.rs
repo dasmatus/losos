@@ -6,8 +6,7 @@
 //! (states, each in one of five categories), labels, cycles and members,
 //! and may be linked to repositories. An issue of a linked repository also
 //! has the repository's number (`#12`): its row in `issues` is kept as the
-//! number's registry, so pull requests are still numbered after it and a
-//! Forgejo import still finds what it carried over.
+//! number's registry, so pull requests are still numbered after it.
 //!
 //! What moves an issue besides people: a commit or pull request that names
 //! it (`Fixes LOS-12`, `Closes #12`) links to it, and closes it when the

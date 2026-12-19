@@ -180,7 +180,7 @@ Administrátorské stránky sú v `admin-ui/`. Hlavná stránka zobrazuje dlažd
 
 Históriu zmien uchováva Git repozitár v `/etc/nixos`: každé Apply, zmena úložiska a továrenský reset je commit s názvom podľa zmenených voľieb a s rozdielom pred/po v tele. S `losos.configRepo.enable` sa konfigurácia synchronizuje aj do súkromného repozitára `<owner>/losos-config` na LosOS Git; reconciler v `lososd` beží každých 30 sekúnd. Tajomstvá sa do repozitára nedostávajú – `overrides.nix` obsahuje iba hodnoty voľieb.
 
-Medzi služby patria LosOS Cloud (súbory, fotky, kalendáre, kontakty a tabule; synchronizácia cez klientov Nextcloudu), LosOS Git (vlastný Git server), príručka na `/handbook/`, editor diagramov na `/diagrams/` a voliteľné veci ako proxy, chat, pošta, kancelársky balík a AI modely. Každá služba má svoj modul a väčšina má aj svoj VM test v `nix/tests/`.
+Medzi služby patria LosOS Cloud (súbory, fotky, kalendáre, kontakty a tabule; synchronizácia cez aplikáciu LosOS a klientov WebDAV, CalDAV a CardDAV), LosOS Git (vlastný Git server), príručka na `/handbook/`, editor diagramov na `/diagrams/` a voliteľné veci ako proxy, chat, pošta, kancelársky balík a AI modely. Každá služba má svoj modul a väčšina má aj svoj VM test v `nix/tests/`.
 
 ### 2.6 Aktualizácie a sebaoprava
 

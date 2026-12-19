@@ -3,8 +3,8 @@ import { Chip, ChipRow } from 'losos-ds';
 export const ServiceAddresses = () => (
   <div style={{ width: 300 }}>
     <ChipRow>
-      <Chip>philae.local/nextcloud</Chip>
-      <Chip>philae.local/forgejo</Chip>
+      <Chip>philae.local/cloud</Chip>
+      <Chip>philae.local/repos</Chip>
     </ChipRow>
   </div>
 );

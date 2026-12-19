@@ -21,7 +21,7 @@ the handbook's last chapter.
 
 | Service          | Notes                                                                    |
 | ---------------- | ------------------------------------------------------------------------ |
-| **LosOS Cloud**  | Files, photos, calendars, contacts and boards for everyone who signs in, at `<host>.local/cloud/`; the Nextcloud desktop and phone apps sync with it |
+| **LosOS Cloud**  | Files, photos, calendars, contacts and boards for everyone who signs in, at `<host>.local/cloud/`; the LosOS app syncs with it |
 | **Mesh storage** | Optional. Spare disk for the mesh as the `shared` user, replicated by Longhorn |
 | **Mesh compute** | Optional. Spare CPU for the mesh inside a time window, only when idle    |
 | **LosOS Repos**    | The box's own Git server at `<host>.local/repos/`                          |

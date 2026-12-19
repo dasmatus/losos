@@ -69,7 +69,7 @@
     "settingsResponse": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The user-tunable losos.* options parsed out of modules/overrides.nix (line-based). Returned by `settings`; consumed by the admin UI for first paint. Lines for options LosOS no longer has (`losos.nextcloud.*`, `losos.keyring.*`, `losos.aio.*`) are ignored when read and dropped on the next apply.",
+      "description": "The user-tunable losos.* options parsed out of modules/overrides.nix (line-based). Returned by `settings`; consumed by the admin UI for first paint. Lines for options LosOS no longer has (`losos.keyring.*`, `losos.aio.*`) are ignored when read and dropped on the next apply.",
       "required": [
         "sharingMyStorage",
         "sharingLocally",
@@ -1640,7 +1640,7 @@
       }
     },
     "set-password": {
-      "description": "`losos-ctl set-password [--user <name>]` — replace the owner's LosOS Login password, read from **stdin**. Stdin and not a flag because /proc/<pid>/cmdline is world-readable and nothing in modules/ sets hidepid, so `--password <value>` would publish the box's admin credentials to every process on it. Exactly one trailing newline is stripped, nothing else: a password may end in a space. The password goes to the people file (backend/src/people.rs, argon2id) and, when LosOS Repos keeps the owner's account, to Forgejo's admin API over loopback, never an argv. Rejected server-side, before any effect: a password under 12 characters, without a lower-case letter, an upper-case letter, a digit and a symbol (Unicode-aware: Ž and ß count as letters; a symbol is anything that is neither a letter, a digit nor whitespace), over 256 bytes, or containing a control character, and a user name that is not [A-Za-z0-9._@-] or that starts with '-'. Non-zero exit and stderr on any of those.",
+      "description": "`losos-ctl set-password [--user <name>]` — replace the owner's LosOS Login password, read from **stdin**. Stdin and not a flag because /proc/<pid>/cmdline is world-readable and nothing in modules/ sets hidepid, so `--password <value>` would publish the box's admin credentials to every process on it. Exactly one trailing newline is stripped, nothing else: a password may end in a space. The password goes to the people file (backend/src/people.rs, argon2id) and, when LosOS Repos keeps the owner's account, to the LosOS Repos admin API over loopback, never an argv. Rejected server-side, before any effect: a password under 12 characters, without a lower-case letter, an upper-case letter, a digit and a symbol (Unicode-aware: Ž and ß count as letters; a symbol is anything that is neither a letter, a digit nor whitespace), over 256 bytes, or containing a control character, and a user name that is not [A-Za-z0-9._@-] or that starts with '-'. Non-zero exit and stderr on any of those.",
       "stdin": {
         "type": "string",
         "description": "The new password. One trailing newline is stripped."

@@ -75,7 +75,7 @@ fn value_is_numeric(n: &Name) -> bool {
     )
 }
 
-/// SQL LIKE with `%` and `_`, case-insensitive like Nextcloud's.
+/// SQL LIKE with `%` and `_`, case-insensitive.
 ///
 /// The usual wildcard walk: on a mismatch it goes back to the last `%` and
 /// lets it take one more character, never further back, so a pattern of
@@ -330,7 +330,7 @@ mod tests {
     }
 
     const MEDIA: &str = r#"<?xml version="1.0"?>
-<d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+<d:searchrequest xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://losos.cloud/ns">
  <d:basicsearch>
   <d:select><d:prop><d:displayname/><oc:fileid/></d:prop></d:select>
   <d:from><d:scope><d:href>/files/alice</d:href><d:depth>infinity</d:depth></d:scope></d:from>
