@@ -23,6 +23,7 @@ pub mod mesh;
 pub mod nc;
 pub mod notes;
 pub mod office;
+pub mod office_text;
 pub mod pdf;
 pub mod photos;
 pub mod pim;
