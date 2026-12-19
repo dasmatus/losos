@@ -134,7 +134,6 @@ pkgs.testers.nixosTest {
       backend.package = lososPkgs.losos-ctl;
       admin.ui = noLab lososPkgs.losos-admin-ui;
       cloud.enable = true;
-      forgejo.enable = false;
       # A new box has the master switch on and faces off; this test still
       # covers grouping.
       ai.disable = false;

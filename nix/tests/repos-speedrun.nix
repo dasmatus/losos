@@ -4,7 +4,7 @@
 { lososPkgs }:
 ''
   with subtest("every repository has a speedrun store that gives back the same SHA-1s"):
-      # The moved Forgejo repository gets its store from the first pass,
+      # The repository seeded before start gets its store from the first pass,
       # a new one from its creation, and each git push is taken in.
       def same_refs(path):
           box.succeed("rm -rf /tmp/rebuilt && install -d -o losos-repos /tmp/rebuilt")

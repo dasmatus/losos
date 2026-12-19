@@ -9,7 +9,7 @@
 # settings than a cohesive security policy" — is also the reason this module is
 # staged behind separate flags rather than one boolean.
 #
-# The appliance runs a local k3s server for its own Nextcloud plus a Docker
+# The appliance runs a local k3s server for its own apps plus a Docker
 # Swarm daemon that joins the edge for mesh compute. That makes this test's
 # second job at least as important as its first. Nearly every published baseline
 # was written for a machine that does not run a container runtime, and roughly
@@ -39,7 +39,7 @@
 #     same whether it is on or off is an easy bug to ship and a hard one to
 #     notice.
 #
-# Deliberately does NOT boot k3s or Docker Swarm. Pulling the ~2.6 GiB Nextcloud image
+# Deliberately does NOT boot k3s or Docker Swarm. Pulling the ~2.6 GiB container images
 # into a test VM is a multi-hour build that exercises no line of this module —
 # the same reasoning nix/tests/admin-vm.nix gives. What this file asserts is that
 # the *kernel surface* those two need is untouched; that they then come up is

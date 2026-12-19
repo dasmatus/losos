@@ -112,9 +112,6 @@ a farbu. Kalendár ho raz prečíta a až potom si ho ponechá.
 - Keď sa čítanie nepodarí, nastavenia kalendára povedia prečo a kedy
   naposledy fungovalo. Udalosti z posledného úspešného čítania zostanú.
 
-Zariadenie, na ktorom bežal Nextcloud, si odbery ponechá: presun do LosOS
-Cloud prenesie každý z nich ako odber.
-
 ## Import \{#importing}
 
 **Importovať** vloží súbor `.ics`, napríklad taký, ktorý exportovala

@@ -51,28 +51,6 @@ fn tokens_are_stored_as_hashes_and_found_by_value() {
 }
 
 #[test]
-fn forgejo_tokens_open_with_their_old_value() {
-    let s = Store::in_memory().unwrap();
-    let u = s.ensure_user("matus", "", "").unwrap();
-    let value = "0123456789abcdef0123456789abcdef89abcdef";
-    let salt = "Xy3kQ9mW2p";
-    s.conn()
-        .execute(
-            "INSERT INTO tokens (user_id, name, hash, last_eight, scopes, created, salt)
-             VALUES (?1, 'laptop', ?2, '89abcdef', 'write:repository', '2026-01-01T00:00:00Z', ?3)",
-            params![u.id, forgejo_token_hash(value, salt), salt],
-        )
-        .unwrap();
-    let (who, t) = s.token_owner(value).unwrap().unwrap();
-    assert_eq!((who.login.as_str(), t.name.as_str()), ("matus", "laptop"));
-    assert!(s
-        .token_owner("ffffffffffffffffffffffffffffffff89abcdef")
-        .unwrap()
-        .is_none());
-    assert!(s.token_owner("short").unwrap().is_none());
-}
-
-#[test]
 fn repositories_are_unique_per_owner_whatever_the_case() {
     let s = Store::in_memory().unwrap();
     let u = s.ensure_user("notshared", "", "").unwrap();

@@ -2630,7 +2630,6 @@ mod tests {
         let out = cmd_settings(&mut f).unwrap();
         assert_eq!(out["sharingMyStorage"], false);
         assert_eq!(out["hostName"], "losos");
-        assert!(out.get("nextcloudMode").is_none());
         assert_eq!(out["proxyEnable"], false);
     }
 
@@ -2663,17 +2662,17 @@ mod tests {
     }
 
     #[test]
-    fn apply_honours_the_proxy_alias_and_drops_what_nextcloud_took_with_it() {
+    fn apply_honours_the_proxy_alias_and_drops_retired_lines() {
         let mut f = FakeLosos::new();
         cmd_apply(
             &mut f,
-            "{ ... }:\n{\n  losos.cfd.enable = true;\n  losos.nextcloud.mode = \"container\";\n  losos.keyring.enable = true;\n}\n",
+            "{ ... }:\n{\n  losos.cfd.enable = true;\n  losos.aio.apachePort = 1;\n  losos.keyring.enable = true;\n}\n",
         )
         .unwrap();
         assert_eq!(cmd_settings(&mut f).unwrap()["proxyEnable"], true);
         let file = f.read_overrides().unwrap();
         assert!(file.contains("losos.cfd.enable = true;"), "{file}");
-        assert!(!file.contains("nextcloud"), "{file}");
+        assert!(!file.contains("aio"), "{file}");
         assert!(!file.contains("keyring"), "{file}");
     }
 

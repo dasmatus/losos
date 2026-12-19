@@ -137,9 +137,9 @@ pub(crate) fn parse(text: &str) -> anyhow::Result<OptionsDoc> {
 /// Keys an older `overrides.nix` may still spell the old way, and the option
 /// each one is today. [`crate::overrides::parse_settings`] honours the
 /// first, so a file that reads back fine there must pass the gate here too.
-/// The `forgejo.` ones are LosOS Repos's settings from before it replaced
-/// Forgejo (modules/options.nix keeps them evaluating); joined under the new
-/// name, the next Apply writes them that way. `proxy.edgeRatholeEndpoint`
+/// The `git.` ones are LosOS Repos's settings from an older spelling;
+/// joined under the new name, the next Apply writes them that way.
+/// `proxy.edgeRatholeEndpoint`
 /// is the edge tunnel's address from before it moved to QUIC, and
 /// `tag.unslothUrl` the assistants' endpoint from before they asked the
 /// box's own Ollama.
@@ -188,10 +188,6 @@ const ALIASES: &[(&str, &str)] = &[
     ),
     ("proxy.heartbeatInterval", "edgeGateway.heartbeatInterval"),
     ("proxy.registrar.package", "edgeGateway.registrar.package"),
-    ("forgejo.enable", "repos.enable"),
-    ("forgejo.site.requireSignIn", "repos.site.requireSignIn"),
-    ("forgejo.site.defaultPrivate", "repos.site.defaultPrivate"),
-    ("forgejo.site.pushCreate", "repos.site.pushCreate"),
     ("git.enable", "repos.enable"),
     ("git.site.requireSignIn", "repos.site.requireSignIn"),
     ("git.site.defaultPrivate", "repos.site.defaultPrivate"),
@@ -564,7 +560,7 @@ pub(crate) mod tests {
         let doc = sample();
         let out = join(
             &doc,
-            "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.cfd.enable = true;\n  losos.nextcloud.mode = \"container\";\n  losos.ghost = 1;\n}\n",
+            "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.cfd.enable = true;\n  losos.keyring.enable = true;\n  losos.ghost = 1;\n}\n",
         );
         let opts = out["options"].as_array().unwrap();
         let by = |n: &str| opts.iter().find(|o| o["name"] == n).unwrap().clone();
@@ -575,10 +571,10 @@ pub(crate) mod tests {
         assert_eq!(by("edgeGateway.tunnel.enable")["set"], "true");
         assert_eq!(out["stray"], json!([{"key": "ghost", "value": "1"}]));
         assert_eq!(out["available"], true);
-        let out = join(&doc, "{ ... }:\n{\n  losos.forgejo.enable = false;\n}\n");
+        let out = join(&doc, "{ ... }:\n{\n  losos.git.enable = false;\n}\n");
         let opts = out["options"].as_array().unwrap();
         let git = opts.iter().find(|o| o["name"] == "repos.enable").unwrap();
-        assert_eq!(git["set"], "false", "Forgejo's switch is LosOS Repos's now");
+        assert_eq!(git["set"], "false", "the old switch is LosOS Repos's now");
         assert_eq!(out["stray"], json!([]));
     }
 

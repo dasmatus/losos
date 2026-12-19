@@ -1,6 +1,6 @@
 # The coexistence gate: local k3s and the Docker Swarm mesh on one box.
 #
-# modules/cluster.nix runs a local k3s server (this box's Nextcloud and
+# modules/cluster.nix runs a local k3s server (this box's own apps and
 # kindashared apps) beside the mesh, which is now Docker Swarm, not a second
 # Kubernetes distribution. The mesh joins the edge's Swarm manager; it has no
 # kubelet, no embedded containerd and no CNI to collide with the local cluster.

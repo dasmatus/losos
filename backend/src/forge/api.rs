@@ -1,9 +1,9 @@
 //! The JSON API under `/repos/api/v1/`, for the pages, the terminal client and
 //! lososd.
 //!
-//! The shapes follow Forgejo's where LosOS used them (`login`, `full_name`,
-//! `default_branch`, `private`), so a person who scripted Forgejo recognises
-//! them; they are LosOS's own otherwise. Errors are `{"message": "..."}`
+//! The shapes follow GitHub's where LosOS used them (`login`, `full_name`,
+//! `default_branch`, `private`), so a person who scripted another host
+//! recognises them; they are LosOS's own otherwise. Errors are `{"message": "..."}`
 //! with the status saying which kind.
 //!
 //! The administrator's routes under `/api/v1/admin/` are what lososd calls
@@ -373,7 +373,7 @@ async fn my_repos(req: HttpRequest, state: web::Data<State>) -> Answer {
 }
 
 /// Who may read a repository, as a call asks for it: `visibility`
-/// (`private`, `internal` or `public`), or Forgejo's `private` flag alone.
+/// (`private`, `internal` or `public`), or the `private` flag alone.
 /// Both, when they disagree, are refused rather than one picked.
 fn asked_visibility(
     visibility: Option<&str>,

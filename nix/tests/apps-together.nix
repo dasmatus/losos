@@ -97,7 +97,6 @@ pkgs.testers.nixosTest {
         backend.plugins = lososPkgs.losos-plugins;
         admin.ui = noLab lososPkgs.losos-admin-ui;
         cloud.enable = true;
-        forgejo.enable = false;
         mdns.enable = true;
         # Sharing and in a mesh: the shared side, so Mail is live.
         sharingMyStorage = true;

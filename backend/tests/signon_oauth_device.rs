@@ -88,7 +88,7 @@ fn clients_and_scopes_are_checked() {
     let box_ = Fixture::on(&dir, &[]);
     let at = now();
     assert_eq!(
-        box_.oauth.authorize("forgejo", None, "box.local", at).err(),
+        box_.oauth.authorize("gitlab", None, "box.local", at).err(),
         Some(Problem::InvalidClient)
     );
     assert_eq!(

@@ -47,15 +47,14 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 "#;
 
 /// Option prefixes an older box's `overrides.nix` may still assign for things
-/// the box no longer has: Nextcloud (`nextcloud.*`, `aio.*`) and its admin
-/// password (`keyring.*`), rathole's settings (`proxy.bootstrapTokenFile`,
+/// the box no longer has: its admin password (`keyring.*`), AIO defaults
+/// (`aio.*`), rathole's settings (`proxy.bootstrapTokenFile`,
 /// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), and LosOS Tag's unshipped
 /// harnesses (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`) and unread
 /// spillover pair (`tag.spillover*`). `modules/options.nix` accepts and ignores
 /// them so such a file evaluates; lososd drops their lines whenever it writes
 /// the file, and the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
-    "nextcloud.",
     "keyring.",
     "aio.",
     "proxy.bootstrapTokenFile",
@@ -404,8 +403,8 @@ pub fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
 /// alphanumeric at both ends, hyphens allowed in between.
 ///
 /// `losos.hostName` becomes `networking.hostName`, the mDNS name the box is
-/// reached by, Nextcloud's `trusted_domains` and `overwrite.cli.url`, and
-/// the address LosOS Repos hands out. A space, a slash, a leading hyphen or a 64th
+/// reached by, and the address LosOS Repos hands out. A space, a slash, a
+/// leading hyphen or a 64th
 /// character produces either a config that will not evaluate or an appliance
 /// that boots unreachable — and there is no SSH and no login shell to repair
 /// it from. The admin UI checks this too, but a browser is not a trust
@@ -626,13 +625,13 @@ mod tests {
 
     #[test]
     fn retired_lines_are_dropped_and_nothing_else() {
-        let old = "{ ... }:\n{\n  losos.nextcloud.mode = \"container\";\n  losos.hostName = \"box2\";\n  losos.keyring.enable = true; losos.aio.apachePort = 1;\n  losos.nextcloud.https = false; losos.gpu.enable = false;\n  # losos.nextcloud.mode is gone\n}\n";
+        let old = "{ ... }:\n{\n  losos.keyring.enable = true;\n  losos.hostName = \"box2\";\n  losos.aio.apachePort = 1;\n  losos.aio.https = false; losos.gpu.enable = false;\n  # losos.keyring.enable is gone\n}\n";
         let new = drop_retired(old);
         assert_eq!(
             new,
-            "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.nextcloud.https = false; losos.gpu.enable = false;\n  # losos.nextcloud.mode is gone\n}\n"
+            "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.aio.https = false; losos.gpu.enable = false;\n  # losos.keyring.enable is gone\n}\n"
         );
-        assert!(is_retired("nextcloud.site.trashDays"));
+        assert!(is_retired("aio.apachePort"));
         assert!(!is_retired("cloud.trashDays"));
         assert!(is_retired("tag.opencodeBin"));
         assert!(is_retired("tag.spilloverStart"));

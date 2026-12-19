@@ -152,10 +152,9 @@
   };
 
   # ── Retired workload uids ─────────────────────────────────────────────────
-  # The box's own apps no longer run as pods. 1002 was Nextcloud's and stays
-  # unused: the files a box's Nextcloud left behind carry it until LosOS Cloud
-  # takes them in (modules/cloud.nix). 1003 was Forgejo's; LosOS Repos's account
-  # has it now (modules/repos.nix). 1004 is `kindashared`, above.
+  # The box's own apps no longer run as pods. 1002 stays unused; 1003 is
+  # LosOS Repos's account (modules/repos.nix), and 1004 is `kindashared`,
+  # above.
 
   # ── GPU / graphics ────────────────────────────────────────────────────────
   # Enables /dev/dri + Mesa and the VA-API drivers for hardware video decode

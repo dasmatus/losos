@@ -2,7 +2,7 @@
 
 losos is a NixOS home-server appliance and this is the design language of
 its admin UI: one dark topbar, light content on `--ls-bg`, bordered white
-cards, Forgejo-flavored. Build new admin screens, settings panes and wizard
+cards, LosOS Repos-flavored. Build new admin screens, settings panes and wizard
 steps from these components. The appliance ships a separate React SPA
 (`admin-ui/app`) on its own Tailwind token layer with different variable
 names, so a design made here is a reference for that app, not code it
@@ -62,16 +62,16 @@ each component's `.prompt.md` for usage, and its `.d.ts` for props.
 
 ```tsx
 <Topbar brand="losos">
-  <a href="/nextcloud">Nextcloud</a>
+  <a href="/cloud">LosOS Cloud</a>
   <a href="/settings">Settings</a>
 </Topbar>
 <Container>
   <HintCard>This box answers at philae.local — bookmark this page.</HintCard>
   <Grid>
-    <Card title="Nextcloud" status={<StatusDot state="up" label="Up" />}>
+    <Card title="LosOS Cloud" status={<StatusDot state="up" label="Up" />}>
       <Desc>Files, calendar, and contacts.</Desc>
-      <ChipRow><Chip>philae.local/nextcloud</Chip></ChipRow>
-      <Button variant="outline" href="/nextcloud">Open</Button>
+      <ChipRow><Chip>philae.local/cloud</Chip></ChipRow>
+      <Button variant="outline" href="/cloud">Open</Button>
     </Card>
   </Grid>
 </Container>

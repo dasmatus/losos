@@ -738,7 +738,7 @@ fn new_side() -> String {
 
 #[derive(Deserialize)]
 struct NewReview {
-    /// `APPROVE`, `REQUEST_CHANGES` or `COMMENT`, Forgejo's words.
+    /// `APPROVE`, `REQUEST_CHANGES` or `COMMENT`, GitHub's words.
     event: String,
     #[serde(default)]
     body: String,

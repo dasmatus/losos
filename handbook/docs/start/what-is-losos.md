@@ -13,7 +13,7 @@ USB stick, and after that you only use it through a web browser.
 
 | What you see          | What it is                                                                                      |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
-| **LosOS Cloud**       | Your files, photos, calendars, contacts and boards. The Nextcloud apps sync with it. At `/cloud/`. |
+| **LosOS Cloud**       | Your files, photos, calendars, contacts and boards. The LosOS app syncs with it. At `/cloud/`. |
 | **LosOS Repos**         | Your code repositories, on by default. The box's own Git server. At `/repos/`.                    |
 | **The admin pages**   | Where you set up and look after the box. At `/`, reachable only from your local network.         |
 | **The mesh**          | Optional. Spare disk and CPU lent to other LosOS boxes, and borrowed from them.                  |
@@ -48,7 +48,7 @@ USB stick, and after that you only use it through a web browser.
 - Not a general-purpose server. Without a shell, nobody can configure the box
   into a state that nobody wrote down.
 - Not a backup. The box is one copy. Keep another copy of anything you cannot
-  lose. LosOS Cloud's desktop and phone clients are one way to keep it.
+  lose. The LosOS app is one way to keep it.
 - Not finished. The market is built, the mesh's spare disk is one Hivemind
   storage pool across boxes over Docker Swarm's encrypted overlay network,
   and the installer ISO is signed. What is still coming is the business

@@ -13,7 +13,7 @@ ho už používate iba cez webový prehliadač.
 
 | Čo vidíte             | Čo to je                                                                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
-| **LosOS Cloud**       | Vaše súbory, fotky, kalendáre, kontakty a tabule. Aplikácie Nextcloud sa s ním synchronizujú. Na `/cloud/`. |
+| **LosOS Cloud**       | Vaše súbory, fotky, kalendáre, kontakty a tabule. Aplikácia LosOS sa s ním synchronizuje. Na `/cloud/`. |
 | **LosOS Repos**         | Vaše repozitáre kódu, predvolene zapnuté. Vlastný Git server zariadenia. Na `/repos/`.           |
 | **Admin stránky**     | Tu zariadenie nastavujete a staráte sa oň. Na `/`, dostupné iba z vašej lokálnej siete.         |
 | **Mesh**              | Voliteľné. Voľný disk a CPU požičané iným zariadeniam LosOS a požičané od nich.                  |
@@ -48,8 +48,7 @@ ho už používate iba cez webový prehliadač.
 - Nie je to univerzálny server. Bez shellu nikto nedokáže zariadenie
   nastaviť do stavu, ktorý nikto nezapísal.
 - Nie je to záloha. Zariadenie je jedna kópia. Všetko, o čo nesmiete prísť,
-  majte ešte v ďalšej kópii. Jednou z možností sú desktopoví a mobilní
-  klienti LosOS Cloud.
+  majte ešte v ďalšej kópii. Jednou z možností je aplikácia LosOS.
 - Nie je to hotové. Trh, jeden spoločný priestor úložiska Hivemind naprieč
   zariadeniami cez šifrovanú overlay sieť Docker Swarmu a podpísaný inštalátor
   ešte len prídu.

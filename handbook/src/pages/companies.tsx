@@ -49,8 +49,7 @@ const IN_THE_BOX: Feature[] = [
     body: (
       <Translate id="losos.companies.box.cloud.body">
         Files, photos, calendars, contacts and boards, in the browser and in
-        the Nextcloud desktop and phone apps. Every colleague gets an
-        account.
+        the LosOS app. Every colleague gets an account.
       </Translate>
     ),
     to: '/manual/apps',
@@ -148,16 +147,6 @@ const IN_THE_BOX: Feature[] = [
 ];
 
 const EUROPEAN: Feature[] = [
-  {
-    title: 'Nextcloud',
-    body: (
-      <Translate id="losos.companies.eu.nextcloud">
-        LosOS Cloud speaks its protocol, so its desktop and phone apps sync
-        with the box. Developed by Nextcloud GmbH in Stuttgart, Germany.
-      </Translate>
-    ),
-    to: 'https://nextcloud.com',
-  },
   {
     title: 'NixOS',
     body: (
@@ -596,7 +585,7 @@ export default function Companies(): ReactNode {
         <Section
           title={
             <Translate id="losos.companies.eu.title">
-              Built on software from Germany and the Netherlands
+              Built on software from the Netherlands
             </Translate>
           }>
           <p className={styles.prose}>

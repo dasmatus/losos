@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn only_plain_queries_are_relayed() {
-        assert!(plain_query("q=nextcloud%20news&page=2"));
+        assert!(plain_query("q=losos%20news&page=2"));
         assert!(plain_query(""));
         // What encodeURIComponent leaves as it is.
         assert!(plain_query("q=it%27s(a)*!"));

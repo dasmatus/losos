@@ -15,9 +15,6 @@
 #     sidebar, a footer and a picture, and pushes them; Eva writes the wiki
 #     of her public repository through the API; the owner's plans stay
 #     private and have no wiki;
-#   * a Forgejo box's wiki left on disk beside its repository, on `master`
-#     with HEAD at a branch it lacks, is its repository's wiki after a
-#     restart, never a repository of its own;
 #   * who reads and who writes: Eva reads the owner's space for the box and
 #     cannot write it; a visitor reads Eva's public one alone, through nginx;
 #     a save over a page that changed meanwhile is refused; a picture is
@@ -580,26 +577,6 @@ pkgs.testers.nixosTest {
         # Published sites: the page is there for anyone, the data for whom it is.
         assert status(f"{BASE}/wiki/eva/recipes/Bean-soup") == 200
         assert status(f"{BASE}/wiki/") == 200
-
-    with subtest("a wiki Forgejo left on disk is its repository's"):
-        box.succeed(
-            "cd /var/lib/losos-repos/repositories/notshared"
-            " && runuser -u losos-repos -- git init -q --bare -b main family.git"
-            " && runuser -u losos-repos -- git init -q --bare -b main family.wiki.git",
-            "rm -rf /tmp/family && mkdir /tmp/family && cd /tmp/family && git init -q -b master"
-            " && printf '# Family\\n\\nBirthdays and phone numbers.\\n' > Home.md && git add -A"
-            " && git -c user.name=Matus -c user.email=matus@mattbox.local commit -qm 'Home'"
-            " && chmod -R a+rX /tmp/family"
-            " && runuser -u losos-repos -- git -c safe.directory='*'"
-            "    -C /var/lib/losos-repos/repositories/notshared/family.wiki.git fetch -q /tmp/family master:master",
-            "systemctl restart losos-repos.service",
-        )
-        box.wait_for_open_port(3000)
-        names = sorted(r["name"] for r in ok("GET", "/users/notshared/repos", token=owner))
-        assert names == ["family", "garden", "plans"], names
-        w = ok("GET", "/repos/notshared/family/wiki", token=owner)
-        assert w["exists"] and w["branch"] == "master" and w["home"] == "Home", w
-        assert "Birthdays" in ok("GET", "/repos/notshared/family/wiki/pages/Home", token=owner)["text"]
 
     with subtest("a folder of notes published as a knowledge base"):
         head = curl(

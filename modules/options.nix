@@ -34,10 +34,10 @@ let
   stableRelease = !(lib.hasInfix "-" release) && lib.versionAtLeast release "1.0.0";
 in
 {
-  # LosOS Repos took over from Forgejo; an older overrides.nix still names
-  # the settings by the old prefix, and keeps evaluating: each old name is a
-  # hidden alias of the new one. No warning, because nix/options-doc.nix
-  # reads every option and would print it on every rebuild.
+  # An older overrides.nix may still name some settings by an old prefix,
+  # and keeps evaluating: each old name is a hidden alias of the new one. No
+  # warning, because nix/options-doc.nix reads every option and would print
+  # it on every rebuild.
   #
   # The edge tunnel moved from rathole to QUIC (edge/registrar/src/tunnel.rs)
   # and its settings from `rathole` names to `tunnel` ones, aliased the same
@@ -83,22 +83,7 @@ in
         lib.mkRemovedOptionModule ([ "losos" ] ++ path)
           "Secrets are sealed with `losos edge secret set`; the edge takes no SSH key for it. Drop this setting.";
     in
-    map (path: alias ([ "forgejo" ] ++ path) ([ "repos" ] ++ path)) [
-      [ "enable" ]
-      [
-        "site"
-        "requireSignIn"
-      ]
-      [
-        "site"
-        "defaultPrivate"
-      ]
-      [
-        "site"
-        "pushCreate"
-      ]
-    ]
-    ++ map (path: alias ([ "git" ] ++ path) ([ "repos" ] ++ path)) [
+    map (path: alias ([ "git" ] ++ path) ([ "repos" ] ++ path)) [
       [ "enable" ]
       [
         "site"
@@ -1860,10 +1845,9 @@ in
       description = ''
         Run LosOS Cloud: the owner's and every person's files at /cloud/,
         with calendars, contacts and boards, over WebDAV, CalDAV and CardDAV
-        for file managers and calendar apps, and to the Nextcloud desktop and
-        phone apps, which sync with it as they would with a Nextcloud server.
-        People sign in with LosOS Login; each computer or phone gets a
-        password of its own. On by default on an installed box
+        for desktop and phone apps, calendar apps and file managers that
+        sync with it. People sign in with LosOS Login; each computer or phone
+        gets a password of its own. On by default on an installed box
         (modules/defaults.nix).
       '';
     };
@@ -2434,42 +2418,6 @@ in
       '';
     };
 
-    # The names an older overrides.nix may still carry. Each keeps
-    # evaluating, does nothing, and is off the Advanced pane; the next Apply
-    # writes the file without it.
-    forgejo.mode = lib.mkOption {
-      type = lib.types.enum [
-        "native"
-        "container"
-      ];
-      default = "container";
-      visible = false;
-      description = "No longer used: LosOS Repos has one mode.";
-    };
-    forgejo.federation.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      visible = false;
-      description = "No longer used.";
-    };
-    forgejo.site.landingPage = lib.mkOption {
-      type = lib.types.enum [
-        "home"
-        "explore"
-        "organizations"
-        "login"
-      ];
-      default = "home";
-      visible = false;
-      description = "No longer used.";
-    };
-    forgejo.site.keepEmailPrivate = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      visible = false;
-      description = "No longer used: LosOS Repos shows an e-mail address only to its owner.";
-    };
-
     # ── The box's configuration on LosOS Repos ──────────────────────────────
     # /etc/nixos is a git repository; every Apply commits there
     # (backend/src/config_repo.rs). With this on, lososd keeps it in step
@@ -2710,29 +2658,21 @@ in
     };
 
     # ── Retired settings ────────────────────────────────────────────────────
-    # Nextcloud is gone, and with it the keyring, whose one secret was
-    # Nextcloud's admin password. Every box installed before has lines for
-    # them in its own modules/overrides.nix (`losos.nextcloud.mode` is in
-    # every copy), and that file stays on the box when it follows main. These
-    # take whatever such a file says and ignore it, so the 03:00 rebuild does
-    # not stop on "option does not exist"; lososd leaves the lines out the
-    # next time it writes the file (RETIRED in backend/src/overrides.rs).
-    nextcloud = lib.mkOption {
-      type = lib.types.attrsOf lib.types.anything;
-      default = { };
-      internal = true;
-      visible = false;
-      description = "Retired with Nextcloud. Accepted from an older overrides.nix and ignored.";
-    };
+    # Every box installed before has lines for retired settings in its own
+    # modules/overrides.nix, and that file stays on the box when it follows
+    # main. These take whatever such a file says and ignore it, so the 03:00
+    # rebuild does not stop on "option does not exist"; lososd leaves the
+    # lines out the next time it writes the file (RETIRED in
+    # backend/src/overrides.rs).
     keyring = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
       default = { };
       internal = true;
       visible = false;
-      description = "Retired with Nextcloud's admin password. Accepted and ignored.";
+      description = "Retired with the old keyring. Accepted and ignored.";
     };
     # rathole's settings on the box. An Advanced-pane edit may have put them
-    # in overrides.nix, so they are accepted and ignored like the two above
+    # in overrides.nix, so they are accepted and ignored like the one above
     # rather than removed: a removed option would stop the 03:00 rebuild.
     # The edge's own (edge.bootstrapTokenFile and the rest) are removed in
     # `imports`, since an edge's operator reads the evaluation error.

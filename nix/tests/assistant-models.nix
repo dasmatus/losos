@@ -155,7 +155,6 @@ pkgs.testers.nixosTest {
       # No browser here: an empty page in place of the admin UI.
       admin.ui = pkgs.runCommand "no-admin-ui" { } "mkdir $out; touch $out/index.html";
       cloud.enable = true;
-      forgejo.enable = false;
       # A new box has the master switch on and these features off.
       ai.disable = false;
       ai.thinking = false;
