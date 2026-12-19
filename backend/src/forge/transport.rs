@@ -9,8 +9,8 @@
 //!
 //! git does the work: each request runs `git upload-pack` or `git
 //! receive-pack` with `--stateless-rpc`, the request body on its stdin and
-//! its stdout streamed back as the answer, as `git http-backend` and Forgejo
-//! do. Protocol version 2 passes through in `Git-Protocol`.
+//! its stdout streamed back as the answer, as `git http-backend` does.
+//! Protocol version 2 passes through in `Git-Protocol`.
 //!
 //! What this file adds is who may: reading needs read access, pushing write
 //! access, and nobody (no token, no LosOS Login) is asked for credentials

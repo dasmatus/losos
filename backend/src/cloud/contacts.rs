@@ -5,9 +5,9 @@
 //! There is one store. The cards are the ones [`crate::cloud::pim`] keeps
 //! and [`crate::cloud::caldav`] serves over `CardDAV`, so a phone or desktop
 //! address book synced with the box and the Contacts page see the same
-//! contacts, and the contacts LosOS Cloud took over from Nextcloud
-//! ([`crate::cloud::import`]) are there from the start. Every address book
-//! the person has is read; a contact added here goes into their first one
+//! contacts, and the contacts LosOS Cloud already has are there from the
+//! start. Every address book the person has is read; a contact added here
+//! goes into their first one
 //! (`contacts`, which [`pim::ensure_defaults`] makes).
 //!
 //! A contact's ID is its card's row in `dav_object`, which stays the same

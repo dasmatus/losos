@@ -283,9 +283,9 @@ systemd-nspawn ist weg, und mit ihm die App-Modi. LosOS Cloud und LosOS Repos
 laufen auf dem Host, jeder unter einem eigenen Benutzer, und Rootless Docker
 betreibt einen Daemon pro Konto (`notshared`, `shared`, `kindashared`) für
 die Apps der Box. nginx belegt die Webports 80 und 443. Er routet nach Pfad
-auf dem mDNS-Namen der Appliance (`<hostName>.local/cloud/` und die Adressen,
-die die Nextcloud-Apps aufrufen, `/repos/`) und liefert die Admin-SPA auf
-demselben vhost aus. Apps, die ein Besitzer als `notshared` installiert, und
+auf dem mDNS-Namen der Appliance (`<hostName>.local/cloud/` und die
+WebDAV-, CalDAV- und CardDAV-Adressen, die Clients aufrufen, `/repos/`) und
+liefert die Admin-SPA auf demselben vhost aus. Apps, die ein Besitzer als `notshared` installiert, und
 die eigenen Apps der Box laufen auf dem Rootless-Daemon `notshared` (Zusätze
 auf Podman als `notshared`; `modules/apps/`, [App-Format](app-format.md)),
 sodass eine Box, die nichts teilt, für sie kein Mesh braucht. Jede
@@ -312,19 +312,6 @@ wo lososd das Konfigurations-Repository führt und die Tokens der Rechner
 erstellt. Ein Token wird als sein SHA-256 gespeichert und trägt Scopes.
 Issues, Pull Requests, Kommentare, Labels und Anhänge liegen in derselben
 Datei und werden unter `/api/v1/repos/…` gelesen.
-
-Eine Box, auf der Forgejo lief, nimmt dessen Einträge mit. Bevor LosOS Repos
-zum ersten Mal startet, verschiebt `losos-repos-forgejo-import` die
-Repositorys ohne ihre Hooks, exportiert die Datenbank von Forgejo (aus
-Postgres, auf einer nativen Box aus SQLite), behält einen vollständigen
-Dump davon, und `losos-repos import-forgejo` übernimmt Konten,
-Mitarbeitende, Zugriffstokens (die alten Werte funktionieren weiter),
-Labels, Issues, Pull Requests, Kommentare, Zuständige und Anhänge. Aus
-einer Organisation wird ein Konto mit demselben Namen. Was in LosOS Repos
-keinen Platz hat (Meilensteine, Releases, Zeitleisteneinträge wie „hat das
-geschlossen“), wird im Bericht gezählt und genannt, nie stillschweigend
-verworfen. Nichts von Forgejo wird gelöscht, und ein fehlgeschlagener Lauf
-ändert nichts und wird beim nächsten Start erneut versucht.
 
 `admin-ui/design-system/` (`tokens.css` und `losos.css`, dazu ein
 Wrapper-Paket `react/` für claude.ai/design) ist nur für den

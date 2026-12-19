@@ -2,7 +2,7 @@
 //!
 //! A name ends up in a path on disk (`repositories/<owner>/<name>.git`) and
 //! in every URL of the pages, so it is checked before anything else looks at
-//! it. The rules are close to Forgejo's, which is what existing clones and
+//! it. The rules are close to GitHub's, which is what existing clones and
 //! the configuration repository were made under: letters, digits, `.`, `-`
 //! and `_`, no leading dot, and no `.git` at the end of a repository name
 //! (that suffix belongs to the clone URL, and is taken off before the
@@ -10,7 +10,7 @@
 
 /// Longest account name. LosOS Login names are shorter still.
 pub const MAX_OWNER: usize = 40;
-/// Longest repository name, Forgejo's limit.
+/// Longest repository name, GitHub's limit.
 pub const MAX_REPO: usize = 100;
 
 /// Names that are the first segment of a page address under `/repos/`, so no
@@ -80,7 +80,7 @@ pub(crate) fn repo(name: &str) -> Result<&str, String> {
     {
         return Err("a repository name may not end in .git".to_string());
     }
-    // `<name>.wiki.git` is the wiki of `<name>`, as on Forgejo and GitHub.
+    // `<name>.wiki.git` is the wiki of `<name>`, as on GitHub.
     if std::path::Path::new(&lower)
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("wiki"))

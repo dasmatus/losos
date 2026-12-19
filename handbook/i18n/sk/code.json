@@ -373,7 +373,7 @@
     "message": "LosOS Cloud"
   },
   "losos.home.feature.cloud.body": {
-    "message": "Vaše súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikáciách Nextcloud pre počítač a telefón."
+    "message": "Vaše súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikácii LosOS."
   },
   "losos.home.feature.git.title": {
     "message": "LosOS Repos"
@@ -593,7 +593,7 @@
     "message": "LosOS Cloud"
   },
   "losos.companies.box.cloud.body": {
-    "message": "Súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikáciách Nextcloud pre počítač a telefón. Každý kolega dostane účet."
+    "message": "Súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikácii LosOS. Každý kolega dostane účet."
   },
   "losos.companies.box.git.title": {
     "message": "LosOS Repos"
@@ -642,9 +642,6 @@
   },
   "losos.companies.box.backup.body": {
     "message": "Kópie idú do ľubovoľného úložiska kompatibilného s S3, ktoré si vyberiete, u poskytovateľa v EÚ alebo vo vlastnej sieti, zašifrované vaším kódom na obnovenie ešte predtým, ako box opustia."
-  },
-  "losos.companies.eu.nextcloud": {
-    "message": "LosOS Cloud hovorí jeho protokolom, takže jeho aplikácie pre počítač a telefón sa so zariadením synchronizujú. Vyvíja ho Nextcloud GmbH v Stuttgarte v Nemecku."
   },
   "losos.companies.eu.nixos": {
     "message": "Systém, z ktorého sa každý box stavia. Stará sa oň NixOS Foundation v Holandsku."
@@ -842,7 +839,7 @@
     "message": "Všetko, čo si váš tím dnes prenajíma, na hardvéri, ktorý vlastníte"
   },
   "losos.companies.eu.title": {
-    "message": "Postavené na softvéri z Nemecka a Holandska"
+    "message": "Postavené na softvéri z Holandska"
   },
   "losos.companies.eu.languages": {
     "message": "Správa boxu aj táto príručka sú po anglicky, slovensky a nemecky. LosOS Cloud a LosOS Repos sa riadia jazykom prehliadača každého človeka a majú ich oveľa viac."

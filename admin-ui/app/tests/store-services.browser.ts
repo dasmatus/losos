@@ -218,9 +218,9 @@ await check("admin: search filters the catalogue", async () => {
   await waitForServices(page);
   const search = page.getByTestId("store-search");
 
-  await search.fill("nextcloud");
+  await search.fill("syncthing");
   assert.equal(await serviceRows(page).count(), 1, "one match");
-  assert.ok((await textOf(serviceRows(page).first())).includes("Nextcloud"));
+  assert.ok((await textOf(serviceRows(page).first())).includes("Syncthing"));
 
   await search.fill("zzz-no-such-service");
   assert.equal(await serviceRows(page).count(), 0, "no match");
@@ -253,9 +253,9 @@ await check("admin: sidebar and pills switch service categories", async () => {
   await page.locator('a[href="/apps?view=files"]').first().click();
   await page.waitForURL(/view=files/);
   await page.locator('[data-store-view="files"]').waitFor();
-  await serviceRows(page).filter({ hasText: "Nextcloud" }).waitFor();
+  await serviceRows(page).filter({ hasText: "Syncthing" }).waitFor();
   assert.equal(await serviceRows(page).count(), 1, "files filters");
-  assert.ok((await textOf(serviceRows(page).first())).includes("Nextcloud"), "files row is Nextcloud");
+  assert.ok((await textOf(serviceRows(page).first())).includes("Syncthing"), "files row is Syncthing");
 
   await pills.locator('[data-view="automation"]').click();
   await page.waitForURL(/view=automation/);
@@ -280,16 +280,16 @@ await check(
     const { page, stub } = await openApps(ADMIN_ME);
     await waitForServices(page);
 
-    const nextcloud = serviceRows(page).filter({ hasText: "Nextcloud" });
-    await nextcloud.getByTestId("store-service-install").click();
+    const syncthing = serviceRows(page).filter({ hasText: "Syncthing" });
+    await syncthing.getByTestId("store-service-install").click();
 
     const dialog = page.getByTestId("store-service-install-dialog");
     await dialog.waitFor();
     assert.ok(await dialog.isVisible(), "dialog open");
-    assert.ok((await textOf(dialog)).includes("Nextcloud"), "service named");
+    assert.ok((await textOf(dialog)).includes("Syncthing"), "service named");
 
     const name = page.getByTestId("store-service-name");
-    assert.equal(await name.inputValue(), "nextcloud", "suggested release");
+    assert.equal(await name.inputValue(), "syncthing", "suggested release");
     assert.ok(
       (await name.getAttribute("aria-invalid")) === null,
       "valid initially",
@@ -309,13 +309,13 @@ await check(
       "continue blocked when invalid",
     );
 
-    await name.fill("1nextcloud");
+    await name.fill("1syncthing");
     assert.ok(
       await page.getByTestId("store-service-continue").isDisabled(),
       "leading digit blocked",
     );
 
-    await name.fill("nextcloud-");
+    await name.fill("syncthing-");
     assert.ok(
       await page.getByTestId("store-service-continue").isDisabled(),
       "trailing dash blocked",
@@ -372,12 +372,12 @@ await check(
     const before = await installed().count();
     assert.ok(before >= 1, "at least one installed service");
 
-    const nextcloud = serviceRows(page).filter({ hasText: "Nextcloud" });
-    await nextcloud.getByTestId("store-service-install").click();
+    const syncthing = serviceRows(page).filter({ hasText: "Syncthing" });
+    await syncthing.getByTestId("store-service-install").click();
     await page.getByTestId("store-service-continue").click();
     await page.getByTestId("store-service-confirm").click();
     await page
-      .locator('[data-testid="store-service"][data-item-id="service-nextcloud"][data-installed="true"]')
+      .locator('[data-testid="store-service"][data-item-id="service-syncthing"][data-installed="true"]')
       .waitFor();
     assert.equal(await installed().count(), before + 1, "installed row");
     assert.ok(stub.hits.includes("POST /api/store/install"));

@@ -619,7 +619,7 @@
             # this box's tunnel.
             ./modules/inference-lend.nix
             # LosOS Cloud (backend/src/cloud/): files, calendars, contacts and
-            # boards at /cloud/, and to the Nextcloud desktop and phone apps.
+            # boards at /cloud/, and to desktop and phone apps.
             ./modules/cloud.nix
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
@@ -949,7 +949,6 @@
         # The right-click menu on the admin page and in LosOS Cloud, with
         # the pull request's pictures (nix/tests/context-menu.nix).
         losos-context-menu = import ./nix/tests/context-menu.nix { inherit pkgs; };
-        losos-cloud-from-nextcloud = import ./nix/tests/cloud-from-nextcloud.nix { inherit pkgs; };
         # Photos: camera details and faces, read on the box (nix/tests/cloud-photos.nix).
         losos-cloud-photos = import ./nix/tests/cloud-photos.nix { inherit pkgs; };
         # Notes on a kitchen garden vault, and the folder published as a
@@ -1052,16 +1051,16 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: Forgejo's repositories moved in, the configuration
-        # repository's round trip through lososd, clone and push through
-        # nginx, and who it believes (nix/tests/repos.nix).
+        # LosOS Repos: the configuration repository's round trip through
+        # lososd, clone and push through nginx, and who it believes
+        # (nix/tests/repos.nix).
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request reviewed and merged, the
         # worktrees (nix/tests/repos-pages.nix).
         losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
-        # LosOS Repos's issue tracker: Forgejo's issues and LosOS Cloud's
-        # boards carried over, closing words in commits and pull requests,
-        # and the pages from Chromium (nix/tests/repos-issues.nix).
+        # LosOS Repos's issue tracker: issues carried over and LosOS Cloud's
+        # boards taken in, closing words in commits and pull requests, and
+        # the pages from Chromium (nix/tests/repos-issues.nix).
         losos-repos-issues = import ./nix/tests/repos-issues.nix { inherit pkgs; };
         # LosOS Wiki: spaces kept as LosOS Repos wikis, written with git and in
         # the browser, the directory with the knowledge bases, and each
@@ -1070,8 +1069,6 @@
         # People of another box in LosOS Repos by their chat address, and a
         # repository's chat room between two boxes (nix/tests/repos-federation.nix).
         losos-repos-federation = import ./nix/tests/repos-federation.nix { inherit pkgs; };
-        # A Forgejo box's switch: everything it held, carried into LosOS Repos.
-        losos-repos-forgejo = import ./nix/tests/repos-forgejo.nix { inherit pkgs; };
         # Mesh CI: a push to LosOS Repos runs its GitHub Actions workflows on
         # two boxes through pm and Mesh CI's pm plugin, a service container
         # and a pm recipe included, statuses back on the commit.

@@ -21,11 +21,11 @@
 # lososd `LOSOS_ADMIN_TOKEN_FILE=%d/admin-token`. Nothing reads the store
 # directly but PID 1, this module's boot unit and lososd.
 #
-# The one exception is a reader that cannot take a credential directory: the
-# Nextcloud pod mounts its admin password by host path, and nix/images.nix has
-# the path baked in. An entry with `file` set is opened at boot into
-# /run/losos-credentials (tmpfs, 0700) and the old path becomes a link to it,
-# the arrangement modules/keyring.nix used before this module replaced it.
+# The one exception is a reader that cannot take a credential directory: a
+# reader with its secret path baked in at build time. An entry with `file` set
+# is opened at boot into /run/losos-credentials (tmpfs, 0700) and the old path
+# becomes a link to it, the arrangement modules/keyring.nix used before this
+# module replaced it.
 #
 # WHO MAKES THEM. Most are the box's own (`format` set): the boot unit below
 # makes a random value the first time and seals it. A box that ran an older

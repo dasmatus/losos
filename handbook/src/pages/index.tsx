@@ -38,7 +38,7 @@ const FEATURES: Feature[] = [
     body: (
       <Translate id="losos.home.feature.cloud.body">
         Your files, photos, calendars, contacts and boards, in the browser
-        and in the Nextcloud desktop and phone apps.
+        and in the LosOS app.
       </Translate>
     ),
     to: '/start/what-is-losos',

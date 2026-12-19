@@ -37,7 +37,7 @@ on:
 
 # ── What this is ────────────────────────────────────────────────────────────
 #
-# The only CI lane. It began as a port of a Codeberg (Forgejo Actions) lane,
+# The only CI lane. It began as a port of an earlier hosted CI lane,
 # retired on 2026-09-30 when the project left Codeberg; the history below
 # explains choices that lane's 10-minute, 8 GB runners forced. It is kept in
 # step by hand with devenv.nix's `lint`, `test-rust`, `check-flake`,
@@ -1183,7 +1183,7 @@ jobs:
           # Left at the default `persist-credentials: true` on purpose. It
           # stores GITHUB_TOKEN as a git http.extraheader, so the push below
           # needs no remote URL rewriting and no token ever appears in a URL or
-          # in the log — which is what the Forgejo copy's `git remote set-url`
+          # in the log — which is what the earlier host's `git remote set-url`
           # dance is working around.
       - uses: ./.github/actions/setup-nix
       # Same toolchain as the clippy job and as buildRustPackage — devShells.ci

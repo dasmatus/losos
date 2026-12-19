@@ -55,7 +55,6 @@ let
     edge = "renamed to losos.edgeGateway.* (the edge gateway server); still evaluates with a warning";
     mdns = "set by modules/configuration.nix and modules/edge.nix; with it off nothing on the LAN finds the box";
     credentials = "declared by the module that owns each secret; the Credentials pane lists them and makes new values";
-    nextcloud = "retired with Nextcloud; accepted from an older overrides.nix and ignored";
     keyring = "retired: every secret is in the credential store (modules/credentials.nix); accepted and ignored";
     common = "the shared modules' own options (losos-project/common), set by LosOS's own modules from the losos.* options the pane shows, not by the owner";
     # Server-side edge gateway keys. The box's tunnel/trust names under

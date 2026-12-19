@@ -144,9 +144,9 @@ mod tests {
 
     #[test]
     fn the_login_url_splits_into_address_and_path() {
-        let e = parse_login_url("http://127.0.0.1:3000/forgejo/api/v1").unwrap();
+        let e = parse_login_url("http://127.0.0.1:3000/repos/api/v1").unwrap();
         assert_eq!(e.addr, "127.0.0.1:3000");
-        assert_eq!(e.path, "/forgejo/api/v1");
+        assert_eq!(e.path, "/repos/api/v1");
         assert_eq!(parse_login_url("http://127.0.0.1:80").unwrap().path, "/");
         assert!(parse_login_url("https://127.0.0.1:443/x").is_err());
         assert!(parse_login_url("http://127.0.0.1/x").is_err());

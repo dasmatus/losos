@@ -6,8 +6,8 @@ The dark application bar across the very top of every page. Renders a `header.to
 
 ```tsx
 <Topbar brand="losos">
-  <a href="/nextcloud">Nextcloud</a>
-  <a href="/forgejo">Forgejo</a>
+  <a href="/cloud">LosOS Cloud</a>
+  <a href="/repos">LosOS Repos</a>
   <a href="/settings">Settings</a>
 </Topbar>
 ```

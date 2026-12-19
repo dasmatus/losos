@@ -264,8 +264,8 @@ systemd-nspawn is gone, and so are the app modes. LosOS Cloud and LosOS Repos
 run on the host, each as its own user, and rootless Docker runs one daemon per
 account (`notshared`, `shared`, `kindashared`) for the box's apps. nginx
 holds the web ports, 80 and 443. It routes by path on the appliance's mDNS name
-(`<hostName>.local/cloud/` and the addresses the Nextcloud apps call,
-`/repos/`) and serves the admin SPA on the same vhost. Apps an owner installs
+(`<hostName>.local/cloud/` and the WebDAV, CalDAV and CardDAV addresses
+clients call, `/repos/`) and serves the admin SPA on the same vhost. Apps an owner installs
 as `notshared`, and the box's own apps, run on the `notshared` rootless
 daemon (add-ons on Podman as `notshared`;
 `modules/apps/`, [App format](app-format.md)), so a box that shares nothing
@@ -290,18 +290,6 @@ and on `127.0.0.1:3000` for tokens only, where lososd keeps the
 configuration repository and makes computers' tokens. A token is stored as
 its SHA-256 and carries scopes. Issues, pull requests, comments, labels
 and attachments live in the same file and are read at `/api/v1/repos/…`.
-
-A box that ran Forgejo brings its records along. Before LosOS Repos first
-starts, `losos-repos-forgejo-import` moves the repositories over without
-their hooks, exports Forgejo's database (from Postgres, or from SQLite on a
-native box), keeps a full dump of it, and `losos-repos import-forgejo` takes
-in the accounts, collaborators, access tokens (the old values keep
-working), labels, issues, pull requests, comments, assignees and
-attachments. An organisation becomes an account of the same name. What has
-no place in LosOS Repos (milestones, releases, timeline entries such as
-"closed this") is counted and named in the report, never dropped quietly.
-Nothing of Forgejo's is deleted, and a failed run changes nothing and is
-tried again on the next start.
 
 `admin-ui/design-system/` (`tokens.css` and `losos.css`, plus a `react/`
 wrapper package for claude.ai/design) is dev-machine-only and no longer

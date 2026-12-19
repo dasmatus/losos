@@ -1,6 +1,6 @@
 # LosOS Cloud: people's files, calendars, contacts and boards, in the
-# browser at /cloud/ and to the Nextcloud desktop and phone apps, calendar
-# apps and file managers over the addresses they already know
+# browser at /cloud/ and to desktop and phone apps, calendar apps and
+# file managers over the addresses they already know
 # (backend/src/cloud/, the losos-cloud binary).
 #
 #   /cloud/         the web app (admin-ui/app/cloud/), behind LosOS Login
@@ -8,11 +8,9 @@
 #   /cloud/feed/    calendars their owners published, for any calendar app
 #                   holding the address (LosOS Calendar)
 #   /status.php, /remote.php/, /ocs/, /index.php/, /public.php/
-#                   what the Nextcloud apps call: discovery, sign-in (Login
-#                   Flow v2, which opens /cloud/connect/<token>), WebDAV with
-#                   chunked uploads, trash and versions, CalDAV and CardDAV
-#   /nextcloud/     the same, where a box's Nextcloud used to answer, so
-#                   apps set up against it keep working
+#                   what the apps call: discovery, sign-in (Login Flow v2,
+#                   which opens /cloud/connect/<token>), WebDAV with chunked
+#                   uploads, trash and versions, CalDAV and CardDAV
 #
 # nginx is the only way in. The service listens on a Unix socket only
 # nginx's group may open, which is what makes the person nginx names in
@@ -40,10 +38,9 @@
 # nix/tests/notes.nix boots both states.
 #
 # Files live under /var/lib/losos-cloud/<login>/files, persisted with /var.
-# The owner is `notshared`, the account that held their files in Nextcloud
-# too (modules/app-sign-in.nix), so `losos-cloud import` moves them over
-# under the same name. nix/tests/cloud.nix boots it, and
-# nix/tests/cloud-from-nextcloud.nix moves a real Nextcloud into it.
+# The owner is `notshared`, the account that holds their files
+# (modules/app-sign-in.nix), and `losos-cloud import` moves them over under
+# the same name. nix/tests/cloud.nix boots it.
 {
   config,
   lib,
@@ -108,151 +105,6 @@ let
     proxy_set_header X-Losos-Cloud-Login $losos_user;
   '';
 
-  # Where Nextcloud kept everything, on every box that ran it, in the pod
-  # and natively alike: the files under data/<login>/files, its config.php,
-  # and its database in the box's Postgres. The move below takes the files
-  # (a rename, so no second copy), reads the rest once and leaves it.
-  ncData = "/var/lib/nextcloud/data/data";
-  ncConfig = "/var/lib/nextcloud/data/config/config.php";
-  marker = "${stateDir}/.from-nextcloud";
-  report = "${stateDir}/from-nextcloud.json";
-
-  # The Postgres the box runs, if it still runs one, for its client tools.
-  # A data folder no server has open is started with the server of its own
-  # major version (PG_VERSION), from this list: 18 is what nixpkgs gives
-  # stateVersion 26.11, the others are there in case a box was moved on.
-  pg =
-    if config.services.postgresql.enable then
-      config.services.postgresql.package
-    else
-      pkgs.postgresql_18;
-  pgByMajor = {
-    "16" = pkgs.postgresql_16;
-    "17" = pkgs.postgresql_17;
-    "18" = pkgs.postgresql_18;
-  };
-
-  # The box's own containerd (modules/cluster.nix, `localCriSocket`), where
-  # Nextcloud's pod ran.
-  localCri = "unix:///run/containerd/containerd.sock";
-  staticPod = "/var/lib/losos/k3s-static-pods/nextcloud.yaml";
-
-  # The tables the move reads: every row of each, as JSON.
-  ncTables = [
-    "users"
-    "calendars"
-    "calendarobjects"
-    "calendarsubscriptions"
-    "addressbooks"
-    "cards"
-    "authtoken"
-    "files_trash"
-    "deck_boards"
-    "deck_stacks"
-    "deck_cards"
-    "deck_labels"
-    "deck_assigned_labels"
-    "deck_assigned_users"
-    "deck_board_acl"
-  ];
-
-  fromNextcloud = pkgs.writeShellScript "losos-cloud-from-nextcloud" ''
-    set -euo pipefail
-    work=$(mktemp -d /var/lib/losos-cloud-import.XXXXXX)
-    chmod 0711 "$work"
-    started=
-    cleanup() {
-      if [ -n "$started" ]; then
-        runuser -u postgres -- "$started/bin/pg_ctl" -D "$work/pg" -m fast -w stop >/dev/null || true
-      fi
-      rm -rf "$work"
-    }
-    trap cleanup EXIT
-    mkdir -p "$work/dump" ${stateDir}
-    chmod 0700 ${stateDir}
-
-    # Nextcloud first stops for good, so nothing writes while its files
-    # move. The pod's manifest link goes (modules/cluster.nix removes it
-    # too, but that may run after this on the boot that switches), and a
-    # pod still running is stopped through the runtime. Natively there is
-    # nothing to do: the switch to this system stopped php-fpm already.
-    rm -f ${staticPod}
-    if [ -S ${lib.removePrefix "unix://" localCri} ]; then
-      for pod in $(crictl --runtime-endpoint ${localCri} pods --name '^nextcloud' --quiet 2>/dev/null); do
-        echo "losos-cloud: stopping Nextcloud's pod"
-        crictl --runtime-endpoint ${localCri} stopp "$pod" >/dev/null || true
-      done
-    fi
-
-    # Nextcloud's database: the running server if there is one, else a
-    # private copy of its data folder on a private socket, started with
-    # the Postgres that made it. Never the original files, which stay as
-    # they are.
-    has_nextcloud() {
-      # grep reads to the end (no -q), so psql never dies of a closed pipe
-      # under pipefail.
-      runuser -u postgres -- "$1/bin/psql" -h "$2" -XAtq -l | cut -d'|' -f1 | grep -x nextcloud >/dev/null
-    }
-    sock=
-    bin=${pg}
-    if [ -S /run/postgresql/.s.PGSQL.5432 ] && has_nextcloud ${pg} /run/postgresql; then
-      sock=/run/postgresql
-    else
-      for v in $(ls -d /var/lib/postgresql/*/PG_VERSION 2>/dev/null | sort -rV); do
-        data=$(dirname "$v")
-        major=$(cat "$v")
-        case "$major" in
-          ${lib.concatStrings (lib.mapAttrsToList (m: p: "${m}) bin=${p} ;;
-          ") pgByMajor)}*)
-            echo "losos-cloud: $data is Postgres $major, which this box cannot open; skipped" >&2
-            continue
-            ;;
-        esac
-        rm -rf "$work/pg" "$work/sock"
-        cp -a "$data" "$work/pg"
-        # NixOS links postgresql.conf (and may link pg_hba.conf) into the
-        # data folder from the store; replace the links, never write
-        # through them.
-        rm -f "$work/pg/postmaster.pid" "$work/pg/postgresql.conf" "$work/pg/pg_hba.conf"
-        : > "$work/pg/postgresql.conf"
-        printf 'local all all trust\n' > "$work/pg/pg_hba.conf"
-        mkdir -p "$work/sock"
-        # The work folder is root's (0711), so Postgres gets its log ready
-        # made.
-        : > "$work/pg.log"
-        chown -R postgres "$work/pg" "$work/sock" "$work/pg.log"
-        runuser -u postgres -- "$bin/bin/pg_ctl" -D "$work/pg" -w -l "$work/pg.log" \
-          -o "-c listen_addresses= -c unix_socket_directories=$work/sock -c hba_file=$work/pg/pg_hba.conf" start
-        started=$bin
-        if has_nextcloud "$bin" "$work/sock"; then
-          sock="$work/sock"
-          break
-        fi
-        runuser -u postgres -- "$bin/bin/pg_ctl" -D "$work/pg" -m fast -w stop >/dev/null
-        started=
-      done
-    fi
-
-    if [ -n "$sock" ]; then
-      q() { runuser -u postgres -- "$bin/bin/psql" -h "$sock" -d nextcloud -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
-      for t in ${lib.concatStringsSep " " ncTables}; do
-        if [ "$(q "select to_regclass('oc_$t') is not null")" = t ]; then
-          q "select coalesce(json_agg(row_to_json(x)), '[]') from oc_$t x" > "$work/dump/$t.json"
-        fi
-      done
-      if [ "$(q "select to_regclass('oc_comments') is not null")" = t ]; then
-        q "select coalesce(json_agg(row_to_json(x)), '[]') from oc_comments x where object_type = 'deckCard'" > "$work/dump/comments.json"
-      fi
-    else
-      echo "losos-cloud: no Nextcloud database found; moving the files only" >&2
-    fi
-
-    ${pkg}/bin/losos-cloud --root ${stateDir} import \
-      --from ${ncData} --dump "$work/dump" --config ${ncConfig} --report ${report}
-    chown -R losos-cloud:losos-cloud ${stateDir}
-    touch ${marker}
-  '';
-
   # What the service is told about the request, by hand rather than by
   # recommendedProxySettings: behind the edge the request arrives as http
   # from loopback, and the scheme the apps are given back in sign-in and
@@ -298,45 +150,6 @@ in
       # lososd reads the file store and the mesh shares to keep a document's
       # chat room in step with who may see the document (office-rooms.rs).
       LOSOS_CLOUD_ROOT = stateDir;
-    };
-
-    # Once, on the first boot without Nextcloud: everything it held comes
-    # into LosOS Cloud before LosOS Cloud starts. Should it fail, the cloud
-    # does not start on an empty folder, and the next boot or rebuild tries
-    # again; nothing of Nextcloud's is deleted either way.
-    systemd.services.losos-cloud-from-nextcloud = {
-      description = "Move Nextcloud's files, calendars, contacts and boards into LosOS Cloud";
-      requiredBy = [ "losos-cloud.service" ];
-      before = [ "losos-cloud.service" ];
-      after = [
-        "local-fs.target"
-        "postgresql.service"
-        "k3s.service"
-      ];
-      unitConfig.ConditionPathExists = [
-        ncData
-        "!${marker}"
-      ];
-      path = [
-        pkgs.coreutils
-        pkgs.cri-tools
-        pkgs.gnugrep
-        pkgs.util-linux
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = fromNextcloud;
-        UMask = "0077";
-      };
-    };
-    users.users.postgres = lib.mkIf (!config.services.postgresql.enable) {
-      isSystemUser = true;
-      group = "postgres";
-      uid = config.ids.uids.postgres;
-    };
-    users.groups.postgres = lib.mkIf (!config.services.postgresql.enable) {
-      gid = config.ids.gids.postgres;
     };
 
     systemd.services.losos-cloud = {
@@ -586,21 +399,6 @@ in
           ${files}
         '';
       };
-      # Where Nextcloud answered: the desktop and phone apps set up against
-      # it keep their address. The prefix comes off here and the service
-      # puts it back on the hrefs it answers with.
-      "^~ /nextcloud/" = {
-        proxyPass = upstream;
-        recommendedProxySettings = false;
-        extraConfig = ''
-          ${forwarded}
-          rewrite ^/nextcloud(/.*)$ $1 break;
-          ${passSignIn "/internal/losos-cloud-share"}
-          proxy_set_header Authorization $losos_share_authorization;
-          proxy_set_header X-Losos-Cloud-Prefix /nextcloud;
-          ${files}
-        '';
-      };
       # A calendar its owner published (LosOS Calendar), for any calendar
       # app holding the address: the token in it is the whole permission,
       # so no LosOS Login, and no person passed on.
@@ -615,7 +413,6 @@ in
           ${clearSignIn}
         '';
       };
-      "= /nextcloud".return = "301 /cloud/";
       # Calendar and contacts apps look here first (RFC 6764).
       "= /.well-known/caldav".return = "301 /remote.php/dav/";
       "= /.well-known/carddav".return = "301 /remote.php/dav/";
@@ -655,10 +452,10 @@ in
       # The pre-paint theme script the page loads, outside the LAN guard
       # of `/` for the same reason as /assets/ (modules/containers.nix).
       "= /theme-boot.js" = { };
-      # What the Nextcloud apps and file managers call. A LosOS Login name
-      # and password on the LAN open it as that person (lososd checks
-      # them); anything else, an app's own password above all, goes on to
-      # the service as it came. Regex, so it wins over the `/` prefix.
+      # What the apps and file managers call. A LosOS Login name and
+      # password on the LAN open it as that person (lososd checks them);
+      # anything else, an app's own password above all, goes on to the
+      # service as it came. Regex, so it wins over the `/` prefix.
       "~ ^/(?:status\\.php|remote\\.php|public\\.php|index\\.php|ocs/v[12]\\.php)(?:/|$)" = {
         proxyPass = upstream;
         recommendedProxySettings = false;
