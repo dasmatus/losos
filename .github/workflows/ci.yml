@@ -130,18 +130,12 @@ jobs:
   pins:
     name: "pins: the three locks agree · crates.json covers every Cargo.toml · files within 200 lines"
     runs-on: ubuntu-latest
-    # Gates that need no nix (bun ships on the runner image), the same
-    # scripts devenv's `check-*` scripts and the pre-commit hook run:
-    #
-    # nix/check-pins.ts — flake.lock pins the nixpkgs that builds the
-    # appliance, devenv.yaml and devenv.lock the one that lints and tests
-    # it, and nothing but this comparison keeps them on one tree.
-    # Dependabot bumped flake.lock alone (PR #4) and `devenv test` failed
-    # on main for two weeks before anyone ran it.
-    #
-    # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list,
-    # names every Cargo.toml.
-    #
+    # Gates that need no nix (bun ships on the runner image), as devenv's
+    # check-* scripts and the pre-commit hook run them:
+    # nix/check-pins.ts — flake.lock, devenv.yaml and devenv.lock must pin
+    # one nixpkgs tree; Dependabot bumped flake.lock alone (PR #4) and
+    # `devenv test` failed on main for two weeks before anyone ran it.
+    # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list, names every Cargo.toml.
     # nix/check-lines.ts, nix/check-rules.ts — no file over 200 lines, short
     # TypeScript doc comments, enums; the files that broke a rule when it
     # came in (nix/line-limit.json, nix/code-rules.json) do not get worse.
@@ -153,6 +147,12 @@ jobs:
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
       - run: bun test ./nix/code-rules && bun nix/check-lines.ts && bun nix/check-rules.ts
+      - name: no hook proofs in the tree
+        run: |
+          set -euo pipefail
+          # Proofs belong on refs/hook-proofs/*, never in the tree.
+          stray=$(git ls-files .github/hook-proofs '*hook-proof*.json' | grep -Ev '^(\.github/scripts|nix/hooks)/' || true)
+          test -z "$stray" || { echo "::error::hook proofs must not be checked in:"; printf '%s\n' "$stray"; exit 1; }
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,

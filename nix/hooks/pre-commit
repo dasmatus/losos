@@ -34,18 +34,20 @@ import {
   hookCargo,
   hookCratesFor,
   hookEvalChecks,
-  hookFinish,
   hookFlake,
   hookFmtAll,
   hookLanes,
   hookNeedNix,
+  hookRecords,
   hookRoot,
   hookStart,
+  hookSummary,
   laneOn,
   run,
   setHookTree,
   spawnForCheck,
 } from "./lib.ts";
+import { writePreCommitRecord } from "./proof.ts";
 
 const git = (args: string[], allowFail = false): string => {
   const p = Bun.spawnSync(["git", ...args], { cwd: hookRoot() });
@@ -171,4 +173,8 @@ if (stagedLines.some((l) => l === "LAWS.bend" || l === "PROOF.bend" || l.endsWit
   });
 }
 
-hookFinish();
+const rc = hookSummary();
+if (rc === 0) {
+  writePreCommitRecord({ root: hookRoot(), records: hookRecords });
+}
+process.exit(rc);

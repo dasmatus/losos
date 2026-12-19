@@ -1,0 +1,129 @@
+name: hook-proof
+
+# Shows whether the pushed commit carries a signed hook proof, and deletes
+# the proof ref so it cannot merge with the pull request. Missing or bad
+# proof is a visible red check; it is NOT required (ci.yml's `result` does
+# not need this workflow).
+#
+# A client-side proof can be forged. The hooks run on the contributor's
+# machine and the proof is signed there, so this is a deterrent and a
+# visible signal, not a security boundary.
+#
+# pull_request_target is not usable here: GitHub blocks it by default on
+# public repositories without an Actions event policy, and this repository
+# has none (see pr-issue-link.yml). This workflow uses `pull_request`.
+#
+# The checkout is the pull request's BASE commit, never its head, with
+# persist-credentials: false, copying pr-issue-link.yml. The verifier that
+# runs comes from the base checkout, so nothing a pull request contains is
+# run. Event values reach the shell only through `env:`, never interpolated
+# into `run:` scripts.
+#
+# The proof is fetched from refs/hook-proofs/<head sha> (missing is fine),
+# checked against the head tree and the author's GitHub signing keys, then
+# deleted before the pull request can merge. On close, the cleanup job
+# removes any proof refs left for its commits. Only `contents: write` is
+# requested, and only to delete those refs.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hook-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: "hooks: signed proof the git hooks ran"
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: check the verifier is in the base checkout
+        id: bootstrap
+        run: |
+          if [ -f .github/scripts/hook-proof.ts ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::.github/scripts/hook-proof.ts is not in the base checkout; skipping (bootstrap until this change merges)."
+          fi
+      - name: fetch the proof
+        if: steps.bootstrap.outputs.present == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          git fetch --no-tags --depth=1 origin "+refs/hook-proofs/${HEAD_SHA}:refs/hook-proofs/${HEAD_SHA}" || true
+          if git rev-parse --verify -q "refs/hook-proofs/${HEAD_SHA}" >/dev/null; then
+            git show "refs/hook-proofs/${HEAD_SHA}:proof.json" > proof/proof.json || true
+            git show "refs/hook-proofs/${HEAD_SHA}:proof.sig" > proof/proof.sig || true
+          fi
+      - name: verify the proof
+        if: steps.bootstrap.outputs.present == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LOGIN: ${{ github.event.pull_request.user.login }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tree=$(gh api "repos/$REPO/git/commits/$HEAD_SHA" --jq .tree.sha)
+          bun .github/scripts/hook-proof.ts verify --dir proof --sha "$HEAD_SHA" --tree "$tree" --base "$BASE_SHA" --login "$LOGIN" --repo "$REPO"
+      - name: delete the proof ref
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if output=$(gh api -X DELETE "repos/$REPO/git/refs/hook-proofs/$HEAD_SHA" 2>&1); then
+            echo "deleted refs/hook-proofs/$HEAD_SHA"
+          elif grep -qE "HTTP (404|422)|Reference does not exist" <<<"$output"; then
+            echo "::notice::no refs/hook-proofs/$HEAD_SHA to delete"
+          else
+            echo "$output"
+            exit 1
+          fi
+
+  cleanup:
+    name: "hooks: remove hook proofs for a closed pull request"
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: delete every proof ref for the pull request's commits
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPO/pulls/$PR/commits" --jq '.[].sha' | while read -r sha; do
+            [ -n "$sha" ] || continue
+            if output=$(gh api -X DELETE "repos/$REPO/git/refs/hook-proofs/$sha" 2>&1); then
+              echo "deleted refs/hook-proofs/$sha"
+            elif grep -qE "HTTP (404|422)|Reference does not exist" <<<"$output"; then
+              echo "::notice::no refs/hook-proofs/$sha to delete"
+            else
+              echo "$output"
+              exit 1
+            fi
+          done
