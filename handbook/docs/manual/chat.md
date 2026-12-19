@@ -54,25 +54,43 @@ signed out at once.
 Everyone's chat address is `@<sign-in name>:<name>.local`, for example
 `@eva:mattbox.local`.
 
-## Secure messages
+## Message keys
 
-The first time you open chat, it asks you to set up secure messages.
-Click **Set up secure messages**, then **Make my recovery key**. Chat shows
-a recovery key of twelve groups of letters and numbers. Copy it or download
-it, keep it somewhere safe apart from this computer, and click **I saved
-it**. Chat does not show the key again.
+Your encrypted messages need keys, and chat looks after them for you.
 
-The key lets your other devices read your encrypted messages. When you open
-chat in another browser or on another computer, it shows **Unlock this
-device to read encrypted messages**. Click it and type the recovery key, or
-confirm the new device from one you already use by comparing the emoji both
-show.
+The first time you open chat, your browser asks you to make a passkey for
+chat on this box. Confirm it the way you unlock this computer or phone
+(a fingerprint, your face, a PIN or a security key). Chat then makes your
+keys, seals them with that passkey and keeps the sealed copy on the box.
+Only your passkey opens it: the box, its administrator and the other
+people on it cannot.
 
-Without the key or another device, a new device cannot read messages sent
-before it signed in. Nobody can recover them for you, and that includes the
-box's administrator.
+When you open chat in another browser or on another computer, your
+browser asks for the passkey once, and your earlier messages open. Your
+passkey has to reach that device: a passkey your phone or password
+manager keeps in sync works everywhere you are signed in to it. A
+security key works where you plug it in.
 
-The lock button in the bar at the top opens **Secure messages** at any time. It lists your devices, and you can verify or sign out each one.
+If your browser does not ask by itself, chat shows a small **Unlock
+messages** button (or **Keep my message keys** on your first device).
+Click it and confirm the passkey.
+
+A passkey belongs to one address of the box. If you open chat under
+another address (say its IP address instead of its `.local` name), or in
+a browser that cannot seal keys with a passkey, the same button opens
+**Message keys**: type your recovery key there, or confirm the new device
+from one you already use by comparing the emoji both show. Once you
+type the recovery key, chat seals the keys with a passkey for that
+address too, so you type it only once.
+
+The key button above the list of conversations opens **Message keys** at
+any time. It lists your devices, lets you verify each one, and shows your
+recovery key on a device that has unlocked your messages. Keep a copy of
+it somewhere safe apart from this computer: it is the way back in if you
+lose your passkey. Without the passkey, the recovery key or another
+device, a new device cannot read messages sent before it signed in.
+Nobody can recover them for you, and that includes the box's
+administrator.
 
 ## Super duper secure messaging mode
 

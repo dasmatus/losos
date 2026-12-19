@@ -187,34 +187,30 @@ export interface Signed {
   view: ChatView;
   name: string;
   displayName: string;
-  /** The secret storage key the person typed or was given, held for the
-   *  session only, so the crypto can read secrets without asking twice. */
+  /** The secret storage key, held for the session only, so the crypto
+   *  can read secrets without asking twice. */
   keys: SecretKeys;
 }
 
-/** The recovery key, once the person has given it on this page load. */
+/** The secret storage key, once a passkey or the person gave it on this
+ *  page load. */
 export class SecretKeys {
   private cached = new Map<string, Uint8Array<ArrayBuffer>>();
-  private asker: ((keyIds: string[]) => Promise<[string, Uint8Array<ArrayBuffer>] | null>) | null = null;
 
   set(keyId: string, key: Uint8Array<ArrayBuffer>): void {
     this.cached.set(keyId, key);
   }
 
-  /** The page's prompt for a recovery key, installed by the security dialog. */
-  onAsk(asker: ((keyIds: string[]) => Promise<[string, Uint8Array<ArrayBuffer>] | null>) | null): void {
-    this.asker = asker;
+  peek(keyId: string): Uint8Array<ArrayBuffer> | undefined {
+    return this.cached.get(keyId);
   }
 
-  async get(keyIds: string[]): Promise<[string, Uint8Array<ArrayBuffer>] | null> {
+  get(keyIds: string[]): Promise<[string, Uint8Array<ArrayBuffer>] | null> {
     for (const id of keyIds) {
       const key = this.cached.get(id);
-      if (key !== undefined) return [id, key];
+      if (key !== undefined) return Promise.resolve([id, key]);
     }
-    if (this.asker === null) return null;
-    const answer = await this.asker(keyIds);
-    if (answer !== null) this.cached.set(answer[0], answer[1]);
-    return answer;
+    return Promise.resolve(null);
   }
 }
 

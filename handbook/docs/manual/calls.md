@@ -249,7 +249,7 @@ Nothing is saved, so a key found later opens nothing from the call.
 One limit is worth knowing. A browser sends its key to the devices in
 the call, as the box's chat server lists them. Someone who had taken
 over the box's software could list a device of their own. Verify each
-other's devices in chat (**Secure messages**, then **Verify**) to know that a
+other's devices in chat (**Message keys**, then **Verify**) to know that a
 device is really the other person's.
 
 ## Browsers

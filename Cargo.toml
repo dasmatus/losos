@@ -15,6 +15,7 @@ members = [
   "backend/plugins/anchor",
   "backend/plugins/assistant",
   "backend/plugins/basic",
+  "backend/plugins/chatkeys",
   "backend/wit-bindgen",
   "backend/plugins/ci",
   "backend/plugins/gate",

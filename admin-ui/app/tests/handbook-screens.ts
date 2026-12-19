@@ -1545,15 +1545,13 @@ const openRoom = async (page: Page, t: Translator, name: string) => {
   await entry.click();
   await settle(page, 1200);
   await hideToasts(page);
-  // The stub has no cross-signing keys, so chat asks to set up secure
-  // messages; a box that has done so shows no such bar. Opening the room
-  // scrolls the window; the shot starts at the top.
-  await page.evaluate((label) => {
-    for (const button of document.querySelectorAll('[data-slot="alert"] button'))
-      if (button.textContent?.trim() === label)
-        (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
+  // The stub has no cross-signing keys, so chat may offer to keep the
+  // message keys; a box that has done so shows no such button. Opening the
+  // room scrolls the window; the shot starts at the top.
+  await page.evaluate(() => {
+    for (const row of document.querySelectorAll("[data-chat-keys]")) (row as HTMLElement).style.display = "none";
     window.scrollTo(0, 0);
-  }, t("chat.security.bannerNew"));
+  });
   await settle(page, 300);
 };
 
@@ -3122,12 +3120,11 @@ const SHOTS: Shot[] = [
       await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
       await page.getByText(t("chat.start.title")).first().waitFor();
       await settle(page, 800);
-      // The stub has no cross-signing keys; hide the setup notice so the
+      // The stub has no cross-signing keys; hide the keys button so the
       // Before and After show only the picker.
-      await page.evaluate((label) => {
-        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
-          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
-      }, t("chat.security.bannerNew"));
+      await page.evaluate(() => {
+        for (const row of document.querySelectorAll("[data-chat-keys]")) (row as HTMLElement).style.display = "none";
+      });
     },
   },
   {
@@ -3140,12 +3137,11 @@ const SHOTS: Shot[] = [
       await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
       await page.getByText(t("chat.start.title")).first().waitFor();
       await settle(page, 800);
-      // The stub has no cross-signing keys; hide the setup notice so the
+      // The stub has no cross-signing keys; hide the keys button so the
       // Before and After show only the picker.
-      await page.evaluate((label) => {
-        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
-          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
-      }, t("chat.security.bannerNew"));
+      await page.evaluate(() => {
+        for (const row of document.querySelectorAll("[data-chat-keys]")) (row as HTMLElement).style.display = "none";
+      });
     },
   },
   {
@@ -3158,12 +3154,11 @@ const SHOTS: Shot[] = [
       await page.getByRole("button", { name: t("chat.list.newChat") }).first().click();
       await page.getByText(t("chat.start.title")).first().waitFor();
       await settle(page, 800);
-      // The stub has no cross-signing keys; hide the setup notice so the
+      // The stub has no cross-signing keys; hide the keys button so the
       // Before and After show only the picker.
-      await page.evaluate((label) => {
-        for (const button of document.querySelectorAll('[data-slot="alert"] button'))
-          if (button.textContent?.trim() === label) (button.closest('[data-slot="alert"]') as HTMLElement).style.display = "none";
-      }, t("chat.security.bannerNew"));
+      await page.evaluate(() => {
+        for (const row of document.querySelectorAll("[data-chat-keys]")) (row as HTMLElement).style.display = "none";
+      });
       await page.getByRole("button", { name: t("chat.bots.new") }).click();
       await page.locator("[data-bot-dialog]").waitFor();
       await settle(page, 800);

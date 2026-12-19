@@ -6601,6 +6601,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-chatkeys"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "losos-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-plugin-ci"
 version = "0.1.0"
 dependencies = [

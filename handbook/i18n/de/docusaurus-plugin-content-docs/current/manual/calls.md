@@ -268,8 +268,8 @@ Schlüssel nichts aus dem Anruf.
 Eine Grenze solltest du kennen. Ein Browser sendet seinen Schlüssel an die
 Geräte im Anruf, so wie der Chat-Server der Box sie nennt. Wer die
 Software der Box übernommen hätte, könnte dort auch ein eigenes Gerät
-nennen. Verifiziert eure Geräte im Chat gegenseitig (**Sichere
-Nachrichten**, dann **Verifizieren**), dann wisst ihr, dass ein Gerät
+nennen. Verifiziert eure Geräte im Chat gegenseitig (**Nachrichtenschlüssel**,
+dann **Verifizieren**), dann wisst ihr, dass ein Gerät
 wirklich der anderen Person gehört.
 
 ## Browser \{#browsers}
