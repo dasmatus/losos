@@ -228,9 +228,9 @@ pub(crate) fn progress(p: &Progress) -> Vec<Row> {
     }
     if !p.tpm {
         rows.push(Row::Gap);
-        rows.push(Row::Warn("This machine has no TPM chip.".into()));
+        rows.push(Row::Warn("No TPM chip holds the disk key.".into()));
         rows.push(Row::Muted(
-            "The disk key goes on the unencrypted boot partition.".into(),
+            "It goes on the unencrypted boot partition.".into(),
         ));
     }
     rows
@@ -301,8 +301,8 @@ pub fn finished_with(installed: bool, tpm: bool, spikes: &[String], offer: &Offe
     if !tpm {
         rows.extend([
             Row::Gap,
-            Row::Warn("This box has no TPM chip.".into()),
-            Row::Muted("Its disk key is on the unencrypted boot partition,".into()),
+            Row::Warn("No TPM chip holds the disk key.".into()),
+            Row::Muted("It is on the unencrypted boot partition,".into()),
             Row::Muted("so anyone who takes the disk can read your files.".into()),
         ]);
     }
