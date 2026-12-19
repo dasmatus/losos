@@ -275,7 +275,7 @@ nečíta.
 ### História a LosOS Repos {#history-and-losos-repos}
 
 Každé Použiť, zmena úložiska a obnovenie továrenských nastavení je jeden
-commit v `/etc/nixos`, repozitári, ktorý vytvoril `losos-ctl install`. Commit
+commit v `/etc/nixos`, repozitári, ktorý vytvoril inštalátor. Commit
 je pomenovaný podľa nastavení, ktoré zmenil, `Change hostName, cluster.enable`,
 s hodnotou pred a po každého z nich v tele. **Nastavenia,
 História** vypisuje posledných štyridsať.

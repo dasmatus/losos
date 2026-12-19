@@ -415,7 +415,7 @@
     "backend/src/app_repo.rs": 320,
     "backend/src/autoprovision.rs": 353,
     "backend/src/backup.rs": 643,
-    "backend/src/bin/losos-ctl.rs": 899,
+    "backend/src/bin/losos-ctl.rs": 875,
     "backend/src/bin/losos-mail.rs": 255,
     "backend/src/bin/losos-mcp.rs": 606,
     "backend/src/bin/losos-repos.rs": 204,
