@@ -6,6 +6,7 @@
  * so a page can restyle any of them. */
 
 @import "./chart.css";
+@import "./footnotes.css";
 @import "./tracker.css";
 
 :where(.mdx-document, .note-body) .mdx-details {

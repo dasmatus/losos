@@ -24,6 +24,7 @@ pub mod nc;
 pub mod notes;
 pub mod office;
 pub mod office_text;
+pub mod pdf;
 pub mod photos;
 pub mod pim;
 pub mod preview;
@@ -52,6 +53,8 @@ pub struct Config {
     /// The socket of the fetcher that reads subscribed calendars
     /// (`webcal`); `None` runs curl in this process, for tests.
     pub webcal_socket: Option<std::path::PathBuf>,
+    /// The PDF maker's socket (`pdf::print`); `None` makes no PDFs.
+    pub pdf_socket: Option<std::path::PathBuf>,
 }
 
 impl Default for Config {
@@ -61,6 +64,7 @@ impl Default for Config {
             trash_days: 30,
             knowledge_bases: false,
             webcal_socket: None,
+            pdf_socket: None,
         }
     }
 }

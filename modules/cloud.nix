@@ -355,7 +355,7 @@ in
             "serve"
             "--socket ${socket}"
             "--trash-days ${toString cfg.trashDays}"
-            "--webcal-socket ${webcalSocket}"
+            "--webcal-socket ${webcalSocket} --pdf-socket /run/losos-office-pdf/pdf.sock"
             # People on the box edit text together either way; with the mesh
             # they also share with, and edit with, people on other boxes.
             "--box-name ${lib.escapeShellArg mesh.name}"
