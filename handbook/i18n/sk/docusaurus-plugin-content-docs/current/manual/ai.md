@@ -15,6 +15,8 @@ tlačidlá Spýtať sa AI.
 Vypnite hlavný vypínač, aby každá funkcia nasledovala svoj vlastný
 prepínač.
 
+![Nastavenia AI so zapnutým hlavným prepínačom vypnutia všetkej AI a zosivenými prepínačmi pre AI v LosOS Office aj experimentálne funkcie pod ním.](@site/docs/img/settings-ai-sk.png)
+
 ## Čo dnes funguje \{#what-works-today}
 
 **Spýtať sa AI v LosOS Office** je funkcia, ktorá funguje. Keď je hlavný

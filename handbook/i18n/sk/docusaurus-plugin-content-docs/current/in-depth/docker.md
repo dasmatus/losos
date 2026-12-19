@@ -57,6 +57,8 @@ zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
 nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
 Podmane ako `notshared`. `nix/tests/store-docker.nix` takto spustí službu.
 
+![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
+
 ## KVM
 
 Ak má box `/dev/kvm`, démon predvolene spúšťa kontajnery v KVM: crun,

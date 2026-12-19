@@ -15,6 +15,8 @@ startet keines und verbirgt die Knöpfe „KI fragen“.
 Schalte den Hauptschalter aus, damit jede Funktion ihrem eigenen Schalter
 folgt.
 
+![Einstellungen, KI mit eingeschaltetem Hauptschalter Alle KI ausschalten sowie ausgegrauten Schaltern für KI fragen in LosOS Office und experimentelle Funktionen darunter.](@site/docs/img/settings-ai-de.png)
+
 ## Was heute funktioniert \{#what-works-today}
 
 **KI fragen in LosOS Office** ist die Funktion, die funktioniert. Ist der

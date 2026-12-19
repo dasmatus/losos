@@ -55,6 +55,8 @@ account's home stays closed to its group and to others: an access list lets
 leaves what the container writes readable by the account. Add-ons still run on Podman as `notshared`.
 `nix/tests/store-docker.nix` runs a service this way.
 
+![Store showing System services with Jellyfin installed alongside Home Assistant, Paperless-ngx and Immich ready to install.](../img/store-services.png)
+
 ## KVM
 
 Where the box has `/dev/kvm`, a daemon starts its containers in KVM by

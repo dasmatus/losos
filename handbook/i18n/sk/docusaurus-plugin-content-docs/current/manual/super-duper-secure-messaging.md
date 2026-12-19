@@ -62,6 +62,8 @@ novú konverzáciu. Dve možnosti:
   dôverujete; funguje raz.
 - **Použiť pozvánku:** vložte odkaz, ktorý ste dostali.
 
+![Dialóg nového SDSMM chatu v aplikácii Chat s QR kódom, jednorazovým odkazom pozvánky a tlačidlom na kopírovanie.](@site/docs/img/chat-super-duper-secure-invite.png)
+
 ## Skupiny
 
 Vedľa konverzácií jedna na jedného sú aj skupiny. Vytvorte skupinu,
