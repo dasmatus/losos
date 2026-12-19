@@ -678,7 +678,7 @@
     "backend/src/bin/losos-ctl.rs": {
       "constant": 1,
       "free-function": 15,
-      "long-doc-comment": 8,
+      "long-doc-comment": 6,
       "short-name": 2
     },
     "backend/src/bin/losos-mail.rs": {
