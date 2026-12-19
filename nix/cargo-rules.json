@@ -351,75 +351,6 @@
     "backend/hivemind/src/object.rs": {
       "short-name": 2
     },
-    "backend/mdx/src/components.rs": {
-      "constant": 9,
-      "free-function": 1
-    },
-    "backend/mdx/src/date.rs": {
-      "constant": 4,
-      "free-function": 3
-    },
-    "backend/mdx/src/figures/chart_data.rs": {
-      "short-name": 2
-    },
-    "backend/mdx/src/figures/chart_marks.rs": {
-      "short-name": 4
-    },
-    "backend/mdx/src/lib.rs": {
-      "constant": 2,
-      "free-function": 7,
-      "long-doc-comment": 1
-    },
-    "backend/mdx/src/math.rs": {
-      "constant": 3,
-      "free-function": 3
-    },
-    "backend/mdx/src/notes/convert.rs": {
-      "free-function": 10,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
-    "backend/mdx/src/notes/draw.rs": {
-      "constant": 3,
-      "free-function": 11,
-      "short-name": 4
-    },
-    "backend/mdx/src/notes/mod.rs": {
-      "free-function": 2,
-      "long-doc-comment": 1
-    },
-    "backend/mdx/src/notes/pass.rs": {
-      "constant": 8,
-      "free-function": 28,
-      "long-doc-comment": 1,
-      "short-name": 3
-    },
-    "backend/mdx/src/page.rs": {
-      "constant": 4,
-      "free-function": 12,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/mdx/src/render.rs": {
-      "constant": 4,
-      "free-function": 11,
-      "short-name": 1
-    },
-    "backend/mdx/src/sanitize.rs": {
-      "constant": 6,
-      "free-function": 9,
-      "long-doc-comment": 1
-    },
-    "backend/mdx/src/wasm.rs": {
-      "free-function": 9,
-      "short-name": 1
-    },
-    "backend/mdx/tests/hostile.rs": {
-      "constant": 4
-    },
-    "backend/mdx/tests/page.rs": {
-      "constant": 1
-    },
     "backend/plugins/anchor/src/lib.rs": {
       "constant": 7,
       "free-function": 46,
@@ -1525,7 +1456,7 @@
     },
     "backend/src/login.rs": {
       "constant": 4,
-      "free-function": 4,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/logs/lososd.rs": {

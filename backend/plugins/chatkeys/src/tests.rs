@@ -5,8 +5,9 @@ use crate::book::{Book, Limit, Store};
 use crate::Keys;
 use losos_plugin::{Caller, Person, Principal, Request};
 use serde_json::{json, Value};
+use std::collections::hash_map::RandomState;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::hash::BuildHasher;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Default)]
@@ -71,13 +72,12 @@ impl Call {
     }
 
     fn seal(host: &str) -> Value {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .subsec_nanos();
-        let count = NEXT.fetch_add(1, Ordering::Relaxed);
-        let iv = format!("{now:08x}{count:08x}");
+        let seed = RandomState::new().hash_one((host, now));
+        let iv = format!("{seed:016x}");
         json!({
             "version": 1,
             "rpId": host,
