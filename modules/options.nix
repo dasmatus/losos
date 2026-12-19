@@ -5253,10 +5253,9 @@ in
       default = false;
       internal = true;
       description = ''
-        Run the box's own services as Podman quadlets instead of native
-        systemd services. Converts LosOS Login (modules/identity.nix) and
-        the admin pages' web UI; the units keep their native names, so the
-        rest of the configuration and the console banner read as before.
+        Run the admin pages' web UI as a Podman quadlet instead of from
+        the front vhost's document root. The console banner lists the
+        generated unit as a part of LosOS.
       '';
     };
 
@@ -5267,39 +5266,6 @@ in
       description = ''
         Loopback port the web UI container serves the SPA on. The front
         vhost proxies to it; nothing else listens there.
-      '';
-    };
-
-    autheliaUnit = lib.mkOption {
-      type = lib.types.submodule {
-        options = {
-          after = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-          };
-          wants = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-          };
-          requires = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-          };
-          conditionPathExists = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-          };
-          loadCredentials = lib.mkOption {
-            type = lib.types.listOf lib.types.str;
-            default = [ ];
-          };
-        };
-      };
-      default = { };
-      internal = true;
-      description = ''
-        The native unit's ordering, conditions and credentials, set by
-        modules/identity.nix for the generated unit to carry.
       '';
     };
 
