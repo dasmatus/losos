@@ -12,16 +12,17 @@
 
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { STEPS, STEP_COUNT, stepIndex, stepTitle, type StepId } from "./steps";
+import { STEPS, stepIndex, stepTitle, type StepId } from "./steps";
 
-export function StepRail({ current }: { current: StepId }) {
+export function StepRail({ current, steps }: { current: StepId; steps: readonly StepId[] }) {
   const t = useT();
-  const index = stepIndex(current);
+  const active = STEPS.filter((step) => steps.includes(step.id));
+  const index = stepIndex(current, steps);
 
   return (
     <div className="flex flex-col gap-2">
       <ol aria-label={t("wizard.rail.label")} className="flex gap-1.5">
-        {STEPS.map((step, position) => (
+        {active.map((step, position) => (
           <li
             key={step.id}
             aria-current={position === index ? "step" : undefined}
@@ -49,7 +50,7 @@ export function StepRail({ current }: { current: StepId }) {
 
       <p className="text-[12.5px] leading-snug text-faint">
         <span className="numeric">
-          {t("wizard.rail.position", { current: index + 1, total: STEP_COUNT })}
+          {t("wizard.rail.position", { current: index + 1, total: active.length })}
         </span>
         <span aria-hidden="true"> &middot; </span>
         <span className="text-muted">{stepTitle(current)}</span>
