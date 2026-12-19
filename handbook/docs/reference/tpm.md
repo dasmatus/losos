@@ -89,26 +89,37 @@ its own network to open the disk (next section). The
 
 ## Choosing how the disk unlocks \{#choosing-at-install}
 
-The installer does not ask. It decides by itself, silently, before it
-erases anything: when the medium's edge answers `/health`, the disk key is
-sealed to the TPM2 and the edge's Tang key, unless the install is edgeless
-(`--edgeless`), which never uses an edge. Otherwise the key is sealed to the
-TPM2, or kept in the keyfile on the boot partition where no chip is visible.
-The choice is written to the install log only; there is no screen for it.
+On a machine with a TPM2 chip, the installer's screen asks right after the
+firmware menu, before anything is erased:
 
-To fix the way in advance, set `losos.installer.unlock` on the medium to
-`tpm`, `keyfile`, `tang` (with the server in `losos.installer.unlockTang`) or
-`tang-edge`, or type `--tpm`, `--no-tpm`, `--tang` or `--tang-edge` on the
-installer's command line. A flag typed there wins over the option.
+| Key | Choice                                 | What it does                                                                        |
+| --- | -------------------------------------- | ----------------------------------------------------------------------------------- |
+| 1   | Automatic                              | The installer decides, as below.                                                    |
+| 2   | The TPM chip                           | The disk key is sealed to the chip alone.                                           |
+| 3   | The TPM chip and a Tang server at home | The screen then asks for the server. See [below](#opening-the-disk-only-at-home).   |
+| 4   | A key on the boot partition            | No protection for a disk that leaves the house.                                     |
+| 5   | The TPM chip and the edge              | Only on a stick made for an edge. See [below](#opening-the-disk-with-the-edge).     |
+
+Press the number next to the choice. With no answer in 30 seconds the
+installer takes Automatic, so a stick left to install by itself never waits.
+A machine without a chip gets no menu: the key file is the only way there.
+
+Automatic seals the disk key to the TPM2 and the edge's Tang key when the
+medium's edge answers `/health`, unless the install is edgeless, which never
+uses an edge. Otherwise it seals the key to the TPM2 alone.
+
+A stick can also be built with the way fixed, by setting
+`losos.installer.unlock` on the medium to `tpm`, `keyfile`, `tang` (with the
+server in `losos.installer.unlockTang`) or `tang-edge`. It then installs with
+that way and shows no menu.
 
 ## Opening the disk only at home
 
 A box can be set up so that the chip alone is not enough. Give the installer
-one or more Tang servers on the box's own network:
-
-```sh
-losos-ctl install --tang 'http://192.168.1.1:7500#THUMBPRINT'
-```
+a Tang server on the box's own network: choose "The TPM chip and a Tang
+server at home" on the installer's screen, and type the server's address and
+thumbprint when the screen asks, for example
+`http://192.168.1.1:7500#THUMBPRINT`. An empty answer goes back to the menu.
 
 Tang is a small key server. OpenWrt has a `tang` package, and NixOS has
 `services.tang`. Run `tang-show-keys 7500` on the server for the thumbprint.
@@ -140,17 +151,11 @@ Like the TPM itself, the setting is in `modules/install-target.nix`
 ## Opening the disk with the edge
 
 The [edge](../in-depth/master-proxy.md) can be the key server instead of, or
-as well as, a server at home:
-
-```sh
-losos-ctl install --tang-edge
-```
-
-With no address the installer uses the edge the medium is set up for. Give
-one (`--tang-edge https://edge.example.org`) to use another. The installer
-asks the edge for a key pair of the box's own, then seals the disk key to the
-TPM and the edge together. With `--tang` as well, the disk needs the TPM, the
-home server and the edge.
+as well as, a server at home. Choose "The TPM chip and the edge" on the
+installer's screen. The menu offers it on a stick made for an edge, and
+Automatic takes it by itself when that edge answers. The installer asks the
+edge for a key pair of the box's own, then seals the disk key to the TPM and
+the edge together.
 
 At every boot the box takes an address on the wired network and asks the edge
 over HTTPS. The edge never sees the disk key. It learns that the box started
@@ -176,8 +181,8 @@ waits at the prompt until someone types the recovery code.
 
 ## How to tell which mode a box is in
 
-- The installer prints `unlock: TPM2` or `unlock: keyfile in the initrd`, and
-  on the keyfile path a warning just before it finishes.
+- The installer's screen names the choice, and on the keyfile path it warns
+  that no TPM chip holds the disk key, during the install and at its end.
 - The box's screen shows a warning under its address.
 - The admin pages show a warning on Settings, Security, and in the setup
   wizard once the password is set.
@@ -193,8 +198,7 @@ collide with the installer's. The way to a TPM is a reinstall.
 2. Turn the TPM on in the firmware setup. Look for "TPM", "Security Device",
    "Intel PTT" or "AMD fTPM", usually under Security or Advanced.
 3. Reinstall from the [installer ISO](../start/install.md). The installer finds the chip
-   and uses it. `losos-ctl install --tpm` makes a missing chip an error
-   instead of a quiet keyfile install.
+   and asks how the disk should open. Choose 2 or Automatic.
 
 :::warning[Keep the swtpm state with the image]
 A VM needs an emulated chip at install time and at every boot after it. The

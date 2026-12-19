@@ -122,8 +122,8 @@ von `/persist` als Wiederherstellungs-Slot bleibt, mit dem sich
 Die Box aktualisiert sich unbeaufsichtigt und hat keine Shell, von der aus
 man eine Aussperrung beheben könnte.
 
-Sieht das Installationsmedium kein `/dev/tpmrm0`, oder mit `losos-ctl install
---no-tpm`, läuft die Box im Schlüsseldatei-Modus. `install-target.nix` setzt
+Sieht das Installationsmedium kein `/dev/tpmrm0`, oder wenn auf dem Bildschirm
+des Installers die Schlüsseldatei gewählt wird, läuft die Box im Schlüsseldatei-Modus. `install-target.nix` setzt
 `tpm.enable = false`, und die Schlüsseldatei kommt als
 `/crypto_keyfile.bin` in die initrd, auf der unverschlüsselten ESP. Die
 beiden crypttab-Formen schließen einander aus: systemd-cryptsetup, das eine

@@ -117,8 +117,8 @@ the recovery slot, which `losos-ctl grow` authenticates with. There is no PCR
 binding, on purpose. The box updates itself unattended and has no shell to
 recover a lockout from.
 
-Where the installer medium sees no `/dev/tpmrm0`, or with `losos-ctl install
---no-tpm`, the box is in keyfile mode. `install-target.nix` sets
+Where the installer medium sees no `/dev/tpmrm0`, or when the keyfile is chosen
+on the installer's screen, the box is in keyfile mode. `install-target.nix` sets
 `tpm.enable = false`, and the keyfile goes into the initrd as
 `/crypto_keyfile.bin`, on the unencrypted ESP. The two crypttab shapes
 exclude each other: systemd-cryptsetup given a key file *and* `tpm2-device=`

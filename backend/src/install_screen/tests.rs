@@ -114,7 +114,7 @@ fn progress_says_when_it_waits_for_a_network_and_when_there_is_no_tpm() {
     });
     assert!(rows.contains(&Row::Warn("No network yet (12 s)".into())));
     assert!(rows.contains(&Row::Strong("Now: Resolving github.com".into())));
-    assert!(rows.contains(&Row::Warn("This machine has no TPM chip.".into())));
+    assert!(rows.contains(&Row::Warn("No TPM chip holds the disk key.".into())));
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn the_endings_say_what_to_do_next() {
         finished(false, true)[0],
         Row::Head("The disks are ready".into())
     );
-    assert!(finished(true, false).contains(&Row::Warn("This box has no TPM chip.".into())));
+    assert!(finished(true, false).contains(&Row::Warn("No TPM chip holds the disk key.".into())));
     let f = failed("disko failed (exit status: 1); see the output above");
     assert_eq!(f[0], Row::Warn("The install failed".into()));
     assert!(f.contains(&Row::Plain(

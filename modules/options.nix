@@ -3367,11 +3367,11 @@ in
       defaultText = lib.literalExpression ''"ask" (or $LOSOS_UNLOCK in an impure build)'';
       description = ''
         How the installed box's disk is unlocked, fixed on this medium as an
-        override. `ask` (the published medium) leaves the choice to the
-        installer, which decides by itself and silently: the edge's Tang key
-        when the medium's edge answers `/health`, unless the install is
-        edgeless (`--edgeless`), otherwise the TPM2, or the keyfile where no
-        chip is visible. Any other value fixes it: `tpm` seals the key to the
+        override. `ask` (the published medium) lets the installer's screen
+        ask where a TPM2 is seen, and take Automatic after 30 s: the edge's
+        Tang key when the medium's edge answers `/health`, unless edgeless,
+        otherwise the TPM2, or the keyfile where no chip is visible. Any
+        other value fixes it and shows no menu: `tpm` seals the key to the
         TPM2, `keyfile` keeps it on the boot partition (`--no-tpm`), `tang`
         adds the Tang server named by `losos.installer.unlockTang`,
         `tang-edge` adds the medium's edge. A flag typed on the installer's

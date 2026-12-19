@@ -52,6 +52,12 @@ boot menu, its console banners and os-release (`NAME=LosOS`,
   refuses it before touching any disk. BIOS is mainly for testing in a VM.
   The menu is part of the installer ISO only. The installed appliance never
   shows it.
+- **Choose how the disk opens, or let it choose.** On a machine with a TPM
+  chip a second menu follows: Automatic, the TPM chip alone, the chip and a
+  Tang server at home, a key on the boot partition, and on a stick made for
+  an edge, the chip and the edge. Press the number. With no answer within
+  30 seconds it takes Automatic. [TPM and the disk key](../reference/tpm.md#choosing-at-install)
+  explains each choice.
 - **Connect the network.** The installer clones the flake at run time.
   Without a network the screen says it is waiting for one, and the install
   goes on by itself once a cable is in. For Wi-Fi, press Alt+F2 for a root
@@ -59,7 +65,7 @@ boot menu, its console banners and os-release (`NAME=LosOS`,
 
 ## What the installer does
 
-After the firmware choice, the installer runs unattended. It finds every fixed
+After these two choices, the installer runs unattended. It finds every fixed
 disk, puts them in one LVM volume group, encrypts it with LUKS, formats
 `/persist` as ext4, and installs.
 
@@ -81,12 +87,11 @@ finds no display early, the installer prints the same on tty1 as text.
   can still get at the data. The same random key the volume was formatted
   with stays inside the encrypted volume at `/etc/keys/persist-keyfile` as a
   recovery slot.
-- Without a chip, or with `losos-ctl install --no-tpm` from the installer's
-  shell, that keyfile is baked into the initrd instead. It then sits on the
-  unencrypted ESP, and anyone who takes the disk can read the data. The
-  installer says which of the two it chose. On a machine without a chip the
-  screen carries a warning during the install and at its end. `--tpm` makes a missing chip
-  an error rather than a silent keyfile install.
+- Without a chip, or when "A key on the boot partition" is chosen on the
+  installer's screen, that keyfile is baked into the initrd instead. It then
+  sits on the unencrypted ESP, and anyone who takes the disk can read the
+  data. The screen then carries a warning during the install and at its
+  end.
   [TPM and the disk key](../reference/tpm.md) explains what the chip is for and what a box
   without one gives up.
 - In a VM, give it a TPM (swtpm, see below) or it installs in keyfile mode.

@@ -47,7 +47,11 @@ own. **It wipes every fixed disk in the machine.**
    and 3, and takes autodetect after 30 seconds, so an unattended boot
    still installs. Autodetect picks the mode
    the stick itself was booted in, which is right for almost everyone. [Install variants](../types/install-variants)
-   explains the choice.
+   explains the choice. On a machine with a TPM chip a second menu asks how
+   the disk opens when the box starts. **Automatic** is right for almost
+   everyone and starts by itself after 30 seconds.
+   [TPM and the disk key](../reference/tpm#choosing-at-install) explains the
+   other choices.
 4. Wait. The installer finds every fixed disk, puts them in one encrypted
    volume, downloads the system and installs it, and the screen marks each
    step as it runs. On a machine with a TPM chip one step seals the disk

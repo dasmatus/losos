@@ -466,37 +466,12 @@ fn main() -> ExitCode {
 
 /// Keep a line in the install log (`/run/losos-install/output.log`) and on
 /// the tty2 log console, never on tty1, where the boot screen is: used for
-/// the disk unlock choice, which is not shown to the person installing.
+/// the disk unlock choice and where it came from.
 fn log_only(message: &str) {
     install_report::keep_line(message);
     if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty2") {
         let _ = writeln!(tty, "{message}");
     }
-}
-
-/// Whether the edge at `url` answers `GET /health` with 2xx inside 5 s, the
-/// probe lososd uses to decide that an edge is reachable
-/// (`io_backend::edge_answers`).
-fn edge_answers(url: &str) -> bool {
-    let Ok(base) = losos_ctl::installer::edge_base(url) else {
-        return false;
-    };
-    std::process::Command::new("curl")
-        .args([
-            "--silent",
-            "--fail",
-            "--output",
-            "/dev/null",
-            "--max-time",
-            "5",
-            "--max-redirs",
-            "0",
-        ])
-        .arg(format!("{base}/health"))
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .is_ok_and(|out| out.status.success())
 }
 
 /// The firmware menu on the splash's panel: the same three choices and the
@@ -748,7 +723,8 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     if let Err(e) = validate_firmware_choice(bios, booted_in_bios()) {
         return install_failed(splash, e);
     }
-    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso) {
+    let screen = unlock_choice::Screen::of(splash, interactive);
+    let choice = match unlock_choice::UnlockChoice::decide(args, on_installer_iso, screen) {
         Ok(choice) => choice,
         Err(e) => return install_failed(splash, &e),
     };
