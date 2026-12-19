@@ -100,7 +100,7 @@ await check('New presentation starts with a title slide and one more', async () 
   await context.close();
 });
 
-await check('New template starts with a title page in the STN stylesheet', async () => {
+await check('New template starts with a title page in the STN 01 6910 look', async () => {
   const { page, context, made } = await openCloud('/cloud/files');
   await page.getByRole('button', { name: 'New template' }).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
@@ -108,7 +108,7 @@ await check('New template starts with a title page in the STN stylesheet', async
   assert.equal(made[0]!.pack, '1');
   assert.equal(
     made[0]!.body,
-    '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
+    '---\ntemplate: stn-01-6910\n---\n\n# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
   );
   await page.locator('[data-paper-office=tmplt]').waitFor();
   await page.locator('[data-testid=paper-editor][data-ready]').waitFor();

@@ -17,13 +17,14 @@
 // files bar, a .paper file's menu, and the files the way that UI opened
 // them.
 
+import { figures, pm, Sample, templates, waitPaper } from "./office-paper-opened.ts";
+
 const join = (...parts: string[]): string => parts.join("/");
 
 const VIEW = { width: 1280, height: 900 };
 const DOC = "Untitled document.paperx";
 const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
-const FIGURES = "Figures.paper";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -141,16 +142,6 @@ async function opened(p, press: () => Promise<void>) {
   await p.waitForURL(/\/cloud\/office\/\d+$/);
 }
 
-/** Waits for the editor, live with the box and drawn. */
-async function waitPaper(p, name: string) {
-  await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
-  await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
-  await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
-  await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
-}
-
-const pm = (p) => p.locator("[data-testid=paper-editor] .ProseMirror");
 const act = (p, key: string) => p.locator(`[data-testid=paper-toolbar] [data-action="${key}"]`);
 
 async function insert(p, id: string) {
@@ -365,38 +356,13 @@ async function after(s, p, base: string) {
   });
 
   await figures(s, p, base);
+  await templates(s, p, base, false);
 
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
 }
 
-/** Opens a file from the files bar's list in whatever opens it. */
-async function openFile(p, base: string, name: string) {
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${name}"]`);
-  await row.waitFor();
-  const link = row.locator("a[href]").first();
-  const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-  if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
-}
 
-/** A Slovak document with numbered figures, references to them, a list of
- * tables and GitHub's Markdown: the captions carry their numbers. */
-async function figures(s, p, base: string) {
-  await openFile(p, base, FIGURES);
-  await waitPaper(p, FIGURES);
-  await pm(p).locator("figure[data-label] .mdx-caption-label").first().waitFor();
-  const labels = await pm(p).locator("figure[data-label] > :is(figcaption, .paper-figure-caption) > .mdx-caption-label").allTextContents();
-  if (labels.join(" ") !== "Obr. 1: Tabuľka 1: Výpis 1:") throw new Error(`the captions read ${labels.join(" ")}`);
-  await s.take(p, "figures", "numbered figures, a list of tables and references to them, in Slovak", { kind: "none" }, {
-    caption: pm(p).locator("figure[data-label]").nth(1),
-    ref: pm(p).locator(".mdx-ref").first(),
-  });
-  await pm(p).locator(".paper-lof-list").scrollIntoViewIfNeeded();
-  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
-    list: pm(p).locator(".mdx-lof"),
-  });
-}
 
 /** The files bar with the files in it, and the document's menu. */
 async function files(s, p, old: boolean) {
@@ -424,7 +390,7 @@ async function before(s, p, base: string) {
     [DOC, "chart"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
-    [FIGURES, "figures"],
+    [Sample.Figures, "figures"],
   ]) {
     await p.goto(`${base}/cloud/files`);
     const row = p.locator(`[data-entry="${name}"]`);
@@ -446,6 +412,7 @@ async function before(s, p, base: string) {
     }
     await s.take(p, slug, `${name} as it opened before`);
   }
+  await templates(s, p, base, true);
 }
 
 function parse(argv: string[]) {

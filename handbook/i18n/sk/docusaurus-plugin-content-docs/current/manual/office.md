@@ -122,6 +122,32 @@ Pozri <Ref to="ports" />.
 
 Markdown z GitHubu funguje tak, ako je napísaný: tabuľky, zoznamy úloh (políčko sa zaškrtne kliknutím), ~~prečiarknutie~~, poznámky pod čiarou, bloky kódu a adresy ako `https://…` alebo `meno@server`, z ktorých sa pri písaní stanú odkazy.
 
+### Šablóny a vzhľad strany
+
+Vzhľad dokumentu je vo vlastnostiach na začiatku súboru: okraje na každej strane, písmo a jeho veľkosť, riadkovanie, text do bloku alebo zarovnaný doľava, odsadenie odseku, miesto čísla strany, titulná strana a číslované kapitoly. **Nová šablóna** vytvorí súbor `.tmplt` s titulnou stranou, zlomom strany a prvou kapitolou. Všetko pred prvým zlomom strany je titulná strana: na stred, jej nadpis je najväčší riadok a nemá číslo strany, nech má riadkov koľkokoľvek.
+
+```mdx
+---
+template: stn-01-6910
+headings:
+  numbered: true
+---
+```
+
+`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Rovnaká položka je aj v lište, ktorá sa ukáže pri vybranej šablóne, otvorená šablóna má **Nový dokument z tejto šablóny** v paneli nástrojov aj v palete príkazov a šípka vedľa **Nový dokument** v LosOS Cloud ukáže šablóny v otvorenom priečinku a v priečinku `Templates` na najvyššej úrovni. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže priniesť štýly ani skript.
+
+| Vlastnosť | Hodnoty |
+| --- | --- |
+| `page.margins` | `top`, `right`, `bottom`, `left` v mm, napríklad `25mm` |
+| `page.font`, `page.fontSize`, `page.lineSpacing` | názov písma, `12pt`, `1`, `1.5` alebo `2` |
+| `page.align` | `left` alebo `justify` |
+| `page.paragraph` | `indent` a `spacing`, napríklad `12.5mm` a `6pt` |
+| `page.numbers` | `none`, `bottom-center`, `bottom-center-dashed`, `bottom-right`, `top-center` alebo `top-right` |
+| `page.titlePage`, `page.firstPageNumber` | `true` alebo `false` |
+| `headings` | `numbered`, `sizes` (napríklad `[16pt, 14pt, 12pt]`), `center`, `bold` a `pageBreakBefore`, posledná úroveň, na ktorú platia |
+
+Obsah vynechá titulnú stranu a začína kapitolami, s ich číslami, ak sú číslované.
+
 ### Úlohy a tabule z Repos
 
 Dokument aj prezentácia môžu ukázať úlohy z [LosOS Repos](issues.md) tak, ako práve sú. **Vložiť → Úloha** otvorí hľadanie v úlohách, ktoré smiete vidieť: napíšte pár slov alebo kľúč, zúžte ho podľa projektu, stavu, človeka alebo štítku a jednu vyberte. **Vložiť → Tabuľa úloh** vezme tie isté filtre a pridá všetky úlohy, ktoré im zodpovedajú, ako zoznam alebo ako stĺpec pre každý stav, s vlastným názvom. Keď ju na stránke vyberiete, **Zmeniť…** v lište pod hlavnou lištou otvorí hľadanie znova.
