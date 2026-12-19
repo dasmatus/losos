@@ -20,9 +20,7 @@ import { join, resolve } from "node:path";
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown; size?: unknown };
 type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown };
 export type ResolvedAsset = { role: string; name: string; url: string; size: number; sha256Url?: string };
-export type ReleaseResult =
-  | { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] }
-  | { ok: false; error: string };
+export type ReleaseResult = { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] } | { ok: false; error: string };
 const apiBase = "https://api.github.com/repos/dasmatus/losos/releases";
 const assetRoles = { demo: "demo-disk", iso: "installer-iso" };
 export function releaseEndpoint(tag?: string): string {
@@ -30,52 +28,45 @@ export function releaseEndpoint(tag?: string): string {
   return trimmed ? `${apiBase}/tags/${encodeURIComponent(trimmed)}` : `${apiBase}/latest`;
 }
 export function resolveReleaseAssets(release: Release, mode: "demo" | "iso"): ReleaseResult {
-  const tag = typeof release?.tag_name === "string" ? release.tag_name.trim() : "";
-  const htmlUrl = typeof release?.html_url === "string" ? release.html_url : "";
+  const tag = typeof release?.tag_name === "string" ? release.tag_name.trim() : "", htmlUrl = typeof release?.html_url === "string" ? release.html_url : "";
   if (!tag) return { ok: false, error: `GitHub release JSON has no tag_name${htmlUrl ? ` (${htmlUrl})` : ""}` };
   const assets: ReleaseAsset[] = Array.isArray(release.assets) ? (release.assets as ReleaseAsset[]) : [];
-  const name = mode === "iso" ? `losos-installer-${tag}.iso` : `losos-demo-${tag}.qcow2`;
-  const role = mode === "iso" ? assetRoles.iso : assetRoles.demo;
-  const found = assets.find((a) => a?.name === name);
-  const url = typeof found?.browser_download_url === "string" ? found.browser_download_url : "";
+  const name = mode === "iso" ? `losos-installer-${tag}.iso` : `losos-demo-${tag}.qcow2`, role = mode === "iso" ? assetRoles.iso : assetRoles.demo;
+  const found = assets.find((a) => a?.name === name), url = typeof found?.browser_download_url === "string" ? found.browser_download_url : "";
   if (!found || !url) return { ok: false, error: `release ${tag} (${htmlUrl || "no html_url"}) is missing required asset: ${name}` };
-  const sidecar = assets.find((a) => a?.name === `${name}.sha256`);
-  const shaUrl = typeof sidecar?.browser_download_url === "string" ? sidecar.browser_download_url : undefined;
+  const sidecar = assets.find((a) => a?.name === `${name}.sha256`), shaUrl = typeof sidecar?.browser_download_url === "string" ? sidecar.browser_download_url : undefined;
   const size = typeof found.size === "number" && Number.isFinite(found.size) && found.size >= 0 ? found.size : 0;
   return { ok: true, tag, htmlUrl, assets: [{ role, name, url, size, ...(shaUrl ? { sha256Url: shaUrl } : {}) }] };
 }
 export function buildAria2Args(url: string, destDir: string, filename: string): string[] {
-  return [
-    "-x", "16", "-s", "16", "-k", "1M",
-    "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5",
-    "-d", destDir, "-o", filename, url,
-  ];
+  return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url];
 }
-export function selectDownloader(
-  whichFn: (cmd: string) => string | null,
-): { kind: "aria2c" | "curl" | "fetch"; bin: string | null; note?: string } {
+export function buildSwtpmArgs(tpmDir: string, sock: string, pidFile: string, logFile: string): string[] { return ["socket", "--tpm2", "--tpmstate", "dir=" + tpmDir, "--ctrl", "type=unixio,path=" + sock, "--pid", "file=" + pidFile, "--log", "file=" + logFile, "-d"]; }
+export function evaluateInstallPoll(s: { alive: boolean; diskBytes: number; quietPolls: number; elapsedMs: number; minInstalledBytes?: number; minElapsedMs?: number; quietNeeded?: number; maxElapsedMs?: number }): "continue" | "done" | "failed_exited_empty" | "failed_timeout" {
+  const minInstalledBytes = s.minInstalledBytes ?? 64 * 1024 * 1024, minElapsedMs = s.minElapsedMs ?? 180_000, quietNeeded = s.quietNeeded ?? 6, maxElapsedMs = s.maxElapsedMs ?? 150 * 60_000;
+  if (!s.alive) return s.diskBytes >= minInstalledBytes ? "done" : "failed_exited_empty";
+  if (s.elapsedMs >= maxElapsedMs) return "failed_timeout";
+  if (s.diskBytes >= minInstalledBytes && s.elapsedMs >= minElapsedMs && s.quietPolls >= quietNeeded) return "done";
+  return "continue";
+}
+export function selectDownloader(whichFn: (cmd: string) => string | null): { kind: "aria2c" | "curl" | "fetch"; bin: string | null; note?: string } {
   const aria = whichFn("aria2c");
   if (aria) return { kind: "aria2c", bin: aria };
-  const note = "aria2c is missing; install aria2 for faster parallel downloads.";
-  const curl = whichFn("curl");
+  const note = "aria2c is missing; install aria2 for faster parallel downloads.", curl = whichFn("curl");
   return curl ? { kind: "curl", bin: curl, note: `${note} Falling back to curl.` } : { kind: "fetch", bin: null, note: `${note} Falling back to built-in fetch().` };
 }
 function say(...lines: string[]): void { console.log(...lines); }
 function die(message: string): never { process.stderr.write(`losos-edgeless-demo: ${message}\n`); process.exit(1); }
 function row(label: string, value: string, note: string = ""): void { say(`  ${label.padEnd(10)} ${value.padEnd(34)} ${note}`); }
 function which(cmd: string): string | null {
-  const p = spawnSync("which", [cmd], { encoding: "utf8" });
-  const out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : "";
+  const p = spawnSync("which", [cmd], { encoding: "utf8" }), out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : "";
   return out || null;
 }
 async function fetchRelease(tag?: string): Promise<Release> {
   const endpoint = releaseEndpoint(tag);
   let response: Response;
-  try {
-    response = await fetch(endpoint, { headers: { "User-Agent": "losos-edgeless-demo", "Accept": "application/vnd.github+json" } });
-  } catch (error) {
-    die(`could not reach GitHub at ${endpoint} (${(error as Error).message})`);
-  }
+  try { response = await fetch(endpoint, { headers: { "User-Agent": "losos-edgeless-demo", "Accept": "application/vnd.github+json" } }); }
+  catch (error) { die(`could not reach GitHub at ${endpoint} (${(error as Error).message})`); }
   if (response.status === 404) {
     if (tag) die(`GitHub release tag "${tag}" returned HTTP 404 at ${endpoint}`);
     die(`GitHub releases/latest returned HTTP 404 at ${endpoint}: no non-prerelease release is published yet. If you are testing a pre-release, pass --tag <tag>.`);
@@ -83,13 +74,7 @@ async function fetchRelease(tag?: string): Promise<Release> {
   if (!response.ok) die(`GitHub ${endpoint} answered HTTP ${response.status}`);
   try { return (await response.json()) as Release; } catch { die(`GitHub ${endpoint} returned invalid JSON`); }
 }
-const ovmfCandidates = [
-  "/usr/share/OVMF/OVMF_CODE_4M.fd",
-  "/usr/share/OVMF/OVMF_CODE.fd",
-  "/usr/share/edk2/x64/OVMF_CODE.fd",
-  "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd",
-  "/usr/share/qemu/OVMF.fd",
-];
+const ovmfCandidates = ["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/edk2/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/qemu/OVMF.fd"];
 async function main(): Promise<void> {
   const env = process.env as Record<string, string | undefined>;
   let mode: "demo" | "iso" = "demo";
@@ -144,19 +129,12 @@ async function main(): Promise<void> {
   row("runtime", missingRuntime.length ? missingRuntime.join(", ") : "QEMU, VDE, OVMF", missingRuntime.length === 0 ? "ok" : nix ? "will fetch missing tools via nixpkgs" : "install packages or install Nix");
   let mdnsHost = "";
   if (run("ps", ["-e", "-o", "comm="]).split("\n").some((c) => c.trim() === "avahi-daemon")) mdnsHost = "avahi";
-  else {
-    const st = spawnSync("resolvectl", ["status"], { encoding: "utf8" });
-    if (st.status === 0 && (st.stdout ?? "").includes("+mDNS")) mdnsHost = "resolved";
-  }
+  else { const st = spawnSync("resolvectl", ["status"], { encoding: "utf8" }); if (st.status === 0 && (st.stdout ?? "").includes("+mDNS")) mdnsHost = "resolved"; }
   const mdnsNss = (() => { try { return /^hosts:.*?[\t ](mdns[46]?(_minimal)?|resolve)([\t ]|$)/m.test(readFileSync("/etc/nsswitch.conf", "utf8")); } catch { return false; } })();
   let suCmd = env.LOSOS_DEMO_SU ?? "";
   if (!suCmd) suCmd = run("id", ["-u"]) === "0" ? "none" : ["sudo", "doas", "run0"].find((c) => run("which", [c])) ?? "";
   row("mDNS", mdnsHost && mdnsNss ? `${mdnsHost}, NSS enabled` : mdnsHost ? `${mdnsHost}, no NSS integration` : "none", hostMdns ? "host tap requested" : "VM-to-VM discovery needs no host service");
-  if (availGib < 10) {
-    say(`Two complete edgeless appliances need about 10 GiB of free memory; this machine has ${availGib} GiB available now.`);
-    say("Stop other builds or VMs, or use a machine with more memory, then run this again.");
-    process.exit(1);
-  }
+  if (availGib < 10) { say(`Two complete edgeless appliances need about 10 GiB of free memory; this machine has ${availGib} GiB available now.`); say("Stop other builds or VMs, or use a machine with more memory, then run this again."); process.exit(1); }
   const release = await fetchRelease(tag || undefined);
   const releaseTag = typeof release.tag_name === "string" ? release.tag_name : "";
   const htmlUrl = typeof release.html_url === "string" ? release.html_url : "";
@@ -167,10 +145,7 @@ async function main(): Promise<void> {
     const size = asset.size > 0 ? ` (${Math.round(asset.size / 1048576)} MiB)` : "";
     say(`  asset      ${asset.name}${size}${asset.sha256Url ? " + .sha256" : ""}`);
   }
-  if (hostMdns && (!mdnsHost || !mdnsNss || !suCmd)) {
-    say("--host-mdns needs an mDNS responder with NSS integration and sudo, doas or run0; carrying on without it.");
-    hostMdns = false;
-  }
+  if (hostMdns && (!mdnsHost || !mdnsNss || !suCmd)) { say("--host-mdns needs an mDNS responder with NSS integration and sudo, doas or run0; carrying on without it."); hostMdns = false; }
   const boxMem = memGib >= 24 ? 8192 : 4096;
   const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z").slice(0, 16) + "Z";
   const stage2Path = join(dir, "stage2.ts");
@@ -362,56 +337,74 @@ function launch(tools, args, name) {
   if (alive(readPid(pidFile))) { log(name + " already running"); return; }
   rmSync(pidFile, { force: true });
   if (spawnSync(tools["qemu-system-x86_64"], [...args, ...daemonArgs(name)], { stdio: "inherit" }).status !== 0) die("could not start " + name);
+  if (!alive(readPid(pidFile))) { printTail(join(stateDir, name + ".log"), 40); die(name + " exited right after starting; see " + join(stateDir, name + ".log")); }
 }
+${buildSwtpmArgs.toString()}
+${evaluateInstallPoll.toString()}
+function printTail(path, count) { if (!existsSync(path)) return; try { log("last " + count + " lines of " + path + ":\\n" + readFileSync(path, "utf8").split("\\n").slice(-count).join("\\n")); } catch {} }
 function startSwtpm(tools, name) {
-  const tpmDir = join(stateDir, "tpm-" + name), sock = join(tpmDir, "swtpm-sock"), pidFile = join(tpmDir, "swtpm.pid");
+  const tpmDir = join(stateDir, "tpm-" + name), sock = join(tpmDir, "swtpm-sock"), pidFile = join(tpmDir, "swtpm.pid"), logFile = join(tpmDir, "swtpm.log");
   mkdirSync(tpmDir, { recursive: true });
-  if (existsSync(sock) && alive(readPid(pidFile))) return sock;
-  if (spawnSync(tools.swtpm, ["socket", "--tpm2", "--tpmstate", "dir=" + tpmDir, "--ctrl", "type=unixio,path=" + sock, "--pid", "file=" + pidFile, "--log", "file=" + join(tpmDir, "swtpm.log"), "-d"], { stdio: "inherit" }).status !== 0) die("could not start swtpm for " + name);
-  for (let i = 0; i < 50 && !existsSync(sock); i++) sleepFor(0.1);
-  return sock;
+  if (alive(readPid(pidFile)) && existsSync(sock)) return sock;
+  stopPid(pidFile); rmSync(sock, { force: true }); rmSync(pidFile, { force: true });
+  if (spawnSync(tools.swtpm, buildSwtpmArgs(tpmDir, sock, pidFile, logFile), { stdio: "inherit" }).status !== 0) { printTail(logFile, 40); die("could not start swtpm for " + name); }
+  for (let i = 0; i < 50; i++) {
+    const pid = readPid(pidFile);
+    if (existsSync(sock) && alive(pid)) return sock;
+    if (pid > 0 && !alive(pid)) break;
+    sleepFor(0.1);
+  }
+  printTail(logFile, 40);
+  die("swtpm for " + name + " did not start");
 }
 function waitInstall(name, disk) {
-  const started = Date.now();
-  let lastSize = -1, quiet = 0;
+  const started = Date.now(), pidFile = join(stateDir, name + ".pid"), installerLog = join(stateDir, name + ".log"), tpmLog = join(stateDir, "tpm-" + name, "swtpm.log");
+  let lastSize = -1, quiet = 0, warned = false;
   log(name + ": installer running unattended; watching " + disk);
-  while (Date.now() - started < 150 * 60000) {
-    sleepFor(20);
+  for (;;) {
+    sleepFor(10);
     let size = 0;
-    try { size = statSync(disk).size; } catch {}
-    quiet = size === lastSize ? quiet + 1 : 0;
+    try { size = statSync(disk).size; } catch { size = 0; }
+    if (size === lastSize) quiet++; else quiet = 0;
     lastSize = size;
+    const elapsedMs = Date.now() - started;
+    const result = evaluateInstallPoll({ alive: alive(readPid(pidFile)), diskBytes: size, quietPolls: quiet, elapsedMs });
     log(name + ": installing, disk " + Math.round(size / 1048576) + " MiB");
-    if (Date.now() - started > 180000 && quiet >= 6) return;
+    if (result === "done") return;
+    if (result === "failed_exited_empty") {
+      printTail(installerLog, 40); if (existsSync(tpmLog)) printTail(tpmLog, 40);
+      die(name + ": installer exited before writing the disk (disk " + Math.round(size / 1048576) + " MiB); see " + installerLog);
+    }
+    if (result === "failed_timeout") die(name + ": installation did not finish in 150 minutes");
+    if (!warned && elapsedMs >= 300000 && size < 64 * 1024 * 1024) { warned = true; log(name + ": disk is still " + Math.round(size / 1048576) + " MiB after 5 minutes; see " + installerLog); }
   }
-  die(name + ": installation did not finish in 150 minutes");
 }
 function boxNets(n) {
   return ["-netdev", "vde,id=lan,sock=" + lanSock, "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:ed:1" + n + ":01",
     "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:443", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:ed:1" + n + ":02"];
 }
+function tpmArgs(tools, name) { const sock = startSwtpm(tools, name); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
 function startBox(tools, n) {
   const name = n === 1 ? "boxa" : "boxb", disk = join(stateDir, name + ".qcow2");
-  const drive = (extra) => ["-drive", "file=" + disk + ",if=virtio,format=qcow2,discard=unmap", ...extra];
-  let tpm = [];
-  if (config.mode === "demo") overlay(tools, assetPath("demo-disk"), disk);
-  else {
+  if (config.mode === "demo") {
+    overlay(tools, assetPath("demo-disk"), disk);
+    launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), "-drive", "file=" + disk + ",if=none,id=hd,format=qcow2,discard=unmap", "-device", "virtio-blk-pci,drive=hd,bootindex=0", ...boxNets(n)], name);
+  } else {
     if (!existsSync(disk)) {
       const p = spawnSync(tools["qemu-img"], ["create", "-q", "-f", "qcow2", disk, "40G"], { encoding: "utf8" });
       if (p.status !== 0) die("qemu-img create failed for " + disk + ": " + (p.stderr || "").trim());
     }
-    const sock = startSwtpm(tools, name);
-    tpm = ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"];
+    if (!existsSync(join(stateDir, name + "-installed"))) {
+      const installerDrive = ["-drive", "file=" + disk + ",if=virtio,format=qcow2,discard=unmap", "-drive", "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=" + assetPath("installer-iso"), "-device", "ide-cd,drive=cd,bootindex=0"];
+      launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...installerDrive, ...tpmArgs(tools, name), ...boxNets(n)], name);
+      waitInstall(name, disk);
+      stopPid(join(stateDir, name + ".pid"));
+      rmSync(join(stateDir, name + ".qmp"), { force: true });
+      writeFileSync(join(stateDir, name + "-installed"), new Date().toISOString() + "\\n");
+    }
+    const boxDrive = ["-drive", "file=" + disk + ",if=none,id=hd,format=qcow2,discard=unmap", "-device", "virtio-blk-pci,drive=hd,bootindex=0"];
+    launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...boxDrive, ...tpmArgs(tools, name), ...boxNets(n)], name);
   }
-  if (config.mode === "iso" && !existsSync(join(stateDir, name + "-installed"))) {
-    const args = [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...drive(["-cdrom", assetPath("installer-iso"), "-boot", "order=d,menu=off"]), ...tpm, ...boxNets(n)];
-    launch(tools, args, name);
-    waitInstall(name, disk);
-    stopPid(join(stateDir, name + ".pid"));
-    rmSync(join(stateDir, name + ".qmp"), { force: true });
-    writeFileSync(join(stateDir, name + "-installed"), new Date().toISOString() + "\\n");
-  }
-  launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...drive(["-boot", "order=c,menu=off"]), ...tpm, ...boxNets(n)], name);
   log(name + ": https://127.0.0.1:" + (18080 + n) + "/");
 }
 function asRoot(args) {

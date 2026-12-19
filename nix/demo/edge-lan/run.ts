@@ -62,17 +62,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  chmodSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -128,6 +118,9 @@ function readPid(path: string): number {
   } catch {
     return NaN;
   }
+}
+function tail(path: string, count: number): void {
+  try { process.stderr.write(readFileSync(path, "utf8").trimEnd().split("\n").slice(-count).join("\n") + "\n"); } catch {}
 }
 // ── QMP ────────────────────────────────────────────────────────────────────
 // QMP over the VM's unix socket: greeting, qmp_capabilities, then the one
@@ -351,21 +344,31 @@ async function edgeOff(): Promise<void> {
 }
 
 // ── the boxes ──────────────────────────────────────────────────────────────
-function boxQemu(n: number, boot: string): void {
+async function boxQemu(n: number, boot: string): Promise<void> {
   // boot: "d" (install medium first) or "c" (disk first)
   rmSync(join(state, `box${n}.qmp`), { force: true });
   const tpmDir = join(state, `tpm${n}`);
   mkdirSync(tpmDir, { recursive: true });
   // swtpm: the installer enrols the disk key into it, so the installed box
   // unlocks with no passphrase. Same state dir for the install and every boot.
-  const tpmSock = join(tpmDir, "swtpm-sock");
-  if (!isSocket(tpmSock) || !pidAlive(readPid(join(tpmDir, "swtpm.pid")))) {
+  const tpmSock = join(tpmDir, "swtpm-sock"), pidFile = join(tpmDir, "swtpm.pid"), logFile = join(tpmDir, "swtpm.log");
+  if (!isSocket(tpmSock) || !pidAlive(readPid(pidFile))) {
+    const stale = readPid(pidFile);
+    if (pidAlive(stale)) spawnSync("kill", [String(stale)], { stdio: "ignore" });
+    rmSync(tpmSock, { force: true });
+    rmSync(pidFile, { force: true });
     runTool(
       "swtpm", "socket", "--tpm2", "--tpmstate", `dir=${tpmDir}`,
-      "--ctrl", `type=unixio,path=${tpmSock}`, "--pid", `file=${join(tpmDir, "swtpm.pid")}`,
-      "--log", `file=${join(tpmDir, "swtpm.log")}`, "-d",
+      "--ctrl", `type=unixio,path=${tpmSock}`, "--pid", `file=${pidFile}`,
+      "--log", `file=${logFile}`, "-d",
     );
   }
+  let ready = false;
+  for (let i = 0; i < 50; i++) {
+    if (isSocket(tpmSock) && pidAlive(readPid(pidFile))) { ready = true; break; }
+    await sleep(100);
+  }
+  if (!ready) { tail(logFile, 40); die(`swtpm for box ${n} did not start; see ${logFile}`); }
   // Two NICs: the LAN (DHCP from the edge, mDNS to find it) and a restricted
   // user network that carries ONLY the host's port forward to the web UI —
   // restrict=on means the box cannot reach anything through it, so its one
@@ -408,14 +411,12 @@ async function boxInstall(n: number): Promise<void> {
   if (await alive(join(state, `box${n}.qmp`))) die(`box ${n}'s VM is already running`);
   lanUp();
   const disk = join(state, `box${n}.qcow2`);
+  const serialLog = join(state, `box${n}-serial.log`), tpmLog = join(state, `tpm${n}`, "swtpm.log");
   rmSync(disk, { force: true });
   runTool("qemu-img", "create", "-q", "-f", "qcow2", disk, `${boxDiskGb}G`);
-  log(
-    `box ${n}: booting the installer ISO; it installs itself unattended ` +
-      `(${haveKvm() ? "a few minutes" : "about 45 minutes without KVM"})`,
-  );
+  log(`box ${n}: booting the installer ISO; it installs itself unattended (${haveKvm() ? "a few minutes" : "about 45 minutes without KVM"})`);
   log(`watch it on VNC 127.0.0.1:${5900 + boxVnc + n - 1} if you like`);
-  boxQemu(n, "d");
+  await boxQemu(n, "d");
   // The installer ends on a shell that says "done. Remove the install medium
   // and reboot"; there is no serial copy of that line, so completion is read
   // off the machine: the console stops changing and the disk stops growing.
@@ -426,16 +427,13 @@ async function boxInstall(n: number): Promise<void> {
   let minutes = 0;
   for (;;) {
     await sleep(30000);
+    let size = 0;
+    try { size = statSync(disk).size; } catch { size = 0; }
     if (!(await alive(join(state, `box${n}.qmp`)))) {
-      die(`box ${n}'s VM exited during the install; see ${join(state, `box${n}-serial.log`)}`);
+      if (size < 64 * 1024 * 1024) { tail(serialLog, 40); tail(tpmLog, 40); }
+      die(`box ${n}'s VM exited during the install; see ${serialLog}`);
     }
     const digest = await screenDigest(n);
-    let size = 0;
-    try {
-      size = statSync(disk).size;
-    } catch {
-      size = 0;
-    }
     if (digest === last && String(size) === lastSize) same += 1;
     else same = 0;
     last = digest;
@@ -445,7 +443,7 @@ async function boxInstall(n: number): Promise<void> {
       `\r  box ${n} installing… ${minutes} min, disk ${Math.floor(size / 1048576)} MiB   `,
     );
     // Six quiet samples (three minutes) after the first ten minutes.
-    if (same >= 6 && minutes >= 10) break;
+    if (size >= 64 * 1024 * 1024 && same >= 6 && minutes >= 10) break;
     if (minutes >= 150) die(`box ${n}'s install did not finish in 150 minutes`);
   }
   process.stderr.write("\n");
@@ -463,7 +461,7 @@ async function boxBoot(n: number): Promise<void> {
   }
   lanUp();
   log(`box ${n}: booting from its disk`);
-  boxQemu(n, "c");
+  await boxQemu(n, "c");
 }
 
 async function waitBox(n: number): Promise<void> {

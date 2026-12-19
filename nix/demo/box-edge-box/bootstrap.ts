@@ -30,9 +30,7 @@ import { dirname, join, resolve } from "node:path";
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown; size?: unknown };
 type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown };
 export type ResolvedAsset = { role: string; name: string; url: string; size: number; sha256Url?: string };
-export type ReleaseResult =
-  | { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] }
-  | { ok: false; error: string };
+export type ReleaseResult = { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] } | { ok: false; error: string };
 const apiBase = "https://api.github.com/repos/dasmatus/losos/releases";
 const assetRoles = { edge: "edge-gateway", iso: "installer-iso", demo: "demo-disk" };
 export function releaseEndpoint(tag?: string): string {
@@ -44,12 +42,8 @@ export function resolveReleaseAssets(release: Release, mode: "full" | "light"): 
   const htmlUrl = typeof release?.html_url === "string" ? release.html_url : "";
   if (!tag) return { ok: false, error: `GitHub release JSON has no tag_name${htmlUrl ? ` (${htmlUrl})` : ""}` };
   const assets: ReleaseAsset[] = Array.isArray(release.assets) ? (release.assets as ReleaseAsset[]) : [];
-  const required = [
-    { role: assetRoles.edge, name: `losos-edge-gateway-${tag}.qcow2` },
-    mode === "full"
-      ? { role: assetRoles.iso, name: `losos-installer-${tag}.iso` }
-      : { role: assetRoles.demo, name: `losos-demo-${tag}.qcow2` },
-  ];
+  const required = [{ role: assetRoles.edge, name: `losos-edge-gateway-${tag}.qcow2` },
+    mode === "full" ? { role: assetRoles.iso, name: `losos-installer-${tag}.iso` } : { role: assetRoles.demo, name: `losos-demo-${tag}.qcow2` }];
   const missing: string[] = [];
   const resolved: ResolvedAsset[] = [];
   for (const want of required) {
@@ -61,28 +55,27 @@ export function resolveReleaseAssets(release: Release, mode: "full" | "light"): 
     const size = typeof found.size === "number" && Number.isFinite(found.size) && found.size >= 0 ? found.size : 0;
     resolved.push({ role: want.role, name: want.name, url, size, ...(shaUrl ? { sha256Url: shaUrl } : {}) });
   }
-  if (missing.length > 0) {
-    return {
-      ok: false,
-      error: `release ${tag} (${htmlUrl || "no html_url"}) is missing required asset(s): ${missing.join(", ")}`,
-    };
-  }
+  if (missing.length > 0) return {
+    ok: false,
+    error: `release ${tag} (${htmlUrl || "no html_url"}) is missing required asset(s): ${missing.join(", ")}`,
+  };
   return { ok: true, tag, htmlUrl, assets: resolved };
 }
 export function buildAria2Args(url: string, destDir: string, filename: string): string[] {
-  return [
-    "-x", "16", "-s", "16", "-k", "1M",
-    "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5",
-    "-d", destDir, "-o", filename, url,
-  ];
+  return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url];
 }
-export function selectDownloader(
-  whichFn: (cmd: string) => string | null,
-): { kind: "aria2c" | "curl" | "fetch"; bin: string | null; note?: string } {
+export function buildSwtpmArgs(tpmDir: string, sock: string, pidFile: string, logFile: string): string[] { return ["socket", "--tpm2", "--tpmstate", "dir=" + tpmDir, "--ctrl", "type=unixio,path=" + sock, "--pid", "file=" + pidFile, "--log", "file=" + logFile, "-d"]; }
+export function evaluateInstallPoll(s: { alive: boolean; diskBytes: number; quietPolls: number; elapsedMs: number; minInstalledBytes?: number; minElapsedMs?: number; quietNeeded?: number; maxElapsedMs?: number }): "continue" | "done" | "failed_exited_empty" | "failed_timeout" {
+  const minInstalledBytes = s.minInstalledBytes ?? 64 * 1024 * 1024, minElapsedMs = s.minElapsedMs ?? 180_000, quietNeeded = s.quietNeeded ?? 6, maxElapsedMs = s.maxElapsedMs ?? 150 * 60_000;
+  if (!s.alive) return s.diskBytes >= minInstalledBytes ? "done" : "failed_exited_empty";
+  if (s.elapsedMs >= maxElapsedMs) return "failed_timeout";
+  if (s.diskBytes >= minInstalledBytes && s.elapsedMs >= minElapsedMs && s.quietPolls >= quietNeeded) return "done";
+  return "continue";
+}
+export function selectDownloader(whichFn: (cmd: string) => string | null): { kind: "aria2c" | "curl" | "fetch"; bin: string | null; note?: string } {
   const aria = whichFn("aria2c");
   if (aria) return { kind: "aria2c", bin: aria };
-  const note = "aria2c is missing; install aria2 for faster parallel downloads.";
-  const curl = whichFn("curl");
+  const note = "aria2c is missing; install aria2 for faster parallel downloads.", curl = whichFn("curl");
   if (curl) return { kind: "curl", bin: curl, note: `${note} Falling back to curl.` };
   return { kind: "fetch", bin: null, note: `${note} Falling back to built-in fetch().` };
 }
@@ -140,8 +133,7 @@ async function main(): Promise<void> {
       if (i + 1 >= argv.length) die("--tag needs a release tag");
       tag = argv[++i];
     } else if (a === "-h" || a === "--help") {
-      const head = readFileSync(resolve(process.argv[1] ?? import.meta.path), "utf8")
-        .split("\n").slice(1, 22).map((line) => line.replace(/^\/\/ ?/, "")).join("\n");
+      const head = readFileSync(resolve(process.argv[1] ?? import.meta.path), "utf8").split("\n").slice(1, 22).map((line) => line.replace(/^\/\/ ?/, "")).join("\n");
       console.log(head);
       process.exit(0);
     } else die(`unknown option ${a} (try --help)`);
@@ -171,10 +163,8 @@ async function main(): Promise<void> {
   mkdirSync(dir, { recursive: true });
   dir = resolve(dir);
   function dfGiBFree(path: string): number {
-    const p = spawnSync("df", ["-Pk", path], { encoding: "utf8" });
-    if (p.status !== 0) return 0;
-    const free = Number((p.stdout?.split("\n")[1] ?? "").split(/\s+/)[3]);
-    return Number.isFinite(free) ? Math.floor(free / 1e6) : 0;
+    const p = spawnSync("df", ["-Pk", path], { encoding: "utf8" }); if (p.status !== 0) return 0;
+    const free = Number((p.stdout?.split("\n")[1] ?? "").split(/\s+/)[3]); return Number.isFinite(free) ? Math.floor(free / 1e6) : 0;
   }
   const diskGb = dfGiBFree(dir);
   row("disk", `${diskGb} GB free in ${dir}`, "");
@@ -194,16 +184,9 @@ async function main(): Promise<void> {
   else row("runtime", missingRuntime.join(", "), "install packages or install Nix");
   let mdnsHost = "";
   if (run("ps", ["-e", "-o", "comm="]).split("\n").some((c) => c.trim() === "avahi-daemon")) mdnsHost = "avahi";
-  else {
-    const st = spawnSync("resolvectl", ["status"], { encoding: "utf8" });
-    if (st.status === 0 && (st.stdout ?? "").includes("+mDNS")) mdnsHost = "resolved";
-  }
+  else { const st = spawnSync("resolvectl", ["status"], { encoding: "utf8" }); if (st.status === 0 && (st.stdout ?? "").includes("+mDNS")) mdnsHost = "resolved"; }
   let mdnsNss = false;
-  try {
-    mdnsNss = /^hosts:.*?[\t ](mdns[46]?(_minimal)?|resolve)([\t ]|$)/m.test(readFileSync("/etc/nsswitch.conf", "utf8"));
-  } catch {
-    // no nsswitch.conf; the boxes' names stay inside the LAN
-  }
+  try { mdnsNss = /^hosts:.*?[\t ](mdns[46]?(_minimal)?|resolve)([\t ]|$)/m.test(readFileSync("/etc/nsswitch.conf", "utf8")); } catch {}
   let suCmd = env.LOSOS_DEMO_SU ?? "";
   if (!suCmd) {
     if (run("id", ["-u"]) === "0") suCmd = "none";
@@ -219,8 +202,7 @@ async function main(): Promise<void> {
   const release = await fetchRelease(tag || undefined);
   const releaseTag = typeof release.tag_name === "string" ? release.tag_name : "";
   const htmlUrl = typeof release.html_url === "string" ? release.html_url : "";
-  let fullOk = true;
-  let whyNotFull = "";
+  let fullOk = true, whyNotFull = "";
   if (!kvm) { fullOk = false; whyNotFull = "no KVM (installing two boxes in software takes hours)"; }
   if (memGib < 14) whyNotFull = `${whyNotFull ? `${whyNotFull}; ` : ""}${memGib} GiB of memory, 14 needed`;
   if (diskGb < 60) whyNotFull = `${whyNotFull ? `${whyNotFull}; ` : ""}60 GB of free disk needed`;
@@ -228,9 +210,7 @@ async function main(): Promise<void> {
   if (memGib < 6) { lightOk = false; say(`Only ${memGib} GiB of memory: the light demo needs 6.`); }
   if (diskGb < 15) { lightOk = false; say(`Only ${diskGb} GB of free disk: the light demo needs 15.`); }
   if (mode === "auto") {
-    if (fullOk) mode = "full";
-    else if (lightOk) { mode = "light"; say(`Light demo: ${whyNotFull}.`); }
-    else die("this machine is too small for either demo");
+    if (fullOk) mode = "full"; else if (lightOk) { mode = "light"; say(`Light demo: ${whyNotFull}.`); } else die("this machine is too small for either demo");
   } else if (mode === "full" && !fullOk) say(`Full demo asked for, though: ${whyNotFull}. Carrying on.`);
   else if (mode === "light" && !lightOk) say("Light demo asked for on a machine below its needs. Carrying on.");
   else if (mode !== "full" && mode !== "light") die(`LOSOS_DEMO_MODE is full, light or auto, not ${mode}`);
@@ -244,12 +224,10 @@ async function main(): Promise<void> {
   say("");
   if (hostMdns && !mdnsHost) {
     say("--host-mdns needs an mDNS responder here: install Avahi and nss-mdns, or turn");
-    say("on MulticastDNS in systemd-resolved. Carrying on without it.");
-    hostMdns = false;
+    say("on MulticastDNS in systemd-resolved. Carrying on without it."); hostMdns = false;
   } else if (hostMdns && !suCmd) {
     say("--host-mdns makes one network device as root, through sudo, doas or run0,");
-    say("and none of them is here. Carrying on without it.");
-    hostMdns = false;
+    say("and none of them is here. Carrying on without it."); hostMdns = false;
   } else if (!hostMdns && mdnsHost && mdnsNss && suCmd) {
     say("To open the boxes as http://<name>.local/ from this machine, add --host-mdns");
     if (suCmd !== "none") say(`(it asks ${suCmd} once, to make one network device).`);
@@ -301,12 +279,9 @@ const nixExtra = config.nixArgs ? config.nixArgs.trim().split(/\\s+/).filter(Boo
 const pulled = new Map();
 const missing = new Set();
 function pull(attr) {
-  if (!nixBin) return "";
-  if (pulled.has(attr)) return pulled.get(attr);
+  if (!nixBin) return ""; if (pulled.has(attr)) return pulled.get(attr);
   const p = spawnSync(nixBin, ["--extra-experimental-features", "nix-command flakes", ...nixExtra, "build", "--no-link", "--print-out-paths", "nixpkgs#" + attr], { encoding: "utf8" });
-  const out = p.status === 0 ? (p.stdout || "").trim() : "";
-  pulled.set(attr, out);
-  return out;
+  const out = p.status === 0 ? (p.stdout || "").trim() : ""; pulled.set(attr, out); return out;
 }
 const toolCache = new Map();
 function findTool(cmd) {
@@ -314,33 +289,20 @@ function findTool(cmd) {
   let found = which(cmd) || "";
   if (!found) {
     const attr = cmd === "vde_switch" || cmd === "vde_plug2tap" ? "vde2" : cmd === "swtpm" ? "swtpm" : "qemu";
-    for (const line of pull(attr).split("\\n")) {
-      const cand = join(line.trim(), "bin", cmd);
-      if (line.trim() && existsSync(cand)) { found = cand; break; }
-    }
+    for (const line of pull(attr).split("\\n")) { const cand = join(line.trim(), "bin", cmd); if (line.trim() && existsSync(cand)) { found = cand; break; } }
   }
-  toolCache.set(cmd, found);
-  return found;
+  toolCache.set(cmd, found); return found;
 }
-const ovmfPairs = [
-  ["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"], ["/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd"],
-  ["/usr/share/edk2/x64/OVMF_CODE.fd", "/usr/share/edk2/x64/OVMF_VARS.fd"], ["/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"],
-  ["/usr/share/qemu/OVMF.fd", ""],
-];
+const ovmfPairs = [["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"], ["/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd"],
+  ["/usr/share/edk2/x64/OVMF_CODE.fd", "/usr/share/edk2/x64/OVMF_VARS.fd"], ["/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"], ["/usr/share/qemu/OVMF.fd", ""]];
 function scanOvmf(roots) {
   let code = "", vars = "";
   for (const root of roots) {
     const pending = [root];
     while (pending.length) {
       const dir = pending.pop();
-      let entries = [];
-      try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
-      for (const entry of entries) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) pending.push(path);
-        else if (!code && /^OVMF_CODE.*\\.fd$/.test(entry.name)) code = path;
-        else if (!vars && /^OVMF_VARS.*\\.fd$/.test(entry.name)) vars = path;
-      }
+      let entries = []; try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+      for (const entry of entries) { const path = join(dir, entry.name); if (entry.isDirectory()) pending.push(path); else if (!code && /^OVMF_CODE.*\\.fd$/.test(entry.name)) code = path; else if (!vars && /^OVMF_VARS.*\\.fd$/.test(entry.name)) vars = path; }
     }
   }
   return { code, vars };
@@ -353,11 +315,9 @@ function findOvmf() {
 }
 function requireRuntime() {
   const needed = [["qemu-system-x86_64", "qemu"], ["qemu-img", "qemu"], ["vde_switch", "vde2"], ["vde_plug2tap", "vde2"]];
-  if (config.mode === "full") needed.push(["swtpm", "swtpm"]);
-  const tools = {};
+  if (config.mode === "full") needed.push(["swtpm", "swtpm"]); const tools = {};
   for (const [cmd, pkg] of needed) { const found = findTool(cmd); if (!found) missing.add(pkg + " (" + cmd + ")"); tools[cmd] = found; }
-  const ovmf = findOvmf();
-  if (!ovmf.code) missing.add("edk2-ovmf (OVMF_CODE_4M.fd)");
+  const ovmf = findOvmf(); if (!ovmf.code) missing.add("edk2-ovmf (OVMF_CODE_4M.fd)");
   if (missing.size) die("missing runtime tools: " + [...missing].join(", ") + ". Install the packages (qemu, vde2, swtpm if full, edk2-ovmf/ovmf) or install Nix so this script can fetch only the missing tool from nixpkgs.");
   return { ...tools, ovmf };
 }
@@ -367,20 +327,11 @@ function chooseDownloader() {
   if (chosenDownloader) return chosenDownloader;
   const aria = which("aria2c");
   if (aria) return (chosenDownloader = { kind: "aria2c", bin: aria, note: "" });
-  const curl = which("curl");
-  const note = "aria2c is missing; install aria2 for faster parallel downloads.";
-  return (chosenDownloader = curl
-    ? { kind: "curl", bin: curl, note: note + " Falling back to curl." }
-    : { kind: "fetch", bin: "", note: note + " Falling back to fetch()." });
+  const curl = which("curl"), note = "aria2c is missing; install aria2 for faster parallel downloads.";
+  return (chosenDownloader = curl ? { kind: "curl", bin: curl, note: note + " Falling back to curl." } : { kind: "fetch", bin: "", note: note + " Falling back to fetch()." });
 }
-function buildAria2Args(url, destDir, filename) {
-  return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url];
-}
-async function sha256File(path) {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest("hex");
-}
+function buildAria2Args(url, destDir, filename) { return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url]; }
+async function sha256File(path) { const hash = createHash("sha256"); for await (const chunk of createReadStream(path)) hash.update(chunk); return hash.digest("hex"); }
 async function sidecarSha(asset, dest) {
   if (asset.sha256Url) {
     try {
@@ -465,6 +416,7 @@ function launch(tools, args, name) {
   if (alive(readPid(pidFile))) { log(name + " already running"); return; }
   rmSync(pidFile, { force: true });
   if (spawnSync(tools["qemu-system-x86_64"], [...args, ...daemonArgs(name)], { stdio: "inherit" }).status !== 0) die("could not start " + name);
+  if (!alive(readPid(pidFile))) { printTail(join(stateDir, name + ".log"), 40); die(name + " exited right after starting; see " + join(stateDir, name + ".log")); }
 }
 function startEdge(tools) {
   const disk = overlay(tools, assetPath("edge-gateway"), join(stateDir, "edge.qcow2"));
@@ -473,55 +425,72 @@ function startEdge(tools) {
   launch(tools, [...baseArgs("losos-edge", 2048), ...ovmfArgs(tools, "edge"), "-drive", "file=" + disk + ",if=virtio,format=qcow2,discard=unmap", ...nets], "edge");
   log("edge gateway: manage page forwarded to http://127.0.0.1:18443/manage/");
 }
+${buildSwtpmArgs.toString()}
+${evaluateInstallPoll.toString()}
+function printTail(path, count) { if (!existsSync(path)) return; try { log("last " + count + " lines of " + path + ":\\n" + readFileSync(path, "utf8").split("\\n").slice(-count).join("\\n")); } catch {} }
 function startSwtpm(tools, n) {
-  const tpmDir = join(stateDir, "tpm" + n), sock = join(tpmDir, "swtpm-sock"), pidFile = join(tpmDir, "swtpm.pid");
+  const tpmDir = join(stateDir, "tpm" + n), sock = join(tpmDir, "swtpm-sock"), pidFile = join(tpmDir, "swtpm.pid"), logFile = join(tpmDir, "swtpm.log");
   mkdirSync(tpmDir, { recursive: true });
-  if (existsSync(sock) && alive(readPid(pidFile))) return sock;
-  if (spawnSync(tools.swtpm, ["socket", "--tpm2", "--tpmstate", "dir=" + tpmDir, "--ctrl", "type=unixio,path=" + sock, "--pid", "file=" + pidFile, "--log", "file=" + join(tpmDir, "swtpm.log"), "-d"], { stdio: "inherit" }).status !== 0) die("could not start swtpm for box " + n);
-  for (let i = 0; i < 50 && !existsSync(sock); i++) sleepFor(0.1);
-  return sock;
+  if (alive(readPid(pidFile)) && existsSync(sock)) return sock;
+  stopPid(pidFile); rmSync(sock, { force: true }); rmSync(pidFile, { force: true });
+  if (spawnSync(tools.swtpm, buildSwtpmArgs(tpmDir, sock, pidFile, logFile), { stdio: "inherit" }).status !== 0) { printTail(logFile, 40); die("could not start swtpm for box " + n); }
+  for (let i = 0; i < 50; i++) {
+    const pid = readPid(pidFile);
+    if (existsSync(sock) && alive(pid)) return sock;
+    if (pid > 0 && !alive(pid)) break;
+    sleepFor(0.1);
+  }
+  printTail(logFile, 40);
+  die("swtpm for box " + n + " did not start");
 }
-function waitInstall(n, disk) {
-  const started = Date.now();
-  let lastSize = -1, quiet = 0;
+function waitInstall(n, name, disk) {
+  const started = Date.now(), pidFile = join(stateDir, name + ".pid"), installerLog = join(stateDir, name + ".log"), tpmLog = join(stateDir, "tpm" + n, "swtpm.log");
+  let lastSize = -1, quiet = 0, warned = false;
   log("box " + n + ": installer running unattended; watching " + disk);
-  while (Date.now() - started < 150 * 60000) {
-    sleepFor(20);
+  for (;;) {
+    sleepFor(10);
     let size = 0;
     try { size = statSync(disk).size; } catch { size = 0; }
     if (size === lastSize) quiet++; else quiet = 0;
     lastSize = size;
+    const elapsedMs = Date.now() - started;
+    const result = evaluateInstallPoll({ alive: alive(readPid(pidFile)), diskBytes: size, quietPolls: quiet, elapsedMs });
     log("box " + n + ": installing, disk " + Math.round(size / 1048576) + " MiB");
-    if (Date.now() - started > 180000 && quiet >= 6) return;
+    if (result === "done") return;
+    if (result === "failed_exited_empty") {
+      printTail(installerLog, 40); if (existsSync(tpmLog)) printTail(tpmLog, 40);
+      die("box " + n + ": installer exited before writing the disk (disk " + Math.round(size / 1048576) + " MiB); see " + installerLog);
+    }
+    if (result === "failed_timeout") die("box " + n + ": installation did not finish in 150 minutes");
+    if (!warned && elapsedMs >= 300000 && size < 64 * 1024 * 1024) { warned = true; log("box " + n + ": disk is still " + Math.round(size / 1048576) + " MiB after 5 minutes; see " + installerLog); }
   }
-  die("box " + n + ": installation did not finish in 150 minutes");
 }
 function boxNets(n) {
   return ["-netdev", "vde,id=lan,sock=" + lanSock, "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1" + n + ":01",
     "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:80", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:b0:1" + n + ":02"];
 }
+function tpmArgs(tools, n) { const sock = startSwtpm(tools, n); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
 function startBox(tools, n) {
   const name = "box" + n, disk = join(stateDir, name + ".qcow2");
-  const drive = (extra) => ["-drive", "file=" + disk + ",if=virtio,format=qcow2,discard=unmap", ...extra];
-  let tpm = [];
-  if (config.mode === "light") overlay(tools, assetPath("demo-disk"), disk);
-  else {
+  if (config.mode === "light") {
+    overlay(tools, assetPath("demo-disk"), disk);
+    launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), "-drive", "file=" + disk + ",if=none,id=hd,format=qcow2,discard=unmap", "-device", "virtio-blk-pci,drive=hd,bootindex=0", ...boxNets(n)], name);
+  } else {
     if (!existsSync(disk)) {
       const p = spawnSync(tools["qemu-img"], ["create", "-q", "-f", "qcow2", disk, "40G"], { encoding: "utf8" });
       if (p.status !== 0) die("qemu-img create failed for " + disk + ": " + (p.stderr || "").trim());
     }
-    const sock = startSwtpm(tools, n);
-    tpm = ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"];
+    if (!existsSync(join(stateDir, name + "-installed"))) {
+      const installerDrive = ["-drive", "file=" + disk + ",if=virtio,format=qcow2,discard=unmap", "-drive", "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=" + assetPath("installer-iso"), "-device", "ide-cd,drive=cd,bootindex=0"];
+      launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...installerDrive, ...tpmArgs(tools, n), ...boxNets(n)], name);
+      waitInstall(n, name, disk);
+      stopPid(join(stateDir, name + ".pid"));
+      rmSync(join(stateDir, name + ".qmp"), { force: true });
+      writeFileSync(join(stateDir, name + "-installed"), new Date().toISOString() + "\\n");
+    }
+    const boxDrive = ["-drive", "file=" + disk + ",if=none,id=hd,format=qcow2,discard=unmap", "-device", "virtio-blk-pci,drive=hd,bootindex=0"];
+    launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...boxDrive, ...tpmArgs(tools, n), ...boxNets(n)], name);
   }
-  if (config.mode === "full" && !existsSync(join(stateDir, name + "-installed"))) {
-    const args = [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...drive(["-cdrom", assetPath("installer-iso"), "-boot", "order=d,menu=off"]), ...tpm, ...boxNets(n)];
-    launch(tools, args, name);
-    waitInstall(n, disk);
-    stopPid(join(stateDir, name + ".pid"));
-    rmSync(join(stateDir, name + ".qmp"), { force: true });
-    writeFileSync(join(stateDir, name + "-installed"), new Date().toISOString() + "\\n");
-  }
-  launch(tools, [...baseArgs(name, config.boxMem), ...ovmfArgs(tools, name), ...drive(["-boot", "order=c,menu=off"]), ...tpm, ...boxNets(n)], name);
   log("box " + n + ": http://127.0.0.1:" + (18081 + n - 1) + "/");
 }
 // ── --host-mdns: one tap on the VDE LAN ───────────────────────────────────────

@@ -1,12 +1,16 @@
 import { expect, test } from "bun:test";
 import {
   buildAria2Args,
+  buildSwtpmArgs as boxBuildSwtpmArgs,
+  evaluateInstallPoll as boxEvaluateInstallPoll,
   releaseEndpoint,
   resolveReleaseAssets,
   selectDownloader,
 } from "./box-edge-box/bootstrap.ts";
 import {
   buildAria2Args as edgelessAria2Args,
+  buildSwtpmArgs as edgelessBuildSwtpmArgs,
+  evaluateInstallPoll as edgelessEvaluateInstallPoll,
   releaseEndpoint as edgelessReleaseEndpoint,
   resolveReleaseAssets as edgelessResolveReleaseAssets,
   selectDownloader as edgelessSelectDownloader,
@@ -159,3 +163,24 @@ test("edgeless: builds aria2c arguments and falls back to curl or fetch", () => 
   });
   expect(edgelessSelectDownloader(() => null)).toMatchObject({ kind: "fetch", bin: null });
 });
+
+for (const [name, buildSwtpmArgs, evaluateInstallPoll] of [
+  ["box-edge-box", boxBuildSwtpmArgs, boxEvaluateInstallPoll],
+  ["edgeless", edgelessBuildSwtpmArgs, edgelessEvaluateInstallPoll],
+] as const) {
+  test(`${name}: builds swtpm socket arguments`, () => {
+    expect(buildSwtpmArgs("/tpm", "/tpm/swtpm-sock", "/tpm/swtpm.pid", "/tpm/swtpm.log")).toEqual([
+      "socket", "--tpm2", "--tpmstate", "dir=/tpm", "--ctrl", "type=unixio,path=/tpm/swtpm-sock",
+      "--pid", "file=/tpm/swtpm.pid", "--log", "file=/tpm/swtpm.log", "-d",
+    ]);
+  });
+  test(`${name}: decides when an install poll is done or failed`, () => {
+    const base = { alive: true, diskBytes: 64 * 1024 * 1024, quietPolls: 6, elapsedMs: 180_000 };
+    expect(evaluateInstallPoll({ ...base, alive: false, diskBytes: 0 })).toBe("failed_exited_empty");
+    expect(evaluateInstallPoll({ ...base, alive: false, diskBytes: 1024 * 1024 })).toBe("failed_exited_empty");
+    expect(evaluateInstallPoll({ ...base, alive: false, diskBytes: 64 * 1024 * 1024 })).toBe("done");
+    expect(evaluateInstallPoll({ ...base, diskBytes: 0 })).toBe("continue");
+    expect(evaluateInstallPoll(base)).toBe("done");
+    expect(evaluateInstallPoll({ ...base, elapsedMs: 150 * 60_000 })).toBe("failed_timeout");
+  });
+}
