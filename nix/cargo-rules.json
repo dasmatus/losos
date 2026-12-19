@@ -98,8 +98,7 @@
       "short-name": 1
     },
     "admin-ui/tui/src/cli.rs": {
-      "constant": 3,
-      "free-function": 6
+      "free-function": 5
     },
     "admin-ui/tui/src/commands.rs": {
       "free-function": 61,
