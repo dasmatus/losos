@@ -18,10 +18,11 @@ boot.
 | Variant                    | When                                                     | What it means                                                                                                                         |
 | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **TPM** (the default)      | The installer found a TPM 2.0 chip                        | The key is sealed into the chip. The boot partition carries no secret. The disk on its own, pulled or cloned, is unreadable. The box still boots unattended. |
-| **Keyfile**                | No chip, or `losos-ctl install --no-tpm`                  | The key sits on the unencrypted boot partition, so the box can boot unattended. Whoever takes the disk has the data. Fine for a VM or a test box. |
+| **Keyfile**                | No chip, or chosen on the installer's screen              | The key sits on the unencrypted boot partition, so the box can boot unattended. Whoever takes the disk has the data. Fine for a VM or a test box. |
 
-The installer prints which one it chose: `unlock: TPM` or `unlock: keyfile
-in the initrd`. The TPM key is **not** bound to firmware measurements,
+On a machine with a chip, the installer's screen asks which way to use and
+takes Automatic after 30 seconds. On the keyfile way it warns that no TPM
+chip holds the disk key. The TPM key is **not** bound to firmware measurements,
 on purpose. The box updates its firmware, bootloader and kernel on its own
 and has no shell to recover from a lockout. The cost is that a thief who
 takes the whole box, chip included, can still boot it. The

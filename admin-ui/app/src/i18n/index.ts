@@ -66,6 +66,7 @@ import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import panes from "./panes";
 import pictures from "./pictures";
+import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
@@ -123,6 +124,7 @@ export const MESSAGES = {
   ...install,
   ...look,
   ...pictures,
+  ...agents,
   ...details,
   ...report,
   ...machines,

@@ -48,7 +48,11 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
    a 3 a po 30 sekundách zvolí autodetect, takže inštalácia prebehne aj bez
    obsluhy. Autodetect zvolí režim, v ktorom naštartoval samotný USB kľúč,
    a to je správne takmer pre každého. [Varianty inštalácie](../types/install-variants)
-   túto voľbu vysvetľujú.
+   túto voľbu vysvetľujú. Na počítači s čipom TPM sa druhé menu opýta, ako sa
+   má disk otvárať pri štarte zariadenia. **Automatic** je správne takmer pre
+   každého a po 30 sekundách sa zvolí samo.
+   [TPM a kľúč disku](../reference/tpm#choosing-at-install) vysvetľuje
+   ostatné voľby.
 4. Čakajte. Inštalátor nájde všetky pevné disky, spojí ich do jedného
    šifrovaného zväzku, stiahne systém a nainštaluje ho a na obrazovke
    označuje každý krok, ktorý práve beží. Na počítači s čipom TPM jeden krok
