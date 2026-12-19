@@ -74,7 +74,7 @@ súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový
 
 ### Vlastné dokumenty a prezentácie
 
-Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jedna lišta nad stranou má každý nástroj raz: späť, znova a hľadanie, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy, ponuku **Vložiť** (tabuľka, obrázok, graf, rovnica, zvýraznený blok, zalomenie strany, poznámka pod čiarou, komentár alebo poznámky rečníka), nastavenie strany alebo rozloženie snímky, panely komentárov a snímok a lupu. Tlač a prezentácia sú pri názve dokumentu. Kým je dokument otvorený, paleta príkazov (**Ctrl Shift P**) ponúka tie isté akcie aj niekoľko ďalších, ktoré lišta vynecháva, napríklad hľadanie a nahrádzanie alebo presun snímky.
+Vlastné súbory `.paper` a `.slides` sa otvoria v editore, ktorý kreslí zariadenie. Jedna lišta nad stranou má každý nástroj raz: späť, znova a hľadanie, štýl odseku, tučné, kurzívu a ostatné formáty, zoznamy, ponuku **Vložiť** (tabuľka, obrázok, graf, rovnica, zvýraznený blok, zalomenie strany, poznámka pod čiarou, komentár alebo poznámky rečníka), nastavenie strany alebo rozloženie snímky, panely komentárov a snímok a lupu. Tlač, export do PDF a prezentácia sú pri názve dokumentu. Kým je dokument otvorený, paleta príkazov (**Ctrl Shift P**) ponúka tie isté akcie aj niekoľko ďalších, ktoré lišta vynecháva, napríklad hľadanie a nahrádzanie alebo presun snímky.
 
 Ak chcete okomentovať časť textu, označte ju, v lište nad ňou stlačte **Komentár**, napíšte komentár a stlačte Enter. V dokumente sa komentár pošle aj do miestnosti dokumentu v LosOS Chat s odkazom späť na označený text. Panel **Komentáre** vedľa strany ukazuje všetky komentáre; **Vyriešiť** komentár odstráni, keď je vybavený.
 
@@ -121,6 +121,20 @@ Pozri <Ref to="ports" />.
 ```
 
 Markdown z GitHubu funguje tak, ako je napísaný: tabuľky, zoznamy úloh (políčko sa zaškrtne kliknutím), ~~prečiarknutie~~, poznámky pod čiarou, bloky kódu a adresy ako `https://…` alebo `meno@server`, z ktorých sa pri písaní stanú odkazy.
+
+### Poznámky pod čiarou a PDF
+
+**Vložiť → Poznámka pod čiarou** cituje zdroj. Citácia je malé číslo nad riadkom a text poznámky ide na spodok strany pod krátku čiaru, ako ich sádzajú slovenské práce („pod čiarou“). Poznámky sú číslované v celom dokumente v poradí, v akom sú citované. Zdroj citovaný dvakrát dostane dve čísla a jeho poznámka sa pod druhým vytlačí znova, takže každá strana nesie poznámky svojich vlastných citácií. Na obrazovke stoja poznámky na konci dokumentu pod tou istou čiarou a s tými istými číslami; každá poznámka uvádza čísla, ktoré ju citujú.
+
+V súbore je citácia poznámka pod čiarou z GitHubu:
+
+```mdx
+LosOS drží koreňový systém v pamäti.[^prirucka]
+
+[^prirucka]: Príručka LosOS. Impermanence. https://losos.dasmat.us/
+```
+
+**Exportovať do PDF** vedľa **Tlačiť** rozloží dokument na zariadení na skutočné strany: veľkosť strany a okraje z **Nastavenia strany**, každú poznámku na spodok strany, ktorá ju cituje, a obsah s číslom strany pri každom nadpise. Obrázky vedľa dokumentu alebo v zbalenom dokumente sa doň dostanú; obrázky z iných stránok sa vynechajú. PDF vytvára na zariadení WeasyPrint bez siete a stiahne sa pod názvom dokumentu s príponou `.pdf`. **Tlačiť** zostáva tlačou prehliadača s poznámkami na konci.
 
 ### Šablóny a vzhľad strany
 

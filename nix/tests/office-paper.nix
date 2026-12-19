@@ -43,7 +43,7 @@ let
     figures
     report
     letterhead
-    ;
+    sources;
 
   # The script and the module of pictures it imports.
   shotsSrc = lib.fileset.toSource {
@@ -138,6 +138,7 @@ pkgs.testers.nixosTest {
     PASSWORD = "Correct-Horse-Battery-9"
     BEFORE = ${if beforeUi == null then "False" else "True"}
     Q = urllib.parse.quote
+    FIXTURES = [("Figures.paper", "${figures}"), ("Zdroje.paper", "${sources}"), ("Hostile.paper", "${hostile}"), ("Report.paper", "${report}"), ("Letterhead.tmplt", "${letterhead}")]
 
     box.succeed("true")
     laptop.succeed("true")
@@ -184,10 +185,8 @@ pkgs.testers.nixosTest {
         # The picture stays on the laptop: the page uploads it.
         laptop.succeed("cp ${picture} /tmp/tomato.png")
         laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${picture} {BASE}/remote.php/webdav/bed.png")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${figures} {BASE}/remote.php/webdav/Figures.paper")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${hostile} {BASE}/remote.php/webdav/Hostile.paper")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${report} {BASE}/remote.php/webdav/Report.paper")
-        laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${letterhead} {BASE}/remote.php/webdav/Letterhead.tmplt")
+        for name, src in FIXTURES:
+            laptop.succeed(f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T {src} {BASE}/remote.php/webdav/{name}")
         laptop.succeed(
             f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -T ${../../maturita/sablona-titulny-list.tmplt} {BASE}/remote.php/webdav/sablona-titulny-list.tmplt"
         )
@@ -241,8 +240,9 @@ pkgs.testers.nixosTest {
         assert dav("Letterhead.tmplt") == box.succeed("cat ${letterhead}")
         assert dav("Report.paper") == box.succeed("cat ${report}")
 
-    with subtest("numbered figures are drawn and the file is as it was"):
+    with subtest("numbered figures are drawn and the files are as they were"):
         assert dav("Figures.paper") == box.succeed("cat ${figures}")
+        assert dav("Zdroje.paper") == box.succeed("cat ${sources}")
 
     with subtest("the document full of script and the template are as they were"):
         assert dav("Hostile.paper") == box.succeed("cat ${hostile}")

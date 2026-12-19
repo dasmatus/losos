@@ -25,7 +25,7 @@ export async function waitPaper(p, name: string) {
 }
 
 /** Opens a file from the files bar's list in whatever opens it. */
-async function openFile(p, base: string, name: string) {
+export async function openFile(p, base: string, name: string) {
   await p.goto(`${base}/cloud/files`);
   const row = p.locator(`[data-entry="${name}"]`);
   await row.waitFor();
@@ -50,6 +50,18 @@ export async function figures(s, p, base: string) {
   await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
     list: pm(p).locator(".mdx-lof"),
   });
+}
+
+/** Sources cited "pod čiarou": numbered through the document, the notes
+ * under a short rule, and Export PDF beside Print. */
+export async function footnotes(s, p, base: string) {
+  await openFile(p, base, "Zdroje.paper");
+  await waitPaper(p, "Zdroje.paper");
+  await pm(p).locator(".paper-footnote[data-numbers]").last().scrollIntoViewIfNeeded();
+  const numbers = await pm(p).locator(".paper-footnote-ref").evaluateAll((sups) => sups.map((e) => e.getAttribute("data-number")).join(" "));
+  if (numbers !== "1 2 3") throw new Error(`the citations read ${numbers}`);
+  const targets = { note: pm(p).locator(".paper-footnote").first(), pdf: p.locator("[data-action=pdf]") };
+  await s.take(p, "footnotes", "sources cited pod čiarou, and Export PDF beside Print", { kind: "click", target: "pdf" }, targets);
 }
 
 /** A document in the STN 01 6910 look, its title page and its numbered

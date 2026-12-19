@@ -80,7 +80,7 @@ deinen Computern holen sich den neuen.
 
 ### Eigene Dokumente und Präsentationen
 
-Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Eine Leiste über der Seite hat jedes Werkzeug einmal: Rückgängig, Wiederholen und Suchen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen, das Menü **Einfügen** (eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, ein Seitenumbruch, eine Fußnote, ein Kommentar oder Sprechernotizen), die Seiteneinrichtung oder das Folienlayout, die Bereiche für Kommentare und Folien und den Zoom. Drucken und Präsentieren stehen neben dem Namen des Dokuments. Solange ein Dokument offen ist, listet die Befehlspalette (**Strg Umschalt P**) dieselben Aktionen und einige, die die Leiste auslässt, etwa Suchen und Ersetzen oder eine Folie verschieben.
+Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Eine Leiste über der Seite hat jedes Werkzeug einmal: Rückgängig, Wiederholen und Suchen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen, das Menü **Einfügen** (eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, ein Seitenumbruch, eine Fußnote, ein Kommentar oder Sprechernotizen), die Seiteneinrichtung oder das Folienlayout, die Bereiche für Kommentare und Folien und den Zoom. Drucken, PDF-Export und Präsentieren stehen neben dem Namen des Dokuments. Solange ein Dokument offen ist, listet die Befehlspalette (**Strg Umschalt P**) dieselben Aktionen und einige, die die Leiste auslässt, etwa Suchen und Ersetzen oder eine Folie verschieben.
 
 Um eine Stelle zu kommentieren, markiere sie, drücke in der Leiste darüber **Kommentar**, schreibe den Kommentar und drücke Enter. In einem Dokument geht der Kommentar auch in den Raum des Dokuments in LosOS Chat, mit einem Link zurück zur Stelle. Der Bereich **Kommentare** neben der Seite listet alle Kommentare; **Erledigt** entfernt einen, sobald er geklärt ist.
 
@@ -127,6 +127,20 @@ Siehe <Ref to="ports" />.
 ```
 
 GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
+
+### Fußnoten und PDF
+
+**Einfügen → Fußnote** zitiert eine Quelle. Das Zitat ist eine kleine hochgestellte Zahl, und der Text der Fußnote steht unten auf der Seite unter einem kurzen Strich, so wie slowakische Arbeiten sie setzen („pod čiarou“). Die Fußnoten sind durch das ganze Dokument in der Reihenfolge der Zitate nummeriert. Eine Quelle, die zweimal zitiert wird, bekommt zwei Nummern, und ihre Fußnote steht unter der zweiten noch einmal, sodass jede Seite die Fußnoten ihrer eigenen Zitate trägt. Auf dem Bildschirm stehen die Fußnoten am Ende des Dokuments unter demselben Strich und mit denselben Nummern; jede nennt die Nummern, die sie zitieren.
+
+In der Datei ist ein Zitat eine Fußnote wie bei GitHub:
+
+```mdx
+LosOS hält das Wurzelverzeichnis im Speicher.[^handbuch]
+
+[^handbuch]: LosOS-Handbuch. Impermanence. https://losos.dasmat.us/
+```
+
+**Als PDF exportieren** neben **Drucken** setzt das Dokument auf der Box mit echten Seiten: Seitengröße und Ränder aus **Seite einrichten**, jede Fußnote unten auf der Seite, die sie zitiert, und das Inhaltsverzeichnis mit der Seitenzahl jeder Überschrift. Bilder neben dem Dokument oder in einem gepackten Dokument kommen hinein; Bilder von anderen Seiten bleiben draußen. Das PDF macht WeasyPrint auf der Box, ohne Netzwerk, und es lädt unter dem Namen des Dokuments mit `.pdf` herunter. **Drucken** bleibt der Druck des Browsers, mit den Fußnoten am Ende.
 
 ### Vorlagen und das Aussehen der Seite
 

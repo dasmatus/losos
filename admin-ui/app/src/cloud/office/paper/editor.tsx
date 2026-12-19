@@ -32,7 +32,6 @@ import { KeylineIcon } from "@/lib/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { intlTag } from "@/lib/i18n";
@@ -87,6 +86,8 @@ import { Strip } from "./strip";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import { figuresPlugin } from "./figures";
+import { footnotesPlugin } from "./footnotes";
+import { PrintButtons } from "./print-buttons";
 import { autolinks, taskBoxes } from "./gfm";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
@@ -96,7 +97,7 @@ import "./figures.css";
 import "./footnotes.css";
 import "./setup.css";
 import "./letter.css";
-import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
+import { ArrowLeft, Play } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
@@ -400,6 +401,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         layoutPlugin(),
         tocPlugin(ctx),
         figuresPlugin(ctx),
+        footnotesPlugin(),
         autolinks(),
         taskBoxes(),
         commentTargetPlugin(),
@@ -674,12 +676,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
         {meta !== null && <Faces people={people} me={meta.me.address} />}
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("paper.print")} onClick={printPage} data-action="print" />}>
-            <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t("paper.print")}</TooltipContent>
-        </Tooltip>
+        <PrintButtons onPrint={printPage} pdf={kind === "slides" ? null : { id: entry.id, name: entry.name, view }} />
         {kind === "paper" && <PublishMenu view={view} name={shownName(entry.name)} disabled={!loaded} />}
         {kind === "slides" && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="paper-present">

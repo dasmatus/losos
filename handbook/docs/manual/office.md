@@ -74,7 +74,7 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ### Native documents and presentations
 
-LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. One strip above the page holds every tool once: undo, redo and find, the paragraph style, bold, italic and the other marks, lists, the **Insert** menu (a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes), page setup or the slide layout, the comments and slides panels, and zoom. Printing and presenting sit beside the document's name. While a document is open, the command palette (**Ctrl Shift P**) lists the same actions, and a few the strip leaves out, such as find and replace or moving a slide.
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. One strip above the page holds every tool once: undo, redo and find, the paragraph style, bold, italic and the other marks, lists, the **Insert** menu (a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes), page setup or the slide layout, the comments and slides panels, and zoom. Printing, exporting a PDF and presenting sit beside the document's name. While a document is open, the command palette (**Ctrl Shift P**) lists the same actions, and a few the strip leaves out, such as find and replace or moving a slide.
 
 To comment on a passage, select it and press **Comment** in the bar that appears over it, then write the comment and press Enter. In a document the comment also goes to the document's room in LosOS Chat with a link back to the passage. The **Comments** panel beside the page lists every comment; **Resolve** takes one off once it is dealt with.
 
@@ -122,6 +122,20 @@ See <Ref to="ports" />.
 
 GitHub's Markdown works as written: tables, task lists (click a box to tick it), ~~strikethrough~~, footnotes, fenced code, and addresses like `https://…` or `name@host` that become links as you type them.
 
+### Footnotes and PDF
+
+**Insert → Footnote** cites a source. The citation is a small raised number, and the note's text goes at the foot of the page, under a short rule, the way Slovak papers set them ("pod čiarou"). Notes are numbered through the whole document in the order they are cited. A source cited twice gets two numbers, and its note is printed again under the second one, so every page carries the notes of its own citations. On the screen the notes stand at the end of the document under the same rule, with the same numbers; each note lists the numbers that cite it.
+
+In the file a citation is a GitHub footnote:
+
+```mdx
+LosOS keeps the root in memory.[^handbook]
+
+[^handbook]: LosOS Handbook. Impermanence. https://losos.dasmat.us/
+```
+
+**Export PDF**, beside **Print**, lays the document out on the box with real pages: the page size and margins from **Page setup**, each footnote at the foot of the page that cites it, and the table of contents with each heading's page number. Pictures beside the document or inside a packed one go in; pictures from other sites are left out. The PDF is made on the box by WeasyPrint, with no network, and downloads as the document's name with `.pdf`. **Print** stays the browser's own print, with the notes at the end.
+
 ### Templates and the page's look
 
 A document's look lives in its properties at the top of the file: margins on each side, the font and its size, line spacing, justified or left-aligned text, paragraph indent, where the page number goes, a title page, and numbered chapters. **New template** makes a `.tmplt` file with a title page, a page break and a first chapter. Everything before the first page break is the title page: centred, its heading the largest line, and no page number on it, however many lines it gets.
@@ -147,6 +161,7 @@ headings:
 | `headings` | `numbered`, `sizes` (such as `[16pt, 14pt, 12pt]`), `center`, `bold` and `pageBreakBefore`, the last level each applies to |
 
 A table of contents leaves the title page out and starts at the chapters, with their numbers when they are numbered.
+
 
 ### Issues and boards from Repos
 
