@@ -200,10 +200,12 @@ eigenen Konten der Box reserviert.
 Jede Person mit der Gruppe `losos-account` (Eigenes Konto im Bereich
 Benutzer) pflegt ihren eigenen Namen, ihre E-Mail-Adresse und ihr Passwort
 über `GET` und `POST /api/account`. Authenticator-App und Passkeys hält
-LosOS Login in seiner eigenen Datenbank; sie hinzuzufügen oder zu entfernen
-verlangt einen Einmalcode, den es sonst per Mail schicken würde, also
-schreibt sein Notifier den Code in eine Datei, und `POST /api/account/code`
-gibt ihn hinter dem Passwort der Person heraus. Ein Administrator setzt mit
+LosOS Login, der eigene Anmeldedienst der Box, in seiner Datenbank unter
+`/var/lib/losos-login`, und das Geheimnis jeder App versiegelt es mit einem
+Schlüssel aus dem Speicher der Zugangsdaten. Der Bereich Dein Konto fügt sie
+über die eigene API von LosOS Login hinzu oder entfernt sie, nachdem die
+Person ihr Passwort noch einmal eingibt; das gilt fünf Minuten. Ein
+Administrator setzt mit
 `POST /api/people/rules` zwei Regeln: Zwei-Faktor-Anmeldung für alle und
 Passwörter, die nach einer Zahl von Tagen ablaufen. lososd markiert die
 Personendatei mit zwei Gruppen: `losos-two-factor` für alle mit einem

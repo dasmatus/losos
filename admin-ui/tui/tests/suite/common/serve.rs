@@ -126,7 +126,7 @@ impl Door {
         (status, "application/json", body.to_string())
     }
 
-    /// lososd: a live companion token, on the companion's routes only.
+    /// lososd: a live companion token, which reads and changes nothing.
     fn companion(&self, token: &str, method: &str, path: &str, body: &[u8]) -> Answer {
         let mut login = self.login.lock().unwrap();
         login.shown.push(token.to_string());
@@ -135,11 +135,11 @@ impl Door {
             return Self::json(401, &json!({ "error": "sign in" }));
         }
         if client.as_deref() == Some(losos_access::COMPANION_CLIENT_ID)
-            && !losos_access::companion_route(method, path)
+            && (!method.eq_ignore_ascii_case("GET") || path.starts_with("/api/settings"))
         {
             return Self::json(
                 403,
-                &json!({ "error": "the LosOS companion reads files, repositories, mail and the box's health, nothing else" }),
+                &json!({ "error": "your AI tools only read", "agents": true }),
             );
         }
         let parsed = serde_json::from_slice(body).unwrap_or(Value::Null);

@@ -262,22 +262,26 @@ token (30 days from its last use, rotated at every refresh). Both go into
 the `companion` keychain item and nowhere else; no AI tool's settings hold
 them.
 
-`losos mcp` sends each read as `GET` with `Authorization: Bearer
-<access token>`, straight to the box's API over the pinned certificate (no
-envelope). nginx lets a Bearer request through its authz location, and
-lososd takes a token that is not the spare key only from loopback, only
-under LosOS Login, and only in its `authelia_at_` shape: it asks LosOS Login
-about it (`/auth/api/oidc/introspection` as the confidential client
-`lososd`, whose secret the identity setup unit makes; the request's own
-host, because the issuer is per host) and keeps the answer for at most a
-minute and never past the token's expiry. A live token issued to
-`losos-companion` is the person it names, as the principal `Companion`,
-which is never an administrator and reaches only `GET` on
-`losos_access::COMPANION_ROUTES` (`/api/me`, `/api/status`, the two cloud
-and the two Git routes, and `/api/mail`, `/api/mail/messages` and
-`/api/mail/messages/{id}`, where `{id}` is one segment of letters, digits,
-`-` and `_`); everything else is 403. `/api/me` says `"companion": true`. A
-message the companion opens is not marked read.
+`losos mcp` lists the box's tools from `GET /api/agents/tools` (one per
+route of its API, `backend/agents.json`; the last list is kept in the
+companion's folder for a box out of reach) and sends each call with
+`Authorization: Bearer <access token>`, straight to the box's API over the
+pinned certificate (no envelope). nginx lets a Bearer request through its
+authz location, and lososd takes a token that is not the spare key only
+from loopback, only under LosOS Login, and only in its `authelia_at_`
+shape: it asks LosOS Login about it (`/auth/api/oidc/introspection` as the
+confidential client `lososd`, whose secret the identity setup unit makes;
+the request's own host, because the issuer is per host) and keeps the
+answer for at most a minute and never past the token's expiry. A live
+token issued to `losos-companion` is the person it names, as the principal
+`Companion`. It reaches only routes listed as tools, never the ones marked
+`never` (tokens, passwords, recovery, clearances, the grants themselves),
+and within those what the person allows in `agent-grants.json`: reads
+always, writes with `write`, administrator routes with `admin`, SDSMM with
+`secure`. A destructive tool needs `X-Losos-Confirm: <tool name>`, which
+`losos mcp` sends only when the agent passes `confirm` with that name.
+Everything else is 403 with `"agents": true`. `/api/me` says
+`"companion": true`. A message the companion opens is not marked read.
 
 A refresh is made under a lock file in the companion's folder, after reading
 the keychain again, because LosOS Login ends the whole sign-in when a used
@@ -297,39 +301,39 @@ servers that trust a public certificate.
 ## This computer: LosOS Cloud and LosOS Repos
 
 `losos cloud setup` and `losos repos setup` ask the box for a credential of
-the computer's own over a sealed call:
+the computer's own with the person's LosOS Login session, the one `losos
+login` made. No password is asked: LosOS Login asked for it, the second
+factor and consent at sign-in.
+
+```text
+POST /api/devices/backups  {"device", "only": "cloud"|"repos"}
+  -> {"cloud": {"user", "appPassword", "path"}|null,
+      "repos": {"user", "token", "path"}|null, "reposOff"?, "problems"?}
+```
+
+The credentials are the person's own, in their own accounts (the owner's
+are `notshared` and the configuration repository's owner). A LosOS Repos
+token named `LosOS on <device>` from an earlier setup is replaced, so
+setting up the same computer twice leaves one token. Its scopes are
+`write:repository` and `read:user`. `reposOff` means the box runs no LosOS
+Repos; 503 means the app cannot be asked yet; 403 with `locked` means LosOS
+Login holds the account until its rules are met. A box older than this
+route answers 404, and the client says it needs an update.
+
+LosOS Desktop's backups ask the same route for both at once, without
+`only`, through LosOS Login's device code sign-in as the client
+`losos-backups`. A `losos-backups` token lasts ten minutes, has no refresh
+token and reaches this route alone.
+
+The older routes, which take the owner's password, stay for other callers:
 
 ```text
 POST /api/devices/cloud  {"password", "device"}  -> {"user", "appPassword", "path"}
-POST /api/devices/repos    {"password", "device"}  -> {"user", "token", "path"}
+POST /api/devices/repos  {"password", "device"}  -> {"user", "token", "path"}
 ```
-
-The owner's password goes along because nothing less makes either one.
-LosOS Cloud mints an app password only once lososd has checked the owner's
-password against the people file (`backend/src/devices.rs`). LosOS Repos
-keeps no passwords either: after the same check lososd asks LosOS Repos as
-its administrator for a token (`POST /api/v1/admin/users/<owner>/tokens`).
-A token named `LosOS on <device>` from an earlier setup is replaced, so
-setting up the same computer twice leaves one token. Its scopes are
-`write:repository` and
-`read:user`.
 
 A wrong password is 403 with `wrongPassword: true`, not 401, so a client
-does not mistake it for a bad token. 409 with `gitOff: true` means the box
-runs no LosOS Repos, 429 that LosOS Cloud is throttling, 503 that one of the
-two cannot be asked yet.
-
-LosOS Desktop's backups ask for both at once without a password, through
-LosOS Login's device code sign-in as the client `losos-backups`:
-
-```text
-POST /api/devices/backups  {"device"}  -> {"cloud": {...}|null, "git": {...}|null, "gitOff"?, "problems"?}
-```
-
-LosOS Login has asked the person for their password, their second factor
-and their consent by then, so the route takes none. A `losos-backups` token
-lasts ten minutes, has no refresh token and reaches this route alone. It
-makes the credentials of the person it names, in their own accounts.
+does not mistake it for a bad token.
 
 On the computer, `git setup` writes git's global configuration for
 `<box>/git`: an empty `credential.<url>.helper` and then `!<losos> git

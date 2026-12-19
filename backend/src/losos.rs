@@ -16,7 +16,7 @@ use crate::model::{Mode, Rebuild, RebuildState, State};
 use crate::overrides::{parse_settings, DEFAULT_OVERRIDES_NIX};
 use serde_json::{json, Value};
 
-mod device_backups;
+pub mod device_backups;
 mod mesh;
 mod pull;
 pub(crate) use mesh::cmd_mesh_sync;
@@ -1329,26 +1329,24 @@ pub fn cmd_device_git<L: Losos>(
 /// `POST /api/devices/backups`: both credentials a computer's backups need,
 /// for the person LosOS Login signed the backups in as.
 ///
-/// LosOS Desktop's backups sign in with the device code flow as
-/// [`losos_access::BACKUPS_CLIENT_ID`], so LosOS Login asked for the
-/// person's password, their second factor when they have one, and their
-/// consent; the HTTP layer has checked the token with LosOS Login by now
-/// and passes the person it names. Nobody's password is here.
+/// LosOS Desktop's backups and the terminal client sign in with the device
+/// code flow, so LosOS Login asked for the person's password, their second
+/// factor when they have one, and their consent; the HTTP layer has checked
+/// the token with LosOS Login by now and passes the person it names.
 ///
 /// The person's own account in each app, as `crate::app_names` names it
 /// (the owner's is `notshared`): a LosOS Cloud app password, and a LosOS
-/// Git token that replaces one of the same name from an earlier sign-in of
-/// the same computer. A box without LosOS Repos answers `git: null` with
-/// `gitOff`, and the backups put repositories in LosOS Cloud instead. When
-/// neither app can be asked, it is not now.
+/// Repos token that replaces one of the same name from an earlier sign-in
+/// of the same computer; [`device_backups::Backups::mint`] makes just one.
+/// A box without LosOS Repos answers `repos: null` with `reposOff`.
 /// # Errors
-/// When either credential cannot be made.
+/// When neither credential can be made.
 pub fn cmd_device_backups<L: Losos>(
     l: &mut L,
     person: &crate::people::Person,
     device: &str,
 ) -> anyhow::Result<Value> {
-    device_backups::Backups::mint(l, person, device)
+    device_backups::Backups::mint(l, person, device, None)
 }
 
 /// What a refused mint says to the person whose backups asked for it.

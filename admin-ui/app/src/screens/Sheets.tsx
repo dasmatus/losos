@@ -3,8 +3,8 @@
  * Every byte on this page comes from /sheets/api/, which nginx proxies to
  * the hardened losos-sheets service on a Unix socket. The grid is React
  * state; nothing is server-rendered. The two Rust pieces imported below run
- * in WebAssembly here: the formula engine from backend/sheets-core and the
- * MDX renderer from backend/mdx, whose sanitizer is the only thing that
+ * in WebAssembly here: the formula engine from losos-project/common's
+ * sheets-core and the MDX renderer from its mdx crate, whose sanitizer is the only thing that
  * ever turns a cell's MDX source into HTML.
  *
  * The page is a spreadsheet workspace in the look of LosOS Office: one ribbon

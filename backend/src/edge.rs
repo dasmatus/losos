@@ -1664,6 +1664,7 @@ mod tests {
     }
 
     use super::*;
+    use rand::{random, rng};
     use std::net::IpAddr;
 
     #[test]
@@ -2489,10 +2490,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
     fn a_box_with_no_anchors_asks_no_edge_anything() {
         let wire = FakeWire::new(Ok(Some("{}".into())));
         let mut v = Vetter::new(None, Ledger::default());
-        assert_eq!(
-            v.vet(GW, &wire, &rand::random::<u64>().to_string(), 1, &mut rand::rng()),
-            (None, false)
-        );
+        let answer = v.vet(GW, &wire, &random::<u64>().to_string(), 1, &mut rng());
+        assert_eq!(answer, (None, false));
         assert_eq!(wire.asked.get(), 0);
     }
 
@@ -2501,10 +2500,8 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let mut v = Vetter::new(Some(Anchors::default()), Ledger::default());
         for answer in [Ok(None), Err("timed out".to_string())] {
             let wire = FakeWire::new(answer);
-            assert_eq!(
-                v.vet(GW, &wire, &rand::random::<u64>().to_string(), 1, &mut rand::rng()),
-                (None, false)
-            );
+            let answer = v.vet(GW, &wire, &random::<u64>().to_string(), 1, &mut rng());
+            assert_eq!(answer, (None, false));
             assert_eq!(wire.asked.get(), 1);
         }
     }
@@ -2514,8 +2511,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let wire = FakeWire::new(Ok(Some("{\"settings\":1}".into())));
         let mut v = Vetter::new(Some(Anchors::default()), Ledger::default());
         for round in 1..=2 {
-            let (g, changed) =
-                v.vet(GW, &wire, &rand::random::<u64>().to_string(), round, &mut rand::rng());
+            let (g, changed) = v.vet(GW, &wire, &random::<u64>().to_string(), round, &mut rng());
             assert!(!changed);
             match g {
                 Some(Gateway::Refused { code, .. }) => assert_eq!(code, "malformed"),
@@ -2533,7 +2529,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             disabled: vec![disabled_entry()],
         };
         let mut v = Vetter::new(Some(Anchors::default()), ledger.clone());
-        let (g, changed) = v.vet(GW, &wire, "00", 5, &mut rand::rng());
+        let (g, changed) = v.vet(GW, &wire, &random::<u64>().to_string(), 5, &mut rng());
         assert!(!changed);
         assert_eq!(wire.asked.get(), 0);
         assert!(matches!(g, Some(Gateway::Disabled { ref code, .. }) if code == "tainted"));

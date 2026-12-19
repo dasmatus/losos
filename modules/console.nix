@@ -67,7 +67,7 @@ let
           label = "Web server";
         }
         {
-          unit = "authelia-losos";
+          unit = "losos-login";
           label = "LosOS Login";
           after = "/var/lib/losos-identity/users.yml";
         }

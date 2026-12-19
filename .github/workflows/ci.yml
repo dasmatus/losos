@@ -257,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -329,8 +329,9 @@ jobs:
       matrix:
         include:
           - id: libs
-    # Mirrors devenv.nix's `lint-wasm`. In sequence it covers plugins, mdx,
-    # sheets-core, Diagrams' core and admin-ui/tui:
+    # Mirrors devenv.nix's `lint-wasm`. In sequence it covers plugins,
+    # Diagrams' core and admin-ui/tui (mdx and sheets-core are
+    # losos-project/common's, linted there):
     # its wasm32 build is the browser bundle nix's losos-tui-wasm packages
     # (the crate's own window is wasm32-only: the target table in Cargo.toml
     # switches the sources over). Same toolchain as the clippy job; nixpkgs'
@@ -350,8 +351,6 @@ jobs:
             for plugin in backend/plugins/*/Cargo.toml; do
               check "$plugin" "$plugin" --target wasm32-unknown-unknown --all-targets
             done
-            check mdx backend/mdx/Cargo.toml --target wasm32-unknown-unknown --features wasm
-            check sheets-core backend/sheets-core/Cargo.toml --target wasm32-unknown-unknown --features wasm
             check lab-core admin-ui/lab/core/Cargo.toml --target wasm32-unknown-unknown --lib
             check tui admin-ui/tui/Cargo.toml --target wasm32-unknown-unknown --all-targets
             if [ -n "$failed" ]; then
@@ -375,7 +374,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/mdx backend/sheets-core backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -706,10 +705,8 @@ jobs:
     # must run), so its outcome goes out here and `result` fails on it.
     outputs:
       playwright: ${{ steps.build-admin-ui-check.outcome }}
-    # With the calls browser checks the job took about 41 minutes on a warm
-    # run and hit 60 on a slow runner. It has since outgrown 90 too: the run
-    # of 2026-11-10 12:06 was cancelled mid "build the Playwright check" at
-    # 90:17, so 120 is the re-time.
+    # With the calls browser checks the job took about 41 minutes warm and
+    # outgrew 90 on a slow runner, so 120 is the re-time.
     permissions:
       contents: read
       issues: write
@@ -769,21 +766,23 @@ jobs:
           name: losos-registrar-dev-machine
           path: dev-machine
           retention-days: 1
-      # The Playwright suite (admin-ui/app/tests/*.browser.ts) against the
-      # production bundle, in headless chromium from nixpkgs. No /dev/kvm
-      # needed, unlike the VM tests. Reuses the node_modules fetched just above.
+      # The Playwright suite (admin-ui/app/tests/*.browser.ts) in headless
+      # chromium from nixpkgs, no /dev/kvm; its videos are kept on red too.
       - name: build the Playwright check
         id: build-admin-ui-check
         continue-on-error: true
         run: |
           set -o pipefail
-          nix build .#checks.x86_64-linux.losos-admin-ui -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
+          nix build .#checks.x86_64-linux.losos-admin-ui --keep-failed -o result-playwright -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       - name: file an issue for the failed nix build
         if: steps.build-admin-ui-check.outcome == 'failure'
         continue-on-error: true
         uses: ./.github/actions/nix-build-failure
         with:
           target: .#checks.x86_64-linux.losos-admin-ui
+      - uses: ./.github/actions/browser-videos
+        if: ${{ !cancelled() }}
+        with: { name: playwright-videos, result: result-playwright, log: "${{ runner.temp }}/nix-build.log" }
       # Export the built SPA and the handbook for the iso job, exactly as the
       # losos-ctl job exports its crate and for the same reason. flake.nix
       # puts both in isoImage.storeContents, so without this the ISO job
