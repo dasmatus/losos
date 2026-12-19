@@ -203,7 +203,7 @@ async function chat(s, p) {
   await p.waitForURL(`${MATT}/chat/**`);
   const log = p.getByRole("log");
   await log.getByText("opened pull request #1", { exact: false }).first().waitFor();
-  await log.getByText("@eva:kitchenbox.local", { exact: false }).first().waitFor();
+  await log.getByText(/@eva:kitchenbox\.local|Eva/).first().waitFor(); // the sender, by name or id
   await s.take(p, "matus-room", "the same room in Matus's chat on mattbox", { kind: "none" }, { log });
 }
 
