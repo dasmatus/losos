@@ -1,15 +1,11 @@
 //! What the installer medium's boot screen shows while `losos-ctl install`
 //! runs under it.
-//!
 //! The medium boots under the same Plymouth theme as an installed box
 //! (modules/splash.nix, modules/splash/losos.script): the salmon, and a panel
 //! of rows under it. The theme takes the rows as one status message,
-//! `losos:` followed by the rows joined with `|`, each led by a style
-//! character. This module builds those rows, so what each screen says is
-//! tested here and the IO side (`installer_io.rs`) only sends them.
-//!
-//! The screens: the firmware menu with its countdown, the install's steps
-//! with the current one marked, the wait for a network, and how it ended.
+//! `losos:` followed by the rows joined with `|`, each led by a style. This
+//! module builds those rows; `installer_io.rs` only sends them.
+//! Screens: firmware menu, install steps, network wait, and how it ended.
 
 use crate::installer::{Extra, Step as PlanStep};
 
@@ -211,6 +207,9 @@ pub(crate) fn progress(p: &Progress) -> Vec<Row> {
     }
     if let Some(activity) = &p.activity {
         rows.push(Row::Strong(format!("Now: {activity}")));
+    }
+    if let Some(url) = crate::install_watch::Watch::primary_url() {
+        rows.push(Row::Muted(format!("Watch in a browser: {url}")));
     }
     rows.push(Row::Gap);
     if let Some(secs) = p.network_wait {

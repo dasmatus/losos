@@ -40,6 +40,7 @@ import home from "./home";
 import homeDesk from "./home-desk";
 import inference from "./inference";
 import install from "./install";
+import installWatch from "./install-watch";
 import diagrams from "./diagrams";
 import diagramsCards from "./diagrams-cards";
 import diagramsErrors from "./diagrams-errors";
@@ -123,6 +124,7 @@ export const MESSAGES = {
   ...tracker,
   ...gitReview,
   ...install,
+  ...installWatch,
   ...look,
   ...pictures,
   ...agents,
