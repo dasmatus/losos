@@ -38,33 +38,6 @@
     "admin-ui/app/src/App.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/ai/on-device/ask.ts": {
-      "constant": 5
-    },
-    "admin-ui/app/src/ai/on-device/engine.ts": {
-      "constant": 1
-    },
-    "admin-ui/app/src/ai/on-device/generate.ts": {
-      "constant": 9
-    },
-    "admin-ui/app/src/ai/on-device/placement.ts": {
-      "constant": 2
-    },
-    "admin-ui/app/src/ai/on-device/prompt.ts": {
-      "constant": 15
-    },
-    "admin-ui/app/src/ai/on-device/route.ts": {
-      "constant": 2
-    },
-    "admin-ui/app/src/ai/on-device/tokenizer.ts": {
-      "constant": 3
-    },
-    "admin-ui/app/src/ai/on-device/use-ai-route.ts": {
-      "constant": 2
-    },
-    "admin-ui/app/src/ai/on-device/worker.ts": {
-      "constant": 8
-    },
     "admin-ui/app/src/app-frame/data.ts": {
       "constant": 1
     },
@@ -1049,9 +1022,6 @@
     "admin-ui/app/tests/office.browser.ts": {
       "constant": 3
     },
-    "admin-ui/app/tests/on-device-ai.unit.ts": {
-      "constant": 3
-    },
     "admin-ui/app/tests/pages.browser.ts": {
       "constant": 5
     },
@@ -1072,9 +1042,6 @@
     },
     "admin-ui/app/tests/profile.browser.ts": {
       "constant": 2
-    },
-    "admin-ui/app/tests/quick-actions.browser.ts": {
-      "constant": 1
     },
     "admin-ui/app/tests/repos-mdx.browser.ts": {
       "constant": 6

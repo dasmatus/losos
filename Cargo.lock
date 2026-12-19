@@ -6310,6 +6310,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-ai-guard"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "losos-app"
 version = "0.1.0"
 dependencies = [
@@ -6366,6 +6373,7 @@ dependencies = [
  "k256 0.14.0",
  "kamadak-exif",
  "losos-access",
+ "losos-ai-guard",
  "losos-backup",
  "losos-credentials",
  "losos-edge-path",
@@ -6583,6 +6591,7 @@ dependencies = [
 name = "losos-plugin-assistant"
 version = "0.1.0"
 dependencies = [
+ "losos-ai-guard",
  "losos-plugin",
  "serde",
  "serde_json",
