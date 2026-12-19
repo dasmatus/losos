@@ -22,7 +22,7 @@ noch über einen Webbrowser.
 
 ## Was sie von einem NAS unterscheidet \{#what-makes-it-different-from-a-nas}
 
-![Im Inneren einer Box: nginx ist die einzige Eingangstür und führt zu LosOS Cloud, LosOS Repos und den Admin-Seiten; dahinter der Steuerdienst mit den zwei Apps daneben, der eigene Cluster der Box für als shared installierte Apps und der Mesh-Agent; darunter eine Systemfestplatte im RAM und ein verschlüsseltes Volume.](@site/docs/img/box-architecture-de.svg)
+![Im Inneren einer Box: nginx ist die einzige Eingangstür und führt zu LosOS Cloud, LosOS Repos und den Admin-Seiten; dahinter der Steuerdienst mit den zwei Apps daneben, rootless Docker pro Konto für als shared installierte Apps und Docker Swarm mit Routing-Mesh, verschlüsseltem Overlay losos-mesh und Hivemind-Speicherpool; darunter eine Systemfestplatte im RAM und ein verschlüsseltes Volume.](@site/docs/img/box-architecture-de.svg)
 
 - **Sie vergisst alles, was sie nicht braucht.** Die Box baut ihre
   Systemfestplatte bei jedem Start von Grund auf neu. Nur deine Daten, die
@@ -55,5 +55,6 @@ noch über einen Webbrowser.
 - Kein Backup. Die Box ist eine Kopie. Bewahre von allem, was du nicht
   verlieren darfst, eine weitere Kopie auf. Die Desktop- und Handy-Clients
   von LosOS Cloud sind ein Weg dazu.
-- Nicht fertig. Der Marktplatz, ein gemeinsamer Speicherpool über mehrere
-  Boxen und ein signierter Installer kommen noch.
+- Nicht fertig. Der Marktplatz, ein gemeinsamer Hivemind-Speicherpool über
+  mehrere Boxen im verschlüsselten Overlay-Netz von Docker Swarm und ein
+  signierter Installer kommen noch.

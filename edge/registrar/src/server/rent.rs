@@ -1,5 +1,5 @@
 //! Rented compute (`POST /market/compute/rent`): what a request may ask
-//! for, and the fenced Kubernetes Job it becomes.
+//! for, and the fenced Docker Swarm workload it becomes.
 
 use serde::Deserialize;
 use serde_json::Value;

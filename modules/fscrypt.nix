@@ -14,7 +14,7 @@
 #
 #   powered off          LUKS locked      -> key unreachable, data opaque
 #   booted, sharing off  key not in keyring -> data opaque even to root
-#   booted, sharing on   key in keyring   -> Longhorn and the pods can read it
+#   booted, sharing on   key in keyring   -> Docker Swarm and the pods can read it
 #
 # The same holds, with its own key, policy and switch, for the kindashared
 # domain (/home/kindashared/data, losos.kindashared.fscrypt.*): the account
@@ -92,7 +92,7 @@ let
       # The protector name fscrypt records in its metadata. Stable, because
       # `fscrypt unlock` finds the protector by it on every later boot.
       protector = "losos-${user}";
-      # Namespaced per contributing box, so a pooled Longhorn volume stays
+      # Namespaced per contributing box, so a pooled Swarm volume stays
       # attributable to the machine that supplied it: <machine-id>/<username>.
       #
       # /etc/machine-id is itself a persisted file (modules/impermanence.nix
@@ -174,7 +174,7 @@ let
       requires = [ "losos-fscrypt-setup.service" ];
       before = [
         "k3s.service"
-        "rke2-agent.service"
+        "losos-docker-${d.user}.service"
       ];
       serviceConfig = {
         Type = "oneshot";
@@ -223,7 +223,7 @@ let
         ${
           if d.sharing then
             ''
-              # Sharing is on: put the key in the kernel keyring so Longhorn and
+              # Sharing is on: put the key in the kernel keyring so Docker Swarm and
               # the pods can read the domain. Unlocking an already-unlocked
               # policy is not an error worth failing the unit over.
               ${fscrypt} unlock "$policy" --key=${d.runKey} --quiet || true
@@ -343,8 +343,8 @@ in
       # restarts it), and it drives the domain to whichever state the toggle
       # now says.
       #
-      # Ordered before both Kubernetes instances: the local cluster's pods and
-      # Longhorn on the mesh both mount the shared domain, and a pod that starts
+      # Ordered before the local cluster and Docker Swarm: both mount the shared
+      # domain, and a container that starts
       # against a locked directory sees an empty encrypted view rather than an
       # error.
       // lib.listToAttrs (map domainUnit domains);

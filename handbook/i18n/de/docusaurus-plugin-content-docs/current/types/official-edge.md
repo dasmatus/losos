@@ -16,7 +16,7 @@ kann auch auf dem Markt des Edge-Gateways handeln. Das Projekt betreibt das
 | Funktion               | Wie                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Fernzugriff**        | `https://<your-name>.<edge domain>` erreicht LosOS Cloud und LosOS Repos über einen verschlüsselten Tunnel, den die Box nach außen öffnet. Die Admin-Seiten veröffentlicht die Box nie; sie bleiben nur im LAN erreichbar, auch über den Tunnel. |
-| **Das Mesh**           | Die Box tritt einem Kubernetes-Cluster bei, den die Edge betreibt. Ihre freie Festplatte wird Teil eines gemeinsamen, replizierten Pools; ihre freie CPU führt innerhalb der Stunden, die du erlaubst, Arbeit anderer Leute aus, und nur, solange die Box untätig ist. |
+| **Das Mesh**           | Die Box tritt einem Docker-Swarm-Mesh bei, den die Edge betreibt, mit eingebautem Routing Mesh und Load Balancer. Ihre freie Festplatte wird Teil eines replizierten Hivemind-Pools über das verschlüsselte Overlay `losos-mesh`; ihre freie CPU führt innerhalb der Stunden, die du erlaubst, Arbeit anderer Leute aus, und nur, solange die Box untätig ist. |
 | **Der Markt**          | Du wirst für die Festplatte und die CPU bezahlt, die du teilst, und du kannst welche von anderen kaufen. Käufer zahlen in USDC, Bitcoin, Monero oder Zcash, und die Edge behält eine Gebühr von 4 %. Der Bereich Markt liegt in der Seitenleiste unter Mesh. |
 | **Box finden**         | Die Edge stellt die Seite bereit, die eine Box in deinem LAN aus einem Browser heraus findet.              |
 
@@ -213,7 +213,7 @@ Edge gefunden hat.
 | Netzwerk  | Auch von außerhalb erreichbar          | öffnet den Tunnel zur Edge                                              |
 | Netzwerk  | Eigene Domain                          | fügt eine Domain hinzu, die dir gehört; braucht eine offizielle Edge und eine Auszahlungsadresse im Bereich Markt |
 | Erweitert | `losos.edgeGateway.registrarUrl`             | freiwillige Edge-Adresse neben mDNS im lokalen Netz; standardmäßig leer |
-| Mesh      | Dem Mesh beitreten                     | nimmt diese Box in den Cluster der Edge auf; braucht eine erreichbare Edge, den Tunnel an und einen eigenen Namen |
+| Mesh      | Dem Mesh beitreten                     | nimmt diese Box in das Docker-Swarm-Mesh auf; braucht einen eigenen Namen und funktioniert auch ohne Edge im LAN |
 | Mesh      | Diese Box verleihen, während ich schlafe | verleiht CPU innerhalb der Stunden darunter, bei Leerlauf; braucht den Beitritt zum Mesh |
 | Mesh      | Stunden                                | das tägliche Zeitfenster, in der eigenen Zeitzone dieser Box            |
 | Markt     | Die Festplatte dieser Box mit dem Mesh teilen | leiht dem Pool freien Platz; braucht eine erreichbare Edge       |

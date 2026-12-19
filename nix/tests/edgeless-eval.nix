@@ -54,7 +54,7 @@ assert must (
   !(services ? losos-tunnel-client)
   && !(services ? losos-registrar-announce)
   && !(services ? losos-mesh-join)
-  && !(edgeless.services.rke2.enable or false)
+  && !(services ? losos-mesh-swarm)
 ) "install-edgeless still runs a unit that dials the edge";
 assert must (failing edgeless == [ ]) "install-edgeless has failing assertions";
 assert must (lib.any (a: lib.hasInfix "losos.edgeless" a.message) (

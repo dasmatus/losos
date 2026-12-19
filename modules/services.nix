@@ -8,8 +8,8 @@
 # Tahoe-LAFS used to be the third service here: a local introducer plus a
 # `shared` storage/client node, fronted by a port-based Nginx vhost on :3456
 # because the Tahoe WUI writes absolute links and has no path-prefix support.
-# It is gone. The shared user's storage domain is served by Longhorn on the
-# mesh rke2 cluster now (docs/superpowers/specs/2026-09-09-k3s-mesh-design.md),
+# It is gone. The shared user's storage domain is served by the Docker Swarm
+# mesh now (docs/superpowers/specs/2026-09-09-k3s-mesh-design.md),
 # and `shared`'s data directory is an fscrypt policy under /persist rather than
 # a Tahoe node directory. Nothing here replaces it, and that is the point: the
 # :3456 vhost was the only firewall hole this module punched, and the WUI it

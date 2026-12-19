@@ -35,10 +35,12 @@ engine's socket or address, so an app cannot ask for one.
 
 ## Network
 
-Rootless Docker has no bridges and no overlay networks on a box. Every
-service runs on the host network, as the app format already asks. rootlesskit
-gives the daemon a network namespace of its own through pasta. A port that a
-container opens there is opened on the box too.
+By itself, rootless Docker has no bridges and no overlay networks on a box.
+Every service then runs on the host network, as the app format already asks,
+and rootlesskit gives the daemon a network namespace of its own through
+pasta. A port that a container opens there is opened on the box too. Once the
+daemon joins a Swarm, Swarm adds the encrypted attachable overlay network
+`losos-mesh` for traffic between boxes.
 
 ## Store services
 
@@ -83,10 +85,34 @@ the kernel log and the clock, and allows only Unix, IP and netlink sockets.
 
 ## Swarm
 
-The same daemon can be a Swarm manager or worker. The role is picked at run
-time, so every box boots the same image. Swarm listens on every address
-inside the namespace and advertises the box's LAN address. Port 2377 then
-reaches the manager the same way any container port does.
+Docker Swarm is the box's mesh and its only container orchestration layer,
+replacing Kubernetes, k3s, rke2, kubectl and Helm. The same daemon can be a
+Swarm manager or worker; the role is picked at run time, so every box boots
+the same image. Swarm listens on every address inside the namespace and
+advertises the box's LAN address, so port 2377 reaches a manager the same way
+any container port does.
+
+Swarm brings its own plumbing:
+
+- a **built-in routing mesh** on the ingress overlay network, so a service's
+  published port answers on every box of the Swarm;
+- a **built-in load balancer** (a virtual IP and internal DNS service
+  discovery) that spreads requests over a service's healthy replicas;
+- service replication, placement constraints, secrets and configs;
+- an **encrypted, attachable overlay network**, `losos-mesh`, created at
+  `docker swarm init`. Hivemind pools storage over it
+  ([Hivemind](hivemind.md)).
+
+Swarm uses ports 2377/tcp (manager), 7946/tcp and 7946/udp (gossip) and
+4789/udp (VXLAN overlay).
+
+A box can start or join a Swarm on its LAN without an edge gateway, from
+**Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
+`GET /api/swarm` reports the status and nodes, and `POST /api/swarm/init`,
+`/api/swarm/join` and `/api/swarm/leave` start, join or leave a Swarm. An
+edge-connected box instead fetches its worker join token from the edge
+registrar and joins the manager named by `losos.cluster.serverAddr` through
+`losos-mesh-join`.
 
 `nix/tests/docker-accounts.nix` boots two boxes. It checks which daemons
 run, who owns them and who can open their sockets. It also forms a Swarm of

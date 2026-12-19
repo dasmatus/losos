@@ -10,8 +10,9 @@
 #     Traefik discovers the boxes from (its HTTP provider polls the
 #     registrar's loopback provider listener) and that writes the tunnel's
 #     file from a tenant registry.
-#   * the MESH CONTROL PLANE (`losos.edgeGateway.cluster.enable`) — an rke2 server
-#     that appliances join as agents, carrying Longhorn and mesh compute.
+#   * the MESH CONTROL PLANE (`losos.edgeGateway.cluster.enable`) — a Docker
+#     Swarm manager that appliances join on the LAN, carrying mesh compute
+#     and the encrypted `losos-mesh` overlay.
 #
 # The two halves are deliberately separable: an edge with
 # `losos.edgeGateway.cluster.enable = false` is exactly the proxy-only edge that
@@ -104,48 +105,20 @@ let
   # address, or when the edge advertises itself on the LAN (which rebinds it).
   registrarOffBox = cfg.registrarApiBind != "127.0.0.1" || cfg.lan.advertise;
 
-  # rke2 writes the admin kubeconfig here on a SERVER only; an agent never
-  # gets one. Both mesh units below run on the edge, so this path is real.
-  meshKubeconfig = "/etc/rancher/rke2/rke2.yaml";
-
-  # Credentials the registrar's join route presents to the mesh apiserver
-  # when it deletes a stale node object. Runtime paths, never store paths:
-  # losos-mesh-rbac.service extracts both out of the cluster after rke2 has
-  # applied the RBAC manifest below.
-  meshKubeTokenFile = "/var/secrets/losos-mesh-kube-token";
-  meshKubeCaFile = "/var/secrets/losos-mesh-kube-ca.crt";
-
-  # Written by the registrar's reconciler (one entry per enrolled tenant),
-  # read by losos-mesh-taint.service. Lives in the registrar's StateDirectory
-  # so it survives a restart without a second persistence story.
+  # Written by the registrar's reconciler (one entry per enrolled tenant).
+  # Lives in the registrar's StateDirectory so it survives a restart without a
+  # second persistence story.
   computeWindowsFile = "/var/lib/losos-registrar/compute-windows.json";
-
-  # The ServiceAccount the join route authenticates as, and the
-  # non-expiring Secret that carries its token. A projected token would be
-  # the modern spelling, but it expires and is only mountable into a pod —
-  # the registrar is a plain systemd service reading a file, so it needs the
-  # legacy `kubernetes.io/service-account-token` Secret.
-  meshSaName = "losos-registrar";
 
   # The backup door on bought storage (edge/registrar/src/server/storage.rs):
   # restic's REST server, started by the registrar on a buyer's volume on
-  # this node. Its image rides in rke2's airgap folder, so nothing is pulled.
+  # this node. Its image is preloaded on the edge, so nothing is pulled.
   backupsOn = cfg.market.enable && meshEnabled && cfg.market.backups.enable;
   restServerImage = (import ../nix/images.nix { inherit pkgs; }).losos-image-rest-server;
   restServerRef = "${restServerImage.imageName}:${restServerImage.imageTag}";
-  meshSaSecretName = "losos-registrar-token";
 
-  # Applied to a mesh node object while its owner's compute window is shut.
-  # NoExecute evicts serving AI jobs at window close (SkyPilot Phase 1 Task 5),
-  # so "share my compute when I sleep" means jobs stop running outside the
-  # window. Workloads that must survive (hosted VMs, CDI importers) tolerate
-  # all effects on this taint.
-  computeWindowTaint = "losos.dev/compute-window";
-
-  # Agents dial the SUPERVISOR port, not the apiserver's 6443. Handing back
-  # the apiserver URL here would produce a node that retries forever with a
-  # TLS error nobody on the appliance can read.
-  meshServerAddr = "https://${cfg.cluster.advertiseAddr}:${toString cfg.cluster.supervisorPort}";
+  # Appliances join the Docker Swarm manager on its control port.
+  meshServerAddr = "${cfg.cluster.advertiseAddr}:2377";
 
   # Format a `host:port` socket string for the registrar's `--listen`,
   # bracketing IPv6 literals: `::` → `[::]:8443`, `0.0.0.0` → `0.0.0.0:8443`
@@ -437,344 +410,6 @@ let
       cfg.registrar.bansFile
     ];
 
-  # RBAC for the registrar's stale-node cleanup, shipped as an rke2
-  # auto-deploy manifest so the cluster brings its own credentials up rather
-  # than needing an operator with kubectl on first boot.
-  #
-  # Least privilege, and it is narrower than "get/delete on nodes and
-  # secrets" sounds: nodes are cluster-scoped so they need a ClusterRole, but
-  # the only Secret the registrar ever touches is
-  # <node>.node-password.rke2 in kube-system. A ClusterRole cannot say "in
-  # kube-system" — it would hand out every Secret in the cluster, including
-  # the mesh agent token itself — so the Secret half is a namespaced Role.
-  meshRbacManifest = [
-    {
-      apiVersion = "v1";
-      kind = "ServiceAccount";
-      metadata = {
-        name = meshSaName;
-        namespace = "kube-system";
-      };
-    }
-    {
-      apiVersion = "rbac.authorization.k8s.io/v1";
-      kind = "ClusterRole";
-      metadata.name = meshSaName;
-      rules = [
-        {
-          apiGroups = [ "" ];
-          resources = [ "nodes" ];
-          verbs = [
-            "get"
-            "delete"
-          ];
-        }
-      ]
-      # Market fulfilment (edge/registrar/src/market.rs): a paid storage
-      # order becomes a PersistentVolumeClaim in a `market-<buyer>` namespace.
-      # Neither can be scoped to those namespaces — a namespace does not exist
-      # before it is created, and a ClusterRole cannot say "namespaces named
-      # market-*" — so these are create/get only, never update or delete, and
-      # present only when the market is on.
-      ++ lib.optionals cfg.market.enable [
-        {
-          apiGroups = [ "" ];
-          resources = [
-            "namespaces"
-            "persistentvolumeclaims"
-          ];
-          verbs = [
-            "get"
-            "create"
-          ];
-        }
-      ]
-      # The backup door (edge/registrar/src/server/storage.rs): one
-      # rest-server Deployment, a Service and the Secret with its one
-      # password per bought volume that a box backs up to, in the buyer's
-      # namespace. Create and get only, and never a read of a Secret —
-      # except `patch` on the Deployment, which is how a lapsed order's
-      # server is scaled to zero when the paid time is over.
-      ++ lib.optionals backupsOn [
-        {
-          apiGroups = [ "apps" ];
-          resources = [ "deployments" ];
-          verbs = [
-            "get"
-            "create"
-            "patch"
-          ];
-        }
-        {
-          apiGroups = [ "" ];
-          resources = [ "services" ];
-          verbs = [
-            "get"
-            "create"
-          ];
-        }
-        {
-          apiGroups = [ "" ];
-          resources = [ "secrets" ];
-          verbs = [ "create" ];
-        }
-      ]
-      # Machine fulfilment (edge/registrar/src/server/vm.rs): one
-      # VirtualMachine per paid replica and a Service in front, in the same
-      # `market-<buyer>` namespaces. `patch` is the halt of a lapsed order
-      # (runStrategy only) and `list` the buyer's status page; still nothing
-      # that deletes.
-      ++ lib.optionals cfg.vms.enable [
-        {
-          apiGroups = [ "kubevirt.io" ];
-          resources = [ "virtualmachines" ];
-          verbs = [
-            "get"
-            "list"
-            "create"
-            "patch"
-          ];
-        }
-        {
-          apiGroups = [ "" ];
-          resources = [ "services" ];
-          verbs = [
-            "get"
-            "create"
-          ];
-        }
-      ];
-    }
-    {
-      apiVersion = "rbac.authorization.k8s.io/v1";
-      kind = "ClusterRoleBinding";
-      metadata.name = meshSaName;
-      roleRef = {
-        apiGroup = "rbac.authorization.k8s.io";
-        kind = "ClusterRole";
-        name = meshSaName;
-      };
-      subjects = [
-        {
-          kind = "ServiceAccount";
-          name = meshSaName;
-          namespace = "kube-system";
-        }
-      ];
-    }
-    {
-      apiVersion = "rbac.authorization.k8s.io/v1";
-      kind = "Role";
-      metadata = {
-        name = meshSaName;
-        namespace = "kube-system";
-      };
-      rules = [
-        {
-          apiGroups = [ "" ];
-          resources = [ "secrets" ];
-          verbs = [
-            "get"
-            "delete"
-          ];
-        }
-      ];
-    }
-    {
-      apiVersion = "rbac.authorization.k8s.io/v1";
-      kind = "RoleBinding";
-      metadata = {
-        name = meshSaName;
-        namespace = "kube-system";
-      };
-      roleRef = {
-        apiGroup = "rbac.authorization.k8s.io";
-        kind = "Role";
-        name = meshSaName;
-      };
-      subjects = [
-        {
-          kind = "ServiceAccount";
-          name = meshSaName;
-          namespace = "kube-system";
-        }
-      ];
-    }
-    {
-      apiVersion = "v1";
-      kind = "Secret";
-      type = "kubernetes.io/service-account-token";
-      metadata = {
-        name = meshSaSecretName;
-        namespace = "kube-system";
-        annotations."kubernetes.io/service-account.name" = meshSaName;
-      };
-    }
-  ];
-
-  # Extracts the ServiceAccount token and the cluster CA into the two
-  # runtime files the registrar reads. Deliberately a poller (see the unit's
-  # Restart=on-failure): rke2-server.service reports started well before the
-  # apiserver answers, and the token controller populates the Secret's data
-  # some time after the manifest is applied, so the first few runs are
-  # *expected* to fail. Every failure path here is a non-zero exit rather
-  # than a half-written file — a truncated token would make the join route
-  # 503 with a Kubernetes 401 in the log and no obvious cause.
-  meshRbacScript = pkgs.writeShellScript "losos-mesh-rbac" ''
-    set -euo pipefail
-    export PATH=${
-      lib.makeBinPath [
-        pkgs.kubectl
-        pkgs.coreutils
-      ]
-    }
-    export KUBECONFIG=${meshKubeconfig}
-
-    # Fails while the apiserver is still coming up, which is the point.
-    kubectl -n kube-system get serviceaccount ${meshSaName} >/dev/null
-
-    [ -d /var/secrets ] || install -d -m 0700 /var/secrets
-    umask 077
-
-    tok=${meshKubeTokenFile}.tmp
-    ca=${meshKubeCaFile}.tmp
-
-    kubectl -n kube-system get secret ${meshSaSecretName} \
-      -o jsonpath='{.data.token}' | base64 -d > "$tok"
-    [ -s "$tok" ]
-    chmod 0600 "$tok"
-    mv -f "$tok" ${meshKubeTokenFile}
-
-    kubectl -n kube-system get secret ${meshSaSecretName} \
-      -o jsonpath='{.data.ca\.crt}' | base64 -d > "$ca"
-    [ -s "$ca" ]
-    chmod 0644 "$ca"
-    mv -f "$ca" ${meshKubeCaFile}
-  '';
-
-  # Applies or removes the compute-window taint on every enrolled mesh node.
-  #
-  # This runs on the EDGE and not on the appliance because it cannot run on
-  # the appliance: the NodeRestriction admission plugin forbids a kubelet
-  # from editing its own node's taints, and rke2's --node-taint is fixed for
-  # the life of the process. So the box that knows what time it is locally is
-  # not the box allowed to act on it — see the timezone note below.
-  #
-  # Failing open is not an option: an unreadable or malformed window is
-  # treated as "closed", so a corrupt state file costs the mesh some capacity
-  # instead of quietly scheduling strangers' workloads onto someone's box in
-  # the middle of their working day.
-  meshTaintScript = pkgs.writeShellScript "losos-mesh-taint" ''
-    set -euo pipefail
-    export PATH=${
-      lib.makeBinPath [
-        pkgs.kubectl
-        pkgs.jq
-        pkgs.coreutils
-      ]
-    }
-    export KUBECONFIG=${meshKubeconfig}
-
-    windows=${computeWindowsFile}
-    if [ ! -e "$windows" ]; then
-      # The registrar writes this on its first reconcile tick. Before that
-      # there is nothing to enforce, and exiting 0 keeps a fresh edge from
-      # logging a failed unit every five minutes.
-      exit 0
-    fi
-
-    # NOTE(timezone): the taint is written HERE, because the edge is the only
-    # node the NodeRestriction plugin lets write it — so the comparison happens
-    # on a machine that is not the owner's. This edge is a VPS and runs UTC; the
-    # appliance ships Europe/Berlin. So the window is evaluated in the zone the
-    # APPLIANCE sent with it, not in ours.
-    #
-    # This used to read the edge's clock and a note here claimed the two "agree
-    # by default (both UTC)". That was false for the appliance half, and the
-    # cost was not academic: a 23:00-07:00 window entered by an owner in Berlin
-    # was enforced 00:00-08:00 in winter and 01:00-09:00 in summer, sliding an
-    # hour at each DST change — precisely the "strangers' workloads in the
-    # middle of their working day" this script's fail-closed rule exists to
-    # prevent. Do not hoist `now` back out of the loop: it is per-node now
-    # because the zone is.
-    in_window() {
-      local s e now tz
-      tz="$3"
-      case "$1" in [0-9][0-9]:[0-9][0-9]) ;; *) return 1 ;; esac
-      case "$2" in [0-9][0-9]:[0-9][0-9]) ;; *) return 1 ;; esac
-      # An empty or unresolvable zone makes `date` fall back to UTC silently.
-      # The registrar validates the name (window.rs valid_tz) and defaults it to
-      # UTC, so an empty value here means a row written before the field
-      # existed — which meant UTC anyway.
-      [ -n "$tz" ] || tz=UTC
-      now=$(( 10#$(TZ="$tz" date +%H) * 60 + 10#$(TZ="$tz" date +%M) ))
-      s=$(( 10#''${1%%:*} * 60 + 10#''${1##*:} ))
-      e=$(( 10#''${2%%:*} * 60 + 10#''${2##*:} ))
-      if [ "$s" -le "$e" ]; then
-        [ "$now" -ge "$s" ] && [ "$now" -lt "$e" ]
-      else
-        # end < start means the window wraps midnight, which is the normal
-        # case for "while I sleep".
-        [ "$now" -ge "$s" ] || [ "$now" -lt "$e" ]
-      fi
-    }
-
-    # Wire shape, and the only coupling between this unit and the registrar.
-    # It is defined by edge/registrar/src/window.rs, which owns the writer:
-    #   { "nodes": [ { "node_name": "mattbox-01", "share_compute": true,
-    #                  "window_start": "23:00", "window_end": "07:00",
-    #                  "tz": "Europe/Berlin", "idle": true } ] }
-    # A list under a named key rather than a bare array or a map: the named key
-    # leaves room for a sibling field later, and the list keeps the writer's
-    # output byte-stable so its reconciler can skip a no-op rewrite. node_name
-    # is the appliance id, which the join route forces them to be equal (gate 3
-    # in server.rs). Change the shape on one side only and the taint silently
-    # stops tracking the window — nothing here can tell an empty file from a
-    # renamed key.
-    jq -r '.nodes[]
-           | [ .node_name,
-               (.share_compute | tostring),
-               (.window_start // ""),
-               (.window_end // ""),
-               (.tz // "UTC"),
-               ((.idle // false) | tostring) ]
-           | @tsv' "$windows" |
-    while IFS=$'\t' read -r node share start end tz idle; do
-      # A tenant that has been issued a token but has not finished joining
-      # has no node object yet. Skip it rather than failing the whole run.
-      if ! kubectl get node "$node" >/dev/null 2>&1; then
-        continue
-      fi
-
-      # Three conditions, and they are not interchangeable.
-      #
-      #   share   the owner turned compute sharing on at all
-      #   window  the hours they said the box may be lent out
-      #   idle    whether they are actually using it right now
-      #
-      # The window is permission and idle is reality, and the mesh gets the
-      # machine only when both hold. Idle can withdraw availability inside a
-      # window; it can never grant it outside one, because an owner who set a
-      # window meant it and a box being quiet at 14:00 is not consent.
-      #
-      # `.idle // false` in the jq above is the fail-closed half: a registrar
-      # that has heard nothing from this box since it restarted, or whose last
-      # report is older than the heartbeat TTL, omits the field or writes
-      # false, and the taint stays on. "I could not tell" and "the owner is
-      # away" must never be the same answer.
-      if [ "$share" = "true" ] && [ "$idle" = "true" ] && in_window "$start" "$end" "$tz"; then
-        # `kubectl taint <node> key-` exits non-zero when the taint is not
-        # there, which is the steady state for an open window.
-        kubectl taint node "$node" ${computeWindowTaint}- >/dev/null 2>&1 || true
-      else
-        # NoExecute evicts serving AI pods at window close; VMs and other
-        # long-lived workloads tolerate all effects on this taint.
-        kubectl taint node "$node" \
-          ${computeWindowTaint}=closed:NoExecute --overwrite >/dev/null
-      fi
-    done
-  '';
-
   # The tunnel's state: its certificate, key and pin (the registrar serves
   # the pin at /tunnel-pin), and the file the registrar writes and the
   # tunnel server reads.
@@ -806,12 +441,6 @@ let
     (toString cfg.cluster.agentTokenFile)
     "--mesh-server-addr"
     meshServerAddr
-    "--kube-api"
-    "https://127.0.0.1:${toString cfg.cluster.apiPort}"
-    "--kube-token-file"
-    meshKubeTokenFile
-    "--kube-ca-file"
-    meshKubeCaFile
     "--compute-windows-file"
     computeWindowsFile
   ];
@@ -1449,17 +1078,6 @@ in
         '';
       }
       {
-        assertion =
-          (cfg.market.enable && cfg.market.storageClass == "longhorn") -> cfg.cluster.longhornChart != null;
-        message = ''
-          losos.edgeGateway.market.storageClass is "longhorn" but
-          losos.edgeGateway.cluster.longhornChart is null: no Longhorn means no such
-          storage class, so every paid storage order would wait for a volume
-          that never comes and be refunded. Keep the default chart, or name a
-          storage class this cluster has.
-        '';
-      }
-      {
         assertion = cfg.acmeEmail != null;
         message = "losos.edgeGateway.enable requires losos.edgeGateway.acmeEmail (Let's Encrypt account email).";
       }
@@ -1509,33 +1127,9 @@ in
         assertion = meshEnabled -> cfg.cluster.advertiseAddr != "";
         message = ''
           losos.edgeGateway.cluster.enable requires losos.edgeGateway.cluster.advertiseAddr.
-          It is what appliances are told to dial and what goes into the
-          server's TLS SAN list; a control plane behind NAT that advertises a
-          private address is unjoinable, and it fails at the agent, on a box
-          with no shell to read the error from.
-        '';
-      }
-      # rke2's own server config reference documents neither --https-listen-port
-      # nor --supervisor-port (https://docs.rke2.io/reference/server_config):
-      # the apiserver is pinned to 6443 and the supervisor to 9345. So these two
-      # options select what the FIREWALL opens and what the join route
-      # advertises, and nothing else. Left free they would open a port nothing
-      # listens on while agents kept dialling 9345 — a cluster that never forms,
-      # with a firewall that looks correct.
-      {
-        assertion = meshEnabled -> cfg.cluster.apiPort == 6443;
-        message = ''
-          losos.edgeGateway.cluster.apiPort must stay 6443: rke2 has no flag to move
-          the apiserver, so any other value only mis-programs the firewall and
-          the registrar's --kube-api.
-        '';
-      }
-      {
-        assertion = meshEnabled -> cfg.cluster.supervisorPort == 9345;
-        message = ''
-          losos.edgeGateway.cluster.supervisorPort must stay 9345: rke2 has no flag to
-          move the supervisor, so any other value only mis-programs the
-          firewall and the serverAddr handed to joining appliances.
+          It is what appliances are told to dial; a Swarm manager behind NAT
+          that advertises a private address is unjoinable, and it fails at the
+          appliance, on a box with no shell to read the error from.
         '';
       }
     ];
@@ -1580,14 +1174,6 @@ in
     # The zone directory: root writes (the registrar), knot reads.
     ++ lib.optionals dnsCfg.enable [
       "d /var/lib/losos-dns 0755 root root - -"
-    ]
-    # Longhorn runs iscsiadm and mount.nfs in the host's mount namespace with
-    # an FHS PATH, which on NixOS finds neither: they live in
-    # /run/current-system/sw/bin. /usr/local/sbin is on that PATH and empty
-    # on NixOS, so it points there. The appliance carries the same rule in
-    # modules/cluster.nix.
-    ++ lib.optionals (meshEnabled && cfg.cluster.longhornChart != null) [
-      "L+ /usr/local/sbin - - - - /run/current-system/sw/bin"
     ];
 
     environment.etc."losos/edge-access-keys.asc" = lib.mkIf (cfg.access.gpgKeys != [ ]) {
@@ -1601,17 +1187,11 @@ in
       after = [
         "network-online.target"
       ]
-      ++ lib.optional meshEnabled "losos-mesh-rbac.service"
       ++ lib.optional btcOn "bitcoind-losos.service"
       ++ lib.optional xmrOn "losos-monero-wallet.service";
-      # Wants, not Requires, on the RBAC extractor: the master-proxy half must
-      # keep serving /register and rewriting Traefik on an edge whose mesh
-      # apiserver is down or not yet up. A failed extraction costs the join
-      # route (503) and nothing else.
       wants = [
         "network-online.target"
       ]
-      ++ lib.optional meshEnabled "losos-mesh-rbac.service"
       ++ lib.optional btcOn "bitcoind-losos.service"
       ++ lib.optional xmrOn "losos-monero-wallet.service";
       # A changed seed is read at start, like the box's.
@@ -1870,119 +1450,53 @@ in
       pathConfig.PathExists = uplinkTunnelConfig;
     };
 
-    # ── Mesh control plane (rke2 server) ─────────────────────────────────
-    # The appliance runs the SAME nixpkgs module with role = "agent"
-    # (modules/cluster.nix) — one name-parameterized generator, two
-    # instances. Everything set here is server-only by rke2's own role
-    # documentation: an agent given `cni`, `disable` or `agentTokenFile`
-    # warns or hard-errors, so none of it may be copied across.
-    #
-    # agentTokenFile is provisioned out of band. If it is missing, rke2-server
-    # refuses to start and the whole mesh half stays down — loudly, in the
-    # journal — rather than generating a token nobody can hand to an appliance.
-    services.rke2 = lib.mkIf meshEnabled {
-      enable = true;
-      role = "server";
-      package = cfg.cluster.package;
-      agentTokenFile = cfg.cluster.agentTokenFile;
-      cni = cfg.cluster.cni;
-      # Appliances reach this address from the public internet; without it the
-      # server advertises whatever the VPS calls its primary interface, which
-      # on most providers is a private address behind a 1:1 NAT.
-      nodeExternalIP = cfg.cluster.advertiseAddr;
-      extraFlags = [ "--tls-san=${cfg.cluster.advertiseAddr}" ];
+    # ── Mesh control plane (Docker Swarm manager) ─────────────────────────
+    # The edge runs the same rootless Docker daemon as an appliance
+    # (modules/docker.nix) and initialises a Swarm on its LAN address. The
+    # worker join token it writes is what the registrar hands to enrolled
+    # tenants over the join route.
+    losos.docker.enable = lib.mkIf meshEnabled true;
 
-      # Longhorn is not packaged in nixpkgs, so it is deployed as a pinned
-      # Helm chart. `autoDeployCharts` fetches the .tgz at build time into a
-      # fixed-output derivation, so the deployment stays reproducible instead
-      # of resolving a chart repo at 03:00. Null (the default) means the mesh
-      # runs without distributed storage — a valid state, not a broken one.
-      autoDeployCharts = lib.optionalAttrs (cfg.cluster.longhornChart != null) {
-        longhorn = cfg.cluster.longhornChart;
+    systemd.services.losos-mesh-swarm = lib.mkIf meshEnabled {
+      description = "losos mesh swarm — initialise Docker Swarm and write the worker join token";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "losos-docker-notshared.service" ];
+      requires = [ "losos-docker-notshared.service" ];
+
+      environment = {
+        DOCKER_HOST = "unix:///run/losos-docker/notshared/docker.sock";
       };
 
-      manifests.losos-registrar-rbac.content = meshRbacManifest;
-
-      images = lib.optional backupsOn restServerImage;
-    };
-
-    # Longhorn prerequisites for THIS node. Every node that stores a replica
-    # needs an iSCSI initiator and NFS client tooling — the manager attaches
-    # volumes over iSCSI and the default backup target speaks NFS. The
-    # appliance carries its own copy of this in modules/cluster.nix; it is
-    # not shared, because the two nodes reach it through different modules
-    # and the appliance also needs kernel modules the edge does not.
-    #
-    # services.openiscsi already pulls in the iscsi_tcp kernel module and puts
-    # iscsiadm on the system PATH, which is what Longhorn's environment check
-    # looks for when it nsenters into PID 1's mount namespace.
-    services.openiscsi = lib.mkIf (meshEnabled && cfg.cluster.longhornChart != null) {
-      enable = true;
-      # Required (no default). Must be unique per node: two initiators sharing
-      # an IQN corrupt each other's sessions.
-      name = "iqn.2026-09.dev.losos:edge-${cfg.publicDomain}";
-    };
-
-    # kubectl is not in the rke2 derivation — it ships bin/rke2 and
-    # bin/rke2-killall.sh and nothing else — so the mesh units below reference
-    # it by store path. Listing it here as well is for the operator: an edge
-    # whose cluster cannot be inspected from a shell is one nobody can debug.
-    environment.systemPackages = lib.optionals meshEnabled (
-      [ pkgs.kubectl ] ++ lib.optional (cfg.cluster.longhornChart != null) pkgs.nfs-utils
-    );
-
-    # ── Mesh: registrar credentials for the apiserver ────────────────────
-    systemd.services.losos-mesh-rbac = lib.mkIf meshEnabled {
-      description = "losos mesh RBAC — extract the registrar's ServiceAccount token and cluster CA";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "rke2-server.service" ];
-      requires = [ "rke2-server.service" ];
-      before = [
-        "losos-registrar.service"
-        "losos-mesh-taint.service"
+      path = [
+        pkgs.coreutils
+        pkgs.docker-client
+        pkgs.gnugrep
       ];
-      # The default start-rate limit (5 starts in 10s) would give up roughly
-      # 40 seconds into a poll that routinely needs minutes — the apiserver
-      # has to come up AND the token controller has to fill in the Secret.
-      # Disabling the limit is what makes Restart=on-failure a poller instead
-      # of a unit that dies quietly during the first boot it was written for.
-      unitConfig.StartLimitIntervalSec = 0;
+
+      script = ''
+        set -eu
+        state=$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)
+        if [ "$state" != "active" ]; then
+          docker swarm init \
+            --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \
+            --listen-addr 0.0.0.0:2377
+        fi
+        if ! docker network inspect losos-mesh >/dev/null 2>&1; then
+          docker network create --driver overlay --opt encrypted --attachable losos-mesh
+        fi
+        install -d -m 0700 ${lib.escapeShellArg (builtins.dirOf (toString cfg.cluster.agentTokenFile))}
+        umask 077
+        docker swarm join-token -q worker > ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}.tmp
+        mv ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}.tmp ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}
+        chmod 0600 ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}
+      '';
+
       serviceConfig = {
-        ExecStart = meshRbacScript;
         Type = "oneshot";
         RemainAfterExit = true;
-        Restart = "on-failure";
-        RestartSec = 10;
         UMask = "0077";
         PrivateTmp = true;
         NoNewPrivileges = true;
-      };
-    };
-
-    # ── Mesh: compute-window enforcement ─────────────────────────────────
-    # Five minutes is the granularity the window is enforced at, which is why
-    # the SPA offers HH:MM and not seconds. Persistent = false on purpose: a
-    # missed run while the edge was down must not fire a catch-up that
-    # evaluates a window against the wrong wall clock.
-    systemd.services.losos-mesh-taint = lib.mkIf meshEnabled {
-      description = "losos mesh compute-window taint reconciler";
-      after = [ "losos-mesh-rbac.service" ];
-      serviceConfig = {
-        ExecStart = meshTaintScript;
-        Type = "oneshot";
-        PrivateTmp = true;
-        NoNewPrivileges = true;
-      };
-    };
-
-    systemd.timers.losos-mesh-taint = lib.mkIf meshEnabled {
-      description = "losos mesh compute-window taint reconciler timer";
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = "*:0/5";
-        Persistent = false;
-        AccuracySec = "1min";
-        Unit = "losos-mesh-taint.service";
       };
     };
 
@@ -2019,10 +1533,9 @@ in
     # off-loopback — which the option docs say is a test-only direct-dial
     # posture, never a deployment one.
     #
-    # The mesh adds exactly two: the apiserver and rke2's supervisor. Agents
-    # dial the supervisor to register and then talk to the apiserver, so
-    # opening only 6443 produces a cluster that never forms. Nothing else the
-    # mesh runs is reachable from off-box.
+    # The mesh adds Docker Swarm's ports: 2377 for manager control, and
+    # 7946 TCP+UDP for node gossip and overlay networking. Workers dial the
+    # manager on 2377; without the gossip ports tasks cannot form an overlay.
     networking.firewall.allowedTCPPorts = [
       80
       443
@@ -2030,10 +1543,7 @@ in
       cfg.tunnelBindPort
     ]
     ++ lib.optional registrarOffBox cfg.registrarApiPort
-    ++ lib.optionals meshEnabled [
-      cfg.cluster.apiPort
-      cfg.cluster.supervisorPort
-    ]
+    ++ lib.optionals meshEnabled [ 2377 7946 ]
     # DNS answers over TCP too: large responses and zone checks need it.
     ++ lib.optional dnsCfg.enable 53;
     # 443 over UDP is HTTP/3 (QUIC), Traefik's websecure; the tunnel's port
@@ -2043,7 +1553,8 @@ in
       cfg.tunnelBindPort
     ]
     ++ lib.optional dnsCfg.enable 53
-    ++ lib.optional relayCfg.enable relayCfg.port;
+    ++ lib.optional relayCfg.enable relayCfg.port
+    ++ lib.optionals meshEnabled [ 7946 4789 ];
     networking.firewall.allowedUDPPortRanges = lib.optional relayCfg.enable mediaRange;
   };
 }

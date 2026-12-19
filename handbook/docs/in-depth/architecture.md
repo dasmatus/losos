@@ -24,7 +24,7 @@ defaults in `defaults.nix`. Modules read `config.losos.*`.
 
 `/` is a tmpfs. `/persist` is LUKS-encrypted ext4. `impermanence` bind-mounts
 these from `/persist`: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`,
-`/etc/nixos`, `/etc/rancher`, the two data homes and `machine-id`.
+`/etc/nixos`, the two data homes and `machine-id`.
 
 :::warning[Unlisted state is lost on reboot]
 **Anything not on that list is lost on reboot.** Add new state to
@@ -51,12 +51,15 @@ for the wire format.
 
 LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) and LosOS Repos
 (`modules/repos.nix`, `backend/src/forge/`) are services of their own on the
-host, each listening on a Unix socket only nginx may open. The box's own k3s
-cluster runs only the apps installed as `shared`, while the box shares its
-disk with a mesh; its pods use `hostNetwork`. nginx holds the box's web
-ports and routes by path. Traefik holds the installed apps' LAN ports
-(`losos.apps.ports`) and reads each app's route from the labels on its
-containers.
+host, each listening on a Unix socket only nginx may open. Rootless Docker
+runs one daemon per account (`notshared`, `shared`, `kindashared`); apps
+installed as `shared` run on the `shared` account's daemon while the box
+shares its disk with a mesh. Docker Swarm is the sole mesh and container
+orchestration layer, with its built-in routing mesh, load balancer and the
+encrypted `losos-mesh` overlay network, and Hivemind pools storage over it.
+nginx holds the box's web ports and routes by path. Traefik holds the
+installed apps' LAN ports (`losos.apps.ports`) and reads each app's route
+from the labels on its containers.
 
 ## Repository layout
 
@@ -102,7 +105,7 @@ well-meant change there breaks.
 The root is tmpfs. `/persist` is LUKS-encrypted ext4 with the `encrypt`
 feature, because fscrypt needs it and btrfs cannot provide it. Only the
 directories in `environment.persistence."/persist".directories` survive a
-reboot: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`, `/etc/rancher`,
+reboot: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`,
 the two data homes and `machine-id`. **Anything new that must survive a
 reboot goes on that list**, or it vanishes on the next boot without an error.
 `/persist` is `neededForBoot`, so the impermanence bind mounts resolve before
@@ -258,18 +261,18 @@ matter here. `overrides.rs`'s `parse_line` cuts a value at the first `#`
 **Workloads and the single front door** (`modules/containers.nix`,
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
 systemd-nspawn is gone, and so are the app modes. LosOS Cloud and LosOS Repos
-run on the host, each as its own user, and the box's own local k3s cluster
-runs only the charts an older box installed as `shared`, until they are removed. nginx holds the web ports, 80
-and 443. It routes by path on the appliance's mDNS name
+run on the host, each as its own user, and rootless Docker runs one daemon per
+account (`notshared`, `shared`, `kindashared`) for the box's apps. nginx
+holds the web ports, 80 and 443. It routes by path on the appliance's mDNS name
 (`<hostName>.local/cloud/` and the addresses the Nextcloud apps call,
 `/repos/`) and serves the admin SPA on the same vhost. Apps an owner installs
-as `notshared`, and the box's
-own apps, run on rootless Podman quadlets instead
-(`modules/apps/`, [App format](app-format.md)), so a box that shares
-nothing needs no cluster for them. Each installed app is opened on a LAN
+as `notshared`, and the box's own apps, run on the `notshared` rootless
+daemon (add-ons on Podman as `notshared`;
+`modules/apps/`, [App format](app-format.md)), so a box that shares nothing
+needs no mesh for them. Each installed app is opened on a LAN
 port of `losos.apps.ports` by Traefik (`losos-traefik`, as its own user).
 Traefik reads the routes from the labels the box puts on the app's
-containers, through a Podman API of `notshared` that only Traefik's group
+containers, through the `notshared` daemon's API that only Traefik's group
 may open. A `shared` app gets a route file instead. Traefik's API and
 Prometheus metrics answer on `127.0.0.1:${losos.apps.traefikPort}` (8089),
 where lososd's statistics plugin reads them once a minute for
@@ -330,9 +333,9 @@ upstream branding goes by config (no skeleton files, no help or sign-up
 links, no "Powered by").
 
 `admin-ui/themes/default.nix` is plain data that every caller imports. The
-workload pods use `hostNetwork`, since the local cluster runs no CNI,
-so they answer on loopback. The gotcha in `.claude/CLAUDE.md` about the `lanOnly`
-guard explains what that costs.
+workload containers use the host network (rootlesskit's pasta namespace, with
+no bridges), so they answer on loopback. The gotcha in `.claude/CLAUDE.md`
+about the `lanOnly` guard explains what that costs.
 
 **The Vercel demo host** (`edge/vercel/`). A third Rust crate, outside the
 flake, that runs the registrar's router as one Vercel Function. The registry
@@ -383,8 +386,8 @@ Plain `boot.blacklistedKernelModules` does **not**; it only stops alias
 autoloading. Four opt-in flags carry what can break something: `apparmor`,
 `malloc`, `nosmt`, `usbguard`. The `iso` system does not import the module,
 because the live medium needs squashfs. `nix/tests/hardening.nix` asserts both
-halves, including that nothing blocks the kernel features k3s, rke2,
-containerd and Longhorn need.
+halves, including that nothing blocks the kernel features rootless Docker,
+containerd and Docker Swarm's overlay network need.
 
 **Online growth** (`grow.rs`, `losos.storage.fillPercent`). The logical
 volume stops short of the whole volume group on purpose, so `/persist` can be
@@ -435,15 +438,14 @@ removes it instead of playing.
 **Log limits** (`logs.nix`, on the box and on an edge). `/var` shares a
 volume with `/nix`, so a log that grows without end ends as a nightly rebuild
 with no room to build. journald keeps at most `losos.logs.journalMaxUse`
-(512 MB) and a month. The kubelet of each cluster keeps three files of
-10 MiB per container (`containerLogMaxSize`, `containerLogMaxFiles`), which
-covers LosOS Cloud, LosOS Repos and the apps, since they log to stdout.
-logrotate rotates lososd's `audit.log` and `rebuild.log` at 10 MB and adds a
-20 MB bound to the nginx rule nixpkgs ships. A tmpfiles rule deletes Nix
-build logs older than 30 days, which the garbage collector leaves behind.
-rke2 and libvirt rotate their own log files, and on an edge `bitcoind` logs
-only to the journal. `nix/tests/invariants.nix` pins the journal cap, both
-logrotate rules and the pod log cap in both clusters.
+(512 MB) and a month. Docker keeps three files of 10 MiB per container for
+Swarm services and containers, which covers LosOS Cloud, LosOS Repos and the
+apps, since they log to stdout. logrotate rotates lososd's `audit.log` and
+`rebuild.log` at 10 MB and adds a 20 MB bound to the nginx rule nixpkgs
+ships. A tmpfiles rule deletes Nix build logs older than 30 days, which the
+garbage collector leaves behind. libvirt rotates its own log files, and on an
+edge `bitcoind` logs only to the journal. `nix/tests/invariants.nix` pins the
+journal cap, both logrotate rules and Docker's container log cap.
 
 **Auto-upgrade and the nightly reboot** (`updates.nix`). `system.autoUpgrade`
 rebuilds from `losos.upgradeFlakeUri` at 03:00, by default

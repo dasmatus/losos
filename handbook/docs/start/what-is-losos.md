@@ -21,7 +21,7 @@ USB stick, and after that you only use it through a web browser.
 
 ## What makes it different from a NAS
 
-![Inside a box: nginx is the one front door, routing to LosOS Cloud, LosOS Repos and the admin pages; behind it the control daemon with the two apps beside it, the box's own cluster for apps installed as shared, and the mesh agent; under them a RAM system disk and one encrypted volume.](../img/box-architecture.svg)
+![Inside a box: nginx is the one front door, routing to LosOS Cloud, LosOS Repos and the admin pages; behind it the control daemon with the two apps beside it, rootless Docker per account for apps installed as shared, and Docker Swarm's routing mesh and encrypted overlay with Hivemind pooled storage; under them a RAM system disk and one encrypted volume.](../img/box-architecture.svg)
 
 - **It forgets everything it does not need.** The box rebuilds its system
   disk from scratch on every boot. Only your data, the settings you chose and
@@ -49,7 +49,7 @@ USB stick, and after that you only use it through a web browser.
   into a state that nobody wrote down.
 - Not a backup. The box is one copy. Keep another copy of anything you cannot
   lose. LosOS Cloud's desktop and phone clients are one way to keep it.
-- Not finished. The market is built, the mesh's spare disk is one Longhorn
-  storage pool across boxes, and the installer ISO is signed. What is still
-  coming is the business around them: the market stays off until an
-  official edge exists to run it.
+- Not finished. The market is built, the mesh's spare disk is one Hivemind
+  storage pool across boxes over Docker Swarm's encrypted overlay network,
+  and the installer ISO is signed. What is still coming is the business
+  around them: the market stays off until an official edge exists to run it.

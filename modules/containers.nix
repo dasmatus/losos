@@ -157,7 +157,7 @@ let
   # `if` with nothing but `return` is the use of it nginx documents as safe.
   #
   # The *mesh* is different, and `deny 10.42.0.0/16` is for it. Once
-  # losos.cluster.enable is on, the rke2 agent runs canal with rke2's default
+  # losos.cluster.enable is on, Docker Swarm uses its own encrypted overlay
   # cluster-cidr, 10.42.0.0/16 (modules/edge.nix does not override it), and
   # schedules other people's pods here. A pod that connects to this box's own
   # LAN address is delivered locally, so flannel's MASQUERADE in POSTROUTING
@@ -1013,7 +1013,7 @@ in
   # ── Firewall ──────────────────────────────────────────────────────────────
   # Nginx owns :80 and nothing else on the box holds a public port: LosOS
   # Git binds a Unix socket and 127.0.0.1 (modules/repos.nix), LosOS Cloud a
-  # socket (modules/cloud.nix), the lososd API is loopback, and neither Kubernetes
+  # socket (modules/cloud.nix), the lososd API is loopback, and neither k3s
   # instance adds to allowedTCPPorts, so 6443/9345/10250/10260 stay closed
   # against NixOS' default-deny firewall. The port is opened whenever the front
   # vhost has any route to serve — the admin SPA, LosOS Cloud or Git — because

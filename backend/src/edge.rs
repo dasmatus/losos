@@ -1,11 +1,14 @@
 //! Finding an edge gateway, and refusing to share storage without one.
 //!
-//! The mesh is other people's boxes behind an edge: the rke2 server that
-//! Longhorn replicates to, the tunnel that makes the box reachable,
-//! the registrar that enrols it. Every one of those lives on the edge, so a
-//! box with no edge in reach cannot share anything, whatever its settings
-//! say — the agent's kubelet never starts, the announce loop retries forever,
-//! and the owner sees a switch that is on and a mesh that is not there.
+//! Sharing storage puts the box's disk behind an edge: the tunnel that makes
+//! the box reachable, the registrar that enrols it, the pool the edge keeps.
+//! Every one of those lives on the edge, so a box with no edge in reach
+//! cannot share storage, whatever its settings say — the announce loop
+//! retries forever, and the owner sees a switch that is on and sharing that
+//! is not there.
+//!
+//! The cluster itself is Docker Swarm (`crate::docker`): boxes join on the
+//! LAN with no edge at all, so `losos.cluster.enable` is not gated here.
 //!
 //! So lososd *looks* for an edge, on two roads:
 //!
@@ -30,12 +33,12 @@
 //! daemon thread ([`start_scanner`]) and the latest result is what
 //! `GET /api/edge` serves and what the gate reads.
 //!
-//! The **gate** is [`check_gate`]: a `change --mode mesh`, or an `apply` that
-//! turns on `losos.sharingMyStorage` or `losos.cluster.enable`, is refused
-//! with [`EdgeRequired`] while nothing is reachable. It refuses *turning on*
-//! only: an owner changing the hostname during an outage must not be told
-//! off about storage. Local use keeps working throughout: nothing here
-//! touches LosOS Cloud, LosOS Repos or the box's own disk.
+//! The **gate** is [`check_gate`]: an `apply` that turns on
+//! `losos.sharingMyStorage` is refused with [`EdgeRequired`] while nothing is
+//! reachable. It refuses *turning on* only: an owner changing the hostname
+//! during an outage must not be told off about storage. Local use keeps
+//! working throughout: nothing here touches LosOS Cloud, LosOS Repos or the
+//! box's own disk.
 //!
 //! **Pausing** is [`sharing_step`]: a box that shares through an edge and
 //! then finds none for `losos.edgeGateway.pauseSharingAfter` seconds turns sharing
@@ -85,8 +88,8 @@ pub const PATH_UNITS: [&str; 2] = [
 
 /// The mesh units modules/cluster.nix runs, restarted in this order when the
 /// box moves to another secondary cluster: the join that fetches the new
-/// cluster's token, then the agent that dials it.
-pub const MESH_UNITS: [&str; 2] = ["losos-mesh-join.service", "rke2-agent.service"];
+/// cluster's token, then the Docker daemon that joins the Swarm.
+pub const MESH_UNITS: [&str; 2] = ["losos-mesh-join.service", "losos-docker-notshared.service"];
 
 /// Ceiling for one whole LAN browse, resolving included: what a resolved
 /// that accepts the call and then never answers can cost a scan.
@@ -129,14 +132,11 @@ pub struct EdgeRequired {
 /// The sharing settings that need an edge, and the rule for when one is
 /// being *turned on*.
 ///
-/// `cluster.shareCompute` is not listed: the mesh pane already refuses it
-/// without `cluster.enable`, and gating the parent gates the child.
+/// `cluster.enable` and `cluster.shareCompute` are not listed: the Docker
+/// Swarm mesh joins over the LAN with no edge. Only pooling storage needs one.
 pub(crate) fn turning_on(current: &Settings, desired: &Settings) -> Option<&'static str> {
     if desired.sharing_my_storage && !current.sharing_my_storage {
         return Some("losos.sharingMyStorage");
-    }
-    if desired.cluster_enable && !current.cluster_enable {
-        return Some("losos.cluster.enable");
     }
     None
 }
@@ -223,9 +223,11 @@ pub struct EdgelessRefusal {
     pub setting: &'static str,
 }
 
-/// The edgeless gate: on an edgeless box, nothing an edge serves may be
-/// turned on. Settings already on pass (modules/edgeless.nix holds them off
-/// anyway), so turning things off always works.
+/// The edgeless gate: on an edgeless box, nothing that needs an edge may be
+/// turned on. The Docker Swarm mesh is allowed (it joins on the LAN), but
+/// storage sharing, the local gateway, the tunnel and lending are not.
+/// Settings already on pass (modules/edgeless.nix holds them off anyway), so
+/// turning things off always works.
 ///
 /// # Errors
 /// Names the first setting that cannot be turned on.
@@ -248,6 +250,11 @@ pub fn check_edgeless(
     if desired.proxy_enable.on() && !current.proxy_enable.on() {
         return Err(EdgelessRefusal {
             setting: "losos.edgeGateway.tunnel.enable",
+        });
+    }
+    if desired.lend_enable && !current.lend_enable {
+        return Err(EdgelessRefusal {
+            setting: "losos.inference.lend.enable",
         });
     }
     Ok(())
@@ -394,22 +401,15 @@ pub(crate) fn sharing_step(
     }
 }
 
-/// Refused: an `overrides.nix` that has the box join the mesh when it cannot
-/// enrol. These are the two assertions of `modules/cluster.nix`, checked at
-/// Apply so the owner reads the reason on the pane instead of in a rebuild
-/// that fails before it builds anything.
+/// Refused: an `overrides.nix` that has the box join the mesh under a name
+/// the edge cannot enrol. This is the assertion of `modules/cluster.nix`,
+/// checked at Apply so the owner reads the reason on the pane instead of in
+/// a rebuild that fails before it builds anything.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MeshNotReady {
-    /// `losos.cluster.enable` without `losos.edgeGateway.tunnel.enable`: the join signs
-    /// in with the tunnel's token, which only the edge gateway sets up.
-    #[error(
-        "joining the mesh needs \"Reachable from outside your home\" on in Network: \
-         the box signs in to the edge with the same key as the tunnel"
-    )]
-    ProxyOff,
-    /// The node name is empty or the stock `losos` every box ships with (or the
-    /// `mattbox` older boxes did),
-    /// which the edge refuses for the second box that joins.
+    /// The node name is empty or the stock `losos` every box ships with (or
+    /// the `mattbox` older boxes did), which the edge refuses for the second
+    /// box that joins.
     #[error(
         "joining the mesh needs a name of this box's own: every box starts as \
          \"{STOCK_NAME}\", and the edge turns away a second box by the same name. \
@@ -439,20 +439,16 @@ pub fn mesh_node_name(overrides: &str) -> String {
         .map_or_else(|| STOCK_NAME.to_string(), unquote)
 }
 
-/// The mesh half of an Apply: `Ok` unless `overrides` joins the mesh on a
-/// box the edge cannot enrol. Checked whenever the join is on, not only when
-/// it is turned on: switching the proxy off under a joined box fails the
-/// same assertion.
+/// The mesh half of an Apply: `Ok` unless `overrides` joins the mesh under a
+/// name the edge cannot enrol. The Docker Swarm join itself needs no edge,
+/// only a name of the box's own.
 ///
 /// # Errors
-/// The first thing the box is missing.
+/// [`MeshNotReady::StockName`].
 pub fn check_mesh(overrides: &str) -> Result<(), MeshNotReady> {
     let desired = crate::overrides::parse_settings(overrides);
     if !desired.cluster_enable {
         return Ok(());
-    }
-    if !desired.proxy_enable.on() {
-        return Err(MeshNotReady::ProxyOff);
     }
     let name = mesh_node_name(overrides);
     if name.is_empty() || name == STOCK_NAME || name == LEGACY_STOCK_NAME {
@@ -1482,18 +1478,22 @@ mod tests {
             proxy_enable: crate::model::Switch::On,
             ..off.clone()
         };
+        let lend = Settings {
+            lend_enable: true,
+            ..off.clone()
+        };
+        let compute = Settings {
+            share_compute: crate::model::Switch::On,
+            ..off.clone()
+        };
         assert_eq!(
             super::check_edgeless(&off, &share, true)
                 .unwrap_err()
                 .setting,
             "losos.sharingMyStorage"
         );
-        assert_eq!(
-            super::check_edgeless(&off, &cluster, true)
-                .unwrap_err()
-                .setting,
-            "losos.cluster.enable"
-        );
+        assert!(super::check_edgeless(&off, &cluster, true).is_ok());
+        assert!(super::check_edgeless(&off, &compute, true).is_ok());
         assert_eq!(
             super::check_edgeless(&off, &local, true)
                 .unwrap_err()
@@ -1505,6 +1505,12 @@ mod tests {
                 .unwrap_err()
                 .setting,
             "losos.edgeGateway.tunnel.enable"
+        );
+        assert_eq!(
+            super::check_edgeless(&off, &lend, true)
+                .unwrap_err()
+                .setting,
+            "losos.inference.lend.enable"
         );
         assert!(super::check_edgeless(&share, &off, true).is_ok());
         assert!(super::check_edgeless(&off, &off, true).is_ok());
@@ -1930,40 +1936,33 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
     }
 
     #[test]
-    fn the_mesh_join_needs_the_proxy_and_a_name_of_its_own() {
+    fn the_mesh_join_needs_a_name_of_its_own() {
         let body = |lines: &str| format!("{{ ... }}:\n{{\n{lines}}}\n");
         // Not joining: nothing to check, stock name and all.
         assert_eq!(
-            check_mesh(&body("  losos.edgeGateway.tunnel.enable = false;\n")),
+            check_mesh(&body("  losos.cluster.enable = false;\n")),
             Ok(())
         );
-        // A fresh box: proxy off, stock name.
+        // Joining without a name of its own is refused.
         assert_eq!(
             check_mesh(&body("  losos.cluster.enable = true;\n")),
-            Err(MeshNotReady::ProxyOff)
+            Err(MeshNotReady::StockName)
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"mattbox\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.hostName = \"mattbox\";\n  losos.cluster.enable = true;\n"
             )),
             Err(MeshNotReady::StockName)
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"losos\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
-            )),
-            Err(MeshNotReady::StockName)
-        );
-        // No hostName line at all is the stock name too.
-        assert_eq!(
-            check_mesh(&body(
-                "  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.hostName = \"losos\";\n  losos.cluster.enable = true;\n"
             )),
             Err(MeshNotReady::StockName)
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"kitchen\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n"
+                "  losos.hostName = \"kitchen\";\n  losos.cluster.enable = true;\n"
             )),
             Ok(())
         );
@@ -1971,13 +1970,13 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         // as in modules/options.nix.
         assert_eq!(
             check_mesh(&body(
-                "  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n  losos.edgeGateway.applianceId = \"kitchen\";\n"
+                "  losos.cluster.enable = true;\n  losos.edgeGateway.applianceId = \"kitchen\";\n"
             )),
             Ok(())
         );
         assert_eq!(
             check_mesh(&body(
-                "  losos.hostName = \"kitchen\";\n  losos.edgeGateway.tunnel.enable = true;\n  losos.cluster.enable = true;\n  losos.cluster.nodeName = \"\";\n"
+                "  losos.hostName = \"kitchen\";\n  losos.cluster.enable = true;\n  losos.cluster.nodeName = \"\";\n"
             )),
             Err(MeshNotReady::StockName)
         );
@@ -2344,8 +2343,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         let err = check_gate(&settings(false, false), &settings(true, false), &none).unwrap_err();
         assert_eq!(err.setting, "losos.sharingMyStorage");
         assert!(err.to_string().contains("Local use keeps working"));
-        let err = check_gate(&settings(false, false), &settings(false, true), &none).unwrap_err();
-        assert_eq!(err.setting, "losos.cluster.enable");
+        assert!(check_gate(&settings(false, false), &settings(false, true), &none).is_ok());
     }
 
     #[test]

@@ -264,8 +264,6 @@ pkgs.testers.nixosTest {
 
         # The market requires the mesh, which this file does not exercise
         # (see nix/tests/market-vm.nix).
-        services.rke2.enable = lib.mkForce false;
-        systemd.services.losos-mesh-rbac.enable = false;
 
         systemd.tmpfiles.rules = [
           "d /var/secrets 0700 root root - -"

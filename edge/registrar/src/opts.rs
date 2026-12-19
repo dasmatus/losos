@@ -113,24 +113,23 @@ pub struct ServeOpts {
     pub tenants_file: String,
     pub reconcile_interval: Duration,
     pub heartbeat_ttl: Duration,
-    /// The rke2 *agent* token an accepted join is handed back, read at request
-    /// time rather than at boot so a rotated file needs no restart. `None`
-    /// disables the join route.
+    /// The Docker Swarm worker join token an accepted join is handed back,
+    /// read at request time rather than at boot so a rotated file needs no
+    /// restart. `None` disables the join route.
     pub mesh_agent_token_file: Option<String>,
-    /// `https://<advertiseAddr>:<supervisorPort>` — the rke2 **supervisor**
-    /// port (9345), not the apiserver port (6443). An agent registers on the
-    /// supervisor; pointing it at 6443 fails at join time with a TLS error
-    /// that names neither port.
+    /// `https://<advertiseAddr>:2377` — the Docker Swarm manager endpoint the
+    /// appliance joins. Managers listen on port 2377; pointing at another port
+    /// fails at join time with no hint about which one was meant.
     pub mesh_server_addr: Option<String>,
-    /// The mesh apiserver the stale-node cleanup talks to. Loopback by
-    /// default: the registrar runs on the same host as `rke2-server`.
+    /// The mesh control API the stale-node cleanup talks to. Loopback by
+    /// default: the registrar runs on the same host as the Swarm manager.
     pub kube_api: String,
     /// Bearer token for `kube_api`, extracted from the `losos-registrar`
-    /// `ServiceAccount` by `losos-mesh-rbac.service`.
+    /// ServiceAccount by `losos-mesh-rbac.service`.
     pub kube_token_file: Option<String>,
     /// The mesh cluster CA. The cleanup client pins its root store to this
     /// file and disables the built-in webpki roots, so a public CA cannot
-    /// impersonate the cluster's apiserver.
+    /// impersonate the cluster's control API.
     pub kube_ca_file: Option<String>,
     /// Where the reconciler publishes the per-node compute windows for the
     /// edge's `losos-mesh-taint.service` to read.
@@ -328,12 +327,12 @@ pub struct AnnounceOpts {
 }
 
 /// `join` options. Runs once per boot on the appliance, from
-/// `losos-mesh-join.service`, before `rke2-agent.service`.
+/// `losos-mesh-join.service`, before `losos-docker-notshared.service`.
 ///
 /// It authenticates with the *same* `/var/secrets/losos-proxy-token` the
 /// announce client uses — mesh enrolment mints no second credential — and
-/// writes the rke2 node token the edge hands back to `out_token_file`, which
-/// is `losos.cluster.tokenFile`.
+/// writes the Docker Swarm worker join token the edge hands back to
+/// `out_token_file`, which is `losos.cluster.tokenFile`.
 #[derive(Debug, Clone)]
 pub struct JoinOpts {
     pub registrar_url: String,
@@ -345,8 +344,8 @@ pub struct JoinOpts {
     pub window_start: String,
     pub window_end: String,
     /// The zone the two bounds are wall-clock times in, taken from the
-    /// appliance's own `time.timeZone` by modules/cluster.nix. The edge writes
-    /// the taint and so compares on its own clock; without this the hours are
+    /// appliance's own `time.timeZone` by modules/cluster.nix. The edge manages
+    /// node availability and so compares on its own clock; without this the hours are
     /// reinterpreted in the edge's zone.
     pub window_tz: String,
     /// `--host-vms`: the box hosts other people's virtual machines
@@ -783,7 +782,7 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
         arg(args, "--market-storage-class").unwrap_or(crate::market::DEFAULT_STORAGE_CLASS);
     if !crate::relay::dns_name(storage_class) {
         return Err(miette!(
-            "bad --market-storage-class {storage_class:?}; expected a Kubernetes object name (DNS-1123 subdomain)"
+            "bad --market-storage-class {storage_class:?}; expected a DNS-1123 subdomain"
         ));
     }
     let Some(usdc) = parse_usdc(args, currency)? else {
@@ -1070,7 +1069,7 @@ fn parse_vms(args: &[String]) -> Result<Option<crate::vms::VmOpts>> {
     if let Some(class) = &storage_class {
         if !crate::relay::dns_name(class) {
             return Err(miette!(
-                "bad --vm-storage-class {class:?}; expected a Kubernetes object name"
+                "bad --vm-storage-class {class:?}; expected a DNS-1123 subdomain"
             ));
         }
     }

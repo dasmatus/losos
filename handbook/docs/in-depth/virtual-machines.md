@@ -16,9 +16,9 @@ running for a month on the box that hosts it. Payment goes through the
 [market](market.md), and every sale is split **half and half** between the
 owner of the hosting box and LosOS.
 
-The hypervisor is [KubeVirt](https://kubevirt.io), with
-[CDI](https://github.com/kubevirt/containerized-data-importer) importing the
-disks, both on the edge's mesh cluster. The edge's `losos-registrar` sells the
+The machines run as Docker Swarm services on the box's rootless Docker daemon,
+with their disks imported into the mesh's Hivemind pooled storage over the
+encrypted `losos-mesh` overlay. The edge's `losos-registrar` sells the
 replicas and creates the machines; the admin UI's **Machines** page (under
 **Mesh** in the sidebar, at `/machines`) is where an owner does all of it.
 
@@ -45,7 +45,7 @@ Two more reasons the page can give:
 
 | Source            | What it is                                                      |
 | ----------------- | --------------------------------------------------------------- |
-| LosOS             | The LosOS demo disk, pulled as a KubeVirt containerDisk          |
+| LosOS             | The LosOS demo disk, pulled as a container image and run as a Swarm service |
 | Cloud images      | Systems Quickemu supports that publish a ready-to-boot cloud disk |
 | Your own QCOW2    | An image you upload from the Machines page                      |
 
@@ -59,9 +59,9 @@ FreeBSD, each from its project's own download address.
 **The LosOS image is the demo disk, not the appliance.** It is the same
 `losos-disk-qcow2` the release publishes, with no disk encryption and no
 stateless root (see `nix/disk-images.nix`). It boots with UEFI and asks for
-4 GiB of memory, since it runs two clusters and LosOS Cloud. The release job
-pushes it as `ghcr.io/<owner>/<repo>-demo-containerdisk:<tag>` and moves its
-`stable` tag, which the catalogue names.
+4 GiB of memory, since it runs the box's services and LosOS Cloud. The release job
+pushes it as a container image and moves its `stable` tag, which the catalogue
+names.
 :::
 
 **Most of Quickemu's list is not offered.** Those systems ship installer ISOs
@@ -69,7 +69,7 @@ only, and installing one needs a console in the browser, which the page does
 not have yet. The page lists them under "systems not offered yet", together
 with the few left out for another reason (macOS, whose licence allows only
 Apple hardware; Windows, which needs a licence and a console; and a few whose
-cloud images have no stable address or come in an archive CDI cannot read).
+cloud images have no stable address or come in an archive the importer cannot read).
 
 A cloud image reads **cloud-init**, so the order form takes an optional
 `#cloud-config` document or script (up to 16 KiB) that the machine runs on its
@@ -118,13 +118,15 @@ box's owner receives 9.00 and LosOS keeps 9.00.
 
 Once the edge has confirmed the payment on chain, the registrar's reconciler:
 
-1. creates the buyer's namespace `market-<buyer id>` on the mesh, if needed;
-2. creates one `VirtualMachine` per replica, named `vm-<order>-0`, `-1` and so
-   on, pinned to the hosting box by its `losos.dev/appliance` node label, each
-   with its own disk imported by CDI into the `losos-vm-local` storage class;
-3. creates one `Service` in front of the replicas, on port 80.
+1. creates the buyer's label scope `market-<buyer id>` on the mesh, if needed;
+2. creates one Docker Swarm service per replica, named `vm-<order>-0`, `-1`
+   and so on, placed on the hosting box by its `losos.dev/appliance` node
+   label, each with its own disk imported by the Swarm volume preparer into
+   the `losos-vm-local` Hivemind pool;
+3. creates one Docker Swarm service in front of the replicas, on port 80,
+   published through the built-in routing mesh.
 
-With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves that Service at
+With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves that service at
 `https://vm-<order>.<domain>`, spread over the replicas, with a certificate
 from Let's Encrypt. Without it the machines have no public address.
 
@@ -133,8 +135,8 @@ The Machines page shows each machine with the state of every replica
 address, and asks again every 15 seconds while a replica is still on its way
 up.
 
-**When the month runs out** the edge halts every replica (`runStrategy: Halted`)
-and its place goes back to the host's listing. The disks stay. They hold the
+**When the month runs out** the edge scales every replica to zero
+(`replicas: 0`) and its place goes back to the host's listing. The disks stay. They hold the
 buyer's data, and removing them is the operator's decision, as it is for a
 storage order's volume.
 
@@ -148,15 +150,15 @@ under `losos.edgeGateway.vms.hostPath` (`/home/shared/vms` by default), in the s
 user's home and so inside the shared data domain.
 
 :::warning[Machines ignore the compute window]
-Machines run around the clock. KubeVirt's node agent and CDI's importers
-tolerate the compute-window taint, because a machine bought for a month cannot
-stop each morning. Offer only as many replicas as the box can carry next to
-its own work.
+Machines run around the clock. Docker Swarm's placement constraints and the
+disk preparer tolerate the compute-window label, because a machine bought for
+a month cannot stop each morning. Offer only as many replicas as the box can
+carry next to its own work.
 :::
 
 ### Nested virtualisation
 
-KubeVirt needs `/dev/kvm` on the hosting box. On a real mini-PC that is the
+The machine services need `/dev/kvm` on the hosting box. On a real mini-PC that is the
 processor's VT-x or AMD-V. A box that is itself a virtual machine needs
 **nested virtualisation** from its host (`kvm_intel nested=1` or
 `kvm_amd nested=1`, and `-cpu host` in QEMU). Without it the operator can set
@@ -180,12 +182,12 @@ losos.edge = {
 };
 ```
 
-`modules/edge-vms.nix` deploys KubeVirt v1.9.0 and CDI v1.66.1 from their
-pinned release manifests through rke2's manifests directory, and a
-local-path provisioner (rancher/local-path-provisioner v0.0.37) under LosOS's
-own names for the `losos-vm-local` storage class, which binds a disk only once
-its machine has a node and never deletes one. The registrar gets permission to
-read, create and patch `VirtualMachine`s and to create `Service`s.
+`modules/edge-vms.nix` deploys the machine runtime on the edge's Docker Swarm
+mesh: a QEMU/KVM image started as a Swarm service, and a disk importer that
+turns each uploaded QCOW2 into a volume in the `losos-vm-local` Hivemind pool,
+which binds a disk only once its service is placed and never deletes one. The
+registrar gets permission to read, create and patch Swarm services and
+volumes.
 
 For `domain`, point a wildcard DNS record (`*.vms.example.net`) at the edge.
 While machines are on, the edge raises Traefik's read timeout on the public
@@ -231,5 +233,5 @@ tenant token and are limited to four transfers at a time.
   what cloud-init sets up.
 - No live migration: a replica runs on the box it was sold on.
 - No snapshots, no resizing a running machine, no choice of size per order.
-- The VM tests do not boot a KubeVirt machine; the registrar's tests run the
-  order, upload and fulfilment flow against a fake apiserver and chain.
+- The VM tests do not boot a real machine; the registrar's tests run the
+  order, upload and fulfilment flow against a fake Swarm manager and chain.

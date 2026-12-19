@@ -125,8 +125,8 @@ pub const SUPPORTED_CURRENCIES: &[&str] = &["aud", "cad", "chf", "eur", "gbp", "
 /// and compute per vCPU-hour, but both are sold as a one-month rental: the
 /// units are the size of the grant, the 30 days its lifetime.
 pub const ENTITLEMENT_SECS: u64 = 30 * 24 * 3600;
-/// The Longhorn `StorageClass` a purchased volume is provisioned from, when
-/// `--market-storage-class` does not say otherwise (Longhorn's own default).
+/// The Hivemind storage class a purchased volume is provisioned from when
+/// `--market-storage-class` does not say otherwise (Hivemind's own default).
 pub const DEFAULT_STORAGE_CLASS: &str = "longhorn";
 /// Namespace prefix for everything bought by one appliance.
 const NAMESPACE_PREFIX: &str = "market-";
@@ -144,7 +144,7 @@ const STORE_FILE_MODE: u32 = 0o600;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Capacity in the mesh's Longhorn pool, priced per GiB-month.
+    /// Capacity in the mesh's Hivemind pool, priced per GiB-month.
     Storage,
     /// Scheduling time on the seller's node inside its compute window, priced
     /// per vCPU-hour.
@@ -288,16 +288,16 @@ pub struct Order {
     /// existed (which therefore never lapses).
     #[serde(default)]
     pub expires_at: Option<u64>,
-    /// The Kubernetes volume claim provisioned for a paid storage order, as
-    /// `<namespace>/<pvc>`. Written only once the claim is `Bound`, so its
+    /// The Swarm volume provisioned for a paid storage order, as
+    /// `<namespace>/<volume>`. Written only once the volume is ready, so its
     /// absence on a live paid order means "still to do".
     #[serde(default)]
     pub volume: Option<String>,
-    /// The claim the edge is about to ask the apiserver for, as
-    /// `<namespace>/<pvc>`. Written *before* the create, so neither a crash
-    /// after it nor a claim that never binds can lose track of storage
-    /// Longhorn may be holding. The claim may not exist (the create failed);
-    /// a `404` then returns the units like any deleted claim.
+    /// The volume the edge is about to ask the control API for, as
+    /// `<namespace>/<volume>`. Written *before* the create, so neither a crash
+    /// after it nor a volume that never binds can lose track of storage
+    /// Hivemind may be holding. The volume may not exist (the create failed);
+    /// a `404` then returns the units like any deleted volume.
     #[serde(default)]
     pub claim: Option<String>,
     /// What a machine order runs and how far the edge has got with it.
@@ -1153,7 +1153,7 @@ pub(crate) fn delivered(order: &Order) -> bool {
 }
 
 /// Whether a storage order's claim may still exist. The volume holds the
-/// buyer's data, so nothing deletes it at expiry, and while it exists Longhorn
+/// buyer's data, so nothing deletes it at expiry, and while it exists Hivemind
 /// keeps its GiB. Releasing them to the listing at expiry would sell the same
 /// capacity twice and leave the next buyer's claim `Pending`. That holds for a
 /// claim that never bound too: it still asks for the GiB, and may bind later.
@@ -1238,7 +1238,7 @@ pub(crate) fn paid_live(order: &Order, now: u64) -> bool {
 /// What one appliance holds right now, summed over its live paid orders.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 pub struct Entitlements {
-    /// GiB of Longhorn capacity it may claim.
+    /// GiB of Hivemind capacity it may claim.
     pub storage_gib: u64,
     /// vCPU-hours of compute credit. This is a ledger entry only: nothing
     /// meters or schedules against it yet.
@@ -1271,8 +1271,8 @@ pub fn entitlements(state: &MarketState, buyer: &str, now: u64) -> Entitlements 
     out
 }
 
-/// The namespace holding everything `buyer` has bought, or `None` if no valid
-/// Kubernetes namespace (a DNS label) can be built from the id.
+/// The Swarm namespace holding everything `buyer` has bought, or `None` if no
+/// valid DNS label can be built from the id.
 #[must_use]
 pub fn namespace_for(buyer: &str) -> Option<String> {
     let name = format!("{NAMESPACE_PREFIX}{buyer}");
@@ -4974,7 +4974,7 @@ mod tests {
         let mut lapsed = paid("lapsed", Kind::Storage, 3, "b", Some(now - 1));
         lapsed.volume = Some("market-b/lapsed".to_string());
         let unprovisioned = paid("never", Kind::Storage, 4, "b", Some(now - 1));
-        // Created but never bound: Longhorn may still be holding its GiB.
+        // Created but never bound: Hivemind may still be holding its GiB.
         let mut unbound = paid("unbound", Kind::Storage, 7, "b", Some(now - 1));
         unbound.claim = Some("market-b/unbound".to_string());
         let mut live = paid("live", Kind::Storage, 2, "b", Some(now + 1));

@@ -1,6 +1,6 @@
 //! [`Engine`] over a daemon's Unix socket, Docker's Engine API.
 
-use super::{Account, Engine, Swarm, SwarmJoin};
+use super::{Account, Engine, Swarm, SwarmJoin, SwarmNode};
 use anyhow::{bail, Context};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -60,6 +60,11 @@ impl Daemon {
     fn addresses(advertise: &str) -> Value {
         json!({ "ListenAddr": "0.0.0.0:2377", "AdvertiseAddr": advertise })
     }
+
+    /// The string in `value`, or empty when it is not one.
+    fn text(value: &Value) -> String {
+        value.as_str().unwrap_or_default().to_string()
+    }
 }
 
 impl Engine for Daemon {
@@ -113,6 +118,18 @@ impl Engine for Daemon {
 
     fn swarm_init(&self, advertise: &str) -> anyhow::Result<()> {
         self.expect_ok("POST", "/swarm/init", Some(&Self::addresses(advertise)))?;
+        let network = json!({
+            "Name": "losos-mesh",
+            "Driver": "overlay",
+            "Attachable": true,
+            "CheckDuplicate": true,
+            "Options": { "encrypted": "true" }
+        });
+        let (status, answer) = self.call("POST", "/networks/create", Some(&network))?;
+        if status != 200 && status != 201 && status != 409 {
+            let said = answer["message"].as_str().unwrap_or_default();
+            bail!("POST /networks/create: {status}: {said}");
+        }
         Ok(())
     }
 
@@ -120,6 +137,37 @@ impl Engine for Daemon {
         let mut body = Self::addresses(advertise);
         body["RemoteAddrs"] = json!(join.managers);
         body["JoinToken"] = json!(join.worker_token);
+        self.expect_ok("POST", "/swarm/join", Some(&body))?;
+        Ok(())
+    }
+
+    fn swarm_nodes(&self) -> anyhow::Result<Vec<SwarmNode>> {
+        let answer = self.expect_ok("GET", "/nodes", None)?;
+        let nodes = answer
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|n| SwarmNode {
+                id: Self::text(&n["ID"]),
+                hostname: Self::text(&n["Description"]["Hostname"]),
+                role: Self::text(&n["Spec"]["Role"]),
+                status: Self::text(&n["Status"]["State"]),
+                availability: Self::text(&n["Spec"]["Availability"]),
+                addr: Self::text(&n["Status"]["Addr"]),
+            })
+            .collect();
+        Ok(nodes)
+    }
+
+    fn swarm_join_token(
+        &self,
+        managers: &[String],
+        token: &str,
+        advertise: &str,
+    ) -> anyhow::Result<()> {
+        let mut body = Self::addresses(advertise);
+        body["RemoteAddrs"] = json!(managers);
+        body["JoinToken"] = json!(token);
         self.expect_ok("POST", "/swarm/join", Some(&body))?;
         Ok(())
     }

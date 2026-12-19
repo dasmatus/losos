@@ -434,7 +434,7 @@ fázach uložených v `state.json`, takže pokračuje aj bez otvorenej karty:
 5. `losos-factory-wipe.service` beží skoro pri ďalšom štarte, pred
    `sysinit.target` a pred akoukoľvek službou, ktorá vlastní dáta, a vymaže
    všetko pod `/var` na `/persist`: dáta a databázy každej aplikácie, stav
-   oboch inštancií Kubernetes, súbor ľudí, hashe hesiel zdieľaní pre
+   rootless Dockeru a Docker Swarmu, súbor ľudí, hashe hesiel zdieľaní pre
    Windows, kľúče onion adries, tajomstvá, logy a cache. Ponechá iba to, čo
    nič od vlastníka neobsahuje: UID účtov, správu o vymazaní, ktorý slot
    kľúča disku drží kód na obnovenie (aby sa starý kód odstránil, keď

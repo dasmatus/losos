@@ -9,9 +9,9 @@
 #     and a stand-in for the mesh's apiserver. The stand-in records what the
 #     registrar creates (the order's Secret, Deployment and Service) and
 #     answers the Service's address once it exists. The test then does what
-#     the kubelet on the edge's node would: it runs the Deployment's command,
+#     the runtime on the edge's node would: it runs the Deployment's command,
 #     with the Secret's file and a directory for the claim. That directory is
-#     what Longhorn would replicate onto lending boxes.
+#     what the pooled mesh storage replicates onto lending boxes.
 #   * `box` is mattbox: lososd and the backup units, laid out like the real
 #     box (tmpfs root, /persist), with the market relay pointed at the edge.
 #

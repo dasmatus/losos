@@ -248,7 +248,7 @@ fn volume_watch(state: &MarketState, now: u64) -> BTreeSet<String> {
 
 /// Count the time since the last pass against every bought volume that did
 /// not answer (`answers` has `false`, or nothing, for it). `can_tell` is
-/// false when the edge could not have probed at all (no apiserver); such a
+/// false when the edge could not have probed at all (no control API); such a
 /// pass, and one that comes more than `max_gap` seconds after the last,
 /// counts nothing — an edge outage never turns into refunds.
 ///
@@ -931,7 +931,7 @@ mod tests {
     fn a_probe_the_edge_could_not_make_counts_nothing() {
         let mut state = state_of(vec![storage("a", "s", 1_000)]);
         keyed(&mut state, &["a"]);
-        // The apiserver never answered (can_tell=false): no offline time,
+        // The control API never answered (can_tell=false): no offline time,
         // however long the edge was blind.
         let mut ids = BTreeMap::new();
         ids.insert("a".to_string(), false);

@@ -8,11 +8,11 @@
 //! minutes and turns into `losos.dev/compute-window=closed:NoExecute` on the
 //! nodes whose window is shut (evicting serving jobs; VMs tolerate all effects).
 //!
-//! **The taint has to be applied from the edge.** Kubernetes' `NodeRestriction`
-//! admission plugin forbids a kubelet from editing its own node's taints, so
-//! no appliance-side timer can do this, and `--node-taint` at agent start is
-//! fixed for the life of the process. That is the whole reason the window
-//! travels over the wire at all instead of staying a local setting.
+//! **Node availability has to be set from the edge.** Docker Swarm managers
+//! own node availability and labels, so no appliance-side timer can change a
+//! worker's state; the join-time load is fixed once the Swarm join runs. That
+//! is the whole reason the window travels over the wire at all instead of
+//! staying a local setting.
 //!
 //! The published file's shape, which the edge's timer script parses, is:
 //!
@@ -53,9 +53,9 @@ pub struct ComputeWindow {
     /// The IANA zone the two bounds are wall-clock times *in* — the
     /// appliance's own `time.timeZone`, sent at join time.
     ///
-    /// This is not decoration. The taint that enforces the window is written
-    /// by the edge, because that is the only node the `NodeRestriction` admission
-    /// plugin lets write it, so the comparison happens on the edge's clock. The
+    /// This is not decoration. The node availability that enforces the window
+    /// is set by the edge, because Swarm managers own that state and workers
+    /// cannot change it, so the comparison happens on the edge's clock. The
     /// edge is a VPS and runs UTC; the appliance ships `Europe/Berlin`. Without
     /// carrying the zone, a 23:00-07:00 window entered by an owner in Berlin
     /// was enforced 00:00-08:00 in winter and 01:00-09:00 in summer, sliding an
@@ -168,8 +168,8 @@ pub(crate) fn valid_tz(s: &str) -> bool {
 /// arrives on the wire. `/cluster/join` is on the public internet, so a
 /// browser (or lososd, or anything else holding a token) having already
 /// validated the value is not a reason to trust it — a window that reaches
-/// `compute-windows.json` malformed is a `kubectl taint` argument the edge's
-/// timer builds out of attacker-supplied text.
+/// `compute-windows.json` malformed is a `docker node update` argument the
+/// edge's timer builds out of attacker-supplied text.
 ///
 /// Byte-wise rather than `chrono`: the input is exactly what an
 /// `<input type="time">` emits, five ASCII characters, and a date library for

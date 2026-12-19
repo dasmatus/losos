@@ -1,5 +1,5 @@
 <svg xml:lang="de" xmlns="http://www.w3.org/2000/svg" width="1000" height="590" viewBox="0 0 1000 590" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'DejaVu Sans', sans-serif" font-size="14" fill="#18212a">
-  <title>Im Inneren einer LosOS-Box: nginx vorne, lososd, die zwei Cluster und die zwei Datenträger</title>
+  <title>Im Inneren einer LosOS-Box: nginx vorne, lososd, rootless Docker pro Konto, Docker Swarm und die zwei Datenträger</title>
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5c6a77"/></marker>
     <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0e6e7d"/></marker>
@@ -11,7 +11,7 @@
   <text x="170" y="66" text-anchor="middle" fill="#5c6a77" font-size="13">http(s)://&lt;box&gt;/</text>
   <rect x="700" y="22" width="260" height="58" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="830" y="46" text-anchor="middle" font-weight="650">Edge (Internet oder LAN)</text>
-  <text x="830" y="66" text-anchor="middle" fill="#5c6a77" font-size="13">Tunnel · Server des Mesh</text>
+  <text x="830" y="66" text-anchor="middle" fill="#5c6a77" font-size="13">Tunnel · optionaler Swarm-Manager</text>
 
   <rect x="20" y="104" width="960" height="470" rx="12" fill="none" stroke="#0e6e7d" stroke-width="1.5" stroke-dasharray="6 4"/>
   <text x="36" y="128" fill="#0e6e7d" font-weight="650">Die Box: LosOS, gebaut auf NixOS</text>
@@ -39,20 +39,20 @@
   <text x="56" y="390" font-size="13">Systemdienste, hinter nginx</text>
 
   <rect x="355" y="252" width="290" height="160" rx="8" fill="#ffffff" stroke="#0e6e7d" stroke-width="1.5"/>
-  <text x="371" y="278" font-weight="650">k3s: der eigene Cluster der Box</text>
-  <text x="371" y="304" font-size="13">als shared installierte Apps,</text>
-  <text x="371" y="326" font-size="13">solange die Festplatte geteilt ist</text>
-  <text x="371" y="348" font-size="13">Pods im Netzwerk des Hosts</text>
-  <text x="371" y="370" font-size="13">läuft weiter, wenn der Edge</text>
-  <text x="371" y="390" font-size="13">ausfällt</text>
+  <text x="371" y="278" font-weight="650">Rootless Docker pro Konto</text>
+  <text x="371" y="304" font-size="13">als shared installierte Apps</text>
+  <text x="371" y="326" font-size="13">laufen in rootless Daemons,</text>
+  <text x="371" y="348" font-size="13">einer pro Konto, im Host-</text>
+  <text x="371" y="370" font-size="13">netz und laufen weiter,</text>
+  <text x="371" y="390" font-size="13">wenn der Edge ausfällt</text>
 
   <rect x="670" y="252" width="290" height="160" rx="8" fill="#ffffff" stroke="#0e6e7d" stroke-width="1.5"/>
-  <text x="686" y="278" font-weight="650">rke2-Agent: das Mesh</text>
-  <text x="686" y="304" font-size="13">ein anderer Cluster, dessen</text>
-  <text x="686" y="326" font-size="13">Server auf dem Edge läuft</text>
-  <text x="686" y="348" font-size="13">freier Platz im Pool</text>
-  <text x="686" y="370" font-size="13">freie Zeit in den</text>
-  <text x="686" y="390" font-size="13">erlaubten Stunden</text>
+  <text x="686" y="278" font-weight="650">Docker Swarm: das Mesh</text>
+  <text x="686" y="304" font-size="13">eingebautes Routing-Mesh und</text>
+  <text x="686" y="326" font-size="13">Load Balancer; verschlüsseltes</text>
+  <text x="686" y="348" font-size="13">Overlay-Netz losos-mesh</text>
+  <text x="686" y="370" font-size="13">Hivemind bündelt Speicher</text>
+  <text x="686" y="390" font-size="13">über die Boxen im Mesh</text>
 
   <rect x="40" y="436" width="920" height="54" rx="8" fill="#f3f5f7" stroke="#dce1e6"/>
   <text x="56" y="460" font-weight="650">/   eine RAM-Disk (tmpfs)</text>
