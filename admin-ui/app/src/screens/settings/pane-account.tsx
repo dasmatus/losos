@@ -29,7 +29,7 @@ import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
 import { OwnFactorsSection } from "./own-factors";
-import { PicturesSection } from "./pictures-section";
+import { PrivacySections } from "./privacy-sections";
 import { ProfileImageRow } from "./profile-image-row";
 import { MAX_PROFILE_SOURCE_BYTES, PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
 import { useProfile, type ProfileData } from "./use-profile";
@@ -95,7 +95,7 @@ export function AccountPane({ locked }: { locked: boolean }) {
       <DetailsSection account={state.account} data={account} disabled={disabled} />
       <PasswordSection account={state.account} data={account} disabled={disabled} />
       <OwnFactorsSection required={state.account.rules.twoFactor} disabled={disabled} onChanged={account.refresh} />
-      <PicturesSection disabled={disabled} />
+      <PrivacySections disabled={disabled} />
       <WindowsSection disabled={disabled} gate={shareGate(state.account)} />
     </>
   );

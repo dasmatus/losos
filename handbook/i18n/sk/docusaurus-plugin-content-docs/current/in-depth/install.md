@@ -52,6 +52,12 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
   akéhokoľvek disku. BIOS slúži hlavne na testovanie vo VM.
   Menu je súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy
   nezobrazí.
+- **Zvoľte, ako sa disk otvára, alebo to nechajte na inštalátor.** Na
+  počítači s čipom TPM nasleduje druhé menu: Automatic, iba čip TPM, čip a
+  server Tang doma, kľúč na bootovacom oddiele a na médiu pripravenom pre
+  edge aj čip a edge. Stlačte číslo. Ak do 30 sekúnd neodpoviete, zvolí
+  Automatic. [TPM a kľúč disku](/reference/tpm.md#choosing-at-install)
+  vysvetľuje každú voľbu.
 - **Pripojte sieť.** Inštalátor klonuje flake počas behu. Bez siete
   obrazovka napíše, že na ňu čaká, a inštalácia pokračuje sama, keď
   zapojíte kábel. Pre Wi-Fi stlačte Alt+F2, čím dostanete shell roota, a
@@ -59,7 +65,7 @@ bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
 
 ## Čo inštalátor robí {#what-the-installer-does}
 
-Po výbere firmvéru inštalátor beží bez obsluhy. Nájde všetky pevné disky,
+Po týchto dvoch voľbách inštalátor beží bez obsluhy. Nájde všetky pevné disky,
 spojí ich do jednej skupiny zväzkov LVM, zašifruje ju cez LUKS, naformátuje
 `/persist` ako ext4 a nainštaluje systém.
 
@@ -80,12 +86,10 @@ nenájde displej včas, inštalátor vypíše to isté na tty1 ako text.
   Cenou je, že zlodej, ktorý vezme celé zariadenie aj s čipom, sa k dátam stále
   dostane. Ten istý náhodný kľúč, ktorým bol zväzok naformátovaný, zostáva
   vnútri šifrovaného zväzku v `/etc/keys/persist-keyfile` ako záchranný slot.
-- Bez čipu, alebo s `losos-ctl install --no-tpm` zo shellu inštalátora, sa
-  namiesto toho tento súbor s kľúčom zapečie do initrd. Leží potom na
-  nešifrovanom ESP a ktokoľvek, kto vezme disk, si dáta prečíta. Inštalátor
-  povie, ktorú z dvoch možností zvolil. Na počítači bez čipu obrazovka
-  ukáže upozornenie počas inštalácie aj na jej konci. `--tpm` spraví z chýbajúceho čipu
-  chybu namiesto tichej inštalácie so súborom s kľúčom.
+- Bez čipu, alebo keď na obrazovke inštalátora zvolíte "A key on the boot
+  partition", sa namiesto toho tento súbor s kľúčom zapečie do initrd. Leží
+  potom na nešifrovanom ESP a ktokoľvek, kto vezme disk, si dáta prečíta.
+  Obrazovka potom ukáže upozornenie počas inštalácie aj na jej konci.
   [TPM a kľúč disku](/reference/tpm.md) vysvetľuje, na čo čip slúži a čoho sa zariadenie
   bez neho vzdáva.
 - Vo VM mu dajte TPM (swtpm, pozri nižšie), inak sa nainštaluje v režime so
