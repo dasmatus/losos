@@ -88,7 +88,8 @@ impl Pdf {
         };
         let flavour = losos_mdx::Flavour::for_name(&info.name).unwrap_or(losos_mdx::Flavour::Mdx);
         let document = text.unwrap_or(document);
-        let parsed = flavour.parse(&document)
+        let parsed = flavour
+            .parse(&document)
             .map_err(|e| PdfError::Unreadable(e.to_string()))?;
         let rendered = parsed.render_paged(&losos_mdx::Plain);
         let stem = info
