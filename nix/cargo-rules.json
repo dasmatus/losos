@@ -351,15 +351,6 @@
     "backend/hivemind/src/object.rs": {
       "short-name": 2
     },
-    "backend/mdx/src/components.rs": {
-      "constant": 9,
-      "free-function": 1
-    },
-    "backend/mdx/src/render.rs": {
-      "constant": 4,
-      "free-function": 11,
-      "short-name": 1
-    },
     "backend/plugins/anchor/src/lib.rs": {
       "constant": 7,
       "free-function": 46,
