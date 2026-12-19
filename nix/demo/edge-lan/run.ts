@@ -2,11 +2,10 @@
 // nix/demo/edge-lan/run.ts — two losos boxes and an edge gateway on one virtual
 // network, without the edge first, then with it.
 //
-// Port of the script that used to be run.sh, preserving its subcommands,
-// ordering and cleanup: scenario A, no edge anywhere — both boxes search
-// their network, find nothing, refuse to turn sharing on in their own words,
-// keep serving their owners, and one of them is rebooted to show the state
-// holds; scenario B, the edge is switched on — both boxes find it by mDNS
+// Port of run.sh, preserving its subcommands, ordering and cleanup: scenario A,
+// no edge anywhere — both boxes search their network, find nothing, refuse
+// sharing in their own words, and one reboots to show the state holds;
+// scenario B, the edge is switched on — both boxes find it by mDNS
 // within a scan, the Mesh pane says so and the sharing switches go live; the
 // edge is switched off and both notice; it returns and the gate reopens. See
 // nix/demo/edge-lan/CHECKLIST.md, handbook/docs/in-depth/mesh.md, "Finding
@@ -40,8 +39,7 @@
 //   * /dev/kvm for a demo that takes minutes rather than hours — without it
 //     QEMU falls back to software emulation and each install takes about 45
 //     minutes;
-//   * bun on the PATH (this file replaced run.sh, which stage two of
-//     nix/demo/box-edge-box used to drive with bash);
+//   * bun on the PATH (this file replaced run.sh, which box-edge-box drove);
 //   * no root: the VMs talk over a VDE switch (a unix socket), and the host
 //     reaches them through QEMU port forwards on 127.0.0.1.
 //
@@ -105,6 +103,8 @@ const boxVnc = envNum("LOSOS_BOX_VNC", 7);
 // The password the claim sets on the boxes. Demo only; change it after.
 const boxPassword = env.LOSOS_BOX_PASSWORD || "Losos-demo-2026!";
 const flake = env.LOSOS_FLAKE || repo;
+const localRef = flake.startsWith("/") || flake.startsWith(".") || flake.startsWith("path:");
+if (!localRef && !/^github:dasmatus\/losos\/v\d+\.\d+\.\d+$/.test(flake)) die(`LOSOS_FLAKE "${flake}" must name a tagged release (github:dasmatus/losos/vX.Y.Z) or a local path`);
 // Extra `nix` arguments, e.g. input overrides on a machine that cannot reach
 // GitHub. Word-split on purpose.
 const nixArgs = env.LOSOS_NIX_ARGS ? env.LOSOS_NIX_ARGS.trim().split(/\s+/).filter(Boolean) : [];

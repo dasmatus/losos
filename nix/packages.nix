@@ -226,6 +226,7 @@ let
         "statistics"
         "problems"
         "hidden"
+        "chatkeys"
         "hive"
         "basic"
         "pages"
@@ -235,10 +236,7 @@ let
       inherit pname;
       version = "0.1.0";
       inherit (rustWorkspace) src cargoDeps;
-      nativeBuildInputs = [
-        pkgs.wasm-tools
-        pkgs.lld
-      ];
+      nativeBuildInputs = [ pkgs.wasm-tools pkgs.lld ];
       env = pluginProfile;
       buildPhase = ''
         runHook preBuild
