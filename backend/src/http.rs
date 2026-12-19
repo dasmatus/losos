@@ -48,9 +48,9 @@ mod routes_chat;
 mod routes_market;
 mod routes_people;
 mod routes_store;
+mod routes_swarm;
 mod super_duper_secure;
 mod tag_listen;
-
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.

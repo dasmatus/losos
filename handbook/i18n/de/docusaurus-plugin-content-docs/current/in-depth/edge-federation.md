@@ -31,7 +31,7 @@ Drei Ebenen, von denen nur zwei föderiert werden:
 | ------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
 | control | Registrar-API: register, heartbeat, join, market | der Spoke leitet seine Boxen an den Hub weiter (`POST /relay`); der Market nicht |
 | data    | QUIC-Tunnel + Traefik                            | ein Hop mehr: Hub → Spoke → Box                                            |
-| mesh    | rke2-Server + Longhorn                           | **nein**: jede Edge ist ihr eigener Cluster, siehe „Was lokal bleibt“      |
+| mesh    | Docker Swarm + Hivemind                          | **nein**: jede Edge ist ihr eigenes Swarm-Mesh, siehe „Was lokal bleibt“   |
 
 ## Drei Stufen {#three-tiers}
 
@@ -270,7 +270,7 @@ tier}`, mit `cluster` und `member` auf einer sekundären Verbindung und
 `_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) und steuert danach
 die beiden Tunnel-Units: Ein Wechsel des Pfads startet `losos-tunnel-client`
 und `losos-registrar-announce` neu, ein Wechsel in einen anderen Cluster
-zusätzlich `losos-mesh-join` und `rke2-agent`,
+zusätzlich `losos-mesh-join` und die Docker-Swarm-Mitgliedschaft,
 ohne Pfad wird `/run/losos/edge-none` geschrieben und beide werden gestoppt
 (beide Units tragen `ConditionPathExists=!/run/losos/edge-none`, sodass
 nichts sie neu startet, bis wieder eine Edge da ist). Beide Dateien liegen
@@ -302,13 +302,13 @@ für ein Gateway und das Halten durch eine eigene Domain.
 
 ## Was lokal bleibt {#what-stays-local}
 
-- **Das Mesh.** Longhorn-Replikation und Mesh-Rechenleistung laufen in einem
-  rke2-Cluster, und dieser Cluster ist die Edge, der die Box beigetreten
-  ist. Ein Spoke mit `losos.edgeGateway.cluster.enable` bündelt die Boxen seines
-  eigenen Standorts; der Hub verbindet die Cluster zweier Standorte nicht,
-  und nichts hier leitet 9345/6443 über den Uplink weiter.
-  Standortübergreifendes Bündeln ist ein späterer Schritt mit eigenem
-  Entwurf.
+- **Das Mesh.** Hivemind-Replikation und Mesh-Rechenleistung laufen in einem
+  Docker-Swarm-Mesh über das verschlüsselte Overlay `losos-mesh`, und dieses
+  Mesh ist die Edge, der die Box beigetreten ist. Ein Spoke mit
+  `losos.edgeGateway.cluster.enable` bündelt die Boxen seines eigenen
+  Standorts; der Hub verbindet die Swarm-Meshes zweier Standorte nicht, und
+  nichts hier leitet die Swarm-Ports 2377/7946 über den Uplink weiter.
+  Standortübergreifendes Bündeln ist ein späterer Schritt mit eigenem Entwurf.
 - **Der Market.** Handel lehnt die Box ab, solange keine *offizielle* Edge
   erreichbar ist ([Offizielle Edges](/in-depth/master-proxy.md#official-edges)); ein
   Spoke ist nur offiziell, wenn er die Edge-Gateway-Prüfung selbst besteht, und

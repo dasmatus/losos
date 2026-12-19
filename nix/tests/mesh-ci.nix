@@ -315,7 +315,7 @@ let
         git.enable = true;
         identity.enable = real;
         sharingMyStorage = true;
-        # In a mesh as far as the gate goes; rke2 is not imported.
+        # In a mesh as far as the gate goes; the cluster module is not imported.
         cluster.enable = true;
         shared.fscrypt.enable = false;
         edgeGateway = {

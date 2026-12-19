@@ -146,7 +146,7 @@ pkgs.testers.nixosTest {
     # Everything the appliance must not lose. The paths are the ones the
     # modules actually use: lososd's state file and the token it mints
     # (modules/daemon.nix), LosOS Cloud's state (modules/cloud.nix) and
-    # LosOS Repos's (modules/repos.nix), the Kubernetes node identity under
+    # LosOS Repos's (modules/repos.nix), the k3s node identity under
     # /etc/rancher (modules/cluster.nix), and the three data homes.
     machine.succeed(
         "install -d -m 0755 /var/lib/losos",
@@ -169,13 +169,11 @@ pkgs.testers.nixosTest {
         "echo host-key > /etc/ssh/marker",
         "echo luks-keyfile > /etc/keys/marker",
         "echo flake-source > /etc/nixos/marker",
-        # Kubernetes node identity. /var covers the bulk of both instances'
-        # state, but NOT this: the agent writes /etc/rancher/node/password on
-        # its first join and the mesh server stores a hash of it keyed by node
-        # name. Regenerate it and the server refuses the rejoin, so the box
-        # silently falls out of the mesh on the first reboot after enrolling —
-        # with no shell to notice from. That is the whole reason /etc/rancher
-        # is in the persistence list, and this marker is what keeps it there.
+        # Node identity under /etc/rancher. /var covers the local k3s state,
+        # but NOT this: the node password is written under /etc/rancher/node
+        # on the tmpfs root. Regenerating it makes the server refuse a rejoin,
+        # so /etc/rancher stays in the persistence list and this marker keeps
+        # it there.
         "install -d -m 0700 /etc/rancher/node",
         "echo node-password > /etc/rancher/node/marker",
     )

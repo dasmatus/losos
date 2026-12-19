@@ -13,6 +13,8 @@ account on the box also has a blog, which people elsewhere on the fediverse
 `https://<address>/forum/` and `https://<address>/blog/`, under **Forum**
 and **Blogs** in the sidebar.
 
+![LosOS Forum showing the Categories view with General, Announcements, Lounge and Blog comments, and a New category toggle below.](../img/forum.png)
+
 ## Who can read and who can write
 
 Anyone who reaches the box can read the Forum and the blogs, without an

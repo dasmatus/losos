@@ -24,8 +24,7 @@ predvolenými hodnotami v `defaults.nix`. Moduly čítajú `config.losos.*`.
 
 `/` je tmpfs. `/persist` je ext4 šifrovaný cez LUKS. `impermanence` do
 systému bind-mountuje z `/persist` tieto cesty: `/nix`, `/var`, `/etc/ssh`,
-`/etc/keys`, `/etc/nixos`, `/etc/rancher`, dva dátové domovské adresáre a
-`machine-id`.
+`/etc/keys`, `/etc/nixos`, dva dátové domovské adresáre a `machine-id`.
 
 :::warning[Nezapísaný stav sa pri reštarte stratí]
 **Všetko, čo na tomto zozname nie je, sa reštartom stratí.** Nový stav
@@ -53,9 +52,12 @@ a formát komunikácie v [`backend/schema.json`](https://github.com/dasmatus/los
 LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) a LosOS Repos
 (`modules/repos.nix`, `backend/src/forge/`) sú samostatné služby na
 hostiteľovi a každá počúva na Unix sockete, ktorý smie otvoriť iba nginx.
-Vlastný k3s klaster zariadenia prevádzkuje iba aplikácie inštalované ako
-`shared`, kým zariadenie zdieľa disk s mesh; jeho pody používajú
-`hostNetwork`. nginx drží webové porty zariadenia a smeruje podľa cesty.
+Rootless Docker prevádzkuje jedného démona na účet (`notshared`, `shared`,
+`kindashared`); aplikácie nainštalované ako `shared` bežia na démone účtu
+`shared`, kým zariadenie zdieľa disk s mesh. Docker Swarm je jediná vrstva
+meshu a orchestrácie kontajnerov, so vstavaným routing mesh, load balancerom
+a šifrovanou overlay sieťou `losos-mesh`, a Hivemind cez ňu spoločne ukladá
+úložisko. nginx drží webové porty zariadenia a smeruje podľa cesty.
 Traefik drží porty nainštalovaných aplikácií v lokálnej sieti
 (`losos.apps.ports`) a cestu ku každej aplikácii číta zo štítkov na jej
 kontajneroch.
@@ -104,8 +106,8 @@ pokazí dobre mienená zmena.
 Koreň je tmpfs. `/persist` je ext4 šifrovaný cez LUKS s funkciou `encrypt`,
 pretože ju potrebuje fscrypt a btrfs ju poskytnúť nevie. Reštart prežijú iba
 adresáre v `environment.persistence."/persist".directories`: `/nix`, `/var`,
-`/etc/ssh`, `/etc/keys`, `/etc/nixos`, `/etc/rancher`, dva dátové domovské
-adresáre a `machine-id`. **Všetko nové, čo musí prežiť reštart, patrí na
+`/etc/ssh`, `/etc/keys`, `/etc/nixos`, dva dátové domovské adresáre a
+`machine-id`. **Všetko nové, čo musí prežiť reštart, patrí na
 tento zoznam**, inak to pri ďalšom štarte bez chyby zmizne. `/persist` je
 `neededForBoot`, takže bind mounty impermanence sa vyriešia skôr, než sa
 naplní sysroot.
@@ -265,25 +267,23 @@ zoznam je jeden riadok `[ "a" "b" ]`, iba reťazce.
 
 **Pracovné záťaže a jediné predné dvere** (`modules/containers.nix`,
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
-systemd-nspawn je preč a s ním aj režimy aplikácií: LosOS Cloud a LosOS Repos
-bežia na hostiteľovi, každá pod vlastným používateľom, a vlastný lokálny k3s
-klaster zariadenia prevádzkuje iba charty, ktoré staršie zariadenie nainštalovalo ako `shared`, kým ich neodstránite. nginx
-drží webové porty 80 a 443. Smeruje podľa cesty na mDNS mene
-zariadenia (`<hostName>.local/cloud/` a WebDAV, CalDAV a CardDAV adresy,
-ktoré volajú klienti, `/repos/`) a na tom istom vhoste servíruje
-administračnú SPA.
-Aplikácie, ktoré vlastník nainštaluje ako
-`notshared`, a vlastné aplikácie zariadenia naopak bežia na Podmane bez
-roota ako quadlety (`modules/apps/`,
-[Formát aplikácií](app-format.md)), takže zariadenie, ktoré nič nezdieľa,
-pre ne nepotrebuje klaster. Každú
+systemd-nspawn je preč a s ním aj režimy aplikácií. LosOS Cloud a LosOS Repos
+bežia na hostiteľovi, každá pod vlastným používateľom, a rootless Docker
+prevádzkuje jedného démona na účet (`notshared`, `shared`, `kindashared`) pre
+aplikácie zariadenia. nginx drží webové porty 80 a 443. Smeruje podľa cesty
+na mDNS mene zariadenia (`<hostName>.local/cloud/` a WebDAV, CalDAV a CardDAV
+adresy, ktoré volajú klienti, `/repos/`) a na tom istom vhoste servíruje
+administračnú SPA. Aplikácie, ktoré vlastník nainštaluje ako `notshared`, a
+vlastné aplikácie zariadenia bežia na rootless démone `notshared` (doplnky na
+Podmane ako `notshared`; `modules/apps/`, [Formát aplikácií](app-format.md)),
+takže zariadenie, ktoré nič nezdieľa, pre ne nepotrebuje mesh. Každú
 nainštalovanú aplikáciu otvorí na porte z `losos.apps.ports` v lokálnej sieti
 Traefik (`losos-traefik`, pod vlastným používateľom). Cesty číta zo štítkov,
-ktoré zariadenie dá na kontajnery aplikácie, cez Podman API používateľa
-`notshared`, ktoré smie otvoriť iba skupina Traefiku. Aplikácia `shared`
-namiesto toho dostane súbor s cestou. API Traefiku a jeho metriky
-Prometheus odpovedajú na `127.0.0.1:${losos.apps.traefikPort}` (8089), kde
-ich plugin štatistík v lososd raz za minútu číta pre `GET /api/statistics`.
+ktoré zariadenie dá na kontajnery aplikácie, cez API démona `notshared`,
+ktoré smie otvoriť iba skupina Traefiku. Aplikácia `shared` namiesto toho
+dostane súbor s cestou. API Traefiku a jeho metriky Prometheus odpovedajú na
+`127.0.0.1:${losos.apps.traefikPort}` (8089), kde ich plugin štatistík
+v lososd raz za minútu číta pre `GET /api/statistics`.
 
 **LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, binárka
 `losos-repos` z crate lososd). Git server zariadenia, pod vlastným
@@ -329,9 +329,9 @@ značky upstreamu sa rieši konfiguráciou (žiadne súbory skeleton, žiadne
 odkazy na pomoc ani registráciu, žiadne „Powered by“).
 
 `admin-ui/themes/default.nix` sú čisté dáta, ktoré importuje každý volajúci.
-Pody záťaží používajú `hostNetwork`, keďže lokálny klaster nemá žiadne CNI,
-takže odpovedajú na loopbacku. Čo to stojí, vysvetľuje záludnosť o strážcovi
-`lanOnly` v `.claude/CLAUDE.md`.
+Kontajnery záťaží používajú sieť hostiteľa (pasta namespace rootlesskitu,
+bez mostov), takže odpovedajú na loopbacku. Čo to stojí, vysvetľuje záludnosť
+o strážcovi `lanOnly` v `.claude/CLAUDE.md`.
 
 **Demo hostiteľ na Verceli** (`edge/vercel/`). Tretí Rust crate, mimo
 flaku, ktorý spúšťa router registrátora ako jednu Vercel Function. Register je
@@ -383,7 +383,7 @@ automatické načítanie cez aliasy. Štyri voliteľné príznaky nesú to, čo 
 niečo pokaziť: `apparmor`, `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
 neimportuje, pretože živé médium potrebuje squashfs. `nix/tests/hardening.nix`
 overuje obe polovice, vrátane toho, že nič neblokuje funkcie jadra, ktoré
-potrebujú k3s, rke2, containerd a Longhorn.
+potrebujú rootless Docker, containerd a overlay sieť Docker Swarmu.
 
 **Online rozširovanie** (`grow.rs`, `losos.storage.fillPercent`). Logický
 zväzok zámerne nezaberá celú skupinu zväzkov, aby sa `/persist` dal zväčšiť
@@ -432,16 +432,15 @@ hrania odstráni.
 **Limity záznamov** (`logs.nix`, na zariadení aj na edge). `/var` je na
 rovnakom zväzku ako `/nix`, takže záznam, ktorý rastie bez konca, skončí
 nočnou prestavbou, ktorá nemá kde zostavovať. Žurnál má strop
-`losos.logs.journalMaxUse` (512 MB) a mesiac. Kubelet každého klastra si
-nechá tri súbory po 10 MiB na kontajner (`containerLogMaxSize`,
-`containerLogMaxFiles`), čo pokrýva LosOS Cloud, LosOS Repos aj aplikácie,
-lebo zapisujú na stdout. logrotate otáča `audit.log` a `rebuild.log` démona
+`losos.logs.journalMaxUse` (512 MB) a mesiac. Docker si
+nechá tri súbory po 10 MiB na kontajner pre služby Swarmu a kontajnery, čo
+pokrýva LosOS Cloud, LosOS Repos aj aplikácie, lebo zapisujú na stdout. logrotate otáča `audit.log` a `rebuild.log` démona
 lososd pri 10 MB a pravidlu pre nginx, ktoré dodáva nixpkgs, pridáva hranicu
 20 MB. Pravidlo tmpfiles maže záznamy zostavení Nixu staršie ako 30 dní,
-ktoré zberač odpadu nechá tak. rke2 a libvirt otáčajú svoje súbory
-záznamov samy a na edge `bitcoind` zapisuje len do žurnálu.
+ktoré zberač odpadu nechá tak. libvirt otáča svoje súbory
+záznamov sám a na edge `bitcoind` zapisuje len do žurnálu.
 `nix/tests/invariants.nix` overuje strop žurnálu, obe pravidlá logrotate a strop
-záznamov podov v oboch klastroch.
+záznamov kontajnerov v Dockeri.
 
 **Automatický upgrade a nočný reštart** (`updates.nix`). `system.autoUpgrade`
 prestavuje z `losos.upgradeFlakeUri` o 03:00, predvolene

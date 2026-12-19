@@ -53,6 +53,8 @@ das Volume zu vergrößern. Von außen kann sie das Volume nicht öffnen, weil
 sie darin liegt.
 :::
 
+![Abschluss des Installers auf einem Rechner mit TPM2-Chip mit /dev/tpm0 und einem LUKS2-Token systemd-tpm2 auf dem verschlüsselten Volume.](@site/docs/img/install-done-tpm.png)
+
 ## Worauf eine Box ohne TPM verzichtet \{#what-a-box-without-a-tpm-gives-up}
 
 Der Installer verschlüsselt das Volume trotzdem auf dieselbe Weise. Was sich
@@ -166,6 +168,8 @@ Was sich dadurch ändert:
 Wie das TPM selbst steht die Einstellung in `modules/install-target.nix`
 (`tpm.tang`). Ein- oder ausschalten lässt sie sich also nur durch eine
 Neuinstallation.
+
+![Die Passphrasen-Abfrage beim Start mit dem LosOS-Logo über Please enter passphrase for disk persist.](@site/docs/img/passphrase-prompt.png)
 
 ## Die Festplatte über die Edge öffnen \{#opening-the-disk-with-the-edge}
 

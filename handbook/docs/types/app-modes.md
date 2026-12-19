@@ -7,25 +7,27 @@ sidebar_position: 5
 
 LosOS Cloud and LosOS Repos are services of the box itself, like the admin
 pages. Each runs as its own system service with its own data directory, and
-neither needs a cluster. You see them at the same addresses on every box.
+neither needs Docker Swarm or the mesh. You see them at the same addresses on
+every box.
 
 Apps you install from the Store pane run in one of two places, picked by who
 they run as:
 
 | Runs as         | Where it runs                                                                                    |
 | --------------- | ------------------------------------------------------------------------------------------------ |
-| **notshared**   | Rootless Podman, as you. No cluster is needed.                                                   |
-| **shared**      | The box's own small Kubernetes cluster (k3s), which runs only while the box shares its disk with a mesh. |
+| **notshared**   | Rootless Docker as the `notshared` account (add-ons on Podman), as you. No mesh is needed.       |
+| **shared**      | Rootless Docker as the `shared` account, which runs only while the box shares its disk with a mesh. |
 
-## Two clusters, on purpose
+## Local apps, separate from the mesh
 
-The box's own shared apps live in its own cluster. The
-[mesh](official-edge) is a different cluster, and the edge runs it. LosOS
-never places the box's apps in the mesh cluster. A cluster member cannot
-start while its server is unreachable, and the box restarts every night at
-00:07, so an edge outage over midnight would take those apps offline.
+The box's own shared apps live on its own `shared` rootless Docker daemon.
+The [mesh](../in-depth/mesh.md) is Docker Swarm, run on the LAN or behind an
+edge, and it is a separate layer. LosOS never places the box's own apps in
+the Swarm mesh. Your own apps must start without the mesh, and the box
+restarts every night at 00:07, so a mesh outage over midnight must never take
+them offline.
 
-![Inside a box: the box's own cluster runs the apps installed as shared, the mesh agent belongs to a different cluster whose server is the edge.](../img/box-architecture.svg)
+![Inside a box: rootless Docker per account runs the apps installed as shared, while Docker Swarm is the mesh with its routing mesh, encrypted losos-mesh overlay and Hivemind pooled storage.](../img/box-architecture.svg)
 
 ## Where the apps are
 

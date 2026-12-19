@@ -26,8 +26,9 @@ Import the `nixosModules.edge` flake output into the VPS configuration and set
 - `losos.edgeGateway.tenants` is the allow-list of appliances, each with a hostname
   and a token file. The registrar creates routes and certificates only for
   ids listed here.
-- `losos.edgeGateway.cluster.enable` also runs the [mesh](mesh.md) control plane, an
-  rke2 server with Longhorn. The tunnel works without it.
+- `losos.edgeGateway.cluster.enable` also runs the [mesh](mesh.md) control plane, a
+  Docker Swarm manager with Hivemind pooled storage. The tunnel works without
+  it, and a LAN Swarm can also start or join with no edge at all.
 - `losos.edgeGateway.tang.enable` (on by default) lets boxes installed with
   `--tang-edge` open their disk through the edge, with a Tang key pair per
   box under `/var/lib/losos-registrar/tang` and a page at `/tang/lost` where
@@ -201,12 +202,14 @@ the published `install` configuration, the Mesh pane shows "Edge gateway
 found: … On this network" once the edge answers, and sharing can be
 switched on.
 
-This is also how a LAN with no internet pools storage. A box grows its own
-disk without any edge (**Use the reserve** on the Storage pane, Local mode). Pooling across boxes is
-the mesh, though, and the mesh's control plane (rke2 server, Longhorn, the
-registrar) lives on the edge machine. So an edge on a LAN PC is what makes an
-offline site work. The WAN can be unplugged, since mDNS is all the boxes use
-to find it.
+This is also how a LAN with no internet pools storage through an edge. A box
+grows its own disk without any edge (**Use the reserve** on the Storage pane,
+Local mode), and a Docker Swarm mesh can now start or join on the LAN with no
+edge at all (**Settings → Mesh → Docker Swarm** or `/api/swarm/*`). Pooling
+across boxes through an edge is the mesh, though, and that edge runs the
+Swarm manager, Hivemind and the registrar. So an edge on a LAN PC is what
+makes edge-routed pooling and the tunnel work on an offline site. The WAN can
+be unplugged, since mDNS is all the boxes use to find it.
 
 :::note[One limit today]
 The advert is mDNS, so the edge and the boxes must share a broadcast
@@ -217,10 +220,11 @@ set `losos.edgeGateway.registrarUrl` yourself; there is no default host.
 `nix/demo/edge-lan/run.ts` stands this whole arrangement up on one machine as VMs
 on a virtual switch: the edge, which is also the LAN's router, and two boxes
 installed from the ISO. It walks through the verification checklist
-(`nix/demo/edge-lan/CHECKLIST.md`). With no edge, both boxes refuse. The edge
-appears, and both find it and allow sharing. The edge goes away, they refuse
-again, and it comes back. Its README says which parts stand in for what on a
-real site, and what the pooled-storage steps still need.
+(`nix/demo/edge-lan/CHECKLIST.md`). With no edge, both boxes refuse edge-routed
+sharing, though they can still form a LAN Swarm. The edge appears, and both
+find it and allow sharing. The edge goes away, they refuse again, and it comes
+back. Its README says which parts stand in for what on a real site, and what
+the pooled-storage steps still need.
 
 ## Several edges: federation
 

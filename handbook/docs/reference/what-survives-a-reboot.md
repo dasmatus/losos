@@ -13,16 +13,15 @@ place:
 | -------------------------- | --------------------------------------------------------------------- |
 | `/home/notshared`          | LosOS Cloud's data: your files, photos, database                      |
 | `/home/shared`             | Room lent to the mesh, encrypted separately and unreadable while sharing is off |
-| `/var`                     | LosOS Repos's data, the box's state and secrets, the two clusters' state, logs |
+| `/var`                     | LosOS Repos's data, the box's state and secrets, the rootless Docker and Swarm state, logs |
 | `/nix`                     | The system itself, every version kept for the boot menu               |
 | `/etc/nixos`               | The box's own description: its disks, firmware mode, unlock mode, your settings |
 | `/etc/keys`                | The disk key's recovery copy                                          |
 | `/etc/credstore.encrypted` | The box's own secrets, each sealed to it ([Credentials](credentials.md)) |
 | `/etc/ssh`                 | Host keys, which identify the box. There is no SSH server.            |
-| `/etc/rancher`             | The mesh membership's node password                                   |
 | `/etc/machine-id`          | The box's identity                                                    |
 
-![The system disk lives in RAM and is rebuilt every boot; nine directories are bind-mounted back from the encrypted /persist volume, and everything else is gone at the 00:07 restart.](../img/what-survives.svg)
+![The system disk lives in RAM and is rebuilt every boot; eight directories are bind-mounted back from the encrypted /persist volume, and everything else is gone at the 00:07 restart.](../img/what-survives.svg)
 
 :::note[Everything else is gone at 00:07]
 Everything else, including anything an attacker or a bug wrote anywhere

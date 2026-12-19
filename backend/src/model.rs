@@ -11,11 +11,11 @@ use serde::{Deserialize, Serialize};
 mod switch;
 pub use switch::Switch;
 
-/// Sharing posture. `local` keeps storage private; `mesh` contributes it to the
-/// Longhorn pool on the edge's rke2 cluster (and is the sole source of truth
-/// for `sharingMyStorage`). It used to mean the Tahoe-LAFS grid; Tahoe is gone,
-/// but the two wire spellings are unchanged because `state.json` files, the VM
-/// tests and the admin SPA all carry them.
+/// Sharing posture. `local` keeps storage private; `mesh` joins the Docker
+/// Swarm cluster (and is the sole source of truth for `sharingMyStorage`).
+/// It used to mean the Tahoe-LAFS grid; Tahoe is gone, but the two wire
+/// spellings are unchanged because `state.json` files, the VM tests and the
+/// admin SPA all carry them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -256,6 +256,7 @@ pub struct Settings {
     pub proxy_enable: Switch,
     pub cluster_enable: bool,
     pub share_compute: Switch,
+    pub lend_enable: bool,
     /// The nightly compute window, as two separate `HH:MM` fields rather than
     /// one `"23:00-07:00"` range. `options.nix` declares
     /// `losos.cluster.computeWindow.start` and `.end` as two options, and
@@ -263,13 +264,11 @@ pub struct Settings {
     /// <value>;` per line — a single combined key would need a second parser
     /// and a second validator to buy nothing. It also lets the SPA use a pair
     /// of `<input type="time">`, which emits precisely this format.
-    ///
     /// `end` earlier than `start` is legal and wraps midnight; that is the
     /// default case, not an edge case.
     pub compute_window_start: String,
     pub compute_window_end: String,
     /// The four opt-in hardening flags (`losos.hardening.*`).
-    ///
     /// They are settings rather than build-time constants for one reason: this
     /// appliance has no SSH and no shell login, so `modules/overrides.nix` —
     /// the file this struct is the parse of — is the only way to change a
@@ -305,6 +304,7 @@ impl Default for Settings {
             proxy_enable: Switch::Off,
             cluster_enable: false,
             share_compute: Switch::Off,
+            lend_enable: false,
             compute_window_start: "23:00".to_string(),
             compute_window_end: "07:00".to_string(),
             hardening_apparmor: Switch::Off,

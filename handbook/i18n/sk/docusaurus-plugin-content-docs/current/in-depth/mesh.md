@@ -16,21 +16,38 @@ výkon. Tretí prepínač, zdieľanie disku tohto zariadenia, je na paneli
 rozhodnutie. Prepínač funguje bez ohľadu na to, či edge tomuto zariadeniu trh
 ponúka.
 
-## Dva klastre {#two-clusters}
+## Sieť Docker Swarm {#docker-swarm-mesh}
 
-Každé zariadenie beží s dvoma inštanciami Kubernetes:
+Každé zariadenie prevádzkuje rootless Docker pre každý účet (`notshared`,
+`shared`, `kindashared`) a používa **Docker Swarm** ako svoju jedinú sieť mesh
+a vrstvu orchestrácie kontajnerov; nahrádza Kubernetes, k3s, rke2, kubectl,
+Helm a KubeVirt. Vlastné aplikácie zariadenia bežia na lokálnych rootless
+daemonoch; mesh je vrstva Swarmu, ku ktorej sa zariadenia pripájajú, aby
+zdieľali úložisko a výpočtový výkon.
 
-|                     | Lokálny (k3s)               | Mesh (agent rke2)                |
-| ------------------- | --------------------------- | -------------------------------- |
-| Beží na ňom         | aplikácie inštalované ako shared | úložisko Longhorn, zdieľaný výpočtový výkon |
-| Server              | toto zariadenie             | edge VPS                         |
-| Potrebuje sieť      | nie                         | áno                              |
+Docker Swarm prináša infraštruktúru mesh siete sám, bez samostatnej riadiacej
+vrstvy Kubernetes:
 
-:::warning[Držte dva klastre oddelene]
-Agent Kubernetes nemôže naštartovať, kým je jeho server nedostupný, a zariadenie sa
-každú noc reštartuje. Keby vaše vlastné služby bežali v mesh klastri,
-výpadok edge cez polnoc by ich odstavil. Držte ich oddelene.
+|                     | Sieť Docker Swarm                                          |
+| ------------------- | ---------------------------------------------------------- |
+| Smerovanie          | vstavaná routing mesh na vstupnej prekryvnej sieti         |
+| Objavovanie a vyvažovanie | vstavaný load balancer a interné DNS vyhľadávanie služieb |
+| Prenos              | šifrovaná pripojiteľná prekryvná sieť `losos-mesh`         |
+| Úložisko            | Hivemind spája úložisko cez `losos-mesh`                   |
+| Porty               | 2377/tcp (správca), 7946/tcp+udp (gossip), 4789/udp (VXLAN) |
+
+:::warning[Držte vlastné služby mimo siete mesh]
+Vaše vlastné aplikácie bežia na vlastných rootless daemonoch Docker zariadenia,
+nie v sieti mesh. Zariadenie sa každú noc o 00:07 reštartuje a výpadok siete
+mesh nesmie nikdy odstaviť vaše vlastné služby. Držte ich oddelene.
 :::
+
+Zariadenie môže v LAN spustiť alebo sa pripojiť k Swarmu bez edge brány, cez
+**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd
+(`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` a
+`/api/swarm/leave`). Zariadenie pripojené k edge si namiesto toho stiahne join
+token pracovníka z registra edge a pripojí sa k správcovi na
+`losos.cluster.serverAddr` cez `losos-mesh-join`.
 
 ## Zdieľanie výpočtového výkonu {#sharing-compute}
 
@@ -50,9 +67,10 @@ okno v časovom pásme zariadenia.
 
 ## Hľadanie edge gateway {#finding-the-edge}
 
-Mesh sú iné zariadenia za edge. Zariadenie bez edge v dosahu nemôže zdieľať nič, nech
-jeho prepínače hovoria čokoľvek, preto `lososd` každých 20 sekúnd nejaký
-hľadá:
+Zdieľanie cez edge potrebuje edge v dosahu. Sieť Docker Swarm v LAN funguje aj
+bez neho (pozri vyššie), ale zariadenie bez edge v dosahu nemôže použiť
+registrátor edge ani trh, nech jeho prepínače hovoria čokoľvek, preto `lososd`
+každých 20 sekúnd nejaký hľadá:
 
 - **v lokálnej sieti**, cez DNS-SD, bez akejkoľvek konfigurácie. Edge so
   `losos.edgeGateway.lan.advertise = true` publikuje `_losos-edge._tcp` cez mDNS so
@@ -70,8 +88,8 @@ ako zoznam Wi-Fi: pripojená okrajová brána navrchu so začiarknutím, potom
 **Dostupné v tejto sieti** pre ostatné, alebo "Hľadajú sa okrajové brány…"
 spolu s tým, kedy naposledy hľadal. Zoznam sa mení, keď brány pribúdajú
 alebo miznú. Zdieľanie je povolené, kým odpovedá ktorýkoľvek z nich.
-Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec. Spájanie
-naprieč zariadeniami áno, pretože riadiaca vrstva mesh beží na edge. V LAN
+Zväčšenie vlastného disku zariadenia nepotrebuje edge vôbec a Swarm v LAN tiež
+nie. Edge je stále potrebný na internetový tunel a zdieľanie cez edge. V LAN
 bez internetu je týmto edge jeden stále zapnutý počítač s modulom edge,
 pozri [Edge gateway, edge v tej istej
 LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
@@ -80,12 +98,11 @@ LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 ![Panel Mesh so zoznamom pripojenej okrajovej brány a ďalších dostupných v tejto sieti.](@site/docs/img/mesh-list-sk.png)
 
-Kým nič neodpovedá, zariadenie odmietne zapnúť zdieľanie závislé od siete.
-Prepnutie do režimu mesh a akékoľvek použitie nastavení (apply), ktoré
-zapína `losos.sharingMyStorage` alebo `losos.cluster.enable`, dostane
-odpoveď 409 s dôvodom a prepínače sú sivé s tou istou vetou. Vypnúť
-zdieľanie sa dá vždy a počas výpadku môže zariadenie zmeniť čokoľvek iné.
-Vaše vlastné súbory a aplikácie od edge nikdy nezávisia.
+Kým nič neodpovedá, zariadenie môže stále v LAN spustiť alebo sa pripojiť k
+Docker Swarmu. Iba `losos.sharingMyStorage` dostane odpoveď 409 s dôvodom a
+tento prepínač je sivý s tou istou vetou. Vypnúť zdieľanie sa dá vždy a počas
+výpadku môže zariadenie zmeniť čokoľvek iné. Vaše vlastné súbory a aplikácie
+od edge nikdy nezávisia.
 
 Zariadenie, ktoré zdieľa úložisko a potom desať minút nenájde žiadny edge,
 samo vypne zdieľanie, rovnako ako by to urobil jeho prepínač, a panel Mesh
@@ -125,17 +142,15 @@ chráni zariadenie, keď je vypnuté; fscrypt chráni tento adresár, keď je za
 
 Prispené súbory sú oddelené menným priestorom podľa stroja.
 
-Edge spúšťa v mesh klastri Longhorn, nainštalovaný zo zafixovaného chartu
-(`losos.edgeGateway.cluster.longhornChart`). Jeho disky majú len zariadenia:
-zariadenie, ktoré sa pripojí do mesh, dostane štítok
-`node.longhorn.io/create-default-disk=true`, a edge, ktorý ho nemá, žiadne
-repliky neukladá. Objednávky úložiska z trhu si berú zväzky z triedy
-úložiska `longhorn`. Kľúč fscrypt chráni disk požičiavateľa, no je na jeho
-zariadení, takže požičiavateľ dokáže čítať, čo pristane v jeho podiele.
-Zálohy kupujúceho na takom zväzku sa preto najprv zašifrujú na zariadení
-kupujúceho, nástrojom restic a kódom obnovy kupujúceho
-([Trh](/in-depth/market.md)). Longhorn na edge nekontroluje aktualizácie, neposiela
-štatistiky používania a jeho webové rozhranie sa nenasadzuje.
+Hivemind spája úložisko naprieč zariadeniami v sieti mesh a smeruje ho cez
+šifrovanú prekryvnú sieť Docker Swarmu `losos-mesh`. Nahrádza Longhorn: nie je
+tu trieda úložiska Kubernetes ani chart na edge. Každé zariadenie, ktoré sa
+pripojí do siete mesh, prispieva svojou dátovou doménou `shared` a objemy
+úložiska z trhu sa replikujú medzi prispievajúcimi zariadeniami cez prekryvnú
+sieť Swarmu. Kľúč fscrypt chráni disk požičiavateľa, no je na jeho zariadení,
+takže požičiavateľ dokáže čítať, čo pristane v jeho podiele. Zálohy kupujúceho
+na takom zväzku sa preto najprv zašifrujú na zariadení kupujúceho, nástrojom
+restic a kódom obnovy kupujúceho ([Trh](/in-depth/market.md)).
 
 ## Predaj {#selling}
 
@@ -146,6 +161,8 @@ v dosahu oficiálny edge LosOS. Pozri [Trh](/in-depth/market.md).
 
 ## Perzistencia {#persistence}
 
-Agent mesh pri prvom pripojení zapíše `/etc/rancher/node/password`. Táto cesta
-musí zostať v zozname perzistencie, inak server zariadenie po ďalšom reštarte
-odmietne.
+Docker Swarm drží svoj stav uzla v stavovom adresári démona pod
+`/var/lib/losos-docker/notshared` a join token pracovníka je v
+`/var/secrets/losos-mesh-token`. `/var` je v zozname perzistencie, takže
+zariadenie zostane členom Swarmu aj po reštarte; bez neho by zariadenie po
+ďalšom reštarte zo siete vypadlo.

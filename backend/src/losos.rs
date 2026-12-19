@@ -3154,7 +3154,7 @@ mod tests {
     }
 
     #[test]
-    fn an_apply_that_joins_the_mesh_is_refused_without_an_edge() {
+    fn an_apply_that_joins_the_mesh_needs_no_edge() {
         let mut fake = FakeLosos::new().without_edge();
         let body = DEFAULT_OVERRIDES_NIX
             .replace(
@@ -3162,11 +3162,9 @@ mod tests {
                 "losos.cluster.enable = true;",
             )
             .replace(
-                "losos.sharingMyStorage = true;",
-                "losos.sharingMyStorage = false;",
+                "losos.hostName = \"losos\";",
+                "losos.hostName = \"kitchen\";",
             );
-        // The committed default body has sharing ON, so set the current file
-        // to a box that shares nothing, then try to join.
         fake.config = body
             .replace(
                 "losos.cluster.enable = true;",
@@ -3175,19 +3173,13 @@ mod tests {
             .lines()
             .map(str::to_string)
             .collect();
-        let err = cmd_apply(&mut fake, &body).unwrap_err();
-        let why = err
-            .downcast_ref::<crate::edge::EdgeRequired>()
-            .expect("typed");
-        assert_eq!(why.setting, "losos.cluster.enable");
-        assert!(!fake.spawned);
-        assert!(fake.state.rebuild.is_none());
+        let out = cmd_apply(&mut fake, &body).unwrap();
+        assert!(out["job"].is_string());
+        assert!(fake.spawned);
     }
 
     #[test]
-    fn joining_the_mesh_without_the_proxy_or_a_name_is_refused_before_the_rebuild() {
-        // The edge is in reach, so the edge gate passes; what is missing is
-        // on the box itself, and modules/cluster.nix would fail the rebuild.
+    fn joining_the_mesh_needs_a_name_of_its_own_before_the_rebuild() {
         let mut fake = FakeLosos::new();
         let join = DEFAULT_OVERRIDES_NIX.replace(
             "losos.cluster.enable = false;",
@@ -3196,19 +3188,10 @@ mod tests {
         let err = cmd_apply(&mut fake, &join).unwrap_err();
         assert_eq!(
             err.downcast_ref::<crate::edge::MeshNotReady>(),
-            Some(&crate::edge::MeshNotReady::ProxyOff)
-        );
-        let proxied = join.replace(
-            "losos.edgeGateway.tunnel.enable = false;",
-            "losos.edgeGateway.tunnel.enable = true;",
-        );
-        let err = cmd_apply(&mut fake, &proxied).unwrap_err();
-        assert_eq!(
-            err.downcast_ref::<crate::edge::MeshNotReady>(),
             Some(&crate::edge::MeshNotReady::StockName)
         );
         assert!(!fake.spawned);
-        let named = proxied.replace(
+        let named = join.replace(
             "losos.hostName = \"losos\";",
             "losos.hostName = \"kitchen\";",
         );

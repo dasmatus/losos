@@ -322,15 +322,15 @@ pub fn parse_settings(content: &str) -> Settings {
                 .or_else(|| lookup_nix("cfd.enable", content)),
         )
         .into(),
-        // No legacy aliases below: these four keys have never had an earlier
-        // spelling, so an `.or_else` fallback here would only be a place for a
-        // typo to hide.
+        // No legacy aliases below: these keys never had an earlier spelling,
+        // so an `.or_else` fallback here would only hide a typo.
         cluster_enable: read_bool(d.cluster_enable, lookup_nix("cluster.enable", content)),
         share_compute: read_bool(
             d.share_compute.on(),
             lookup_nix("cluster.shareCompute", content),
         )
         .into(),
+        lend_enable: read_bool(d.lend_enable, lookup_nix("inference.lend.enable", content)),
         compute_window_start: read_str(
             &d.compute_window_start,
             lookup_nix("cluster.computeWindow.start", content),

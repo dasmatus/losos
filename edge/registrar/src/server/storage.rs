@@ -1,22 +1,22 @@
 //! The backup door: a buyer's restic repository on the storage it bought.
 //!
-//! A paid storage order is a `PersistentVolumeClaim` in the mesh, and Longhorn
-//! keeps its replicas on other people's boxes. Whatever the buyer keeps there
-//! must be unreadable to those boxes, to this edge, and to anyone who takes
-//! one of them away, so the edge offers the volume in one shape only: a
-//! restic REST repository. restic on the buyer's box encrypts every chunk
-//! with the box's recovery code before it leaves (`backend/src/backup.rs` on
-//! the box), and names each file by the hash of its ciphertext. The replicas,
-//! the edge and the network between them only ever carry that ciphertext,
-//! and the key is never anywhere but on the box and in the owner's memory.
+//! A paid storage order is a volume in the mesh's Hivemind pooled storage,
+//! served over the Docker Swarm overlay network with replicas on other boxes.
+//! Whatever the buyer keeps there must be unreadable to those boxes, to this
+//! edge, and to anyone who takes one away, so the edge offers the volume in
+//! one shape only: a restic REST repository. restic on the buyer's box encrypts
+//! every chunk with the box's recovery code before it leaves
+//! (`backend/src/backup.rs` on the box), and names each file by the hash of its
+//! ciphertext. The replicas, the edge and the network only ever carry that
+//! ciphertext, and the key stays on the box and in the owner's memory.
 //!
-//! On the first request for an order the edge starts restic's `rest-server`
-//! in the buyer's `market-<id>` namespace with the claim mounted, pinned to
-//! the edge's own node (the one node every edge has, and the one that holds
-//! the image), and a Service in front. Every request after that is
-//! forwarded to the Service, signed in as the edge with a password made for
-//! that order alone (`Door::upstream`), because every mesh node can reach a
-//! Service's cluster address and none of them should reach the repository.
+//! On the first request for an order the edge starts restic's `rest-server` in
+//! the buyer's `market-<id>` Swarm service with the claim mounted, pinned to the
+//! edge's own node (the one node every edge has, and the one that holds the
+//! image), behind Swarm's built-in routing mesh and load balancer. Every
+//! request after that is forwarded to the Service, signed in as the edge with a
+//! password made for that order alone (`Door::upstream`), because every mesh
+//! node can reach the overlay address and none should reach the repository.
 //!
 //! # The door's key
 //!
@@ -89,7 +89,7 @@ const RETRY_AFTER_SECS: &str = "5";
 pub(super) struct Door {
     requests: Semaphore,
     /// Each order's Service address, so a backup's thousands of requests do
-    /// not each ask the apiserver. Dropped when the address stops answering.
+    /// not each ask the control API. Dropped when the address stops answering.
     upstream: Mutex<HashMap<String, String>>,
     client: reqwest::Client,
     /// The client the health probes go through: short-lived on purpose.
@@ -273,8 +273,8 @@ async fn serve(st: &AppState, order: &str, rest: &str, request: Request) -> Resp
     let answer = match request.send().await {
         Ok(a) => a,
         Err(e) => {
-            // The pod moved, restarted or is not ready yet: ask the
-            // apiserver again next time.
+            // The task moved, restarted or is not ready yet: ask the
+            // control API again next time.
             st.storage.upstream.lock().await.remove(order);
             tracing::warn!(target: Action::Market.target(), "storage {order}: {e}");
             return busy("the storage did not answer; retry in a few seconds");
@@ -607,7 +607,7 @@ enum Probe {
 /// stays silent for [`MarketOpts::offline_refund_secs`] in a row — or twice
 /// that in all — ends its order the way an offline box does, refunding the
 /// share not delivered ([`crate::slots::refund_volume_down`]). Time the edge
-/// could not have probed for (it was down, the apiserver did not answer)
+/// could not have probed for (it was down, the control API did not answer)
 /// counts nothing.
 ///
 /// *Enforcing the entitlement.* A lapsed order's server is scaled to zero
@@ -636,7 +636,7 @@ pub(super) async fn volumes_pass(st: &AppState, market: &crate::market::Market) 
                 lapsed.len(),
             );
             // A pass that could not look counts nothing, the same as a
-            // heartbeat pass with the apiserver down.
+            // heartbeat pass with the control API down.
             market.volumes_pass(&BTreeMap::new(), false, max_gap).await;
             return;
         }
@@ -824,7 +824,7 @@ async fn ask(st: &AppState, order_id: &str, address: &str, password: &str) -> Pr
                 target: Action::Market.target(),
                 "order {order_id}: the bought volume did not answer: {e}",
             );
-            // The pod may have moved: ask the apiserver again next time.
+            // The task may have moved: ask the control API again next time.
             st.storage.upstream.lock().await.remove(order_id);
             Probe::Answered(false)
         }

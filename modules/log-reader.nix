@@ -140,7 +140,7 @@ let
       id = "mesh";
       units = [
         "k3s.service"
-        "rke2-agent.service"
+        "losos-docker-notshared.service"
         "losos-mesh-join.service"
       ];
     }

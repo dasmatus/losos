@@ -460,7 +460,7 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
 5. `losos-factory-wipe.service` läuft früh im nächsten Bootvorgang, vor
    `sysinit.target` und vor jedem Dienst, dem die Daten gehören, und löscht
    alles unter `/var` auf `/persist`: die Daten und Datenbanken jeder App,
-   den Zustand beider Kubernetes-Instanzen, die Personendatei, die
+   den Zustand von Rootless Docker und Docker Swarm, die Personendatei, die
    Passwort-Hashes der Windows-Freigaben, die Onion-Schlüssel, die
    Geheimnisse, die Logs und die Caches. Er behält nur, was nichts vom
    Besitzer enthält: die UIDs der Konten, den Bericht des Löschens, welcher

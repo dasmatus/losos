@@ -411,7 +411,7 @@ drives it in phases kept in `state.json`, so it carries on with no tab open:
 5. `losos-factory-wipe.service` runs early in the next boot, before
    `sysinit.target` and before any service that owns the data, and deletes
    everything under `/var` on `/persist`: every app's data and database,
-   both Kubernetes instances' state, the people file, the Windows shares'
+   the rootless Docker and Docker Swarm state, the people file, the Windows shares'
    password hashes, the onion keys, the secrets, the logs and the caches.
    It keeps only what holds nothing of the owner's: the accounts' uids, the
    erase report, which disk key slot holds the recovery code (so the old

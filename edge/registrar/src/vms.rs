@@ -37,7 +37,7 @@
 //! a capability URL only the cluster is told.
 //!
 //! Everything in this file is pure: manifests, validation, the catalogue and
-//! the QCOW2 header check. The routes and the apiserver calls are in
+//! the QCOW2 header check. The routes and the control API calls are in
 //! `server.rs`, next to the storage fulfilment they mirror.
 
 use std::collections::BTreeSet;
