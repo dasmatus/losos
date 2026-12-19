@@ -21,4 +21,5 @@ lib.optionalAttrs (on && (ai.review.enable || ai.issues.enable)) {
   LOSOS_AI_DISABLE = if ai.disable then "1" else "0";
   LOSOS_AI_REVIEW = if on && ai.review.enable then "1" else "0";
   LOSOS_AI_ISSUES = if on && ai.issues.enable then "1" else "0";
+  LOSOS_AI_THINKING = if ai.thinking then "1" else "0";
 }

@@ -8,6 +8,7 @@ import { warmOfflineCache } from "@/offline/warm";
 import { startOfflineSync } from "@/offline/db";
 import { applyStoredTheme } from "@/lib/theme";
 import { applyStoredTvLayout } from "@/lib/tv";
+import { forgetDeviceModel } from "@/ai/forget-device-model";
 /* Sonner's stylesheet, as a file in the bundle: the library would inject it
  * as a <style> element at load, which the appliance CSP (style-src 'self')
  * refuses, so bundler.ts drops that copy and this import is what
@@ -28,6 +29,7 @@ registerServiceWorker();
 watchInstallPrompt();
 warmOfflineCache();
 startOfflineSync();
+forgetDeviceModel();
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("#root is missing from index.html");
