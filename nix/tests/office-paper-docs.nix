@@ -3,6 +3,9 @@
 { pkgs }:
 
 {
+  # Footnotes test document, shared with nix/tests/office-pdf.nix.
+  sources = import ./office-sources.nix { inherit pkgs; };
+
   # A document with script in every place MDX and HTML could carry it.
   hostile = pkgs.writeText "Hostile.paper" ''
     # Hello

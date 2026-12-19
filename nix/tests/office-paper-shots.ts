@@ -17,7 +17,7 @@
 // files bar, a .paper file's menu, and the files the way that UI opened
 // them.
 
-import { figures, pm, Sample, templates, waitPaper } from "./office-paper-opened.ts";
+import { figures, footnotes, openFile, pm, Sample, templates, waitPaper } from "./office-paper-opened.ts";
 
 const join = (...parts: string[]): string => parts.join("/");
 
@@ -278,9 +278,8 @@ async function after(s, p, base: string) {
   // Everything the Insert menu puts on a page.
   await p.getByTestId("paper-insert").click();
   await p.locator("[data-insert=table]").waitFor();
-  await s.take(p, "insert", "the Insert menu: tables, pictures, charts, equations, callouts, page parts", { kind: "click", target: "insert" }, {
-    insert: p.getByTestId("paper-insert"),
-  });
+  const insertMenu = { insert: p.getByTestId("paper-insert") };
+  await s.take(p, "insert", "the Insert menu: tables, pictures, charts, equations, callouts, page parts", { kind: "click", target: "insert" }, insertMenu);
   await p.keyboard.press("Escape");
 
   // A component's fields, under the bar.
@@ -339,11 +338,7 @@ async function after(s, p, base: string) {
   await show.waitFor({ state: "detached" });
 
   // A document full of script: drawn, kept as written, and nothing runs.
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${HOSTILE}"]`);
-  await row.waitFor();
-  const href = await row.locator("a[href]").first().getAttribute("href");
-  await p.goto(new URL(href, `${base}/cloud/`).toString());
+  await openFile(p, base, HOSTILE);
   await waitPaper(p, HOSTILE);
   await pm(p).locator(".paper-raw").first().waitFor();
   for (const el of await pm(p).locator("a, img, .paper-raw").all()) await el.click({ force: true }).catch(() => {});
@@ -351,17 +346,15 @@ async function after(s, p, base: string) {
   const ran = await p.evaluate(() => window.__ran);
   if (ran !== undefined) throw new Error(`script in the document ran: ${ran}`);
   if ((await pm(p).locator("script, [onerror], [onclick]").count()) > 0) throw new Error("the page holds live script");
-  await s.take(p, "script", "a document with script in it: kept as written, nothing runs", { kind: "none" }, {
-    page: p.getByTestId("paper-page"),
-  });
+  await s.take(p, "script", "a document with script in it: kept as written, nothing runs", { kind: "none" }, { page: p.getByTestId("paper-page") });
 
   await figures(s, p, base);
+  await footnotes(s, p, base);
   await templates(s, p, base, false);
 
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
 }
-
 
 
 /** The files bar with the files in it, and the document's menu. */
@@ -391,13 +384,9 @@ async function before(s, p, base: string) {
     [DECK, "presentation"],
     [HOSTILE, "script"],
     [Sample.Figures, "figures"],
+    ["Zdroje.paper", "footnotes"],
   ]) {
-    await p.goto(`${base}/cloud/files`);
-    const row = p.locator(`[data-entry="${name}"]`);
-    await row.waitFor();
-    const link = row.locator("a[href]").first();
-    const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-    if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
+    await openFile(p, base, name);
     await p.waitForTimeout(1500);
     // The chart's place, however this UI drew it (a figure, or the
     // element's text), scrolled to the middle.

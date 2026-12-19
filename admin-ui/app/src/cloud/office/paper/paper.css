@@ -3,6 +3,8 @@
  * carets, and the print. Every look is a class here; the page's CSP
  * refuses `style` attributes. Colours come from tokens.css. */
 
+@import "../../../mdx/footnotes.css";
+
 /* The desk and the paper. Sizes are the paper's in millimetres, so the
  * page on the screen is the page that prints. */
 .paper-desk {
