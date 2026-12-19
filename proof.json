@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "repo": "dasmatus/losos",
+  "ref": "refs/heads/feat/cli-self-update",
+  "sha": "98860f4fecab2baebab84b2b0dba91871340d6a6",
+  "tree": "c222cc96fec20702aec31c463876c6db97a9ed3b",
+  "base": "2c9afdce6eec377735b1616e2203432a8f0c1e02",
+  "createdAt": "2026-12-19T11:54:23.317Z",
+  "lanes": {
+    "full": true,
+    "rust": true,
+    "tear": true,
+    "wasm": true,
+    "solana": true,
+    "evm": true,
+    "eval": true,
+    "ctl": true,
+    "ui": true,
+    "tui": true,
+    "images": true,
+    "mail": true,
+    "iso": true,
+    "install": true,
+    "discovery": true
+  },
+  "env": {
+    "LOSOS_HOOKS_SKIP": "commits,rustfmt,clippy:backend,clippy:admin-ui/tui,clippy-wasm,test:backend,test:admin-ui/tui,test:backend/tear,test:tools/speedrun/speedrun-tests,check-flake,eval-install,eval-iso,eval-edge-gateway,eval-iso-image,eval-edge-qcow2,admin-ui,handbook,vm:losos-iso-install",
+    "LOSOS_HOOKS_VM": null
+  },
+  "tools": {
+    "git": "git version 2.47.3",
+    "bun": "1.4.4",
+    "cargo": "cargo 1.85.1 (d73d2caf9 2024-12-31)",
+    "rustc": "rustc 1.85.1 (4eb161250 2025-03-15) (built from a source tarball)",
+    "nix": null,
+    "python3": "Python 3.13.5"
+  },
+  "prePush": {
+    "checks": [
+      {
+        "name": "commits",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "hook-proofs-guard",
+        "status": "cached",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "handbook-check",
+        "status": "cached",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "rustfmt",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "clippy:backend",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "clippy:admin-ui/tui",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "test:backend",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "test:admin-ui/tui",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "test:backend/tear",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "test:tools/speedrun/speedrun-tests",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "clippy-wasm",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "flake-inputs",
+        "status": "cached",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "check-flake",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "eval-install",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "eval-iso",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "eval-edge-gateway",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "eval-iso-image",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "eval-edge-qcow2",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "admin-ui",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "handbook",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      },
+      {
+        "name": "vm:losos-iso-install",
+        "status": "skipped",
+        "exit": null,
+        "durationMs": 0,
+        "outputSha256": null
+      }
+    ]
+  },
+  "preCommit": [
+    {
+      "commit": "2a5b9d74468514d30559a5f8ab4632d6d49cf7b5",
+      "tree": "f274802e0b6b48b66178387b7878c03391bb4e66",
+      "record": null
+    },
+    {
+      "commit": "71467febb20125203628d8bceeda4cb9ff1ddf48",
+      "tree": "786ac476611aef5ed1212ad634ab7368e2f74c76",
+      "record": null
+    },
+    {
+      "commit": "df79ff382e547f6facbbdf3476f23ac4e1fcdba0",
+      "tree": "850784b6bcc2bd96cd063a995414b732a3053998",
+      "record": null
+    },
+    {
+      "commit": "daace5c6da26fad9fdcf025d788de21bea677bb4",
+      "tree": "845e8d2ee785c16893f0039da72411de17a8e86e",
+      "record": null
+    },
+    {
+      "commit": "98860f4fecab2baebab84b2b0dba91871340d6a6",
+      "tree": "c222cc96fec20702aec31c463876c6db97a9ed3b",
+      "record": {
+        "version": 1,
+        "hook": "pre-commit",
+        "tree": "c222cc96fec20702aec31c463876c6db97a9ed3b",
+        "createdAt": "2026-12-19T11:52:11.246Z",
+        "env": {
+          "LOSOS_HOOKS_SKIP": "rustfmt,clippy:admin-ui/tui,check-flake,eval-install,eval-iso,eval-edge-gateway,eval-iso-image,eval-edge-qcow2"
+        },
+        "checks": [
+          {
+            "name": "rustfmt",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "clippy:admin-ui/tui",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "line-limit",
+            "status": "passed",
+            "exit": 0,
+            "durationMs": 16,
+            "outputSha256": "ab42baf231b7b45b8beede919fe4c39e834da8887fc7c82ff29e382b7111570a"
+          },
+          {
+            "name": "cargo-rules",
+            "status": "passed",
+            "exit": 0,
+            "durationMs": 8417,
+            "outputSha256": "5dbbc50f72a0ddcaa2e297c396cba5115798af71b7e3e7d3e682900175fc1e58"
+          },
+          {
+            "name": "flake-inputs",
+            "status": "passed",
+            "exit": 0,
+            "durationMs": 1178,
+            "outputSha256": "0056373a3bafbe9e420d09ae8d57022b2e36d560cb96cf0416a8d33275a311f4"
+          },
+          {
+            "name": "check-flake",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "eval-install",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "eval-iso",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "eval-edge-gateway",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "eval-iso-image",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          },
+          {
+            "name": "eval-edge-qcow2",
+            "status": "skipped",
+            "exit": null,
+            "durationMs": 0,
+            "outputSha256": null
+          }
+        ],
+        "passed": true
+      }
+    }
+  ],
+  "signer": {
+    "format": "unsigned",
+    "key": null,
+    "committer": "330471626+dasmatus@users.noreply.github.com"
+  }
+}
