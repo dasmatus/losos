@@ -1,9 +1,11 @@
 # Edgeless mesh presenter demo
 
-Run two complete edgeless LosOS appliances on one private LAN with one line:
+Run two complete edgeless LosOS appliances on one private LAN with one line
+from the `v0.8.0` tag (put another `vX.Y.Z` release tag in its place to run a
+different release; bootstrap only resolves tagged releases, never `main`):
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/v0.8.0/nix/demo/edgeless/bootstrap.ts | bun run -
 ```
 
 This is not a smaller appliance fixture and not just a command printer. It
@@ -25,7 +27,7 @@ Add `--pause` to stop at each event until Enter. The prompt shows both browser
 addresses and the credentials file:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --pause
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/v0.8.0/nix/demo/edgeless/bootstrap.ts | bun run - --pause
 ```
 
 In demo mode only, the driver forwards Box A's HTTPS port to
@@ -43,8 +45,11 @@ operation that needs root, through `sudo`, `doas` or `run0` (or the command in
 never removed unless this demo created it. `stage2.ts host-mdns-off`, `down`
 and `clean` remove a demo-owned tap.
 
-Other stage-one options are `--dir DIR` and `--ref REF`. For example, a local
-checkout can be used without changing the one-liner's transport:
+Other stage-one options are `--dir DIR` and `--ref REF`. A GitHub ref must
+name a tag (`github:dasmatus/losos/vX.Y.Z`); bare, branch and commit-SHA refs
+are rejected, while local `.`, `/` and `path:` refs stay allowed. For
+example, a local checkout can be used without changing the one-liner's
+transport:
 
 ```console
 curl -fsSL http://127.0.0.1:8000/bootstrap.ts | bun run - --write-only --ref path:/absolute/checkout --dir /tmp/edgeless-demo
@@ -57,9 +62,10 @@ environment settings.
 
 ## Reusing stage two
 
-Stage one pins `github:dasmatus/losos` to the revision it resolves to and
-writes that choice at the top of `stage2.ts` (a `path:` ref stays a local
-path). Run the generated file directly afterwards:
+Stage one resolves the newest tagged release (or accepts
+`--ref github:dasmatus/losos/vX.Y.Z`) and writes that tag at the top of
+`stage2.ts`; a local `path:` ref stays a local path. Run the generated file
+directly afterwards:
 
 ```console
 bun ~/.local/share/losos-edgeless-demo/stage2.ts build
