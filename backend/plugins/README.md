@@ -10,6 +10,7 @@ host's imports.
 | Path | What it is |
 |---|---|
 | `widget/` | `losos-widget`, hand-written widget files, shared by the look plugin and lososd's builder. |
+| `ai-guard/` | `losos-ai-guard`, how the box's model is asked for a short answer (reasoning first, bounded) and where a looping answer is cut, shared by the assistant plugin and lososd's issue helpers. |
 | `names/` | `losos-names`, the names lososd and the pins plugin both take: an app's release name, a LosOS Repos owner or repository, a LosOS Cloud path. |
 | `look/` | The look: background picture and hand-written widgets (`/api/look*`). |
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |

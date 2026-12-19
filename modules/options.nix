@@ -2133,23 +2133,19 @@ in
     ai.office.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = ''
-        Ask AI in LosOS Office: selected text can be sent to the box's own
-        model, whose answer can replace the selection. This is the AI
-        feature that works on a new box. Needs the master switch off
-        (`ai.disable`). It asks the box's one model, `ai.model`.
-      '';
+      description = "Ask AI in LosOS Office: selected text goes to the box's own model (`ai.model`), whose answer can replace it. Works on a new box. Needs the master switch off (`ai.disable`).";
+    };
+
+    ai.thinking = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Let the box's model reason before it writes an answer (Ask AI, issue helpers). Much slower on a small box: reasoning is capped and asked again without when it runs over.";
     };
 
     ai.review.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = ''
-        LosOS Reviewer: the box's code model comments on pull requests in
-        LosOS Repos. Experimental. Off until you turn it on, and a
-        repository still has to enable it in its own settings. Needs the
-        master switch off (`ai.disable`).
-      '';
+      description = "LosOS Reviewer: the box's model comments on pull requests in LosOS Repos. Experimental; a repository still has to turn it on. Needs the master switch off (`ai.disable`).";
     };
 
     ai.issues.enable = lib.mkOption {

@@ -12,6 +12,7 @@ import { watchInstallPrompt } from "@/offline/install";
 import { warmOfflineCache } from "@/offline/warm";
 import { startOfflineSync } from "@/offline/db";
 import { applyStoredTheme } from "@/lib/theme";
+import { forgetDeviceModel } from "@/ai/forget-device-model";
 import "sonner/dist/styles.css";
 import "@/styles/index.css";
 import { CloudRoot } from "./app";
@@ -30,6 +31,7 @@ registerServiceWorker();
 watchInstallPrompt();
 warmOfflineCache();
 startOfflineSync();
+forgetDeviceModel();
 
 const container = document.getElementById("cloud");
 if (container === null) throw new Error("#cloud is missing from cloud/index.html");

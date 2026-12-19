@@ -221,9 +221,8 @@ export function featurePaneOwns(
 }
 
 /* Options another pane draws an editor for, though they are lines of
- * overrides.nix like any the Advanced pane edits (form.extra, not one of the
- * thirteen fields). The Advanced pane shows each with its value and a link to
- * that pane, so there is one place to change it. */
+ * overrides.nix (form.extra). The Advanced pane shows each with its value
+ * and a link to that pane, so there is one place to change it. */
 export const ON_PANE: Readonly<Record<string, SettingsPaneId>> = {
   "cloud.trashDays": "apps",
   "repos.site.requireSignIn": "apps",
@@ -237,6 +236,7 @@ export const ON_PANE: Readonly<Record<string, SettingsPaneId>> = {
   "updates.channel": "history",
   "ai.disable": "ai",
   "ai.office.enable": "ai",
+  "ai.thinking": "ai",
   "ai.review.enable": "ai",
   "ai.issues.enable": "ai",
   "assistant.enable": "ai",

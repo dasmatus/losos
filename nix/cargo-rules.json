@@ -365,12 +365,12 @@
     },
     "backend/plugins/assistant/src/lib.rs": {
       "constant": 2,
-      "free-function": 15,
+      "free-function": 14,
       "long-doc-comment": 1
     },
     "backend/plugins/assistant/src/model.rs": {
-      "constant": 6,
-      "free-function": 9
+      "constant": 5,
+      "free-function": 7
     },
     "backend/plugins/basic/src/custom.rs": {
       "constant": 2,
@@ -1240,8 +1240,7 @@
     },
     "backend/src/forge/reviewer/model.rs": {
       "constant": 1,
-      "free-function": 4,
-      "long-doc-comment": 1
+      "free-function": 4
     },
     "backend/src/forge/reviewer/patch.rs": {
       "constant": 3,

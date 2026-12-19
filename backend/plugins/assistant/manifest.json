@@ -15,6 +15,7 @@
     "context": "${LOSOS_ASSISTANT_CONTEXT:-12288}",
     "disable": "${LOSOS_AI_DISABLE:-}",
     "office": "${LOSOS_AI_OFFICE:-}",
-    "assistant": "${LOSOS_AI_ASSISTANT:-}"
+    "assistant": "${LOSOS_AI_ASSISTANT:-}",
+    "thinking": "${LOSOS_ASSISTANT_THINKING:-}"
   }
 }

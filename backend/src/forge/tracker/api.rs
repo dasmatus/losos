@@ -833,23 +833,22 @@ async fn ai(
             )))
         }
     };
-    let reply =
-        web::block(move || crate::forge::reviewer::model::ask(&config, &system, &user, max, false))
-            .await
-            .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
-            .map_err(|e| {
-                tracing::warn!(error = ?e, "the box's AI did not answer");
-                Fail::new(
-                    actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
-                    "The box's AI did not answer. It may still be starting; try again in a minute.",
-                )
-            })?;
+    let reply = web::block(move || config.answer(&system, &user, max))
+        .await
+        .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
+        .map_err(|e| {
+            tracing::warn!(error = ?e, "the box's AI did not answer");
+            Fail::new(
+                actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
+                "The box's AI did not answer. It may still be starting; try again in a minute.",
+            )
+        })?;
     let items: Vec<String> = if body.task == "breakdown" {
-        steps(&reply.text)
+        steps(&reply)
     } else {
         Vec::new()
     };
-    Ok(HttpResponse::Ok().json(json!({ "text": reply.text.trim(), "items": items })))
+    Ok(HttpResponse::Ok().json(json!({ "text": reply.trim(), "items": items })))
 }
 
 fn trim_to(s: &str, max: usize) -> String {

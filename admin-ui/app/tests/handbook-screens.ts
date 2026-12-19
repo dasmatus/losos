@@ -2550,18 +2550,7 @@ const SHOTS: Shot[] = [
     full: true,
     act: async (page, t) => {
       await page.getByTestId("ai-pane").waitFor();
-      const onDevice = page.getByTestId("ai-on-device");
-      await onDevice.waitFor();
-      const pick = onDevice.locator("select").first();
-      const options = await pick.locator("option").allTextContents();
-      const wanted = [
-        t("settings.ai.onDevice.auto"),
-        t("settings.ai.onDevice.device"),
-        t("settings.ai.onDevice.box"),
-      ];
-      if (options.length !== 3 || wanted.some((label, i) => options[i] !== label)) {
-        throw new Error(`On this device options: got ${JSON.stringify(options)}, wanted ${JSON.stringify(wanted)}`);
-      }
+      if ((await page.getByTestId("ai-on-device").count()) !== 0) throw new Error("the AI pane still offers answers on this device");
       await settle(page, 800);
     },
   },

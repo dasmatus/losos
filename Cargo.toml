@@ -12,6 +12,7 @@ members = [
   "backend/edge-path",
   "backend/hivemind",
   "backend/hivemind-server",
+  "backend/plugins/ai-guard",
   "backend/plugins/anchor",
   "backend/plugins/assistant",
   "backend/plugins/basic",
@@ -76,6 +77,7 @@ license = "AGPL-3.0-or-later"
 # losos-project/common's, shared with LosOS Desktop.
 losos-plugin = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-widget = { path = "backend/plugins/widget" }
+losos-ai-guard = { path = "backend/plugins/ai-guard" }
 losos-names = { path = "backend/plugins/names" }
 losos-page = { path = "backend/plugins/page" }
 losos-report = { path = "backend/plugins/report" }
