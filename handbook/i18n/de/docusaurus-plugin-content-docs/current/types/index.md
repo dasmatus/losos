@@ -35,10 +35,11 @@ virtuelle Maschinen.
 
 ## 3. Wie die Apps laufen \{#3-how-the-apps-run}
 
-LosOS Cloud und LosOS Repos laufen auf der Box selbst als Systemdienste. Apps,
-die du installierst, laufen auf rootless Podman oder, wenn sie als `shared`
-laufen, im eigenen kleinen Kubernetes-Cluster der Box. Die Einzelheiten
-stehen unter [Wo die Apps laufen](/types/app-modes.md).
+LosOS Cloud und LosOS Repos laufen auf der Box selbst als Systemdienste. Apps, die du
+installierst, laufen auf Rootless Docker pro Konto: dem `notshared`-Daemon
+oder dem `shared`-Daemon, wenn sie als shared laufen und die Box ihre
+Festplatte mit einem Mesh teilt (Zusätze laufen auf rootless Podman). Die
+Einzelheiten stehen unter [Wo die Apps laufen](/types/app-modes.md).
 
 ## 4. Wofür die Festplatte da ist \{#4-what-the-disk-is-for}
 

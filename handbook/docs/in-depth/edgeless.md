@@ -8,10 +8,10 @@ mdx:
 # Edgeless LosOS
 
 An edgeless box runs LosOS with no edge of any kind: no tunnel to an edge, no
-edge registrar, no mesh cluster whose server is the edge, and no edge Tang
-server holding the disk key. It is the fallback for a mesh that has to work
-before the edge does. Everything the box does on its own keeps working, and
-boxes on the same network still find and talk to each other.
+edge registrar, and no edge Tang server holding the disk key. It is the
+fallback for a mesh that has to work before the edge does. Everything the box
+does on its own keeps working, boxes on the same network still find and talk
+to each other, and they can start or join a Docker Swarm mesh on the LAN.
 
 ## What works, and what does not
 
@@ -20,8 +20,9 @@ boxes on the same network still find and talk to each other.
 | Your files, apps, LosOS Cloud, LosOS Repos, chat and calls on the LAN | works |
 | Sharing files and editing together with people on other boxes of your network | works, over `<name>.local` |
 | Unlocking the disk at boot | works: TPM2, TPM2 and a Tang server of your own, or the keyfile |
+| Starting or joining a Docker Swarm mesh on the LAN (routing mesh, encrypted `losos-mesh` overlay, Hivemind pooled storage) | works: Settings → Mesh → Docker Swarm or `/api/swarm/*` |
 | Publishing the box on the internet through an edge (the tunnel) | not available |
-| Pooled storage and compute on the mesh cluster (Longhorn, the Market) | not available: its server is the edge |
+| Edge-routed sharing, pooled storage through an edge, and the Market | not available: they need the edge |
 | Sealing the disk to an edge's Tang server (`--tang-edge`) | refused |
 
 ## How boxes find each other without an edge
@@ -40,16 +41,17 @@ default (`losos.cloud.mesh.enable`).
 
 One option turns the edge off: `losos.edgeless`. It is off by default. On,
 it holds off everything only an edge can serve, whatever the other settings
-say: `losos.edgeGateway.tunnel.enable`, `losos.cluster.enable`,
-`losos.cluster.shareCompute`, `losos.sharingMyStorage`,
-`losos.sharingLocally` and `losos.inference.lend.enable`. A configuration
-that seals the disk to an edge's Tang server is refused when it is
-evaluated, not at the first boot that cannot reach the edge.
+say: `losos.edgeGateway.tunnel.enable`, `losos.sharingMyStorage`,
+`losos.sharingLocally` and `losos.inference.lend.enable`. The Docker Swarm
+mesh is not held off: a box can still start or join a Swarm on its LAN. A
+configuration that seals the disk to an edge's Tang server is refused when it
+is evaluated, not at the first boot that cannot reach the edge.
 
 `lososd` is told with `LOSOS_EDGELESS=1`. It then probes no registrar and
 searches the network for no edge, `GET /api/edge` says `edgeless: true`,
 and turning on a setting only an edge can serve is refused with a sentence
-saying why.
+saying why. Starting or joining a Swarm through **Settings → Mesh → Docker
+Swarm** or the `/api/swarm/*` routes still works.
 
 ## Building it
 

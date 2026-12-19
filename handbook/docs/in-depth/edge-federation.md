@@ -29,7 +29,7 @@ Three planes, and only two of them federate:
 | ------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
 | control | registrar API: register, heartbeat, join, market | the spoke relays its boxes to the hub (`POST /relay`); the market does not |
 | data    | QUIC tunnels + Traefik                           | one more hop: hub → spoke → box                                            |
-| mesh    | rke2 server + Longhorn                           | **no**: each edge is its own cluster, see "What stays local"               |
+| mesh    | Docker Swarm + Hivemind                          | **no**: each edge is its own Swarm mesh, see "What stays local"            |
 
 ## Three tiers
 
@@ -245,7 +245,7 @@ source, tier}`, with `cluster` and `member` on a secondary link and
 `_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) and drives the two
 tunnel units from it. A change of path restarts `losos-tunnel-client` and
 `losos-registrar-announce`, and a move to another cluster also restarts
-`losos-mesh-join` and `rke2-agent`. With no path, lososd writes
+`losos-mesh-join` and the Docker Swarm membership. With no path, lososd writes
 `/run/losos/edge-none` and stops them. Both units carry
 `ConditionPathExists=!/run/losos/edge-none`, so nothing restarts them until
 an edge is back. Both files are on `/run`, so until the first scan after a
@@ -274,11 +274,12 @@ ban on an edge for the box and for a gateway, and the custom domain's hold.
 
 ## What stays local
 
-- **The mesh.** Longhorn replication and mesh compute run inside one rke2
-  cluster, and that cluster is the edge the box joined. A spoke with
-  `losos.edgeGateway.cluster.enable` pools its own site's boxes; the hub does not
-  bridge two sites' clusters, and nothing here forwards 9345/6443 over the
-  uplink. Cross-site pooling is a follow-up with its own design.
+- **The mesh.** Hivemind replication and mesh compute run inside one Docker
+  Swarm mesh on the encrypted `losos-mesh` overlay, and that mesh is the edge
+  the box joined. A spoke with `losos.edgeGateway.cluster.enable` pools its
+  own site's boxes; the hub does not bridge two sites' Swarm meshes, and
+  nothing here forwards Swarm's 2377/7946 ports over the uplink. Cross-site
+  pooling is a follow-up with its own design.
 - **The market.** The box refuses trading unless an *official* edge is
   in reach ([Official edges](master-proxy.md#official-edges)); a spoke is
   official only if it passes the edge gateway checks itself, and a relayed box is not a hub tenant, so no `/market/*` call

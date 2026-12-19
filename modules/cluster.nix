@@ -1,150 +1,32 @@
-# The appliance's two Kubernetes instances, and the mesh join that feeds one
-# of them.
+# The appliance's local Kubernetes cluster and its Docker Swarm mesh.
 #
 #   LOCAL  services.k3s, role = server, state in /var/lib/rancher/k3s, unit
 #          k3s.service. Runs *this box's* `shared` apps from the catalogue
 #          (modules/apps/) while the box shares and is in a mesh
-#          (lososInternal.sharedSide).
-#          It has no off-box dependency of any kind.
-#   MESH   services.rke2, role = agent, state in /var/lib/rancher/rke2, unit
-#          rke2-agent.service. Joins the edge VPS's cluster for Longhorn and
-#          mesh compute. Gated on losos.cluster.enable, off by default.
+#          (lososInternal.sharedSide). It has no off-box dependency.
+#   MESH   Docker Swarm on the rootless daemons in modules/docker.nix. Joins
+#          an edge's Swarm or starts one on the LAN with no edge at all.
+#          Gated on losos.cluster.enable, off by default.
 #
-# They are two clusters on purpose, and collapsing them into one is the
-# tempting mistake this file exists to prevent. An agent's kubelet cannot start
-# while its server is unreachable — it fetches node config and certificates
-# from the server on every start — and modules/updates.nix reboots this box
-# unconditionally at 00:07 with Persistent = true. Put the box's own services
-# in the edge's cluster and any edge outage spanning midnight takes the
-# apps down on every joined appliance, and keeps them down for the rest
-# of the outage, on a box with no SSH and no shell to notice it from.
+# The two layers stay separate: a mesh outage must never take the box's own
+# services down, and modules/updates.nix reboots unconditionally at 00:07.
 #
-# The mesh instance is rke2 rather than a second k3s because nixpkgs builds
-# both from one name-parameterized generator (mkRancherModule in
-# nixos/modules/services/cluster/rancher/default.nix): every path interpolates
-# the name, so /var/lib/rancher/{k3s,rke2} and k3s.service / rke2-agent.service
-# do not collide. services.k3s is a singleton with no dataDir option, so a
-# second k3s is not expressible at all — lib.mkForce cannot help, because the
-# obstacle is a missing instance, not a value.
+# The local cluster uses a native containerd (virtualisation.containerd) and
+# is pointed at /run/containerd/containerd.sock with
+# --container-runtime-endpoint, so k3s never creates /run/k3s or collides
+# with anything else. Workload images are imported into the k8s.io namespace
+# by losos-workload-images.service, and the pause image is set directly in
+# the native containerd's CRI config.
 #
-# What still overlaps between the two instances, and how each is settled:
+# The Swarm mesh's radio is Docker's own ports (modules/docker.nix opens
+# them): 2377/TCP for managers and 7946/TCP+UDP for gossip. An edge-connected
+# box runs losos-mesh-join.service to fetch its worker token from the edge
+# registrar and join at losos.cluster.serverAddr; a LAN-only Swarm uses
+# lososd's /api/swarm routes and needs no edge, registrar or serverAddr check.
 #
-#   kubelet port    Both default to 10250, and both default their healthz to
-#                   10248. The mesh agent is moved to losos.cluster.kubeletPort
-#                   — 10260 — and its healthz to 10268, below. 10260 is the
-#                   number modules/containers.nix names in the closed-port set
-#                   (6443/9345/10250/10260); if that list and this one ever
-#                   disagree again, this file is not the authority — the option
-#                   default in modules/options.nix is.
-#   /etc/cni/net.d  The local server runs --flannel-backend=none and installs
-#                   no CNI config at all, so only rke2's canal writes there.
-#   KUBE-* chains   The local server runs --disable-kube-proxy; its pods are
-#                   all hostNetwork and need no Service routing. Only the mesh
-#                   agent runs a kube-proxy.
-#   node password   /etc/rancher/node/password is a fixed path shared by both
-#                   instances — it is not name-parameterized. That is fine on
-#                   its own: the two servers are different clusters and each
-#                   hashes the same password under its own node name. What is
-#                   not fine is a duplicate node NAME (asserted below) or a
-#                   regenerated password, which is why modules/impermanence.nix
-#                   persists /etc/rancher. On a tmpfs root without it the agent
-#                   invents a new password every boot and the server refuses
-#                   the rejoin.
-#   containerd      SETTLED — and it is the one overlap that had to change the
-#                   shape of this file rather than just a number in it. Both
-#                   instances serve their EMBEDDED containerd on the same
-#                   hardcoded path, /run/k3s/containerd/containerd.sock: rke2
-#                   vendors the k3s agent code and inherits the literal. The
-#                   evidence is nixpkgs' own
-#                   nixos/tests/rancher/auto-deploy.nix, which carries the
-#                   comment "for some reason, RKE2 also uses /run/k3s" and
-#                   drives crictl at that socket — and that file takes
-#                   rancherDistro as a parameter while default.nix instantiates
-#                   it for BOTH distros, so it is an rke2 statement and not
-#                   only a k3s one. Two embedded containerds cannot share one
-#                   socket: whichever starts second unlinks and rebinds the
-#                   path, and the first is left advertising a socket nothing
-#                   answers on.
-#
-#                   So the LOCAL server does not run one. It gets a NATIVE
-#                   containerd (virtualisation.containerd.enable, socket
-#                   /run/containerd/containerd.sock) and is pointed at it with
-#                   --container-runtime-endpoint, which is what makes k3s skip
-#                   starting its embedded containerd at all and never create
-#                   /run/k3s. The MESH agent keeps its embedded one, so
-#                   /run/k3s belongs to rke2 alone and the collision cannot
-#                   happen. nixpkgs documents this exact arrangement in
-#                   pkgs/applications/networking/cluster/k3s/docs/examples/EXTERNAL_CONTAINERD.md,
-#                   down to the socket URI and the ctr invocation below.
-#
-#                   Two things stop working the moment k3s stops running its
-#                   own containerd, and both are paid for further down:
-#                     * services.k3s.images feeds the EMBEDDED containerd's
-#                       airgap importer, so it becomes a no-op. The workload
-#                       images are imported by losos-workload-images.service
-#                       instead — `ctr` against the native socket, into the
-#                       k8s.io namespace.
-#                     * --pause-image only ever reached the embedded
-#                       containerd's config template (and kubelet's old
-#                       --pod-infra-container-image, which Kubernetes removed),
-#                       so it too becomes a no-op. The sandbox image is set on
-#                       the native containerd directly, as sandbox_image.
-#
-#                   Do NOT "fix" the collision the other way round by pointing
-#                   the rke2 agent at the k3s socket, or by giving both
-#                   instances the one native containerd: two kubelets against
-#                   one CRI garbage-collect each other's pods — each sees the
-#                   other's sandboxes as orphans it is responsible for
-#                   reaping — which is worse than one of them not starting.
-#                   nix/tests/cluster-vm.nix is the gate that proves the two really
-#                   are separate; run it before trusting this file.
-#
-# Nothing in this module ever wipes /var/lib/rancher. systemd-tmpfiles runs at
-# sysinit.target and creates the MESH instance's airgap image symlinks under
-# /var/lib/rancher/rke2/agent/images exactly once per boot; any later unit that
-# rm -rf's the tree leaves the agent with no images to import, and nothing
-# recreates them until the next reboot. If a state-wiping guard is ever
-# genuinely needed, scope it below agent/images or re-run
-# `systemd-tmpfiles --create` after it. (No guard is needed today:
-# `losos-ctl factory-reset` only rewrites overrides.nix and state.json, and a
-# reinstall wipes /persist — which takes the whole of /var with it, image
-# symlinks included, in one consistent step.) The LOCAL cluster no longer has
-# an agent/images directory to protect: with a native containerd its images
-# live in containerd's own content store under /var/lib/containerd, which the
-# same whole-of-/var persistence covers.
-#
-# The mesh join (losos-mesh-join.service) fetches the rke2 node token from the
-# edge registrar, authenticating with the appliance's existing master-proxy
-# token. It is also the SOLE producer of the edge's compute window:
-# --share-compute and the two window bounds are passed by joinArgs below and by
-# nothing else on the box — modules/proxy.nix's announce body carries no window
-# fields at all. So whenever this unit does not run, the settings SPA's "share
-# my compute when I sleep" toggle and both HH:MM fields do not reach the edge.
-# They still validate in the browser, still validate again in lososd, still
-# land in modules/overrides.nix and still cost a full rebuild; they simply
-# change nothing. That is not hypothetical: the unit used to carry
-# `ConditionFileNotEmpty = !<token file>`, which ran it on exactly one boot per
-# enrolment and never again, so the toggle was a no-op from the day it shipped.
-# The unit is keyed on its rendered ARGUMENTS now, and the decision is made
-# inside the script rather than by a Condition — the distinction is load-bearing
-# and is explained at the unit.
-#
-# rke2-agent.service REQUIRES it. That is a reversal of what this header used to
-# claim ("deliberately advisory, wants + before, never requires") and it makes
-# the module agree with edge/registrar/src/join.rs, which has documented a
-# Requires= relationship since it was written — a contract and an
-# implementation that disagree in writing are an invitation to flip one of them
-# back. The argument is recorded at the unit so it is not re-litigated.
-#
-# The assertions below still carry the eval-time half of the visible-failure
-# duty: nothing on the appliance creates /var/secrets/losos-proxy-token (unlike
-# the admin token, which lososd mints), so flipping the mesh toggle on a box that never
-# set up the master proxy fails the rebuild instead of failing at 03:00 on a
-# box nobody can log into.
-#
-# See docs/superpowers/specs/2026-09-09-k3s-mesh-design.md; the apps that run
-# in the local cluster come from modules/apps/, and the edge side of the
-# mesh is modules/edge.nix.
+# The compute window still travels with the edge join (joinArgs) because the
+# edge is what enforces it; the unit re-runs on changed arguments the same
+# way it always did.
 {
   config,
   lib,
@@ -203,30 +85,17 @@ let
 
   # The native containerd's socket: the stock path for
   # virtualisation.containerd (its unit gets RuntimeDirectory = "containerd"),
-  # and the one nixpkgs' own EXTERNAL_CONTAINERD.md example hands to k3s. It is
-  # written out here rather than left implicit because the whole point of this
-  # arrangement is that the LOCAL cluster's socket is NOT the one under
-  # /run/k3s that the mesh agent owns.
+  # and the one nixpkgs' own EXTERNAL_CONTAINERD.md example hands to k3s.
   localCriSocket = "/run/containerd/containerd.sock";
-
-  rke2Pkg = cfg.rke2.package;
-
-  # The rke2 airgap bundles are per-architecture fetchurl derivations folded
-  # into the package's passthru from images-versions.json, so the attribute
-  # name carries the arch. Selecting it rather than hardcoding amd64 keeps a
-  # future aarch64 board from failing inside a passthru lookup, which reads
-  # like a nixpkgs bug rather than the port task it would actually be.
-  rke2ImageArch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64";
-  rke2Images = [
-    rke2Pkg."images-core-linux-${rke2ImageArch}-tar-zst"
-    rke2Pkg."images-canal-linux-${rke2ImageArch}-tar-zst"
-  ];
 
   # Same rule the SPA's regex and lososd's valid_hhmm enforce, applied a third
   # time at eval: overrides.nix is a file, and a file can be edited by hand or
   # restored from an older generation without ever passing through
   # POST /api/apply. builtins.match anchors the whole string.
   validWindow = s: builtins.match "([01][0-9]|2[0-3]):[0-5][0-9]" s != null;
+
+  # Docker Swarm join takes host:port, while serverAddr keeps its URL shape.
+  swarmManager = lib.removePrefix "http://" (lib.removePrefix "https://" cfg.serverAddr);
 
   meshTokenDir = builtins.dirOf (toString cfg.tokenFile);
 
@@ -336,8 +205,8 @@ in
       ];
 
       # ── The LOCAL cluster's container runtime ────────────────────────────
-      # Native, not k3s's embedded one, because the mesh agent's embedded
-      # containerd holds /run/k3s/containerd/containerd.sock and two of them
+      # Native, not k3s's embedded one, because k3s is pointed at this
+      # socket and never creates its own containerd holds /run/k3s/containerd/containerd.sock and two of them
       # cannot share it. See the containerd row in this file's header for the
       # evidence and for why the reverse arrangement is worse.
       virtualisation.containerd = {
@@ -395,8 +264,7 @@ in
       #   before k3s.service                  the kubelet must not reach a pod
       #                                       sandbox before the pause image
       #                                       exists.
-      # k3s Requires this unit (below) rather than merely Wants it, on the same
-      # argument the rke2-agent block makes at length: a missing image is
+      # k3s Requires this unit (below) rather than merely Wants it: a missing image is
       # otherwise an invisible failure — no crash loop, no failed unit, just
       # pods that never start — whereas a failed dependency names the cause
       # once, in order, in the journal of a box with no shell.
@@ -469,7 +337,7 @@ in
         # Every one of these is a *server-only* flag. That is fine here — this
         # is a server — but the same list handed to an agent is a hard error on
         # an unknown flag and a unit that crash-loops forever on a box with no
-        # shell. Do not copy this block to the mesh agent below.
+        # shell. A k3s agent must not receive these server-only flags.
         #
         # traefik/servicelb: nginx is the single front door and holds the only
         #   public port; a second ingress and a LoadBalancer implementation
@@ -499,8 +367,7 @@ in
         extraFlags = [
           # The flag that makes all of the above true: k3s only starts its own
           # containerd when this is empty. With it set, k3s never creates
-          # /run/k3s, and the mesh agent's embedded containerd owns that path
-          # alone.
+          # /run/k3s, and only the native containerd uses that socket path.
           "--container-runtime-endpoint=unix://${localCriSocket}"
           # No CNI, no pod network, no kube-proxy: every pod in this cluster is
           # hostNetwork, so there is nothing to route and nothing to overlay.
@@ -529,8 +396,7 @@ in
 
       # The runtime this cluster depends on, and the images it depends on
       # having been imported. Requires, not Wants, for both — see the comment
-      # on losos-workload-images above for the argument, which is the same one
-      # the rke2-agent block makes further down.
+      # on losos-workload-images above for the argument.
       #
       # The known cost, so it is not rediscovered as a bug: Requires propagates
       # STOP, so `nixos-rebuild switch` restarting either of these bounces
@@ -561,51 +427,23 @@ in
       systemd.tmpfiles.rules = [ "d ${staticPodDir} 0755 root root -" ];
     })
 
-    # ── MESH cluster: the edge's rke2 agent ─────────────────────────────────
-    (lib.mkIf meshEnabled {
+    # ── MESH cluster: Docker Swarm ─────────────────────────────────────────
+    (lib.mkIf meshEnabled (lib.mkMerge [
+      {
+      losos.docker.enable = lib.mkDefault true;
       assertions = [
         {
-          assertion = registrar != null;
-          message = ''
-            losos.cluster.enable needs losos.edgeGateway.registrar.package (wired by
-            modules/defaults.nix): losos-mesh-join runs the registrar binary's
-            `join` subcommand to fetch this box's rke2 node token.
-          '';
-        }
-        {
-          # The visible failure the spec asks for. The join authenticates with
-          # /var/secrets/losos-proxy-token, which is provisioned out of band as
-          # part of the master-proxy setup and by nothing else on the box — so a
-          # mesh toggle flipped on a proxy-less appliance has no credential to
-          # present, and would otherwise show up as a join unit failing and an
-          # agent crash-looping on a token file that never appears.
-          assertion = config.losos.edgeGateway.tunnel.enable;
-          message = ''
-            losos.cluster.enable requires losos.edgeGateway.tunnel.enable. The mesh join
-            authenticates to the edge registrar with the appliance's existing
-            per-appliance secret (losos.edgeGateway.tokenFile, default
-            /var/secrets/losos-proxy-token), which is provisioned out of band
-            with the master proxy — nothing on the appliance creates it. Set up
-            the master proxy first, or leave the mesh toggle off.
-          '';
+          assertion = config.losos.docker.enable;
+          message = "losos.cluster.enable requires losos.docker.enable: the mesh runs on Docker Swarm.";
         }
         {
           assertion = cfg.nodeName != "" && cfg.nodeName != "losos" && cfg.nodeName != "mattbox";
           message = ''
             losos.cluster.nodeName must not be empty or a stock name ("losos",
             or "mattbox" which older appliances shipped): every appliance
-            ships losos.hostName = "losos", so the second box
-            to join collides and the edge rejects it permanently as a duplicate.
-            Set losos.edgeGateway.applianceId (or losos.cluster.nodeName) to something
-            unique.
-          '';
-        }
-        {
-          assertion = cfg.serverAddr != "";
-          message = ''
-            losos.cluster.enable needs losos.cluster.serverAddr — the edge's
-            rke2 supervisor endpoint, e.g. https://edge.losos.cfd:9345. Note the
-            port: agents register on 9345, not on the apiserver's 6443.
+            ships losos.hostName = "losos", so the second box to join collides
+            permanently. Set losos.edgeGateway.applianceId (or
+            losos.cluster.nodeName) to something unique.
           '';
         }
         {
@@ -620,256 +458,78 @@ in
           '';
         }
       ];
+      }
 
-      services.rke2 = {
-        enable = true;
-        role = "agent";
-        package = rke2Pkg;
-        inherit (cfg) serverAddr tokenFile nodeName;
+      # An edge-connected box fetches the Swarm worker join token from the
+      # edge registrar and joins the Swarm manager. LAN-only Swarms start or
+      # join through lososd's /api/swarm routes and need no unit here.
+      (lib.mkIf config.losos.edgeGateway.tunnel.enable {
+        systemd.services.losos-mesh-join = {
+          description = "losos mesh join — fetch the Swarm join token from the edge registrar and join";
+          wantedBy = [ "multi-user.target" ];
+          after = [
+            "network-online.target"
+            "losos-docker-notshared.service"
+          ];
+          wants = [ "network-online.target" ];
+          requires = [ "losos-docker-notshared.service" ];
 
-        # The edge's reconciler and the compute-window taint address this box by
-        # its appliance id; the label makes that id selectable from inside the
-        # cluster without parsing node names.
-        #
-        # node.longhorn.io/create-default-disk is what gives this box a
-        # Longhorn disk: the edge's chart creates disks only on nodes that
-        # carry it, so the edge itself, a small VPS, stores no replicas.
-        nodeLabel = [
-          "losos.dev/appliance=${applianceId}"
-          "node.longhorn.io/create-default-disk=true"
-        ];
+          environment = {
+            DOCKER_HOST = "unix:///run/losos-docker/notshared/docker.sock";
+          };
 
-        # The one genuine collision between the two instances. A non-empty
-        # extraKubeletConfig makes the generator emit
-        # --kubelet-arg=config=<store path>, so all three land in one
-        # KubeletConfiguration file.
-        #   port         the local k3s kubelet holds the default 10250, so the
-        #                mesh kubelet takes losos.cluster.kubeletPort (10260).
-        #   healthzPort  it holds the default 10248 too. 10268 is a literal
-        #                because there is no option for it and options.nix is
-        #                closed for this change. It is deliberately NOT derived
-        #                from the port above and is not at the same offset
-        #                (10248 + 10 would be 10258): it is picked to sit clear
-        #                of the whole 10248-10259 block Kubernetes' own
-        #                components claim — 10249 kube-proxy metrics, 10256
-        #                kube-proxy healthz, 10257 controller-manager, 10259
-        #                scheduler — so a listener there is unambiguously this
-        #                one. Do not "restore the offset" by moving it to
-        #                10258; that buys a tidy story and claims a port
-        #                between two reserved ones.
-        #   readOnlyPort 0 — the deprecated unauthenticated kubelet port has no
-        #                business existing on an appliance.
-        extraKubeletConfig = {
-          port = cfg.kubeletPort;
-          healthzPort = 10268;
-          readOnlyPort = 0;
+          path = [
+            pkgs.coreutils
+            pkgs.diffutils
+            pkgs.docker-client
+            pkgs.gnugrep
+          ];
+
+          # WHY THERE IS NO ConditionX ON THIS UNIT: the arguments are part of
+          # the unit file, so a changed window restarts it. The decision lives
+          # in the script, where both outcomes end in active (exited).
+          script = ''
+            set -eu
+
+            install -d -m 0700 ${lib.escapeShellArg meshTokenDir}
+
+            # -s, not -e: a zero-byte token must re-join rather than lock the
+            # box out of the mesh forever.
+            if [ -s ${lib.escapeShellArg (toString cfg.tokenFile)} ] \
+              && cmp -s ${joinArgsFile} ${lib.escapeShellArg joinStamp}; then
+              echo "mesh join: token held and enrolment unchanged; not re-joining"
+            else
+              ${registrar}/bin/losos-registrar ${joinArgs}
+              install -m 0600 ${joinArgsFile} ${lib.escapeShellArg joinStamp}
+            fi
+
+            # The token is now a Swarm worker join token. Unless this daemon
+            # is already in a Swarm, join the manager the registrar named.
+            if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx active; then
+              echo "mesh join: already in a Swarm; not re-joining"
+              exit 0
+            fi
+            docker swarm join --token "$(cat ${lib.escapeShellArg (toString cfg.tokenFile)})" ${lib.escapeShellArg swarmManager}
+          '';
+
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            EnvironmentFile = "-/run/losos/edge-path.env";
+            Restart = "on-failure";
+            RestartSec = "5min";
+            UMask = "0077";
+            PrivateTmp = true;
+            NoNewPrivileges = true;
+          };
         };
-
-        # Preloaded so a joining box brings up canal and the rke2 core
-        # components without pulling from a registry.
-        images = rke2Images;
-
-        # Deliberately NOT set, because rke2's own `role` description says an
-        # agent must not: disable, cni, agentToken, agentTokenFile. Nor
-        # manifests or charts — the generator warns that an agent ignores them,
-        # and they belong to the edge server (modules/edge.nix).
-      };
-
-      # Requires, not Wants — settled here so it stops being re-litigated.
-      #
-      # With Wants, a box whose join failed (no proxy token, edge unreachable,
-      # or a 403 because losos.edgeGateway.tenants.<id>.cluster was never set) starts
-      # the agent anyway. nixpkgs' rancher generator gives every agent
-      # Restart = "always" with RestartSec = "5s" and no condition on the token
-      # file, so what Wants actually produces is rke2-agent crash-looping every
-      # five seconds against a token that is not there, forever — the EFFECT
-      # printed a thousand times over while the single line naming the CAUSE
-      # scrolls out of the journal. Two failed units, and the loud one is the
-      # wrong one.
-      #
-      # With Requires the failure stays attributable: losos-mesh-join is the
-      # one failed unit, its journal line carries the status the edge actually
-      # returned, and the agent is discarded with "Dependency failed for
-      # rke2-agent.service" — cause and effect, in that order, once. On a box
-      # with no shell, where the whole diagnosis is somebody reading a journal
-      # after the fact, that is the more visible of the two failures. It is
-      # also what edge/registrar/src/join.rs already documents, and what its
-      # bounded five-minute retry budget is sized for: the join gives up so the
-      # agent's job resolves inside one boot instead of hanging in `activating`.
-      #
-      # The known cost, stated so nobody rediscovers it as a bug: a job
-      # discarded on a failed dependency is NOT retried when the oneshot later
-      # succeeds. losos-mesh-join's own Restart = "on-failure" keeps trying and
-      # will eventually write the token, but nothing starts the agent in that
-      # boot. midnight-reboot.timer bounds that at one night — the box reboots
-      # unconditionally at 00:07 and joins on the way up. Do not close the gap
-      # by having the join unit `systemctl start` the agent from ExecStartPost;
-      # if it ever needs closing properly the systemd primitive is Upholds= on
-      # the join unit, and that wants testing against a real agent first.
-      systemd.services.rke2-agent = {
-        after = [
-          "losos-mesh-join.service"
-          "iscsid.service"
-        ];
-        requires = [ "losos-mesh-join.service" ];
-      };
-
-      systemd.services.losos-mesh-join = {
-        description = "losos mesh join — fetch this box's rke2 node token from the edge registrar";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "network-online.target" ];
-        wants = [ "network-online.target" ];
-        before = [ "rke2-agent.service" ];
-
-        # WHY THERE IS NO ConditionX ON THIS UNIT, AND WHY THAT IS THE FIX.
-        #
-        # This unit has to re-run when the compute window changes, because
-        # joinArgs is the only thing that ever carries the window to the edge.
-        # What re-runs it is `nixos-rebuild switch`: the arguments are part of
-        # the unit file, so a changed window changes the unit and
-        # switch-to-configuration restarts it. modules/fscrypt.nix leans on the
-        # same mechanism for the sharing toggle.
-        #
-        # switch-to-configuration only restarts units it finds in state
-        # "active" or "activating" (the guard around handle_modified_unit in
-        # pkgs/by-name/sw/switch-to-configuration-ng). A unit skipped by a
-        # failing ConditionX is INACTIVE, so it is invisible to that pass —
-        # which is exactly how the old `ConditionFileNotEmpty = !<token file>`
-        # turned the settings SPA's compute-window controls into a no-op:
-        # after the one boot that enrolled the box, no rebuild ever restarted
-        # this unit again. Any Condition added here re-breaks that, however
-        # correct the condition looks on its own. The decision belongs in the
-        # script, where both outcomes end in `active (exited)`.
-        #
-        # The decision itself: re-join when we hold no usable token, or when
-        # the arguments differ from the ones the last successful join sent.
-        # Deliberately NOT on every boot — the edge's /cluster/join deletes
-        # this box's Node object and its node-password Secret before issuing a
-        # token (the stale-node cleanup a reinstalled box depends on), and
-        # midnight-reboot.timer fires at 00:07 unconditionally, so an
-        # unconditional join would delete and recreate the node object nightly
-        # and have Longhorn rebuild this box's replicas over a WAN link every
-        # single night.
-        #
-        # What that costs, so it is not discovered as a surprise: a window
-        # change on an already-joined box now spends one node-object deletion.
-        # /cluster/join is the only route that carries a window, and it runs
-        # the stale-node cleanup unconditionally, so telling the edge about a
-        # new window means being deleted and re-registering — the kubelet
-        # recreates its own Node object within a heartbeat, but Longhorn drops
-        # this box's node record and rebuilds its replicas. Rare and
-        # user-initiated (someone moved a slider) rather than nightly and
-        # automatic, which is the trade this unit is making. The way to stop
-        # paying it at all is a window-only route on the registrar
-        # (edge/registrar/src/server.rs) that skips the cleanup; until that
-        # exists, do NOT try to save the rebuild by suppressing the re-join —
-        # that is the bug this comment replaced.
-        #
-        # To force a re-join by hand — a rotated agent token on the edge —
-        # delete the token file; the stamp beside it does not matter, because
-        # the token is tested first.
-
-        # Both commands the script calls beyond the registrar itself. `cmp` is
-        # diffutils, which is already in environment.defaultPackages, so this
-        # adds nothing to the closure.
-        path = [
-          pkgs.coreutils
-          pkgs.diffutils
-        ];
-
-        script = ''
-          set -eu
-
-          # This unit creates its own directory, so it does not depend on
-          # another module having made /var/secrets. A tmpfiles entry
-          # for the same path would make systemd-tmpfiles log a duplicate-line
-          # warning on every boot, which is why this is here and not a rule.
-          install -d -m 0700 ${lib.escapeShellArg meshTokenDir}
-
-          # -s, not -e: a zero-byte token — a write interrupted before the
-          # rename, a hand-cleared file — must re-join rather than lock the box
-          # out of the mesh forever.
-          if [ -s ${lib.escapeShellArg (toString cfg.tokenFile)} ] \
-            && cmp -s ${joinArgsFile} ${lib.escapeShellArg joinStamp}; then
-            echo "mesh join: token held and enrolment unchanged; not re-joining"
-            exit 0
-          fi
-
-          ${registrar}/bin/losos-registrar ${joinArgs}
-
-          # Only after the join returned 0. A stamp written ahead of the fetch
-          # would tell the next boot that a join which never happened had.
-          install -m 0600 ${joinArgsFile} ${lib.escapeShellArg joinStamp}
-        '';
-
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          # The discovered registrar when losos.edgeGateway.registrarUrl is unset.
-          EnvironmentFile = "-/run/losos/edge-path.env";
-          # The client gives up after roughly five minutes so it cannot hold the
-          # boot open; this outer retry is what turns a longer edge outage into
-          # a box that has a token by the time it next boots, rather than one
-          # that needs an operator. RestartSec is far longer than systemd's
-          # default StartLimitIntervalSec, so the start limit never trips and
-          # the retry really is indefinite. What it does not do is start
-          # rke2-agent when it finally succeeds — see the Requires= note above.
-          Restart = "on-failure";
-          RestartSec = "5min";
-          UMask = "0077";
-          PrivateTmp = true;
-          NoNewPrivileges = true;
-        };
-      };
-
-      # ── Longhorn prerequisites ────────────────────────────────────────────
-      # Longhorn attaches its volumes over iSCSI to the host and mounts RWX
-      # volumes over NFS, so both clients have to exist on the node itself —
-      # the storage engine runs in a pod, but the mount happens in the host's
-      # namespace. Longhorn is deployed into the mesh cluster from the edge
-      # (services.rke2.autoDeployCharts), so nothing about the chart appears
-      # here; only the node-side prerequisites do.
-      services.openiscsi = {
-        enable = true;
-        # An initiator IQN is mandatory (the option has no default) and must be
-        # unique per node, or two appliances present the same initiator name to
-        # the same target. iqn.<yyyy-mm>.<reversed domain>:<unique>, with the
-        # appliance id as the unique part for the same reason the node name uses
-        # it: it is the registrar's registry key.
-        name = "iqn.2026-09.dev.losos:${applianceId}";
-      };
-
-      # The openiscsi module loads iscsi_tcp itself. Naming it again costs
-      # nothing (NixOS deduplicates the list) and keeps this the complete set of
-      # kernel modules a mesh node needs. dm_crypt is Longhorn's volume
-      # encryption.
-      boot.kernelModules = [
-        "iscsi_tcp"
-        "dm_crypt"
-      ];
-
-      environment.systemPackages = [ pkgs.nfs-utils ];
-
-      # Longhorn runs iscsiadm and mount.nfs in the host's mount namespace
-      # with an FHS PATH, which on NixOS finds neither. /usr/local/sbin is on
-      # that PATH and empty on NixOS, so it points at the system profile. The
-      # edge carries the same rule in modules/edge.nix.
-      systemd.tmpfiles.rules = [ "L+ /usr/local/sbin - - - - /run/current-system/sw/bin" ];
-
-      # rke2's CIS sysctls set vm.overcommit_memory to the integer 1, and a
-      # redis anywhere in the configuration sets it to the string "1". Same
-      # value, but the option is unique, so this keeps a box that joins the
-      # mesh building either way.
-      boot.kernel.sysctl."vm.overcommit_memory" = lib.mkForce 1;
-    })
+      })
+    ]))
 
     # ── Virtual machines for the mesh market ──────────────────────────────
-    # KubeVirt's node agent runs on this box (modules/edge-vms.nix places it
-    # on every node with the appliance label) and needs the host's KVM,
-    # tap devices and vhost-net. Loaded only while the box hosts machines.
-    # Without KVM in the CPU (a box that is itself a guest with no nested
-    # virtualisation) the edge's losos.edgeGateway.vms.useEmulation is the only way
-    # a machine starts.
+    # Host virtualisation needs KVM, tap devices and vhost-net on a box that
+    # joins the mesh and has its VM host role on. Loaded only while that
+    # condition holds, never on a box that does not host machines.
     (lib.mkIf (meshEnabled && config.lososInternal.vmHost) {
       boot.kernelModules = [
         "kvm-intel"

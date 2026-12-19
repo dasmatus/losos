@@ -9,19 +9,19 @@
 # settings than a cohesive security policy" — is also the reason this module is
 # staged behind separate flags rather than one boolean.
 #
-# The appliance runs two Kubernetes instances (modules/cluster.nix): a local
-# k3s server for its own Nextcloud, and an rke2 agent that joins
-# the edge for Longhorn and mesh compute. That makes this test's second job at
-# least as important as its first. Nearly every published hardening baseline
+# The appliance runs a local k3s server for its own Nextcloud plus a Docker
+# Swarm daemon that joins the edge for mesh compute. That makes this test's
+# second job at least as important as its first. Nearly every published baseline
 # was written for a machine that does not run a container runtime, and roughly
 # half of what they recommend breaks one:
 #
 #   * blacklisting `overlay` breaks containerd's snapshotter,
 #   * blacklisting `br_netfilter`, `vxlan` or the `nf_conntrack` family breaks
-#     canal (flannel + calico) on the mesh cluster,
-#   * blacklisting `iscsi_tcp` or `dm_crypt` breaks Longhorn's volume attach,
-#   * and **strict `rp_filter` breaks Calico outright** — which is the second
-#     independent reason this module sets 2 rather than 1.
+#     k3s flannel and Docker Swarm overlay networking,
+#   * blacklisting `iscsi_tcp` or `dm_crypt` breaks encrypted storage and
+#     volume attach,
+#   * and **strict `rp_filter` breaks Docker overlay networking outright** —
+#     which is the second independent reason this module sets 2 rather than 1.
 #
 # So there is a whole subtest asserting the things the hardening does *not*
 # block. A hardening layer that quietly stops pods scheduling on a box with no
@@ -39,7 +39,7 @@
 #     same whether it is on or off is an easy bug to ship and a hard one to
 #     notice.
 #
-# Deliberately does NOT boot k3s or rke2. Pulling the ~2.6 GiB Nextcloud image
+# Deliberately does NOT boot k3s or Docker Swarm. Pulling the ~2.6 GiB Nextcloud image
 # into a test VM is a multi-hour build that exercises no line of this module —
 # the same reasoning nix/tests/admin-vm.nix gives. What this file asserts is that
 # the *kernel surface* those two need is untouched; that they then come up is
@@ -183,17 +183,17 @@ pkgs.testers.nixosTest {
         # one of them would break this appliance.
         for mod in (
             "overlay",        # containerd's snapshotter
-            "br_netfilter",   # canal/flannel on the mesh cluster
+            "br_netfilter",   # k3s flannel and Docker overlay networking
             "bridge",
             "veth",
             "vxlan",          # flannel's backend
             "nf_conntrack",   # kube-proxy's iptables dataplane
-            "dm_crypt",       # Longhorn volume encryption (cluster.nix names it)
-            "iscsi_tcp",      # Longhorn volume attach (cluster.nix names it)
+            "dm_crypt",       # encrypted storage volumes
+            "iscsi_tcp",      # iSCSI volume attach
         ):
             hardened.succeed(f"modprobe {mod}")
 
-        # Runtime-settable, because k3s and rke2 set these themselves at start.
+        # Runtime-settable, because k3s and Docker Swarm set these themselves at start.
         # The hardening must not pin them to 0 — a sysctl the module declares
         # is re-applied by systemd-sysctl and would fight the runtime.
         hardened.succeed("sysctl -w net.ipv4.ip_forward=1")
@@ -203,7 +203,7 @@ pkgs.testers.nixosTest {
         # 1. Strict reverse-path filtering drops multicast replies on a
         #    multi-homed machine, and mDNS is the ONLY way to reach an
         #    appliance with no SSH and no shell login.
-        # 2. Calico — half of the canal CNI the mesh cluster runs — does not
+        # 2. Docker Swarm overlay networking does not
         #    work under strict rp_filter.
         # If someone "fixes" this to 1, this assertion is what tells them it
         # was a decision twice over.
@@ -212,7 +212,7 @@ pkgs.testers.nixosTest {
 
     with subtest("user namespaces are left alone, and that is deliberate too"):
         # security.allowUserNamespaces = false sets user.max_user_namespaces
-        # to 0. containerd and both kubelets need namespaces; zeroing this is
+        # to 0. containerd, kubelet and dockerd need namespaces; zeroing this is
         # the standard way to make a Kubernetes node stop working.
         assert int(sysctl(hardened, "user.max_user_namespaces")) > 0
 
@@ -338,7 +338,7 @@ pkgs.testers.nixosTest {
         # passes vacuously on a box where the allocator is off and fails on one
         # where it is on, which is exactly backwards.
         #
-        # Worth knowing what this does NOT cover: k3s, rke2 and containerd are
+        # Worth knowing what this does NOT cover: k3s, Docker, containerd are
         # static Go binaries and ignore preloading entirely, and a pod has its
         # own rootfs and therefore its own (absent) preload file. So this
         # hardens the host's dynamically linked processes — nginx, resolved,

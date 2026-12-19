@@ -7,27 +7,27 @@ sidebar_position: 5
 
 LosOS Cloud und LosOS Repos sind Dienste der Box selbst, wie die Admin-Seiten.
 Jeder läuft als eigener Systemdienst mit eigenem Datenverzeichnis, und
-keiner braucht einen Cluster. Du findest sie auf jeder Box unter denselben
-Adressen.
+keiner braucht Docker Swarm oder das Mesh. Du findest sie auf jeder Box unter
+denselben Adressen.
 
 Apps, die du im Bereich Store installierst, laufen an einem von zwei Orten,
 je nachdem, als wer sie laufen:
 
 | Läuft als       | Wo sie läuft                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------------ |
-| **notshared**   | Rootless Podman, als du. Ein Cluster ist nicht nötig.                                            |
-| **shared**      | Der eigene kleine Kubernetes-Cluster der Box (k3s), der nur läuft, solange die Box ihre Festplatte mit einem Mesh teilt. |
+| **notshared**   | Rootless Docker als Konto `notshared` (Zusätze auf Podman), als du. Ein Mesh ist nicht nötig.    |
+| **shared**      | Rootless Docker als Konto `shared`, das nur läuft, solange die Box ihre Festplatte mit einem Mesh teilt. |
 
-## Zwei Cluster, mit Absicht \{#two-clusters-on-purpose}
+## Lokale Apps, getrennt vom Mesh
 
-Die geteilten Apps der Box leben in ihrem eigenen Cluster. Das
-[Mesh](official-edge) ist ein anderer Cluster, und die Edge betreibt ihn.
-LosOS legt die Apps der Box nie in den Cluster des Mesh. Ein Mitglied eines
-Clusters kann nicht starten, solange sein Server nicht erreichbar ist, und
-die Box startet jede Nacht um 00:07 neu. Ein Ausfall der Edge über
-Mitternacht würde diese Apps also vom Netz nehmen.
+Die geteilten Apps der Box laufen auf ihrem eigenen `shared`-Rootless-Docker-Daemon.
+Das [Mesh](../in-depth/mesh.md) ist Docker Swarm, betrieben im LAN oder hinter
+einer Edge, und eine eigene Schicht. LosOS legt die Apps der Box nie in das
+Swarm-Mesh. Deine eigenen Apps müssen ohne das Mesh starten, und die Box
+startet jede Nacht um 00:07 neu, ein Mesh-Ausfall über Mitternacht darf sie
+also nie vom Netz nehmen.
 
-![Das Innere einer Box: Der eigene Cluster der Box betreibt die als shared installierten Apps, der Mesh-Agent gehört zu einem anderen Cluster, dessen Server die Edge ist.](@site/docs/img/box-architecture-de.svg)
+![Das Innere einer Box: Rootless Docker pro Konto betreibt die als shared installierten Apps, während Docker Swarm das Mesh ist, mit Routing Mesh, verschlüsseltem losos-mesh-Overlay und gemeinsamem Hivemind-Speicher.](@site/docs/img/box-architecture-de.svg)
 
 ## Wo die Apps sind \{#where-the-apps-are}
 

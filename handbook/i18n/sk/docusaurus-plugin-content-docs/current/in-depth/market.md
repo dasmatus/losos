@@ -107,7 +107,7 @@ s podielom tej druhej.
   server zväzku, ktorej sa darí len vtedy, keď zväzok za ním odpovedá.
   Tichých 24 hodín v kuse alebo 48 hodín spolu skončí obdobie a kupujúci je
   urobený celým tým istým spôsobom ako pri offline zariadení. Čas, ktorý
-  edge nemohol skontrolovať — bol down, alebo apiserver neodpovedal — nikomu
+  edge nemohol skontrolovať — bol down, alebo správca Swarmu neodpovedal — nikomu
   nepočíta.
 - **Nič nepripravené, nič nezaplatené.** Ak kúpené nie je pripravené do 23
   hodín od platby, kupujúci dostane všetko späť.
@@ -124,7 +124,7 @@ s podielom tej druhej.
 
 | Druh      | Jednotka    | Význam                                                |
 | --------- | ----------- | ----------------------------------------------------- |
-| `storage` | GiB-mesiac  | Kapacita v Longhorn poole mesh                        |
+| `storage` | GiB-mesiac  | Kapacita v Hivemind poole mesh                        |
 | `compute` | vCPU-hodina | Plánovanie na uzle predajcu, v rámci jeho okna        |
 | `vm`      | replika-mesiac | Replika virtuálneho stroja na zariadení predajcu, delené 50/50 |
 
@@ -138,67 +138,62 @@ aspoň 50 menších jednotiek.
 ## Plnenie {#fulfilment}
 
 Zaplatená objednávka je **30-dňový nárok** (`expires_at`). Výpočtové jednotky
-sa po jeho vypršaní vrátia do ponuky. Jednotky úložiska sa vrátia, až keď
-claim zmizne, pretože claim drží kapacitu v Longhorne aj po skončení mesiaca.
+sa po jeho vypršaní vrátia do ponuky. Jednotky úložiska sa vrátia, až keď zväzok
+zmizne, pretože zväzok drží kapacitu v Hiveminde aj po skončení mesiaca.
 
-- **Úložisko.** Edge vytvorí v mesh klastri namespace `market-<buyer id>`
-  a `PersistentVolumeClaim` zakúpenej veľkosti, pomenovaný podľa objednávky
-  (`ord-...`), z `losos.edgeGateway.market.storageClass` (predvolene `longhorn`).
-  Beží to po každom prechode reconcile a hneď po potvrdení platby. Je to
-  idempotentné, keďže odpoveď `AlreadyExists` sa počíta ako hotovo, a ak
-  apiserver odmietne, skúša sa to znova v každom intervale reconcile.
-  Objednávka sa považuje za splnenú, až keď je claim `Bound`. Claim, ktorý
-  zostal `Pending` (taká storage class neexistuje alebo chýba kapacita), sa
-  kontroluje znova pri každom prechode. Predpokladá to triedu s väzbou
-  `Immediate`, čo je predvolená trieda Longhornu. Trieda
-  `WaitForFirstConsumer` sa nikdy neviaže, pretože claim zatiaľ nič
-  nepripája. Prehľad účtu hlási naviazaný claim ako
-  `volume: "<namespace>/<claim>"` a `volume_ok` ako to, či odpovedal na
-  poslednú kontrolu edge. Edge si meno claimu zapíše skôr, než oň
-  požiada, takže claim, ktorý sa nikdy nenaviaže, alebo taký, ktorý vznikol
+- **Úložisko.** Edge vytvorí zväzok Docker Swarm pre objednávku (`ord-...`)
+  zakúpenej veľkosti zo spoločného priestoru Hivemind mesi, s použitím
+  `losos.edgeGateway.market.storageClass` (trieda poola Hivemind). Beží to po
+  každom prechode reconcile a hneď po potvrdení platby. Je to idempotentné,
+  keďže odpoveď „already exists“ sa počíta ako hotovo, a ak správca Swarmu
+  odmietne, skúša sa to znova v každom intervale reconcile. Objednávka sa
+  považuje za splnenú, až keď je zväzok pripravený. Zväzok, ktorý zostal
+  v stave čakania (chýba kapacita), edge kontroluje znova pri každom prechode.
+  Prehľad účtu hlási pripravený zväzok a `volume_ok` ako to, či odpovedal na
+  poslednú kontrolu edge. Edge si meno zväzku zapíše skôr, než oň požiada,
+  takže zväzok, ktorý sa nikdy nestane pripraveným, alebo taký, ktorý vznikol
   tesne pred zastavením edge, si po skončení mesiaca stále ponechá svoje
   jednotky predané.
 - **Zálohy na kúpenom úložisku.** Zariadenie kupujúceho môže svoje zálohy
-  držať na naviazanej objednávke úložiska (Nastavenia, Záloha). Zariadenie
+  držať na viazanej objednávke úložiska (Nastavenia, Záloha). Zariadenie
   šifruje pomocou restic skôr, než čokoľvek odíde, rovnako ako pri buckete,
-  a hovorí s cestou edge `/market/storage/<order>/`, ktorá obsluhuje
-  protokol REST nástroja restic. Edge pri prvom použití — alebo skôr, keď
-  sa tam dostane skôr kontrola zdravia uvedená nižšie — spustí pre každú
-  objednávku jeden `rest-server` vedľa claimu, z obrazu, ktorý nesie so
-  sebou (`losos.edgeGateway.market.backups.enable`, predvolene zapnuté) a nikdy
-  ho nesťahuje. Jediný účet servera patrí edge, s heslom vytvoreným pre
-  túto objednávku, takže zariadenia mesh siete, ktoré dosiahnu jeho adresu
-  v klastri, ho neotvoria. Edge túto cestu otvorí len kľúču, ktorý ukladá
-  ako hash
-  SHA-256. Zariadenie kupujúceho ho nastaví cez `POST /market/storage-door`
-  a odvodí ho zo svojho kódu obnovy a id objednávky. Nové zariadenie
-  s tým istým kódom obnovy sa preto dostane k tomu istému zväzku. Zariadenia,
-  ktoré držia repliky Longhornu, aj edge vidia len šifrovaný text restic.
+  a hovorí s cestou edge `/market/storage/<order>/`, ktorá obsluhuje protokol
+  REST nástroja restic. Edge spustí pre každú objednávku jeden `rest-server`
+  ako službu Swarmu na meshi vedľa zväzku pri prvom použití — alebo skôr, keď
+  sa tam dostane skôr kontrola zdravia uvedená nižšie — z obrazu, ktorý nesie
+  so sebou (`losos.edgeGateway.market.backups.enable`, predvolene zapnuté)
+  a nikdy ho nesťahuje. Jediný účet servera patrí edge, s heslom vytvoreným
+  pre túto objednávku, takže zariadenia mesh siete, ktoré dosiahnu jeho adresu
+  overlay siete Swarmu, ho neotvoria. Edge túto cestu otvorí len kľúču, ktorý
+  ukladá ako hash SHA-256, ktorý zariadenie kupujúceho nastaví cez
+  `POST /market/storage-door` a odvodí ho zo svojho kódu obnovy a id
+  objednávky. Nové zariadenie s tým istým kódom obnovy sa preto dostane
+  k tomu istému zväzku. Zariadenia, ktoré držia repliky Hivemindu, aj edge
+  vidia len šifrovaný text restic.
 - **Výpočtový výkon.** Kredit vo vCPU-hodinách, uvedený pod `entitlements`.
   Zatiaľ ho nič nemeria ani podľa neho neplánuje.
 
 :::note[Obmedzenia, ktoré sa zatiaľ nevynucujú]
 Obmedzenia, o ktorých treba vedieť a z ktorých sa zatiaľ žiadne nevynucuje:
 
-- Claim nie je pripnutý k uzlu predajcu. Longhorn rozmiestňuje repliky po
-  celom poole, takže predajca dostáva zaplatené za príspevok doň, nie za
-  hosťovanie práve tohto zväzku.
-- Jediná cesta ku claimu je cesta pre zálohy uvedená vyššie. Nič iné ho
+- Zväzok nie je pripnutý k uzlu predajcu. Hivemind rozmiestňuje repliky po
+  celom poole cez overlay sieť Docker Swarmu, takže predajca dostáva zaplatené
+  za príspevok doň, nie za hosťovanie práve tohto zväzku.
+- Jediná cesta k zväzku je cesta pre zálohy uvedená vyššie. Nič iné ho
   nepripája.
 - Nič sa nikdy nemaže. Vypršaný nárok sa prestane hlásiť a jeho dvere do
   záloh sú zatvorené — server pred zväzkom je zastavený a jeho heslo
   zahodené — ale zväzok drží dáta kupujúceho a jeho odstránenie je na
   rozhodnutí operátora. Kým operátor
-  claim nezmaže, jeho GiB zostávajú predané, takže tá istá kapacita sa nikdy
-  nepredá dvakrát. Platí to aj pre claim, ktorý je stále `Pending`, keďže sa
-  ešte môže naviazať. Prechod reconcile kontroluje každý vypršaný claim
-  a jeho jednotky vráti do predaja, keď naň apiserver odpovie 404.
-- ServiceAccount registrara získa po zapnutí trhu `get`/`create` na
-  namespaces a PersistentVolumeClaims v celom klastri a pri zapnutých
-  zálohách na kúpenom úložisku aj na Deployments a Services (a `create` na
-  Secrets) — plus `patch` na Deployments, ktorým sa zastaví server
-  vypršanej objednávky. Kubernetes RBAC
-  nedokáže žiadne z nich obmedziť na mená `market-*`.
+  zväzok nezmaže, jeho GiB zostávajú predané, takže tá istá kapacita sa nikdy
+  nepredá dvakrát. Platí to aj pre zväzok, ktorý je stále v stave čakania,
+  keďže sa ešte môže stať pripraveným. Prechod reconcile kontroluje každý
+  vypršaný zväzok a jeho jednotky vráti do predaja, keď správca Swarmu hlási,
+  že zmizol.
+- Token registrara po zapnutí trhu získa `get`/`create`/`delete` na zväzkoch,
+  službách a tajných hodnotách Swarmu a pri zapnutých zálohách na kúpenom
+  úložisku dokáže škálovať službu vypršanej objednávky na nulu. Štítky Docker
+  Swarmu tieto obmedzujú na mená `market-*`.
 :::
 
 ## Admin UI {#admin-ui}

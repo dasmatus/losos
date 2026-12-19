@@ -19,10 +19,9 @@ hängt sie per Bind-Mount wieder an ihren Platz:
 | `/etc/keys`                | Die Wiederherstellungskopie des Festplattenschlüssels                 |
 | `/etc/credstore.encrypted` | Die eigenen Geheimnisse der Box, jedes an sie gebunden ([Zugangsdaten](credentials.md)) |
 | `/etc/ssh`                 | Host-Schlüssel, die die Box identifizieren. Einen SSH-Server gibt es nicht. |
-| `/etc/rancher`             | Das Node-Passwort der Mesh-Mitgliedschaft                             |
 | `/etc/machine-id`          | Die Identität der Box                                                 |
 
-![Die Systemfestplatte liegt im RAM und wird bei jedem Start neu aufgebaut; neun Verzeichnisse werden per Bind-Mount aus dem verschlüsselten Volume /persist zurückgeholt, und alles andere ist beim Neustart um 00:07 weg.](@site/docs/img/what-survives-de.svg)
+![Die Systemfestplatte liegt im RAM und wird bei jedem Start neu aufgebaut; acht Verzeichnisse werden per Bind-Mount aus dem verschlüsselten Volume /persist zurückgeholt, und alles andere ist beim Neustart um 00:07 weg.](@site/docs/img/what-survives-de.svg)
 
 :::note[Alles andere ist um 00:07 weg]
 Alles andere, auch alles, was ein Angreifer oder ein Fehler irgendwo anders
