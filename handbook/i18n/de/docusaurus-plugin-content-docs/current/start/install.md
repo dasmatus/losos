@@ -53,7 +53,12 @@ eingebaute Festplatte im Rechner.**
    den Tasten 1, 2 und 3 an und nimmt nach 30 Sekunden autodetect, damit auch
    ein unbeaufsichtigter Start installiert. Autodetect wählt den Modus, in dem
    der Stick selbst gestartet wurde, und das ist für fast alle richtig.
-   [Installationsvarianten](../types/install-variants) erklärt die Wahl.
+   [Installationsvarianten](../types/install-variants) erklärt die Wahl. Auf
+   einem Rechner mit TPM-Chip fragt ein zweites Menü, wie sich die
+   Festplatte beim Start der Box öffnet. **Automatic** passt für fast alle
+   und startet nach 30 Sekunden von selbst.
+   [TPM und der Festplattenschlüssel](../reference/tpm#choosing-at-install)
+   erklärt die anderen Wahlen.
 4. Warte. Der Installer findet jede fest eingebaute Festplatte, fasst sie zu
    einem verschlüsselten Volume zusammen, lädt das System herunter und
    installiert es, und der Bildschirm markiert jeden Schritt, während er

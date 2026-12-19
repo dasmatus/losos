@@ -35,7 +35,22 @@ here too.
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
 | `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
-| `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
+| `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus the diff-aware checks below, `cargo test` for each crate reached, the tear property suites, clippy for wasm32, `native-app-fmt` when the native app changes, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
+
+The diff-aware pre-push checks run only when the files they read changed,
+except `commits` and `hook-proofs-guard`, which always run:
+
+| Check | Runs |
+| --- | --- |
+| `commits` | every non-merge commit's subject and message: conventional commit subjects (or `Revert "…"`) and no attribution or session lines outside `#` comments |
+| `hook-proofs-guard` | refuses a pushed tree containing anything under `.github/hook-proofs/` |
+| `labeler` | `bun test` in `.github/labeler/` when that folder changes |
+| `pr-issue-link` | `bun test pr-issue-link.test.ts` in `.github/scripts/` when the matcher, its tests or its workflow change |
+| `bots` | `python3 .github/scripts/test_channels.py -v` when the release-channel scripts or workflows change |
+| `handbook-check` | `bun run typecheck` and `bun run check` in `handbook/` when the handbook changes, installing its dependencies first when `node_modules` is missing |
+| `hook-proof-test` | the hook-proof verifier's tests in `.github/scripts/` and `nix/hooks/` when the proof code, tests or `hook-proof.yml` change |
+| `test:backend/tear` · `test:tools/speedrun/speedrun-tests` | the tear property suites when CI's tear lane is on, skipped without re-running when the rust lane already ran them |
+| `native-app-fmt` | `cargo fmt --check` for `admin-ui/app/src-tauri/` when that folder changes; clippy and the native app's tests stay CI-only because they need WebKitGTK |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
 does a Claude Code session (`.claude/settings.json`). Anywhere else, run
@@ -65,6 +80,43 @@ skips checks by the names the hook prints, and says so; `LOSOS_HOOKS_VERBOSE=1`
 streams every check. `git commit --no-verify` skips everything, so the hooks
 are a first line. The required `result` check on `main` is the one that
 holds (see [CI and releases](ci-and-releases.md#merging)).
+
+### Signed hook proofs
+
+`pre-commit` writes a local record for the staged tree under
+`.git/losos-hooks/proofs/pre-commit/<tree>.json` (pruned after 30 days).
+After a pre-push run passes, the hook builds `proof.json` with the pushed ref,
+commit and tree, the diff-aware lanes and pre-push check results, the matching
+pre-commit records for its non-merge commits, tool versions and the signer.
+
+It signs `proof.json` with the developer's SSH or OpenPGP signing key selected
+by `git config gpg.format` and `user.signingkey` (SSH also honours
+`gpg.ssh.program` and `gpg.ssh.defaultKeyCommand`; OpenPGP honours
+`gpg.program` and `gpg.openpgp.program`). Before running the checks it looks
+up that key on GitHub and warns clearly when it is not uploaded as a Signing
+key, so CI will be able to verify the proof; when offline, timed out or
+rate-limited the lookup degrades to a skip notice and the push continues. A
+missing signing key stops the pre-push before the checks, printing the
+`git config` commands and GitHub settings to add one.
+
+The signed proof is pushed as a parentless commit to
+`refs/hook-proofs/<sha>`, outside the branch and pull request diff. An upload
+failure only warns, so it never blocks a push. `LOSOS_HOOKS_PROOF_UNSIGNED=1`
+uploads an unsigned proof (CI flags it as unsigned), and
+`LOSOS_HOOKS_PROOF=off` disables the proof entirely.
+
+`.github/workflows/hook-proof.yml` verifies the proof on pull requests from
+the base checkout against the head commit, tree, base and author's GitHub
+signing keys, and reports a visible check. It also deletes
+`refs/hook-proofs/<sha>` before the pull request can merge, and a cleanup job
+removes any remaining proof refs for its commits when the pull request
+closes. The `pins` job in `ci.yml` has a tree guard that refuses checked-in
+hook proofs under `.github/hook-proofs/` or `*hook-proof*.json` (outside the
+proof scripts themselves).
+
+A client-side proof can be forged: the hooks run on the contributor's machine
+and the proof is signed there, so it is a deterrent and a visible signal, not
+a security boundary. The CI check is advisory, not required by `result`.
 
 A pre-commit with the eval lane on takes about five minutes on four cores,
 most of it `check-flake`. Behind a proxy that refuses GitHub's tarball

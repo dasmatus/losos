@@ -59,12 +59,14 @@ import paper from "./paper";
 import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import paperPublish from "./paper-publish";
+import paperTemplates from "./paper-templates";
 import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import panes from "./panes";
 import pictures from "./pictures";
+import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
@@ -122,6 +124,7 @@ export const MESSAGES = {
   ...install,
   ...look,
   ...pictures,
+  ...agents,
   ...details,
   ...report,
   ...machines,
@@ -162,6 +165,7 @@ export const MESSAGES = {
   ...paperComments,
   ...paperFigures,
   ...paperPublish,
+  ...paperTemplates,
   ...officeEmbeds,
   ...mail,
   ...contacts,

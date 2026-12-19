@@ -102,29 +102,40 @@ führt das als bekannte Einschränkung.
 
 ## Wählen, wie die Festplatte entsperrt wird \{#choosing-at-install}
 
-Der Installer fragt nicht. Er entscheidet selbst, still, bevor er etwas
-löscht: Antwortet die Edge des Mediums auf `/health`, wird der
-Festplattenschlüssel an das TPM2 und den Tang-Schlüssel dieser Edge
-gesiegelt, außer bei einer Installation ohne Edge (`--edgeless`), die nie
-eine Edge verwendet. Sonst wird der Schlüssel an das TPM2 gesiegelt oder
-bleibt in der Schlüsseldatei auf der Boot-Partition, wo kein Chip sichtbar
-ist. Die Wahl steht nur im Installationsprotokoll; einen Bildschirm dafür
-gibt es nicht.
+Auf einem Rechner mit TPM2-Chip fragt der Bildschirm des Installers gleich
+nach dem Firmware-Menü, bevor er etwas löscht:
 
-Um den Weg vorab festzulegen, setze `losos.installer.unlock` auf dem Medium
-auf `tpm`, `keyfile`, `tang` (mit dem Server in
-`losos.installer.unlockTang`) oder `tang-edge`, oder gib in der Befehlszeile
-des Installers `--tpm`, `--no-tpm`, `--tang` oder `--tang-edge` an. Ein dort
-angegebener Schalter hat Vorrang vor der Option.
+| Taste | Wahl                                   | Was sie bewirkt                                                                            |
+| ----- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 1     | Automatic                              | Der Installer entscheidet, wie unten beschrieben.                                          |
+| 2     | The TPM chip                           | Der Festplattenschlüssel wird nur an den Chip gesiegelt.                                   |
+| 3     | The TPM chip and a Tang server at home | Der Bildschirm fragt dann nach dem Server. Siehe [unten](#opening-the-disk-only-at-home). |
+| 4     | A key on the boot partition            | Kein Schutz für eine Festplatte, die das Haus verlässt.                                    |
+| 5     | The TPM chip and the edge              | Nur auf einem Medium für eine Edge. Siehe [unten](#opening-the-disk-with-the-edge).        |
+
+Drücke die Zahl neben der Wahl. Ohne Antwort in 30 Sekunden nimmt der
+Installer Automatic, ein Medium, das allein installiert, wartet also nie.
+Ein Rechner ohne Chip bekommt kein Menü: Dort ist die Schlüsseldatei der
+einzige Weg.
+
+Automatic siegelt den Festplattenschlüssel an das TPM2 und den
+Tang-Schlüssel der Edge des Mediums, wenn diese Edge auf `/health`
+antwortet, außer bei einer Installation ohne Edge, die nie eine Edge
+verwendet. Sonst siegelt es den Schlüssel nur an das TPM2.
+
+Ein Medium lässt sich auch mit festem Weg bauen: Setze darauf
+`losos.installer.unlock` auf `tpm`, `keyfile`, `tang` (mit dem Server in
+`losos.installer.unlockTang`) oder `tang-edge`. Es installiert dann auf
+diesem Weg und zeigt kein Menü.
 
 ## Die Festplatte nur zu Hause öffnen \{#opening-the-disk-only-at-home}
 
 Du kannst eine Box so einrichten, dass der Chip allein nicht reicht. Gib dem
-Installer einen oder mehrere Tang-Server im eigenen Netz der Box:
-
-```sh
-losos-ctl install --tang 'http://192.168.1.1:7500#THUMBPRINT'
-```
+Installer einen Tang-Server im eigenen Netz der Box: Wähle auf dem
+Bildschirm des Installers "The TPM chip and a Tang server at home" und gib
+Adresse und Fingerabdruck des Servers ein, wenn der Bildschirm fragt, zum
+Beispiel `http://192.168.1.1:7500#THUMBPRINT`. Eine leere Antwort führt
+zurück zum Menü.
 
 Tang ist ein kleiner Schlüsselserver. OpenWrt hat ein Paket `tang`, NixOS
 hat `services.tang`. Den Fingerabdruck (Thumbprint) zeigt
@@ -159,18 +170,12 @@ Neuinstallation.
 ## Die Festplatte über die Edge öffnen \{#opening-the-disk-with-the-edge}
 
 Die [Edge](/in-depth/master-proxy.md) kann statt eines Servers zu Hause oder
-zusätzlich dazu der Schlüsselserver sein:
-
-```sh
-losos-ctl install --tang-edge
-```
-
-Ohne Adresse nimmt der Installer die Edge, für die das Medium eingerichtet
-ist. Mit einer Adresse (`--tang-edge https://edge.example.org`) nimmt er eine
-andere. Der Installer holt sich von der Edge ein Schlüsselpaar nur für diese
-Box und versiegelt den Festplattenschlüssel dann an das TPM und die Edge
-zusammen. Mit `--tang` dazu braucht die Festplatte das TPM, den Server zu
-Hause und die Edge.
+zusätzlich dazu der Schlüsselserver sein. Wähle auf dem Bildschirm des
+Installers "The TPM chip and the edge". Das Menü bietet es auf einem Medium
+für eine Edge an, und Automatic nimmt es von selbst, wenn diese Edge
+antwortet. Der Installer holt sich von der Edge ein Schlüsselpaar nur für
+diese Box und versiegelt den Festplattenschlüssel dann an das TPM und die
+Edge zusammen.
 
 Bei jedem Start holt sich die Box eine Adresse im kabelgebundenen Netz und
 fragt die Edge über HTTPS. Die Edge sieht den Festplattenschlüssel nie. Sie
@@ -199,8 +204,9 @@ eingibt.
 
 ## Wie man erkennt, in welchem Modus eine Box läuft \{#how-to-tell-which-mode-a-box-is-in}
 
-- Der Installer gibt `unlock: TPM2` oder `unlock: keyfile in the initrd`
-  aus, und auf dem Keyfile-Pfad kurz vor dem Abschluss eine Warnung.
+- Der Bildschirm des Installers nennt die Wahl und warnt auf dem
+  Keyfile-Pfad während der Installation und an ihrem Ende, dass kein
+  TPM-Chip den Festplattenschlüssel hält.
 - Der Bildschirm der Box zeigt unter ihrer Adresse eine Warnung.
 - Die Admin-Seiten zeigen eine Warnung unter Einstellungen, Sicherheit und im
   Einrichtungsassistenten, sobald das Passwort gesetzt ist.
@@ -219,8 +225,8 @@ ist eine Neuinstallation.
    "Security Device", "Intel PTT" oder "AMD fTPM", meist unter Security oder
    Advanced.
 3. Installiere neu vom [Installer-ISO](/start/install.md). Der Installer findet
-   den Chip und verwendet ihn. `losos-ctl install --tpm` macht einen
-   fehlenden Chip zu einem Fehler statt zu einer stillen Keyfile-Installation.
+   den Chip und fragt, wie die Festplatte sich öffnen soll. Wähle 2 oder
+   Automatic.
 
 :::warning[Den swtpm-Zustand beim Image aufbewahren]
 Eine VM braucht einen emulierten Chip bei der Installation und bei jedem

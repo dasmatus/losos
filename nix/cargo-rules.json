@@ -687,7 +687,7 @@
     },
     "backend/src/bin/losos-ctl.rs": {
       "constant": 1,
-      "free-function": 16,
+      "free-function": 15,
       "long-doc-comment": 8,
       "short-name": 2
     },
