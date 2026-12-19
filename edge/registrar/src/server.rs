@@ -36,12 +36,12 @@
 //! concurrency guard. It mints no second credential — the appliance's existing
 //! `/var/secrets/losos-proxy-token` is what proves it may enrol — and it adds
 //! exactly one authorisation bit, `losos.edgeGateway.tenants.<id>.cluster`, because a
-//! mesh node runs a kubelet on the edge's cluster while a proxy tenant only
-//! gets HTTP forwarded to it. Before handing back the node token it deletes the
-//! caller's stale `Node` object and node-password `Secret`: `factory-reset` and
-//! the reinstall ISO wipe `/persist`, the box regenerates
-//! `/etc/rancher/node/password`, and rke2 then refuses the rejoin *permanently*
-//! as a duplicate hostname — on an appliance with no shell to diagnose it from.
+//! Swarm worker joins the edge's Docker Swarm while a proxy tenant only gets
+//! HTTP forwarded to it. Before handing back the Swarm worker join token it
+//! deletes the caller's stale node record and node-password `Secret`: a
+//! `factory-reset` or reinstall wipes `/persist`, the box regenerates its node
+//! identity, and the Swarm manager then refuses the rejoin *permanently* as a
+//! duplicate hostname — on an appliance with no shell to diagnose it from.
 //!
 //! Handler errors use the concrete [`ApiError`] enum (thiserror), mapped to
 //! HTTP status codes at the boundary — `?` converts io/serde/registry via
@@ -200,15 +200,15 @@ const COMPUTE_WINDOWS_FILE_MODE: u32 = 0o600;
 /// same operator-only inventory `registry.json` holds.
 const ROUTE_TABLE_FILE_MODE: u32 = 0o600;
 
-/// Budget for one request to the mesh apiserver. Two of these (the `Node`
-/// delete and the node-password `Secret` delete) plus a TLS handshake have to
-/// fit inside [`REQUEST_TIMEOUT`], or the join comes back as the guard's 504
-/// instead of this module's 503 — same retry for the client, but a far less
-/// useful line in the journal. The apiserver is on loopback, so 2s is already
-/// generous.
+/// Budget for one request to the mesh control API. Two of these (the stale
+/// node delete and the node-password `Secret` delete) plus a TLS handshake
+/// have to fit inside [`REQUEST_TIMEOUT`], or the join comes back as the
+/// guard's 504 instead of this module's 503 — same retry for the client, but
+/// a far less useful line in the journal. The control API is on loopback, so
+/// 2s is already generous.
 const KUBE_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Longest node name the cleanup will build a URL from. Kubernetes object
+/// Longest node name the cleanup will build a URL from. Docker Swarm node
 /// names are DNS subdomains, capped at 253 characters.
 const MAX_NODE_NAME_LEN: usize = 253;
 
@@ -380,8 +380,8 @@ fn default_window_tz() -> String {
     "UTC".to_string()
 }
 
-/// What an accepted join gets back: where to register, the node token to
-/// present, and the name the edge expects it under. `node_name` is echoed
+/// What an accepted join gets back: where to join, the Swarm worker join token
+/// to present, and the name the edge expects it under. `node_name` is echoed
 /// rather than assumed so the appliance-side client logs what the edge agreed
 /// to, not what it asked for.
 #[derive(Debug, Serialize)]
@@ -1191,7 +1191,7 @@ async fn deregister(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Enrol this appliance in the edge's mesh rke2 cluster.
+/// Enrol this appliance as a worker in the edge's Docker Swarm cluster.
 ///
 /// Four gates, in order, then a cleanup, then the token — and the order is the
 /// point of the route:
@@ -1199,16 +1199,16 @@ async fn deregister(
 /// 1. [`authenticate`]: the existing closed-enrollment path, unmodified.
 /// 2. `cluster`: proxy membership does not imply mesh membership.
 /// 3. `node_name == appliance_id`: this is what makes the delete below safe.
-///    The only node object a caller can ever remove is the one named after
-///    itself, so no tenant can evict a neighbour from the cluster.
+///    The only node record a caller can ever remove is the one named after
+///    itself, so no tenant can evict a neighbour from the Swarm.
 /// 4. the window bounds are `HH:MM`. A browser is not a trust boundary and
 ///    neither is lososd: this body arrives from anything holding the token.
 ///
 /// The cleanup runs *before* the token is read, and a cleanup failure returns
-/// early. Handing out a node token after a failed cleanup reproduces exactly
-/// the permanent lockout this route exists to prevent: the agent starts, rke2
-/// sees a node of that name it already has a different password for, and
-/// rejects it for good.
+/// early. Handing out a Swarm worker join token after a failed cleanup
+/// reproduces exactly the permanent lockout this route exists to prevent: the
+/// worker starts, the Swarm manager sees a node of that name it already has a
+/// different password for, and rejects it for good.
 async fn cluster_join(
     State(st): State<AppState>,
     Json(req): Json<ClusterJoinReq>,
@@ -1231,7 +1231,7 @@ async fn cluster_join(
     }
 
     // Presence is checked here so an edge with `losos.edgeGateway.cluster.enable =
-    // false` answers 503 before touching the apiserver or the filesystem; the
+    // false` answers 503 before touching the control API or the filesystem; the
     // token itself is read after the cleanup.
     let (Some(agent_token_file), Some(server_addr)) =
         (&st.opts.mesh_agent_token_file, &st.opts.mesh_server_addr)
@@ -1254,7 +1254,7 @@ async fn cluster_join(
     let agent_token = agent_token.trim();
     // The same operator-fault check tenant tokens get: a truncated or empty
     // file would otherwise be written to `losos.cluster.tokenFile` on the
-    // appliance, where rke2 fails with a TLS error that names nothing.
+    // appliance, where the Swarm join fails with a TLS error that names nothing.
     if let Some(fault) = token_fault(agent_token) {
         tracing::error!(
             target: Action::Join.target(),
@@ -1278,7 +1278,7 @@ async fn cluster_join(
 
     tracing::info!(
         target: Action::Join.target(),
-        "enrolled {} as mesh node {} (share_compute={}, host_vms={})",
+        "enrolled {} as Swarm worker {} (share_compute={}, host_vms={})",
         req.appliance_id,
         req.node_name,
         req.share_compute,
@@ -1960,9 +1960,9 @@ async fn market_compute_rent(
     let cfg = RentableComputeConfig::load().await?;
     req.admit(&cfg)?;
 
-    // Runtime behavior: submit a fenced Kubernetes Job in the skypilot-jobs
-    // namespace (admission/fencing enforced by manifest). Best-effort: if the
-    // cluster API is unavailable, report unconfigured/unavailable.
+    // Runtime behavior: submit a fenced workload to the mesh's Swarm scheduler
+    // in the skypilot-jobs namespace (admission/fencing enforced by manifest).
+    // Best-effort: if the control API is unavailable, report unavailable.
     let kube = kube_access(&st).await.map_err(|e| match e {
         ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
             ApiError::Market(MarketError::Unavailable("compute cluster unavailable"))
@@ -2415,7 +2415,7 @@ async fn check_published(
 /// Runs after every reconcile pass, and the webhook kicks the reconciler, so a
 /// purchase is usually fulfilled within a second and a failed attempt is
 /// retried every `--reconcile-interval`. It is idempotent: a `409` from the
-/// apiserver means a previous attempt created the object and died before the
+/// control API means a previous attempt created the object and died before the
 /// order was marked, and counts as success. Nothing is ever deleted — a lapsed
 /// order stops being reported as an entitlement but its volume is the buyer's
 /// data, and removing it is an operator decision.
@@ -2424,7 +2424,7 @@ async fn check_published(
 /// Machine orders are fulfilled by `vm::fulfil` first, on the same pass.
 /// Which of `watched` (sellers with a running, held slot) are online, and
 /// whether this pass could tell at all. Online is the seller's node `Ready`
-/// in the mesh, which is what serves what they sold; when the mesh apiserver
+/// in the mesh, which is what serves what they sold; when the control API
 /// cannot be asked, a heartbeat within the TTL. While the API is shedding
 /// load a missed heartbeat proves nothing, so such a pass counts no offline
 /// time (`crate::slots::observe`), the same rule the prune keeps.
@@ -2459,7 +2459,7 @@ async fn seller_presence(st: &AppState, watched: &BTreeSet<String>) -> (BTreeSet
                 if heard.contains(seller) {
                     online.insert(seller.clone());
                 } else if kube.is_some() {
-                    // Neither the apiserver nor the box answered: the edge
+                    // Neither the control API nor the box answered: the edge
                     // cannot tell which side is down.
                     can_tell = false;
                 }
@@ -2470,7 +2470,7 @@ async fn seller_presence(st: &AppState, watched: &BTreeSet<String>) -> (BTreeSet
 }
 
 /// Whether node `name` is `Ready`: `Some(false)` when it is not, or is not
-/// in the mesh at all; `None` when the apiserver did not answer.
+/// in the mesh at all; `None` when the control API did not answer.
 async fn node_ready(kube: &KubeAccess, name: &str) -> Option<bool> {
     let url = format!("{}/api/v1/nodes/{name}", kube.api);
     let response = kube
@@ -2619,7 +2619,7 @@ async fn fulfil_market(st: &AppState) {
 /// Return a lapsed order's units to its listing once its claim is gone.
 ///
 /// Nothing on the edge deletes a buyer's volume: it holds their data, and
-/// removing it is the operator's decision. Until they do, Longhorn keeps its
+/// removing it is the operator's decision. Until they do, Hivemind keeps its
 /// GiB, so the order keeps them reserved too. This notices the deletion.
 async fn reclaim_lapsed(
     kube: &KubeAccess,
@@ -2655,7 +2655,7 @@ async fn reclaim_lapsed(
 }
 
 /// Whether the claim at `url` exists. Only a `404` means it does not; any
-/// other failure is an error, so an apiserver hiccup never frees units that
+/// other failure is an error, so a control API hiccup never frees units that
 /// are still in use.
 async fn kube_claim_exists(kube: &KubeAccess, url: &str) -> Result<bool, ApiError> {
     let response = kube
@@ -2742,12 +2742,12 @@ async fn kube_claim_phase(kube: &KubeAccess, url: &str) -> Result<String, ApiErr
 /// Ensure the buyer's namespace, then the order's claim inside it, and succeed
 /// only once the claim is `Bound`.
 ///
-/// A `201` only means the apiserver stored the object. With no such storage
+/// A `201` only means the control API stored the object. With no such storage
 /// class, or one out of capacity, the claim sits `Pending` forever, and an
 /// order marked provisioned at that point would never be retried and would
 /// report a volume that does not exist. So a claim that is not bound yet is an
 /// error here, and the next reconcile pass checks again (the create is a `409`
-/// by then). This assumes an `Immediate`-binding class, which Longhorn's
+/// by then). This assumes an `Immediate`-binding class, which Hivemind's
 /// default is; a `WaitForFirstConsumer` class stays `Pending` until something
 /// mounts the claim, which nothing on the edge does yet.
 async fn provision_volume(
@@ -2811,22 +2811,22 @@ async fn ensure_namespace(kube: &KubeAccess, namespace: &str) -> Result<(), ApiE
     .await
 }
 
-/// An authenticated handle on the mesh apiserver: a client whose root store is
-/// pinned to the cluster CA, the `ServiceAccount` bearer token, and the base URL.
+/// An authenticated handle on the mesh control API: a client whose root store
+/// is pinned to the cluster CA, the `ServiceAccount` bearer token, and the URL.
 struct KubeAccess {
     client: reqwest::Client,
     token: String,
     api: String,
 }
 
-/// Build the mesh apiserver client from `--kube-*`. Every failure is an edge
+/// Build the mesh control API client from `--kube-*`. Every failure is an edge
 /// *configuration* fault: loud in the journal, opaque to the caller. See
 /// [`cleanup_stale_node`] for what the CA pin buys.
 async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
     let Some(token_file) = &st.opts.kube_token_file else {
         tracing::error!(
             target: Action::Join.target(),
-            "--kube-token-file was not supplied; cannot reach the mesh apiserver",
+            "--kube-token-file was not supplied; cannot reach the mesh control API",
         );
         return Err(ApiError::MeshUnconfigured);
     };
@@ -2844,7 +2844,7 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
         (None, true) => {
             tracing::error!(
                 target: Action::Join.target(),
-                "--kube-ca-file was not supplied for an https apiserver; refusing to trust the public roots",
+                "--kube-ca-file was not supplied for an https control API; refusing to trust the public roots",
             );
             return Err(ApiError::MeshUnconfigured);
         }
@@ -2895,7 +2895,7 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
     })
 }
 
-/// Delete the caller's `Node` object and its node-password `Secret` from the
+/// Delete the caller's stale node record and node-password `Secret` from the
 /// mesh cluster, so a reinstalled box can rejoin under the same name.
 ///
 /// 404 is success: it means this is a first join and there was nothing to
@@ -2904,12 +2904,12 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
 /// proceeding without the delete is what bricks the rejoin.
 ///
 /// Transport is the crate's existing reqwest+rustls, one bearer token, no
-/// kubeconfig parsing and no client certificates. The root store is *pinned*
-/// to the cluster CA (`tls_built_in_root_certs(false)`): the apiserver's
-/// certificate is issued by rke2's own CA, so trusting the public webpki roots
-/// here would only widen who can impersonate it.
+/// credential-file parsing and no client certificates. The root store is
+/// *pinned* to the cluster CA (`tls_built_in_root_certs(false)`): the control
+/// API's certificate is issued by the mesh's own CA, so trusting the public
+/// webpki roots here would only widen who can impersonate it.
 ///
-/// `--kube-ca-file` is required only for an `https://` apiserver, mirroring
+/// `--kube-ca-file` is required only for an `https://` control API, mirroring
 /// `announce`'s conditional `https_only`: the VM tests point `--kube-api` at a
 /// plain-HTTP stub on loopback, and demanding a PEM there would mean the join
 /// path could only ever be exercised on a box with a real cluster on it.
@@ -2921,12 +2921,12 @@ async fn cleanup_stale_node(st: &AppState, node_name: &str) -> Result<(), ApiErr
     // already been proved equal to a whitelist key, so this is an edge
     // *configuration* fault, not an attack — but a key carrying a slash would
     // let the path escape the collection it is meant to address, and a name
-    // Kubernetes cannot hold is one the agent could never register under
+    // Docker Swarm cannot hold is one the worker could never register under
     // either. Loud in the journal, opaque 503 to the caller.
     if let Some(fault) = kube_name_fault(node_name) {
         tracing::error!(
             target: Action::Join.target(),
-            "appliance id {node_name:?} is {fault}, so it cannot be a Kubernetes node name",
+            "appliance id {node_name:?} is {fault}, so it cannot be a Docker Swarm node name",
         );
         return Err(ApiError::KubeApi(format!("unusable node name: {fault}")));
     }
@@ -2958,9 +2958,9 @@ async fn cleanup_stale_node(st: &AppState, node_name: &str) -> Result<(), ApiErr
     Ok(())
 }
 
-/// Why `name` cannot be a Kubernetes object name, or `None` if it can.
+/// Why `name` cannot be a Docker Swarm node name, or `None` if it can.
 ///
-/// Kubernetes names are DNS subdomains: lowercase alphanumerics, `-` and `.`,
+/// Swarm node names are DNS subdomains: lowercase alphanumerics, `-` and `.`,
 /// at most 253 characters. Checking the charset rather than only rejecting `/`
 /// keeps this a whitelist — the point is that nothing which is not a plain
 /// path segment ever reaches the URL builder.

@@ -35,9 +35,10 @@ virtuálne stroje.
 ## 3. Ako bežia aplikácie \{#3-how-the-apps-run}
 
 LosOS Cloud a LosOS Repos bežia priamo na zariadení ako systémové služby.
-Aplikácie, ktoré nainštalujete, bežia na rootless Podmane, alebo vo vlastnom
-malom Kubernetes klastri zariadenia, keď bežia ako `shared`. Podrobnosti sú
-na stránke [Kde bežia aplikácie](/types/app-modes.md).
+Aplikácie, ktoré nainštalujete, bežia na rootless Dockeri pre každý účet: demone
+`notshared`, alebo demone `shared`, keď bežia ako shared a zariadenie zdieľa
+disk s mesh (doplnky bežia na rootless Podmane). Podrobnosti sú na stránke
+[Kde bežia aplikácie](/types/app-modes.md).
 
 ## 4. Na čo slúži disk \{#4-what-the-disk-is-for}
 

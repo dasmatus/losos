@@ -58,8 +58,8 @@ losos options set hardening.usbguard true   # block USB devices not present at b
 Každý príkaz je jedno Použiť s vlastnou prestavbou.
 
 :::note[Kam sa hardened_malloc nedostane]
-`hardened_malloc` funguje cez preloading, takže sa nedostane do k3s, rke2
-ani containerd, ktoré sú statické Go binárky, ani do ničoho vnútri podu.
+`hardened_malloc` funguje cez preloading, takže sa nedostane do Docker,
+containerd ani statických Go binárok, ani do ničoho vnútri kontajnera.
 :::
 
 ## Zámerne vynechané {#left-out-on-purpose}
@@ -68,6 +68,6 @@ ani containerd, ktoré sú statické Go binárky, ani do ničoho vnútri podu.
 
 | Nastavenie            | Prečo nie                                                       |
 | --------------------- | --------------------------------------------------------------- |
-| prísny `rp_filter`    | Zahadzuje odpovede mDNS (jediný spôsob, ako zariadenie nájsť) a rozbíja Calico. Je na `2` (voľný). |
-| žiadne user namespaces | Zastaví oba kubelety aj containerd.                            |
+| prísny `rp_filter`    | Zahadzuje odpovede mDNS (jediný spôsob, ako zariadenie nájsť) a rozbíja overlay sieťovanie. Je na `2` (voľný). |
+| žiadne user namespaces | Zastaví rootless Docker aj containerd.                        |
 | `noexec` na `/tmp`    | Bežia tam buildy Nixu a nočný rebuild musí fungovať.            |

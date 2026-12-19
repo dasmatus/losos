@@ -14,8 +14,9 @@ der Box, die es betreibt.
 
 Bezahlt wird über den [Marktplatz](../in-depth/market). Jeder Verkauf wird
 zur Hälfte zwischen der Besitzerin oder dem Besitzer der betreibenden Box und
-LosOS geteilt. Der Hypervisor ist KubeVirt im Mesh-Cluster des Edge; der
-Registrar des Edge verkauft die Replikate und legt die Maschinen an.
+LosOS geteilt. Die Maschinen laufen als Dienste des Docker-Swarm-Mesh auf der Edge, mit
+ihren Festplatten im gemeinsamen Hivemind-Speicher; der Registrar des Edge
+verkauft die Replikate und legt die Maschinen an.
 
 ![Der Bereich Mesh auf einer Box ohne Edge; Maschinen liegt unter Mesh.](@site/docs/img/mesh-none-de.png)
 

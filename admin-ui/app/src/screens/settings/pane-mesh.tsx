@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { HiveSection } from "./hive-section";
+import { SwarmSection } from "./swarm-section";
 import { HourStrip } from "./hour-strip";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow, SwitchRow } from "./rows";
 import { describeWindow } from "./window";
@@ -812,25 +813,18 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   const end = draft?.computeWindowEnd ?? "";
 
   const disabled = form.locked || !form.ready;
-  /* No edge in reach (or the box was built without one) and not joined yet:
-   * the daemon would refuse the join, so the switch is greyed and says why.
-   * Already joined (as saved) stays live, so the owner can leave the mesh
-   * while the edge is away. */
-  const joinRefused = edge.blocked && !(form.saved?.clusterEnable ?? false);
-  /* The two things modules/cluster.nix asserts before a box may join, read
-   * off the draft so that turning the proxy on or renaming the box in
-   * Network frees the switch for the same apply. lososd refuses the same
-   * apply (`check_mesh`); without this the owner met it as a failed
-   * rebuild. Only turning on is held back: a box already joined can leave. */
+  /* modules/cluster.nix asserts a name of the box's own before it may join,
+   * read off the draft so renaming the box in Network frees the switch for
+   * the same apply. lososd refuses the same apply (`check_mesh`). Only
+   * turning on is held back: a box already joined can leave. The Swarm join
+   * itself needs no edge, whether the tunnel is on or not. */
   const needs =
     joined || (form.saved?.clusterEnable ?? false)
       ? null
-      : !(draft?.proxyEnable ?? false)
-        ? t("panes.mesh.needsProxy")
-        : STOCK_NAMES.includes(draft?.hostName ?? "")
-          ? t("panes.mesh.needsName")
-          : null;
-  const joinDisabled = disabled || joinRefused || needs !== null;
+      : STOCK_NAMES.includes(draft?.hostName ?? "")
+        ? t("panes.mesh.needsName")
+        : null;
+  const joinDisabled = disabled || needs !== null;
   /* The window only means anything once this box has joined. Greyed rather
    * than hidden, because the shape of what joining gets you is half the
    * decision — and both halves go out in the same apply, so turning join on
@@ -844,19 +838,14 @@ export function MeshPane({ form }: { form: SettingsForm }) {
       <LocalShareGroup view={edge} form={form} />
       {!edgeless && <ManageGroup view={edge} locked={form.locked} />}
       <HiveSection locked={form.locked} />
+      <SwarmSection locked={form.locked} />
 
       <PaneSection title={t("panes.mesh.otherBoxes")}>
         <Group>
           <SwitchRow
             id={joinId}
             title={t("panes.mesh.join")}
-            description={
-              disabled
-                ? undefined
-                : joinRefused
-                  ? t(edgeless ? "panes.mesh.edge.edgelessNeeded" : "panes.mesh.edge.needed")
-                  : (needs ?? undefined)
-            }
+            description={disabled ? undefined : (needs ?? undefined)}
             checked={joined}
             disabled={joinDisabled}
             onCheckedChange={(next) => form.set("clusterEnable", next)}

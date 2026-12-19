@@ -16,7 +16,7 @@ that edge gateway's market pays out.
 | Feature                | How                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Remote access**      | `https://<your-name>.<edge domain>` reaches LosOS Cloud and LosOS Repos through an encrypted tunnel the box opens outwards. The box never publishes the admin pages; they stay LAN-only, even through the tunnel. |
-| **The mesh**           | The box joins a Kubernetes cluster the edge runs. Its spare disk becomes part of a shared, replicated pool; its spare CPU runs other people's work inside the hours you allow, only while the box is idle. |
+| **The mesh**           | The box joins a Docker Swarm mesh the edge runs, with its built-in routing mesh and load balancer. Its spare disk joins a Hivemind replicated pool over the encrypted `losos-mesh` overlay; its spare CPU runs other people's work inside the hours you allow, only while the box is idle. |
 | **The market**         | You get paid for the disk and CPU you share, and you can buy some from others. Buyers pay in USDC, Bitcoin, Monero or Zcash, and the edge keeps a 4 % fee. The Market pane is under Mesh in the sidebar. |
 | **Find my box**        | The edge hosts the page that finds a box on your LAN from a browser.                                        |
 
@@ -192,7 +192,7 @@ The pane says which of these the edge found.
 | Network  | Reachable from outside your home       | opens the tunnel to the edge                                            |
 | Network  | Your own domain                        | adds a domain you own; needs an official edge and a payout address on the Market pane |
 | Advanced | `losos.edgeGateway.registrarUrl`             | opt-in edge address, besides mDNS on the local network; unset by default |
-| Mesh     | Join the mesh                          | enrols this box in the edge's cluster; needs an edge in reach, the tunnel on and a name of its own |
+| Mesh     | Join the mesh                          | enrols this box in the edge's Docker Swarm mesh; needs an edge in reach, the tunnel on and a name of its own (a LAN Swarm can also start or join without an edge via Settings → Mesh → Docker Swarm) |
 | Mesh     | Lend this box while I sleep            | lends CPU inside the hours below, while idle; needs the mesh joined     |
 | Mesh     | Hours                                  | the daily window, in this box's own time zone                           |
 | Market   | Share this box's disk with the mesh    | lends spare room to the pool; needs an edge in reach                    |

@@ -308,8 +308,6 @@ pkgs.testers.nixosTest {
         };
         # The market needs the mesh, which this test does not exercise
         # (nix/tests/market-vm.nix says why).
-        services.rke2.enable = lib.mkForce false;
-        systemd.services.losos-mesh-rbac.enable = false;
 
         systemd.services.binance-stand-in = {
           wantedBy = [ "multi-user.target" ];

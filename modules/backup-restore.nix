@@ -16,8 +16,8 @@
 }:
 
 let
-  # The local cluster's containerd (modules/cluster.nix, `localCriSocket`),
-  # not rke2's: the box's own pods are the ones holding the app data.
+  # The local cluster's containerd (modules/cluster.nix, `localCriSocket`):
+  # the box's own pods are the ones holding the app data.
   localCri = "unix:///run/containerd/containerd.sock";
   mailPlanMarker = "/home/shared/data/mail/plan.sha256";
 in

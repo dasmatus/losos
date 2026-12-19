@@ -3,8 +3,8 @@
 # A llama.cpp RPC server (`ggml-rpc-server`) holds this box's share of a
 # model's layers and computes on them for a head that runs on the edge
 # (modules/edge-inference.nix). It listens on 0.0.0.0:50052 so that a head
-# running anywhere in the mesh rke2 cluster can reach it (Phase 1 of the
-# SkyPilot mesh-serving work); the edge also still reaches it through this
+# running anywhere in the mesh Docker Swarm overlay can reach it; the mesh
+# still reaches it through this
 # box's own tunnel as `<appliance id>:llm` (modules/proxy.nix) until Phase 2
 # retires that path. The announce heartbeat tells the edge how much memory
 # the box lends by reading /run/losos-llm/lend.
@@ -60,11 +60,10 @@ let
     "-j REJECT --reject-with tcp-reset"
   ];
 
-  # Phase 1: the RPC server now listens on 0.0.0.0 so a head pod running
-  # anywhere in the mesh rke2 cluster can reach it. Fence inbound access to
-  # the mesh pod CIDR (10.42.0.0/16) and loopback only; everything else is
-  # rejected. The owner OUTPUT rule above still keeps non-root processes on
-  # the box itself from reaching the port.
+  # The RPC server listens on 0.0.0.0 so a head container anywhere in the
+  # mesh overlay can reach it. Fence inbound access to the mesh cluster CIDR
+  # and loopback only; everything else is rejected. The owner OUTPUT rule
+  # above still keeps non-root processes on the box from reaching the port.
   inputAcceptCluster = lib.concatStringsSep " " [
     "INPUT -p tcp --dport ${toString port}"
     "-s 10.42.0.0/16"

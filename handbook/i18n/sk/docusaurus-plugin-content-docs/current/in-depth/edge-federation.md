@@ -29,7 +29,7 @@ Tri roviny, z ktorých sa federujú iba dve:
 | ------- | ------------------------------------------------ | -------------------------------------------------------------------------- |
 | control | API registrara: register, heartbeat, join, market | spoke preposiela svoje zariadenia hubu (`POST /relay`); market nie        |
 | data    | tunely QUIC + Traefik                            | o jeden skok viac: hub → spoke → zariadenie                                |
-| mesh    | rke2 server + Longhorn                           | **nie**: každý edge je samostatný cluster, pozri „Čo zostáva lokálne“      |
+| mesh    | Docker Swarm + Hivemind                          | **nie**: každý edge je vlastný Swarm mesh, pozri „Čo zostáva lokálne“      |
 
 ## Tri úrovne {#three-tiers}
 
@@ -251,7 +251,7 @@ klastrov v dosahu a vlastného `cluster` zariadenia. So zapnutým
 (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`, `_TIER`, `_CLUSTER`,
 `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) a podľa nej riadi dve jednotky tunela:
 zmena cesty reštartuje `losos-tunnel-client` a `losos-registrar-announce`,
-presun do iného klastra reštartuje aj `losos-mesh-join` a `rke2-agent`, žiadna cesta zapíše `/run/losos/edge-none` a
+presun do iného klastra reštartuje aj `losos-mesh-join` a členstvo v Docker Swarm mesi, žiadna cesta zapíše `/run/losos/edge-none` a
 zastaví ich (obe jednotky majú `ConditionPathExists=!/run/losos/edge-none`,
 takže ich nič nereštartuje, kým sa edge nevráti). Oba súbory sú na `/run`:
 až do prvého skenovania po štarte jednotky volajú nakonfigurovaný edge, ako
@@ -281,11 +281,12 @@ držanie vlastnej domény.
 
 ## Čo zostáva lokálne {#what-stays-local}
 
-- **Mesh.** Replikácia Longhorn a výpočty v mesh bežia v jednom clustri rke2
-  a tým clustrom je edge, ku ktorému sa zariadenie pripojilo. Spoke s
-  `losos.edgeGateway.cluster.enable` spája zariadenia svojej vlastnej lokality; hub
-  nepremosťuje clustre dvoch lokalít a nič tu nepreposiela 9345/6443 cez
-  uplink. Spájanie naprieč lokalitami je ďalší krok s vlastným návrhom.
+- **Mesh.** Replikácia Hivemind a výpočty v mesh bežia v jednom Docker Swarm
+  mesi na šifrovanej overlay sieti `losos-mesh` a tým meshom je edge, ku
+  ktorému sa zariadenie pripojilo. Spoke s `losos.edgeGateway.cluster.enable`
+  spája zariadenia svojej vlastnej lokality; hub nepremosťuje Swarm meshe dvoch
+  lokalít a nič tu nepreposiela porty Swarmu 2377/7946 cez uplink. Spájanie
+  naprieč lokalitami je ďalší krok s vlastným návrhom.
 - **Market.** Obchodovanie zariadenie odmietne, pokiaľ nie je v dosahu *oficiálny*
   edge ([Oficiálne edge](/in-depth/master-proxy.md#official-edges)); spoke je
   oficiálny iba vtedy, ak sám prejde overením edge brány, a preposielané zariadenie nie je tenantom hubu, takže v jeho mene

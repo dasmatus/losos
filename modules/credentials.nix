@@ -41,7 +41,7 @@
 # its API.
 #
 # WHAT IT COVERS, and what it does not, in the words modules/keyring.nix used:
-# a copy of /persist that leaves the box (a backup, a Longhorn replica, a
+# a copy of /persist that leaves the box (a backup, a Swarm replica, a
 # support image) and a file-read bug in a service that could reach /var/secrets
 # both find ciphertext. Root on the running box can still ask PID 1 or
 # systemd-creds to open anything, by design: the box boots with nobody there.

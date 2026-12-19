@@ -380,9 +380,9 @@ export default defineMessages({
     de: "Über das Internet",
   },
   "panes.mesh.edge.edgelessDetail": {
-    en: "It was installed that way: no tunnel, no mesh cluster, and this box does not look for an edge. Boxes on this network still find each other by name and share files.",
-    sk: "Bolo tak nainštalované: bez tunela, bez mesh klastra, a toto zariadenie okrajový server nehľadá. Zariadenia v tejto sieti sa stále nájdu podľa mena a zdieľajú súbory.",
-    de: "So wurde sie installiert: kein Tunnel, kein Mesh-Cluster, und diese Box sucht nicht nach einem Edge. Boxen in diesem Netzwerk finden sich weiterhin per Name und teilen Dateien.",
+    en: "It was installed that way: no tunnel and this box does not look for an edge. The Docker Swarm mesh still joins or starts on this network, and boxes find each other by name and share files.",
+    sk: "Bolo tak nainštalované: bez tunela a toto zariadenie okrajový server nehľadá. Mesh na Docker Swarm sa stále pripojí alebo spustí v tejto sieti a zariadenia sa nájdu podľa mena a zdieľajú súbory.",
+    de: "So wurde sie installiert: kein Tunnel, und diese Box sucht nicht nach einem Edge. Das Docker-Swarm-Mesh tritt trotzdem in diesem Netzwerk bei oder startet dort, und Boxen finden sich per Name und teilen Dateien.",
   },
   "panes.mesh.edge.edgelessValue": {
     en: "Runs without an edge",
@@ -390,9 +390,9 @@ export default defineMessages({
     de: "Läuft ohne Edge",
   },
   "panes.mesh.edge.edgelessCaption": {
-    en: "The pooled storage and compute mesh needs an edge, so joining it and sharing disk that way stay off. Sharing files and editing together with people on other boxes of this network still works.",
-    sk: "Zdieľané úložisko a výpočtová sieť mesh potrebujú okrajový server, preto sa k nim nedá pripojiť ani zdieľať disk týmto spôsobom. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
-    de: "Das gemeinsame Speicher- und Rechen-Mesh braucht ein Edge, darum bleiben Beitritt und das Teilen der Festplatte auf diesem Weg aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
+    en: "The mesh runs on Docker Swarm and works without an edge: join a Swarm or start one on this network. Sharing storage through an edge, the tunnel and edge-routed compute stay off. Sharing files and editing together with people on other boxes of this network still works.",
+    sk: "Mesh beží na Docker Swarm a funguje bez okrajového servera: pripojte sa k Swarmu alebo ho v tejto sieti spustite. Zdieľanie úložiska cez okrajový server, tunel a výpočet cez okrajový server zostávajú vypnuté. Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach tejto siete naďalej funguje.",
+    de: "Das Mesh läuft auf Docker Swarm und funktioniert ohne Edge: Tritt einem Swarm bei oder starte einen in diesem Netzwerk. Speicher über einen Edge teilen, der Tunnel und Edge-geführtes Rechnen bleiben aus. Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen dieses Netzwerks funktioniert weiter.",
   },
   "panes.mesh.edge.edgelessNeeded": {
     en: "This box runs without an edge, so that stays off.",
@@ -819,9 +819,9 @@ export default defineMessages({
     de: "Dem Mesh beitreten",
   },
   "panes.mesh.joinCaption": {
-    en: "The mesh is other people's boxes, running the same system as this one. Joining lets them keep copies of your files and lets you keep copies of theirs, and it is what makes the hours below worth anything.",
-    sk: "Sieť mesh tvoria zariadenia iných ľudí s rovnakým systémom ako toto. Po pripojení u seba môžu uchovávať kópie vašich súborov a vy kópie ich súborov. Práve vďaka tomu majú hodiny nižšie nejaký zmysel.",
-    de: "Das Mesh sind die Boxen anderer Leute, auf denen dasselbe System läuft wie auf dieser. Wenn du beitrittst, behalten sie Kopien deiner Dateien und du Kopien ihrer, und erst dadurch sind die Stunden unten etwas wert.",
+    en: "The mesh is Docker Swarm on other people's boxes running the same system as this one, with Hivemind pooling storage over the encrypted losos-mesh overlay. Joining lets them keep copies of your files and lets you keep copies of theirs, and it is what makes the hours below worth anything.",
+    sk: "Sieť mesh je Docker Swarm na zariadeniach iných ľudí s rovnakým systémom ako toto a Hivemind spája úložisko cez šifrovanú overlay sieť losos-mesh. Po pripojení u seba môžu uchovávať kópie vašich súborov a vy kópie ich súborov. Práve vďaka tomu majú hodiny nižšie nejaký zmysel.",
+    de: "Das Mesh ist Docker Swarm auf den Boxen anderer Leute, auf denen dasselbe System läuft wie auf dieser, und Hivemind bündelt Speicher über das verschlüsselte Overlay losos-mesh. Wenn du beitrittst, behalten sie Kopien deiner Dateien und du Kopien ihrer, und erst dadurch sind die Stunden unten etwas wert.",
   },
   "panes.mesh.spareTime": {
     en: "Spare time",

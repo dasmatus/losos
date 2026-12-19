@@ -110,7 +110,7 @@ systemd unit per container, as the user it belongs to and never as root.
 An app in the LosOS app format ([The app format](../in-depth/app-format))
 runs as `notshared`, the owner's side of the disk.
 
-- It gets no extra privileges and no access to a cluster.
+- It gets no extra privileges and no access to the mesh.
 - Its storage is folders under `/home/<user>/data/apps/<name>`.
 - It gets one port of its own from `losos.apps.ports`, 30000 to 30099 by
   default, and only your local network can reach it. The port opens as
