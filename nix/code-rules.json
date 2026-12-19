@@ -1188,9 +1188,6 @@
     "nix/demo/edgeless/bootstrap.ts": {
       "constant": 3
     },
-    "nix/hooks/lib.ts": {
-      "long-doc-comment": 1
-    },
     "nix/tests/app-builder/shots.ts": {
       "constant": 9
     },
