@@ -336,7 +336,7 @@
     "admin-ui/tui/src/agents/mod.rs": 1073,
     "admin-ui/tui/src/app.rs": 206,
     "admin-ui/tui/src/bfs.rs": 350,
-    "admin-ui/tui/src/cli.rs": 477,
+    "admin-ui/tui/src/cli.rs": 392,
     "admin-ui/tui/src/commands.rs": 1967,
     "admin-ui/tui/src/computer.rs": 526,
     "admin-ui/tui/src/discover.rs": 297,

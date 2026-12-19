@@ -38,6 +38,7 @@ pub mod oidc;
 pub mod options_cli;
 pub mod problem;
 pub mod prompt;
+pub mod self_update;
 pub mod theme;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tui;
