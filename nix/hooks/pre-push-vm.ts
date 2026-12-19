@@ -60,7 +60,8 @@ export function vmHelpers(opts: {
     const names = new Set<string>();
     const flake = readFileSync("flake.nix", "utf8");
     for (const t of hit) {
-      for (const m of flake.match(new RegExp(`losos-[a-z0-9-]+ = import \./${t} `, "g")) ?? [])
+      const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      for (const m of flake.match(new RegExp(`losos-[a-z0-9-]+ = import \\./${escaped} `, "g")) ?? [])
         names.add(m.split(" ")[0]);
     }
     return [...names].sort();

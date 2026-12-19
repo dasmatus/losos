@@ -6,7 +6,7 @@ import { appendFileSync } from "node:fs";
 import type { ProofCheck } from "./hook-proof";
 
 function cell(text: string): string {
-  return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
 export function renderTable(checks: ProofCheck[]): string {

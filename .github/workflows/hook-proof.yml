@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           if output=$(gh api -X DELETE "repos/$REPO/git/refs/hook-proofs/$HEAD_SHA" 2>&1); then
             echo "deleted refs/hook-proofs/$HEAD_SHA"
-          elif grep -q "HTTP 404" <<<"$output"; then
+          elif grep -qE "HTTP (404|422)|Reference does not exist" <<<"$output"; then
             echo "::notice::no refs/hook-proofs/$HEAD_SHA to delete"
           else
             echo "$output"
@@ -120,7 +120,7 @@ jobs:
             [ -n "$sha" ] || continue
             if output=$(gh api -X DELETE "repos/$REPO/git/refs/hook-proofs/$sha" 2>&1); then
               echo "deleted refs/hook-proofs/$sha"
-            elif grep -q "HTTP 404" <<<"$output"; then
+            elif grep -qE "HTTP (404|422)|Reference does not exist" <<<"$output"; then
               echo "::notice::no refs/hook-proofs/$sha to delete"
             else
               echo "$output"
