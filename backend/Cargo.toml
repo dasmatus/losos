@@ -96,10 +96,10 @@ losos-widget = { path = "plugins/widget" }
 losos-names = { path = "plugins/names" }
 # The connection gate add-ons, the Forum and the blogs all close on.
 losos-gate = { workspace = true }
-# Settings › Logs without JavaScript, drawn by the log reader
-# (src/logs/, the losos-logs binary) in the same markup as lososd's basic
-# plugin, so the page and its sidebar look alike while lososd is down.
+# Settings › Logs without JavaScript, drawn by the log reader (losos-logs) in
+# lososd's basic plugin's markup, so they look alike while lososd is down.
 losos-page = { path = "plugins/page" }
+losos-ai-guard.workspace = true # how the issue helpers ask the model
 # The store's launch checks (src/store/launch.rs).
 regex = "1"
 

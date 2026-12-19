@@ -1,19 +1,14 @@
 import * as React from "react";
-import type { AskContext } from "../../components/ask-ai";
-import { TrackerContext } from "../../repos/tracker/store";
-import { type AiView, type AssistantStatus, getAi, getAssistant } from "../../lib/api";
-import { AI_CACHE, deviceCapability } from "./engine";
-import { readPlacement } from "./placement";
-import { type AiFeature, type DeviceCapability, type Placement, route, type RouteResult } from "./route";
-import { usePlacement } from "./use-placement";
+import type { AskContext } from "../components/ask-ai";
+import { TrackerContext } from "../repos/tracker/store";
+import { type AiView, type AssistantStatus, getAi, getAssistant } from "../lib/api";
+import { type AiFeature, route, type RouteResult } from "./route";
 
 export interface AiRoute {
   route: RouteResult;
   aiOn: boolean;
   featureOn: boolean;
   boxReady: boolean;
-  preference: Placement;
-  device: DeviceCapability;
 }
 
 export function featureForAskContext(context: AskContext): AiFeature {
@@ -113,25 +108,7 @@ function useLoaded<T>(load: () => Promise<T | null>, wanted: boolean): T | null 
   return value;
 }
 
-const BASE = `${(import.meta.env?.BASE_URL ?? "/")}`;
-
-const MODEL_URLS = [`${BASE}ai-model/model.onnx`, `${BASE}ai-model/model.onnx_data`, `${BASE}ai-model/tokenizer.json`];
-
-export async function modelDownloaded(): Promise<boolean> {
-  try {
-    if (typeof caches === "undefined") return false;
-    const store = await caches.open(AI_CACHE);
-    const hits = await Promise.all(MODEL_URLS.map((url) => store.match(url)));
-    return hits.every((hit) => hit !== undefined);
-  } catch {
-    return false;
-  }
-}
-
-export async function checkAiRoute(
-  feature: AiFeature,
-  { preference, trackerAi = false }: { preference?: Placement; trackerAi?: boolean } = {},
-): Promise<AiRoute> {
+export async function checkAiRoute(feature: AiFeature, { trackerAi = false }: { trackerAi?: boolean } = {}): Promise<AiRoute> {
   const [view, assistant] = await Promise.all([
     loadAiView(),
     isAskFeature(feature) ? loadAssistantStatus() : Promise.resolve(null),
@@ -139,36 +116,17 @@ export async function checkAiRoute(
   const aiOn = aiOnFromView(view);
   const featureOn = featureOnFromView(view, feature);
   const boxReady = boxReadyFor(feature, assistant, trackerAi);
-  const chosen = preference ?? readPlacement();
-  const device = deviceCapability();
-  return {
-    route: route(feature, { aiOn, featureOn, preference: chosen, device, boxReady }),
-    aiOn,
-    featureOn,
-    boxReady,
-    preference: chosen,
-    device,
-  };
+  return { route: route({ aiOn, featureOn, boxReady }), aiOn, featureOn, boxReady };
 }
 
 export function useAiRoute(feature: AiFeature): AiRoute {
   const view = useLoaded(loadAiView, true);
   const assistant = useLoaded(loadAssistantStatus, isAskFeature(feature));
-  const [preference] = usePlacement();
   const { home } = React.useContext(TrackerContext);
 
   const viewLoaded = view !== undefined;
   const aiOn = viewLoaded ? aiOnFromView(view ?? null) : false;
   const featureOn = viewLoaded ? featureOnFromView(view ?? null, feature) : false;
   const boxReady = boxReadyFor(feature, assistant ?? null, home?.ai === true);
-  const device = deviceCapability();
-
-  return {
-    route: route(feature, { aiOn, featureOn, preference, device, boxReady }),
-    aiOn,
-    featureOn,
-    boxReady,
-    preference,
-    device,
-  };
+  return { route: route({ aiOn, featureOn, boxReady }), aiOn, featureOn, boxReady };
 }
