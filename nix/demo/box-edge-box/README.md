@@ -3,22 +3,24 @@
 Two LosOS boxes and an edge between them, as VMs on one private network, set
 up and walked through by one line:
 
-    curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
+    curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/v0.8.0/nix/demo/box-edge-box/bootstrap.ts | bun run -
 
-The script is served straight from this repository on GitHub, so the line
-always runs what is on `main`. Put a tag in place of `main` to run a release.
-Options go at the end of the one-liner, for example
+That line serves the `v0.8.0` tagged release straight from this repository.
+Put another `vX.Y.Z` tag in place of `v0.8.0` to run that release; the demo
+only resolves tagged releases and never falls back to `main`. Options go at
+the end of the one-liner, for example
 `| bun run - --light --pause --host-mdns`.
 
 ## The two stages
 
 [`bootstrap.ts`](bootstrap.ts) is stage one. It reads the machine (Linux on
 x86_64, KVM, processors, memory, free disk, Nix), picks the size of demo the
-machine can carry, pins the LosOS flake to the revision `main` points at,
-and writes stage two to `~/.local/share/losos-demo/stage2.sh` with those
-choices at its top. Then it runs it. Stage two can be run again on its own
-(`bash stage2.sh`, `build`, `demo`, `down`, `clean`), and its first lines can
-be edited.
+machine can carry, resolves the newest tagged GitHub release (or uses a
+`--ref github:dasmatus/losos/vX.Y.Z` tag or local path; bare/branch/commit
+refs are rejected), and writes stage two to
+`~/.local/share/losos-demo/stage2.ts` with those choices at its top. Then it
+runs it. Stage two can be run again on its own (`bun stage2.ts`, `build`,
+`demo`, `down`, `clean`), and its first lines can be edited.
 
 Nix is the only thing the machine needs. QEMU, swtpm, VDE and every image
 come through it. Nothing runs as root, and the only ports the demo opens are
@@ -77,7 +79,7 @@ computer on the network.
   host's own responder (Avahi or systemd-resolved, which stage one detects)
   hears the VMs and a browser opens `http://boxa.local/`. The light demo's
   test driver plugs a tap of that name into its vlan 77 itself; the full
-  demo runs `vde_plug2tap` into `run.ts`'s switch. `stage2.sh
+  demo runs `vde_plug2tap` into `run.ts`'s switch. `stage2.ts
   host-mdns-off` removes it.
 - `--pause` stops the light demo at each step and prints where to open each
   box's Mesh page and the edge's page, so it can be shown live.
