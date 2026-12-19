@@ -182,10 +182,12 @@ na zariadení nemôže ani jednej aplikácii pomenovať človeka. Mená
 
 Každý človek so skupinou `losos-account` (Vlastný účet na paneli
 Používatelia) si spravuje vlastné meno, e-mailovú adresu a heslo cez `GET` a
-`POST /api/account`. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login
-vo vlastnej databáze; ich pridanie alebo odstránenie si pýta jednorazový
-kód, ktorý by inak poslal e-mailom, preto ho jeho notifikátor zapíše do
-súboru a `POST /api/account/code` ho vráti za heslom daného človeka. Správca
+`POST /api/account`. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
+vlastná prihlasovacia služba zariadenia, vo svojej databáze v
+`/var/lib/losos-login` a tajomstvo každej aplikácie zapečatí kľúčom z
+úložiska prihlasovacích údajov. Panel Váš účet ich pridáva a odstraňuje cez
+vlastné API LosOS Login, keď daný človek znova zadá svoje heslo; to platí
+päť minút. Správca
 nastavuje dve pravidlá cez `POST /api/people/rules`: dvojstupňové
 prihlásenie pre všetkých a heslá, ktoré po určitom počte dní vypršia. lososd
 označí súbor ľudí dvoma skupinami: `losos-two-factor` pre každého s druhým

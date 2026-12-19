@@ -183,23 +183,10 @@ impl Shots {
                 Box::new(|t| Shots::app_frame_route(fixtures::box_route_edgeless, PaneId::Mesh, t)),
             ),
             Shots::pane("computer", HostKind::Box, PaneId::Computer),
-            // The password asked for, then LosOS Cloud set up with it.
-            (
-                "computer-password",
-                Box::new(|t| {
-                    let mut keys = vec![Key::Enter];
-                    keys.extend("Zqx-marmalade".chars().map(Key::Char));
-                    Shots::app_frame(HostKind::Box, PaneId::Computer, &keys, t)
-                }),
-            ),
+            // Set up with the login session: no password to type.
             (
                 "computer-done",
-                Box::new(|t| {
-                    let mut keys = vec![Key::Enter];
-                    keys.extend("Zqx-marmalade".chars().map(Key::Char));
-                    keys.push(Key::Enter);
-                    Shots::app_frame(HostKind::Box, PaneId::Computer, &keys, t)
-                }),
+                Box::new(|t| Shots::app_frame(HostKind::Box, PaneId::Computer, &[Key::Enter], t)),
             ),
         ]
     }

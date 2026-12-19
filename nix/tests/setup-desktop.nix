@@ -107,7 +107,7 @@ pkgs.testers.nixosTest {
     with subtest("nobody owns the box and LosOS Login waits for its first person"):
         claim = json.loads(box.succeed("curl -fsS localhost:8082/api/setup/claim"))
         assert claim["claimed"] is False, claim
-        box.fail("systemctl is-active authelia-losos.service")
+        box.fail("systemctl is-active losos-login.service")
 
     with subtest("the owner sets the box up in a browser, and step 3 signs them in"):
         env = dict(os.environ)
@@ -129,7 +129,7 @@ pkgs.testers.nixosTest {
         seen = json.loads(run.stdout.strip().splitlines()[-1])
 
     with subtest("the claim made the owner, and LosOS Login knows them"):
-        box.succeed("systemctl is-active authelia-losos.service")
+        box.succeed("systemctl is-active losos-login.service")
         people = json.loads(box.succeed("cat /var/lib/losos-identity/users.yml"))
         assert "matus" in people["users"], people
         assert len(seen["token"]) == 64, seen

@@ -241,7 +241,5 @@ export function PaneHeader({
   );
 }
 
-/** Vertical rhythm between groups inside a pane. */
-export function PaneSection({ className, ...props }: React.ComponentPropsWithoutRef<"section">) {
-  return <section className={cn("mb-6 last:mb-0", className)} {...props} />;
-}
+/** One section of a pane, and its fold under a page's accordion. */
+export { PaneSection } from "./section";

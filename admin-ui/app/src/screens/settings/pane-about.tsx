@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/i18n-react";
 import { openTour } from "@/tour/store";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 import { describeWindow } from "./window";
 import type { SettingsForm } from "./use-settings-form";
 import { Page, type BlockMap } from "@/pages/page";
@@ -79,8 +79,7 @@ function AboutContent({ form }: AboutPaneProps) {
 
   return (
     <>
-      <PaneSection>
-        <GroupTitle>{t("panes.about.thisBox")}</GroupTitle>
+      <PaneSection title={t("panes.about.thisBox")}>
         <Group>
           <Row>
             <RowText title={t("panes.about.called")} />
@@ -115,8 +114,7 @@ function AboutContent({ form }: AboutPaneProps) {
         <GroupCaption>{t("panes.about.addressCaption", { name: `${saved.hostName}.local` })}</GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.about.handbook")}</GroupTitle>
+      <PaneSection title={t("panes.about.handbook")}>
         <Group>
           <Row last>
             <RowText title={t("panes.about.handbook")} />
@@ -141,8 +139,7 @@ function AboutContent({ form }: AboutPaneProps) {
         <GroupCaption>{t("panes.about.handbookCaption")}</GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.about.tour")}</GroupTitle>
+      <PaneSection title={t("panes.about.tour")}>
         <Group>
           <Row last>
             <RowText title={t("panes.about.tour")} />
@@ -160,8 +157,7 @@ function AboutContent({ form }: AboutPaneProps) {
         <GroupCaption>{t("panes.about.tourCaption")}</GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.about.spareTime")}</GroupTitle>
+      <PaneSection title={t("panes.about.spareTime")}>
         <Group>
           <Row>
             <RowText title={t("panes.about.onMesh")} />
@@ -183,8 +179,7 @@ function AboutContent({ form }: AboutPaneProps) {
         </GroupCaption>
       </PaneSection>
 
-      <PaneSection>
-        <GroupTitle>{t("panes.about.current")}</GroupTitle>
+      <PaneSection title={t("panes.about.current")}>
         <Group>
           <Row>
             <RowText title={t("panes.about.updates")} />

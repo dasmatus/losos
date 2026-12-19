@@ -17,7 +17,7 @@
 #   * profiles outlive a restart of lososd, sit in its 0700 state directory,
 #     and go when the person does.
 #
-# The box is nix/tests/profile-box.nix: Authelia, lososd, nginx's front
+# The box is nix/tests/profile-box.nix: LosOS Login, lososd, nginx's front
 # vhost in its container shape, LosOS Cloud as a stub.
 { pkgs }:
 
@@ -131,10 +131,9 @@ pkgs.testers.nixosTest {
         code, body = api("/api/setup/claim", method="POST",
                          data={"name": "matus", "password": PASSWORD})
         assert code == 200, (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
         matus = sign_in("matus", PASSWORD)

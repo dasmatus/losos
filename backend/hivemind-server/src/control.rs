@@ -11,6 +11,7 @@
 //!   end <person>                       -> ok            (candidate)
 //!   share <folder> <key>               -> ok <root>     (every paired box)
 //!   list <folder> <key> <path or />    -> ok <name>,... (a shared folder)
+//!   peers                              -> ok <box> <url> <key>... (triples)
 //!
 //! A shared folder ([`crate::shared`]) takes `write` and `read` too.
 
@@ -28,6 +29,7 @@ pub enum Command {
     End { person: String },
     Share { session: Open },
     List { session: Open },
+    Peers,
 }
 
 /// A person's hive opened for one request: their id, key and a path.
@@ -50,6 +52,7 @@ impl Command {
         };
         match words.as_slice() {
             ["pair-show"] => Ok(Self::PairShow),
+            ["peers"] => Ok(Self::Peers),
             ["pair-type", url, code] => Ok(Self::PairType {
                 url: (*url).into(),
                 code: (*code).into(),
@@ -122,6 +125,7 @@ mod tests {
     #[test]
     fn lines_become_commands() {
         assert_eq!(Command::parse("pair-show\n"), Ok(Command::PairShow));
+        assert_eq!(Command::parse("peers\n"), Ok(Command::Peers));
         let key = "00".repeat(32);
         let Ok(Command::Read { session }) = Command::parse(&format!("read\tab12\t{key}\ta/b.md"))
         else {

@@ -1,4 +1,5 @@
-# Log limits, on the box and on an edge.
+# Log limits, on the box and on an edge: losos-project/common's log-caps
+# module (losos.common.logCaps) with LosOS's values.
 #
 # Nobody reads these logs on a box with no shell, and nobody would notice
 # them fill the disk either: /var is on /persist, which is also /nix, so a
@@ -32,64 +33,28 @@
 { config, lib, ... }:
 
 let
-  cfg = config.losos.logs;
-
-  # Per container, so a chatty pod cannot take more than this whatever it
-  # prints. The kubelet's own default is five files of 10 MiB.
-  podLogs = {
-    containerLogMaxSize = "10Mi";
-    containerLogMaxFiles = 3;
-  };
+  # lososd's own files, while it is part of the system.
+  lososd = config.losos.backend.package != null;
 in
 {
-  services.journald.settings.Journal = {
-    SystemMaxUse = cfg.journalMaxUse;
-    MaxRetentionSec = "1month";
-  };
+  imports = [ "${import ../nix/common.nix}/modules/log-caps" ];
 
-  # A non-empty extraKubeletConfig makes the generator pass a
-  # KubeletConfiguration file, which k3s and rke2 lay over their own
-  # defaults; neither sets these two. Harmless where a cluster is off.
-  services.k3s.extraKubeletConfig = podLogs;
-  services.rke2.extraKubeletConfig = podLogs;
-
-  services.logrotate.settings = {
-    # nixpkgs sets this rule's other values with mkDefault, so these win.
-    nginx = lib.mkIf config.services.nginx.enable {
-      maxsize = "20M";
-      rotate = 8;
-    };
-
-    # lososd opens audit.log for each line it writes and creates it 0600
-    # when it is missing, so a plain rename is enough and no line is lost.
-    losos-audit = lib.mkIf (config.losos.backend.package != null) {
-      files = "/var/lib/losos/audit.log";
-      size = "10M";
-      rotate = 3;
-      compress = true;
-      delaycompress = true;
-    };
-
-    # The moderators' log (backend/src/moderation.rs) is opened per line
-    # too, created 0600; the Moderation pane reads the current file only.
-    losos-moderation = lib.mkIf (config.losos.backend.package != null) {
-      files = "/var/lib/losos/moderation.log";
-      size = "10M";
-      rotate = 3;
-      compress = true;
-      delaycompress = true;
-    };
-
-    # A rebuild unit holds rebuild.log open in append mode for as long as it
-    # runs, so the file is copied and truncated in place rather than moved.
-    losos-rebuild = lib.mkIf (config.losos.backend.package != null) {
-      files = "/var/lib/losos/rebuild.log";
-      size = "10M";
-      rotate = 3;
-      compress = true;
-      copytruncate = true;
+  losos.common.logCaps = {
+    enable = true;
+    journal.maxUse = config.losos.logs.journalMaxUse;
+    files = lib.mkIf lososd {
+      # lososd opens audit.log for each line it writes and creates it 0600
+      # when it is missing, so a plain rename is enough and no line is lost.
+      losos-audit.path = "/var/lib/losos/audit.log";
+      # The moderators' log (backend/src/moderation.rs) is opened per line
+      # too, created 0600; the Moderation pane reads the current file only.
+      losos-moderation.path = "/var/lib/losos/moderation.log";
+      # A rebuild unit holds rebuild.log open in append mode for as long as
+      # it runs, so the file is copied and truncated in place.
+      losos-rebuild = {
+        path = "/var/lib/losos/rebuild.log";
+        copytruncate = true;
+      };
     };
   };
-
-  systemd.tmpfiles.rules = [ "e /nix/var/log/nix/drvs - - - 30d" ];
 }

@@ -2,7 +2,7 @@ import * as React from "react";
 import { CloudPicker } from "@/components/cloud-picker";
 import { ProfileCard } from "@/components/person";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/progress";
@@ -12,9 +12,7 @@ import {
   MAX_ABOUT_CHARS,
   MAX_PRONOUNS_CHARS,
   getWindowsShare,
-  postAccountCode,
   postWindowsShare,
-  twoFactorSettingsUrl,
   type Account,
   type Accent,
   type LoginReason,
@@ -28,26 +26,19 @@ import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
+import { OwnFactorsSection } from "./own-factors";
 import { PicturesSection } from "./pictures-section";
 import { ProfileImageRow } from "./profile-image-row";
 import { MAX_PROFILE_SOURCE_BYTES, PROFILE_IMAGE_TYPES, ProfileCropDialog } from "./profile-crop";
 import { useProfile, type ProfileData } from "./use-profile";
 import { KeylineIcon } from "@/lib/icon";
-import { Lock, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Lock } from "@keyline-icons/react";
 
-/* Your account: a person's own name, email address, password and second
- * factors on LosOS Login.
- *
- * LosOS Login (Authelia) draws its own page for adding an authenticator app
- * or a passkey, and asks for a one-time code first. This box sends no email:
- * Authelia writes the code to a file only lososd reads, and the One-time
- * code row hands it over behind the person's password
- * (`POST /api/account/code`).
- *
- * Someone a rule holds (backend/src/login.rs) sees only this pane, from
- * every address, with a notice saying what to do (App.tsx). */
+/* Your account: name, email address, password and second factors, which
+ * are changed right here (own-factors.tsx), behind the password.
+ * Someone a rule holds (backend/src/login.rs) sees only this pane (App.tsx). */
 
 function when(seconds: number): string {
   return new Intl.DateTimeFormat(intlTag(), { dateStyle: "long" }).format(new Date(seconds * 1000));
@@ -103,7 +94,7 @@ export function AccountPane({ locked }: { locked: boolean }) {
       <ProfileSection name={state.account.name} displayName={state.account.displayName} disabled={disabled} />
       <DetailsSection account={state.account} data={account} disabled={disabled} />
       <PasswordSection account={state.account} data={account} disabled={disabled} />
-      <FactorsSection account={state.account} disabled={disabled} />
+      <OwnFactorsSection required={state.account.rules.twoFactor} disabled={disabled} onChanged={account.refresh} />
       <PicturesSection disabled={disabled} />
       <WindowsSection disabled={disabled} gate={shareGate(state.account)} />
     </>
@@ -262,8 +253,7 @@ function ProfileForm({ profile, data, disabled }: { profile: Profile; data: Prof
   );
 
   return (
-    <PaneSection data-testid="account-profile">
-      <GroupTitle hint={t("profile.caption")}>{t("profile.title")}</GroupTitle>
+    <PaneSection data-testid="account-profile" title={t("profile.title")} hint={t("profile.caption")}>
       <ProfileCard profile={preview} data-testid="profile-card" />
       <input
         ref={fileRef}
@@ -432,8 +422,7 @@ function DetailsSection({
   };
 
   return (
-    <PaneSection data-testid="account-details">
-      <GroupTitle hint={t("account.details.caption")}>{t("account.details.title")}</GroupTitle>
+    <PaneSection data-testid="account-details" title={t("account.details.title")} hint={t("account.details.caption")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -506,8 +495,7 @@ function PasswordSection({
   };
 
   return (
-    <PaneSection data-testid="account-password">
-      <GroupTitle hint={t("account.password.caption")}>{t("account.password.title")}</GroupTitle>
+    <PaneSection data-testid="account-password" title={t("account.password.title")} hint={t("account.password.caption")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -552,142 +540,6 @@ function PasswordSection({
       </form>
       <GroupCaption>{t("account.password.caption")}</GroupCaption>
     </PaneSection>
-  );
-}
-
-// ── Two-factor sign-in ──────────────────────────────────────────────────
-
-function FactorsSection({ account, disabled }: { account: Account; disabled: boolean }) {
-  const t = useT();
-  const { app, passkeys } = account.factors;
-  return (
-    <PaneSection data-testid="account-factors">
-      <GroupTitle
-        hint={
-          <>
-            {t("account.factors.caption")}
-            {account.rules.twoFactor && ` ${t("account.factors.required")}`}
-          </>
-        }
-      >
-        {t("account.factors.title")}
-      </GroupTitle>
-      <Group>
-        <Row>
-          <RowText title={t("account.factors.app")} />
-          <Badge variant={app ? "ok" : "neutral"} data-testid="account-app">
-            {app ? t("account.factors.added") : t("account.factors.notAdded")}
-          </Badge>
-        </Row>
-        <Row>
-          <RowText
-            title={t("account.factors.passkeys")}
-            detail={passkeys.length > 0 ? passkeys.join(", ") : undefined}
-          />
-          <RowValue data-testid="account-passkeys">
-            {passkeys.length > 0 ? passkeys.length : t("account.factors.none")}
-          </RowValue>
-        </Row>
-        <Row>
-          <RowText title={t("account.factors.open")} hint={t("account.factors.openDetail")} />
-          <a
-            href={twoFactorSettingsUrl()}
-            target="_blank"
-            rel="noopener"
-            data-testid="account-open-login"
-            aria-disabled={disabled ? true : undefined}
-            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), disabled && "pointer-events-none opacity-50")}
-          >
-            {t("account.factors.open")}
-            <KeylineIcon icon={SquareArrowOutUpRight} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          </a>
-        </Row>
-        <CodeRow disabled={disabled} />
-      </Group>
-      <GroupCaption>
-        {t("account.factors.caption")}
-        {account.rules.twoFactor && ` ${t("account.factors.required")}`}
-      </GroupCaption>
-    </PaneSection>
-  );
-}
-
-function CodeRow({ disabled }: { disabled: boolean }) {
-  const t = useT();
-  const id = React.useId();
-  const [password, setPassword] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [code, setCode] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const ask = async () => {
-    if (password.length === 0) return;
-    setBusy(true);
-    setError(null);
-    setCode(null);
-    try {
-      const answer = await postAccountCode(password);
-      setCode(answer.code);
-      setPassword("");
-    } catch (failure) {
-      const status = failure instanceof ApiError ? failure.status : 0;
-      setError(
-        status === 403
-          ? t("account.code.wrongPassword")
-          : status === 404
-            ? t("account.code.none")
-            : t("account.code.failed"),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <StackRow last data-testid="account-code">
-      <RowText title={t("account.code.title")} hint={t("account.code.detail")} />
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask();
-        }}
-      >
-        <label htmlFor={id} className="sr-only">
-          {t("account.code.password")}
-        </label>
-        <Input
-          id={id}
-          data-testid="account-code-password"
-          type="password"
-          autoComplete="current-password"
-          placeholder={t("account.code.password")}
-          className="w-[16rem] max-sm:w-full"
-          value={password}
-          disabled={disabled || busy}
-          aria-invalid={error !== null ? true : undefined}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <Button
-          type="submit"
-          size="sm"
-          variant="secondary"
-          data-testid="account-code-show"
-          disabled={disabled || busy || password.length === 0}
-        >
-          {t("account.code.show")}
-        </Button>
-      </form>
-      {error !== null && <FieldError data-testid="account-code-error">{error}</FieldError>}
-      {code !== null && (
-        <p className="text-[13px] leading-snug text-ink" aria-live="polite">
-          {t("account.code.value")}{" "}
-          <span data-testid="account-code-value" className="numeric font-medium tracking-wider select-all">
-            {code}
-          </span>
-        </p>
-      )}
-    </StackRow>
   );
 }
 
@@ -740,8 +592,7 @@ function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string })
   };
 
   return (
-    <PaneSection data-testid="account-windows">
-      <GroupTitle hint={t("account.windows.caption")}>{t("account.windows.title")}</GroupTitle>
+    <PaneSection data-testid="account-windows" title={t("account.windows.title")} hint={t("account.windows.caption")}>
       <Group>
         <Row>
           <RowText title={t("account.windows.address")} />

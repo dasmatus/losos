@@ -1,9 +1,10 @@
 import * as React from "react";
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
-import { Hint } from "@/components/hint";
+import { Hint, type HintControl } from "@/components/hint";
 import { cn } from "@/lib/utils";
 import { KeylineIcon } from "@/lib/icon";
 import { ArrowDown } from "@keyline-icons/react";
+import { FoldsContext } from "./folds-context";
 
 /* shadcn/ui's Accordion from its base registry, on Base UI, for the same
  * reason as collapsible.tsx: the panel's measured height arrives as
@@ -16,14 +17,19 @@ import { ArrowDown } from "@keyline-icons/react";
  * mounted while closed, `hidden`, so a folded section keeps its draft and
  * is out of the tab order. */
 
-function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
+function Accordion({ className, children, ...props }: AccordionPrimitive.Root.Props) {
+  // The settings sections inside stay flat: no fold inside a fold.
   return (
-    <AccordionPrimitive.Root
-      data-slot="accordion"
-      multiple
-      className={cn("mb-6 flex flex-col gap-3 last:mb-0", className)}
-      {...props}
-    />
+    <FoldsContext.Provider value={null}>
+      <AccordionPrimitive.Root
+        data-slot="accordion"
+        multiple
+        className={cn("mb-6 flex flex-col gap-3 last:mb-0", className)}
+        {...props}
+      >
+        {children}
+      </AccordionPrimitive.Root>
+    </FoldsContext.Provider>
   );
 }
 
@@ -32,46 +38,85 @@ function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
 }
 
 interface AccordionTriggerProps extends AccordionPrimitive.Trigger.Props {
-  /** A line under the title: what is inside, at a glance. */
+  /** What is inside, at a glance: a tooltip on the title. */
   detail?: React.ReactNode;
+  /** `card`: a card the width of the pane. `heading`: a settings group's
+   *  small title (rows.tsx GroupTitle) over the card it folds. */
+  variant?: "card" | "heading";
 }
 
-function AccordionTrigger({ className, children, detail, ...props }: AccordionTriggerProps) {
+enum TriggerLook {
+  Card = "rounded-card border border-line bg-surface px-3.5 py-3 text-ink shadow-card hover:bg-sunk/60",
+  Heading = "rounded-control px-1.5 py-1 text-muted hover:bg-sunk/60 hover:text-ink",
+}
+
+enum TitleLook {
+  Card = "block text-sm leading-snug font-medium text-ink",
+  Heading = "block text-[12.5px] leading-snug font-medium",
+}
+
+function AccordionTrigger({ className, children, detail, variant = "card", onFocus, onBlur, onKeyDown, ...props }: AccordionTriggerProps) {
+  const heading = variant === "heading";
+  const title = heading ? TitleLook.Heading : TitleLook.Card;
   const hintId = React.useId();
+  const hint = React.useRef<HintControl>(null);
   const hasDetail = detail !== undefined && detail !== null;
   return (
-    <AccordionPrimitive.Header className="m-0">
-      <AccordionPrimitive.Trigger
-        data-slot="accordion-trigger"
-        aria-describedby={hasDetail ? hintId : undefined}
-        className={cn(
-          "group/accordion flex w-full items-center justify-between gap-4 px-3.5 py-3 text-left",
-          "rounded-card border border-line bg-surface text-ink shadow-card",
-          "transition-colors duration-150 hover:bg-sunk/60",
-          "outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
-          className,
-        )}
-        {...props}
-      >
-        <span className="min-w-0 flex-1">
-          {hasDetail ? (
-            <Hint text={detail} focusable={false} id={hintId}>
-              <span className="block text-sm leading-snug font-medium text-ink">{children}</span>
-            </Hint>
-          ) : (
-            <span className="block text-sm leading-snug font-medium text-ink">{children}</span>
-          )}
+    <>
+      {/* The explanation's words for a screen reader, outside the button so
+          they are not part of its name. */}
+      {hasDetail && (
+        <span id={hintId} data-slot="hint" className="sr-only">
+          {detail}
         </span>
-        <KeylineIcon
-          icon={ArrowDown}
-          size={16}
-          strokeWidth={1.5}
-          color="currentColor"
-          aria-hidden="true"
-          className="shrink-0 text-faint transition-transform duration-200 group-data-[panel-open]/accordion:rotate-180"
-        />
-      </AccordionPrimitive.Trigger>
-    </AccordionPrimitive.Header>
+      )}
+      {/* A settings group's title stays the h2 it was as a GroupTitle. */}
+      <AccordionPrimitive.Header className="m-0" render={heading ? <h2 /> : undefined}>
+        <AccordionPrimitive.Trigger
+          data-slot="accordion-trigger"
+          aria-describedby={hasDetail ? hintId : undefined}
+          // The explanation opens under the title on keyboard focus too.
+          onFocus={(event) => {
+            onFocus?.(event);
+            if (hasDetail && event.currentTarget.matches(":focus-visible")) hint.current?.showUnder(event.currentTarget);
+          }}
+          onBlur={(event) => {
+            onBlur?.(event);
+            hint.current?.close();
+          }}
+          onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (event.key === "Escape") hint.current?.close();
+          }}
+          className={cn(
+            "group/accordion flex w-full items-center justify-between gap-4 text-left",
+            heading ? TriggerLook.Heading : TriggerLook.Card,
+            "transition-colors duration-150",
+            "outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+            className,
+          )}
+          {...props}
+        >
+          <span className="min-w-0 flex-1">
+            {hasDetail ? (
+              <Hint text={detail} focusable={false} silent control={hint}>
+                <span data-slot="accordion-title" className={title}>{children}</span>
+              </Hint>
+            ) : (
+              <span data-slot="accordion-title" className={title}>{children}</span>
+            )}
+          </span>
+          <KeylineIcon
+            icon={ArrowDown}
+            size={heading ? 14 : 16}
+            strokeWidth={1.5}
+            color="currentColor"
+            aria-hidden="true"
+            className="shrink-0 text-faint transition-transform duration-200 group-data-[panel-open]/accordion:rotate-180"
+          />
+        </AccordionPrimitive.Trigger>
+      </AccordionPrimitive.Header>
+    </>
   );
 }
 
@@ -82,7 +127,7 @@ function AccordionContent({ className, keepMounted = true, children, ...props }:
       keepMounted={keepMounted}
       className={cn(
         "h-(--accordion-panel-height) overflow-hidden transition-[height] duration-200 ease-out",
-        "data-starting-style:h-0 data-ending-style:h-0",
+        "data-starting-style:h-0 data-ending-style:h-0 data-still:transition-none",
       )}
       {...props}
     >

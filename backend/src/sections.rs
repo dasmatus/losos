@@ -1,8 +1,8 @@
 //! Who may call which route: `backend/sections.json`, compiled in.
 //!
 //! The admin pages are split into sections (storage, backup, apps, ...),
-//! and each section is an Authelia group, `losos-<section>`. A route belongs
-//! to one section, or is `public` (no sign-in at all, and never reaches
+//! and each section is a LosOS Login group, `losos-<section>`. A route
+//! belongs to one section, or is `public` (no sign-in at all, and never reaches
 //! [`crate::http`]'s guard), `internal` (asked by nginx alone, for its own
 //! decisions, and never proxied to a client), `signed-in` (anyone with an account) or
 //! `admin`. `losos-admins` may do everything, `losos-viewers` may read every
@@ -10,7 +10,7 @@
 //! route is closed until someone puts it in a section.
 //!
 //! `modules/identity.nix` reads the same file for the public routes nginx
-//! lets through without asking Authelia, so the two cannot disagree.
+//! lets through without asking LosOS Login, so the two cannot disagree.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;

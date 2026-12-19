@@ -12,15 +12,15 @@
 #      process that is not that service cannot;
 #   3. a box upgraded from an older build keeps every value it had. The
 #      plaintext files are adopted byte for byte (the spare key still opens
-#      the API, LosOS Login gets the keys it had) and then deleted, and the
+#      the API, the old sign-in's storage key waits for the import) and then
+#      deleted, and the
 #      old keyring's blob is adopted the same way;
 #   4. a box without a TPM seals to the host key, and one with a TPM to the
 #      chip, with no PCRs;
 #   5. the values survive a power cycle unchanged, and a sealed file that no
 #      longer opens is kept aside, said out loud and replaced;
-#   6. the API lists every credential and none of their values, makes a new
-#      value for one that can take it and restarts what reads it, and
-#      refuses the rest.
+#   6. the API lists every credential and none of their values, and refuses
+#      a new value for every one the box has here: none of them can take one.
 #
 # Three nodes. `box` has a TPM and is a real control plane: lososd, nginx,
 # LosOS Login, the backup pane's routes and the built admin UI. `hostbox` has
@@ -102,24 +102,6 @@ let
           waitFor = paneReady;
           steps = [ { waitFor = listed; } ];
           fullPage = true;
-        }
-        {
-          name = "credentials-rotate";
-          path = "/settings/credentials";
-          waitFor = paneReady;
-          steps = [
-            { waitFor = listed; }
-            {
-              click = {
-                selector = "[data-name=\"authelia-session\"] button";
-              };
-            }
-            {
-              waitFor = {
-                role = "dialog";
-              };
-            }
-          ];
         }
       ];
     };
@@ -464,28 +446,22 @@ pkgs.testers.nixosTest {
 
     BOX_MADE = (
         "admin-token",
-        "authelia-jwt",
-        "authelia-session",
+        "login-factor-key",
         "authelia-storage",
-        "authelia-oidc-hmac",
-        "authelia-oidc-jwks",
         "oidc-lososd",
     )
     DIGEST = "/var/secrets/losos-identity/oidc-lososd.digest"
 
     def matches_digest():
-        out = box.succeed(
-            "${pkgs.authelia}/bin/authelia crypto hash validate "
-            f"--password \"$(systemd-creds decrypt --name=oidc-lososd {STORE}/oidc-lososd -)\" "
-            f"-- \"$(cat {DIGEST})\""
+        # The digest is the secret's SHA-256 in hex (modules/identity.nix).
+        code, _ = box.execute(
+            f"test \"$(systemd-creds decrypt --name=oidc-lososd {STORE}/oidc-lososd - | sha256sum | cut -d' ' -f1)\" "
+            f"= \"$(cat {DIGEST})\""
         )
-        return "matches" in out
+        return code == 0
 
     TOKEN = secrets.token_hex(32)
-    HMAC = secrets.token_hex(64)
     OLD_CLIENT = secrets.token_hex(32)
-    JWT = secrets.token_hex(32)
-    SESSION = secrets.token_hex(32)
     STORAGE = secrets.token_hex(32)
     BUCKET_SECRET = "bucket-" + secrets.token_hex(16)
 
@@ -495,7 +471,6 @@ pkgs.testers.nixosTest {
             assert box.succeed(f"cat {RUN}/key").strip() == "tpm2"
             for n in BOX_MADE:
                 box.succeed(f"test -s {STORE}/{n}")
-            assert decrypt(box, "authelia-oidc-jwks").startswith("-----BEGIN PRIVATE KEY-----")
             # lososd's client secret and the digest LosOS Login checks it by
             # are one pair.
             assert matches_digest()
@@ -514,29 +489,20 @@ pkgs.testers.nixosTest {
             )
 
         with subtest("an older build's plaintext secrets, planted"):
-            # What a box on the previous release has on its disk: the spare
-            # key, LosOS Login's three keys and the bucket's keys, each a
-            # plain file.
+            # What a box on an older release has on its disk: the spare
+            # key, the sign-in's storage key and lososd's client secret, and
+            # the bucket's keys, each a plain file.
             box.succeed(
-                "systemctl stop lososd.service authelia-losos.service losos-credentials.service"
+                "systemctl stop lososd.service losos-login.service losos-credentials.service"
             )
             box.succeed(f"rm -rf {STORE}/* {RUN}")
             box.succeed("install -d -m 0700 /var/secrets /var/secrets/losos-identity")
             for path, value in (
                 ("/var/secrets/losos-admin-token", TOKEN),
-                ("/var/secrets/losos-identity/jwt", JWT),
-                ("/var/secrets/losos-identity/session", SESSION),
                 ("/var/secrets/losos-identity/storage", STORAGE),
-                ("/var/secrets/losos-identity/oidc-hmac", HMAC),
                 ("/var/secrets/losos-identity/oidc-lososd", OLD_CLIENT),
             ):
                 box.succeed(f"install -m 0600 /dev/null {path} && printf %s '{value}' > {path}")
-            box.succeed(
-                "${pkgs.openssl}/bin/openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 "
-                "-out /var/secrets/losos-identity/oidc-jwks.pem"
-            )
-            jwks = box.succeed("cat /var/secrets/losos-identity/oidc-jwks.pem")
-            JWKS_LINE = jwks.splitlines()[1]
             old_digest = box.succeed(f"cat {DIGEST}")
             target = {
                 "endpoint": "https://s3.example.org",
@@ -563,11 +529,7 @@ pkgs.testers.nixosTest {
         with subtest("each value was adopted as it was, and its plaintext deleted"):
             for n, value in (
                 ("admin-token", TOKEN),
-                ("authelia-jwt", JWT),
-                ("authelia-session", SESSION),
                 ("authelia-storage", STORAGE),
-                ("authelia-oidc-hmac", HMAC),
-                ("authelia-oidc-jwks", jwks),
             ):
                 assert decrypt(box, n) == value, f"{n} was not adopted"
                 box.succeed(f"test -e {RUN}/adopted/{n}")
@@ -578,11 +540,7 @@ pkgs.testers.nixosTest {
             assert matches_digest()
             for f in (
                 "/var/secrets/losos-admin-token",
-                "/var/secrets/losos-identity/jwt",
-                "/var/secrets/losos-identity/session",
                 "/var/secrets/losos-identity/storage",
-                "/var/secrets/losos-identity/oidc-hmac",
-                "/var/secrets/losos-identity/oidc-jwks.pem",
                 "/var/secrets/losos-identity/oidc-lososd",
                 "/var/secrets/losos-backup.env",
             ):
@@ -601,7 +559,7 @@ pkgs.testers.nixosTest {
             )
             listed = json.loads(out)
             assert listed["key"] == "tpm2", listed
-            for v in (TOKEN, JWT, SESSION, STORAGE, BUCKET_SECRET):
+            for v in (TOKEN, STORAGE, BUCKET_SECRET):
                 assert v not in out, "a value is in the list"
             # lososd reads it from its own credential directory.
             assert box.succeed("cat /run/credentials/lososd.service/admin-token") == TOKEN
@@ -616,24 +574,23 @@ pkgs.testers.nixosTest {
         )
         body, code = out.rsplit("\n", 1)
         assert code == "200", (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         cookie = sign_in("matus", PASSWORD)
 
     if AFTER:
-        with subtest("LosOS Login reads the keys it had, and only it can"):
-            d = "/run/credentials/authelia-losos.service"
-            assert box.succeed(f"cat {d}/authelia-jwt") == JWT
-            assert box.succeed(f"cat {d}/authelia-session") == SESSION
-            assert box.succeed(f"cat {d}/authelia-storage") == STORAGE
-            assert box.succeed(f"cat {d}/authelia-oidc-hmac") == HMAC
-            assert box.succeed(f"cat {d}/authelia-oidc-jwks") == jwks
+        with subtest("LosOS Login reads its keys, and only it can"):
+            d = "/run/credentials/losos-login.service"
+            FACTOR = decrypt(box, "login-factor-key")
+            assert re.fullmatch(r"[0-9a-f]{64}", FACTOR), FACTOR
+            assert box.succeed(f"cat {d}/login-factor-key") == FACTOR
+            assert box.succeed(f"cat {d}/oidc-lososd-digest") == box.succeed(f"cat {DIGEST}")
+            # The old storage key is only for the one-time import.
+            box.fail(f"test -e {d}/authelia-storage")
             assert box.succeed("cat /run/credentials/lososd.service/oidc-lososd") == decrypt(box, "oidc-lososd")
-            box.fail(f"runuser -u nobody -- cat {d}/authelia-session")
-            box.fail("test -e /var/secrets/losos-identity/jwt")
+            box.fail(f"runuser -u nobody -- cat {d}/login-factor-key")
 
         with subtest("the list names every credential and holds none of them"):
             code, text = api("GET", "/api/credentials", cookie)
@@ -645,8 +602,8 @@ pkgs.testers.nixosTest {
             assert rows["admin-token"]["adopted"] and rows["admin-token"]["source"] == "box"
             assert rows["backup-bucket"]["source"] == "owner"
             assert rows["backup-bucket"]["pane"] == "/settings/backup"
-            assert "authelia-losos" in rows["authelia-session"]["services"][0]
-            for v in (TOKEN, JWT, SESSION, STORAGE, HMAC, JWKS_LINE, BUCKET_SECRET):
+            assert "losos-login" in rows["login-factor-key"]["services"][0]
+            for v in (TOKEN, STORAGE, FACTOR, BUCKET_SECRET):
                 assert v not in text, "a value is in the list"
 
         with subtest("the bucket's keys the owner types are sealed, not written"):
@@ -668,33 +625,13 @@ pkgs.testers.nixosTest {
             assert NEW_SECRET not in text
             assert NEW_SECRET in decrypt(box, "backup-bucket")
             box.fail("test -e /var/secrets/losos-backup.env")
-            for v in (TOKEN, JWT, SESSION, STORAGE, HMAC, JWKS_LINE, OLD_CLIENT, BUCKET_SECRET, NEW_SECRET):
+            for v in (TOKEN, STORAGE, FACTOR, OLD_CLIENT, BUCKET_SECRET, NEW_SECRET):
                 nowhere_on_disk(box, v, "/var /etc /root")
             code, text = api("GET", "/api/backup", cookie)
             assert code == 200 and NEW_SECRET not in text, (code, text)
 
-        with subtest("a new value: made, sealed, and its reader restarted"):
-            before_id = box.succeed("systemctl show -P InvocationID authelia-losos.service").strip()
-            code, text = api("POST", "/api/credentials/authelia-session/rotate", cookie)
-            assert code == 200, (code, text)
-            fresh = decrypt(box, "authelia-session")
-            assert re.fullmatch(r"[0-9a-f]{128}", fresh) and fresh != SESSION, fresh
-            assert fresh not in text
-            box.wait_until_succeeds(
-                f"test \"$(systemctl show -P InvocationID authelia-losos.service)\" != '{before_id}'"
-            )
-            box.wait_until_succeeds("systemctl is-active authelia-losos.service")
-            box.wait_for_open_port(9091)
-            box.wait_until_succeeds(
-                f"test \"$(cat /run/credentials/authelia-losos.service/authelia-session)\" = '{fresh}'"
-            )
-            # A new session key ends every session; signing in again works.
-            cookie = sign_in("matus", PASSWORD)
-            code, _ = api("GET", "/api/credentials", cookie)
-            assert code == 200
-
         with subtest("the ones a new value would break are refused"):
-            for n in ("admin-token", "authelia-storage", "authelia-oidc-jwks", "oidc-lososd", "backup-bucket"):
+            for n in ("admin-token", "login-factor-key", "authelia-storage", "oidc-lososd", "backup-bucket"):
                 code, text = api("POST", f"/api/credentials/{n}/rotate", cookie)
                 assert code == 409, (n, code, text)
             assert decrypt(box, "admin-token") == TOKEN
@@ -717,14 +654,14 @@ pkgs.testers.nixosTest {
             blobs = {n: sha(box, f"{STORE}/{n}") for n in names}
             power_cycle(box)
             box.wait_for_unit("lososd.service")
-            box.wait_for_unit("authelia-losos.service")
+            box.wait_for_unit("losos-login.service")
             # The unit is active before lososd has loaded its plugins and
             # opened its port, a minute or more under TCG.
             box.wait_for_open_port(8082)
             for n, digest in blobs.items():
                 assert sha(box, f"{STORE}/{n}") == digest, f"{n} was sealed again"
             assert decrypt(box, "admin-token") == TOKEN
-            assert decrypt(box, "authelia-session") == fresh
+            assert decrypt(box, "login-factor-key") == FACTOR
             assert matches_digest()
             box.succeed(
                 f"curl -sf -H 'Authorization: Bearer {TOKEN}' http://127.0.0.1:8082/api/credentials"

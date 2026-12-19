@@ -14,7 +14,7 @@
 //! daemon's own loopback API with the admin token, exactly as the web UI's
 //! request would be, so every route the web UI has is a route the terminal
 //! has, with the same checks, and nothing here repeats a handler. A token
-//! made by a person signed in through Authelia carries their name, and the
+//! made by a person signed in through LosOS Login carries their name, and the
 //! call says so (`X-Losos-As`), so it gets that person's sections and no
 //! more; a token made with the spare key runs as the spare key. What a
 //! token may not reach is decided before that: nothing outside `/api/`,

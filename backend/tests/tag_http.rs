@@ -53,7 +53,7 @@ impl Daemon {
             .env("LOSOS_ADMIN_PORT", port.to_string())
             .env("LOSOS_PEOPLE_DIR", dir.path())
             .env("LOSOS_PEOPLE_FILE", dir.path().join("users.yml"))
-            .env("LOSOS_IDENTITY", "authelia")
+            .env("LOSOS_IDENTITY", "losos-login")
             // The tag's own file, in the throwaway directory. No
             // LOSOS_TAG: the runner and the listener stay off.
             .env("LOSOS_TAG_FILE", dir.path().join("tag.json"))

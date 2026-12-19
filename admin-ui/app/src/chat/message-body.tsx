@@ -11,16 +11,7 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "@/components/ui/trace";
+import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import { valid as validBlurHash } from "@/lib/blurhash";
 import { useT } from "@/lib/i18n-react";
@@ -34,6 +25,7 @@ import { OFFICE_COMMENT_EVENT } from "./model";
 import { MentionChip } from "@/components/mention-chip";
 import { mentionSegments } from "@/lib/mentions";
 import { MarkdownText } from "./markdown-body";
+import { GifOrText } from "./gifs/message";
 import { KeylineIcon } from "@/lib/icon";
 import { Brain, CloudCheck, CloudUpload, Download, File, Lock, Wrench } from "@keyline-icons/react";
 
@@ -429,7 +421,7 @@ export function MessageBody({ client, event, content, me, onOpenImage }: BodyPro
         );
       }
       default:
-        return <MarkdownText text={body} me={me} />;
+        return <GifOrText content={content} text={body} me={me} />;
     }
   })();
   return trace !== null ? <div>{trace}{answer}</div> : answer;

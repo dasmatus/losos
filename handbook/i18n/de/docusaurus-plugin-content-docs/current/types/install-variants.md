@@ -40,9 +40,9 @@ stimmt etwas nicht; siehe
 
 ## UEFI oder BIOS \{#uefi-or-bios}
 
-Das ist die einzige Frage, die der Installer stellt. **UEFI** bekommt
-systemd-boot. **BIOS** bekommt GRUB und eine 1 MiB große Boot-Partition auf
-der ersten Festplatte. **Autodetect** wählt den Modus, in dem der Stick
+Das ist die einzige Frage, die der Installer stellt. Beide Modi starten mit
+GRUB. **UEFI** legt ihn in die ESP. **BIOS** bekommt dazu eine 1 MiB große
+Boot-Partition auf der ersten Festplatte. **Autodetect** wählt den Modus, in dem der Stick
 gestartet wurde, und das Menü nimmt ihn nach 30 Sekunden selbst, sodass ein
 Start ohne Aufsicht trotzdem installiert. UEFI setzt voraus, dass der Stick
 selbst im UEFI-Modus gestartet wurde. Auf einem im BIOS-Modus gestarteten

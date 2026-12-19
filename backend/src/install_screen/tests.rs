@@ -1,5 +1,5 @@
 use super::*;
-use std::path::PathBuf;
+use losos_install_core::{Config, Format, Note, System};
 
 #[test]
 fn rows_encode_with_their_style_and_no_stray_separator() {
@@ -39,21 +39,21 @@ fn wrap_breaks_at_spaces_and_keeps_long_words_whole() {
     assert!(wrap("", 10).is_empty());
 }
 
-fn full_plan() -> Vec<InstallAction> {
-    let p = PathBuf::from;
+fn full_plan() -> Vec<PlanStep<Extra>> {
+    let p = std::path::PathBuf::from;
     vec![
-        InstallAction::Log("drives".into()),
-        InstallAction::EnsureKeyfile(p("/k")),
-        InstallAction::CloneFlake("u".into(), None, p("/w")),
-        InstallAction::WriteTarget(p("/w/t"), String::new()),
-        InstallAction::RunDisko(p("/w")),
-        InstallAction::Log("sealing".into()),
-        InstallAction::EnrollTpm(p("/dev/x"), p("/k")),
-        InstallAction::BindMount(p("/a"), p("/b")),
-        InstallAction::CopyKeyfile(p("/k"), p("/c")),
-        InstallAction::RunNixosInstall(p("/w")),
-        InstallAction::LayFlake(p("/w"), p("/d")),
-        InstallAction::Log("done".into()),
+        PlanStep::Note(Note::Drives(vec![])),
+        PlanStep::EnsureKeyfile(p("/k")),
+        PlanStep::FetchConfig(Config::Copy(p("/u")), p("/w")),
+        PlanStep::WriteFile(p("/w/t"), String::new()),
+        PlanStep::Format(Format::Flake("install".into()), p("/w")),
+        PlanStep::Custom(Extra::Log("sealing".into())),
+        PlanStep::EnrollTpm(p("/dev/x"), p("/k")),
+        PlanStep::BindMount(p("/a"), p("/b")),
+        PlanStep::CopySecret(p("/k"), p("/c")),
+        PlanStep::Install(System::Closure(p("/s")), p("/w"), p("/mnt")),
+        PlanStep::LayConfig(p("/w"), p("/d")),
+        PlanStep::Note(Note::Done),
     ]
 }
 
@@ -66,13 +66,13 @@ fn every_action_belongs_to_the_step_it_prepares() {
 
 #[test]
 fn the_test_mode_plan_has_the_disks_and_the_seal() {
-    let p = PathBuf::from;
+    let p = std::path::PathBuf::from;
     let (list, owner) = steps(&[
-        InstallAction::Log("drives".into()),
-        InstallAction::EnsureKeyfile(p("/k")),
-        InstallAction::WriteTarget(p("/t"), String::new()),
-        InstallAction::RunDiskoScript(p("/s")),
-        InstallAction::Log("done".into()),
+        PlanStep::Note(Note::Drives(vec![])),
+        PlanStep::EnsureKeyfile(p("/k")),
+        PlanStep::WriteFile(p("/t"), String::new()),
+        PlanStep::Format(Format::Script(p("/s")), p("/w")),
+        PlanStep::Note(Note::Done),
     ]);
     assert_eq!(list, vec![DISKS]);
     assert_eq!(owner, vec![0; 5]);

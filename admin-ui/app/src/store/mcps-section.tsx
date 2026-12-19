@@ -434,11 +434,11 @@ export function StoreMcpInstallDialog({
   const [assistants, setAssistants] = React.useState<AssistantOption[]>([]);
   const [assistantsLoading, setAssistantsLoading] = React.useState(false);
   const [sending, setSending] = React.useState(false);
-  // Kept while the dialog closes, so its text does not blank mid-animation.
-  const [shown, setShown] = React.useState<StoreItem | null>(item);
-
+  const [kept, setKept] = React.useState<StoreItem | null>(item);
+  // The open item from the first frame; the last one kept while the dialog closes, so its text never blanks.
+  const shown = item ?? kept;
   React.useEffect(() => {
-    if (item !== null) setShown(item);
+    if (item !== null) setKept(item);
   }, [item]);
 
   React.useEffect(() => {

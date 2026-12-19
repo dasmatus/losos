@@ -94,6 +94,10 @@ ui.overrideAttrs (old: {
   installPhase = ''
     runHook preInstall
     export HOME="$TMPDIR"
+    # A film of every page the checks open (tests/video.ts), kept in
+    # $out/videos. A failed build keeps them in its build directory, which
+    # CI's `--keep-failed` holds on to and uploads (.github/actions/browser-videos).
+    export LOSOS_VIDEO_DIR="$TMPDIR/videos"
     bun run test:browser
 
     # The UI runs on Bun and the browser, never on Node: no node: module
@@ -133,6 +137,8 @@ ui.overrideAttrs (old: {
     # The built bundle is worth keeping: when this check fails on a bundle that
     # differs from a developer's, the first question is what nix actually built.
     cp -r dist $out/dist
+    rm -rf "$LOSOS_VIDEO_DIR/.raw"
+    if [ -d "$LOSOS_VIDEO_DIR" ]; then cp -r "$LOSOS_VIDEO_DIR" $out/videos; fi
     echo ok > $out/result
     runHook postInstall
   '';

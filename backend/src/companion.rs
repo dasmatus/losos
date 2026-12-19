@@ -4,14 +4,14 @@
 //! (RFC 8628) as the public client [`COMPANION_CLIENT_ID`]: the person
 //! approves it in their browser on LosOS Login, with their password, their
 //! second factor when they have one, and a consent page. The AI tools then
-//! call the box with `Authorization: Bearer authelia_at_…`. nginx lets a
+//! call the box with `Authorization: Bearer losos_at_…`. nginx lets a
 //! Bearer header past its Authelia check (`modules/identity.nix`), so the
 //! token reaches lososd, which asks LosOS Login about it here: token
 //! introspection (RFC 7662) as the confidential client `lososd`, over
 //! loopback. A token counts only when LosOS Login says it is active and was
-//! issued to the companion; it then acts as the person who approved it, and
-//! only on [`losos_access::COMPANION_ROUTES`], GET only
-//! (`crate::http::guarded_at`).
+//! issued to the companion; it then acts as the person who approved it,
+//! within what that person lets their AI tools do (`crate::agents::Grants`,
+//! checked in `crate::http::reach`).
 //!
 //! LosOS Login checks that a token is introspected at the address it was
 //! issued at, so the question carries the address the request came to.
@@ -99,10 +99,10 @@ impl Companion {
         }
     }
 
-    /// Whether `token` looks like an access token of LosOS Login at all;
-    /// anything else is never sent to it.
+    /// Whether `token` looks like LosOS Login's access token (`losos_at_`, or
+    /// Authelia's `authelia_at_` until they expire); nothing else is sent to it.
     pub(crate) fn is_login_token(token: &str) -> bool {
-        token.starts_with("authelia_at_")
+        (token.starts_with("losos_at_") || token.starts_with("authelia_at_"))
             && token.len() <= 512
             && token
                 .bytes()

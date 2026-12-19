@@ -1,6 +1,6 @@
 /* The document LosOS Office edits, as ProseMirror nodes and marks: what
  * losos-mdx reads (CommonMark, GFM, front matter, maths) and each of its
- * components (backend/mdx/src/components.rs), one node or mark apiece.
+ * components (common's crates/mdx/src/element.rs), one node or mark apiece.
  * The file is the MDX text (from-mdast.ts reads it, to-mdx.ts writes it);
  * this is only its shape while it is on the screen.
  *

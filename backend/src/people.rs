@@ -239,11 +239,10 @@ pub(crate) fn verify_password(hash: &str, secret: &Secret) -> bool {
 /// The people file. One lock around every read-modify-write.
 pub struct People {
     path: PathBuf,
-    /// Whether nginx asks Authelia and passes `Remote-User` on
-    /// (`$LOSOS_IDENTITY`, set by `modules/identity.nix`). Without it the
-    /// header is ignored, whoever sends it.
+    /// Whether nginx asks LosOS Login and passes `Remote-User` on
+    /// (`$LOSOS_IDENTITY`, `modules/identity.nix`); else it is ignored.
     pub headers: bool,
-    /// The group Authelia runs as, given read access on each write.
+    /// The group LosOS Login runs as, given read access on each write.
     group: Option<String>,
     /// The Windows shares, while they are on: told of every write and of
     /// every password seen in the clear (`crate::windows`).
@@ -315,7 +314,7 @@ impl People {
             .ok()
             .filter(|g| !g.is_empty());
         let mut people = People::new(Self::sanitize_people_path(path), group);
-        people.headers = std::env::var("LOSOS_IDENTITY").is_ok_and(|v| v == "authelia");
+        people.headers = crate::login::SignIn::from_env().is_some();
         people.windows = crate::windows::Windows::from_env();
         people
     }

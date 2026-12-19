@@ -86,7 +86,10 @@ impl<'ast> Visit<'ast> for SyntaxCheck {
 
     fn visit_signature(&mut self, node: &'ast syn::Signature) {
         self.unsafe_marker(
-            node.unsafety.as_ref(),
+            match &node.safety {
+                syn::Safety::Unsafe(marker) => Some(marker),
+                syn::Safety::Safe(_) | syn::Safety::Default => None,
+            },
             format!("unsafe fn `{}`", node.ident),
         );
         self.short_name("fn", &node.ident);

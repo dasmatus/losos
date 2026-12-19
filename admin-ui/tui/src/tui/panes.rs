@@ -1079,11 +1079,11 @@ fn computer(ctx: &Ctx<'_>) -> PaneModel {
         };
         Row::new(key, t(title))
             .detail(detail)
-            .control(Control::Ask {
+            .control(Control::Run {
                 label,
-                prompt: t("tui.computer.passwordFor"),
                 disabled: false,
-                target: EditTarget::Computer(service),
+                confirm: None,
+                job: Some(Job::SetUp(service)),
             })
     };
     model.sections.push(

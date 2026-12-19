@@ -99,20 +99,8 @@ export default defineMessages({
     sk: "Overovacia aplikácia",
     de: "Authenticator-App",
   },
-  "account.factors.passkeys": { en: "Passkeys", sk: "Prístupové kľúče", de: "Passkeys" },
   "account.factors.added": { en: "Added", sk: "Pridaná", de: "Hinzugefügt" },
   "account.factors.notAdded": { en: "Not added", sk: "Nepridaná", de: "Nicht hinzugefügt" },
-  "account.factors.none": { en: "None", sk: "Žiadne", de: "Keine" },
-  "account.factors.open": {
-    en: "Open LosOS Login",
-    sk: "Otvoriť LosOS Login",
-    de: "LosOS Login öffnen",
-  },
-  "account.factors.openDetail": {
-    en: "Add or remove an authenticator app or a passkey on LosOS Login's own page.",
-    sk: "Overovaciu aplikáciu alebo prístupový kľúč pridáte či odstránite na vlastnej stránke LosOS Login.",
-    de: "Authenticator-App oder Passkey fügst du auf der eigenen Seite von LosOS Login hinzu oder entfernst sie dort.",
-  },
   "account.factors.caption": {
     en: "With either one added, LosOS Login asks for it after your password every time you sign in.",
     sk: "Keď pridáte niektorý z nich, LosOS Login si ho po hesle vypýta pri každom prihlásení.",
@@ -123,39 +111,10 @@ export default defineMessages({
     sk: "Toto zariadenie ho vyžaduje od každého.",
     de: "Diese Box verlangt es von allen.",
   },
-
-  // ── One-time code ────────────────────────────────────────────────────
-  "account.code.title": { en: "One-time code", sk: "Jednorazový kód", de: "Einmalcode" },
-  "account.code.detail": {
-    en: "LosOS Login asks for a code before it changes your second factors. This box sends no email, so the code is here, behind your password.",
-    sk: "LosOS Login si pred zmenou druhého faktora vypýta kód. Toto zariadenie neposiela e-maily, preto je kód tu, za vaším heslom.",
-    de: "LosOS Login fragt nach einem Code, bevor es deine zweiten Faktoren ändert. Diese Box verschickt keine E-Mails, daher steht der Code hier, hinter deinem Passwort.",
-  },
   "account.code.password": {
     en: "Your password",
     sk: "Vaše heslo",
     de: "Dein Passwort",
-  },
-  "account.code.show": { en: "Show the code", sk: "Zobraziť kód", de: "Code zeigen" },
-  "account.code.wrongPassword": {
-    en: "That is not your password.",
-    sk: "To nie je vaše heslo.",
-    de: "Das ist nicht dein Passwort.",
-  },
-  "account.code.none": {
-    en: "LosOS Login has not made a code for you yet. Ask it for one on its page first.",
-    sk: "LosOS Login pre vás ešte kód nevytvoril. Najprv si ho vypýtajte na jeho stránke.",
-    de: "LosOS Login hat noch keinen Code für dich erzeugt. Fordere zuerst auf seiner Seite einen an.",
-  },
-  "account.code.failed": {
-    en: "Could not get the code.",
-    sk: "Kód sa nepodarilo získať.",
-    de: "Der Code konnte nicht abgerufen werden.",
-  },
-  "account.code.value": {
-    en: "Type this code on LosOS Login's page:",
-    sk: "Tento kód zadajte na stránke LosOS Login:",
-    de: "Gib diesen Code auf der Seite von LosOS Login ein:",
   },
   "account.windows.title": {
     en: "Your files on Windows, Mac and Linux",

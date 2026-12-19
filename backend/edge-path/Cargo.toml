@@ -16,7 +16,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # SHA-256 of the rendezvous weight. The same digest lososd took from ring,
 # without ring's C and assembly for a crate other builds pull in.
-sha2 = "0.10"
+sha2 = "0.11"
 
 [lints]
 workspace = true

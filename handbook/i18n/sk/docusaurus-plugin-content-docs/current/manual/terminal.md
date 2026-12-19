@@ -50,6 +50,13 @@ losos
 Login na holom `http://` neodpovedá; zariadenie tú adresu pošle ďalej na
 `https://`.
 
+Názov končiaci na `.local` funguje na každom počítači, aj na takom, ktorý
+také názvy sám vyhľadať nevie. `losos` sa najprv spýta siete na zariadenie
+s tým názvom, tak ako sa zariadenie samo ohlasuje, a vlastné vyhľadávanie
+počítača použije, len keď žiadne zariadenie neodpovie. Názov, ktorý ani
+potom nič nenájde, to povie. Funguje aj adresa zariadenia z jeho obrazovky,
+napríklad `https://192.168.1.20`.
+
 Pri prvom raze, ak má zariadenie vlastný certifikát, `losos` ukáže odtlačok
 SHA-256 certifikátu. Porovnajte ho s tým, ktorý pre zariadenie ukazuje váš
 prehliadač, a ak sa zhodujú, povedzte áno. Odvtedy `losos` hovorí len so
@@ -120,9 +127,11 @@ losos cloud setup
 losos repos setup
 ```
 
-Každý sa opýta na heslo do LosOS, to, ktorým sa prihlasujete do LosOS Login,
-a nastaví počítač, na ktorom ho spustíte. Panel **Tento počítač** v celom
-zobrazení urobí to isté jedným klávesom. Spustiť ich môže správca.
+Každý nastaví počítač, na ktorom ho spustíte, s prihlásením, ktoré urobil
+`losos login`, takže ani jeden sa nepýta na heslo. Panel **Tento počítač**
+v celom zobrazení urobí to isté jedným klávesom. Každý človek dostane
+vlastné heslo aplikácie LosOS Cloud a vlastný token LosOS Repos, vo
+svojich vlastných účtoch.
 
 `cloud setup` požiada zariadenie o heslo aplikácie len pre tento počítač a
 drží ho v kľúčenke, kde ho hľadá správca súborov. LosOS Cloud sa potom

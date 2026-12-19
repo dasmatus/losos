@@ -7,7 +7,7 @@ slug: /manual/super-duper-secure-messaging
 # Super duper secure messaging mode
 
 Super duper secure messaging mode (SDSMM) adds separate SimpleX conversations to
-[Chat](chat), beside your Matrix rooms and direct messages. It is opt-in;
+[Chat](chat), beside your Matrix rooms and direct messages. It is on by default;
 ordinary chat is unchanged. Conversations are one-to-one and in groups.
 Text only for now: no files; calls stay on Matrix.
 
@@ -30,14 +30,14 @@ Text only for now: no files; calls stay on Matrix.
   Synapse or Matrix; nothing leaves the box except encrypted to SimpleX
   relays.
 
-## Turning it on
+## Turning it off
 
-Open **Settings** > **Features** and switch on **Super duper secure
-messaging mode**. Chat is on by default; this mode needs it.
+It is on wherever chat is. To turn it off, open **Settings** > **Features**
+and switch off **Super duper secure messaging mode**.
 
 The Nix options, which can also be set under **Settings** > **Advanced**:
 
-- `losos.superDuperSecureMessaging.enable` switches Super duper secure messaging mode on, if `losos.chat.enable` is on.
+- `losos.superDuperSecureMessaging.enable` runs Super duper secure messaging mode while `losos.chat.enable` is on; it is on by default.
 - `losos.superDuperSecureMessaging.tor.enable` sends every connection to SimpleX relays through Tor, preferring `.onion` addresses; it is on by default.
 - `losos.superDuperSecureMessaging.tor.socksPort` sets the box's Tor SOCKS port on the loopback interface, for simplex-chat alone; it is `9065`.
 - `losos.superDuperSecureMessaging.smpServers` lists SimpleX SMP relay servers to use instead of SimpleX's preset servers; an empty list keeps the presets.

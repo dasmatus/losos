@@ -1,0 +1,110 @@
+//! The handlers of the four endpoints: what each reads from the form and
+//! how its answer is written.
+
+use super::clients::GrantType;
+use super::http::{Fields, OauthRoute};
+use super::problem::Problem;
+use super::{Issued, Oauth};
+use crate::signon::http::Asked;
+use actix_web::{web, HttpRequest, HttpResponse};
+use serde_json::{json, Value};
+
+impl OauthRoute {
+    pub(super) async fn device_authorization(
+        req: HttpRequest,
+        form: web::Form<Fields>,
+        oauth: web::Data<Oauth>,
+    ) -> HttpResponse {
+        let Some(host) = Self::host(&req) else {
+            return Self::problem(Problem::InvalidRequest);
+        };
+        let fields = form.into_inner();
+        let client = fields.client_id.unwrap_or_default();
+        let at = host.clone();
+        let started =
+            Self::run(move || oauth.authorize(&client, fields.scope.as_deref(), &at, Asked::now()))
+                .await;
+        match started {
+            Ok(started) => {
+                let page = format!("https://{host}/auth/device");
+                Self::json(
+                    200,
+                    &json!({
+                        "device_code": started.device_code,
+                        "user_code": started.user_code,
+                        "verification_uri": page,
+                        "verification_uri_complete": format!("{page}?user_code={}", started.user_code),
+                        "expires_in": started.expires_in,
+                        "interval": started.interval,
+                    }),
+                )
+            }
+            Err(problem) => Self::problem(problem),
+        }
+    }
+
+    fn issued(issued: Issued) -> HttpResponse {
+        let mut body = json!({
+            "access_token": issued.access_token,
+            "token_type": "bearer",
+            "expires_in": issued.expires_in,
+            "scope": issued.scope,
+        });
+        if let (Some(refresh), Some(map)) = (issued.refresh_token, body.as_object_mut()) {
+            map.insert("refresh_token".to_owned(), Value::String(refresh));
+        }
+        Self::json(200, &body)
+    }
+
+    pub(super) async fn token(form: web::Form<Fields>, oauth: web::Data<Oauth>) -> HttpResponse {
+        let fields = form.into_inner();
+        let client = fields.client_id.unwrap_or_default();
+        let grant = fields.grant_type.as_deref().and_then(GrantType::parse);
+        let answer = match (grant, fields.device_code, fields.refresh_token) {
+            (Some(GrantType::DeviceCode), Some(code), _) => {
+                Self::run(move || oauth.poll(&client, &code, Asked::now())).await
+            }
+            (Some(GrantType::RefreshToken), _, Some(token)) => {
+                Self::run(move || oauth.refresh(&client, &token, Asked::now())).await
+            }
+            (Some(_), _, _) => Err(Problem::InvalidRequest),
+            (None, _, _) => Err(Problem::UnsupportedGrantType),
+        };
+        answer.map_or_else(Self::problem, Self::issued)
+    }
+
+    pub(super) async fn revocation(
+        form: web::Form<Fields>,
+        oauth: web::Data<Oauth>,
+    ) -> HttpResponse {
+        let fields = form.into_inner();
+        let (Some(client), Some(token)) = (fields.client_id, fields.token) else {
+            return Self::problem(Problem::InvalidRequest);
+        };
+        match Self::run(move || oauth.revoke(&client, &token)).await {
+            Ok(()) => Self::json(200, &json!({})),
+            Err(problem) => Self::problem(problem),
+        }
+    }
+
+    pub(super) async fn introspection(
+        req: HttpRequest,
+        form: web::Form<Fields>,
+        oauth: web::Data<Oauth>,
+    ) -> HttpResponse {
+        let header = req
+            .headers()
+            .get(actix_web::http::header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let host = Self::host(&req).unwrap_or_default();
+        let token = form.into_inner().token.unwrap_or_default();
+        let answer =
+            Self::run(move || oauth.introspect(header.as_deref(), &token, &host, Asked::now()))
+                .await;
+        match answer {
+            Ok(body) => Self::json(200, &body),
+            Err(problem) => Self::problem(problem),
+        }
+    }
+}

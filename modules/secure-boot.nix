@@ -1,7 +1,7 @@
 # Secure Boot for the installer medium: one signable UEFI loader.
 #
 # Imported by the `iso` system only. The installed system keeps its own
-# loader (systemd-boot, modules/boot.nix); signing *that* means a key on the
+# loader (GRUB, modules/boot.nix); signing *that* means a key on the
 # box for every nightly rebuild, which is a different design (lanzaboote) and
 # not this file's.
 #

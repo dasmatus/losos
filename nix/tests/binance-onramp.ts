@@ -105,6 +105,14 @@ async function open(browser) {
     ignoreHTTPSErrors: true,
     ...(args.mode === "done" && await exists(STATE) ? { storageState: STATE } : {}),
   });
+  // Every settings fold open, so a setting is reachable without its section's click.
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.setItem('losos-settings-folds', 'open');
+    } catch {
+      // about:blank has no storage.
+    }
+  });
   ctx.setDefaultTimeout(120_000);
   // Binance's pages, which the VM cannot reach: a stand-in tab for each.
   await ctx.route(/^https:\/\/([a-z]+\.)?binance\.com\//, (route) =>

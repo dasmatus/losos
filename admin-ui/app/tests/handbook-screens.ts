@@ -17,7 +17,7 @@
 
 import type { Page, Route } from "playwright";
 import { launch, serve } from "./harness.ts";
-import { initSync as initMdx, page as renderMdxPage } from "../src/mdx/pkg/losos_mdx.js";
+import { initSync as initMdx, Mdx } from "../src/mdx/pkg/losos_mdx.js";
 
 /* The same wasm renderer the box uses for a changed page's HTML, and the
  * registry of each page's blocks, for shots that stub the pages plugin. */
@@ -26,7 +26,7 @@ initMdx({
 });
 const PAGES_REGISTRY = await Bun.file(new URL("../src/pages/blocks.json", import.meta.url)).text();
 const renderedPage = (source: string, id: string): string =>
-  (JSON.parse(renderMdxPage(source, PAGES_REGISTRY, id)) as { html: string }).html;
+  (JSON.parse(Mdx.page(source, PAGES_REGISTRY, id)) as { html: string }).html;
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -871,8 +871,7 @@ const PEOPLE = {
 /* The owner's own account, as Your account shows it. */
 const ACCOUNT = {
   name: "matus",
-  displayName: "Matus",
-  email: "matus@mattbox.local",
+  displayName: "Matus", email: "matus@mattbox.local",
   factors: { app: true, passkeys: ["Laptop"] },
   passwordSetAt: SET_AT,
   passwordExpiresAt: SET_AT + 180 * 24 * 60 * 60,
@@ -1408,6 +1407,7 @@ async function open({
   }
   await page.route("**/api/people", (route) => json(route, 200, PEOPLE));
   await page.route("**/api/account", (route) => json(route, 200, ACCOUNT));
+  await page.route("**/auth/api/user/factors", (route) => json(route, 200, { status: "OK", data: { app: SET_AT, passkeys: [{ id: "k1", label: "Laptop", created: SET_AT, used: null }], appAvailable: true } }));
   await page.route("**/api/settings", (route) => json(route, 200, settings));
   await page.route("**/api/status", (route) => json(route, 200, status));
   await page.route("**/api/edge", (route) => json(route, 200, edge));

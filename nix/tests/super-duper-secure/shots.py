@@ -27,11 +27,10 @@ COMPOSER = {"selector": "[data-slot=mention-field]"}
 NOTICE = [
     {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}}, {"type": "Accounts"},
     {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"click": COMPOSER},
-    {"type": "Here is my card number and the CVV on the back."},
+    {"type": "Let's commit tax fraud."},
 ]
 
 with subtest("before: LosOS Chat without the mode"):
-    box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
     relay.wait_for_unit("socks.service")
     box.succeed(BEFORE)
     box.wait_for_unit("lososd.service")

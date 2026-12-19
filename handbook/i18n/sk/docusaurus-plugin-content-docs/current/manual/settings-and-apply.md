@@ -18,6 +18,15 @@ zostaví zariadenie nanovo podľa nového opisu. Preto:
   s jeho voľbami, `modules/overrides.nix`. Najbližšie uloženie vráti každé
   nastavenie, ktoré panely nezapisujú.
 
+## Sekcie, ktoré sa skladajú \{#sections-that-fold}
+
+Každá stránka nastavení je zoznam sekcií a každá sekcia sa skladá pod svoj
+nadpis. Prvá sekcia stránky je otvorená a ostatné sú zložené; kliknutím na
+nadpis ju otvoríte alebo zložíte. **Otvoriť všetko** hore otvorí všetky
+sekcie a tento prehliadač ich nechá otvorené na každej stránke, kým
+nestlačíte **Zavrieť všetko**. Hľadanie na stránke cez prehliadač otvorí
+sekciu, v ktorej sa našlo. Stránky bez JavaScriptu sa skladajú rovnako.
+
 ## Lišta Použiť \{#the-apply-bar}
 
 Upravte ktorékoľvek pole a dole sa objaví lišta: *N zmien ešte nie je

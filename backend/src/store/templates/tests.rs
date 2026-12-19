@@ -28,7 +28,8 @@ fn every_template_is_mdx_that_names_its_standard() {
             "{} names no standard",
             t.entry().slug
         );
-        let page = losos_mdx::render(body, losos_mdx::Flavour::Mdx, &losos_mdx::Plain)
+        let page = losos_mdx::Flavour::Mdx
+            .render(body, &losos_mdx::Plain)
             .expect("the template reads as MDX");
         assert!(
             page.problems.is_empty(),

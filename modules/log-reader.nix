@@ -51,7 +51,7 @@ let
     {
       id = "login";
       units = [
-        "authelia-losos.service"
+        "losos-login.service"
         "losos-identity-setup.service"
       ];
     }
@@ -191,7 +191,7 @@ let
   '';
   # The question the rest of /api/ asks (modules/identity.nix): no answer
   # from LosOS Login is a 401, which the script page turns into its sign-in.
-  askAuthelia = ''
+  askSignIn = ''
     auth_request /internal/losos-authz;
     auth_request_set $losos_user $upstream_http_remote_user;
     auth_request_set $losos_groups $upstream_http_remote_groups;
@@ -300,13 +300,13 @@ in
 
     services.nginx.virtualHosts."losos-front".locations =
       # The script page's lines and download. After LosOS Login, like the
-      # rest of /api/ (modules/identity.nix, `askAuthelia`), which still
+      # rest of /api/ (modules/identity.nix, `askSignIn`), which still
       # answers while lososd does not.
       lib.genAttrs [ "= /api/logs" "= /api/logs/download" ] (_: {
         proxyPass = upstream;
         extraConfig = ''
           ${toReader}
-          ${if identity then askAuthelia else noPerson}
+          ${if identity then askSignIn else noPerson}
         '';
       })
       // {
@@ -350,8 +350,8 @@ in
             # modules/identity.nix: only a credential-shaped bearer (the
             # spare key's 64 hex characters, a directory token, a LosOS
             # Login token) and the spare cookie that is one skip LosOS
-            # Login; anything else gets Authelia's ordinary refusal.
-            if ($http_authorization ~* "^bearer (authelia_at_[A-Za-z0-9._-]+|losos_dir_[0-9a-f]{8}_[0-9a-f]{40}|[0-9a-f]{64})$") {
+            # Login; anything else gets LosOS Login's ordinary refusal.
+            if ($http_authorization ~* "^bearer ((losos|authelia)_at_[A-Za-z0-9._-]+|losos_dir_[0-9a-f]{8}_[0-9a-f]{40}|[0-9a-f]{64})$") {
               return 200;
             }
             if ($cookie_losos_spare ~* "^[0-9a-f]{64}$") {

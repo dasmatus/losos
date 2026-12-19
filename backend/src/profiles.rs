@@ -5,7 +5,7 @@
 //! daemon keeps it once and every page that shows a person reads it from
 //! here: the admin pages, and the box's own apps through `GET /api/profiles`
 //! (`docs/profiles.md` is the contract). The name stays in the people file
-//! (`crate::people`), which Authelia reads; nothing here is part of
+//! (`crate::people`), which LosOS Login reads; nothing here is part of
 //! signing in.
 //!
 //! Pictures are never stored as they arrived. Each one is decoded, turned

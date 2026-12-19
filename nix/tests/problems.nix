@@ -173,10 +173,9 @@ pkgs.testers.nixosTest {
             extra=f"-H 'Host: {BOX}'",
         )
         assert code == 200, (code, body)
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         cookie = sign_in("matus", PASSWORD)
         box.wait_until_succeeds("journalctl -u lososd | grep -q 'plugin loaded.*problems'")

@@ -9,6 +9,7 @@
 import tailwind from "bun-plugin-tailwind";
 import { losos, workers } from "./bundler";
 import { basicClasses } from "./scripts/basic-classes.ts";
+import { loginField } from "./login-field";
 import { compilePages } from "./pages";
 import { shellPrecache, stampServiceWorker } from "./precache";
 
@@ -192,10 +193,8 @@ const production = { "process.env.NODE_ENV": '"production"' };
 async function main() {
   // Tailwind scans the class list this writes (src/styles/index.css).
   await basicClasses();
-  await Bun.$`rm -rf ${dist}`;
-  await Bun.$`mkdir -p ${dist}`;
-  // public/ as it is: the widget frame, the app frame's page, the
-  // backgrounds.
+  await Bun.$`rm -rf ${dist} && mkdir -p ${dist}`;
+  // public/ as it is: the widget frame, the app frame's page, the backgrounds.
   await Bun.$`cp -r ${root}/public/. ${dist}/`;
 
   const siteWorkers = await workers({ minify: true, publicPath: "/", outdir: dist });
@@ -234,6 +233,7 @@ async function main() {
   await finishPages(guest.outputs);
 
   await Bun.write(`${dist}/theme-boot.js`, await themeBoot(true));
+  await loginField(root, dist);
   const frame = await appFrame(true);
   await Bun.write(`${dist}/app-frame/runtime.js`, frame.js);
   await Bun.write(`${dist}/app-frame/runtime.css`, frame.css);

@@ -178,14 +178,11 @@ nemá.
 - **Heslo**: kedy ste ho naposledy zmenili a kedy vyprší, ak má zariadenie
   také pravidlo. Nové heslo sa riadi rovnakými pravidlami ako prvé a otvára
   aj LosOS Cloud a LosOS Repos.
-- **Dvojstupňové prihlásenie**: či máte overovaciu aplikáciu a koľko
-  prístupových kľúčov. **Otvoriť LosOS Login** otvorí vlastnú stránku LosOS
-  Login na novej karte, kde ich pridáte alebo odstránite. S ktorýmkoľvek z
-  nich si ho LosOS Login vypýta po hesle pri každom prihlásení.
-- **Jednorazový kód**: LosOS Login si pred zmenou druhých faktorov pýta kód,
-  ktorý by inak poslal e-mailom. Zariadenie e-maily neposiela, preto si kód
-  vypýtajte na stránke LosOS Login, vráťte sa sem, napíšte svoje heslo a
-  zvoľte **Zobraziť kód**.
+- **Dvojstupňové prihlásenie**: vaša overovacia aplikácia a prístupové
+  kľúče. Pridáte ich alebo odstránite priamo tu. Pred zmenou si zariadenie
+  vypýta vaše heslo, ak ste ho nezadali za posledných päť minút. S
+  ktorýmkoľvek z nich si ho LosOS Login vypýta po hesle pri každom
+  prihlásení.
 
 ## Pravidlá prihlásenia \{#sign-in-rules}
 

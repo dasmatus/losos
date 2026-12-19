@@ -73,7 +73,7 @@ impl Daemon {
             .env("LOSOS_ADMIN_PORT", port.to_string())
             .env("LOSOS_PEOPLE_FILE", dir.path().join("users.yml"))
             .env("LOSOS_PEOPLE_DIR", dir.path())
-            .env("LOSOS_IDENTITY", "authelia")
+            .env("LOSOS_IDENTITY", "losos-login")
             .env("RUST_LOG", "warn")
             .stdout(Stdio::null())
             .stderr(Stdio::null())

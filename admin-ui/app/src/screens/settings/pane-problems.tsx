@@ -23,7 +23,7 @@ import type { Problem, ProblemSending } from "@/lib/api";
 import { HANDBOOK_BASE } from "@/lib/handbook";
 import { intlTag } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import { useProblems, type ProblemsData } from "./use-problems";
 
 /* What went wrong on this box, and a report of each that the owner can read
@@ -86,8 +86,7 @@ export function ProblemsPane({ locked }: { locked: boolean }) {
   const dismissed = view.problems.filter((p) => p.dismissed);
   return (
     <>
-      <PaneSection data-testid="problems-reporting">
-        <GroupTitle>{t("problems.reports.title")}</GroupTitle>
+      <PaneSection data-testid="problems-reporting" title={t("problems.reports.title")}>
         <Group>
           <Row last>
             <RowText
@@ -109,8 +108,7 @@ export function ProblemsPane({ locked }: { locked: boolean }) {
         </GroupCaption>
       </PaneSection>
 
-      <PaneSection data-testid="problems-list">
-        <GroupTitle>{t("problems.list.title")}</GroupTitle>
+      <PaneSection data-testid="problems-list" title={t("problems.list.title")}>
         <Group>
           {open.length === 0 ? (
             <Row last>
@@ -132,8 +130,7 @@ export function ProblemsPane({ locked }: { locked: boolean }) {
       </PaneSection>
 
       {dismissed.length > 0 && (
-        <PaneSection data-testid="problems-dismissed">
-          <GroupTitle>{t("problems.dismissed.title")}</GroupTitle>
+        <PaneSection data-testid="problems-dismissed" title={t("problems.dismissed.title")}>
           <Group>
             {dismissed.map((p, i) => (
               <ProblemRow

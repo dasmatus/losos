@@ -4,10 +4,8 @@ name: native-app
 # over the terminal client's losos::app API, with the Bun-bundled TSX
 # embedded in one executable per desktop platform.
 #
-# Its own workflow, off ci.yml's lanes: it links WebKitGTK / WebKit /
-# WebView2, which the nix devenv and the clippy lane do not carry, and it
-# needs a macOS and a Windows runner besides. A pull request runs it only
-# when the app, the losos crate it calls or this file changes.
+# Off ci.yml's lanes: it links WebKitGTK / WebKit / WebView2 and needs macOS
+# and Windows runners. A PR runs it when the app, its crate or this changes.
 #
 # What each platform produces (PLAN: "single-file executables"):
 #   linux    losos-app, one binary with the frontend inside (WebKitGTK 4.1)
@@ -106,7 +104,10 @@ jobs:
         run: |
           bunx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/shots"
-          LOSOS_SHOTS="$RUNNER_TEMP/shots" bun tests/native.browser.ts
+          LOSOS_SHOTS="$RUNNER_TEMP/shots" LOSOS_VIDEO_DIR="$RUNNER_TEMP/videos" bun tests/native.browser.ts
+      - uses: ./.github/actions/browser-videos
+        if: ${{ !cancelled() && matrix.platform == 'linux' }}
+        with: { name: playwright-videos-native, dir: "${{ runner.temp }}/videos" }
       - name: rustfmt
         run: cargo fmt --manifest-path "$MANIFEST" -- --check
       - name: clippy
@@ -118,8 +119,7 @@ jobs:
         run: cargo build --manifest-path "$MANIFEST" --locked --release --features tauri/custom-protocol
       - name: the .app and its .dmg
         if: matrix.platform == 'macos'
-        # From admin-ui/app, so tauri.conf.json's beforeBuildCommand
-        # (bun scripts/build-native.ts) runs where it is written for.
+        # From admin-ui/app, where tauri.conf.json's beforeBuildCommand runs.
         working-directory: admin-ui/app
         run: bunx @tauri-apps/cli@2.13.0 build --bundles app,dmg -- --locked
       - name: stage the artefact

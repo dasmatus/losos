@@ -95,7 +95,11 @@ fn only_a_login_access_token_is_ever_asked_about() {
     assert!(Companion::is_login_token(
         "authelia_at_VxmzpW5WKS3iq-QTcc7P2MK.RgODOyLEyqXPaAgfh-odoi2"
     ));
+    assert!(Companion::is_login_token(
+        "losos_at_VxmzpW5WKS3iq-QTcc7P2MKRgODOyLEyqXPaAgfh-od"
+    ));
     assert!(!Companion::is_login_token("authelia_rt_abc.def"));
+    assert!(!Companion::is_login_token("losos_rt_abc"));
     assert!(!Companion::is_login_token("losos_pat_0a1b2c3d_x"));
     assert!(!Companion::is_login_token("authelia_at_a&token=b"));
     assert!(!valid_host("box.local\r\nX-Evil: 1"));

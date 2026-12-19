@@ -1,7 +1,7 @@
 /* A numbered element the editor keeps as written (a `<Figure>` whose
  * caption is rich text, a `<Table>` it cannot draw) still takes its number
  * in losos-mdx. This reads that number's kind, caption and id the way
- * backend/mdx/src/figures/ does, so the editor counts it too and the page
+ * common's crates/mdx/src/figures/ does, so the editor counts it too and the page
  * shows the numbers an export prints. */
 
 import type { MdNode } from "./wasm";

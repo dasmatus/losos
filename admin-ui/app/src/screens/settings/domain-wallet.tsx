@@ -6,7 +6,7 @@ import type { BoundWallet } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { shortAddress } from "@/wallet/chains";
 import { accountFromPhrase, openPhrase, savedAddresses, walletMessage } from "@/wallet/hot";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 
 /* The box's wallet, bound to its names on the edge.
  *
@@ -227,8 +227,7 @@ export function DomainWallet({
   }
 
   return (
-    <PaneSection data-testid="domain-wallet">
-      <GroupTitle>{t("panes.network.wallet.title")}</GroupTitle>
+    <PaneSection data-testid="domain-wallet" title={t("panes.network.wallet.title")}>
       <Group>{body}</Group>
       <GroupCaption>{t("panes.network.wallet.caption")}</GroupCaption>
     </PaneSection>

@@ -55,9 +55,9 @@ pub fn query() -> Vec<u8> {
     out
 }
 
-struct Reader<'a> {
-    buf: &'a [u8],
-    at: usize,
+pub(crate) struct Reader<'a> {
+    pub(crate) buf: &'a [u8],
+    pub(crate) at: usize,
 }
 
 impl Reader<'_> {
@@ -67,11 +67,11 @@ impl Reader<'_> {
         Some(b)
     }
 
-    fn u16(&mut self) -> Option<u16> {
+    pub(crate) fn u16(&mut self) -> Option<u16> {
         Some(u16::from_be_bytes([self.u8()?, self.u8()?]))
     }
 
-    fn bytes(&mut self, n: usize) -> Option<&[u8]> {
+    pub(crate) fn bytes(&mut self, n: usize) -> Option<&[u8]> {
         let end = self.at.checked_add(n)?;
         let slice = self.buf.get(self.at..end)?;
         self.at = end;
@@ -79,7 +79,7 @@ impl Reader<'_> {
     }
 
     /// A name at the cursor, compression pointers followed (16 at most).
-    fn name(&mut self) -> Option<String> {
+    pub(crate) fn name(&mut self) -> Option<String> {
         let (name, next) = name_at(self.buf, self.at)?;
         self.at = next;
         Some(name)

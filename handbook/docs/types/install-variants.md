@@ -38,8 +38,9 @@ wrong; see [Stuck at a passphrase prompt](../troubleshooting/stuck-at-passphrase
 
 ## UEFI or BIOS
 
-This is the only question the installer asks. **UEFI** gets systemd-boot.
-**BIOS** gets GRUB and a 1 MiB boot partition on the first disk.
+This is the only question the installer asks. Both modes boot with GRUB.
+**UEFI** puts it in the ESP. **BIOS** adds a 1 MiB boot partition on the
+first disk.
 **Autodetect** picks the mode the stick was booted in, and the menu takes it
 after 30 seconds, so an unattended boot still installs. UEFI needs the stick
 itself booted in UEFI mode. On a BIOS-booted stick the installer refuses UEFI

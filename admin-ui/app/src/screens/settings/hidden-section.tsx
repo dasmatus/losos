@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { getHidden, isAbort, type HiddenAddresses } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { Group, GroupCaption, GroupTitle, PaneSection, Row, RowText } from "./rows";
+import { Group, GroupCaption, PaneSection, Row, RowText } from "./rows";
 import { BoolRow, type Slot } from "./site-settings";
 import { Copy } from "@keyline-icons/react";
 
@@ -123,8 +123,7 @@ export function HiddenSection({ tor, i2p, locked }: { tor: Slot | null; i2p: Slo
   }
 
   return (
-    <PaneSection data-testid="network-hidden">
-      <GroupTitle>{t("panes.network.hidden.title")}</GroupTitle>
+    <PaneSection data-testid="network-hidden" title={t("panes.network.hidden.title")}>
       <Group>
         {tor !== null && (
           <BoolRow

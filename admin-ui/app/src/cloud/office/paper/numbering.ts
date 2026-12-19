@@ -1,5 +1,5 @@
 /* Numbered figures, tables and listings in the editor's document, counted
- * the way losos-mdx counts them (backend/mdx/src/figures/), so the page
+ * the way losos-mdx counts them (common's crates/mdx/src/figures/), so the page
  * shows the numbers an export prints: each one with a caption takes the
  * next number of its kind, in reading order. A picture, a chart with a
  * title and a figure around anything else are figures; a captioned table,

@@ -36,7 +36,7 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
 | **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst.                                        |
-| **Mesh**          | Anderen Boxen beitreten, die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
+| **Mesh**          | Anderen Boxen beitreten, die gekoppelten Boxen (**Schwarm**), die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
 | **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten auf einer endlosen Fläche, gemeinsam bearbeitet.                             |
 | **Wiki**          | LosOS Wiki, jedes Wiki auf dieser Box.                                                                                              |
 | **Chat**          | LosOS Chat, solange Chat auf der Box läuft.                                                                                         |

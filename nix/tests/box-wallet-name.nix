@@ -300,9 +300,8 @@ pkgs.testers.nixosTest {
               f"-H 'Content-Type: application/json' -d '{body}'"
           ))
           spare = claim["token"]
-          box.wait_for_unit("authelia-losos.service")
+          box.wait_for_unit("losos-login.service")
           box.wait_for_open_port(9091)
-          box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
           laptop.wait_until_succeeds("curl -sfk https://mattbox.local/auth/api/health", timeout=120)
 
       def api(path):

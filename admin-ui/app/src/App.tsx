@@ -178,13 +178,13 @@ export default function App() {
 type Gate = "unknown" | "setup" | "signin" | "open";
 
 /* Whether anyone can sign in by name yet; false on a box set up before
- * Authelia, whose owner makes the first account with the spare key. */
+ * LosOS Login, whose owner makes the first account with the spare key. */
 let peopleOnBox = true;
 
 function useGate(): Gate {
   const signedIn = React.useSyncExternalStore(subscribeAuth, hasToken, () => false);
   const [claimed, setClaimed] = React.useState<boolean | null>(null);
-  // An Authelia session is a cookie the page cannot see; GET /api/me is how
+  // A LosOS Login session is a cookie the page cannot see; GET /api/me is how
   // it finds out. Until that answers, the page does not know who is here.
   const [asked, setAsked] = React.useState(false);
   /* GET /api/me got no answer at all (not a 401): the box is out of reach. */
@@ -603,13 +603,13 @@ function NotFound() {
 
 /* The gate.
  *
- * People sign in at /auth/, Authelia's page on this box, with their own name
+ * People sign in at /auth/, LosOS Login's page on this box, with their own name
  * and password (modules/identity.nix); the dialog sends them there and
- * Authelia sends them back to the page they were on. Its cookie is Secure, so
+ * LosOS Login sends them back to the page they were on. Its cookie is Secure, so
  * the sign-in happens over https even when this page was opened over http.
  *
  * The spare admin key is the other way in, behind a link: it opens the box
- * when Authelia cannot, and lososd checks it itself. On a box set up before
+ * when LosOS Login cannot, and lososd checks it itself. On a box set up before
  * people had names, the key is also how the owner makes the first account.
  *
  * Non-dismissible: there is nothing to look at behind it. */
@@ -657,7 +657,7 @@ function SignInDialog({ open }: { open: boolean }) {
   const titleId = React.useId();
   const hintId = React.useId();
 
-  /* Authelia starts after the box does. Until its page answers, the
+  /* LosOS Login starts after the box does. Until its page answers, the
    * dialog waits with a spinner and a fact about LosOS instead of sending
    * anyone to an error page, and goes on by itself once it is up. */
   const [portal, setPortal] = React.useState<"checking" | "starting" | "ready">("checking");

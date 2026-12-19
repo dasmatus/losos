@@ -1357,11 +1357,6 @@ messages! {
         sk: "Nenastavené.",
         de: "Nicht eingerichtet.",
     },
-    "tui.computer.passwordFor" => {
-        en: "Your LosOS password",
-        sk: "Vaše heslo k LosOS",
-        de: "Dein LosOS-Passwort",
-    },
     "tui.computer.caption" => {
         en: "This computer is called {device} in the box's lists. Setting it up again replaces its password or token.",
         sk: "Tento počítač sa v zoznamoch zariadenia volá {device}. Nové nastavenie nahradí jeho heslo alebo token.",
@@ -1371,21 +1366,6 @@ messages! {
         en: "Run losos on the computer you want to set up; this screen was opened without its keychain.",
         sk: "Spustite losos na počítači, ktorý chcete nastaviť; táto obrazovka bola otvorená bez jeho kľúčenky.",
         de: "Starte losos auf dem Computer, den du einrichten willst; dieser Bildschirm wurde ohne seinen Schlüsselbund geöffnet.",
-    },
-    "tui.computer.passwordPrompt" => {
-        en: "Your LosOS password (the one for LosOS Cloud): ",
-        sk: "Vaše heslo k LosOS (to isté ako do LosOS Cloud): ",
-        de: "Dein LosOS-Passwort (das von LosOS Cloud): ",
-    },
-    "tui.computer.emptyPassword" => {
-        en: "No password was given. Nothing was set up.",
-        sk: "Nebolo zadané heslo. Nič sa nenastavilo.",
-        de: "Es wurde kein Passwort angegeben. Nichts wurde eingerichtet.",
-    },
-    "tui.computer.wrongPassword" => {
-        en: "That is not the password of LosOS Cloud. Nothing was set up.",
-        sk: "To nie je heslo k LosOS Cloud. Nič sa nenastavilo.",
-        de: "Das ist nicht das Passwort von LosOS Cloud. Nichts wurde eingerichtet.",
     },
     "tui.computer.gitOff" => {
         en: "LosOS Repos is off on this box, so there is nothing to set up.",
@@ -1777,11 +1757,6 @@ messages! {
         en: "The companion is no longer signed in to {url}.",
         sk: "Pomocník už nie je prihlásený do {url}.",
         de: "Der Begleiter ist nicht mehr bei {url} angemeldet.",
-    },
-    "tui.agents.readOnly" => {
-        en: "The companion only reads, so it sends no {method}.",
-        sk: "Pomocník iba číta, preto neposiela {method}.",
-        de: "Der Begleiter liest nur, also sendet er kein {method}.",
     },
     "tui.agents.keychainLabel" => {
         en: "LosOS companion for {url}",

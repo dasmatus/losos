@@ -52,18 +52,6 @@
       "why": "wit-bindgen's generate! for the plugin SDK and pm-ci-wit, with lifted lists rebuilt through a boxed slice so the generated code passes clippy's pedantic set. A proc macro, so host only."
     },
     {
-      "path": "backend/mdx",
-      "fmt": true,
-      "test": true,
-      "why": "MDX and Markdown to sanitized HTML (backend/mdx/README.md), shared by LosOS Office and Notes and built for the browser through wasm-bindgen; `lint-wasm` lints the wasm32 build with the `wasm` feature."
-    },
-    {
-      "path": "backend/sheets-core",
-      "fmt": true,
-      "test": true,
-      "why": "LosOS Sheets' formula grammar, compiled natively into lososd and to wasm for the CSR page."
-    },
-    {
       "path": "backend/tear",
       "fmt": true,
       "test": true,

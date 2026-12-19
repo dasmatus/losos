@@ -194,10 +194,9 @@ pkgs.testers.nixosTest {
         )
         assert code == 200, (code, body)
         spare = json.loads(body)["token"]
-        box.wait_for_unit("authelia-losos.service")
+        box.wait_for_unit("losos-login.service")
         box.systemctl("start losos-identity-setup.service")
-        box.wait_until_succeeds(f"grep -q \"domain: '{BOX}'\" /run/losos-identity/session.yml")
-        box.wait_until_succeeds("systemctl is-active authelia-losos.service")
+        box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
         cookie = sign_in("matus", PASSWORD)
 
@@ -222,7 +221,7 @@ pkgs.testers.nixosTest {
         look = json.loads(body)
         assert look["personal"] is True, look
         assert look["background"]["url"] == "/api/look/background/matus?v=1", look
-        assert look["shipped"] == ["tide", "grid", "dusk"], look
+        assert look["shipped"] == ["tide", "grid", "dusk", "pixels"], look
         code, _ = api("/api/look/background/matus?v=1", cookie, extra="-o /tmp/got.png")
         assert code == 200, code
         laptop.succeed("cmp /tmp/bg.png /tmp/got.png")

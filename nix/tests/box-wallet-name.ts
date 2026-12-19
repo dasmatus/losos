@@ -125,10 +125,10 @@ async function context(browser, colorScheme: string) {
     viewport: VIEWPORT,
     deviceScaleFactor: 2,
     colorScheme,
-    locale: "en-US",
-    timezoneId: "Europe/Bratislava",
-    reducedMotion: "reduce",
-    ignoreHTTPSErrors: true,
+    locale: "en-US", timezoneId: "Europe/Bratislava",
+    reducedMotion: "reduce", ignoreHTTPSErrors: true,
+    // Every settings fold open, so the Network pane shows all of its sections.
+    storageState: { cookies: [], origins: [{ origin: BASE, localStorage: [{ name: "losos-settings-folds", value: "open" }] }] },
   });
   ctx.setDefaultTimeout(120_000);
   const reply = await ctx.request.post(`${BASE}/auth/api/firstfactor`, {

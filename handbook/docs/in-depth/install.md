@@ -42,12 +42,12 @@ boot menu, its console banners and os-release (`NAME=LosOS`,
   and the `SHA256SUMS.sig` check. `nix/tests/secure-boot.nix` is the proof.
 - **UEFI or BIOS, both work.** On the installer ISO, a menu on the boot
   screen lets you choose BIOS, UEFI, or autodetect (the firmware that booted
-  the ISO) by pressing 1, 2 or 3. UEFI
-  gets systemd-boot. Legacy BIOS gets GRUB plus a 1 MiB BIOS boot partition
+  the ISO) by pressing 1, 2 or 3. Both boot
+  with GRUB: UEFI from the ESP, legacy BIOS from a 1 MiB BIOS boot partition
   on the first disk. With no answer within 30 seconds the menu takes
   autodetect, so an unattended boot still installs. `losos-install --bios`
   and `--uefi` select a mode without showing the menu. UEFI, from the menu or
-  `--uefi`, needs the stick itself booted in UEFI mode, because systemd-boot
+  `--uefi`, needs the stick itself booted in UEFI mode, because GRUB's install
   writes the firmware's boot entry. From a BIOS-booted stick the installer
   refuses it before touching any disk. BIOS is mainly for testing in a VM.
   The menu is part of the installer ISO only. The installed appliance never

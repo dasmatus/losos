@@ -46,14 +46,18 @@ impl Principal {
         let (method, path, section) = (asked.method, asked.req.path(), asked.section);
         let (name, error) = match self {
             Principal::Companion(person) => {
-                let full = match asked.req.query_string() {
-                    "" => path.to_string(),
-                    query => format!("{path}?{query}"),
-                };
-                if losos_access::companion_route(method, &full) {
-                    return None;
-                }
-                (person.name.as_str(), "the LosOS companion reads files, repositories, mail and the box's health, nothing else")
+                let catalogue = crate::agents::Catalogue::bare();
+                let confirm = asked.req.headers().get("x-losos-confirm");
+                let refusal = crate::agents::GrantFile::from_env()
+                    .of(&person.name)
+                    .check(
+                        catalogue.for_route(method, asked.pattern),
+                        confirm.and_then(|value| value.to_str().ok()),
+                    )
+                    .err()?;
+                let body =
+                    json!({ "error": refusal.sentence(), "section": section, "agents": true });
+                return Some(Refused::forbidden("forbidden", &person.name, &body));
             }
             Principal::Backups(person) if !losos_access::backups_route(method, path) => (
                 person.name.as_str(),

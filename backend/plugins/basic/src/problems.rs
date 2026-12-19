@@ -8,6 +8,7 @@
 use crate::host::Host;
 use crate::view::Ctx;
 use crate::web;
+use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::icons;
@@ -225,8 +226,7 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
     let open: Vec<&Value> = problems.iter().filter(|p| p["dismissed"] != true).collect();
     let gone: Vec<&Value> = problems.iter().filter(|p| p["dismissed"] == true).collect();
 
-    let reporting = ui::pane_section()
-        .child(ui::group_title(&m.t("problems.reports.title")))
+    let reporting = Fold::open(&m.t("problems.reports.title"))
         .child(
             ui::group().child(
                 ui::row()
@@ -274,17 +274,14 @@ pub fn pane(ctx: &Ctx, list: Option<&Value>, reading: Option<&Reading>) -> Html 
     for p in &open {
         group = group.child(ProblemRow { ctx, problem: p }.html(can_send));
     }
-    let listed = ui::pane_section()
-        .child(ui::group_title(&m.t("problems.list.title")))
-        .child(group);
+    let listed = Fold::folded(&m.t("problems.list.title")).child(group);
 
     let dismissed: Option<Html> = (!gone.is_empty()).then(|| {
         let mut g = ui::group();
         for p in &gone {
             g = g.child(ProblemRow { ctx, problem: p }.html(can_send));
         }
-        ui::pane_section()
-            .child(ui::group_title(&m.t("problems.dismissed.title")))
+        Fold::folded(&m.t("problems.dismissed.title"))
             .child(g)
             .child(ui::group_caption(Html::text(
                 &m.t("problems.dismissed.caption"),

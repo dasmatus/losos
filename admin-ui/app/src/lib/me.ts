@@ -1,8 +1,8 @@
 import type { Accent, LoginReason, Role } from "@/lib/api";
 
-/* People sign in at /auth/, Authelia's page on this box (modules/identity.nix),
+/* People sign in at /auth/, LosOS Login's page on this box (modules/identity.nix),
  * and its session cookie rides on every /api/ request after that; nginx asks
- * Authelia about each one and lososd knows the person by name. The page holds
+ * LosOS Login about each one and lososd knows the person by name. The page holds
  * no secret for it, only what GET /api/me said. The spare key is the other
  * way in, kept in sessionStorage as before, and lososd answers /api/me for
  * it too (`spareKey: true`). */

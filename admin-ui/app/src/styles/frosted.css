@@ -1,0 +1,25 @@
+/* While the pixel field (components/pixel-field) is behind the shell, its
+ * windows, the sidebar and every outermost card, let it through blurred.
+ * Only the outermost card: a blur inside a blur costs a second pass and
+ * shows nothing new. The Apple sidebar keeps its own liquid glass. */
+.losos-shell:has(> [data-pixel-field]) {
+  & [data-slot="card"]:not([data-slot="card"] *) {
+    background-color: color-mix(in srgb, var(--surface) 62%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+  & [data-slot="sidebar"]:not([data-mobile]):not(:has(> [data-slot="liquid-glass"])) {
+    background-color: color-mix(in srgb, var(--sunk) 58%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+}
+
+/* Without a blur to read through, a see-through panel would show the
+ * pixels sharp under its words, so such a browser keeps solid panels. */
+@supports not (backdrop-filter: blur(1px)) {
+  .losos-shell:has(> [data-pixel-field]) [data-slot="card"],
+  .losos-shell:has(> [data-pixel-field]) [data-slot="sidebar"] {
+    background-color: revert-layer;
+  }
+}

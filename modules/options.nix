@@ -500,12 +500,12 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Boot the appliance with GRUB in legacy BIOS mode instead of
-        systemd-boot on UEFI. The first target drive then also carries a 1 MiB
-        BIOS boot partition for GRUB's core image. The installer sets this
-        itself: it is true when the installer medium was booted in BIOS mode
-        (no /sys/firmware/efi); `--uefi` requires booting the installer in UEFI
-        mode so systemd-boot can write the firmware boot entry.
+        Boot the appliance with GRUB in legacy BIOS mode instead of GRUB on
+        UEFI. The first target drive then also carries a 1 MiB BIOS boot
+        partition for GRUB's core image. The installer sets this itself: it
+        is true when the installer medium was booted in BIOS mode (no
+        /sys/firmware/efi); `--uefi` requires booting the installer in UEFI
+        mode so GRUB can write the firmware boot entry.
         Mostly for testing the installed system in a BIOS-only VM.
       '';
     };
@@ -2833,8 +2833,8 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Sign people in to the admin pages with Authelia, at /auth/ on the
-        box. Each person has their own name and password, and their groups
+        Sign people in to the admin pages with LosOS Login, at /auth/ on
+        the box. Each person has their own name and password, and their groups
         decide which parts of the admin pages they can use. The first person
         is made when the box is claimed and is an administrator. The spare
         key opens the box with or without this.
@@ -2844,7 +2844,7 @@ in
     identity.port = lib.mkOption {
       type = lib.types.port;
       default = 9091;
-      description = "Loopback port Authelia listens on. nginx serves it at /auth/.";
+      description = "Loopback port LosOS Login listens on. nginx serves it at /auth/.";
     };
 
     # ── LosOS Chat (modules/chat.nix, backend/src/chat.rs) ─────────────────
@@ -2915,15 +2915,15 @@ in
     # ── Super duper secure messaging mode (modules/super-duper-secure-messaging.nix) ──
     superDuperSecureMessaging.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
-        Run Super duper secure messaging mode: separate, opt-in conversations
+        Run Super duper secure messaging mode: separate conversations
         in chat beside the Matrix rooms, carried by SimpleX relays. No user
         identifiers at all: no phone number, no username, no ID; contacts are
         added only by a one-time invitation link (or its QR code) passed out
         of band. Messages are end-to-end encrypted; relay (SMP) servers
         cannot read them; nothing touches Synapse or Matrix, and nothing
-        leaves the box except encrypted to SimpleX relays. Opt-in, sits
+        leaves the box except encrypted to SimpleX relays. On by default, sits
         alongside ordinary chat, which is unchanged. Only takes effect with
         losos.chat.enable. Text only for now.
       '';

@@ -14,7 +14,7 @@ cargo test --manifest-path backend/tear/Cargo.toml
 PBT_REPLAY=<tpbt1_ token> cargo test --manifest-path backend/tear/Cargo.toml --test <file> <property>
 ```
 
-`<file>` is `edge_path` or `sheets_core`; `<property>` is the test name. Replay runs the saved minimal case once, without shrinking.
+`<file>` is `edge_path`, `sheets_core` or `sheets_core_known_bugs`; `<property>` is the test name. Replay runs the saved minimal case once, without shrinking.
 
 ## Bump the pinned rev
 

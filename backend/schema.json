@@ -1747,14 +1747,30 @@
         "in": "{\"user\":\"...\" (optional, defaults to notshared),\"password\":\"...\"}",
         "out": "setPasswordResponse"
       },
+      "GET /api/agents/tools": {
+        "auth": true,
+        "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/method\", \"losos/path\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool, \"losos/query\": [...], \"losos/rawBody\": bool}>]}",
+        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A destructive tool's inputSchema requires `confirm`, the tool's own name. The list is advice: every call is still checked as any other request."
+      },
+      "GET /api/agents/grants": {
+        "auth": true,
+        "out": "{\"write\": bool, \"admin\": bool, \"secure\": bool}",
+        "note": "What the signed-in person lets the AI tools on their computers do beyond reading (src/agents/grants.rs, $LOSOS_STATE_DIR/agent-grants.json): change things, act as the administrator they are, and reach super duper secure messaging. All off until the person turns them on. A person only; 403 for anyone else."
+      },
+      "POST /api/agents/grants": {
+        "auth": true,
+        "in": "{\"write\"?: bool, \"admin\"?: bool, \"secure\"?: bool}",
+        "out": "{\"write\": bool, \"admin\": bool, \"secure\": bool}",
+        "note": "Change the person's own grants; what the body leaves out stays. Never from the AI tools themselves (the companion is refused, agents.json lists the route under never), and admin only for an administrator (403). An unknown key is 400."
+      },
       "GET /api/me": {
         "auth": true,
         "out": "{\"name\": \"...\"|null, \"displayName\": \"...\"|null, \"picture\": \"...\"|null, \"banner\": \"...\"|null, \"accent\": \"teal\"|\"blue\"|\"violet\"|\"rose\"|\"amber\"|\"green\", \"accentChosen\": bool, \"groups\": [\"...\"], \"admin\": bool, \"spareKey\": bool, \"sections\": [\"...\"], \"standalone\": bool, \"edge\": bool, \"locked\": [\"twoFactor\"|\"password\"], \"shared\": [\"mail\", \"chat\", \"contacts\"], \"role\": \"owner\"|\"admin\"|\"moderator\"|\"member\"|\"guest\", \"roleName\": \"...\"|null, \"reports\": n (moderators only)}",
-        "note": "Who is calling (backend/src/http.rs, get_me). A person signed in at the box's sign-in page (Authelia at /auth/) arrives as the Remote-User nginx sets from Authelia's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=authelia), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). A company edge the owner lets manage the box (POST /api/edge/manage) answers with edge true, name null, admin false and the sections it may use. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
+        "note": "Who is calling (backend/src/http.rs, get_me). A person signed in at the box's sign-in page (LosOS Login at /auth/) arrives as the Remote-User nginx sets from LosOS Login's answer; lososd looks them up in the people file it writes (backend/src/people.rs) and answers with their name, groups and the sections of backend/sections.json those groups open. `standalone` is true when this box signs people in itself (LOSOS_IDENTITY=losos-login), which is when the Users pane is shown. The spare key answers with name null, admin true and spareKey true. The admin pages show the panes `sections` names and hide the rest. 401 signed out; 403 with noAccount:true for a Remote-User the people file does not hold (removed since they signed in). A company edge the owner lets manage the box (POST /api/edge/manage) answers with edge true, name null, admin false and the sections it may use. `locked` lists what a rule of LosOS Login holds the person to their own account for (backend/src/login.rs); while it is not empty, `sections` is [\"account\"], `admin` is false, and every other route but the signed-in ones answers 403 with locked:true. `shared` (a person's only) names the apps that run as the `shared` user and are live on this box now, which is only while it shares its storage: the page draws their entries only when they are named here. `role` is the caller's role, a layer over their groups (backend/src/roles.rs), and `roleName` the name of a role of the box's own when they hold one. `reports` counts the open reports for anyone who can open the Moderation pane."
       },
       "GET /api/chat": {
         "auth": true,
-        "out": "{\"available\": bool, \"reason\": \"up\"|\"starting\", \"serverName\": \"...\", \"federation\": bool}",
+        "out": "{\"available\": bool, \"reason\": \"up\"|\"starting\", \"serverName\": \"...\", \"federation\": bool, \"gifs\": {\"giphy\": null|{\"key\": \"...\", \"rating\": \"g\"|\"pg\"|\"pg-13\"|\"r\"}, \"tenor\": bool}}",
         "note": "LosOS Chat (backend/src/chat.rs, modules/chat.nix): whether the homeserver answers, and the part after the colon in every user ID. 404 {\"error\"} when chat is not live on this box: it is off, or the box does not both share its storage and belong to a mesh."
       },
       "GET /api/chat/people": {
@@ -1827,7 +1843,7 @@
         "auth": true,
         "in": "{\"twoFactor\": bool, \"passwordDays\": 0..1200}",
         "out": "{\"twoFactor\": bool, \"passwordDays\": n}",
-        "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and Authelia keeps them out of LosOS Cloud and LosOS Repos, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
+        "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and LosOS Login keeps them out of LosOS Cloud and LosOS Repos, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
       },
       "POST /api/people/two-factor/reset": {
         "auth": true,
@@ -1899,12 +1915,6 @@
         "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\"}",
         "note": "The caller's own name (1 to 100 characters, one line) and email address. LosOS Cloud and LosOS Repos get them too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
       },
-      "POST /api/account/code": {
-        "auth": true,
-        "in": "{\"password\": \"...\"}",
-        "out": "{\"code\": \"...\"}",
-        "note": "The one-time code LosOS Login last made for the caller, which it asks for before they add or remove an authenticator app or a passkey. The box sends no email, so the code is read from Authelia's notification file, behind the caller's password. 403 with wrongPassword:true, 404 with noCode:true. Section account."
-      },
       "GET /api/recovery": {
         "auth": true,
         "out": "recoveryResponse"
@@ -1923,9 +1933,9 @@
       },
       "POST /api/devices/backups": {
         "auth": true,
-        "in": "{\"device\":\"...\"}",
-        "out": "{\"cloud\": {\"user\",\"appPassword\",\"path\"}|null, \"git\": {\"user\",\"token\",\"path\"}|null, \"gitOff\"?: true, \"problems\"?: [\"...\"]}",
-        "note": "Both credentials a computer's backups need, for LosOS Desktop's `losos-backup sign-in box` (backend/src/losos.rs cmd_device_backups). The caller is a person: LosOS Login's device code sign-in as the client `losos-backups` (losos_access::BACKUPS_CLIENT_ID), whose token reaches this route and nothing else, or a person signed in in the browser. No password: LosOS Login asked for it, the second factor and consent. The person's own accounts (the owner's are notshared and the configuration repository's owner): a LosOS Cloud app password and a LosOS Repos token named `LosOS on <device>`, each replacing one of that name, and a person new to LosOS Cloud is made there first. `git` is null with gitOff on a box without LosOS Repos; an app that could not make one leaves its key null and says why in `problems`. 503 when neither could; 403 with locked:true for an account LosOS Login holds to its rules; 400 for a body of the wrong shape or a bad device name. Section signed-in. HTTP-only."
+        "in": "{\"device\":\"...\", \"only\"?: \"cloud\"|\"repos\"}",
+        "out": "{\"cloud\": {\"user\",\"appPassword\",\"path\"}|null, \"repos\": {\"user\",\"token\",\"path\"}|null, \"reposOff\"?: true, \"problems\"?: [\"...\"]}",
+        "note": "Both credentials a computer's backups need, for LosOS Desktop's `losos-backup sign-in box` (backend/src/losos.rs cmd_device_backups), or with `only` just one, for the terminal client's `losos cloud setup` and `losos repos setup`. The caller is a person: LosOS Login's device code sign-in as the client `losos-backups` (losos_access::BACKUPS_CLIENT_ID), whose token reaches this route and nothing else, or a person signed in in the browser. No password: LosOS Login asked for it, the second factor and consent. The person's own accounts (the owner's are notshared and the configuration repository's owner): a LosOS Cloud app password and a LosOS Repos token named `LosOS on <device>`, each replacing one of that name, and a person new to LosOS Cloud is made there first. `repos` is null with reposOff on a box without LosOS Repos; an app that could not make one leaves its key null and says why in `problems`. 503 when neither could; 403 with locked:true for an account LosOS Login holds to its rules; 400 for a body of the wrong shape or a bad device name. Section signed-in. HTTP-only."
       },
       "POST /api/devices/directory": {
         "auth": true,

@@ -118,46 +118,35 @@ export default defineMessages({
     sk: "Náhradný kľúč, ktorý ste si zapísali, prestane fungovať.",
     de: "Der Ersatzschlüssel, den du dir notiert hast, funktioniert dann nicht mehr.",
   },
-  "credentials.name.autheliaJwt.title": {
-    en: "Confirmation links",
-    sk: "Potvrdzovacie odkazy",
-    de: "Bestätigungslinks",
-  },
-  "credentials.name.autheliaJwt.detail": {
-    en: "Signs the links LosOS Login uses to confirm it is you, for example when you add a passkey.",
-    sk: "Podpisuje odkazy, ktorými LosOS Login overuje, že ste to vy, napríklad pri pridaní prístupového kľúča.",
-    de: "Signiert die Links, mit denen LosOS Login bestätigt, dass du es bist, etwa wenn du einen Passkey hinzufügst.",
-  },
-  "credentials.name.autheliaJwt.rotate": {
-    en: "A confirmation link that is still open stops working. LosOS Login restarts, which takes a few seconds.",
-    sk: "Potvrdzovací odkaz, ktorý je ešte otvorený, prestane fungovať. LosOS Login sa reštartuje, čo trvá pár sekúnd.",
-    de: "Ein Bestätigungslink, der noch offen ist, funktioniert dann nicht mehr. LosOS Login startet neu, das dauert ein paar Sekunden.",
-  },
-  "credentials.name.autheliaSession.title": { en: "Sessions", sk: "Relácie", de: "Sitzungen" },
-  "credentials.name.autheliaSession.detail": {
-    en: "Protects everyone's sign-in to this box.",
-    sk: "Chráni prihlásenie každého do tohto zariadenia.",
-    de: "Schützt die Anmeldung aller an dieser Box.",
-  },
-  "credentials.name.autheliaSession.rotate": {
-    en: "Everyone is signed out, you too, and signs in again.",
-    sk: "Všetci budú odhlásení, aj vy, a prihlásia sa znova.",
-    de: "Alle werden abgemeldet, du auch, und melden sich neu an.",
-  },
   "credentials.name.autheliaStorage.title": {
-    en: "Second factors",
-    sk: "Druhé faktory",
-    de: "Zweite Faktoren",
+    en: "Older second factors",
+    sk: "Staršie druhé faktory",
+    de: "Ältere zweite Faktoren",
   },
   "credentials.name.autheliaStorage.detail": {
-    en: "Encrypts the passkeys and authenticator codes people set up. It cannot change without losing them.",
-    sk: "Šifruje prístupové kľúče a overovacie kódy, ktoré si ľudia nastavili. Nedá sa zmeniť bez ich straty.",
-    de: "Verschlüsselt die Passkeys und Authenticator-Codes, die Personen eingerichtet haben. Ändern geht nicht, ohne sie zu verlieren.",
+    en: "Opens what an older LosOS Login kept, for moving second factors over once.",
+    sk: "Otvára to, čo uchovával starší LosOS Login, aby sa druhé faktory raz preniesli.",
+    de: "Öffnet, was ein älteres LosOS Login aufbewahrt hat, um zweite Faktoren einmal zu übernehmen.",
   },
   "credentials.name.autheliaStorage.rotate": {
-    en: "Everyone's second factors would be lost.",
-    sk: "Druhé faktory všetkých by sa stratili.",
-    de: "Die zweiten Faktoren aller gingen verloren.",
+    en: "Second factors not moved over yet would be lost.",
+    sk: "Druhé faktory, ktoré sa ešte nepreniesli, by sa stratili.",
+    de: "Zweite Faktoren, die noch nicht übernommen wurden, gingen verloren.",
+  },
+  "credentials.name.loginFactorKey.title": {
+    en: "Authenticator apps",
+    sk: "Overovacie aplikácie",
+    de: "Authenticator-Apps",
+  },
+  "credentials.name.loginFactorKey.detail": {
+    en: "Seals the authenticator app secrets LosOS Login keeps.",
+    sk: "Pečatí tajomstvá overovacích aplikácií, ktoré uchováva LosOS Login.",
+    de: "Versiegelt die Geheimnisse der Authenticator-Apps, die LosOS Login aufbewahrt.",
+  },
+  "credentials.name.loginFactorKey.rotate": {
+    en: "Everyone's authenticator apps would stop working and have to be added again.",
+    sk: "Overovacie aplikácie všetkých by prestali fungovať a museli by sa pridať znova.",
+    de: "Die Authenticator-Apps aller würden nicht mehr funktionieren und müssten neu hinzugefügt werden.",
   },
   "credentials.name.mailMaster.title": { en: "Mail access", sk: "Prístup k pošte", de: "Mail-Zugang" },
   "credentials.name.mailMaster.detail": {
@@ -214,36 +203,6 @@ export default defineMessages({
     en: "Change them on the Backup pane.",
     sk: "Zmeňte ich v časti Záloha.",
     de: "Ändere sie im Bereich Sicherung.",
-  },
-  "credentials.name.autheliaOidcHmac.title": {
-    en: "Companion tokens",
-    sk: "Tokeny pomocníka",
-    de: "Tokens des Begleiters",
-  },
-  "credentials.name.autheliaOidcHmac.detail": {
-    en: "Signs the tokens LosOS Login gives the AI agent companion. A new one would sign every companion out.",
-    sk: "Podpisuje tokeny, ktoré LosOS Login dáva pomocníkovi pre nástroje AI. Nový by odhlásil každého pomocníka.",
-    de: "Signiert die Tokens, die LosOS Login dem Begleiter für KI-Werkzeuge gibt. Ein neues würde jeden Begleiter abmelden.",
-  },
-  "credentials.name.autheliaOidcHmac.rotate": {
-    en: "Every AI agent companion is signed out.",
-    sk: "Každý pomocník pre nástroje AI sa odhlási.",
-    de: "Jeder Begleiter für KI-Werkzeuge wird abgemeldet.",
-  },
-  "credentials.name.autheliaOidcJwks.title": {
-    en: "Signing key",
-    sk: "Podpisový kľúč",
-    de: "Signaturschlüssel",
-  },
-  "credentials.name.autheliaOidcJwks.detail": {
-    en: "The private key LosOS Login signs who someone is with, for the companion.",
-    sk: "Súkromný kľúč, ktorým LosOS Login pre pomocníka podpisuje, kto kto je.",
-    de: "Der private Schlüssel, mit dem LosOS Login für den Begleiter signiert, wer jemand ist.",
-  },
-  "credentials.name.autheliaOidcJwks.rotate": {
-    en: "Every AI agent companion is signed out.",
-    sk: "Každý pomocník pre nástroje AI sa odhlási.",
-    de: "Jeder Begleiter für KI-Werkzeuge wird abgemeldet.",
   },
   "credentials.name.oidcLososd.title": {
     en: "Admin pages' own key",
