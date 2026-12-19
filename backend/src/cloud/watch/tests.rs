@@ -27,7 +27,7 @@ fn next_change(changes: &mut Receiver<Changed>) -> Changed {
     let end = Instant::now() + Duration::from_secs(5);
     loop {
         match changes.try_recv() {
-            Ok(changed) => return changed,
+            Ok(event) => return event,
             Err(TryRecvError::Empty) if Instant::now() < end => {
                 std::thread::sleep(Duration::from_millis(20));
             }
