@@ -240,8 +240,7 @@
       "constant": 1
     },
     "admin-ui/app/src/cloud/office/paper/page.ts": {
-      "long-doc-comment": 1,
-      "constant": 7
+      "constant": 6
     },
     "admin-ui/app/src/cloud/office/paper/selection-bar.tsx": {
       "constant": 1
@@ -1188,9 +1187,6 @@
     "nix/demo/edgeless/bootstrap.ts": {
       "constant": 3
     },
-    "nix/hooks/lib.ts": {
-      "long-doc-comment": 1
-    },
     "nix/tests/app-builder/shots.ts": {
       "constant": 9
     },
@@ -1246,7 +1242,7 @@
       "constant": 3
     },
     "nix/tests/office-paper-shots.ts": {
-      "constant": 6
+      "constant": 5
     },
     "nix/tests/profile-screens.ts": {
       "constant": 2

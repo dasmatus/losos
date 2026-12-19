@@ -74,17 +74,17 @@ license = "AGPL-3.0-or-later"
 [workspace.dependencies]
 # The SDK: the plugin host's imports as plain Rust, and the export macro,
 # losos-project/common's, shared with LosOS Desktop.
-losos-plugin = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-plugin = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-widget = { path = "backend/plugins/widget" }
 losos-names = { path = "backend/plugins/names" }
 losos-page = { path = "backend/plugins/page" }
 losos-report = { path = "backend/plugins/report" }
 # What LosOS's reports share with LosOS Desktop's: the text, fingerprints,
 # redaction and GitHub's device flow, with no I/O.
-losos-report-core = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-report-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-gate = { path = "backend/plugins/gate" }
 # MDX and Markdown to sanitized HTML, common's, for the page plugins.
-losos-mdx = { git = "https://github.com/losos-project/common", rev = "8b8e09f2d2c1d58dd074a5eba589a4206e8dde2e" }
+losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 anyhow = "1"

@@ -13,6 +13,7 @@
  * page, and a picture is only ever a file beside the document or an
  * https address. */
 
+import { layoutOf } from "./layout";
 import type { Node as PMNode } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
@@ -230,17 +231,15 @@ export function tocPlugin(ctx: ViewContext) {
   const fill = (view: EditorView) => {
     const lists = view.dom.querySelectorAll<HTMLOListElement>(".paper-toc-list");
     if (lists.length === 0) return;
-    const items: { level: number; text: string }[] = [];
-    view.state.doc.descendants((n) => {
-      if (n.type.name === "heading") items.push({ level: Number(n.attrs["level"]), text: n.textContent });
-      return n.isBlock && !n.isTextblock;
-    });
+    // The title page's headings are not chapters, and levels count from
+    // the chapters' own (layout.ts).
+    const items = layoutOf(view.state)?.headings ?? [];
     for (const list of lists) {
       list.replaceChildren(
         ...(items.length === 0
           ? [el("li", "paper-placeholder", ctx.label("noHeadings"))]
           : items.map((h) => {
-              const li = el("li", `paper-toc-${h.level}`, h.text);
+              const li = el("li", `paper-toc-${h.depth}`, h.number === null ? h.text : `${h.number}\u2002${h.text}`);
               li.dataset["target"] = slug(h.text);
               return li;
             })),
@@ -252,7 +251,7 @@ export function tocPlugin(ctx: ViewContext) {
       fill(view);
       return {
         update: (v, prev) => {
-          if (v.state.doc !== prev.doc) fill(v);
+          if (v.state.doc !== prev.doc || layoutOf(v.state) !== layoutOf(prev)) fill(v);
         },
       };
     },
