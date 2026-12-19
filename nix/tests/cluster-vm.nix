@@ -1,7 +1,7 @@
 # The coexistence gate: one host, two Kubernetes instances, two container
 # runtimes.
 #
-# modules/cluster.nix runs a k3s server (the LOCAL cluster, this box's Nextcloud) and an rke2 agent (the MESH cluster, Longhorn and mesh compute)
+# modules/cluster.nix runs a k3s server (the LOCAL cluster, this box's own apps) and an rke2 agent (the MESH cluster, Longhorn and mesh compute)
 # side by side on one appliance. That arrangement used to rest on an open
 # question, and this file used to be the thing that answered it. The question is
 # closed now, and the answer was the bad one:
@@ -76,7 +76,7 @@
 # nothing else in the suite covers it: with the edge VM gone, the appliance's
 # own workload keeps serving, and it comes back after a reboot taken while the
 # edge is still down. If that ever stops holding, every joined appliance loses
-# Nextcloud for the length of any edge outage spanning the 00:07
+# LosOS Cloud for the length of any edge outage spanning the 00:07
 # unconditional reboot (modules/updates.nix), silently, on a box with no shell.
 #
 # ── What this test does NOT cover ───────────────────────────────────────────

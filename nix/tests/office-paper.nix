@@ -87,7 +87,6 @@ pkgs.testers.nixosTest {
         backend.package = lososPkgs.losos-ctl;
         admin.ui = noLab lososPkgs.losos-admin-ui;
         cloud.enable = true;
-        forgejo.enable = false;
         mdns.enable = true;
       };
       specialisation = lib.mkIf (beforeUi != null) {

@@ -1,6 +1,6 @@
-//! `CalDAV` and `CardDAV`, at the addresses Nextcloud gives them, so a phone
-//! that synced calendars and contacts with Nextcloud (`DAVx5`, iOS, the
-//! Nextcloud apps' account setup, Thunderbird) finds them in the same place:
+//! `CalDAV` and `CardDAV`, at the addresses the sync apps expect, so a phone
+//! that synced calendars and contacts (`DAVx5`, iOS, the sync apps' account
+//! setup, Thunderbird) finds them in the same place:
 //!
 //! - `/remote.php/dav/principals/users/<login>/`, the person;
 //! - `/remote.php/dav/calendars/<login>/<calendar>/<object>.ics`;
@@ -1016,7 +1016,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nextcloud_addresses_route_to_the_right_place() {
+    fn dav_addresses_route_to_the_right_place() {
         let r = |p: &str| route(p).map(std::result::Result::ok);
         assert_eq!(
             r("/remote.php/dav/principals/users/eva/"),

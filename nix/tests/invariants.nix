@@ -165,8 +165,6 @@ assert must
     && lib.elem "losos-git.service" config.systemd.services.losos-repos.aliases
   )
   "LosOS Repos is not on the box: no /repos/ route (or its legacy /git/ twin) on the front vhost or no losos-repos.service, so the configuration repository has nowhere to go and the nightly update stops following main";
-assert must (lib.elem "r /var/lib/losos/k3s-static-pods/forgejo.yaml" config.systemd.tmpfiles.rules)
-  "the Forgejo static pod of an older generation is not removed: it keeps port 3000, where LosOS Repos listens for lososd";
 assert must (mesh.boot.kernel.sysctl."vm.overcommit_memory" == 1)
   "vm.overcommit_memory is not settled on a box that joins the mesh: rke2 and redis both define it, and a clash means a box with Join the mesh on does not build";
 assert must (lib.elem "node.longhorn.io/create-default-disk=true" mesh.services.rke2.nodeLabel)

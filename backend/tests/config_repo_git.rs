@@ -3,7 +3,7 @@
 //! `backend/src/losos.rs` tests the sync decision over the fake's two-sided
 //! history; this file holds the real [`Losos`] implementation to the same
 //! contract with an actual repository, a bare remote and a clone that pushes
-//! — the arrangement the box and LosOS Repos are in. No Forgejo: the remote is
+//! — the arrangement the box and LosOS Repos are in. No server: the remote is
 //! a path, which is the `$LOSOS_CONFIG_REMOTE_URL` seam `nix/tests/admin-vm.nix`
 //! uses too.
 

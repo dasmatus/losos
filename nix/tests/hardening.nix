@@ -10,7 +10,7 @@
 # staged behind separate flags rather than one boolean.
 #
 # The appliance runs two Kubernetes instances (modules/cluster.nix): a local
-# k3s server for its own Nextcloud, and an rke2 agent that joins
+# k3s server for its own apps, and an rke2 agent that joins
 # the edge for Longhorn and mesh compute. That makes this test's second job at
 # least as important as its first. Nearly every published hardening baseline
 # was written for a machine that does not run a container runtime, and roughly
@@ -39,7 +39,7 @@
 #     same whether it is on or off is an easy bug to ship and a hard one to
 #     notice.
 #
-# Deliberately does NOT boot k3s or rke2. Pulling the ~2.6 GiB Nextcloud image
+# Deliberately does NOT boot k3s or rke2. Pulling the ~2.6 GiB container images
 # into a test VM is a multi-hour build that exercises no line of this module —
 # the same reasoning nix/tests/admin-vm.nix gives. What this file asserts is that
 # the *kernel surface* those two need is untouched; that they then come up is

@@ -3,16 +3,20 @@ use super::*;
 #[test]
 fn devices_get_a_readable_name() {
     assert_eq!(
-        device_name("Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud, nixos)"),
-        "Nextcloud desktop on Linux"
+        device_name("Mozilla/5.0 (Linux) mirall/3.16.0 (nixos)"),
+        "Desktop sync client on Linux"
     );
     assert_eq!(
-        device_name("Mozilla/5.0 (Windows) mirall/3.16.0 (Nextcloud)"),
-        "Nextcloud desktop on Windows"
+        device_name("Mozilla/5.0 (Windows) mirall/3.16.0"),
+        "Desktop sync client on Windows"
     );
     assert_eq!(
-        device_name("Mozilla/5.0 (Android) Nextcloud-android/3.30.0"),
-        "Nextcloud on Android"
+        device_name("Mozilla/5.0 (Android) SyncApp/3.30.0"),
+        "Android sync client"
+    );
+    assert_eq!(
+        device_name("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"),
+        "iOS sync client"
     );
     assert_eq!(device_name(""), "A device");
     assert_eq!(device_name("curl/8.0"), "curl/8.0");

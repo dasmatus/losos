@@ -280,9 +280,9 @@ export default defineMessages({
   // ── Devices ───────────────────────────────────────────────────────────
   "cloud.devices.addTitle": { en: "Sync a computer or phone", sk: "Synchronizovať počítač alebo telefón", de: "Computer oder Handy synchronisieren" },
   "cloud.devices.addBody": {
-    en: "Install the Nextcloud app on the computer or phone and give it this server address. It opens a page here to sign in.",
-    sk: "Nainštalujte do počítača alebo telefónu aplikáciu Nextcloud a zadajte jej túto adresu servera. Na prihlásenie otvorí stránku tu.",
-    de: "Installiere die Nextcloud-App auf dem Computer oder Handy und gib diese Serveradresse an. Zum Anmelden öffnet sie hier eine Seite.",
+    en: "Install the LosOS app on the computer or phone and give it this server address. It opens a page here to sign in.",
+    sk: "Nainštalujte do počítača alebo telefónu aplikáciu LosOS a zadajte jej túto adresu servera. Na prihlásenie otvorí stránku tu.",
+    de: "Installiere die LosOS-App auf dem Computer oder Handy und gib ihr diese Serveradresse. Zum Anmelden öffnet sie hier eine Seite.",
   },
   "cloud.devices.server": { en: "Server address", sk: "Adresa servera", de: "Serveradresse" },
   "cloud.devices.webdav": { en: "WebDAV address, for a file manager", sk: "Adresa WebDAV pre správcu súborov", de: "WebDAV-Adresse für einen Dateimanager" },

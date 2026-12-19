@@ -692,16 +692,16 @@ async function cmdPublish(): Promise<void> {
     const name = nameOf(n);
     log(`waiting for ${name}.losos.cfd to answer through the edge (the rebuild, then the first heartbeat)`);
     const started = Date.now();
-    let r = through(name, "/nextcloud/status.php");
+    let r = through(name, "/status.php");
     while (r.status !== 200) {
       if (Math.floor((Date.now() - started) / 1000) >= 2400) {
         die(`${name} did not answer through the edge in 40 minutes: ${r.text}`);
       }
       await sleep(15000);
-      r = through(name, "/nextcloud/status.php");
+      r = through(name, "/status.php");
     }
     process.stderr.write(
-      `   ${name}.losos.cfd/nextcloud/status.php through the edge: ${r.text.replace(/\n/g, "")}\n`,
+      `   ${name}.losos.cfd/status.php through the edge: ${r.text.replace(/\n/g, "")}\n`,
     );
     const root = through(name, "/");
     process.stderr.write(

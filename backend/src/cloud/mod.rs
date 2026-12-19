@@ -2,11 +2,10 @@
 //! the `losos-cloud` binary.
 //!
 //! [`store`] keeps the files and the table that gives each one a stable id
-//! and an `ETag`. The rest are ways in: `WebDAV` ([`dav`]) for file managers and
-//! the Nextcloud desktop and phone apps, the parts of Nextcloud's own API
-//! those apps need to sign in and find their way ([`nc`]), and the JSON API
-//! the web app at `/cloud/` uses ([`api`]). [`server`] puts them on one
-//! listener.
+//! and an `ETag`. The rest are ways in: `WebDAV` ([`dav`]) for file managers
+//! and the sync apps, the parts of the app API those apps need to sign in and
+//! find their way ([`nc`]), and the JSON API the web app at `/cloud/` uses
+//! ([`api`]). [`server`] puts them on one listener.
 
 pub mod api;
 pub mod auth;
@@ -18,7 +17,6 @@ pub mod contacts;
 pub(crate) mod convert;
 pub mod dav;
 pub mod extensions;
-pub mod import;
 pub mod mesh;
 pub mod nc;
 pub mod notes;
