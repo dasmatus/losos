@@ -14,10 +14,10 @@
 //   nix/demo/edge-lan/run.ts build [--tag TAG] [--iso PATH] [--edge-qcow2 PATH]
 //                                             download the release images, or
 //                                             use the paths given
-//   nix/demo/edge-lan/run.ts up               start the LAN and the edge,
-//                                             install each box from the ISO,
-//                                             boot and claim them (prints the
-//                                             admin keys)
+//   nix/demo/edge-lan/run.ts up               start the edge, install each
+//                                             box from the ISO, boot and
+//                                             claim them (prints the admin
+//                                             keys)
 //   nix/demo/edge-lan/run.ts walk             the walkthrough, over the API:
 //                                             scenario A (edge off) then B
 //   nix/demo/edge-lan/run.ts join [N]         turn a box's mesh join on for
@@ -35,15 +35,16 @@
 //
 // Host requirements:
 //   * bun on the PATH; no Nix needed when qemu-system-x86_64, qemu-img,
-//     vde_switch, swtpm and OVMF are installed (qemu, vde2, swtpm, edk2-ovmf);
+//     swtpm and OVMF are installed (qemu, swtpm, edk2-ovmf);
 //   * a runtime tool that is missing falls back to `nix shell nixpkgs#<pkg>`
 //     only when Nix is installed, and never to the LosOS flake;
 //   * aria2c is optional but makes the release downloads much faster;
 //   * /dev/kvm for a demo that takes minutes rather than hours — without it
 //     QEMU falls back to software emulation and each install takes about 45
 //     minutes;
-//   * no root: the VMs talk over a VDE switch (a unix socket), and the host
-//     reaches them through QEMU port forwards on 127.0.0.1.
+//   * no root: the VMs share QEMU's loopback multicast socket LAN (mcast
+//     230.0.0.1), and the host reaches them through QEMU port forwards on
+//     127.0.0.1.
 //
 // Knobs (environment variables):
 //   LOSOS_RELEASE_TAG     latest  release tag to download; --tag wins
@@ -53,12 +54,13 @@
 //   LOSOS_EDGE_API_PORT   8443     the edge's registrar …/health
 //   LOSOS_EDGE_HTTPS_PORT 9443     the edge's Traefik, where published boxes
 //                                  answer
+//   LOSOS_LAN_PORT        23458    the QEMU multicast socket LAN port
 //   LOSOS_BOX_MEM/CPUS/DISK_GB, LOSOS_BOX_PASSWORD, LOSOS_BOX_VNC
 //                                  (7 by default; box N's VNC is +N-1)
 //
 // State lives in $LOSOS_DEMO_STATE (default nix/demo/edge-lan/state,
-// gitignored): the release images, the VDE socket, the disks, QMP sockets,
-// logs, and the admin keys.
+// gitignored): the release images, the disks, QMP sockets, logs, and the
+// admin keys.
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -93,6 +95,11 @@ const boxVnc = envNum("LOSOS_BOX_VNC", 7);
 // The password the claim sets on the boxes. Demo only; change it after.
 const boxPassword = env.LOSOS_BOX_PASSWORD || "Losos-demo-2026!";
 const releaseTag = env.LOSOS_RELEASE_TAG || "";
+const lanPort = Number(env.LOSOS_LAN_PORT ?? 23458);
+if (!Number.isInteger(lanPort) || lanPort < 1024 || lanPort > 65535) {
+  die(`LOSOS_LAN_PORT must be an integer in 1024..65535, not ${env.LOSOS_LAN_PORT}`);
+}
+const lanNetdev = `socket,id=lan,mcast=230.0.0.1:${lanPort},localaddr=127.0.0.1`;
 
 function isSocket(path: string): boolean {
   try {
@@ -256,17 +263,6 @@ function compactEdge(doc: any): string {
   });
 }
 
-// ── the LAN ────────────────────────────────────────────────────────────────
-function lanUp(): void {
-  if (isSocket(join(state, "lan.sock", "ctl")) && pidAlive(readPid(join(state, "vde.pid")))) {
-    return;
-  }
-  rmSync(join(state, "lan.sock"), { recursive: true, force: true });
-  rmSync(join(state, "vde.pid"), { force: true });
-  log("starting the virtual LAN (vde_switch)");
-  runTool("vde_switch", "-s", join(state, "lan.sock"), "-d", "-p", join(state, "vde.pid"), "-M", join(state, "vde.mgmt"));
-}
-
 // ── the edge ───────────────────────────────────────────────────────────────
 function edgeVars(fw: Firmware): string {
   const vars = join(state, "edge-vars.fd");
@@ -284,7 +280,6 @@ async function edgeUp(): Promise<void> {
   }
   const base = join(state, "edge-base.qcow2");
   if (!fileNonEmpty(base)) die(`no edge image at ${base}; run: ${arg0} build`);
-  lanUp();
   const overlay = join(state, "edge.qcow2");
   if (!existsSync(overlay)) {
     log("creating the edge's copy-on-write disk");
@@ -306,7 +301,7 @@ async function edgeUp(): Promise<void> {
     "-drive", `file=${overlay},if=virtio,format=qcow2,discard=unmap`,
     "-netdev", `user,id=wan,hostfwd=tcp:127.0.0.1:${edgeApiPort}-:8443,hostfwd=tcp:127.0.0.1:${edgeHttpsPort}-:443`,
     "-device", "virtio-net-pci,netdev=wan,mac=52:54:00:ed:9e:00",
-    "-netdev", `vde,id=lan,sock=${join(state, "lan.sock")}`,
+    "-netdev", lanNetdev,
     "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:ed:9e:01",
     "-device", "virtio-rng-pci",
     "-display", "none",
@@ -379,7 +374,7 @@ async function boxQemu(n: number, boot: string): Promise<void> {
     "-name", `losos-box${n}`, "-machine", "q35", ...accelArgs, "-smp", boxCpus, "-m", boxMem,
     "-drive", `file=${join(state, `box${n}.qcow2`)},if=virtio,format=qcow2,discard=unmap`,
     "-cdrom", join(state, "losos.iso"), "-boot", `order=${boot}`,
-    "-netdev", `vde,id=lan,sock=${join(state, "lan.sock")}`,
+    "-netdev", lanNetdev,
     "-device", `virtio-net-pci,netdev=lan,mac=52:54:00:b0:1${n}:01`,
     "-netdev", `user,id=host,restrict=on,hostfwd=tcp:127.0.0.1:${portOf(n)}-:80`,
     "-device", `virtio-net-pci,netdev=host,mac=52:54:00:b0:1${n}:02`,
@@ -409,7 +404,6 @@ async function boxInstall(n: number): Promise<void> {
     return;
   }
   if (await alive(join(state, `box${n}.qmp`))) die(`box ${n}'s VM is already running`);
-  lanUp();
   const disk = join(state, `box${n}.qcow2`);
   const serialLog = join(state, `box${n}-serial.log`), tpmLog = join(state, `tpm${n}`, "swtpm.log");
   rmSync(disk, { force: true });
@@ -459,7 +453,6 @@ async function boxBoot(n: number): Promise<void> {
     log(`box ${n} already running`);
     return;
   }
-  lanUp();
   log(`box ${n}: booting from its disk`);
   await boxQemu(n, "c");
 }
@@ -742,7 +735,7 @@ async function cmdEdge(args: string[]): Promise<void> {
 }
 
 async function cmdStatus(): Promise<void> {
-  console.log(`LAN switch: ${isSocket(join(state, "lan.sock", "ctl")) ? "up" : "down"}`);
+  console.log(`LAN:        mcast 230.0.0.1:${lanPort} (127.0.0.1)`);
   console.log(`edge VM:    ${(await alive(join(state, "edge.qmp"))) ? "running" : "stopped"}`);
   for (let n = 1; n <= boxes; n++) {
     const running = await alive(join(state, `box${n}.qmp`));
@@ -777,14 +770,6 @@ async function cmdDown(): Promise<void> {
     }
   }
   await edgeOff();
-  const vdePid = join(state, "vde.pid");
-  if (existsSync(vdePid)) {
-    const pid = readPid(vdePid);
-    if (Number.isInteger(pid) && pid > 0) {
-      spawnSync("kill", [String(pid)], { stdio: "ignore" });
-    }
-  }
-  rmSync(vdePid, { force: true });
   log(`down (disks kept in ${state})`);
 }
 

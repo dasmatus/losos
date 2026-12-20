@@ -8,7 +8,7 @@
 // 15 GB), resolves the GitHub release's pre-built assets, writes
 // $LOSOS_DEMO_DIR/stage2.ts and runs it. Images come from GitHub Releases into
 // <dir>/images with aria2c (or curl / fetch) and are checked against their
-// .sha256 sidecars. No Nix flake is evaluated or built; QEMU, VDE, swtpm and
+// .sha256 sidecars. No Nix flake is evaluated or built; QEMU, swtpm and
 // OVMF are used from the system, with Nix only a fallback for a missing runtime
 // tool. --host-mdns is the only step that needs root (sudo, doas, run0, or
 // LOSOS_DEMO_SU).
@@ -17,7 +17,7 @@
 //   --full | --light   pick the size instead of letting the checks pick
 //   --tag TAG          fetch this release tag instead of releases/latest
 //   --pull             accepted for older scripts; no effect
-//   --host-mdns        join this machine to the VMs' network for .local names
+//   --host-mdns        accepted for cleanup; tap bridging is inactive
 //   --write-only       write stage two and stop
 //   --dir DIR          where stage two and the VMs live (default ~/.local/share/losos-demo)
 //
@@ -65,6 +65,10 @@ export function buildAria2Args(url: string, destDir: string, filename: string): 
   return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url];
 }
 export function buildSwtpmArgs(tpmDir: string, sock: string, pidFile: string, logFile: string): string[] { return ["socket", "--tpm2", "--tpmstate", "dir=" + tpmDir, "--ctrl", "type=unixio,path=" + sock, "--pid", "file=" + pidFile, "--log", "file=" + logFile, "-d"]; }
+export function buildLanNetdev(port: number): string {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`LAN port must be an integer in 1024..65535, not ${port}`);
+  return `socket,id=lan,mcast=230.0.0.1:${port},localaddr=127.0.0.1`;
+}
 export function evaluateInstallPoll(s: { alive: boolean; diskBytes: number; quietPolls: number; elapsedMs: number; minInstalledBytes?: number; minElapsedMs?: number; quietNeeded?: number; maxElapsedMs?: number }): "continue" | "done" | "failed_exited_empty" | "failed_timeout" {
   const minInstalledBytes = s.minInstalledBytes ?? 64 * 1024 * 1024, minElapsedMs = s.minElapsedMs ?? 180_000, quietNeeded = s.quietNeeded ?? 6, maxElapsedMs = s.maxElapsedMs ?? 150 * 60_000;
   if (!s.alive) return s.diskBytes >= minInstalledBytes ? "done" : "failed_exited_empty";
@@ -116,6 +120,8 @@ async function main(): Promise<void> {
   let dir = env.LOSOS_DEMO_DIR ?? `${env.XDG_DATA_HOME ?? join(homedir(), ".local", "share")}/losos-demo`;
   let tag = env.LOSOS_RELEASE_TAG ?? "";
   const nixArgs = env.LOSOS_NIX_ARGS ?? "";
+  const lanPort = env.LOSOS_LAN_PORT ? Number.parseInt(env.LOSOS_LAN_PORT, 10) : 23456;
+  if (!Number.isInteger(lanPort) || lanPort < 1024 || lanPort > 65535) die(`LOSOS_LAN_PORT must be an integer in 1024..65535, not ${env.LOSOS_LAN_PORT}`);
   let writeOnly = false;
   let hostMdns = env.LOSOS_DEMO_HOST_MDNS === "1";
   const argv = process.argv.slice(2);
@@ -175,11 +181,11 @@ async function main(): Promise<void> {
   }
   if (nix) row("Nix", run(nix, ["--version"]).split("\n")[0] ?? "", "optional fallback");
   else row("Nix", "not installed", "not required");
-  const runtimeBins = ["qemu-system-x86_64", "qemu-img", "vde_switch", "vde_plug2tap", "swtpm"];
+  const runtimeBins = ["qemu-system-x86_64", "qemu-img", "swtpm"];
   const missingRuntime = runtimeBins.filter((b) => !which(b));
   const ovmfPath = ovmfCandidates.find((p) => exists(p)) ?? "";
   if (!ovmfPath) missingRuntime.push("OVMF");
-  if (missingRuntime.length === 0) row("runtime", "QEMU, VDE, swtpm, OVMF", "ok");
+  if (missingRuntime.length === 0) row("runtime", "QEMU, swtpm, OVMF", "ok");
   else if (nix) row("runtime", missingRuntime.join(", "), "will fetch missing tools via nixpkgs");
   else row("runtime", missingRuntime.join(", "), "install packages or install Nix");
   let mdnsHost = "";
@@ -222,15 +228,12 @@ async function main(): Promise<void> {
     say(`  asset      ${asset.name}${size}${asset.sha256Url ? " + .sha256" : ""}`);
   }
   say("");
-  if (hostMdns && !mdnsHost) {
-    say("--host-mdns needs an mDNS responder here: install Avahi and nss-mdns, or turn");
-    say("on MulticastDNS in systemd-resolved. Carrying on without it."); hostMdns = false;
-  } else if (hostMdns && !suCmd) {
-    say("--host-mdns makes one network device as root, through sudo, doas or run0,");
-    say("and none of them is here. Carrying on without it."); hostMdns = false;
-  } else if (!hostMdns && mdnsHost && mdnsNss && suCmd) {
-    say("To open the boxes as http://<name>.local/ from this machine, add --host-mdns");
-    if (suCmd !== "none") say(`(it asks ${suCmd} once, to make one network device).`);
+  if (hostMdns) {
+    say("--host-mdns tap bridging is not active with the built-in QEMU multicast");
+    say("socket LAN; use the http://127.0.0.1 forwards. VM-to-VM mDNS works automatically.");
+  } else if (mdnsHost && mdnsNss && suCmd) {
+    say("The VMs discover each other by mDNS on their multicast LAN automatically;");
+    say("open them through the http://127.0.0.1 forwards.");
   }
   const boxMem = memGib >= 24 ? 8192 : 4096;
   // ── Stage two ───────────────────────────────────────────────────────────────
@@ -244,7 +247,7 @@ async function main(): Promise<void> {
 //   bun ${stage2Path} download   only download the release images
 //   bun ${stage2Path} build      alias for download
 //   bun ${stage2Path} demo       same as run
-//   bun ${stage2Path} down       stop the VMs and VDE switch (keeps disks/images)
+//   bun ${stage2Path} down       stop the VMs (keeps disks/images)
 //   bun ${stage2Path} host-mdns-off   remove the network device --host-mdns made
 //   bun ${stage2Path} clean      stop everything and delete ${dir}
 `;
@@ -258,7 +261,6 @@ const config = __CONFIG__;
 const tap = "vde-tap77";
 const stateDir = join(config.dir, "state");
 const imagesDir = join(config.dir, "images");
-const lanSock = join(stateDir, "lan.sock");
 function log(...parts) { process.stderr.write("\\x1b[1;36m[" + new Date().toTimeString().slice(0, 8) + "]\\x1b[0m " + parts.join(" ") + "\\n"); }
 function die(message) { process.stderr.write("\\x1b[1;31merror:\\x1b[0m " + message + "\\n"); process.exit(1); }
 function sleepFor(seconds) { if (seconds > 0) spawnSync("sleep", [String(seconds)], { stdio: "ignore" }); }
@@ -288,7 +290,7 @@ function findTool(cmd) {
   if (toolCache.has(cmd)) return toolCache.get(cmd);
   let found = which(cmd) || "";
   if (!found) {
-    const attr = cmd === "vde_switch" || cmd === "vde_plug2tap" ? "vde2" : cmd === "swtpm" ? "swtpm" : "qemu";
+    const attr = cmd === "swtpm" ? "swtpm" : "qemu";
     for (const line of pull(attr).split("\\n")) { const cand = join(line.trim(), "bin", cmd); if (line.trim() && existsSync(cand)) { found = cand; break; } }
   }
   toolCache.set(cmd, found); return found;
@@ -314,11 +316,11 @@ function findOvmf() {
   return { code: "", vars: "" };
 }
 function requireRuntime() {
-  const needed = [["qemu-system-x86_64", "qemu"], ["qemu-img", "qemu"], ["vde_switch", "vde2"], ["vde_plug2tap", "vde2"]];
+  const needed = [["qemu-system-x86_64", "qemu"], ["qemu-img", "qemu"]];
   if (config.mode === "full") needed.push(["swtpm", "swtpm"]); const tools = {};
   for (const [cmd, pkg] of needed) { const found = findTool(cmd); if (!found) missing.add(pkg + " (" + cmd + ")"); tools[cmd] = found; }
   const ovmf = findOvmf(); if (!ovmf.code) missing.add("edk2-ovmf (OVMF_CODE_4M.fd)");
-  if (missing.size) die("missing runtime tools: " + [...missing].join(", ") + ". Install the packages (qemu, vde2, swtpm if full, edk2-ovmf/ovmf) or install Nix so this script can fetch only the missing tool from nixpkgs.");
+  if (missing.size) die("missing runtime tools: " + [...missing].join(", ") + ". Install the packages (qemu, swtpm if full, edk2-ovmf/ovmf) or install Nix so this script can fetch only the missing tool from nixpkgs.");
   return { ...tools, ovmf };
 }
 // ── Downloads: aria2c if present, else curl, else fetch; cached and verified ──
@@ -386,13 +388,7 @@ function assetPath(role) {
   if (!asset) die("release " + config.tag + " has no " + role + " asset");
   return join(imagesDir, asset.name);
 }
-// ── VDE LAN and VMs ───────────────────────────────────────────────────────────
-function startLan(tools) {
-  mkdirSync(stateDir, { recursive: true });
-  if (alive(readPid(join(stateDir, "vde.pid")))) return;
-  rmSync(lanSock, { recursive: true, force: true });
-  if (spawnSync(tools["vde_switch"], ["-s", lanSock, "-d", "-p", join(stateDir, "vde.pid"), "-M", join(stateDir, "vde.mgmt")], { stdio: "inherit" }).status !== 0) die("could not start vde_switch");
-}
+// ── QEMU multicast socket LAN and VMs ────────────────────────────────────────
 function ovmfArgs(tools, name) {
   if (!tools.ovmf.vars) return ["-bios", tools.ovmf.code];
   const vars = join(stateDir, name + "-efivars.fd");
@@ -421,11 +417,12 @@ function launch(tools, args, name) {
 function startEdge(tools) {
   const disk = overlay(tools, assetPath("edge-gateway"), join(stateDir, "edge.qcow2"));
   const nets = ["-netdev", "user,id=wan,hostfwd=tcp:127.0.0.1:18443-:8443,hostfwd=tcp:127.0.0.1:19443-:443", "-device", "virtio-net-pci,netdev=wan,mac=52:54:00:ed:9e:00",
-    "-netdev", "vde,id=lan,sock=" + lanSock, "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:ed:9e:01"];
+    "-netdev", buildLanNetdev(config.lanPort), "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:ed:9e:01"];
   launch(tools, [...baseArgs("losos-edge", 2048), ...ovmfArgs(tools, "edge"), "-drive", "file=" + disk + ",if=virtio,format=qcow2,discard=unmap", ...nets], "edge");
   log("edge gateway: manage page forwarded to http://127.0.0.1:18443/manage/");
 }
 ${buildSwtpmArgs.toString()}
+${buildLanNetdev.toString()}
 ${evaluateInstallPoll.toString()}
 function printTail(path, count) { if (!existsSync(path)) return; try { log("last " + count + " lines of " + path + ":\\n" + readFileSync(path, "utf8").split("\\n").slice(-count).join("\\n")); } catch {} }
 function startSwtpm(tools, n) {
@@ -466,7 +463,7 @@ function waitInstall(n, name, disk) {
   }
 }
 function boxNets(n) {
-  return ["-netdev", "vde,id=lan,sock=" + lanSock, "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1" + n + ":01",
+  return ["-netdev", buildLanNetdev(config.lanPort), "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1" + n + ":01",
     "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:80", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:b0:1" + n + ":02"];
 }
 function tpmArgs(tools, n) { const sock = startSwtpm(tools, n); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
@@ -493,7 +490,7 @@ function startBox(tools, n) {
   }
   log("box " + n + ": http://127.0.0.1:" + (18081 + n - 1) + "/");
 }
-// ── --host-mdns: one tap on the VDE LAN ───────────────────────────────────────
+// ── --host-mdns: cleanup only; the LAN is QEMU's multicast socket ────────────
 function asRoot(args) {
   return config.suCmd === "none"
     ? spawnSync(args[0], args.slice(1), { stdio: "inherit" }).status ?? 1
@@ -510,27 +507,11 @@ function ipCmd() {
 }
 function hostMdnsUp() {
   if (!config.hostMdns) return;
-  const ip = ipCmd();
-  if (!ip) die("--host-mdns needs the ip command (iproute2)");
-  const addr = config.mode === "light" ? "192.168.77.254/24" : "10.77.0.254/24";
-  const show = spawnSync(ip, ["-o", "-4", "addr", "show", "dev", tap], { encoding: "utf8" });
-  if ((show.stdout || "").includes("inet " + addr + " ")) return;
-  log("making " + tap + " at " + addr.split("/")[0] + " for this machine's mDNS");
-  asRoot(["sh", "-c", "'" + ip + "' link show " + tap + " >/dev/null 2>&1 || '" + ip + "' tuntap add dev " + tap + " mode tap user " + process.getuid() + "\\n'" + ip + "' addr flush dev " + tap + " && '" + ip + "' addr add " + addr + " dev " + tap + " && '" + ip + "' link set " + tap + " up"]);
+  log("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use http://127.0.0.1:18081/, http://127.0.0.1:18082/ or http://127.0.0.1:18443/ instead. VM-to-VM mDNS works automatically.");
 }
-function hostMdnsPlug(tools) {
+function hostMdnsPlug() {
   if (!config.hostMdns) return;
-  const pidFile = join(stateDir, "plug2tap.pid");
-  if (alive(readPid(pidFile))) return;
-  const child = spawn(tools["vde_plug2tap"], ["-s", lanSock, tap], { detached: true, stdio: "ignore" });
-  child.unref();
-  writeFileSync(pidFile, String(child.pid) + "\\n");
-  if (config.mdnsHost !== "resolved") return;
-  for (let i = 0; i < 120; i++) {
-    try { if (readFileSync("/sys/class/net/" + tap + "/carrier", "utf8").trim() === "1") break; } catch { break; }
-    sleepFor(1);
-  }
-  if (asRoot(["resolvectl", "mdns", tap, "yes"]) !== 0) log("run as root: resolvectl mdns " + tap + " yes");
+  log("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use http://127.0.0.1:18081/, http://127.0.0.1:18082/ or http://127.0.0.1:18443/ instead. VM-to-VM mDNS works automatically.");
 }
 function hostMdnsOff() {
   stopPid(join(stateDir, "plug2tap.pid"));
@@ -542,7 +523,6 @@ function down() {
   hostMdnsOff();
   for (const name of ["box1", "box2", "edge"]) stopPid(join(stateDir, name + ".pid"));
   for (const n of [1, 2]) stopPid(join(stateDir, "tpm" + n, "swtpm.pid"));
-  stopPid(join(stateDir, "vde.pid"));
   log("down (disks and images kept in " + config.dir + ")");
 }
 function clean() {
@@ -554,8 +534,8 @@ async function runDemo() {
   const tools = requireRuntime();
   await downloadAssets();
   mkdirSync(stateDir, { recursive: true });
-  startLan(tools); startEdge(tools); startBox(tools, 1); startBox(tools, 2);
-  hostMdnsUp(); hostMdnsPlug(tools);
+  startEdge(tools); startBox(tools, 1); startBox(tools, 2);
+  hostMdnsUp(); hostMdnsPlug();
   log("demo started in " + config.dir + "; stop with: bun " + process.argv[1] + " down");
 }
 async function main() {
@@ -570,7 +550,7 @@ async function main() {
 }
 main().catch((error) => die(error instanceof Error ? error.message : String(error)));
 `;
-  const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, assets: selected.assets };
+  const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets };
   writeFileSync(stage2Path, shebang + body.replace("__CONFIG__", JSON.stringify(stage2Config)), { mode: 0o755 });
   say(`Wrote ${stage2Path} (${mode} demo, release ${releaseTag}).`);
   if (writeOnly) { say(`Run it with: bun ${stage2Path}`); process.exit(0); }
