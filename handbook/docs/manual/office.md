@@ -22,13 +22,16 @@ It edits these types in place:
 | Text | `.md`, `.markdown`, `.paper` |
 | Presentations | `.slides` |
 
-Older Microsoft and OpenDocument formats are not edited in place. Opening one
-offers to import it into a native copy: `.odt`, `.docx`, `.docm`, `.dotx`,
-`.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls` and `.csv`
-become a `.paper` document, and `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` and
-`.odg` become a `.slides` presentation. The import keeps the text, headings,
-lists, tables and pictures it can read, and the original file is left as it
-is.
+Older Microsoft and OpenDocument formats are not edited in place. Opening
+one offers to import it into a native copy:
+
+| Imported formats | Native copy |
+| --- | --- |
+| `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.csv` | `.paper` document |
+| `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt`, `.odg` | `.slides` presentation |
+
+The import keeps the text, headings, lists, tables and pictures it can read,
+and leaves the original file untouched.
 
 It shows PDF files without changing them, and Office does not open Visio
 drawings or Apple's Pages, Numbers and Keynote files.
@@ -148,7 +151,11 @@ headings:
 ---
 ```
 
-`template` names a look built into LosOS Office (`stn-01-6910`, the Slovak rules for writing documents) or a template file in LosOS Cloud, by a path from the document's folder or, with a leading `/`, from the top. The template's properties come first and the document's own win, so a document can keep a template's margins and change only its font. Right-click a template and choose **New document from template** to start a document beside it that names it. The same item is in the bar that shows when a template is selected, an open template has **New document from this template** on its toolbar and in the command palette, and the arrow beside **New document** in LosOS Cloud lists the templates in the open folder and in the top-level `Templates` folder. The new document is packed (`.paperx`), starts with the template's text, and copies the template's other properties, such as its language, while its look keeps following the template. Only these properties are read from a template; a template cannot bring a stylesheet or script.
+`template` names either a built-in look (`stn-01-6910`, the Slovak rules for writing documents) or a template file in LosOS Cloud, given relative to the document's folder or from the root with a leading `/`. The template's properties apply first and the document's own override them, so a document can keep a template's margins and change only its font.
+
+To start a document from a template, right-click the template and choose **New document from template**, or use the same item in the selection bar. An open template also offers **New document from this template** on its toolbar and in the command palette, and the arrow beside **New document** in LosOS Cloud lists templates from the current folder and the top-level `Templates` folder.
+
+The new document is packed (`.paperx`). It starts with the template's text and copies its other properties (such as language), while its look continues to follow the template. Only the properties below are read from a template; a template cannot bring a stylesheet or script.
 
 | Property | Values |
 | --- | --- |
@@ -195,15 +202,16 @@ top to change it. Markdown files are LosOS's own, so they open like any other
 document, and any `.md` file offers **Open in LosOS Office** in its right-click
 menu. The same bar's **New workbook** opens a workbook in LosOS Sheets.
 
-The bar above the text has a button for everything Markdown can write, in
-the form GitHub and Obsidian both read: headings, bold, italic,
-strikethrough, highlight, code, subscript and superscript, keys, hidden
-comments, bulleted, numbered and task lists, quotes, code blocks, formulas
-in a line or on their own, tables, folded sections, lines across, callouts,
-links, pictures, links to notes and embeds, tags, block link targets,
-footnotes and properties. Select some text first and the button marks it;
-press it again and the mark comes off. **Ctrl B**, **Ctrl I**, **Ctrl K**
-and **Ctrl E** work too.
+The toolbar above the editor covers the Markdown syntax that GitHub and
+Obsidian both read: headings, inline formatting (bold, italic,
+strikethrough, highlight, code, subscript, superscript, keys, hidden
+comments), lists (bulleted, numbered, task), quotes, code blocks, inline
+and display formulas, tables, folded sections, horizontal rules, callouts,
+links, pictures, note links and embeds, tags, block link targets, footnotes
+and properties.
+
+Select text and click a button to apply a mark; click it again to remove
+it. **Ctrl B**, **Ctrl I**, **Ctrl K** and **Ctrl E** work too.
 Selected text also gets a small bar above it with the marks used most,
 links, mentions and **Ask AI**; see
 [the bar over a selection](admin-pages#the-bar-over-a-selection).

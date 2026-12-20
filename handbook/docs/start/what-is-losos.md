@@ -14,7 +14,7 @@ USB stick, and after that you only use it through a web browser.
 | What you see          | What it is                                                                                      |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
 | **LosOS Cloud**       | Your files, photos, calendars, contacts and boards. The LosOS app syncs with it. At `/cloud/`. |
-| **LosOS Repos**         | Your code repositories, on by default. The box's own Git server. At `/repos/`.                    |
+| **LosOS Repos**       | Your code repositories, on by default. The box's own Git server. At `/repos/`.                    |
 | **The admin pages**   | Where you set up and look after the box. At `/`, reachable only from your local network.         |
 | **The mesh**          | Optional. Spare disk and CPU lent to other LosOS boxes, and borrowed from them.                  |
 | **Remote access**     | Optional. A public address for the box through an edge server, with no port opened at home.      |
@@ -25,8 +25,8 @@ USB stick, and after that you only use it through a web browser.
 
 - **It forgets everything it does not need.** The box rebuilds its system
   disk from scratch on every boot. Only your data, the settings you chose and
-  a short list of system directories survive. They live on an encrypted
-  volume. Anything an attacker, a bug or a mistake changed anywhere else is
+  a short list of system directories survive. They are stored on an
+  encrypted volume. Anything an attacker, a bug or a mistake changed anywhere else is
   gone by the next morning.
 - **It restarts itself every night** at 00:07 and updates itself at 03:00.
   That restart is how it repairs itself. That is also why it has no shell.
@@ -45,11 +45,10 @@ USB stick, and after that you only use it through a web browser.
 
 ## What it is not
 
-- Not a general-purpose server. Without a shell, nobody can configure the box
-  into a state that nobody wrote down.
-- Not a backup. The box is one copy. Keep another copy of anything you cannot
-  lose. The LosOS app is one way to keep it.
-- Not finished. The market is built, the mesh's spare disk is one Hivemind
-  storage pool across boxes over Docker Swarm's encrypted overlay network,
-  and the installer ISO is signed. What is still coming is the business
-  around them: the market stays off until an official edge exists to run it.
+- **It is not a general-purpose server.** Without a shell, nobody can
+  configure the box into an unrecorded state.
+- **It is not a backup.** The box is one copy. Keep another copy of anything
+  you cannot lose; the LosOS app is one way to keep it.
+- **The market is not open yet.** The market is built, spare disk is pooled
+  across boxes over an encrypted network, and the installer ISO is signed,
+  but the market stays off until an official edge exists to run it.

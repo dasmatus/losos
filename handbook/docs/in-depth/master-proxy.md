@@ -68,11 +68,11 @@ names.
 
 ## When a box can't be reached
 
-When Traefik cannot reach a box (it is switched off, restarting or offline,
-or its tunnel is down), the visitor gets a page from the edge that says so,
-in English, Slovak or German after the browser's language, instead of a bare
-"Bad Gateway". The status stays 502, or 504 when the box did not answer in
-time.
+When Traefik cannot reach a box, the visitor sees an error page from the
+edge instead of a bare "Bad Gateway". The box may be switched off,
+restarting or offline, or its tunnel may be down. The page is served in
+English, Slovak or German to match the browser's language, while keeping
+status 502 (or 504 on timeout).
 
 The page needs the edge to end TLS for the name, so it is shown only for
 names the edge still ends TLS for. Once a box ends TLS itself, a visitor to
@@ -439,7 +439,7 @@ box's tunnel. Waiting for the CNAME too keeps Traefik from asking Let's
 Encrypt for a name that does not reach the edge. A live domain lapses after
 three failed rechecks in a row, or at once when the box no longer has a
 payout address or coin key. A box may hold five domains, a domain belongs to one box, and an
-unverified claim is dropped after seven days. Claims live in
+unverified claim is dropped after seven days. Claims are stored in
 `/var/lib/losos-registrar/domains.json`.
 
 On the box, lososd keeps the live domains in
@@ -544,7 +544,7 @@ lookup recorded from Ethereum mainnet and ENS's gateway.
 `edge/vercel/` runs the registrar's API, the same router and the same token
 check, as a Vercel Function, for presentations. A box does not use that
 host unless you set `losos.edgeGateway.registrarUrl` to it; discovery is mDNS.
-The registry lives in a Neon Postgres,
+The registry is stored in Neon Postgres,
 and a status page at `/` shows the registered boxes and the Traefik
 configuration the edge would write for them. It is the control plane only.
 The tunnel, Traefik's TLS, the mesh and the market cannot run on a
