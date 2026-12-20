@@ -202,8 +202,9 @@ hand: [`crates.json`](../crates.json) says which gates cover each member,
 those scripts loop over it, the git hooks read it too (`nix/hooks/lib.ts`),
 and `check-crates` refuses a manifest that disagrees with the workspace.
 
-On pushes to `main`, a CI job runs `cargo fmt` and commits the result. Clippy
-is not auto-fixed.
+On pushes to `main`, a CI job runs `cargo fmt` and opens a pull request
+with the result (`main` refuses a bot push). On any other branch it
+pushes the formatting commit back. Clippy is not auto-fixed.
 
 Another job then rewrites the history so that no commit credits Claude or
 links a claude.ai session, and force-pushes the branches and tags that

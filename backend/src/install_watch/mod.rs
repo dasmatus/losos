@@ -104,7 +104,7 @@ impl Watch {
             *stored = Some(Arc::clone(&state));
         }
         if let Ok(mut stored) = Self::url_slot().lock() {
-            *stored = urls.clone();
+            stored.clone_from(&urls);
         }
         Some(ActiveWatch {
             _server: server,

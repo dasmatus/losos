@@ -534,10 +534,7 @@ async fn login_flow_v2_end_to_end() {
             .uri("/index.php/login/v2")
             .insert_header(("host", "box.local"))
             .insert_header(("x-forwarded-proto", "https"))
-            .insert_header((
-                "user-agent",
-                "Mozilla/5.0 (Linux) mirall/3.16.0",
-            ))
+            .insert_header(("user-agent", "Mozilla/5.0 (Linux) mirall/3.16.0"))
             .to_request(),
     )
     .await;
@@ -807,9 +804,7 @@ async fn login_flow_v1_hands_the_phone_app_a_password() {
         as_alice(TestRequest::post().uri("/cloud/api/connect-v1"))
             .insert_header(("origin", origin))
             .insert_header(("x-forwarded-proto", "https"))
-            .set_json(
-                serde_json::json!({ "client": "Mozilla/5.0 (Android) SyncApp/3.30.0" }),
-            )
+            .set_json(serde_json::json!({ "client": "Mozilla/5.0 (Android) SyncApp/3.30.0" }))
             .to_request()
     };
     assert_eq!(

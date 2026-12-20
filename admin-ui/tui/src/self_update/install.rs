@@ -109,16 +109,18 @@ impl Install {
     }
 
     fn write_temp(
-        mut file: std::fs::File,
+        file: std::fs::File,
         temp: &Path,
         target: &Path,
         bytes: &[u8],
     ) -> Result<(), Problem> {
-        file.write_all(bytes)
-            .and_then(|()| file.flush())
-            .and_then(|()| file.sync_all())
-            .map_err(|error| Install::write_problem(target, &error))?;
-        drop(file);
+        {
+            let mut file = file;
+            file.write_all(bytes)
+                .and_then(|()| file.flush())
+                .and_then(|()| file.sync_all())
+                .map_err(|error| Install::write_problem(target, &error))?;
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

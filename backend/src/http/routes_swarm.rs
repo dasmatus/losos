@@ -6,6 +6,7 @@ use crate::docker::{Account, Daemon, Engine};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::Value;
+use std::future::ready;
 
 impl super::Routes {
     /// The box's Swarm mesh routes.
@@ -30,6 +31,7 @@ impl super::Routes {
     }
 
     async fn get_swarm(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+        ready(()).await;
         guarded_as(&api, &req, "/api/swarm", false, |who| {
             HttpResponse::Ok().json(Mesh::status_of(&Self::daemon(), who.is_admin()))
         })
@@ -40,6 +42,7 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
+        ready(()).await;
         guarded(&api, &req, "/api/swarm/init", true, || {
             let doc = serde_json::from_slice::<Value>(&body).ok();
             let Some(addr) = Self::advertise(doc.as_ref().and_then(|d| d.get("advertiseAddr")))
@@ -62,6 +65,7 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
+        ready(()).await;
         guarded(&api, &req, "/api/swarm/join", true, || {
             let Ok(doc) = serde_json::from_slice::<Value>(&body) else {
                 return err(
@@ -95,6 +99,7 @@ impl super::Routes {
     }
 
     async fn post_swarm_leave(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
+        ready(()).await;
         guarded(&api, &req, "/api/swarm/leave", true, || {
             let daemon = Self::daemon();
             match daemon.swarm_leave() {

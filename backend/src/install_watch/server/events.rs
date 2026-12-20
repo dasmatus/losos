@@ -6,6 +6,7 @@ use actix_web::http::header;
 use actix_web::web::Bytes;
 use actix_web::{web, HttpResponse};
 use futures_core::Stream;
+use std::future::ready;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll};
@@ -17,6 +18,7 @@ pub(super) struct Events;
 
 impl Events {
     pub(super) async fn events(data: web::Data<AppState>) -> HttpResponse {
+        ready(()).await;
         let state = Arc::clone(&data.state);
         let (tx, rx) = mpsc::channel::<Bytes>(64);
         actix_web::rt::spawn(async move {

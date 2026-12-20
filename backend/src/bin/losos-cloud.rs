@@ -12,10 +12,7 @@ use std::path::PathBuf;
 mod serve;
 
 #[derive(Parser)]
-#[command(
-    version,
-    about = "LosOS Cloud: files, WebDAV and the app protocol"
-)]
+#[command(version, about = "LosOS Cloud: files, WebDAV and the app protocol")]
 struct Cli {
     /// Where the files and the database are.
     #[arg(long, default_value = "/var/lib/losos-cloud")]
