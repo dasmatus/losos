@@ -596,10 +596,7 @@ fn repositories_on_disk_without_a_record_are_taken_in() {
     std::fs::write(hooks.join("pre-receive.d/gitea"), "#!/bin/sh\nexit 1\n").unwrap();
     std::fs::write(hooks.join("update.sample"), "#!/bin/sh\n").unwrap();
     let s = start(&dir, &[]);
-    assert!(
-        !hooks.join("pre-receive").exists(),
-        "the old hook is gone"
-    );
+    assert!(!hooks.join("pre-receive").exists(), "the old hook is gone");
     assert!(!hooks.join("pre-receive.d").exists());
     assert!(
         hooks.join("update.sample").exists(),

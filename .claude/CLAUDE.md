@@ -683,8 +683,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   one check that sums the run up. Main, tags, the weekly run and the
   `ci: full` label run everything. A new file a job reads from outside its
   own folders goes into that job's lane in the script.
-  `fmt-bot` pushes `cargo fmt` to main, `iso` imports `losos-ctl` as an
-  artifact and boots the ISO under OVMF and SeaBIOS, tags run
+  `fmt-bot` opens a pull request with `cargo fmt` when a push to main
+  leaves the tree unformatted (`main` refuses a bot push), `iso` imports
+  `losos-ctl` as an artifact and boots the ISO under OVMF and SeaBIOS, tags run
   `release-media`. `history-scrub.yml` rewrites the history after every push
   to main (rules in `.github/scripts/scrub-message.py`), pushing branches
   with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key and tags with the CI token.

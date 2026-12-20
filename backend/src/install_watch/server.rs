@@ -7,6 +7,7 @@ use crate::install_watch::state::WatchState;
 use actix_web::http::header;
 use actix_web::{web, App, HttpResponse, HttpServer};
 use anyhow::Context;
+use std::future::ready;
 use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -103,6 +104,7 @@ impl Drop for ServerHandle {
 
 impl AppState {
     async fn status(data: web::Data<AppState>) -> HttpResponse {
+        ready(()).await;
         HttpResponse::Ok()
             .insert_header((header::CACHE_CONTROL, "no-store"))
             .json(data.state.snapshot())

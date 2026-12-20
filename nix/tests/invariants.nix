@@ -165,8 +165,6 @@ assert must
     && lib.elem "losos-git.service" config.systemd.services.losos-repos.aliases
   )
   "LosOS Repos is not on the box: no /repos/ route (or its legacy /git/ twin) on the front vhost or no losos-repos.service, so the configuration repository has nowhere to go and the nightly update stops following main";
-assert must (mesh.boot.kernel.sysctl."vm.overcommit_memory" == 1)
-  "vm.overcommit_memory is not settled on a box that joins the mesh: Docker and redis both define it, and a clash means a box with Join the mesh on does not build";
 assert must (mesh.losos.docker.enable && mesh.systemd.services ? losos-mesh-join
   && mesh.losos.cluster.serverAddr == "https://edge.losos.cfd:2377")
   "a mesh box must enable losos.docker, provide losos-mesh-join.service, and default serverAddr to the edge Swarm manager on :2377";

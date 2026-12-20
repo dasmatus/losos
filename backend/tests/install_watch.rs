@@ -114,9 +114,8 @@ fn read_until(stream: &mut TcpStream, got: &mut String, needle: &str) {
     let mut buf = [0_u8; 4096];
     while !got.contains(needle) {
         match stream.read(&mut buf) {
-            Ok(0) => break,
+            Ok(0) | Err(_) => break,
             Ok(n) => got.push_str(&String::from_utf8_lossy(&buf[..n])),
-            Err(_) => break,
         }
     }
 }

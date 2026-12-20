@@ -1,4 +1,4 @@
-//! The box's dynamic browser addresses: mDNS hostname and LAN IPv4s.
+//! The box's dynamic browser addresses: mDNS hostname and LAN `IPv4` addresses.
 
 use std::process::Command;
 
@@ -28,7 +28,7 @@ impl Net {
         Self::browser_urls_for(&Self::local_hostname(), port)
     }
 
-    /// Every URL for `host_name` and the machine's LAN IPv4s.
+    /// Every URL for `host_name` and the machine's LAN `IPv4` addresses.
     #[must_use]
     pub fn browser_urls_for(host_name: &str, port: u16) -> Vec<String> {
         let mut urls = vec![Self::format_url(&format!("{host_name}.local"), port)];

@@ -247,16 +247,16 @@ where
 /// and the admin SPA reads these exact key names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
-    pub sharing_my_storage: bool,
+    pub sharing_my_storage: Switch,
     /// `losos.sharingLocally`: share as `kindashared`, with the local
     /// gateways of this box's own network only.
-    pub sharing_locally: bool,
+    pub sharing_locally: Switch,
     pub host_name: String,
     pub gpu_enable: Switch,
     pub proxy_enable: Switch,
-    pub cluster_enable: bool,
+    pub cluster_enable: Switch,
     pub share_compute: Switch,
-    pub lend_enable: bool,
+    pub lend_enable: Switch,
     /// The nightly compute window, as two separate `HH:MM` fields rather than
     /// one `"23:00-07:00"` range. `options.nix` declares
     /// `losos.cluster.computeWindow.start` and `.end` as two options, and
@@ -297,14 +297,14 @@ impl Default for Settings {
     /// fallback whenever a key is missing from the file being parsed.
     fn default() -> Self {
         Settings {
-            sharing_my_storage: false,
-            sharing_locally: false,
+            sharing_my_storage: Switch::Off,
+            sharing_locally: Switch::Off,
             host_name: "losos".to_string(),
             gpu_enable: Switch::Off,
             proxy_enable: Switch::Off,
-            cluster_enable: false,
+            cluster_enable: Switch::Off,
             share_compute: Switch::Off,
-            lend_enable: false,
+            lend_enable: Switch::Off,
             compute_window_start: "23:00".to_string(),
             compute_window_end: "07:00".to_string(),
             hardening_apparmor: Switch::Off,
@@ -320,12 +320,12 @@ impl Settings {
     /// order `schema.json` fixes.
     pub(crate) fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
-            "sharingMyStorage": self.sharing_my_storage,
-            "sharingLocally": self.sharing_locally,
+            "sharingMyStorage": self.sharing_my_storage.on(),
+            "sharingLocally": self.sharing_locally.on(),
             "hostName": self.host_name,
             "gpuEnable": self.gpu_enable.on(),
             "proxyEnable": self.proxy_enable.on(),
-            "clusterEnable": self.cluster_enable,
+            "clusterEnable": self.cluster_enable.on(),
             "shareCompute": self.share_compute.on(),
             "computeWindowStart": self.compute_window_start,
             "computeWindowEnd": self.compute_window_end,
