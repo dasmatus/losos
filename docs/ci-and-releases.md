@@ -187,7 +187,7 @@ With many pull requests open, "up to date" means merging `main` into each
 before it can land. A merge queue does that merging itself: tick "Require
 merge queue" instead. `ci.yml` already runs on `merge_group`, every lane,
 so the queue's runs report `result`. GitHub offers merge queues only to
-repositories an organization owns, so on a personal repository
+repositories an organisation owns, so on a personal repository
 `branch-update.yml` does the merging instead.
 
 `branch-update.yml` merges `main` into every open pull request that has

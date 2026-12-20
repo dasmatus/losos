@@ -57,20 +57,19 @@ does a Claude Code session (`.claude/settings.json`). Anywhere else, run
 `bun nix/hooks/install.ts` once per clone. cargo, bun and the Nix linters come
 from PATH, or from the flake when they are not on it.
 
-pre-push checks the commit it sends, not the working tree: when that commit
-is not a clean `HEAD` it runs in a temporary worktree. A VM test counts as
-touched when its file under `nix/tests/` changed, or a file it names (a
-browser script, a fixture, `screens/`) did, and it runs only when its
-derivation differs from the merge base's, so a change that only reformats
-a test boots nothing. With `/dev/kvm` it is a
-`nix build`; without, the test driver runs under TCG. `LOSOS_HOOKS_VM`
-picks others: `all`, `none`, or a list of check names. A change on CI's
-install lane (the installer, the disk layout, the boot path) adds
-`losos-iso-install`, which runs the real installer from the medium's system
-onto an empty disk, offline, and boots that disk. It builds the whole
-appliance first and needs about 20 GB of free disk (the closure, and the
-installed disk with a copy of it); without KVM its two VMs run under TCG,
-about 40 minutes for the install and as long again for the first boot.
+pre-push checks the commit it sends rather than the working tree, using a
+temporary worktree when that commit is not a clean `HEAD`. A VM test counts
+as touched when its file under `nix/tests/` or a file it references (a
+browser script, fixture or `screens/`) changed, and it runs only if its
+derivation differs from the merge base's. A pure reformat boots nothing.
+
+With `/dev/kvm`, a VM test is a normal `nix build`; without KVM, the driver
+falls back to TCG. `LOSOS_HOOKS_VM` overrides selection (`all`, `none` or a
+list of check names). Changes on CI's install lane (installer, disk layout,
+boot path) add `losos-iso-install`, which runs the real installer offline
+onto an empty disk and boots it. That check builds the full appliance first
+and needs about 20 GB of free disk; under TCG without KVM, its two VMs take
+about 40 minutes for the install and another 40 minutes for the first boot.
 
 Every check writes its log to `.git/losos-hooks/logs/<time>-<hook>/`, and a
 failing one prints its last 40 lines. A check that passed is remembered
@@ -354,7 +353,7 @@ the people working on LosOS, not for owners.
 Each of these was paid for once. `.claude/CLAUDE.md` carries the one-line rule, and
 this is the reasoning behind it.
 
-- **Three hardening settings are deliberately *not* applied**, and all three
+- **Three hardening settings are omitted**, even though all three
   are on every checklist you will be tempted to copy from. `rp_filter` is `2`
   (loose), not `1`. Strict mode drops the multicast replies that make an
   SSH-less box reachable, and Calico does not work under it either.
@@ -396,8 +395,8 @@ this is the reasoning behind it.
   another. Nothing hit that failure until `nix/tests/tpm.nix` enrolled the chip.
   `ensure_keyfile` now writes 2048 random bytes as 4096 hex characters. Don't
   "harden" it back to raw bytes, and don't put a newline in it.
-- **The LUKS key file must not live under `/root` or `/home`.** `lososd` runs
-  with `ProtectHome=true`, on purpose, so a compromised request handler
+- **The LUKS key file must not be under `/root` or `/home`.** `lososd` runs
+  with `ProtectHome=true` so a compromised request handler
   cannot read either data domain. That hides `/root` too. `cryptsetup resize`
   then fails with "Failed to open key file", *after* `lvextend` has already
   grown the volume. `/etc/keys/persist-keyfile` is the path everything agrees
@@ -411,36 +410,37 @@ this is the reasoning behind it.
   `state.json` says `Building`, it spawns a fresh watcher for
   `losos-rebuild-<job>`. Without this the rebuild reads `building` forever.
   Don't drop the re-attach.
-- **The admin routes deny loopback on purpose** (`lanOnly` in
+- **The admin routes deny loopback** (`lanOnly` in
   `containers.nix`). Master-proxy tunnel traffic reaches the front vhost
   *from 127.0.0.1* (the tunnel client's `local`), so the LAN-only guard on `/`,
   `/assets/`, `/setup/` and `/api/` must not allow loopback. A
-  `curl localhost/` on the box, or in a VM test, gets 403 by design.
+  `curl localhost/` on the box or in a VM test therefore returns 403.
   "Fixing" it with `allow 127.0.0.1` exposes the whole admin interface to the
   internet whenever `losos.proxy.enable` is on. Test against lososd's :8082
   directly, or curl with a LAN source address.
 - **Sign-in is LosOS Login (`losos-login`), over a people file lososd writes.**
   People sign in at `https://<host>/auth/` (`modules/identity.nix`,
-  `modules/login.nix`). nginx asks LosOS Login before every `/api/` request
-  (`auth_request`) and passes `Remote-User`, which lososd believes only from
-  loopback and only with `LOSOS_IDENTITY=losos-login`. lososd is the only
+  `modules/login.nix`). nginx queries LosOS Login before every `/api/`
+  request (`auth_request`) and passes `Remote-User`, which lososd trusts only
+  from loopback when `LOSOS_IDENTITY=losos-login` is set. lososd is the sole
   writer of `/var/lib/losos-identity/users.yml` (`backend/src/people.rs`,
   argon2id hashes), and `losos-login.service` starts only after that file
-  exists. A request with `Authorization: Bearer` skips LosOS Login in the
-  authz location and lososd checks the token itself, which is what keeps
-  the spare key working while LosOS Login is down; keep that bypass, and
-  keep the spare-key path in the sign-in dialog. Who may call what is
-  `backend/sections.json`, read by lososd (`backend/src/sections.rs`) and by
-  nginx; a route missing there is admin only. `nix/tests/identity.nix` boots it.
-  `backend/src/signin.rs` now only holds the LosOS Cloud login helpers that
-  device setup (`losos cloud setup`, `losos repos setup`) and the pin picker
-  use. Keep the password in a Basic header over loopback, never a `curl -u`
-  (it would be in an argv), and let `signin::validate_candidate` check shape
-  only.
+  exists.
+
+  Requests carrying `Authorization: Bearer` bypass LosOS Login in nginx's
+  authz location and are verified by lososd directly, keeping the spare key
+  working when LosOS Login is down; preserve that bypass and the spare-key
+  sign-in dialog. Route permissions come from `backend/sections.json` (read
+  by `backend/src/sections.rs` and nginx; unlisted routes are admin only),
+  tested by `nix/tests/identity.nix`. `backend/src/signin.rs` holds only the
+  LosOS Cloud login helpers for `losos cloud setup`, `losos repos setup` and
+  the pin picker: pass the password in a Basic header over loopback (never
+  `curl -u`, which exposes it in argv), and keep `signin::validate_candidate`
+  checking shape only.
 - **Hand-written widgets run in `/widget-frame/`, never in the admin page.**
   `<iframe sandbox="allow-scripts" src="/widget-frame/">` draws the owner's
   HTML and script (`backend/src/look.rs`, `GET/POST /api/look*`). The frame
-  lives in `admin-ui/app/src/widgets/hand-frame.tsx` and its page in
+  is in `admin-ui/app/src/widgets/hand-frame.tsx` and its page in
   `admin-ui/app/public/widget-frame/`. Two things carry the weight. There is
   no `allow-same-origin`, so the frame is an opaque origin with no token and
   no API. And the `~^/widget-frame/` arm of nginx's header map in
@@ -471,7 +471,7 @@ this is the reasoning behind it.
   shell. nixpkgs' own `nixos/tests/rancher/multi-node.nix` gives its server
   nodes `disable` and its agent node neither, and rke2's `role` description
   says the same. Gate every server-only flag on the role.
-- **The two Kubernetes instances are separate clusters on purpose.**
+- **The two Kubernetes instances must stay separate clusters.**
   `services.k3s` (role `server`) runs *this box's* shared apps.
   `services.rke2` (role `agent`) joins the edge's mesh. An agent's kubelet
   cannot start while its server is unreachable, and `midnight-reboot.timer`

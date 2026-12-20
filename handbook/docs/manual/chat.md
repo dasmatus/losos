@@ -158,11 +158,14 @@ Enter sends, Shift+Enter starts a new line (and continues a list).
 Messages arrive drawn the same way: bold, lists, tables, task lists (read
 only), maths, callouts and coloured code in the languages Notes colours.
 
-What Chat leaves out of Notes on purpose, and shows as typed:
-`[[wikilinks]]` and `![[embeds]]` (chat has no vault; use @ to link a
-person, file or issue), properties at the top, `%%comments%%` (they would
-hide words from the reader), `#tags`, footnotes, MDX components, and
-pictures from the web (shown as a link).
+Chat leaves a few Notes features out and shows them as typed:
+
+- `[[wikilinks]]` and `![[embeds]]`: chat has no vault; use `@` to link a
+  person, file or issue.
+- Properties at the top of a note.
+- `%%comments%%`: they would hide words from the reader.
+- `#tags`, footnotes and MDX components.
+- Pictures from the web (shown as a link).
 
 The text that is sent is the Markdown itself, so other Matrix apps show it
 as plain text.
