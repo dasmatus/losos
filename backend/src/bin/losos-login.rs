@@ -29,8 +29,11 @@ struct Cli {
     #[arg(long, required = true)]
     people: Option<PathBuf>,
     /// The session file, made if missing; second factors are kept in it.
-    #[arg(long, required = true)]
+    #[arg(long, required_unless_present = "rqlite")]
     sessions: Option<PathBuf>,
+    /// An rqlite URL to keep sessions and second factors in instead.
+    #[arg(long)]
+    rqlite: Option<String>,
     /// The key authenticator app secrets are sealed with (made if missing).
     /// Without it, people can use passkeys but cannot add an app.
     #[arg(long)]
@@ -48,7 +51,7 @@ struct Cli {
     #[arg(long)]
     field_still: Option<PathBuf>,
     /// The OAuth clients (JSON); with it, the device code endpoints answer.
-    #[arg(long, requires = "grants")]
+    #[arg(long)]
     oauth_clients: Option<PathBuf>,
     /// The OAuth tokens file, made if missing.
     #[arg(long, requires = "oauth_clients")]
@@ -67,8 +70,11 @@ enum Command {
         #[arg(long)]
         authelia_key: PathBuf,
         /// LosOS Login's session file, where second factors are kept.
+        #[arg(long, required_unless_present = "rqlite")]
+        sessions: Option<PathBuf>,
+        /// An rqlite URL to import into instead of `--sessions`.
         #[arg(long)]
-        sessions: PathBuf,
+        rqlite: Option<String>,
         /// LosOS Login's key for authenticator app secrets (made if missing).
         #[arg(long)]
         factor_key: PathBuf,
@@ -84,6 +90,7 @@ impl Command {
             authelia_db,
             authelia_key,
             sessions,
+            rqlite,
             factor_key,
             report,
         } = self;
@@ -91,6 +98,7 @@ impl Command {
             authelia_db,
             authelia_key,
             sessions,
+            rqlite,
             factor_key,
             report,
         };
@@ -112,13 +120,20 @@ impl Cli {
             (None, Some(socket)) => Listen::Socket(socket),
             (None, None) => anyhow::bail!("give --socket or --listen"),
         };
-        let (Some(people), Some(sessions)) = (self.people, self.sessions) else {
-            anyhow::bail!("--people and --sessions are needed");
+        let Some(people) = self.people else {
+            anyhow::bail!("--people is needed");
         };
+        if self.sessions.is_none() && self.rqlite.is_none() {
+            anyhow::bail!("give --sessions or --rqlite");
+        }
+        if self.oauth_clients.is_some() && self.grants.is_none() && self.rqlite.is_none() {
+            anyhow::bail!("--grants is needed with --oauth-clients unless --rqlite is given");
+        }
         Ok(Serve {
             listen,
             people,
-            sessions,
+            sessions: self.sessions,
+            rqlite: self.rqlite,
             factor_key: self.factor_key,
             assets: Assets {
                 tokens: self.tokens,
@@ -126,7 +141,8 @@ impl Cli {
                 field: self.field,
                 still: self.field_still,
             },
-            oauth: self.oauth_clients.zip(self.grants),
+            oauth_clients: self.oauth_clients,
+            grants: self.grants,
         })
     }
 }

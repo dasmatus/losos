@@ -31,6 +31,8 @@ in
         "losos-login.service"
       ];
       before = [ "losos-login.service" ];
+      after = lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
+      requires = lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
       unitConfig.ConditionPathExists = [
         autheliaDb
         "!${marker}"
@@ -41,7 +43,7 @@ in
         UMask = "0077";
         NoNewPrivileges = true;
         PrivateTmp = true;
-        PrivateNetwork = true;
+        PrivateNetwork = !cfg.rqlite.enable;
         ProtectHome = true;
       };
       # The two keys are credentials (modules/identity-credentials.nix).
@@ -52,7 +54,12 @@ in
         ${config.losos.backend.package}/bin/losos-login import-authelia \
           --authelia-db ${autheliaDb} \
           --authelia-key "$CREDENTIALS_DIRECTORY/authelia-storage" \
-          --sessions ${state}/sessions.sqlite3 \
+          ${
+            if cfg.rqlite.enable then
+              "--rqlite http://127.0.0.1:${toString cfg.rqlite.httpPort}"
+            else
+              "--sessions ${state}/sessions.sqlite3"
+          } \
           --factor-key "$CREDENTIALS_DIRECTORY/login-factor-key" \
           --report ${state}/import.json
         touch ${marker}

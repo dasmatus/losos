@@ -4,7 +4,7 @@
 
 use super::codes::Opaque;
 use super::store::Grants;
-use rusqlite::{params, OptionalExtension};
+use crate::signon::sql::SqlValue;
 
 /// A token as stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,121 +52,138 @@ impl Grants {
         }
     }
 
+    fn insert_pair(
+        pair: &Pair,
+        kind: Opaque,
+        digest: &str,
+        expires: u64,
+    ) -> (&'static str, Vec<SqlValue>) {
+        (
+            "INSERT INTO tokens
+               (digest, kind, grant_id, client, name, scope, host, issued, expires, used)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)",
+            vec![
+                SqlValue::text(digest),
+                SqlValue::Int(Self::kind_number(kind)),
+                SqlValue::text(&pair.grant_id),
+                SqlValue::text(&pair.client),
+                SqlValue::text(&pair.name),
+                SqlValue::text(&pair.scope),
+                SqlValue::text(&pair.host),
+                SqlValue::Int(Self::stamp(pair.issued)),
+                SqlValue::Int(Self::stamp(expires)),
+            ],
+        )
+    }
+
     /// Keep `pair`. With `replacing`, that refresh token is marked used and
     /// the grant's older access tokens end, in one transaction; false, and
     /// nothing kept, when it was used already.
+    ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn issue(&self, pair: &Pair, replacing: Option<&str>) -> anyhow::Result<bool> {
-        let mut conn = self.lock();
-        let tx = conn.transaction()?;
         if let Some(old) = replacing {
-            let marked = tx.execute(
+            let marked = self.db.execute(
                 "UPDATE tokens SET used = 1 WHERE digest = ?1 AND kind = 2 AND used = 0",
-                params![old],
+                &[SqlValue::text(old)],
             )?;
             if marked != 1 {
                 return Ok(false);
             }
-            tx.execute(
+        }
+        let mut statements = Vec::with_capacity(3);
+        if replacing.is_some() {
+            statements.push((
                 "DELETE FROM tokens WHERE grant_id = ?1 AND kind = 1",
-                params![pair.grant_id],
-            )?;
+                vec![SqlValue::text(&pair.grant_id)],
+            ));
         }
-        let rows = std::iter::once((Opaque::Access, &pair.access)).chain(
-            pair.refresh
-                .as_ref()
-                .map(|refresh| (Opaque::Refresh, refresh)),
-        );
-        for (kind, (digest, expires)) in rows {
-            tx.execute(
-                "INSERT INTO tokens
-                   (digest, kind, grant_id, client, name, scope, host, issued, expires, used)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)",
-                params![
-                    digest,
-                    Self::kind_number(kind),
-                    pair.grant_id,
-                    pair.client,
-                    pair.name,
-                    pair.scope,
-                    pair.host,
-                    Self::stamp(pair.issued),
-                    Self::stamp(*expires),
-                ],
-            )?;
+        statements.push(Self::insert_pair(
+            pair,
+            Opaque::Access,
+            &pair.access.0,
+            pair.access.1,
+        ));
+        if let Some((digest, expires)) = &pair.refresh {
+            statements.push(Self::insert_pair(pair, Opaque::Refresh, digest, *expires));
         }
-        tx.commit()?;
+        self.db.transaction(&statements)?;
         Ok(true)
     }
 
     /// The token with this digest, expired or not.
     ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn token(&self, digest: &str) -> anyhow::Result<Option<TokenRow>> {
-        Ok(self
-            .lock()
-            .query_row(
-                "SELECT kind, grant_id, client, name, scope, host, issued, expires, used
-                 FROM tokens WHERE digest = ?1",
-                params![digest],
-                |row| {
-                    Ok(TokenRow {
-                        kind: Self::kind_of(row.get(0)?),
-                        grant_id: row.get(1)?,
-                        client: row.get(2)?,
-                        name: row.get(3)?,
-                        scope: row.get(4)?,
-                        host: row.get(5)?,
-                        issued: Self::seconds(row.get(6)?),
-                        expires: Self::seconds(row.get(7)?),
-                        used: row.get(8)?,
-                    })
-                },
-            )
-            .optional()?)
+        let row = self.db.query_opt(
+            "SELECT kind, grant_id, client, name, scope, host, issued, expires, used
+             FROM tokens WHERE digest = ?1",
+            &[SqlValue::text(digest)],
+        )?;
+        row.map(|row| {
+            Ok(TokenRow {
+                kind: Self::kind_of(row.int(0)?),
+                grant_id: row.text(1)?,
+                client: row.text(2)?,
+                name: row.text(3)?,
+                scope: row.text(4)?,
+                host: row.text(5)?,
+                issued: Self::seconds(row.int(6)?),
+                expires: Self::seconds(row.int(7)?),
+                used: row.bool(8)?,
+            })
+        })
+        .transpose()
     }
 
     /// End every token of one grant.
     ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn end_grant(&self, grant_id: &str) -> anyhow::Result<usize> {
-        Ok(self
-            .lock()
-            .execute("DELETE FROM tokens WHERE grant_id = ?1", params![grant_id])?)
+        self.db.execute(
+            "DELETE FROM tokens WHERE grant_id = ?1",
+            &[SqlValue::text(grant_id)],
+        )
     }
 
     /// End one token.
     ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn end_token(&self, digest: &str) -> anyhow::Result<usize> {
-        Ok(self
-            .lock()
-            .execute("DELETE FROM tokens WHERE digest = ?1", params![digest])?)
+        self.db.execute(
+            "DELETE FROM tokens WHERE digest = ?1",
+            &[SqlValue::text(digest)],
+        )
     }
 
     /// End every token of `name`, as when they are removed or held.
     ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn end_person(&self, name: &str) -> anyhow::Result<usize> {
-        Ok(self
-            .lock()
-            .execute("DELETE FROM tokens WHERE name = ?1", params![name])?)
+        self.db.execute(
+            "DELETE FROM tokens WHERE name = ?1",
+            &[SqlValue::text(name)],
+        )
     }
 
     /// Delete every token and device code past its expiry at `now`.
     ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn sweep(&self, now: u64) -> anyhow::Result<usize> {
-        let conn = self.lock();
-        let now = Self::stamp(now);
-        let tokens = conn.execute("DELETE FROM tokens WHERE expires <= ?1", params![now])?;
-        let codes = conn.execute("DELETE FROM device_codes WHERE expires <= ?1", params![now])?;
+        let now = SqlValue::Int(Self::stamp(now));
+        let tokens = self.db.execute(
+            "DELETE FROM tokens WHERE expires <= ?1",
+            std::slice::from_ref(&now),
+        )?;
+        let codes = self
+            .db
+            .execute("DELETE FROM device_codes WHERE expires <= ?1", &[now])?;
         Ok(tokens + codes)
     }
 }
