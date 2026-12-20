@@ -571,7 +571,7 @@ mod tests {
         let mut moved = own.clone();
         moved.name = "lab".into();
         assert_eq!(peers.urls(&moved, self_url), ["http://gw-a.local:8443"]);
-        assert!(peers.members().is_empty());
+        assert_eq!(peers.members(), [] as [std::string::String; 0]);
     }
 
     #[test]

@@ -114,8 +114,7 @@ impl Xlsx {
                     let rid = a
                         .iter()
                         .find(|(k, _)| k.as_str() == "id" || k.ends_with(":id"))
-                        .map(|(_, v)| v.clone())
-                        .unwrap_or_default();
+                        .map_or_default(|(_, v)| v.clone());
                     names.push((name, rid));
                 }
                 Event::Eof => break,

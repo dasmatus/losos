@@ -75,7 +75,7 @@ fn a_docker_service_needs_an_administrator() {
         "an ordinary user must not install a service"
     );
     assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
-    assert!(fake.store.installed.is_empty());
+    assert_eq!(fake.store.installed.len(), 0);
 
     let one = store::cmd_install(&mut fake, &request, true).unwrap();
     assert_eq!(one.kind, StoreKind::Service);
@@ -89,7 +89,7 @@ fn a_docker_service_needs_an_administrator() {
 
     let removed = store::cmd_remove(&mut fake, &one.id, true).unwrap();
     assert!(removed.deleted);
-    assert!(fake.store.installed.is_empty());
+    assert_eq!(fake.store.installed.len(), 0);
 }
 
 #[test]
@@ -285,7 +285,7 @@ fn sharing_needs_an_administrator() {
     let refused = store::cmd_share(&mut fake, &request, false);
     assert!(refused.is_err(), "an ordinary user must not share");
     assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
-    assert!(fake.store.shares.is_empty());
+    assert_eq!(fake.store.shares, [] as [losos_ctl::store::StoreShare; 0]);
 
     let share = store::cmd_share(&mut fake, &request, true).unwrap();
     let kept = store::remove_share(&mut fake, &share.token, false);
@@ -359,7 +359,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
         .unwrap();
     assert!(!paths.store_installed_file(&record.id).exists());
     let after: Value = serde_json::from_slice(&std::fs::read(paths.store_file()).unwrap()).unwrap();
-    assert!(after["installed"].as_array().unwrap().is_empty());
+    assert_eq!(after["installed"].as_array().unwrap().as_slice().len(), 0);
 }
 
 #[test]

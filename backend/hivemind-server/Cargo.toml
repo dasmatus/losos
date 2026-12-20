@@ -22,8 +22,11 @@ path = "src/main.rs"
 losos-hivemind = { path = "../hivemind" }
 blake3 = "1"
 aws-lc-rs = "1.19"
-# The index: embedded, a local file, never Turso Cloud.
-turso = "=0.8.4"
+# The index: embedded, a local file, never Turso Cloud. Pinned to the
+# 0.9.0 prerelease: 0.8.4 does not compile under rustc 1.100 (its
+# DynVec::new_in resolves to the wrong allocator); fixed upstream in
+# 0.9.0-pre.10. Back to a stable pin once 0.9.0 ships.
+turso = "=0.9.0-pre.10"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "net", "sync", "time", "io-util"] }
 # The link between boxes: a WebSocket, as lososd's mesh link, over rustls
 # on aws-lc-rs. The handshake's signatures say who is at the other end.

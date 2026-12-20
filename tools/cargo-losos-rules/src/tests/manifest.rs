@@ -5,7 +5,7 @@ use crate::manifest::ManifestCheck;
 #[test]
 fn inheriting_the_workspace_lints_passes() {
     let toml = "[package]\nname = \"thing\"\n\n[lints]\nworkspace = true\n";
-    assert!(ManifestCheck::check(toml).is_empty());
+    assert_eq!(ManifestCheck::check(toml), [] as [crate::rule::Finding; 0]);
 }
 
 #[test]

@@ -368,12 +368,11 @@ pub fn flow_poll(req: &HttpRequest, cloud: &Cloud, body: &[u8]) -> HttpResponse 
     let token = form
         .split('&')
         .find_map(|p| p.strip_prefix("token="))
-        .map(|t| {
+        .map_or_default(|t| {
             percent_encoding::percent_decode_str(t)
                 .decode_utf8_lossy()
                 .into_owned()
-        })
-        .unwrap_or_default();
+        });
     match crate::cloud::auth::Auth::poll_flow(&cloud.store, &token) {
         Ok(Some((login, pw))) => HttpResponse::Ok().json(json!({
             "server": origin(req),

@@ -91,17 +91,13 @@ impl BoardProject {
     ) -> anyhow::Result<Option<Project>> {
         let owner = user_id(store, &board.owner)?;
         let key = store.free_project_key(&key_for(&board.title))?;
-        let color = board
-            .color
-            .as_deref()
-            .map(|c| {
-                if c.starts_with('#') || c.is_empty() {
-                    c.to_string()
-                } else {
-                    format!("#{c}")
-                }
-            })
-            .unwrap_or_default();
+        let color = board.color.as_deref().map_or_default(|c| {
+            if c.starts_with('#') || c.is_empty() {
+                c.to_string()
+            } else {
+                format!("#{c}")
+            }
+        });
         let p = store.create_project(&key, &board.title, "", &color, "private", owner)?;
         if board.archived {
             store.update_project(

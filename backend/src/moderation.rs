@@ -48,8 +48,7 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
     std::fs::create_dir_all(dir)?;
     let name = path
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|n| n.to_string_lossy().into_owned());
     let tmp = dir.join(format!(".{name}.tmp"));
     {
         let mut f = std::fs::OpenOptions::new()
@@ -486,7 +485,7 @@ impl Moderation {
     /// Every report, in queue order.
     pub fn reports(&self) -> Vec<Report> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut all = self.read().map(|d| d.reports).unwrap_or_default();
+        let mut all = self.read().map_or_default(|d| d.reports);
         queue_order(&mut all);
         all
     }
@@ -524,7 +523,7 @@ impl Moderation {
     /// [`Moderation::lift_due`] clears them).
     pub fn holds(&self) -> BTreeMap<String, Holds> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        self.read().map(|d| d.people).unwrap_or_default()
+        self.read().map_or_default(|d| d.people)
     }
 
     /// The mute on `name` that holds now, if any.
@@ -861,7 +860,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(m.lift_due(3, |_| anyhow::bail!("disk")).unwrap().is_empty());
+        assert_eq!(m.lift_due(3, |_| anyhow::bail!("disk")).unwrap().len(), 0);
         assert!(m.holds()["bob"].suspended.is_some());
     }
 

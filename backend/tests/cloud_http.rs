@@ -1071,7 +1071,7 @@ async fn office_opens_and_imports_a_cloud_document() {
         .store
         .read_bytes("alice", imported["name"].as_str().unwrap())
         .unwrap();
-    assert!(!bytes.is_empty());
+    assert_ne!(bytes, [] as [u8; 0]);
     assert!(created.id > 0);
 }
 
@@ -1190,7 +1190,7 @@ async fn deleting_a_folder_and_its_content_together_works() {
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert!(v["entries"].as_array().unwrap().is_empty());
+    assert_eq!(v["entries"].as_array().unwrap().as_slice().len(), 0);
 }
 
 #[path = "cloud_http/office_document.rs"]

@@ -538,9 +538,8 @@ pub struct ReplicaStatus {
 /// still importing.
 #[must_use]
 pub fn replica_statuses(order_id: &str, replicas: u64, list: &Value) -> Vec<ReplicaStatus> {
-    let found: std::collections::BTreeMap<&str, &str> = list["items"]
-        .as_array()
-        .map(|items| {
+    let found: std::collections::BTreeMap<&str, &str> =
+        list["items"].as_array().map_or_default(|items| {
             items
                 .iter()
                 .filter_map(|vm| {
@@ -552,8 +551,7 @@ pub fn replica_statuses(order_id: &str, replicas: u64, list: &Value) -> Vec<Repl
                     ))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     replica_names(order_id, replicas)
         .into_iter()
         .map(|name| {
@@ -741,7 +739,7 @@ mod tests {
         let losos = c.image("losos").expect("LosOS is offered");
         assert!(matches!(losos.source, Source::Registry(_)));
         assert!(c.images.len() > 5);
-        assert!(!c.installer_only.is_empty());
+        assert_ne!(c.installer_only, [] as [std::string::String; 0]);
         assert!(c.not_offered.iter().any(|n| n.family == "macos"));
         // Every family is one Quickemu knows, or LosOS.
         for image in &c.images {

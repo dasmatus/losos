@@ -193,8 +193,7 @@ pub(crate) fn parse(body: &str, login: &str) -> Result<Query, String> {
         .ok_or("no scope")?;
     let href = scope_el
         .child(DAV, "href")
-        .map(super::xml::Element::deep_text)
-        .unwrap_or_default();
+        .map_or_default(super::xml::Element::deep_text);
     // `/files/<login>/sub`, with or without the `/remote.php/dav` prefix.
     let href = crate::cloud::util::decode_path(&href).unwrap_or(href);
     let href = href

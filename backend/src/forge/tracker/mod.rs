@@ -365,8 +365,7 @@ pub(crate) fn key_for(name: &str) -> String {
     } else {
         words
             .first()
-            .map(|w| w.chars().take(3).collect())
-            .unwrap_or_default()
+            .map_or_default(|w| w.chars().take(3).collect())
     };
     if valid_project_key(&key) {
         key

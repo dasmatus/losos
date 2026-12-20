@@ -20,7 +20,6 @@ serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form", "query"] }
 miette = { version = "7", features = ["fancy"] }
 thiserror = "2"
-serde_yaml = "0.9"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # Token comparison. `subtle` is the audited primitive; the previous
@@ -87,6 +86,9 @@ base64 = "0.23"
 [dev-dependencies]
 # Paused time for the CI queue's lease and grace tests (`ci.rs`).
 tokio = { version = "1", features = ["test-util"] }
+# Tests only: config_render.rs and domains.rs parse the generated Traefik
+# YAML. The binary renders YAML and never parses it.
+serde_yaml = "0.9"
 # tests/zcash.rs serves compact blocks from in-process lightwalletd stand-ins,
 # and builds the Orchard and Ironwood notes it puts in them.
 tonic = { version = "0.14", default-features = false, features = ["server", "router", "codegen"] }

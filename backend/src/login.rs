@@ -222,19 +222,19 @@ mod tests {
             ..Factors::default()
         };
         let off = Rules::default();
-        assert!(reasons(off, &none, 0, 10 * DAY_SECS).is_empty());
+        assert_eq!(reasons(off, &none, 0, 10 * DAY_SECS), [] as [Reason; 0]);
         let two = Rules {
             two_factor: true,
             password_days: 0,
         };
         assert_eq!(reasons(two, &none, 0, 0), vec![Reason::TwoFactor]);
-        assert!(reasons(two, &app, 0, 0).is_empty());
-        assert!(reasons(two, &key, 0, 0).is_empty());
+        assert_eq!(reasons(two, &app, 0, 0), [] as [Reason; 0]);
+        assert_eq!(reasons(two, &key, 0, 0), [] as [Reason; 0]);
         let days = Rules {
             two_factor: false,
             password_days: 30,
         };
-        assert!(reasons(days, &none, 0, 30 * DAY_SECS - 1).is_empty());
+        assert_eq!(reasons(days, &none, 0, 30 * DAY_SECS - 1).len(), 0);
         assert_eq!(
             reasons(days, &none, 0, 30 * DAY_SECS),
             vec![Reason::Password]

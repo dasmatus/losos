@@ -1363,8 +1363,7 @@ async fn lock(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         .is_some();
     let owner_xml = info
         .child(DAV, "owner")
-        .map(|o| o.inner_xml.chars().take(4096).collect())
-        .unwrap_or_default();
+        .map_or_default(|o| o.inner_xml.chars().take(4096).collect());
     let existing = ctx.cloud.locks.active(&t.owner, &t.rest);
     if existing.iter().any(|(_, l)| l.exclusive || exclusive) {
         return Ctx::locked_response();

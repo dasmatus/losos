@@ -17,8 +17,7 @@ pub(crate) fn cookie_of(r: &ServiceResponse) -> String {
     let set = r
         .headers()
         .get("set-cookie")
-        .map(|v| v.to_str().unwrap_or_default())
-        .unwrap_or_default();
+        .map_or_default(|v| v.to_str().unwrap_or_default());
     set.split(';').next().unwrap_or_default().to_owned()
 }
 

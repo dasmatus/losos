@@ -1152,8 +1152,7 @@ pub(crate) fn read_invitation(
         .as_ref()
         .and_then(|v| v.attendees.iter().find(|a| a.email == email))
         .or_else(|| e.attendees.iter().find(|a| a.email == email))
-        .map(|a| a.status.clone())
-        .unwrap_or_default();
+        .map_or_default(|a| a.status.clone());
     let end = Time {
         at: e.start.at + e.length,
         zone: e.start.zone.clone(),

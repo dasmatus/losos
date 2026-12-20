@@ -110,7 +110,10 @@ pub(super) async fn a_form_from_another_site_is_refused() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::FORBIDDEN);
-    assert!(r.forum.store.latest(0).unwrap().is_empty());
+    assert_eq!(
+        r.forum.store.latest(0).unwrap(),
+        [] as [crate::forum::store::Topic; 0]
+    );
 }
 
 #[actix_web::test]

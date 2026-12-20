@@ -766,7 +766,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     }
     let result = run_install(&opts, splash)
         .inspect_err(|e| losos_ctl::install_watch::Watch::mark_failed(&format!("{e:#}")));
-    let spikes = watch.map(install_report::Watch::finish).unwrap_or_default();
+    let spikes = watch.map_or_default(install_report::Watch::finish);
     let disks = opts
         .drives
         .as_ref()

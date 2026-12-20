@@ -15,14 +15,13 @@ fn cell_text(row: &Value, col: &str) -> String {
     row.get("cells")
         .and_then(|c| c.get(col))
         .and_then(|c| c.get("value"))
-        .map(|v| match v {
+        .map_or_default(|v| match v {
             Value::String(s) => s.clone(),
             Value::Number(n) if n.as_f64().is_some_and(|f| f.fract() == 0.0) => {
                 format!("{:.0}", n.as_f64().unwrap())
             }
             other => other.to_string(),
         })
-        .unwrap_or_default()
 }
 
 #[test]
@@ -631,7 +630,7 @@ fn charts_follow_rows_and_survive_an_archive_round_trip() {
 
     // A chart pointing at a deleted column goes with it.
     s.remove_field(&sheet.id, &double.id).unwrap();
-    assert!(s.charts(&sheet.id).unwrap().is_empty());
+    assert_eq!(s.charts(&sheet.id).unwrap(), [] as [serde_json::Value; 0]);
 
     let chart = s
         .set_chart(
@@ -663,7 +662,7 @@ fn charts_follow_rows_and_survive_an_archive_round_trip() {
 
     s.remove_chart(&sheet.id, chart["id"].as_str().unwrap())
         .unwrap();
-    assert!(s.charts(&sheet.id).unwrap().is_empty());
+    assert_eq!(s.charts(&sheet.id).unwrap(), [] as [serde_json::Value; 0]);
 }
 
 #[test]

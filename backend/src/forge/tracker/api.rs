@@ -752,7 +752,7 @@ async fn issue_calendar(
 /// subscribe to with a token.
 async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
-    let login = me(&c).map(|u| u.login.clone()).unwrap_or_default();
+    let login = me(&c).map_or_default(|u| u.login.clone());
     let filter = Filter {
         assignee: vec!["me".into()],
         due: Some("any".into()),

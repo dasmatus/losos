@@ -167,7 +167,7 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
         .is_err());
     assert!(registry.find("remote").is_some());
     assert_eq!(registry.list("eva", false).len(), 1);
-    assert!(registry.list("bob", false).is_empty());
+    assert_eq!(registry.list("bob", false).len(), 0);
     assert_eq!(registry.list("bob", true).len(), 1);
 
     mcps::save_to(&registry, &path).unwrap();
@@ -182,8 +182,8 @@ fn install_list_remove_and_reload_keep_ownership_and_limits() {
     assert!(loaded.find("remote").is_none());
     // A malformed or absent state file is an empty registry, not a failed turn.
     std::fs::write(&path, "{not json").unwrap();
-    assert!(mcps::load_from(&path).entries.is_empty());
-    assert!(mcps::load_from(&dir.join("absent.json")).entries.is_empty());
+    assert_eq!(mcps::load_from(&path).entries.len(), 0);
+    assert_eq!(mcps::load_from(&dir.join("absent.json")).entries.len(), 0);
 }
 
 /// `Transport::Http` accepts only local/self-hosted endpoints, proven at

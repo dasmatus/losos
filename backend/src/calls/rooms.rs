@@ -63,13 +63,12 @@ impl Rooms for Synapse {
             .body
             .get("joined")
             .and_then(Value::as_object)
-            .map(|joined| {
+            .map_or_default(|joined| {
                 joined
                     .keys()
                     .filter_map(|u| UserId::parse(u).ok())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         if members.contains(user) {
             Ok(members)
         } else {

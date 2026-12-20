@@ -291,8 +291,7 @@ pub fn locale(prefs: &Prefs, accept_language: &str) -> Locale {
 
 pub fn assets(host: &mut dyn Host) -> Assets {
     host.ui_file("index.html")
-        .map(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
-        .unwrap_or_default()
+        .map_or_default(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
 }
 
 /// Everything a signed-in page draws around itself.

@@ -102,8 +102,7 @@ impl Forum {
 
     fn assets(&self) -> Assets {
         self.ui_file("index.html")
-            .map(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
-            .unwrap_or_default()
+            .map_or_default(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
     }
 }
 

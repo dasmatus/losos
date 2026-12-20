@@ -33,7 +33,7 @@ impl Ask {
     }
 
     /// Send the line to `control`, print the answer, and exit 0 only on `ok`.
-    #[must_use]
+    #[must_use = "the exit code is the process exit code: 0 only when the peer answered ok"]
     pub fn run(&self, control: &str) -> ExitCode {
         let Some(line) = self.line() else {
             eprintln!("hivemind ask: a word is empty or holds a tab or line break");
