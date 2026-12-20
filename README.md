@@ -37,7 +37,9 @@ the handbook's last chapter.
 2. Boot the target in UEFI mode, with Secure Boot off or with the LosOS
    certificate from the release page enrolled. Release ISOs are signed, and
    a firmware that trusts the certificate verifies the stick before it
-   runs. The installed box needs Secure Boot off.
+   runs. The installed system is not signed yet, so turn Secure Boot off
+   after the install, before the first boot from disk. See
+   [Secure Boot](https://losos.dasmat.us/start/secure-boot) in the handbook.
 3. Boot the stick with a network connection. The installer wipes every fixed
    disk, encrypts them and installs without prompting.
 
