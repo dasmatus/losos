@@ -7,10 +7,11 @@
 #   eth0  QEMU user networking — the way out to the internet (through the
 #         host), and `hostfwd` so the host can reach the registrar API and
 #         Traefik's :443, where the boxes it publishes answer.
-#   eth1  the demo LAN, a VDE switch socket named by $LOSOS_LAN_SOCK. The
-#         edge is 10.77.0.1 on it and hands out 10.77.0.100-200 by DHCP,
+#   eth1  the demo LAN, QEMU's loopback multicast socket (mcast 230.0.0.1,
+#         port $LOSOS_LAN_PORT). The edge is 10.77.0.1 on it and hands out
+#         10.77.0.100-200 by DHCP,
 #         answers DNS, and NATs the LAN out through eth0 — so a box on the
-#         switch has internet only while the edge is up, which is what makes
+#         LAN has internet only while the edge is up, which is what makes
 #         the "edge goes away" half of the demo honest: with the edge off the
 #         box's configured public registrar is unreachable too.
 #
@@ -121,12 +122,12 @@ in
     cores = 2;
     diskSize = 4096;
     # Two NICs, in the order the comment at the top gives. The run script
-    # interpolates these, so $LOSOS_LAN_SOCK and $LOSOS_EDGE_API_PORT are read
+    # interpolates these, so $LOSOS_LAN_PORT and $LOSOS_EDGE_API_PORT are read
     # when the VM starts, not when it is built.
     qemu.networkingOptions = lib.mkForce [
       "-netdev user,id=wan,hostfwd=tcp:127.0.0.1:\${LOSOS_EDGE_API_PORT:-8443}-:8443,hostfwd=tcp:127.0.0.1:\${LOSOS_EDGE_HTTPS_PORT:-9443}-:443"
       "-device virtio-net-pci,netdev=wan,mac=52:54:00:ed:9e:00"
-      "-netdev vde,id=lan,sock=\"\${LOSOS_LAN_SOCK:?set LOSOS_LAN_SOCK to the vde_switch socket}\""
+      "-netdev socket,id=lan,mcast=230.0.0.1:\${LOSOS_LAN_PORT:-23458},localaddr=127.0.0.1"
       "-device virtio-net-pci,netdev=lan,mac=52:54:00:ed:9e:01"
     ];
   };

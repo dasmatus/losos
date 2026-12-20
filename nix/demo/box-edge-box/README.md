@@ -14,7 +14,7 @@ any LosOS Nix code. Options go after `--`, for example
 
     --full | --light   pick the size instead of letting the checks pick
     --tag TAG          fetch this release tag instead of releases/latest
-    --host-mdns        join this machine to the VMs' network for .local names
+    --host-mdns        accepted for cleanup; tap bridging is inactive
     --write-only       write stage two and stop
     --dir DIR          where stage two, images and VMs live
     -h, --help         show help
@@ -43,7 +43,7 @@ again on its own:
     bun stage2.ts                download missing images and run the demo
     bun stage2.ts download       download only (build is an alias)
     bun stage2.ts demo           same as run
-    bun stage2.ts down           stop the VMs and VDE switch; keep disks/images
+    bun stage2.ts down           stop the VMs; keep disks/images
     bun stage2.ts host-mdns-off  remove the host network device
     bun stage2.ts clean          stop everything and delete the demo folder
 
@@ -54,15 +54,20 @@ its SHA-256 sidecar or expected size matches; downloads are verified against
 the sidecar when one exists. The edge gateway and the boxes run from CoW QCOW2
 overlays so the downloaded images stay untouched.
 
+The VMs share a virtual LAN over QEMU's built-in loopback multicast socket
+(`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
+`vde_switch` is needed and automatic mDNS edge discovery works between VMs.
+Set `LOSOS_LAN_PORT` to change the port (default `23456`).
+
 ## Requirements
 
-The system provides `qemu-system-x86_64`, `qemu-img`, `vde_switch`,
-`vde_plug2tap`, `swtpm` (full mode) and OVMF firmware. Missing runtime tools
-are looked up in the standard system paths, and if Nix is installed only that
-missing tool is fetched from `nixpkgs#...`; without Nix the script stops with
-the package list (`qemu`, `vde2`, `swtpm`, `edk2-ovmf`/`ovmf`). Nix is
-otherwise optional and no LosOS package is built. Nothing runs as root except
-`--host-mdns`, which uses `sudo`, `doas`, `run0` or `LOSOS_DEMO_SU`.
+The system provides `qemu-system-x86_64`, `qemu-img`, `swtpm` (full mode) and
+OVMF firmware. Missing runtime tools are looked up in the standard system
+paths, and if Nix is installed only that missing tool is fetched from
+`nixpkgs#...`; without Nix the script stops with the package list (`qemu`,
+`swtpm`, `edk2-ovmf`/`ovmf`). Nix is otherwise optional and no LosOS package
+is built. Nothing runs as root except `--host-mdns`, which uses `sudo`,
+`doas`, `run0` or `LOSOS_DEMO_SU`.
 
 | | full | light |
 | --- | --- | --- |
@@ -109,7 +114,8 @@ configured. The public names resolve to the edge through the tunnel path.
   the loopback port the cloud would, behind the box's real front nginx.
 - Boxes in the light demo send a heartbeat every 5 seconds instead of 30, so
   the demo does not wait on it.
-- The VMs' `.local` names live on their own network. `--host-mdns` makes one
-  tap device, `vde-tap77`, at `192.168.77.254` (light) or `10.77.0.254`
-  (full) so the host's own responder hears the VMs and a browser opens
-  `http://boxa.local/`. `stage2.ts host-mdns-off` removes it.
+- The VMs' `.local` names live on their own multicast LAN, and VM-to-VM mDNS
+  works automatically. `--host-mdns` tap bridging is not active with this LAN;
+  use the forwards `http://127.0.0.1:18081/`, `http://127.0.0.1:18082/` and
+  `http://127.0.0.1:18443/` instead. `stage2.ts host-mdns-off` still removes a
+  leftover `vde-tap77` device from an older run.

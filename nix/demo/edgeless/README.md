@@ -15,7 +15,7 @@ any LosOS Nix flake. Options go after `--`, for example
 
     --iso              install both boxes from the installer ISO with swtpm
     --tag TAG          fetch this release tag instead of releases/latest
-    --host-mdns        join this machine to the VMs' network for .local names
+    --host-mdns        accepted for cleanup; tap bridging is inactive
     --write-only       write stage two and stop
     --dir DIR          where stage two, images and VMs live
     -h, --help         show help
@@ -42,7 +42,7 @@ run again on its own:
     bun stage2.ts                download missing images and boot the demo
     bun stage2.ts download       download only (build is an alias)
     bun stage2.ts demo           same as run
-    bun stage2.ts down           stop the VMs and VDE switch; keep disks/images
+    bun stage2.ts down           stop the VMs; keep disks/images
     bun stage2.ts host-mdns-off  remove the host network device
     bun stage2.ts clean          stop everything and delete the demo folder
 
@@ -52,7 +52,11 @@ Images are downloaded into `<dir>/images` with `aria2c` when present. If
 its SHA-256 sidecar or expected size matches; downloads are verified against
 the sidecar when one exists.
 
-Stage two starts a private VDE switch and no edge gateway VM. In default mode
+Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
+QEMU's built-in loopback multicast socket
+(`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
+`vde_switch` is needed and the boxes discover each other by mDNS. Set
+`LOSOS_LAN_PORT` to change the port (default `23457`). In default mode
 it boots two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
 `losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays untouched. In
 `--iso` mode it creates a disk per box, boots the installer unattended with a
@@ -66,25 +70,25 @@ The certificates are the appliances' own self-signed certificates.
 
 ## Requirements
 
-The system provides `qemu-system-x86_64`, `qemu-img`, `vde_switch`,
-`vde_plug2tap`, `swtpm` (`--iso` only) and OVMF firmware. Missing runtime
-tools are looked up in the standard system paths, and if Nix is installed only
-that missing tool is fetched from `nixpkgs#...`; without Nix the script stops
-with the package list (`qemu`, `vde2`, `swtpm`, `edk2-ovmf`/`ovmf`). Nix is
-otherwise optional and no LosOS package is built. Nothing runs as root except
-`--host-mdns`, which uses `sudo`, `doas`, `run0` or `LOSOS_DEMO_SU`.
+The system provides `qemu-system-x86_64`, `qemu-img`, `swtpm` (`--iso` only)
+and OVMF firmware. Missing runtime tools are looked up in the standard system
+paths, and if Nix is installed only that missing tool is fetched from
+`nixpkgs#...`; without Nix the script stops with the package list (`qemu`,
+`swtpm`, `edk2-ovmf`/`ovmf`). Nix is otherwise optional and no LosOS package
+is built. Nothing runs as root except `--host-mdns`, which uses `sudo`,
+`doas`, `run0` or `LOSOS_DEMO_SU`.
 
 KVM is strongly recommended. The two full appliances want about 10 GiB of free
 memory, and the demo folder should have 20 GB free (about 100 GB for `--iso`).
 
 ## Presenting it
 
-`--host-mdns` creates `vde-tap77` at `192.168.77.254/24` and attaches it to the
-VDE LAN, so Avahi or systemd-resolved on the host can discover
-`https://boxa.local/` and `https://boxb.local/`. This is the only operation
-that needs root. It also needs host mDNS NSS integration. An existing tap is
-never removed unless this demo created it. `stage2.ts host-mdns-off`, `down`
-and `clean` remove a demo-owned tap.
+`--host-mdns` tap bridging is not active with the built-in QEMU multicast
+socket LAN. VM-to-VM mDNS works automatically; use the forwards
+`https://127.0.0.1:18081/` and `https://127.0.0.1:18082/` instead. This is the
+only operation that asks for root. An existing tap is never removed unless this
+demo created it. `stage2.ts host-mdns-off`, `down` and `clean` remove a
+leftover `vde-tap77` device from an older run.
 
 `clean` stops the VMs and removes the demo folder, including the generated
 `stage2.ts`, images and disks. Run `down` instead to keep disks and images.

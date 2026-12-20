@@ -4,7 +4,7 @@ This directory is the reference deployment of the two halves of LosOS on
 one network: an **edge gateway** (`modules/edge.nix`, the piece that holds a
 mesh together and makes boxes reachable) and **boxes** installed from the
 installer ISO beside it. `run.ts` stands the whole thing up on one machine,
-as QEMU VMs on a private virtual switch, and walks through what the boxes do
+as QEMU VMs on a private virtual LAN, and walks through what the boxes do
 on their own, in the order of the verification checklist
 ([CHECKLIST.md](CHECKLIST.md)): **scenario A, no edge anywhere** — both boxes
 search their network, find nothing, refuse to turn sharing on and say why,
@@ -41,8 +41,11 @@ without `aria2c` the download falls back to `curl -fSL -C -`, then built-in
 Open <http://127.0.0.1:8080/mesh> (box 1) and <http://127.0.0.1:8081/mesh>
 (box 2) while it runs and sign in with the password `up` printed, to watch
 the Mesh panes move. The host needs `bun`; it does not need Nix when system
-`qemu-system-x86_64`, `qemu-img`, `vde_switch`, `swtpm` and OVMF firmware
-are installed. A missing runtime tool falls back to
+`qemu-system-x86_64`, `qemu-img`, `swtpm` and OVMF firmware are installed. The
+VMs share QEMU's built-in loopback multicast socket LAN
+(`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
+`vde_switch` is needed; set `LOSOS_LAN_PORT` to change the port (default
+`23458`). A missing runtime tool falls back to
 `nix shell nixpkgs#<pkg>` only when Nix is present on the host. Nothing runs
 as root, and the only host ports are the forwards on 127.0.0.1. With
 `/dev/kvm` the whole thing takes minutes; without it, budget about an hour
@@ -83,8 +86,8 @@ not planned.
 
 | In the demo | On a company network |
 | --- | --- |
-| `vde_switch`, a unix socket | the office switch |
-| the release edge gateway QCOW2 (`losos-edge-gateway-<tag>.qcow2`) with `losos.edgeGateway.lan.advertise = true`, booted on the VDE LAN | one always-on machine or VM running `nixosModules.edge` with `lan.advertise` on; the existing router keeps DHCP and DNS if it has them (the module does not need to be the router) |
+| QEMU's loopback multicast socket LAN (`mcast 230.0.0.1`) | the office switch |
+| the release edge gateway QCOW2 (`losos-edge-gateway-<tag>.qcow2`) with `losos.edgeGateway.lan.advertise = true`, booted on the multicast LAN | one always-on machine or VM running `nixosModules.edge` with `lan.advertise` on; the existing router keeps DHCP and DNS if it has them (the module does not need to be the router) |
 | the boxes: the stock installer ISO, unattended, twice | the same ISO, written to a USB stick, one per mini-PC |
 | `run.ts walk` over `/api/*` | the Mesh pane in a browser on the same LAN, [CHECKLIST.md](CHECKLIST.md) in hand |
 
@@ -92,7 +95,7 @@ Nothing on a box is demo-specific: it is the published `install`
 configuration, and finding the edge is what every box does
 (`backend/src/edge.rs`, [Mesh — Finding the edge](https://losos.dasmat.us/in-depth/mesh#finding-the-edge)).
 The release gateway image is the appliance preset (`modules/edge-gateway.nix`),
-booted here with a second NIC on the VDE LAN; the edge-side option it turns on,
+booted here with a second NIC on the multicast LAN; the edge-side option it turns on,
 `losos.edgeGateway.lan.advertise`, is the one a real site sets
 ([Edge gateway — Edge on the same LAN](https://losos.dasmat.us/in-depth/master-proxy#edge-on-the-same-lan)).
 

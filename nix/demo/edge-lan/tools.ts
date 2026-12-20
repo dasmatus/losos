@@ -8,14 +8,12 @@ import { die } from "./ui.ts";
 
 enum Packages {
   Qemu = "qemu",
-  Vde = "vde2",
   Swtpm = "swtpm",
   Curl = "curl",
 }
 
 function packageOf(cmd: string): string {
   if (cmd === "qemu-system-x86_64" || cmd === "qemu-img") return Packages.Qemu;
-  if (cmd === "vde_switch") return Packages.Vde;
   if (cmd === "swtpm") return Packages.Swtpm;
   if (cmd === "curl") return Packages.Curl;
   return cmd;
