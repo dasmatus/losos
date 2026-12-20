@@ -31,6 +31,13 @@ devenv, the git hooks and CI take their crate lists from it.
 | `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
+| `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
+| `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
+| `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |
+| `edge/contracts/solana` | the escrow program | the registrar settles through it |
+| `admin-ui/tui` | `losos`, the terminal client | you, from your own machine |
+| `admin-ui/lab/core` | LosOS Diagrams' model in wasm | the Diagrams page |
+| `admin-ui/app/src-tauri` | the LosOS app's Tauri 2 desktop shell | built by `.github/workflows/native-app.yml` |
 
 losos-mdx (Markdown and MDX to sanitized HTML) and losos-sheets-core (the
 Sheets formula grammar) live in losos-project/common (`crates/mdx`,
@@ -40,13 +47,6 @@ Sheets formula grammar) live in losos-project/common (`crates/mdx`,
 The Sheets data model, the `.sheets` format and why the local store uses
 SQLite rather than a Turso client are recorded in
 [decision 0002](decisions/0002-sheets-data-model.md).
-| `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
-| `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
-| `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |
-| `edge/contracts/solana` | the escrow program | the registrar settles through it |
-| `admin-ui/tui` | `losos`, the terminal client | you, from your own machine |
-| `admin-ui/lab/core` | LosOS Diagrams' model in wasm | the Diagrams page |
-| `admin-ui/app/src-tauri` | the LosOS app's Tauri 2 desktop shell | built by `.github/workflows/native-app.yml` |
 
 ## Where a change lands
 
