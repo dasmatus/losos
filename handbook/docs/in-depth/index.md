@@ -72,8 +72,8 @@ are claimed for the alternatives.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Base and update model** | NixOS appliance built from a flake; it upgrades itself, rebooting nightly at 00:07 and updating at 03:00. The nightly reboot is its self-repair path. | NixOS declarative system; you assemble the appliance yourself and run `nixos-rebuild`. | Debian-based NAS distribution with its own release and update mechanism. | Debian-based virtualisation platform with its own release and update mechanism. | Debian-based NAS distribution with its own update mechanism. | Vendor-maintained appliance OS, updated through the vendor's UI. | General-purpose Ubuntu release, updated with the usual package tooling. |
 | **Root filesystem** | tmpfs, rebuilt from scratch on every boot; only the listed directories survive, on encrypted `/persist`. | Persistent root by default; statelessness is something you would have to build. | Persistent install on disk. | Persistent install on disk. | Persistent install on disk. | Persistent install on internal storage. | Persistent install on disk. |
-| **Administration surface** | Web admin UI at `<host>.local`, reachable only from the LAN. | No UI by default; configured from the shell. | Web UI. | Web UI. | Web UI. | Vendor web UI. | Command line; no web admin UI by default. |
-| **SSH / login shell** | None, by design: nothing on the box needs one. | Available; enable as needed. | Available (SSH is an optional service). | Shell and SSH on the host. | Available (SSH is an optional service). | Optional SSH; the vendor UI is the normal surface. | Shell is the primary interface; SSH is normally enabled. |
+| **Administration** | Web admin UI at `<host>.local`, reachable only from the LAN. | No UI by default; configured from the shell. | Web UI. | Web UI. | Web UI. | Vendor web UI. | Command line; no web admin UI by default. |
+| **SSH / login shell** | None; nothing on the box needs one. | Available; enable as needed. | Available (SSH is an optional service). | Shell and SSH on the host. | Available (SSH is an optional service). | Optional SSH; the vendor UI is the normal surface. | Shell is the primary interface; SSH is normally enabled. |
 | **Shared or replicated storage** | LosOS Cloud (the LosOS app syncs with it) and LosOS Repos on the host; optional mesh disk from the `shared` user, replicated by Hivemind over Docker Swarm's encrypted `losos-mesh` overlay. | Whatever you install; nothing included by default. | ZFS-based NAS storage. | Storage for VM images; sharing is optional. | NAS file shares. | NAS file shares. | No storage service by default; add your own. |
 | **Spare capacity to a mesh** | Yes, optional and gated: spare disk and CPU are lent only inside an owner-set time window and only while the box is idle; a Docker Swarm mesh joins the edge or runs on the LAN for Hivemind-pooled storage and compute. | Not built in; you could write it yourself. | No. | No. | No. | No. | No. |
 | **Target hardware** | Small or repurposed mini-PC; UEFI; TPM 2.0 preferred, but it works without one at the cost of weaker key protection. | Any machine NixOS supports. | Server/NAS-class x86 hardware. | Server-class x86 hardware with virtualisation support. | Small x86 or ARM hardware. | Vendor appliances. | General-purpose servers and cloud instances. |
@@ -81,6 +81,8 @@ are claimed for the alternatives.
 
 ## What it is not
 
-- Not a general-purpose server. There is no shell by design.
-- Not a backup. Keep copies of `/persist` somewhere else.
-- Not finished.
+- **It is not a general-purpose server.** There is no shell because nothing on
+  the box needs one.
+- **It is not a backup.** Keep copies of `/persist` somewhere else.
+- **The market is not open yet.** The code is built, but it stays off until an
+  official edge exists to run it.

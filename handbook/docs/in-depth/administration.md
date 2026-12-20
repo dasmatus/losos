@@ -136,66 +136,65 @@ at once. A request that needs a service still on its first start (LosOS Repos,
 say) answers `503` with `{"error": …, "ready": false, "waitingFor": …}` and
 a `Retry-After`, and changes nothing.
 
-The first-run wizard is that caller. After it, people sign in on LosOS
-Login, the box's sign-in page at `https://<box>/auth/`, each with a sign-in
-name and password of their own. LosOS Login is an open-source sign-in server
-that runs on the box. lososd keeps the people file it reads, with each
-password as an argon2id hash, and LosOS Login picks up a change to it at
-once. nginx asks LosOS Login about every `/api/` request and passes the
-person's name on to lososd, which opens the sections their groups allow. The
-first person is always an administrator. A person changes their own password
-with `POST /api/set-password`, and for the owner that changes the LosOS
-Cloud password too. An administrator adds, changes and removes everyone
-else on the Users pane, through `GET` and `POST /api/people` and
-`POST /api/people/{access,password,remove}`. The pane is there only while
-the box signs people in itself (`standalone` in `GET /api/me`). lososd
-refuses to touch the owner, the caller's own account or the last
-administrator. LosOS Login looks each person up again on every request, so
-a removal or a changed group reaches the apps at the next click too.
-Sessions live in a Redis of LosOS Login's own, on a socket only it can
-open, so a restart of LosOS Login or the nightly reboot signs nobody out.
+The first-run wizard is that caller. After setup, people sign in at
+`https://<box>/auth/` through LosOS Login, an open-source sign-in server
+running on the box. lososd maintains the people file (storing passwords as
+argon2id hashes), and LosOS Login reloads changes immediately. nginx checks
+every `/api/` request with LosOS Login and forwards the person's name to
+lososd, which grants access to the sections allowed by their groups.
 
-LosOS Cloud and LosOS Repos sign people in the same way. nginx asks LosOS
-Login and sends the person on in three headers, `X-Losos-Cloud-User`,
-`-Name` and `-Email`, which it sets on every request to either app so no
-client can send its own. The owner, in the `losos-owner` group, arrives as
-the `notshared` account in both; everyone else under their sign-in name.
-LosOS Cloud (`backend/src/cloud/auth.rs`) and LosOS Repos
-(`backend/src/forge/auth.rs`) read the headers themselves, and each makes
-an account the first time; lososd then keeps the name and address in both
-apps in step with the people file. A request to LosOS Repos that brings its
-own token in `Authorization` (git, the API) is not asked about. A person
-LosOS Login does not know is sent to it,
-from the LAN and through the edge alike; neither app shows its own sign-in
-page. Through the edge, the tunnel delivers from loopback with
-`X-Forwarded-Proto: https`, which nginx believes from loopback only, and
-lososd adds each public name the box answers on to LosOS Login's cookie
-domains. While LosOS Login starts, the apps answer 503 with a page that
-retries by itself. Both apps read the headers only on their Unix sockets,
-`/run/losos-cloud/http.sock` and `/run/losos-repos/http.sock`, which only
-root and nginx may open; LosOS Repos's loopback port, `127.0.0.1:3000`, takes
-tokens and never the headers. So nothing on the box can name a person to
-either app. The names `notshared`, `shared` and `losos` are kept for the
-box's own accounts.
+The first person created is always an administrator. Anyone can change
+their own password with `POST /api/set-password` (which also updates the
+owner's LosOS Cloud password). Administrators manage other accounts on the
+Users pane via `GET` and `POST /api/people` and
+`POST /api/people/{access,password,remove}`; this pane appears only in
+`standalone` mode (`GET /api/me`). lososd refuses to modify the owner, the
+caller's own account or the last administrator. Because LosOS Login checks
+the people file on every request, removals and group changes take effect on
+the next click. Sessions are stored in LosOS Login's private Redis over a
+restricted socket, so restarts and nightly reboots do not sign anyone out.
 
-Each person with the `losos-account` group (Own account on the Users pane)
-keeps their own name, email address and password through `GET` and
-`POST /api/account`. LosOS Login, the box's own sign-in service, keeps
-their authenticator app and passkeys in its own database under
-`/var/lib/losos-login`, and seals each app's secret with a key from the
+LosOS Cloud and LosOS Repos use the same sign-in flow. nginx checks LosOS
+Login and sets `X-Losos-Cloud-User`, `X-Losos-Cloud-Name` and
+`X-Losos-Cloud-Email` on every request to either app, stripping any values
+sent by a client. The owner (`losos-owner`) arrives as `notshared` in both
+apps, while everyone else arrives under their sign-in name. LosOS Cloud
+(`backend/src/cloud/auth.rs`) and LosOS Repos (`backend/src/forge/auth.rs`)
+create an account on first visit, and lososd keeps names and email addresses
+in sync with the people file. Requests to LosOS Repos that carry an
+`Authorization` token (git or API calls) bypass LosOS Login.
+
+Unauthenticated requests from either the LAN or the edge are redirected to
+LosOS Login; neither app shows its own sign-in page. Over the edge, the
+tunnel delivers requests from loopback with `X-Forwarded-Proto: https`
+(trusted by nginx from loopback only), and lososd adds each public hostname
+to LosOS Login's cookie domains. While LosOS Login is starting, both apps
+return 503 with an auto-retrying page.
+
+Both apps accept identity headers only on their Unix sockets
+(`/run/losos-cloud/http.sock` and `/run/losos-repos/http.sock`, accessible
+only to root and nginx); LosOS Repos's loopback port (`127.0.0.1:3000`)
+accepts tokens and ignores headers. No local process can spoof a user to
+either app. The names `notshared`, `shared` and `losos` are reserved for
+the box's own accounts.
+
+Anyone in the `losos-account` group (Own account on the Users pane) manages
+their name, email address and password via `GET` and `POST /api/account`.
+LosOS Login stores authenticator apps and passkeys under
+`/var/lib/losos-login`, sealing each app's secret with a key from the
 credential store. The Your account pane adds and removes them through LosOS
-Login's own API, after the person types their password again; that holds
-for five minutes. An
-administrator sets two rules with `POST /api/people/rules`: two-factor
-sign-in for everyone, and passwords that run out after a number of days.
-lososd marks the people file with two groups: `losos-two-factor` for
-everyone with a second factor, which LosOS Login asks for on every sign-in,
-and `losos-locked` for anyone a rule catches. LosOS Login denies a locked
-person LosOS Cloud and LosOS Repos, and lososd answers them only on their
-account (`locked` in `GET /api/me`). lososd refuses the two-factor rule
-while the administrator setting it has no second factor, and the spare key
-is never locked. `POST /api/people/two-factor/reset` removes a person's
-second factors.
+Login's API after re-entering the password, which stays valid for five
+minutes.
+
+An administrator can enforce two rules with `POST /api/people/rules`:
+mandatory two-factor sign-in and password expiry after a set number of
+days. lososd marks the people file with `losos-two-factor` (prompted on
+every sign-in) and `losos-locked` for anyone caught by a rule. Locked
+accounts are denied LosOS Cloud and LosOS Repos and can reach only their
+own account endpoints (`locked` in `GET /api/me`). lososd refuses to enable
+mandatory two-factor sign-in until the administrator has enrolled a second
+factor, and the spare key is never locked. `POST /api/people/two-factor/reset`
+clears a person's second factors.
 
 The token itself is still shown once, after the password is set, as the
 **spare admin key**, with Copy and Print buttons. A request that carries it
@@ -409,19 +408,19 @@ drives it in phases kept in `state.json`, so it carries on with no tab open:
 4. the default settings are committed and rebuilt, then lososd leaves a
    marker on `/persist` and reboots;
 5. `losos-factory-wipe.service` runs early in the next boot, before
-   `sysinit.target` and before any service that owns the data, and deletes
-   everything under `/var` on `/persist`: every app's data and database,
-   the rootless Docker and Docker Swarm state, the people file, the Windows shares'
-   password hashes, the onion keys, the secrets, the logs and the caches.
-   It keeps only what holds nothing of the owner's: the accounts' uids, the
-   erase report, which disk key slot holds the recovery code (so the old
-   code is removed when the new one is added) and downloaded model weights.
-   It deletes the fscrypt metadata, empties the data homes and the
-   credential store, and starts the history of `/etc/nixos` again with one
-   commit, as the installer leaves it. Then it fills the disk's free space
-   once, so the deleted files cannot be read back out of free blocks. This
-   can take some minutes on a large disk. The marker goes last, so an
-   interrupted wipe runs again.
+   `sysinit.target` and any data-owning service. It deletes everything
+   under `/var` on `/persist` (app data and databases, rootless Docker and
+   Swarm state, the people file, Windows share password hashes, onion keys,
+   secrets, logs and caches), keeping only non-personal items: account
+   UIDs, the erase report, the recovery-code disk key slot record and
+   downloaded model weights.
+
+   It then deletes fscrypt metadata, empties the data homes and credential
+   store, and resets `/etc/nixos` to a single commit matching a fresh
+   install. Finally, it overwrites free space once so deleted files cannot
+   be recovered from free blocks (which can take several minutes on a large
+   disk) and removes the marker last so an interrupted wipe resumes on the
+   next boot.
 
 :::danger[Only the first two steps can be cancelled]
 Cancelling is possible in steps 1 and 2 only. `/nix`, `/etc/nixos` and the

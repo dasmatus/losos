@@ -139,20 +139,20 @@ losos.edgeGateway.tenants.acme = {
 };
 ```
 
-The spoke sends `POST /relay {appliance_id: "acme", token, tenants: [{id,
-hostname}, …]}` on a cadence, authenticated exactly like `/register` (same
-token, same constant-time check, same body cap). The hub accepts a relayed
-box only if its id is a DNS label and its hostname is **exactly one label
-under the zone** (`mattbox.acme.losos.cfd`). It keeps the relayed set equal
-to the last list it was sent. A box the spoke stops listing is gone on the
-next reconcile, and a spoke that goes silent takes all of its boxes with it
-after the heartbeat TTL, like any tenant. Relayed entries live in the hub's
-registry as `<spoke>.<box>` with `via: <spoke>`. Each gets a port from the
-same tunnel range, a Traefik router `Host(<hostname>)` and a tunnel service
-whose token is the **spoke's** token. The spoke is the authenticated party,
-and the hub never holds a box's token. Hostname authority stays where it
-was. The hub operator chose the zone and the spoke chooses labels inside it.
-The hub refuses anything else per box, and the spoke logs it.
+The spoke periodically sends `POST /relay {appliance_id: "acme", token,
+tenants: [{id, hostname}, …]}` using the same authentication, constant-time
+check and body cap as `/register`. The hub accepts a relayed box only if
+its id is a valid DNS label and its hostname is **exactly one label under
+the zone** (`mattbox.acme.losos.cfd`). The relayed set always mirrors the
+latest list: an unlisted box disappears on the next reconcile, and a silent
+spoke loses all of its boxes once the heartbeat TTL expires.
+
+Relayed entries are stored in the hub's registry as `<spoke>.<box>` with
+`via: <spoke>`. Each gets a port from the tunnel range, a Traefik router
+`Host(<hostname>)` and a tunnel service authenticated with the **spoke's**
+token; the hub never holds a box's token. The hub operator controls the
+zone, the spoke chooses labels inside it, and any invalid box entry is
+refused by the hub and logged by the spoke.
 
 :::note[Why boxes do not register with the hub]
 Why not let a spoke's boxes register with the hub directly? Because then the
@@ -179,24 +179,24 @@ losos.edge = {
 };
 ```
 
-The registrar's reconciler, after it has decided its own Traefik routes and
-written its tunnel file, relays its **live** tenants (registered, whitelisted
-or enrolled, heartbeating) to the hub and renders
-`/etc/losos-tunnel/uplink.json`: a tunnel *client* file with one service per
-relayed box, `local = 127.0.0.1:<that box's port on this spoke>`, token = the
-uplink token. The unit `losos-tunnel-uplink` runs the same client a box runs
-(started by a path unit the moment the file exists), and reconnects when the
-file changes. The hub's tunnel certificate is pinned on first contact (`GET
-/tunnel-pin`, written to `uplink.pinFile` by the registrar itself), as a box
-pins its edge's. So a request for
-`https://mattbox.acme.losos.cfd/` reaches the hub, which routes it by the
-name in the TLS hello into the hub's tunnel service `acme.mattbox`. It
-crosses the uplink to the spoke's local port for `mattbox`, crosses the
-box's tunnel, and the box ends TLS with its own certificate for the name
-([passthrough](master-proxy.md#the-edge-cannot-read-the-traffic)); neither
-the hub nor the spoke can read it. Until the box has that certificate the
-hub ends TLS and the request travels on as plain HTTP. Two tunnels, one
-name, no change on the box.
+After computing its own Traefik routes and writing its tunnel file, the
+registrar's reconciler relays its **live** tenants (registered, whitelisted
+or enrolled, and heartbeating) to the hub. It also renders
+`/etc/losos-tunnel/uplink.json`, a tunnel *client* file with one service
+per relayed box (`local = 127.0.0.1:<that box's port on this spoke>`, using
+the uplink token). A path unit starts `losos-tunnel-uplink` as soon as that
+file exists and reconnects whenever it changes. The registrar pins the
+hub's tunnel certificate on first contact (`GET /tunnel-pin`, saved to
+`uplink.pinFile`), just as a box pins its edge's certificate.
+
+A request for `https://mattbox.acme.losos.cfd/` hits the hub, which routes
+it by TLS SNI into the `acme.mattbox` tunnel service. From there it crosses
+the uplink to the spoke's local port for `mattbox` and then the box's own
+tunnel, where the box terminates TLS with its own certificate
+([passthrough](master-proxy.md#the-edge-cannot-read-the-traffic)), so
+neither the hub nor the spoke can read the traffic. Until the box obtains
+that certificate, the hub terminates TLS and forwards plain HTTP. The box
+itself needs no changes.
 
 **Open enrolment** lets a stock box use a gateway nobody provisioned tokens
 for. With `lan.openEnrolment`, the gateway enrols an unknown appliance id
@@ -236,33 +236,31 @@ picks one path by this rule:
 5. **none**. Every edge-dependent feature is off. lososd stops the tunnel
    and announce units, and the sharing gate and the market relay refuse.
 
-`GET /api/edge` carries the choice as `path` (`{name, url, tunnel,
-source, tier}`, with `cluster` and `member` on a secondary link and
-`officialCluster` on a tertiary one, or `null`), beside every edge's
-`tunnel` endpoint, the clusters in reach and the box's own `cluster`. With
-`losos.edgeGateway.tunnel.enable` on, `lososd` writes the path to
+`GET /api/edge` reports the chosen route as `path` (`{name, url, tunnel,
+source, tier}`, plus `cluster` and `member` on a secondary link or
+`officialCluster` on a tertiary one, or `null`), alongside every edge's
+`tunnel` endpoint, reachable clusters and the box's own `cluster`. When
+`losos.edgeGateway.tunnel.enable` is on, `lososd` writes the active path to
 `/run/losos/edge-path.env` (`LOSOS_EDGE_PATH_URL`, `_TUNNEL`, `_SOURCE`,
-`_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`) and drives the two
-tunnel units from it. A change of path restarts `losos-tunnel-client` and
-`losos-registrar-announce`, and a move to another cluster also restarts
-`losos-mesh-join` and the Docker Swarm membership. With no path, lososd writes
-`/run/losos/edge-none` and stops them. Both units carry
-`ConditionPathExists=!/run/losos/edge-none`, so nothing restarts them until
-an edge is back. Both files are on `/run`, so until the first scan after a
-boot the units dial the configured edge. The client's own
-`ExecStartPre` pins each edge's tunnel certificate in a file of its own:
-the configured edge's at `losos.edgeGateway.tunnelPinFile`, any other edge's (a
-LAN gateway, or an official peer) under
-`/var/secrets/losos-edge-pins/<host>_<port>.pin`. A second edge therefore
-never inherits the first one's certificate. The box's token is the same on
-every road. The hub has it in its whitelist, a gateway learns it on first
-contact, and `lososd` mints it on first start when the file is missing. Its
-public name is the same too. The owner's `losos.edgeGateway.hostname` must be one
+`_TIER`, `_CLUSTER`, `_OFFICIAL_CLUSTER`, `_TUNNEL_PIN`). Path changes
+restart `losos-tunnel-client` and `losos-registrar-announce`, and moving to
+another cluster also restarts `losos-mesh-join` and Docker Swarm
+membership. When no path is available, lososd writes `/run/losos/edge-none`
+and stops both units; `ConditionPathExists=!/run/losos/edge-none` keeps
+them stopped until an edge returns. Because both files are under `/run`,
+the units dial the configured edge until the first scan after boot.
+
+The client's `ExecStartPre` pins each edge's tunnel certificate in its own
+file: `losos.edgeGateway.tunnelPinFile` for the configured edge, and
+`/var/secrets/losos-edge-pins/<host>_<port>.pin` for any LAN gateway or
+official peer, so a second edge never inherits the first's certificate.
+The box reuses the same token everywhere (whitelisted on the hub, learned
+on first contact by a gateway and minted by `lososd` on first start if
+missing) and the same public name: `losos.edgeGateway.hostname` must be one
 label under the site's zone (`mattbox.acme.losos.cfd`) for the relay to
-accept it, and that is also the name the box's apps answer to. A box that
-falls back to the official edge keeps the same name through its direct
-tenant row. The market relay needs no extra switch. It already waits for an
-*official* edge to answer, and with none in reach it says
+accept it, and falling back to the official edge keeps that name via its
+direct tenant row. The market relay needs no extra switch; it already waits
+for an *official* edge to answer, and with none in reach it says
 `available: false`.
 
 `nix/tests/edge-federation.nix` runs the three machines (hub, gateway, box) and
@@ -380,8 +378,8 @@ losos.edgeGateway.dns = {
 };
 ```
 
-Nothing else runs for it. The table file and the pass key both live in the
-registrar's state directory. Nothing changes on the local edge or the box.
+Nothing else runs for it. Both the table file and the pass key are stored
+in the registrar's state directory. Nothing changes on the local edge or the box.
 Both pick the pass up from a build with this change.
 
 `edge/registrar/tests/domains.rs` runs the whole path against real

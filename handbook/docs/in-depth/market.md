@@ -23,7 +23,7 @@ reach the seller at once and so cannot be refunded.
 The **Market** row under Mesh in the sidebar opens the pane, at
 `/settings/market`. A box shows the market only when an official LosOS edge
 is in reach; otherwise the pane says the market is not available on this
-box. The disk-sharing switch (`losos.sharingMyStorage`) lives on this pane
+box. The disk-sharing switch (`losos.sharingMyStorage`) is on this pane
 and can be turned on either way, so the Machines page works once sharing is
 on. The market is off by default, at three levels.
 
@@ -109,8 +109,8 @@ while it runs, so neither side can walk away with the other's share.
   volume's own server, which only succeeds when the volume behind it
   answers. Silent for 24 hours in a row, or for 48 hours in all, the period
   ends there and the buyer is made whole the same way as with an offline
-  box. Time the edge could not have checked for — it was down, or the
-  Swarm manager did not answer — counts against nobody.
+  box. Time the edge could not check (because it was down or the Swarm
+  manager did not answer) counts against nobody.
 - **Nothing set up, nothing paid.** If what was bought is not set up within
   23 hours of payment, the buyer gets everything back.
 - **The seller is paid when the period ends.** The Market pane's Earnings
@@ -155,21 +155,21 @@ gone, because the volume still holds Hivemind capacity after the month ends.
   the volume's name down before it asks for it, so a volume that never
   becomes ready, or one created just before the edge stopped, still keeps its
   units sold after the month ends.
-- **Backups on bought storage.** The buyer's box can keep its backups on a
-  bound storage order (Settings, Backup). The box encrypts with restic
-  before anything leaves it, as for a bucket, and talks to the edge's
-  `/market/storage/<order>/`, which serves restic's REST protocol. The
-  edge starts one `rest-server` per order as a Swarm service on the mesh
-  beside the volume on first use — or sooner when the health check below gets
-  there first — from an image it carries
-  (`losos.edgeGateway.market.backups.enable`, on by default) and never pulls.
-  The server's one account is the edge's, with a password made for that
-  order, so the mesh boxes that can reach its Swarm overlay address cannot
-  open it. The edge opens that path only to a key it stores as a SHA-256
-  hash, which the buyer's box sets with `POST /market/storage-door` and
-  derives from its recovery code and the order id. A new box with the same
-  recovery code therefore reaches the same volume. The boxes that hold
-  Hivemind's replicas and the edge see restic's ciphertext only.
+- **Backups on bought storage.** The buyer's box can store backups on a
+  bound storage order (Settings, Backup). It encrypts with restic locally
+  and talks to the edge's `/market/storage/<order>/` endpoint over restic's
+  REST protocol. On first use (or earlier if the health check arrives first),
+  the edge starts one `rest-server` Swarm service beside the volume from its
+  bundled image (`losos.edgeGateway.market.backups.enable`, on by default,
+  never pulled).
+
+  Each server has one account owned by the edge with a per-order password,
+  so other mesh boxes on the Swarm overlay cannot open it. The edge opens
+  the path only to a key stored as a SHA-256 hash, set by the buyer's box
+  via `POST /market/storage-door` and derived from its recovery code and the
+  order id. A replacement box with the same recovery code can therefore
+  reach the same volume, and both the edge and Hivemind replica boxes see
+  only restic ciphertext.
 - **Compute.** A credit in vCPU-hours, listed under `entitlements`. Nothing
   meters or schedules against it yet.
 
@@ -182,8 +182,8 @@ Limits to know about, none of which are enforced yet:
 - The only way to the volume is the backup path above. Nothing else mounts
   it.
 - Nothing is ever deleted. A lapsed entitlement stops being reported and
-  its backup door is shut — the server in front of the volume is stopped
-  and its password dropped — but the volume holds the buyer's data, and
+  its backup door is shut (the server in front of the volume is stopped
+  and its password dropped), but the volume holds the buyer's data, and
   removing it is the operator's call.
   Until the operator deletes the volume, its GiB stay sold, so the same
   capacity is never sold twice. That holds for a volume still pending too,
@@ -231,13 +231,13 @@ setting of the box, not of the edge.
   token to `curl` on stdin rather than on the command line.
 - Where the market is off (no proxy, the edge has it disabled, or this
   tenant is not opted in), `GET /api/market` answers `{"available": false}`
-  with a 200 and the pane says so. It is not a 404 on purpose. The admin UI
+  with a 200 and the pane says so. Returning 200 instead of 404 matters because the admin UI
   treats a 404 as "this box does not serve the route" for the rest of the
   session.
 
 ## API
 
-All routes live on the registrar's public API (`register.<publicDomain>`).
+All routes are served on the registrar's public API (`register.<publicDomain>`).
 Authenticated routes take the same `appliance_id` and `token` as `/register`.
 Bodies are JSON.
 
