@@ -35,6 +35,7 @@ pub mod rules;
 pub mod second_step;
 pub mod serve;
 pub mod service;
+pub mod sql;
 pub mod store;
 pub mod store_rows;
 pub mod throttle;
