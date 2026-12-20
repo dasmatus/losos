@@ -33,9 +33,9 @@ pub fn scopes(cfg: &mut web::ServiceConfig, cloud: &std::sync::Arc<Cloud>) {
     // The PDFs first: the office scope below would take their path.
     cfg.app_data(web::Data::from(office_sessions))
         .service(crate::cloud::pdf::Pdf::resource())
-        .service(
-            crate::cloud::office_text::TemplateText::route(crate::cloud::office::scope()),
-        );
+        .service(crate::cloud::office_text::TemplateText::route(
+            crate::cloud::office::scope(),
+        ));
     // Editing together once `mesh::start` ran, and sharing across boxes
     // when the box talks to other boxes.
     if let Some(mesh) = cloud.mesh.get() {

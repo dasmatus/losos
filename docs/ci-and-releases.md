@@ -181,7 +181,8 @@ under Settings, Rules, Rulesets, New branch ruleset:
   run on the merged tree sees that.
 - Block force pushes and Restrict deletions.
 - Bypass list: the history-scrub deploy key (Deploy keys) and GitHub
-  Actions, which push to `main` themselves (the scrub, `fmt-bot`).
+  Actions, which push to `main` themselves (the scrub). `fmt-bot` opens
+  a pull request instead of pushing to `main`.
 
 With many pull requests open, "up to date" means merging `main` into each
 before it can land. A merge queue does that merging itself: tick "Require

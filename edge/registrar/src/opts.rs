@@ -125,7 +125,7 @@ pub struct ServeOpts {
     /// default: the registrar runs on the same host as the Swarm manager.
     pub kube_api: String,
     /// Bearer token for `kube_api`, extracted from the `losos-registrar`
-    /// ServiceAccount by `losos-mesh-rbac.service`.
+    /// `ServiceAccount` by `losos-mesh-rbac.service`.
     pub kube_token_file: Option<String>,
     /// The mesh cluster CA. The cleanup client pins its root store to this
     /// file and disables the built-in webpki roots, so a public CA cannot

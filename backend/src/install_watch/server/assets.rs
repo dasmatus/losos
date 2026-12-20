@@ -2,6 +2,7 @@
 
 use super::AppState;
 use actix_web::{web, HttpRequest, HttpResponse};
+use std::future::ready;
 use std::path::Path;
 
 /// The static-file handlers for the browser progress page.
@@ -9,6 +10,7 @@ pub(super) struct Assets;
 
 impl Assets {
     pub(super) async fn index(data: web::Data<AppState>) -> HttpResponse {
+        ready(()).await;
         if let Some(dir) = &data.ui_dir {
             let path = dir.join("install").join("index.html");
             if let Ok(bytes) = std::fs::read(path) {
@@ -23,6 +25,7 @@ impl Assets {
     }
 
     pub(super) async fn static_file(data: web::Data<AppState>, req: HttpRequest) -> HttpResponse {
+        ready(()).await;
         let Some(dir) = &data.ui_dir else {
             return Self::not_found();
         };

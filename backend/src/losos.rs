@@ -687,7 +687,7 @@ pub fn sharing_tick<L: Losos>(
         return Ok(SharingStep::Nothing);
     }
     let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_my_storage,
+        on: parse_settings(&l.read_overrides()?).sharing_my_storage.on(),
         paused: s.sharing_paused_at.is_some(),
         edge_seen: s.edge_seen.sharing,
         rebuild: if s
@@ -748,7 +748,7 @@ pub fn local_sharing_tick<L: Losos>(
         return Ok(SharingStep::Nothing);
     }
     let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_locally,
+        on: parse_settings(&l.read_overrides()?).sharing_locally.on(),
         paused: s.local_sharing_paused_at.is_some(),
         edge_seen: s.edge_seen.local,
         rebuild: if s
@@ -925,7 +925,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         // made is forgotten.
         let mut s = l.load_state()?;
         s.sharing_paused_at = None;
-        s.edge_seen.sharing = want.sharing_my_storage;
+        s.edge_seen.sharing = want.sharing_my_storage.on();
         l.save_state(&s)?;
     }
     if now.sharing_locally != want.sharing_locally {
@@ -933,7 +933,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         // saw one answer if it was turned on.
         let mut s = l.load_state()?;
         s.local_sharing_paused_at = None;
-        s.edge_seen.local = want.sharing_locally;
+        s.edge_seen.local = want.sharing_locally.on();
         l.save_state(&s)?;
     }
     note_chosen_name(l, &before, &body)?;
@@ -1465,7 +1465,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     // business and is not touched.
     if matches!(op, Op::List { .. }) {
         let settings = parse_settings(&l.read_overrides()?);
-        if settings.sharing_locally && !settings.sharing_my_storage {
+        if settings.sharing_locally.on() && !settings.sharing_my_storage.on() {
             return Err(Refused {
                 status: 409,
                 message: LOCAL_ONLY_NOT_SOLD.to_string(),
@@ -2899,7 +2899,8 @@ mod tests {
     }
 
     fn sharing_line(fake: &FakeLosos) -> bool {
-        parse_settings(&fake.config.join("\n")).sharing_my_storage
+        let s = parse_settings(&fake.config.join("\n"));
+        s.sharing_my_storage.on()
     }
 
     #[test]
@@ -3038,7 +3039,7 @@ mod tests {
     }
 
     fn local_line(fake: &FakeLosos) -> bool {
-        parse_settings(&fake.config.join("\n")).sharing_locally
+        parse_settings(&fake.config.join("\n")).sharing_locally.on()
     }
 
     #[test]
@@ -3075,7 +3076,7 @@ mod tests {
         cmd_apply(&mut fake, &body).unwrap();
         fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
         fake.spawned = false;
-        let mesh_before = parse_settings(&fake.config.join("\n")).sharing_my_storage;
+        let mesh_before = sharing_line(&fake);
 
         let mut clock = OutageClock::default();
         clock.observe(false, 1000);
@@ -3092,7 +3093,7 @@ mod tests {
         assert!(!local_line(&fake));
         assert_eq!(fake.state.local_sharing_paused_at, Some(1600));
         assert_eq!(
-            parse_settings(&fake.config.join("\n")).sharing_my_storage,
+            sharing_line(&fake),
             mesh_before,
             "the pause leaves sharing through the mesh alone"
         );
@@ -3699,7 +3700,7 @@ mod tests {
         assert!(crate::edge::check_gate(
             &crate::model::Settings::default(),
             &crate::model::Settings {
-                sharing_my_storage: true,
+                sharing_my_storage: true.into(),
                 ..Default::default()
             },
             &f.edge

@@ -135,7 +135,7 @@ pub struct EdgeRequired {
 /// `cluster.enable` and `cluster.shareCompute` are not listed: the Docker
 /// Swarm mesh joins over the LAN with no edge. Only pooling storage needs one.
 pub(crate) fn turning_on(current: &Settings, desired: &Settings) -> Option<&'static str> {
-    if desired.sharing_my_storage && !current.sharing_my_storage {
+    if desired.sharing_my_storage.on() && !current.sharing_my_storage.on() {
         return Some("losos.sharingMyStorage");
     }
     None
@@ -242,7 +242,7 @@ pub fn check_edgeless(
     if let Some(setting) = turning_on(current, desired) {
         return Err(EdgelessRefusal { setting });
     }
-    if desired.sharing_locally && !current.sharing_locally {
+    if desired.sharing_locally.on() && !current.sharing_locally.on() {
         return Err(EdgelessRefusal {
             setting: "losos.sharingLocally",
         });
@@ -252,7 +252,7 @@ pub fn check_edgeless(
             setting: "losos.edgeGateway.tunnel.enable",
         });
     }
-    if desired.lend_enable && !current.lend_enable {
+    if desired.lend_enable.on() && !current.lend_enable.on() {
         return Err(EdgelessRefusal {
             setting: "losos.inference.lend.enable",
         });
@@ -283,7 +283,7 @@ pub fn check_local_gate(
     desired: &Settings,
     edge: &EdgeStatus,
 ) -> Result<(), LocalGatewayRequired> {
-    if desired.sharing_locally && !current.sharing_locally && !edge.local_gateway() {
+    if desired.sharing_locally.on() && !current.sharing_locally.on() && !edge.local_gateway() {
         return Err(LocalGatewayRequired);
     }
     Ok(())
@@ -447,7 +447,7 @@ pub fn mesh_node_name(overrides: &str) -> String {
 /// [`MeshNotReady::StockName`].
 pub fn check_mesh(overrides: &str) -> Result<(), MeshNotReady> {
     let desired = crate::overrides::parse_settings(overrides);
-    if !desired.cluster_enable {
+    if !desired.cluster_enable.on() {
         return Ok(());
     }
     let name = mesh_node_name(overrides);
@@ -1457,21 +1457,21 @@ mod tests {
         // Settings::default() mirrors the committed overrides.nix, so say
         // every switch the gate reads.
         let off = Settings {
-            sharing_my_storage: false,
-            cluster_enable: false,
-            sharing_locally: false,
+            sharing_my_storage: false.into(),
+            cluster_enable: false.into(),
+            sharing_locally: false.into(),
             ..Settings::default()
         };
         let share = Settings {
-            sharing_my_storage: true,
+            sharing_my_storage: true.into(),
             ..off.clone()
         };
         let cluster = Settings {
-            cluster_enable: true,
+            cluster_enable: true.into(),
             ..off.clone()
         };
         let local = Settings {
-            sharing_locally: true,
+            sharing_locally: true.into(),
             ..off.clone()
         };
         let proxy = Settings {
@@ -1479,7 +1479,7 @@ mod tests {
             ..off.clone()
         };
         let lend = Settings {
-            lend_enable: true,
+            lend_enable: true.into(),
             ..off.clone()
         };
         let compute = Settings {
@@ -2281,15 +2281,15 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
 
     fn settings(sharing: bool, cluster: bool) -> Settings {
         Settings {
-            sharing_my_storage: sharing,
-            cluster_enable: cluster,
+            sharing_my_storage: sharing.into(),
+            cluster_enable: cluster.into(),
             ..Settings::default()
         }
     }
 
     fn locally(on: bool) -> Settings {
         Settings {
-            sharing_locally: on,
+            sharing_locally: on.into(),
             ..Settings::default()
         }
     }

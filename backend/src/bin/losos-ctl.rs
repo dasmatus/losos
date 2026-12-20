@@ -6,8 +6,6 @@
 
 use clap::{Args, Parser, Subcommand};
 use losos_ctl::facade::{call_backend, BackendFailure};
-use losos_ctl::install_report;
-use losos_ctl::install_screen;
 use losos_ctl::installer::{parse_tang, resolve_tpm, staged_claim, Tang};
 use losos_ctl::installer_io::{
     booted_in_bios, load_gpg_keys, request_edge_tang, run_install, secure_boot_state, tpm_present,
@@ -15,6 +13,7 @@ use losos_ctl::installer_io::{
 };
 use losos_ctl::model::Mode;
 use losos_ctl::overrides::validate_apply;
+use losos_ctl::{install_report, install_screen, install_watch::ActiveWatch};
 use losos_report::{install, Progress, Report, Target};
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -762,7 +761,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     let watcher = (on_installer_iso && opts.emit_target.is_none())
         .then(|| losos_ctl::install_watch::Watch::start_from_env(&opts.host_name))
         .flatten();
-    for url in watcher.iter().flat_map(|watcher| watcher.urls()) {
+    for url in watcher.iter().flat_map(ActiveWatch::urls) {
         losos_ctl::installer_io::log_line(&format!("losos-install: watch this install at {url}"));
     }
     let result = run_install(&opts, splash)
