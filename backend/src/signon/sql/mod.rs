@@ -90,7 +90,10 @@ impl SqlDb {
         match self {
             Self::Sqlite(_) => {
                 let conn = self.guard()?;
-                Ok(conn.execute(sql, params_from_iter(to_sqlite(params)))?)
+                Ok(conn.execute(
+                    sql,
+                    params_from_iter(params.iter().map(SqlValue::to_sqlite)),
+                )?)
             }
             Self::Rqlite(client) => client.execute(sql, params),
         }
@@ -104,12 +107,13 @@ impl SqlDb {
                 let conn = self.guard()?;
                 let mut statement = conn.prepare(sql)?;
                 let columns = statement.column_count();
-                let mut rows = statement.query(params_from_iter(to_sqlite(params)))?;
+                let mut rows =
+                    statement.query(params_from_iter(params.iter().map(SqlValue::to_sqlite)))?;
                 let mut out = Vec::new();
                 while let Some(row) = rows.next()? {
                     let mut values = Vec::with_capacity(columns);
                     for index in 0..columns {
-                        values.push(from_sqlite(row.get::<_, SqliteValue>(index)?));
+                        values.push(SqlValue::from_sqlite(row.get::<_, SqliteValue>(index)?));
                     }
                     out.push(SqlRow::from_values(values));
                 }
@@ -135,7 +139,10 @@ impl SqlDb {
                 let tx = conn.transaction()?;
                 let mut out = Vec::with_capacity(statements.len());
                 for (sql, params) in statements {
-                    out.push(tx.execute(sql, params_from_iter(to_sqlite(params)))?);
+                    out.push(tx.execute(
+                        sql,
+                        params_from_iter(params.iter().map(SqlValue::to_sqlite)),
+                    )?);
                 }
                 tx.commit()?;
                 Ok(out)
@@ -145,24 +152,23 @@ impl SqlDb {
     }
 }
 
-fn to_sqlite(values: &[SqlValue]) -> Vec<SqliteValue> {
-    values
-        .iter()
-        .map(|value| match value {
-            SqlValue::Null => SqliteValue::Null,
-            SqlValue::Int(number) => SqliteValue::Integer(*number),
-            SqlValue::Text(text) => SqliteValue::Text(text.clone()),
-            SqlValue::Blob(bytes) => SqliteValue::Blob(bytes.clone()),
-        })
-        .collect()
-}
+impl SqlValue {
+    fn to_sqlite(&self) -> SqliteValue {
+        match self {
+            Self::Null => SqliteValue::Null,
+            Self::Int(number) => SqliteValue::Integer(*number),
+            Self::Text(text) => SqliteValue::Text(text.clone()),
+            Self::Blob(bytes) => SqliteValue::Blob(bytes.clone()),
+        }
+    }
 
-fn from_sqlite(value: SqliteValue) -> SqlValue {
-    match value {
-        SqliteValue::Null => SqlValue::Null,
-        SqliteValue::Integer(number) => SqlValue::Int(number),
-        SqliteValue::Real(number) => SqlValue::Text(number.to_string()),
-        SqliteValue::Text(text) => SqlValue::Text(text),
-        SqliteValue::Blob(bytes) => SqlValue::Blob(bytes),
+    fn from_sqlite(value: SqliteValue) -> Self {
+        match value {
+            SqliteValue::Null => Self::Null,
+            SqliteValue::Integer(number) => Self::Int(number),
+            SqliteValue::Real(number) => Self::Text(number.to_string()),
+            SqliteValue::Text(text) => Self::Text(text),
+            SqliteValue::Blob(bytes) => Self::Blob(bytes),
+        }
     }
 }

@@ -1,8 +1,8 @@
 //! rqlite's HTTP API: parameterised execute and query, transactions,
 //! leader redirects and startup retries.
 
-use super::http::{self, Reply};
-use super::json::{parse_results, parse_rows, statement_json};
+use super::http::{Http, Reply};
+use super::json::Wire;
 use super::{SqlRow, SqlValue};
 use anyhow::bail;
 use serde_json::json;
@@ -60,7 +60,7 @@ impl RqliteClient {
     fn send(&self, method: &str, suffix: &str, body: Option<&[u8]>) -> anyhow::Result<Reply> {
         let mut url = self.endpoint(suffix);
         for _ in 0..=3 {
-            let reply = http::send(method, &url, body)?;
+            let reply = Http::send(method, &url, body)?;
             if matches!(reply.status, 301 | 302 | 307 | 308) {
                 if let Some(location) = &reply.location {
                     url = url.join(location)?;
@@ -99,7 +99,7 @@ impl RqliteClient {
     /// # Errors
     /// When rqlite reports an error.
     pub fn execute(&self, sql: &str, params: &[SqlValue]) -> anyhow::Result<usize> {
-        let body = serde_json::to_vec(&json!([statement_json(sql, params)]))?;
+        let body = serde_json::to_vec(&json!([Wire::statement_json(sql, params)]))?;
         let results = self.post_execute(&body, false)?;
         Ok(results.first().copied().unwrap_or(0))
     }
@@ -112,7 +112,7 @@ impl RqliteClient {
         let array = serde_json::Value::Array(
             statements
                 .iter()
-                .map(|(sql, params)| statement_json(sql, params))
+                .map(|(sql, params)| Wire::statement_json(sql, params))
                 .collect(),
         );
         let body = serde_json::to_vec(&array)?;
@@ -124,12 +124,12 @@ impl RqliteClient {
     /// # Errors
     /// When rqlite reports an error or the reply is malformed.
     pub fn query(&self, sql: &str, params: &[SqlValue]) -> anyhow::Result<Vec<SqlRow>> {
-        let body = serde_json::to_vec(&json!([statement_json(sql, params)]))?;
+        let body = serde_json::to_vec(&json!([Wire::statement_json(sql, params)]))?;
         let reply = self.send("POST", "/db/query?level=strong&blob_array", Some(&body))?;
         if reply.status != 200 {
             bail!("rqlite query answered HTTP {}", reply.status);
         }
-        parse_rows(&reply.body)
+        Wire::parse_rows(&reply.body)
     }
 
     /// Whether the node answers `200` on `/readyz`.
@@ -150,6 +150,6 @@ impl RqliteClient {
         if reply.status != 200 {
             bail!("rqlite execute answered HTTP {}", reply.status);
         }
-        parse_results(&reply.body)
+        Wire::parse_results(&reply.body)
     }
 }

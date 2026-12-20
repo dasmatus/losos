@@ -5,8 +5,21 @@ use std::path::{Path, PathBuf};
 use super::own_store::OwnStore;
 use super::{sqlite_file, Login};
 
-const DEFAULT_DIR: &str = "/var/lib/losos-identity";
-const DEFAULT_STORE: &str = "/var/lib/losos-login/sessions.sqlite3";
+/// Where the login files live when nothing else is given.
+#[derive(Clone, Copy)]
+enum Fallback {
+    Dir,
+    Store,
+}
+
+impl Fallback {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Dir => "/var/lib/losos-identity",
+            Self::Store => "/var/lib/losos-login/sessions.sqlite3",
+        }
+    }
+}
 
 impl Login {
     /// The files in `dir` with factor storage at `url` in rqlite.
@@ -27,7 +40,7 @@ impl Login {
     pub fn from_env(people: &Path) -> Login {
         let dir = people
             .parent()
-            .map_or_else(|| PathBuf::from(DEFAULT_DIR), Path::to_path_buf);
+            .map_or_else(|| PathBuf::from(Fallback::Dir.path()), Path::to_path_buf);
         let rqlite = std::env::var("LOSOS_LOGIN_RQLITE_URL")
             .ok()
             .filter(|url| !url.is_empty());
@@ -41,7 +54,7 @@ impl Login {
         let store = store.unwrap_or_else(|| {
             OwnStore::new(sqlite_file::SqliteFile::from_env(
                 "LOSOS_LOGIN_STORE",
-                Path::new(DEFAULT_STORE),
+                Path::new(Fallback::Store.path()),
             ))
         });
         Login {

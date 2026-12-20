@@ -76,9 +76,8 @@ impl Grants {
         )
     }
 
-    /// Keep `pair`. With `replacing`, that refresh token is marked used and
-    /// the grant's older access tokens end, in one transaction; false, and
-    /// nothing kept, when it was used already.
+    /// Keep `pair`, marking `replacing` used and ending the grant's older
+    /// access tokens in one transaction; false when it was used already.
     ///
     /// # Errors
     /// When the store fails.
