@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   buildAria2Args,
+  buildLanNetdev as boxBuildLanNetdev,
   buildSwtpmArgs as boxBuildSwtpmArgs,
   evaluateInstallPoll as boxEvaluateInstallPoll,
   releaseEndpoint,
@@ -9,6 +10,7 @@ import {
 } from "./box-edge-box/bootstrap.ts";
 import {
   buildAria2Args as edgelessAria2Args,
+  buildLanNetdev as edgelessBuildLanNetdev,
   buildSwtpmArgs as edgelessBuildSwtpmArgs,
   evaluateInstallPoll as edgelessEvaluateInstallPoll,
   releaseEndpoint as edgelessReleaseEndpoint,
@@ -182,5 +184,16 @@ for (const [name, buildSwtpmArgs, evaluateInstallPoll] of [
     expect(evaluateInstallPoll({ ...base, diskBytes: 0 })).toBe("continue");
     expect(evaluateInstallPoll(base)).toBe("done");
     expect(evaluateInstallPoll({ ...base, elapsedMs: 150 * 60_000 })).toBe("failed_timeout");
+  });
+}
+
+for (const [name, buildLanNetdev] of [
+  ["box-edge-box", boxBuildLanNetdev],
+  ["edgeless", edgelessBuildLanNetdev],
+] as const) {
+  test(`${name}: builds the QEMU multicast socket LAN netdev`, () => {
+    expect(buildLanNetdev(23456)).toBe("socket,id=lan,mcast=230.0.0.1:23456,localaddr=127.0.0.1");
+    expect(buildLanNetdev(23456)).not.toContain("vde");
+    for (const bad of [1023, 65536, 1.5]) expect(() => buildLanNetdev(bad)).toThrow();
   });
 }
