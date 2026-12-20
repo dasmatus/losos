@@ -150,10 +150,7 @@ pub fn apply(host: &mut dyn Host, changes: &[Change]) -> Result<String, NotStart
     for c in changes {
         settings[c.key] = c.value.clone();
     }
-    let extras = host
-        .get("/api/options")
-        .map(|o| extras_of(&o))
-        .unwrap_or_default();
+    let extras = host.get("/api/options").map_or_default(|o| extras_of(&o));
     let body = overrides_nix(&settings, &extras);
     let answer = host.call("POST", "/api/apply", Some("text/plain"), body.as_bytes());
     if answer.ok() {

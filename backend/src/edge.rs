@@ -1347,7 +1347,7 @@ pub fn public_tls_from(ready: Option<&str>, probe: Option<&str>) -> PublicTls {
     let seen = probe
         .as_ref()
         .and_then(|p| p["names"].as_object())
-        .map(|names| {
+        .map_or_default(|names| {
             names
                 .iter()
                 .filter(|(n, _)| public_name(n))
@@ -1357,8 +1357,7 @@ pub fn public_tls_from(ready: Option<&str>, probe: Option<&str>) -> PublicTls {
                         .map(|v| (n.clone(), v))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     PublicTls {
         own,
         checked_at,
@@ -2133,7 +2132,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
         // A reply of another shape altogether changes nothing either.
         apply_browse(&mut present, &json!({"browserServiceData": {}}));
         apply_browse(&mut present, &Value::Null);
-        assert!(to_resolve(&present).is_empty());
+        assert_eq!(to_resolve(&present), [] as [Instance; 0]);
     }
 
     #[test]
@@ -2163,13 +2162,13 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             &mut present,
             &json!({"browserServiceData": [entry("removed", 2, 2)]}),
         );
-        assert!(to_resolve(&present).is_empty());
+        assert_eq!(to_resolve(&present), [] as [Instance; 0]);
         // Removing what was never added is not an error.
         apply_browse(
             &mut present,
             &json!({"browserServiceData": [entry("removed", 2, 9)]}),
         );
-        assert!(present.is_empty());
+        assert_eq!(present, [] as [(Instance, i64); 0]);
     }
 
     #[test]
@@ -2200,7 +2199,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             7,
         );
         assert!(!status.reachable);
-        assert!(status.edges.is_empty());
+        assert_eq!(status.edges, [] as [losos_edge_path::Edge; 0]);
         assert!(status.lan_searched);
         assert_eq!(
             status.configured_url.as_deref(),
@@ -2517,7 +2516,7 @@ fd00000000000000505400fffe123456 02 40 00 00     eth0\n";
             }
             assert_eq!(wire.asked.get(), u32::try_from(round).unwrap());
         }
-        assert!(v.ledger.disabled.is_empty());
+        assert_eq!(v.ledger.disabled, [] as [DisabledGateway; 0]);
     }
 
     #[test]

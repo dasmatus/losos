@@ -391,7 +391,7 @@ mod tests {
 
     #[test]
     fn a_heading_link_to_this_note_names_nothing() {
-        assert!(scan("[[#Only here]]").links.is_empty());
+        assert_eq!(scan("[[#Only here]]").links.len(), 0);
     }
 
     #[test]

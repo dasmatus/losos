@@ -175,7 +175,8 @@ fn the_invoice_names_the_refund_deadline() {
     assert_eq!(i.chains[0].buyer_box.as_deref(), Some(buyer_box()));
     assert_eq!(i.chains[0].seller_box.as_deref(), Some(seller_box()));
     // Without the boxes' keys an escrowed network cannot be paid.
-    assert!(invoice(&usdc, "ord_1", pay_to, None, 100, 4, 1_000)
-        .chains
-        .is_empty());
+    assert_eq!(
+        invoice(&usdc, "ord_1", pay_to, None, 100, 4, 1_000).chains,
+        [] as [crate::stablecoin::InvoiceChain; 0]
+    );
 }

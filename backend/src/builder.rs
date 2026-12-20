@@ -378,14 +378,13 @@ pub fn parse_report(doc: &Value) -> Result<(String, TryReport), Refused> {
     let lines = |key: &str| -> Vec<String> {
         doc.get(key)
             .and_then(Value::as_array)
-            .map(|all| {
+            .map_or_default(|all| {
                 all.iter()
                     .filter_map(Value::as_str)
                     .take(MAX_REPORT_LINES)
                     .map(line)
                     .collect()
             })
-            .unwrap_or_default()
     };
     Ok((
         trial.to_string(),
@@ -1265,14 +1264,11 @@ fn probe(config: &Config) -> anyhow::Result<Vec<String>> {
         anyhow::bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
     }
     let doc: Value = serde_json::from_slice(&out.stdout)?;
-    Ok(doc["models"]
-        .as_array()
-        .map(|all| {
-            all.iter()
-                .filter_map(|m| m["name"].as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default())
+    Ok(doc["models"].as_array().map_or_default(|all| {
+        all.iter()
+            .filter_map(|m| m["name"].as_str().map(str::to_string))
+            .collect()
+    }))
 }
 
 /// One answer from the model.
@@ -1918,7 +1914,7 @@ mod tests {
         let other = vec![WidgetFile::entry(
             "<script>var myLosos = {}; myLosos.x = 1;</script>",
         )];
-        assert!(problems(&other).is_empty());
+        assert_eq!(problems(&other), [] as [std::string::String; 0]);
     }
 
     #[test]

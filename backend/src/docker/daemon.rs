@@ -23,7 +23,7 @@ impl Daemon {
 
     /// One call: the status, and the body read as JSON (null when empty).
     fn call(&self, method: &str, path: &str, body: Option<&Value>) -> anyhow::Result<(u16, Value)> {
-        let sent = body.map(Value::to_string).unwrap_or_default();
+        let sent = body.map_or_default(Value::to_string);
         let kind = body.map(|_| "application/json");
         let (status, raw) = crate::ci::net::unix_http(
             &self.socket,

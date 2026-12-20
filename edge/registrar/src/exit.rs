@@ -355,8 +355,7 @@ pub(crate) async fn serve_one(
         Target::Addr(a) => vec![*a],
         Target::Name(host, port) => tokio::net::lookup_host((host.as_str(), *port))
             .await
-            .map(Iterator::collect)
-            .unwrap_or_default(),
+            .map_or_default(Iterator::collect),
     };
     // Every address a name resolves to must be public, not only the first:
     // a name that answers with one public and one private address must not

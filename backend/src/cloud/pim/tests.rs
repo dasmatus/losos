@@ -77,7 +77,7 @@ fn puts_deletes_and_sync_tokens() {
     let cal = collection(&store, "eva", Kind::Calendar, "personal").unwrap();
     let ch = changes_since(&store, &cal, mid).unwrap().unwrap();
     assert_eq!(ch.deleted, vec!["a.ics".to_owned()]);
-    assert!(ch.changed.is_empty());
+    assert_eq!(ch.changed, [] as [std::string::String; 0]);
     assert_eq!(changes_since(&store, &cal, cal.sync + 5).unwrap(), None);
 
     let tasks = create(

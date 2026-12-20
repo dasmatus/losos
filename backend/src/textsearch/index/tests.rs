@@ -39,17 +39,15 @@ fn finds_words_by_prefix_without_accents() {
     assert_eq!(answer.hits.len(), 1);
     assert_eq!(answer.hits[0].path, "Documents/tax.txt");
     assert_eq!(answer.hits[0].snippet[1], "Daňové");
-    assert!(index
-        .search(&terms("milk tax"), 10)
-        .unwrap()
-        .hits
-        .is_empty());
+    assert_eq!(
+        index.search(&terms("milk tax"), 10).unwrap().hits,
+        [] as [CloudHit; 0]
+    );
     // FTS5 syntax typed by the owner is just text.
-    assert!(index
-        .search(&terms("milk\" OR \"x"), 10)
-        .unwrap()
-        .hits
-        .is_empty());
+    assert_eq!(
+        index.search(&terms("milk\" OR \"x"), 10).unwrap().hits,
+        [] as [CloudHit; 0]
+    );
     assert_eq!(index.search(&terms("NEAR(milk"), 10).unwrap().hits.len(), 0);
 }
 
@@ -77,7 +75,10 @@ fn a_second_pass_reads_only_what_changed() {
             removed: 1
         }
     );
-    assert!(index.search(&terms("alpha"), 10).unwrap().hits.is_empty());
+    assert_eq!(
+        index.search(&terms("alpha"), 10).unwrap().hits,
+        [] as [CloudHit; 0]
+    );
     assert_eq!(
         index.search(&terms("charl"), 10).unwrap().hits[0].path,
         "b.txt"

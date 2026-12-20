@@ -36,7 +36,7 @@ fn a_long_status_goes_in_parts_cut_on_character_boundaries() {
 fn wrap_breaks_at_spaces_and_keeps_long_words_whole() {
     assert_eq!(wrap("one two three", 7), vec!["one two", "three"]);
     assert_eq!(wrap("a verylongword b", 4), vec!["a", "verylongword", "b"]);
-    assert!(wrap("", 10).is_empty());
+    assert_eq!(wrap("", 10), [] as [std::string::String; 0]);
 }
 
 fn full_plan() -> Vec<PlanStep<Extra>> {

@@ -494,8 +494,7 @@ impl Losos for FakeLosos {
         let mut tree = head
             .as_ref()
             .and_then(|h| self.app_commits.get(h))
-            .map(|c| c.files.clone())
-            .unwrap_or_default();
+            .map_or_default(|c| c.files.clone());
         let before = tree.clone();
         for (name, text) in files {
             tree.insert(name.to_string(), text.clone());

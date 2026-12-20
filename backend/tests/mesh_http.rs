@@ -129,7 +129,7 @@ async fn json(
     let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
         .await
         .unwrap();
-    let body = body.map(|b| b.to_string()).unwrap_or_default();
+    let body = body.map_or_default(|b| b.to_string());
     let who = who.map_or(String::new(), |w| {
         format!(
             "X-Losos-Cloud-User: {}\r\nX-Losos-Cloud-Login: {}\r\nX-Losos-Cloud-Name: {}\r\n",
@@ -161,8 +161,7 @@ async fn json(
 fn title(s: &str) -> String {
     let mut c = s.chars();
     c.next()
-        .map(|f| f.to_uppercase().chain(c).collect())
-        .unwrap_or_default()
+        .map_or_default(|f| f.to_uppercase().chain(c).collect())
 }
 
 #[actix_web::test]
@@ -316,12 +315,13 @@ async fn two_boxes_over_websockets() {
     })
     .await;
     // The editor's writes are versions like any other.
-    assert!(!a
-        .cloud
-        .store
-        .versions("notshared", "Holiday 2026.md")
-        .unwrap()
-        .is_empty());
+    assert_ne!(
+        a.cloud
+            .store
+            .versions("notshared", "Holiday 2026.md")
+            .unwrap(),
+        [] as [losos_ctl::cloud::store::Version; 0]
+    );
 
     // A sync app writes the file; both editors take it in.
     let now = content(&a.cloud);

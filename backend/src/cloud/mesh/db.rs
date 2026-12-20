@@ -294,8 +294,7 @@ impl Db {
             return Vec::new();
         };
         st.query_map([recipient, remote], Self::out_row)
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+            .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
     /// Shares to `remote` that it has not heard of yet.
@@ -311,8 +310,7 @@ impl Db {
             return Vec::new();
         };
         st.query_map([], |r| r.get(0))
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+            .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
     fn query_out(&self, tail: &str, arg: &str) -> Vec<Outgoing> {
@@ -322,8 +320,7 @@ impl Db {
             return Vec::new();
         };
         st.query_map([arg], Self::out_row)
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+            .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
     pub(crate) fn set_out_state(&self, id: &str, state: OutState) -> rusqlite::Result<bool> {
@@ -415,8 +412,7 @@ impl Db {
             return Vec::new();
         };
         st.query_map([login], Self::in_row)
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+            .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
     /// One incoming share, by its id alone (ids are random and unique).
@@ -442,8 +438,7 @@ impl Db {
             return Vec::new();
         };
         st.query_map([], Self::in_row)
-            .map(|rows| rows.filter_map(Result::ok).collect())
-            .unwrap_or_default()
+            .map_or_default(|rows| rows.filter_map(Result::ok).collect())
     }
 
     pub(crate) fn set_in_state(

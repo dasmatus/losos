@@ -50,7 +50,7 @@ impl Session {
                 format!(
                     "the merge from {} was already recorded as {}",
                     pending.label,
-                    snap.head.map(|h| h.short()).unwrap_or_default()
+                    snap.head.map_or_default(|h| h.short())
                 ),
             )
             .help("`speedrun restore <snapshot>` goes back to the snapshot before it"));

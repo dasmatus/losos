@@ -41,7 +41,7 @@ impl SecondPage {
         let mut html = String::with_capacity(4096);
         let host = Page::escape(&self.host);
         let name = Page::escape(&self.name);
-        let target = self.target.as_deref().map(Page::escape).unwrap_or_default();
+        let target = self.target.as_deref().map_or_default(Page::escape);
         let _ = write!(
             html,
             r#"<!doctype html>

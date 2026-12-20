@@ -296,7 +296,7 @@ mod tests {
         let body = push("report-status", &[]);
         let (commands, options) = parse_push(&body).unwrap();
         assert_eq!(commands.len(), 2);
-        assert!(options.is_empty());
+        assert_eq!(options, [] as [std::string::String; 0]);
         assert_eq!(named_in(&options), None);
         assert_eq!(named_in(&["worktree=".into()]), None);
         assert_eq!(

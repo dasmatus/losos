@@ -121,7 +121,7 @@ pub(crate) fn read_reply(doc: &Value) -> anyhow::Result<Reply> {
     let first = doc["logprobs"]
         .get(0)
         .and_then(|t| t["top_logprobs"].as_array())
-        .map(|all| {
+        .map_or_default(|all| {
             all.iter()
                 .filter_map(|t| {
                     Some((
@@ -130,8 +130,7 @@ pub(crate) fn read_reply(doc: &Value) -> anyhow::Result<Reply> {
                     ))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     Ok(Reply {
         text,
         first,

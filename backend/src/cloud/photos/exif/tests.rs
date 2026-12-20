@@ -68,7 +68,7 @@ fn a_cameras_tags_become_a_summary_and_a_list() {
 fn a_picture_without_tags_still_has_its_size() {
     let (s, fields) = read(None, 640, 480);
     assert_eq!((s.width, s.height, s.taken), (640, 480, None));
-    assert!(fields.is_empty());
+    assert_eq!(fields, [] as [crate::cloud::photos::exif::Field; 0]);
     let (s, _) = read(Some(b"not exif"), 1, 1);
     assert_eq!(s.camera, None);
 }

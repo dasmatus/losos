@@ -31,8 +31,7 @@ impl Look {
     pub fn sight(&mut self) -> Sighting {
         Sighting {
             running: std::fs::read_to_string("/etc/hostname")
-                .map(|h| h.trim().to_string())
-                .unwrap_or_default(),
+                .map_or_default(|h| h.trim().to_string()),
             published: self.published(),
             refused: std::fs::read_to_string(&self.refused_file)
                 .ok()

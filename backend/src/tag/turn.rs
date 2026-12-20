@@ -70,14 +70,13 @@ pub fn turn(
             built_material(&doc["hits"]),
             doc.get("skills")
                 .and_then(serde_json::Value::as_array)
-                .map(|skills| {
+                .map_or_default(|skills| {
                     skills
                         .iter()
                         .filter_map(serde_json::Value::as_str)
                         .map(str::to_string)
                         .collect::<Vec<_>>()
-                })
-                .unwrap_or_default(),
+                }),
         ),
         Some(material) => (built_material(material), Vec::new()),
         None => (String::new(), Vec::new()),
@@ -156,27 +155,21 @@ pub fn turn(
 
 /// The turn's material from the job's gathered search.
 fn built_material(value: &Value) -> String {
-    let hits = value
-        .as_array()
-        .map(|hits| {
-            hits.iter()
-                .map(|hit| {
-                    let path = hit["path"].as_str().unwrap_or("");
-                    let lines = hit["snippet"]
-                        .as_array()
-                        .map(|lines| {
-                            lines
-                                .iter()
-                                .filter_map(Value::as_str)
-                                .collect::<Vec<_>>()
-                                .join("")
-                        })
-                        .unwrap_or_default();
-                    format!("{path}\n{lines}")
-                })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+    let hits = value.as_array().map_or_default(|hits| {
+        hits.iter()
+            .map(|hit| {
+                let path = hit["path"].as_str().unwrap_or("");
+                let lines = hit["snippet"].as_array().map_or_default(|lines| {
+                    lines
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join("")
+                });
+                format!("{path}\n{lines}")
+            })
+            .collect::<Vec<_>>()
+    });
     hits.join("\n\n")
 }
 

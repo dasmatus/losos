@@ -40,8 +40,7 @@ impl ComposeRequest {
         let release = body
             .get("release")
             .and_then(Value::as_str)
-            .map(str::trim)
-            .unwrap_or_default()
+            .map_or_default(str::trim)
             .to_string();
         validate_release(&release)?;
         let title = match body.get("title") {

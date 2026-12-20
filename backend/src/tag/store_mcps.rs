@@ -82,8 +82,7 @@ impl StoreDir {
             Some("assistant") => manifest
                 .get("assistantSlug")
                 .and_then(Value::as_str)
-                .map(|slug| vec![slug.to_string()])
-                .unwrap_or_default(),
+                .map_or_default(|slug| vec![slug.to_string()]),
             _ => vec![Grant::EveryAssistant.as_str().to_string()],
         };
         entry.checked().is_ok().then_some(entry)

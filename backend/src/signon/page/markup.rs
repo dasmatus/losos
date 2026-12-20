@@ -87,7 +87,7 @@ impl Page {
                 notice.text()
             );
         }
-        let target = self.target.as_deref().map(Self::escape).unwrap_or_default();
+        let target = self.target.as_deref().map_or_default(Self::escape);
         let name = Self::escape(&self.name);
         let _ = write!(
             html,

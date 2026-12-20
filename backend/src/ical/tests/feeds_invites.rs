@@ -19,7 +19,7 @@ fn a_feed_splits_into_objects_with_their_zones() {
     assert_eq!(split(FEED, 100)[2], pieces[2]);
     assert!(pieces[2].text.contains(&format!("UID:{}", pieces[2].uid)));
     assert_eq!(split(FEED, 2).len(), 2);
-    assert!(split("not a calendar", 10).is_empty());
+    assert_eq!(split("not a calendar", 10), [] as [crate::ical::Piece; 0]);
     // And back as one feed, each zone once, no reminders.
     let all = bundle(
         "Mine",

@@ -385,22 +385,19 @@ impl Sfu {
     }
 
     fn members(&self, call: &CallId) -> Vec<MemberInfo> {
-        self.calls
-            .get(call)
-            .map(|c| {
-                c.members
-                    .iter()
-                    .map(|(pid, m)| MemberInfo {
-                        pid: *pid,
-                        user: m.user.to_string(),
-                        device: m.device.clone(),
-                        guest: m.guest.as_ref().map(|g| g.name.clone()),
-                        screen: self.clients.iter().any(|c| c.pid == *pid && c.screen),
-                        agent: m.agent,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.calls.get(call).map_or_default(|c| {
+            c.members
+                .iter()
+                .map(|(pid, m)| MemberInfo {
+                    pid: *pid,
+                    user: m.user.to_string(),
+                    device: m.device.clone(),
+                    guest: m.guest.as_ref().map(|g| g.name.clone()),
+                    screen: self.clients.iter().any(|c| c.pid == *pid && c.screen),
+                    agent: m.agent,
+                })
+                .collect()
+        })
     }
 
     /// Tell everyone in `call` who is in it now.

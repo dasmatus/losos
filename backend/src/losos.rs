@@ -1633,15 +1633,12 @@ pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
             json!([])
         }
     };
-    let listings: Vec<Value> = listings
-        .as_array()
-        .map(|all| {
-            all.iter()
-                .filter(|l| l.get("kind").and_then(Value::as_str) == Some("vm"))
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default();
+    let listings: Vec<Value> = listings.as_array().map_or_default(|all| {
+        all.iter()
+            .filter(|l| l.get("kind").and_then(Value::as_str) == Some("vm"))
+            .cloned()
+            .collect()
+    });
     Ok(json!({
         "available": true,
         "catalogue": catalogue,
@@ -2350,8 +2347,7 @@ fn try_follow<L: Losos>(
         FollowPlan::Holding => {
             let made = |secs: i64| {
                 chrono::DateTime::from_timestamp(secs, 0)
-                    .map(|t| t.format("%Y-%m-%d").to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|t| t.format("%Y-%m-%d").to_string())
             };
             let (new, taken) = bases.unwrap_or_default();
             SyncReport::new(
@@ -2838,7 +2834,7 @@ mod tests {
         // Someone formatted it in the meantime.
         f.disk_sigs.insert("/dev/sdb".into(), vec!["ntfs".into()]);
         assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
-        assert!(f.add_disk_ran.is_empty());
+        assert_eq!(f.add_disk_ran.len(), 0);
     }
 
     #[test]
@@ -2854,7 +2850,7 @@ mod tests {
             outside: crate::erase::Outside::default(),
         });
         assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
-        assert!(f.add_disk_ran.is_empty());
+        assert_eq!(f.add_disk_ran.len(), 0);
     }
 
     #[test]
@@ -2865,7 +2861,7 @@ mod tests {
         assert!(err.contains("no free extents"), "unhelpful: {err}");
         // And nothing was run — a failed grow must not leave the LV extended
         // with the filesystem unaware of it.
-        assert!(f.grow_ran.is_empty());
+        assert_eq!(f.grow_ran, [] as [losos_grow::GrowAction; 0]);
     }
 
     // ── The edge gate (crate::edge) ─────────────────────────────────────
@@ -3519,10 +3515,10 @@ mod tests {
         let mut f = market_fake();
         f.escrow_seed = None;
         assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 0);
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
         let mut f = FakeLosos::new().with_company_edge();
         assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 0);
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     #[test]
@@ -3597,7 +3593,7 @@ mod tests {
             cmd_llm_models(&mut f, None).unwrap(),
             serde_json::json!({ "available": false, "reason": "noOfficialEdge" })
         );
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     #[test]
@@ -3851,7 +3847,7 @@ mod tests {
             e.downcast_ref::<crate::market::Refused>().unwrap().status,
             409
         );
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
 
         let out = cmd_lab_order(&mut f, true).unwrap();
         assert_eq!(out["available"], true);
@@ -4033,7 +4029,7 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     #[test]
@@ -4253,7 +4249,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
         assert!(cmd_domain_op(&mut f, &Op::Account).is_err());
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     // ── The option document and the configuration repository ───────────
@@ -4451,7 +4447,7 @@ mod tests {
         assert_eq!(out["log"][0]["subject"], "losos install");
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "off");
-        assert!(f.pushed.is_empty());
+        assert_eq!(f.pushed, [] as [std::string::String; 0]);
         // No mirror, either: autoprovision is off on this box.
         assert_eq!(out["mesh"], serde_json::Value::Null);
         let out = cmd_mesh_sync(&mut f).unwrap();
@@ -4481,7 +4477,7 @@ mod tests {
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
         assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
-        assert!(f.mesh_published.is_empty());
+        assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
     }
 
     /// Each box keeps its own name through a take, and pushes the mesh its
@@ -4510,7 +4506,7 @@ mod tests {
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
         assert_eq!(f.commits.len(), before);
-        assert!(f.mesh_published.is_empty());
+        assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
     }
 
     /// A mesh whose configuration fails the Apply gates stays refused, with
@@ -4652,7 +4648,7 @@ mod tests {
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused");
         assert!(out["sync"]["detail"].as_str().unwrap().contains("hostName"));
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
         assert!(!f.spawned);
         assert_eq!(f.commits.last().unwrap().sha, before);
         // A value of the wrong type: the second gate.
@@ -4667,7 +4663,7 @@ mod tests {
         f.remote_overrides = None;
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused");
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
     }
 
     /// Only `overrides.nix` is gated, so a pushed commit that changes any
@@ -4688,7 +4684,7 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("flake.nix"));
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
         assert!(!f.spawned);
     }
 
@@ -4701,7 +4697,7 @@ mod tests {
         f.state.rebuild = Some(building("job-9", MSG_STARTED));
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "waiting");
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
     }
 
     fn following() -> FakeLosos {

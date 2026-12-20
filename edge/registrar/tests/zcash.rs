@@ -72,11 +72,7 @@ impl Chain {
                 hash[8 + i % 24] ^= b;
             }
         }
-        let prev = self
-            .blocks
-            .last()
-            .map(|b| b.hash.clone())
-            .unwrap_or_default();
+        let prev = self.blocks.last().map_or_default(|b| b.hash.clone());
         self.mempool
             .retain(|p| !vtx.iter().any(|t| t.txid == p.txid));
         self.blocks.push(CompactBlock {

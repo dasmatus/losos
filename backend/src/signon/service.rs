@@ -177,8 +177,7 @@ impl Service {
         listed
             .into_iter()
             .find(|p| p.name == name)
-            .map(|p| p.email)
-            .unwrap_or_default()
+            .map_or_default(|p| p.email)
     }
 
     /// End the session behind `token`, if there is one.

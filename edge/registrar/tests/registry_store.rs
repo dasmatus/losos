@@ -192,7 +192,7 @@ async fn load_treats_a_missing_file_as_empty() {
         .load()
         .await
         .expect("a missing file is not an error");
-    assert!(registry.views().await.is_empty());
+    assert_eq!(registry.views().await.len(), 0);
 }
 
 /// Re-registering keeps the assigned port so Traefik and the tunnel don't churn.
@@ -384,5 +384,5 @@ async fn a_hostname_held_by_one_tenant_is_refused_to_another() {
         )
         .await
         .unwrap();
-    assert!(relayed.is_empty());
+    assert_eq!(relayed, [] as [losos_registrar::Relayed; 0]);
 }

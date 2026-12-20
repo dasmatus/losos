@@ -18,8 +18,7 @@ fn from_box(req: TestRequest) -> TestRequest {
 fn header(r: &ServiceResponse, name: &str) -> String {
     r.headers()
         .get(name)
-        .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
-        .unwrap_or_default()
+        .map_or_default(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
 }
 
 fn cookie_of(set_cookie: &str) -> String {
@@ -120,7 +119,7 @@ async fn wrong_passwords_get_authelias_answer_and_a_ban() {
             .await
             .expect("answer");
         assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
-        assert!(header(&r, "set-cookie").is_empty());
+        assert_eq!(header(&r, "set-cookie"), "");
         let body: Value = read_body_json(r).await;
         assert_eq!(body["status"], "KO");
     }

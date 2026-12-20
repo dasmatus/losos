@@ -3954,12 +3954,11 @@ async fn leave_banned_hub(
     if !bans.banned(&target.registrar_url, hub_cluster.as_deref()) {
         return target;
     }
-    let officials = view.map(|v| v.officials).unwrap_or_default();
+    let officials = view.map_or_default(|v| v.officials);
     let member = match &st.secondary {
         Some(sec) => read_cluster_file(&sec.opts.file)
             .await
-            .map(|f| f.member)
-            .unwrap_or_default(),
+            .map_or_default(|f| f.member),
         None => String::new(),
     };
     let seed = format!("{}:{member}", target.id);

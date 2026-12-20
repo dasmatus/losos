@@ -276,7 +276,7 @@ fn install_puts_the_companion_in_each_tool_and_remove_takes_it_out_again() {
     }
     // With the companion in no tool, it is signed out: both tokens are
     // handed back to the box and the keychain forgets them.
-    assert!(companion::list(d.keychain.as_ref()).unwrap().is_empty());
+    assert_eq!(companion::list(d.keychain.as_ref()).unwrap().len(), 0);
     assert!(r.out.contains("signed out of"), "{}", r.out);
     let login = d.host.login.lock().unwrap();
     assert!(login.revoked.contains(&"authelia_rt_1.sig".to_string()));
@@ -319,7 +319,7 @@ fn each_tool_is_asked_about_and_a_no_leaves_it_alone() {
     assert_eq!(d.host.login.lock().unwrap().polls, 0);
     assert_eq!(d.log(), "");
     assert_eq!(d.read(".config/zed/settings.json"), ZED);
-    assert!(companion::list(d.keychain.as_ref()).unwrap().is_empty());
+    assert_eq!(companion::list(d.keychain.as_ref()).unwrap().len(), 0);
 }
 
 #[test]
@@ -354,7 +354,7 @@ fn a_named_tool_must_be_one_losos_knows_and_a_denied_sign_in_writes_nothing() {
     assert_eq!(r.code, 1);
     assert!(r.err.contains("denied in the browser"), "{}", r.err);
     assert!(!d.path(".codeium").exists());
-    assert!(companion::list(d.keychain.as_ref()).unwrap().is_empty());
+    assert_eq!(companion::list(d.keychain.as_ref()).unwrap().len(), 0);
 }
 
 #[test]

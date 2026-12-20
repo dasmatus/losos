@@ -21,11 +21,7 @@ pub struct CiPlugin;
 /// The headers `losos-ci` reads, for this caller.
 #[must_use]
 pub fn who(req: &Request) -> (String, bool) {
-    let name = req
-        .caller
-        .person()
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+    let name = req.caller.person().map_or_default(|p| p.name.clone());
     (name, req.caller.is_admin())
 }
 

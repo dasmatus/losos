@@ -45,7 +45,14 @@ fn a_page_with_a_problem_is_refused_and_nothing_is_written() {
     assert!(e.to_string().contains("expressions"), "{e}");
     let e = cmd_put(&mut s, "overview", "<Apps>\n\ntext\n", &admin()).unwrap_err();
     assert!(e.downcast_ref::<Invalid>().is_some(), "{e}");
-    assert!(s.commits.is_empty());
+    assert_eq!(
+        s.commits,
+        [] as [(
+            std::string::String,
+            std::string::String,
+            std::vec::Vec<std::string::String>
+        ); 0]
+    );
 }
 
 #[test]
@@ -59,5 +66,12 @@ fn only_pages_blocks_json_lists_are_taken() {
             .downcast_ref::<NoSuchPage>()
             .is_some());
     }
-    assert!(s.commits.is_empty());
+    assert_eq!(
+        s.commits,
+        [] as [(
+            std::string::String,
+            std::string::String,
+            std::vec::Vec<std::string::String>
+        ); 0]
+    );
 }

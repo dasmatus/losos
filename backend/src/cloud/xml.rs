@@ -362,8 +362,7 @@ pub(crate) fn parse_propfind(body: &str) -> Result<PropRequest, XmlError> {
     if root.child(DAV, "allprop").is_some() {
         let include = root
             .child(DAV, "include")
-            .map(|i| i.children.iter().map(|c| c.name.clone()).collect())
-            .unwrap_or_default();
+            .map_or_default(|i| i.children.iter().map(|c| c.name.clone()).collect());
         return Ok(PropRequest::AllProp(include));
     }
     match root.child(DAV, "prop") {

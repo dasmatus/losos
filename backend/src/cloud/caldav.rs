@@ -615,8 +615,7 @@ fn hrefs_in(root: &Element, c: &Collection) -> Vec<(String, Option<String>)> {
             let path = match raw.find("://") {
                 Some(i) => raw[i + 3..]
                     .find('/')
-                    .map(|j| raw[i + 3 + j..].to_owned())
-                    .unwrap_or_default(),
+                    .map_or_default(|j| raw[i + 3 + j..].to_owned()),
                 None => raw.clone(),
             };
             let decoded = decode_path(&path).unwrap_or_default();
@@ -719,8 +718,7 @@ async fn report(cloud: &Cloud, _who: &Who, place: &Place, body: web::Payload) ->
         (DAV, "sync-collection") => {
             let token = root
                 .child(DAV, "sync-token")
-                .map(super::xml::Element::deep_text)
-                .unwrap_or_default();
+                .map_or_default(super::xml::Element::deep_text);
             let mut out = Vec::new();
             if token.is_empty() {
                 match pim::objects(&cloud.store, &c) {

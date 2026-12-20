@@ -120,5 +120,8 @@ fn the_makers_bundle_parses_into_roots_and_intermediates() {
         "{} intermediates",
         a.tpm_intermediates.len()
     );
-    assert!(!a.tpm_intermediates.is_empty());
+    assert_ne!(
+        a.tpm_intermediates,
+        [] as [x509_cert::certificate::CertificateInner; 0]
+    );
 }
