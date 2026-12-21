@@ -191,7 +191,7 @@ einfachen Text.
 Eine kleine Reihe von Gesichtern unter einer Nachricht zeigt, wer bis dorthin
 gelesen hat.
 
-![Eine Unterhaltung mit Eva in LosOS Chat, während sie schreibt: Eva schreibt… unter ihrem Namen in der Liste und über dem Eingabefeld, eine Reaktion und eine Antwort in einem Thread unter ihrer Nachricht, ein Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
+![Eine Unterhaltung mit Eva in LosOS Chat: Ihr Thread ist eine Zeile unter ihrem Namen in der Liste, daneben ihre Nachricht mit Reaktionen und einer Antwort in einem Thread, ein Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
 
 ## GIFs
 

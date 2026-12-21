@@ -81,6 +81,14 @@ await check("the sidebar's search opens a conversation, and offers a person once
   await chat.keyboard.press("Escape");
 });
 
+await check("a file shared from LosOS Cloud asks which conversation gets it", async () => {
+  await chat.goto(`${origin}/chat/?share=Plan.md`);
+  const dialog = chat.getByRole("dialog", { name: "Send 1 file" });
+  await dialog.getByRole("textbox", { name: "Find a conversation" }).fill("budg");
+  await dialog.getByRole("button", { name: /Budget/ }).waitFor();
+  assert.equal(await dialog.getByRole("listitem").count(), 1);
+});
+
 await check("a phone shows the list first, with both ways to start a conversation", async () => {
   await chat.setViewportSize({ width: 390, height: 844 });
   await chat.goto(`${origin}/chat/`);

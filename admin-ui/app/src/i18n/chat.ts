@@ -111,6 +111,7 @@ export default defineMessages({
 
   // ── the room list ──
   "chat.list.label": { en: "Conversations", sk: "Konverzácie", de: "Unterhaltungen" },
+  "chat.list.filter": { en: "Find a conversation", sk: "Nájsť konverzáciu", de: "Unterhaltung finden" },
   "chat.list.invites": { en: "Invites", sk: "Pozvánky", de: "Einladungen" },
   "chat.list.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "chat.list.rooms": { en: "Rooms", sk: "Miestnosti", de: "Räume" },

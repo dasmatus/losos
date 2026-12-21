@@ -306,7 +306,7 @@ async function on() {
   await owner.getByRole("log").getByText("Hi Eva, chat is up on the box.", { exact: true }).waitFor();
   await eva.getByRole("log").getByRole("button", { name: /1 reply/ }).waitFor();
   // Both have it under the conversation in the list; Eva's row opens it.
-  await owner.getByLabel("Threads in this room").getByRole("button").waitFor();
+  await owner.getByLabel("Threads in this room").getByRole("button", { name: /plan the holiday/ }).waitFor();
   await eva.getByLabel("Threads in this room").getByRole("button", { name: /plan the holiday/ }).click();
   await eva.getByLabel("Thread messages").getByText("Somewhere with a lake.").waitFor();
   await shot(eva, "thread-list");

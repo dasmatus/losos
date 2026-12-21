@@ -172,7 +172,7 @@ as plain text.
 
 A small row of faces under a message shows who has read up to there.
 
-![A conversation with Eva in LosOS Chat while she writes: Eva is typing… under her name in the list and above the box you write in, a reaction and a reply in a thread under her message, a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
+![A conversation with Eva in LosOS Chat: its thread is a row under her name in the list, and beside it her message with reactions and a reply in a thread, a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
 
 ## GIFs
 
