@@ -489,14 +489,6 @@ function ChatHome({ signed }: { signed: Signed }) {
                 <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
                 <EmptyDescription>{t("chat.empty.lead")}</EmptyDescription>
               </EmptyHeader>
-              <EmptyContent className="flex-row justify-center">
-                <Button variant="secondary" onClick={() => setDialog("chat")}>
-                  {t("chat.list.newChat")}
-                </Button>
-                <Button variant="secondary" onClick={() => setDialog("room")}>
-                  {t("chat.list.newRoom")}
-                </Button>
-              </EmptyContent>
             </Empty>
           </section>
         )}
