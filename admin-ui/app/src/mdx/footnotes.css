@@ -1,0 +1,37 @@
+/* Footnotes "pod čiarou" (backend/mdx/src/render/footnotes.rs), one note
+ * per citation, numbered through the document. On a screen the notes stand
+ * after the text under a short solid rule, a third of the line wide, so
+ * it never reads as a page break (a full-width dashed line with a label).
+ * A PDF puts each note at the foot of its page under the same rule. */
+
+:where(.mdx-document, .note-body) .footnotes {
+  font-size: 0.9em;
+  color: var(--muted);
+  position: relative;
+  margin-top: 2em;
+  padding-top: 0.6em;
+}
+:where(.mdx-document, .note-body) .footnotes::before,
+:not(.paper-footnote) + .paper-footnote::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 33%;
+  border-top: 1px solid var(--line);
+}
+.mdx-document :is(.footnote-ref a, .footnote-backref),
+.note-body :is(.footnote-ref a, .footnote-backref) {
+  text-decoration: none;
+}
+
+/* The editor (paper/footnotes.ts): each note numbered by the citations
+ * that name it, the first under the rule. */
+.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; position: relative; padding-top: 0.2em; }
+:not(.paper-footnote) + .paper-footnote { margin-top: 2em; padding-top: 0.6em; }
+.paper-footnote-label { user-select: none; }
+.paper-footnote[data-numbers] > .paper-footnote-label { display: none; }
+.paper-footnote[data-numbers]::after { content: attr(data-numbers); order: -1; user-select: none; }
+.paper-footnote-ref { color: var(--accent); font-size: 0.75em; }
+.paper-footnote-ref[data-number] { font-size: 0; vertical-align: super; top: 0; }
+.paper-footnote-ref[data-number]::after { content: attr(data-number); font-size: 11px; }

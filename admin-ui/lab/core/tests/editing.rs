@@ -59,7 +59,7 @@ fn cards_and_arrows_take_their_fields_and_refuse_bad_ones() {
     // Deleting one card takes its arrows with it.
     let gone = Page::read(&page.core.delete(&json!({ "nodes": [two] }).to_string()));
     assert_eq!(gone["nodes"], json!([two]));
-    assert!(page.edges().is_empty());
+    assert_eq!(page.edges(), [] as [serde_json::Value; 0]);
     let mut copy = Page::new();
     copy.open(&page.file(), "copy.canvas");
     assert_eq!(copy.file()["nodes"], page.file()["nodes"]);

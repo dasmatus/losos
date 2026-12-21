@@ -10,8 +10,8 @@ slug: /manual/losos-cloud
 ![LosOS Cloud's files: the Documents folder, with the places on the left.](../img/cloud-files.png)
 
 LosOS Cloud is the box's own file service: your files in a browser, a
-network folder for the file manager, a server the Nextcloud desktop and
-phone apps sync with, and your calendars and contacts for any calendar app.
+network folder for the file manager, a server the LosOS app syncs with,
+and your calendars and contacts for any calendar app.
 
 Open it at `https://<name>.local/cloud/`. `<name>` is the box's name, as on
 the box's screen. You sign in with LosOS Login, and everyone who can sign in
@@ -24,7 +24,7 @@ across the top and the same sidebar, with its places under **Cloud**.
 
 - **Files** lists your folders. Drop files or whole folders on the page to
   upload them, or use **Upload**. A file added any other way, over the
-  network share or from the desktop app, shows up in the open folder by
+  network share or from the LosOS app, shows up in the open folder by
   itself within a few seconds. Tick files to download, rename, move,
   copy or delete them, or to see their earlier versions.
 - **Recent** shows what changed lately, **Favorites** what you starred.
@@ -75,8 +75,8 @@ other people on the box see none of them.
 
 ## Desktop and phone apps
 
-The Nextcloud desktop client and the Nextcloud apps for Android and iOS
-work with LosOS Cloud. Give them the box's address without a path:
+The LosOS app works with LosOS Cloud. Give it the box's address without
+a path:
 
 ```text
 https://<name>.local
@@ -99,9 +99,8 @@ box's address:
 https://<name>.local
 ```
 
-Sign in with your LosOS Login name and an app password from the desktop or
-phone app's sign-in, or, on the box's network, with your LosOS Login
-password. A calendar app that asks for the full address takes
+Sign in with your LosOS Login name and an app password from the LosOS
+app's sign-in, or, on the box's network, with your LosOS Login password. A calendar app that asks for the full address takes
 `https://<name>.local/remote.php/dav/`.
 
 In the browser, the same calendars are in [Calendar](calendar), and the
@@ -121,22 +120,8 @@ On the box's network, GNOME Files and Dolphin list it under the network as
 [first run, step 1](../start/first-run#step-1-trust-this-box).
 
 On the box's network the share takes your LosOS Login name and password.
-Through the internet it takes only an app's own password, so use the
-desktop or phone app there.
-
-## A box that ran Nextcloud
-
-Before LosOS Cloud, a box kept your files in Nextcloud. On the first start
-without it, the box moves everything over by itself, before LosOS Cloud
-opens: every account's files with their trash, calendars, contacts and
-tasks, Deck's boards, and the passwords the desktop and phone apps already
-had, so they keep syncing without a new sign-in. Apps set up with the old
-address ending in `/nextcloud` keep working too.
-
-The files are moved, not copied, so the move needs no extra space. What
-Nextcloud kept beside them stays where it was; only an
-[erase](backup-and-erase) clears it, with everything else. If the move fails, LosOS Cloud does not open on an empty folder. The
-box tries again on the next start.
+Through the internet it takes only the LosOS app's own password, so use
+it there.
 
 ## Settings
 

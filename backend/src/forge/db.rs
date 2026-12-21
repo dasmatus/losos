@@ -59,12 +59,8 @@ const MIGRATIONS: &[&str] = &[
     );
     ",
     // 2: issues and pull requests with their comments, labels, assignees
-    // and attachments, and what a Forgejo box brought along: its tokens
-    // keep working (`salt`: hashed Forgejo's way), and every imported row
-    // remembers its Forgejo id so a second import changes nothing.
+    // and attachments.
     "
-    ALTER TABLE tokens ADD COLUMN salt TEXT;
-    CREATE INDEX tokens_last_eight ON tokens (last_eight) WHERE salt IS NOT NULL;
     CREATE TABLE issues (
         id           INTEGER PRIMARY KEY,
         repo_id      INTEGER NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
@@ -119,12 +115,6 @@ const MIGRATIONS: &[&str] = &[
         name       TEXT NOT NULL,
         size       INTEGER NOT NULL DEFAULT 0,
         created    TEXT NOT NULL
-    );
-    CREATE TABLE forgejo_ids (
-        kind       TEXT NOT NULL,
-        forgejo_id INTEGER NOT NULL,
-        local_id   INTEGER NOT NULL,
-        PRIMARY KEY (kind, forgejo_id)
     );
     ",
     // 3: commit statuses (`super::statuses`).
@@ -193,8 +183,8 @@ const MIGRATIONS: &[&str] = &[
     // (`reviewer::jobs`).
     super::reviewer::jobs::MIGRATION,
     // 6: who may read a repository: its people only, everyone signed in to
-    // the box, or anyone. `private` stays, true for the first two, as
-    // Forgejo's API and the events say it.
+    // the box, or anyone. `private` stays, true for the first two, as the
+    // API and the events say it.
     "
     ALTER TABLE repos ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private'
         CHECK (visibility IN ('private', 'internal', 'public'));
@@ -216,7 +206,7 @@ const MIGRATIONS: &[&str] = &[
     // 8: the issue tracker (`super::tracker`): projects with keys and
     // workflows, issues, cycles, relations, links, views and the inbox.
     super::tracker::MIGRATION,
-    // 9: a Forgejo wiki (`<name>.wiki.git`) that an earlier start took in
+    // 9: an old wiki (`<name>.wiki.git`) that an earlier start took in
     // as a repository of its own is its repository's wiki again
     // (`super::wiki`); the Git data stays where it is. Only a record with
     // nothing of its own goes.
@@ -271,7 +261,7 @@ pub struct Repo {
     pub owner: String,
     pub name: String,
     pub description: String,
-    /// Not public: what Forgejo's API and the events call private.
+    /// Not public: what the API and the events call private.
     pub private: bool,
     pub visibility: Visibility,
     pub default_branch: String,
@@ -499,49 +489,6 @@ pub(crate) fn token_hash_matches(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
-/// Forgejo's hash of a token: PBKDF2-HMAC-SHA256, 10 000 rounds, 50 bytes,
-/// hex. Tokens a Forgejo box made were imported with it and their salt, so
-/// the computers that hold them keep working.
-#[must_use]
-pub fn forgejo_token_hash(token: &str, salt: &str) -> String {
-    let mut out = [0u8; 50];
-    ring::pbkdf2::derive(
-        ring::pbkdf2::PBKDF2_HMAC_SHA256,
-        std::num::NonZeroU32::MIN.saturating_add(9_999),
-        salt.as_bytes(),
-        token.as_bytes(),
-        &mut out,
-    );
-    hex(&out)
-}
-
-/// An imported Forgejo token whose value this is, if any. Found by its last
-/// eight characters first, so at most a few hashes are worked out.
-fn legacy_token(conn: &Connection, value: &str) -> anyhow::Result<Option<Token>> {
-    if value.len() < 8 || !value.is_char_boundary(value.len() - 8) {
-        return Ok(None);
-    }
-    let mut stmt = conn.prepare(
-        "SELECT id, user_id, name, last_eight, created, scopes, last_used, hash, salt
-         FROM tokens WHERE salt IS NOT NULL AND last_eight = ?1",
-    )?;
-    let rows = stmt.query_map([&value[value.len() - 8..]], |row| {
-        Ok((
-            token_row(row)?,
-            row.get::<_, String>(7)?,
-            row.get::<_, String>(8)?,
-        ))
-    })?;
-    for row in rows {
-        let (token, hash, salt) = row?;
-        // Comparing two hashes: how long it takes says nothing of the token.
-        if forgejo_token_hash(value, &salt) == hash {
-            return Ok(Some(token));
-        }
-    }
-    Ok(None)
-}
-
 pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut out, b| {
         let _ = write!(out, "{b:02x}");
@@ -550,7 +497,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 }
 
 /// A new token: 20 random bytes as 40 hex characters, the shape git
-/// credential helpers and Forgejo's tokens had.
+/// credential helpers expect.
 pub(crate) fn new_token() -> anyhow::Result<String> {
     use ring::rand::SecureRandom;
     let mut bytes = [0u8; 20];
@@ -787,10 +734,6 @@ impl Store {
                 token_row,
             )
             .optional()?;
-        let token = match token {
-            Some(t) => Some(t),
-            None => legacy_token(&conn, value)?,
-        };
         let Some(token) = token else { return Ok(None) };
         conn.execute(
             "UPDATE tokens SET last_used = ?2 WHERE id = ?1",
@@ -1273,7 +1216,7 @@ impl Visibility {
         }
     }
 
-    /// Forgejo's `private` flag, for a caller that sends only that.
+    /// The `private` flag, for a caller that sends only that.
     pub(crate) fn from_private(private: bool) -> Visibility {
         if private {
             Visibility::Private

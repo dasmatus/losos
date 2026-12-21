@@ -177,10 +177,7 @@ repository keeps its title and description and nothing else. Changing an
 issue needs write access to the repository or the project. A project's
 administrators change its workflow, labels, cycles and members.
 
-## A box that had Forgejo or LosOS Cloud boards
-
-Issues carried over from Forgejo become the issues of their repository's
-project, with the same numbers, comments and labels.
+## A box that had LosOS Cloud boards
 
 LosOS Repos takes in the boards of LosOS Cloud once, on the first start with
 issues. Each board becomes a project with its columns as the workflow, its cards as

@@ -30,7 +30,7 @@
 # needs gigabytes and, without KVM, most of an hour to start). A one-file
 # stand-in answers on the loopback port the cloud pod would, behind the real
 # front nginx, so a request through the edge ends at box B's own nginx and
-# its /nextcloud location. The full mode reaches the real LosOS Cloud.
+# its /status.php location. The full mode reaches the real LosOS Cloud.
 #
 # With LOSOS_RECORD_DIR set on the host, the script pauses at each step
 # until a recorder has photographed the admin pages (two-boxes.nix in
@@ -49,12 +49,11 @@ let
   # when one exists.
   vlans = [ 77 ];
 
-  # Where the cloud pod would answer (losos.nextcloud.apachePort's default),
-  # and what the stand-in says there.
+  # Where the cloud stand-in would answer, and what it says there.
   cloudPort = 11000;
   standIn =
     name:
-    pkgs.writeTextDir "nextcloud/status.php" (
+    pkgs.writeTextDir "status.php" (
       builtins.toJSON {
         installed = true;
         productname = "LosOS Cloud";
@@ -324,12 +323,12 @@ pkgs.testers.nixosTest {
     # ── 4. Box to box, through the edge ──────────────────────────────────
     for frm, to in [("boxa", "boxb"), ("boxb", "boxa")]:
         def answered(_):
-            got = through_edge(frm, to, "/nextcloud/status.php")
+            got = through_edge(frm, to, "/status.php")
             return got.startswith("200") and f'"box":"{to}"' in got
         with boxes[frm].nested(f"{frm} -> edge -> {to}"):
             retry(answered, timeout_seconds=180)
-        got = through_edge(frm, to, "/nextcloud/status.php")
-        print(f"{frm} asked https://{to}.losos.cfd/nextcloud/status.php through the edge: {got}")
+        got = through_edge(frm, to, "/status.php")
+        print(f"{frm} asked https://{to}.losos.cfd/status.php through the edge: {got}")
         # The admin pages stay on the LAN, also through the edge.
         admin = through_edge(frm, to, "/")
         assert admin.startswith("403"), admin

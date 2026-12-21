@@ -176,10 +176,7 @@ nechá názov a popis a nič iné. Na zmenu úlohy treba právo zápisu do
 repozitára alebo projektu. Pracovný postup, štítky, cykly a členov projektu
 menia jeho správcovia.
 
-## Zariadenie, ktoré malo Forgejo alebo nástenky LosOS Cloud \{#a-box-that-had-forgejo-or-losos-cloud-boards}
-
-Úlohy prenesené z Forgeja sa stanú úlohami projektu ich repozitára, s
-rovnakými číslami, komentármi a štítkami.
+## Zariadenie, ktoré malo nástenky LosOS Cloud \{#a-box-that-had-losos-cloud-boards}
 
 Nástenky LosOS Cloud sa prevezmú raz, pri prvom štarte s úlohami: každá
 nástenka sa stane projektom so stĺpcami ako pracovným postupom, jej karty

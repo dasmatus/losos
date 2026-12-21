@@ -73,7 +73,7 @@ async function openApps(answer: (body: Record<string, unknown>) => [number, unkn
 }
 
 async function openDialog(page: Page) {
-  const row = page.getByTestId("store-service").filter({ hasText: "Nextcloud" });
+  const row = page.getByTestId("store-service").filter({ hasText: "Syncthing" });
   await row.getByTestId("store-service-install").click();
   await page.getByTestId("store-service-install-dialog").waitFor();
   return page.getByTestId("store-service-run-as");
@@ -95,10 +95,10 @@ const recorded = (body: Record<string, unknown>): [number, unknown] => [
     id: "installed-9",
     itemId: body.itemId,
     kind: "service",
-    name: "Nextcloud",
+    name: "Syncthing",
     source: "Docker Hub",
-    publisher: "nextcloud",
-    installRef: "nextcloud:latest",
+    publisher: "syncthing",
+    installRef: "syncthing/syncthing:latest",
     target: "box",
     installedAt: new Date().toISOString(),
     runAs: body.runAs,

@@ -1,6 +1,6 @@
-# What the Nextcloud apps do to get a password of their own from LosOS
-# Cloud, for nix/tests/cloud.nix: the desktop client's Login Flow v2 and the
-# phone apps' Login Flow v1, with this script doing the browser's part. The
+# What the desktop and phone apps do to get a password of their own from
+# LosOS Cloud, for nix/tests/cloud.nix: the desktop client's Login Flow v2
+# and the phone apps' Login Flow v1, with this script doing the browser's part. The
 # browser is signed in to nothing; it meets LosOS Login on the way, as a
 # person would, signs in there the way its page does, and presses Allow on
 # LosOS Cloud's connect page the way that page does.
@@ -17,8 +17,8 @@ import urllib.parse
 import requests
 
 CA = "/etc/losos-box.pem"
-DESKTOP = "Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud, nixos-test)"
-PHONE = "Mozilla/5.0 (Android) Nextcloud-android/3.30.0"
+DESKTOP = "Mozilla/5.0 (Linux) losos-test-desktop/1.0"
+PHONE = "Mozilla/5.0 (Android) losos-test-phone/1.0"
 
 
 class Browser:
@@ -100,7 +100,7 @@ def flow1(b):
         headers={"OCS-APIREQUEST": "true", "User-Agent": PHONE},
     )
     assert urllib.parse.urlparse(page.url).path == "/cloud/connect/v1", page.url
-    got = b.api("POST", "connect-v1", json={"client": "Nextcloud-android/3.30.0"})
+    got = b.api("POST", "connect-v1", json={"client": "losos-test-phone/1.0"})
     return {"server": got["server"], "loginName": got["login"], "appPassword": got["appPassword"]}
 
 

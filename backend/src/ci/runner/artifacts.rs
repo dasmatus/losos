@@ -104,7 +104,7 @@ impl Transfer<'_> {
             }
             _ => {
                 for path in &found {
-                    let name = path.file_name().map(PathBuf::from).unwrap_or_default();
+                    let name = path.file_name().map_or_default(PathBuf::from);
                     jail.pack(&mut pack, path, &name)?;
                 }
             }

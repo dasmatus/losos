@@ -6,81 +6,92 @@ Run two complete edgeless LosOS appliances on one private LAN with one line:
 curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
 ```
 
-This is not a smaller appliance fixture and not just a command printer. It
-builds and runs [`nix/tests/edgeless-mesh.nix`](../../tests/edgeless-mesh.nix),
-the same `losos-edgeless-mesh` check used by the flake. The driver claims both
-owners, discovers the boxes through real mDNS, transfers and accepts a file,
-checks both key pins, rotates one identity, and proves that both handshake
-directions refuse the changed key without moving the old pins.
+The script downloads pre-built release assets straight from GitHub Releases
+and checks them against their `.sha256` sidecars. It never evaluates or builds
+any LosOS Nix flake. Options go after `--`, for example
+`| bun run - --host-mdns` or `| bun run - --iso`.
 
-The VMs need Linux on x86_64, Bun and Nix. KVM is strongly recommended: the
-two full appliances have 4 GiB of memory each. Nix supplies QEMU and every
-image. The demo stores its stage-two script, logs and credentials under
-`~/.local/share/losos-edgeless-demo`; nothing else is installed outside the
-Nix store.
+## Options
+
+    --iso              install both boxes from the installer ISO with swtpm
+    --tag TAG          fetch this release tag instead of releases/latest
+    --host-mdns        accepted for cleanup; tap bridging is inactive
+    --write-only       write stage two and stop
+    --dir DIR          where stage two, images and VMs live
+    -h, --help         show help
+
+Stage one resolves `releases/latest` on GitHub. If that answers HTTP 404
+because no stable release is published yet, it stops and tells you to pass
+`--tag TAG` for a pre-release; it never falls back to listing or sorting
+releases. `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`, `LOSOS_DEMO_HOST_MDNS=1`,
+`LOSOS_DEMO_SU` and `LOSOS_NIX_ARGS` are the matching environment variables.
+
+## The two stages
+
+[`bootstrap.ts`](bootstrap.ts) is stage one. It surveys the machine (Linux on
+x86_64, KVM, processors, memory, free disk, optional Nix, runtime tools, OVMF
+and mDNS), picks the box memory, and resolves the release's assets:
+
+- default mode needs `losos-demo-<tag>.qcow2`;
+- `--iso` needs `losos-installer-<tag>.iso`.
+
+It writes stage two to `~/.local/share/losos-edgeless-demo/stage2.ts` with the
+machine survey and resolved asset at the top, then runs it. Stage two can be
+run again on its own:
+
+    bun stage2.ts                download missing images and boot the demo
+    bun stage2.ts download       download only (build is an alias)
+    bun stage2.ts demo           same as run
+    bun stage2.ts down           stop the VMs; keep disks/images
+    bun stage2.ts host-mdns-off  remove the host network device
+    bun stage2.ts clean          stop everything and delete the demo folder
+
+Images are downloaded into `<dir>/images` with `aria2c` when present. If
+`aria2c` is missing, stage two recommends installing it and falls back to
+`curl -fSL -C -` and then to built-in `fetch()`. A cached image is reused when
+its SHA-256 sidecar or expected size matches; downloads are verified against
+the sidecar when one exists.
+
+Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
+QEMU's built-in loopback multicast socket
+(`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
+`vde_switch` is needed and the boxes discover each other by mDNS. Set
+`LOSOS_LAN_PORT` to change the port (default `23457`). In default mode
+it boots two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
+`losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays untouched. In
+`--iso` mode it creates a disk per box, boots the installer unattended with a
+virtual TPM (`swtpm`), waits for the install to finish, then boots the installed
+box. Each box gets its own HTTPS forward on the host:
+
+- Box A: `https://127.0.0.1:18081/`
+- Box B: `https://127.0.0.1:18082/`
+
+The certificates are the appliances' own self-signed certificates.
+
+## Requirements
+
+The system provides `qemu-system-x86_64`, `qemu-img`, `swtpm` (`--iso` only)
+and OVMF firmware. Missing runtime tools are looked up in the standard system
+paths, and if Nix is installed only that missing tool is fetched from
+`nixpkgs#...`; without Nix the script stops with the package list (`qemu`,
+`swtpm`, `edk2-ovmf`/`ovmf`). Nix is otherwise optional and no LosOS package
+is built. Nothing runs as root except `--host-mdns`, which uses `sudo`,
+`doas`, `run0` or `LOSOS_DEMO_SU`.
+
+KVM is strongly recommended. The two full appliances want about 10 GiB of free
+memory, and the demo folder should have 20 GB free (about 100 GB for `--iso`).
 
 ## Presenting it
 
-Add `--pause` to stop at each event until Enter. The prompt shows both browser
-addresses and the credentials file:
+`--host-mdns` tap bridging is not active with the built-in QEMU multicast
+socket LAN. VM-to-VM mDNS works automatically; use the forwards
+`https://127.0.0.1:18081/` and `https://127.0.0.1:18082/` instead. This is the
+only operation that asks for root. An existing tap is never removed unless this
+demo created it. `stage2.ts host-mdns-off`, `down` and `clean` remove a
+leftover `vde-tap77` device from an older run.
 
-```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --pause
-```
+`clean` stops the VMs and removes the demo folder, including the generated
+`stage2.ts`, images and disks. Run `down` instead to keep disks and images.
 
-In demo mode only, the driver forwards Box A's HTTPS port to
-`https://127.0.0.1:18081/` and Box B's to `https://127.0.0.1:18082/`. The
-certificates are the appliances' own self-signed certificates. `rec/credentials.txt`
-contains the throwaway usernames, passwords and spare admin keys;
-`rec/INSTRUCTIONS.md` explains what to open as the walk proceeds. The ordinary
-flake check writes none of these files and opens no host ports.
-
-`--host-mdns` additionally creates `vde-tap77` at `192.168.77.254/24`, which
-the test driver attaches to vlan 77. Avahi or systemd-resolved on the host can
-then discover `https://boxa.local/` and `https://boxb.local/`. This is the only
-operation that needs root, through `sudo`, `doas` or `run0` (or the command in
-`LOSOS_DEMO_SU`). It also needs host mDNS NSS integration. An existing tap is
-never removed unless this demo created it. `stage2.ts host-mdns-off`, `down`
-and `clean` remove a demo-owned tap.
-
-Other stage-one options are `--dir DIR` and `--ref REF`. For example, a local
-checkout can be used without changing the one-liner's transport:
-
-```console
-curl -fsSL http://127.0.0.1:8000/bootstrap.ts | bun run - --write-only --ref path:/absolute/checkout --dir /tmp/edgeless-demo
-```
-
-`--write-only` performs the survey and flake metadata lookup but builds and
-boots nothing. `LOSOS_DEMO_DIR`, `LOSOS_FLAKE`,
-`LOSOS_DEMO_HOST_MDNS=1` and `LOSOS_NIX_ARGS` provide the corresponding
-environment settings.
-
-## Reusing stage two
-
-Stage one pins `github:dasmatus/losos` to the revision it resolves to and
-writes that choice at the top of `stage2.ts` (a `path:` ref stays a local
-path). Run the generated file directly afterwards:
-
-```console
-bun ~/.local/share/losos-edgeless-demo/stage2.ts build
-bun ~/.local/share/losos-edgeless-demo/stage2.ts demo
-bun ~/.local/share/losos-edgeless-demo/stage2.ts down
-bun ~/.local/share/losos-edgeless-demo/stage2.ts clean
-```
-
-`build` builds only the real test driver. `demo`, like a bare invocation,
-builds it and runs the complete walk. The NixOS test driver owns the VM
-lifecycle and stops both machines after success or failure; this is not a
-persistent VM service. `down` reports an active walk rather than pretending
-to stop one in the background, and otherwise confirms that no VMs remain.
-
-`clean` refuses to run during an active walk, removes only the generated
-driver link, output, records, log, stage-two script and demo marker, and
-removes the demo directory only if it is empty. Unknown files in `--dir` are
-preserved.
-
-For the non-presenter assertion-only check, run:
-
-```console
-nix build .#checks.x86_64-linux.losos-edgeless-mesh
-```
+The demo's boxes discover each other only through mDNS on their private LAN;
+no fixed discovery host is configured.

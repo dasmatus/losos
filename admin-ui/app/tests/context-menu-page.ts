@@ -49,8 +49,8 @@ export async function open({ path = '/', viewport = { width: 1280, height: 900 }
   await page.route('**/cloud/api/files/recent', (route) =>
     json(route, 200, { entries: [{ id: 7, path: 'Plans.md', name: 'Plans.md', dir: false, size: 10, mtime: 1765800000, etag: 'a', mime: 'text/markdown', favorite: false }] }),
   );
-  await page.route('**/nextcloud/status.php', (route) => json(route, 200, { installed: true }));
-  await page.route('**/forgejo/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '' }));
+  await page.route('**/status.php', (route) => json(route, 200, { installed: true }));
+  await page.route('**/api/v1/version', (route) => json(route, 200, { version: '1' }));
   await page.addInitScript((t) => window.sessionStorage.setItem('losos-token', t), TOKEN);
   await page.goto(origin + path, { waitUntil: 'networkidle' });
   const atLoad = await page.evaluate(() => window.__violations);

@@ -15,6 +15,8 @@ tlačidlá Spýtať sa AI.
 Vypnite hlavný vypínač, aby každá funkcia nasledovala svoj vlastný
 prepínač.
 
+![Nastavenia AI so zapnutým hlavným prepínačom vypnutia všetkej AI a zosivenými prepínačmi pre AI v LosOS Office aj experimentálne funkcie pod ním.](@site/docs/img/settings-ai-sk.png)
+
 ## Čo dnes funguje \{#what-works-today}
 
 **Spýtať sa AI v LosOS Office** je funkcia, ktorá funguje. Keď je hlavný
@@ -79,3 +81,31 @@ pevný na akomkoľvek zariadení. Spoločné je aj kontextové okno,
 ```sh
 losos options set ai.model qwen3.5:4b
 ```
+
+## Každú odpoveď dáva zariadenie \{#every-answer-comes-from-the-box}
+
+Spýtať sa AI v LosOS Office, Spýtať sa AI v ostatných aplikáciách aj
+pomocníci pre úlohy v LosOS Repos dostávajú odpoveď od vlastného modelu
+zariadenia. V prehliadači nič nebeží a do vášho zariadenia sa nič
+nesťahuje. Prehliadač, v ktorom ešte zostal malý model zo staršej verzie,
+ho zmaže pri ďalšom otvorení LosOS. Pod každou odpoveďou dialóg uvádza
+**Odpovedalo sa na boxe**.
+
+## Bez opakovania, a premýšľanie, ak ho chcete \{#no-loops-and-thinking-if-you-want-it}
+
+Taký malý model ako Qwen 3.5 0.8B sa vie zaseknúť a opakovať tú istú vetu
+stále dokola. Zariadenie preto sleduje každú odpoveď, kým sa píše:
+
+- Penalizácia opakovaných slov a zastavovacie značky bránia tomu, aby
+  odpoveď len zopakovala otázku.
+- Ak sa odpoveď predsa začne opakovať, odreže sa tesne pred opakovanou vetou
+  a dialóg to oznámi.
+
+**Premýšľať pred odpoveďou** v Nastaveniach › AI nechá model najprv
+premýšľať, s nastavením vzorkovania, ktoré na to odporúča Qwen. Predvolene
+je zapnuté. Na malom zariadení je pomalé, preto má premýšľanie strop 512
+tokenov, na dvoch jadrách bez grafickej karty asi minútu a pol na odpoveď;
+vypnite ho, ak chcete odpovede za pár sekúnd.
+Kým premýšľa, dialóg ukazuje **Premýšľa nad tým…**. Ak sa premýšľanie
+opakuje alebo prekročí strop, zariadenie ho zastaví a položí tú istú otázku
+znova bez premýšľania, takže odpoveď aj tak dostanete.

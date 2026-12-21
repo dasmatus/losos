@@ -10,8 +10,8 @@ slug: /manual/apps
 
 Deine Dateien, Fotos, Kalender, Kontakte und Boards, unter
 `https://<address>/cloud/`. Jeder, der sich mit LosOS Login anmelden kann
-([Anmelden](sign-in-and-spare-key)), hat eigene. Der Nextcloud-Desktop-Client
-und die Handy-Apps synchronisieren mit ihm, und Kalender-Apps erreichen ihn
+([Anmelden](sign-in-and-spare-key)), hat eigene. Die LosOS-App
+synchronisiert mit ihm, und Kalender-Apps erreichen ihn
 über CalDAV und CardDAV. Die Einzelheiten stehen in
 [LosOS Cloud](losos-cloud). Auf der Übersicht öffnen ihn die Kacheln
 **Dateien** und **Fotos**.

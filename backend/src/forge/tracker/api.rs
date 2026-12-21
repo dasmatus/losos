@@ -752,7 +752,7 @@ async fn issue_calendar(
 /// subscribe to with a token.
 async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
-    let login = me(&c).map(|u| u.login.clone()).unwrap_or_default();
+    let login = me(&c).map_or_default(|u| u.login.clone());
     let filter = Filter {
         assignee: vec!["me".into()],
         due: Some("any".into()),
@@ -833,23 +833,22 @@ async fn ai(
             )))
         }
     };
-    let reply =
-        web::block(move || crate::forge::reviewer::model::ask(&config, &system, &user, max, false))
-            .await
-            .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
-            .map_err(|e| {
-                tracing::warn!(error = ?e, "the box's AI did not answer");
-                Fail::new(
-                    actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
-                    "The box's AI did not answer. It may still be starting; try again in a minute.",
-                )
-            })?;
+    let reply = web::block(move || config.answer(&system, &user, max))
+        .await
+        .map_err(|e| Fail::from(anyhow::anyhow!("{e}")))?
+        .map_err(|e| {
+            tracing::warn!(error = ?e, "the box's AI did not answer");
+            Fail::new(
+                actix_web::http::StatusCode::SERVICE_UNAVAILABLE,
+                "The box's AI did not answer. It may still be starting; try again in a minute.",
+            )
+        })?;
     let items: Vec<String> = if body.task == "breakdown" {
-        steps(&reply.text)
+        steps(&reply)
     } else {
         Vec::new()
     };
-    Ok(HttpResponse::Ok().json(json!({ "text": reply.text.trim(), "items": items })))
+    Ok(HttpResponse::Ok().json(json!({ "text": reply.trim(), "items": items })))
 }
 
 fn trim_to(s: &str, max: usize) -> String {

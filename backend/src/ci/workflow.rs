@@ -541,7 +541,7 @@ pub(crate) fn desktop_job(
                 "a LosOS Desktop step takes only uses, with, name and id, not {key}"
             )));
         }
-        let uses = fields.get("uses").map(expr::to_text).unwrap_or_default();
+        let uses = fields.get("uses").map_or_default(expr::to_text);
         let Some((action, takes)) = DESKTOP_ACTIONS.iter().find(|(a, _)| *a == uses) else {
             let known: Vec<&str> = DESKTOP_ACTIONS.iter().map(|(a, _)| *a).collect();
             return Err(at(&format!(

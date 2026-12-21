@@ -22,7 +22,7 @@ mod backups_token;
 
 const ADA: &str = "authelia_at_ada.companion";
 const BACKUPS: &str = "authelia_at_ada.backups";
-const OTHER_CLIENT: &str = "authelia_at_ada.forgejo";
+const OTHER_CLIENT: &str = "authelia_at_ada.gitlab";
 const REVOKED: &str = "authelia_at_ada.revoked";
 
 /// A stand-in LosOS Login: answers each introspection from the table and
@@ -58,7 +58,7 @@ fn login() -> (String, Arc<Mutex<Vec<String>>>) {
             } else if body.contains(&format!("token={BACKUPS}&")) {
                 json!({ "active": true, "client_id": "losos-backups", "exp": exp, "username": "ada" })
             } else if body.contains(&format!("token={OTHER_CLIENT}&")) {
-                json!({ "active": true, "client_id": "forgejo", "exp": exp, "username": "ada" })
+                json!({ "active": true, "client_id": "gitlab", "exp": exp, "username": "ada" })
             } else {
                 json!({ "active": false })
             }

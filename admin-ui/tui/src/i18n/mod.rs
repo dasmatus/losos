@@ -12,6 +12,7 @@
 //! the way a terminal program reads it: Slovak, German, else English.
 
 mod messages;
+mod self_update;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -85,7 +86,6 @@ impl Locale {
         Locale::En
     }
 }
-
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_locale(locale: Locale) {
@@ -162,7 +162,7 @@ struct Catalogue {
 fn catalogue() -> &'static Catalogue {
     static CATALOGUE: OnceLock<Catalogue> = OnceLock::new();
     CATALOGUE.get_or_init(|| Catalogue {
-        tui: messages::TUI.iter().copied().collect(),
+        tui: self_update::SelfUpdate::entries().copied().collect(),
         web: web::WEB.iter().copied().collect(),
     })
 }

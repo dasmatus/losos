@@ -7,19 +7,18 @@ slug: /manual/losos-tag
 # LosOS Tag
 
 LosOS Tag is the assistant you tag in LosOS Chat. Write `@LosOS` in a
-message — or accept the suggestion the composer shows when a room's
-questions have gone unanswered — and the box answers in the thread with
-what its own search found: your files in LosOS Cloud, the code in LosOS
-Git, your mail, the rooms of chat. Nothing leaves the box; the answer
-runs on the box's own model.
+message, or accept the composer's suggestion when a room's questions go
+unanswered. The box answers in the thread using its own search across your
+files in LosOS Cloud, code in LosOS Repos, mail and chat rooms. Nothing
+leaves the box; the answer runs on the box's own model.
 
-Tag lives in **Settings › LosOS Tag**, where you keep your bots, set what
-you read as, and write the skills an ask can carry.
+Configure Tag in **Settings › LosOS Tag**, where you manage your bots, set
+your clearance and write skills.
 
 ## Visibility
 
-A bot reads at one of the same three settings LosOS Repos gives a
-repository, in the same order — private, internal, public:
+A bot reads at one of the same three visibility levels LosOS Repos uses
+for a repository, from tightest to widest:
 
 - **Private**: your own data, your bots and the people you add. This is
   the default.
@@ -43,13 +42,12 @@ server is never answered from the box's data.
 
 ## Bots
 
-Every bot is a real chat participant — `@LosOS` is the built-in one —
-with a name, a colour and a mascot, a visibility, and a maker. **New Bot**
-opens one compact dialog for both creating and editing; the mascot you
-pick is the one the chat shows. Tag one in a message and it answers; tag
-two and they answer, and an answer that tags another bot hands the turn
-on, three handoffs at most, so two bots can carry a thread between them
-without looping forever. A bot reads only up to its own visibility,
+Every bot is a real chat participant (`@LosOS` is the built-in one), with
+a name, a colour, a mascot, a visibility and a maker. **New Bot** opens one
+compact dialog for both creating and editing, and the mascot you pick is the
+one Chat shows. Tag one bot in a message and it answers; tag two and both
+answer. If a bot tags another bot in its reply, the turn passes on for up to
+three handoffs, so two bots can carry a thread without looping forever. A bot reads only up to its own visibility,
 whatever its persona says: the box's setting is the rule, not the
 model's mood.
 
@@ -69,7 +67,7 @@ rather than silence. The line is in English, whatever the page's language.
 
 ## Skills
 
-A skill is an instruction an ask can carry — the seeded ones come with
+A skill is an instruction attached to an ask. Four seeded skills come with
 the box (*Find where I wrote it*, *Summarise this thread*, *What did I
 miss*, *Plan it*), and you may write your own. A skill never raises a
 visibility and never grants a tool; it only says how to go about the
@@ -77,13 +75,12 @@ answer.
 
 ## What the tag never does
 
-Whatever its visibility, a tag never calls `sudo` or a shell, never buys,
-sells, rents or lends storage or compute, and never touches anything on
-disk in the owner's directories — their files are read and written
-through LosOS Cloud's own application, not by an assistant. Web
-search and browser actions go through native tool calling on the box's
-self-hosted Unsloth endpoint; queries stay on the box, no names, files
-or mail from the box ever go into a query, nothing leaves for a hosted
+Whatever its visibility, a tag never calls `sudo` or a shell, and never
+buys, sells, rents or lends storage or compute. It also never touches the
+owner's directories on disk; those files are read and written through LosOS
+Cloud's own application. Web search and browser actions use native tool
+calling on the box's self-hosted Unsloth endpoint. Queries stay on the box,
+no names, files or mail ever enter a query, and nothing leaves for a hosted
 service.
 
 ## Bigger models, over the mesh
@@ -92,11 +89,10 @@ Assistants use the box's one model, the same as every other AI
 feature (`ai.model`, Qwen 3.5 0.8B or 2B by the box's memory; see
 [AI](./ai.md)). An assistant that names a model
 of its own keeps it, and a box with more memory can set `ai.model` to a
-larger one. A box too
-small to hold even that asks over the network instead: in a mesh, the
-edge runs a head per model group and the boxes lend their memory to it
+larger one. A box too small to hold a local model asks over the mesh instead. The edge
+runs a head per model group while member boxes lend their memory
 ([the mesh](../in-depth/mesh), [AI models](../in-depth/ai-models)), so a
-4 GiB box can ask Qwen 3.8 Max or DeepSeek R1 — the head answers, the
+4 GiB box can ask Qwen 3.8 Max or DeepSeek R1: the head answers, and the
 lenders hold the weights. The ask queue pauses what nobody waits on
 while the box is short of memory, and resumes it on its own; nothing is
 dropped.

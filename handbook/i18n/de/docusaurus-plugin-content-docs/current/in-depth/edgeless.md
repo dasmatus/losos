@@ -8,11 +8,13 @@ mdx:
 # LosOS ohne Edge
 
 Eine edgelose Box betreibt LosOS ganz ohne Edge: kein Tunnel zu einer Edge,
-kein Edge-Registrar, kein Mesh-Cluster, dessen Server die Edge ist, und kein
-Tang-Server der Edge, der den Festplattenschlüssel hält. Sie ist die
-Rückfalllösung für ein Mesh, das funktionieren muss, bevor die Edge fertig
-ist. Alles, was die Box selbst erledigt, funktioniert weiter, und Boxen im
-selben Netz finden und erreichen einander weiterhin.
+kein Edge-Registrar und kein Tang-Server der Edge, der den Festplattenschlüssel
+hält. Sie ist die Rückfalllösung für ein Mesh, das funktionieren muss, bevor
+die Edge fertig ist. Alles, was die Box selbst erledigt, funktioniert weiter,
+Boxen im selben Netz finden und erreichen einander weiterhin, und sie können
+im LAN ein Docker-Swarm-Mesh starten oder ihm beitreten.
+
+![Die Mesh-Seite auf einer Box ohne Edge-Gateway mit dem Hinweis, dass die Box ohne Edge-Gateway, Tunnel und Mesh-Cluster läuft, und ausgegrauten Netzwerk- und Mesh-Schaltern.](@site/docs/img/mesh-edgeless-de.png)
 
 ![Der Bereich Mesh auf teambox, einer Box ohne Edge: kein Edge, die Mesh-Schalter, die einen brauchen, sind aus.](@site/docs/img/mesh-edgeless-de.png)
 
@@ -23,8 +25,9 @@ selben Netz finden und erreichen einander weiterhin.
 | Eigene Dateien, Apps, LosOS Cloud, LosOS Repos, Chat und Anrufe im LAN | funktioniert |
 | Dateien teilen und gemeinsam bearbeiten mit Leuten auf anderen Boxen im eigenen Netz | funktioniert, über `<name>.local` |
 | Entsperren der Festplatte beim Start | funktioniert: TPM2, TPM2 und ein eigener Tang-Server, oder die Schlüsseldatei |
+| Ein Docker-Swarm-Mesh im LAN starten oder ihm beitreten (Routing-Mesh, verschlüsseltes Overlay `losos-mesh`, Hivemind-Speicherpool) | funktioniert: Einstellungen → Mesh → Docker Swarm oder `/api/swarm/*` |
 | Die Box über eine Edge im Internet veröffentlichen (der Tunnel) | nicht verfügbar |
-| Gemeinsamer Speicher und Rechenleistung im Mesh-Cluster (Longhorn, der Market) | nicht verfügbar: dessen Server ist die Edge |
+| Edge-geführtes Teilen, gemeinsamer Speicher über eine Edge und der Market | nicht verfügbar: dafür braucht es eine Edge |
 | Die Festplatte an einen Tang-Server der Edge binden (`--tang-edge`) | abgelehnt |
 
 ## Wie Boxen einander ohne Edge finden
@@ -47,16 +50,19 @@ einer edgelosen Box ist sie standardmäßig an (`losos.cloud.mesh.enable`).
 Eine Option schaltet die Edge ab: `losos.edgeless`. Sie ist standardmäßig
 aus. Eingeschaltet hält sie alles ab, was nur eine Edge leisten kann, egal
 was die anderen Einstellungen sagen: `losos.edgeGateway.tunnel.enable`,
-`losos.cluster.enable`, `losos.cluster.shareCompute`,
 `losos.sharingMyStorage`, `losos.sharingLocally` und
-`losos.inference.lend.enable`. Eine Konfiguration, die die Festplatte an
-einen Tang-Server der Edge bindet, wird schon beim Auswerten abgelehnt,
-nicht erst beim ersten Start, der die Edge nicht erreicht.
+`losos.inference.lend.enable`. Das Docker-Swarm-Mesh wird nicht abgehalten:
+Eine Box kann im LAN weiterhin einen Swarm starten oder ihm beitreten. Eine
+Konfiguration, die die Festplatte an einen Tang-Server der Edge bindet, wird
+schon beim Auswerten abgelehnt, nicht erst beim ersten Start, der die Edge
+nicht erreicht.
 
 `lososd` erfährt es über `LOSOS_EDGELESS=1`. Es prüft dann keinen Registrar
 und sucht im Netz nach keiner Edge, `GET /api/edge` meldet
 `edgeless: true`, und das Einschalten einer Einstellung, die nur eine Edge
-leisten kann, wird mit einem Satz abgelehnt, der den Grund nennt.
+leisten kann, wird mit einem Satz abgelehnt, der den Grund nennt. Das Starten
+oder Beitreten eines Swarm über **Einstellungen → Mesh → Docker Swarm** oder
+die `/api/swarm/*`-Routen funktioniert weiterhin.
 
 ## Bauen
 

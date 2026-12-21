@@ -235,7 +235,7 @@ pkgs.testers.nixosTest {
                     "losos-tunnel-client.service",
                     "losos-registrar-announce.service",
                     "losos-mesh-join.service",
-                    "rke2-agent.service",
+                    "losos-mesh-swarm.service",
                     "losos-inference-lend.service",
                 ):
                     m.fail(f"systemctl is-active --quiet {unit}")

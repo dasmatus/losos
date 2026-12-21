@@ -79,7 +79,7 @@ impl Views {
                     .child(Links::link(&Links::topic(id), &Words::t(m, "blog.inForum"))),
             );
         }
-        let action_base = topic.map(Links::topic).unwrap_or_default();
+        let action_base = topic.map_or_default(Links::topic);
         out.push(
             el("div")
                 .attr("data-comments", "")

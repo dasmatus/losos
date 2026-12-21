@@ -19,88 +19,12 @@
 import assert from './assert.ts';
 import { at, card, fresh, openDiagrams } from './diagrams-page.ts';
 import { launch, runner, serve, shellRoutes } from './harness.ts';
-import type { Page, Route } from 'playwright';
-
-declare global {
-  interface Window {
-    __violations: string[];
-  }
-}
+import { openCloud, openDoc, pickLast, type } from './office-page.ts';
+import type { Page } from 'playwright';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
-
-const json = (route: Route, status: number, body: unknown) =>
-  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-const entry = (id: number, path: string, mime = 'text/markdown') => ({ id, path, name: path.split('/').pop()!, dir: false, size: 1, mtime: 1, etag: 'x', mime, favorite: false });
-
-const NOTES: Record<string, string> = {
-  'Garden.md': '# Garden\n\nThe beds face south.\n\n## Watering\n\nWater the tomatoes every morning before nine.\n',
-  'Tomatoes.md': '# Tomatoes\n\nSan Marzano and Black Krim.\n',
-};
-
-function vault() {
-  return {
-    root: 'Notes',
-    name: 'Notes',
-    folderId: 7,
-    notes: Object.entries(NOTES).map(([path, text], i) => ({ id: 100 + i, path, size: text.length, mtime: 1, etag: 'e1', title: null, aliases: [], tags: [], links: [], private: false })),
-    canvases: [],
-    files: [],
-    folders: [],
-  };
-}
-
-/** LosOS Cloud with the stubs Office and Notes need, and the box's AI. */
-interface AskPayload {
-  sources?: { text?: string; title?: string }[];
-}
-
-async function openCloud(path: string, { assistant = false }: { assistant?: boolean } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', colorScheme: 'light' });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
-  const page = await context.newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  const asked: AskPayload[] = [];
-  await page.route('**/cloud/api/**', async (route) => {
-    const req = route.request();
-    const url = new URL(req.url());
-    const p = url.pathname.slice('/cloud/api'.length);
-    if (p === '/me') return json(route, 200, { login: 'matus', name: 'Matus', email: '', used: 1e9, free: 9e9, product: 'LosOS Cloud' });
-    if (p === '/files') return json(route, 200, { folder: { ...entry(1, ''), dir: true }, entries: [] });
-    if (p === '/files/by-id/77') return json(route, 200, entry(77, 'Notes/Plan.md'));
-    if (p === '/collab/doc') {
-      return json(route, 200, { name: 'Plan.md', owner: 'matus', box: 'mattbox.local', perm: 'edit', remote: false, me: { name: 'Matus', address: 'matus@mattbox.local' } });
-    }
-    if (p === '/notes/root') return json(route, 200, { root: 'Notes' });
-    if (p === '/notes/vault') return json(route, 200, vault());
-    if (p === '/files/content') {
-      const rel = (url.searchParams.get('path') ?? '').replace(/^Notes\//, '');
-      const text = NOTES[rel];
-      if (text === undefined) return json(route, 404, { code: 'notFound', error: 'no such file' });
-      return route.fulfill({ status: 200, contentType: 'text/markdown', headers: { etag: '"e1"' }, body: text });
-    }
-    if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
-    return json(route, 200, {});
-  });
-  // The AI switch is off unless a check wants Ask AI: with no answer the
-  // page counts AI as on and leads the bar with Ask AI on the device.
-  await page.route('**/api/ai', (route) => json(route, 200, assistant ? {} : { disable: true }));
-  await page.route('**/api/assistant', (route) => json(route, 200, assistant ? { available: true, ready: true, model: 'stand-in' } : { available: false }));
-  await page.route('**/api/assistant/asks', (route) => {
-    asked.push(JSON.parse(route.request().postData() ?? '{}'));
-    return json(route, 200, { id: 'a1', state: 'done', answer: 'Water the plants daily.', cut: false });
-  });
-  await page.addInitScript(() => {
-    window.__violations = [];
-    document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`));
-  });
-  await page.goto(origin + path);
-  return { page, context, errors, asked };
-}
 
 const violations = (page: Page) => page.evaluate(() => [...new Set(window.__violations)].sort());
 
@@ -113,29 +37,9 @@ const text = (page: Page) => page.locator('.cm-content').evaluate((el) => (el as
 const quick = (page: Page) => page.locator('[data-slot=quick-actions]');
 const action = (page: Page, id: string) => quick(page).locator(`[data-action="${id}"]`);
 
-async function openDoc(options: { assistant?: boolean } = {}) {
-  const opened = await openCloud('/cloud/office/77', options);
-  await opened.page.locator('[data-markdown-office]').waitFor();
-  await opened.page.locator('.cm-content').waitFor();
-  return opened;
-}
-
-async function type(page: Page, value: string): Promise<void> {
-  await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Delete');
-  await page.keyboard.insertText(value);
-}
-
-/** Picks the last `n` characters with the keyboard. */
-async function pickLast(page: Page, n: number): Promise<void> {
-  await page.keyboard.press('End');
-  for (let i = 0; i < n; i++) await page.keyboard.press('Shift+ArrowLeft');
-}
-
 let BASELINE: string[] = [];
 {
-  const { page, context } = await openCloud('/cloud/files');
+  const { page, context } = await openCloud(browser, origin, '/cloud/files');
   await page.waitForTimeout(400);
   BASELINE = await violations(page);
   await context.close();
@@ -144,7 +48,7 @@ let BASELINE: string[] = [];
 console.log('quick actions checks');
 
 await check('picked words in Office bring the bar up above them, and it formats them', async () => {
-  const { page, context, errors } = await openDoc();
+  const { page, context, errors } = await openDoc(browser, origin);
   await type(page, 'hello world');
   assert.equal(await quick(page).count(), 0, 'no bar without a selection');
   await pickLast(page, 5);
@@ -182,7 +86,7 @@ await check('picked words in Office bring the bar up above them, and it formats 
 });
 
 await check('the bar waits for the pointer to let go', async () => {
-  const { page, context } = await openDoc();
+  const { page, context } = await openDoc(browser, origin);
   await type(page, 'drag across these words');
   const box = (await page.locator('.cm-line').first().boundingBox())!;
   await page.mouse.move(box.x + 40, box.y + box.height / 2);
@@ -196,7 +100,7 @@ await check('the bar waits for the pointer to let go', async () => {
 });
 
 await check("Link and Link to a note take the bar's place with a field", async () => {
-  const { page, context } = await openDoc();
+  const { page, context } = await openDoc(browser, origin);
   await type(page, 'see the site');
   await pickLast(page, 4);
   await action(page, 'link').click();
@@ -220,7 +124,7 @@ await check("Link and Link to a note take the bar's place with a field", async (
 });
 
 await check('Alt+F10 reaches the bar, the arrows walk it, Escape goes back and hides it', async () => {
-  const { page, context } = await openDoc();
+  const { page, context } = await openDoc(browser, origin);
   await type(page, 'keyboard only');
   await pickLast(page, 4);
   await quick(page).waitFor();
@@ -244,7 +148,7 @@ await check('Alt+F10 reaches the bar, the arrows walk it, Escape goes back and h
 });
 
 await check('Ask AI sends the picked words to the box and the answer replaces them', async () => {
-  const { page, context, asked } = await openDoc({ assistant: true });
+  const { page, context, asked } = await openDoc(browser, origin, { assistant: true });
   await type(page, 'Note: water tomatoes each morning');
   await page.keyboard.press('End');
   for (let i = 0; i < 'water tomatoes each morning'.length; i++) await page.keyboard.press('Shift+ArrowLeft');
@@ -261,7 +165,7 @@ await check('Ask AI sends the picked words to the box and the answer replaces th
 });
 
 await check('in a note being read the bar copies and links to the section', async () => {
-  const { page, context, errors } = await openCloud('/cloud/notes?vault=Notes&note=Garden.md');
+  const { page, context, errors } = await openCloud(browser, origin, '/cloud/notes?vault=Notes&note=Garden.md');
   const para = page.locator('p', { hasText: 'every morning' }).first();
   await para.waitFor();
   await para.selectText();
@@ -277,7 +181,7 @@ await check('in a note being read the bar copies and links to the section', asyn
 });
 
 await check('the bar adds no policy violation', async () => {
-  const { page, context } = await openDoc();
+  const { page, context } = await openDoc(browser, origin);
   await type(page, 'hello world');
   await pickLast(page, 5);
   await quick(page).waitFor();

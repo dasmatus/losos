@@ -10,15 +10,15 @@ import { explain } from "./dialogs";
 import { useMe } from "./store";
 import { Alert, CircleCheck, Laptop } from "@keyline-icons/react";
 
-/** The app's name from its user agent: "Nextcloud-android/3.30.0" and kin. */
+/** The app's name from its user agent: "App-android/1.2.3" and kin. */
 function phoneName(agent: string): string {
-  const m = /(Nextcloud-[A-Za-z]+\/[0-9.]+|Nextcloud-iOS\/[0-9.]+)/.exec(agent);
-  return m?.[1] ?? "Nextcloud";
+  const m = /([A-Za-z][A-Za-z0-9-]*-(?:android|iOS)\/[0-9.]+)/i.exec(agent);
+  return m?.[1] ?? "LosOS Cloud client";
 }
 
 type Step = { kind: "loading" } | { kind: "ask"; flow: Flow } | { kind: "granted" } | { kind: "declined" } | { kind: "gone" } | { kind: "error"; message: string };
 
-/* Login Flow v2's page: the Nextcloud desktop or phone app opened the
+/* Login Flow v2's page: the LosOS Cloud desktop or phone app opened the
  * browser here (by way of /index.php/login/v2/flow/<token>), the person is
  * signed in with LosOS Login, and one button hands the app an app password
  * of its own. The app is polling meanwhile and picks it up by itself. */

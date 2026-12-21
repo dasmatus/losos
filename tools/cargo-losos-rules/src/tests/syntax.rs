@@ -14,20 +14,30 @@ fn rules(source: &str) -> Vec<Rule> {
 #[test]
 fn a_free_function_is_found_and_methods_are_not() {
     assert_eq!(rules("fn helper() {}"), [Rule::FreeFunction]);
-    assert!(rules("struct Thing; impl Thing { fn run(&self) {} }").is_empty());
-    assert!(rules("trait Run { fn run(&self) {} }").is_empty());
+    assert_eq!(
+        rules("struct Thing; impl Thing { fn run(&self) {} }"),
+        [] as [Rule; 0]
+    );
+    assert_eq!(rules("trait Run { fn run(&self) {} }"), [] as [Rule; 0]);
 }
 
 #[test]
 fn main_and_test_functions_are_free_to_be_free() {
-    assert!(rules("fn main() {}").is_empty());
-    assert!(rules("#[test] fn works() {}").is_empty());
-    assert!(rules("#[tokio::test] async fn works() {}").is_empty());
-    assert!(rules("#[proc_macro] pub fn generate(input: Stream) -> Stream { input }").is_empty());
-    assert!(rules("#[cfg(test)] mod tests { fn helper() {} }").is_empty());
-    assert!(SyntaxCheck::check("fn helper() {}", true)
-        .expect("parses")
-        .is_empty());
+    assert_eq!(rules("fn main() {}"), [] as [Rule; 0]);
+    assert_eq!(rules("#[test] fn works() {}"), [] as [Rule; 0]);
+    assert_eq!(rules("#[tokio::test] async fn works() {}"), [] as [Rule; 0]);
+    assert_eq!(
+        rules("#[proc_macro] pub fn generate(input: Stream) -> Stream { input }"),
+        [] as [Rule; 0]
+    );
+    assert_eq!(
+        rules("#[cfg(test)] mod tests { fn helper() {} }"),
+        [] as [Rule; 0]
+    );
+    assert_eq!(
+        SyntaxCheck::check("fn helper() {}", true).expect("parses"),
+        [] as [crate::rule::Finding; 0]
+    );
 }
 
 #[test]
@@ -47,7 +57,10 @@ fn constants_and_statics_are_found_in_impls_too() {
         [Rule::Constant]
     );
     assert_eq!(rules("trait Limits { const LIMIT: u8; }"), [Rule::Constant]);
-    assert!(rules("struct Thing; impl Thing { const fn new() -> Self { Thing } }").is_empty());
+    assert_eq!(
+        rules("struct Thing; impl Thing { const fn new() -> Self { Thing } }"),
+        [] as [Rule; 0]
+    );
 }
 
 #[test]
@@ -61,7 +74,10 @@ fn allow_and_expect_attributes_are_found() {
         rules("#[cfg_attr(test, allow(clippy::pedantic))] struct Thing;"),
         [Rule::AllowAttribute]
     );
-    assert!(rules("#[cfg_attr(test, derive(Debug))] struct Thing;").is_empty());
+    assert_eq!(
+        rules("#[cfg_attr(test, derive(Debug))] struct Thing;"),
+        [] as [Rule; 0]
+    );
     assert_eq!(
         rules("struct Thing; impl Thing { fn run(&self) { #[allow(unused)] let value = 1; } }"),
         [Rule::AllowAttribute]
@@ -98,11 +114,17 @@ fn one_letter_names_are_found_but_not_conventional_ones() {
         [Rule::ShortName]
     );
     assert_eq!(rules("trait Go { fn f(&self); }"), [Rule::ShortName]);
-    assert!(rules("struct Wrap<T>(T);").is_empty());
-    assert!(rules("trait Show { fn fmt(&self, f: &mut fmt::Formatter<'_>); }").is_empty());
-    assert!(
-        rules("struct Thing; impl Thing { fn run(&self, _: u8) { let _ = |a: u8| a; } }")
-            .is_empty()
+    assert_eq!(rules("struct Wrap<T>(T);"), [] as [Rule; 0]);
+    assert_eq!(
+        rules("trait Show { fn fmt(&self, f: &mut fmt::Formatter<'_>); }"),
+        [] as [Rule; 0]
     );
-    assert!(rules("#[cfg(test)] mod tests { struct A; }").is_empty());
+    assert_eq!(
+        rules("struct Thing; impl Thing { fn run(&self, _: u8) { let _ = |a: u8| a; } }"),
+        [] as [Rule; 0]
+    );
+    assert_eq!(
+        rules("#[cfg(test)] mod tests { struct A; }"),
+        [] as [Rule; 0]
+    );
 }

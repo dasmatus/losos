@@ -1500,8 +1500,7 @@ fn owned_lines(
             p.status = old
                 .iter()
                 .find(|o| o.email == p.email)
-                .map(|o| o.status.clone())
-                .unwrap_or_default();
+                .map_or_default(|o| o.status.clone());
             if p.email == organizer.email {
                 p.status = "ACCEPTED".into();
             }
@@ -1949,11 +1948,9 @@ mod tests {
     fn day(y: i64, m: i64, d: i64) -> i64 {
         days_from_civil(y, m, d) * 86_400
     }
-
     fn at(y: i64, m: i64, d: i64, h: i64, mi: i64) -> i64 {
         day(y, m, d) + h * 3600 + mi * 60
     }
-
     fn local(t: i64) -> String {
         Time {
             at: t,
@@ -1961,13 +1958,11 @@ mod tests {
         }
         .local()
     }
-
     fn one(text: &str) -> Event {
         let cal = parse(text);
         assert_eq!(cal.events.len(), 1, "{text}");
         cal.events.into_iter().next().unwrap()
     }
-
     fn vevent(lines: &[&str]) -> String {
         let mut v = vec!["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT"];
         v.extend_from_slice(lines);
@@ -2107,7 +2102,7 @@ mod tests {
             &[at(2026, 10, 19, 8, 0)],
             10,
         );
-        assert!(skip.is_empty());
+        assert_eq!(skip, [] as [i64; 0]);
     }
 
     #[test]
@@ -2190,7 +2185,10 @@ mod tests {
             "DTSTART:20000103T070000Z",
             "RRULE:FREQ=DAILY;COUNT=5",
         ]));
-        assert!(starts(&counted, day(2026, 1, 1), day(2027, 1, 1), &[], 10).is_empty());
+        assert_eq!(
+            starts(&counted, day(2026, 1, 1), day(2027, 1, 1), &[], 10).len(),
+            0
+        );
         assert_eq!(
             starts(&counted, day(2000, 1, 1), day(2000, 2, 1), &[], 10).len(),
             5

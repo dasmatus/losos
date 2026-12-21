@@ -128,7 +128,10 @@ async fn mined_and_paid(
     {
         let mut chain = honest.lock().unwrap();
         chain.mine_pool();
-        assert!(chain.mempool.is_empty());
+        assert_eq!(
+            chain.mempool,
+            [] as [losos_registrar::zcash::proto::CompactTx; 0]
+        );
     }
     lying.lock().unwrap().mine(Vec::new());
     let confirming = pay(edge, order_id, "zec").await;

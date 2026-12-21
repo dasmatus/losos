@@ -3,7 +3,7 @@
 //! `backend/src/losos.rs` tests the sync decision over the fake's two-sided
 //! history; this file holds the real [`Losos`] implementation to the same
 //! contract with an actual repository, a bare remote and a clone that pushes
-//! — the arrangement the box and LosOS Repos are in. No Forgejo: the remote is
+//! — the arrangement the box and LosOS Repos are in. No server: the remote is
 //! a path, which is the `$LOSOS_CONFIG_REMOTE_URL` seam `nix/tests/admin-vm.nix`
 //! uses too.
 
@@ -163,7 +163,7 @@ fn a_directory_that_is_no_repository_has_no_head_and_an_empty_log() {
         options_file: dir.path().join("no-such-options.json"),
     });
     assert_eq!(l.config_head().unwrap(), None);
-    assert!(l.config_log(5).unwrap().is_empty());
+    assert_eq!(l.config_log(5).unwrap().len(), 0);
     // And a box without the option document has none, rather than an error.
     assert!(l.read_options_doc().unwrap().is_none());
 }

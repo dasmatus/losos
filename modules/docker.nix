@@ -1,7 +1,8 @@
 # Rootless Docker, one daemon per account (losos.docker.enable).
-#
-# Each of the box's three accounts that runs containers gets a Docker of its
-# own, run by a homeless system user beside it:
+# Docker Swarm is LosOS's mesh cluster layer: the cluster joins or starts on
+# the LAN on these daemons, with no edge required. Each of the box's three
+# accounts that runs containers gets a Docker of its own, run by a homeless
+# system user beside it:
 #
 #   docker-notshared    always, for the owner's apps
 #   docker-shared       while the shared side is live (lososInternal.sharedSide)
@@ -18,10 +19,12 @@
 # user's own sub-id range (500000, 600000, 700000; Podman's accounts hold
 # 200000 to 400000). The network is pasta: the daemon has a namespace of
 # its own, and a port a container binds there is bound on the host too.
-# There are no bridges and no overlay networks: every service runs on the
-# host network (compose.rs puts them there already). Swarm listens on every
-# address of the namespace (pasta's own address differs by box) and
-# advertises the box's LAN address, where pasta carries the port.
+# There are no local bridges: every service runs on the host network
+# (compose.rs puts them there already). While the box is in the mesh, Swarm
+# adds the pod-to-pod encrypted overlay network `losos-mesh` (created by Swarm
+# init, attachable, using VXLAN 4789). Swarm listens on every address of the
+# namespace (pasta's own address differs by box) and advertises the box's LAN
+# address, where pasta carries the port.
 #
 # KVM: where the box has /dev/kvm (0666 on NixOS), a daemon's default
 # runtime is krun: crun called by that name boots each container as a small
@@ -171,6 +174,9 @@ in
     # The Docker client for lososd's own calls and for the VM tests; it
     # reaches no daemon without DOCKER_HOST and root.
     environment.systemPackages = [ pkgs.docker-client ];
+    # Swarm's LAN ports (manager, gossip and VXLAN overlay), while in the mesh.
+    networking.firewall.allowedTCPPorts = lib.mkIf config.losos.cluster.enable [ 2377 7946 ];
+    networking.firewall.allowedUDPPorts = lib.mkIf config.losos.cluster.enable [ 7946 4789 ];
     # Root's own daemon would be a second, privileged way in.
     assertions = [
       {

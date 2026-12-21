@@ -8,7 +8,7 @@
 # The certificate matters for a reason beyond tidiness: WebAuthn refuses to run
 # outside a secure context, so passkeys are impossible until :443 works. It also
 # ends two limitations docs/security-model.md accepts today, the admin token and
-# every Nextcloud login crossing the LAN in clear text.
+# every app login crossing the LAN in clear text.
 #
 # What is asserted here is the shape of the certificate rather than the front
 # door's behaviour. Whether the admin surface stays LAN-only over TLS belongs
@@ -150,7 +150,7 @@ pkgs.testers.nixosTest {
     with subtest("the binary cache reached the running nix"):
         # Eight files in this repo discussed "our own binary cache" and none
         # configured a substituter, so a fresh install built the 2.3 GiB
-        # Nextcloud image on the target. Assert the setting is in force rather
+        # container image on the target. Assert the setting is in force rather
         # than merely written down.
         conf = machine.succeed("nix --extra-experimental-features nix-command config show")
         assert "proxy.example.test" in conf, f"substituter not in force:\n{conf}"

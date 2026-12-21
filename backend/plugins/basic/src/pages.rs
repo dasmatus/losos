@@ -74,8 +74,7 @@ impl Overview {
         let storage = host.get("/api/storage");
         let status = host
             .get("/api/status")
-            .map(|v| Status::from_json(&v))
-            .unwrap_or_default();
+            .map_or_default(|v| Status::from_json(&v));
         let (files, code) = host.apps_running();
         let host_name = settings
             .as_ref()
@@ -889,8 +888,7 @@ pub fn not_started(m: &Messages, why: Option<&str>) -> Toast {
 pub fn rebuild(host: &mut dyn Host, mine: Option<&Mine>, now: u64) -> Rebuild {
     let status = host
         .get("/api/status")
-        .map(|v| Status::from_json(&v))
-        .unwrap_or_default();
+        .map_or_default(|v| Status::from_json(&v));
     Rebuild {
         watch: settings::watch(&status, mine, now),
     }
@@ -1123,8 +1121,7 @@ fn domain_list(ctx: &Ctx, v: &Value, off: bool) -> Html {
     let full = list.len() as u64 >= max;
     let addresses: Vec<&str> = v["addresses"]
         .as_array()
-        .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
+        .map_or_default(|a| a.iter().filter_map(Value::as_str).collect());
     let mut group = ui::group().child(
         ui::row()
             .child(ui::row_text_hint(

@@ -183,9 +183,9 @@ bevorzugten Server.
 
 Die Freigabe ist dafür da, Dateien dort zu öffnen, wo sie liegen. Um eine
 Kopie eines Ordners synchron zu halten oder Fotos vom Handy hochzuladen,
-nimm den Nextcloud-Desktop-Client und die Nextcloud-Apps fürs Handy, die mit
-LosOS Cloud synchronisieren. Gib ihnen die Adresse `https://<name>.local`. Zum Anmelden öffnen sie LosOS Login im
-Browser und behalten danach ein eigenes App-Passwort.
+nimm die LosOS-App, die mit LosOS Cloud synchronisiert. Gib ihr die Adresse
+`https://<name>.local`. Zum Anmelden öffnet sie LosOS Login im Browser und
+behält danach ein eigenes App-Passwort.
 
 Auf einem Linux-Computer mit dem Terminal-Client `losos` richtet
 `losos cloud setup` den Dateimanager für dich ein; siehe

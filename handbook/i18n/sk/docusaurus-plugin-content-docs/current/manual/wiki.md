@@ -29,9 +29,7 @@ naraz a tie isté slová ponúkne aj vyhľadávaniu v príručke.
 
 Priestor je wiki repozitára v [LosOS Repos](losos-repos). Jeho stránky sú
 súbory v Markdowne vo vlastnom repozitári Git vedľa kódu,
-`<repozitár>.wiki.git`, v rovnakom usporiadaní ako vo Forgejo a na GitHube.
-Box, ktorý prešiel z Forgejo, tam svoje wiki už má a zobrazia sa ako
-priestory bez akéhokoľvek importu.
+`<repozitár>.wiki.git`, v rovnakom usporiadaní ako na GitHube.
 
 Kto smie čo, sa riadi repozitárom:
 

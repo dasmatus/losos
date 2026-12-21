@@ -167,9 +167,9 @@ export default defineMessages({
   "chat.message.deleted": { en: "Message deleted", sk: "Správa vymazaná", de: "Nachricht gelöscht" },
   "chat.message.decrypting": { en: "Decrypting…", sk: "Dešifruje sa…", de: "Wird entschlüsselt…" },
   "chat.message.undecryptable": {
-    en: "This device has no key for this message. Use your recovery key in Secure messages to read it.",
-    sk: "Toto zariadenie nemá kľúč k tejto správe. Na jej prečítanie použite kľúč na obnovenie v časti Zabezpečené správy.",
-    de: "Dieses Gerät hat keinen Schlüssel für diese Nachricht. Verwende deinen Wiederherstellungsschlüssel unter Sichere Nachrichten, um sie zu lesen.",
+    en: "This device has no key for this message. Unlock your messages with your passkey, or under Message keys, to read it.",
+    sk: "Toto zariadenie nemá kľúč k tejto správe. Na jej prečítanie odomknite správy prístupovým kľúčom alebo v časti Kľúče správ.",
+    de: "Dieses Gerät hat keinen Schlüssel für diese Nachricht. Entsperre deine Nachrichten mit deinem Passkey oder unter Nachrichtenschlüssel, um sie zu lesen.",
   },
   "chat.message.sending": { en: "Sending…", sk: "Odosiela sa…", de: "Wird gesendet…" },
   "chat.message.notSent": { en: "Not sent.", sk: "Neodoslané.", de: "Nicht gesendet." },
@@ -370,8 +370,8 @@ export default defineMessages({
   "chat.settings.leave": { en: "Leave the room", sk: "Opustiť miestnosť", de: "Raum verlassen" },
   "chat.settings.leaveConfirm": { en: "Leave {room}?", sk: "Opustiť {room}?", de: "{room} verlassen?" },
 
-  // ── secure messages ──
-  "chat.security.title": { en: "Secure messages", sk: "Zabezpečené správy", de: "Sichere Nachrichten" },
+  // ── message keys ──
+  "chat.security.title": { en: "Message keys", sk: "Kľúče správ", de: "Nachrichtenschlüssel" },
   "chat.security.newLead": {
     en: "Set up encryption once, on your first device, so your other devices can read your messages too.",
     sk: "Šifrovanie nastavte raz, na prvom zariadení, aby vaše správy mohli čítať aj ostatné zariadenia.",
@@ -387,21 +387,18 @@ export default defineMessages({
     sk: "Toto zariadenie vie čítať vaše šifrované správy. Vaše zariadenia:",
     de: "Dieses Gerät kann deine verschlüsselten Nachrichten lesen. Deine Geräte:",
   },
-  "chat.security.whyNew": {
-    en: "Make a recovery key, so you can read your encrypted messages on another device and after a reset.",
-    sk: "Vytvorte si kľúč na obnovenie, aby ste šifrované správy prečítali aj na inom zariadení a po resete.",
-    de: "Erstelle einen Wiederherstellungsschlüssel, damit du deine verschlüsselten Nachrichten auch auf einem anderen Gerät und nach einem Zurücksetzen lesen kannst.",
+  "chat.keys.unlock": { en: "Unlock messages", sk: "Odomknúť správy", de: "Nachrichten entsperren" },
+  "chat.keys.keep": { en: "Keep my message keys", sk: "Uchovať kľúče správ", de: "Nachrichtenschlüssel aufbewahren" },
+  "chat.keys.passkeyHint": {
+    en: "Chat keeps your message keys on the box, sealed with a passkey of yours. The box cannot open them; your passkey opens them on each new device.",
+    sk: "Chat uchováva kľúče vašich správ na boxe, zapečatené vaším prístupovým kľúčom. Box ich nevie otvoriť; váš prístupový kľúč ich otvorí na každom novom zariadení.",
+    de: "Der Chat bewahrt deine Nachrichtenschlüssel auf der Box auf, versiegelt mit einem Passkey von dir. Die Box kann sie nicht öffnen; dein Passkey öffnet sie auf jedem neuen Gerät.",
   },
-  "chat.security.whyUnverified": {
-    en: "This browser has no keys for your earlier encrypted messages yet.",
-    sk: "Tento prehliadač ešte nemá kľúče k vašim starším šifrovaným správam.",
-    de: "Dieser Browser hat noch keine Schlüssel für deine älteren verschlüsselten Nachrichten.",
-  },
-  "chat.security.bannerNew": { en: "Set up secure messages", sk: "Nastaviť zabezpečené správy", de: "Sichere Nachrichten einrichten" },
-  "chat.security.bannerUnverified": {
-    en: "Unlock this device to read encrypted messages",
-    sk: "Odomknite toto zariadenie na čítanie šifrovaných správ",
-    de: "Entsperre dieses Gerät, um verschlüsselte Nachrichten zu lesen",
+  "chat.keys.showRecovery": { en: "Show recovery key", sk: "Ukázať kľúč na obnovenie", de: "Wiederherstellungsschlüssel zeigen" },
+  "chat.keys.recoveryHint": {
+    en: "Your passkey opens your messages on this address. On another address of the box, or without the passkey, the recovery key does.",
+    sk: "Váš prístupový kľúč otvára správy na tejto adrese. Na inej adrese boxu alebo bez prístupového kľúča ich otvorí kľúč na obnovenie.",
+    de: "Dein Passkey öffnet deine Nachrichten unter dieser Adresse. Unter einer anderen Adresse der Box oder ohne den Passkey tut es der Wiederherstellungsschlüssel.",
   },
   "chat.security.setupLead": {
     en: "Chat makes a recovery key for you. It unlocks your messages on a new device and after you sign out.",

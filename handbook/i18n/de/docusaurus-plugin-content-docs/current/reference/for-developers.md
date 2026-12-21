@@ -28,10 +28,28 @@ bun nix/hooks/install.ts
 
 Der Commit-Hook formatiert und prüft das Rust, das du angefasst hast, mit
 Cargo und wertet jede Ausgabe des Flakes aus. Geprüft wird nur mit Bun und
-Cargo. Der Push-Hook ergänzt die Rust-Tests, die Browsertests der
-Weboberfläche und die VM-Tests der geänderten Dateien. Die Protokolle jedes
-Laufs liegen in `.git/losos-hooks/logs/`. Die Entwicklernotizen in
-`docs/development.md` nennen jede Prüfung.
+Cargo. Der Push-Hook prüft jede Commit-Nachricht und führt die
+diffabhängigen Prüfungen für deine Dateien aus: die Tests für Labeler,
+Issue-Links und Release-Bots, die Tests des Hook-Proof-Verifiers, die
+Typprüfung und Prüfungen des Handbuchs, die Tear-Property-Suites, die
+Formatierung der LosOS app, die Rust-Tests, die Browsertests der Admin-UI und
+die VM-Tests. Die Protokolle jedes Laufs liegen in `.git/losos-hooks/logs/`.
+Die Entwicklernotizen in `docs/development.md` nennen jede Prüfung.
+
+Vor einem Commit schreibt der Hook einen lokalen Datensatz dessen, was
+bestanden hat. Beim Push baut er `proof.json`, signiert es mit deinem
+SSH- oder OpenPGP-Signaturschlüssel aus `git config gpg.format` und
+`user.signingkey` und prüft lokal, ob der Schlüssel auf GitHub als
+Signaturschlüssel hochgeladen ist (ein fehlender Schlüssel warnt deutlich;
+offline wird die Prüfung sauber übersprungen). Es lädt den Proof nach
+`refs/hook-proofs/<sha>`, außerhalb des Zweigs und des Pull-Request-Diffs.
+CI prüft ihn gegen den gepushten Commit und die GitHub-Signaturschlüssel
+des Autors und löscht die Ref dann vor dem Merge des Pull Requests sowie
+beim Schließen. Die Proof-Prüfung ist beratend, `result` verlangt sie nicht.
+
+Ein clientseitiger Proof lässt sich fälschen: Die Hooks laufen auf dem
+Rechner des Beitragenden und der Proof wird dort signiert, also ist er eine
+Abschreckung und ein sichtbares Signal, keine Sicherheitsgrenze.
 
 ## Dieses Handbuch ändern \{#changing-this-handbook}
 

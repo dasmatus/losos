@@ -17,8 +17,7 @@ impl SingleSignOn {
     pub(super) async fn start(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         let query = url::form_urlencoded::parse(req.query_string().as_bytes())
             .find(|(k, _)| k == "redirectUrl")
-            .map(|(_, v)| v.into_owned())
-            .unwrap_or_default();
+            .map_or_default(|(_, v)| v.into_owned());
         let person = match chat_person(&api, &req, "/api/chat/sso", false) {
             Ok(p) => p,
             Err(refused) if refused.status() == StatusCode::UNAUTHORIZED => {

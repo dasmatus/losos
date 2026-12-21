@@ -10,6 +10,19 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 impl Engine<'_, '_> {
+    pub(super) fn step_cwd(&self, step: &Value, defaults: &Value, scope: &Scope) -> String {
+        let inside_ws = self.job.sandbox.inside().workspace.clone();
+        let wd = step
+            .get("working-directory")
+            .or_else(|| defaults.pointer("/run/working-directory"))
+            .map(|v| expr::interpolate(&expr::to_text(v), scope).unwrap_or_default());
+        match wd {
+            Some(d) if d.starts_with('/') => d,
+            Some(d) if !d.is_empty() => format!("{inside_ws}/{d}"),
+            _ => inside_ws.clone(),
+        }
+    }
+
     /// Run `argv`, then the step's result from its exit and outputs.
     pub(super) fn exec_finish(
         &mut self,
@@ -93,12 +106,9 @@ impl Engine<'_, '_> {
         let mut done = StepResult::of(if failed { "failure" } else { "success" });
         if let Some(declared) = action.manifest.get("outputs").and_then(Value::as_object) {
             for (name, spec) in declared {
-                let value = spec
-                    .get("value")
-                    .map(|value| {
-                        expr::interpolate(&expr::to_text(value), &scope).unwrap_or_default()
-                    })
-                    .unwrap_or_default();
+                let value = spec.get("value").map_or_default(|value| {
+                    expr::interpolate(&expr::to_text(value), &scope).unwrap_or_default()
+                });
                 done.outputs.insert(name.clone(), json!(value));
             }
         }
@@ -133,8 +143,7 @@ impl Engine<'_, '_> {
         let args: Vec<String> = runs
             .get("args")
             .and_then(Value::as_array)
-            .map(|list| list.iter().map(fill).collect())
-            .unwrap_or_default();
+            .map_or_default(|list| list.iter().map(fill).collect());
         let mut env = action.env;
         if let Some(Value::Object(extra)) = runs.get("env") {
             for (name, value) in extra {

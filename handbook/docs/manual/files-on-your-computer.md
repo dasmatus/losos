@@ -166,10 +166,9 @@ servers.
 ## The desktop and phone apps
 
 The share is for opening files where they are. To keep a copy of a folder
-in sync, or to upload photos from a phone, use the Nextcloud desktop client
-and the Nextcloud phone apps, which sync with LosOS Cloud. Give them the
-address `https://<name>.local`. They open LosOS Login in a browser to sign
-you in, then keep an app password of their own.
+in sync, or to upload photos from a phone, use the LosOS app, which syncs
+with LosOS Cloud. Give it the address `https://<name>.local`. It opens LosOS
+Login in a browser to sign you in, then keeps an app password of its own.
 
 On a Linux computer with the `losos` terminal client, `losos cloud setup`
 sets up the file manager for you; see [The terminal client](terminal).

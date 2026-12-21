@@ -19,7 +19,7 @@
 //!
 //!   * Per-process accounting would have to know which processes are "the
 //!     owner's". On this box that is `LosOS` Cloud, `LosOS` Repos and
-//!     two Kubernetes instances, all of which run whether or not anybody is
+//!     two container daemons, all of which run whether or not anybody is
 //!     awake. There is no session to attribute work to; there is no session at
 //!     all, because there are no logins.
 //!   * Network activity would catch a phone syncing photos and miss a long
@@ -43,7 +43,7 @@ use std::fs;
 /// one-minute load per CPU.
 ///
 /// Not zero, and not 1.0. A completely idle losos box does not sit at 0.00 —
-/// two kubelets, containerd, Postgres, Redis and a PHP-FPM pool all tick over
+/// Docker daemons, containerd, Postgres, Redis and a PHP-FPM pool all tick over
 /// — so a threshold near zero would mean "never idle" and the feature would
 /// silently never fire. And 1.0 per core is fully committed, by which point
 /// the owner is already waiting on their own machine.
@@ -86,8 +86,8 @@ pub(crate) fn current_load() -> Option<f64> {
 /// CPU count, as the kernel reports it online.
 ///
 /// `std::thread::available_parallelism` rather than a crate: it already
-/// respects cgroup CPU limits, which matters because both Kubernetes
-/// instances run under one.
+/// respects cgroup CPU limits, which matters because both container
+/// daemons run under one.
 fn num_cpus() -> usize {
     std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
 }

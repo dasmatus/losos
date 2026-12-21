@@ -1,6 +1,6 @@
 # nixos-test-vms config for LosOS Cloud (modules/cloud.nix,
-# backend/src/cloud/): people's files at /cloud/, over WebDAV, and to the
-# Nextcloud desktop and phone apps, behind the real front vhost
+# backend/src/cloud/): people's files at /cloud/, over WebDAV, and to
+# desktop and phone apps, behind the real front vhost
 # (modules/containers.nix, modules/tls.nix) and LosOS Login
 # (modules/identity.nix), with lososd claiming the box.
 #
@@ -15,8 +15,6 @@
 #     sign-in header;
 #   * gets a password of its own through Login Flow v2 (the desktop client)
 #     and v1 (the phone apps), meeting LosOS Login on the way;
-#   * syncs a folder both ways with nextcloudcmd, the desktop client's own
-#     sync engine;
 #   * opens the web app in Chromium and takes the pictures for the pull
 #     request and the launch film (nix/tests/cloud-shots.ts), then the same
 #     addresses on the box without LosOS Cloud, for the "before" column.
@@ -115,7 +113,6 @@ pkgs.testers.nixosTest {
         pkgs.jq
         pkgs.avahi
         pkgs.openssl
-        pkgs.nextcloud-client
         flows
         seed
         shots
@@ -300,7 +297,7 @@ pkgs.testers.nixosTest {
         assert got["init"]["login"].startswith(f"{BASE}/index.php/login/v2/flow/"), got
         assert got["init"]["poll"]["endpoint"] == f"{BASE}/index.php/login/v2/poll", got
         assert got["server"] == BASE and got["loginName"] == "notshared", got
-        assert got["asked"]["client"] == "Nextcloud desktop on Linux", got
+        assert got["asked"]["client"] == "Mozilla/5.0 (Linux) losos-test-desktop/1.0", got
         assert any(u.startswith(f"{BASE}/auth/") for u in got["seen"]), got["seen"]
         # The password is handed over once.
         assert got["secondPoll"] == 404, got
@@ -314,7 +311,7 @@ pkgs.testers.nixosTest {
         files_round_trip("eva", eva_app, "eva-app")
         assert code(f"-u 'eva:{eva_app}' -X PROPFIND '{BASE}/remote.php/dav/files/notshared/'") in (403, 404)
         devices = json.loads(curl(f"-f -u 'eva:{eva_app}' {BASE}/cloud/api/devices"))["devices"]
-        assert [d["name"] for d in devices] == ["Nextcloud on Android"], devices
+        assert [d["name"] for d in devices] == ["losos-test-phone/1.0"], devices
 
     with subtest("an app password works off the LAN too, a LosOS Login password does not"):
         # From the box itself, as the tunnel delivers: only the app's own
@@ -326,27 +323,6 @@ pkgs.testers.nixosTest {
         assert box.succeed(
             f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'juraj:{PASSWORD}' -X PROPFIND '{DAV}'"
         ) == "401"
-
-    with subtest("the desktop client's sync engine syncs a folder both ways"):
-        laptop.succeed("mkdir -p /tmp/sync && echo 'from the laptop' > /tmp/sync/laptop.txt")
-        sync = (
-            # --trust is the desktop client's "Trust this certificate"
-            # prompt, which it shows for the box's self-signed certificate:
-            # Qt does not take a leaf certificate as its own trust anchor
-            # the way curl (partial chains) does.
-            f"nextcloudcmd --non-interactive --trust -u notshared -p '{owner_app}'"
-            f" /tmp/sync {BASE}"
-        )
-        laptop.succeed(sync)
-        assert curl(f"-f -u 'notshared:{owner_app}' '{DAV}laptop.txt'") == "from the laptop\n"
-        laptop.succeed("cmp /tmp/sync/big.bin /tmp/big.bin")
-        dav("notshared", owner_app, "PUT", "from-box.txt", "--data-binary 'from the box'")
-        laptop.succeed("rm /tmp/sync/laptop.txt")
-        laptop.succeed(sync)
-        assert laptop.succeed("cat /tmp/sync/from-box.txt") == "from the box"
-        # The file the laptop deleted waits in the trash.
-        trash = json.loads(curl(f"-f -u 'notshared:{owner_app}' {BASE}/cloud/api/trash"))["entries"]
-        assert "laptop.txt" in [t["name"] for t in trash], trash
 
     with subtest("the pictures: the owner's cloud in Chromium"):
         # A clean set of files for the pictures, as a person would have them.
@@ -371,7 +347,7 @@ pkgs.testers.nixosTest {
         else:
             raise AssertionError(f"the photos pass kept finding new photos: {last}")
         # A sign-in the desktop client has started, for the connect page.
-        init = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)' {BASE}/index.php/login/v2"))
+        init = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) losos-test-desktop/1.0' {BASE}/index.php/login/v2"))
         laptop.succeed(
             f"cloud-shots {BASE} juraj '{PASSWORD}' /tmp/shots/after"
             f" --connect {init['login']} --test losos-cloud"
@@ -381,7 +357,7 @@ pkgs.testers.nixosTest {
         laptop.copy_from_machine("/tmp/shots/after", "shots")
 
     with subtest("the handbook's pictures"):
-        pending = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)' {BASE}/index.php/login/v2"))
+        pending = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) losos-test-desktop/1.0' {BASE}/index.php/login/v2"))
         handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
             {"name": "cloud-files", "path": "/cloud/files/Documents",
              "waitFor": {"selector": '[data-entry="Price offer Klások.xlsx"]'}},

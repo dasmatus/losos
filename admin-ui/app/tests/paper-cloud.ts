@@ -78,6 +78,7 @@ export function paperCloud(browser: Browser, origin: string) {
       login = 'matus',
       name = 'Matus',
       perm = 'edit',
+      templates = {},
       routes,
     }: {
       files?: Entry[];
@@ -87,6 +88,8 @@ export function paperCloud(browser: Browser, origin: string) {
       login?: string;
       name?: string;
       perm?: string;
+      /** A template's text by its id, for GET /office/template/{id}. */
+      templates?: Record<string, string>;
       /** More stubs on the context, before the page loads. */
       routes?: (context: BrowserContext) => Promise<void>;
     } = {},
@@ -134,6 +137,11 @@ export function paperCloud(browser: Browser, origin: string) {
           me: { name, address: `${login}@mattbox.local` },
         });
       }
+      const tm = /^\/office\/template\/(\d+)$/.exec(p);
+      if (tm) {
+        const text = templates[tm[1]!];
+        return text === undefined ? json(route, 404, { error: 'notFound' }) : route.fulfill({ status: 200, contentType: 'text/plain', body: text });
+      }
       if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
       return json(route, 200, {});
     });
@@ -152,7 +160,7 @@ export function paperCloud(browser: Browser, origin: string) {
   async function openPaper(
     name: string,
     source: string,
-    extra: { room?: Room; login?: string; name?: string; routes?: (context: BrowserContext) => Promise<void> } = {},
+    extra: { room?: Room; login?: string; name?: string; files?: Entry[]; templates?: Record<string, string>; routes?: (context: BrowserContext) => Promise<void> } = {},
   ) {
     const room = extra.room ?? yroom(source);
     rooms.add(room);

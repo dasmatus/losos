@@ -75,7 +75,7 @@ struct Engine<'j, 'a> {
 }
 
 fn text(v: Option<&Value>) -> String {
-    v.map(expr::to_text).unwrap_or_default()
+    v.map_or_default(expr::to_text)
 }
 
 /// GitHub's `hashFiles`: SHA-256 over the SHA-256 of each matching file,
@@ -552,16 +552,7 @@ impl Engine<'_, '_> {
             .map_or(Duration::from_hours(6), |m| {
                 Duration::from_secs_f64((m * 60.0).clamp(1.0, 6.0 * 3600.0))
             });
-        let inside_ws = self.job.sandbox.inside().workspace.clone();
-        let wd = step
-            .get("working-directory")
-            .or_else(|| defaults.pointer("/run/working-directory"))
-            .map(|v| expr::interpolate(&expr::to_text(v), &scope).unwrap_or_default());
-        let cwd = match wd {
-            Some(d) if d.starts_with('/') => d,
-            Some(d) if !d.is_empty() => format!("{inside_ws}/{d}"),
-            _ => inside_ws.clone(),
-        };
+        let cwd = self.step_cwd(step, defaults, &scope);
 
         if let Some(run) = step.get("run") {
             let script = match expr::interpolate(&expr::to_text(run), &scope) {
@@ -574,8 +565,9 @@ impl Engine<'_, '_> {
             let shell = step
                 .get("shell")
                 .or_else(|| defaults.pointer("/run/shell"))
-                .map(|v| expr::interpolate(&expr::to_text(v), &scope).unwrap_or_default())
-                .unwrap_or_default();
+                .map_or_default(|v| {
+                    expr::interpolate(&expr::to_text(v), &scope).unwrap_or_default()
+                });
             let (template, ext) = match shell.trim() {
                 "" | "bash" => ("bash --noprofile --norc -eo pipefail {0}", "sh"),
                 "sh" => ("sh -e {0}", "sh"),
@@ -641,7 +633,7 @@ impl Engine<'_, '_> {
     /// the workspace with pm itself, in pm's jail, on this box as the shared
     /// user. `archive` is the package it made, inside the workspace.
     fn pm_recipe(&mut self, with: &Map<String, Value>, timeout: Duration) -> StepResult {
-        let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
+        let get = |k: &str| with.get(k).map_or_default(expr::to_text);
         let Some(tool) = self.job.pm else {
             self.log("##[error]pm is not on this runner.");
             return StepResult {

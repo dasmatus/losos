@@ -48,9 +48,9 @@ mod routes_chat;
 mod routes_market;
 mod routes_people;
 mod routes_store;
+mod routes_swarm;
 mod super_duper_secure;
 mod tag_listen;
-
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -3567,8 +3567,7 @@ fn tag_accept_invites(api: &Api, body: &serde_json::Value) {
                 .assistants
                 .iter()
                 .find(|a| localpart.strip_prefix(crate::tag::TAG_PREFIX) == Some(a.slug.as_str()))
-                .map(|a| a.display.clone())
-                .unwrap_or_default();
+                .map_or_default(|a| a.display.clone());
             match api.chat.agent_join(room, localpart, &display) {
                 Ok(()) => {
                     tracing::info!(room = %room, agent = %agent, "an assistant joined the chat that invited it");
@@ -3783,8 +3782,7 @@ fn git_event(api: &Api, event: &serde_json::Value) {
             all.into_iter()
                 .find(|p| p.groups.iter().any(|g| g == crate::people::OWNER))
         })
-        .map(|p| format!("@{}:{server}", p.name))
-        .unwrap_or_default();
+        .map_or_default(|p| format!("@{}:{server}", p.name));
     let who = |login: &str| {
         crate::repos_rooms::address(login, server, crate::app_names::OWNER_ACCOUNT, &owner)
     };
@@ -5064,8 +5062,7 @@ fn text_answer<T: serde::de::DeserializeOwned + serde::Serialize>(
 ) -> Result<serde_json::Value, Box<HttpResponse>> {
     let params =
         web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-            .map(web::Query::into_inner)
-            .unwrap_or_default();
+            .map_or_default(web::Query::into_inner);
     let q = match crate::textsearch::validate_query(params.get("q").map_or("", String::as_str)) {
         Ok(q) => q,
         Err(e) => return Err(Box::new(err(StatusCode::BAD_REQUEST, &e))),
@@ -5388,13 +5385,12 @@ async fn post_tag_ask(
         let skills = body
             .get("skills")
             .and_then(serde_json::Value::as_array)
-            .map(|s| {
+            .map_or_default(|s| {
                 s.iter()
                     .filter_map(serde_json::Value::as_str)
                     .map(str::to_string)
                     .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+            });
         // A voice ask is a person waiting on the line, so it runs like a
         // mention (the queue's pressure gate never pauses it), and its
         // answer goes back to the call, not into a room. Its answer is read
@@ -6321,8 +6317,7 @@ async fn get_mail_messages(api: web::Data<Api>, req: HttpRequest) -> HttpRespons
         };
         let query =
             web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-                .map(web::Query::into_inner)
-                .unwrap_or_default();
+                .map_or_default(web::Query::into_inner);
         let Some(mailbox) = query.get("mailbox") else {
             return err(StatusCode::BAD_REQUEST, "which folder?");
         };
@@ -7105,8 +7100,7 @@ async fn get_git_repos(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 
 fn query_map(req: &HttpRequest) -> std::collections::HashMap<String, String> {
     web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-        .map(web::Query::into_inner)
-        .unwrap_or_default()
+        .map_or_default(web::Query::into_inner)
 }
 
 // ── Every option, and the configuration repository ───────────────────────

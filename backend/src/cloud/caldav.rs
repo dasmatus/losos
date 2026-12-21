@@ -1,6 +1,6 @@
-//! `CalDAV` and `CardDAV`, at the addresses Nextcloud gives them, so a phone
-//! that synced calendars and contacts with Nextcloud (`DAVx5`, iOS, the
-//! Nextcloud apps' account setup, Thunderbird) finds them in the same place:
+//! `CalDAV` and `CardDAV`, at the addresses the sync apps expect, so a phone
+//! that synced calendars and contacts (`DAVx5`, iOS, the sync apps' account
+//! setup, Thunderbird) finds them in the same place:
 //!
 //! - `/remote.php/dav/principals/users/<login>/`, the person;
 //! - `/remote.php/dav/calendars/<login>/<calendar>/<object>.ics`;
@@ -615,8 +615,7 @@ fn hrefs_in(root: &Element, c: &Collection) -> Vec<(String, Option<String>)> {
             let path = match raw.find("://") {
                 Some(i) => raw[i + 3..]
                     .find('/')
-                    .map(|j| raw[i + 3 + j..].to_owned())
-                    .unwrap_or_default(),
+                    .map_or_default(|j| raw[i + 3 + j..].to_owned()),
                 None => raw.clone(),
             };
             let decoded = decode_path(&path).unwrap_or_default();
@@ -719,8 +718,7 @@ async fn report(cloud: &Cloud, _who: &Who, place: &Place, body: web::Payload) ->
         (DAV, "sync-collection") => {
             let token = root
                 .child(DAV, "sync-token")
-                .map(super::xml::Element::deep_text)
-                .unwrap_or_default();
+                .map_or_default(super::xml::Element::deep_text);
             let mut out = Vec::new();
             if token.is_empty() {
                 match pim::objects(&cloud.store, &c) {
@@ -1016,7 +1014,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nextcloud_addresses_route_to_the_right_place() {
+    fn dav_addresses_route_to_the_right_place() {
         let r = |p: &str| route(p).map(std::result::Result::ok);
         assert_eq!(
             r("/remote.php/dav/principals/users/eva/"),

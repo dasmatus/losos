@@ -73,10 +73,10 @@ fn the_query_asks_for_both_families_by_unicast() {
     assert_eq!(&query[4..6], &[0, 2]);
     assert!(query.windows(12).any(|window| window == b"\x0bchill-losos"));
     assert_eq!(&query[query.len() - 4..], &[0, 28, 0x80, 0x01]);
-    assert!(LocalName::of("chill-losos.local")
-        .unwrap()
-        .answers(&query)
-        .is_empty());
+    assert_eq!(
+        LocalName::of("chill-losos.local").unwrap().answers(&query),
+        [] as [std::net::IpAddr; 0]
+    );
 }
 
 #[test]

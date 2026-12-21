@@ -78,7 +78,7 @@ fn sign_in_uses_losos_login_and_logout_revokes_it() {
     let login = host.login.lock().unwrap();
     assert!(login.revoked.iter().any(|t| t.starts_with("authelia_at_")));
     assert!(login.revoked.iter().any(|t| t.starts_with("authelia_rt_")));
-    assert!(login.access.is_empty());
+    assert_eq!(login.access, [] as [std::string::String; 0]);
     drop(login);
     assert!(Vault::new(keychain).get_host(&host.url).unwrap().is_none());
     let r = client.run(&["call", "GET", "/api/state"], "");
@@ -98,7 +98,7 @@ fn a_box_without_a_host_key_still_signs_in_with_losos_login() {
     let record = Vault::new(keychain).get_host(&host.url).unwrap().unwrap();
     assert!(record.login_session());
     assert!(record.fingerprint.is_empty(), "no GPG host key was needed");
-    assert!(record.public_key.is_empty());
+    assert_eq!(record.public_key, "");
     let r = client.run(&["call", "GET", "/api/state"], "");
     assert_eq!(r.code, 0, "{}", r.err);
 }
@@ -182,7 +182,7 @@ fn an_old_access_token_is_not_a_way_in() {
     let r = client.run(&["call", "GET", "/api/state"], "");
     assert_eq!(r.code, 1, "{}", r.out);
     assert!(r.err.contains("LosOS Login"), "{}", r.err);
-    assert!(host.login.lock().unwrap().shown.is_empty());
+    assert_eq!(host.login.lock().unwrap().shown.len(), 0);
     assert!(host.calls.lock().unwrap().is_empty());
 
     let r = client.run(&["hosts"], "");

@@ -96,14 +96,11 @@ impl DiagramCore {
     pub fn delete(&mut self, what: &str) -> String {
         let read = Input::object(what).map(|o| {
             let list = |k: &str| -> Vec<String> {
-                o.get(k)
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(|v| v.as_str().map(str::to_string))
-                            .collect()
-                    })
-                    .unwrap_or_default()
+                o.get(k).and_then(Value::as_array).map_or_default(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
             };
             (list("nodes"), list("edges"))
         });

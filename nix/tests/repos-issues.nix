@@ -4,9 +4,9 @@
 #
 # The box is one that ran LosOS Repos and LosOS Cloud before the tracker:
 #
-#   * salmon-linux has two issues carried over from Forgejo (#1 open with a
-#     comment of Eva's, #2 closed), written into LosOS Repos's database the
-#     way the Forgejo import left them;
+#   * salmon-linux has two issues carried over from an earlier tracker (#1
+#     open with a comment of Eva's, #2 closed), written into LosOS Repos's
+#     database the way the earlier records left them;
 #   * LosOS Cloud has two boards: Hron Tech Days (columns To do, Doing, Done; Eva
 #     may edit) and Salmon Linux, linked to the repository, whose cards point
 #     at #1 and #2 or stand alone.
@@ -245,7 +245,7 @@ pkgs.testers.nixosTest {
         commit("/tmp/main", JURAJ, "Add the installer wrapper")
         laptop.succeed(f"cd /tmp/main && git push -q {url(owner)} main")
 
-    with subtest("issues carried over from Forgejo and LosOS Cloud's boards are there"):
+    with subtest("issues carried over from an earlier tracker and LosOS Cloud's boards are there"):
         box.succeed("systemctl stop losos-repos.service")
         repo_id = sql("SELECT r.id FROM repos r JOIN users u ON u.id = r.owner_id WHERE u.login = 'notshared' AND r.name = 'salmon-linux'")
         uid = {who: sql(f"SELECT id FROM users WHERE login = '{who}'") for who in ("notshared", "eva")}

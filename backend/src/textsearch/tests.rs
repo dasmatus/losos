@@ -7,7 +7,7 @@ fn s(v: &[&str]) -> Vec<String> {
 #[test]
 fn terms_keep_words_with_letters_or_digits() {
     assert_eq!(terms("  tax  -- 2025 "), s(&["tax", "2025"]));
-    assert!(terms("-- ..").is_empty());
+    assert_eq!(terms("-- .."), [] as [std::string::String; 0]);
 }
 
 #[test]

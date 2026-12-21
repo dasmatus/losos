@@ -132,7 +132,7 @@ fn look_css(req: &Request) -> Response {
         let veil = web::query(req, "veil")?.parse().ok()?;
         Some(view::Backdrop { url, veil }).filter(view::Backdrop::sound)
     });
-    let css = backdrop.map(|b| b.css()).unwrap_or_default();
+    let css = backdrop.map_or_default(|b| b.css());
     Response::bytes(200, "text/css; charset=utf-8", css.into_bytes())
         .header("cache-control", "private, max-age=31536000, immutable")
         .header("x-content-type-options", "nosniff")
