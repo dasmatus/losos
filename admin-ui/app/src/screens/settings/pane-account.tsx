@@ -1,6 +1,6 @@
 import * as React from "react";
 import { CloudPicker } from "@/components/cloud-picker";
-import { ProfileCard } from "@/components/person";
+import { ProfileCard } from "@/components/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";

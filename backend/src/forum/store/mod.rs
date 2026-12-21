@@ -183,6 +183,7 @@ mod categories;
 mod deliveries;
 mod edits;
 mod open;
+mod person;
 mod posts;
 mod text;
 mod topics;

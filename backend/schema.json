@@ -1778,6 +1778,16 @@
         "out": "{\"people\": [{\"userId\": \"@<name>:<serverName>\", \"displayName\": \"...\"}]}",
         "note": "Everyone in LosOS Login who may chat, so the page can offer them before they have ever signed in: the homeserver's user directory lists only people who share a room. Makes each one's account through the application service on first sight, keeping the display name in step; a disabled person or one a rule of LosOS Login holds is left out. 403 for the spare key and the edge; 503 while the homeserver starts; 404 when chat is not live."
       },
+      "GET /api/chat/rooms": {
+        "auth": true,
+        "out": "{\"rooms\": [{\"id\": \"!...\", \"name\": \"...\"|null, \"direct\": bool, \"at\": milliseconds|null}]}",
+        "note": "?with=<name>: the rooms the caller and that person of this box have both joined (backend/src/chat/joined/shared.rs), direct chats first, then by when that person last wrote (`at`). Asked of the homeserver as the caller, so only what they could open themselves; no message text, which the box cannot read. At most 30. Empty for the caller themselves and for a name the box does not know. 403 for the spare key and the edge; 404 when chat is not live."
+      },
+      "GET /api/mail/with": {
+        "auth": true,
+        "out": "{\"address\": \"...\", \"messages\": [<as GET /api/mail/messages>]}",
+        "note": "?person=<name> or ?address=<address>: the five newest messages in the caller's own mailbox from or to that very address, whatever folder they are in except the bin, junk, drafts and Quarantine (backend/src/mail/together.rs). 400 without a usable address; 404 without mail."
+      },
       "GET /api/contacts/suggest": {
         "auth": true,
         "out": "{\"contacts\": [{\"key\": \"contact:<id>\"|\"box:<name>\", \"source\": \"contact\"|\"box\", \"name\", \"picture\"?, \"emails\": [\"...\"], \"matrixId\"?, \"meshAddress\"?, \"contactId\"?}]}",

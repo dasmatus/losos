@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
-
 import {
   ClientEvent,
   EventType,
@@ -50,6 +49,7 @@ import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, s
 import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
+import { ChatPerson } from "./who";
 import { ArrowLeft, Bell, Bot, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
@@ -637,10 +637,10 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
           <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label={t("chat.back")} onClick={onBack}>
             <KeylineIcon icon={ArrowLeft} className="size-4" />
           </Button>
-          <Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} />
+          <ChatPerson client={client} id={partner} name={roomName(room)} picture><Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} /></ChatPerson>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
-              {roomName(room)}
+              <ChatPerson client={client} id={partner} name={roomName(room)} className="truncate">{roomName(room)}</ChatPerson>
               {encrypted && (
                 <span title={t("chat.room.encrypted")} aria-label={t("chat.room.encrypted")}>
                   <KeylineIcon icon={Lock} className="size-3.5 text-ok" />
