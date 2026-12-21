@@ -25,6 +25,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::setup::Secret;
 
+mod addresses;
+pub use addresses::MailDomain;
+
 /// Where `modules/identity.nix` points Authelia.
 const DEFAULT_FILE: &str = "/var/lib/losos-identity/users.yml";
 /// Directory that may contain the people file.
@@ -123,8 +126,8 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// A name or email address a person cannot give their account, in words
-/// the Account pane shows as they are (a 400).
+/// A name a person cannot give their account, in words the Account pane
+/// shows as they are (a 400).
 #[derive(Debug, Clone, PartialEq)]
 pub struct BadDetails(pub String);
 
@@ -844,23 +847,14 @@ impl People {
         Ok(changed)
     }
 
-    /// A person's own name and email address, from their account.
-    pub(crate) fn set_details(
-        &self,
-        name: &str,
-        display_name: &str,
-        email: &str,
-    ) -> anyhow::Result<()> {
+    /// The name a person shows, from their own account.
+    pub(crate) fn set_display_name(&self, name: &str, display_name: &str) -> anyhow::Result<()> {
         let display_name = display_name.trim();
-        let email = email.trim();
         if display_name.is_empty() || display_name.chars().count() > 100 {
             anyhow::bail!(BadDetails("a name is 1 to 100 characters".into()));
         }
         if display_name.chars().any(char::is_control) {
             anyhow::bail!(BadDetails("a name is one line of text".into()));
-        }
-        if !email.contains('@') || email.contains(char::is_whitespace) || email.len() > 254 {
-            anyhow::bail!(BadDetails("that is not an email address".into()));
         }
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let mut doc = self.read()?;
@@ -869,7 +863,6 @@ impl People {
             .get_mut(name)
             .ok_or_else(|| Refused::Unknown(name.to_string()))?;
         record.displayname = display_name.to_string();
-        record.email = email.to_string();
         self.write(&doc)
     }
 
@@ -920,6 +913,8 @@ impl People {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(test)]
+    mod addresses;
     #[cfg(test)]
     mod self_service;
 

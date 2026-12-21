@@ -171,14 +171,14 @@ export default defineMessages({
   },
   "settings.panes.account.label": { en: "Your account", sk: "Váš účet", de: "Dein Konto" },
   "settings.panes.account.summary": {
-    en: "Your name, email address, password and two-factor sign-in on LosOS Login.",
-    sk: "Vaše meno, e-mailová adresa, heslo a dvojstupňové prihlásenie v LosOS Login.",
-    de: "Dein Name, deine E-Mail-Adresse, dein Passwort und die Zwei-Faktor-Anmeldung bei LosOS Login.",
+    en: "Your name, password and two-factor sign-in on LosOS Login.",
+    sk: "Vaše meno, heslo a dvojstupňové prihlásenie v LosOS Login.",
+    de: "Dein Name, dein Passwort und die Zwei-Faktor-Anmeldung bei LosOS Login.",
   },
   "settings.panes.account.keywords": {
     en: "",
-    sk: "účet profil meno e-mail heslo dvojstupňové prihlásenie overovacia aplikácia prístupový kľúč kód",
-    de: "Konto Profil Name E-Mail Passwort Zwei-Faktor Anmeldung Authenticator Passkey Sicherheitsschlüssel Code",
+    sk: "účet profil meno heslo dvojstupňové prihlásenie overovacia aplikácia prístupový kľúč kód",
+    de: "Konto Profil Name Passwort Zwei-Faktor Anmeldung Authenticator Passkey Sicherheitsschlüssel Code",
   },
   "settings.panes.access.label": {
     en: "Access tokens",

@@ -44,27 +44,10 @@ let
   screens = import ./screens { inherit pkgs; };
   before = beforeSrc != null;
 
-  # The admin UI as it ships, without LosOS Diagrams' WebAssembly core
-  # (a stand-in, as nix/tests/contacts.nix), so the bundle builds without
-  # Rust; only /diagrams, never opened here, would fail.
-  ui = lososPkgs.losos-admin-ui.overrideAttrs (
-    _:
-    {
-      pname = "losos-admin-ui-without-lab";
-      preBuild = ''
-        for f in core-pkg/losos_lab_core; do
-          mkdir -p "src/lab/$(dirname "$f")"
-          echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
-          : > "src/lab/''${f}_bg.wasm"
-        done
-      '';
-      buildPhase = ''
-        runHook preBuild
-        bun build.ts
-        runHook postBuild
-      '';
-    }
-    // lib.optionalAttrs before { src = beforeSrc; }
+  # The admin UI as it ships, without LosOS Diagrams' WebAssembly core:
+  # /diagrams is never opened here.
+  ui = import ./admin-ui-without-lab.nix (
+    lososPkgs.losos-admin-ui.overrideAttrs (_: lib.optionalAttrs before { src = beforeSrc; })
   );
 
   playwright = "${lososPkgs.losos-admin-ui.nodeModules}/node_modules/playwright";
@@ -382,16 +365,15 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
         matus = sign_in("matus", PASSWORD)
-        ok("/api/account", matus, method="POST",
-           data={"displayName": "Matus", "email": "matus@mattbox.local"})
+        ok("/api/account", matus, method="POST", data={"displayName": "Matus"})
         ok("/api/people", matus, method="POST",
-           data={"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local",
+           data={"name": "eva", "displayName": "Eva",
                  "password": EVA_PASSWORD, "groups": []})
         box.wait_until_succeeds(f"grep -q eva {PEOPLE}")
         time.sleep(5)
         eva = sign_in("eva", EVA_PASSWORD)
-        assert ok("/api/mail", matus)["address"] == f"matus@{DOMAIN}"
-        assert ok("/api/mail", eva)["address"] == f"eva@{DOMAIN}"
+        for who, name in ((matus, "matus"), (eva, "eva")):  # one address each, Mail's
+            assert ok("/api/mail", who)["address"] == ok("/api/account", who)["email"] == f"{name}@{DOMAIN}"
 
     browser_env = {
         **os.environ,
