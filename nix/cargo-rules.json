@@ -2014,7 +2014,7 @@
     "edge/registrar/src/market.rs": {
       "constant": 27,
       "free-function": 43,
-      "long-doc-comment": 21,
+      "long-doc-comment": 20,
       "short-name": 5
     },
     "edge/registrar/src/market/hardware_orders.rs": {
