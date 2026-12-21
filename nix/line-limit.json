@@ -688,7 +688,7 @@
     "modules/options.nix": 5395,
     "modules/proxy.nix": 310,
     "modules/public-tls.nix": 252,
-    "modules/quadlets.nix": 754,
+    "modules/quadlets.nix": 753,
     "modules/repos.nix": 295,
     "modules/secure-boot.nix": 299,
     "modules/setup.nix": 411,

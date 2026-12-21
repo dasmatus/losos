@@ -58,7 +58,7 @@ let
     cp -r ${config.losos.admin.ui}/. $out/srv/
   '';
   webuiConf = pkgs.writeText "losos-webui-nginx.conf" ''
-    pid /run/nginx.pid;
+    pid /tmp/nginx.pid;
     error_log /dev/stderr warn;
     events { }
     http {
@@ -78,10 +78,9 @@ let
   webuiImage = pkgs.dockerTools.buildLayeredImage {
     name = "localhost/losos-webui";
     tag = "local";
-    contents = [
-      pkgs.nginx
-      webuiRoot
-    ];
+    contents = [ pkgs.nginx webuiRoot ];
+    # nginx's temp files and its log open fail on an image without them.
+    extraCommands = "mkdir -p tmp var/log/nginx && chmod 1777 tmp var/log/nginx";
     # daemon off: the container's main process is nginx itself, and the
     # unit's restart is systemd's. The configuration arrives as a mount,
     # so the file is not a layer of its own.
