@@ -552,9 +552,6 @@
       "long-doc-comment": 1,
       "constant": 1
     },
-    "admin-ui/app/src/repos/pull.tsx": {
-      "constant": 4
-    },
     "admin-ui/app/src/repos/tracker/api.ts": {
       "constant": 1
     },
@@ -1045,9 +1042,6 @@
     },
     "admin-ui/app/tests/repos-mdx.browser.ts": {
       "constant": 6
-    },
-    "admin-ui/app/tests/repos.browser.ts": {
-      "constant": 7
     },
     "admin-ui/app/tests/sensitive-detector.unit.ts": {
       "constant": 1
