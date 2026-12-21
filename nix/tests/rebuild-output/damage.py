@@ -6,7 +6,7 @@
 # the repository and the owner's setting in it.
 FLAKE = """{
   outputs = _: {
-    nixosConfigurations.install.config.system.build.toplevel =
+    nixosConfigurations.install.config.system.build =
       throw "read as ${(import ./modules/overrides.nix { }).losos.hostName}";
   };
 }

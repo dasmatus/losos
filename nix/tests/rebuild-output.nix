@@ -28,6 +28,10 @@ pkgs.testers.nixosTest {
       "nix-command"
       "flakes"
     ];
+    environment.systemPackages = [ pkgs.gitMinimal ];
+    # In memory, as on the box: a power cut damages Nix's cache there too.
+    virtualisation.fileSystems."/root/.cache".fsType = "tmpfs";
+    virtualisation.fileSystems."/root/.cache".device = "tmpfs";
     virtualisation.memorySize = 1536;
     virtualisation.cores = 2;
   };
