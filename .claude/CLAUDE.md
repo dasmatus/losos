@@ -599,7 +599,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `logs.nix` (install and edge) caps every log: the journal at
   `losos.logs.journalMaxUse` and a month, pod logs at three files of 10 MiB
   per container in all three clusters, logrotate for lososd's `audit.log`
-  and `rebuild.log` and a size bound on nixpkgs' nginx rule, Nix build logs
+  and `moderation.log` and a size bound on nixpkgs' nginx rule, Nix build logs
   after 30 days. A new service that writes its own log file gets a cap
   here or in its own flags. `nix/tests/invariants.nix` pins it.
 - `log-reader.nix` + `backend/src/logs/` (`losos-logs`, a third binary of

@@ -181,9 +181,8 @@ assert must
   (lib.all (rule: config.services.logrotate.settings.${rule}.enable or false) [
     "losos-audit"
     "losos-moderation"
-    "losos-rebuild"
   ])
-  "lososd's audit.log, moderation.log or rebuild.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
+  "lososd's audit.log or moderation.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
 assert must (config.services.k3s.extraKubeletConfig.containerLogMaxSize or null == "10Mi")
   "the pod log cap is missing from the local k3s cluster (modules/logs.nix, modules/cluster.nix)";
 # GRUB's limit is only set under `losos.bios`, which the published flake has

@@ -860,7 +860,7 @@
         # The mesh's configuration mirror, signed: two boxes and a mirror
         # anyone may push to (nix/tests/mesh-config.nix).
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        # Problem reports: the box's list and a report sent to a stand-in GitHub.
+        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.

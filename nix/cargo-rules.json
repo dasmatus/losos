@@ -1437,7 +1437,7 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 4,
+      "constant": 2,
       "free-function": 3,
       "long-doc-comment": 1
     },
@@ -1456,7 +1456,7 @@
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 65,
+      "free-function": 64,
       "long-doc-comment": 30,
       "short-name": 60
     },
@@ -1696,7 +1696,7 @@
     "backend/src/supervisor.rs": {
       "constant": 4,
       "free-function": 14,
-      "long-doc-comment": 5
+      "long-doc-comment": 3
     },
     "backend/src/tag.rs": {
       "constant": 28,
@@ -1828,9 +1828,6 @@
     },
     "backend/tests/plugins.rs": {
       "constant": 6,
-      "long-doc-comment": 1
-    },
-    "backend/tests/rebuild_log_tail.rs": {
       "long-doc-comment": 1
     },
     "backend/tests/rebuild_supervisor.rs": {
