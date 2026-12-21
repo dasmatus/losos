@@ -51,7 +51,7 @@ let
   # The browser's script and the modules it imports.
   browserSrc = pkgs.lib.fileset.toSource {
     root = ./.;
-    fileset = pkgs.lib.fileset.fileFilter (file: pkgs.lib.hasPrefix "chat-" file.name && file.hasExt "ts") ./.;
+    fileset = pkgs.lib.fileset.unions [ ./chat-browser.ts ./chat-layout-shots.ts ./chat-unlock.ts ];
   };
 
   ui = import ./ui-without-lab.nix { inherit pkgs lososPkgs; };
