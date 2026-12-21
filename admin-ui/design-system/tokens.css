@@ -1,6 +1,6 @@
 /* losos design tokens — the single source of the visual vocabulary.
  * Every color literal in the design system lives here; losos.css and
- * consumers reference only var(--ls-*). Forgejo-flavored (see
+ * consumers reference only var(--ls-*). LosOS Repos-flavored (see
  * docs/superpowers/specs/2026-08-21-design-system-design.md). */
 :root {
   /* ── Color ─────────────────────────────────────────────────────── */

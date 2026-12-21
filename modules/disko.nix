@@ -11,7 +11,7 @@
 # installer performs. There is deliberately no RAID level: this is a
 # concatenation, so capacity adds up but any single disk failure loses the
 # volume; acceptable for a set-and-forget appliance whose data is also
-# replicated across the mesh by Longhorn.
+# pooled across the mesh by Hivemind/Docker Swarm.
 #
 # The volume is always formatted from the random keyfile the installer
 # generates at /etc/keys/persist-keyfile, unattended. What differs by
@@ -109,7 +109,7 @@ in
       # The trade against btrfs is real and deliberate: this loses
       # transparent zstd compression and data checksums. Since the LVM pool
       # is a plain concatenation with no RAID, those checksums were the only
-      # thing that *detected* single-disk corruption. Longhorn replication
+      # thing that *detected* single-disk corruption. Mesh replication
       # across the mesh now covers that at a different layer.
       format = "ext4";
       extraArgs = [

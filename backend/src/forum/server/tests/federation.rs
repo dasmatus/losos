@@ -69,7 +69,10 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
-    assert!(r.forum.store.followers("ana").unwrap().is_empty());
+    assert_eq!(
+        r.forum.store.followers("ana").unwrap(),
+        [] as [store::Follower; 0]
+    );
 
     let res = test::call_service(
         &app,

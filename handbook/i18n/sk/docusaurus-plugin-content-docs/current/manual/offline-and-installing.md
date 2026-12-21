@@ -30,6 +30,8 @@ prehliadač si uloží jej stránky. Potom, keď zariadenie nie je dostupné, sa
 stránky stále otvoria a banner hore hlási **Offline**. Prehliadač
 kontroluje, či je zariadenie znova dostupné, a banner zmizne sám, keď je.
 
+![Stránka Prehľad v režime offline s horným pruhom upozorňujúcim, že zariadenie nie je dostupné a uložené stránky sa stále otvárajú, tlačidlom opakovania a štítkom Offline v päte bočného panela.](@site/docs/img/offline-banner-sk.png)
+
 Offline sa webová aplikácia otvorí pre osobu, ktorá sa na tomto zariadení
 prihlásila naposledy. Pamätá si len, kto to bol, nikdy heslo ani kľúč, a
 zabudne to, keď sa odhlási. Kto sa v tomto prehliadači neprihlásil, uvidí

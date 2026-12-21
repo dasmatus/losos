@@ -187,7 +187,7 @@ fn a_fresh_appliance_has_nothing_to_reattach_to() {
 
     let script = Script::polling([Poll::Done(0)]);
     assert!(start_supervisor_with(&backend, script.clone()).is_none());
-    assert!(script.tape().polled.is_empty());
+    assert_eq!(script.tape().polled, [] as [std::string::String; 0]);
 }
 
 #[test]

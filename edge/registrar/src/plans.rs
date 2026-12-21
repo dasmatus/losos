@@ -22,7 +22,7 @@ pub enum FeeRule {
 /// What a paid order of a plan grants its buyer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grant {
-    /// GiB of the mesh's Longhorn pool, as a volume in the buyer's namespace.
+    /// GiB of the mesh's Hivemind pooled storage over the Swarm overlay network.
     StorageGib,
     /// vCPU-hours on the seller's node inside its compute window. A ledger
     /// credit only.

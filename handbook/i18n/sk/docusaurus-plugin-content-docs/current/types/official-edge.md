@@ -16,7 +16,7 @@ vyplácať peniaze môže iba trh tohto edge gateway.
 | Funkcia                | Ako                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **Vzdialený prístup**  | `https://<vaše-meno>.<doména edge>` sa dostane k LosOS Cloud a LosOS Repos cez šifrovaný tunel, ktorý zariadenie otvára smerom von. Admin stránky zariadenie nikdy nezverejní, zostávajú dostupné iba z LAN, aj cez tunel. |
-| **Mesh**               | Zariadenie sa pripojí ku Kubernetes klastru, ktorý prevádzkuje edge. Jeho voľný disk sa stane súčasťou spoločného replikovaného priestoru a jeho voľné CPU spúšťa prácu iných ľudí v hodinách, ktoré povolíte, a iba vtedy, keď je zariadenie nečinné. |
+| **Mesh**               | Zariadenie sa pripojí k Docker Swarm mesh, ktorý prevádzkuje edge, s vstavaným routing mesh a load balancerom. Jeho voľný disk sa stane súčasťou replikovaného priestoru Hivemind cez šifrovanú overlay sieť `losos-mesh` a jeho voľné CPU spúšťa prácu iných ľudí v hodinách, ktoré povolíte, a iba vtedy, keď je zariadenie nečinné. |
 | **Trh**                | Dostanete zaplatené za disk a CPU, ktoré zdieľate, a môžete si ich kúpiť od iných. Kupujúci platia v USDC, Bitcoine, Monere alebo Zcashi a edge si ponechá poplatok 4 %. Panel Trh je v bočnom paneli pod Mesh. |
 | **Nájsť moje zariadenie** | Edge hostí stránku, ktorá z prehliadača nájde zariadenie vo vašej LAN.                                  |
 
@@ -191,7 +191,7 @@ Panel ukazuje, čo z toho edge našiel.
 | Sieť       | Dostupné aj mimo domova                | otvorí tunel k edge                                                     |
 | Sieť       | Vlastná doména                         | pridá doménu, ktorú vlastníte; vyžaduje oficiálny edge a adresu na výplatu na paneli Trh |
 | Rozšírené  | `losos.edgeGateway.registrarUrl`             | voliteľná adresa edge popri mDNS v lokálnej sieti; predvolene nie je nastavená |
-| Mesh       | Pripojiť sa k sieti mesh               | zaregistruje toto zariadenie v klastri edge; vyžaduje dostupný edge, zapnutý tunel a vlastný názov |
+| Mesh       | Pripojiť sa k sieti mesh               | pripojí toto zariadenie k Docker Swarm mesh; vyžaduje vlastný názov a funguje aj bez edge v LAN |
 | Mesh       | Požičiavať toto zariadenie, kým spím   | požičiava CPU v hodinách nižšie, keď je nečinné; vyžaduje pripojenie k mesh |
 | Mesh       | Hodiny                                 | denné časové okno, v časovom pásme tohto zariadenia                     |
 | Trh        | Zdieľať disk tohto zariadenia so sieťou mesh | požičiava voľné miesto do spoločného priestoru; vyžaduje dostupný edge |

@@ -106,8 +106,7 @@ impl PluginHost {
                 status: answer.status,
                 headers: answer
                     .content_type
-                    .map(|v| vec![("content-type".to_string(), v)])
-                    .unwrap_or_default(),
+                    .map_or_default(|v| vec![("content-type".to_string(), v)]),
                 body: answer.body,
             },
             Err(e) => {

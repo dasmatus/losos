@@ -16,12 +16,11 @@ mesiac beží na zariadení, ktoré ju hosťuje. Platí sa cez [trh](/in-depth/m
 každý predaj sa delí **na polovicu** medzi vlastníka hosťujúceho zariadenia a
 LosOS.
 
-Hypervízor je [KubeVirt](https://kubevirt.io) a disky importuje
-[CDI](https://github.com/kubevirt/containerized-data-importer), oboje v
-klastri mesh na okrajovom serveri. Repliky predáva a stroje vytvára
-`losos-registrar` na okrajovom serveri; vlastník robí všetko na stránke
-**Stroje** v administrácii (v bočnom paneli pod **Mesh**, na adrese
-`/machines`).
+Stroje bežia ako služby Docker Swarm na rootless Docker démone zariadenia,
+s diskami importovanými do spoločného úložiska Hivemind mesi cez šifrovanú
+overlay sieť `losos-mesh`. Repliky predáva a stroje vytvára `losos-registrar`
+na okrajovom serveri; vlastník robí všetko na stránke **Stroje**
+v administrácii (v bočnom paneli pod **Mesh**, na adrese `/machines`).
 
 ## Kto to môže používať {#who-can-use-it}
 
@@ -45,7 +44,7 @@ Stránka môže uviesť ešte dva dôvody:
 
 | Zdroj             | Čo to je                                                          |
 | ----------------- | ----------------------------------------------------------------- |
-| LosOS             | Ukážkový disk LosOS, sťahovaný ako containerDisk pre KubeVirt     |
+| LosOS             | Ukážkový disk LosOS, sťahovaný ako kontajnerový obraz a spúšťaný ako služba Swarmu |
 | Cloudové obrazy   | Systémy podporované Quickemu, ktoré vydávajú hotový cloudový disk |
 | Vlastný QCOW2     | Obraz, ktorý nahráte zo stránky Stroje                            |
 
@@ -59,9 +58,9 @@ každý z adresy vlastného projektu.
 **Obraz LosOS je ukážkový disk, nie zariadenie.** Je to ten istý
 `losos-disk-qcow2`, ktorý vydanie zverejňuje, bez šifrovania disku a bez
 bezstavového koreňa (pozri `nix/disk-images.nix`). Štartuje cez UEFI a
-potrebuje 4 GiB pamäte, pretože spúšťa dva klastre a LosOS Cloud. Úloha vydania
-ho zverejní ako `ghcr.io/<owner>/<repo>-demo-containerdisk:<tag>` a posunie
-jeho značku `stable`, na ktorú sa katalóg odvoláva.
+potrebuje 4 GiB pamäte, pretože spúšťa služby zariadenia a LosOS Cloud. Úloha
+vydania ho zverejní ako kontajnerový obraz a posunie jeho značku `stable`, na
+ktorú sa katalóg odvoláva.
 :::
 
 **Väčšina zoznamu Quickemu v ponuke nie je.** Tieto systémy existujú len ako
@@ -70,7 +69,7 @@ zatiaľ nemá. Stránka ich vypisuje pod "systémy zatiaľ nie sú v ponuke" spo
 niekoľkými vynechanými z iného dôvodu (macOS, ktorého licencia povoľuje len
 hardvér Apple; Windows, ktoré potrebujú licenciu a konzolu; a niekoľko
 systémov, ktorých cloudové obrazy nemajú stálu adresu alebo sú v archíve, ktorý
-CDI neprečíta).
+importér neprečíta).
 
 Cloudový obraz číta **cloud-init**, takže objednávkový formulár prijme
 nepovinný dokument `#cloud-config` alebo skript (najviac 16 KiB), ktorý stroj
@@ -120,16 +119,17 @@ hosťujúceho zariadenia dostane 9,00 a LosOS si ponechá 9,00.
 
 Keď edge potvrdí platbu na blockchaine, reconciler registrátora:
 
-1. vytvorí v sieti mesh menný priestor kupujúceho `market-<buyer id>`, ak
+1. vytvorí v sieti mesh priestor štítkov kupujúceho `market-<buyer id>`, ak
    ešte neexistuje;
-2. vytvorí jeden `VirtualMachine` na repliku s menom `vm-<order>-0`, `-1` a
-   tak ďalej, pripnutý k hosťujúcemu zariadeniu cez jeho štítok uzla
-   `losos.dev/appliance`, každý s vlastným diskom, ktorý CDI importuje do
-   triedy úložiska `losos-vm-local`;
-3. vytvorí pred replikami jednu `Service` na porte 80.
+2. vytvorí jednu službu Docker Swarm na repliku s menom `vm-<order>-0`, `-1` a
+   tak ďalej, pripnutú k hosťujúcemu zariadeniu cez jeho štítok uzla
+   `losos.dev/appliance`, každú s vlastným diskom, ktorý prípravca zväzkov
+   Swarmu naimportuje do spoločného úložiska Hivemind `losos-vm-local`;
+3. vytvorí pred replikami jednu službu Docker Swarm na porte 80, publikovanú
+   cez vstavaný routing mesh.
 
 Ak je nastavené `losos.edgeGateway.vms.domain`, Traefik na okrajovom serveri
-sprístupní túto Service na `https://vm-<order>.<domain>`, rozloženú medzi
+sprístupní túto službu na `https://vm-<order>.<domain>`, rozloženú medzi
 repliky, s certifikátom od Let's Encrypt. Bez neho stroje verejnú adresu
 nemajú.
 
@@ -137,7 +137,7 @@ Stránka Stroje ukazuje každý stroj so stavom každej repliky (beží, štartu
 kopíruje disk, pozastavený, zastavený alebo zlyhal) a jeho adresu a kým sa
 niektorá replika ešte rozbieha, pýta sa znova každých 15 sekúnd.
 
-**Keď mesiac uplynie**, každá replika sa zastaví (`runStrategy: Halted`) a jej
+**Keď mesiac uplynie**, každá replika sa škáluje na nulu (`replicas: 0`) a jej
 miesto sa vráti do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
 kupujúceho a ich odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri
 zväzku objednávky úložiska.
@@ -153,15 +153,15 @@ teda v domovskom priečinku zdieľaného používateľa a vnútri zdieľanej dá
 domény.
 
 :::warning[Stroje ignorujú výpočtové okno]
-Stroje bežia nepretržite. Uzlový agent KubeVirt aj importéry CDI tolerujú
-taint výpočtového okna, pretože stroj kúpený na mesiac sa nemôže každé ráno
-zastaviť. Ponúknite len toľko replík, koľko zariadenie unesie popri vlastnej
+Stroje bežia nepretržite. Docker Swarm obmedzenia umiestnenia a prípravca
+diskov tolerujú štítok výpočtového okna, pretože stroj kúpený na mesiac sa
+nemôže každé ráno zastaviť. Ponúknite len toľko replík, koľko zariadenie unesie popri vlastnej
 práci.
 :::
 
 ### Vnorená virtualizácia {#nested-virtualisation}
 
-KubeVirt potrebuje na hosťujúcom zariadení `/dev/kvm`. Na skutočnom mini-PC
+Služby strojov potrebujú na hosťujúcom zariadení `/dev/kvm`. Na skutočnom mini-PC
 je to VT-x alebo AMD-V procesora. Zariadenie, ktoré je samo virtuálnym
 strojom, potrebuje od svojho hostiteľa **vnorenú virtualizáciu**
 (`kvm_intel nested=1` alebo `kvm_amd nested=1` a `-cpu host` v QEMU). Bez nej
@@ -186,12 +186,12 @@ losos.edge = {
 };
 ```
 
-`modules/edge-vms.nix` nasadí KubeVirt v1.9.0 a CDI v1.66.1 z ich pripnutých
-manifestov vydania cez adresár manifestov rke2 a provisioner local-path
-(rancher/local-path-provisioner v0.0.37) pod vlastnými menami LosOS pre triedu
-úložiska `losos-vm-local`, ktorá disk vytvorí až keď má jeho stroj uzol a nikdy
-žiadny nezmaže. Registrátor dostane právo čítať, vytvárať a meniť
-`VirtualMachine` a vytvárať `Service`.
+`modules/edge-vms.nix` nasadí runtime strojov na Docker Swarm mesh
+okrajového servera: obraz QEMU/KVM spúšťaný ako služba Swarmu a importér
+diskov, ktorý každý nahraný QCOW2 premení na zväzok v spoločnom úložisku
+Hivemind `losos-vm-local`, ktorý disk zviaže až vtedy, keď je jeho služba
+umiestnená, a nikdy žiadny nezmaže. Registrátor dostane právo čítať, vytvárať
+a meniť služby a zväzky Swarmu.
 
 Pre `domain` nasmerujte na edge gateway záznam DNS so zástupným znakom
 (`*.vms.example.net`). Kým sú stroje zapnuté, časový limit čítania na verejnom
@@ -239,6 +239,6 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
 - Žiadna živá migrácia: replika beží na zariadení, na ktorom bola predaná.
 - Žiadne snímky, žiadna zmena veľkosti bežiaceho stroja, žiadna voľba veľkosti
   pri objednávke.
-- Testy vo VM nespúšťajú stroj KubeVirt; testy registrátora prechádzajú
-  objednávkou, nahrávaním a vytvorením strojov proti falošnému apiserveru a
-  blockchainu.
+- Testy vo VM nespúšťajú skutočný stroj; testy registrátora prechádzajú
+  objednávkou, nahrávaním a vytvorením strojov proti falošnému správcovi
+  Swarmu a blockchainu.

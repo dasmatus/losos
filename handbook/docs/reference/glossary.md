@@ -29,7 +29,7 @@ from a Chrome browser.
 sits on the boot partition.
 
 **LosOS Cloud.** The box's own file service: files, photos, calendars,
-contacts and boards, which the Nextcloud desktop and phone apps sync with.
+contacts and boards, which the LosOS app syncs with.
 
 **LosOS Repos.** The box's own Git server: repositories.
 

@@ -190,12 +190,10 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
     );
     let host = cli.global.host.clone();
     match cli.command {
-        // The two commands CI runs never touch the keychain there.
         Some(Command::Call { method, path, json }) => {
             call(io, host.as_deref(), &method, &path, json.as_deref())
         }
         Some(Command::Edge { command }) => edge(io, host.as_deref(), command),
-        // Builds the installer from source: no box, no keychain.
         Some(Command::Bfs {
             edge,
             flake,
@@ -214,8 +212,9 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 dry_run,
             },
         ),
-        // An AI tool starts this; a missing keychain is a tool error, told
-        // to the agent, not a reason not to start.
+        Some(Command::SelfUpdate { check, tag, force }) => {
+            crate::self_update::Update::run(io, &crate::self_update::Options { check, tag, force })
+        }
         Some(Command::Mcp) => mcp(io, host.as_deref()),
         Some(Command::Agents {
             command: Some(AgentsCommand::Hint),
@@ -263,6 +262,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     Command::Call { .. }
                     | Command::Edge { .. }
                     | Command::Bfs { .. }
+                    | Command::SelfUpdate { .. }
                     | Command::Mcp
                     | Command::Agents {
                         command:

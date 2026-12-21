@@ -343,7 +343,7 @@ fn prop(v: &Value, key: &str) -> Value {
 
 fn format_fn(args: &[Value]) -> Result<Value, String> {
     let Some(Value::String(fmt)) = args.first() else {
-        return Ok(Value::String(args.first().map(to_text).unwrap_or_default()));
+        return Ok(Value::String(args.first().map_or_default(to_text)));
     };
     let chars: Vec<char> = fmt.chars().collect();
     let mut out = String::new();
@@ -471,7 +471,7 @@ fn call(name: &str, args: &[Value], scope: &Scope<'_>) -> Result<Value, String> 
         }
         "hashfiles" => {
             let patterns: Vec<String> = args.iter().map(to_text).collect();
-            Value::String(scope.hash_files.map(|f| f(&patterns)).unwrap_or_default())
+            Value::String(scope.hash_files.map_or_default(|f| f(&patterns)))
         }
         other => return Err(format!("there is no function {other}()")),
     })

@@ -118,9 +118,6 @@ einmal, bevor er ihn behält.
   wann es zuletzt geklappt hat. Die Termine vom letzten erfolgreichen Lesen
   bleiben.
 
-Eine Box, auf der Nextcloud lief, behält ihre Abonnements: Der Umzug zu
-LosOS Cloud bringt jedes davon als Abonnement mit.
-
 ## Importieren \{#importing}
 
 **Importieren** nimmt eine `.ics`-Datei, etwa eine, die eine Kalender-App

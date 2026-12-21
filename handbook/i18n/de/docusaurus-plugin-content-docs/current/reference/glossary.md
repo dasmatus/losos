@@ -32,8 +32,7 @@ eine Box in deinem LAN findet.
 Der Schlüssel liegt auf der Boot-Partition.
 
 **LosOS Cloud.** Der eigene Dateidienst der Box: Dateien, Fotos, Kalender,
-Kontakte und Boards, mit dem sich die Nextcloud-Apps für Computer und
-Telefon synchronisieren.
+Kontakte und Boards, mit dem sich die LosOS-App synchronisiert.
 
 **LosOS Repos.** Der eigene Git-Server der Box: Repositories.
 

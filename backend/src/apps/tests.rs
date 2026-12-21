@@ -61,7 +61,7 @@ fn a_box_with_apps_turned_off_says_so_and_installs_nothing() {
         json!({ "available": false, "reason": "off", "apps": [] })
     );
     assert!(cmd_app_compose(&mut f, &ComposeRequest::parse(&compose_body()).unwrap()).is_err());
-    assert!(f.app_jobs.is_empty());
+    assert_eq!(f.app_jobs, [] as [(String, Action); 0]);
 }
 
 #[test]

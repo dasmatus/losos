@@ -113,11 +113,6 @@ export function classicScripts(html: Response | string): Response {
  * loads the same files — and the model under nudity/, both outside assets/,
  * so the 14 MB runtime and the 22 MB model load only when a page asks.
  *
- * ONNX Runtime's runtime files land under ort/: the WebAssembly pair for
- * the wasm backend, plus the asyncify pair the WebGPU build needs
- * (on-device AI, src/ai/on-device; Kokoro and the nudity warning share
- * the wasm ones). They are outside assets/, so nothing loads until asked.
- *
  * Each is [served path, source file]; dev.ts serves the same list. */
 export function copiedFiles(): [string, string][] {
   const wasm = Bun.resolveSync("@mediapipe/tasks-vision/package.json", root).replace(/package\.json$/, "wasm");
@@ -127,14 +122,12 @@ export function copiedFiles(): [string, string][] {
     ["chat/calls-ml/vision_wasm_internal.wasm", `${wasm}/vision_wasm_internal.wasm`],
     ["ort/ort-wasm-simd-threaded.mjs", `${ort}/ort-wasm-simd-threaded.mjs`],
     ["ort/ort-wasm-simd-threaded.wasm", `${ort}/ort-wasm-simd-threaded.wasm`],
-    // The WebGPU build of ORT loads these asyncify runtime files instead.
-    ["ort/ort-wasm-simd-threaded.asyncify.mjs", `${ort}/ort-wasm-simd-threaded.asyncify.mjs`],
-    ["ort/ort-wasm-simd-threaded.asyncify.wasm", `${ort}/ort-wasm-simd-threaded.asyncify.wasm`],
   ];
   const segmenter = Bun.env["LOSOS_SEGMENTER_MODEL"];
   if (segmenter) list.push(["chat/calls-ml/selfie_segmenter.tflite", segmenter]);
   const nudity = Bun.env["LOSOS_NUDITY_MODEL"];
   if (nudity) list.push(["nudity/model.onnx", nudity]);
+  if (Bun.env["LOSOS_RINGTONE"]) list.push(["chat/ringtone.wav", Bun.env["LOSOS_RINGTONE"]]);
   return list;
 }
 
@@ -174,17 +167,17 @@ async function finishPages(outputs: Bun.BuildArtifact[]) {
   }
 }
 
-/* Six pages: the admin SPA at / (LosOS Diagrams is its screen at
+/* Seven pages: the admin SPA at / (LosOS Diagrams is its screen at
  * /diagrams), LosOS Chat at /chat/ (the admin SPA's own document under
  * chat's CSP, which adds blob: media for decrypted voice messages and
- * videos; modules/chat.nix), a company edge's manage page, which the edge
- * serves at /manage/ from this same dist/
- * (edge/registrar/src/server/manage.rs), LosOS Cloud at /cloud/ and the
+ * videos; modules/chat.nix), a company edge's manage page at /manage/
+ * (edge/registrar/src/server/manage.rs), the install progress page at
+ * /install/ (modules/installer-watch.nix), LosOS Cloud at /cloud/ and the
  * knowledge bases published from it at /kb/ (modules/cloud.nix), and LosOS
  * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Repos
  * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. */
 export function pages(): string[] {
-  const list = ["index.html", "chat/index.html", "manage/index.html", "cloud/index.html", "kb/index.html", "wiki/index.html"];
+  const list = ["index.html", "chat/index.html", "manage/index.html", "install/index.html", "cloud/index.html", "kb/index.html", "wiki/index.html"];
   return list.map((p) => `${root}/${p}`);
 }
 

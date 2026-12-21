@@ -191,10 +191,7 @@ nichts. Ein Issue ändern braucht Schreibrecht auf Repository oder Projekt.
 Ablauf, Labels, Zyklen und Mitglieder eines Projekts ändern seine
 Administratoren.
 
-## Eine Box mit Forgejo oder Boards aus LosOS Cloud \{#a-box-that-had-forgejo-or-losos-cloud-boards}
-
-Aus Forgejo übernommene Issues werden die Issues des Projekts ihres
-Repositorys, mit denselben Nummern, Kommentaren und Labels.
+## Eine Box mit Boards aus LosOS Cloud \{#a-box-that-had-losos-cloud-boards}
 
 Die Boards aus LosOS Cloud werden einmal übernommen, beim ersten Start mit
 Issues: Jedes Board wird ein Projekt mit seinen Spalten als Ablauf, seine

@@ -25,9 +25,9 @@ nekopíruje nikam inam. Disk má dve časti:
 ## Zdieľané so sieťou mesh \{#shared-with-the-mesh}
 
 Zariadenie požičiava mesh miesto, ktoré nevyužíva. Toto miesto sa pridá do
-replikovaného spoločného priestoru, ktorý cez zariadenia jedného edge
-prevádzkuje Longhorn. Zariadenie si za to môže samo zabrať miesto
-v spoločnom priestore. Platia tri veci:
+replikovaného spoločného priestoru, ktorý cez zariadenia Docker Swarm mesh
+prevádzkuje Hivemind cez šifrovanú overlay sieť `losos-mesh`. Zariadenie si za
+to môže samo zabrať miesto v spoločnom priestore. Platia tri veci:
 
 ![Mesh: tri zariadenia, každé si nechá súbory svojho vlastníka pre seba a miesto, ktoré nevyužíva, požičia do jedného replikovaného spoločného priestoru; dole okno od 23:00 do 07:00, keď sa požičiava voľný čas, iba v nečinnosti.](@site/docs/img/mesh-sk.svg)
 
@@ -37,7 +37,9 @@ v spoločnom priestore. Platia tri veci:
   šifrovanom kľúčom zapečateným v TPM. Keď je zdieľanie vypnuté, zariadenie
   kľúč nenačíta a adresár je nečitateľný aj pre samotné zariadenie. Vaše
   vlastné súbory pod `notshared` a zdieľané dáta sa navzájom čítať nemôžu.
-- Zdieľanie potrebuje dostupný edge. Bez neho zariadenie prepínač odmietne.
+- Zdieľanie s priestorom smerovaným cez edge potrebuje dostupný edge. Bez
+  neho zariadenie prepínač odmietne; Docker Swarm mesh v LAN sa však stále môže
+  spustiť alebo pripojiť bez edge.
 - Prepínač je na paneli **Trh**, pretože požičať disk a dostať za to
   zaplatené je jedno rozhodnutie. Funguje bez ohľadu na to, či edge tomuto
   zariadeniu trh ponúka.

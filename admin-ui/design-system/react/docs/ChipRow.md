@@ -6,7 +6,7 @@ A paragraph row (`p.chip-row`) holding one or more `Chip`s, used inside `Card` t
 
 ```tsx
 <ChipRow>
-  <Chip>philae.local/forgejo</Chip>
+  <Chip>philae.local/repos</Chip>
   <Chip>ssh://git@philae.local</Chip>
 </ChipRow>
 ```

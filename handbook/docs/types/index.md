@@ -35,9 +35,10 @@ virtual machines.
 ## 3. How the apps run
 
 LosOS Cloud and LosOS Repos run on the box itself as system services. Apps you
-install run on rootless Podman, or in the box's own small Kubernetes cluster
-when they run as `shared`. [Where the apps run](./app-modes.md) has the
-details.
+install run on rootless Docker per account: the `notshared` daemon, or the
+`shared` daemon when they run as shared and the box shares its disk with a
+mesh (add-ons run on rootless Podman). [Where the apps run](./app-modes.md)
+has the details.
 
 ## 4. What the disk is for
 

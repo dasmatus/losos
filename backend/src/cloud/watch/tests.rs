@@ -1,6 +1,7 @@
 use super::*;
-use crate::cloud::Config;
+use crate::cloud::{Changed, Config};
 use std::fs;
+use tokio::sync::broadcast::{error::TryRecvError, Receiver};
 
 fn cloud() -> (assert_fs::TempDir, Arc<Cloud>) {
     let dir = assert_fs::TempDir::new().unwrap();
@@ -19,6 +20,24 @@ fn eventually(mut check: impl FnMut() -> bool) -> bool {
         std::thread::sleep(Duration::from_millis(50));
     }
     false
+}
+
+/// Wait up to five seconds for the next change, panicking if none comes.
+fn next_change(changes: &mut Receiver<Changed>) -> Changed {
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        match changes.try_recv() {
+            Ok(event) => return event,
+            Err(TryRecvError::Empty) if Instant::now() < end => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(TryRecvError::Empty) => panic!("no change was heard within five seconds"),
+            Err(TryRecvError::Lagged(skipped)) => {
+                panic!("the changes channel lagged by {skipped} events");
+            }
+            Err(TryRecvError::Closed) => panic!("the changes channel closed"),
+        }
+    }
 }
 
 #[test]
@@ -81,7 +100,7 @@ fn files_written_behind_the_stores_back_get_rows_and_etags() {
         .store
         .stat("matus", "Trip/Day 1/notes.txt")
         .is_ok_and(|e| e.size == 12 && e.etag != before.etag)));
-    let heard = changes.try_recv().unwrap();
+    let heard = next_change(&mut changes);
     assert_eq!((heard.owner.as_str(), heard.file_id), ("matus", before.id));
 
     // Renamed keeps nothing behind; deleted is gone from the table.

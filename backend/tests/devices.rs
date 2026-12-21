@@ -57,7 +57,7 @@ fn a_wrong_password_makes_no_cloud_credential() {
     let mut f = cloud_box();
     let err = cmd_device_cloud(&mut f, false, "laptop").unwrap_err();
     assert!(err.downcast_ref::<WrongPassword>().is_some(), "{err:#}");
-    assert!(f.cloud_calls.is_empty());
+    assert_eq!(f.cloud_calls, [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn a_bad_device_name_is_refused_before_anything_is_asked() {
     let mut f = cloud_box();
     assert!(cmd_device_cloud(&mut f, true, "a/b").is_err());
     assert!(cmd_device_cloud(&mut f, true, "").is_err());
-    assert!(f.cloud_calls.is_empty());
+    assert_eq!(f.cloud_calls, [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn the_git_token_is_made_for_the_owners_account() {
 fn a_bad_device_name_never_reaches_losos_repos() {
     let mut f = git_box();
     assert!(cmd_device_git(&mut f, true, "a/b").is_err());
-    assert!(f.git_calls.is_empty());
+    assert_eq!(f.git_calls, [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn a_wrong_password_never_reaches_losos_repos() {
     let mut f = git_box();
     let err = cmd_device_git(&mut f, false, "laptop").unwrap_err();
     assert!(err.downcast_ref::<WrongPassword>().is_some(), "{err:#}");
-    assert!(f.git_calls.is_empty());
+    assert_eq!(f.git_calls, [] as [std::string::String; 0]);
 }
 
 #[test]

@@ -31,6 +31,7 @@ let
   };
 in
 {
+  imports = [ ./login-rqlite.nix ];
   config = lib.mkIf enabled {
     users.users.${user} = {
       isSystemUser = true;
@@ -41,8 +42,11 @@ in
     systemd.services.losos-login = {
       description = "LosOS Login, the box's sign-in";
       wantedBy = [ "multi-user.target" ];
-      after = [ "losos-identity-setup.service" ];
+      after =
+        [ "losos-identity-setup.service" ]
+        ++ lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
       wants = [ "losos-identity-setup.service" ];
+      requires = lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
       # Not before the claim: there is nobody to sign in yet.
       unitConfig.ConditionPathExists = peopleFile;
       serviceConfig = {
@@ -51,22 +55,32 @@ in
         StateDirectory = "losos-login";
         StateDirectoryMode = "0700";
         LoadCredential = [ "${digestName}:/var/secrets/losos-identity/oidc-lososd.digest" ];
-        ExecStart = lib.concatStringsSep " " [
-          "${config.losos.backend.package}/bin/losos-login"
-          "--listen 127.0.0.1:${toString cfg.port}"
-          "--people ${peopleFile}"
-          "--sessions /var/lib/losos-login/sessions.sqlite3"
-          # From the credential store (modules/identity-credentials.nix).
-          "--factor-key %d/login-factor-key"
-          "--oauth-clients ${clients}"
-          "--grants /var/lib/losos-login/grants.sqlite3"
-          "--tokens ${../admin-ui/app/src/styles/tokens.css}"
-          "--logo ${../admin-ui/app/assets/images/salmon.png}"
-          # The admin pages' pixel field behind the page, and its still
-          # frame for a browser without JavaScript (admin-ui/app/login-field.ts).
-          "--field ${config.losos.admin.ui}/auth/field.js"
-          "--field-still ${config.losos.admin.ui}/backgrounds/pixels.svg"
-        ];
+        ExecStart = lib.concatStringsSep " " (
+          [
+            "${config.losos.backend.package}/bin/losos-login"
+            "--listen 127.0.0.1:${toString cfg.port}"
+            "--people ${peopleFile}"
+          ]
+          ++ lib.optional cfg.rqlite.enable
+            "--rqlite http://127.0.0.1:${toString cfg.rqlite.httpPort}"
+          ++ lib.optional (!cfg.rqlite.enable)
+            "--sessions /var/lib/losos-login/sessions.sqlite3"
+          ++ [
+            # From the credential store (modules/identity-credentials.nix).
+            "--factor-key %d/login-factor-key"
+            "--oauth-clients ${clients}"
+          ]
+          ++ lib.optional (!cfg.rqlite.enable)
+            "--grants /var/lib/losos-login/grants.sqlite3"
+          ++ [
+            "--tokens ${../admin-ui/app/src/styles/tokens.css}"
+            "--logo ${../admin-ui/app/assets/images/salmon.png}"
+            # The admin pages' pixel field behind the page, and its still
+            # frame for a browser without JavaScript (admin-ui/app/login-field.ts).
+            "--field ${config.losos.admin.ui}/auth/field.js"
+            "--field-still ${config.losos.admin.ui}/backgrounds/pixels.svg"
+          ]
+        );
         Restart = "always";
         RestartSec = "2s";
         NoNewPrivileges = true;

@@ -10,8 +10,8 @@ slug: /manual/apps
 
 Your files, photos, calendars, contacts and boards, at
 `https://<address>/cloud/`. Everyone who can sign in with LosOS Login
-([Signing in](sign-in-and-spare-key)) gets their own. The Nextcloud desktop
-client and phone apps sync with it, and calendar apps reach it over CalDAV
+([Signing in](sign-in-and-spare-key)) gets their own. The LosOS app syncs
+with it, and calendar apps reach it over CalDAV
 and CardDAV. [LosOS Cloud](losos-cloud) has the details. On the Overview,
 the **Files** and **Photos** tiles open it.
 
@@ -110,7 +110,7 @@ systemd unit per container, as the user it belongs to and never as root.
 An app in the LosOS app format ([The app format](../in-depth/app-format))
 runs as `notshared`, the owner's side of the disk.
 
-- It gets no extra privileges and no access to a cluster.
+- It gets no extra privileges and no access to the mesh.
 - Its storage is folders under `/home/<user>/data/apps/<name>`.
 - It gets one port of its own from `losos.apps.ports`, 30000 to 30099 by
   default, and only your local network can reach it. The port opens as

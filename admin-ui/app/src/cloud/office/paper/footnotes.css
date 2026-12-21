@@ -1,0 +1,9 @@
+/* Footnotes in the editor and its print: the note's label, its mark in
+ * the text, and one short solid rule above the first note. */
+
+/* Notes sit under one short solid rule, as on a printed page, so they never
+ * read as the full-width dashed line of a page break. */
+.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; padding-top: 0.2em; }
+.paper-text > :not(.paper-footnote) + .paper-footnote { margin-top: 1.5em; padding-top: 0.6em; background: linear-gradient(currentColor, currentColor) no-repeat left top / 5em 1px; }
+.paper-footnote-label { user-select: none; }
+.paper-footnote-ref { color: var(--accent); font-size: 0.75em; }

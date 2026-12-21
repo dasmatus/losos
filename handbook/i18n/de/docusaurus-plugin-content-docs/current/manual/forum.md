@@ -14,6 +14,8 @@ können. Beides findest du unter `https://<adresse>/forum/` und
 `https://<adresse>/blog/`, in der Seitenleiste unter **Forum** und
 **Blogs**.
 
+![LosOS Forum in der Kategorienansicht mit General, Announcements, Lounge und Blog comments sowie dem Umschalter für eine neue Kategorie darunter.](@site/docs/img/forum.png)
+
 ## Wer lesen und wer schreiben kann
 
 Alle, die die Box erreichen, können das Forum und die Blogs lesen, auch

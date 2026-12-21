@@ -1000,7 +1000,6 @@ mod tests {
             sha: sha.into(),
         }
     }
-
     #[test]
     fn ref_changes_name_every_move() {
         let before = [r("refs/heads/main", "a"), r("refs/heads/old", "b")];
@@ -1014,9 +1013,8 @@ mod tests {
                 ("refs/heads/old".into(), "b".into(), zero),
             ]
         );
-        assert!(ref_changes(&before, &before).is_empty());
+        assert_eq!(ref_changes(&before, &before).len(), 0);
     }
-
     #[test]
     fn a_new_repository_takes_a_readme_commit() {
         let dir = std::env::temp_dir().join(format!("losos-repos-test-{}", std::process::id()));
@@ -1024,7 +1022,7 @@ mod tests {
         let git = Git::new("git", &dir);
         let repo = dir.join("o/r.git");
         git.init_bare(&repo, "main").unwrap();
-        assert!(git.refs(&repo).unwrap().is_empty());
+        assert_eq!(git.refs(&repo).unwrap().len(), 0);
         let who = Signature {
             name: "Jana".into(),
             email: "jana@localhost".into(),
@@ -1038,7 +1036,6 @@ mod tests {
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
-
     #[test]
     fn a_wiki_is_written_file_by_file() {
         let dir = std::env::temp_dir().join(format!("losos-wiki-test-{}", std::process::id()));
@@ -1092,10 +1089,12 @@ mod tests {
             hits,
             vec![("Home.md".to_string(), 2, "Water the beans.".to_string())]
         );
-        assert!(git
-            .grep(&repo, &second, "nothing like it", "*.md", 3)
-            .unwrap()
-            .is_empty());
+        assert_eq!(
+            git.grep(&repo, &second, "nothing like it", "*.md", 3)
+                .unwrap()
+                .len(),
+            0
+        );
         let third = save(Some(&second), "Home.md", None, "Delete Home").unwrap();
         let files: Vec<String> = git
             .files(&repo, &third)

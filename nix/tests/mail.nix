@@ -83,8 +83,8 @@ pkgs.testers.nixosTest {
           admin.ui = if screens then lososPkgs.losos-admin-ui else stubUi;
           git.enable = false;
           sharingMyStorage = true;
-          # In a mesh, as far as the gate goes; modules/cluster.nix (rke2)
-          # is not imported, so nothing joins anything.
+          # In a mesh, as far as the gate goes; modules/cluster.nix is not
+          # imported, so nothing joins anything.
           cluster.enable = true;
           shared.fscrypt.enable = false;
         };

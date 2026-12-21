@@ -49,14 +49,11 @@ impl Mine {
     #[must_use]
     pub fn from_account(account: &Value) -> Self {
         let ids = |key: &str| {
-            account[key]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|o| o["id"].as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default()
+            account[key].as_array().map_or_default(|a| {
+                a.iter()
+                    .filter_map(|o| o["id"].as_str().map(str::to_string))
+                    .collect()
+            })
         };
         Self {
             purchases: ids("purchases"),

@@ -18,10 +18,11 @@ kľúč pri štarte.
 | Variant                    | Kedy                                                     | Čo to znamená                                                                                                                         |
 | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **TPM** (predvolený)       | Inštalátor našiel čip TPM 2.0                            | Kľúč je zapečatený v čipe. Bootovací oddiel nenesie žiadne tajomstvo. Samotný disk, vybratý alebo naklonovaný, je nečitateľný. Zariadenie stále štartuje bez obsluhy. |
-| **Súbor s kľúčom**         | Žiadny čip, alebo `losos-ctl install --no-tpm`            | Kľúč leží na nešifrovanom bootovacom oddiele, aby zariadenie mohlo štartovať bez obsluhy. Kto vezme disk, má aj dáta. Stačí pre VM alebo testovacie zariadenie. |
+| **Súbor s kľúčom**         | Žiadny čip, alebo zvolené na obrazovke inštalátora        | Kľúč leží na nešifrovanom bootovacom oddiele, aby zariadenie mohlo štartovať bez obsluhy. Kto vezme disk, má aj dáta. Stačí pre VM alebo testovacie zariadenie. |
 
-Inštalátor vypíše, ktorý variant zvolil: `unlock: TPM` alebo `unlock: keyfile
-in the initrd`. Kľúč v TPM **nie je** zámerne viazaný na merania firmvéru.
+Na počítači s čipom sa obrazovka inštalátora opýta, ktorú cestu použiť, a
+po 30 sekundách zvolí Automatic. Pri ceste so súborom s kľúčom varuje, že
+kľúč disku nedrží žiadny čip TPM. Kľúč v TPM **nie je** zámerne viazaný na merania firmvéru.
 Zariadenie si samo aktualizuje firmvér, zavádzač aj jadro a nemá shell, cez
 ktorý by sa dalo zotaviť zo zablokovania. Cena za to je, že zlodej, ktorý
 vezme celé zariadenie aj s čipom, ho stále dokáže naštartovať.

@@ -17,13 +17,14 @@
 // files bar, a .paper file's menu, and the files the way that UI opened
 // them.
 
+import { figures, footnotes, openFile, pm, Sample, templates, waitPaper } from "./office-paper-opened.ts";
+
 const join = (...parts: string[]): string => parts.join("/");
 
 const VIEW = { width: 1280, height: 900 };
 const DOC = "Untitled document.paperx";
 const DECK = "Untitled presentation.slidesx";
 const HOSTILE = "Hostile.paper";
-const FIGURES = "Figures.paper";
 // The laptop's copy of the picture (nix/tests/office-paper.nix).
 const PICTURE = "/tmp/tomato.png";
 
@@ -141,16 +142,6 @@ async function opened(p, press: () => Promise<void>) {
   await p.waitForURL(/\/cloud\/office\/\d+$/);
 }
 
-/** Waits for the editor, live with the box and drawn. */
-async function waitPaper(p, name: string) {
-  await p.locator("[data-paper-office]").waitFor();
-  await p.getByRole("heading", { level: 1, name: name.replace(/\.[^.]+$/, "") }).waitFor();
-  await p.locator('[data-testid=office-saved][data-connection="live"]').waitFor();
-  await p.locator("[data-testid=paper-editor][data-ready]").waitFor();
-  await p.locator("[data-testid=paper-toolbar] [data-action=strong]:not([disabled])").waitFor();
-}
-
-const pm = (p) => p.locator("[data-testid=paper-editor] .ProseMirror");
 const act = (p, key: string) => p.locator(`[data-testid=paper-toolbar] [data-action="${key}"]`);
 
 async function insert(p, id: string) {
@@ -287,9 +278,8 @@ async function after(s, p, base: string) {
   // Everything the Insert menu puts on a page.
   await p.getByTestId("paper-insert").click();
   await p.locator("[data-insert=table]").waitFor();
-  await s.take(p, "insert", "the Insert menu: tables, pictures, charts, equations, callouts, page parts", { kind: "click", target: "insert" }, {
-    insert: p.getByTestId("paper-insert"),
-  });
+  const insertMenu = { insert: p.getByTestId("paper-insert") };
+  await s.take(p, "insert", "the Insert menu: tables, pictures, charts, equations, callouts, page parts", { kind: "click", target: "insert" }, insertMenu);
   await p.keyboard.press("Escape");
 
   // A component's fields, under the bar.
@@ -348,11 +338,7 @@ async function after(s, p, base: string) {
   await show.waitFor({ state: "detached" });
 
   // A document full of script: drawn, kept as written, and nothing runs.
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${HOSTILE}"]`);
-  await row.waitFor();
-  const href = await row.locator("a[href]").first().getAttribute("href");
-  await p.goto(new URL(href, `${base}/cloud/`).toString());
+  await openFile(p, base, HOSTILE);
   await waitPaper(p, HOSTILE);
   await pm(p).locator(".paper-raw").first().waitFor();
   for (const el of await pm(p).locator("a, img, .paper-raw").all()) await el.click({ force: true }).catch(() => {});
@@ -360,43 +346,16 @@ async function after(s, p, base: string) {
   const ran = await p.evaluate(() => window.__ran);
   if (ran !== undefined) throw new Error(`script in the document ran: ${ran}`);
   if ((await pm(p).locator("script, [onerror], [onclick]").count()) > 0) throw new Error("the page holds live script");
-  await s.take(p, "script", "a document with script in it: kept as written, nothing runs", { kind: "none" }, {
-    page: p.getByTestId("paper-page"),
-  });
+  await s.take(p, "script", "a document with script in it: kept as written, nothing runs", { kind: "none" }, { page: p.getByTestId("paper-page") });
 
   await figures(s, p, base);
+  await footnotes(s, p, base);
+  await templates(s, p, base, false);
 
   await p.goto(`${base}/cloud/files`);
   await files(s, p, false);
 }
 
-/** Opens a file from the files bar's list in whatever opens it. */
-async function openFile(p, base: string, name: string) {
-  await p.goto(`${base}/cloud/files`);
-  const row = p.locator(`[data-entry="${name}"]`);
-  await row.waitFor();
-  const link = row.locator("a[href]").first();
-  const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-  if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
-}
-
-/** A Slovak document with numbered figures, references to them, a list of
- * tables and GitHub's Markdown: the captions carry their numbers. */
-async function figures(s, p, base: string) {
-  await openFile(p, base, FIGURES);
-  await waitPaper(p, FIGURES);
-  await pm(p).locator("figure[data-label] .mdx-caption-label").first().waitFor();
-  const labels = await pm(p).locator("figure[data-label] > :is(figcaption, .paper-figure-caption) > .mdx-caption-label").allTextContents();
-  if (labels.join(" ") !== "Obr. 1: Tabuľka 1: Výpis 1:") throw new Error(`the captions read ${labels.join(" ")}`);
-  await s.take(p, "figures", "numbered figures, a list of tables and references to them, in Slovak", { kind: "none" }, {
-    caption: pm(p).locator("figure[data-label]").nth(1),
-    ref: pm(p).locator(".mdx-ref").first(),
-  });
-  await pm(p).locator(".paper-lof-list").scrollIntoViewIfNeeded();
-  await s.take(p, "figures-list", "task boxes, a link typed as an address and the list of tables", { kind: "none" }, {
-    list: pm(p).locator(".mdx-lof"),
-  });
-}
 
 /** The files bar with the files in it, and the document's menu. */
 async function files(s, p, old: boolean) {
@@ -424,14 +383,10 @@ async function before(s, p, base: string) {
     [DOC, "chart"],
     [DECK, "presentation"],
     [HOSTILE, "script"],
-    [FIGURES, "figures"],
+    [Sample.Figures, "figures"],
+    ["Zdroje.paper", "footnotes"],
   ]) {
-    await p.goto(`${base}/cloud/files`);
-    const row = p.locator(`[data-entry="${name}"]`);
-    await row.waitFor();
-    const link = row.locator("a[href]").first();
-    const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-    if (href !== null) await p.goto(new URL(href, `${base}/cloud/`).toString());
+    await openFile(p, base, name);
     await p.waitForTimeout(1500);
     // The chart's place, however this UI drew it (a figure, or the
     // element's text), scrolled to the middle.
@@ -446,6 +401,7 @@ async function before(s, p, base: string) {
     }
     await s.take(p, slug, `${name} as it opened before`);
   }
+  await templates(s, p, base, true);
 }
 
 function parse(argv: string[]) {

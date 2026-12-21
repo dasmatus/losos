@@ -19,10 +19,11 @@ unterscheiden sich darin, wo dieser Schlüssel beim Start liegt.
 | Variante                   | Wann                                                     | Was das bedeutet                                                                                                                      |
 | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **TPM** (der Standard)     | Der Installer hat einen TPM-2.0-Chip gefunden             | Der Schlüssel ist im Chip versiegelt. Die Boot-Partition enthält kein Geheimnis. Die Festplatte allein, ausgebaut oder geklont, ist unlesbar. Die Box startet trotzdem ohne Aufsicht. |
-| **Schlüsseldatei**         | Kein Chip, oder `losos-ctl install --no-tpm`              | Der Schlüssel liegt auf der unverschlüsselten Boot-Partition, damit die Box ohne Aufsicht starten kann. Wer die Festplatte mitnimmt, hat die Daten. Für eine VM oder eine Testbox in Ordnung. |
+| **Schlüsseldatei**         | Kein Chip, oder auf dem Bildschirm des Installers gewählt | Der Schlüssel liegt auf der unverschlüsselten Boot-Partition, damit die Box ohne Aufsicht starten kann. Wer die Festplatte mitnimmt, hat die Daten. Für eine VM oder eine Testbox in Ordnung. |
 
-Der Installer gibt aus, welche er gewählt hat: `unlock: TPM` oder `unlock: keyfile
-in the initrd`. Der TPM-Schlüssel ist mit Absicht **nicht** an Messwerte der
+Auf einem Rechner mit Chip fragt der Bildschirm des Installers, welcher Weg
+gilt, und nimmt nach 30 Sekunden Automatic. Auf dem Weg mit Schlüsseldatei
+warnt er, dass kein TPM-Chip den Festplattenschlüssel hält. Der TPM-Schlüssel ist mit Absicht **nicht** an Messwerte der
 Firmware gebunden. Die Box aktualisiert Firmware, Bootloader und Kernel
 selbst und hat keine Shell, um sich aus einer Aussperrung zu befreien. Der
 Preis dafür: Ein Dieb, der die ganze Box samt Chip mitnimmt, kann sie

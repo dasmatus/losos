@@ -17,11 +17,12 @@ wird über den [Marktplatz](/in-depth/market.md), und jeder Verkauf wird **zur H
 zwischen der Besitzerin oder dem Besitzer der betreibenden Box und LosOS
 geteilt.
 
-Der Hypervisor ist [KubeVirt](https://kubevirt.io), die Festplatten importiert
-[CDI](https://github.com/kubevirt/containerized-data-importer), beides im
-Mesh-Cluster des Edge. Der `losos-registrar` des Edge verkauft die Replikate
-und legt die Maschinen an; in der Admin-Oberfläche erledigst du alles auf der
-Seite **Maschinen** (in der Seitenleiste unter **Mesh**, unter `/machines`).
+Die Maschinen laufen als Docker-Swarm-Dienste auf dem Rootless-Docker-Daemon
+der Box, mit ihren Festplatten importiert in den gebündelten Hivemind-Speicher
+des Mesh über das verschlüsselte Overlay `losos-mesh`. Der `losos-registrar`
+des Edge verkauft die Replikate und legt die Maschinen an; in der
+Admin-Oberfläche erledigst du alles auf der Seite **Maschinen** (in der
+Seitenleiste unter **Mesh**, unter `/machines`).
 
 ## Wer es nutzen kann {#who-can-use-it}
 
@@ -46,7 +47,7 @@ Zwei weitere Gründe, die die Seite nennen kann:
 
 | Quelle            | Was es ist                                                        |
 | ----------------- | ----------------------------------------------------------------- |
-| LosOS             | Die LosOS-Demo-Festplatte, geladen als KubeVirt-containerDisk     |
+| LosOS             | Die LosOS-Demo-Festplatte, geladen als Container-Image und als Swarm-Dienst gestartet |
 | Cloud-Images      | Von Quickemu unterstützte Systeme mit fertigem Cloud-Image        |
 | Eigenes QCOW2     | Ein Image, das du auf der Seite Maschinen hochlädst               |
 
@@ -61,9 +62,8 @@ und FreeBSD, jeweils von der Download-Adresse des eigenen Projekts.
 dasselbe `losos-disk-qcow2`, das das Release veröffentlicht, ohne
 Festplattenverschlüsselung und ohne zustandslose Wurzel (siehe
 `nix/disk-images.nix`). Es startet mit UEFI und braucht 4 GiB
-Arbeitsspeicher, weil es zwei Cluster und LosOS Cloud betreibt. Der
-Release-Job veröffentlicht es als
-`ghcr.io/<owner>/<repo>-demo-containerdisk:<tag>` und verschiebt den Tag
+Arbeitsspeicher, weil es die Dienste der Box und LosOS Cloud betreibt. Der
+Release-Job veröffentlicht es als Container-Image und verschiebt den Tag
 `stable`, auf den sich der Katalog bezieht.
 :::
 
@@ -73,7 +73,7 @@ Browser, die die Seite noch nicht hat. Die Seite führt sie unter "Systeme noch
 nicht im Angebot" auf, zusammen mit den wenigen, die aus einem anderen Grund
 fehlen (macOS, dessen Lizenz nur Apple-Hardware erlaubt; Windows, das eine
 Lizenz und eine Konsole braucht; und ein paar, deren Cloud-Images keine feste
-Adresse haben oder in einem Archiv kommen, das CDI nicht lesen kann).
+Adresse haben oder in einem Archiv kommen, das der Importer nicht lesen kann).
 
 Ein Cloud-Image liest **cloud-init**, deshalb nimmt das Bestellformular ein
 optionales `#cloud-config`-Dokument oder Skript (bis 16 KiB) an, das die
@@ -128,16 +128,17 @@ Box bekommt 9,00 und LosOS behält 9,00.
 Sobald die Edge die Zahlung auf der Chain bestätigt hat, macht der Reconciler des Registrars
 Folgendes:
 
-1. Er legt im Mesh den Namespace `market-<buyer id>` an, falls es ihn noch
+1. Er legt im Mesh den Label-Bereich `market-<buyer id>` an, falls es ihn noch
    nicht gibt.
-2. Er legt pro Replikat eine `VirtualMachine` an, `vm-<order>-0`, `-1` und so
-   weiter, über das Node-Label `losos.dev/appliance` an die betreibende Box
-   gebunden, jede mit eigener Festplatte, die CDI in die Speicherklasse
-   `losos-vm-local` importiert.
-3. Er legt vor den Replikaten einen `Service` auf Port 80 an.
+2. Er legt pro Replikat einen Docker-Swarm-Dienst an, `vm-<order>-0`, `-1` und
+   so weiter, über das Node-Label `losos.dev/appliance` an die betreibende Box
+   gebunden, jede mit eigener Festplatte, die der Volume-Bereiter des Swarm in
+   den Hivemind-Pool `losos-vm-local` importiert.
+3. Er legt vor den Replikaten einen Docker-Swarm-Dienst auf Port 80 an,
+   veröffentlicht über das eingebaute Routing Mesh.
 
 Ist `losos.edgeGateway.vms.domain` gesetzt, stellt Traefik auf dem Edge diesen
-Service unter `https://vm-<order>.<domain>` bereit, verteilt auf die
+Dienst unter `https://vm-<order>.<domain>` bereit, verteilt auf die
 Replikate, mit einem Zertifikat von Let's Encrypt. Ohne die Option haben die
 Maschinen keine öffentliche Adresse.
 
@@ -146,8 +147,8 @@ Die Seite Maschinen zeigt jede Maschine mit dem Zustand jedes Replikats
 fehlgeschlagen) und ihrer Adresse und fragt alle 15 Sekunden neu, solange ein
 Replikat noch hochfährt.
 
-**Wenn der Monat um ist**, wird jedes Replikat angehalten
-(`runStrategy: Halted`), und sein Platz geht an das Angebot zurück. Die
+**Wenn der Monat um ist**, wird jedes Replikat auf null skaliert
+(`replicas: 0`), und sein Platz geht an das Angebot zurück. Die
 Festplatten bleiben. Sie enthalten die Daten der Käuferin oder des Käufers,
 und sie zu löschen entscheidet der Betreiber, wie beim Volume einer
 Speicherbestellung.
@@ -163,15 +164,15 @@ Festplatten der Replikate liegen unter `losos.edgeGateway.vms.hostPath` (standar
 geteilten Datendomäne.
 
 :::warning[Maschinen ignorieren das Rechenfenster]
-Maschinen laufen rund um die Uhr. Der Node-Agent von KubeVirt und die
-Importer von CDI tolerieren den Taint des Rechenfensters, weil eine für einen
-Monat gekaufte Maschine nicht jeden Morgen anhalten kann. Biete nur so viele
+Maschinen laufen rund um die Uhr. Docker-Swarm-Platzierungsbedingungen und
+der Festplatten-Bereiter tolerieren das Label des Rechenfensters, weil eine
+für einen Monat gekaufte Maschine nicht jeden Morgen anhalten kann. Biete nur so viele
 Replikate an, wie die Box neben ihrer eigenen Arbeit tragen kann.
 :::
 
 ### Verschachtelte Virtualisierung {#nested-virtualisation}
 
-KubeVirt braucht auf der betreibenden Box `/dev/kvm`. Auf einem echten
+Die Maschinendienste brauchen auf der betreibenden Box `/dev/kvm`. Auf einem echten
 Mini-PC ist das VT-x oder AMD-V des Prozessors. Eine Box, die selbst eine
 virtuelle Maschine ist, braucht von ihrem Host **verschachtelte
 Virtualisierung** (`kvm_intel nested=1` oder `kvm_amd nested=1` und
@@ -197,13 +198,12 @@ losos.edge = {
 };
 ```
 
-`modules/edge-vms.nix` installiert KubeVirt v1.9.0 und CDI v1.66.1 aus ihren
-festgelegten Release-Manifesten über das Manifest-Verzeichnis von rke2, dazu
-einen local-path-Provisioner (rancher/local-path-provisioner v0.0.37) unter
-eigenen LosOS-Namen für die Speicherklasse `losos-vm-local`, die eine
-Festplatte erst anlegt, wenn ihre Maschine einen Node hat, und nie eine
-löscht. Der Registrar darf `VirtualMachine`s lesen, anlegen und ändern und
-`Service`s anlegen.
+`modules/edge-vms.nix` installiert die Maschinen-Runtime im Docker-Swarm-Mesh
+der Edge: ein QEMU/KVM-Image, das als Swarm-Dienst startet, und einen
+Festplatten-Importer, der jedes hochgeladene QCOW2 in ein Volume im
+Hivemind-Pool `losos-vm-local` verwandelt, das eine Festplatte erst bindet,
+wenn ihr Dienst platziert ist, und nie eine löscht. Der Registrar darf
+Swarm-Dienste und -Volumes lesen, anlegen und ändern.
 
 Für `domain` richte einen Wildcard-DNS-Eintrag (`*.vms.example.net`) auf den
 Edge. Solange Maschinen an sind, ist das Lese-Timeout am öffentlichen
@@ -255,6 +255,6 @@ zulassen.
   wurde.
 - Keine Snapshots, keine Größenänderung einer laufenden Maschine, keine
   Größenwahl pro Bestellung.
-- Die VM-Tests starten keine KubeVirt-Maschine; die Tests des Registrars
+- Die VM-Tests starten keine echte Maschine; die Tests des Registrars
   spielen Bestellung, Upload und Bereitstellung gegen einen falschen
-  Apiserver und eine falsche Chain durch.
+  Swarm-Manager und eine falsche Chain durch.

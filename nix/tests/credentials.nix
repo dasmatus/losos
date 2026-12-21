@@ -25,8 +25,8 @@
 # Three nodes. `box` has a TPM and is a real control plane: lososd, nginx,
 # LosOS Login, the backup pane's routes and the built admin UI. `hostbox` has
 # no TPM and only the store, with two probe secrets: one a DynamicUser unit
-# reads by LoadCredentialEncrypted=, one delivered as a file the way the
-# Nextcloud pod's password is. `laptop` signs in on the LAN and takes the
+# reads by LoadCredentialEncrypted=, one delivered as a file the way a
+# service's password is. `laptop` signs in on the LAN and takes the
 # pictures the pull request shows (the derivation's output, one folder per
 # plan).
 #
@@ -198,7 +198,7 @@ pkgs.testers.nixosTest {
             services = [ "cred-probe" ];
             rotate = true;
           };
-          # The Nextcloud password's shape: a path some reader has baked in,
+          # A password's shape: a path some reader has baked in,
           # once a plaintext file, then the old keyring's blob beside it.
           probe-file = {
             app = "test";

@@ -55,8 +55,6 @@ pub enum Decision {
 pub enum AppPath {
     /// LosOS Cloud.
     Cloud,
-    /// LosOS Cloud's addresses for apps set up against Nextcloud.
-    Nextcloud,
     /// LosOS Cloud's knowledge bases.
     KnowledgeBases,
     /// LosOS Repos.
@@ -70,10 +68,9 @@ pub enum AppPath {
 impl AppPath {
     /// Every app path.
     #[must_use]
-    pub fn all() -> [AppPath; 6] {
+    pub fn all() -> [AppPath; 5] {
         [
             Self::Cloud,
-            Self::Nextcloud,
             Self::KnowledgeBases,
             Self::Repos,
             Self::Git,
@@ -86,7 +83,6 @@ impl AppPath {
     pub fn segment(self) -> &'static str {
         match self {
             Self::Cloud => "cloud",
-            Self::Nextcloud => "nextcloud",
             Self::KnowledgeBases => "kb",
             Self::Repos => "repos",
             Self::Git => "git",
@@ -134,7 +130,7 @@ mod tests {
 
     #[test]
     fn app_paths_match_like_the_old_rule() {
-        for path in ["/cloud", "/cloud/", "/git?x", "/nextcloud/remote.php"] {
+        for path in ["/cloud", "/cloud/", "/git?x"] {
             assert!(AppPath::holds(path), "{path}");
         }
         for path in ["/repos/api/v1/user", "/wiki/eva/notes/", "/kb/api/x"] {

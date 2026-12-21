@@ -62,14 +62,6 @@ let
     lososPkgs.losos-admin-ui.overrideAttrs (_: lib.optionalAttrs (!after) { src = before; })
   );
 
-  stubOcc = pkgs.writeShellScriptBin "nextcloud-occ" ''
-    case "$1" in
-      status) echo '{"installed":true,"maintenance":false,"needsDbUpgrade":false}' ;;
-      user:resetpassword) echo "Successfully reset password for $2" ;;
-      *) echo "stub occ: $*" >&2; exit 1 ;;
-    esac
-  '';
-
   # The pictures. The run's address is known only once it exists, so the
   # test script writes the run's shots itself (see `shoot_run` below).
   plan = pkgs.writeText "plan-pages.json" (
@@ -302,12 +294,7 @@ let
         ../../modules/tls.nix
         ../../modules/identity.nix
       ];
-      # The real UI signs in through LosOS Login, which claims the box with
-      # a password lososd also gives LosOS Cloud: a stand-in answers that.
-      systemd.services.lososd = lib.mkIf real {
-        path = lib.mkBefore [ stubOcc ];
-        environment.LOSOS_NEXTCLOUD_MODE = lib.mkForce "native";
-      };
+      # The real UI signs in through LosOS Login, which claims the box.
       # lososd reads the owner's choices from overrides.nix, as the admin UI
       # saves them; without it the pages would say the box is in no mesh.
       environment.etc."nixos/modules/overrides.nix" = lib.mkIf real {
@@ -325,11 +312,10 @@ let
         backend.package = lososPkgs.losos-ctl;
         backend.plugins = lososPkgs.losos-plugins;
         admin.ui = if real then ui else stubUi;
-        nextcloud.mode = lib.mkIf real "native";
         git.enable = true;
         identity.enable = real;
         sharingMyStorage = true;
-        # In a mesh as far as the gate goes; rke2 is not imported.
+        # In a mesh as far as the gate goes; the cluster module is not imported.
         cluster.enable = true;
         shared.fscrypt.enable = false;
         edgeGateway = {
@@ -670,7 +656,7 @@ let
         # The plugin answers for lci-* containers only.
         refused = boxa.fail(
             "runuser -u shared -- env XDG_CONFIG_HOME=${lososPkgs.losos-ci-pm-plugin}"
-            " ${pm}/bin/pm container stop nextcloud 2>&1"
+            " ${pm}/bin/pm container stop not-a-ci-container 2>&1"
         )
         assert "not a Mesh CI container" in refused, refused
         # Unsigned, it does not load: a copy without the signature is refused.

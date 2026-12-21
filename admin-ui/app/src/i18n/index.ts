@@ -25,6 +25,7 @@ import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
 import credentials from "./credentials";
 import hive from "./hive";
+import swarm from "./swarm";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
@@ -39,6 +40,7 @@ import home from "./home";
 import homeDesk from "./home-desk";
 import inference from "./inference";
 import install from "./install";
+import installWatch from "./install-watch";
 import diagrams from "./diagrams";
 import diagramsCards from "./diagrams-cards";
 import diagramsErrors from "./diagrams-errors";
@@ -59,12 +61,14 @@ import paper from "./paper";
 import paperComments from "./paper-comments";
 import paperFigures from "./paper-figures";
 import paperPublish from "./paper-publish";
+import paperTemplates from "./paper-templates";
 import officeEmbeds from "./office-embeds";
 import pages from "./pages";
 import pagesDesk from "./pages-desk";
 import palette from "./palette";
 import panes from "./panes";
 import pictures from "./pictures";
+import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
@@ -120,8 +124,10 @@ export const MESSAGES = {
   ...tracker,
   ...gitReview,
   ...install,
+  ...installWatch,
   ...look,
   ...pictures,
+  ...agents,
   ...details,
   ...report,
   ...machines,
@@ -129,6 +135,7 @@ export const MESSAGES = {
   ...access,
   ...credentials,
   ...hive,
+  ...swarm,
   ...logs,
   ...problems,
   ...users,
@@ -162,6 +169,7 @@ export const MESSAGES = {
   ...paperComments,
   ...paperFigures,
   ...paperPublish,
+  ...paperTemplates,
   ...officeEmbeds,
   ...mail,
   ...contacts,

@@ -64,7 +64,6 @@ let
       units = [
         "losos-cloud.service"
         "losos-cloud-photos.service"
-        "losos-cloud-from-nextcloud.service"
         "losos-search-index.service"
       ];
     }
@@ -72,7 +71,6 @@ let
       id = "git";
       units = [
         "losos-repos.service"
-        "losos-repos-forgejo-import.service"
         "losos-repos-boards-import.service"
       ];
     }
@@ -142,7 +140,7 @@ let
       id = "mesh";
       units = [
         "k3s.service"
-        "rke2-agent.service"
+        "losos-docker-notshared.service"
         "losos-mesh-join.service"
       ];
     }

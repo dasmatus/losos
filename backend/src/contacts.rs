@@ -207,7 +207,7 @@ mod tests {
         assert_eq!(names(none.clone(), "", Want::Matrix), ["Stano"]);
         // The book's "On this box" view: everyone else on the box.
         assert_eq!(names(none, "", Want::Box), ["Jan", "Stano"]);
-        assert!(names(Matches::default(), "", Want::Mesh).is_empty());
+        assert_eq!(names(Matches::default(), "", Want::Mesh).len(), 0);
         let s = &suggest(
             Matches::default(),
             &neighbours(),
@@ -233,7 +233,7 @@ mod tests {
                 .map(|s| s.name)
                 .collect()
         };
-        assert!(picked(Want::Matrix).is_empty());
+        assert_eq!(picked(Want::Matrix), [] as [std::string::String; 0]);
         assert_eq!(picked(Want::Email), ["Jan", "Stano"]);
     }
 

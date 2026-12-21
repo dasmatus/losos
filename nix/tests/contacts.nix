@@ -132,7 +132,7 @@ let
     } > $out
   '';
 
-  # vCard 4.0, as Thunderbird and Nextcloud write it, with a UID.
+  # vCard 4.0, as Thunderbird writes it, with a UID.
   fourCards = pkgs.writeText "contacts-4.0.vcf" (
     lib.concatStringsSep "\r\n" [
       "BEGIN:VCARD"

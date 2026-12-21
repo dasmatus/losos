@@ -160,10 +160,10 @@
             # backend's tests/plugins.rs builds.
             pkgs.lld
           ];
-          # mold as the linker, ccache and sccache in front of the compilers
+          # lld as the linker, ccache and sccache in front of the compilers
           # — the same stdenv nix/packages.nix builds the crates with, so
           # `cargo` in either shell links and caches the way `nix build`
-          # does. The stdenv carries ccache and mold (so `cc` on PATH is
+          # does. The stdenv carries ccache and lld (so `cc` on PATH is
           # both); `env` carries sccache. See the header of
           # nix/fast-build.nix for what each tool buys and for the one
           # piece (edge/vercel on Vercel) it cannot reach.
@@ -257,6 +257,7 @@
                 # both built from the same Rust crate). installer.nix packages
                 # it; self.packages is in scope via specialArgs.
                 losos.installer.package = self.packages.${system}.losos-ctl;
+                losos.installer.uiPackage = self.packages.${system}.losos-admin-ui;
                 # Booting the ISO runs the installer on tty1, under the boot
                 # screen where it draws, which presents the firmware-mode menu
                 # before destructive work.
@@ -283,9 +284,7 @@
                 # store, and nix copies rather than builds anything it already
                 # has.
                 #
-                # Cheap, unlike embedding the whole appliance closure: this is
-                # one small output, so the medium stays well inside GitHub's
-                # 2 GiB per-asset release limit.
+                # Cheap: one small output, well inside GitHub's 2 GiB release limit.
                 isoImage.storeContents = [
                   self.packages.${system}.losos-admin-ui
                   # Same argument: the handbook is a Docusaurus build, its
@@ -322,6 +321,7 @@
             ./modules/cache.nix
             ./modules/disko.nix
             ./modules/installer.nix
+            ./modules/installer-watch.nix
             # The medium's UEFI loader as one signable unified kernel image
             # in place of GRUB, so a firmware under Secure Boot can verify
             # it. `nix build` leaves it unsigned; CI and the release job
@@ -604,9 +604,6 @@
             # Calls from chat rooms and DMs: the SFU, as the shared user, which
             # forwards only frames the browsers encrypted (backend/src/calls/).
             ./modules/calls.nix
-            # On-device AI: the small model every app's AI runs on in the
-            # browser, served at /ai-model/ (nix/on-device-ai.nix).
-            ./modules/on-device-ai.nix
             # Backups to the owner's S3 bucket, restoring them, and the
             # boot-time wipe of an erase (backend/src/{backup,erase}.rs).
             ./modules/backup.nix
@@ -622,7 +619,7 @@
             # this box's tunnel.
             ./modules/inference-lend.nix
             # LosOS Cloud (backend/src/cloud/): files, calendars, contacts and
-            # boards at /cloud/, and to the Nextcloud desktop and phone apps.
+            # boards at /cloud/, and to desktop and phone apps.
             ./modules/cloud.nix
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
@@ -952,7 +949,6 @@
         # The right-click menu on the admin page and in LosOS Cloud, with
         # the pull request's pictures (nix/tests/context-menu.nix).
         losos-context-menu = import ./nix/tests/context-menu.nix { inherit pkgs; };
-        losos-cloud-from-nextcloud = import ./nix/tests/cloud-from-nextcloud.nix { inherit pkgs; };
         # Photos: camera details and faces, read on the box (nix/tests/cloud-photos.nix).
         losos-cloud-photos = import ./nix/tests/cloud-photos.nix { inherit pkgs; };
         # Notes on a kitchen garden vault, and the folder published as a
@@ -963,6 +959,9 @@
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
         # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
+        # Ask AI answered by the box alone: reasoning first, and no loops
+        # (nix/tests/ask-ai.nix).
+        losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
@@ -1052,16 +1051,16 @@
         losos-market-escrow = import ./nix/tests/market-escrow.nix { inherit pkgs; };
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
-        # LosOS Repos: Forgejo's repositories moved in, the configuration
-        # repository's round trip through lososd, clone and push through
-        # nginx, and who it believes (nix/tests/repos.nix).
+        # LosOS Repos: the configuration repository's round trip through
+        # lososd, clone and push through nginx, and who it believes
+        # (nix/tests/repos.nix).
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
         # Its pages in Chromium: code, a pull request reviewed and merged, the
         # worktrees (nix/tests/repos-pages.nix).
         losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
-        # LosOS Repos's issue tracker: Forgejo's issues and LosOS Cloud's
-        # boards carried over, closing words in commits and pull requests,
-        # and the pages from Chromium (nix/tests/repos-issues.nix).
+        # LosOS Repos's issue tracker: issues carried over and LosOS Cloud's
+        # boards taken in, closing words in commits and pull requests, and
+        # the pages from Chromium (nix/tests/repos-issues.nix).
         losos-repos-issues = import ./nix/tests/repos-issues.nix { inherit pkgs; };
         # LosOS Wiki: spaces kept as LosOS Repos wikis, written with git and in
         # the browser, the directory with the knowledge bases, and each
@@ -1070,8 +1069,6 @@
         # People of another box in LosOS Repos by their chat address, and a
         # repository's chat room between two boxes (nix/tests/repos-federation.nix).
         losos-repos-federation = import ./nix/tests/repos-federation.nix { inherit pkgs; };
-        # A Forgejo box's switch: everything it held, carried into LosOS Repos.
-        losos-repos-forgejo = import ./nix/tests/repos-forgejo.nix { inherit pkgs; };
         # Mesh CI: a push to LosOS Repos runs its GitHub Actions workflows on
         # two boxes through pm and Mesh CI's pm plugin, a service container
         # and a pm recipe included, statuses back on the commit.

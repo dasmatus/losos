@@ -22,7 +22,7 @@ impl Views {
                 el("span")
                     .class("flex size-6 items-center justify-center rounded-full bg-accent-wash text-[12px] font-semibold text-accent")
                     .attr("aria-hidden", "true")
-                    .text(&p.author_label.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default()),
+                    .text(&p.author_label.chars().find(|c| c.is_alphanumeric()).map_or_default(|c| c.to_uppercase().collect::<String>())),
             )
             .child(el("span").class("font-medium text-ink").text(&p.author_label))
             .child(el("a").attr("href", &format!("#p{}", p.id)).class("hover:text-accent").child(el("time").text(&p.when)));

@@ -618,7 +618,7 @@ fn drive_erase<L: Losos>(l: &mut L) -> anyhow::Result<()> {
                     save_erase(l, &e)?;
                 }
                 other => {
-                    let why = job.map(|j| j.message.clone()).unwrap_or_default();
+                    let why = job.map_or_default(|j| j.message.clone());
                     e.phase = Phase::Failed;
                     e.message = if other == Some(JobState::Cancelled) || why.is_empty() {
                         "the backup did not finish, so nothing was erased".to_string()
@@ -736,7 +736,7 @@ mod tests {
         let mut f = FakeLosos::new();
         let err = cmd_backup_run(&mut f).unwrap_err();
         assert!(err.downcast_ref::<Invalid>().is_some());
-        assert!(f.units_started.is_empty());
+        assert_eq!(f.units_started, [] as [std::string::String; 0]);
     }
 
     #[test]
@@ -943,7 +943,7 @@ mod tests {
             tick(&mut f).unwrap();
         }
         assert_eq!(phase(&f), Some(Phase::Failed));
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
         assert!(!f.rebooted && !f.spawned);
         // Dismissing it clears it.
         cmd_erase_cancel(&mut f).unwrap();
@@ -1015,7 +1015,7 @@ mod tests {
         assert!(e.outside.had_edge && e.outside.left_edge);
         assert_eq!(e.outside.domains_removed, 2);
         assert_eq!(e.outside.listings_closed, 1, "only the open listing");
-        assert!(e.outside.problems.is_empty());
+        assert_eq!(e.outside.problems, [] as [std::string::String; 0]);
         // The box's names stop paying its wallet before it leaves.
         let unbind = Op::DomainWallet {
             address: None,
@@ -1084,7 +1084,7 @@ mod tests {
             .market_ops
             .iter()
             .any(|o| matches!(o, Op::DomainWallet { .. })));
-        assert!(f.state.erase.clone().unwrap().outside.problems.is_empty());
+        assert_eq!(f.state.erase.clone().unwrap().outside.problems.len(), 0);
     }
 
     #[test]
@@ -1111,7 +1111,7 @@ mod tests {
         tick(&mut f).unwrap();
         let e = f.state.erase.clone().unwrap();
         assert!(!e.outside.had_edge);
-        assert!(e.outside.problems.is_empty());
+        assert_eq!(e.outside.problems, [] as [std::string::String; 0]);
     }
 
     #[test]

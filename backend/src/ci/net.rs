@@ -375,9 +375,7 @@ pub(crate) fn unix_http(
     max: u64,
     timeout: Duration,
 ) -> anyhow::Result<(u16, Vec<u8>)> {
-    let headers: Vec<(&str, &str)> = content_type
-        .map(|ct| vec![("Content-Type", ct)])
-        .unwrap_or_default();
+    let headers: Vec<(&str, &str)> = content_type.map_or_default(|ct| vec![("Content-Type", ct)]);
     unix_http_with(socket, method, path, &headers, body, max, timeout)
 }
 

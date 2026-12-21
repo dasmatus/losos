@@ -161,9 +161,9 @@ pub struct Group {
     /// Times the head was started again since it last answered.
     #[serde(default)]
     pub restarts: u32,
-    /// The Longhorn volume holding the catalogue model file for this group
-    /// (seeded once from the pinned store path). Serving jobs mount it read-only.
-    /// `None` for legacy/systemd-head groups.
+    /// The Hivemind pooled-storage volume over the Swarm overlay network
+    /// holding this group's catalogue model file (seeded once from the pinned
+    /// store path, mounted read-only); `None` for legacy/systemd-head groups.
     #[serde(default)]
     pub volume: Option<String>,
     /// HTTP endpoint of a SkyPilot-managed serving job for this group.
@@ -203,7 +203,7 @@ pub struct HeadSpec {
     /// Each member's share of the layers, in the order of `ports`.
     pub split: Vec<u64>,
     pub context: u32,
-    /// Longhorn volume name holding the seeded model file (`SkyPilot` path).
+    /// Hivemind volume name holding the seeded model file (`SkyPilot` path).
     pub volume: Option<String>,
 }
 

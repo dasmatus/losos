@@ -80,7 +80,10 @@ fn delete_goes_to_the_trash_and_restores_with_a_new_id() {
     let back = s.restore("alice", t.id, None).unwrap();
     assert_eq!(back.path, "a");
     assert_eq!(s.read_bytes("alice", "a/f.txt").unwrap(), b"abc");
-    assert!(s.trash("alice").unwrap().is_empty());
+    assert_eq!(
+        s.trash("alice").unwrap(),
+        [] as [crate::cloud::store::Trashed; 0]
+    );
 }
 
 #[test]
@@ -92,7 +95,10 @@ fn moving_what_is_not_there_leaves_the_destination_alone() {
         Err(StoreError::NotFound)
     ));
     assert_eq!(s.read_bytes("alice", "keep.txt").unwrap(), b"important");
-    assert!(s.trash("alice").unwrap().is_empty());
+    assert_eq!(
+        s.trash("alice").unwrap(),
+        [] as [crate::cloud::store::Trashed; 0]
+    );
 }
 
 #[test]
@@ -112,7 +118,10 @@ fn a_folder_is_never_moved_or_copied_onto_its_own_parent() {
     ));
     assert_eq!(s.read_bytes("alice", "a/b/f.txt").unwrap(), b"inner");
     assert_eq!(s.read_bytes("alice", "a/top.txt").unwrap(), b"top");
-    assert!(s.trash("alice").unwrap().is_empty());
+    assert_eq!(
+        s.trash("alice").unwrap(),
+        [] as [crate::cloud::store::Trashed; 0]
+    );
 }
 
 #[test]

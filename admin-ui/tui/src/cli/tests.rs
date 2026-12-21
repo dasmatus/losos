@@ -86,6 +86,37 @@ fn the_old_command_lines_still_parse() {
 }
 
 #[test]
+fn self_update_parses() {
+    let cli = parse(&args(&["self-update"])).unwrap();
+    assert!(matches!(
+        cli.command,
+        Some(Command::SelfUpdate {
+            check: false,
+            tag: None,
+            force: false
+        })
+    ));
+    let cli = parse(&args(&["self-update", "--check"])).unwrap();
+    assert!(matches!(
+        cli.command,
+        Some(Command::SelfUpdate {
+            check: true,
+            tag: None,
+            force: false
+        })
+    ));
+    let cli = parse(&args(&["self-update", "--tag", "v0.8.0", "--force"])).unwrap();
+    assert!(matches!(
+        cli.command,
+        Some(Command::SelfUpdate {
+            check: false,
+            tag: Some(ref tag),
+            force: true
+        }) if tag == "v0.8.0"
+    ));
+}
+
+#[test]
 fn help_is_in_the_language_asked_for() {
     assert_eq!(
         lang_flag(&args(&["--lang", "sk", "hosts"])).as_deref(),

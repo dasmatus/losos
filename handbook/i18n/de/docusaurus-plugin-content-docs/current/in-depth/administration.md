@@ -304,7 +304,7 @@ Appliance es nie liest.
 
 Jedes Apply, jede Speicheränderung und jedes Zurücksetzen auf
 Werkseinstellungen ist ein Commit in `/etc/nixos`, dem Repository, das
-`losos-ctl install` angelegt hat. Der Commit ist nach den Einstellungen
+der Installer angelegt hat. Der Commit ist nach den Einstellungen
 benannt, die er geändert hat, `Change hostName, cluster.enable`, mit dem
 Vorher und Nachher jeder Einstellung im Body. **Einstellungen, Historie** listet
 die letzten vierzig.
@@ -340,24 +340,6 @@ losos-config.git`). Das Repository ist privat, ein Rechner braucht daher
 ein eigenes Token (`losos repos setup`, [Der Terminal-Client](../manual/terminal)).
 lososd spricht mit LosOS Repos über dessen Loopback-Port mit dem Admin-Token
 und handelt mit `X-Losos-As` als Eigentümer, wo ein Aufruf dessen ist.
-
-### Umzug von Forgejo {#moving-from-forgejo}
-
-Eine Box, auf der Forgejo lief, bringt dessen Einträge selbst nach LosOS
-Git, beim ersten Start nach dem Update und bevor LosOS Repos antwortet:
-Repositorys, Konten, Mitarbeitende, Zugriffstokens (die alten Werte
-funktionieren weiter für git und die API), Labels, Issues, Pull Requests,
-Kommentare, Zuständige und Anhänge. Aus einer Organisation wird ein Konto
-mit demselben Namen.
-
-Der Bericht ist `/var/lib/losos-repos/forgejo/import.json`. Er zählt, was
-Forgejo hatte und was übernommen wurde, Tabelle für Tabelle, und nennt,
-was nicht übernommen wurde, etwa Meilensteine, Releases und
-Zeitleisteneinträge. Daneben bleibt ein vollständiger Dump der Datenbank
-von Forgejo (`forgejo.sql`, auf einer nativen Box `forgejo.db`), und der
-Ordner von Forgejo sowie die Postgres-Daten bleiben, wo sie waren. Schlägt
-der Umzug fehl, ändert sich nichts, und er wird beim nächsten Start erneut
-versucht; LosOS Repos bedient die Repositorys solange.
 
 ### Box-weite App-Einstellungen {#box-wide-app-settings}
 
@@ -478,7 +460,7 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
 5. `losos-factory-wipe.service` läuft früh im nächsten Bootvorgang, vor
    `sysinit.target` und vor jedem Dienst, dem die Daten gehören, und löscht
    alles unter `/var` auf `/persist`: die Daten und Datenbanken jeder App,
-   den Zustand beider Kubernetes-Instanzen, die Personendatei, die
+   den Zustand von Rootless Docker und Docker Swarm, die Personendatei, die
    Passwort-Hashes der Windows-Freigaben, die Onion-Schlüssel, die
    Geheimnisse, die Logs und die Caches. Er behält nur, was nichts vom
    Besitzer enthält: die UIDs der Konten, den Bericht des Löschens, welcher

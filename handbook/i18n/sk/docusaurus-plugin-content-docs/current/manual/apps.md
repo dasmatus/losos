@@ -10,8 +10,8 @@ slug: /manual/apps
 
 Vaše súbory, fotky, kalendáre, kontakty a tabule, na
 `https://<address>/cloud/`. Každý, kto sa môže prihlásiť cez LosOS Login
-([Prihlásenie](sign-in-and-spare-key)), má vlastné. Klient Nextcloud pre
-počítač a aplikácie pre telefón sa s ním synchronizujú a kalendárové
+([Prihlásenie](sign-in-and-spare-key)), má vlastné. Aplikácia LosOS sa
+s ním synchronizuje a kalendárové
 aplikácie sa k nemu dostanú cez CalDAV a CardDAV. Podrobnosti sú v
 [LosOS Cloud](losos-cloud). Na Prehľade ho otvoria dlaždice **Súbory** a
 **Fotky**.

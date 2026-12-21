@@ -475,7 +475,7 @@ fn mentioned(tx: &Transaction<'_>, text: &str) -> rusqlite::Result<Vec<(i64, Str
 }
 
 /// Keep the repository's own row of the issue in step: its title, text
-/// and whether it is closed, which Forgejo's API answers from.
+/// and whether it is closed, which the API answers from.
 fn sync_issue_row(tx: &Transaction<'_>, ticket_id: i64) -> rusqlite::Result<()> {
     tx.execute(
         "UPDATE issues SET

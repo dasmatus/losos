@@ -27,7 +27,10 @@ fn stores_looks_up_searches_and_clears() {
 
     k.probe().unwrap();
     assert_eq!(k.lookup(&key).unwrap(), None);
-    assert!(k.search(&[("service", "losos")]).unwrap().is_empty());
+    assert_eq!(
+        k.search(&[("service", "losos")]).unwrap(),
+        [] as [losos::keychain::Item; 0]
+    );
 
     k.store(&key, "losos gpg-key Owner <owner@example.org>", KEY)
         .unwrap();

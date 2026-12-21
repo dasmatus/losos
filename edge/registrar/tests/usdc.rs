@@ -849,7 +849,7 @@ async fn a_deposit_the_buyer_took_back_ends_the_order() {
     let order = wait_step(&edge, &order_id, "refunded").await;
     assert_eq!(order["escrow"]["reason"], "buyerReclaimed", "{order}");
     assert_eq!(order["expired"], true, "{order}");
-    assert!(sent_calls(&chain).is_empty());
+    assert_eq!(sent_calls(&chain), [] as [(std::string::String, u64); 0]);
     edge.shutdown().await;
 }
 

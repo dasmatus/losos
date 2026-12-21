@@ -27,9 +27,9 @@ woandershin. Die Festplatte hat zwei Teile:
 ## Mit dem Mesh geteilt \{#shared-with-the-mesh}
 
 Die Box leiht dem Mesh Platz, den sie nicht nutzt. Dieser Platz wird Teil
-eines replizierten Pools, den Longhorn über die Boxen einer Edge hinweg
-betreibt. Im Gegenzug kann die Box selbst Platz im Pool belegen. Drei Dinge
-gelten:
+eines replizierten Pools, den Hivemind über die Boxen des Docker-Swarm-Mesh
+hinweg über das verschlüsselte Overlay `losos-mesh` betreibt. Im Gegenzug
+kann die Box selbst Platz im Pool belegen. Drei Dinge gelten:
 
 ![Das Mesh: Drei Boxen behalten jeweils die Dateien ihres Besitzers für sich und leihen den Platz, den sie nicht nutzen, einem gemeinsamen replizierten Pool; darunter ein Zeitfenster von 23:00 bis 07:00, in dem freie Zeit verliehen wird, nur bei Leerlauf.](@site/docs/img/mesh-de.svg)
 
@@ -40,8 +40,9 @@ gelten:
   verschlüsselt ist. Ist das Teilen aus, lädt die Box den Schlüssel nicht,
   und das Verzeichnis ist selbst für die Box unlesbar. Deine eigenen Dateien
   unter `notshared` und die geteilten Daten können einander nicht lesen.
-- Teilen braucht eine erreichbare Edge. Ohne eine verweigert die Box den
-  Schalter.
+- Teilen über den edge-gerouteten Pool braucht eine erreichbare Edge. Ohne
+  eine verweigert die Box den Schalter; ein Docker-Swarm-Mesh im LAN kann
+  trotzdem ohne Edge starten oder beitreten.
 - Der Schalter sitzt im Bereich **Markt**, weil Festplatte verleihen und
   dafür bezahlt werden eine einzige Entscheidung ist. Er funktioniert
   unabhängig davon, ob die Edge dieser Box den Markt anbietet.

@@ -399,8 +399,7 @@ impl Windows {
         use std::os::unix::fs::PermissionsExt;
         let name = path
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|n| n.to_string_lossy().into_owned());
         let tmp = path.with_file_name(format!(".{name}.tmp"));
         {
             let mut f = std::fs::OpenOptions::new()

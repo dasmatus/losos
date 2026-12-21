@@ -15,7 +15,7 @@ impl Engine<'_, '_> {
     }
 
     pub(super) fn upload_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
-        let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
+        let get = |k: &str| with.get(k).map_or_default(expr::to_text);
         let name = match get("name") {
             n if n.is_empty() => "artifact".to_string(),
             n => n,
@@ -51,7 +51,7 @@ impl Engine<'_, '_> {
     }
 
     pub(super) fn download_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
-        let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
+        let get = |k: &str| with.get(k).map_or_default(expr::to_text);
         let dest = get("path");
         let outcome = match self.transfer().unpack(&get("name"), &dest) {
             Ok(names) => {

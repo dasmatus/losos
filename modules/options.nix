@@ -34,10 +34,10 @@ let
   stableRelease = !(lib.hasInfix "-" release) && lib.versionAtLeast release "1.0.0";
 in
 {
-  # LosOS Repos took over from Forgejo; an older overrides.nix still names
-  # the settings by the old prefix, and keeps evaluating: each old name is a
-  # hidden alias of the new one. No warning, because nix/options-doc.nix
-  # reads every option and would print it on every rebuild.
+  # An older overrides.nix may still name some settings by an old prefix,
+  # and keeps evaluating: each old name is a hidden alias of the new one. No
+  # warning, because nix/options-doc.nix reads every option and would print
+  # it on every rebuild.
   #
   # The edge tunnel moved from rathole to QUIC (edge/registrar/src/tunnel.rs)
   # and its settings from `rathole` names to `tunnel` ones, aliased the same
@@ -83,22 +83,7 @@ in
         lib.mkRemovedOptionModule ([ "losos" ] ++ path)
           "Secrets are sealed with `losos edge secret set`; the edge takes no SSH key for it. Drop this setting.";
     in
-    map (path: alias ([ "forgejo" ] ++ path) ([ "repos" ] ++ path)) [
-      [ "enable" ]
-      [
-        "site"
-        "requireSignIn"
-      ]
-      [
-        "site"
-        "defaultPrivate"
-      ]
-      [
-        "site"
-        "pushCreate"
-      ]
-    ]
-    ++ map (path: alias ([ "git" ] ++ path) ([ "repos" ] ++ path)) [
+    map (path: alias ([ "git" ] ++ path) ([ "repos" ] ++ path)) [
       [ "enable" ]
       [
         "site"
@@ -795,8 +780,8 @@ in
     # a cohesive security policy" — so modules/hardening.nix splits the safe
     # part from the parts that can break something, and the second group is
     # opt-in. Every flag is asserted in nix/tests/hardening.nix, which also asserts
-    # that nothing here blocks the kernel surface k3s, rke2, containerd and
-    # Longhorn need.
+    # that nothing here blocks the kernel surface k3s, Docker Swarm and
+    # containerd need.
     hardening.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -808,7 +793,7 @@ in
 
         On by default because nothing in it costs this appliance anything it
         was using — in particular it does not touch the container runtime, the
-        CNI or Longhorn's kernel surface. The settings that *could* cost
+        CNI or Swarm's overlay kernel surface. The settings that *could* cost
         something live under the flags below instead.
       '';
     };
@@ -832,7 +817,7 @@ in
         (environment.memoryAllocator.provider). Be clear about the blast
         radius: it works by LD_PRELOAD, so it covers the host's dynamically
         linked processes (nginx, resolved, lososd) and neither the static Go
-        binaries of k3s/rke2/containerd nor anything inside a pod, which has
+        binaries of k3s/containerd/dockerd nor anything inside a container, which has
         its own rootfs. A real hardening win over a smaller surface than it
         first appears, at a throughput and memory cost.
       '';
@@ -878,16 +863,16 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Run this box with no edge of any kind: no tunnel, no registrar, no
-        mesh cluster, and no edge probing by lososd. Boxes still find and
-        talk to each other on their own network: each answers other boxes
+        Run this box with no edge of any kind: no tunnel, no registrar,
+        and no edge probing by lososd. Boxes still find and talk to each
+        other on their own network: each answers other boxes
         at `<name>.local/mesh/v1/link` (mDNS), with its own key, so sharing
         files and editing together across boxes keeps working
-        (losos.cloud.mesh.enable is on by default here). Settings that only
-        an edge can serve (losos.edgeGateway.tunnel.enable, losos.cluster.enable,
-        losos.sharingMyStorage, losos.sharingLocally,
-        losos.inference.lend.enable) are held off, and the disk key may not
-        be sealed to an edge's Tang server.
+        (losos.cloud.mesh.enable is on by default here). The Docker Swarm
+        mesh still works on the LAN, but settings that only an edge can serve
+        (losos.edgeGateway.tunnel.enable, losos.sharingMyStorage,
+        losos.sharingLocally, losos.inference.lend.enable) are held off, and
+        the disk key may not be sealed to an edge's Tang server.
       '';
     };
 
@@ -1175,39 +1160,39 @@ in
     };
 
     # ── Compute mesh (appliance side) ───────────────────────────────────────
-    # Two Kubernetes instances run on the appliance and they are deliberately
-    # different clusters. See
+    # Two container layers run on the appliance and they are deliberately
+    # different. See
     # docs/superpowers/specs/2026-09-09-k3s-mesh-design.md.
     #
     #   LOCAL  services.k3s, role=server, /var/lib/rancher/k3s — runs THIS
     #          box's `shared` apps from the catalogue, while the box shares
     #          and is in a mesh. It has no off-box dependency, so the appliance
     #          boots and serves its own data with the edge unreachable.
-    #   MESH   services.rke2, role=agent, /var/lib/rancher/rke2 — joins the
-    #          edge's cluster for Longhorn storage and mesh compute. Gated on
-    #          losos.cluster.enable.
+    #   MESH   Docker Swarm on rootless Docker (modules/docker.nix) — joins
+    #          the LAN mesh for storage and compute, or starts one alone.
+    #          Gated on losos.cluster.enable; no edge is required.
     #
-    # The split exists because an agent's kubelet cannot start while its server
-    # is unreachable, and this box reboots unconditionally at 00:07
-    # (modules/updates.nix). A single-cluster design would take every
-    # appliance's own services down for any edge outage spanning midnight.
+    # The split exists because the mesh must not take this box's own services
+    # down when an edge is unreachable, and this box reboots unconditionally
+    # at 00:07 (modules/updates.nix). Keep local workloads off the mesh.
     cluster.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Join the edge's mesh cluster as an rke2 agent, contributing storage
-        (Longhorn) and, when losos.cluster.shareCompute is on, compute. Off by
-        default: joining makes mesh workloads — but never this box's own
-        cloud, Git and apps — depend on the edge being reachable.
+        Join the Docker Swarm mesh cluster, contributing storage and, when
+        losos.cluster.shareCompute is on, compute. Off by default. A box can
+        join or start a Swarm on its LAN with no edge; an edge-connected box
+        fetches its join token from the registrar.
       '';
     };
 
     cluster.serverAddr = lib.mkOption {
       type = lib.types.str;
-      default = "https://edge.losos.cfd:9345";
+      default = "https://edge.losos.cfd:2377";
       description = ''
-        The mesh control plane's rke2 supervisor endpoint. Note the port: rke2
-        agents register on 9345, not on the apiserver's 6443.
+        The mesh's Docker Swarm manager endpoint, host:2377. This is the port
+        Swarm managers listen on for joins; the default keeps the legacy URL
+        form and the join strips the scheme.
       '';
     };
 
@@ -1215,9 +1200,9 @@ in
       type = secretPath;
       default = "/var/secrets/losos-mesh-token";
       description = ''
-        The rke2 node token, fetched from the edge registrar's join route and
-        written 0600 by losos-mesh-join. Persisted via /var. Never a store
-        path.
+        The Docker Swarm worker join token, fetched from the edge registrar's
+        join route and written 0600 by losos-mesh-join. Persisted via /var.
+        Never a store path.
       '';
     };
 
@@ -1226,11 +1211,11 @@ in
       default = config.losos.edgeGateway.applianceId;
       defaultText = lib.literalExpression "config.losos.edgeGateway.applianceId";
       description = ''
-        This box's node name in the mesh cluster. Defaults to the appliance id
-        rather than losos.hostName, because every appliance ships the same
-        stock hostName ("losos") and the second box to join would collide —
-        the edge rejects a duplicate node name permanently. The appliance id is
-        already required to be unique: it is the registrar's registry key.
+        This box's node name in the Docker Swarm mesh. Defaults to the
+        appliance id rather than losos.hostName, because every appliance
+        ships the same stock hostName ("losos") and the second box to join
+        would collide — the edge rejects a duplicate node name permanently.
+        The appliance id is already required to be unique.
       '';
     };
 
@@ -1238,9 +1223,9 @@ in
       type = lib.types.port;
       default = 10260;
       description = ''
-        Kubelet port for the MESH (rke2) instance. Must differ from the local
-        k3s server's kubelet, which holds the default 10250 — two kubelets on
-        one host cannot share it. Applied via services.rke2.extraKubeletConfig.
+        Compatibility option retained for the local cluster's manifests and
+        existing configurations. The Docker Swarm mesh has no kubelet; the
+        local k3s server still holds the default 10250.
       '';
     };
 
@@ -1500,7 +1485,7 @@ in
         and can never grant it outside one.
 
         The default is 0.25 rather than something near zero because an idle
-        losos box is not at rest: two kubelets, containerd, Postgres, Redis and
+        losos box is not at rest: kubelet, containerd, dockerd, Postgres, Redis and
         a PHP-FPM pool all tick over, so a threshold near zero would mean
         "never idle" and compute sharing would quietly never happen. 1.0 per
         core is the other end — fully committed, by which point the owner is
@@ -1540,9 +1525,9 @@ in
 
     cluster.rke2.package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.rke2;
-      defaultText = lib.literalExpression "pkgs.rke2";
-      description = "rke2 derivation for the appliance-side mesh agent.";
+      default = pkgs.docker;
+      defaultText = lib.literalExpression "pkgs.docker";
+      description = "Compatibility option retained for existing configurations; the mesh runs on Docker Swarm.";
     };
 
     cluster.k3s.package = lib.mkOption {
@@ -1860,10 +1845,9 @@ in
       description = ''
         Run LosOS Cloud: the owner's and every person's files at /cloud/,
         with calendars, contacts and boards, over WebDAV, CalDAV and CardDAV
-        for file managers and calendar apps, and to the Nextcloud desktop and
-        phone apps, which sync with it as they would with a Nextcloud server.
-        People sign in with LosOS Login; each computer or phone gets a
-        password of its own. On by default on an installed box
+        for desktop and phone apps, calendar apps and file managers that
+        sync with it. People sign in with LosOS Login; each computer or phone
+        gets a password of its own. On by default on an installed box
         (modules/defaults.nix).
       '';
     };
@@ -2133,23 +2117,19 @@ in
     ai.office.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = ''
-        Ask AI in LosOS Office: selected text can be sent to the box's own
-        model, whose answer can replace the selection. This is the AI
-        feature that works on a new box. Needs the master switch off
-        (`ai.disable`). It asks the box's one model, `ai.model`.
-      '';
+      description = "Ask AI in LosOS Office: selected text goes to the box's own model (`ai.model`), whose answer can replace it. Works on a new box. Needs the master switch off (`ai.disable`).";
+    };
+
+    ai.thinking = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Let the box's model reason before it writes an answer (Ask AI, issue helpers). Much slower on a small box: reasoning is capped and asked again without when it runs over.";
     };
 
     ai.review.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = ''
-        LosOS Reviewer: the box's code model comments on pull requests in
-        LosOS Repos. Experimental. Off until you turn it on, and a
-        repository still has to enable it in its own settings. Needs the
-        master switch off (`ai.disable`).
-      '';
+      description = "LosOS Reviewer: the box's model comments on pull requests in LosOS Repos. Experimental; a repository still has to turn it on. Needs the master switch off (`ai.disable`).";
     };
 
     ai.issues.enable = lib.mkOption {
@@ -2368,8 +2348,8 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Contribute this box's storage to the shared Longhorn pool on the mesh
-        (rke2) cluster. This is the one option the Local/Mesh toggle in the
+        Contribute this box's storage to the shared Docker Swarm mesh pool.
+        This is the one option the Local/Mesh toggle in the
         admin UI drives: lososd patches the assignment on disk and starts a
         rebuild, so this option and the API's `mode = mesh` always mean the
         same thing (backend/schema.json, backend/src/model.rs).
@@ -2436,42 +2416,6 @@ in
         export, SHA-1 for SHA-1 (backend/src/forge/store.rs). Without it
         LosOS Repos keeps plain git repositories.
       '';
-    };
-
-    # The names an older overrides.nix may still carry. Each keeps
-    # evaluating, does nothing, and is off the Advanced pane; the next Apply
-    # writes the file without it.
-    forgejo.mode = lib.mkOption {
-      type = lib.types.enum [
-        "native"
-        "container"
-      ];
-      default = "container";
-      visible = false;
-      description = "No longer used: LosOS Repos has one mode.";
-    };
-    forgejo.federation.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      visible = false;
-      description = "No longer used.";
-    };
-    forgejo.site.landingPage = lib.mkOption {
-      type = lib.types.enum [
-        "home"
-        "explore"
-        "organizations"
-        "login"
-      ];
-      default = "home";
-      visible = false;
-      description = "No longer used.";
-    };
-    forgejo.site.keepEmailPrivate = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      visible = false;
-      description = "No longer used: LosOS Repos shows an e-mail address only to its owner.";
     };
 
     # ── The box's configuration on LosOS Repos ──────────────────────────────
@@ -2714,29 +2658,21 @@ in
     };
 
     # ── Retired settings ────────────────────────────────────────────────────
-    # Nextcloud is gone, and with it the keyring, whose one secret was
-    # Nextcloud's admin password. Every box installed before has lines for
-    # them in its own modules/overrides.nix (`losos.nextcloud.mode` is in
-    # every copy), and that file stays on the box when it follows main. These
-    # take whatever such a file says and ignore it, so the 03:00 rebuild does
-    # not stop on "option does not exist"; lososd leaves the lines out the
-    # next time it writes the file (RETIRED in backend/src/overrides.rs).
-    nextcloud = lib.mkOption {
-      type = lib.types.attrsOf lib.types.anything;
-      default = { };
-      internal = true;
-      visible = false;
-      description = "Retired with Nextcloud. Accepted from an older overrides.nix and ignored.";
-    };
+    # Every box installed before has lines for retired settings in its own
+    # modules/overrides.nix, and that file stays on the box when it follows
+    # main. These take whatever such a file says and ignore it, so the 03:00
+    # rebuild does not stop on "option does not exist"; lososd leaves the
+    # lines out the next time it writes the file (RETIRED in
+    # backend/src/overrides.rs).
     keyring = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
       default = { };
       internal = true;
       visible = false;
-      description = "Retired with Nextcloud's admin password. Accepted and ignored.";
+      description = "Retired with the old keyring. Accepted and ignored.";
     };
     # rathole's settings on the box. An Advanced-pane edit may have put them
-    # in overrides.nix, so they are accepted and ignored like the two above
+    # in overrides.nix, so they are accepted and ignored like the one above
     # rather than removed: a removed option would stop the 03:00 rebuild.
     # The edge's own (edge.bootstrapTokenFile and the rest) are removed in
     # `imports`, since an edge's operator reads the evaluation error.
@@ -3367,11 +3303,11 @@ in
       defaultText = lib.literalExpression ''"ask" (or $LOSOS_UNLOCK in an impure build)'';
       description = ''
         How the installed box's disk is unlocked, fixed on this medium as an
-        override. `ask` (the published medium) leaves the choice to the
-        installer, which decides by itself and silently: the edge's Tang key
-        when the medium's edge answers `/health`, unless the install is
-        edgeless (`--edgeless`), otherwise the TPM2, or the keyfile where no
-        chip is visible. Any other value fixes it: `tpm` seals the key to the
+        override. `ask` (the published medium) lets the installer's screen
+        ask where a TPM2 is seen, and take Automatic after 30 s: the edge's
+        Tang key when the medium's edge answers `/health`, unless edgeless,
+        otherwise the TPM2, or the keyfile where no chip is visible. Any
+        other value fixes it and shows no menu: `tpm` seals the key to the
         TPM2, `keyfile` keeps it on the boot partition (`--no-tpm`), `tang`
         adds the Tang server named by `losos.installer.unlockTang`,
         `tang-edge` adds the medium's edge. A flag typed on the installer's
@@ -3463,7 +3399,7 @@ in
         type = lib.types.bool;
         default = false;
         description = ''
-          Run a gateway-local SkyPilot API server over a k3s cluster, so
+          Run a gateway-local SkyPilot API server, so
           kinda-shared capacity in this network is schedulable without
           involving the official edge (Phase 3).
         '';
@@ -4249,11 +4185,11 @@ in
         lib.types.addCheck
           (lib.types.strMatching "[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*")
           (s: lib.stringLength s <= 253 && lib.all (l: lib.stringLength l <= 63) (lib.splitString "." s));
-      default = "longhorn";
+      default = "losos-mesh";
       description = ''
-        The Kubernetes StorageClass a purchased storage volume is claimed
-        from: the mesh's Longhorn pool, which is what appliances sharing their
-        storage contribute to.
+        The storage class a purchased volume is claimed from: the mesh's
+        pooled storage, which is what appliances sharing their storage
+        contribute to.
       '';
     };
 
@@ -4321,7 +4257,7 @@ in
       default = false;
       description = ''
         Run virtual machines on the mesh and sell them on the market. Deploys
-        the KubeVirt and CDI operators to the edge's rke2 cluster, a local
+        the VM runtime on the edge's mesh, a local
         storage class that keeps each machine's disk on the box that runs it,
         and the registrar's machine routes. A box hosts machines only while
         it shares its storage (losos.sharingMyStorage). Each sale is split
@@ -4391,7 +4327,7 @@ in
       type = lib.types.bool;
       default = false;
       description = ''
-        Run the SkyPilot API server on this edge's rke2 cluster, so AI jobs
+        Run the SkyPilot API server on this edge's mesh, so AI jobs
         (model serving, fine-tuning, batch) can be scheduled over the boxes
         that join the mesh. Experimental. Phase 1 of the SkyPilot
         mesh-serving work. Needs the master switch off (`ai.disable`).
@@ -5047,33 +4983,32 @@ in
     };
 
     # ── Mesh control plane (edge side) ──────────────────────────────────────
-    # The edge is the cluster the appliances join. It runs services.rke2 with
-    # role = "server"; appliances run the same module with role = "agent".
-    # rke2 rather than k3s because nixpkgs generates both from one
-    # name-parameterized generator, so the appliance can run k3s for its own
-    # LOCAL cluster and rke2 for the MESH one without the two colliding on
-    # /var/lib/rancher/<name>, on the systemd unit name, or on the module's
-    # singleton-ness. See the spec for the full argument.
+    # The edge is the Docker Swarm manager appliances join. It runs the same
+    # rootless Docker daemon as a box and initialises the Swarm on its LAN
+    # address; appliances fetch the worker join token from the registrar and
+    # join over Swarm's manager port (2377) and gossip port (7946). No edge
+    # is required to start or join a Swarm on a LAN: lososd's /api/swarm
+    # routes cover that.
     edgeGateway.cluster.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Run the mesh control plane (rke2 server) on this edge, and Longhorn on top of it.";
+      description = "Run the mesh control plane (Docker Swarm manager) on this edge.";
     };
 
     edgeGateway.cluster.package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.rke2;
-      defaultText = lib.literalExpression "pkgs.rke2";
-      description = "rke2 derivation for the edge-side mesh server.";
+      default = pkgs.docker;
+      defaultText = lib.literalExpression "pkgs.docker";
+      description = "Compatibility option retained; the mesh control plane runs on Docker Swarm.";
     };
 
     edgeGateway.cluster.agentTokenFile = lib.mkOption {
       type = secretPath;
       default = "/var/secrets/losos-mesh-agent-token";
       description = ''
-        The node token appliances present when joining (rke2's agentTokenFile).
-        The registrar hands its contents to enrolled tenants over the join
-        route; it is never published in the nix store.
+        The Docker Swarm worker join token file (0600), written by the edge's
+        swarm unit. The registrar hands its contents to enrolled tenants over
+        the join route; it is never published in the nix store.
       '';
     };
 
@@ -5081,25 +5016,24 @@ in
       type = lib.types.str;
       default = "";
       description = ''
-        Address appliances reach this control plane on, passed as
-        --node-external-ip and returned to appliances as their serverAddr.
-        Required when losos.edgeGateway.cluster.enable is set — an rke2 server behind
-        NAT that advertises a private address is unjoinable.
+        Address appliances reach the Swarm manager on. Required when
+        losos.edgeGateway.cluster.enable is set — a Swarm manager behind NAT
+        that advertises a private address is unjoinable.
       '';
     };
 
     edgeGateway.cluster.apiPort = lib.mkOption {
       type = lib.types.port;
-      default = 6443;
-      description = "Kubernetes apiserver port on the edge.";
+      default = 2377;
+      description = "Docker Swarm manager port on the edge.";
     };
 
     edgeGateway.cluster.supervisorPort = lib.mkOption {
       type = lib.types.port;
       default = 9345;
       description = ''
-        rke2's supervisor/registration port. Agents dial THIS, not the
-        apiserver's 6443, so it must be open in the edge firewall as well.
+        Compatibility option retained. Docker Swarm's gossip port is 7946
+        (TCP and UDP); the firewall opens it from edge.nix directly.
       '';
     };
 
@@ -5107,55 +5041,18 @@ in
       type = lib.types.str;
       default = "canal";
       description = ''
-        Mesh cluster CNI. Appliances sit on separate LANs behind NAT, so
-        cross-node replication needs an encrypted overlay — canal with a
-        WireGuard backend, or cilium with WireGuard encryption. Set on the
-        server only: rke2's own docs say an agent must not set `cni`.
+        Compatibility option retained. Docker Swarm carries its own overlay
+        and service discovery; appliances join over the LAN or the edge.
       '';
     };
 
     edgeGateway.cluster.longhornChart = lib.mkOption {
       type = lib.types.nullOr lib.types.attrs;
-      # The newest release Longhorn lists as stable. The hash is the .tgz's
-      # own sha256, the digest charts.longhorn.io/index.yaml publishes for it.
-      default = {
-        name = "longhorn";
-        repo = "https://charts.longhorn.io";
-        version = "1.12.1";
-        hash = "sha256-yM9LNanYcs1ffkT9JtjmrHwquu5C9OLyoLDrvG46YRY=";
-        targetNamespace = "longhorn-system";
-        createNamespace = true;
-        values = {
-          # The edge is a small VPS and holds no data: only nodes labelled
-          # node.longhorn.io/create-default-disk=true get a disk, and
-          # modules/cluster.nix labels the appliances, never the edge.
-          defaultSettings = {
-            createDefaultDiskLabeledNodes = true;
-            # No calls home: no version checks against Longhorn's upgrade
-            # server, no usage reports.
-            upgradeChecker = false;
-            allowCollectingLonghornUsageMetrics = false;
-          };
-          # Nobody browses the Longhorn UI on an appliance mesh, and one copy
-          # of each CSI controller is enough for a cluster this size; the
-          # chart's default is three.
-          longhornUI.replicas = 0;
-          csi = {
-            attacherReplicaCount = 1;
-            provisionerReplicaCount = 1;
-            resizerReplicaCount = 1;
-            snapshotterReplicaCount = 1;
-          };
-        };
-      };
+      default = null;
       description = ''
-        Longhorn Helm chart spec handed to services.rke2.autoDeployCharts
-        (name, repo, version, hash, values). Longhorn is not packaged in
-        nixpkgs, so it is deployed as a pinned chart, a fixed-output
-        derivation, so the deployment stays reproducible. The default pins
-        a stable release with a footprint cut for a small edge. Null
-        disables Longhorn, and with it the market's storage orders, which
-        claim their volumes from Longhorn's storage class.
+        Compatibility option retained from the Kubernetes mesh. The mesh now
+        runs on Docker Swarm, where storage is pooled through Hivemind and the
+        encrypted `losos-mesh` overlay; no Longhorn chart is deployed.
       '';
     };
   };

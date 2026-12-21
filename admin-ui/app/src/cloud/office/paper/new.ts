@@ -56,7 +56,7 @@ export interface Starter {
 /** Text as the editor writes it, so the first save changes nothing. */
 export function starterText(kind: Kind, s: Starter): string {
   if (kind === "paper") return `# ${line(s.title)}\n`;
-  if (kind === "tmplt") return `# ${line(s.title)}\n\n${line(s.subtitle)}\n\n<PageBreak />\n\n## ${line(s.next)}\n\n${line(s.point)}\n`;
+  if (kind === "tmplt") return `---\ntemplate: stn-01-6910\n---\n\n# ${line(s.title)}\n\n${line(s.subtitle)}\n\n<PageBreak />\n\n## ${line(s.next)}\n\n${line(s.point)}\n`;
   return (
     `<Slide layout="title">\n# ${line(s.title)}\n\n${line(s.subtitle)}\n</Slide>\n\n` +
     `<Slide layout="content">\n## ${line(s.next)}\n\n- ${line(s.point)}\n</Slide>\n`
@@ -70,13 +70,18 @@ function line(text: string): string {
 }
 
 /** Makes the file, under the first free name, and answers with it. */
-export async function createPaper(folder: string, kind: Kind, s: Starter): Promise<Entry> {
-  const body = new Blob([starterText(kind, s)], { type: "text/plain" });
-  const ext = `${kind}x`;
+export function createPaper(folder: string, kind: Kind, s: Starter): Promise<Entry> {
+  return createFree(folder, s.name, `${kind}x`, starterText(kind, s));
+}
+
+/** `text` as `<stem>.<ext>` in `folder`, or "<stem> 2.<ext>" and on when
+ * the name is taken. The box packs it when `ext` is a packed one. */
+export async function createFree(folder: string, stem: string, ext: string, text: string): Promise<Entry> {
+  const body = new Blob([text], { type: "text/plain" });
   for (let n = 1; n < 100; n++) {
-    const name = n === 1 ? `${s.name}.${ext}` : `${s.name} ${n}.${ext}`;
+    const name = n === 1 ? `${stem}.${ext}` : `${stem} ${n}.${ext}`;
     try {
-      return await upload(joinPath(folder, name), body, { ifNew: true, pack: true }).done;
+      return await upload(joinPath(folder, name), body, { ifNew: true, pack: isPacked(name) }).done;
     } catch (err) {
       if (err instanceof CloudError && err.code === "exists") continue;
       throw err;

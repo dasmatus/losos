@@ -135,7 +135,7 @@ export function letterCss(letter: Letter): string {
   // The sheet, not ProseMirror's own positioned root, places the blocks,
   // and its top and left padding are the letter's margins.
   let css = ":is(.paper-page.paper-letter, .paper-print-letter) { position: relative; }\n";
-  // Over the template look's fixed margins (template.css).
+  // Over the look's own margins (setup.css).
   css += `.paper-page.paper-letter { padding-top: ${mm(letter.margin.top)} !important; padding-left: ${mm(letter.margin.left)} !important; }\n`;
   css += ":is(.paper-page.paper-letter, .paper-print-letter) .paper-text { position: static; }\n";
   if (letter.address !== null) css += place("address", letter.address, letter.margin);

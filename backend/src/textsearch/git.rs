@@ -4,7 +4,7 @@
 //! LosOS Repos keeps bare repositories at `<root>/<owner>/<name>.git`. Each one
 //! gets one `git grep` on `HEAD`, which in a bare repository is the default
 //! branch, and the search stops at the hit limit or the deadline, whichever
-//! comes first. Wikis (`<name>.wiki.git`, left by Forgejo) are left out.
+//! comes first. Wikis (`<name>.wiki.git`) are left out.
 
 use super::{mark, run_capped, GitHit};
 use std::path::{Path, PathBuf};

@@ -687,7 +687,7 @@ pub fn sharing_tick<L: Losos>(
         return Ok(SharingStep::Nothing);
     }
     let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_my_storage,
+        on: parse_settings(&l.read_overrides()?).sharing_my_storage.on(),
         paused: s.sharing_paused_at.is_some(),
         edge_seen: s.edge_seen.sharing,
         rebuild: if s
@@ -748,7 +748,7 @@ pub fn local_sharing_tick<L: Losos>(
         return Ok(SharingStep::Nothing);
     }
     let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_locally,
+        on: parse_settings(&l.read_overrides()?).sharing_locally.on(),
         paused: s.local_sharing_paused_at.is_some(),
         edge_seen: s.edge_seen.local,
         rebuild: if s
@@ -925,7 +925,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         // made is forgotten.
         let mut s = l.load_state()?;
         s.sharing_paused_at = None;
-        s.edge_seen.sharing = want.sharing_my_storage;
+        s.edge_seen.sharing = want.sharing_my_storage.on();
         l.save_state(&s)?;
     }
     if now.sharing_locally != want.sharing_locally {
@@ -933,7 +933,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         // saw one answer if it was turned on.
         let mut s = l.load_state()?;
         s.local_sharing_paused_at = None;
-        s.edge_seen.local = want.sharing_locally;
+        s.edge_seen.local = want.sharing_locally.on();
         l.save_state(&s)?;
     }
     note_chosen_name(l, &before, &body)?;
@@ -1465,7 +1465,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     // business and is not touched.
     if matches!(op, Op::List { .. }) {
         let settings = parse_settings(&l.read_overrides()?);
-        if settings.sharing_locally && !settings.sharing_my_storage {
+        if settings.sharing_locally.on() && !settings.sharing_my_storage.on() {
             return Err(Refused {
                 status: 409,
                 message: LOCAL_ONLY_NOT_SOLD.to_string(),
@@ -1633,15 +1633,12 @@ pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
             json!([])
         }
     };
-    let listings: Vec<Value> = listings
-        .as_array()
-        .map(|all| {
-            all.iter()
-                .filter(|l| l.get("kind").and_then(Value::as_str) == Some("vm"))
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default();
+    let listings: Vec<Value> = listings.as_array().map_or_default(|all| {
+        all.iter()
+            .filter(|l| l.get("kind").and_then(Value::as_str) == Some("vm"))
+            .cloned()
+            .collect()
+    });
     Ok(json!({
         "available": true,
         "catalogue": catalogue,
@@ -2350,8 +2347,7 @@ fn try_follow<L: Losos>(
         FollowPlan::Holding => {
             let made = |secs: i64| {
                 chrono::DateTime::from_timestamp(secs, 0)
-                    .map(|t| t.format("%Y-%m-%d").to_string())
-                    .unwrap_or_default()
+                    .map_or_default(|t| t.format("%Y-%m-%d").to_string())
             };
             let (new, taken) = bases.unwrap_or_default();
             SyncReport::new(
@@ -2630,7 +2626,6 @@ mod tests {
         let out = cmd_settings(&mut f).unwrap();
         assert_eq!(out["sharingMyStorage"], false);
         assert_eq!(out["hostName"], "losos");
-        assert!(out.get("nextcloudMode").is_none());
         assert_eq!(out["proxyEnable"], false);
     }
 
@@ -2663,17 +2658,17 @@ mod tests {
     }
 
     #[test]
-    fn apply_honours_the_proxy_alias_and_drops_what_nextcloud_took_with_it() {
+    fn apply_honours_the_proxy_alias_and_drops_retired_lines() {
         let mut f = FakeLosos::new();
         cmd_apply(
             &mut f,
-            "{ ... }:\n{\n  losos.cfd.enable = true;\n  losos.nextcloud.mode = \"container\";\n  losos.keyring.enable = true;\n}\n",
+            "{ ... }:\n{\n  losos.cfd.enable = true;\n  losos.aio.apachePort = 1;\n  losos.keyring.enable = true;\n}\n",
         )
         .unwrap();
         assert_eq!(cmd_settings(&mut f).unwrap()["proxyEnable"], true);
         let file = f.read_overrides().unwrap();
         assert!(file.contains("losos.cfd.enable = true;"), "{file}");
-        assert!(!file.contains("nextcloud"), "{file}");
+        assert!(!file.contains("aio"), "{file}");
         assert!(!file.contains("keyring"), "{file}");
     }
 
@@ -2839,7 +2834,7 @@ mod tests {
         // Someone formatted it in the meantime.
         f.disk_sigs.insert("/dev/sdb".into(), vec!["ntfs".into()]);
         assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
-        assert!(f.add_disk_ran.is_empty());
+        assert_eq!(f.add_disk_ran.len(), 0);
     }
 
     #[test]
@@ -2855,7 +2850,7 @@ mod tests {
             outside: crate::erase::Outside::default(),
         });
         assert!(cmd_add_disk(&mut f, "/dev/sdb", "sdb").is_err());
-        assert!(f.add_disk_ran.is_empty());
+        assert_eq!(f.add_disk_ran.len(), 0);
     }
 
     #[test]
@@ -2866,7 +2861,7 @@ mod tests {
         assert!(err.contains("no free extents"), "unhelpful: {err}");
         // And nothing was run — a failed grow must not leave the LV extended
         // with the filesystem unaware of it.
-        assert!(f.grow_ran.is_empty());
+        assert_eq!(f.grow_ran, [] as [losos_grow::GrowAction; 0]);
     }
 
     // ── The edge gate (crate::edge) ─────────────────────────────────────
@@ -2900,7 +2895,8 @@ mod tests {
     }
 
     fn sharing_line(fake: &FakeLosos) -> bool {
-        parse_settings(&fake.config.join("\n")).sharing_my_storage
+        let s = parse_settings(&fake.config.join("\n"));
+        s.sharing_my_storage.on()
     }
 
     #[test]
@@ -3039,7 +3035,7 @@ mod tests {
     }
 
     fn local_line(fake: &FakeLosos) -> bool {
-        parse_settings(&fake.config.join("\n")).sharing_locally
+        parse_settings(&fake.config.join("\n")).sharing_locally.on()
     }
 
     #[test]
@@ -3076,7 +3072,7 @@ mod tests {
         cmd_apply(&mut fake, &body).unwrap();
         fake.state.rebuild.as_mut().unwrap().state = RebuildState::Done;
         fake.spawned = false;
-        let mesh_before = parse_settings(&fake.config.join("\n")).sharing_my_storage;
+        let mesh_before = sharing_line(&fake);
 
         let mut clock = OutageClock::default();
         clock.observe(false, 1000);
@@ -3093,7 +3089,7 @@ mod tests {
         assert!(!local_line(&fake));
         assert_eq!(fake.state.local_sharing_paused_at, Some(1600));
         assert_eq!(
-            parse_settings(&fake.config.join("\n")).sharing_my_storage,
+            sharing_line(&fake),
             mesh_before,
             "the pause leaves sharing through the mesh alone"
         );
@@ -3155,7 +3151,7 @@ mod tests {
     }
 
     #[test]
-    fn an_apply_that_joins_the_mesh_is_refused_without_an_edge() {
+    fn an_apply_that_joins_the_mesh_needs_no_edge() {
         let mut fake = FakeLosos::new().without_edge();
         let body = DEFAULT_OVERRIDES_NIX
             .replace(
@@ -3163,11 +3159,9 @@ mod tests {
                 "losos.cluster.enable = true;",
             )
             .replace(
-                "losos.sharingMyStorage = true;",
-                "losos.sharingMyStorage = false;",
+                "losos.hostName = \"losos\";",
+                "losos.hostName = \"kitchen\";",
             );
-        // The committed default body has sharing ON, so set the current file
-        // to a box that shares nothing, then try to join.
         fake.config = body
             .replace(
                 "losos.cluster.enable = true;",
@@ -3176,19 +3170,13 @@ mod tests {
             .lines()
             .map(str::to_string)
             .collect();
-        let err = cmd_apply(&mut fake, &body).unwrap_err();
-        let why = err
-            .downcast_ref::<crate::edge::EdgeRequired>()
-            .expect("typed");
-        assert_eq!(why.setting, "losos.cluster.enable");
-        assert!(!fake.spawned);
-        assert!(fake.state.rebuild.is_none());
+        let out = cmd_apply(&mut fake, &body).unwrap();
+        assert!(out["job"].is_string());
+        assert!(fake.spawned);
     }
 
     #[test]
-    fn joining_the_mesh_without_the_proxy_or_a_name_is_refused_before_the_rebuild() {
-        // The edge is in reach, so the edge gate passes; what is missing is
-        // on the box itself, and modules/cluster.nix would fail the rebuild.
+    fn joining_the_mesh_needs_a_name_of_its_own_before_the_rebuild() {
         let mut fake = FakeLosos::new();
         let join = DEFAULT_OVERRIDES_NIX.replace(
             "losos.cluster.enable = false;",
@@ -3197,19 +3185,10 @@ mod tests {
         let err = cmd_apply(&mut fake, &join).unwrap_err();
         assert_eq!(
             err.downcast_ref::<crate::edge::MeshNotReady>(),
-            Some(&crate::edge::MeshNotReady::ProxyOff)
-        );
-        let proxied = join.replace(
-            "losos.edgeGateway.tunnel.enable = false;",
-            "losos.edgeGateway.tunnel.enable = true;",
-        );
-        let err = cmd_apply(&mut fake, &proxied).unwrap_err();
-        assert_eq!(
-            err.downcast_ref::<crate::edge::MeshNotReady>(),
             Some(&crate::edge::MeshNotReady::StockName)
         );
         assert!(!fake.spawned);
-        let named = proxied.replace(
+        let named = join.replace(
             "losos.hostName = \"losos\";",
             "losos.hostName = \"kitchen\";",
         );
@@ -3536,10 +3515,10 @@ mod tests {
         let mut f = market_fake();
         f.escrow_seed = None;
         assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 0);
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
         let mut f = FakeLosos::new().with_company_edge();
         assert_eq!(cmd_escrow_pass(&mut f).unwrap(), 0);
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     #[test]
@@ -3614,7 +3593,7 @@ mod tests {
             cmd_llm_models(&mut f, None).unwrap(),
             serde_json::json!({ "available": false, "reason": "noOfficialEdge" })
         );
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     #[test]
@@ -3717,7 +3696,7 @@ mod tests {
         assert!(crate::edge::check_gate(
             &crate::model::Settings::default(),
             &crate::model::Settings {
-                sharing_my_storage: true,
+                sharing_my_storage: true.into(),
                 ..Default::default()
             },
             &f.edge
@@ -3868,7 +3847,7 @@ mod tests {
             e.downcast_ref::<crate::market::Refused>().unwrap().status,
             409
         );
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
 
         let out = cmd_lab_order(&mut f, true).unwrap();
         assert_eq!(out["available"], true);
@@ -4050,7 +4029,7 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     #[test]
@@ -4270,7 +4249,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
         assert!(cmd_domain_op(&mut f, &Op::Account).is_err());
-        assert!(f.market_ops.is_empty());
+        assert_eq!(f.market_ops, [] as [crate::market::Op; 0]);
     }
 
     // ── The option document and the configuration repository ───────────
@@ -4468,7 +4447,7 @@ mod tests {
         assert_eq!(out["log"][0]["subject"], "losos install");
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "off");
-        assert!(f.pushed.is_empty());
+        assert_eq!(f.pushed, [] as [std::string::String; 0]);
         // No mirror, either: autoprovision is off on this box.
         assert_eq!(out["mesh"], serde_json::Value::Null);
         let out = cmd_mesh_sync(&mut f).unwrap();
@@ -4498,7 +4477,7 @@ mod tests {
         assert_eq!(f.mesh_mark.as_ref().unwrap().sha, head);
         assert_eq!(f.mesh_mark.as_ref().unwrap().at, Some(at));
         // Nothing on the box was wrong, so nothing was pushed.
-        assert!(f.mesh_published.is_empty());
+        assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
     }
 
     /// Each box keeps its own name through a take, and pushes the mesh its
@@ -4527,7 +4506,7 @@ mod tests {
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "ok", "{}", out["sync"]["detail"]);
         assert_eq!(f.commits.len(), before);
-        assert!(f.mesh_published.is_empty());
+        assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
     }
 
     /// A mesh whose configuration fails the Apply gates stays refused, with
@@ -4669,7 +4648,7 @@ mod tests {
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused");
         assert!(out["sync"]["detail"].as_str().unwrap().contains("hostName"));
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
         assert!(!f.spawned);
         assert_eq!(f.commits.last().unwrap().sha, before);
         // A value of the wrong type: the second gate.
@@ -4684,7 +4663,7 @@ mod tests {
         f.remote_overrides = None;
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "refused");
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
     }
 
     /// Only `overrides.nix` is gated, so a pushed commit that changes any
@@ -4705,7 +4684,7 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("flake.nix"));
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
         assert!(!f.spawned);
     }
 
@@ -4718,7 +4697,7 @@ mod tests {
         f.state.rebuild = Some(building("job-9", MSG_STARTED));
         let out = cmd_config_sync(&mut f).unwrap();
         assert_eq!(out["sync"]["state"], "waiting");
-        assert!(f.fast_forwarded.is_empty());
+        assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
     }
 
     fn following() -> FakeLosos {

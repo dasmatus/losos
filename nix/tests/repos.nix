@@ -4,9 +4,8 @@
 # with lososd, nginx's front vhost and LosOS Repos as the install
 # configuration wires them, and a laptop on the LAN running plain git:
 #
-#   * a box that ran Forgejo keeps its repositories: they are moved into
-#     LosOS Repos's state directory before it starts, owned by its user, with
-#     Forgejo's hooks taken out, and served;
+#   * a repository already on disk without a record is taken in when LosOS
+#     Repos starts, owned by its user, and served;
 #   * lososd publishes /etc/nixos to the owner's private configuration
 #     repository, and a commit pushed there from a clone comes back to the
 #     box through the same gates an Apply goes through, or is refused;
@@ -17,9 +16,9 @@
 #   * private, internal and public repositories read for exactly their
 #     people, through the API, the pages and git, and push for none else;
 #   * the headers that name a person count only on the socket nginx opens;
-#   * every repository, the moved Forgejo one too, has a speedrun store
-#     beside it that exports back to the same SHA-1s, and speedrun clones
-#     and pushes over the same address git uses.
+#   * every repository, the seeded one too, has a speedrun store beside it
+#     that exports back to the same SHA-1s, and speedrun clones and pushes
+#     over the same address git uses.
 { pkgs }:
 
 let
@@ -32,29 +31,20 @@ let
     echo "admin ui" > $out/index.html
   '';
 
-  # What a box that ran Forgejo has on disk: one repository with a commit,
-  # Forgejo's hooks in it (they call a Forgejo binary that is gone), and
-  # the owner Forgejo ran as.
-  forgejoLeftovers = pkgs.writeShellScript "forgejo-leftovers" ''
+  # A repository already on disk before LosOS Repos's first start: one
+  # repository with a commit, owned by its user.
+  seedNotes = pkgs.writeShellScript "seed-notes" ''
     set -eu
-    [ -e /var/lib/losos-repos ] && exit 0
+    [ -e /var/lib/losos-repos/repositories/matus/notes.git ] && exit 0
     work=$(mktemp -d)
     ${git} -C "$work" init -q -b main
     echo "# Notes" > "$work/README.md"
     ${git} -C "$work" add README.md
     ${git} -C "$work" -c user.name=Matus -c user.email=m@x commit -qm "First notes"
-    install -d /var/lib/forgejo/repositories/matus
-    ${git} clone -q --bare "$work" /var/lib/forgejo/repositories/matus/notes.git
-    hooks=/var/lib/forgejo/repositories/matus/notes.git/hooks
-    for h in pre-receive update post-receive; do
-      printf '#!/bin/sh\nexec /nonexistent/forgejo hook %s\n' "$h" > "$hooks/$h"
-      chmod +x "$hooks/$h"
-    done
-    install -d "$hooks/pre-receive.d"
-    printf '#!/bin/sh\nexit 1\n' > "$hooks/pre-receive.d/gitea"
-    chmod +x "$hooks/pre-receive.d/gitea"
-    echo sample > "$hooks/update.sample"
-    chown -R 1003:1003 /var/lib/forgejo
+    install -d -m 0700 -o 1003 -g 1003 \
+      /var/lib/losos-repos /var/lib/losos-repos/repositories /var/lib/losos-repos/repositories/matus
+    ${git} clone -q --bare "$work" /var/lib/losos-repos/repositories/matus/notes.git
+    chown -R 1003:1003 /var/lib/losos-repos/repositories
   '';
 
   # /etc/nixos as the installer leaves it: a git repository with the box's
@@ -92,15 +82,12 @@ pkgs.testers.nixosTest {
         # clears the sign-in headers and every call carries a token.
         identity.enable = false;
       };
-      systemd.services.forgejo-leftovers = {
+      systemd.services.seed-notes = {
         wantedBy = [ "losos-repos.service" ];
-        before = [
-          "losos-repos-forgejo-import.service"
-          "losos-repos.service"
-        ];
+        before = [ "losos-repos.service" ];
         serviceConfig = {
           Type = "oneshot";
-          ExecStart = forgejoLeftovers;
+          ExecStart = seedNotes;
         };
       };
       systemd.services.config-tree = {
@@ -188,12 +175,9 @@ pkgs.testers.nixosTest {
             timeout=300,
         )
 
-    with subtest("Forgejo's repositories move into LosOS Repos, without its hooks"):
-        box.fail("test -e /var/lib/forgejo/repositories")
+    with subtest("a repository on disk without a record is taken in"):
         box.succeed(f"test $(stat -c %U {REPOS}/matus/notes.git/HEAD) = losos-repos")
         hooks = box.succeed(f"ls -A {REPOS}/matus/notes.git/hooks").split()
-        # git's own samples stay; Forgejo's scripts and its .d folders go.
-        assert "update.sample" in hooks, hooks
         assert all(h.endswith(".sample") for h in hooks), hooks
         code, repo = forge("GET", "/repos/matus/notes")
         assert code == 200 and repo["default_branch"] == "main", (code, repo)
@@ -201,7 +185,7 @@ pkgs.testers.nixosTest {
         matus = token_for("matus", "laptop")
         laptop.succeed(f"git clone -q {url(matus, 'matus/notes.git')} /tmp/notes")
         assert laptop.succeed("cat /tmp/notes/README.md").strip() == "# Notes"
-        # A push works too: none of Forgejo's hooks is left to refuse it.
+        # A push works too.
         laptop.succeed(
             "cd /tmp/notes && echo more >> README.md"
             " && git -c user.name=Matus -c user.email=m@x commit -qam 'More notes'"
@@ -356,7 +340,7 @@ pkgs.testers.nixosTest {
         code, repo = forge("PATCH", "/repos/notshared/open", {"visibility": "private"}, token=owner)
         assert code == 200 and repo["visibility"] == "private", (code, repo)
         assert not reads(None, "open") and not reads(matus, "open")
-        # Forgejo's flag still works, and the two saying different things is refused.
+        # The legacy `private` flag still works, and the two saying different things is refused.
         code, repo = forge("PATCH", "/repos/notshared/open", {"private": False}, token=owner)
         assert code == 200 and repo["visibility"] == "public", (code, repo)
         code, why = forge("PATCH", "/repos/notshared/ours", {"visibility": "public", "private": True}, token=owner)

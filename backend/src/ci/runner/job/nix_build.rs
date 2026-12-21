@@ -23,7 +23,7 @@ impl Build {
     /// (default `nix-build`). Either one is refused when the shell could
     /// read it as more than one word or as an option.
     fn from(with: &Map<String, Value>) -> Result<Build, String> {
-        let get = |k: &str| with.get(k).map(expr::to_text).unwrap_or_default();
+        let get = |k: &str| with.get(k).map_or_default(expr::to_text);
         let installable = match get("flake").trim() {
             "" => ".#default".to_string(),
             f => f.to_string(),

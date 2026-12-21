@@ -202,7 +202,7 @@ impl Presets {
     /// Every custom role, by id.
     pub fn all(&self) -> BTreeMap<String, Preset> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        self.read().map(|d| d.roles).unwrap_or_default()
+        self.read().map_or_default(|d| d.roles)
     }
 
     /// Save a role under `id`, or under a new id made from its name.

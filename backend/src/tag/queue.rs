@@ -603,8 +603,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.subsec_nanos().to_string())
-                .unwrap_or_default()
+                .map_or_default(|d| d.subsec_nanos().to_string())
         ));
         Arc::new(Tag::new(dir.join("tag.json")))
     }

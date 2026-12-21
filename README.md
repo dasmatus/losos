@@ -21,10 +21,10 @@ the handbook's last chapter.
 
 | Service          | Notes                                                                    |
 | ---------------- | ------------------------------------------------------------------------ |
-| **LosOS Cloud**  | Files, photos, calendars, contacts and boards for everyone who signs in, at `<host>.local/cloud/`; the Nextcloud desktop and phone apps sync with it |
-| **Mesh storage** | Optional. Spare disk for the mesh as the `shared` user, replicated by Longhorn |
+| **LosOS Cloud**  | Files, photos, calendars, contacts and boards for everyone who signs in, at `<host>.local/cloud/`; the LosOS app syncs with it |
+| **Mesh storage** | Optional. Spare disk for the mesh as the `shared` user, pooled by Hivemind |
 | **Mesh compute** | Optional. Spare CPU for the mesh inside a time window, only when idle    |
-| **LosOS Repos**    | The box's own Git server at `<host>.local/repos/`                          |
+| **LosOS Repos**  | The box's own Git server at `<host>.local/repos/`                        |
 | **Admin UI**     | Settings page at `<host>.local` (or the IP on the box's screen), LAN only |
 | **Edge gateway** | Optional. Public access through a tunnel to a VPS, no inbound port at home |
 
@@ -37,7 +37,9 @@ the handbook's last chapter.
 2. Boot the target in UEFI mode, with Secure Boot off or with the LosOS
    certificate from the release page enrolled. Release ISOs are signed, and
    a firmware that trusts the certificate verifies the stick before it
-   runs. The installed box needs Secure Boot off.
+   runs. The installed system is not signed yet, so turn Secure Boot off
+   after the install, before the first boot from disk. See
+   [Secure Boot](https://losos.dasmat.us/start/secure-boot) in the handbook.
 3. Boot the stick with a network connection. The installer wipes every fixed
    disk, encrypts them and installs without prompting.
 

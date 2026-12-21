@@ -275,8 +275,7 @@ pub(crate) async fn device_flow(
                     "GitHub ended the sign-in: {other}{}",
                     answer
                         .error_description
-                        .map(|d| format!(" ({d})"))
-                        .unwrap_or_default()
+                        .map_or_default(|d| format!(" ({d})"))
                 ))
             }
             None => {

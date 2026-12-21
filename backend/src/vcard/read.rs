@@ -15,8 +15,7 @@ impl Contact {
                 if self.nickname.is_empty() {
                     self.nickname = split_escaped(&line.raw, ',')
                         .first()
-                        .map(|nick| unescape(nick))
-                        .unwrap_or_default();
+                        .map_or_default(|nick| unescape(nick));
                 }
             }
             "ORG" => {

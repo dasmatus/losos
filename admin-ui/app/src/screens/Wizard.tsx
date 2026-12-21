@@ -14,15 +14,9 @@
  *                           this page, and the desktop drawn behind the card
  *                           until "Let's go" grows it to the whole window
  *
- * This component owns the sequence and the gates and nothing else. Each step
- * reports upward when its gate is met — `account` for step 2, `signedIn` for
- * step 3 — and the footer reads those. Steps do not move the wizard
- * themselves. The desktop itself is the shell's (App.tsx): `onPreview` says
- * when to draw it.
- *
- * House rules, same as everywhere in this app: no inline style attributes (the
- * appliance CSP refuses them), no emoji, and nothing a user reads names a
- * container runtime.
+ * Each step reports its gate upward (`account`, `signedIn`) and the footer
+ * reads those; `onPreview` tells the shell when to draw the desktop. House
+ * rules: no inline style attributes, no emoji, no container-runtime names.
  */
 
 import * as React from "react";
@@ -41,6 +35,7 @@ import { StepSignIn } from "./wizard/StepSignIn";
 import { StepDesktop, type Credentials, type DesktopSignIn } from "./wizard/StepDesktop";
 import { StepText } from "./wizard/parts";
 import { boxName, useSetupState, type SetupQuery } from "./wizard/useSetupState";
+import { useActiveSteps } from "./wizard/useActiveSteps";
 import { clearProgress, readProgress, resumedKey, saveProgress } from "./wizard/progress";
 import {
   nextStep,
@@ -66,6 +61,7 @@ export interface WizardProps {
 export default function Wizard({ onDone, onPreview }: WizardProps) {
   const t = useT();
   const setup = useSetupState();
+  const { steps, skipTrust } = useActiveSteps(setup);
 
   /* A reload in the middle of setup comes back to the same step with the same
    * gates met (wizard/progress.ts). */
@@ -73,6 +69,10 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
   const [step, setStep] = React.useState<StepId>(resumed?.step ?? "trust");
   const [direction, setDirection] = React.useState<StepDirection>("forward");
   const [finished, setFinished] = React.useState(false);
+
+  React.useEffect(() => {
+    if (skipTrust && step === "trust") setStep("signin");
+  }, [skipTrust, step]);
 
   /* The gates. One per step that has one, held here rather than inside the
    * steps so a Back-then-Forward does not reset them — retyping a password
@@ -148,8 +148,8 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
    * screen. Above the card, so it stays through the last step. */
   const noTpm = useRunsWithoutTpm(account !== null);
 
-  const previous = previousStep(step);
-  const next = nextStep(step);
+  const previous = previousStep(step, steps);
+  const next = nextStep(step, steps);
   const gate = gateFor(step, { account, signedIn });
 
   const goBack = (): void => {
@@ -198,7 +198,7 @@ export default function Wizard({ onDone, onPreview }: WizardProps) {
           </h1>
           <LanguagePicker className="shrink-0" />
         </div>
-        <StepRail current={step} />
+        <StepRail current={step} steps={steps} />
       </div>
 
       {noTpm && <NoTpmNotice />}

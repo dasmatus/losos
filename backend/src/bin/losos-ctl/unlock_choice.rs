@@ -1,13 +1,17 @@
-//! How the disk is unlocked, decided silently: a flag typed on the command
-//! line wins, then a fixed preset baked into the medium, then the
-//! installer decides by itself (the edge's Tang key when the medium's edge
-//! answers /health and the install is not edgeless, otherwise the TPM2, or
-//! the keyfile where no chip is visible). The choice goes to the log only.
+//! How the disk is unlocked: a flag typed on the command line wins, then a
+//! fixed preset baked into the medium, then the person installing, on the
+//! installer's screen ([`menu`]), then the installer decides by itself (the
+//! edge's Tang key when the medium's edge answers /health and the install
+//! is not edgeless, otherwise the TPM2, or the keyfile without a chip).
 
-use super::{edge_answers, log_only, InstallArgs};
-use losos_ctl::install_unlock;
+#[path = "unlock_choice/menu.rs"]
+mod menu;
+
+use super::{log_only, InstallArgs};
+use losos_ctl::install_unlock::{self, Mode};
 use losos_ctl::installer::Tang;
 use losos_ctl::installer_io::tpm_present;
+pub(crate) use menu::Screen;
 
 /// The unlock flags, as typed or as the installer picked them.
 pub(crate) struct UnlockChoice {
@@ -19,8 +23,9 @@ pub(crate) struct UnlockChoice {
 }
 
 impl UnlockChoice {
-    /// The flags typed, else on the installer medium the installer's pick.
-    pub(crate) fn decide(args: &InstallArgs, on_installer_iso: bool) -> Result<Self, String> {
+    /// The flags typed, else on the installer medium the preset, the
+    /// person's answer on `screen` or the installer's own pick.
+    pub(crate) fn decide(args: &InstallArgs, iso: bool, screen: Screen) -> Result<Self, String> {
         let mut choice = UnlockChoice {
             tpm: args.seal.tpm,
             no_tpm: args.seal.no_tpm,
@@ -29,11 +34,11 @@ impl UnlockChoice {
         };
         let flags_given =
             choice.tpm || choice.no_tpm || !choice.tang.is_empty() || choice.tang_edge.is_some();
-        if !on_installer_iso || flags_given || args.emit_target.is_some() {
+        if !iso || flags_given || args.emit_target.is_some() {
             return Ok(choice);
         }
         let env = |key: &str| std::env::var(key).ok();
-        let preset = install_unlock::preset(
+        let mut preset = install_unlock::preset(
             env("LOSOS_UNLOCK").as_deref(),
             env("LOSOS_UNLOCK_TANG").as_deref(),
         )?;
@@ -41,25 +46,17 @@ impl UnlockChoice {
         let edge_named = losos_ctl::installer::edge_base(&registrar).is_ok();
         let chip = tpm_present();
         let (mode, why) = match preset.fixed {
-            Some(install_unlock::Mode::TangEdge) if args.edgeless => {
+            Some(Mode::TangEdge) if args.edgeless => {
                 return Err("--edgeless and LOSOS_UNLOCK=tang-edge contradict each other: an edgeless box cannot seal its disk to an edge".to_string());
             }
             Some(mode) => (Some(mode), "preset on this medium"),
-            None if args.edgeless => (
-                install_unlock::automatic(true, false, chip),
-                "edgeless install, so never the edge",
-            ),
-            None => {
-                let answers = edge_named && chip && edge_answers(&registrar);
-                let why = if answers {
-                    "the edge answered /health"
-                } else if !chip {
-                    "no TPM2 chip, so never the edge"
-                } else {
-                    "no edge answered"
-                };
-                (install_unlock::automatic(false, answers, chip), why)
-            }
+            None => match screen.ask(chip, edge_named && !args.edgeless) {
+                Some((mode, tang)) => {
+                    preset.tang = tang.or(preset.tang);
+                    (Some(mode), "chosen on the installer's screen")
+                }
+                None => Self::automatic(args.edgeless, &registrar, edge_named, chip),
+            },
         };
         if let Some(mode) = mode {
             let plan = install_unlock::plan(mode, &preset, edge_named)?;
@@ -70,6 +67,55 @@ impl UnlockChoice {
         }
         log_only(&install_unlock::log_line(mode, why));
         Ok(choice)
+    }
+
+    /// The installer's own pick, and why.
+    fn automatic(
+        edgeless: bool,
+        registrar: &str,
+        edge_named: bool,
+        chip: bool,
+    ) -> (Option<Mode>, &'static str) {
+        if edgeless {
+            return (
+                install_unlock::automatic(true, false, chip),
+                "edgeless install, so never the edge",
+            );
+        }
+        let answers = edge_named && chip && Self::edge_answers(registrar);
+        let why = if answers {
+            "the edge answered /health"
+        } else if !chip {
+            "no TPM2 chip, so never the edge"
+        } else {
+            "no edge answered"
+        };
+        (install_unlock::automatic(false, answers, chip), why)
+    }
+
+    /// Whether the edge at `url` answers `GET /health` with 2xx inside 5 s,
+    /// the probe lososd uses to decide that an edge is reachable
+    /// (`io_backend::edge_answers`).
+    fn edge_answers(url: &str) -> bool {
+        let Ok(base) = losos_ctl::installer::edge_base(url) else {
+            return false;
+        };
+        std::process::Command::new("curl")
+            .args([
+                "--silent",
+                "--fail",
+                "--output",
+                "/dev/null",
+                "--max-time",
+                "5",
+                "--max-redirs",
+                "0",
+            ])
+            .arg(format!("{base}/health"))
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .is_ok_and(|out| out.status.success())
     }
 
     /// `--tpm` or `--no-tpm`, or neither.

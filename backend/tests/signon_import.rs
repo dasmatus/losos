@@ -61,7 +61,8 @@ fn files(dir: &tempfile::TempDir) -> ImportFiles {
     ImportFiles {
         authelia_db: dir.path().join("db.sqlite3"),
         authelia_key: dir.path().join("authelia-storage"),
-        sessions: dir.path().join("sessions.sqlite3"),
+        sessions: Some(dir.path().join("sessions.sqlite3")),
+        rqlite: None,
         factor_key: dir.path().join("factor-key"),
         report: dir.path().join("import.json"),
     }
@@ -110,7 +111,8 @@ async fn carried_factors_sign_in_and_a_second_run_changes_nothing() {
     people
         .add("eva", "Eva Nová", "eva@example.org", &secret, &[])
         .expect("add");
-    let service = Service::new(people, Store::open(&paths.sessions).expect("store"))
+    let sessions = paths.sessions.as_ref().expect("sessions");
+    let service = Service::new(people, Store::open(sessions).expect("store"))
         .with_seal(SealKey::load(&paths.factor_key).expect("seal"));
     let app =
         init_service(App::new().configure(|c| Route::register(c, web::Data::new(service)))).await;

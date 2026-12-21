@@ -60,7 +60,7 @@ mod tests {
         let json = include_bytes!("../../plugins/statistics/manifest.json");
         let none = |_: &str| None;
         let m = Manifest::parse(json, "statistics", &none).unwrap();
-        assert!(m.http.is_empty());
+        assert_eq!(m.http, [] as [std::string::String; 0]);
         assert_eq!(m.config["traefik"], "");
         let set = |v: &str| (v == "LOSOS_TRAEFIK_URL").then(|| "http://127.0.0.1:8089".to_string());
         let m = Manifest::parse(json, "statistics", &set).unwrap();

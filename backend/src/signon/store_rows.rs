@@ -1,34 +1,32 @@
-//! The factor tables and a session's level, through the session file's
-//! one connection.
+//! The factor tables and a session's level, through the session store.
 
 use super::factor::rows::Rows;
 use super::rules::Level;
+use super::sql::SqlValue;
 use super::store::Store;
 use super::token::Token;
-use rusqlite::params;
 
 impl Store {
     /// Run `work` on the factor tables.
     ///
     /// # Errors
     /// What `work` returns.
-    pub fn rows<T>(
-        &self,
-        work: impl FnOnce(&Rows<'_>) -> rusqlite::Result<T>,
-    ) -> anyhow::Result<T> {
-        let conn = self.lock();
-        Ok(work(&Rows::new(&conn))?)
+    pub fn rows<T>(&self, work: impl FnOnce(&Rows<'_>) -> anyhow::Result<T>) -> anyhow::Result<T> {
+        work(&Rows::new(self.db()))
     }
 
     /// Raise the session behind `token` to `level`, after a second step
     /// or a factor added in it.
     ///
     /// # Errors
-    /// When SQLite fails.
+    /// When the store fails.
     pub fn raise(&self, token: &Token, level: Level) -> anyhow::Result<()> {
-        self.lock().execute(
+        self.db().execute(
             "UPDATE sessions SET level = ?2 WHERE digest = ?1",
-            params![token.digest(), level.number()],
+            &[
+                SqlValue::text(token.digest()),
+                SqlValue::Int(i64::from(level.number())),
+            ],
         )?;
         Ok(())
     }

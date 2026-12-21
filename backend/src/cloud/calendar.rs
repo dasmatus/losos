@@ -5,8 +5,8 @@
 //! There is one store. The calendars are the collections
 //! [`crate::cloud::pim`] keeps and [`crate::cloud::caldav`] serves, so a
 //! phone or desktop calendar synced with the box and the Calendar page see
-//! the same events, and the calendars LosOS Cloud took over from Nextcloud
-//! are there from the start. An event's ID is its calendar object's row in
+//! the same events, and the calendars LosOS Cloud already has are there
+//! from the start. An event's ID is its calendar object's row in
 //! `dav_object`; an edit made here rewrites only the lines the page has
 //! fields for ([`ical::rewrite`]).
 //!
@@ -661,33 +661,6 @@ fn subscribed_to(store: &Store, login: &str, url: &str) -> Result<Option<Collect
     }
 }
 
-pub(crate) fn adopt(store: &Store, login: &str, s: &Subscription) -> Result<Collection> {
-    let url = webcal::normalize(&s.url).map_err(CalendarError::Bad)?;
-    if let Some(c) = subscribed_to(store, login, &url)? {
-        return Ok(c);
-    }
-    let color = clean_color(s.color.as_deref()).unwrap_or(None);
-    let name = s
-        .name
-        .as_deref()
-        .map(str::trim)
-        .filter(|n| !n.is_empty())
-        .unwrap_or("Subscription");
-    let c = make(store, login, "webcal", name, color)?;
-    let refresh = s
-        .refresh
-        .unwrap_or(DEFAULT_REFRESH)
-        .clamp(MIN_REFRESH, 30 * 86_400);
-    store.with_db(|db| {
-        db.execute(
-            "INSERT INTO calendar_feed (collection, url, refresh) VALUES (?1, ?2, ?3)",
-            params![c.id, url, refresh],
-        )?;
-        Ok(())
-    })?;
-    Ok(c)
-}
-
 /// Read every subscription whose time has come. The serve loop calls it
 /// once a minute; one feed's failure is kept on that feed and the rest go on.
 pub fn refresh_due(cloud: &Cloud) -> usize {
@@ -1179,8 +1152,7 @@ pub(crate) fn read_invitation(
         .as_ref()
         .and_then(|v| v.attendees.iter().find(|a| a.email == email))
         .or_else(|| e.attendees.iter().find(|a| a.email == email))
-        .map(|a| a.status.clone())
-        .unwrap_or_default();
+        .map_or_default(|a| a.status.clone());
     let end = Time {
         at: e.start.at + e.length,
         zone: e.start.zone.clone(),

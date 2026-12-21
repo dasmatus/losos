@@ -18,9 +18,10 @@
 //! only make both slower. A second ask meanwhile gets 429 and the page tries
 //! again. `DELETE` stops one.
 
+mod answer;
 pub mod model;
 
-use losos_plugin::{http, Cache, Caller, Clock, Config, Jobs, Plugin, Random, Request, Response};
+use losos_plugin::{http, Cache, Caller, Config, Jobs, Plugin, Random, Request, Response};
 use model::{Ask, Kept, State};
 use serde_json::{json, Value};
 
@@ -166,6 +167,8 @@ fn start(req: &Request) -> Response {
             state: "queued".into(),
             answer: String::new(),
             cut: ask.cut,
+            thinking: false,
+            repeated: false,
             error: None,
         },
     };
@@ -222,7 +225,8 @@ impl Plugin for AssistantPlugin {
         let Some(mut kept) = Cache::get_json::<Kept>(&key(&id)) else {
             return;
         };
-        match answer(&mut kept, &ask) {
+        let url = base_url().ok_or_else(|| "this box runs no language model".to_string());
+        match url.and_then(|url| kept.answer(&ask, &url)) {
             Ok(()) => {}
             Err(why) => {
                 losos_plugin::Log::warn(&format!("an ask failed: {why}"));
@@ -235,59 +239,6 @@ impl Plugin for AssistantPlugin {
         }
         save(&kept);
     }
-}
-
-/// Stream the model's answer into the cache.
-fn answer(kept: &mut Kept, ask: &Ask) -> Result<(), String> {
-    let id = kept.state.id.clone();
-    let url = base_url().ok_or("this box runs no language model")?;
-    kept.state.state = "running".into();
-    save(kept);
-    let body = model::chat_body(&model_name(), context(), ask);
-    let stream = http::Request::post(&format!("{url}/api/chat"))
-        .json(&body)
-        // The whole job but ten seconds: the first token can be minutes
-        // away on two old cores reading 2,500 tokens of material.
-        .timeout_ms(1_790_000)
-        .send()
-        .map_err(|e| format!("the model did not answer: {e}"))?;
-    if !(200..300).contains(&stream.status) {
-        return Err(format!("the model answered {}", stream.status));
-    }
-    let mut pending: Vec<u8> = Vec::new();
-    let mut written = Clock::monotonic_ms();
-    loop {
-        if Cache::get(&stop_key(&id)).is_some() {
-            return Ok(());
-        }
-        let Some(bytes) = stream
-            .read(16 * 1024)
-            .map_err(|e| format!("reading the answer: {e}"))?
-        else {
-            break;
-        };
-        pending.extend_from_slice(&bytes);
-        while let Some(at) = pending.iter().position(|b| *b == b'\n') {
-            let line: Vec<u8> = pending.drain(..=at).collect();
-            let Some(chunk) = model::parse_chunk(&String::from_utf8_lossy(&line)) else {
-                continue;
-            };
-            if let Some(e) = chunk.error {
-                return Err(e);
-            }
-            kept.state.answer.push_str(&chunk.text);
-            if chunk.done {
-                kept.state.state = "done".into();
-                kept.state.answer = kept.state.answer.trim().to_string();
-                return Ok(());
-            }
-        }
-        if Clock::monotonic_ms().saturating_sub(written) >= WRITE_EVERY_MS {
-            save(kept);
-            written = Clock::monotonic_ms();
-        }
-    }
-    Err("the answer ended before the model said it was done".into())
 }
 
 losos_plugin::export!(AssistantPlugin);

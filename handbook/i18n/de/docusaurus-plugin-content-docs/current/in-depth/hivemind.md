@@ -147,3 +147,5 @@ Unter der Liste zeigt **Code anzeigen** den Kopplungscode dieser Box, und
 das Formular daneben koppelt mit einer Box, die einen zeigt: Geben Sie
 deren Namen ein, etwa `other-box.local`, und ihren Code. Nur
 Administratoren sehen den Abschnitt.
+
+![Der Bereich Hive auf der Mesh-Seite mit dem Status dieser Box, den gekoppelten Boxen attic.local und garage.local, der Schaltfläche zum Anzeigen eines Codes und dem Kopplungsformular.](@site/docs/img/mesh-hive-de.png)

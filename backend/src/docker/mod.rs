@@ -7,12 +7,13 @@
 mod account;
 mod daemon;
 mod engine;
+pub mod mesh;
 mod swarm;
 
 pub use account::Account;
 pub use daemon::Daemon;
 pub use engine::Engine;
-pub use swarm::{Swarm, SwarmJoin};
+pub use swarm::{Swarm, SwarmJoin, SwarmNode, SwarmStatus};
 
 #[cfg(test)]
 mod tests;

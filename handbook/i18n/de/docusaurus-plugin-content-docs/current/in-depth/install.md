@@ -58,6 +58,13 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`) und behält `ID=nixos`.
   ist hauptsächlich zum Testen in einer VM gedacht.
   Das Menü gibt es nur auf dem Installer-ISO. Die installierte Appliance
   zeigt es nie.
+- **Wähle, wie sich die Festplatte öffnet, oder lass den Installer wählen.**
+  Auf einem Rechner mit TPM-Chip folgt ein zweites Menü: Automatic, nur der
+  TPM-Chip, der Chip und ein Tang-Server zu Hause, ein Schlüssel auf der
+  Boot-Partition und auf einem Medium für eine Edge der Chip und die Edge.
+  Drücke die Zahl. Ohne Antwort innerhalb von 30 Sekunden nimmt es
+  Automatic. [TPM und der Festplattenschlüssel](/reference/tpm.md#choosing-at-install)
+  erklärt jede Wahl.
 - **Netzwerk anschließen.** Der Installer klont den Flake zur Laufzeit.
   Ohne Netzwerk zeigt der Bildschirm, dass er darauf wartet, und die
   Installation geht von selbst weiter, sobald ein Kabel steckt. Für WLAN
@@ -65,7 +72,7 @@ os-release (`NAME=LosOS`, `IMAGE_VERSION`) und behält `ID=nixos`.
 
 ## Was der Installer tut {#what-the-installer-does}
 
-Nach der Firmware-Wahl läuft der Installer unbeaufsichtigt. Er findet jede
+Nach diesen beiden Wahlen läuft der Installer unbeaufsichtigt. Er findet jede
 fest eingebaute Festplatte, fasst alle in einer LVM-Volume-Group zusammen,
 verschlüsselt sie mit LUKS, formatiert `/persist` als ext4 und installiert.
 
@@ -90,15 +97,11 @@ eine Anzeige findet, gibt der Installer dasselbe als Text auf tty1 aus.
   kommt. Derselbe Zufallsschlüssel, mit dem das Volume formatiert wurde,
   bleibt im verschlüsselten Volume unter `/etc/keys/persist-keyfile` als
   Wiederherstellungs-Slot.
-- Ohne Chip, oder mit `losos-ctl install --no-tpm` aus der Shell des
-  Installers, wird diese Schlüsseldatei stattdessen in die initrd
-  eingebacken. Sie liegt dann auf der unverschlüsselten ESP, und jeder, der
-  die Festplatte mitnimmt, kann die Daten lesen. Der Installer sagt,
-  welche der beiden Varianten er gewählt hat. Auf einem Rechner ohne Chip
-  zeigt der Bildschirm während der Installation und an ihrem Ende eine
-  Warnung. `--tpm` macht einen fehlenden
-  Chip zu einem Fehler statt zu einer stillen Installation mit
-  Schlüsseldatei.
+- Ohne Chip, oder wenn auf dem Bildschirm des Installers "A key on the boot
+  partition" gewählt wird, wird diese Schlüsseldatei stattdessen in die
+  initrd eingebacken. Sie liegt dann auf der unverschlüsselten ESP, und
+  jeder, der die Festplatte mitnimmt, kann die Daten lesen. Der Bildschirm
+  zeigt dann während der Installation und an ihrem Ende eine Warnung.
   [TPM und der Festplattenschlüssel](/reference/tpm.md) erklärt, wofür der Chip da ist
   und worauf eine Box ohne ihn verzichtet.
 - Gib einer VM ein TPM (swtpm, siehe unten), sonst installiert sie im

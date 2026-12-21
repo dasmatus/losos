@@ -14,8 +14,9 @@ import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
 import { NameDialog, explain, failed } from "./dialogs";
 import { EntryTable, SelectionBar, folderHref, sortEntries, type SortKey } from "./entries";
 import { createPaper, type Kind } from "./office/paper/new";
+import { NewDocument } from "./office/paper/new-menu";
 import { bump, enqueue, useRevision } from "./store";
-import { ArrowRight, ChartColumn, CloudUpload, File as FileIcon, FilePlus, FileSpreadsheet, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
+import { ArrowRight, ChartColumn, CloudUpload, File as FileIcon, FileSpreadsheet, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
 
 type Loaded = { state: "loading" } | { state: "error"; message: string; missing: boolean } | { state: "ready"; entries: Entry[] };
 
@@ -203,10 +204,7 @@ export function FilesView() {
       <div className="flex min-h-9 flex-wrap items-center gap-3">
         <Crumbs path={path} />
         <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => newDocument("paper")} disabled={making} data-new="paper">
-            <KeylineIcon icon={FilePlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("office.md.newDoc")}</span>
-          </Button>
+          <NewDocument here={entries} onBlank={() => newDocument("paper")} disabled={making} />
           <Button size="sm" variant="secondary" onClick={() => newDocument("slides")} disabled={making} data-new="slides">
             <KeylineIcon icon={ChartColumn} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("office.md.newDeck")}</span>

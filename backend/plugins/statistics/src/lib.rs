@@ -69,8 +69,7 @@ impl Plugin for StatisticsPlugin {
             .fetch(4 << 20)
             .ok()
             .and_then(|a| a.json::<serde_json::Value>())
-            .map(|v| model::ports(&v))
-            .unwrap_or_default();
+            .map_or_default(|v| model::ports(&v));
         let ring: Ring = Cache::get_json(RING).unwrap_or_default();
         Response::ok(&model::report(&live, &ring, &ports))
     }

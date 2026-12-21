@@ -19,8 +19,7 @@ fn p(login: &str) -> Person {
     let mut c = login.chars();
     let name: String = c
         .next()
-        .map(|f| f.to_uppercase().chain(c).collect())
-        .unwrap_or_default();
+        .map_or_default(|f| f.to_uppercase().chain(c).collect());
     Person::named(login, &name)
 }
 
@@ -525,5 +524,5 @@ async fn a_box_cannot_offer_files_of_another_box() {
         perm: Perm::Read,
     };
     assert!(matches!(l.request(forged).await, Err(MeshError::Remote(ref c)) if c == "forbidden"));
-    assert!(b.incoming("eva").is_empty());
+    assert_eq!(b.incoming("eva").len(), 0);
 }

@@ -59,9 +59,9 @@ losos options set hardening.usbguard true   # block USB devices not present at b
 Jeder Befehl ist ein eigenes Apply mit eigenem Rebuild.
 
 :::note[Was hardened_malloc nicht erreicht]
-`hardened_malloc` arbeitet per Preloading und erreicht deshalb weder k3s,
-rke2 noch containerd, die statische Go-Binaries sind, und auch nichts
-innerhalb eines Pods.
+`hardened_malloc` arbeitet per Preloading und erreicht deshalb weder Docker,
+containerd noch statische Go-Binaries, und auch nichts innerhalb eines
+Containers.
 :::
 
 ## Bewusst weggelassen {#left-out-on-purpose}
@@ -70,6 +70,6 @@ innerhalb eines Pods.
 
 | Einstellung           | Warum nicht                                                     |
 | --------------------- | --------------------------------------------------------------- |
-| strikter `rp_filter`  | Verwirft mDNS-Antworten (der einzige Weg, die Box zu finden) und legt Calico lahm. Er steht auf `2` (lose). |
-| keine User-Namespaces | Stoppt beide Kubelets und containerd.                           |
+| strikter `rp_filter`  | Verwirft mDNS-Antworten (der einzige Weg, die Box zu finden) und legt Overlay-Netzwerke lahm. Er steht auf `2` (lose). |
+| keine User-Namespaces | Stoppt Rootless Docker und containerd.                          |
 | `noexec` auf `/tmp`   | Dort laufen Nix-Builds, und der nächtliche Rebuild muss funktionieren. |

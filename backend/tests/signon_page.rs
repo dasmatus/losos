@@ -140,7 +140,7 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
     )
     .await;
     assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
-    assert!(header(&wrong, "set-cookie").is_empty());
+    assert_eq!(header(&wrong, "set-cookie"), "");
     let html = String::from_utf8(read_body(wrong).await.to_vec()).expect("utf-8");
     assert!(html.contains("did not work") && html.contains("value=\"eva\""));
     assert!(
@@ -152,7 +152,7 @@ async fn a_refusal_and_a_foreign_form_show_the_page_again() {
         .insert_header(("origin", "https://evil.example"));
     let foreign = call_service(&app, foreign.to_request()).await;
     assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
-    assert!(header(&foreign, "set-cookie").is_empty());
+    assert_eq!(header(&foreign, "set-cookie"), "");
 
     let cross = post(&format!("username=eva&password={}", eva.password))
         .insert_header(("sec-fetch-site", "cross-site"));

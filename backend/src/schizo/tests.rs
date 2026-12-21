@@ -121,7 +121,7 @@ fn the_order_waits_for_every_other_computer_until_it_confirms() {
     );
     assert!(s.ack("c", &order, 900_001).unwrap());
     assert_eq!(check_in(&s, "c", 900_002).wipe, None);
-    assert!(s.waiting().unwrap().is_empty());
+    assert_eq!(s.waiting().unwrap(), [] as [std::string::String; 0]);
     // d joined later and never confirmed: it hears of it too.
     assert!(check_in(&s, "d", 900_003).wipe.is_some());
 }
@@ -134,7 +134,7 @@ fn onion_addresses_go_round_while_it_is_on() {
     let p = s
         .policy("a", "a", Some(&onion_a), Some(&onion_box), 2)
         .unwrap();
-    assert!(p.peers.is_empty());
+    assert_eq!(p.peers, [] as [crate::schizo::Peer; 0]);
     s.set(true, false, None, |_| false, 3).unwrap();
     let p = s
         .policy("b", "b", Some("not an onion"), Some(&onion_box), 4)

@@ -114,9 +114,9 @@ impl Fake {
                 }
                 json!({})
             }
-            "SieveScript/get" => json!({ "list": self.script.as_ref().map(|b| vec![
+            "SieveScript/get" => json!({ "list": self.script.as_ref().map_or_default(|b| vec![
                 json!({ "id": "sc", "name": "losos", "blobId": b, "isActive": true })
-            ]).unwrap_or_default() }),
+            ]) }),
             "SieveScript/set" => {
                 let blob = a["update"]["sc"]["blobId"]
                     .as_str()

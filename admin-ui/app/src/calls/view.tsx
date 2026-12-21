@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { WorkerStats } from "./e2ee-protocol";
+import { useRingtone } from "./ringtone";
 import { CameraOff, KeyRound, Mic, MicOff, MonitorOff, MonitorSpeaker, PaintBucket, Phone, PhoneOff, Video as VideoIcon } from "@keyline-icons/react";
 
 export interface Tile {
@@ -325,6 +326,7 @@ export interface RingingProps {
 
 export function RingingCard(p: RingingProps) {
   const t = useT();
+  useRingtone(true);
   return (
     <div
       role="alertdialog"
@@ -341,10 +343,7 @@ export function RingingCard(p: RingingProps) {
             })}
           </p>
           {p.room ? <p className="truncate text-[13px] text-muted">{t("calls.inRoom", { room: p.room })}</p> : null}
-          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted">
-            <KeylineIcon icon={KeyRound} size={13} />
-            {t("calls.encrypted")}
-          </p>
+          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted"><KeylineIcon icon={KeyRound} size={13} />{t("calls.encrypted")}</p>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">

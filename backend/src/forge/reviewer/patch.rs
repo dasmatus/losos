@@ -331,7 +331,7 @@ index 1111111..2222222 100644
     #[test]
     fn a_hunk_that_only_removes_is_nothing_to_review() {
         let hunks = parse("@@ -1,2 +1,1 @@\n a\n-b\n");
-        assert!(hunks.is_empty());
+        assert_eq!(hunks, [] as [crate::forge::reviewer::patch::Hunk; 0]);
     }
 
     #[test]

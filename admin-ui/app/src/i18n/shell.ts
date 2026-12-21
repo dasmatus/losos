@@ -176,9 +176,9 @@ export default defineMessages({
     de: "Bevor der Installer startet, prüft er sein eigenes Systemabbild gegen eine SHA-256-Summe auf seiner Kernel-Kommandozeile.",
   },
   "shell.facts.17": {
-    en: "LosOS Cloud runs on this box itself and LosOS Repos in a Kubernetes cluster of its own here, so both stay up when the mesh is away.",
-    sk: "LosOS Cloud beží priamo na tomto zariadení a LosOS Repos vo vlastnom klastri Kubernetes tu, takže oba fungujú, aj keď sieť nie je dostupná.",
-    de: "LosOS Cloud läuft direkt auf dieser Box und LosOS Repos in einem eigenen Kubernetes-Cluster hier, deshalb bleiben beide erreichbar, wenn das Mesh weg ist.",
+    en: "LosOS Cloud runs on this box itself and LosOS Repos on its Docker Swarm here, with Hivemind pooling the storage, so both stay up when the edge or the rest of the mesh is away.",
+    sk: "LosOS Cloud beží priamo na tomto zariadení a LosOS Repos na jeho Docker Swarme tu, pričom Hivemind spája úložisko, takže oba fungujú, aj keď je edge alebo zvyšok siete nedostupný.",
+    de: "LosOS Cloud läuft direkt auf dieser Box und LosOS Repos auf ihrem Docker Swarm hier, mit Hivemind als Speicherpool, deshalb bleiben beide erreichbar, wenn der Edge oder der Rest des Mesh weg ist.",
   },
   "shell.signIn.useSignIn": {
     en: "Sign in with your name instead",

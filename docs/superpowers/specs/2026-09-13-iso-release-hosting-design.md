@@ -1,7 +1,7 @@
 # Hosting installer ISO releases off-forge
 
 This repository already released: a `v*` tag built the ISO and attached it to a
-Forgejo release, proven on `v0.0.1-ci-test` and `v0.1.0`. What it could not do
+LosOS Repos release, proven on `v0.0.1-ci-test` and `v0.1.0`. What it could not do
 was release *twice*. `nix/disk-images.nix:56-66` already said where this was
 going — a larger image "cannot be published on Codeberg", and if it ever is
 published "it goes somewhere that hosts large files".
@@ -60,7 +60,7 @@ buzzheavier's free tier keeps a file for **8 days**, adds 2 days per download
 days**. Neither repository's ISO will see 30 downloads, so every published link
 dies about a week after the release unless something refreshes it.
 
-`.forgejo/workflows/refresh.yml` re-uploads the newest release's image and
+`.repos/workflows/refresh.yml` re-uploads the newest release's image and
 rewrites that release's body with the new link. Design notes:
 
 - **Twice weekly (Mon + Thu), not weekly.** Against an 8-day floor a weekly run
@@ -87,7 +87,7 @@ nothing else in this design changes.
 ## Composite actions
 
 The upload, release and prune steps are local composite actions under
-`.forgejo/actions/`. Forgejo resolves `uses: ./…` from the checked-out tree, so
+`.repos/actions/`. LosOS Repos resolves `uses: ./…` from the checked-out tree, so
 **every job using one must run `actions/checkout` first.**
 
 - `publish-buzz` — upload, with an explicit retry loop (curl's `--retry` reports
@@ -97,7 +97,7 @@ The upload, release and prune steps are local composite actions under
   `curl -K` config file under `umask 077`, never argv, because on a shared
   runner `ps` would otherwise expose it for the whole upload — and the token is
   the account id itself, which cannot be scoped.
-- `forgejo-release` — create a release for a tag, or replace an existing body
+- `repos-release` — create a release for a tag, or replace an existing body
   (`mode: patch`, which the refresh depends on: it replaces outright rather than
   appending, so a dead link leaves the page). Every call checks its HTTP status
   explicitly, because `curl -sS` exits 0 on a 4xx.
@@ -129,7 +129,7 @@ here.
 | Symptom | Cause |
 |---|---|
 | `BUZZHEAVIER_TOKEN is unset` | Secret missing, or the run is a fork PR. |
-| `BUZZ_PARENT_ID is unset` | Variable missing — or this Forgejo does not support the `vars` context, in which case hardcode it in the workflow `env:`. |
+| `BUZZ_PARENT_ID is unset` | Variable missing — or this LosOS Repos does not support the `vars` context, in which case hardcode it in the workflow `env:`. |
 | `release … has no release.json asset` | The release predates this workflow. Re-run the release lane for that tag. |
 | `nix copy` fails in refresh | The image was evicted from the cache. Re-run the release lane for that tag. |
 | `substituted image does not match the release` | The cache served different bytes than the release recorded. Do not publish; investigate. |
@@ -157,7 +157,7 @@ releases must not collide in one buzzheavier directory.
 installables as an input. The one real difference between the copies survives as
 `require-token`: three lanes skip when the secret is absent, because a fork's
 pull request gets no secrets and failing there would turn every outside
-contribution red for a reason the contributor cannot fix — while the Nextcloud
+contribution red for a reason the contributor cannot fix — while the LosOS Cloud
 image lane fails, because there is no point spending ten minutes building an
 image with nowhere to put it.
 

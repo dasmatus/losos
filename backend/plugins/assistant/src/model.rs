@@ -1,8 +1,9 @@
 //! What an ask is, what the model is told, and how its answer is read.
 //! Plain functions, so the host build tests them without a model.
 
+use losos_ai_guard::Mode;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::fmt::Write as _;
 
 /// The longest question, in characters.
@@ -16,8 +17,6 @@ pub const MAX_SOURCES: usize = 8;
 pub const MAX_SOURCE_CHARS: usize = 9000;
 /// The longest answer, in tokens. A few sentences or a short list.
 pub const MAX_ANSWER_TOKENS: u32 = 700;
-/// Kept low: the answer should follow the material, not invent.
-const TEMPERATURE: f64 = 0.2;
 /// The languages the admin page speaks.
 const LANGS: [(&str, &str); 3] = [("en", "English"), ("sk", "Slovak"), ("de", "German")];
 
@@ -171,51 +170,19 @@ pub fn user_message(ask: &Ask) -> String {
     out
 }
 
-/// The body of Ollama's `/api/chat`.
-#[must_use]
-pub fn chat_body(model: &str, context: u32, ask: &Ask) -> Value {
-    json!({
-        "model": model,
-        "stream": true,
-        // A summary or an answer about one document: thinking first made a
-        // two-sentence summary take minutes on two cores.
-        "think": false,
-        "messages": [
-            { "role": "system", "content": system_prompt(&ask.lang) },
-            { "role": "user", "content": user_message(ask) },
-        ],
-        "options": {
-            "num_ctx": context,
-            "num_predict": MAX_ANSWER_TOKENS,
-            "temperature": TEMPERATURE,
-        },
-    })
-}
-
-/// One line of Ollama's stream, read.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Chunk {
-    pub text: String,
-    pub done: bool,
-    pub error: Option<String>,
-}
-
-pub fn parse_chunk(line: &str) -> Option<Chunk> {
-    let line = line.trim();
-    if line.is_empty() {
-        return None;
+impl Ask {
+    /// The streamed body of Ollama's `/api/chat`, reasoning first or not.
+    #[must_use]
+    pub fn chat(&self, model: &str, context: u32, mode: Mode) -> Value {
+        let system = system_prompt(&self.lang);
+        mode.chat(
+            model,
+            context,
+            MAX_ANSWER_TOKENS,
+            &system,
+            &user_message(self),
+        )
     }
-    let Ok(v) = serde_json::from_str::<Value>(line) else {
-        return Some(Chunk {
-            error: Some("the model's answer was not JSON".into()),
-            ..Chunk::default()
-        });
-    };
-    Some(Chunk {
-        text: v["message"]["content"].as_str().unwrap_or("").to_string(),
-        done: v["done"].as_bool() == Some(true),
-        error: v["error"].as_str().map(str::to_string),
-    })
 }
 
 /// Whether Ollama's model list holds `wanted` (a name without a tag is its
@@ -246,6 +213,12 @@ pub struct State {
     pub state: String,
     pub answer: String,
     pub cut: bool,
+    /// The model is still reasoning before it answers.
+    #[serde(default)]
+    pub thinking: bool,
+    /// The answer began to repeat itself and was cut there.
+    #[serde(default)]
+    pub repeated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }

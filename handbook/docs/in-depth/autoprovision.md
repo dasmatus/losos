@@ -11,13 +11,13 @@ Autoprovision is the LosOS installer for machines the mesh boots from the
 network, plus the sync that keeps the modified box configuration the same on
 every box of the local mesh. The three pieces:
 
-* `losos-ctl provision` — `losos-ctl install` with one extra step in front:
+* `losos-ctl provision`: `losos-ctl install` with one extra step in front.
   the machine takes the mesh's configuration from a *mirror*, so a box that
   provisions runs what the mesh runs, not the stock defaults.
-* `nixosConfigurations.netboot` — the netboot flavor of the install medium:
+* `nixosConfigurations.netboot`: the netboot flavour of the install medium,
   kernel, initrd and squashfs store for a PXE/iPXE client, whose autorun ends
   in `losos-ctl provision`.
-* `losos.autoprovision.enable` — the box-side sync: lososd keeps this box's
+* `losos.autoprovision.enable`: the box-side sync. lososd keeps this box's
   `modules/overrides.nix` in step with the boxes it is paired with in
   [hivemind](hivemind.md), so a change applied on one box reaches the others.
 
@@ -152,20 +152,20 @@ same way on every box. The folder's key is the same on every box and no
 secret: it holds what `/etc/nixos` of any mesh box holds, and the signatures,
 not the key, decide what is taken.
 
-lososd's configuration reconciler — the same thread that keeps the
-configuration repository on the box's own LosOS Repos — gathers the folder
-every half minute and picks the newest copy whose signature holds (by its
-signed time, then box name, so every box picks the same one). It decides
-with two facts: the box's text and that copy, against what it last recorded
-of both. Both moved → the later signature wins. Only one side moved → that
-side is the truth; the box writes its own copy or takes. A copy whose
-signature does not hold never hides one that does: it is left alone, and
+lososd's configuration reconciler (the same thread that maintains the
+configuration repository on LosOS Repos) checks the folder every half
+minute and picks the newest copy with a valid signature, breaking ties by
+signed time and then box name so every box picks the same one. It compares
+the box's text and that copy against what it last recorded for both. If
+both changed, the later signature wins. If only one side changed, that side
+wins and the box either writes its own copy or adopts the remote one. A
+copy with an invalid signature never hides a valid one; it is ignored and
 named in the report.
 
-A take goes through the checks under [Signatures](#signatures) and then the
-gates every Apply does — the shape check, the option document, and the edge
-gate — and if anything is refused it stays refused with the reason in the
-History pane's mesh line (`GET /api/config`, field `mesh`). When the folder
+Adopting a copy runs the checks under [Signatures](#signatures) and then
+the same gates as every Apply: the shape check, the option document and the
+edge gate. If anything is refused, it stays refused and the reason appears
+in the History pane's mesh line (`GET /api/config`, field `mesh`). When the folder
 holds no signed copy yet, the first box to check writes its own. And when a
 provisioned box installs a configuration that later moves on, the next sync
 writes it and every box rebuilds with it; that is precisely the point.
@@ -175,10 +175,10 @@ writes it and every box rebuilds with it; that is precisely the point.
 All three keepers of `/etc/nixos` run on one daemon thread and take the one
 state lock, so they cannot write at the same time:
 
-* LosOS Repos — this *box's own* configuration, private (`losos.configRepo.
+* LosOS Repos: this *box's own* configuration, private (`losos.configRepo.
   enable`), covering every file it holds.
-* the published branch — new LosOS versions ([Install in depth](install.md)).
-* the mesh's folder — the *mesh's* `modules/overrides.nix` only; machine
+* The published branch: new LosOS versions ([Install in depth](install.md)).
+* The mesh's folder: the *mesh's* `modules/overrides.nix` only; machine
   facts never travel there.
 
 Taking a mesh's configuration means running what the boxes you trust sign:

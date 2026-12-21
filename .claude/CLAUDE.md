@@ -301,14 +301,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Diagrams.
 - `cloud.nix` + `backend/src/cloud/` (`losos-cloud`): LosOS Cloud, the
   owner's files, photos, calendars, contacts and boards, in the browser at
-  `/cloud/` (`admin-ui/app/cloud/`) and to the Nextcloud desktop and phone
-  apps over the addresses they know (`/status.php`, `/remote.php/`,
-  `/ocs/`, `/index.php/`, and `/nextcloud/` for apps set up against the old
-  Nextcloud). SQLite plus files under `/var/lib/losos-cloud/<login>/files`,
-  a Unix socket only nginx opens. `losos-cloud-from-nextcloud` moves a box
-  that ran Nextcloud over once, files, calendars, contacts, boards, app
-  passwords and trash, and leaves Nextcloud's leftovers for the erase;
-  `nix/tests/cloud-from-nextcloud.nix` boots a real Nextcloud and checks it.
+  `/cloud/` (`admin-ui/app/cloud/`) and to desktop and phone apps over the
+  addresses they know (`/status.php`, `/remote.php/`, `/ocs/`,
+  `/index.php/`). SQLite plus files under `/var/lib/losos-cloud/<login>/files`,
+  a Unix socket only nginx opens.
   LosOS Cloud draws the admin SPA's own top bar, sidebar and palette
   (`components/app-shell.tsx`, `src/lib/site.tsx` for links across the two
   routers); `nix/tests/cloud-shell.nix` measures that frame on every page
@@ -321,7 +317,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (agent) joins the edge's mesh. nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
-  backend crate): LosOS Repos, the box's Git server in place of Forgejo.
+  backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
   accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
@@ -342,21 +338,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at `/repos/`: nginx serves them, strips `/git` from `/repos/api/` and the
   smart-HTTP paths to the socket. A write with sign-in headers and no
   token is refused when `Sec-Fetch-Site`/`Origin` say another site sent
-  it (`server::cross_site`). A box upgraded from Forgejo runs `losos-repos-forgejo-import`
-  before LosOS Repos: it moves the repositories, exports Forgejo's Postgres
-  (a private copy of the data dir when Postgres is off) or SQLite, keeps a
-  full dump, and `forge/import.rs` takes in accounts, tokens (Forgejo's
-  PBKDF2 hash and salt, so old values work), issues and the rest in one
-  transaction, idempotent through `forgejo_ids`. Anything not carried over
-  is named in `/var/lib/losos-repos/forgejo/import.json`; nothing of
-  Forgejo's is deleted. `nix/tests/repos-forgejo.nix` switches a real
-  Forgejo box to LosOS Repos and checks every record. The old
-  `losos.forgejo.*` names stay as hidden aliases (`lib.doRename`,
-  `options.rs` `ALIASES`). `nix/tests/repos.nix` boots it with a laptop.
+  it (`server::cross_site`). `nix/tests/repos.nix` boots it with a laptop.
 - LosOS Wiki (`backend/src/forge/wiki.rs`, `admin-ui/app/src/{wikis,wiki}/`):
-  a repository's wiki is `<name>.wiki.git` beside it, Forgejo's layout, so
-  a box moved from Forgejo keeps its wikis (`names::repo` refuses `.wiki`
-  names, adoption skips them). The repository's people read and write it;
+  a repository's wiki is `<name>.wiki.git` beside it (`names::repo` refuses
+  `.wiki` names, adoption skips them). The repository's people read and write it;
   a save is a commit made with plumbing, refused with 409 over a page that
   changed meanwhile. `/wikis` in the admin SPA is the box's directory of
   wikis (spaces, LosOS Cloud's knowledge bases from `GET /kb/api/`, the
@@ -690,7 +675,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
-- `nix/fast-build.nix`: every Rust binary links with mold and compiles
+- `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.
   A pull request runs only the jobs its files reach: the `changes` job maps
@@ -698,8 +683,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   one check that sums the run up. Main, tags, the weekly run and the
   `ci: full` label run everything. A new file a job reads from outside its
   own folders goes into that job's lane in the script.
-  `fmt-bot` pushes `cargo fmt` to main, `iso` imports `losos-ctl` as an
-  artifact and boots the ISO under OVMF and SeaBIOS, tags run
+  `fmt-bot` opens a pull request with `cargo fmt` when a push to main
+  leaves the tree unformatted (`main` refuses a bot push), `iso` imports
+  `losos-ctl` as an artifact and boots the ISO under OVMF and SeaBIOS, tags run
   `release-media`. `history-scrub.yml` rewrites the history after every push
   to main (rules in `.github/scripts/scrub-message.py`), pushing branches
   with the `HISTORY_SCRUB_DEPLOY_KEY` deploy key and tags with the CI token.
@@ -756,9 +742,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
    `127.0.0.1`. Test against lososd's `:8082` or with a LAN source address.
 10. LosOS Cloud listens on a Unix socket only nginx's group may open; that
     is what makes `X-Losos-Cloud-User` believable. Never give it a TCP port.
-11. Keep `/status.php`, `/remote.php/`, `/ocs/`, `/index.php/`,
-    `/public.php/` and `/nextcloud/` routed to LosOS Cloud. Phones and
-    desktops set up against Nextcloud keep calling them.
+11. Keep `/status.php`, `/remote.php/`, `/ocs/`, `/index.php/` and
+    `/public.php/` routed to LosOS Cloud. Desktop and phone apps keep
+    calling them.
 12. Sign-in is LosOS Login (`losos-login.service`) at `/auth/` over the
     people file lososd writes. Keep the spare-key Bearer bypass in the authz
     location and the spare-key path in the dialog. lososd trusts
@@ -789,7 +775,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     trade 403s. The `/api/market*` relay answers 200 `{available:false}`
     when the market is off; the SPA latches a 404 as "not served". Never add
     a registrar key that can move escrowed money alone.
-19. In `nix/fast-build.nix` the stdenv is mold first with ccache around it,
+19. In `nix/fast-build.nix` the stdenv is lld first with ccache around it,
     and `RUSTC_WRAPPER` is a script not named `sccache`. Either way round
     silently caches nothing.
 20. Don't add `restrict=on` to the ISO boot test's netdev; QEMU then offers
@@ -1039,11 +1025,11 @@ quotes (it used to cut inside them, which mangled the default
 
 **Workloads and the single front door** (`modules/containers.nix` +
 `modules/cluster.nix` + `modules/cloud.nix` + `modules/repos.nix`):
-systemd-nspawn is gone, and so are Nextcloud and Forgejo. LosOS Cloud and
+systemd-nspawn is gone. LosOS Cloud and
 LosOS Repos are host services of their own on Unix sockets, and the box's own
 k3s cluster runs only the apps of its shared side. Nginx holds the web ports
 (Traefik holds only the installed apps' LAN range): path-based routing on the appliance's mDNS name
-(`/cloud/` plus the Nextcloud client addresses, `/repos/`) and the admin SPA on
+(`/cloud/` plus the app client addresses, `/repos/`) and the admin SPA on
 the same vhost. `admin-ui/design-system/` (`tokens.css` + `losos.css`, plus
 a `react/` wrapper package for claude.ai/design) is **dev-machine-only and no
 longer served at all** — the shipped SPA carries its own palette in
@@ -1274,13 +1260,11 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   for the shape check of a password one of the owner's computers offers
   (`crate::devices`) and the LosOS Repos requests: never `curl -u`, and
   `signin::validate_candidate` checks shape only.
-- **LosOS Cloud keeps answering where Nextcloud did.** `modules/cloud.nix`
-  routes `/status.php`, `/remote.php/`, `/ocs/`, `/index.php/`,
-  `/public.php/` and the whole `/nextcloud/` prefix to the same socket, and
-  `/.well-known/{caldav,carddav}` redirect to `/remote.php/dav/`. A phone
-  set up against the old Nextcloud signs in again with its app password,
-  which the migration carried over. Dropping a route strands those
-  devices silently.
+- **LosOS Cloud keeps answering app addresses.** `modules/cloud.nix`
+  routes `/status.php`, `/remote.php/`, `/ocs/`, `/index.php/` and
+  `/public.php/` to the same socket, and `/.well-known/{caldav,carddav}`
+  redirect to `/remote.php/dav/`. A phone or desktop app signs in with its
+  app password. Dropping a route strands those devices silently.
 - **Hand-written widgets run in `/widget-frame/`, never in the admin page.**
   The owner's HTML/script (`backend/src/look.rs`, `GET/POST /api/look*`)
   is drawn by `<iframe sandbox="allow-scripts" src="/widget-frame/">`
