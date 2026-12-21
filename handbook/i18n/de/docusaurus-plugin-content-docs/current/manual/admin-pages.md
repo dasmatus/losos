@@ -58,14 +58,17 @@ Personen anmeldet.
 
 ## Suche \{#search}
 
-Die Lupe oben in der Seitenleiste öffnet eine Liste, die Seiten, Apps,
-Dateien, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
+Die Lupe oben in der Seitenleiste öffnet eine Liste, die Seiten,
+Unterhaltungen, Apps, Dateien, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
 Admin-Seite ebenfalls (Cmd+Umschalt+P auf einem Mac), ebenso Strg+K (Cmd+K
 auf einem Mac), und genauso ein Doppelpunkt, den du irgendwo außerhalb eines
 Textfelds tippst. Sie findet:
 
 - die Bereiche und Einstellungsbereiche, nach Namen oder nach einem Wort wie
   „gpu“ oder „hostname“, in der Sprache auf dem Bildschirm oder auf Englisch
+- deine Unterhaltungen in LosOS Chat, nach Namen, und Personen, denen du
+  schreiben kannst; die Namen bleiben bis zum Abmelden in diesem Browser,
+  Nachrichten werden nicht durchsucht
 - die Apps in LosOS Cloud und LosOS Repos
 - Dateien und Ordner in LosOS Cloud, nach Namen
 - LosOS Sheets und deine Arbeitsbücher, nach Namen

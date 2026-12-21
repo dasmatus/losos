@@ -30,12 +30,12 @@ import {
 } from "./sources";
 import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { closePalette, paletteState, subscribePalette } from "./store";
-import { boxPeople } from "@/chat/session";
-import { getTag } from "@/lib/api";
+import { onChatPage, useChatItems } from "./chats";
 import { KeylineIcon } from "@/lib/icon";
-import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Search } from "@keyline-icons/react";
+import { CircleCheck, Code, FileSearch, FileSpreadsheet, Search } from "@keyline-icons/react";
 
-/* The command palette: one box that finds a page, a setting, an app, a file
+/* The command palette: one box that finds a page, a setting, an app, a
+ * conversation in LosOS Chat, a file
  * in LosOS Cloud, a repository in LosOS Repos or one of the owner's pins,
  * and opens it. Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it
  * from anywhere on the page (Ctrl+K yields to a rich-text/code editor
@@ -60,6 +60,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
   here: "palette.group.actions",
   pins: "pins.title",
   pages: "palette.group.pages",
+  conversations: "palette.group.conversations",
   people: "palette.group.people",
   apps: "palette.group.apps",
   files: "palette.group.files",
@@ -71,7 +72,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
+const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, conversations: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
@@ -79,7 +80,7 @@ const TEXT_MIN = 3;
 
 /** Before anything is typed: the pins, where to go, a few repositories,
  *  the open issues given to the person, what to do. */
-const IDLE_GROUPS: readonly GroupId[] = ["here", "pins", "pages", "repos", "issues", "actions"];
+const IDLE_GROUPS: readonly GroupId[] = ["here", "conversations", "pins", "pages", "repos", "issues", "actions"];
 
 interface Group {
   id: GroupId;
@@ -161,50 +162,8 @@ function PaletteBody({ initial }: { initial: string }) {
     }),
   );
 
-  // People on the box and LosOS Tag's assistants: jumping straight into a
-  // chat with one of them.
-  const [people, setPeople] = React.useState<Item[]>([]);
-  React.useEffect(() => {
-    let live = true;
-    void Promise.allSettled([boxPeople().catch(() => []), getTag().catch(() => null)]).then(
-      ([peopleRes, tagRes]) => {
-        if (!live) return;
-        const list: Item[] = [];
-        if (peopleRes.status === "fulfilled" && Array.isArray(peopleRes.value)) {
-          for (const p of peopleRes.value) {
-            list.push({
-              id: `person-${p.userId}`,
-              group: "people",
-              title: p.displayName ?? p.userId,
-              detail: p.userId,
-              icon: Message,
-              target: { kind: "href", href: `/chat/?dm=${encodeURIComponent(p.userId)}` },
-            });
-          }
-        }
-        if (tagRes.status === "fulfilled" && tagRes.value !== null && Array.isArray(tagRes.value.assistants)) {
-          for (const a of tagRes.value.assistants ?? []) {
-            if (!a.enabled) continue;
-            // The chat page resolves the domain from its own session; the
-            // href carries only the slug, and chat builds the full id.
-            const id = `assistant-${a.slug}`;
-            list.push({
-              id,
-              group: "people",
-              title: a.display,
-              detail: a.slug,
-              icon: Message,
-              target: { kind: "href", href: `/chat/?dm=@tag-${a.slug}` },
-            });
-          }
-        }
-        setPeople(list);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  const chats = useChatItems();
+  const inChat = onChatPage();
 
   const groups: Group[] = [];
   const push = (id: GroupId, items: Item[], note: Group["note"] = null): void => {
@@ -215,11 +174,14 @@ function PaletteBody({ initial }: { initial: string }) {
   };
 
   push("here", typed ? rank(here, query) : here);
+  const conversations = typed ? rank(chats.conversations, query) : inChat ? chats.conversations : [];
+  if (inChat) push("conversations", conversations);
   push("pins", typed ? rank(pinned, query) : pinned);
   // Before anything is typed the pages are a plain list of where to go;
   // the line under each name is for telling matches apart.
   push("pages", typed ? rank(pageItems(), query) : pageItems().map((item) => ({ ...item, detail: null })));
-  push("people", typed ? rank(people, query) : people);
+  if (!inChat) push("conversations", conversations);
+  push("people", rank(chats.people, query));
   push("apps", rank(appItems(), query));
   push(
     "files",

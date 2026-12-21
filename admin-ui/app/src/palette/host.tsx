@@ -1,4 +1,6 @@
 import * as React from "react";
+// Named here so sign-out wipes the conversation names on every page.
+import "@/lib/conversations";
 import { closePalette, isPaletteColon, isPaletteModK, isPaletteShortcut, openPalette, paletteState, subscribePalette } from "./store";
 
 /* The command palette (./command-palette.tsx): its own chunk, fetched the

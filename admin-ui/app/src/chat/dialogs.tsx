@@ -21,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
-import { directPartner, directRooms, isSpace, localpart, maySend, rememberBots, roomName } from "./model";
+import { directPartner, directRooms, localpart, maySend, rememberBots, roomName } from "./model";
 import { TagPersonDialog, type TagPerson } from "./person-tags";
 import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssistant } from "@/lib/api";
 import { slotState } from "./rtc";
@@ -61,24 +61,15 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-/** Put a room in a space, both ways (m.space.child and m.space.parent). */
-async function addToSpace(client: MatrixClient, spaceId: string, roomId: string): Promise<void> {
-  const via = [client.getDomain() ?? ""];
-  await client.sendStateEvent(spaceId, EventType.SpaceChild, { via }, roomId);
-  await client.sendStateEvent(roomId, EventType.SpaceParent, { via, canonical: true }, spaceId).catch(() => undefined);
-}
-
 export interface NewRoomProps {
   client: MatrixClient;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  space: string | null;
-  asSpace?: boolean;
   onCreated: (roomId: string) => void;
 }
 
-/** A new room, or a new space: name, topic, who may join, encryption. */
-export function NewRoomDialog({ client, open, onOpenChange, space, asSpace = false, onCreated }: NewRoomProps) {
+/** A new room: name, topic, who may join, encryption. */
+export function NewRoomDialog({ client, open, onOpenChange, onCreated }: NewRoomProps) {
   const t = useT();
   const ids = React.useId();
   const [name, setName] = React.useState("");
@@ -105,13 +96,11 @@ export function NewRoomDialog({ client, open, onOpenChange, space, asSpace = fal
         preset: open_ ? Preset.PublicChat : Preset.PrivateChat,
         visibility: open_ ? Visibility.Public : Visibility.Private,
         ...(alias !== "" ? { room_alias_name: alias } : {}),
-        ...(asSpace ? { creation_content: { type: "m.space" }, power_level_content_override: { events_default: 100 } } : {}),
         // A private room can hold calls from the start (MSC4196 asks for
         // the slot at creation); a public one cannot, until an admin
         // starts one.
-        initial_state: asSpace || !encrypted ? [] : open_ ? [ENCRYPTION] : [ENCRYPTION, slotState],
+        initial_state: !encrypted ? [] : open_ ? [ENCRYPTION] : [ENCRYPTION, slotState],
       });
-      if (space !== null) await addToSpace(client, space, room_id);
       onOpenChange(false);
       onCreated(room_id);
     } catch (error) {
@@ -130,8 +119,8 @@ export function NewRoomDialog({ client, open, onOpenChange, space, asSpace = fal
         }}
       >
         <DialogHeader>
-          <DialogTitle id="chat-new-room">{asSpace ? t("chat.newSpace.title") : t("chat.newRoom.title")}</DialogTitle>
-          <DialogDescription>{asSpace ? t("chat.newSpace.lead") : t("chat.newRoom.lead")}</DialogDescription>
+          <DialogTitle id="chat-new-room">{t("chat.newRoom.title")}</DialogTitle>
+          <DialogDescription>{t("chat.newRoom.lead")}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
           <Field>
@@ -145,11 +134,9 @@ export function NewRoomDialog({ client, open, onOpenChange, space, asSpace = fal
           <Row label={t("chat.newRoom.public")} hint={open_ ? t("chat.newRoom.publicOn") : t("chat.newRoom.publicOff")}>
             <Switch isSelected={open_} onChange={(on) => { setPublic(on); if (on) setEncrypted(false); }} aria-label={t("chat.newRoom.public")} />
           </Row>
-          {!asSpace && (
-            <Row label={t("chat.newRoom.encrypted")} hint={t("chat.newRoom.encryptedHint")}>
-              <Switch isSelected={encrypted} onChange={setEncrypted} aria-label={t("chat.newRoom.encrypted")} />
-            </Row>
-          )}
+          <Row label={t("chat.newRoom.encrypted")} hint={t("chat.newRoom.encryptedHint")}>
+            <Switch isSelected={encrypted} onChange={setEncrypted} aria-label={t("chat.newRoom.encrypted")} />
+          </Row>
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
@@ -319,7 +306,7 @@ export async function openDirect(client: MatrixClient, userId: string): Promise<
   return room_id;
 }
 
-export function StartChatDialog({ client, open, onOpenChange, onCreated }: Omit<NewRoomProps, "space">) {
+export function StartChatDialog({ client, open, onOpenChange, onCreated }: NewRoomProps) {
   const t = useT();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [tagging, setTagging] = React.useState<TagPerson | null>(null);
@@ -476,7 +463,7 @@ interface PublicRoom {
 }
 
 /** Join a room: the box's public rooms, or any address or ID. */
-export function JoinDialog({ client, open, onOpenChange, onJoined, space }: { client: MatrixClient; open: boolean; onOpenChange: (open: boolean) => void; onJoined: (roomId: string) => void; space: string | null }) {
+export function JoinDialog({ client, open, onOpenChange, onJoined }: { client: MatrixClient; open: boolean; onOpenChange: (open: boolean) => void; onJoined: (roomId: string) => void }) {
   const t = useT();
   const [address, setAddress] = React.useState("");
   const [rooms, setRooms] = React.useState<PublicRoom[] | null>(null);
@@ -487,14 +474,14 @@ export function JoinDialog({ client, open, onOpenChange, onJoined, space }: { cl
     setRooms(null);
     setAddress("");
     let live = true;
-    const load = space !== null
-      ? client.getRoomHierarchy(space, 50, 1).then((answer) => answer.rooms.filter((r) => r.room_id !== space) as unknown as PublicRoom[])
-      : client.publicRooms({ limit: 50 }).then((answer) => answer.chunk as PublicRoom[]);
-    load.then((list) => live && setRooms(list)).catch(() => live && setRooms([]));
+    client
+      .publicRooms({ limit: 50 })
+      .then((answer) => live && setRooms(answer.chunk as PublicRoom[]))
+      .catch(() => live && setRooms([]));
     return () => {
       live = false;
     };
-  }, [client, open, space]);
+  }, [client, open]);
 
   const join = (idOrAlias: string): void => {
     setBusy(idOrAlias);
@@ -511,7 +498,7 @@ export function JoinDialog({ client, open, onOpenChange, onJoined, space }: { cl
   return (
     <Dialog open={open} onOpenChange={onOpenChange} labelledBy="chat-join" dialogClassName="w-[min(32rem,calc(100vw-2rem))]">
       <DialogHeader>
-        <DialogTitle id="chat-join">{space !== null ? t("chat.join.spaceTitle") : t("chat.join.title")}</DialogTitle>
+        <DialogTitle id="chat-join">{t("chat.join.title")}</DialogTitle>
         <DialogDescription>{t("chat.join.lead")}</DialogDescription>
       </DialogHeader>
       <DialogBody className="flex flex-col gap-3">
@@ -560,7 +547,7 @@ export function JoinDialog({ client, open, onOpenChange, onJoined, space }: { cl
   );
 }
 
-/** A room's name, topic, encryption, people and spaces; and leaving it. */
+/** A room's name, topic, encryption and people; and leaving it. */
 export function RoomSettingsDialog({ client, room, open, onOpenChange, onLeft, onInvite }: { client: MatrixClient; room: Room; open: boolean; onOpenChange: (open: boolean) => void; onLeft: () => void; onInvite: () => void }) {
   const t = useT();
   const ids = React.useId();
@@ -579,7 +566,6 @@ export function RoomSettingsDialog({ client, room, open, onOpenChange, onLeft, o
   const canKick = room.currentState.hasSufficientPowerLevelFor("kick", myLevel);
   const canBan = room.currentState.hasSufficientPowerLevelFor("ban", myLevel);
   const members = room.getMembers().filter((m) => m.membership === KnownMembership.Join || m.membership === KnownMembership.Invite);
-  const spaces = client.getRooms().filter((r) => isSpace(r) && r.getMyMembership() === KnownMembership.Join && maySend(r, me, EventType.SpaceChild));
 
   const run = (job: () => Promise<unknown>, done?: string): void => {
     setBusy(true);
@@ -622,32 +608,6 @@ export function RoomSettingsDialog({ client, room, open, onOpenChange, onLeft, o
             aria-label={t("chat.newRoom.encrypted")}
           />
         </Row>
-        {spaces.length > 0 && (
-          <div>
-            <p className="pb-1 text-[13.5px] font-medium">{t("chat.settings.spaces")}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {spaces.map((space) => {
-                const inIt = space.currentState.getStateEvents(EventType.SpaceChild, room.roomId)?.getContent()["via"] !== undefined;
-                return (
-                  <Button
-                    key={space.roomId}
-                    size="xs"
-                    variant={inIt ? "outline" : "secondary"}
-                    disabled={busy}
-                    aria-pressed={inIt}
-                    onClick={() =>
-                      run(() =>
-                        inIt ? client.sendStateEvent(space.roomId, EventType.SpaceChild, {}, room.roomId) : addToSpace(client, space.roomId, room.roomId),
-                      )
-                    }
-                  >
-                    {space.name}
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
-        )}
         <div>
           <div className="flex items-center justify-between pb-1">
             <p className="text-[13.5px] font-medium">{t("chat.settings.people", { count: members.length })}</p>

@@ -8,7 +8,9 @@ import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { isStartNotice } from "./rtc";
-import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, spaceChildren, unread, useEmitted } from "./model";
+import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
+import type { OpenPlace } from "./route";
+import { ThreadRows } from "./thread-rows";
 import { SuperDuperSecureList } from "./secure/list";
 import { typingLabel, typingMembers } from "./typing";
 import { useTypingTick } from "./use-typing";
@@ -17,10 +19,9 @@ import { Plus, UserPlus, Users } from "@keyline-icons/react";
 export interface RoomListProps {
   client: MatrixClient;
   current: string | null;
-  space: string | null;
-  /** What is typed in the screen's search. */
-  filter: string;
-  onOpen: (roomId: string) => void;
+  /** The open thread, in `current`. */
+  thread: string | null;
+  onOpen: OpenPlace;
   onNewRoom: () => void;
   onNewChat: () => void;
   onJoin: () => void;
@@ -43,10 +44,17 @@ function preview(room: Room, attachment: string): string {
   return body === "" ? "" : `${who}${body}`;
 }
 
-function RoomRow({ client, room, current, onOpen, invite }: { client: MatrixClient; room: Room; current: string | null; onOpen: (id: string) => void; invite?: boolean }) {
+interface RoomRowProps extends Pick<RoomListProps, "client" | "current" | "thread" | "onOpen"> {
+  room: Room;
+  invite?: boolean;
+}
+
+function RoomRow({ client, room, current, thread, onOpen, invite }: RoomRowProps) {
   const t = useT();
   const counts = unread(room);
-  const active = room.roomId === current;
+  const here = room.roomId === current;
+  // An open thread is marked on its own row, not on the room's.
+  const active = here && thread === null;
   // Typing is room-wide: one listener per row is enough to redraw the line.
   const typing = useTypingTick(client);
   const typers = React.useMemo(
@@ -88,6 +96,7 @@ function RoomRow({ client, room, current, onOpen, invite }: { client: MatrixClie
           </span>
         )}
       </button>
+      {invite !== true && <ThreadRows client={client} room={room} current={here ? thread : null} onOpen={(id) => onOpen(room.roomId, id)} />}
     </li>
   );
 }
@@ -104,21 +113,17 @@ function Section({ title, children, action }: { title: string; children: React.R
   );
 }
 
-/** Invites, people and rooms, newest first; narrowed to a space when one
- *  is picked, and by what is typed in the search. */
-export function RoomList({ client, current, space, filter, onOpen, onNewRoom, onNewChat, onJoin }: RoomListProps) {
+/** Invites, people and rooms, newest first, each with its threads under it.
+ *  Finding one by name is the sidebar search's job (palette/chats.ts). */
+export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat, onJoin }: RoomListProps) {
   const t = useT();
   const tick = useEmitted(client, ROOM_EVENTS);
 
   const { invites, people, rooms } = React.useMemo(() => {
     const direct = directRooms(client);
-    const all = client.getRooms().filter((room) => !isSpace(room));
-    const spaceRoom = space === null ? null : client.getRoom(space);
-    const inSpace = space === null ? null : new Set(spaceRoom === null ? [] : spaceChildren(spaceRoom));
-    const wanted = filter.trim().toLowerCase();
-    const shown = all
-      .filter((room) => inSpace === null || inSpace.has(room.roomId))
-      .filter((room) => wanted === "" || roomName(room).toLowerCase().includes(wanted))
+    const shown = client
+      .getRooms()
+      .filter((room) => !isSpace(room))
       .sort((a, b) => lastActive(b) - lastActive(a));
     return {
       invites: shown.filter((room) => room.getMyMembership() === KnownMembership.Invite),
@@ -126,7 +131,7 @@ export function RoomList({ client, current, space, filter, onOpen, onNewRoom, on
       rooms: shown.filter((room) => room.getMyMembership() === KnownMembership.Join && directPartner(client, room, direct) === null),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, space, filter, tick]);
+  }, [client, tick]);
 
   const plus = (label: string, onClick: () => void, icon = Plus) => (
     <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick}>
@@ -141,19 +146,19 @@ export function RoomList({ client, current, space, filter, onOpen, onNewRoom, on
         {invites.length > 0 && (
           <Section title={t("chat.list.invites")}>
             {invites.map((room) => (
-              <RoomRow key={room.roomId} client={client} room={room} current={current} onOpen={onOpen} invite />
+              <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} invite />
             ))}
           </Section>
         )}
         <Section title={t("chat.list.people")} action={plus(t("chat.list.newChat"), onNewChat, UserPlus)}>
           {people.map((room) => (
-            <RoomRow key={room.roomId} client={client} room={room} current={current} onOpen={onOpen} />
+            <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}
           {people.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noPeople")}</li>}
         </Section>
         <Section title={t("chat.list.rooms")} action={plus(t("chat.list.newRoom"), onNewRoom)}>
           {rooms.map((room) => (
-            <RoomRow key={room.roomId} client={client} room={room} current={current} onOpen={onOpen} />
+            <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}
           {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noRooms")}</li>}
         </Section>

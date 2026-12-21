@@ -45,9 +45,9 @@ Adresse des Chats führt zurück zu den Verwaltungsseiten.
 ## Anmelden
 
 Öffne **Chat** in der Seitenleiste oder geh zu
-`https://<name>.local/chat/`. Chat ist eine der [Admin-Seiten](admin-pages), mit
-derselben oberen Leiste und Seitenleiste: links die Unterhaltungen, daneben
-die geöffnete. Er verwendet deine Anmeldung bei LosOS Login.
+`https://<name>.local/chat/`. Chat ist eine der [Admin-Seiten](admin-pages), neben
+derselben Seitenleiste, und nimmt den Rest des Fensters ein: links die
+Unterhaltungen, daneben die geöffnete. Er verwendet deine Anmeldung bei LosOS Login.
 Ein eigenes Chat-Passwort gibt es nicht.
 
 Wenn du dich bei LosOS Login abmeldest, meldet sich auch Chat ab. Wenn eine
@@ -115,7 +115,7 @@ Nachrichtenmodus](super-duper-secure-messaging).
 
 ## Jemandem schreiben
 
-- **Eine Direktnachricht:** Klick auf **Jemandem schreiben** und wähle eine
+- **Eine Direktnachricht:** Klick auf **Jemandem schreiben**, das Symbol neben **Personen**, und wähle eine
   Person. In der Liste stehen alle mit einem Konto bei LosOS Login auf dem
   Gerät und alle deine [Kontakte](contacts) mit einer Chat-Adresse. Der Knopf
   **Chat** auf der Seite eines Kontakts öffnet dieselbe Unterhaltung. Der
@@ -127,14 +127,12 @@ Nachrichtenmodus](super-duper-secure-messaging).
   Name, Farbe, Maskottchen und Sichtbarkeit ein; nach dem Speichern steht der
   Assistent in dieser Auswahl als Beteiligter, dem du schreiben kannst. Sein Modell
   wählst du danach in den Einstellungen.
-- **Ein Raum:** Klick auf **Neuer Raum**, gib ihm einen Namen und wähle, ob
+- **Ein Raum:** Klick auf **Neuer Raum**, das Plus neben **Räume**, gib ihm einen Namen und wähle, ob
   er auf dem Gerät öffentlich ist oder nur auf Einladung. Personen lädst du
   über die Kopfzeile des Raums ein.
-- **Bereiche** fassen Räume zusammen. Sie sind die Reihe von Schaltflächen
-  über den Unterhaltungen, neben der Suche; einen neuen erstellst du mit
-  **Neuer Bereich**, Räume fügst du in den Einstellungen des jeweiligen Raums
-  hinzu.
 - **Räume zum Beitreten finden** listet die öffentlichen Räume auf dem Gerät.
+- **Eine Unterhaltung findest du** über die Suche oben in der Seitenleiste
+  (Strg+K). Sie findet Unterhaltungen nach Namen von jeder Seite aus.
 
 ## In einer Unterhaltung
 
@@ -144,7 +142,8 @@ erscheinen in einer Leiste darunter: Drück eine, um sie hinzuzufügen, und
 noch einmal, um sie zurückzunehmen. Ein
 Rechtsklick auf die Nachricht bietet dasselbe und dazu das Kopieren ihres
 Texts. Die
-Thread-Schaltfläche in der Kopfzeile des Raums listet seine Threads.
+Threads eines Raums stehen unter ihm in den Unterhaltungen, der neueste
+zuerst; ein Klick öffnet einen, der Pfeil oben führt zurück.
 
 Während jemand schreibt, steht **Eva schreibt…** über den Nachrichten und
 unter dem Namen der Unterhaltung in der Liste; es verschwindet, sobald die

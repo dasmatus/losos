@@ -1161,7 +1161,7 @@
       "constant": 7
     },
     "nix/tests/chat-browser.ts": {
-      "constant": 8
+      "constant": 7
     },
     "nix/tests/cloud-shell.ts": {
       "constant": 1

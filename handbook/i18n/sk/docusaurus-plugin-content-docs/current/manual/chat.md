@@ -45,8 +45,8 @@ Položka na bočnom paneli zmizne a adresa chatu vedie späť na stránky správ
 ## Prihlásenie
 
 Otvorte **Chat** na bočnom paneli alebo prejdite na
-`https://<name>.local/chat/`. Chat je jedna zo [správcovských stránok](admin-pages), s rovnakou
-hornou lištou a bočným panelom: konverzácie vľavo a otvorená vedľa nich.
+`https://<name>.local/chat/`. Chat je jedna zo [správcovských stránok](admin-pages), vedľa
+rovnakého bočného panela, a zaberá zvyšok okna: konverzácie vľavo a otvorená vedľa nich.
 Používa vaše prihlásenie do LosOS Login.
 Samostatné heslo do chatu neexistuje.
 
@@ -105,7 +105,7 @@ bezpečný režim správ](super-duper-secure-messaging).
 
 ## Písanie ľuďom
 
-- **Priama správa:** kliknite na **Napísať niekomu** a vyberte človeka. V
+- **Priama správa:** kliknite na **Napísať niekomu**, ikonu vedľa **Ľudia**, a vyberte človeka. V
   zozname je každý, kto má na zariadení účet v LosOS Login, aj každý z vašich
   [kontaktov](contacts), ktorý má adresu v chate. Tlačidlo **Chat** na
   stránke kontaktu otvorí tú istú konverzáciu. Tlačidlo značky pri človeku
@@ -115,21 +115,21 @@ bezpečný režim správ](super-duper-secure-messaging).
   ten istý kompaktný dialóg ako v **Nastavenia > Asistenti**, kde nastavíte
   meno, farbu, maskota a viditeľnosť; po uložení sa asistent objaví v tomto výbere
   ako účastník, ktorému môžete napísať. Model asistenta nastavíte potom v nastaveniach.
-- **Miestnosť:** kliknite na **Nová miestnosť**, pomenujte ju a vyberte, či
+- **Miestnosť:** kliknite na **Nová miestnosť**, plus vedľa **Miestnosti**, pomenujte ju a vyberte, či
   je na zariadení verejná, alebo len na pozvanie. Ľudí pozvete z hlavičky
   miestnosti.
-- **Priestory** zoskupujú miestnosti. Sú to tlačidlá nad konverzáciami, vedľa
-  vyhľadávania; nový vytvoríte tlačidlom **Nový priestor** a miestnosti doň
-  pridáte v nastaveniach každej miestnosti.
 - **Nájsť miestnosti** uvádza verejné miestnosti na zariadení.
+- **Konverzáciu nájdete** vyhľadávaním hore na bočnom paneli (Ctrl+K).
+  Hľadá konverzácie podľa názvu z každej stránky.
 
 ## V konverzácii
 
 Keď podržíte ukazovateľ nad správou, môžete na ňu odpovedať, odpovedať vo
 vlákne, upraviť ju alebo zmazať. Rýchle reakcie sa ukážu v lište pod ňou:
 stlačením jednu pridáte a ďalším stlačením ju vezmete späť. To isté, a navyše kopírovanie
-textu, ponúka kliknutie pravým tlačidlom na správu. Tlačidlo vlákien v hlavičke
-miestnosti uvádza jej vlákna.
+textu, ponúka kliknutie pravým tlačidlom na správu. Vlákna miestnosti sú uvedené
+pod ňou v zozname konverzácií, najnovšie prvé; kliknutím vlákno otvoríte a
+šípkou hore sa vrátite.
 
 Keď niekto píše, nad správami a pod názvom konverzácie v zozname sa
 ukáže **Eva píše…**; zmizne, keď správu pošle alebo prestane písať.
