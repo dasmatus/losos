@@ -297,7 +297,7 @@ pkgs.testers.nixosTest {
         assert got["init"]["login"].startswith(f"{BASE}/index.php/login/v2/flow/"), got
         assert got["init"]["poll"]["endpoint"] == f"{BASE}/index.php/login/v2/poll", got
         assert got["server"] == BASE and got["loginName"] == "notshared", got
-        assert got["asked"]["client"] == "Mozilla/5.0 (Linux) losos-test-desktop/1.0", got
+        assert got["asked"]["client"] == "Desktop sync client on Linux", got
         assert any(u.startswith(f"{BASE}/auth/") for u in got["seen"]), got["seen"]
         # The password is handed over once.
         assert got["secondPoll"] == 404, got
