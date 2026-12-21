@@ -1,8 +1,7 @@
 /* The message catalogue: one module per area of the UI, merged here.
  *
  * Keys are namespaced by their module ("home.…", "wizard.…") so two areas can
- * never claim the same key, and every entry carries en, sk and de side by side
- * — see define.ts. lib/i18n.ts is the only reader. */
+ * never claim the same key, each with en, sk and de (define.ts). */
 
 import access from "./access";
 import account from "./account";
@@ -23,6 +22,7 @@ import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
 import cloud from "./cloud";
 import cloudApps from "./cloud-apps";
+import cloudViews from "./cloud-views";
 import credentials from "./credentials";
 import hive from "./hive";
 import swarm from "./swarm";
@@ -115,6 +115,7 @@ export const MESSAGES = {
   ...apps,
   ...userApps,
   ...cloudApps,
+  ...cloudViews,
   ...cloud,
   ...collab,
   ...notes,

@@ -3,7 +3,7 @@ import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
-import { ShellBody, ShellDocument } from "@/components/app-shell";
+import { ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/repos/session";
 import { MeshNotice } from "@/components/mesh-notice";
@@ -70,7 +70,6 @@ import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
 import { PixelField } from "@/components/pixel-field/pixel-field";
-import { ShellPixelField } from "@/components/pixel-field/shell-field";
 
 /* Screens load on demand.
  *
@@ -512,19 +511,18 @@ function Shell() {
   const shell = (
     <>
     <BottomNavHost.Provider value={stage === undefined ? null : stageElement}>
-    <div
+    <ShellFrame
       ref={holdStage}
       data-testid="desktop"
       data-stage={stage}
       data-page-editor={editingPage ? "" : undefined}
       inert={stage === "preview"}
       className={cn(
-        "losos-shell min-h-dvh text-ink",
         filling && "flex h-dvh flex-col",
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
+      signedOut={!signedIn && !gitScreen && stage === undefined}
     >
-      <ShellPixelField signedOut={!signedIn && !gitScreen && stage === undefined} />
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {apple ? (
@@ -558,7 +556,7 @@ function Shell() {
           <PageEditorDock target={pageEditor} />
         </React.Suspense>
       )}
-    </div>
+    </ShellFrame>
     </BottomNavHost.Provider>
     {wizard}
     <Toaster />

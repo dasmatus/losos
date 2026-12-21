@@ -175,7 +175,7 @@ await visit("cloud-photos", "/cloud/photos");
 
 try {
   await page.goto(`${base}/cloud/files`);
-  await page.locator("[data-new=doc]").first().click();
+  for (const what of ["menu", "paper"]) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+/);
   const docPath = new URL(page.url()).pathname;
   await visit("office-document", docPath, { waitFor: "[data-markdown-office] [contenteditable=true]", palette: false });
