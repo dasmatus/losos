@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
 // check-lines: every source file stays within 200 lines.
 //
-//   bun nix/check-lines.ts              check every tracked file
-//   bun nix/check-lines.ts FILE...      check only these (the pre-commit hook)
-//   bun nix/check-lines.ts --update     lower the baseline after a split
+//   bun nix/check-lines.ts                 check every tracked file
+//   bun nix/check-lines.ts FILE...         check only these (the pre-commit hook)
+//   bun nix/check-lines.ts --update FILE…  lower the recorded lengths, of these
+//                                           files or of all when none is named
 //
 // A file a person can read in one sitting is a file a person can maintain
 // without help, so no source file in this repository is longer than the
@@ -13,9 +14,12 @@
 // The files that were already too long when the rule came in are listed in
 // the baseline with the length they had then. Such a file may shrink and
 // may stay as it is, but it may not grow: a change that needs more room in
-// one of them splits it first. After a split, `--update` lowers the
-// recorded lengths and drops the files that now fit, so the list only ever
-// gets shorter. `--update` never raises a length and never adds a file.
+// one of them splits it first. `--update` lowers the recorded lengths and
+// drops the files that are gone or now fit, so the list only ever gets
+// shorter. It never raises a length and never adds a file.
+//
+// The pre-commit hook runs `--update` on the staged files, so one that got
+// shorter takes its recorded length down in the same commit.
 //
 // devenv's `check-lines`, the pre-commit hook and CI's `pins` job run it.
 
@@ -78,19 +82,25 @@ for (const path of paths) {
 }
 
 if (update) {
-  if (named.length > 0) {
-    throw new Error("check-lines: --update reads the whole tree; give it no files");
-  }
-  const next: Record<string, number> = {};
-  for (const [path, recorded] of Object.entries(config.baseline)) {
+  // The files named; with none, every file the baseline lists.
+  const scope = named.length > 0 ? paths : Object.keys(config.baseline);
+  let lowered = 0;
+  let dropped = 0;
+  for (const path of scope) {
+    const recorded = config.baseline[path];
+    if (recorded === undefined) continue;
     const lines = lengths.get(path);
-    if (lines === undefined || lines <= config.limit) continue;
-    next[path] = Math.min(lines, recorded);
+    if (lines === undefined || lines <= config.limit) {
+      delete config.baseline[path];
+      dropped++;
+    } else if (lines < recorded) {
+      config.baseline[path] = lines;
+      lowered++;
+    }
   }
-  const dropped = Object.keys(config.baseline).length - Object.keys(next).length;
-  config.baseline = next;
   await Bun.write(configPath, `${JSON.stringify(config, null, 2)}\n`);
-  console.log(`check-lines: baseline updated, ${dropped} file(s) dropped, ${Object.keys(next).length} left`);
+  const remaining = Object.keys(config.baseline).length;
+  console.log(`check-lines: baseline updated, ${lowered} lowered, ${dropped} dropped, ${remaining} left`);
 }
 
 if (!update && tooLong.length > 0) {

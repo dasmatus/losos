@@ -136,9 +136,12 @@ and binaries are left out by the `exclude` patterns in
 The files that were already longer are listed there with the length they
 had when the rule came in. They may shrink and may not grow: a change that
 needs more room in one of them splits it first. Split by purpose, so each
-new file does one job and its name says which, not at line 200. Then run
-`bun nix/check-lines.ts --update`, which lowers the recorded lengths and
-drops the files that now fit; it never raises one or adds one.
+new file does one job and its name says which, not at line 200. Pre-commit
+then lowers the recorded lengths of the staged files and stages
+`nix/line-limit.json` with the commit, so long as the working tree is the
+index. With unstaged edits left, run `bun nix/check-lines.ts --update`: it
+lowers the recorded lengths of every file and drops the ones that now fit.
+It never raises one or adds one.
 
 ## The code rules
 
