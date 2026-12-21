@@ -366,8 +366,7 @@ pub fn run(
     let overview = if described.len() < 2 {
         rows.iter()
             .find(|r| r.reviewed)
-            .map(|r| r.description.clone())
-            .unwrap_or_default()
+            .map_or_default(|r| r.description.clone())
     } else {
         let said = ask.ask(
             OVERVIEW,

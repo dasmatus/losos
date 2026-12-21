@@ -116,17 +116,14 @@ impl Frames {
             ),
             (None, _) => (None, None),
         };
-        let nav_entries = me
-            .as_ref()
-            .map(|me| {
-                Frames::spa_links(nav::nav(
-                    me,
-                    &c.m,
-                    c.here.trim_end_matches('/'),
-                    f.office && !me.locked,
-                ))
-            })
-            .unwrap_or_default();
+        let nav_entries = me.as_ref().map_or_default(|me| {
+            Frames::spa_links(nav::nav(
+                me,
+                &c.m,
+                c.here.trim_end_matches('/'),
+                f.office && !me.locked,
+            ))
+        });
         let person: Option<ShellPerson> = me.as_ref().map(|me| me.person(&c.m));
         let pins = pins.map(Frames::spa_links);
         let full_title = format!("{title} · LosOS");

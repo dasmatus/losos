@@ -66,6 +66,8 @@ Unterhaltungen beginnst du eine neue Unterhaltung. Zwei Möglichkeiten:
   einen Kanal, dem du vertraust; sie funktioniert einmal.
 - **Einladung einfügen:** füge einen Link ein, den du bekommen hast.
 
+![Der Dialog für einen neuen SDSMM-Chat in Chat mit QR-Code, Einmal-Einladungslink und Kopieren-Schaltfläche.](@site/docs/img/chat-super-duper-secure-invite.png)
+
 ## Gruppen
 
 Neben Direktunterhaltungen gibt es auch Gruppen. Erstell eine Gruppe, gib

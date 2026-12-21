@@ -41,8 +41,7 @@ impl Transport for Table {
         let confirm = call
             .confirm
             .as_ref()
-            .map(|c| format!(" confirm={c}"))
-            .unwrap_or_default();
+            .map_or_default(|c| format!(" confirm={c}"));
         let (method, path, body) = (&call.method, call.path.as_str(), &call.body);
         self.asked
             .lock()

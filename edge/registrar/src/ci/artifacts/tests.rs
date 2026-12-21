@@ -53,6 +53,9 @@ async fn the_runner_puts_and_the_sender_takes_once() {
         ci.take_artifact("boxa", &id, "site").await.is_err(),
         "taken once"
     );
-    assert!(ci.artifact_names("boxa", &id).await.unwrap().is_empty());
+    assert_eq!(
+        ci.artifact_names("boxa", &id).await.unwrap(),
+        [] as [std::string::String; 0]
+    );
     let _ = std::fs::remove_dir_all(dir);
 }

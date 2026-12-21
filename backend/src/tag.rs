@@ -1537,8 +1537,8 @@ mod tests {
             user.iter().map(|a| a.slug.as_str()).collect::<Vec<_>>(),
             ["gardener"]
         );
-        assert!(state.reached("wake @sleepy up", &[]).is_empty());
-        assert!(state.reached("no handles here", &[]).is_empty());
+        assert_eq!(state.reached("wake @sleepy up", &[]), [] as [&Assistant; 0]);
+        assert_eq!(state.reached("no handles here", &[]), [] as [&Assistant; 0]);
     }
 
     #[test]
@@ -1687,7 +1687,7 @@ mod tests {
         };
         let git = s_git("matus", "wallet", "spend.rs");
         let hits = tag.search(&jan, Visibility::Private, &[], &git, vec![], vec![]);
-        assert!(hits.is_empty());
+        assert_eq!(hits, [] as [SearchHit; 0]);
     }
 
     fn s_git(owner: &str, repo: &str, path: &str) -> Vec<GitHit> {

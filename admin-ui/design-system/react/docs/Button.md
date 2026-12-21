@@ -7,5 +7,5 @@ The action button. `variant` picks the class: `"primary"` solid accent (default)
 ```tsx
 <Button onClick={apply}>Apply</Button>
 <Button variant="danger">Factory reset…</Button>
-<Button variant="outline" href="/nextcloud">Open</Button>
+<Button variant="outline" href="/cloud">Open</Button>
 ```

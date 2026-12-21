@@ -15,6 +15,8 @@ Cloud, kde ju otvorí LosOS Office. Opätovná inštalácia ponechá vašu kópi
 takže vaše úpravy šablóny sa nikdy neprepíšu. Šablóny sú súčasťou boxu;
 zoznam ani inštalácia nesiahajú nikam mimo neho.
 
+![Obchod Šablóny so sekciou listov a žiadostí obsahujúcou DIN 5008 Form B, Úradný list STN 01 6910 a ÖNORM A 1080 s tlačidlami na inštaláciu, spolu so sekciami pre akademické práce a firmy.](@site/docs/img/store-templates-sk.png)
+
 ## Listy a žiadosti
 
 | Šablóna | Krajina | Úprava |

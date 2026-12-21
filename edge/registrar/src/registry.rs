@@ -202,7 +202,7 @@ impl Registry {
     /// which duplicate survives deterministic instead of `HashMap`-order
     /// roulette. Compute windows get the same treatment: a bound that is not
     /// `HH:MM` is dropped rather than restored, because the edge's taint timer
-    /// interpolates these strings into a `kubectl` invocation and the file is
+    /// interpolates these strings into a `docker node update` invocation and the file is
     /// reachable by anything that can write the state directory.
     /// # Errors
     /// When the state file exists but cannot be read or parsed.

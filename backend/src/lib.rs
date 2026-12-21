@@ -69,6 +69,7 @@ pub mod install_console;
 pub mod install_report;
 pub mod install_screen;
 pub mod install_unlock;
+pub mod install_watch;
 pub mod installer;
 pub mod installer_io;
 pub mod io_backend;

@@ -10,7 +10,7 @@ slug: /manual/losos-cloud
 
 LosOS Cloud ist der eigene Dateidienst der Box: deine Dateien im Browser,
 ein Netzwerkordner für den Dateimanager, ein Server, mit dem sich die
-Nextcloud-Apps für Computer und Telefon synchronisieren, und deine Kalender
+LosOS-App synchronisiert, und deine Kalender
 und Kontakte für jede Kalender-App.
 
 Öffne ihn unter `https://<name>.local/cloud/`. `<name>` ist der Name der
@@ -26,7 +26,7 @@ Leiste oben und dieselbe Seitenleiste, seine Orte unter **Cloud**.
 - **Dateien** zeigt deine Ordner. Zieh Dateien oder ganze Ordner auf die
   Seite, um sie hochzuladen, oder nimm **Hochladen**. Eine Datei, die auf
   anderem Weg dazukommt, über die Netzwerkfreigabe oder aus der
-  Desktop-App, erscheint nach ein paar Sekunden von selbst im offenen
+  LosOS-App, erscheint nach ein paar Sekunden von selbst im offenen
   Ordner. Markierte Dateien
   kannst du herunterladen, umbenennen, verschieben, kopieren oder löschen,
   oder ihre früheren Versionen ansehen.
@@ -88,8 +88,8 @@ Personen auf der Box sehen nichts davon.
 
 ## Apps für Computer und Telefon \{#desktop-and-phone-apps}
 
-Der Nextcloud-Desktop-Client und die Nextcloud-Apps für Android und iOS
-funktionieren mit LosOS Cloud. Gib ihnen die Adresse der Box ohne Pfad:
+Die LosOS-App funktioniert mit LosOS Cloud. Gib ihr die Adresse der Box
+ohne Pfad:
 
 ```text
 https://<name>.local
@@ -113,7 +113,7 @@ https://<name>.local
 ```
 
 Melde dich mit deinem Namen für LosOS Login und einem App-Passwort aus der
-Anmeldung der App für Computer oder Telefon an, oder im Netz der Box mit
+Anmeldung der LosOS-App an, oder im Netz der Box mit
 deinem Passwort für LosOS Login. Eine Kalender-App, die die ganze Adresse
 will, bekommt `https://<name>.local/remote.php/dav/`.
 
@@ -134,24 +134,8 @@ wie in [Dateien auf deinem Computer](files-on-your-computer). Installiere vorher
 Box, wie im [ersten Start, Schritt 1](../start/first-run#step-1-trust-this-box).
 
 Im Netz der Box nimmt die Freigabe deinen Namen und dein Passwort für LosOS
-Login. Über das Internet nimmt sie nur das eigene Passwort einer App, nimm
-dort also die App für Computer oder Telefon.
-
-## Eine Box, auf der Nextcloud lief \{#a-box-that-ran-nextcloud}
-
-Vor LosOS Cloud hat eine Box deine Dateien in Nextcloud gehalten. Beim
-ersten Start ohne Nextcloud zieht die Box alles von selbst um, bevor LosOS
-Cloud öffnet: die Dateien jedes Kontos mit ihrem Papierkorb, Kalender,
-Kontakte und Aufgaben, die Boards aus Deck und die Passwörter, die die Apps
-für Computer und Telefon schon hatten, sodass sie ohne neue Anmeldung
-weiter synchronisieren. Apps, die mit der alten Adresse auf `/nextcloud`
-eingerichtet sind, funktionieren auch weiter.
-
-Die Dateien werden verschoben, nicht kopiert, also braucht der Umzug keinen
-zusätzlichen Platz. Was Nextcloud daneben gehalten hat, bleibt, wo es war;
-nur das [Löschen der Box](backup-and-erase) entfernt es mit allem anderen. Schlägt der Umzug fehl, öffnet LosOS Cloud nicht
-auf einem leeren Ordner: Die Box versucht es beim nächsten Start noch
-einmal.
+Login. Über das Internet nimmt sie nur das eigene Passwort der LosOS-App,
+nutze dort also die LosOS-App.
 
 ## Einstellungen \{#settings}
 

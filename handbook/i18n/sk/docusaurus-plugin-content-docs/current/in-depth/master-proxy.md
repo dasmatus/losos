@@ -27,7 +27,8 @@ Importujte výstup flaku `nixosModules.edge` do konfigurácie VPS a nastavte
   a súborom s tokenom. Registrar vytvára trasy a certifikáty iba pre
   identifikátory, ktoré sú uvedené tu.
 - `losos.edgeGateway.cluster.enable` navyše spúšťa riadiacu vrstvu [mesh](/in-depth/mesh.md),
-  server rke2 s Longhornom. Proxy funguje aj bez nej.
+  Docker Swarm manažér so spoločným úložiskom Hivemind. Proxy funguje aj bez nej
+  a Swarm v LAN sa môže spustiť alebo pripojiť aj bez edge.
 - `losos.edgeGateway.tang.enable` (predvolene zapnuté) umožní zariadeniam
   nainštalovaným s `--tang-edge` otvoriť disk cez edge, s párom kľúčov Tang
   pre každé zariadenie v `/var/lib/losos-registrar/tang` a stránkou
@@ -196,12 +197,14 @@ Zariadenia nepotrebujú nič: nenesú URL registrara. ISO nainštaluje zverejnen
 konfiguráciu `install`, panel Mesh ukáže "Edge gateway nájdený: … V tejto
 sieti", len čo edge odpovie, a zdieľanie sa dá zapnúť.
 
-Takto si úložisko spája aj LAN bez internetu. Zariadenie si zväčší vlastný disk aj
-bez akéhokoľvek edge (**Použiť rezervu…** na paneli Úložisko, režim Local). Spájanie naprieč
-zariadeniami je však mesh a riadiaca vrstva meshu (server rke2, Longhorn,
-registrar) beží na stroji s edge. Edge na PC v LAN je teda to, vďaka čomu
-funguje lokalita offline. WAN môžete odpojiť, keďže zariadenia ho hľadajú výlučne
-cez mDNS.
+Takto si úložisko spája aj LAN bez internetu cez edge. Zariadenie si zväčší
+vlastný disk aj bez akéhokoľvek edge (**Použiť rezervu** na paneli Úložisko,
+režim Local) a Docker Swarm mesh sa teraz môže spustiť alebo pripojiť v LAN
+celkom bez edge (**Nastavenia → Mesh → Docker Swarm** alebo `/api/swarm/*`).
+Spájanie naprieč zariadeniami cez edge je však mesh a ten edge prevádzkuje
+správcu Swarmu, Hivemind a registrar. Edge na PC v LAN je teda to, vďaka čomu
+funguje spájanie cez edge a tunel v offline lokalite. WAN môžete odpojiť,
+keďže zariadenia ho hľadajú výlučne cez mDNS.
 
 :::note[Dnes platí jedno obmedzenie]
 Ohlásenie ide cez mDNS, takže edge a zariadenia musia zdieľať jednu
@@ -212,9 +215,9 @@ iba ak sami nastavíte `losos.edgeGateway.registrarUrl`; predvolený hostiteľ n
 `nix/demo/edge-lan/run.ts` postaví celé toto usporiadanie na jednom stroji ako
 VM na virtuálnom prepínači: edge, ktorý je zároveň routerom LAN, a dve zariadenia
 nainštalované z ISO. Prejde overovací kontrolný zoznam
-(`nix/demo/edge-lan/CHECKLIST.md`). Bez edge obe zariadenia odmietnu. Edge sa objaví,
-obe ho nájdu a povolia zdieľanie. Edge zmizne, znova odmietnu, a potom sa
-vráti. Jeho README hovorí, ktoré časti čo zastupujú v skutočnej lokalite a
+(`nix/demo/edge-lan/CHECKLIST.md`). Bez edge obe zariadenia odmietnu zdieľanie smerované cez edge, hoci stále
+môžu vytvoriť Swarm v LAN. Edge sa objaví, obe ho nájdu a povolia zdieľanie.
+Edge zmizne, znova odmietnu, a potom sa vráti. Jeho README hovorí, ktoré časti čo zastupujú v skutočnej lokalite a
 čo ešte potrebujú kroky so spoločným úložiskom.
 
 ## Viac edge: federácia {#several-edges-federation}

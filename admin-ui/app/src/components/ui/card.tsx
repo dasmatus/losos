@@ -28,6 +28,16 @@ export function CardTitle({ className, ...props }: React.ComponentPropsWithoutRe
   );
 }
 
+export function CardDescription({ className, ...props }: React.ComponentPropsWithoutRef<"p">) {
+  return (
+    <p
+      data-slot="card-description"
+      className={cn("text-[13px] leading-snug text-muted", className)}
+      {...props}
+    />
+  );
+}
+
 export function CardContent({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
   return <div data-slot="card-content" className={cn("px-5 pb-5", className)} {...props} />;
 }

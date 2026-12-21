@@ -14,4 +14,5 @@
   # Legacy Office files become native .paper/.slides through prepare and
   # create, with no Collabora backend (nix/tests/office-import.nix).
   losos-office-import = import ./office-import.nix { inherit pkgs; };
+  losos-office-pdf = import ./office-pdf.nix { inherit pkgs; };
 }

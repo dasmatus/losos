@@ -319,6 +319,6 @@ mod tests {
         let p = person(&[]);
         assert!(allows(&p, "GET", section("GET", "/api/state")));
         assert!(allows(&p, "POST", section("POST", "/api/set-password")));
-        assert!(usable(&p).is_empty());
+        assert_eq!(usable(&p), [] as [&str; 0]);
     }
 }

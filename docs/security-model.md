@@ -5,7 +5,7 @@ What LosOS defends against, and what it does not.
 ## Trust boundaries
 
 The appliance has no SSH and no login shell. The root filesystem is a tmpfs;
-durable secrets live on the encrypted `/persist`.
+durable secrets are stored on the encrypted `/persist`.
 
 1. **Internet → edge.** Only the master proxy (Traefik, the tunnel
    server, `losos-registrar`) faces the internet, and it runs on a separate VPS.
@@ -188,7 +188,7 @@ body agree.
 rke2 or containerd (static Go binaries) or anything in a pod. Hardening does
 not address the limitations below.
 
-**Left out on purpose.** `nix/tests/hardening.nix` checks that these stay off:
+**Omitted settings.** `nix/tests/hardening.nix` checks that these stay off:
 
 - **Strict `rp_filter`.** It is `2` (loose). Strict mode drops mDNS replies on
   a multi-homed host, and mDNS is how the box is found. Calico also fails
@@ -232,7 +232,7 @@ widget learns about the box comes over postMessage from the page, which
 answers only the readings the built-in widgets already have.
 
 The author is a person allowed to change the look, or the spare key's
-holder, so this is not an injection surface: what it is, is a way for a
+holder, so this does not create an injection risk; it is a way for a
 hand-written widget that does not work to not take the admin page with it. A
 widget may fetch the internet (`connect-src https: http:` in the frame's
 policy); the admin page itself still cannot.
@@ -248,19 +248,20 @@ ARP-spoof can intercept first use.
 
 ### Physical access
 
-By default (`losos.tpm.enable = true`, which is what the installer ISO
-produces wherever it finds a TPM 2.0 chip) the installer seals the LUKS key
-into a TPM2 token right after formatting, and `/persist` unlocks from the chip
-at boot with no secret in the initrd. The token is bound to no PCRs, on
-purpose: the box updates firmware, bootloader and kernel unattended and has no
-shell to recover a lockout from. That buys exactly one property: the disk on
-its own (pulled, cloned, imaged) is unreadable. It does not buy protection
-against a thief who takes the whole box, since the chip will unseal for any
-software booted on that machine; a stolen box is in the threat model, not
-outside it. The same random key the volume was formatted with is kept inside
-the encrypted volume at `/etc/keys/persist-keyfile` as a recovery slot, for
-`losos-ctl grow` and for re-enrolment; it is only reachable once the volume is
-open.
+By default (`losos.tpm.enable = true`, used by the installer ISO whenever it
+finds a TPM 2.0 chip), the installer seals the LUKS key into a TPM2 token
+right after formatting. At boot, `/persist` unlocks from the chip with no
+secret in the initrd. The token is not bound to any PCRs because the box
+updates its firmware, bootloader and kernel unattended and has no shell to
+recover from a lockout.
+
+That gives one property: a pulled, cloned or imaged disk is unreadable on
+its own. It does not protect against a thief who takes the whole box, since
+the chip unseals for any software booted on that machine; a stolen box is
+within the threat model. The same random key the volume was formatted with
+is kept inside the encrypted volume at `/etc/keys/persist-keyfile` as a
+recovery slot for `losos-ctl grow` and re-enrolment, reachable only once
+the volume is open.
 
 Without a chip, or with `losos-ctl install --no-tpm`, that keyfile is baked
 into the initrd on the unencrypted ESP instead, so whoever has the disk has

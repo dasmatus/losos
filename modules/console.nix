@@ -181,7 +181,7 @@ let
         parts=("''${running[@]}" "''${parts[@]}")
       }
 
-      # Global IPv4 addresses on real interfaces. The local Kubernetes cluster
+      # Global IPv4 addresses on real interfaces. The local k3s cluster
       # and any container runtime add bridges and veths whose addresses mean
       # nothing to a person on the LAN.
       addresses() {

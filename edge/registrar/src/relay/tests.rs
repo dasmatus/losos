@@ -78,7 +78,10 @@ async fn enrolment_is_first_come_and_forgettable() {
             .map_or(0, |d| d.as_nanos())
     ));
     let e = Enrolment::new(&dir);
-    assert!(e.list().await.unwrap().is_empty());
+    assert_eq!(
+        e.list().await.unwrap(),
+        [] as [(std::string::String, std::string::String); 0]
+    );
     assert!(e
         .enrol("mattbox", "mattbox.acme.losos.cfd", "t0ken")
         .await

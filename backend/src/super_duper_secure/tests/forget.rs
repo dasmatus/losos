@@ -39,7 +39,7 @@ fn someone_never_mapped_needs_no_call() {
     let file = Fake::users_file(&dir, r#"{"eva":5}"#);
     let mock = MockTransport::new(vec![]);
     Bridge::new(mock.clone(), file).forget("alice").unwrap();
-    assert!(mock.recorded().is_empty());
+    assert_eq!(mock.recorded(), [] as [std::string::String; 0]);
 }
 
 #[test]

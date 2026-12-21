@@ -36,7 +36,7 @@ fn a_long_status_goes_in_parts_cut_on_character_boundaries() {
 fn wrap_breaks_at_spaces_and_keeps_long_words_whole() {
     assert_eq!(wrap("one two three", 7), vec!["one two", "three"]);
     assert_eq!(wrap("a verylongword b", 4), vec!["a", "verylongword", "b"]);
-    assert!(wrap("", 10).is_empty());
+    assert_eq!(wrap("", 10), [] as [std::string::String; 0]);
 }
 
 fn full_plan() -> Vec<PlanStep<Extra>> {
@@ -114,7 +114,7 @@ fn progress_says_when_it_waits_for_a_network_and_when_there_is_no_tpm() {
     });
     assert!(rows.contains(&Row::Warn("No network yet (12 s)".into())));
     assert!(rows.contains(&Row::Strong("Now: Resolving github.com".into())));
-    assert!(rows.contains(&Row::Warn("This machine has no TPM chip.".into())));
+    assert!(rows.contains(&Row::Warn("No TPM chip holds the disk key.".into())));
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn the_endings_say_what_to_do_next() {
         finished(false, true)[0],
         Row::Head("The disks are ready".into())
     );
-    assert!(finished(true, false).contains(&Row::Warn("This box has no TPM chip.".into())));
+    assert!(finished(true, false).contains(&Row::Warn("No TPM chip holds the disk key.".into())));
     let f = failed("disko failed (exit status: 1); see the output above");
     assert_eq!(f[0], Row::Warn("The install failed".into()));
     assert!(f.contains(&Row::Plain(

@@ -3,13 +3,13 @@
  * The admin SPA imports this file from index.css (LosOS Repos's pages are the
  * SPA's own), and LosOS Login's page (modules/login.nix, `--tokens`) ships
  * it verbatim beside its own stylesheet. So a colour changed here changes on the homepage,
- * in LosOS Repos, in Nextcloud and on the sign-in page together, which is the
+ * in LosOS Repos, in LosOS Cloud and on the sign-in page together, which is the
  * whole point: an owner who goes from the box's homepage to their files to
  * their repositories should not be able to tell where one app ends and the
  * next begins.
  *
  * That shapes what may live here. Plain CSS custom properties and nothing
- * else: no Tailwind directive (`@theme`, `@utility`), because Nextcloud and
+ * else: no Tailwind directive (`@theme`, `@utility`), because LosOS Cloud and
  * LosOS Login load this file raw and do not run Tailwind; no rule that styles an
  * element, because this file is loaded into three pages whose markup it does
  * not own. The SPA's Tailwind mapping, base styles and motion stay in
@@ -29,7 +29,7 @@
  * inert in the SPA, which never sets them:
  *
  *   admin SPA   <html data-theme="light|dark">     (lib/theme.ts)
-  *   Nextcloud   <body data-theme-light> / <body data-theme-dark>
+  *   LosOS Cloud <body data-theme-light> / <body data-theme-dark>
  *               (the user's Appearance setting; on <body>, not <html>, so
  *               these redeclare the palette on body and everything inside
  *               inherits it from there rather than from :root)

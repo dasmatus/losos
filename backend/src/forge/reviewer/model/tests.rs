@@ -6,6 +6,7 @@ fn config() -> Config {
         model: "qwen2.5-coder:1.5b".into(),
         context: 12288,
         curl: "curl".into(),
+        thinking: false,
     }
 }
 

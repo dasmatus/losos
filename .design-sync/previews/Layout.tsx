@@ -4,7 +4,7 @@ export const SettingsShell = () => (
   <Layout>
     <Sidebar>
       <SideItem href="#general" active>General</SideItem>
-      <SideItem href="#nextcloud">Nextcloud</SideItem>
+      <SideItem href="#cloud">LosOS Cloud</SideItem>
       <SideItem href="#tahoe">Tahoe-LAFS</SideItem>
       <SideItem href="#danger" danger>Factory reset</SideItem>
     </Sidebar>

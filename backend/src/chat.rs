@@ -1598,7 +1598,7 @@ impl Homeserver for Loopback {
                 "not a request lososd sends".to_string(),
             ));
         }
-        let body = body.map(Value::to_string).unwrap_or_default();
+        let body = body.map_or_default(Value::to_string);
         let mut req = format!(
             "{method} {path} HTTP/1.0\r\nHost: {}\r\nAccept: application/json\r\nContent-Length: {}\r\n",
             self.0,
@@ -2098,7 +2098,7 @@ mod tests {
             .session(&person("eva", "Eva", &[crate::people::LOCKED]), None, None)
             .unwrap_err();
         assert_eq!(err.status(), 403);
-        assert!(r.hs.state.lock().unwrap().calls.is_empty());
+        assert_eq!(r.hs.state.lock().unwrap().calls.len(), 0);
     }
 
     #[test]

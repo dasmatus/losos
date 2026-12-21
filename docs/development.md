@@ -35,27 +35,41 @@ here too.
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
 | `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
-| `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus `cargo test` for each crate reached, clippy for wasm32, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
+| `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus the diff-aware checks below, `cargo test` for each crate reached, the tear property suites, clippy for wasm32, `native-app-fmt` when the native app changes, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
+
+The diff-aware pre-push checks run only when the files they read changed,
+except `commits` and `hook-proofs-guard`, which always run:
+
+| Check | Runs |
+| --- | --- |
+| `commits` | every non-merge commit's subject and message: conventional commit subjects (or `Revert "…"`) and no attribution or session lines outside `#` comments |
+| `hook-proofs-guard` | refuses a pushed tree containing anything under `.github/hook-proofs/` |
+| `labeler` | `bun test` in `.github/labeler/` when that folder changes |
+| `pr-issue-link` | `bun test pr-issue-link.test.ts` in `.github/scripts/` when the matcher, its tests or its workflow change |
+| `bots` | `python3 .github/scripts/test_channels.py -v` when the release-channel scripts or workflows change |
+| `handbook-check` | `bun run typecheck` and `bun run check` in `handbook/` when the handbook changes, installing its dependencies first when `node_modules` is missing |
+| `hook-proof-test` | the hook-proof verifier's tests in `.github/scripts/` and `nix/hooks/` when the proof code, tests or `hook-proof.yml` change |
+| `test:backend/tear` · `test:tools/speedrun/speedrun-tests` | the tear property suites when CI's tear lane is on, skipped without re-running when the rust lane already ran them |
+| `native-app-fmt` | `cargo fmt --check` for `admin-ui/app/src-tauri/` when that folder changes; clippy and the native app's tests stay CI-only because they need WebKitGTK |
 
 `devenv shell` and `nix develop` set `core.hooksPath` to `nix/hooks`, and so
 does a Claude Code session (`.claude/settings.json`). Anywhere else, run
 `bun nix/hooks/install.ts` once per clone. cargo, bun and the Nix linters come
 from PATH, or from the flake when they are not on it.
 
-pre-push checks the commit it sends, not the working tree: when that commit
-is not a clean `HEAD` it runs in a temporary worktree. A VM test counts as
-touched when its file under `nix/tests/` changed, or a file it names (a
-browser script, a fixture, `screens/`) did, and it runs only when its
-derivation differs from the merge base's, so a change that only reformats
-a test boots nothing. With `/dev/kvm` it is a
-`nix build`; without, the test driver runs under TCG. `LOSOS_HOOKS_VM`
-picks others: `all`, `none`, or a list of check names. A change on CI's
-install lane (the installer, the disk layout, the boot path) adds
-`losos-iso-install`, which runs the real installer from the medium's system
-onto an empty disk, offline, and boots that disk. It builds the whole
-appliance first and needs about 20 GB of free disk (the closure, and the
-installed disk with a copy of it); without KVM its two VMs run under TCG,
-about 40 minutes for the install and as long again for the first boot.
+pre-push checks the commit it sends rather than the working tree, using a
+temporary worktree when that commit is not a clean `HEAD`. A VM test counts
+as touched when its file under `nix/tests/` or a file it references (a
+browser script, fixture or `screens/`) changed, and it runs only if its
+derivation differs from the merge base's. A pure reformat boots nothing.
+
+With `/dev/kvm`, a VM test is a normal `nix build`; without KVM, the driver
+falls back to TCG. `LOSOS_HOOKS_VM` overrides selection (`all`, `none` or a
+list of check names). Changes on CI's install lane (installer, disk layout,
+boot path) add `losos-iso-install`, which runs the real installer offline
+onto an empty disk and boots it. That check builds the full appliance first
+and needs about 20 GB of free disk; under TCG without KVM, its two VMs take
+about 40 minutes for the install and another 40 minutes for the first boot.
 
 Every check writes its log to `.git/losos-hooks/logs/<time>-<hook>/`, and a
 failing one prints its last 40 lines. A check that passed is remembered
@@ -65,6 +79,43 @@ skips checks by the names the hook prints, and says so; `LOSOS_HOOKS_VERBOSE=1`
 streams every check. `git commit --no-verify` skips everything, so the hooks
 are a first line. The required `result` check on `main` is the one that
 holds (see [CI and releases](ci-and-releases.md#merging)).
+
+### Signed hook proofs
+
+`pre-commit` writes a local record for the staged tree under
+`.git/losos-hooks/proofs/pre-commit/<tree>.json` (pruned after 30 days).
+After a pre-push run passes, the hook builds `proof.json` with the pushed ref,
+commit and tree, the diff-aware lanes and pre-push check results, the matching
+pre-commit records for its non-merge commits, tool versions and the signer.
+
+It signs `proof.json` with the developer's SSH or OpenPGP signing key selected
+by `git config gpg.format` and `user.signingkey` (SSH also honours
+`gpg.ssh.program` and `gpg.ssh.defaultKeyCommand`; OpenPGP honours
+`gpg.program` and `gpg.openpgp.program`). Before running the checks it looks
+up that key on GitHub and warns clearly when it is not uploaded as a Signing
+key, so CI will be able to verify the proof; when offline, timed out or
+rate-limited the lookup degrades to a skip notice and the push continues. A
+missing signing key stops the pre-push before the checks, printing the
+`git config` commands and GitHub settings to add one.
+
+The signed proof is pushed as a parentless commit to
+`refs/hook-proofs/<sha>`, outside the branch and pull request diff. An upload
+failure only warns, so it never blocks a push. `LOSOS_HOOKS_PROOF_UNSIGNED=1`
+uploads an unsigned proof (CI flags it as unsigned), and
+`LOSOS_HOOKS_PROOF=off` disables the proof entirely.
+
+`.github/workflows/hook-proof.yml` verifies the proof on pull requests from
+the base checkout against the head commit, tree, base and author's GitHub
+signing keys, and reports a visible check. It also deletes
+`refs/hook-proofs/<sha>` before the pull request can merge, and a cleanup job
+removes any remaining proof refs for its commits when the pull request
+closes. The `pins` job in `ci.yml` has a tree guard that refuses checked-in
+hook proofs under `.github/hook-proofs/` or `*hook-proof*.json` (outside the
+proof scripts themselves).
+
+A client-side proof can be forged: the hooks run on the contributor's machine
+and the proof is signed there, so it is a deterrent and a visible signal, not
+a security boundary. The CI check is advisory, not required by `result`.
 
 A pre-commit with the eval lane on takes about five minutes on four cores,
 most of it `check-flake`. Behind a proxy that refuses GitHub's tarball
@@ -85,9 +136,12 @@ and binaries are left out by the `exclude` patterns in
 The files that were already longer are listed there with the length they
 had when the rule came in. They may shrink and may not grow: a change that
 needs more room in one of them splits it first. Split by purpose, so each
-new file does one job and its name says which, not at line 200. Then run
-`bun nix/check-lines.ts --update`, which lowers the recorded lengths and
-drops the files that now fit; it never raises one or adds one.
+new file does one job and its name says which, not at line 200. Pre-commit
+then lowers the recorded lengths of the staged files and stages
+`nix/line-limit.json` with the commit, so long as the working tree is the
+index. With unstaged edits left, run `bun nix/check-lines.ts --update`: it
+lowers the recorded lengths of every file and drops the ones that now fit.
+It never raises one or adds one.
 
 ## The code rules
 
@@ -151,8 +205,9 @@ hand: [`crates.json`](../crates.json) says which gates cover each member,
 those scripts loop over it, the git hooks read it too (`nix/hooks/lib.ts`),
 and `check-crates` refuses a manifest that disagrees with the workspace.
 
-On pushes to `main`, a CI job runs `cargo fmt` and commits the result. Clippy
-is not auto-fixed.
+On pushes to `main`, a CI job runs `cargo fmt` and opens a pull request
+with the result (`main` refuses a bot push). On any other branch it
+pushes the formatting commit back. Clippy is not auto-fixed.
 
 Another job then rewrites the history so that no commit credits Claude or
 links a claude.ai session, and force-pushes the branches and tags that
@@ -302,7 +357,7 @@ the people working on LosOS, not for owners.
 Each of these was paid for once. `.claude/CLAUDE.md` carries the one-line rule, and
 this is the reasoning behind it.
 
-- **Three hardening settings are deliberately *not* applied**, and all three
+- **Three hardening settings are omitted**, even though all three
   are on every checklist you will be tempted to copy from. `rp_filter` is `2`
   (loose), not `1`. Strict mode drops the multicast replies that make an
   SSH-less box reachable, and Calico does not work under it either.
@@ -344,8 +399,8 @@ this is the reasoning behind it.
   another. Nothing hit that failure until `nix/tests/tpm.nix` enrolled the chip.
   `ensure_keyfile` now writes 2048 random bytes as 4096 hex characters. Don't
   "harden" it back to raw bytes, and don't put a newline in it.
-- **The LUKS key file must not live under `/root` or `/home`.** `lososd` runs
-  with `ProtectHome=true`, on purpose, so a compromised request handler
+- **The LUKS key file must not be under `/root` or `/home`.** `lososd` runs
+  with `ProtectHome=true` so a compromised request handler
   cannot read either data domain. That hides `/root` too. `cryptsetup resize`
   then fails with "Failed to open key file", *after* `lvextend` has already
   grown the volume. `/etc/keys/persist-keyfile` is the path everything agrees
@@ -359,36 +414,37 @@ this is the reasoning behind it.
   `state.json` says `Building`, it spawns a fresh watcher for
   `losos-rebuild-<job>`. Without this the rebuild reads `building` forever.
   Don't drop the re-attach.
-- **The admin routes deny loopback on purpose** (`lanOnly` in
+- **The admin routes deny loopback** (`lanOnly` in
   `containers.nix`). Master-proxy tunnel traffic reaches the front vhost
   *from 127.0.0.1* (the tunnel client's `local`), so the LAN-only guard on `/`,
   `/assets/`, `/setup/` and `/api/` must not allow loopback. A
-  `curl localhost/` on the box, or in a VM test, gets 403 by design.
+  `curl localhost/` on the box or in a VM test therefore returns 403.
   "Fixing" it with `allow 127.0.0.1` exposes the whole admin interface to the
   internet whenever `losos.proxy.enable` is on. Test against lososd's :8082
   directly, or curl with a LAN source address.
 - **Sign-in is LosOS Login (`losos-login`), over a people file lososd writes.**
   People sign in at `https://<host>/auth/` (`modules/identity.nix`,
-  `modules/login.nix`). nginx asks LosOS Login before every `/api/` request
-  (`auth_request`) and passes `Remote-User`, which lososd believes only from
-  loopback and only with `LOSOS_IDENTITY=losos-login`. lososd is the only
+  `modules/login.nix`). nginx queries LosOS Login before every `/api/`
+  request (`auth_request`) and passes `Remote-User`, which lososd trusts only
+  from loopback when `LOSOS_IDENTITY=losos-login` is set. lososd is the sole
   writer of `/var/lib/losos-identity/users.yml` (`backend/src/people.rs`,
   argon2id hashes), and `losos-login.service` starts only after that file
-  exists. A request with `Authorization: Bearer` skips LosOS Login in the
-  authz location and lososd checks the token itself, which is what keeps
-  the spare key working while LosOS Login is down; keep that bypass, and
-  keep the spare-key path in the sign-in dialog. Who may call what is
-  `backend/sections.json`, read by lososd (`backend/src/sections.rs`) and by
-  nginx; a route missing there is admin only. `nix/tests/identity.nix` boots it.
-  `backend/src/signin.rs` now only holds the LosOS Cloud login helpers that
-  device setup (`losos cloud setup`, `losos repos setup`) and the pin picker
-  use. Keep the password in a Basic header over loopback, never a `curl -u`
-  (it would be in an argv), and let `signin::validate_candidate` check shape
-  only.
+  exists.
+
+  Requests carrying `Authorization: Bearer` bypass LosOS Login in nginx's
+  authz location and are verified by lososd directly, keeping the spare key
+  working when LosOS Login is down; preserve that bypass and the spare-key
+  sign-in dialog. Route permissions come from `backend/sections.json` (read
+  by `backend/src/sections.rs` and nginx; unlisted routes are admin only),
+  tested by `nix/tests/identity.nix`. `backend/src/signin.rs` holds only the
+  LosOS Cloud login helpers for `losos cloud setup`, `losos repos setup` and
+  the pin picker: pass the password in a Basic header over loopback (never
+  `curl -u`, which exposes it in argv), and keep `signin::validate_candidate`
+  checking shape only.
 - **Hand-written widgets run in `/widget-frame/`, never in the admin page.**
   `<iframe sandbox="allow-scripts" src="/widget-frame/">` draws the owner's
   HTML and script (`backend/src/look.rs`, `GET/POST /api/look*`). The frame
-  lives in `admin-ui/app/src/widgets/hand-frame.tsx` and its page in
+  is in `admin-ui/app/src/widgets/hand-frame.tsx` and its page in
   `admin-ui/app/public/widget-frame/`. Two things carry the weight. There is
   no `allow-same-origin`, so the frame is an opaque origin with no token and
   no API. And the `~^/widget-frame/` arm of nginx's header map in
@@ -419,7 +475,7 @@ this is the reasoning behind it.
   shell. nixpkgs' own `nixos/tests/rancher/multi-node.nix` gives its server
   nodes `disable` and its agent node neither, and rke2's `role` description
   says the same. Gate every server-only flag on the role.
-- **The two Kubernetes instances are separate clusters on purpose.**
+- **The two Kubernetes instances must stay separate clusters.**
   `services.k3s` (role `server`) runs *this box's* shared apps.
   `services.rke2` (role `agent`) joins the edge's mesh. An agent's kubelet
   cannot start while its server is unreachable, and `midnight-reboot.timer`

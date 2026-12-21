@@ -34,13 +34,12 @@ impl Chat {
             .body
             .get("joined_rooms")
             .and_then(Value::as_array)
-            .map(|rooms| {
+            .map_or_default(|rooms| {
                 rooms
                     .iter()
                     .filter_map(Value::as_str)
                     .map(str::to_string)
                     .collect()
-            })
-            .unwrap_or_default())
+            }))
     }
 }

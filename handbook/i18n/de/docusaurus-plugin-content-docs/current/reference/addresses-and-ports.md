@@ -19,8 +19,7 @@ sidebar_position: 1
 | `/setup/losos-ca.crt`         | Das Zertifikat der Box                              | nur das lokale Netzwerk             |
 | `/setup/trust.ts`, `/setup/trust.ps1` | Die einzeiligen Installer für das Zertifikat | nur das lokale Netzwerk           |
 | `/cloud/`                     | LosOS Cloud                                         | jeder, auch über eine Edge          |
-| `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | Was die Nextcloud-Apps, Kalender-Apps und Dateimanager aufrufen | jeder, auch über eine Edge |
-| `/nextcloud/`                 | Dasselbe, unter der Adresse, die das Nextcloud der Box hatte | jeder, auch über eine Edge |
+| `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | Was die LosOS-App, Kalender-Apps und Dateimanager aufrufen | jeder, auch über eine Edge |
 | `/repos/`                       | LosOS Repos                                           | jeder, auch über eine Edge          |
 
 :::note[Was das lokale Netzwerk heißt]

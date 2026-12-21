@@ -1,13 +1,12 @@
 //! Issues a repository had before the tracker, taken in.
 //!
-//! Every repository issue without a tracker issue (one a Forgejo box
-//! brought over, or one from before this version) becomes one, in the
-//! repository's project, made for it when it has none. It keeps its
-//! number, so `#12` of the repository is `SITE-12`, its labels, its first
-//! assignee (the rest follow it), its comments and its dates. Open issues
-//! land in Todo, closed ones in Done. The repository's row stays as it
-//! was: it holds the number and the Forgejo id. Runs on every start and
-//! after an import, and changes nothing the second time.
+//! Every repository issue without a tracker issue (one from before this
+//! version) becomes one, in the repository's project, made for it when it
+//! has none. It keeps its number, so `#12` of the repository is `SITE-12`,
+//! its labels, its first assignee (the rest follow it), its comments and
+//! its dates. Open issues land in Todo, closed ones in Done. The
+//! repository's row stays as it was: it holds the number. Runs on every
+//! start and after an import, and changes nothing the second time.
 
 use super::patch::Patch;
 use super::store::ProjectEdit;

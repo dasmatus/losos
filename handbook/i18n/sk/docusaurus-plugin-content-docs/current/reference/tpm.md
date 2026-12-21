@@ -48,6 +48,8 @@ Kópia diskového kľúča zostáva aj vnútri šifrovaného zväzku na
 zväzku. Zvonku zväzok otvoriť nedokáže, pretože je v ňom.
 :::
 
+![Dokončenie inštalátora na počítači s čipom TPM2 so zobrazením /dev/tpm0 a tokenu LUKS2 systemd-tpm2 na šifrovanom zväzku.](@site/docs/img/install-done-tpm.png)
+
 ## Čo stráca zariadenie bez TPM \{#what-a-box-without-a-tpm-gives-up}
 
 Inštalátor zväzok šifruje stále rovnako. Mení sa to, kde je kľúč pri štarte.
@@ -91,27 +93,37 @@ obmedzenie.
 
 ## Voľba, ako sa disk odomyká \{#choosing-at-install}
 
-Inštalátor sa nepýta. Rozhodne sa sám, potichu, skôr než čokoľvek
-zmaže: keď edge média odpovie na `/health`, kľúč disku sa zapečatí na
-TPM2 a kľúč Tang tohto edge, okrem inštalácie bez edge (`--edgeless`),
-ktorá edge nikdy nepoužije. Inak sa kľúč zapečatí na TPM2, alebo zostane
-v súbore kľúča na štartovacom oddieli tam, kde nie je viditeľný žiadny
-čip. Voľba sa zapíše iba do inštalačného denníka; obrazovka na ňu nie je.
+Na počítači s čipom TPM2 sa obrazovka inštalátora opýta hneď po menu
+firmvéru, skôr než čokoľvek zmaže:
 
-Ak chcete spôsob určiť vopred, nastavte na médiu
+| Kláves | Voľba                                  | Čo urobí                                                                                |
+| ------ | -------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1      | Automatic                              | Rozhodne inštalátor, ako je opísané nižšie.                                             |
+| 2      | The TPM chip                           | Kľúč disku sa zapečatí iba na čip.                                                      |
+| 3      | The TPM chip and a Tang server at home | Obrazovka sa potom opýta na server. Pozri [nižšie](#opening-the-disk-only-at-home).     |
+| 4      | A key on the boot partition            | Žiadna ochrana pre disk, ktorý opustí dom.                                              |
+| 5      | The TPM chip and the edge              | Iba na médiu pripravenom pre edge. Pozri [nižšie](#opening-the-disk-with-the-edge).     |
+
+Stlačte číslo pri voľbe. Ak do 30 sekúnd neodpoviete, inštalátor vezme
+Automatic, takže médium, ktoré inštaluje samo, nikdy nečaká. Počítač bez
+čipu menu nedostane: jedinou cestou je tam súbor s kľúčom.
+
+Automatic zapečatí kľúč disku na TPM2 a kľúč Tang edge média, keď tento
+edge odpovie na `/health`, okrem inštalácie bez edge, ktorá edge nikdy
+nepoužije. Inak zapečatí kľúč iba na TPM2.
+
+Médium sa dá zostaviť aj s pevne určeným spôsobom: nastavte na ňom
 `losos.installer.unlock` na `tpm`, `keyfile`, `tang` (so serverom v
-`losos.installer.unlockTang`) alebo `tang-edge`, alebo zadajte v príkazovom
-riadku inštalátora `--tpm`, `--no-tpm`, `--tang` či `--tang-edge`. Prepínač
-zadaný tam má prednosť pred voľbou.
+`losos.installer.unlockTang`) alebo `tang-edge`. Potom inštaluje týmto
+spôsobom a menu neukáže.
 
 ## Disk sa otvorí iba doma \{#opening-the-disk-only-at-home}
 
 Zariadenie sa dá nastaviť tak, aby samotný čip nestačil. Dajte inštalátoru
-jeden alebo viac serverov Tang vo vlastnej sieti zariadenia:
-
-```sh
-losos-ctl install --tang 'http://192.168.1.1:7500#THUMBPRINT'
-```
+server Tang vo vlastnej sieti zariadenia: na obrazovke inštalátora zvoľte
+"The TPM chip and a Tang server at home" a keď sa obrazovka opýta, napíšte
+adresu servera a jeho odtlačok, napríklad
+`http://192.168.1.1:7500#THUMBPRINT`. Prázdna odpoveď vás vráti do menu.
 
 Tang je malý server kľúčov. OpenWrt má balík `tang` a NixOS má
 `services.tang`. Odtlačok (thumbprint) vypíše na serveri
@@ -139,20 +151,15 @@ Server kľúč nikdy nevidí. Dozvie sa iba to, že zariadenie naštartovalo.
 Ako samotné TPM, aj toto nastavenie je v `modules/install-target.nix`
 (`tpm.tang`), takže zapnúť alebo vypnúť ho možno iba novou inštaláciou.
 
+![Výzva na zadanie prístupovej frázy disku pri štarte s logom LosOS nad textom Please enter passphrase for disk persist.](@site/docs/img/passphrase-prompt.png)
+
 ## Disk sa otvorí cez edge \{#opening-the-disk-with-the-edge}
 
 Serverom kľúčov môže byť [edge](/in-depth/master-proxy.md), namiesto servera
-doma alebo popri ňom:
-
-```sh
-losos-ctl install --tang-edge
-```
-
-Bez adresy inštalátor použije edge, pre ktorý je médium nastavené. Iný edge
-zadáte adresou (`--tang-edge https://edge.example.org`). Inštalátor si od
-edgeu vypýta pár kľúčov len pre toto zariadenie a potom zapečatí diskový
-kľúč k TPM a edgeu spolu. Ak zadáte aj `--tang`, disk potrebuje TPM, server
-doma aj edge.
+doma alebo popri ňom. Na obrazovke inštalátora zvoľte "The TPM chip and the
+edge". Menu to ponúkne na médiu pripravenom pre edge a Automatic to zvolí
+samo, keď tento edge odpovie. Inštalátor si od edgeu vypýta pár kľúčov len
+pre toto zariadenie a potom zapečatí diskový kľúč k TPM a edgeu spolu.
 
 Pri každom štarte si zariadenie vezme adresu v káblovej sieti a opýta sa
 edgeu cez HTTPS. Edge diskový kľúč nikdy nevidí. Dozvie sa, že zariadenie
@@ -178,8 +185,8 @@ zariadenie čaká na výzve, kým niekto nezadá kód na obnovu.
 
 ## Ako zistiť, v akom režime zariadenie je \{#how-to-tell-which-mode-a-box-is-in}
 
-- Inštalátor vypíše `unlock: TPM2` alebo `unlock: keyfile in the initrd`
-  a pri ceste s keyfile tesne pred dokončením aj varovanie.
+- Obrazovka inštalátora pomenuje voľbu a pri ceste s keyfile počas
+  inštalácie aj na jej konci varuje, že kľúč disku nedrží žiadny čip TPM.
 - Obrazovka zariadenia zobrazuje varovanie pod jeho adresou.
 - Admin stránky zobrazujú varovanie na paneli Nastavenia, Zabezpečenie a v sprievodcovi
   nastavením, keď je nastavené heslo.
@@ -196,8 +203,7 @@ preinštalovanie.
 2. Zapnite TPM v nastaveniach firmvéru. Hľadajte "TPM", "Security Device",
    "Intel PTT" alebo "AMD fTPM", zvyčajne v časti Security alebo Advanced.
 3. Preinštalujte z [inštalačného ISO](/start/install.md). Inštalátor čip nájde
-   a použije ho. `losos-ctl install --tpm` urobí z chýbajúceho čipu chybu
-   namiesto tichej inštalácie s keyfile.
+   a opýta sa, ako sa má disk otvárať. Zvoľte 2 alebo Automatic.
 
 :::warning[Stav swtpm uchovávajte s obrazom disku]
 VM potrebuje emulovaný čip pri inštalácii aj pri každom ďalšom štarte.

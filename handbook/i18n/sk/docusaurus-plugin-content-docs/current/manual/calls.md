@@ -245,7 +245,7 @@ neukladá, takže kľúč, ktorý by sa našiel neskôr, z hovoru neotvorí nič
 Jednu hranicu je dobré poznať. Prehliadač posiela svoj kľúč zariadeniam
 v hovore tak, ako ich uvádza server chatu na zariadení LosOS.
 Niekto, kto by ovládol softvér zariadenia, by mohol uviesť aj vlastné
-zariadenie. Overte si navzájom zariadenia v chate (**Zabezpečené správy**,
+zariadenie. Overte si navzájom zariadenia v chate (**Kľúče správ**,
 potom **Overiť**), aby ste vedeli, že zariadenie naozaj patrí tomu druhému.
 
 ## Prehliadače \{#browsers}

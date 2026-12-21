@@ -1,33 +1,46 @@
 //! Second factors as `losos-login` keeps them ([`crate::signon::factor`]),
 //! read through the same Rust as the service writes them with, from its
-//! session file. lososd reads them for the rules and the account pane, and
-//! removes them all for an administrator's reset; it never needs a secret.
+//! session file or an rqlite node. lososd reads them for the rules and the
+//! account pane, and removes them all for an administrator's reset; it
+//! never needs a secret.
 
 use super::sqlite_file::SqliteFile;
 use super::Factors;
 use crate::signon::factor::rows::Rows;
+use crate::signon::sql::SqlDb;
 
-/// `losos-login`'s session file.
-pub(super) struct OwnStore {
-    file: SqliteFile,
+/// `losos-login`'s factor store.
+pub(super) enum OwnStore {
+    File(SqliteFile),
+    Rqlite(SqlDb),
 }
 
 impl OwnStore {
     #[must_use]
     pub(super) fn new(file: SqliteFile) -> OwnStore {
-        OwnStore { file }
+        OwnStore::File(file)
+    }
+
+    pub(super) fn rqlite(url: &str) -> anyhow::Result<OwnStore> {
+        Ok(OwnStore::Rqlite(SqlDb::open_rqlite(url)?))
     }
 
     /// `name`'s factors; none before `losos-login` made its file.
     #[must_use]
     pub(super) fn factors(&self, name: &str) -> Factors {
-        // Read-write: a read-only connection cannot open a WAL file whose
-        // shared-memory file is missing.
-        let summary = self
-            .file
-            .open(true)
-            .and_then(|conn| Rows::new(&conn).summary(name).ok());
-        self.file.give_back();
+        let summary = match self {
+            OwnStore::File(file) => {
+                // Read-write: a read-only connection cannot open a WAL file whose
+                // shared-memory file is missing.
+                let summary = file.open(true).and_then(|conn| {
+                    let db = SqlDb::from_connection(conn);
+                    Rows::new(&db).summary(name).ok()
+                });
+                file.give_back();
+                summary
+            }
+            OwnStore::Rqlite(db) => Rows::new(db).summary(name).ok(),
+        };
         let summary = summary.unwrap_or_default();
         Factors {
             app: summary.app,
@@ -38,15 +51,22 @@ impl OwnStore {
     /// Remove every factor of `name`.
     ///
     /// # Errors
-    /// When the file cannot be written.
+    /// When the store cannot be written.
     pub(super) fn reset(&self, name: &str) -> anyhow::Result<()> {
-        let done = match self.file.open(true) {
-            Some(conn) => Rows::new(&conn)
-                .remove_all(name)
-                .map_err(|e| anyhow::anyhow!("removing {name}'s second factors: {e}")),
-            None => Ok(()),
-        };
-        self.file.give_back();
-        done
+        let failed = |e: anyhow::Error| anyhow::anyhow!("removing {name}'s second factors: {e}");
+        match self {
+            OwnStore::File(file) => {
+                let done = match file.open(true) {
+                    Some(conn) => {
+                        let db = SqlDb::from_connection(conn);
+                        Rows::new(&db).remove_all(name).map_err(failed)
+                    }
+                    None => Ok(()),
+                };
+                file.give_back();
+                done
+            }
+            OwnStore::Rqlite(db) => Rows::new(db).remove_all(name).map_err(failed),
+        }
     }
 }

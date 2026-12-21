@@ -116,8 +116,7 @@ pub(crate) fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow:
 pub fn parse_repos(doc: &Value) -> Vec<Value> {
     let mut rows: Vec<Value> = doc
         .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
+        .map_or_default(Vec::as_slice)
         .iter()
         .filter_map(|r| {
             let name = r.get("name")?.as_str()?;

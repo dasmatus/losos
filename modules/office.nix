@@ -21,6 +21,8 @@ let
   lanOnly = import ./lan-only.nix;
 in
 {
+  # LosOS Office's PDFs, made by WeasyPrint behind a socket of its own.
+  imports = [ ./office-pdf.nix ];
   config = lib.mkIf standalone {
     users.users.losos-office = {
       isSystemUser = true;

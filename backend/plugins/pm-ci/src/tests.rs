@@ -35,7 +35,7 @@ fn root_is_refused() {
 #[test]
 fn other_containers_and_files_are_refused() {
     for request in [
-        ContainerRequest::Start("nextcloud".into()),
+        ContainerRequest::Start("example".into()),
         ContainerRequest::Status("web".into()),
         ContainerRequest::Remove("losos-app-x".into()),
         ContainerRequest::Up("/home/x/compose.yml".into()),

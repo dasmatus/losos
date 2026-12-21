@@ -1,38 +1,85 @@
 # Box, edge, box
 
-Two LosOS boxes and an edge between them, as VMs on one private network, set
-up and walked through by one line:
+Two LosOS boxes and an edge gateway between them, as VMs on one private
+network, set up and walked through by one line:
 
     curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
 
-The script is served straight from this repository on GitHub, so the line
-always runs what is on `main`. Put a tag in place of `main` to run a release.
-Options go at the end of the one-liner, for example
-`| bun run - --light --pause --host-mdns`.
+The script downloads pre-built release assets straight from GitHub Releases
+and checks them against their `.sha256` sidecars. It never evaluates or builds
+any LosOS Nix code. Options go after `--`, for example
+`| bun run - --light --host-mdns`.
+
+## Options
+
+    --full | --light   pick the size instead of letting the checks pick
+    --tag TAG          fetch this release tag instead of releases/latest
+    --host-mdns        accepted for cleanup; tap bridging is inactive
+    --write-only       write stage two and stop
+    --dir DIR          where stage two, images and VMs live
+    -h, --help         show help
+
+Stage one resolves `releases/latest` on GitHub. If that answers HTTP 404
+because no stable release is published yet, it stops and tells you to pass
+`--tag TAG` for a pre-release; it never falls back to listing or sorting
+releases. `LOSOS_DEMO_MODE`, `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`,
+`LOSOS_DEMO_HOST_MDNS=1`, `LOSOS_NIX_ARGS` and `LOSOS_DEMO_SU` are the matching
+environment variables. `--pull` is accepted for older scripts and ignored.
 
 ## The two stages
 
-[`bootstrap.ts`](bootstrap.ts) is stage one. It reads the machine (Linux on
-x86_64, KVM, processors, memory, free disk, Nix), picks the size of demo the
-machine can carry, pins the LosOS flake to the revision `main` points at,
-and writes stage two to `~/.local/share/losos-demo/stage2.sh` with those
-choices at its top. Then it runs it. Stage two can be run again on its own
-(`bash stage2.sh`, `build`, `demo`, `down`, `clean`), and its first lines can
-be edited.
+[`bootstrap.ts`](bootstrap.ts) is stage one. It surveys the machine (Linux on
+x86_64, KVM, processors, memory, free disk, optional Nix, runtime tools, OVMF
+and mDNS), picks the demo size, and resolves the release's assets:
 
-Nix is the only thing the machine needs. QEMU, swtpm, VDE and every image
-come through it. Nothing runs as root, and the only ports the demo opens are
-forwards on `127.0.0.1`. The exception is `--host-mdns`, below, which makes one
-network device as root, through `sudo`, `doas` or `run0`. Without Nix the script prints the installer line
-and stops.
+- both modes need `losos-edge-gateway-<tag>.qcow2`;
+- light needs `losos-demo-<tag>.qcow2`;
+- full needs `losos-installer-<tag>.iso`.
+
+It writes stage two to `~/.local/share/losos-demo/stage2.ts` with the machine
+survey and resolved asset list at the top, then runs it. Stage two can be run
+again on its own:
+
+    bun stage2.ts                download missing images and run the demo
+    bun stage2.ts download       download only (build is an alias)
+    bun stage2.ts demo           same as run
+    bun stage2.ts down           stop the VMs; keep disks/images
+    bun stage2.ts host-mdns-off  remove the host network device
+    bun stage2.ts clean          stop everything and delete the demo folder
+
+Images are downloaded into `<dir>/images` with `aria2c` when present. If
+`aria2c` is missing, stage two recommends installing it and falls back to
+`curl -fSL -C -` and then to built-in `fetch()`. A cached image is reused when
+its SHA-256 sidecar or expected size matches; downloads are verified against
+the sidecar when one exists. The edge gateway and the boxes run from CoW QCOW2
+overlays so the downloaded images stay untouched.
+
+The VMs share a virtual LAN over QEMU's built-in loopback multicast socket
+(`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
+`vde_switch` is needed and automatic mDNS edge discovery works between VMs.
+Set `LOSOS_LAN_PORT` to change the port (default `23456`).
+
+## Requirements
+
+The system provides `qemu-system-x86_64`, `qemu-img`, `swtpm` (full mode) and
+OVMF firmware. Missing runtime tools are looked up in the standard system
+paths, and if Nix is installed only that missing tool is fetched from
+`nixpkgs#...`; without Nix the script stops with the package list (`qemu`,
+`swtpm`, `edk2-ovmf`/`ovmf`). Nix is otherwise optional and no LosOS package
+is built. Nothing runs as root except `--host-mdns`, which uses `sudo`,
+`doas`, `run0` or `LOSOS_DEMO_SU`.
 
 | | full | light |
 | --- | --- | --- |
 | Picked when | KVM, 14 GiB of memory and 60 GB of disk | anything else with 6 GiB and 15 GB |
-| The boxes | installed from the installer ISO, unattended, with LosOS Cloud | the control plane, the admin pages and the edge path, as test VMs |
-| The edge | `nixosConfigurations.edge-demo` ([../edge-lan/edge-vm.nix](../edge-lan/edge-vm.nix)) | the edge gateway, as `losos-disk-edge-qcow2` runs it |
-| What runs it | [../edge-lan/run.ts](../edge-lan/run.ts) `up`, `walk`, `publish` | [demo.nix](demo.nix), `checks.losos-box-edge-box` |
-| Time | about half an hour with KVM | about 15 minutes without KVM, after the first build |
+| The boxes | installed unattended from the installer ISO, with swtpm | CoW overlays of the demo disk |
+| The edge | the edge gateway image | the edge gateway image |
+| What to expect | two full boxes and real LosOS Cloud | the control plane, admin pages and edge path, with a cloud stand-in |
+
+Full mode boots each box from the installer ISO on a 40 GB disk with a virtual
+TPM, waits for the unattended install to finish writing the disk, then boots
+the installed box. Light mode boots both boxes directly from overlays of the
+demo image.
 
 ## What the demo shows
 
@@ -40,9 +87,9 @@ and stops.
    and its `_losos._tcp` advert, over the wire only. Each looks for an edge,
    finds none, and refuses to share its disk. The other box cannot reach it
    by its public name.
-2. The edge is switched on: both boxes find it on the network by mDNS.
-3. The edge enrols each box the first time it calls and publishes it at
-   `<box>.losos.cfd`, down one tunnel per box.
+2. The edge is switched on: both boxes discover it on the network by mDNS.
+3. The edge enrols each box the first time it calls and publishes it, down one
+   tunnel per box.
 4. Box A reaches box B by B's public name through the edge, and back. The
    admin pages answer 403 on that road. They stay on the LAN.
 5. Both owners let the edge manage their box, and the edge's page lists both
@@ -51,17 +98,14 @@ and stops.
 7. The edge is switched off: both notice, stop their tunnels and refuse
    sharing again, and keep serving their own network.
 
-The full demo runs the [verification checklist](../edge-lan/CHECKLIST.md)
-first, then names the boxes `boxa` and `boxb`, turns their edge path on with
-an Apply (a rebuild on each box), and asks for each box's LosOS Cloud through
-the edge. In the full demo the computer running it asks, standing in for any
-computer on the network.
+The edge gateway is discovered through mDNS; no fixed discovery host is
+configured. The public names resolve to the edge through the tunnel path.
 
 ## What differs from a real site
 
 - The edge's certificate: a network with no public DNS cannot get one, so
-  Traefik presents its own and the demo accepts it (`curl -k`). A site with
-  a public name gets Let's Encrypt.
+  Traefik presents its own and the demo accepts it (`curl -k`). A site with a
+  public name gets Let's Encrypt.
 - The public names point at the edge by `curl --resolve`, where a site's DNS
   would point them.
 - The edge carries no identity, so it is a company edge: sharing works
@@ -70,14 +114,8 @@ computer on the network.
   the loopback port the cloud would, behind the box's real front nginx.
 - Boxes in the light demo send a heartbeat every 5 seconds instead of 30, so
   the demo does not wait on it.
-- The VMs' `.local` names live on their own network. `--host-mdns` makes
-  one tap device, `vde-tap77` (the only step that needs root: `sudo`, `doas` or `run0`, the first one
-  found, or the one `LOSOS_DEMO_SU` names), at
-  `192.168.77.254` (light) or `10.77.0.254` (full) on that network, so the
-  host's own responder (Avahi or systemd-resolved, which stage one detects)
-  hears the VMs and a browser opens `http://boxa.local/`. The light demo's
-  test driver plugs a tap of that name into its vlan 77 itself; the full
-  demo runs `vde_plug2tap` into `run.ts`'s switch. `stage2.sh
-  host-mdns-off` removes it.
-- `--pause` stops the light demo at each step and prints where to open each
-  box's Mesh page and the edge's page, so it can be shown live.
+- The VMs' `.local` names live on their own multicast LAN, and VM-to-VM mDNS
+  works automatically. `--host-mdns` tap bridging is not active with this LAN;
+  use the forwards `http://127.0.0.1:18081/`, `http://127.0.0.1:18082/` and
+  `http://127.0.0.1:18443/` instead. `stage2.ts host-mdns-off` still removes a
+  leftover `vde-tap77` device from an older run.

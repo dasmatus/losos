@@ -144,14 +144,11 @@ impl SheetXml {
                 message: "empty sheet".to_string(),
             });
         }
-        let headers = rows
-            .first()
-            .map(|first| {
-                (0..MAX_COLS)
-                    .filter_map(|i| first.get(&i).map(cell_text))
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+        let headers = rows.first().map_or_default(|first| {
+            (0..MAX_COLS)
+                .filter_map(|i| first.get(&i).map(cell_text))
+                .collect::<Vec<_>>()
+        });
         let headers = if headers.is_empty() {
             (0..rows.first().map_or(0, std::collections::BTreeMap::len))
                 .map(|i| format!("Column {}", i + 1))

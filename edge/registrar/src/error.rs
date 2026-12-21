@@ -64,9 +64,9 @@ pub enum ApiError {
     /// An authenticated tenant asked to join the mesh cluster without
     /// `losos.edgeGateway.tenants.<id>.cluster` set. Mesh membership is a second,
     /// narrower whitelist than proxy membership: the master-proxy tunnel only
-    /// forwards HTTP to one box, whereas a mesh node runs a kubelet on the
-    /// edge's cluster. Enrolling every proxy tenant by default would hand that
-    /// out to boxes the operator only ever meant to publish a website for.
+    /// forwards HTTP to one box, whereas a Swarm worker joins the edge's Docker
+    /// Swarm. Enrolling every proxy tenant by default would hand that out to
+    /// boxes the operator only ever meant to publish a website for.
     #[error("cluster enrolment not permitted for this id")]
     ClusterForbidden,
     /// An authenticated tenant posted `/relay` without
@@ -84,10 +84,10 @@ pub enum ApiError {
     #[error("node name must equal the appliance id")]
     NodeNameForbidden,
     /// A join reached an edge started without `--mesh-agent-token-file` /
-    /// `--mesh-server-addr`, or whose agent token file is unusable. The route
-    /// exists unconditionally so the master-proxy half needs no second binary,
-    /// but an edge with `losos.edgeGateway.cluster.enable = false` has no node token
-    /// to hand out.
+    /// `--mesh-server-addr`, or whose worker join token file is unusable. The
+    /// route exists unconditionally so the master-proxy half needs no second
+    /// binary, but an edge with `losos.edgeGateway.cluster.enable = false` has
+    /// no Swarm worker join token to hand out.
     #[error("mesh enrolment not configured on this edge")]
     MeshUnconfigured,
     /// A window a caller supplied is not `HH:MM`. Rejected rather than clamped:
@@ -95,10 +95,10 @@ pub enum ApiError {
     /// its owner never agreed to.
     #[error("window_start and window_end must be HH:MM, 00:00-23:59")]
     InvalidWindow,
-    /// The mesh apiserver could not be reached, or refused the stale-node
+    /// The mesh control API could not be reached, or refused the stale-node
     /// cleanup. The payload names the URL and status for the log; the caller
     /// gets a constant (see [`ApiError::public_body`]).
-    #[error("mesh apiserver: {0}")]
+    #[error("mesh control API: {0}")]
     KubeApi(String),
     /// A market route failed; see [`MarketError`] for the variants and
     /// [`ApiError::status`] for their statuses.
@@ -245,7 +245,7 @@ impl ApiError {
             }
             ApiError::Registry(_) => Cow::Borrowed("registry unavailable; retry later"),
             // Deliberately *not* `self.to_string()`: the payload carries the
-            // apiserver URL and the status it returned, which tells an
+            // control API URL and the status it returned, which tells an
             // unauthenticated prober how the edge's control plane is addressed.
             ApiError::KubeApi(_) => Cow::Borrowed("mesh control plane unavailable; retry later"),
         }
@@ -263,8 +263,8 @@ impl axum::response::IntoResponse for ApiError {
             }
             // The two mesh server-side faults log at error under the join
             // target: both mean an operator has to do something (place the
-            // agent token file, or fix the apiserver credentials), and both
-            // are invisible to the caller, who only ever sees a 503.
+            // worker join token file, or fix the Swarm manager credentials),
+            // and both are invisible to the caller, who only ever sees a 503.
             ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
                 tracing::error!(target: Action::Join.target(), "join failed: {self}");
             }

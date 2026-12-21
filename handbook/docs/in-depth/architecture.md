@@ -17,14 +17,14 @@ mdx:
 | `nixosConfigurations.install` | The installed appliance (all modules)            |
 | `nixosModules.edge`           | The VPS side of the [edge gateway](master-proxy.md) and mesh |
 
-All project options live under `losos.*` in `modules/options.nix`, with
+All project options are defined under `losos.*` in `modules/options.nix`, with
 defaults in `defaults.nix`. Modules read `config.losos.*`.
 
 ## Impermanence
 
 `/` is a tmpfs. `/persist` is LUKS-encrypted ext4. `impermanence` bind-mounts
 these from `/persist`: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`,
-`/etc/nixos`, `/etc/rancher`, the two data homes and `machine-id`.
+`/etc/nixos`, the two data homes and `machine-id`.
 
 :::warning[Unlisted state is lost on reboot]
 **Anything not on that list is lost on reboot.** Add new state to
@@ -51,12 +51,15 @@ for the wire format.
 
 LosOS Cloud (`modules/cloud.nix`, `backend/src/cloud/`) and LosOS Repos
 (`modules/repos.nix`, `backend/src/forge/`) are services of their own on the
-host, each listening on a Unix socket only nginx may open. The box's own k3s
-cluster runs only the apps installed as `shared`, while the box shares its
-disk with a mesh; its pods use `hostNetwork`. nginx holds the box's web
-ports and routes by path. Traefik holds the installed apps' LAN ports
-(`losos.apps.ports`) and reads each app's route from the labels on its
-containers.
+host, each listening on a Unix socket only nginx may open. Rootless Docker
+runs one daemon per account (`notshared`, `shared`, `kindashared`); apps
+installed as `shared` run on the `shared` account's daemon while the box
+shares its disk with a mesh. Docker Swarm is the sole mesh and container
+orchestration layer, with its built-in routing mesh, load balancer and the
+encrypted `losos-mesh` overlay network, and Hivemind pools storage over it.
+nginx holds the box's web ports and routes by path. Traefik holds the
+installed apps' LAN ports (`losos.apps.ports`) and reads each app's route
+from the labels on its containers.
 
 ## Repository layout
 
@@ -102,7 +105,7 @@ well-meant change there breaks.
 The root is tmpfs. `/persist` is LUKS-encrypted ext4 with the `encrypt`
 feature, because fscrypt needs it and btrfs cannot provide it. Only the
 directories in `environment.persistence."/persist".directories` survive a
-reboot: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`, `/etc/rancher`,
+reboot: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`,
 the two data homes and `machine-id`. **Anything new that must survive a
 reboot goes on that list**, or it vanishes on the next boot without an error.
 `/persist` is `neededForBoot`, so the impermanence bind mounts resolve before
@@ -114,11 +117,11 @@ generates at `/etc/keys/persist-keyfile`. Unlock is TPM2 by default
 `systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= --unlock-key-file=…`, so
 the initrd carries no secret and the keyfile stays only inside `/persist` as
 the recovery slot, which `losos-ctl grow` authenticates with. There is no PCR
-binding, on purpose. The box updates itself unattended and has no shell to
-recover a lockout from.
+binding because the box updates itself unattended and has no shell to
+recover from a lockout.
 
-Where the installer medium sees no `/dev/tpmrm0`, or with `losos-ctl install
---no-tpm`, the box is in keyfile mode. `install-target.nix` sets
+Where the installer medium sees no `/dev/tpmrm0`, or when the keyfile is chosen
+on the installer's screen, the box is in keyfile mode. `install-target.nix` sets
 `tpm.enable = false`, and the keyfile goes into the initrd as
 `/crypto_keyfile.bin`, on the unencrypted ESP. The two crypttab shapes
 exclude each other: systemd-cryptsetup given a key file *and* `tpm2-device=`
@@ -148,8 +151,8 @@ compute when I sleep**.
 in `lososd`, a root systemd daemon in Rust (`backend/`, one crate with two
 binaries; zbus for D-Bus, actix-web for HTTP, clap for the CLI). The bus
 listener and the rebuild supervisor run on a tokio runtime. The HTTP server
-runs on its own thread under an actix `System`. The two runtimes are kept
-apart on purpose.
+runs on its own thread under an actix `System`; keeping the two runtimes
+separate avoids blocking one with the other.
 
 lososd owns `/var/lib/losos/state.json` as its sole writer, with atomic
 temp-and-rename writes. It exports one method per subcommand on the system
@@ -161,19 +164,21 @@ the unit and records done or failed. It re-attaches after a daemon restart,
 which happens because `nixos-rebuild switch` restarts lososd itself in the
 middle of a rebuild.
 
-lososd's work is moving into plugins (`backend/plugins/`). A plugin is a
-WebAssembly component that answers the API routes its manifest lists, run by
-Wasmtime inside lososd. It has no WASI: files, programs, systemd units, HTTP,
-locks and timers are host calls, and lososd checks each one against the
-plugin's manifest, so a plugin reaches only the paths, programs and
+lososd's work is moving into plugins (`backend/plugins/`). Each plugin is a
+WebAssembly component run by Wasmtime inside lososd that answers the API
+routes listed in its manifest. Plugins have no WASI; files, programs,
+systemd units, HTTP, locks and timers are host calls that lososd checks
+against the manifest, so a plugin reaches only the paths, programs and
 endpoints it declares. Sign-in, the sections in `backend/sections.json` and
-D-Bus stay in lososd. Each call runs in a fresh instance with a memory cap
-and a deadline, so a plugin that loops or panics costs one 500 and nothing
-else. lososd loads plugins only from `losos.backend.plugins`, a directory in
-the Nix store (`.#losos-plugins`), and refuses to start if the directory or
-any file in it is outside the store, writable or not root's, or on a
-read-write mount. The look (background picture and widgets) and the
-sidebar's pins are plugins so far; `nix/tests/plugins.nix` boots them.
+D-Bus stay in lososd.
+
+Each call runs in a fresh instance with a memory cap and a deadline, so a
+plugin that loops or panics returns a single 500 without affecting the
+daemon. lososd loads plugins only from `losos.backend.plugins`, a directory
+in the Nix store (`.#losos-plugins`), and refuses to start if the directory
+or any file in it is outside the store, writable, not owned by root or on a
+read-write mount. So far, the look (background picture and widgets) and
+sidebar pins are plugins; `nix/tests/plugins.nix` boots them.
 
 `losos-ctl` is a thin facade CLI. It keeps the old subcommands and JSON
 output (`state`, `change --mode`, `status`, `settings`, `apply` (stdin),
@@ -193,8 +198,8 @@ reference to those, or to `/ds/` or `/common.js`, is stale.
 The SPA's building blocks (`admin-ui/app/src/components/ui/`) are shadcn/ui
 components on the box's palette. `components.json` points the shadcn CLI at
 `src/styles/index.css`, which maps shadcn's colour names onto `tokens.css`.
-`accent` and `muted` are left unmapped on purpose, because the app already
-uses both names for something else.
+`accent` and `muted` are left unmapped because the app already uses both
+names for something else.
 
 The admin page's `style-src 'self'` decides which flavour each component
 comes from. Verified in Chromium, it allows React `style` props and every
@@ -244,8 +249,8 @@ administrator) and a private `losos-config` repository, with the admin token
 LosOS Repos writes on its first start (`/var/lib/losos-repos/admin-token`). It
 pushes when LosOS Repos is behind. When a clone has pushed ahead, it
 fast-forwards, gates the new `overrides.nix` the same way, and rebuilds. It
-reports a diverged history and never touches it. There is deliberately **no
-CI runner** behind this.
+reports a diverged history and never touches it. There is **no CI runner**
+behind this.
 
 The Advanced pane links the fifteen settings the other panes own instead of
 editing them twice. `OWNED` in `admin-ui/app/src/lib/option-value.ts` and
@@ -257,23 +262,23 @@ matter here. `overrides.rs`'s `parse_line` cuts a value at the first `#`
 
 **Workloads and the single front door** (`modules/containers.nix`,
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
-systemd-nspawn is gone, and so are the app modes. LosOS Cloud and LosOS Repos
-run on the host, each as its own user, and the box's own local k3s cluster
-runs only the charts an older box installed as `shared`, until they are removed. nginx holds the web ports, 80
-and 443. It routes by path on the appliance's mDNS name
-(`<hostName>.local/cloud/` and the addresses the Nextcloud apps call,
-`/repos/`) and serves the admin SPA on the same vhost. Apps an owner installs
-as `notshared`, and the box's
-own apps, run on rootless Podman quadlets instead
-(`modules/apps/`, [App format](app-format.md)), so a box that shares
-nothing needs no cluster for them. Each installed app is opened on a LAN
-port of `losos.apps.ports` by Traefik (`losos-traefik`, as its own user).
-Traefik reads the routes from the labels the box puts on the app's
-containers, through a Podman API of `notshared` that only Traefik's group
-may open. A `shared` app gets a route file instead. Traefik's API and
-Prometheus metrics answer on `127.0.0.1:${losos.apps.traefikPort}` (8089),
-where lososd's statistics plugin reads them once a minute for
-`GET /api/statistics`.
+systemd-nspawn and the old app modes are gone. LosOS Cloud and LosOS Repos
+run on the host, each as its own user, while rootless Docker runs one daemon
+per account (`notshared`, `shared`, `kindashared`) for the box's apps. nginx
+holds ports 80 and 443, routes by path on `<hostName>.local` (`/cloud/`,
+WebDAV/CalDAV/CardDAV and `/repos/`) and serves the admin SPA on the same
+vhost.
+
+Apps installed as `notshared`, along with the box's own apps, run on the
+`notshared` rootless daemon (add-ons run on Podman as `notshared`; see
+`modules/apps/` and [App format](app-format.md)), so a box that shares
+nothing needs no mesh. Traefik (`losos-traefik`, running as its own user)
+exposes each installed app on a LAN port from `losos.apps.ports`. For
+`notshared` apps, Traefik reads container labels through the `notshared`
+daemon's API (restricted to Traefik's group); a `shared` app gets a route
+file instead. Traefik's API and Prometheus metrics answer on
+`127.0.0.1:${losos.apps.traefikPort}` (8089), where lososd's statistics
+plugin polls them once a minute for `GET /api/statistics`.
 
 **LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, the `losos-repos`
 binary of lososd's crate). The box's Git server, as its own user. git's
@@ -286,19 +291,7 @@ it believes the person LosOS Login names in the `X-Losos-Cloud-*` headers,
 and on `127.0.0.1:3000` for tokens only, where lososd keeps the
 configuration repository and makes computers' tokens. A token is stored as
 its SHA-256 and carries scopes. Issues, pull requests, comments, labels
-and attachments live in the same file and are read at `/api/v1/repos/…`.
-
-A box that ran Forgejo brings its records along. Before LosOS Repos first
-starts, `losos-repos-forgejo-import` moves the repositories over without
-their hooks, exports Forgejo's database (from Postgres, or from SQLite on a
-native box), keeps a full dump of it, and `losos-repos import-forgejo` takes
-in the accounts, collaborators, access tokens (the old values keep
-working), labels, issues, pull requests, comments, assignees and
-attachments. An organisation becomes an account of the same name. What has
-no place in LosOS Repos (milestones, releases, timeline entries such as
-"closed this") is counted and named in the report, never dropped quietly.
-Nothing of Forgejo's is deleted, and a failed run changes nothing and is
-tried again on the next start.
+and attachments are stored in the same file and read at `/api/v1/repos/…`.
 
 `admin-ui/design-system/` (`tokens.css` and `losos.css`, plus a `react/`
 wrapper package for claude.ai/design) is dev-machine-only and no longer
@@ -312,7 +305,7 @@ rename would have broken.
 **One look across the admin pages, LosOS Cloud and LosOS Repos**
 (`admin-ui/themes/`). LosOS Cloud and LosOS Repos are pages of the admin UI's
 own build (`admin-ui/app/cloud/`, `admin-ui/app/git/`), so they use the same
-components and `tokens.css`. `tokens.css` is plain CSS on purpose: LosOS
+components and `tokens.css`. `tokens.css` stays plain CSS so LosOS
 Login's theme ships it byte for byte as `losos-tokens.css` and maps its own
 variables onto it, so a colour changed there moves all of them.
 
@@ -330,9 +323,9 @@ upstream branding goes by config (no skeleton files, no help or sign-up
 links, no "Powered by").
 
 `admin-ui/themes/default.nix` is plain data that every caller imports. The
-workload pods use `hostNetwork`, since the local cluster runs no CNI,
-so they answer on loopback. The gotcha in `.claude/CLAUDE.md` about the `lanOnly`
-guard explains what that costs.
+workload containers use the host network (rootlesskit's pasta namespace, with
+no bridges), so they answer on loopback. The gotcha in `.claude/CLAUDE.md`
+about the `lanOnly` guard explains what that costs.
 
 **The Vercel demo host** (`edge/vercel/`). A third Rust crate, outside the
 flake, that runs the registrar's router as one Vercel Function. The registry
@@ -361,7 +354,7 @@ exactly the origins in `losos.setup.finderOrigins` (an nginx map, asserted by
 `nix/tests/setup.nix`), never `*`, because the document is LAN inventory.
 
 **The `losos.*` option namespace** (`options.nix`). All project-specific
-knobs live under `options.losos`, with defaults in `defaults.nix`:
+knobs are under `options.losos`, with defaults in `defaults.nix`:
 `targetDrive`, `tpm.enable`, `sharingMyStorage`, `git.enable`,
 `cloud.*`, `cluster.*` (mesh join, compute window), `shared.fscrypt.*`,
 `upgradeFlakeUri`, `backend.package`,
@@ -383,11 +376,11 @@ Plain `boot.blacklistedKernelModules` does **not**; it only stops alias
 autoloading. Four opt-in flags carry what can break something: `apparmor`,
 `malloc`, `nosmt`, `usbguard`. The `iso` system does not import the module,
 because the live medium needs squashfs. `nix/tests/hardening.nix` asserts both
-halves, including that nothing blocks the kernel features k3s, rke2,
-containerd and Longhorn need.
+halves, including that nothing blocks the kernel features rootless Docker,
+containerd and Docker Swarm's overlay network need.
 
 **Online growth** (`grow.rs`, `losos.storage.fillPercent`). The logical
-volume stops short of the whole volume group on purpose, so `/persist` can be
+volume stops short of the whole volume group so `/persist` can be
 grown without opening the box. `/persist` *is* `/nix`, through impermanence.
 `losos-ctl grow` runs lvextend, then `cryptsetup resize`, then `resize2fs`,
 in that order, online. The order is the whole correctness argument, and
@@ -395,55 +388,51 @@ getting it wrong fails silently. So `grow.rs` asserts it against the *plan*,
 and `nix/tests/resize.nix` checks it end to end.
 
 **BIOS and the tty1 banner** (`losos.bios`, `modules/console.nix`). The
-installer ISO's firmware menu writes `losos.bios` into
-`install-target.nix`. BIOS and UEFI can be chosen explicitly. Autodetect
-picks BIOS when `/sys/firmware/efi` is missing. `--bios` and `--uefi` choose
-without the menu. The menu exists only on the installer ISO, not on the
-installed system, and takes autodetect after 30 s unanswered, because the
-medium is meant to install unattended and `nix/tests/iso-boot.py` never types.
-On the medium the installer is a tty1 service rather than a login shell
-(`installer.nix`). Where Plymouth draws, it runs under the splash. The menu,
-the steps and how the install ended go on the panel
-(`backend/src/install_screen.rs`), and keys come from `plymouth
-watch-keystroke`, since Plymouth holds the keyboard while it draws. A
-splash in text mode is quit and the installer runs in text, and after the
-install the splash goes, uncovering tty1's log and a root shell.
-`nix/tests/installer-screen.nix` boots both.
-BIOS switches `boot.nix` to GRUB and adds an EF02 partition to the first
-drive in `disko.nix`. The ESP stays `/boot` either way. `console.nix`
-replaces getty on tty1 with a banner service showing the LAN IPv4 address and
-`<hostName>.local`. `splash.nix` (`losos.splash.enable`, on by default) is
-Plymouth with a LosOS theme (`modules/splash/losos.script`). A boot opens
-with the logo's animation: an outline closes in from the screen's edges onto
-a rule under the name, the salmon swims in level and turns up beside "LosOS",
-and the rule's hatch then fills with the boot's progress. Once the banner
-service sends it the same lines, the logo eases up to the top and a panel
-opens under it.
-Nothing quits Plymouth at the end of the boot, so the panel stays on screen.
-The banner keeps drawing on tty1 underneath, which is what shows where
-Plymouth found no display in its first seconds and runs in text mode. On
-BIOS, GRUB's graphics mode is kept for the kernel (`gfxpayloadBios =
-"keep"`) so Plymouth has a framebuffer from stage 1.
+installer ISO's firmware menu writes `losos.bios` into `install-target.nix`;
+BIOS and UEFI can be chosen explicitly, or `--bios` / `--uefi` bypass the
+menu. Autodetect picks BIOS when `/sys/firmware/efi` is missing. The menu
+exists only on the installer ISO and falls back to autodetect after 30 s so
+unattended installs (and `nix/tests/iso-boot.py`) never block.
+
+On the installer medium, the installer runs as a tty1 service
+(`installer.nix`) rather than a login shell. When Plymouth has a display, the
+installer runs under the splash: `backend/src/install_screen.rs` draws the
+menu, progress and outcome on the panel, reading keys via `plymouth
+watch-keystroke`. If Plymouth falls back to text mode, the splash quits and
+the installer runs in plain text; after installation, the splash exits to
+reveal tty1's log and a root shell. `nix/tests/installer-screen.nix` tests
+both paths.
+
+On BIOS systems, `boot.nix` switches to GRUB, `disko.nix` adds an EF02
+partition to the first drive (the ESP stays `/boot` either way) and
+`gfxpayloadBios = "keep"` preserves a framebuffer for Plymouth from stage 1.
+On the installed box, `console.nix` replaces getty on tty1 with a banner
+showing the LAN IPv4 address and `<hostName>.local`. `splash.nix`
+(`losos.splash.enable`, on by default) runs Plymouth with
+`modules/splash/losos.script`: the logo animates in, fills its progress rule,
+and moves up to open a panel once the banner service sends its lines.
+Nothing quits Plymouth at the end of boot, so the panel stays visible while
+the tty1 banner continues drawing underneath for text-mode displays.
+
 `startup-sound.nix` (`losos.startupSound.enable`, on by default) plays the
-last seven seconds of the launch film's score once the banner service is
-up, on every playback device ALSA finds. losos-project/common's
-`modules/branding/sound/` synthesises it at build time, so the repository holds no recording. The
-nightly reboot and the reboot after an update stay quiet: going down for a
-reboot leaves a marker in `/var/lib/losos-startup-sound`, and the next start
-removes it instead of playing.
+last seven seconds of the launch film's score once the banner is up, on
+every ALSA playback device. losos-project/common's `modules/branding/sound/`
+synthesises it at build time, so the repository holds no recording. Nightly
+and post-update reboots stay quiet: shutting down for a reboot leaves a
+marker in `/var/lib/losos-startup-sound`, which the next boot removes
+instead of playing.
 
 **Log limits** (`logs.nix`, on the box and on an edge). `/var` shares a
 volume with `/nix`, so a log that grows without end ends as a nightly rebuild
 with no room to build. journald keeps at most `losos.logs.journalMaxUse`
-(512 MB) and a month. The kubelet of each cluster keeps three files of
-10 MiB per container (`containerLogMaxSize`, `containerLogMaxFiles`), which
-covers LosOS Cloud, LosOS Repos and the apps, since they log to stdout.
-logrotate rotates lososd's `audit.log` and `rebuild.log` at 10 MB and adds a
-20 MB bound to the nginx rule nixpkgs ships. A tmpfiles rule deletes Nix
-build logs older than 30 days, which the garbage collector leaves behind.
-rke2 and libvirt rotate their own log files, and on an edge `bitcoind` logs
-only to the journal. `nix/tests/invariants.nix` pins the journal cap, both
-logrotate rules and the pod log cap in both clusters.
+(512 MB) and a month. Docker keeps three files of 10 MiB per container for
+Swarm services and containers, which covers LosOS Cloud, LosOS Repos and the
+apps, since they log to stdout. logrotate rotates lososd's `audit.log` and
+`rebuild.log` at 10 MB and adds a 20 MB bound to the nginx rule nixpkgs
+ships. A tmpfiles rule deletes Nix build logs older than 30 days, which the
+garbage collector leaves behind. libvirt rotates its own log files, and on an
+edge `bitcoind` logs only to the journal. `nix/tests/invariants.nix` pins the
+journal cap, both logrotate rules and Docker's container log cap.
 
 **Auto-upgrade and the nightly reboot** (`updates.nix`). `system.autoUpgrade`
 rebuilds from `losos.upgradeFlakeUri` at 03:00, by default
@@ -461,7 +450,7 @@ outside those two changed since the last update, so a hand edit pushed to
 LosOS Repos is never overwritten. `nix/tests/invariants.nix` pins the step.
 
 :::warning[Keep both rebuild paths impure]
-**Both rebuild paths are `--impure` on purpose**: `system.autoUpgrade.flags`
+**Both rebuild paths require `--impure`**: `system.autoUpgrade.flags`
 and lososd's `rebuild_command`. The published tree carries neither this box's
 `modules/install-target.nix` nor its `modules/overrides.nix`, so `flake.nix`
 imports the live copies from `/etc/nixos` when it can read them, and only an
@@ -479,7 +468,7 @@ and `linuxPackages_latest` lands a new kernel there most nights. Without both
 limits the box fills itself up, and the 03:00 switch fails at the bootloader
 step. `nix/tests/invariants.nix` asserts both at eval time.
 
-**The `#install` fragment is load-bearing.** Without it, `nixos-rebuild`
+**The `#install` fragment is required.** Without it, `nixos-rebuild`
 looks for `nixosConfigurations.$(hostname)`. This flake exports only `iso`
 and `install`, so every nightly run died with "flake does not provide
 attribute", on a box with no shell to notice it from. The daemon had it right

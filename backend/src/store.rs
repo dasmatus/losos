@@ -1147,8 +1147,7 @@ pub fn mcps(wire: &mut dyn Wire) -> StoreList {
         Ok(body) => {
             let descriptions = wire
                 .get(OPENCHAMBER_I18N_URL, I18N_MAX_BYTES, FETCH_TIMEOUT_SECS)
-                .map(|b| parse_descriptions(&b))
-                .unwrap_or_default();
+                .map_or_default(|b| parse_descriptions(&b));
             let rows = parse_openchamber(&body, &descriptions);
             if rows.is_empty() {
                 items.extend(CuratedMcp::items());
@@ -1665,7 +1664,7 @@ pub(crate) fn cmd_install_for<L: Losos + ?Sized>(
         cloud_user: cloud_user.map(str::to_string),
         runtime: launch.as_ref().map(|l| l.runtime.as_str().to_string()),
         package: launch.as_ref().map(|l| l.package.clone()),
-        command: launch.map(|l| l.command).unwrap_or_default(),
+        command: launch.map_or_default(|l| l.command),
         run_as,
     };
     state.installed.push(record.clone());

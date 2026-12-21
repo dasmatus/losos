@@ -164,7 +164,7 @@ fn the_mesh_reads_the_environment() {
         Mesh::keys_from(Some(" ed25519:a, ed25519:b\ned25519:c ")),
         ["ed25519:a", "ed25519:b", "ed25519:c"]
     );
-    assert!(Mesh::keys_from(None).is_empty());
+    assert_eq!(Mesh::keys_from(None), [] as [std::string::String; 0]);
     assert!(Mesh::mesh_from(Some("   "), None).is_none());
     let m = Mesh::mesh_from(Some("  /run/h/control.sock "), None).expect("a socket in a var");
     assert_eq!(m.control, "/run/h/control.sock");
