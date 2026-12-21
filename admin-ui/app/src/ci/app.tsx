@@ -260,7 +260,7 @@ function Overview({ overview, onOverview }: { overview: CiOverview; onOverview: 
         <div className="min-w-0 flex-1">
           <PaneHeader title={t("ci.title")} summary={t("ci.summary")} />
         </div>
-        <Button onClick={() => setDispatching(true)} className="shrink-0">
+        <Button onClick={() => setDispatching(true)} className="shrink-0" data-task="run-workflow">
           <KeylineIcon icon={Play} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("ci.dispatch.open")}
         </Button>

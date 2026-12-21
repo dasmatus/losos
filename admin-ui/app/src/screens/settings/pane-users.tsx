@@ -1208,7 +1208,7 @@ function NewPersonSection({
           <FieldRow id={ids.name} title={t("users.form.name")} hint={t("users.form.nameDetail")}>
             <Input
               id={ids.name}
-              data-testid="users-name"
+              data-testid="users-name" data-task="add-person"
               value={draft.name}
               placeholder={t("users.form.namePlaceholder")}
               maxLength={32}

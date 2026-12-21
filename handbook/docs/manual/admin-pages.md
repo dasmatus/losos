@@ -56,7 +56,8 @@ people in itself.
 ## Search
 
 The magnifier at the top of the sidebar opens one list that finds pages,
-apps, files, repositories and issues. Ctrl+Shift+P on any admin page opens it too
+apps, files, repositories and issues, and does things: a new event, a
+backup, a call. Ctrl+Shift+P on any admin page opens it too
 (Cmd+Shift+P on a Mac), as does Ctrl+K (Cmd+K on a Mac), and so does typing a
 colon anywhere outside a text field. It finds:
 
@@ -71,12 +72,29 @@ colon anywhere outside a text field. It finds:
 - text inside files, once you type three letters: in your LosOS Cloud files,
   and on the main branch of every repository in LosOS Repos
 - your pins
-- a few actions: the light or dark theme, the language, the tour, this
-  handbook and signing out
+- [what you can do](#actions-in-the-search), on this page or in another app
 
 The arrow keys move through the list, Enter opens the highlighted entry and
 Escape closes the list. Files and repositories open in their own app, and
 Ctrl+Enter or Cmd+Enter opens one in a new tab.
+
+### Actions in the search
+
+- The buttons and switches of the page you are on come first, or the open
+  app's own list: every tool of LosOS Office, the File menu of LosOS Diagrams,
+  the status and priority of an open issue.
+- What an app can start is offered on every page. Pick "New event" while you
+  are in Storage, and the box opens Calendar with the new event ready to fill
+  in. The same goes for a new document, folder, contact, issue, repository
+  or diagram, an email, a backup, a disk, a person or an access token.
+- "Call" or "Video call" with a person's name rings them in LosOS Chat.
+- The light or dark theme, the language, the tour, this handbook and signing
+  out are there too.
+
+Type `>` first to see actions alone. You are only offered what this box runs
+and you may use. An action from the list does what its button does, so one
+that asks before it deletes still asks. Enter never picks a switch or a red
+button by itself: move to it with the arrow keys, or click it.
 
 :::note[File search needs the box's app password]
 File search uses an app password the box gets from LosOS Cloud when the

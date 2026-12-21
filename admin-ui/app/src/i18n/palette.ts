@@ -6,14 +6,14 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "palette.title": { en: "Search", sk: "Hľadať", de: "Suchen" },
   "palette.label": {
-    en: "Search pages, apps, files, repositories and issues",
-    sk: "Hľadať stránky, aplikácie, súbory, repozitáre a úlohy",
-    de: "Seiten, Apps, Dateien, Repositorys und Issues durchsuchen",
+    en: "Search pages, apps, files, issues and actions",
+    sk: "Hľadať stránky, aplikácie, súbory, úlohy a akcie",
+    de: "Seiten, Apps, Dateien, Issues und Aktionen durchsuchen",
   },
   "palette.placeholder": {
-    en: "Search pages, apps, files, repositories and issues",
-    sk: "Hľadať stránky, aplikácie, súbory, repozitáre a úlohy",
-    de: "Seiten, Apps, Dateien, Repositorys und Issues suchen",
+    en: "Search pages, apps, files, issues and actions",
+    sk: "Hľadať stránky, aplikácie, súbory, úlohy a akcie",
+    de: "Seiten, Apps, Dateien, Issues und Aktionen suchen",
   },
   "palette.open": {
     en: "Search or jump to ({shortcut})",
@@ -115,4 +115,19 @@ export default defineMessages({
   "palette.hint.move": { en: "to move", sk: "posun", de: "bewegen" },
   "palette.hint.open": { en: "to open", sk: "otvoriť", de: "öffnen" },
   "palette.hint.close": { en: "to close", sk: "zavrieť", de: "schließen" },
+
+  /* What each app can start (src/palette/tasks.ts), and the page on
+   * screen's own controls (page-controls.ts). */
+  "palette.group.here": { en: "On this page", sk: "Na tejto stránke", de: "Auf dieser Seite" },
+  "palette.hint.actions": { en: "actions only", sk: "len akcie", de: "nur Aktionen" },
+  "palette.turnOn": { en: "Turn on {name}", sk: "Zapnúť: {name}", de: "{name} einschalten" },
+  "palette.turnOff": { en: "Turn off {name}", sk: "Vypnúť: {name}", de: "{name} ausschalten" },
+  "palette.person.call": { en: "Call {name}", sk: "Zavolať: {name}", de: "{name} anrufen" },
+  "palette.person.video": { en: "Video call {name}", sk: "Videohovor: {name}", de: "Videoanruf mit {name}" },
+  "palette.task.mail": { en: "Write an email", sk: "Napísať e-mail", de: "E-Mail schreiben" },
+  "palette.task.subscribe": { en: "Subscribe to a calendar", sk: "Odoberať kalendár", de: "Kalender abonnieren" },
+  "palette.task.space": { en: "New wiki space", sk: "Nový priestor vo wiki", de: "Neuer Wiki-Bereich" },
+  "palette.task.widget": { en: "Write a widget", sk: "Napísať widget", de: "Widget schreiben" },
+  "palette.task.disk": { en: "Add a disk", sk: "Pridať disk", de: "Laufwerk hinzufügen" },
+  "palette.task.token": { en: "New access token", sk: "Nový prístupový token", de: "Neues Zugriffstoken" },
 });

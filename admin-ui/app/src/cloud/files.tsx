@@ -217,7 +217,7 @@ export function FilesView() {
             <KeylineIcon icon={FileSpreadsheet} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("sheets.new")}</span>
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setCreating(true)}>
+          <Button size="sm" variant="secondary" onClick={() => setCreating(true)} data-task="new-folder">
             <KeylineIcon icon={FolderPlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t("cloud.folder.new")}</span>
           </Button>

@@ -527,7 +527,7 @@
       "constant": 4
     },
     "admin-ui/app/src/palette/host.tsx": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/palette/items.ts": {
       "constant": 1
@@ -536,7 +536,6 @@
       "constant": 1
     },
     "admin-ui/app/src/palette/store.ts": {
-      "long-doc-comment": 1,
       "constant": 1
     },
     "admin-ui/app/src/repos/api.ts": {

@@ -114,7 +114,7 @@ Die häufigsten:
 | `0` bis `4` | die Priorität setzen |
 | `B` | zwischen Liste und Board wechseln |
 | `/` | in der Liste suchen |
-| `Strg+K` | jedes Issue, Projekt oder jede Ansicht nach Namen finden |
+| `Strg+K` | die [Suche](./admin-pages.md#search) öffnen: ein Issue, Projekt oder eine Ansicht finden oder das offene Issue ändern |
 
 ## Commits und Pull-Requests \{#commits-and-pull-requests}
 

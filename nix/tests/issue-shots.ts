@@ -195,15 +195,15 @@ async function tracker(s, base: string) {
     card: doing.locator('[data-issue-key="BT-8"]'),
   });
 
-  // Ctrl+K finds any issue by its words.
+  // The search finds any issue by its words.
   await p.keyboard.press("Control+k");
-  const palette = p.locator("[data-palette]");
+  const palette = p.getByRole("dialog").filter({ has: p.getByRole("combobox") });
   await palette.waitFor();
   await typeWords(s, "free space", "palette", "the palette", () => ({ palette }));
   const found = p.getByRole("option", { name: /Check free space/ });
   await found.waitFor();
   await s.take("palette-found", "the issue a pull request closed", { kind: "press", target: "found" }, { found });
-  await p.keyboard.press("Enter");
+  await found.click();
   await p.locator("[data-links]").waitFor();
   await p.locator("[data-links]").scrollIntoViewIfNeeded();
   await s.take("closed-by-pull", "closed by Eva's merged pull request", { kind: "none" }, {
