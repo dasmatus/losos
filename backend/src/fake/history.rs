@@ -35,8 +35,7 @@ impl FakeLosos {
         let mut files: Vec<(String, String)> = parent
             .as_ref()
             .and_then(|p| self.app_commits.get(p))
-            .map(|c| c.files.clone().into_iter().collect())
-            .unwrap_or_default();
+            .map_or_default(|c| c.files.clone().into_iter().collect());
         for (name, text) in changed {
             files.retain(|(n, _)| n != name);
             files.push((name.to_string(), text.clone()));

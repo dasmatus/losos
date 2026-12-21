@@ -589,7 +589,7 @@ pub(crate) mod tests {
         a.receive(p2, &presence(7, 5, r#"{"user":{"name":"mallory"}}"#))
             .unwrap();
         a.receive(p2, &presence(7, 6, "null")).unwrap();
-        assert!(drain(&mut rx1).is_empty());
+        assert_eq!(drain(&mut rx1), [] as [yrs::sync::Message; 0]);
         // A newcomer still sees alice.
         let (_, mut rx3) = a.join(Access::Write);
         let got = drain(&mut rx3);

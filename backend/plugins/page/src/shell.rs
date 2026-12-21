@@ -315,8 +315,7 @@ pub fn document(frame: &Frame<'_>, body: &Html) -> Html {
             p.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.')
         })
-        .map(|p| format!(" data-page=\"{p}\""))
-        .unwrap_or_default();
+        .map_or_default(|p| format!(" data-page=\"{p}\""));
     // styles/index.css has a rule for each of these; teal is the default.
     let accent_attr = match accent {
         Some(a @ ("blue" | "violet" | "rose" | "amber" | "green")) => {

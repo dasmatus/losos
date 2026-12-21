@@ -29,11 +29,13 @@ pub enum Listen {
 pub struct Serve {
     pub listen: Listen,
     pub people: PathBuf,
-    pub sessions: PathBuf,
+    pub sessions: Option<PathBuf>,
+    pub rqlite: Option<String>,
     pub factor_key: Option<PathBuf>,
     pub assets: Assets,
-    /// The OAuth clients file and the grants file, both or neither.
-    pub oauth: Option<(PathBuf, PathBuf)>,
+    /// The OAuth clients file and, without rqlite, the grants file.
+    pub oauth_clients: Option<PathBuf>,
+    pub grants: Option<PathBuf>,
 }
 
 /// How often expired sessions and grants are swept, in seconds.
@@ -62,10 +64,16 @@ impl Sweep {
 
 impl Serve {
     fn service(&self) -> anyhow::Result<web::Data<Service>> {
-        let mut service = Service::new(
-            People::new(self.people.clone(), None),
-            Store::open(&self.sessions)?,
-        );
+        let store = if let Some(url) = &self.rqlite {
+            Store::rqlite(url)?
+        } else {
+            let sessions = self
+                .sessions
+                .as_deref()
+                .ok_or_else(|| anyhow::anyhow!("--sessions is needed without --rqlite"))?;
+            Store::open(sessions)?
+        };
+        let mut service = Service::new(People::new(self.people.clone(), None), store);
         if let Some(path) = &self.factor_key {
             service = service.with_seal(SealKey::load(path)?);
         }
@@ -73,12 +81,21 @@ impl Serve {
     }
 
     fn oauth(&self) -> anyhow::Result<Option<web::Data<Oauth>>> {
-        let Some((clients, grants)) = &self.oauth else {
+        let Some(clients) = &self.oauth_clients else {
             return Ok(None);
+        };
+        let grants = if let Some(url) = &self.rqlite {
+            Grants::rqlite(url)?
+        } else {
+            let grants = self
+                .grants
+                .as_deref()
+                .ok_or_else(|| anyhow::anyhow!("--grants is needed without --rqlite"))?;
+            Grants::open(grants)?
         };
         Ok(Some(web::Data::new(Oauth::new(
             Clients::load(clients)?,
-            Grants::open(grants)?,
+            grants,
             People::new(self.people.clone(), None),
         ))))
     }

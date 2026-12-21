@@ -35,7 +35,7 @@ impl<'a> OnDisk<'a> {
     pub fn write(&self, project: &Project, source: Option<&Path>) -> Result<(), String> {
         let io = |what: &str, e: std::io::Error| format!("{what} ({e})");
         let held = PathBuf::from(held_dir(self.release));
-        let root = held.parent().map(Path::to_path_buf).unwrap_or_default();
+        let root = held.parent().map_or_default(Path::to_path_buf);
         Self::private_dir(&root).map_err(|e| io("making root's copy", e))?;
         let staged = root.join(format!(".stage-{}", self.release));
         if staged.exists() {

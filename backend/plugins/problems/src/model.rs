@@ -503,7 +503,7 @@ mod tests {
         assert_eq!(kept.unit.as_deref(), Some("losos-rebuild-20.service"));
         state.get_mut(&id).unwrap().dismissed_at_count = Some(2);
         assert!(state.get(&id).unwrap().dismissed());
-        assert!(state.record(&[e(30)]).is_empty());
+        assert_eq!(state.record(&[e(30)]), [] as [std::string::String; 0]);
         assert!(!state.get(&id).unwrap().dismissed());
 
         let back = State::parse(Some(serde_json::to_vec(&state).unwrap().as_slice()));

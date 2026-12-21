@@ -152,6 +152,6 @@ mod tests {
         let Ok(Command::List { session }) = Command::parse(&format!("list\tab\t{key}\t/")) else {
             panic!("list")
         };
-        assert!(session.path.is_empty());
+        assert_eq!(session.path, [] as [std::string::String; 0]);
     }
 }

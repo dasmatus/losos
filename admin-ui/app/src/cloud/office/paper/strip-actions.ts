@@ -31,7 +31,7 @@ import {
 } from "./commands";
 import type { Kind } from "./new";
 import { STEP } from "./sync";
-import { ArrowDown, ArrowUp, Bold, CaseSensitive, Code, Copy, Delete, Highlighter, Italic, Keyboard, Link, List, ListChecks, ListIndentDecrease, ListIndentIncrease, ListOrdered, MessageSquare, PanelLeft, Plus, Quote, Redo, Search, SquareCode, Strikethrough, Subscript, Superscript, Underline, Undo } from "@keyline-icons/react";
+import { ArrowDown, ArrowUp, Bold, CaseSensitive, Code, Copy, Delete, FilePlus, Highlighter, Italic, Keyboard, Link, List, ListChecks, ListIndentDecrease, ListIndentIncrease, ListOrdered, MessageSquare, PanelLeft, Plus, Quote, Redo, Search, SquareCode, Strikethrough, Subscript, Superscript, Underline, Undo } from "@keyline-icons/react";
 
 export interface StripAction {
   id: string;
@@ -61,6 +61,8 @@ export interface StripContext {
   onFilmstrip: (show: boolean) => void;
   comments: boolean;
   onComments: (show: boolean) => void;
+  /** Starts a new document from the open template; null on anything else. */
+  onFromTemplate: (() => void) | null;
 }
 
 const MARKS: ReadonlyArray<readonly [MarkName, IconComponent, MessageKey, string?]> = [
@@ -151,6 +153,7 @@ export function stripGroups(c: StripContext): StripAction[][] {
   const panes: StripAction[] = [
     { id: "filmstrip", label: t("paper.view.filmstrip"), icon: PanelLeft, hidden: slides, pressed: c.filmstrip, run: () => c.onFilmstrip(!c.filmstrip) },
     { id: "comments", label: t("paper.comments"), icon: MessageSquare, pressed: c.comments, run: () => c.onComments(!c.comments) },
+    { id: "fromTemplate", label: t("paper.fromThisTemplate"), icon: FilePlus, hidden: c.onFromTemplate === null, run: () => c.onFromTemplate?.() },
     { id: "shortcuts", label: t("paper.shortcuts"), icon: Keyboard, keys: "Ctrl /", paletteOnly: true, run: c.onShortcuts },
   ];
   return [history, deck, text, blocks, panes];

@@ -1,0 +1,17 @@
+{
+  "name": "chatkeys",
+  "description": "Each person's LosOS Chat keys, sealed in their own browser with a passkey; the box keeps only ciphertext.",
+  "routes": [
+    { "method": "GET", "path": "/api/chat/keys" },
+    { "method": "PUT", "path": "/api/chat/keys" },
+    { "method": "DELETE", "path": "/api/chat/keys" }
+  ],
+  "files": [
+    { "path": "${LOSOS_STATE_DIR:-/var/lib/losos}/chat-keys", "access": "rw" }
+  ],
+  "locks": ["chatkeys"],
+  "limits": { "memoryMiB": 16, "timeoutSecs": 5 },
+  "config": {
+    "keysDir": "${LOSOS_STATE_DIR:-/var/lib/losos}/chat-keys"
+  }
+}

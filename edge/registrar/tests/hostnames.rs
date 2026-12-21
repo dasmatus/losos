@@ -68,7 +68,7 @@ async fn an_enrolled_box_cannot_take_another_boxs_hostname() {
         found
     };
     assert!(services_for("victim.local").iter().all(|s| s == "victim"));
-    assert!(!services_for("victim.local").is_empty());
+    assert_ne!(services_for("victim.local"), [] as [std::string::String; 0]);
     assert!(services_for("listed.losos.cfd")
         .iter()
         .all(|s| s == "listed"));

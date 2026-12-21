@@ -19,10 +19,9 @@ ich miesto:
 | `/etc/keys`                | Záložná kópia kľúča disku                                             |
 | `/etc/credstore.encrypted` | Vlastné tajomstvá zariadenia, každé zapečatené preň ([Prihlasovacie údaje](credentials.md)) |
 | `/etc/ssh`                 | Kľúče hostiteľa, ktoré zariadenie identifikujú. SSH server nebeží.    |
-| `/etc/rancher`             | Heslo uzla pre členstvo v mesh sieti                                  |
 | `/etc/machine-id`          | Identita zariadenia                                                   |
 
-![Systémový disk je v RAM a pri každom štarte sa zostaví nanovo; deväť adresárov sa cez bind mount vráti zo šifrovaného zväzku /persist a všetko ostatné zmizne pri reštarte o 00:07.](@site/docs/img/what-survives-sk.svg)
+![Systémový disk je v RAM a pri každom štarte sa zostaví nanovo; osem adresárov sa cez bind mount vráti zo šifrovaného zväzku /persist a všetko ostatné zmizne pri reštarte o 00:07.](@site/docs/img/what-survives-sk.svg)
 
 :::note[Všetko ostatné o 00:07 zmizne]
 Všetko ostatné, aj čokoľvek, čo útočník alebo chyba zapísali kdekoľvek inde,

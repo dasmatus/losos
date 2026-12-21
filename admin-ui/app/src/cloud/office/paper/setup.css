@@ -1,0 +1,102 @@
+/* A document's own look (setup.ts), on the page and in the print. The
+ * values arrive as custom properties and data attributes set through the
+ * CSSOM (setup-style.ts); the title page, chapter numbers and page starts
+ * are classes the layout plugin puts on blocks (layout.ts). A property
+ * the look leaves out falls back to the page's usual one. */
+
+.paper-page[data-paper-margins] {
+  padding: var(--paper-mt) var(--paper-mr) var(--paper-mb) var(--paper-ml);
+}
+
+/* Paper is white whatever the theme, as it prints. */
+.paper-page[data-paper-look] {
+  color: #000;
+  background: #fff;
+  outline: none;
+}
+:is(.paper-page, .paper-print)[data-paper-look] .paper-text {
+  color: #000;
+  font-family: var(--paper-font), "Times New Roman", Tinos, Times, serif;
+  font-size: var(--paper-size, 12pt);
+  line-height: var(--paper-leading, 1.5);
+}
+[data-paper-look] .paper-text :is(h1, h2, h3, h4, h5, h6) {
+  font-family: inherit;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+[data-paper-look] .paper-text h1 { font-size: var(--paper-h1, 1.6em); }
+[data-paper-look] .paper-text h2 { font-size: var(--paper-h2, 1.3em); }
+[data-paper-look] .paper-text h3 { font-size: var(--paper-h3, 1.1em); }
+[data-paper-look] .paper-text h4 { font-size: var(--paper-h4, 1em); }
+[data-paper-look] .paper-text h5 { font-size: var(--paper-h5, 1em); }
+[data-paper-look] .paper-text h6 { font-size: var(--paper-h6, 1em); }
+[data-paper-bold="true"] .paper-text :is(h1, h2, h3, h4, h5, h6) { font-weight: 700; }
+[data-paper-bold="false"] .paper-text :is(h1, h2, h3, h4, h5, h6) { font-weight: 400; }
+[data-paper-align="justify"] .paper-text { text-align: justify; hyphens: auto; }
+[data-paper-align="left"] .paper-text { text-align: left; }
+[data-paper-look] .paper-text > p { text-indent: var(--paper-indent, 0); }
+[data-paper-look] .paper-text > p + p { margin-top: var(--paper-spacing, 0.5em); }
+[data-paper-look] .paper-text :is(figcaption, .paper-table-caption) { color: #000; }
+[data-paper-look] .paper-text :is(td, th) { border-color: #000; }
+
+.paper-text .paper-heading-centred { text-align: center; }
+.paper-text :is(h1, h2, h3, h4, h5, h6)[data-number]::before {
+  content: attr(data-number) "\2002";
+}
+
+/* The title page: everything before the first page break, centred, its
+ * heading the document's largest line. Nothing counts positions, so a
+ * line added anywhere keeps the rest in place. */
+[data-paper-look] .paper-text .paper-title-block {
+  text-align: center;
+  text-indent: 0;
+}
+[data-paper-look] .paper-text p.paper-title-block.is-first { font-weight: 700; }
+[data-paper-look] .paper-text h1.paper-title-block {
+  margin: 30mm 0 1em;
+  font-size: var(--paper-h1, 16pt);
+  text-transform: uppercase;
+}
+[data-paper-look] .paper-text h1.paper-title-block + .paper-title-block { margin-bottom: 30mm; }
+
+/* On the screen a page break is the desk between two sheets, and a
+ * heading that starts a page draws one above itself. */
+[data-paper-look] .paper-text .page-break {
+  height: 24px;
+  margin: var(--paper-mb, var(--page-m)) calc(-1 * var(--paper-mr, var(--page-m))) var(--paper-mt, var(--page-m)) calc(-1 * var(--paper-ml, var(--page-m)));
+  justify-content: center;
+  background: var(--sunk);
+}
+[data-paper-look] .paper-text .page-break::before,
+[data-paper-look] .paper-text .page-break::after { content: none; }
+[data-paper-look] .paper-text .paper-break-before::before {
+  content: "";
+  display: block;
+  height: 24px;
+  margin: 0 calc(-1 * var(--paper-mr, var(--page-m))) var(--paper-mt, var(--page-m)) calc(-1 * var(--paper-ml, var(--page-m)));
+  background: var(--sunk);
+}
+[data-paper-look] .paper-text .paper-break-before[data-number]::before {
+  content: attr(data-number) "\2002";
+  display: inline;
+  height: auto;
+  margin: 0;
+  background: none;
+}
+[data-paper-look] .paper-text .paper-break-before[data-number] {
+  border-top: 24px solid var(--sunk);
+  margin-left: calc(-1 * var(--paper-ml, var(--page-m)));
+  margin-right: calc(-1 * var(--paper-mr, var(--page-m)));
+  padding: var(--paper-mt, var(--page-m)) var(--paper-mr, var(--page-m)) 0 var(--paper-ml, var(--page-m));
+  margin-top: var(--paper-mb, var(--page-m));
+}
+
+@media print {
+  .paper-print[data-paper-look] .page-break { margin: 0; height: 0; }
+  .paper-print .paper-break-before { break-before: page; }
+  .paper-print[data-paper-look] .paper-text .paper-break-before::before { content: none; }
+  .paper-print[data-paper-look] .paper-text .paper-break-before[data-number]::before { content: attr(data-number) "\2002"; }
+  .paper-print[data-paper-look] .paper-text .paper-break-before[data-number] { border: 0; margin: 0; padding: 0; }
+}
+[data-paper-look] .paper-text .mdx-toc { border: 0; padding: 0; }

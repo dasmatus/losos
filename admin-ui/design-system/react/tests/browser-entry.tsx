@@ -13,8 +13,8 @@ function Showcase() {
   return (
     <>
       <Topbar brand="losos">
-        <a href="#nextcloud">Nextcloud</a>
-        <a href="#forgejo">Forgejo</a>
+        <a href="#cloud">LosOS Cloud</a>
+        <a href="#repos">LosOS Repos</a>
         <a href="#settings">Settings</a>
       </Topbar>
       <Container>
@@ -23,12 +23,12 @@ function Showcase() {
         <ErrorBanner onClose={() => {}}>Wrong admin token — check the sticker on the box.</ErrorBanner>
         <ProgressCard kind="done" title="Settings applied" />
         <Grid>
-          <Card title="Nextcloud" status={<StatusDot state="up" label="Up" />}>
+          <Card title="LosOS Cloud" status={<StatusDot state="up" label="Up" />}>
             <Desc>Files, calendar, and contacts for this household.</Desc>
-            <ChipRow><Chip>philae.local/nextcloud</Chip></ChipRow>
-            <Button variant="outline" href="#nextcloud">Open</Button>
+            <ChipRow><Chip>philae.local/cloud</Chip></ChipRow>
+            <Button variant="outline" href="#cloud">Open</Button>
           </Card>
-          <Card title="Forgejo" status={<StatusDot state="down" label="Down" />}>
+          <Card title="LosOS Repos" status={<StatusDot state="down" label="Down" />}>
             <Desc>Git hosting for the projects that stay home.</Desc>
           </Card>
         </Grid>

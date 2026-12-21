@@ -1,5 +1,4 @@
-//! `WebDAV`, the way the Nextcloud desktop and phone apps, file managers and
-//! `curl` speak it.
+//! `WebDAV`, the way the sync apps, file managers and `curl` speak it.
 //!
 //! Five spaces under `/remote.php/`:
 //!
@@ -11,7 +10,7 @@
 //! | `dav/versions/<login>/{versions,restore}` | earlier contents of files |
 //! | `dav/`                                 | the root, for discovery      |
 //!
-//! The properties are Nextcloud's (`oc:fileid`, `oc:permissions`,
+//! The properties are the sync apps' (`oc:fileid`, `oc:permissions`,
 //! `oc:checksums` and the rest): the apps parse them, and a missing one is a
 //! feature the app turns off, never an error. A write answers with the new
 //! `OC-ETag` and `OC-FileId` so the desktop app need not ask again.
@@ -179,11 +178,7 @@ pub(crate) fn destination_path(dest: &str) -> Option<&str> {
     } else {
         return None;
     };
-    // An app set up against Nextcloud's old address keeps sending it.
-    Some(match path.strip_prefix(crate::cloud::server::OLD_PREFIX) {
-        Some(rest) if rest.starts_with("/remote.php/") => rest,
-        _ => path,
-    })
+    Some(path)
 }
 
 /// A lock a client holds.
@@ -689,7 +684,7 @@ pub(crate) fn options() -> HttpResponse {
     HttpResponse::Ok()
         .insert_header((
             "DAV",
-            "1, 2, 3, access-control, calendar-access, addressbook, extended-mkcol, nextcloud-checksum-update",
+            "1, 2, 3, access-control, calendar-access, addressbook, extended-mkcol",
         ))
         .insert_header(("MS-Author-Via", "DAV"))
         .insert_header((
@@ -1368,8 +1363,7 @@ async fn lock(ctx: &Ctx<'_>, t: &Target, body: web::Payload) -> HttpResponse {
         .is_some();
     let owner_xml = info
         .child(DAV, "owner")
-        .map(|o| o.inner_xml.chars().take(4096).collect())
-        .unwrap_or_default();
+        .map_or_default(|o| o.inner_xml.chars().take(4096).collect());
     let existing = ctx.cloud.locks.active(&t.owner, &t.rest);
     if existing.iter().any(|(_, l)| l.exclusive || exclusive) {
         return Ctx::locked_response();

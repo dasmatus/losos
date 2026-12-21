@@ -15,21 +15,37 @@ third switch, sharing this box's disk, sits on the [Market](market.md) pane,
 because lending disk and being paid for it are one decision. The switch works
 whether or not the edge offers the market to this box.
 
-## Two clusters
+## Docker Swarm mesh {#docker-swarm-mesh}
 
-Each box runs two Kubernetes instances:
+Each box runs rootless Docker per account (`notshared`, `shared`,
+`kindashared`) and uses **Docker Swarm** as its sole mesh and container
+orchestration layer, replacing Kubernetes, k3s, rke2, kubectl, Helm and
+KubeVirt. The box's own apps run on its local rootless daemons; the mesh is
+the Swarm layer boxes join to share storage and compute.
 
-|                     | Local (k3s)                 | Mesh (rke2 agent)                |
-| ------------------- | --------------------------- | -------------------------------- |
-| Runs                | apps installed as shared    | Longhorn storage, shared compute |
-| Server              | this box                    | the edge VPS                     |
-| Needs the network   | no                          | yes                              |
+Docker Swarm brings the mesh's plumbing itself, with no separate Kubernetes
+control plane:
 
-:::warning[Keep the two clusters separate]
-A Kubernetes agent cannot start while its server is unreachable, and the box
-reboots every night. If your own services ran in the mesh cluster, an edge
-outage over midnight would take them offline. Keep them separate.
+|                     | Docker Swarm mesh                                         |
+| ------------------- | --------------------------------------------------------- |
+| Routing             | built-in routing mesh on the ingress overlay network      |
+| Discovery & balance | built-in load balancer and internal DNS service discovery |
+| Transport           | encrypted attachable overlay network `losos-mesh`        |
+| Storage             | Hivemind pools storage over `losos-mesh`                  |
+| Ports               | 2377/tcp (manager), 7946/tcp+udp (gossip), 4789/udp (VXLAN) |
+
+:::warning[Keep your own services off the mesh]
+Your own apps run on the box's own rootless Docker daemons, not in the mesh.
+The box reboots every night at 00:07, and a mesh outage must never take your
+own services offline. Keep them separate.
 :::
+
+A box can start or join a Swarm on its LAN without an edge gateway, from
+**Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes
+(`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` and
+`/api/swarm/leave`). An edge-connected box instead fetches its worker join
+token from the edge registrar and joins the manager at
+`losos.cluster.serverAddr` through `losos-mesh-join`.
 
 ## Sharing compute
 
@@ -49,9 +65,10 @@ time zone.
 
 ## Finding the edge gateway {#finding-the-edge}
 
-The mesh is other boxes behind an edge. A box with no edge in reach cannot
-share anything, whatever its switches say, so `lososd` looks for one every
-20 seconds:
+Edge-routed sharing needs an edge in reach. The Docker Swarm mesh on the LAN
+works without one (see above), but a box with no edge in reach cannot use the
+edge's registrar or market, whatever its switches say, so `lososd` looks for
+one every 20 seconds:
 
 - **on the local network**, by DNS-SD, with nothing configured. An edge
   with `losos.edgeGateway.lan.advertise = true` publishes `_losos-edge._tcp` over
@@ -69,22 +86,21 @@ them like a Wi-Fi list: the connected edge gateway at the top with a
 checkmark, then **Available on this network** for the rest, or
 "Searching for edge gateways…" with when it last looked. The list updates
 as gateways appear or vanish. Sharing is allowed while any of them answers.
-Growing a box's own disk needs no edge at all. Pooling across boxes does,
-because the mesh's control plane runs on the edge. On a LAN with no
-internet, that edge is one always-on PC running the edge module, see
-[Edge gateway, Edge on the same
+Growing a box's own disk needs no edge at all, and a LAN Swarm does not either.
+An edge is still needed for the internet tunnel and edge-routed sharing. On a
+LAN with no internet, that edge is one always-on PC running the edge module,
+see [Edge gateway, Edge on the same
 LAN](master-proxy.md#edge-on-the-same-lan).
 
 ![The Mesh pane searching for edge gateways.](../img/mesh-searching.png)
 
 ![The Mesh pane listing a connected edge gateway and others available on this network.](../img/mesh-list.png)
 
-While nothing answers, the box refuses to turn network-dependent sharing on.
-Switching to mesh mode, and any apply that turns `losos.sharingMyStorage` or
-`losos.cluster.enable` on, is answered 409 with the reason, and the switches
-are greyed with the same sentence. Turning sharing off is always allowed,
-and the box can change anything else during an outage. Your own files and
-apps never depend on the edge.
+When no edge answers, the box still starts or joins a Docker Swarm on its LAN.
+Only `losos.sharingMyStorage` is answered 409 with the reason, and that switch
+is greyed with the same sentence. Turning sharing off is always allowed, and
+the box can change anything else during an outage. Your own files and apps
+never depend on the edge.
 
 A box that shares its storage and then finds no edge for ten minutes turns
 sharing off by itself, the way its switch would, and the Mesh pane says
@@ -125,17 +141,15 @@ on.
 
 Contributed files are namespaced per machine.
 
-The edge runs Longhorn in the mesh cluster, installed from a pinned chart
-(`losos.edgeGateway.cluster.longhornChart`). Only the boxes hold its disks: a box
-that joins the mesh is labelled `node.longhorn.io/create-default-disk=true`,
-and the edge, which has no such label, stores no replicas. The market's
-storage orders claim their volumes from Longhorn's `longhorn` storage class.
-The fscrypt key protects the lender's disk, but it lives on the lender's
-box, so a lender can read what lands in its share. A buyer's backups on such
-a volume are therefore encrypted on the buyer's box first, with restic and
-the buyer's recovery code ([Market](/in-depth/market.md)).
-Longhorn on the edge does not check for updates or send usage reports, and
-its web UI is not deployed.
+Hivemind pools storage across the boxes on the mesh, routed over Docker
+Swarm's encrypted overlay network `losos-mesh`. It replaces Longhorn: there is
+no Kubernetes storage class and no chart on the edge. Every box that joins the
+mesh contributes its `shared` data domain, and the market's storage volumes
+are replicated between the contributing boxes over the Swarm overlay. The
+fscrypt key protects the lender's disk, but it lives on the lender's box, so a
+lender can read what lands in its share. A buyer's backups on such a volume are
+therefore encrypted on the buyer's box first, with restic and the buyer's
+recovery code ([Market](/in-depth/market.md)).
 
 ## Selling
 
@@ -146,6 +160,8 @@ official LosOS edge is in reach. See [Market](market.md).
 
 ## Persistence
 
-The mesh agent writes `/etc/rancher/node/password` on first join. That path
-must stay in the persistence list, or the server rejects the box after the
-next reboot.
+Docker Swarm keeps its node state in the daemon's state directory under
+`/var/lib/losos-docker/notshared`, and the worker join token lives at
+`/var/secrets/losos-mesh-token`. `/var` is in the persistence list, so the box
+stays a Swarm member across reboots; without it, the next reboot would drop
+the box out of the mesh.

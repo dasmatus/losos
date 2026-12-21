@@ -35,11 +35,11 @@ import {
 } from '../src/index';
 
 expectMarkup(
-  <Card title="Nextcloud" status={<StatusDot state="up" label="running" />}>
+  <Card title="LosOS Cloud" status={<StatusDot state="up" label="running" />}>
     <Desc>Files</Desc>
-    <ChipRow><Chip>/nextcloud</Chip></ChipRow>
+    <ChipRow><Chip>/cloud</Chip></ChipRow>
   </Card>,
-  'class="card"', 'role="listitem"', 'class="card-head"', '<h2>Nextcloud</h2>',
+  'class="card"', 'role="listitem"', 'class="card-head"', '<h2>LosOS Cloud</h2>',
   'class="status"', 'data-state="up"', 'class="desc"', 'class="chip-row"', 'class="chip"');
 expectMarkup(<HintCard>Sign in first.</HintCard>, 'class="hint-card"');
 expectMarkup(<SysList><SysRow label="Hostname"><Chip>losos</Chip></SysRow></SysList>,
@@ -65,7 +65,7 @@ import {
 
 expectMarkup(<Button>Apply</Button>, 'class="btn-primary"');
 expectMarkup(<Button variant="danger">Reset…</Button>, 'class="btn-danger"');
-expectMarkup(<Button variant="outline" href="/nextcloud">Open</Button>,
+expectMarkup(<Button variant="outline" href="/cloud">Open</Button>,
   'class="btn-outline"', '<a ');
 expectMarkup(<Button block>Unlock</Button>, 'btn-primary btn-block');
 expectMarkup(

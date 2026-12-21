@@ -1,5 +1,5 @@
-# losos.docker: rootless Docker, one daemon per account (modules/docker.nix).
-# Imported by modules/options-split.nix, beside the options it reads.
+# losos.docker: rootless Docker, one daemon per account (modules/docker.nix),
+# and LosOS's Docker Swarm mesh cluster layer. Imported by options-split.nix.
 { lib, ... }:
 {
   imports = [ ./docker.nix ];

@@ -182,7 +182,7 @@ fn a_hivemind_that_does_not_answer_is_a_report() {
     let mut f = FakeLosos::new().with_mesh();
     f.set_quirk(crate::fake::Quirk::MeshDown, true);
     assert_eq!(state_of(&mut f), "unavailable");
-    assert!(f.mesh_published.is_empty());
+    assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
 }
 
 #[test]
@@ -192,5 +192,5 @@ fn a_box_without_a_key_cannot_push() {
     let (state, detail) = state(&mut f);
     assert_eq!(state, "error", "{detail}");
     assert!(detail.contains("no mesh signing key"), "{detail}");
-    assert!(f.mesh_published.is_empty());
+    assert_eq!(f.mesh_published, [] as [crate::mesh_folder::MeshCopy; 0]);
 }

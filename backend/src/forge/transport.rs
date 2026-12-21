@@ -9,8 +9,8 @@
 //!
 //! git does the work: each request runs `git upload-pack` or `git
 //! receive-pack` with `--stateless-rpc`, the request body on its stdin and
-//! its stdout streamed back as the answer, as `git http-backend` and Forgejo
-//! do. Protocol version 2 passes through in `Git-Protocol`.
+//! its stdout streamed back as the answer, as `git http-backend` does.
+//! Protocol version 2 passes through in `Git-Protocol`.
 //!
 //! What this file adds is who may: reading needs read access, pushing write
 //! access, and nobody (no token, no LosOS Login) is asked for credentials
@@ -617,7 +617,7 @@ pub fn pushed(
         "push"
     );
     // Mesh CI and anything else listening (`super::events`).
-    let login = pusher.map(|u| u.login.as_str()).unwrap_or_default();
+    let login = pusher.map_or_default(|u| u.login.as_str());
     super::events::pushed(repo, login, &changes);
 }
 
@@ -653,7 +653,7 @@ mod tests {
         expect.extend_from_slice(&want);
         expect.extend_from_slice(FLUSH);
         assert_eq!(banded, expect);
-        assert!(push_capabilities(b"0000").is_empty());
+        assert_eq!(push_capabilities(b"0000"), [] as [std::string::String; 0]);
     }
 
     #[test]

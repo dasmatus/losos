@@ -17,12 +17,12 @@
 //!   * (`serve` also hosts the optional storage/compute market, settled in
 //!     USDC and coins — see [`market`]; its routes answer 503 unless
 //!     `--market-usdc` is given.)
-//!   * `join` — runs once per boot on the appliance, before the rke2 agent.
-//!     POSTs `/cluster/join` with the same per-appliance token `announce`
-//!     uses, and writes the mesh node token the edge returns. Bounded retry,
-//!     then a non-zero exit: the unit is `Requires=`d by `rke2-agent.service`,
-//!     so failing loudly is what stops the agent wedging on a token that never
-//!     arrived.
+//!   * `join` — runs once per boot on the appliance, before the Docker Swarm
+//!     join. POSTs `/cluster/join` with the same per-appliance token
+//!     `announce` uses, and writes the Swarm worker join token the edge
+//!     returns. Bounded retry, then a non-zero exit: the unit is
+//!     `Requires=`d by `losos-docker-notshared.service`, so failing loudly is
+//!     what stops the Swarm join wedging on a token that never arrived.
 //!
 //! The pure core ([`config::desired_config`]) is separated from IO so the
 //! state machine is unit-tested with no filesystem, mirroring the Haskell

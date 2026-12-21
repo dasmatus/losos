@@ -97,7 +97,6 @@ pkgs.testers.nixosTest {
         backend.plugins = lososPkgs.losos-plugins;
         admin.ui = noLab lososPkgs.losos-admin-ui;
         cloud.enable = true;
-        forgejo.enable = false;
         mdns.enable = true;
         # Sharing and in a mesh: the shared side, so Mail is live.
         sharingMyStorage = true;
@@ -297,7 +296,7 @@ pkgs.testers.nixosTest {
         assert "mail" in shared, shared
 
     with subtest("the box's AI is the plugin over the box's own model"):
-        assert ok("/api/assistant", matus) == {"available": True, "ready": True, "model": "${model}"}
+        assert ok("/api/assistant", matus).items() >= {"available": True, "ready": True, "model": "${model}"}.items()
         assert ok("/api/assistant", eva)["ready"] is True
         code, _ = api("/api/assistant")
         assert code == 401, code

@@ -19,13 +19,11 @@
 //! file, root's only (`rules.json`, `passwords.json`).
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_DIR: &str = "/var/lib/losos-identity";
-const DEFAULT_STORE: &str = "/var/lib/losos-login/sessions.sqlite3";
 /// The longest a password may be kept, when the rule is on: a little over
 /// three years, so a typo cannot turn into a number that never trips.
 pub const MAX_PASSWORD_DAYS: u32 = 1200;
@@ -55,6 +53,7 @@ pub enum Reason {
 
 #[cfg(test)]
 mod factor_tests;
+mod from_env;
 mod own_store;
 pub mod service;
 pub mod sqlite_file;
@@ -117,21 +116,6 @@ impl Login {
         Login {
             dir: dir.into(),
             store: OwnStore::new(sqlite_file::SqliteFile::new(store)),
-            lock: Mutex::new(()),
-        }
-    }
-
-    /// `$LOSOS_PEOPLE_FILE`'s directory, and `$LOSOS_LOGIN_STORE` for
-    /// `losos-login`'s file.
-    pub fn from_env(people: &Path) -> Login {
-        let dir = people
-            .parent()
-            .map_or_else(|| PathBuf::from(DEFAULT_DIR), Path::to_path_buf);
-        let store =
-            sqlite_file::SqliteFile::from_env("LOSOS_LOGIN_STORE", Path::new(DEFAULT_STORE));
-        Login {
-            dir,
-            store: OwnStore::new(store),
             lock: Mutex::new(()),
         }
     }
@@ -238,19 +222,19 @@ mod tests {
             ..Factors::default()
         };
         let off = Rules::default();
-        assert!(reasons(off, &none, 0, 10 * DAY_SECS).is_empty());
+        assert_eq!(reasons(off, &none, 0, 10 * DAY_SECS), [] as [Reason; 0]);
         let two = Rules {
             two_factor: true,
             password_days: 0,
         };
         assert_eq!(reasons(two, &none, 0, 0), vec![Reason::TwoFactor]);
-        assert!(reasons(two, &app, 0, 0).is_empty());
-        assert!(reasons(two, &key, 0, 0).is_empty());
+        assert_eq!(reasons(two, &app, 0, 0), [] as [Reason; 0]);
+        assert_eq!(reasons(two, &key, 0, 0), [] as [Reason; 0]);
         let days = Rules {
             two_factor: false,
             password_days: 30,
         };
-        assert!(reasons(days, &none, 0, 30 * DAY_SECS - 1).is_empty());
+        assert_eq!(reasons(days, &none, 0, 30 * DAY_SECS - 1).len(), 0);
         assert_eq!(
             reasons(days, &none, 0, 30 * DAY_SECS),
             vec![Reason::Password]

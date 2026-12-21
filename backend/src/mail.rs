@@ -253,8 +253,7 @@ pub(crate) fn parse_response(raw: &[u8]) -> Option<Response> {
     let content_type = lines
         .filter_map(|l| l.split_once(':'))
         .find(|(k, _)| k.trim().eq_ignore_ascii_case("content-type"))
-        .map(|(_, v)| v.trim().to_string())
-        .unwrap_or_default();
+        .map_or_default(|(_, v)| v.trim().to_string());
     Some(Response {
         status,
         content_type,
@@ -957,22 +956,20 @@ pub fn list_calls(
 }
 
 fn addresses(v: Option<&Value>) -> Vec<Address> {
-    v.and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| {
-                    Some(Address {
-                        name: x
-                            .get("name")
-                            .and_then(Value::as_str)
-                            .filter(|s| !s.is_empty())
-                            .map(str::to_string),
-                        email: x.get("email")?.as_str()?.to_string(),
-                    })
+    v.and_then(Value::as_array).map_or_default(|a| {
+        a.iter()
+            .filter_map(|x| {
+                Some(Address {
+                    name: x
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string),
+                    email: x.get("email")?.as_str()?.to_string(),
                 })
-                .collect()
-        })
-        .unwrap_or_default()
+            })
+            .collect()
+    })
 }
 
 fn keyword(m: &Value, k: &str) -> bool {
@@ -1051,18 +1048,16 @@ pub(crate) fn parse_list(resp: &Value, position: usize) -> Result<Page, Refused>
     let order: Vec<&str> = query
         .get("ids")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
+        .map_or_default(|a| a.iter().filter_map(Value::as_str).collect());
     let got: HashMap<String, Summary> = answer(resp, "Email/get", "g")?
         .get("list")
         .and_then(Value::as_array)
-        .map(|a| {
+        .map_or_default(|a| {
             a.iter()
                 .filter_map(summary)
                 .map(|s| (s.id.clone(), s))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     Ok(Page {
         // The query's order, which Email/get does not promise to keep.
         messages: order
@@ -1136,7 +1131,7 @@ fn joined(m: &Value, key: &str) -> String {
     let values = m.get("bodyValues");
     m.get(key)
         .and_then(Value::as_array)
-        .map(|parts| {
+        .map_or_default(|parts| {
             parts
                 .iter()
                 .filter_map(|p| {
@@ -1146,7 +1141,6 @@ fn joined(m: &Value, key: &str) -> String {
                 .collect::<Vec<_>>()
                 .join("\n")
         })
-        .unwrap_or_default()
 }
 
 pub(crate) fn parse_message(resp: &Value, marked_read: bool) -> Result<Message, Refused> {
@@ -1172,7 +1166,7 @@ pub(crate) fn parse_message(resp: &Value, marked_read: bool) -> Result<Message, 
     let attachments = m
         .get("attachments")
         .and_then(Value::as_array)
-        .map(|a| {
+        .map_or_default(|a| {
             a.iter()
                 .filter_map(|p| {
                     Some(Attachment {
@@ -1192,13 +1186,11 @@ pub(crate) fn parse_message(resp: &Value, marked_read: bool) -> Result<Message, 
                     })
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let mut mailbox_ids: Vec<String> = m
         .get("mailboxIds")
         .and_then(Value::as_object)
-        .map(|o| o.keys().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|o| o.keys().cloned().collect());
     mailbox_ids.sort();
     let text = joined(m, "textBody");
     if summary.pgp.is_none() {
@@ -1300,13 +1292,12 @@ pub(crate) fn parse_prepared(resp: &Value, address: &str) -> Result<Prepared, Re
             .and_then(|c| c.pointer("/1/list/0"))
             .and_then(|m| m.get(key))
             .and_then(Value::as_array)
-            .map(|a| {
+            .map_or_default(|a| {
                 a.iter()
                     .filter_map(Value::as_str)
                     .map(str::to_string)
                     .collect()
             })
-            .unwrap_or_default()
     };
     Ok(Prepared {
         identity,
@@ -1716,7 +1707,7 @@ impl Mail {
 
     pub(crate) fn from_env() -> Mail {
         let config = Config::from_env();
-        let addr = config.as_ref().map(|c| c.addr.clone()).unwrap_or_default();
+        let addr = config.as_ref().map_or_default(|c| c.addr.clone());
         Mail::new(config, Box::new(Loopback { addr }))
     }
 

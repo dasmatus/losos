@@ -10,7 +10,7 @@
 # depends on almost no third-party actions.
 #
 # Every call checks its HTTP status explicitly. `curl -sS` alone exits 0 on a
-# 4xx, which is how an earlier Forgejo version of this block once reported
+# 4xx, which is how an earlier version of this block once reported
 # success while creating nothing at all: the POST 404'd, jq turned the error
 # body into `null` and the assets went to /releases/null/assets. A step that can silently
 # no-op is worse than one that fails.

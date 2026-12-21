@@ -77,7 +77,7 @@ fn the_sizes_are_enforced() {
         let err = cmd_put_widget(&mut l, case).unwrap_err();
         assert!(err.downcast_ref::<Invalid>().is_some(), "{case:?}: {err}");
     }
-    assert!(l.look.widgets.is_empty());
+    assert_eq!(l.look.widgets, [] as [crate::model::HandWidget; 0]);
 
     // Exactly at the limits is fine.
     let edge = draft(&"n".repeat(MAX_NAME_CHARS), &"x".repeat(MAX_WIDGET_BYTES));

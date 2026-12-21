@@ -33,20 +33,17 @@ pub(super) fn dispatch_search(args: &Value, ctx: &Dispatch<'_>) -> Result<String
 /// The person's own Tag view, cut to config: no conversations, no jobs.
 pub(super) fn tag_config(ctx: &Dispatch<'_>) -> String {
     let view = ctx.tag.view(ctx.person, false);
-    let assistants = view["assistants"]
-        .as_array()
-        .map(|list| {
-            list.iter()
-                .map(|a| {
-                    json!({
-                        "slug": a["slug"], "display": a["display"],
-                        "clearance": a["clearance"], "enabled": a["enabled"],
-                        "mcps": a["mcps"],
-                    })
+    let assistants = view["assistants"].as_array().map_or_default(|list| {
+        list.iter()
+            .map(|a| {
+                json!({
+                    "slug": a["slug"], "display": a["display"],
+                    "clearance": a["clearance"], "enabled": a["enabled"],
+                    "mcps": a["mcps"],
                 })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+            })
+            .collect::<Vec<_>>()
+    });
     json!({
         "assistants": assistants,
         "clearance": view["clearance"],

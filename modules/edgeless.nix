@@ -14,10 +14,11 @@
 # What only an edge can serve is held off with mkForce, so neither the
 # admin pages nor a hand-edited overrides.nix can turn it back on in a way
 # that half-works: the tunnel and the announce (losos.edgeGateway.tunnel.enable), the
-# mesh cluster whose server is the edge VPS (losos.cluster.enable, and
-# Longhorn under losos.sharingMyStorage), the local gateway's secondary
-# cluster (losos.sharingLocally), and the llama.cpp RPC server the edge
-# reaches through the tunnel (losos.inference.lend.enable). lososd is told
+# storage pool an edge keeps (losos.sharingMyStorage), the local gateway's
+# secondary cluster (losos.sharingLocally), and the llama.cpp RPC server the
+# edge reaches through the tunnel (losos.inference.lend.enable). The Docker
+# Swarm mesh is not held off: it joins or starts on the LAN with no edge.
+# lososd is told
 # with LOSOS_EDGELESS: it then probes no registrar, browses for no edge,
 # answers `edgeless: true` on GET /api/edge, and refuses those settings
 # with a sentence saying why (backend/src/edge.rs).
@@ -40,8 +41,6 @@ in
 {
   config = lib.mkIf on {
     losos.edgeGateway.tunnel.enable = lib.mkForce false;
-    losos.cluster.enable = lib.mkForce false;
-    losos.cluster.shareCompute = lib.mkForce false;
     losos.sharingMyStorage = lib.mkForce false;
     losos.sharingLocally = lib.mkForce false;
     losos.inference.lend.enable = lib.mkForce false;
