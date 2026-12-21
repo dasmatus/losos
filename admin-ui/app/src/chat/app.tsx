@@ -219,10 +219,9 @@ function useNotifications(client: MatrixClient, current: string | null): void {
         title: t("notifications.person.message"),
         description: `${roomName(room)}: ${ev.sender?.name ?? ""}: ${body}`,
         source: "person",
-        tone: "info",
+        actions: [{ kind: "reply", href: `/chat/#/room/${encodeURIComponent(room.roomId)}` }],
       });
-      // Do not disturb holds back the desktop alert too; the queued record
-      // above is where the message waits until the owner looks at the bell.
+      // Do not disturb holds back the desktop alert too: the message waits at the bell.
       if (recorded.queued) return;
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const note = new Notification(roomName(room), { body: `${ev.sender?.name ?? ""}: ${body}`, tag: room.roomId });

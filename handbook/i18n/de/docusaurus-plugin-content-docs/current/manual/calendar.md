@@ -91,8 +91,9 @@ sie öffnet, sieht den Termin im eigenen Kalender als abgesagt.
 ## Erinnerungen \{#reminders}
 
 Eine Erinnerung erscheint auf der Verwaltungsseite, die du gerade offen
-hast: der Name des Termins, wann er beginnt, und **Anruf beitreten** bei
-einem Anruf oder **Öffnen** bei allem anderen. Hast du im Browser
+hast: der Name des Termins, wann er beginnt, und ein Symbol, das den Anruf
+startet oder den Termin öffnet, wenn er keinen hat. Auch die Glocke unten in
+der Seitenleiste behält sie. Hast du im Browser
 Benachrichtigungen erlaubt, erscheint sie auch als Benachrichtigung,
 solange der Tab im Hintergrund ist. Eine Erinnerung erscheint nur, solange
 irgendwo eine Seite der Box offen ist.
