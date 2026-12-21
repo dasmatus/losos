@@ -23,6 +23,11 @@ Once a minute the box reads its log for three kinds of problem:
   `SIGABRT`;
 - a program the kernel **stopped because the box ran out of memory**.
 
+If the whole box stood still for minutes, for example because the computer
+its virtual machine runs on went to sleep, that is one entry too, and not one
+for each service that was restarted afterwards. See
+[The box stood still](../troubleshooting/stood-still.md).
+
 The same problem again is one entry with a count, not a new one.
 **Settings → Problems** lists them, newest first.
 

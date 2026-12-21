@@ -857,11 +857,11 @@
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
-        # The mesh's configuration mirror, signed: two boxes and a mirror
-        # anyone may push to (nix/tests/mesh-config.nix).
+        # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
         # Problem reports: the box's list and a report sent to a stand-in GitHub.
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
+        losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };

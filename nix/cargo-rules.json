@@ -394,7 +394,6 @@
     },
     "backend/plugins/basic/src/problems.rs": {
       "free-function": 7,
-      "long-doc-comment": 1,
       "short-name": 3
     },
     "backend/plugins/basic/src/settings.rs": {
@@ -563,7 +562,7 @@
     },
     "backend/plugins/problems/src/model.rs": {
       "constant": 3,
-      "free-function": 10
+      "free-function": 9
     },
     "backend/plugins/report/src/install.rs": {
       "constant": 1,
@@ -581,8 +580,7 @@
     "backend/plugins/report/src/problem.rs": {
       "constant": 2,
       "free-function": 4,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/plugins/statistics/src/lib.rs": {
       "constant": 1,
@@ -1437,7 +1435,7 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 4,
+      "constant": 2,
       "free-function": 3,
       "long-doc-comment": 1
     },
