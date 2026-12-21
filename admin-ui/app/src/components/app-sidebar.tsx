@@ -600,7 +600,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
 
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
-          <OfflineSyncStatus compact={rail} />
+          {rail && <OfflineSyncStatus rail />}
           {/* On the rail the bell sits directly above the account button;
               expanded, they stay a row: the person, then the bell. */}
           <GitAccount />
@@ -608,7 +608,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
             data-testid="sidebar-account-footer"
             className={cn("flex gap-1", rail ? "flex-col-reverse items-center" : "flex-row items-center")}
           >
-            {gitChrome === "matrix" ? null : <ShellPersonMenu />}
+            {gitChrome === "matrix" ? null : <ShellPersonMenu mark={rail ? undefined : <OfflineSyncStatus />} />}
             <PresentingMark />
             <NotificationBell />
           </div>

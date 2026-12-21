@@ -1,6 +1,9 @@
 import * as React from "react";
 
-import { Badge, StatusDot, type DotState } from "@/components/ui/badge";
+import { StatusDot, type DotState } from "@/components/ui/badge";
+import { KeylineIcon } from "@/lib/icon";
+import { cn } from "@/lib/utils";
+import { Alert as AlertIcon, CircleCheck } from "@keyline-icons/react";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { getSyncStatus, subscribeSyncStatus, type SyncStatus } from "./db";
@@ -34,44 +37,27 @@ export function syncPhase(reach: string, sync: SyncStatus): SyncPhase {
   return "synced";
 }
 
-export function OfflineSyncStatus({ compact = false }: { compact?: boolean }) {
+/* Whether this tab's document edits reached the box. Beside the person's
+ * name it is one mark: a check when synced, a warning while edits wait or
+ * clash. On the icon rail, where the name is hidden, it is a dot. */
+export function OfflineSyncStatus({ rail = false }: { rail?: boolean }) {
   const t = useT();
   const reach = React.useSyncExternalStore(subscribeReach, getReach, () => "unknown" as const);
   const sync = React.useSyncExternalStore(subscribeSyncStatus, getSyncStatus, () => EMPTY);
   const phase = syncPhase(reach, sync);
   const count = phase === "conflict" ? sync.conflicts : sync.pending;
-  const variant = phase === "conflict" ? "crit" : phase === "synced" || phase === "syncing" ? "ok" : "warn";
   const dot: DotState =
     phase === "conflict" ? "crit" : phase === "synced" ? "ok" : phase === "syncing" ? "pending" : "warn";
   const label = count > 0 ? t(LABEL[phase], { count }) : t(LABEL[phase]);
-  const title = sync.conflictPaths.length > 0 ? sync.conflictPaths.join("\n") : undefined;
-  if (compact) {
-    return (
-      <StatusDot
-        state={dot}
-        className="mx-auto"
-        role="status"
-        aria-live="polite"
-        aria-hidden={false}
-        aria-label={label}
-        title={label}
-        data-testid="offline-sync-status"
-        data-phase={phase}
-      />
-    );
-  }
+  const title = sync.conflictPaths.length > 0 ? `${label}\n${sync.conflictPaths.join("\n")}` : label;
+  const shared = { role: "status", "aria-live": "polite", "aria-label": label, title, "data-testid": "offline-sync-status", "data-phase": phase } as const;
+  if (rail) return <StatusDot state={dot} className="mx-auto" aria-hidden={false} {...shared} />;
+  if (phase === "syncing") return <StatusDot state="pending" className="shrink-0" aria-hidden={false} {...shared} />;
+  const icon = phase === "synced" ? CircleCheck : AlertIcon;
+  const tone = phase === "synced" ? "text-ok" : phase === "conflict" ? "text-crit" : "text-warn";
   return (
-    <Badge
-      variant={variant}
-      role="status"
-      aria-live="polite"
-      data-testid="offline-sync-status"
-      data-phase={phase}
-      title={title}
-      className="self-start justify-start px-2"
-    >
-      <StatusDot state={dot} />
-      {label}
-    </Badge>
+    <span className={cn("inline-flex shrink-0", tone)} {...shared}>
+      <KeylineIcon icon={icon} size={13} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
+    </span>
   );
 }
