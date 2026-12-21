@@ -336,9 +336,8 @@ images
     };
 
     nativeBuildInputs = [ pkgs.bun ];
-    # The person segmenter behind a call's black background
-    # (src/calls/background.ts): MediaPipe's selfie segmenter, Apache-2.0,
-    # a fixed version of the model, copied beside the chat page.
+    # The person segmenter behind a call's black background (src/calls/background.ts):
+    # MediaPipe's selfie segmenter, Apache-2.0, copied beside the chat page.
     env.LOSOS_SEGMENTER_MODEL = "${pkgs.fetchurl {
       url = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite";
       hash = "sha256-GRrJUprlBu4L7vprLJRaFy2rnQfR6AKikKTkA4ImZYs=";
@@ -352,6 +351,7 @@ images
       url = "https://huggingface.co/KanariKanaru/nsfw-image-detection-384-onnx/resolve/8edc47eedf74b30fd379673bc202fe3b754b1538/model.onnx";
       hash = "sha256-6TUOV2YIr+S1egif/rDrr6E4nNzqSILdYd8oxF8cJNI=";
     }}";
+    env.LOSOS_RINGTONE = lib.optionalString (builtins.pathExists "${commonSrc}/modules/branding/ringtone") "${import "${commonSrc}/modules/branding/ringtone" { inherit pkgs; }}";
 
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
