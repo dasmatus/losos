@@ -701,7 +701,7 @@
     "nix/demo/edge-lan/two-boxes.nix": 356,
     "nix/demo/edgeless/bootstrap.ts": 471,
     "nix/disk-images.nix": 496,
-    "nix/fast-build.nix": 275,
+    "nix/fast-build.nix": 267,
     "nix/hooks/pre-push": 216,
     "nix/options-doc.nix": 334,
     "nix/packages.nix": 679,

@@ -273,7 +273,7 @@ jobs:
       # this step they would start empty every time and cache nothing. Keyed
       # on the lock files: a dependency bump starts from the nearest older
       # cache (restore-keys) rather than from nothing, and an unchanged lock
-      # gets its exact cache back. mold needs no cache; it is just faster.
+      # gets its exact cache back. lld needs no cache; it is just faster.
       - uses: actions/cache@v6
         with:
           path: |

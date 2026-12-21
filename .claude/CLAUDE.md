@@ -675,7 +675,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
-- `nix/fast-build.nix`: every Rust binary links with mold and compiles
+- `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.
   A pull request runs only the jobs its files reach: the `changes` job maps
@@ -775,7 +775,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     trade 403s. The `/api/market*` relay answers 200 `{available:false}`
     when the market is off; the SPA latches a 404 as "not served". Never add
     a registrar key that can move escrowed money alone.
-19. In `nix/fast-build.nix` the stdenv is mold first with ccache around it,
+19. In `nix/fast-build.nix` the stdenv is lld first with ccache around it,
     and `RUSTC_WRAPPER` is a script not named `sccache`. Either way round
     silently caches nothing.
 20. Don't add `restrict=on` to the ISO boot test's netdev; QEMU then offers
