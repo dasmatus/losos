@@ -113,9 +113,6 @@ export function classicScripts(html: Response | string): Response {
  * loads the same files — and the model under nudity/, both outside assets/,
  * so the 14 MB runtime and the 22 MB model load only when a page asks.
  *
- * ONNX Runtime's WebAssembly pair lands under ort/, which Kokoro and the
- * nudity warning share. It is outside assets/, so nothing loads until asked.
- *
  * Each is [served path, source file]; dev.ts serves the same list. */
 export function copiedFiles(): [string, string][] {
   const wasm = Bun.resolveSync("@mediapipe/tasks-vision/package.json", root).replace(/package\.json$/, "wasm");
@@ -130,6 +127,7 @@ export function copiedFiles(): [string, string][] {
   if (segmenter) list.push(["chat/calls-ml/selfie_segmenter.tflite", segmenter]);
   const nudity = Bun.env["LOSOS_NUDITY_MODEL"];
   if (nudity) list.push(["nudity/model.onnx", nudity]);
+  if (Bun.env["LOSOS_RINGTONE"]) list.push(["chat/ringtone.wav", Bun.env["LOSOS_RINGTONE"]]);
   return list;
 }
 
