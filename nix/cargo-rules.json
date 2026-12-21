@@ -672,9 +672,6 @@
     "backend/src/bin/losos-ci.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/bin/losos-cloud.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/bin/losos-ctl.rs": {
       "constant": 1,
       "free-function": 15,
@@ -860,8 +857,7 @@
     },
     "backend/src/cloud/boards.rs": {
       "constant": 1,
-      "free-function": 4,
-      "short-name": 1
+      "free-function": 3
     },
     "backend/src/cloud/caldav.rs": {
       "constant": 3,
@@ -871,9 +867,9 @@
     },
     "backend/src/cloud/calendar.rs": {
       "constant": 9,
-      "free-function": 43,
+      "free-function": 42,
       "long-doc-comment": 1,
-      "short-name": 17
+      "short-name": 16
     },
     "backend/src/cloud/collab/diff.rs": {
       "constant": 1,
@@ -914,12 +910,6 @@
     "backend/src/cloud/extensions.rs": {
       "free-function": 3,
       "long-doc-comment": 1
-    },
-    "backend/src/cloud/import.rs": {
-      "constant": 1,
-      "free-function": 21,
-      "long-doc-comment": 1,
-      "short-name": 4
     },
     "backend/src/cloud/mesh/db.rs": {
       "constant": 3,
@@ -1032,8 +1022,7 @@
       "short-name": 2
     },
     "backend/src/cloud/server.rs": {
-      "constant": 2,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "backend/src/cloud/share.rs": {
@@ -1042,13 +1031,13 @@
     },
     "backend/src/cloud/store.rs": {
       "constant": 4,
-      "free-function": 16,
+      "free-function": 15,
       "long-doc-comment": 1,
       "short-name": 6
     },
     "backend/src/cloud/util.rs": {
       "constant": 3,
-      "free-function": 11,
+      "free-function": 10,
       "long-doc-comment": 1,
       "short-name": 1
     },
@@ -1173,7 +1162,7 @@
     },
     "backend/src/forge/db.rs": {
       "constant": 7,
-      "free-function": 13,
+      "free-function": 11,
       "long-doc-comment": 2,
       "short-name": 7
     },
@@ -1188,11 +1177,6 @@
       "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 6
-    },
-    "backend/src/forge/import.rs": {
-      "constant": 1,
-      "free-function": 9,
-      "long-doc-comment": 1
     },
     "backend/src/forge/internal.rs": {
       "free-function": 5,
