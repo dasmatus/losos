@@ -2783,42 +2783,6 @@ in
       description = "Loopback port LosOS Login listens on. nginx serves it at /auth/.";
     };
 
-    identity.rqlite.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Back LosOS Login sessions, second factors and OAuth grants with a local rqlite Raft-replicated SQLite node so LosOS Login can scale across Docker Swarm nodes.";
-    };
-
-    identity.rqlite.httpPort = lib.mkOption {
-      type = lib.types.port;
-      default = 4001;
-      description = "HTTP API port for rqlite.";
-    };
-
-    identity.rqlite.raftPort = lib.mkOption {
-      type = lib.types.port;
-      default = 4002;
-      description = "Raft consensus port for rqlite peers.";
-    };
-
-    identity.rqlite.nodeId = lib.mkOption {
-      type = lib.types.str;
-      default = config.networking.hostName;
-      description = "Raft node identifier in the rqlite cluster.";
-    };
-
-    identity.rqlite.join = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "Optional rqlite peer HTTP addresses to join an existing Raft cluster across Swarm nodes.";
-    };
-
-    identity.rqlite.advertiseAddr = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Optional host or IP advertised to Raft peers in a multi-node Swarm.";
-    };
-
     # ── LosOS Chat (modules/chat.nix, backend/src/chat.rs) ─────────────────
     chat.enable = lib.mkOption {
       type = lib.types.bool;
