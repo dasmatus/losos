@@ -16,8 +16,8 @@
 }:
 
 let
-  # The local cluster's containerd (modules/cluster.nix, `localCriSocket`),
-  # not rke2's: the box's own pods are the ones holding the app data.
+  # The local cluster's containerd (modules/cluster.nix, `localCriSocket`):
+  # the box's own pods are the ones holding the app data.
   localCri = "unix:///run/containerd/containerd.sock";
   mailPlanMarker = "/home/shared/data/mail/plan.sha256";
 in
@@ -81,35 +81,10 @@ in
       chown --reference=/var/lib/losos-forum ${forumDb}
     fi
 
-    # A backup from before LosOS Repos holds Forgejo's folder and database
-    # and no git.db. Both go back as Forgejo left them, LosOS Repos's own
-    # records go, and LosOS Repos's import (modules/repos.nix) carries them
-    # over again, as it did on the upgrade.
-    legacy=0
-    if [ ! -s "$staged/git/git.db" ] && [ -d "$out/var/lib/forgejo" ]; then
-      legacy=1
-      echo "restore: this backup is from before LosOS Repos; putting back Forgejo's data to import"
-      mkdir -p /var/lib/forgejo
-      rsync -aHAX --numeric-ids --delete "$out/var/lib/forgejo/" /var/lib/forgejo/
-      rm -rf /var/lib/losos-repos/repositories /var/lib/losos-repos/forgejo
-      rm -f ${gitDb} ${gitDb}-wal ${gitDb}-shm
-      if [ -s "$staged/databases/forgejo.pgdump" ]; then
-        if systemctl is-active --quiet postgresql.service; then
-          echo "restore: loading Forgejo's database for the import"
-          runuser -u postgres -- dropdb --if-exists forgejo
-          runuser -u postgres -- createdb forgejo
-          runuser -u postgres -- pg_restore --no-owner --dbname=forgejo < "$staged/databases/forgejo.pgdump"
-        else
-          echo "restore: Forgejo's database needs Postgres, which this box no longer runs; only its repositories come back" >&2
-        fi
-      fi
-    fi
-
     if systemctl is-active --quiet postgresql.service; then
       for dump in "$staged"/databases/*.pgdump; do
         [ -e "$dump" ] || continue
         db=$(basename "$dump" .pgdump)
-        [ "$db" = forgejo ] && continue
         if runuser -u postgres -- psql -tAc "select 1 from pg_database where datname = '$db'" | grep -cx 1 >/dev/null; then
           echo "restore: loading the $db database"
           runuser -u postgres -- pg_restore --clean --if-exists --dbname="$db" < "$dump"
@@ -164,11 +139,6 @@ in
     install -D -m 0600 "''${RESTIC_PASSWORD_FILE:?}" /var/secrets/losos-recovery-code
     if [ -f "$staged/settings/overrides.nix" ]; then
       install -m 0600 "$staged/settings/overrides.nix" "$dir/restored-overrides.nix"
-    fi
-    if [ "$legacy" = 1 ]; then
-      echo "restore: carrying Forgejo's records into LosOS Repos"
-      systemctl start losos-repos-forgejo-import.service \
-        || echo "restore: the import did not finish; LosOS Repos tries it again when it next starts" >&2
     fi
   '';
 }

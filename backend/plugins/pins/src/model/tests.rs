@@ -112,7 +112,10 @@ fn duplicates_bad_fields_and_too_many_are_refused_and_nothing_is_written() {
     }
     let many: Vec<Pin> = (1..=(MAX_PINS as u64 + 1)).map(|i| file(i, "/a")).collect();
     refuse(&mut s, &many);
-    assert!(cmd_pins(&mut s)["pins"].as_array().unwrap().is_empty());
+    assert_eq!(
+        cmd_pins(&mut s)["pins"].as_array().unwrap().as_slice(),
+        [] as [serde_json::Value; 0]
+    );
 }
 
 #[test]

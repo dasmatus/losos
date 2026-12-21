@@ -17,24 +17,26 @@
 #
 # ── The constraint that shapes everything below ──────────────────────────────
 #
-# This box runs two Kubernetes instances (modules/cluster.nix), and most
-# published baselines break a container runtime. Each such setting is kept
-# out on purpose and asserted absent in nix/tests/hardening.nix:
+# This box runs a local k3s cluster plus Docker Swarm on the mesh
+# (modules/cluster.nix), and most published baselines break a container
+# runtime. Each such setting is kept out on purpose and asserted absent in
+# nix/tests/hardening.nix:
 #
 #   * `overlay`, `br_netfilter`, `bridge`, `veth`, `vxlan`, the
-#     `nf_conntrack` family, `iscsi_tcp` and `dm_crypt` must load (containerd,
-#     canal, Longhorn); none is on the common block list.
+#     `nf_conntrack` family, `dm_crypt` and the iSCSI modules must load
+#     (containerd, k3s, Docker Swarm overlay); none is on the common block
+#     list.
 #   * `net.ipv4.ip_forward` and `net.bridge.bridge-nf-call-iptables` are not
-#     declared in either direction: k3s and rke2 set them at start, and
-#     systemd-sysctl would fight them. Nor is `send_redirects`: a node with a
-#     pod network forwards.
+#     declared in either direction: k3s and Docker Swarm set them at start,
+#     and systemd-sysctl would fight them. Nor is `send_redirects`: a node
+#     with a pod or overlay network forwards.
 #   * `rp_filter` is 2 (loose), not 1. Strict drops the multicast replies on a
 #     multi-homed machine, and mDNS is the only way to reach an appliance with
-#     no SSH and no shell; Calico does not work under it either.
+#     no SSH and no shell.
 #   * user namespaces stay available (`security.allowUserNamespaces`), or
-#     neither kubelet nor containerd starts. `security.lockKernelModules` is
-#     not set: NetworkManager, the CNI plugins and Longhorn load modules long
-#     after boot.
+#     neither kubelet nor containerd/dockerd starts.
+#     `security.lockKernelModules` is not set: NetworkManager, the CNI
+#     plugins and Docker Swarm load modules long after boot.
 #   * `/tmp` is a tmpfs without noexec: nix builds execute there, and the
 #     nightly unattended rebuild is the box's only self-repair path.
 #
@@ -55,7 +57,7 @@ let
 
   # Applied to the host services that terminate untrusted input but must keep
   # writing their own state. No ProtectSystem: lososd rewrites /etc/nixos and
-  # nginx writes /var/log/nginx. Never applied to k3s, rke2, containerd or
+  # nginx writes /var/log/nginx. Never applied to k3s, Docker/containerd or
   # what they start: those units exist to create namespaces, mount, load
   # modules and write cgroups for arbitrary workloads.
   commonSandbox = {
@@ -100,7 +102,7 @@ in
           pageTableIsolation = true;
         };
         # kubelet, containerd and calico load eBPF as root; this closes bpf()
-        # to everyone else and costs Kubernetes nothing.
+        # to everyone else and costs the local cluster nothing.
         bpf = true;
         # kptr_restrict=2 hides pointers even from root, because on this box
         # root is what an attacker is trying to become, not a person. A crash
@@ -121,9 +123,9 @@ in
         nosmt.enable = cfg.nosmt;
         usbguard.enable = cfg.usbguard;
         # Through environment.memoryAllocator, so the AppArmor rules follow.
-        # k3s, rke2 and containerd are static Go binaries and a pod has its
+        # k3s, dockerd and containerd are static Go binaries and a pod has its
         # own rootfs, so this hardens the host's dynamically linked processes
-        # and nothing inside Kubernetes; the reason it is opt-in.
+        # and nothing inside the local cluster; the reason it is opt-in.
         malloc = {
           enable = cfg.malloc;
           preloadFrom = "nixos";

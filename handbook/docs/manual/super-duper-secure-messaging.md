@@ -62,6 +62,8 @@ start a new conversation. Two choices:
   you trust; it works once.
 - **Use an invitation:** paste a link you were sent.
 
+![The New SDSMM chat dialog in Chat showing Make an invitation with a QR code, a one-time invitation link and a Copy button.](../img/chat-super-duper-secure-invite.png)
+
 ## Groups
 
 Beside one-to-one conversations there are groups. Make a group, name it,

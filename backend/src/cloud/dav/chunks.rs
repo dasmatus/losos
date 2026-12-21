@@ -10,14 +10,12 @@ pub struct Chunks;
 
 impl Chunks {
     pub(super) fn chunk_names(dir: &std::path::Path) -> Vec<String> {
-        std::fs::read_dir(dir)
-            .map(|rd| {
-                rd.flatten()
-                    .filter_map(|e| e.file_name().to_str().map(str::to_owned))
-                    .filter(|n| !n.starts_with('.'))
-                    .collect()
-            })
-            .unwrap_or_default()
+        std::fs::read_dir(dir).map_or_default(|rd| {
+            rd.flatten()
+                .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+                .filter(|n| !n.starts_with('.'))
+                .collect()
+        })
     }
 
     pub(super) async fn assemble(

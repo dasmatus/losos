@@ -58,8 +58,8 @@ impl Accounts {
     #[must_use]
     pub fn of(settings: &Settings) -> Self {
         Self {
-            shared: settings.sharing_my_storage && settings.cluster_enable,
-            kindashared: settings.sharing_locally,
+            shared: settings.sharing_my_storage.on() && settings.cluster_enable.on(),
+            kindashared: settings.sharing_locally.on(),
         }
     }
 

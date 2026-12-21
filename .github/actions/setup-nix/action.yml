@@ -18,7 +18,7 @@
 # glibc-linked Node into container jobs to exec JavaScript actions, and
 # nixos/nix is Alpine/musl, so actions/checkout cannot start. On ubuntu-latest
 # both Node and jq are already present, which also retires the
-# `nix profile install nixpkgs#nodejs` line that every Forgejo job repeats.
+# `nix profile install nixpkgs#nodejs` line that older CI jobs repeated.
 #
 # The caller MUST run actions/checkout before using this action.
 name: "Set up Nix"

@@ -14,7 +14,7 @@ noch über einen Webbrowser.
 
 | Was du siehst          | Was es ist                                                                                                 |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **LosOS Cloud**        | Deine Dateien, Fotos, Kalender, Kontakte und Boards. Die Nextcloud-Apps synchronisieren mit ihm. Unter `/cloud/`. |
+| **LosOS Cloud**        | Deine Dateien, Fotos, Kalender, Kontakte und Boards. Die LosOS-App synchronisiert mit ihm. Unter `/cloud/`. |
 | **LosOS Repos**          | Deine Code-Repositories, standardmäßig an. Der eigene Git-Server der Box. Unter `/repos/`.                   |
 | **Die Admin-Seiten**   | Hier richtest du die Box ein und kümmerst dich um sie. Unter `/`, nur aus deinem lokalen Netzwerk erreichbar. |
 | **Das Mesh**           | Optional. Freier Speicherplatz und CPU-Leistung, an andere LosOS-Boxen verliehen und von ihnen geliehen.    |
@@ -22,7 +22,7 @@ noch über einen Webbrowser.
 
 ## Was sie von einem NAS unterscheidet \{#what-makes-it-different-from-a-nas}
 
-![Im Inneren einer Box: nginx ist die einzige Eingangstür und führt zu LosOS Cloud, LosOS Repos und den Admin-Seiten; dahinter der Steuerdienst mit den zwei Apps daneben, der eigene Cluster der Box für als shared installierte Apps und der Mesh-Agent; darunter eine Systemfestplatte im RAM und ein verschlüsseltes Volume.](@site/docs/img/box-architecture-de.svg)
+![Im Inneren einer Box: nginx ist die einzige Eingangstür und führt zu LosOS Cloud, LosOS Repos und den Admin-Seiten; dahinter der Steuerdienst mit den zwei Apps daneben, rootless Docker pro Konto für als shared installierte Apps und Docker Swarm mit Routing-Mesh, verschlüsseltem Overlay losos-mesh und Hivemind-Speicherpool; darunter eine Systemfestplatte im RAM und ein verschlüsseltes Volume.](@site/docs/img/box-architecture-de.svg)
 
 - **Sie vergisst alles, was sie nicht braucht.** Die Box baut ihre
   Systemfestplatte bei jedem Start von Grund auf neu. Nur deine Daten, die
@@ -53,7 +53,7 @@ noch über einen Webbrowser.
 - Kein Allzweck-Server. Ohne Shell kann niemand die Box in einen Zustand
   bringen, den niemand aufgeschrieben hat.
 - Kein Backup. Die Box ist eine Kopie. Bewahre von allem, was du nicht
-  verlieren darfst, eine weitere Kopie auf. Die Desktop- und Handy-Clients
-  von LosOS Cloud sind ein Weg dazu.
-- Nicht fertig. Der Marktplatz, ein gemeinsamer Speicherpool über mehrere
-  Boxen und ein signierter Installer kommen noch.
+  verlieren darfst, eine weitere Kopie auf. Die LosOS-App ist ein Weg dazu.
+- Nicht fertig. Der Marktplatz, ein gemeinsamer Hivemind-Speicherpool über
+  mehrere Boxen im verschlüsselten Overlay-Netz von Docker Swarm und ein
+  signierter Installer kommen noch.

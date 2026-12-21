@@ -992,8 +992,7 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
     use std::net::ToSocketAddrs;
     (host, 0)
         .to_socket_addrs()
-        .map(|a| a.map(|s| s.ip()).collect())
-        .unwrap_or_default()
+        .map_or_default(|a| a.map(|s| s.ip()).collect())
 }
 
 /// Tell the tunnel units which edge the scan chose (modules/proxy.nix reads

@@ -96,7 +96,7 @@ async fn a_denial_reaches_the_device() {
     assert_eq!(odd["error"], "unsupported_grant_type");
     let stranger = form(
         "/auth/api/oidc/device-authorization",
-        &[("client_id", "forgejo")],
+        &[("client_id", "gitlab")],
     );
     assert_eq!(
         call_service(&app, stranger.to_request()).await.status(),

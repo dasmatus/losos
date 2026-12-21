@@ -6,10 +6,10 @@ export const SettingsColumn = () => (
       <ContentHeader title="Services">
         <StatusDot state="up" label="lososd running" />
       </ContentHeader>
-      <Desc>Nextcloud, Forgejo, and Tahoe-LAFS run as containers on philae.local.</Desc>
+      <Desc>LosOS Cloud, LosOS Repos, and Tahoe-LAFS run on philae.local.</Desc>
       <Group>
-        <Row><Switch checked label="Nextcloud" /></Row>
-        <Row><Switch checked label="Forgejo" /></Row>
+        <Row><Switch checked label="LosOS Cloud" /></Row>
+        <Row><Switch checked label="LosOS Repos" /></Row>
       </Group>
     </Content>
   </div>

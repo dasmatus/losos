@@ -62,7 +62,7 @@ impl Routing {
             Err(refusal) => return super::unauthorized(&req, &refusal),
         };
 
-        if let Some(r) = Routing::nextcloud_signed_in(&req, cloud, &who, &method, &path) {
+        if let Some(r) = Routing::client_signed_in(&req, cloud, &who, &method, &path) {
             return r;
         }
         if path.starts_with("/remote.php/") {

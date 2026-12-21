@@ -24,9 +24,9 @@
 # loopback subtest below covers. A pod that source-binds the box's own LAN
 # address used to pass as a laptop on that LAN; the guard now refuses any
 # request whose source is the address it arrived on, and the "LAN source, same
-# box" subtest asserts that 403. The mesh is the one place a pod CIDR is real
-# (rke2's canal, 10.42.0.0/16), so a client sending from 10.42.x is refused
-# too, before `allow 10.0.0.0/8` can wave it through.
+# box" subtest asserts that 403. The mesh is the one place a cluster CIDR is
+# real (10.42.0.0/16), so a client sending from 10.42.x is refused too,
+# before `allow 10.0.0.0/8` can wave it through.
 #
 # None of this is reachable from `nix eval` — an access rule only becomes real
 # when a request carries a source address — so the test asserts from two of

@@ -223,13 +223,11 @@ pub fn compose_options(options: &str, log: &mut dyn FnMut(&str)) -> Map<String, 
 
 /// A workflow's `env:` map as compose's.
 fn env_of(v: Option<&Value>) -> Map<String, Value> {
-    v.and_then(Value::as_object)
-        .map(|m| {
-            m.iter()
-                .map(|(k, v)| (k.clone(), json!(super::super::expr::to_text(v))))
-                .collect()
-        })
-        .unwrap_or_default()
+    v.and_then(Value::as_object).map_or_default(|m| {
+        m.iter()
+            .map(|(k, v)| (k.clone(), json!(super::super::expr::to_text(v))))
+            .collect()
+    })
 }
 
 /// Merge `extra`'s environment into `into`'s.

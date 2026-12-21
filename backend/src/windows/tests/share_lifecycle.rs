@@ -11,7 +11,7 @@ fn a_changed_password_a_lock_or_a_removal_closes_the_share() {
     // when the lock lifts.
     let locked = account("eva", "$argon-2", &[LOCKED]);
     b.w.sync(std::slice::from_ref(&locked));
-    assert!(read(b.root.join("windows/smbpasswd")).is_empty());
+    assert_eq!(read(b.root.join("windows/smbpasswd")), "");
     assert!(!b.root.join("userdb/losos-win-eva.user").exists());
     b.w.sync(std::slice::from_ref(&eva));
     assert!(b.w.status(&eva).ready);
@@ -21,7 +21,7 @@ fn a_changed_password_a_lock_or_a_removal_closes_the_share() {
     let changed = account("eva", "$argon-3", &[]);
     b.w.sync(std::slice::from_ref(&changed));
     assert!(!b.w.status(&changed).ready);
-    assert!(read(b.root.join("windows/smbpasswd")).is_empty());
+    assert_eq!(read(b.root.join("windows/smbpasswd")), "");
 
     b.w.learn(
         &changed,
@@ -50,7 +50,7 @@ fn a_second_step_at_sign_in_keeps_the_share_closed() {
         .map(|range| char::from(rand::RngExt::random_range(&mut rng, range.clone())))
         .collect();
     b.w.learn(&eva, &Secret::new(&password), std::slice::from_ref(&eva));
-    assert!(read(b.root.join("windows/smbpasswd")).is_empty());
+    assert_eq!(read(b.root.join("windows/smbpasswd")), "");
     assert!(!b.root.join("userdb/losos-win-eva.user").exists());
     let status = b.w.status(&eva);
     assert!(!status.ready && status.held, "{status:?}");

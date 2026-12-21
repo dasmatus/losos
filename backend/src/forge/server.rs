@@ -231,7 +231,7 @@ pub(crate) fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
 }
 
 /// Take in every repository on disk that has no record: one moved over
-/// from Forgejo's tree, or one restored from a backup. Each becomes a
+/// from another tree, or one restored from a backup. Each becomes a
 /// private repository of the account its folder names, made if missing.
 pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
     let root = state.config.repositories();
@@ -252,9 +252,9 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
             let Some(name) = file.strip_suffix(".git") else {
                 continue;
             };
-            // A wiki (Forgejo left one per repository that had one) is its
+            // A wiki (one per repository that has one) is its
             // repository's, not a record of its own; it only needs
-            // Forgejo's hooks out before anyone pushes to it.
+            // old hooks out before anyone pushes to it.
             if super::names::wiki_of(name).is_some() {
                 if repo_dir.path().join("HEAD").exists() {
                     if let Err(e) = clear_hooks(&repo_dir.path()) {
@@ -300,8 +300,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
 }
 
 /// Take out every hook a repository came with but git's own `*.sample`
-/// files. Forgejo's call a `forgejo` binary that is not here, and would
-/// refuse every push.
+/// files. Hooks that call a binary that is not here would refuse every push.
 pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
     let Ok(entries) = std::fs::read_dir(repo.join("hooks")) else {
         return Ok(());
@@ -369,7 +368,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         let seeding = state.clone();
         std::thread::spawn(move || super::seed::ensure(&seeding));
     }
-    // Repository issues from before the tracker, or from a Forgejo import.
+    // Repository issues from before the tracker.
     super::tracker::adopt::adopt_repo_issues(&state.store)?;
     super::tracker::hooks::start(state.clone())?;
 

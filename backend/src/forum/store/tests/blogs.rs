@@ -87,7 +87,7 @@ pub(super) fn deliveries_back_off_and_give_up() {
     s.retry(due[0].id, 0).unwrap();
     assert_eq!(s.due(10).unwrap().len(), 1);
     s.retry(due[1].id, 12).unwrap();
-    assert!(s.due(10).unwrap().is_empty());
+    assert_eq!(s.due(10).unwrap(), [] as [crate::forum::store::Delivery; 0]);
 }
 
 #[test]

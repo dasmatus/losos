@@ -73,7 +73,7 @@ async fn it_comes_back_only_after_five_calm_minutes() {
     paired(&f, 20, at(371)).await;
     f.apply(&mut live, at(371)).await;
     assert_eq!(live[0].serve_port, None);
-    assert!(f.candidates("home").await.is_empty());
+    assert_eq!(f.candidates("home").await, [] as [std::string::String; 0]);
 }
 
 #[tokio::test]

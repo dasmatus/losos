@@ -125,8 +125,8 @@ pub const SUPPORTED_CURRENCIES: &[&str] = &["aud", "cad", "chf", "eur", "gbp", "
 /// and compute per vCPU-hour, but both are sold as a one-month rental: the
 /// units are the size of the grant, the 30 days its lifetime.
 pub const ENTITLEMENT_SECS: u64 = 30 * 24 * 3600;
-/// The Longhorn `StorageClass` a purchased volume is provisioned from, when
-/// `--market-storage-class` does not say otherwise (Longhorn's own default).
+/// The Hivemind storage class a purchased volume is provisioned from when
+/// `--market-storage-class` does not say otherwise (Hivemind's own default).
 pub const DEFAULT_STORAGE_CLASS: &str = "longhorn";
 /// Namespace prefix for everything bought by one appliance.
 const NAMESPACE_PREFIX: &str = "market-";
@@ -144,7 +144,7 @@ const STORE_FILE_MODE: u32 = 0o600;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Capacity in the mesh's Longhorn pool, priced per GiB-month.
+    /// Capacity in the mesh's Hivemind pool, priced per GiB-month.
     Storage,
     /// Scheduling time on the seller's node inside its compute window, priced
     /// per vCPU-hour.
@@ -288,16 +288,16 @@ pub struct Order {
     /// existed (which therefore never lapses).
     #[serde(default)]
     pub expires_at: Option<u64>,
-    /// The Kubernetes volume claim provisioned for a paid storage order, as
-    /// `<namespace>/<pvc>`. Written only once the claim is `Bound`, so its
+    /// The Swarm volume provisioned for a paid storage order, as
+    /// `<namespace>/<volume>`. Written only once the volume is ready, so its
     /// absence on a live paid order means "still to do".
     #[serde(default)]
     pub volume: Option<String>,
-    /// The claim the edge is about to ask the apiserver for, as
-    /// `<namespace>/<pvc>`. Written *before* the create, so neither a crash
-    /// after it nor a claim that never binds can lose track of storage
-    /// Longhorn may be holding. The claim may not exist (the create failed);
-    /// a `404` then returns the units like any deleted claim.
+    /// The volume the edge is about to ask the control API for, as
+    /// `<namespace>/<volume>`. Written *before* the create, so neither a crash
+    /// after it nor a volume that never binds can lose track of storage
+    /// Hivemind may be holding. The volume may not exist (the create failed);
+    /// a `404` then returns the units like any deleted volume.
     #[serde(default)]
     pub claim: Option<String>,
     /// What a machine order runs and how far the edge has got with it.
@@ -1041,8 +1041,7 @@ fn seller_of(state: &MarketState, order_id: &str) -> String {
     state
         .orders
         .get(order_id)
-        .map(|o| o.seller.clone())
-        .unwrap_or_default()
+        .map_or_default(|o| o.seller.clone())
 }
 
 /// One side of an account's order history: live orders first, then newest
@@ -1153,7 +1152,7 @@ pub(crate) fn delivered(order: &Order) -> bool {
 }
 
 /// Whether a storage order's claim may still exist. The volume holds the
-/// buyer's data, so nothing deletes it at expiry, and while it exists Longhorn
+/// buyer's data, so nothing deletes it at expiry, and while it exists Hivemind
 /// keeps its GiB. Releasing them to the listing at expiry would sell the same
 /// capacity twice and leave the next buyer's claim `Pending`. That holds for a
 /// claim that never bound too: it still asks for the GiB, and may bind later.
@@ -1238,7 +1237,7 @@ pub(crate) fn paid_live(order: &Order, now: u64) -> bool {
 /// What one appliance holds right now, summed over its live paid orders.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 pub struct Entitlements {
-    /// GiB of Longhorn capacity it may claim.
+    /// GiB of Hivemind capacity it may claim.
     pub storage_gib: u64,
     /// vCPU-hours of compute credit. This is a ledger entry only: nothing
     /// meters or schedules against it yet.
@@ -1271,8 +1270,8 @@ pub fn entitlements(state: &MarketState, buyer: &str, now: u64) -> Entitlements 
     out
 }
 
-/// The namespace holding everything `buyer` has bought, or `None` if no valid
-/// Kubernetes namespace (a DNS label) can be built from the id.
+/// The Swarm namespace holding everything `buyer` has bought, or `None` if no
+/// valid DNS label can be built from the id.
 #[must_use]
 pub fn namespace_for(buyer: &str) -> Option<String> {
     let name = format!("{NAMESPACE_PREFIX}{buyer}");
@@ -2170,16 +2169,12 @@ impl Market {
                 Some(public)
             }),
             coins: self.coins().iter().map(|c| c.key()).collect(),
-            coin_keys: state
-                .coin_sellers
-                .get(id)
-                .map(|s| {
-                    s.keys
-                        .iter()
-                        .map(|(coin, k)| (coin.clone(), k.descriptor.clone()))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            coin_keys: state.coin_sellers.get(id).map_or_default(|s| {
+                s.keys
+                    .iter()
+                    .map(|(coin, k)| (coin.clone(), k.descriptor.clone()))
+                    .collect()
+            }),
             coin_fees_owed: coin_seller.map_or(0, |s| s.fees_owed),
             coin_fees_since: coin_seller.and_then(|s| s.owed_since),
             coin_fee_credit: coin_seller.map_or(0, |s| s.fee_credit),
@@ -4580,7 +4575,7 @@ mod tests {
             .unwrap();
         vm.created = true;
         vm.service_ip = Some("10.43.0.9".to_string());
-        assert!(pending_vms(&st, 10, |_, _| None).is_empty());
+        assert_eq!(pending_vms(&st, 10, |_, _| None).len(), 0);
         // Lapsed but still running: held, and due to be halted.
         assert_eq!(reserved(&st, "lst_1", 200), 3);
         assert_eq!(
@@ -4600,7 +4595,7 @@ mod tests {
             .unwrap()
             .halted = true;
         assert_eq!(reserved(&st, "lst_1", 200), 0);
-        assert!(lapsed_vms(&st, 200).is_empty());
+        assert_eq!(lapsed_vms(&st, 200).len(), 0);
         assert_eq!(entitlements(&st, "buyer-box", 10).vm_replicas, 3);
         assert_eq!(entitlements(&st, "buyer-box", 200).vm_replicas, 0);
     }
@@ -4645,14 +4640,14 @@ mod tests {
             .resolve(&catalogue, &st.uploads, "buyer-box", "upl_1")
             .is_none());
         // An unstored upload goes once its ticket lapses; a stored one stays.
-        assert!(sweep_uploads(&mut st, 10).is_empty());
+        assert_eq!(sweep_uploads(&mut st, 10), [] as [std::string::String; 0]);
         assert_eq!(
             sweep_uploads(&mut st, crate::vms::UPLOAD_TICKET_SECS),
             ["upl_1"]
         );
         st.uploads
             .insert("upl_2".to_string(), upload("buyer-box", true));
-        assert!(sweep_uploads(&mut st, u64::MAX / 2).is_empty());
+        assert_eq!(sweep_uploads(&mut st, u64::MAX / 2).len(), 0);
     }
 
     #[test]
@@ -4887,7 +4882,7 @@ mod tests {
         let key = "0f".repeat(32);
 
         // Nothing is watched before the buyer sets a door key.
-        assert!(market.watched_volumes().await.is_empty());
+        assert_eq!(market.watched_volumes().await.len(), 0);
         market.set_door("ord_a", "b", &key).await.unwrap();
         let watched = market.watched_volumes().await;
         assert_eq!(
@@ -4927,7 +4922,7 @@ mod tests {
             Err(MarketError::NotFound)
         ));
         market.drop_door("ord_old").await.unwrap();
-        assert!(market.lapsed_doors().await.is_empty());
+        assert_eq!(market.lapsed_doors().await.len(), 0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -4974,7 +4969,7 @@ mod tests {
         let mut lapsed = paid("lapsed", Kind::Storage, 3, "b", Some(now - 1));
         lapsed.volume = Some("market-b/lapsed".to_string());
         let unprovisioned = paid("never", Kind::Storage, 4, "b", Some(now - 1));
-        // Created but never bound: Longhorn may still be holding its GiB.
+        // Created but never bound: Hivemind may still be holding its GiB.
         let mut unbound = paid("unbound", Kind::Storage, 7, "b", Some(now - 1));
         unbound.claim = Some("market-b/unbound".to_string());
         let mut live = paid("live", Kind::Storage, 2, "b", Some(now + 1));
@@ -4991,7 +4986,7 @@ mod tests {
         st.orders.get_mut("lapsed").unwrap().volume = None;
         st.orders.get_mut("unbound").unwrap().claim = None;
         assert_eq!(reserved(&st, "lst_1", now), 2);
-        assert!(lapsed_volumes(&st, now).is_empty());
+        assert_eq!(lapsed_volumes(&st, now).len(), 0);
     }
 
     #[test]

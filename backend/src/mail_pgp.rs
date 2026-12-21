@@ -1043,13 +1043,13 @@ mod tests {
         let keys = vcard_keys(&v4, "Friend@Example.org");
         assert_eq!(keys.len(), 1);
         assert_eq!(read_public(&keys[0]).len(), 1);
-        assert!(vcard_keys(&v4, "someone@example.org").is_empty());
+        assert_eq!(vcard_keys(&v4, "someone@example.org").len(), 0);
         let v3 = format!(
             "BEGIN:VCARD\nVERSION:3.0\nitem1.EMAIL:friend@example.org\nKEY;TYPE=PGP;ENCODING=b:{b64}\nEND:VCARD\n"
         );
         assert_eq!(vcard_keys(&v3, "friend@example.org").len(), 1);
         let url = "BEGIN:VCARD\nEMAIL:friend@example.org\nKEY;MEDIATYPE=application/pgp-keys:https://example.org/k.asc\nEND:VCARD\n";
-        assert!(vcard_keys(url, "friend@example.org").is_empty());
+        assert_eq!(vcard_keys(url, "friend@example.org").len(), 0);
     }
 
     /// Seals by keeping the bytes, so the store's bookkeeping runs without

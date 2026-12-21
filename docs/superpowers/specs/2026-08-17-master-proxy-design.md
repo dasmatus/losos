@@ -48,7 +48,7 @@ door on `:80`); Traefik on the edge is the **master**.
 `flake.nix` gains `nixosConfigurations.edge` alongside `install`. The two
 share only `modules/options.nix` (the `losos.*` namespace). The edge imports
 a **disjoint** module set — no disko, no impermanence, no containers, no
-Nextcloud/Tahoe:
+LosOS Cloud/Tahoe:
 
 - `install` (appliance, existing) — adds `losos.proxy.*` options, a rathole
   client service, a `losos-registrar announce` service. Nginx front door
@@ -72,14 +72,14 @@ Nextcloud/Tahoe:
 ### Data flow
 
 **Public request** (browser → appliance):
-1. `https://mattbox.losos.cfd/nextcloud` → edge Traefik `:443`.
+1. `https://mattbox.losos.cfd/cloud` → edge Traefik `:443`.
 2. Traefik terminates TLS (cert obtained lazily via the router's
    `certResolver` on first hit).
 3. Router `Host(\`mattbox.losos.cfd\`)` → service →
    `http://127.0.0.1:<rathole_port>`.
 4. Rathole server forwards over the tunnel to the appliance rathole client,
    which dials `127.0.0.1:80` (Nginx slave).
-5. Nginx does the existing path routing → Nextcloud/Forgejo/Tahoe/admin.
+5. Nginx does the existing path routing → LosOS Cloud/LosOS Repos/Tahoe/admin.
 
 **Registration** (appliance → edge):
 1. Appliance boot: `announce` reads id+token+hostname, POSTs `/register` to

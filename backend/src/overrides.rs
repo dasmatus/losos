@@ -11,7 +11,7 @@
 //! hand-edited files this appliance tolerates, and the only values that need
 //! reading are scalar assignments on a single line.
 
-use crate::model::Settings;
+use crate::model::{Settings, Switch};
 
 mod shape;
 pub use shape::{Body, ShapeError};
@@ -47,15 +47,14 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 "#;
 
 /// Option prefixes an older box's `overrides.nix` may still assign for things
-/// the box no longer has: Nextcloud (`nextcloud.*`, `aio.*`) and its admin
-/// password (`keyring.*`), rathole's settings (`proxy.bootstrapTokenFile`,
+/// the box no longer has: its admin password (`keyring.*`), AIO defaults
+/// (`aio.*`), rathole's settings (`proxy.bootstrapTokenFile`,
 /// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), and LosOS Tag's unshipped
 /// harnesses (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`) and unread
 /// spillover pair (`tag.spillover*`). `modules/options.nix` accepts and ignores
 /// them so such a file evaluates; lososd drops their lines whenever it writes
 /// the file, and the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
-    "nextcloud.",
     "keyring.",
     "aio.",
     "proxy.bootstrapTokenFile",
@@ -293,6 +292,12 @@ fn read_bool(default: bool, v: Option<String>) -> bool {
     }
 }
 
+impl Switch {
+    fn parsed(self, raw: Option<String>) -> Self {
+        read_bool(self.on(), raw).into()
+    }
+}
+
 /// Quote-stripped string, or `default` when the key is absent.
 fn read_str(default: &str, v: Option<String>) -> String {
     v.map_or_else(|| default.to_string(), |s| strip_quotes(&s).to_string())
@@ -309,29 +314,30 @@ fn read_str(default: &str, v: Option<String>) -> String {
 pub fn parse_settings(content: &str) -> Settings {
     let d = Settings::default();
     Settings {
-        sharing_my_storage: read_bool(
-            d.sharing_my_storage,
-            lookup_nix("sharingMyStorage", content),
-        ),
-        sharing_locally: read_bool(d.sharing_locally, lookup_nix("sharingLocally", content)),
+        sharing_my_storage: d
+            .sharing_my_storage
+            .parsed(lookup_nix("sharingMyStorage", content)),
+        sharing_locally: d
+            .sharing_locally
+            .parsed(lookup_nix("sharingLocally", content)),
         host_name: read_str(&d.host_name, lookup_nix("hostName", content)),
-        gpu_enable: read_bool(d.gpu_enable.on(), lookup_nix("gpu.enable", content)).into(),
-        proxy_enable: read_bool(
-            d.proxy_enable.on(),
+        gpu_enable: d.gpu_enable.parsed(lookup_nix("gpu.enable", content)),
+        proxy_enable: d.proxy_enable.parsed(
             lookup_nix("edgeGateway.tunnel.enable", content)
                 .or_else(|| lookup_nix("proxy.enable", content))
                 .or_else(|| lookup_nix("cfd.enable", content)),
-        )
-        .into(),
-        // No legacy aliases below: these four keys have never had an earlier
-        // spelling, so an `.or_else` fallback here would only be a place for a
-        // typo to hide.
-        cluster_enable: read_bool(d.cluster_enable, lookup_nix("cluster.enable", content)),
-        share_compute: read_bool(
-            d.share_compute.on(),
-            lookup_nix("cluster.shareCompute", content),
-        )
-        .into(),
+        ),
+        // No legacy aliases below: these keys never had an earlier spelling,
+        // so an `.or_else` fallback here would only hide a typo.
+        cluster_enable: d
+            .cluster_enable
+            .parsed(lookup_nix("cluster.enable", content)),
+        share_compute: d
+            .share_compute
+            .parsed(lookup_nix("cluster.shareCompute", content)),
+        lend_enable: d
+            .lend_enable
+            .parsed(lookup_nix("inference.lend.enable", content)),
         compute_window_start: read_str(
             &d.compute_window_start,
             lookup_nix("cluster.computeWindow.start", content),
@@ -345,26 +351,18 @@ pub fn parse_settings(content: &str) -> Settings {
         // four existed parses to "all off" — the behaviour that box already
         // had — rather than to anything surprising. That property is what lets
         // this land without a migration.
-        hardening_apparmor: read_bool(
-            d.hardening_apparmor.on(),
-            lookup_nix("hardening.apparmor", content),
-        )
-        .into(),
-        hardening_malloc: read_bool(
-            d.hardening_malloc.on(),
-            lookup_nix("hardening.malloc", content),
-        )
-        .into(),
-        hardening_nosmt: read_bool(
-            d.hardening_nosmt.on(),
-            lookup_nix("hardening.nosmt", content),
-        )
-        .into(),
-        hardening_usbguard: read_bool(
-            d.hardening_usbguard.on(),
-            lookup_nix("hardening.usbguard", content),
-        )
-        .into(),
+        hardening_apparmor: d
+            .hardening_apparmor
+            .parsed(lookup_nix("hardening.apparmor", content)),
+        hardening_malloc: d
+            .hardening_malloc
+            .parsed(lookup_nix("hardening.malloc", content)),
+        hardening_nosmt: d
+            .hardening_nosmt
+            .parsed(lookup_nix("hardening.nosmt", content)),
+        hardening_usbguard: d
+            .hardening_usbguard
+            .parsed(lookup_nix("hardening.usbguard", content)),
     }
 }
 
@@ -404,8 +402,8 @@ pub fn inject_bool(key: &str, value: bool, lines: &[String]) -> Vec<String> {
 /// alphanumeric at both ends, hyphens allowed in between.
 ///
 /// `losos.hostName` becomes `networking.hostName`, the mDNS name the box is
-/// reached by, Nextcloud's `trusted_domains` and `overwrite.cli.url`, and
-/// the address LosOS Repos hands out. A space, a slash, a leading hyphen or a 64th
+/// reached by, and the address LosOS Repos hands out. A space, a slash, a
+/// leading hyphen or a 64th
 /// character produces either a config that will not evaluate or an appliance
 /// that boots unreachable — and there is no SSH and no login shell to repair
 /// it from. The admin UI checks this too, but a browser is not a trust
@@ -595,7 +593,7 @@ mod tests {
         assert_eq!(s.host_name, "box2");
         // everything else stays at the default
         assert!(!s.gpu_enable.on());
-        assert!(!s.sharing_my_storage);
+        assert!(!s.sharing_my_storage.on());
     }
 
     #[test]
@@ -626,13 +624,13 @@ mod tests {
 
     #[test]
     fn retired_lines_are_dropped_and_nothing_else() {
-        let old = "{ ... }:\n{\n  losos.nextcloud.mode = \"container\";\n  losos.hostName = \"box2\";\n  losos.keyring.enable = true; losos.aio.apachePort = 1;\n  losos.nextcloud.https = false; losos.gpu.enable = false;\n  # losos.nextcloud.mode is gone\n}\n";
+        let old = "{ ... }:\n{\n  losos.keyring.enable = true;\n  losos.hostName = \"box2\";\n  losos.aio.apachePort = 1;\n  losos.aio.https = false; losos.gpu.enable = false;\n  # losos.keyring.enable is gone\n}\n";
         let new = drop_retired(old);
         assert_eq!(
             new,
-            "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.nextcloud.https = false; losos.gpu.enable = false;\n  # losos.nextcloud.mode is gone\n}\n"
+            "{ ... }:\n{\n  losos.hostName = \"box2\";\n  losos.aio.https = false; losos.gpu.enable = false;\n  # losos.keyring.enable is gone\n}\n"
         );
-        assert!(is_retired("nextcloud.site.trashDays"));
+        assert!(is_retired("aio.apachePort"));
         assert!(!is_retired("cloud.trashDays"));
         assert!(is_retired("tag.opencodeBin"));
         assert!(is_retired("tag.spilloverStart"));
@@ -671,7 +669,7 @@ mod tests {
         let out = inject_bool("sharingLocally", true, &none);
         assert_eq!(out[2], "  losos.sharingLocally = true;");
         assert_eq!(out[3], "}");
-        assert!(parse_settings(&out.join("\n")).sharing_locally);
+        assert!(parse_settings(&out.join("\n")).sharing_locally.on());
     }
 
     #[test]
@@ -808,7 +806,7 @@ mod tests {
         let s = parse_settings(
             "{\n  losos.cluster.enable = true;\n  losos.cluster.shareCompute = true;\n  losos.cluster.computeWindow.start = \"01:30\";\n  losos.cluster.computeWindow.end = \"05:45\";\n}\n",
         );
-        assert!(s.cluster_enable);
+        assert!(s.cluster_enable.on());
         assert!(s.share_compute.on());
         assert_eq!(s.compute_window_start, "01:30");
         assert_eq!(s.compute_window_end, "05:45");

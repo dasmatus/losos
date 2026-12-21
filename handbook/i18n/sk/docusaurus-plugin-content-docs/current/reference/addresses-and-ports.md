@@ -19,8 +19,7 @@ sidebar_position: 1
 | `/setup/losos-ca.crt`         | Certifikát zariadenia                               | iba lokálna sieť                    |
 | `/setup/trust.ts`, `/setup/trust.ps1` | Jednoriadkové inštalátory certifikátu       | iba lokálna sieť                    |
 | `/cloud/`                     | LosOS Cloud                                         | ktokoľvek, aj cez edge              |
-| `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | To, čo volajú aplikácie Nextcloud, kalendárové aplikácie a správcovia súborov | ktokoľvek, aj cez edge |
-| `/nextcloud/`                 | To isté, na adrese, ktorú používal Nextcloud zariadenia | ktokoľvek, aj cez edge          |
+| `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | To, čo volajú aplikácia LosOS, kalendárové aplikácie a správcovia súborov | ktokoľvek, aj cez edge |
 | `/repos/`                       | LosOS Repos                                           | ktokoľvek, aj cez edge              |
 
 :::note[Čo znamená lokálna sieť]

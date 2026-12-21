@@ -21,15 +21,9 @@ Prehľade, alebo stará záložka, otvorí stránku „Not Found“.
   ktorý zapína a vypína `losos.cloud.enable` na paneli **Rozšírené**.
   **Kód** otvára LosOS Repos, ktorý zapína a vypína panel **Obchod**.
 - **Zariadenie sa práve spustilo.** LosOS Cloud sa otvorí pár sekúnd po
-  tom, čo zariadenie nabehne. Pri prvom spustení po aktualizácii z
-  Nextcloudu najprv presunie vaše súbory, čo trvá dlhšie
-  ([Zariadenie, na ktorom bežal Nextcloud](../manual/losos-cloud#a-box-that-ran-nextcloud)).
-  Počkajte a stránku načítajte znova.
+  tom, čo zariadenie nabehne. Počkajte a stránku načítajte znova.
 
 ## „Not Found“ zo starej záložky \{#not-found-from-an-old-bookmark}
 
-Záložky na vlastné stránky Nextcloudu, napríklad
-`/nextcloud/index.php/apps/calendar/`, už nikam nevedú: zariadenie
-Nextcloud nemá. Otvorte namiesto nich `https://<name>.local/cloud/`.
-Aplikácií pre počítač a telefón sa to netýka, LosOS Cloud im stále odpovedá
-na adrese `/nextcloud`, s ktorou boli nastavené.
+Záložky spred LosOS Cloud otvárajú stránky, ktoré už neexistujú. Otvorte
+namiesto nich `https://<name>.local/cloud/`. Aplikácie LosOS sa to netýka.

@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Split `losos-ctl` into a D-Bus/HTTP systemd daemon (`lososd`) + a thin facade CLI, move the OS settings UI out of Nextcloud to a standalone Nginx-fronted admin endpoint (retiring the Nextcloud plugin), and replace rootless Podman with declarative systemd-nspawn NixOS Containers behind Nginx.
+**Goal:** Split `losos-ctl` into a D-Bus/HTTP systemd daemon (`lososd`) + a thin facade CLI, move the OS settings UI out of LosOS Cloud to a standalone Nginx-fronted admin endpoint (retiring the LosOS Cloud plugin), and replace rootless Podman with declarative systemd-nspawn NixOS Containers behind Nginx.
 
-**Architecture:** One cabal package, two executables (`lososd`, `losos-ctl` facade keeping its CLI/JSON contract) sharing the existing `Lib` effect-class core. The daemon owns state.json, exposes methods on the system bus (`org.losos1`, interface `org.losos.Control1`) and a Bearer-authed loopback JSON HTTP API (warp). Rebuilds run as `systemd-run` transient units polled by a daemon watcher thread. Containers run the native NixOS service stacks (`services.nextcloud`, `services.forgejo`) via `containers.*` with `privateNetwork`; Nginx proxies to container IPs and fronts the admin SPA and the Tahoe web UI, so only Nginx holds public ports.
+**Architecture:** One cabal package, two executables (`lososd`, `losos-ctl` facade keeping its CLI/JSON contract) sharing the existing `Lib` effect-class core. The daemon owns state.json, exposes methods on the system bus (`org.losos1`, interface `org.losos.Control1`) and a Bearer-authed loopback JSON HTTP API (warp). Rebuilds run as `systemd-run` transient units polled by a daemon watcher thread. Containers run the native NixOS service stacks (`services.cloud`, `services.repos`) via `containers.*` with `privateNetwork`; Nginx proxies to container IPs and fronts the admin SPA and the Tahoe web UI, so only Nginx holds public ports.
 
 **Tech Stack:** Haskell 2010 (ghc 9.10, `dbus` 1.4.2, `wai`/`warp`, `aeson`, `optparse-applicative`), NixOS modules (`containers`, `services.nginx`), vanilla-JS static SPA (no build step).
 
@@ -16,7 +16,7 @@ Reference spec: `docs/superpowers/specs/2026-08-12-lososd-split-design.md`
 - Modules never read bare `config.X`; they read `config.losos.X`. New options only in `modules/options.nix`.
 - `system.stateVersion = "26.11"` everywhere, including container configs.
 - The facade CLI surface and its JSON responses (`backend/schema.json`) MUST stay valid: `state`, `change --mode`, `status`, `settings`, `apply` (stdin), `factory-reset`; `--json` accepted as no-op.
-- Wire JSON keys for settings change (breaking, sanctioned by spec): `aioApachePort` → `apachePort`, `aioInterfacePort` deleted; `nextcloudMode` enum `"native"|"container"` (`"aio"` accepted as legacy read alias only).
+- Wire JSON keys for settings change (breaking, sanctioned by spec): `aioApachePort` → `apachePort`, `aioInterfacePort` deleted; `cloudMode` enum `"native"|"container"` (`"aio"` accepted as legacy read alias only).
 - All paths env-overridable in the Haskell IO code (existing pattern: `LOSOS_STATE_DIR`, `LOSOS_CONFIG`, `LOSOS_OVERRIDES`, `LOSOS_FLAKE`; new: `LOSOS_ADMIN_PORT`, `LOSOS_ADMIN_TOKEN_FILE`, `LOSOS_DBUS_NAME`? — no, bus name is fixed).
 - No new Haskell dependencies beyond: `dbus`, `wai`, `warp`, `http-types`. (facade side needs only `dbus`.)
 - Haskell tests run via `cd backend && cabal test` or `nix build .#losos-ctl` (`doCheck` runs the suite).
@@ -38,8 +38,8 @@ Reference spec: `docs/superpowers/specs/2026-08-12-lososd-split-design.md`
   - `cmdChange :: Losos m => Mode -> m BL.ByteString`
   - `cmdApply :: Losos m => Text -> m BL.ByteString` (receives already-validated Nix)
   - `cmdFactoryReset :: Losos m => m BL.ByteString`
-  - `data Settings = Settings { setSharingMyStorage :: Bool, setNextcloudMode :: Text, setForgejoMode :: Text, setHostName :: Text, setHttps :: Bool, setGpuEnable :: Bool, setApachePort :: Int }`
-  - `parseSettings :: Text -> Settings` — reads keys `sharingMyStorage`, `nextcloud.mode`, `forgejo.mode`, `hostName`, `nextcloud.https`, `gpu.enable`, `nextcloud.apachePort`; falls back to legacy `aio.apachePort` for the port; maps legacy mode value `"aio"` → `"container"`.
+  - `data Settings = Settings { setSharingMyStorage :: Bool, setCloudMode :: Text, setReposMode :: Text, setHostName :: Text, setHttps :: Bool, setGpuEnable :: Bool, setApachePort :: Int }`
+  - `parseSettings :: Text -> Settings` — reads keys `sharingMyStorage`, `cloud.mode`, `repos.mode`, `hostName`, `cloud.https`, `gpu.enable`, `cloud.apachePort`; falls back to legacy `aio.apachePort` for the port; maps legacy mode value `"aio"` → `"container"`.
   - `spawnUnit :: Text -> m ()` replaces `spawnRebuild` intent but keeps the SAME class method name `spawnRebuild :: Text -> m ()` (now meaning: start rebuild, completion recorded by the supervisor — see Task 3).
   - The `Losos` class loses `emit :: BL.ByteString -> m ()`. `cmdRebuildDone` and the `RebuildState`-from-exitcode logic move to a pure function `unitOutcome :: Int -> Text -> (RebuildState, Text, Int)` (exitCode, logTail) → (state, message, progress) used by the watcher in Task 3.
 
@@ -74,17 +74,17 @@ defaultOverridesNix =
       "",
       "{",
       "  losos.sharingMyStorage = true;",
-      "  losos.nextcloud.mode = \"container\";",
-      "  losos.forgejo.mode = \"container\";",
+      "  losos.cloud.mode = \"container\";",
+      "  losos.repos.mode = \"container\";",
       "  losos.hostName = \"mattbox\";",
-      "  losos.nextcloud.https = false;",
+      "  losos.cloud.https = false;",
       "  losos.gpu.enable = true;",
-      "  losos.nextcloud.apachePort = 11000;",
+      "  losos.cloud.apachePort = 11000;",
       "}"
     ]
 ```
 
-`parseSettings` port line: `setApachePort = readIntDef (setApachePort defaultSettings) (lookupNix "nextcloud.apachePort" content <|> lookupNix "aio.apachePort" content)` (import `(<|>)` from Control.Applicative). Mode: `readModeDef d = maybe d (\v -> let s = stripQuotes (T.strip v) in if s == "aio" then "container" else s)`.
+`parseSettings` port line: `setApachePort = readIntDef (setApachePort defaultSettings) (lookupNix "cloud.apachePort" content <|> lookupNix "aio.apachePort" content)` (import `(<|>)` from Control.Applicative). Mode: `readModeDef d = maybe d (\v -> let s = stripQuotes (T.strip v) in if s == "aio" then "container" else s)`.
 
 4. `instance Losos IO`: drop `emit`; keep everything else. (spawnRebuild stays setsid-based until Task 3 swaps its body — keeps this task build green.)
 5. `instance Losos TestM`: drop `emit`/`tsOutput`; tests read return values.
@@ -99,12 +99,12 @@ runTest initSt m = runIdentity $ do
 ```
 
 - Delete all `rebuild-done` test cases.
-- Update settings tests to the new keys; ADD cases: legacy `losos.aio.apachePort = 12345;` parses to `apachePort=12345` when `nextcloud.apachePort` absent; `losos.nextcloud.mode = "aio";` parses as `"container"`.
+- Update settings tests to the new keys; ADD cases: legacy `losos.aio.apachePort = 12345;` parses to `apachePort=12345` when `cloud.apachePort` absent; `losos.cloud.mode = "aio";` parses as `"container"`.
 - ADD `unitOutcome` tests: `(0,"") -> (Done,100,"rebuild complete")`, `(1,"boom") -> (Failed,0,"rebuild failed (exit 1): boom")`, `(1,"") -> (Failed,0,"rebuild failed (exit 1)")`.
 
 **Main.hs**: drop `CmdRebuildDone`/`rebuildDoneP`; each `cmdX` call sites become `BL.putStr . (<> "\n")` wrappers (or `jsonLn`-style: `BL.putStrLn` on lazy ByteString works — use `BL.putStr bs >> BL.putStr "\n"`). Keep CLI byte-compatible.
 
-**schema.json**: settingsResponse = required keys `["sharingMyStorage","nextcloudMode","forgejoMode","hostName","https","gpuEnable","apachePort"]` with `nextcloudMode.enum = ["native","container"]`; delete the `rebuild-done` command entry; change description text: facade talks D-Bus (transport section added in Task 2).
+**schema.json**: settingsResponse = required keys `["sharingMyStorage","cloudMode","reposMode","hostName","https","gpuEnable","apachePort"]` with `cloudMode.enum = ["native","container"]`; delete the `rebuild-done` command entry; change description text: facade talks D-Bus (transport section added in Task 2).
 
 - [ ] **Step 1: Write the failing tests** — edit `backend/test/Spec.hs` as above (return-value style, new keys, unitOutcome, legacy aliases).
 - [ ] **Step 2: Run to verify red** — `cd backend && cabal test` → compile errors/failures (`cmdRebuildDone` gone, `tsOutput` gone).
@@ -372,7 +372,7 @@ where `okJson bs = respond (json status200 bs)`, `json st = Wai.responseLBS st [
 
 ---
 
-### Task 5: Admin SPA (`admin-ui/`) — retire nextcloud-app's UI
+### Task 5: Admin SPA (`admin-ui/`) — retire cloud-app's UI
 
 **Files:**
 - Create: `admin-ui/index.html`, `admin-ui/app.js`, `admin-ui/style.css`
@@ -382,10 +382,10 @@ where `okJson bs = respond (json status200 bs)`, `json st = Wai.responseLBS st [
 - Consumes: Task 4 endpoints (same-origin `/api/...` via nginx), schema.json.
 - Produces: static dir packaged as `losos-admin-ui` (Task 8).
 
-Port `nextcloud-app/js/admin.js` logic (read it before writing):
-- `generateNix(values)` producing the overrides body with the NEW keys (`losos.nextcloud.apachePort`, no interfacePort, mode values native/container for both services).
+Port `cloud-app/js/admin.js` logic (read it before writing):
+- `generateNix(values)` producing the overrides body with the NEW keys (`losos.cloud.apachePort`, no interfacePort, mode values native/container for both services).
 - Token flow: on load, `token = sessionStorage.getItem('losos-token')`; fetch `/api/settings`; on 401 render a single password field ("Admin token"); store + retry.
-- Sections: Status card (state + rebuild progress bar, polled every 2s while `building`), Settings form (sharing toggle = mode local/mesh radio, nextcloudMode, forgejoMode, hostName, https, gpuEnable, apachePort), buttons: "Apply settings" (POST /api/apply with generated nix, then switch to progress poll), "Factory reset" (confirm() first).
+- Sections: Status card (state + rebuild progress bar, polled every 2s while `building`), Settings form (sharing toggle = mode local/mesh radio, cloudMode, reposMode, hostName, https, gpuEnable, apachePort), buttons: "Apply settings" (POST /api/apply with generated nix, then switch to progress poll), "Factory reset" (confirm() first).
 - Plain fetch + minimal DOM; no framework; keep ~150 lines. style.css: clean dark-on-light card layout (this is the "polished" face; spend effort here: css variables, system font stack, accessible labels).
 
 - [ ] **Step 1: write files**; serve locally `cd admin-ui && python3 -m http.server 8080` for a visual check (api calls will fail — expected; verify layout/token prompt).
@@ -494,39 +494,39 @@ New option `admin.ui` (type package, default = the `losos-admin-ui` package — 
 ### Task 7: nspawn containers + Nginx consolidation
 
 **Files:**
-- Create: `modules/nextcloud-common.nix` (shared native Nextcloud stack attrset)
+- Create: `modules/cloud-common.nix` (shared native LosOS Cloud stack attrset)
 - Rewrite: `modules/containers.nix`
-- Modify: `modules/services.nix` (native nextcloud uses common attrset; tahoe web.port → 3457 + nginx proxy vhost on 3456; nginx.enable moves here unconditionally)
-- Modify: `modules/options.nix` (rename `aio.apachePort`→`nextcloud.apachePort`; delete `aio.interfacePort`, `aio.datadir`, `containers.user`, `containers.uid`; `nextcloud.mode` enum native/container, default stays "container"; `gpu.enable` description update)
+- Modify: `modules/services.nix` (native cloud uses common attrset; tahoe web.port → 3457 + nginx proxy vhost on 3456; nginx.enable moves here unconditionally)
+- Modify: `modules/options.nix` (rename `aio.apachePort`→`cloud.apachePort`; delete `aio.interfacePort`, `aio.datadir`, `containers.user`, `containers.uid`; `cloud.mode` enum native/container, default stays "container"; `gpu.enable` description update)
 - Modify: `modules/configuration.nix` (delete `containers` user/group; delete any subuid remnants)
 - Modify: `modules/defaults.nix`, `modules/overrides.nix` (new keys matching Task 1 `defaultOverridesNix`)
-- Modify: `flake.nix` (import nextcloud-common.nix)
+- Modify: `flake.nix` (import cloud-common.nix)
 
-**nextcloud-common.nix**:
+**cloud-common.nix**:
 
 ```nix
 { pkgs, lib, config, self, ... }:
 {
-  options.lososInternal.nextcloudStack = lib.mkOption {
+  options.lososInternal.cloudStack = lib.mkOption {
     type = lib.types.attrs;
     internal = true;
-    description = "The native Nextcloud stack shared by host-native mode and the nspawn container. Single source of truth — no drift.";
+    description = "The native LosOS Cloud stack shared by host-native mode and the nspawn container. Single source of truth — no drift.";
   };
-  config.lososInternal.nextcloudStack = {
+  config.lososInternal.cloudStack = {
     enable = true;
-    hostName = config.losos.nextcloud.hostName;
-    https = config.losos.nextcloud.https;
+    hostName = config.losos.cloud.hostName;
+    https = config.losos.cloud.https;
     configureRedis = true;
-    package = pkgs.nextcloud34;
-    datadir = "/var/lib/nextcloud/data";
+    package = pkgs.cloud34;
+    datadir = "/var/lib/cloud/data";
     database.createLocally = true;
     config = {
       dbtype = "pgsql";
       adminuser = "notshared";
-      adminpassFile = config.losos.nextcloud.adminpassFile;
+      adminpassFile = config.losos.cloud.adminpassFile;
     };
     extraAppsEnable = true;
-    extraApps = with pkgs.nextcloud34Packages.apps; {
+    extraApps = with pkgs.cloud34Packages.apps; {
       inherit deck tasks notes bookmarks calendar contacts maps polls forms tables
               collectives news mail music memories groupfolders files_automatedtagging
               files_linkeditor files_retention previewgenerator checksum notify_push
@@ -539,7 +539,7 @@ New option `admin.ui` (type package, default = the `losos-admin-ui` package — 
 
 (Copy the extraApps list verbatim from current services.nix; note the `losos` app entry is GONE.)
 
-`self` may be null in non-flake contexts (VM test) — guard: `nextcloud-common.nix` doesn't need `self` anymore (losos app dropped), so drop `self` from its args. services.nix keeps `self` for nothing after Task 8; drop then.
+`self` may be null in non-flake contexts (VM test) — guard: `cloud-common.nix` doesn't need `self` anymore (losos app dropped), so drop `self` from its args. services.nix keeps `self` for nothing after Task 8; drop then.
 
 **containers.nix** (full rewrite):
 
@@ -549,42 +549,42 @@ New option `admin.ui` (type package, default = the `losos-admin-ui` package — 
   pkgs, lib, config, ...
 }:
 let
-  nextcloudContainer = config.losos.nextcloud.mode == "container";
-  forgejoContainer = config.losos.forgejo.mode == "container";
-  containerActive = nextcloudContainer || forgejoContainer;
-  apachePort = toString config.losos.nextcloud.apachePort;  # only used in nginx fallback; containers don't port-map
+  cloudContainer = config.losos.cloud.mode == "container";
+  reposContainer = config.losos.repos.mode == "container";
+  containerActive = cloudContainer || reposContainer;
+  apachePort = toString config.losos.cloud.apachePort;  # only used in nginx fallback; containers don't port-map
 in
 {
-  containers.nextcloud = lib.mkIf nextcloudContainer {
+  containers.cloud = lib.mkIf cloudContainer {
     autoStart = true;
     privateNetwork = true;
     hostAddress = "10.231.1.1";
     localAddress = "10.231.1.2";
     bindMounts = {
-      "/var/lib/nextcloud" = { hostPath = "/var/lib/nextcloud"; isReadOnly = false; };
-      "${toString config.losos.nextcloud.adminpassFile}" = { hostPath = toString config.losos.nextcloud.adminpassFile; isReadOnly = true; };
+      "/var/lib/cloud" = { hostPath = "/var/lib/cloud"; isReadOnly = false; };
+      "${toString config.losos.cloud.adminpassFile}" = { hostPath = toString config.losos.cloud.adminpassFile; isReadOnly = true; };
       "/dev/dri" = lib.mkIf config.losos.gpu.enable { hostPath = "/dev/dri"; isReadOnly = false; };
     };
     config = { lib, ... }: {
       system.stateVersion = "26.11";
-      services.nextcloud = config.lososInternal.nextcloudStack;
+      services.cloud = config.lososInternal.cloudStack;
       networking.firewall.allowedTCPPorts = [ 80 ];
     };
   };
 
-  containers.forgejo = lib.mkIf forgejoContainer {
+  containers.repos = lib.mkIf reposContainer {
     autoStart = true;
     privateNetwork = true;
     hostAddress = "10.231.2.1";
     localAddress = "10.231.2.2";
-    bindMounts."/var/lib/forgejo" = { hostPath = "/var/lib/forgejo"; isReadOnly = false; };
+    bindMounts."/var/lib/repos" = { hostPath = "/var/lib/repos"; isReadOnly = false; };
     config = { ... }: {
       system.stateVersion = "26.11";
-      services.forgejo = {
+      services.repos = {
         enable = true;
         lfs.enable = true;
         database.type = "postgres";
-        stateDir = "/var/lib/forgejo";
+        stateDir = "/var/lib/repos";
         settings.server = {
           HTTP_PORT = 3000;
           ROOT_URL = "http://${config.losos.hostName}.local:8888/";
@@ -594,22 +594,22 @@ in
     };
   };
 
-  # GPU device access for the nextcloud container's unit.
-  systemd.services."container@nextcloud" = lib.mkIf (nextcloudContainer && config.losos.gpu.enable) {
+  # GPU device access for the cloud container's unit.
+  systemd.services."container@cloud" = lib.mkIf (cloudContainer && config.losos.gpu.enable) {
     serviceConfig.DeviceAllow = [ "char-drm rw" ];
   };
 
   # ── Path-based Nginx routing on the appliance mDNS name (user requirement:
-  # /nextcloud, /forgejo — NOT per-port vhosts). Proxy to container IPs; no
+  # /cloud, /repos — NOT per-port vhosts). Proxy to container IPs; no
   # host port mappings, so nothing but Nginx binds a public port.
   services.nginx.virtualHosts."${config.losos.hostName}.local" = lib.mkIf containerActive {
-    # Static landing page linking to /nextcloud, /forgejo, :8081 admin, :3456 tahoe
+    # Static landing page linking to /cloud, /repos, :8081 admin, :3456 tahoe
     root = config.losos.admin.landing;  # new: tiny runCommand package (Task 5 step adds it: one index.html)
     locations = lib.mkMerge [
-      (lib.mkIf nextcloudContainer {
-        # No URI part in proxyPass → path preserved; the in-container Nextcloud
-        # is configured with overwritewebroot=/nextcloud (see nextcloudStack).
-        "/nextcloud" = {
+      (lib.mkIf cloudContainer {
+        # No URI part in proxyPass → path preserved; the in-container LosOS Cloud
+        # is configured with overwritewebroot=/cloud (see cloudStack).
+        "/cloud" = {
           proxyPass = "http://10.231.1.2";
           proxyWebsockets = true;
           extraConfig = ''
@@ -620,10 +620,10 @@ in
           '';
         };
       })
-      (lib.mkIf forgejoContainer {
-        # Trailing slash on proxyPass → /forgejo prefix stripped; forgejo's
-        # ROOT_URL is http://<host>.local/forgejo/ so it generates prefixed links.
-        "/forgejo/" = {
+      (lib.mkIf reposContainer {
+        # Trailing slash on proxyPass → /repos prefix stripped; repos's
+        # ROOT_URL is http://<host>.local/repos/ so it generates prefixed links.
+        "/repos/" = {
           proxyPass = "http://10.231.2.2:3000/";
           proxyWebsockets = true;
         };
@@ -635,28 +635,28 @@ in
 }
 ```
 
-(Delete: podman options, containers user refs, linger tmpfiles, user units, the :8888 forgejo vhost. Path routing notes: verify nixpkgs `services.nextcloud` config.php merging honours `config.config."overwrite.cli.url"` over its own `mkDefault` — read the module source under the pinned nixpkgs if the build disagrees.)
+(Delete: podman options, containers user refs, linger tmpfiles, user units, the :8888 repos vhost. Path routing notes: verify nixpkgs `services.cloud` config.php merging honours `config.config."overwrite.cli.url"` over its own `mkDefault` — read the module source under the pinned nixpkgs if the build disagrees.)
 
-`nextcloud-common.nix` stack gains the subpath keys:
+`cloud-common.nix` stack gains the subpath keys:
 
 ```nix
     config = {
       dbtype = "pgsql";
       adminuser = "notshared";
-      adminpassFile = config.losos.nextcloud.adminpassFile;
-      overwritewebroot = "/nextcloud";
-      "htaccess.RewriteBase" = "/nextcloud";
-      "overwrite.cli.url" = "http://${config.losos.nextcloud.hostName}/nextcloud";
+      adminpassFile = config.losos.cloud.adminpassFile;
+      overwritewebroot = "/cloud";
+      "htaccess.RewriteBase" = "/cloud";
+      "overwrite.cli.url" = "http://${config.losos.cloud.hostName}/cloud";
     };
 ```
 
-(These apply in container mode; in native mode the same stack runs on :80 root, where overwritewebroot would be wrong — so put the subpath keys in the **container's** `config` in containers.nix (`services.nextcloud.config = config.lososInternal.nextcloudStack.config // { overwritewebroot = …; }`) rather than the common stack. Keep common stack path-clean.)
+(These apply in container mode; in native mode the same stack runs on :80 root, where overwritewebroot would be wrong — so put the subpath keys in the **container's** `config` in containers.nix (`services.cloud.config = config.lososInternal.cloudStack.config // { overwritewebroot = …; }`) rather than the common stack. Keep common stack path-clean.)
 
-Forgejo container config: `settings.server.ROOT_URL = "http://${config.losos.hostName}.local/forgejo/"`.
+LosOS Repos container config: `settings.server.ROOT_URL = "http://${config.losos.hostName}.local/repos/"`.
 
 **services.nix** edits:
-- native nextcloud: `services.nextcloud = lib.mkIf (config.losos.nextcloud.mode == "native") config.lososInternal.nextcloudStack;`
-- native forgejo unchanged.
+- native cloud: `services.cloud = lib.mkIf (config.losos.cloud.mode == "native") config.lososInternal.cloudStack;`
+- native repos unchanged.
 - Tahoe behind Nginx: set `services.tahoe.nodes.shared.web.port = 3457;` and add:
 
 ```nix
@@ -673,24 +673,24 @@ services.nginx = {
 (firewall keeps 3456 — now owned by Nginx; add a comment "no service binds a public port except Nginx". Comment in tahoe node config: "loopback-reachable only via firewall policy; Nginx owns :3456".)
 
 - [ ] **Step 1: options rename/delete + overrides.nix + defaults.nix sync.**
-- [ ] **Step 2: nextcloud-common.nix + services.nix refactor; eval both modes:** `nix eval .#nixosConfigurations.install.config.services.tahoe.nodes.shared.web.port`
-- [ ] **Step 3: containers.nix rewrite;** eval: `nix eval .#nixosConfigurations.install.config.containers.nextcloud.localAddress` → `"10.231.1.2"`.
+- [ ] **Step 2: cloud-common.nix + services.nix refactor; eval both modes:** `nix eval .#nixosConfigurations.install.config.services.tahoe.nodes.shared.web.port`
+- [ ] **Step 3: containers.nix rewrite;** eval: `nix eval .#nixosConfigurations.install.config.containers.cloud.localAddress` → `"10.231.1.2"`.
 - [ ] **Step 4: build toplevel** again; commit — `feat(modules): nspawn containers replace rootless podman; nginx fronts tahoe`.
 
 ---
 
-### Task 8: Retire nextcloud-app; packaging & docs
+### Task 8: Retire cloud-app; packaging & docs
 
 **Files:**
-- Delete: `nextcloud-app/` (whole tree), plus its flake package
+- Delete: `cloud-app/` (whole tree), plus its flake package
 - Modify: `nix/packages.nix` (read first: remove `losos-app`; add `losos-admin-ui` via runCommand — or keep admin-ui packaging inside daemon.nix/options.nix default as designed in Task 6; pick ONE place: options.nix default `pkgs.runCommand`)
 - Modify: `flake/devshell.nix` (drop PHP/composer bits + `losos-occ`/`ncd` aliases; keep ghc dev shell)
-- Modify: `backend/schema.json` title/description (no longer "as invoked by the losos Nextcloud app" — facade + HTTP + D-Bus)
+- Modify: `backend/schema.json` title/description (no longer "as invoked by the losos LosOS Cloud app" — facade + HTTP + D-Bus)
 - Modify: `README.md`, `CLAUDE.md` (rewrite bridge/containers sections: daemon + facade + admin endpoint + nspawn; delete sudoers gotcha; add `losos.admin.*` description)
 
-- [ ] **Step 1: deletions + references sweep** — `grep -rn "losos-app\|nextcloud-app\|BackendService" .` after deletion must only hit docs being updated, then zero.
+- [ ] **Step 1: deletions + references sweep** — `grep -rn "losos-app\|cloud-app\|BackendService" .` after deletion must only hit docs being updated, then zero.
 - [ ] **Step 2: devshell/build green** — `nix build .#losos-ctl`.
-- [ ] **Step 3: docs** + commit — `refactor!: retire nextcloud plugin; admin endpoint + daemon/facade + nspawn documented`.
+- [ ] **Step 3: docs** + commit — `refactor!: retire cloud plugin; admin endpoint + daemon/facade + nspawn documented`.
 
 ---
 
@@ -700,7 +700,7 @@ services.nginx = {
 - Read: `tests/` (existing installer VM test harness — reuse its patterns)
 - Create: `nix/tests/admin-vm.nix` — `pkgs.testers.nixosTest`:
   - machine imports the same module set as `install` (options, configuration, impermanence? — the existing installer test shows the pattern; reuse its disko-free variant), with `losos.backend.package = self.packages...losos-ctl`… follow how the existing test wires flake outputs.
-  - test script (python): `machine.wait_for_unit("lososd.service")`; `machine.succeed("losos-ctl state --json")` contains `"mode"`; `machine.fail("curl -s localhost:8081/api/state")` 401 path via API port: `machine.succeed("curl -s localhost:8082/api/state | grep unauthorized")`; token flow: `token=$(machine.succeed("cat /var/secrets/losos-admin-token"))`; `curl -H "Authorization: Bearer $token" localhost:8081/api/state` 200 via nginx; `systemctl is-active container@nextcloud` active; `curl -s 127.0.0.1:11000`… no — container reachability: `curl -s http://10.231.1.2` nextcloud status page reachable.
+  - test script (python): `machine.wait_for_unit("lososd.service")`; `machine.succeed("losos-ctl state --json")` contains `"mode"`; `machine.fail("curl -s localhost:8081/api/state")` 401 path via API port: `machine.succeed("curl -s localhost:8082/api/state | grep unauthorized")`; token flow: `token=$(machine.succeed("cat /var/secrets/losos-admin-token"))`; `curl -H "Authorization: Bearer $token" localhost:8081/api/state` 200 via nginx; `systemctl is-active container@cloud` active; `curl -s 127.0.0.1:11000`… no — container reachability: `curl -s http://10.231.1.2` cloud status page reachable.
 - Modify: `flake.nix` (add `checks.x86_64-linux.admin-vm = …` if the flake has a checks pattern; otherwise expose as a package output. Match how the existing tests/ entry is wired.)
 - Also update `CLAUDE.md` Build & develop section with the new check command.
 

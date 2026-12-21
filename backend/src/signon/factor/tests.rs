@@ -5,6 +5,7 @@ use super::pending::{Pending, Purpose, Window};
 use super::rows::{PasskeyRow, Rows, Summary};
 use super::seal::SealKey;
 use super::totp::Totp;
+use crate::signon::sql::SqlDb;
 use rusqlite::Connection;
 
 fn rfc_secret() -> Totp {
@@ -75,8 +76,8 @@ fn a_sealed_secret_opens_for_its_person_only() {
 
 #[test]
 fn rows_round_trip_and_a_step_is_used_once() {
-    let conn = Connection::open_in_memory().expect("db");
-    let rows = Rows::new(&conn);
+    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    let rows = Rows::new(&db);
     rows.create().expect("tables");
     assert_eq!(rows.summary("eva").expect("read"), Summary::default());
     rows.put_app("eva", b"sealed", 10, 100).expect("put");
@@ -135,7 +136,8 @@ fn a_session_file_from_before_carried_passkeys_keeps_its_keys() {
          INSERT INTO passkeys VALUES (x'0102', 'eva', 'laptop', x'09', 3, 5, NULL);",
     )
     .expect("old table");
-    let rows = Rows::new(&conn);
+    let db = SqlDb::from_connection(conn);
+    let rows = Rows::new(&db);
     rows.create().expect("tables");
     rows.create().expect("twice");
     let kept = rows.passkey(&[1, 2]).expect("read").expect("there");

@@ -3,7 +3,8 @@
 #
 # Booting the stick runs the installer on tty1. Where the boot screen draws,
 # the installer runs under it and its panel is the installer's screen: the
-# firmware menu answered with a key, the steps, and how it ended. Where it
+# firmware menu answered with a key, the unlock menu on a machine with a TPM2
+# chip, the steps, and how it ended. Where it
 # does not, tty1 shows the same in text. Both are wiring facts (who owns
 # tty1, who reads the keyboard, what is left on the screen afterwards) that
 # only a booted machine shows.
@@ -70,6 +71,13 @@ pkgs.testers.nixosTest {
     boot.initrd.kernelModules = [ "bochs" ];
   };
 
+  # A TPM2 chip in the machine: the unlock menu follows the firmware menu.
+  nodes.chip = {
+    imports = [ medium ];
+    boot.initrd.kernelModules = [ "bochs" ];
+    virtualisation.tpm.enable = true;
+  };
+
   # The splash off: the installer runs in text on tty1.
   nodes.text = {
     imports = [ medium ];
@@ -112,7 +120,7 @@ pkgs.testers.nixosTest {
 
     with subtest("how it ended, and the log and a shell after a key"):
         splash.wait_for_text("The disks are ready")
-        splash.wait_for_text("no TPM chip")
+        splash.wait_for_text("TPM chip holds")
         splash.screenshot("finished")
         splash.succeed("vgs persist-vg")
         splash.send_key("ret")
@@ -128,12 +136,12 @@ pkgs.testers.nixosTest {
         splash.succeed("systemctl restart losos-installer.service")
         menu_shown(splash, 2)
         splash.send_key("2")
-        splash.wait_for_text("The install stopped")
+        splash.wait_for_text("The install failed")
         splash.wait_for_text("UEFI")
         splash.screenshot("failed")
         splash.send_key("ret")
         splash.wait_until_fails("plymouth --ping")
-        splash.wait_until_tty_matches("1", "cannot install for UEFI")
+        splash.wait_until_tty_matches("2", "cannot install for UEFI")
 
     with subtest("without the splash, the same on tty1 in text"):
         text.start()
@@ -148,8 +156,30 @@ pkgs.testers.nixosTest {
 
     with subtest("tty2 is the live log and tty3 remains a root shell"):
         text.succeed("chvt 2")
-        text.wait_until_tty_matches("2", "LosOS installer live log")
+        text.wait_until_tty_matches("2", "losos-install")
         text.succeed("chvt 3")
         text.wait_until_tty_matches("3", "root@")
+
+    with subtest("with a chip, the unlock menu, and back from the Tang question"):
+        text.shutdown()
+        chip.start()
+        menu_shown(chip, 1)
+        chip.send_key("1")
+        chip.wait_until_tty_matches("1", "unlock menu on the boot screen")
+        chip.sleep(8)
+        chip.screenshot("unlock-menu")
+        # 3 is the Tang server; an empty answer goes back to the menu.
+        chip.send_key("3")
+        chip.wait_until_tty_matches("1", "unlock: The TPM chip and a Tang server")
+        chip.sleep(8)
+        chip.screenshot("unlock-tang")
+        chip.send_key("ret")
+        chip.sleep(5)
+        chip.send_key("4")
+        chip.wait_until_tty_matches("1", "unlock: A key on the boot partition")
+        chip.wait_for_text("Erasing and encrypting")
+        chip.succeed("touch /run/losos-go")
+        chip.wait_for_text("The disks are ready")
+        chip.wait_for_text("TPM chip holds")
   '';
 }

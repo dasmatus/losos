@@ -37,7 +37,7 @@ fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
     // This box's runner takes the self-hosted job and passes it.
     let work = ci.claim(0).unwrap().unwrap();
     assert_eq!(work.kind, "box");
-    assert!(!work.archive.is_empty());
+    assert_ne!(work.archive, [] as [u8; 0]);
     let stop = ci
         .report(
             "box",
@@ -88,7 +88,7 @@ fn fail_fast_cancels_the_rest_of_the_matrix() {
 fn without_an_edge_everything_stays_home() {
     let (ci, mesh, _forge, dir) = setup(false);
     let run = ci.on_event(&push()).unwrap()[0];
-    assert!(mesh.names().is_empty());
+    assert_eq!(mesh.names(), [] as [std::string::String; 0]);
     assert!(ci
         .store
         .jobs(run)

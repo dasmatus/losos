@@ -22,8 +22,7 @@ impl Comments {
     pub(super) async fn api_comments(f: web::Data<Forum>, req: HttpRequest) -> HttpResponse {
         let reference = url::form_urlencoded::parse(req.query_string().as_bytes())
             .find(|(k, _)| k == "ref")
-            .map(|(_, v)| v.into_owned())
-            .unwrap_or_default();
+            .map_or_default(|(_, v)| v.into_owned());
         if reference.is_empty() {
             return Api::api_error(&Error::Invalid("ref is needed".into()));
         }

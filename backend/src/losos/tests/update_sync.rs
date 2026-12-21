@@ -67,7 +67,7 @@ fn sync_reports_diverged_and_touches_neither_side() {
     let out = cmd_config_sync(&mut f).unwrap();
     assert_eq!(out["sync"]["state"], "diverged");
     assert_eq!(f.pushed.len(), 1, "no force-push");
-    assert!(f.fast_forwarded.is_empty());
+    assert_eq!(f.fast_forwarded, [] as [std::string::String; 0]);
     assert_eq!(f.remote_commits.len(), 2);
 }
 
@@ -78,13 +78,13 @@ fn sync_reports_unavailable_while_losos_repos_is_not_up() {
     f.repo = FakeLosos::new().with_config_repo().repo;
     let out = cmd_config_sync(&mut f).unwrap();
     assert_eq!(out["sync"]["state"], "unavailable");
-    assert!(f.pushed.is_empty());
+    assert_eq!(f.pushed, [] as [std::string::String; 0]);
     // The API answers but the remote does not.
     let mut f = FakeLosos::new().with_config_repo();
     f.set_quirk(crate::fake::Quirk::FetchFails, true);
     let out = cmd_config_sync(&mut f).unwrap();
     assert_eq!(out["sync"]["state"], "unavailable");
-    assert!(f.pushed.is_empty());
+    assert_eq!(f.pushed, [] as [std::string::String; 0]);
     assert!(f.sync_report.is_some(), "the report is kept for the pane");
 }
 

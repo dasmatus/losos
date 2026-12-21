@@ -3,6 +3,8 @@
  * carets, and the print. Every look is a class here; the page's CSP
  * refuses `style` attributes. Colours come from tokens.css. */
 
+@import "../../../mdx/footnotes.css";
+
 /* The desk and the paper. Sizes are the paper's in millimetres, so the
  * page on the screen is the page that prints. */
 .paper-desk {
@@ -170,9 +172,6 @@
 .paper-text .mdx-page-header, .paper-text .mdx-page-footer { color: var(--muted); font-size: 0.85em; border: 1px dashed var(--line); border-radius: 4px; padding: 0.2em 0.6em; }
 .paper-text .mdx-page-header { margin-bottom: 1.5em; }
 .paper-text .mdx-page-footer { margin-top: 2em; }
-.paper-footnote { font-size: 0.85em; color: var(--muted); display: flex; gap: 0.5em; border-top: 1px solid var(--hair); padding-top: 0.4em; }
-.paper-footnote-label { user-select: none; }
-.paper-footnote-ref { color: var(--accent); font-size: 0.75em; }
 .paper-text .mdx-comment { background: color-mix(in srgb, var(--person-amber) 22%, transparent); border-bottom: 2px solid var(--person-amber); }
 .paper-text .paper-comment-target { background: color-mix(in srgb, var(--person-amber) 48%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--person-amber) 60%, transparent); }
 .paper-raw { font: 12px/1.5 var(--font-code); color: var(--muted); background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--control-radius); padding: 0.4em 0.7em; }

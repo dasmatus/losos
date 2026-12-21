@@ -13,8 +13,9 @@ machine with its own disk, running for a month on the box that hosts it.
 
 Payment goes through the [Market](../in-depth/market). Every sale is split
 half and half between the owner of the hosting box and LosOS. The
-hypervisor is KubeVirt on the edge's mesh cluster; the edge's registrar
-sells the replicas and creates the machines.
+machines run as Docker Swarm services on the edge's mesh, with their disks in
+Hivemind pooled storage; the edge's registrar sells the replicas and creates
+the machines.
 
 ![The Mesh pane on a box with no edge; Machines sits under Mesh.](../img/mesh-none.png)
 

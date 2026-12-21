@@ -60,7 +60,10 @@ fn store_manifests_become_entries_granted_where_they_were_installed() {
     assert!(entries[1].grants("helper") && entries[1].grants("other"));
 
     // Owned by someone else than the uid asked for: skipped.
-    assert!(StoreDir::at(&dir).entries(Some(u32::MAX)).is_empty());
+    assert_eq!(
+        StoreDir::at(&dir).entries(Some(u32::MAX)),
+        [] as [crate::tag::mcps::McpEntry; 0]
+    );
 
     // A slug the registry already holds keeps the registry's entry.
     let mut kept = Registry::default();

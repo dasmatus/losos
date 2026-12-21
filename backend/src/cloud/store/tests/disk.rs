@@ -73,14 +73,20 @@ fn favorites_search_and_recent() {
     assert_eq!(s.favorites("alice").unwrap()[0].name, "photo.jpg");
     assert!(s.stat("alice", "photo.jpg").unwrap().favorite);
     assert_eq!(s.search("alice", "repo", 10).unwrap()[0].name, "Report.odt");
-    assert!(s.search("alice", "%", 10).unwrap().is_empty());
+    assert_eq!(
+        s.search("alice", "%", 10).unwrap(),
+        [] as [crate::cloud::store::Entry; 0]
+    );
     assert_eq!(s.recent("alice", 10).unwrap().len(), 2);
     assert_eq!(
         s.by_mime_prefix("alice", &["image/"], 10).unwrap()[0].name,
         "photo.jpg"
     );
     s.set_favorite("alice", "photo.jpg", false).unwrap();
-    assert!(s.favorites("alice").unwrap().is_empty());
+    assert_eq!(
+        s.favorites("alice").unwrap(),
+        [] as [crate::cloud::store::Entry; 0]
+    );
 }
 
 #[test]

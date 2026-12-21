@@ -108,9 +108,6 @@ it and a colour, and Calendar reads it once before keeping it.
 - When a read fails, the calendar's settings say why and when it last
   worked. The events from the last good read stay.
 
-A box that ran Nextcloud keeps its subscriptions. The move to LosOS Cloud
-brings each one across as a subscription.
-
 ## Importing
 
 **Import** takes an `.ics` file, such as one a calendar app exported, into

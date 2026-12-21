@@ -198,7 +198,7 @@ fn logs_in_to_a_box_from_a_script_and_calls_it() {
 
     let r = client.run(&["logout", &host.url], "");
     assert_eq!(r.code, 0, "{}", r.err);
-    assert!(!host.login.lock().unwrap().revoked.is_empty());
+    assert_ne!(host.login.lock().unwrap().revoked.len(), 0);
     let r = client.run(&["call", "GET", "/api/state"], "");
     assert_eq!(r.code, 1, "no host left");
 }
@@ -502,7 +502,7 @@ fn prints_the_four_names_and_no_secret_when_gh_is_signed_out() {
         assert!(r.out.contains(name), "{name}: {}", r.out);
     }
     assert!(!r.out.contains(TOKEN) && !r.out.contains("PRIVATE KEY"));
-    assert!(gh_log(&log).is_empty());
+    assert_eq!(gh_log(&log).len(), 0);
 
     let r = client.run(&["ci", "setup", "--edge", &edge.url, "--print"], TOKEN);
     assert_eq!(r.code, 0, "{}", r.err);

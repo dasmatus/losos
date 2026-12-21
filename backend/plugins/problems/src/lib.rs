@@ -233,8 +233,7 @@ fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evid
         state: problem
             .unit
             .as_deref()
-            .map(|u| unit_state(u, false))
-            .unwrap_or_default(),
+            .map_or_default(|u| unit_state(u, false)),
         journal,
         count,
         first,

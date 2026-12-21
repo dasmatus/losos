@@ -5,9 +5,9 @@
 //! There is one store. The cards are the ones [`crate::cloud::pim`] keeps
 //! and [`crate::cloud::caldav`] serves over `CardDAV`, so a phone or desktop
 //! address book synced with the box and the Contacts page see the same
-//! contacts, and the contacts LosOS Cloud took over from Nextcloud
-//! ([`crate::cloud::import`]) are there from the start. Every address book
-//! the person has is read; a contact added here goes into their first one
+//! contacts, and the contacts LosOS Cloud already has are there from the
+//! start. Every address book the person has is read; a contact added here
+//! goes into their first one
 //! (`contacts`, which [`pim::ensure_defaults`] makes).
 //!
 //! A contact's ID is its card's row in `dav_object`, which stays the same
@@ -1122,7 +1122,7 @@ mod tests {
         let set = change_tags(&s, "eva", &made.id, TagChange::Set, vec!["Only".into()]).unwrap();
         assert_eq!(set.contact.tags, ["Only"]);
         let cleared = change_tags(&s, "eva", &made.id, TagChange::Set, vec![]).unwrap();
-        assert!(cleared.contact.tags.is_empty());
+        assert_eq!(cleared.contact.tags, [] as [std::string::String; 0]);
         assert!(!get(&s, "eva", &made.id)
             .unwrap()
             .card
@@ -1240,7 +1240,7 @@ mod tests {
         };
         assert_eq!(names("kov", Want::Any), ["Jana Kováčová", "Eva Nováková"]);
         assert_eq!(names("", Want::Matrix), ["Eva Nováková"]);
-        assert!(names("", Want::Box).is_empty());
+        assert_eq!(names("", Want::Box), [] as [std::string::String; 0]);
         let m = suggest(&s, "eva", "", Want::Any).unwrap();
         assert_eq!(m.known_matrix_ids, ["@eva:box.local"]);
     }

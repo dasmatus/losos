@@ -166,10 +166,10 @@ serverov.
 ## Aplikácie pre počítač a telefón \{#the-desktop-and-phone-apps}
 
 Zdieľanie slúži na otváranie súborov tam, kde sú. Na synchronizáciu kópie
-priečinka alebo na nahrávanie fotiek z telefónu použite klienta Nextcloud pre
-počítač a aplikácie Nextcloud pre telefón, ktoré sa synchronizujú s LosOS
-Cloud. Zadajte im adresu `https://<name>.local`. Na prihlásenie otvoria LosOS Login
-v prehliadači a potom si nechajú vlastné heslo aplikácie.
+priečinka alebo na nahrávanie fotiek z telefónu použite aplikáciu LosOS,
+ktorá sa synchronizuje s LosOS Cloud. Zadajte jej adresu
+`https://<name>.local`. Na prihlásenie otvorí LosOS Login v prehliadači
+a potom si nechá vlastné heslo aplikácie.
 
 Na počítači s Linuxom a terminálovým klientom `losos` nastaví správcu súborov
 za vás `losos cloud setup`; pozrite [Terminálový klient](terminal).
