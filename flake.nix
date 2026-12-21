@@ -160,10 +160,10 @@
             # backend's tests/plugins.rs builds.
             pkgs.lld
           ];
-          # mold as the linker, ccache and sccache in front of the compilers
+          # lld as the linker, ccache and sccache in front of the compilers
           # — the same stdenv nix/packages.nix builds the crates with, so
           # `cargo` in either shell links and caches the way `nix build`
-          # does. The stdenv carries ccache and mold (so `cc` on PATH is
+          # does. The stdenv carries ccache and lld (so `cc` on PATH is
           # both); `env` carries sccache. See the header of
           # nix/fast-build.nix for what each tool buys and for the one
           # piece (edge/vercel on Vercel) it cannot reach.

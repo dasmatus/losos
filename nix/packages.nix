@@ -1,6 +1,6 @@
 # Per-output package definitions.
 #   losos-ctl  — the control plane (Rust crate under backend/), built via
-#                nix/fast-build.nix's buildRustPackage (mold as the
+#                nix/fast-build.nix's buildRustPackage (lld as the
 #                linker; ccache and sccache where the host exposes their
 #                caches). doCheck is off; the suites
 #                run via cargo test (see the note on the derivation below).
@@ -101,11 +101,11 @@ let
   # What Mesh CI's jobs run in unless they name an image.
   losos-image-ci-base = import ./ci-base-image.nix { inherit pkgs; };
 
-  # mold as the linker, ccache in front of gcc, sccache in front of rustc —
+  # lld as the linker, ccache in front of gcc, sccache in front of rustc —
   # for both crates, and for the dev shells through the same file, so that
   # `cargo` in a shell and `nix build` agree on how a binary is linked. The
   # caches are gated on the host exposing their directories to the sandbox
-  # and are otherwise never invoked; mold is not gated on anything. The
+  # and are otherwise never invoked; lld is not gated on anything. The
   # header of fast-build.nix says what each one is worth here, and how to
   # turn the caches on for `nix build` on a dev machine.
   inherit (import ./fast-build.nix { inherit pkgs; }) buildRustPackage;
@@ -123,8 +123,8 @@ let
 
   # A Lab crate built for wasm32 as the wasm-bindgen web package the Lab
   # page imports: <wasm>.js, its .d.ts and the .wasm. Plain rustPlatform
-  # rather than fast-build.nix's: mold and ccache are composed for the native
-  # toolchain, and rustc links wasm32 with its own rust-lld. wasm-bindgen-cli
+  # rather than fast-build.nix's: the native lld stdenv does not apply, and
+  # rustc links wasm32 with its own rust-lld. wasm-bindgen-cli
   # must be the version the crates pin (=0.2.127); the CLI refuses a module
   # built against another one.
   labWasm =
@@ -212,7 +212,7 @@ let
   # workspace but the test-only probe, built for wasm32 and wrapped as a
   # component, each beside its manifest. lososd loads this directory and
   # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
-  # wasm32 with rust-lld, not mold. `names` lets a test add the probe.
+  # wasm32 with rust-lld, not the native lld stdenv. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -557,7 +557,7 @@ images
   # `images:<channel>-x86_64` and the LosOS proxy serves it at
   # `/updates/<channel>/x86_64/losos-registrar` (see
   # docs/ci-and-releases.md). Plain rustPlatform of pkgsStatic
-  # rather than fast-build.nix's: the mold and ccache stdenv is composed for the
+  # rather than fast-build.nix's: the lld and ccache stdenv is composed for the
   # native glibc toolchain, and the minutes it saves are not worth a second
   # composition for one cross build. Its TLS provider is aws-lc-rs, whose C
   # source is built by the vendored cmake crate with the static stdenv's musl

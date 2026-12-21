@@ -1,4 +1,4 @@
-# How every Rust binary this repo ships is compiled and linked — mold as the
+# How every Rust binary this repo ships is compiled and linked — lld as the
 # linker, ccache in front of the C compiler, sccache in front of rustc — in
 # ONE place, consumed by the three things that compile Rust here:
 #
@@ -17,17 +17,17 @@
 # (check-pins), so the stdenv built here is the same on both sides.
 #
 # edge/vercel is the one crate this cannot reach: Vercel compiles it on its
-# own builders, which carry neither mold nor a compiler cache. In the shells
+# own builders, which carry neither lld nor a compiler cache. In the shells
 # it is built like the other two; on Vercel it is built as before.
 #
 # What each piece buys here, and what it cannot:
 #
-#   mold     The linker, for every link: rustc's final link of each binary and
-#            test harness, and anything the `cc` crate links. A deterministic
-#            drop-in for GNU ld with no cache and no host setup, so it is not
-#            gated on anything — the Nix builds and the shells use it alike,
-#            and `readelf -p .comment` on any binary names it. Codegen is
-#            untouched; this is the link step only, which on a `cargo test`
+#   lld      The linker, for every link: rustc's final link of each binary and
+#            test harness, and anything the `cc` crate links. LLVM's linker,
+#            a drop-in for GNU ld with no cache and no host setup, so it is
+#            not gated on anything — the Nix builds and the shells use it
+#            alike, and `readelf -p .comment` on any binary names it. Codegen
+#            is untouched; this is the link step only, which on a `cargo test`
 #            rebuild of a one-line change is most of the wait.
 #
 #   ccache   Caches C and C++ compiles. Across these crates that is what
@@ -99,29 +99,21 @@ let
 
   sccacheExe = lib.getExe pkgs.sccache;
 
-  # gcc with mold behind it. The adapter adds ld.mold to the bintools the
-  # cc wrapper searches with -B, and puts -fuse-ld=mold on the link line of
-  # every derivation and shell built from this stdenv (through
-  # NIX_CFLAGS_LINK, which the cc wrapper reads on each invocation). rustc
-  # links through that same `cc`, so it needs no flag of its own — and
-  # nixpkgs' rustc disables upstream's self-contained lld default, so
-  # nothing else is competing for the job (checked: the link line carries no
-  # -fuse-ld before this adds one).
-  moldStdenv = pkgs.stdenvAdapters.useMoldLinker pkgs.stdenv;
+  # gcc with lld behind it (nix/lld-stdenv.nix mirrors useMoldLinker,
+  # which at this pin has no lld sibling).
+  lldStdenv = import ./lld-stdenv.nix { inherit pkgs lib; };
 
   # ...and ccache in front of the compiler. nixpkgs' ccacheStdenv wraps
   # `cc`, `gcc`, `c++` and `g++` with `ccache <unwrapped compiler>` and
-  # leaves the rest of the cc wrapper — the mold bintools included — as it
+  # leaves the rest of the cc wrapper — the lld bintools included — as it
   # was. extraConfig runs inside that wrapper on every call, which is the
   # one place that can tell a build from a shell.
   #
-  # mold first, then ccache, and not the other way round: the adapter
-  # decides whether gcc is new enough for -fuse-ld=mold from
-  # `stdenv.cc.version`, and behind ccacheStdenv that reads as ccache's
-  # version (4.x), which fails the ">= 12" check and silently leaves mold
-  # out. Composed this way the check sees gcc 15.
+  # lld first, then ccache, and not the other way round: ld.lld has to be
+  # in the unwrapped stdenv's bintools for the wrapper's -B search to find
+  # it after ccache has taken the compiler's place.
   stdenv = pkgs.ccacheStdenv.override {
-    stdenv = moldStdenv;
+    stdenv = lldStdenv;
     extraConfig = ''
       # Every file in the store carries mtime 1, so ccache's default compiler
       # check (mtime + size) cannot tell one gcc from another. Hash the
@@ -200,7 +192,7 @@ let
 
   # buildRustPackage over the stdenv above. cargoSetupHook writes
   # `linker = <this stdenv's cc>` into the build's cargo config, which is
-  # how rustc's link ends up on the ccache-and-mold `cc` rather than the
+  # how rustc's link ends up on the ccache-and-lld `cc` rather than the
   # stock one. `rustc` and `cargo` are the stock ones: it is the C
   # compiler, the linker and the caches that change, not the Rust
   # toolchain, so the lint shells and the package builds still share one
@@ -248,11 +240,11 @@ in
   inherit stdenv;
 
   # For the shells. `cc` and `gcc` on PATH come from the stdenv and are
-  # already ccache in front of gcc with mold behind it, so the packages are
-  # the tools by their own names (ccache -s, sccache --show-stats, mold
+  # already ccache in front of gcc with lld behind it, so the packages are
+  # the tools by their own names (ccache -s, sccache --show-stats, lld
   # --version), and `env` is the one export the shell needs.
   packages = [
-    pkgs.mold
+    pkgs.lld
     pkgs.ccache
     pkgs.sccache
   ];
