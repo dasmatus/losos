@@ -73,12 +73,17 @@ texts() {
   done
 }
 for n in $(seq -w 1 26); do
+  [ "$os" = macos ] && [ "$n" = 08 ] && osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Sync files to this device" of menu 1 of menu bar item "File" of menu bar 1'
   shot "$out/$os-$n.png"
   [ "$n" = 14 ] && echo "Written on $os" > "$HOME/LosOS/from-$os.txt"
   sleep 1
 done
 [ "$os" = macos ] && menus && glasses
 [ "$os" = windows ] && taskkill //F //IM losos-app.exe && texts
+if [ "$os" = macos ]; then
+  pkill losos-app; sw_vers; echo '<body style="background:#fafafa"><h1>Hello from a page</h1><p style="color:red">text</p><button>Button</button>' > /tmp/plain.html
+  open -a Safari /tmp/plain.html; sleep 8; shot "$out/safari.png"
+fi
 sleep 2
 echo "--- on this machine"; ls -R "$HOME/LosOS"; echo "--- on the box"; ls -R "$work/files"
 { [ "$os" = windows ] && MSYS_NO_PATHCONV=1 reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'; ls ~/Library/LaunchAgents; } 2>/dev/null

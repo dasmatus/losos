@@ -286,13 +286,25 @@ the top right corner, macOS's own over the sidebar, the app's actions on the
 Overview and the state of syncing at the sidebar's foot. `frame.js` fills only
 those. A page without them gets the buttons in the same corner.
 
-On Linux the desktop decides (`src-tauri/src/desktop.rs`). GTK's
+On Linux the desktop decides (`src-tauri/src/titlebar/desktop.rs`). GTK's
 `gtk-decoration-layout` gives the buttons, their order and their side, so the
 user agent can also say `(left)`, `(both)` or `(none)`, and the icon theme
 draws them. On Wayland `compositor.rs` first asks for client-side decorations
 with a window that is never shown. A compositor that answers `server_side`, as
 LosOS Desktop, sway and dwl do, keeps the buttons, and the page shows none.
 The user agent and the cookie change the layout and open nothing.
+
+On macOS the app's actions are in the menu bar (`src-tauri/src/menu/`)
+instead. The page sends it the sidebar's entries and the actions the open app
+lists in the command palette (`src/lib/app-menus.ts`); `given.rs` keeps only
+paths on the box and caps their number. A choice goes back to the page by name.
+
+The page is drawn at the system's text size times the person's zoom
+(`window/scale.rs`): Windows' `TextScaleFactor` from the registry, an iPhone's
+body text as the page measures it. WebKitGTK and Android's web view have it in
+already. On macOS 26 and later the window has an `NSGlassEffectView` under a
+sidebar that lets it through, and `window/glass.rs` hands the page the slider,
+which macOS keeps in the undocumented `NSGlassTintAmount`.
 
 ### Syncing
 
