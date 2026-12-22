@@ -537,15 +537,15 @@ in
 
     # Header value selectors — see `adminCsp` above for why they are maps.
     # Then the pages without JavaScript: the path the SPA document was asked
-    # for, for its <noscript> (letters, digits and `/_-`, anything else is
-    # the overview), the page a sign-in returns to, and the spare key as a
+    # for, for its <noscript> (letters, digits, `/_-` and a Store's `?view=`,
+    # anything else is the overview), the page a sign-in returns to, and the spare key as a
     # Bearer header.
     appendHttpConfig =
       adminHeaderMaps
       + isolationMaps
       + ''
         map $request_uri $losos_basic_here {
-            "~^(?<p>/[A-Za-z0-9/_-]*)(\?.*)?$" $p;
+            "~^(?<p>/[A-Za-z0-9/_-]*(\?view=[a-z]+)?)(\?.*)?$" $p;
             default "/";
         }
         map $uri $losos_basic_back {
@@ -606,7 +606,7 @@ in
             # With JavaScript off the document sends the browser to the same
             # page under /basic/ (admin-ui/app/index.html's <noscript>). The
             # path is the one the browser asked for, from $losos_basic_here,
-            # which lets letters, digits and `/_-` through and nothing else.
+            # which lets letters, digits, `/_-` and one `?view=` through.
             extraConfig = ''
               ${lanOnly}
               sub_filter_once on;

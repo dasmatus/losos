@@ -154,7 +154,7 @@ function PaletteBody({ initial }: { initial: string }) {
   // The open app's own actions, listed first: its strip keeps only a few.
   const inApp = appActions();
   const here: Item[] = (inApp?.actions ?? [])
-    .filter((action) => action.hidden !== true)
+    .filter((action) => action.hidden !== true && (typed || action.whenTyped !== true))
     .map((action) => ({ id: `here-${action.id}`, group: "here", title: action.title, icon: action.icon, keys: action.keys, words: action.words, target: { kind: "run", run: action.run } }));
   const pinned = pinItems(
     pins.pins.flatMap((pin) => {

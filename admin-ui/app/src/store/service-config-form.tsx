@@ -1,10 +1,10 @@
-/* The install dialog's configuration rows (store/services-section.tsx):
+/* The install dialog's configuration rows (store/service-install-dialog.tsx):
  * key and value pairs for this one service, turned into the install's
  * `values` through the shared values-form patterns
  * (screens/settings/values-form): a `Changes` map keyed by `pathKey`. */
 
 import { Button } from "@/components/ui/button";
-import { HintMark } from "@/components/hint";
+import { Hint } from "@/components/hint";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n-react";
 import { pathKey, type Changes, type Path } from "@/screens/settings/values-form";
@@ -51,16 +51,10 @@ export function ServiceConfigForm({
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>
       <legend className="mb-1 text-sm font-medium text-ink">
-        {t("storeServices.install.configuration")}
+        <Hint text={t("storeServices.install.configurationCaption")}>
+          <span>{t("storeServices.install.configuration")}</span>
+        </Hint>
       </legend>
-      {rows.length === 0 && (
-        <p
-          className="text-[12.5px] leading-snug text-muted"
-          data-testid="store-service-config-empty"
-        >
-          {t("storeServices.install.noConfig")}
-        </p>
-      )}
       {rows.map((row) => (
         <div
           key={row.id}
@@ -118,7 +112,6 @@ export function ServiceConfigForm({
       >
         {t("storeServices.install.addField")}
       </Button>
-      <HintMark text={t("storeServices.install.configurationCaption")} />
     </fieldset>
   );
 }

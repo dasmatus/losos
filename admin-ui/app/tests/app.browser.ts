@@ -1603,8 +1603,7 @@ async function choose(page: Page, slot: string, name: string) {
   const choices = page.locator(`[data-slot="${slot}-choices"]`);
   await trigger.evaluate((el) => Promise.all((el.closest('[role="menu"]')?.getAnimations({ subtree: true }) ?? []).map((a) => a.finished.catch(() => null))));
   await trigger.click(); // Not mid-animation: a click on a moving row can open the next row's submenu.
-  // A submenu already open from the resting pointer was closed by that click: reopen it.
-  if (!(await choices.isVisible())) await trigger.click();
+  if (!(await choices.isVisible())) await trigger.click(); // That click closed one the resting pointer had opened.
   await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }
 

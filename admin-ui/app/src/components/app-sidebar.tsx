@@ -42,11 +42,11 @@ import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
 import { OfflineSyncStatus } from "@/offline/sync-status";
-import { parseStoreView, storeHref, type StoreView } from "@/store/views";
+import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import { Calendar, Clock, Cloud, Contacts, Delete, FileText, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Search, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -178,16 +178,9 @@ const TREE: readonly Entry[] = [
     label: "shell.nav.apps",
     icon: Grid2x2,
     pane: "apps",
-    children: [
-      { kind: "link", key: "apps-installed", to: storeHref("installed"), view: "installed", label: "store.view.installed", icon: CircleCheck },
-      { kind: "link", key: "apps-mcp", to: storeHref("mcp"), view: "mcp", label: "store.view.mcp", icon: Puzzle },
-      { kind: "link", key: "apps-services", to: storeHref("services"), view: "services", label: "store.view.services", icon: Server, adminOnly: true },
-      { kind: "link", key: "apps-automation", to: storeHref("automation"), view: "automation", label: "store.view.automation", icon: Workflow, adminOnly: true },
-      { kind: "link", key: "apps-files", to: storeHref("files"), view: "files", label: "store.view.files", icon: Folder, adminOnly: true },
-      { kind: "link", key: "apps-media", to: storeHref("media"), view: "media", label: "store.view.media", icon: Image, adminOnly: true },
-      { kind: "link", key: "apps-skills", to: storeHref("skills"), view: "skills", label: "store.view.skills", icon: StickyNote },
-      { kind: "link", key: "apps-sharing", to: storeHref("sharing"), view: "sharing", label: "store.view.sharing", icon: Share },
-    ],
+    children: storeViews()
+      .filter((view) => view.id !== "all")
+      .map(({ id, labelKey, icon, admin }) => ({ kind: "link", key: `apps-${id}`, to: storeHref(id), view: id, label: labelKey, icon, adminOnly: admin })),
   },
   { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: FileText },
   reposEntry(),
@@ -306,6 +299,7 @@ const TREE: readonly Entry[] = [
  * own children that stay visible move up a level, so someone in the market
  * section sees Market without Mesh. A fold left empty goes. */
 function allowed(entry: LinkEntry, office: boolean, shared: (app: string) => boolean, admin: boolean): boolean {
+  if (entry.view !== undefined && !paneOpen("apps")) return false;
   if (entry.adminOnly === true) return admin;
   if (entry.pane !== undefined) return paneOpen(entry.pane);
   if (entry.key === "lab") return canUse("lab");
