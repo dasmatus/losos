@@ -44,8 +44,9 @@ import { rememberShell, shellHint } from "@/lib/shell-hint";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
+import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -108,7 +109,7 @@ import { BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileTe
  * panel as a sheet from the bottom. The primitives are shadcn's base
  * registry (components/ui/sidebar.tsx, on Base UI). */
 
-interface LinkEntry {
+export interface LinkEntry {
   kind: "link";
   key: string;
   to: string;
@@ -142,7 +143,7 @@ interface FoldEntry {
   children: readonly Entry[];
 }
 
-type Entry = LinkEntry | FoldEntry;
+export type Entry = LinkEntry | FoldEntry;
 
 const settingsLeaf = (pane: SettingsPaneId): LinkEntry => {
   const meta = paneById(pane);
@@ -189,19 +190,7 @@ const TREE: readonly Entry[] = [
     ],
   },
   { kind: "link", key: "documents", to: "/office/", label: "office.files.title", icon: FileText },
-  {
-    kind: "link",
-    key: "git",
-    to: "/repos",
-    label: "shell.nav.git",
-    icon: GitBranch,
-    children: [
-      { kind: "link", key: "git-repos", to: "/repos", label: "git.nav.repos", icon: BookOpen },
-      { kind: "link", key: "git-issues", to: "/repos/issues", label: "git.nav.issues", icon: ListTodo },
-      { kind: "link", key: "git-inbox", to: "/repos/issues/inbox", label: "tracker.nav.inbox", icon: Inbox },
-      { kind: "link", key: "git-all", to: "/repos/issues/all", label: "tracker.nav.all", icon: ListTodo },
-    ],
-  },
+  reposEntry(),
   {
     kind: "link",
     key: "cloud",
@@ -389,15 +378,8 @@ function isCurrent(entry: LinkEntry, pathname: string, search = ""): boolean {
   // A run of Mesh CI is still Mesh CI.
   const path = pathname.replace(/(.)\/$/, "$1");
   if (entry.key === "ci") return path === "/ci" || path.startsWith("/ci/");
-  // The Git fold itself is not a current page; Repositories marks `/git`
-  // and a repository, so the parent and the child are never both filled.
-  if (entry.key === "git") return false;
-  if (entry.key === "git-repos") {
-    return path === "/repos" || (path.startsWith("/repos/") && !path.startsWith("/repos/issues"));
-  }
-  if (entry.key === "git-issues") {
-    return path === "/repos/issues" || path.startsWith("/repos/issues/p/") || path.startsWith("/repos/issues/views/");
-  }
+  const repos = reposCurrent(entry.key, path);
+  if (repos !== undefined) return repos;
   if (entry.key === "documents") return path === "/office";
   if (entry.key === "chat") return path === "/chat" || path.startsWith("/chat/");
   // The Forum fold, like Git's, is not a page of its own: its three

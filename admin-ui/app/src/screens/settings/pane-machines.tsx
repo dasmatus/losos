@@ -233,7 +233,7 @@ function StartSection({
       rememberInvoice(reply.stablecoin);
       toast.status(t("panes.market.orderPlaced"), t("panes.market.usdc.payOnMarket"), {
         id: ORDER_STATUS,
-        duration: Infinity,
+        duration: Infinity, keep: true,
       });
       setName("");
       setUserData("");

@@ -237,23 +237,22 @@ await check('do not disturb queues a real apply in the history instead of the co
   await page.waitForFunction(
     (k: string) => {
       const raw = window.localStorage.getItem(k);
-      return raw !== null && (JSON.parse(raw) as Stored).entries.length === 2;
+      return raw !== null && (JSON.parse(raw) as Stored).entries.length > 0;
     },
     KEY,
     { timeout: 10000 },
   );
-  assert.equal(await corner(page).count(), 0, 'a toast appeared while do not disturb was on');
+  assert.equal(await page.locator('[data-toast]').count(), 0, 'the outcome came to the corner while do not disturb was on');
 
   const box = panel(page);
   await bell(page).click();
   await box.waitFor();
-  assert.equal(await box.locator('[data-notification-state="queued"]').count(), 2, 'both events should be queued');
+  assert.equal(await box.locator('[data-notification-state="queued"]').count(), 1, 'the outcome should be queued');
   const stored = await recorded(page);
   assert.equal(stored.dnd, true);
-  assert.equal(stored.entries.length, 2, 'the two apply events were not both kept');
   assert.ok(stored.entries.every((e) => e.queued), 'an event was not marked queued');
-  const titles = stored.entries.map((e) => e.title);
-  assert.ok(titles.includes('Applying your changes') && titles.includes('Changes applied'), `unexpected events: ${titles.join(', ')}`);
+  // The status that only says it started is not worth keeping.
+  assert.deepEqual(stored.entries.map((e) => e.title), ['Changes applied']);
 
   // Switch it off in the same menu; the next apply uses the original corner.
   // React Aria puts the switch input under a visually hidden layer; the
@@ -271,8 +270,8 @@ await check('do not disturb queues a real apply in the history instead of the co
   await done.waitFor({ timeout: 10000 });
   assert.equal(await done.getAttribute('data-tone'), 'success');
   const after = await recorded(page);
-  assert.equal(after.entries.length, 4, 'the live apply was not recorded in the history');
-  assert.ok(after.entries.slice(0, 2).every((e) => !e.queued), 'a new live event was marked queued');
+  assert.equal(after.entries.length, 2, 'the live apply was not recorded in the history');
+  assert.ok(!after.entries[0]!.queued, 'a new live event was marked queued');
   assert.deepEqual(errors, []);
   await page.close();
 });

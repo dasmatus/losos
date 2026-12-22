@@ -253,6 +253,15 @@ Widget. Eine Frage, die deine Antwort braucht, etwa das Zurücksetzen der Box
 oder das Freigeben der Reserve, öffnet stattdessen einen Dialog. Die sichere
 Wahl steht an erster Stelle.
 
+Die Glocke unten in der Seitenleiste behält, was du später brauchen
+könntest: Fehler, Nachrichten, verpasste Anrufe und Erinnerungen, das Ende
+eines Anwendens und Änderungen daran, wer sich anmelden kann, etwa ein
+abgemeldetes Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes
+Profil, erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst,
+zeigt ein Symbol darauf, oben rechts und unter der Glocke: antworten,
+anrufen, öffnen oder die Handbuchseite zu einem Fehler. Den Namen eines
+Symbols zeigt der Mauszeiger, wenn er darauf ruht.
+
 ![Ein Einstellungsbereich mit einer noch nicht angewendeten Änderung: unten die Leiste mit Verwerfen und Anwenden.](@site/docs/img/settings-apply-bar-de.png)
 
 ## Ein Spiel, während du wartest \{#a-game-while-you-wait}
