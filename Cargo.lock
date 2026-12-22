@@ -6455,6 +6455,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "webkit2gtk",
+ "window-vibrancy",
 ]
 
 [[package]]

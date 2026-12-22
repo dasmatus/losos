@@ -36,6 +36,10 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 webkit2gtk = { version = "=3.1.0", features = ["v2_40"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# The system's Liquid Glass behind the page; Tauri's own version of it.
+window-vibrancy = "0.8"
+
 [target.'cfg(target_os = "ios")'.dependencies]
 # Shows the synced folder in Files.
 tauri-plugin-opener = "2"

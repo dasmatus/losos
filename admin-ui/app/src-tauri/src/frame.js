@@ -6,6 +6,7 @@
 // frame.rs fills in the settings below.
 ((app) => {
   const invoke = window.__TAURI_INTERNALS__?.invoke;
+  const send = (name, given) => invoke?.("plugin:losos-bridge|act", { name, given })?.catch(() => {});
   const act = (name) => invoke?.("plugin:losos-bridge|act", { name })?.then(resized, () => {});
   const local = location.protocol === "tauri:" || location.hostname === "tauri.localhost";
   let sync = null;
@@ -18,13 +19,13 @@
   const inPage = () => state.bar.left.length + state.bar.right.length > 0;
 
   // How `losos sync` is doing: a row that opens the folder and one to stop
-  // it, or the one that turns it on.
+  // it, or the one that turns it on. The menu bar of macOS has the last two.
   const status = () => {
-    if (sync === null) return [];
+    if (sync === null || (app.menus && !sync.on)) return [];
     const row = button(sync.on ? { ...app.sync.on, label: sync.label } : app.sync.off);
     row.dataset.lososAppSync = sync.state;
     if (sync.detail) row.title = sync.detail;
-    return sync.on ? [row, button(app.sync.stop)] : [row];
+    return sync.on && !app.menus ? [row, button(app.sync.stop)] : [row];
   };
 
   const buttons = (side) => state.bar[side].map((name) => control(app.window.find((action) => action.name === name)));
@@ -32,7 +33,7 @@
     "window-left": () => buttons("left"),
     window: () => buttons("right"),
     sync: status,
-    actions: () => app.actions.map(button),
+    actions: () => (app.menus ? [] : app.actions.map(button)),
   };
 
   // The corners of a page that keeps no place: the window's buttons and, on
@@ -75,12 +76,55 @@
     event.preventDefault();
     act(event.detail === 2 ? "maximize" : "drag");
   });
+  // The keys of what macOS has in its menu bar.
+  const keyed = (event) => {
+    if (event.altKey || !(event.ctrlKey || event.metaKey)) return undefined;
+    if (event.shiftKey && event.code === "KeyO") return "switch-box";
+    return { "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", 0: "zoom-reset" }[event.key];
+  };
   window.addEventListener("keydown", (event) => {
-    const keys = (event.ctrlKey || event.metaKey) && event.shiftKey && event.code === "KeyO";
-    if (!keys || state.bar.controls === "system") return;
+    const name = app.menus || event.defaultPrevented ? undefined : keyed(event);
+    if (name === undefined) return;
     event.preventDefault();
-    act("switch-box");
+    act(name);
   });
+
+  // The menu bar has the page's places and actions, and a choice of one comes
+  // back here by its name: src/lib/app-menus.ts takes it, or the address does.
+  let taken;
+  const menus = app.menus && {
+    menus: (given, take) => {
+      taken = take;
+      send("menus", given);
+    },
+  };
+  const chosen = (id) => {
+    if (id === "reload") location.reload();
+    else if (id === "back") history.back();
+    else if (id === "forward") history.forward();
+    else if (taken) taken(id);
+    else if (id.startsWith("go:/") && !local) location.assign(id.slice(3));
+  };
+
+  // An iPhone's text size, which its web view leaves to the page: the size of
+  // its body text against the usual 17.
+  const measure = () => {
+    const probe = document.createElement("span");
+    probe.style.font = "-apple-system-body";
+    document.documentElement.append(probe);
+    send("text-size", Number.parseFloat(getComputedStyle(probe).fontSize) / 17);
+    probe.remove();
+  };
+  if (app.measures) document.addEventListener("visibilitychange", () => document.hidden || measure());
+
+  // The Liquid Glass slider, and whether the system's own glass is behind.
+  const glass = ({ behind, amount }) => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-losos-glass-behind", behind);
+    root.toggleAttribute("data-losos-glass", amount !== null);
+    if (amount !== null) root.style.setProperty("--losos-glass", amount);
+  };
+  const zoomed = (factor) => document.documentElement.style.setProperty("--losos-app-zoom", factor);
 
   // Stay signed in: LosOS Login's own box to tick, ticked.
   const remember = () => {
@@ -105,7 +149,7 @@
     redraw("window");
   });
   Object.defineProperty(window, "__LOSOS_APP__", {
-    value: Object.freeze({ setUp: app.setUp, sync: shown, window: barred }),
+    value: Object.freeze({ setUp: app.setUp, sync: shown, window: barred, chosen, glass, zoomed, ...menus }),
   });
 
   // Redraw what the app put in, in the places of one kind.
@@ -133,6 +177,8 @@
     remember();
     new MutationObserver(fill).observe(document.documentElement, { childList: true, subtree: true });
     act("shown");
+    if (app.menus && local) send("menus", {});
+    if (app.measures) measure();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();

@@ -15,6 +15,7 @@ use crate::agent::Agent;
 use crate::agent::Controls;
 use crate::frame::Frame;
 use crate::titlebar::Titlebar;
+use crate::window::scale::Scale;
 use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
@@ -69,12 +70,17 @@ impl Guard {
             let window = builder.build()?;
             #[cfg(target_os = "linux")]
             crate::titlebar::desktop::Desktop::follow(&window);
+            #[cfg(target_os = "macos")]
+            crate::window::glass::Glass::lay(&window);
+            Scale::start(&window);
             Ok(window)
         }
         #[cfg(mobile)]
         {
             app.manage(Guard {});
-            Ok(builder.build()?)
+            let window = builder.build()?;
+            Scale::start(&window);
+            Ok(window)
         }
     }
 

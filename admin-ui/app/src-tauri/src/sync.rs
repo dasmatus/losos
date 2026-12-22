@@ -14,6 +14,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::approval::Session;
 use crate::desk::{Desk, Place};
+use crate::menu::Menus;
 use crate::setup::Setup;
 use crate::terminal::Terminal;
 use crate::Failure;
@@ -96,6 +97,7 @@ impl Sync {
         let status = syncing.folder.status();
         let said = Sync::said(&status, syncing.folder.wanted());
         let _ = window.eval(format!("window.__LOSOS_APP__?.sync({said})"));
+        Menus::sync(window, &said);
     }
 
     /// What the page is told: whether syncing is on, its state and its line.

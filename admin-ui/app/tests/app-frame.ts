@@ -15,8 +15,15 @@ const browser = await launch();
 export type AppPage = {
   __acts: string[];
   __violations: string[];
-  __LOSOS_APP__?: { window(next: Bar): void; sync(next: { on: boolean; label: string; state: string }): void };
+  __LOSOS_APP__?: { window(next: Bar): void; sync(next: { on: boolean; label: string; state: string }): void; chosen(id: string): void; glass(next: { behind: boolean; amount: number | null }): void; zoomed(factor: number): void };
+  __given?: Given;
 };
+
+/** What the page gave macOS's menu bar. */
+export interface Given {
+  pages: { label: string; to: string; children: { label: string; to: string }[] }[];
+  app: { name: string; actions: { id: string; title: string }[] };
+}
 
 interface Bar {
   controls: string;
@@ -40,6 +47,7 @@ const look = (controls: string, style = 'gnome') => ({
   bar: bar(controls),
   look: style,
   setUp: true,
+  menus: controls === 'system',
   grip: 40,
   drawings,
   sync: { off: named('sync-on', 'Sync files to this device'), on: named('open-folder', ''), stop: named('sync-off', 'Stop syncing') },
@@ -66,7 +74,8 @@ export async function open({ controls, style, width = 1180, script = true, path 
     w.__violations = [];
     document.addEventListener('securitypolicyviolation', (e) => w.__violations.push(e.violatedDirective));
     w.__TAURI_INTERNALS__ = {
-      invoke: async (_command: string, args: { name: string }) => {
+      invoke: async (_command: string, args: { name: string; given?: unknown }) => {
+        if (args.name === 'menus') w.__given = args.given as Given;
         w.__acts.push(args.name);
         return w.__acts.includes('maximize');
       },

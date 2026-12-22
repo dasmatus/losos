@@ -41,6 +41,8 @@ import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { useAppMenus } from "@/lib/app-menus";
+import { menuPlaces, railDestinations } from "@/components/sidebar-places";
 import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
@@ -462,6 +464,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   }, [pathname, searchParams, setOpenMobile, tree]);
 
   const tabs = bottomTabs(tree, pathname, searchParams, t);
+  useAppMenus(menuPlaces(tree, t));
   const shortcut = shortcutLabel();
   const searchLabel = t("palette.open", { shortcut });
 
@@ -607,28 +610,6 @@ interface TopEntryProps {
   rail: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-function railDestinations(
-  entry: Entry,
-  t: ReturnType<typeof useT>,
-): { key: string; to: string; label: string; icon: IconComponent; view?: StoreView }[] {
-  const children = (entry.children ?? []).filter((child): child is LinkEntry => child.kind === "link");
-  const parentTo = entry.kind === "fold" ? entry.railTo : entry.to;
-  const parentAlreadyListed = children.some((child) => child.to === parentTo);
-  const parent = parentAlreadyListed
-    ? []
-    : [{ key: `${entry.key}-self`, to: parentTo, label: t(entry.label), icon: entry.icon }];
-  return [
-    ...parent,
-    ...children.map((child) => ({
-      key: child.key,
-      to: child.to,
-      label: t(child.label),
-      icon: child.icon,
-      view: child.view,
-    })),
-  ];
 }
 
 const RailFlyoutOpen = React.createContext<{

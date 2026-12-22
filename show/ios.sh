@@ -9,5 +9,9 @@ xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
 xcrun simctl install "$id" "$app"
 SIMCTL_CHILD_LOSOS_APP_BOX=http://localhost:8765 xcrun simctl launch --stdout="$out/app.log" --stderr="$out/app.err" "$id" $pkg
 for n in $(seq -w 1 18); do sleep 2; xcrun simctl io "$id" screenshot "$out/ios-$n.png"; done
+xcrun simctl ui "$id" content_size; xcrun simctl ui "$id" content_size extra-extra-extra-large; xcrun simctl terminate "$id" $pkg
+SIMCTL_CHILD_LOSOS_APP_BOX=http://localhost:8765 xcrun simctl launch "$id" $pkg; sleep 20; xcrun simctl io "$id" screenshot "$out/ios-text.png"
+xcrun simctl list runtimes; xcrun simctl spawn "$id" defaults read -g | grep -i glass
+rt=$(xcrun simctl getenv "$id" SIMULATOR_ROOT); strings -a "$rt/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore" | grep -iE "glass.*(tint|diffus|amount)" | sort -u | head -40
 ls -R "$(xcrun simctl get_app_container "$id" $pkg data)/Documents"
 cat "$out"/app.*; tail -20 "$out/box.log"; true
