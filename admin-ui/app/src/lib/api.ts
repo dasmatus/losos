@@ -2583,7 +2583,7 @@ export function postCredentialRotate(
 
 // ── Problems (the Problems pane, backend/plugins/problems) ─────────────────
 
-export type ProblemKind = "failed" | "crashed" | "out-of-memory";
+export type ProblemKind = "failed" | "crashed" | "out-of-memory" | "stood-still";
 
 /** A problem the box noticed in its journal, kept by its fingerprint. */
 export interface Problem {

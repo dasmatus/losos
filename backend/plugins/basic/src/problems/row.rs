@@ -25,6 +25,7 @@ impl ProblemRow<'_> {
         let (tone, badge) = match p["kind"].as_str() {
             Some("crashed") => (Tone::Crit, "problems.badge.crashed"),
             Some("out-of-memory") => (Tone::Crit, "problems.badge.outOfMemory"),
+            Some("stood-still") => (Tone::Warn, "problems.badge.stoodStill"),
             _ => (Tone::Warn, "problems.badge.failed"),
         };
         let lang = m.locale.code();

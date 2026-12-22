@@ -26,6 +26,11 @@ Problemen:
 - ein Programm, das der Kernel **beendet hat, weil der Box der Speicher
   ausging**.
 
+Stand die ganze Box minutenlang still, etwa weil der Computer schlafen ging,
+auf dem ihre virtuelle Maschine läuft, ist auch das ein Eintrag und nicht
+einer für jeden Dienst, der danach neu gestartet wurde. Siehe
+[Die Box stand still](../troubleshooting/stood-still.md).
+
 Dasselbe Problem noch einmal ist ein Eintrag mit einer Anzahl, kein neuer.
 **Einstellungen → Probleme** listet sie, das neueste zuerst.
 
