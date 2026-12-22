@@ -4,12 +4,12 @@
 //! document here is field-for-field that contract. The module is deliberately
 //! split in three:
 //!
-//!   * pure parsing of the upstream documents (`MCPHub`, the `OpenChamber`
+//!   * pure parsing of the upstream documents (the `OpenChamber`
 //!     integration registry, Docker Hub's search API and GitHub's tree/front
 //!     matter), conservative enough that a changed upstream shape costs a
 //!     row rather than a panic;
-//!   * a small [`Wire`] effect, implemented by `io_backend` with one bounded
-//!     `curl` per call and by `fake` with canned bodies;
+//!   * a small [`Wire`] effect, one bounded `curl` per call on a box and
+//!     canned bodies in `fake`, read by [`Shelf`] and kept by [`Shelves`];
 //!   * commands against [`crate::losos::Losos`], so every mutation runs under
 //!     the daemon's state lock and lands in one aggregate file plus one file
 //!     per installed item (`/var/lib/losos/store/`, under `$LOSOS_STATE_DIR`).
@@ -17,8 +17,8 @@
 //! Nothing here renders upstream HTML, follows a caller-supplied URL or runs
 //! an upstream command. Every string is bounded, checked for control
 //! characters and re-encoded before it reaches JSON, a path or a URL. The
-//! only hosts this module can ask are in [`FETCH_HOSTS`], and the URL check
-//! runs again in the real backend before curl is exec'd.
+//! only hosts this module can ask are in [`CatalogueUrl`], checked right before
+//! curl is exec'd.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -26,17 +26,27 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::losos::Losos;
 
+mod catalogue;
 mod connection;
 mod curated_mcps;
 mod curated_services;
 mod launch;
 mod run_as;
+mod services;
+mod shelf;
+mod shelves;
 pub mod templates;
+mod wire;
+pub use catalogue::Catalogue;
 pub use connection::GateFile;
 use curated_mcps::CuratedMcp;
 use curated_services::CuratedService;
 pub use launch::{Launch, Runtime};
 pub use run_as::{Accounts, ServiceList, Unavailable};
+pub use services::ServiceQuery;
+pub use shelf::Shelf;
+pub use shelves::{Look, Shelves, Shown};
+pub use wire::{CatalogueUrl, Curl, Wire};
 
 // ── Wire contract ──────────────────────────────────────────────────────────
 
@@ -93,6 +103,10 @@ pub struct StoreList {
     /// this box now (`losos_gate`). Browsing stays open either way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gate: Option<losos_gate::View>,
+    /// Some source is being read now; asking again soon shows more.
+    pub refreshing: bool,
+    /// The sources that did not answer and have nothing kept.
+    pub unread: Vec<String>,
 }
 
 /// Where an install lands. Mirrors the UI's `StoreInstallTarget`.
@@ -494,51 +508,6 @@ fn expired(when: &str, now_secs: u64) -> bool {
         .is_ok_and(|d| u64::try_from(d.timestamp()).is_ok_and(|t| t < now_secs))
 }
 
-/// Only an https URL on one of these hosts may be fetched. Everything else —
-/// loopback, a private address, a bare IP, a userinfo trick — fails the host
-/// comparison before curl is exec'd.
-pub const FETCH_HOSTS: &[&str] = &[
-    "www.mcphub.ai",
-    "hub.docker.com",
-    "api.github.com",
-    "raw.githubusercontent.com",
-];
-
-/// # Errors
-/// When the address is not one the store may fetch.
-pub fn validate_fetch_url(url: &str) -> Result<(), Invalid> {
-    let parsed = url::Url::parse(url).map_err(|_| Invalid("not a catalog URL".into()))?;
-    if parsed.scheme() != "https"
-        || !parsed.username().is_empty()
-        || parsed.password().is_some()
-        || parsed.port().is_some()
-        || parsed.fragment().is_some()
-        || !FETCH_HOSTS.contains(&parsed.host_str().unwrap_or(""))
-        || url.chars().any(|c| c.is_control() || c.is_whitespace())
-    {
-        return Err(Invalid("not an allowed catalog URL".into()));
-    }
-    Ok(())
-}
-
-/// One bounded GET. The real backend implements it with one `curl` under the
-/// same discipline as the app catalogue; tests hand back recorded bodies.
-pub trait Wire {
-    /// # Errors
-    /// When the address cannot be reached or answers too much.
-    fn get(&mut self, url: &str, max_bytes: usize, timeout_secs: u32) -> Result<String, String>;
-}
-
-pub struct LososWire<'a, L: ?Sized>(pub &'a mut L);
-
-impl<L: Losos + ?Sized> Wire for LososWire<'_, L> {
-    fn get(&mut self, url: &str, max_bytes: usize, timeout_secs: u32) -> Result<String, String> {
-        self.0
-            .store_fetch(url, max_bytes, timeout_secs)
-            .map_err(|e| e.to_string())
-    }
-}
-
 // ── Tools LosOS already implements ─────────────────────────────────────────
 
 /// The 19 tools of `backend/src/bin/losos-mcp.rs`. An external MCP server
@@ -615,14 +584,6 @@ fn is_excluded(name: &str, excluded: &BTreeSet<String>) -> bool {
 }
 
 // ── General parsing helpers ────────────────────────────────────────────────
-
-fn field<'a>(obj: &'a Value, keys: &[&str]) -> Option<&'a str> {
-    keys.iter()
-        .filter_map(|k| obj.get(*k))
-        .filter_map(Value::as_str)
-        .map(str::trim)
-        .find(|s| !s.is_empty())
-}
 
 fn https_only(raw: &str, max: usize) -> Option<String> {
     let s = clean(raw, max)?;
@@ -722,17 +683,10 @@ fn curated_skills() -> Vec<StoreItem> {
 
 // ── MCP catalogues ─────────────────────────────────────────────────────────
 
-pub const MCPHUB_URL: &str = "https://www.mcphub.ai/api/servers";
 pub const OPENCHAMBER_REGISTRY_URL: &str =
     "https://raw.githubusercontent.com/openchamber/openchamber/main/packages/ui/src/lib/integrations-catalog/registry.ts";
 pub const OPENCHAMBER_I18N_URL: &str =
     "https://raw.githubusercontent.com/openchamber/openchamber/main/packages/ui/src/lib/i18n/messages/integrations-catalog.i18n.ts";
-
-const MCPHUB_MAX_BYTES: usize = 2 * 1024 * 1024;
-const REGISTRY_MAX_BYTES: usize = 256 * 1024;
-const I18N_MAX_BYTES: usize = 2 * 1024 * 1024;
-const FETCH_TIMEOUT_SECS: u32 = 10;
-const MAX_MCPS: usize = 200;
 
 // ── Local-only rule for MCP entries ────────────────────────────────────────
 //
@@ -812,87 +766,6 @@ pub fn is_local_mcp(item: &StoreItem) -> bool {
         .unwrap_or("")
         .to_ascii_lowercase();
     LOCAL_RUNNERS.contains(&runner.as_str())
-}
-
-/// Parse `MCPHub`'s documented array. A row missing an id or a name is dropped;
-/// a field with a shape nobody expected costs that field, not the row.
-pub fn parse_mcphub(body: &str) -> Vec<StoreItem> {
-    let doc: Value = match serde_json::from_str(body) {
-        Ok(v) => v,
-        Err(_) => return Vec::new(),
-    };
-    let entries = doc
-        .as_array()
-        .or_else(|| doc.get("servers").and_then(Value::as_array))
-        .or_else(|| doc.get("data").and_then(Value::as_array));
-    let Some(entries) = entries else {
-        return Vec::new();
-    };
-    let excluded = implemented_tool_names();
-    let mut out = Vec::new();
-    for entry in entries {
-        if !entry.is_object() {
-            continue;
-        }
-        let Some(raw_id) = field(entry, &["id"]) else {
-            continue;
-        };
-        let Some(name) = clean(field(entry, &["name"]).unwrap_or(""), 80) else {
-            continue;
-        };
-        if is_excluded(&name, &excluded) {
-            continue;
-        }
-        let package = field(entry, &["packageName"]).unwrap_or("");
-        let kind = field(entry, &["packageType"]).unwrap_or("npm");
-        let install_ref = if let Some(package) = clean(package, 120) {
-            let scheme = match kind.to_ascii_lowercase().as_str() {
-                "python" | "pypi" => "pypi",
-                "docker" => "docker",
-                _ => "npm",
-            };
-            format!("{scheme}:{package}")
-        } else {
-            let repo = field(entry, &["repositoryUrl"]).unwrap_or("");
-            https_only(repo, 300)
-                .or_else(|| clean(field(entry, &["installCommand"]).unwrap_or(""), 200))
-                .unwrap_or_else(|| format!("mcphub:{raw_id}"))
-        };
-        let repository = field(entry, &["repositoryUrl"]).unwrap_or("");
-        let publisher = clean(field(entry, &["authorName"]).unwrap_or(""), 80)
-            .or_else(|| {
-                repository
-                    .strip_prefix("https://github.com/")
-                    .and_then(|r| r.split('/').next())
-                    .map(str::to_string)
-            })
-            .unwrap_or_else(|| "MCPHub".into());
-        let item = StoreItem {
-            id: id_for("mcp:mcphub", raw_id),
-            kind: StoreKind::Mcp,
-            name,
-            summary: clean(field(entry, &["description"]).unwrap_or(""), 600)
-                .unwrap_or_else(|| "An MCP server published on MCPHub.".into()),
-            source: "MCPHub".into(),
-            publisher,
-            verified: Some(
-                entry
-                    .get("verified")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-            ),
-            category: clean(field(entry, &["category"]).unwrap_or(""), 60),
-            install_ref,
-            icon_url: field(entry, &["iconUrl"]).and_then(|u| https_only(u, 500)),
-        };
-        // The local-only rule runs here, before dedupe and before the list is
-        // served. A public repository URL or a hosted install command is not
-        // an install on this box.
-        if is_local_mcp(&item) {
-            out.push(item);
-        }
-    }
-    out
 }
 
 /// Read one single-quoted TypeScript literal after `needle`.
@@ -1121,185 +994,7 @@ fn dedupe_and_cap(items: Vec<StoreItem>, cap: usize) -> Vec<StoreItem> {
     out
 }
 
-/// `GET /api/store/mcps`: both sources, both fallbacks, the implemented tools
-/// out. A source that fails or parses to nothing contributes its curated rows.
-pub fn mcps(wire: &mut dyn Wire) -> StoreList {
-    let mut items = Vec::new();
-    match wire.get(MCPHUB_URL, MCPHUB_MAX_BYTES, FETCH_TIMEOUT_SECS) {
-        Ok(body) => {
-            let rows = parse_mcphub(&body);
-            if rows.is_empty() {
-                items.extend(CuratedMcp::items());
-            } else {
-                items.extend(rows);
-            }
-        }
-        Err(e) => {
-            tracing::info!(error = %e, "MCPHub did not answer; using the checked-in subset");
-            items.extend(CuratedMcp::items());
-        }
-    }
-    match wire.get(
-        OPENCHAMBER_REGISTRY_URL,
-        REGISTRY_MAX_BYTES,
-        FETCH_TIMEOUT_SECS,
-    ) {
-        Ok(body) => {
-            let descriptions = wire
-                .get(OPENCHAMBER_I18N_URL, I18N_MAX_BYTES, FETCH_TIMEOUT_SECS)
-                .map_or_default(|b| parse_descriptions(&b));
-            let rows = parse_openchamber(&body, &descriptions);
-            if rows.is_empty() {
-                items.extend(CuratedMcp::items());
-            } else {
-                items.extend(rows);
-            }
-        }
-        Err(e) => {
-            tracing::info!(error = %e, "the integration registry did not answer; using the checked-in subset");
-            items.extend(CuratedMcp::items());
-        }
-    }
-    // The local-only rule is applied to every source, including the checked-in
-    // subset, before dedupe and before this list is served.
-    // Only what the box can start is listed: an entry whose install
-    // reference names no package a runtime here takes (a repository page,
-    // a free-form command) would install a record nothing ever runs.
-    let items: Vec<StoreItem> = items
-        .into_iter()
-        .filter(|item| is_local_mcp(item) && Launch::of(item).is_some())
-        .collect();
-    let items = dedupe_and_cap(items, MAX_MCPS);
-    StoreList {
-        kind: Some(StoreKind::Mcp),
-        total: items.len(),
-        items,
-        gate: None,
-    }
-}
-
-// ── Docker Hub services ────────────────────────────────────────────────────
-
-pub const DOCKERHUB_SEARCH_URL: &str = "https://hub.docker.com/v2/search/repositories/";
-const DOCKER_MAX_BYTES: usize = 512 * 1024;
-const MAX_SERVICES: usize = 80;
-
-const SERVICE_QUERIES: &[&str] = &[
-    "postgres",
-    "redis",
-    "nginx",
-    "mariadb",
-    "jellyfin",
-    "minio",
-    "grafana",
-    "prometheus",
-    "home assistant",
-];
-
-fn docker_search_url(query: &str) -> String {
-    format!(
-        "{DOCKERHUB_SEARCH_URL}?query={}&page_size=5",
-        crate::percent::PercentEncode::percent_encoded(query)
-    )
-}
-
-/// Parse one Docker Hub search page. A repository with no `repo_name` is
-/// dropped; names are re-checked before they reach an id or an image ref.
-pub fn parse_docker_results(body: &str) -> Vec<StoreItem> {
-    let doc: Value = match serde_json::from_str(body) {
-        Ok(v) => v,
-        Err(_) => return Vec::new(),
-    };
-    let Some(results) = doc.get("results").and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for entry in results {
-        let name = match field(entry, &["repo_name"]).and_then(|n| clean(n, 140)) {
-            Some(v)
-                if v.chars().all(|c| {
-                    c.is_ascii_lowercase()
-                        || c.is_ascii_digit()
-                        || matches!(c, '/' | '-' | '_' | '.')
-                }) && !v.starts_with('/')
-                    && !v.ends_with('/') =>
-            {
-                v
-            }
-            _ => continue,
-        };
-        let owner = name.split('/').next().unwrap_or("");
-        let official = entry
-            .get("is_official")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
-        out.push(StoreItem {
-            id: id_for("service:dockerhub", &name),
-            kind: StoreKind::Service,
-            name: name.rsplit('/').next().unwrap_or(&name).into(),
-            summary: clean(field(entry, &["short_description"]).unwrap_or(""), 600)
-                .unwrap_or_else(|| format!("A service published as {name} on Docker Hub.")),
-            source: "Docker Hub".into(),
-            publisher: if official {
-                "Docker Official Images".into()
-            } else {
-                owner.into()
-            },
-            verified: official.then_some(true),
-            category: None,
-            install_ref: format!("{name}:latest"),
-            icon_url: None,
-        });
-    }
-    out
-}
-
-/// `GET /api/store/services`: Docker Hub's documented search API, one bounded
-/// request per curated query. The whole catalogue falls back if nothing comes
-/// back, so the Services pane always has rows to show.
-pub fn services(wire: &mut dyn Wire) -> StoreList {
-    let mut items = Vec::new();
-    let mut answered = false;
-    for query in SERVICE_QUERIES {
-        match wire.get(
-            &docker_search_url(query),
-            DOCKER_MAX_BYTES,
-            FETCH_TIMEOUT_SECS,
-        ) {
-            Ok(body) => {
-                let rows = parse_docker_results(&body);
-                if !rows.is_empty() {
-                    answered = true;
-                    items.extend(rows);
-                }
-            }
-            Err(e) => tracing::info!(error = %e, query, "Docker Hub did not answer"),
-        }
-    }
-    if !answered {
-        items.extend(CuratedService::items());
-    }
-    let items = dedupe_and_cap(items, MAX_SERVICES);
-    StoreList {
-        kind: Some(StoreKind::Service),
-        total: items.len(),
-        items,
-        gate: None,
-    }
-}
-
 // ── Skills ─────────────────────────────────────────────────────────────────
-
-/// Default sources, in `owner/repo[subpath][#ref]` form. The sixth is the
-/// curated part of openai/skills, as opposed to the plugins in openai/plugins.
-pub const DEFAULT_SKILL_SOURCES: &[&str] = &[
-    "backnotprop/pstack",
-    "mattpocock/skills",
-    "anthropics/skills",
-    "openai/plugins",
-    "openai/skills/skills/.curated",
-    "dasmatus/dots",
-];
 
 /// A custom source is only ever `owner/repo[subpath][#ref]`: no scheme, no
 /// host, no query, no traversal, no wildcard. It is turned into GitHub's API
@@ -1327,8 +1022,7 @@ pub fn parse_source_spec(raw: &str) -> Result<(String, String, String, String), 
     let segment_ok = |part: &str| {
         !part.is_empty()
             && part.len() <= 100
-            && !part.starts_with('.')
-            && part != ".."
+            && !part.trim_start_matches('.').is_empty()
             && part
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
@@ -1456,94 +1150,6 @@ fn skill_paths(spec: &(String, String, String, String), body: &str) -> Vec<Strin
     paths
 }
 
-const SKILLS_MAX: usize = 96;
-const SKILL_TREE_MAX_BYTES: usize = 2 * 1024 * 1024;
-const SKILL_FILE_MAX_BYTES: usize = 64 * 1024;
-
-fn custom_sources(raw: &str) -> Vec<String> {
-    raw.split([',', ' ', '\n'])
-        .filter_map(|s| parse_source_spec(s).ok().map(|_| s.to_string()))
-        .take(8)
-        .collect()
-}
-
-/// `GET /api/store/skills`: one tree request per source and a bounded number
-/// of frontmatter reads. `custom_sources` is a comma/space separated list of
-/// `owner/repo[subpath][#ref]`; invalid entries are ignored, never fetched.
-pub fn skills(wire: &mut dyn Wire, custom_sources_raw: &str) -> StoreList {
-    let mut specs = Vec::new();
-    for raw in DEFAULT_SKILL_SOURCES {
-        if let Ok(spec) = parse_source_spec(raw) {
-            specs.push(spec);
-        }
-    }
-    for raw in custom_sources(custom_sources_raw) {
-        if let Ok(spec) = parse_source_spec(&raw) {
-            specs.push(spec);
-        }
-    }
-    let excluded = implemented_skill_names();
-    let mut items = Vec::new();
-    for spec in &specs {
-        let (owner, repo, subpath, reference) = spec;
-        let body = match wire.get(
-            &tree_url(owner, repo, reference),
-            SKILL_TREE_MAX_BYTES,
-            FETCH_TIMEOUT_SECS,
-        ) {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::info!(error = %e, source = %format!("{owner}/{repo}"), "no skill tree");
-                continue;
-            }
-        };
-        let paths = skill_paths(spec, &body);
-        for path in paths {
-            let front = match wire.get(
-                &raw_skill_url(owner, repo, reference, &path),
-                SKILL_FILE_MAX_BYTES,
-                5,
-            ) {
-                Ok(body) => parse_frontmatter(&body),
-                Err(_) => None,
-            };
-            let Some((front_name, description)) = front else {
-                continue;
-            };
-            if is_excluded(&front_name, &excluded) {
-                continue;
-            }
-            let source = if subpath.is_empty() {
-                format!("{owner}/{repo}")
-            } else {
-                format!("{owner}/{repo}/{subpath}")
-            };
-            items.push(StoreItem {
-                id: id_for("skill", &format!("{owner}/{repo}:{path}")),
-                kind: StoreKind::Skill,
-                name: front_name,
-                summary: description,
-                source,
-                publisher: owner.clone(),
-                verified: None,
-                category: path.split('/').next().map(str::to_string),
-                install_ref: skill_install_ref(&format!("{owner}/{repo}"), reference, &path),
-                icon_url: None,
-            });
-        }
-    }
-    if items.is_empty() {
-        items.extend(curated_skills());
-    }
-    let items = dedupe_and_cap(items, SKILLS_MAX);
-    StoreList {
-        kind: Some(StoreKind::Skill),
-        total: items.len(),
-        items,
-        gate: None,
-    }
-}
-
 // ── Commands ───────────────────────────────────────────────────────────────
 
 fn config_item(id: &str) -> StoreItem {
@@ -1563,12 +1169,15 @@ fn config_item(id: &str) -> StoreItem {
 }
 
 fn find_item<L: Losos + ?Sized>(l: &mut L, id: &str) -> Result<StoreItem, Invalid> {
+    if let Some(item) = l.store_kept(id) {
+        return Ok(item);
+    }
     let list = if id.starts_with("mcp:") {
-        mcps(&mut LososWire(l))
+        Catalogue::mcps(l, Look::Wait)
     } else if id.starts_with("service:") {
-        services(&mut LososWire(l))
+        Catalogue::services(l, Look::Wait)
     } else if id.starts_with("skill:") {
-        skills(&mut LososWire(l), "")
+        Catalogue::skills(l, "", Look::Wait)
     } else if id.starts_with("template:") {
         return templates::Template::from_id(id)
             .map(templates::Template::item)
