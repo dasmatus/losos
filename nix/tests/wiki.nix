@@ -11,7 +11,7 @@
 # with no edge to join, as in nix/tests/notes.nix). The laptop is the
 # owner's computer on the LAN, and Eva has an account in LosOS Repos:
 #
-#   * the owner clones garden.wiki.git, writes pages in folders with a
+#   * the owner clones salmon-linux.wiki.git, writes pages in folders with a
 #     sidebar, a footer and a picture, and pushes them; Eva writes the wiki
 #     of her public repository through the API; the owner's plans stay
 #     private and have no wiki;
@@ -37,72 +37,70 @@ let
   noLab = import ./admin-ui-without-lab.nix;
   screens = import ./screens { inherit pkgs; };
 
-  # The garden's beds, a picture the wiki keeps: drawn here, not committed.
-  beds = pkgs.runCommand "beds.png" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-    magick -size 720x240 -seed 7 plasma:'#2f6b2f'-'#cfe6a8' -blur 0x1.5 $out
-  '';
+  # The lab shelf, a picture the wiki keeps (drawn, fixtures/team-story).
+  lab = ./fixtures/team-story/lab.png;
 
   pages = {
     "Home.md" = ''
-      # Garden
+      # Salmon Linux
 
-      How we look after the beds behind the house. Start with [[Planting]], and read [the watering guide](Guides/Watering) before July.
+      How we build, install and check Salmon Linux. Start with [[Installing]], and read [the kernel guide](Guides/Kernel) before you build an ISO.
 
-      ![The beds in June](beds.png)
+      ![The lab shelf in December](lab.png)
 
-      ## This season
+      ## The lab
 
-      | Bed | Crop | Sown |
+      | Machine | Role | Installed |
       | --- | --- | --- |
-      | North | Tomatoes | 12 May |
-      | South | Beans | 20 May |
-      | Herbs | Basil and parsley | 2 June |
+      | lab-01 | Fast boot tests | 8 Dec |
+      | lab-03 | Old Wi-Fi card | 10 Dec |
+      | labbox | Mirror and mesh | 2 Dec |
 
       ## Who does what
 
-      - **Matus** waters on weekdays.
-      - **Eva** takes the weekends and the compost.
+      - **Eva** owns the boot and the lab machines.
+      - **Marek** keeps the lab shelf and the USB sticks.
     '';
-    "Planting.md" = ''
-      # Planting
+    "Installing.md" = ''
+      # Installing
 
-      Tomatoes go in after the last frost, in the middle of May. Beans follow a week later, straight into the soil.
+      Boot the USB stick, pick the disk, and wait about ten minutes. In a VM, give it 4 GB of memory and a 40 GB disk.
 
-      Keep a metre between the rows so the hose reaches every plant. See [[Guides/Compost|compost]] for what goes under them.
+      Our Windows laptops reach the box in the browser or the LosOS app. Install three boxes to test [[Guides/Storage|mesh storage]].
     '';
     "Guides.md" = ''
       # Guides
 
-      What we learned, one page per job. [[Guides/Watering]] and [[Guides/Compost]] so far.
+      What we learned, one page per job. [[Guides/Kernel]] and [[Guides/Storage]] so far.
     '';
-    "Guides/Watering.md" = ''
-      # Watering
+    "Guides/Kernel.md" = ''
+      # Kernel
 
-      Water every evening in July and August, and every second evening before that.
+      Salmon Linux uses the 6.18 LTS kernel for the whole support year, not the newest one.
 
-      1. Open the tap by the shed halfway.
-      2. Give each tomato a full can at its roots, not on the leaves.
-      3. Close the tap and coil the hose.
+      1. Set `boot.kernelPackages` to `linuxPackages_6_18`.
+      2. Build the ISO on Mesh CI and boot it on lab-03 first.
+      3. Note the boot time in SL-1.
 
-      Rain over five millimetres counts as an evening. Back to [[../Planting|planting]].
+      A new LTS kernel is a new release, not an update. Back to [[../Installing|installing]].
     '';
-    "Guides/Compost.md" = ''
-      # Compost
+    "Guides/Storage.md" = ''
+      # Mesh storage
 
-      Green and brown in turns: kitchen scraps, then dry leaves. Turn it every two weeks.
+      Three boxes on one LAN join into one pool. Without an edge they find each other on the LAN; with one, through it.
     '';
     "_Sidebar.md" = ''
-      **Garden**
+      **Salmon Linux**
 
       - [[Home]]
-      - [[Planting]]
-      - [[Guides/Watering|Watering]]
+      - [[Installing]]
+      - [[Guides/Kernel|Kernel]]
     '';
     "_Footer.md" = ''
       Every change is a commit in the space's history in LosOS Repos.
     '';
   };
-  wiki = pkgs.runCommand "garden-wiki" { } (
+  wiki = pkgs.runCommand "salmon-linux-wiki" { } (
     lib.concatStrings (
       lib.mapAttrsToList (path: text: ''
         mkdir -p "$out/$(dirname '${path}')"
@@ -110,7 +108,7 @@ let
       '') pages
     )
     + ''
-      cp ${beds} $out/beds.png
+      cp ${lab} $out/lab.png
     ''
   );
 
@@ -143,24 +141,24 @@ let
     );
 
   garden = {
-    selector = "[data-wiki-page=\"Home\"] img[alt=\"The beds in June\"]";
+    selector = "[data-wiki-page=\"Home\"] img[alt=\"The lab shelf in December\"]";
   };
   plans = {
     after = plan "after" {
       shots = [
         {
           name = "space";
-          path = "/wikis/notshared/garden/";
+          path = "/wikis/notshared/salmon-linux/";
           waitFor = garden;
         }
         {
           name = "folder-page";
-          path = "/wikis/notshared/garden/Guides/Watering";
-          waitFor.selector = "[data-wiki-page=\"Guides/Watering\"] [data-wiki-sidebar]";
+          path = "/wikis/notshared/salmon-linux/Guides/Kernel";
+          waitFor.selector = "[data-wiki-page=\"Guides/Kernel\"] [data-wiki-sidebar]";
         }
         {
           name = "editor";
-          path = "/wikis/notshared/garden/Planting";
+          path = "/wikis/notshared/salmon-linux/Installing";
           waitFor.selector = "[data-wiki-edit]";
           steps = [
             { click.selector = "[data-wiki-edit]"; }
@@ -170,23 +168,23 @@ let
         {
           name = "search";
           path = "/wikis";
-          waitFor.selector = "[data-wiki-entry=\"space:notshared/garden\"]";
+          waitFor.selector = "[data-wiki-entry=\"space:notshared/salmon-linux\"]";
           steps = [
             {
               fill = {
                 label = "Search the pages of every wiki on this box";
-                value = "water";
+                value = "kernel";
               };
             }
             { press = "Enter"; }
-            { waitFor.selector = "[data-wiki-results] [data-hit=\"garden/Guides/Watering\"]"; }
-            { waitFor.selector = "[data-wiki-results] [data-hit^=\"bird-notes/\"]"; }
+            { waitFor.selector = "[data-wiki-results] [data-hit=\"salmon-linux/Guides/Kernel\"]"; }
+            { waitFor.selector = "[data-wiki-results] [data-hit^=\"lab-machines/\"]"; }
           ];
         }
         {
           name = "new-space";
           path = "/wikis";
-          waitFor.selector = "[data-wiki-entry=\"space:notshared/garden\"]";
+          waitFor.selector = "[data-wiki-entry=\"space:notshared/salmon-linux\"]";
           steps = [
             {
               click = {
@@ -205,13 +203,13 @@ let
         }
         {
           name = "site";
-          path = "/wiki/notshared/garden/";
+          path = "/wiki/notshared/salmon-linux/";
           waitFor = garden;
         }
         {
           name = "site-directory";
           path = "/wiki/";
-          waitFor.selector = "[data-wiki-directory] [data-wiki-space=\"eva/recipes\"]";
+          waitFor.selector = "[data-wiki-directory] [data-wiki-space=\"eva/kernel-notes\"]";
         }
       ];
     };
@@ -227,15 +225,15 @@ let
           [
             {
               name = "space";
-              path = "/wikis/notshared/garden/";
+              path = "/wikis/notshared/salmon-linux/";
             }
             {
               name = "site";
-              path = "/wiki/notshared/garden/";
+              path = "/wiki/notshared/salmon-linux/";
             }
             {
               name = "git-repository";
-              path = "/repos/notshared/garden";
+              path = "/repos/notshared/salmon-linux";
             }
           ];
     };
@@ -268,21 +266,21 @@ let
         {
           name = "wiki-directory";
           path = "/wikis";
-          waitFor.selector = "[data-wiki-entry=\"space:notshared/garden\"]";
+          waitFor.selector = "[data-wiki-entry=\"space:notshared/salmon-linux\"]";
         }
         {
           name = "wiki-space";
-          path = "/wikis/notshared/garden/";
+          path = "/wikis/notshared/salmon-linux/";
           waitFor = garden;
         }
         {
           name = "wiki-site";
-          path = "/wiki/notshared/garden/";
+          path = "/wiki/notshared/salmon-linux/";
           waitFor = garden;
         }
         {
           name = "losos-repos-repository";
-          path = "/repos/notshared/garden";
+          path = "/repos/notshared/salmon-linux";
           waitFor.selector = "[data-repo-wiki]";
         }
       ];
@@ -295,20 +293,20 @@ let
         shots = [
           {
             name = "edit-saved";
-            path = "/wikis/notshared/garden/Planting";
+            path = "/wikis/notshared/salmon-linux/Installing";
             waitFor.selector = "[data-wiki-edit]";
             steps = [
               { click.selector = "[data-wiki-edit]"; }
               {
                 fill = {
                   label = "Text in Markdown";
-                  value = "# Planting\n\nTomatoes go in after the last frost. This year the frost ended on 9 May.\n";
+                  value = "# Installing\n\nBoot the USB stick and pick the disk. The target disk needs at least 32 GB.\n";
                 };
               }
               {
                 fill = {
                   label = "What changed";
-                  value = "Note this year's last frost";
+                  value = "Note the 32 GB minimum";
                 };
               }
               {
@@ -318,13 +316,13 @@ let
                 };
               }
               { gone.selector = "[data-wiki-editor]"; }
-              { waitFor.selector = "[data-wiki-page=\"Planting\"]"; }
+              { waitFor.selector = "[data-wiki-page=\"Installing\"]"; }
             ];
           }
           {
             name = "space-made";
             path = "/wikis";
-            waitFor.selector = "[data-wiki-entry=\"space:notshared/garden\"]";
+            waitFor.selector = "[data-wiki-entry=\"space:notshared/salmon-linux\"]";
             steps = [
               {
                 click = {
@@ -368,9 +366,9 @@ pkgs.testers.nixosTest {
         ../../modules/cloud.nix
         ../../modules/repos.nix
       ];
-      networking.hostName = "mattbox";
+      networking.hostName = "teambox";
       losos = {
-        hostName = "mattbox";
+        hostName = "teambox";
         backend.package = lososPkgs.losos-ctl;
         admin.ui = noLab lososPkgs.losos-admin-ui;
         cloud.enable = true;
@@ -428,7 +426,7 @@ pkgs.testers.nixosTest {
     import os
     import re
 
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     BASE = f"https://{HOST}"
     CA = "/etc/losos-box.pem"
     PASSWORD = "Correct-Horse-Battery-9"
@@ -486,132 +484,132 @@ pkgs.testers.nixosTest {
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/setup/claim"
             " -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"name": "matus", "password": PASSWORD})}'"
+            f" -d '{json.dumps({"name": "juraj", "password": PASSWORD})}'"
         )
         assert out.rsplit("\n", 1)[1] == "200", out
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
 
     with subtest("two people and three repositories"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "Matus", "email": "matus@mattbox.local"})
-        ok("PUT", "/admin/users/eva", {"full_name": "Eva", "email": "eva@mattbox.local"})
+        ok("PUT", "/admin/users/notshared", {"full_name": "Juraj", "email": "juraj@teambox.local"})
+        ok("PUT", "/admin/users/eva", {"full_name": "Eva", "email": "eva@teambox.local"})
         owner = token_for("notshared")
         eva = token_for("eva")
-        ok("POST", "/user/repos", {"name": "garden", "description": "How we look after the garden", "visibility": "internal"}, token=owner)
-        ok("POST", "/user/repos", {"name": "plans", "description": "", "visibility": "private"}, token=owner)
-        ok("POST", "/user/repos", {"name": "recipes", "description": "Soups and bread", "visibility": "public"}, token=eva)
+        ok("POST", "/user/repos", {"name": "salmon-linux", "description": "LosOS for office mini-PCs", "visibility": "internal"}, token=owner)
+        ok("POST", "/user/repos", {"name": "offers", "description": "", "visibility": "private"}, token=owner)
+        ok("POST", "/user/repos", {"name": "kernel-notes", "description": "What we measured on the lab machines", "visibility": "public"}, token=eva)
 
     with subtest("the owner pushes the garden's wiki with git"):
-        url = f"https://x:{owner}@{HOST}/git/notshared/garden.wiki.git"
+        url = f"https://x:{owner}@{HOST}/git/notshared/salmon-linux.wiki.git"
         # No wiki yet: nothing to clone, and the first push makes it.
         laptop.fail(f"git clone -q {url} /tmp/nothing")
         laptop.succeed(
             "mkdir -p /tmp/garden && cd /tmp/garden && git init -q -b main",
             "cp -r ${wiki}/. /tmp/garden/ && chmod -R u+w /tmp/garden",
             "cd /tmp/garden && git add -A"
-            " && git -c user.name=Matus -c user.email=matus@mattbox.local commit -qm 'Start the garden'",
+            " && git -c user.name=Juraj -c user.email=juraj@teambox.local commit -qm 'Start the Salmon Linux wiki'",
             f"cd /tmp/garden && git push -q {url} main",
         )
-        w = ok("GET", "/repos/notshared/garden/wiki", token=owner)
+        w = ok("GET", "/repos/notshared/salmon-linux/wiki", token=owner)
         assert w["exists"] and w["writable"] and w["home"] == "Home", w
         names = [p["name"] for p in w["pages"]]
-        assert names == ["Guides", "Guides/Compost", "Guides/Watering", "Home", "Planting"], names
-        assert w["clone_url"].endswith("/repos/notshared/garden.wiki.git"), w
-        page = ok("GET", "/repos/notshared/garden/wiki/pages/Guides/Watering", token=owner)
-        assert page["title"] == "Watering" and page["sidebar_page"] == "_Sidebar", page
+        assert names == ["Guides", "Guides/Kernel", "Guides/Storage", "Home", "Installing"], names
+        assert w["clone_url"].endswith("/repos/notshared/salmon-linux.wiki.git"), w
+        page = ok("GET", "/repos/notshared/salmon-linux/wiki/pages/Guides/Kernel", token=owner)
+        assert page["title"] == "Kernel" and page["sidebar_page"] == "_Sidebar", page
         assert "Every change is a commit" in page["footer"], page
-        assert page["updated"]["author"] == "Matus", page
+        assert page["updated"]["author"] == "Juraj", page
         # The wiki is no repository of its own.
         names = [r["name"] for r in ok("GET", "/users/notshared/repos", token=owner)]
-        assert sorted(names) == ["garden", "plans"], names
+        assert sorted(names) == ["offers", "salmon-linux"], names
 
     with subtest("Eva writes her public wiki in the browser's way, page by page"):
-        home = ok("PUT", "/repos/eva/recipes/wiki/pages/Home",
-                  {"text": "# Recipes\n\n[[Bean soup]] and rye bread.\n", "sha": None}, token=eva)
-        ok("PUT", "/repos/eva/recipes/wiki/pages/Bean-soup",
-           {"text": "# Bean soup\n\nSoak the beans overnight, then simmer them with thyme for an hour.\n", "sha": None, "message": "Write down the soup"},
+        home = ok("PUT", "/repos/eva/kernel-notes/wiki/pages/Home",
+                  {"text": "# Kernel notes\n\n[[Boot times]] and the Wi-Fi list.\n", "sha": None}, token=eva)
+        ok("PUT", "/repos/eva/kernel-notes/wiki/pages/Boot-times",
+           {"text": "# Boot times\n\nThe 6.18 LTS kernel boots lab-01 in 11 seconds and lab-04 in 19.\n", "sha": None, "message": "Write down the boot times"},
            token=eva)
-        soup = ok("GET", "/repos/eva/recipes/wiki/pages/Bean-soup", token=eva)
-        assert soup["history"][0]["subject"] == "Write down the soup", soup
+        times = ok("GET", "/repos/eva/kernel-notes/wiki/pages/Boot-times", token=eva)
+        assert times["history"][0]["subject"] == "Write down the boot times", times
         # A save over a page that changed meanwhile is refused.
-        code, _ = forge("PUT", "/repos/eva/recipes/wiki/pages/Home",
+        code, _ = forge("PUT", "/repos/eva/kernel-notes/wiki/pages/Home",
                         {"text": "mine", "sha": "0" * 40}, token=eva)
         assert code == 409, code
-        code, _ = forge("PUT", "/repos/eva/recipes/wiki/pages/Bean-soup", {"text": "new", "sha": None}, token=eva)
+        code, _ = forge("PUT", "/repos/eva/kernel-notes/wiki/pages/Boot-times", {"text": "new", "sha": None}, token=eva)
         assert code == 409, code
-        assert ok("GET", "/repos/eva/recipes/wiki/pages/Home", token=eva)["sha"] == home["sha"]
+        assert ok("GET", "/repos/eva/kernel-notes/wiki/pages/Home", token=eva)["sha"] == home["sha"]
 
     with subtest("who reads and who writes"):
         mine = {w["full_name"]: w for w in ok("GET", "/wikis", token=owner)["wikis"]}
-        assert sorted(mine) == ["eva/recipes", "notshared/garden"], mine
-        assert mine["notshared/garden"]["writable"] and not mine["eva/recipes"]["writable"], mine
+        assert sorted(mine) == ["eva/kernel-notes", "notshared/salmon-linux"], mine
+        assert mine["notshared/salmon-linux"]["writable"] and not mine["eva/kernel-notes"]["writable"], mine
         hers = {w["full_name"]: w for w in ok("GET", "/wikis", token=eva)["wikis"]}
-        assert sorted(hers) == ["eva/recipes", "notshared/garden"], hers
-        assert not hers["notshared/garden"]["writable"], hers
-        code, _ = forge("PUT", "/repos/notshared/garden/wiki/pages/Planting", {"text": "x", "sha": None}, token=eva)
+        assert sorted(hers) == ["eva/kernel-notes", "notshared/salmon-linux"], hers
+        assert not hers["notshared/salmon-linux"]["writable"], hers
+        code, _ = forge("PUT", "/repos/notshared/salmon-linux/wiki/pages/Installing", {"text": "x", "sha": None}, token=eva)
         assert code in (403, 404), code
         laptop.fail(f"git ls-remote https://x:{eva}@{HOST}/git/notshared/plans.wiki.git")
-        laptop.succeed(f"git clone -q https://x:{eva}@{HOST}/git/notshared/garden.wiki.git /tmp/eva-garden")
+        laptop.succeed(f"git clone -q https://x:{eva}@{HOST}/git/notshared/salmon-linux.wiki.git /tmp/eva-garden")
         laptop.succeed("echo more >> /tmp/eva-garden/Home.md && cd /tmp/eva-garden"
-                       " && git -c user.name=Eva -c user.email=eva@mattbox.local commit -qam more")
+                       " && git -c user.name=Eva -c user.email=eva@teambox.local commit -qam more")
         laptop.fail("cd /tmp/eva-garden && git push -q origin main")
         # A visitor, through nginx: the public space alone.
-        seen = json.loads(curl(f"{BASE}/git/api/v1/wikis?q=soup"))
-        assert [w["full_name"] for w in seen["wikis"]] == ["eva/recipes"], seen
+        seen = json.loads(curl(f"{BASE}/git/api/v1/wikis?q=boot"))
+        assert [w["full_name"] for w in seen["wikis"]] == ["eva/kernel-notes"], seen
         # The page called so first, then the lines that say it.
-        assert [h["page"] for h in seen["hits"]] == ["Bean-soup", "Home"], seen
-        assert status(f"{BASE}/git/api/v1/repos/notshared/garden/wiki") == 404
-        assert status(f"{BASE}/git/api/v1/repos/notshared/garden/wiki/pages/Home") == 404
+        assert [h["page"] for h in seen["hits"]] == ["Boot-times", "Home"], seen
+        assert status(f"{BASE}/git/api/v1/repos/notshared/salmon-linux/wiki") == 404
+        assert status(f"{BASE}/git/api/v1/repos/notshared/salmon-linux/wiki/pages/Home") == 404
         # The search finds titles first, then lines.
-        hits = ok("GET", "/repos/notshared/garden/wiki/search?q=water", token=owner)["hits"]
-        assert hits[0]["page"] == "Guides/Watering" and hits[0]["line"] is None, hits
+        hits = ok("GET", "/repos/notshared/salmon-linux/wiki/search?q=kernel", token=owner)["hits"]
+        assert hits[0]["page"] == "Guides/Kernel" and hits[0]["line"] is None, hits
         # One hit per page, however many of its lines match.
-        assert [h["page"] for h in hits] == ["Guides/Watering", "Guides", "Home"], hits
+        assert [h["page"] for h in hits] == ["Guides/Kernel", "Guides", "Home"], hits
         # A picture is served as one; a page's file is not.
-        head = curl(f"-D - -o /tmp/beds.png -H 'Authorization: token {owner}' {BASE}/git/api/v1/repos/notshared/garden/wiki/raw/beds.png")
+        head = curl(f"-D - -o /tmp/lab.png -H 'Authorization: token {owner}' {BASE}/git/api/v1/repos/notshared/salmon-linux/wiki/raw/lab.png")
         assert re.search(r"(?im)^content-type: image/png", head), head
         assert re.search(r"(?im)^x-content-type-options: nosniff", head), head
-        laptop.succeed("cmp /tmp/beds.png ${beds}")
-        assert status(f"-H 'Authorization: token {owner}' {BASE}/git/api/v1/repos/notshared/garden/wiki/raw/Home.md") == 404
-        assert status(f"{BASE}/git/api/v1/repos/notshared/garden/wiki/raw/beds.png") == 404
+        laptop.succeed("cmp /tmp/lab.png ${lab}")
+        assert status(f"-H 'Authorization: token {owner}' {BASE}/git/api/v1/repos/notshared/salmon-linux/wiki/raw/Home.md") == 404
+        assert status(f"{BASE}/git/api/v1/repos/notshared/salmon-linux/wiki/raw/lab.png") == 404
         # Published sites: the page is there for anyone, the data for whom it is.
-        assert status(f"{BASE}/wiki/eva/recipes/Bean-soup") == 200
+        assert status(f"{BASE}/wiki/eva/kernel-notes/Boot-times") == 200
         assert status(f"{BASE}/wiki/") == 200
 
     with subtest("a folder of notes published as a knowledge base"):
         head = curl(
             f"-D - -o /dev/null {BASE}/auth/api/firstfactor -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"username": "matus", "password": PASSWORD})}'"
+            f" -d '{json.dumps({"username": "juraj", "password": PASSWORD})}'"
         )
         m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
         assert m, head
         me = f"-H 'Cookie: {m.group(1)}'"
         dav = f"{BASE}/remote.php/webdav"
         laptop.wait_until_succeeds(
-            f"curl -sf --cacert {CA} -u 'matus:{PASSWORD}' -X PROPFIND -H 'Depth: 0' {dav}/ -o /dev/null",
+            f"curl -sf --cacert {CA} -u 'juraj:{PASSWORD}' -X PROPFIND -H 'Depth: 0' {dav}/ -o /dev/null",
             timeout=120,
         )
-        curl(f"-f -u 'matus:{PASSWORD}' -X MKCOL {dav}/Birds")
+        curl(f"-f -u 'juraj:{PASSWORD}' -X MKCOL {dav}/Lab%20machines")
         laptop.succeed(
-            "printf '# Ducks\\n\\nDucks like the water by the shed.\\n' > /tmp/Ducks.md",
-            "printf '# Robins\\n\\nA robin follows whoever digs.\\n' > /tmp/Robins.md",
+            "printf '# lab-01\\n\\nBoots the 6.18 LTS kernel in 11 seconds.\\n' > /tmp/lab-01.md",
+            "printf '# lab-04\\n\\nThe one with the loud fan.\\n' > /tmp/lab-04.md",
         )
-        curl(f"-f -u 'matus:{PASSWORD}' -T /tmp/Ducks.md {dav}/Birds/Ducks.md")
-        curl(f"-f -u 'matus:{PASSWORD}' -T /tmp/Robins.md {dav}/Birds/Robins.md")
+        curl(f"-f -u 'juraj:{PASSWORD}' -T /tmp/lab-01.md {dav}/Lab%20machines/lab-01.md")
+        curl(f"-f -u 'juraj:{PASSWORD}' -T /tmp/lab-04.md {dav}/Lab%20machines/lab-04.md")
         out = curl(
             f"-f -X POST {me} -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"path": "Birds", "title": "Bird notes", "audience": "anyone"})}' {BASE}/cloud/api/kb"
+            f" -d '{json.dumps({"path": "Lab machines", "title": "Lab machines", "audience": "anyone"})}' {BASE}/cloud/api/kb"
         )
-        assert json.loads(out)["slug"] == "bird-notes", out
-        index = json.loads(curl(f"'{BASE}/kb/api/?q=water'"))
-        assert [s["title"] for s in index["sites"]] == ["Bird notes"], index
-        assert [h["path"] for h in index["hits"]] == ["Ducks.md"], index
+        assert json.loads(out)["slug"] == "lab-machines", out
+        index = json.loads(curl(f"'{BASE}/kb/api/?q=kernel'"))
+        assert [s["title"] for s in index["sites"]] == ["Lab machines"], index
+        assert [h["path"] for h in index["hits"]] == ["lab-01.md"], index
 
     def capture(name, out):
         try:
             laptop.succeed(
                 f"losos-capture --base {BASE} --plan /etc/losos-test/plan-{name}.json"
-                f" --out /tmp/shots/{out} --user matus --password '{PASSWORD}'",
+                f" --out /tmp/shots/{out} --user juraj --password '{PASSWORD}'",
                 timeout=3600,
             )
         finally:
@@ -625,13 +623,13 @@ pkgs.testers.nixosTest {
 
     with subtest("an edit and a new space, made in the browser"):
         capture("edit", "edit")
-        planting = ok("GET", "/repos/notshared/garden/wiki/pages/Planting", token=owner)
-        assert "frost ended on 9 May" in planting["text"], planting
-        assert planting["history"][0]["subject"] == "Note this year's last frost", planting
+        planting = ok("GET", "/repos/notshared/salmon-linux/wiki/pages/Installing", token=owner)
+        assert "needs at least 32 GB" in planting["text"], planting
+        assert planting["history"][0]["subject"] == "Note the 32 GB minimum", planting
         # Saved by whoever signed in, under the name LosOS Login gives them.
-        assert planting["history"][0]["author"] == "matus", planting
-        laptop.succeed(f"cd /tmp/garden && git pull -q https://x:{owner}@{HOST}/git/notshared/garden.wiki.git main")
-        laptop.succeed("grep -q 'frost ended on 9 May' /tmp/garden/Planting.md")
+        assert planting["history"][0]["author"] == "juraj", planting
+        laptop.succeed(f"cd /tmp/garden && git pull -q https://x:{owner}@{HOST}/git/notshared/salmon-linux.wiki.git main")
+        laptop.succeed("grep -q 'needs at least 32 GB' /tmp/garden/Installing.md")
         repo = ok("GET", "/repos/notshared/Team-handbook", token=owner)
         assert repo["visibility"] == "internal", repo
         assert ok("GET", "/repos/notshared/Team-handbook/wiki", token=owner)["home"] == "Home"

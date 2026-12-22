@@ -48,7 +48,7 @@ let
     preBuild = ''
       for f in core-pkg/losos_lab_core; do
         mkdir -p "src/lab/$(dirname "$f")"
-        echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
+        echo 'export default function init() { throw new Error("not in this build"); } export class DiagramCore {}' > "src/lab/$f.js"
         : > "src/lab/''${f}_bg.wasm"
       done
     '';
@@ -804,9 +804,9 @@ pkgs.testers.nixosTest {
             ignore_https_errors=True,
             **({"record_video_dir": f"{FILM}/raw", "record_video_size": {"width": 2560, "height": 1800}} if name == "matus" and FILMING else {}),
         )
+        context.add_init_script(f"for (const k of ['losos-tour', 'losos-tour:{name}']) localStorage.setItem(k, 'seen');")  # tour taken
         if name == "matus":
             clip_start["matus"] = time.time()
-        if name == "matus":
             context.add_init_script(SLIDE)
         page = context.new_page()
         page.set_default_timeout(90000)

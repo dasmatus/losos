@@ -16,6 +16,8 @@ im LAN ein Docker-Swarm-Mesh starten oder ihm beitreten.
 
 ![Die Mesh-Seite auf einer Box ohne Edge-Gateway mit dem Hinweis, dass die Box ohne Edge-Gateway, Tunnel und Mesh-Cluster läuft, und ausgegrauten Netzwerk- und Mesh-Schaltern.](@site/docs/img/mesh-edgeless-de.png)
 
+![Der Bereich Mesh auf teambox, einer Box ohne Edge: kein Edge, die Mesh-Schalter, die einen brauchen, sind aus.](@site/docs/img/mesh-edgeless-de.png)
+
 ## Was funktioniert und was nicht
 
 | | Edgelose Box |
@@ -40,6 +42,8 @@ danach eine Box ab, die unter demselben Namen mit einem anderen Schlüssel
 kommt. Das ist dieselbe Verbindung, die LosOS Cloud mit einer Edge nutzt,
 also funktionieren Dateifreigabe und gemeinsames Bearbeiten genauso. Auf
 einer edgelosen Box ist sie standardmäßig an (`losos.cloud.mesh.enable`).
+
+![Mit dir geteilt, für Eva auf labbox: Booth plan.md von juraj@teambox.local, über das LAN ohne Edge geteilt.](@site/docs/img/edgeless-shared-de.png)
 
 ## Der Schalter
 

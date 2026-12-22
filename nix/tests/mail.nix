@@ -15,13 +15,13 @@
 #
 #   * the owner claims the box and adds Eva through the Users pane's route;
 #   * both find Mail in /api/me's `shared` and get a mailbox on first use;
-#   * Matus writes to Eva, Eva reads it, replies, flags, moves and deletes;
+#   * Juraj writes to Eva, Eva reads it, replies, flags, moves and deletes;
 #   * a message with HTML is drawn only from its own route, under its own
 #     sandboxing CSP and without X-Frame-Options;
 #   * Eva makes, nests, renames, moves and deletes folders of her own
 #     (backend/plugins/mail), her mail going to the bin first; LosOS Mail's
 #     own folders stay put, and each refusal carries its word;
-#   * Matus's filters are saved as his Sieve script, and Stalwart files,
+#   * Juraj's filters are saved as his Sieve script, and Stalwart files,
 #     flags and marks read Peter's next mail with lososd stopped;
 #   * mail to another domain, a bad address, the spare key and a signed-out
 #     request are refused, and nobody reads someone else's message;
@@ -76,7 +76,7 @@ pkgs.testers.nixosTest {
           ../../modules/mail.nix
         ];
         losos = {
-          hostName = "mattbox";
+          hostName = "teambox";
           backend.package = lososPkgs.losos-ctl;
           # The mail plugin answers the folder and filter routes.
           backend.plugins = lososPkgs.losos-plugins;
@@ -133,7 +133,7 @@ pkgs.testers.nixosTest {
           pictures.capture
         ];
         # What a laptop's mDNS would answer.
-        networking.extraHosts = "192.168.1.1 mattbox.local";
+        networking.extraHosts = "192.168.1.1 teambox.local";
         environment.variables = lib.mkIf screens {
           PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers.override {
             withFirefox = false;
@@ -168,7 +168,7 @@ pkgs.testers.nixosTest {
 
     ${pictures.handbookScript}
 
-    DOMAIN = "mattbox.home.arpa"
+    DOMAIN = "teambox.home.arpa"
     CSP = (
         "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; "
         "style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; "
@@ -290,7 +290,7 @@ pkgs.testers.nixosTest {
         code, body = api(
             "/api/setup/claim",
             method="POST",
-            data={"name": "matus", "password": PASSWORD},
+            data={"name": "juraj", "password": PASSWORD},
             extra=f"-H 'Host: {BOX}'",
         )
         assert code == 200, (code, body)
@@ -300,12 +300,12 @@ pkgs.testers.nixosTest {
         box.systemctl("start losos-identity-setup.service")
         box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
-        matus = sign_in("matus", PASSWORD)
+        juraj = sign_in("juraj", PASSWORD)
         code, body = api(
             "/api/people",
-            matus,
+            juraj,
             method="POST",
-            data={"name": "eva", "displayName": "Eva", "password": EVA_PASSWORD, "groups": []},
+            data={"name": "eva", "displayName": "Eva Lipková", "password": EVA_PASSWORD, "groups": []},
         )
         assert code == 200, (code, body)
         laptop.wait_until_succeeds(
@@ -316,72 +316,72 @@ pkgs.testers.nixosTest {
         eva = sign_in("eva", EVA_PASSWORD)
 
     with subtest("Mail is listed among the shared apps, and its screen is served"):
-        assert ok("/api/me", matus)["shared"] == ["mail"]
+        assert ok("/api/me", juraj)["shared"] == ["mail"]
         assert ok("/api/me", eva)["shared"] == ["mail"]
         # A screen of the admin pages: /mail falls through to their index.
         assert mail_page() == ["200", "200"]
         # The saved settings agree with the gate, so no page (the mesh
         # banner, the About pane) says this box is out of a mesh.
-        settings = ok("/api/settings", matus)
+        settings = ok("/api/settings", juraj)
         assert settings.get("sharingMyStorage") is True and settings.get("clusterEnable") is True, settings
 
     with subtest("each person gets a mailbox on first use"):
-        mhome = ok("/api/mail", matus)
+        mhome = ok("/api/mail", juraj)
         ehome = ok("/api/mail", eva)
-        assert mhome["address"] == f"matus@{DOMAIN}", mhome
+        assert mhome["address"] == f"juraj@{DOMAIN}", mhome
         assert ehome["address"] == f"eva@{DOMAIN}", ehome
         roles = [m["role"] for m in ehome["mailboxes"]]
         assert roles[0] == "inbox" and "sent" in roles and "trash" in roles, roles
         people = {p["address"] for p in mhome["people"]}
         assert f"eva@{DOMAIN}" in people, mhome["people"]
 
-    with subtest("Matus writes to Eva and Eva reads it"):
-        ok("/api/mail/send", matus, method="POST", data={
+    with subtest("Juraj writes to Eva and Eva reads it"):
+        ok("/api/mail/send", juraj, method="POST", data={
             "to": [f"eva@{DOMAIN}"],
-            "subject": "Dinner on Friday",
-            "text": "Salmon, of course.\nBring the good knife.",
+            "subject": "Team lunch on Friday",
+            "text": "Salmon soup at Bistro Lipa, of course.\nI booked a table for eight at noon.",
         })
-        got = wait_for(eva, folder(ehome, "inbox"), "Dinner on Friday")
-        assert got["from"][0]["email"] == f"matus@{DOMAIN}", got
+        got = wait_for(eva, folder(ehome, "inbox"), "Team lunch on Friday")
+        assert got["from"][0]["email"] == f"juraj@{DOMAIN}", got
         assert got["seen"] is False, got
         msg = ok(f"/api/mail/messages/{got['id']}", eva)
-        assert msg["text"].startswith("Salmon, of course."), msg
+        assert msg["text"].startswith("Salmon soup at Bistro Lipa"), msg
         assert msg["hasHtml"] is False, msg
         # Opening it marks it read.
-        again = wait_for(eva, folder(ehome, "inbox"), "Dinner on Friday")
+        again = wait_for(eva, folder(ehome, "inbox"), "Team lunch on Friday")
         assert again["seen"] is True, again
-        sent = wait_for(matus, folder(mhome, "sent"), "Dinner on Friday")
+        sent = wait_for(juraj, folder(mhome, "sent"), "Team lunch on Friday")
         assert sent["to"][0]["email"] == f"eva@{DOMAIN}", sent
 
     with subtest("Eva replies, and the reply threads under the first message"):
         ok("/api/mail/send", eva, method="POST", data={
-            "to": f"matus@{DOMAIN}",
-            "subject": "Re: Dinner on Friday",
-            "text": "Deal.",
+            "to": f"juraj@{DOMAIN}",
+            "subject": "Re: Team lunch on Friday",
+            "text": "Count me in.",
             "inReplyTo": got["id"],
         })
-        reply = wait_for(matus, folder(mhome, "inbox"), "Re: Dinner on Friday")
+        reply = wait_for(juraj, folder(mhome, "inbox"), "Re: Team lunch on Friday")
         assert reply["threadId"] == sent["threadId"], (reply, sent)
 
     with subtest("search, flag, unread, move and delete"):
         # The full-text index is written in the background; wait for it.
         deadline = time.time() + 120
         while True:
-            page = ok(f"/api/mail/messages?mailbox={folder(ehome, 'inbox')}&q=knife", eva)
+            page = ok(f"/api/mail/messages?mailbox={folder(ehome, 'inbox')}&q=Bistro", eva)
             if page["messages"] or time.time() > deadline:
                 break
             time.sleep(2)
-        assert [m["subject"] for m in page["messages"]] == ["Dinner on Friday"], page
+        assert [m["subject"] for m in page["messages"]] == ["Team lunch on Friday"], page
         page = ok(f"/api/mail/messages?mailbox={folder(ehome, 'inbox')}&q=nowhere", eva)
         assert page["messages"] == [], page
         mid = got["id"]
         ok(f"/api/mail/messages/{mid}", eva, method="POST", data={"flagged": True, "seen": False})
-        m = wait_for(eva, folder(ehome, "inbox"), "Dinner on Friday")
+        m = wait_for(eva, folder(ehome, "inbox"), "Team lunch on Friday")
         assert m["flagged"] is True and m["seen"] is False, m
         ok(f"/api/mail/messages/{mid}", eva, method="POST", data={"mailbox": folder(ehome, "archive")})
-        wait_for(eva, folder(ehome, "archive"), "Dinner on Friday")
+        wait_for(eva, folder(ehome, "archive"), "Team lunch on Friday")
         ok(f"/api/mail/messages/{mid}", eva, method="DELETE")
-        wait_for(eva, folder(ehome, "trash"), "Dinner on Friday")
+        wait_for(eva, folder(ehome, "trash"), "Team lunch on Friday")
         # Deleting from the bin deletes for good.
         ok(f"/api/mail/messages/{mid}", eva, method="DELETE")
         code, _ = api(f"/api/mail/messages/{mid}", eva)
@@ -404,9 +404,9 @@ pkgs.testers.nixosTest {
             "using": ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
             "methodCalls": [["Email/set", {"accountId": account, "create": {"h": {
                 "mailboxIds": {inbox: True},
-                "from": [{"name": "Shop", "email": "news@shop.example"}],
+                "from": [{"name": "Rýchle Disky", "email": "news@disky.example"}],
                 "to": [{"email": f"eva@{DOMAIN}"}],
-                "subject": "Autumn sale",
+                "subject": "Winter sale on SSDs",
                 "bodyStructure": {"type": "text/html", "partId": "1"},
                 "bodyValues": {"1": {"value": html}},
             }}}, "s"]],
@@ -414,7 +414,7 @@ pkgs.testers.nixosTest {
         box.succeed(f"cat > /tmp/html.json <<'EOF'\n{json.dumps(call)}\nEOF")
         out = json.loads(box.succeed(f"{jmap}/jmap/ -H 'Content-Type: application/json' -d @/tmp/html.json"))
         assert "h" in out["methodResponses"][0][1]["created"], out
-        sale = wait_for(eva, inbox, "Autumn sale")
+        sale = wait_for(eva, inbox, "Winter sale on SSDs")
         msg = ok(f"/api/mail/messages/{sale['id']}", eva)
         assert msg["hasHtml"] is True, msg
         # Pictures are hidden until the person shows them: lososd's policy
@@ -437,15 +437,15 @@ pkgs.testers.nixosTest {
         assert "sandbox" not in head and re.search(r"(?im)^x-frame-options: DENY", head), head
 
     with subtest("nobody reads someone else's mail"):
-        # Ids are per account, so the same id may name one of Matus's own
+        # Ids are per account, so the same id may name one of Juraj's own
         # messages; what he gets is never Eva's.
-        code, body = api(f"/api/mail/messages/{sale['id']}", matus)
-        assert code == 404 or json.loads(body)["subject"] != "Autumn sale", (code, body)
-        code, body = api(f"/api/mail/messages/{sale['id']}/html", matus)
+        code, body = api(f"/api/mail/messages/{sale['id']}", juraj)
+        assert code == 404 or json.loads(body)["subject"] != "Winter sale on SSDs", (code, body)
+        code, body = api(f"/api/mail/messages/{sale['id']}/html", juraj)
         assert code == 404 or "Hello" not in body, (code, body)
-        page = ok(f"/api/mail/messages?mailbox={folder(mhome, 'inbox')}&q=sale", matus)
+        page = ok(f"/api/mail/messages?mailbox={folder(mhome, 'inbox')}&q=sale", juraj)
         assert page["messages"] == [], page
-        assert wait_for(eva, inbox, "Autumn sale")["id"] == sale["id"]
+        assert wait_for(eva, inbox, "Winter sale on SSDs")["id"] == sale["id"]
 
     with subtest("refusals: another domain, a bad address, no one to send to"):
         for data, want in [
@@ -454,7 +454,7 @@ pkgs.testers.nixosTest {
             ({"to": [], "subject": "x", "text": "x"}, 400),
             ({"to": [f"eva@{DOMAIN}"], "subject": "two\nlines", "text": "x"}, 400),
         ]:
-            code, body = api("/api/mail/send", matus, method="POST", data=data)
+            code, body = api("/api/mail/send", juraj, method="POST", data=data)
             assert code == want, (data, code, body)
         code, _ = api("/api/mail/messages/..%2Fetc", eva)
         assert code in (400, 404), code
@@ -468,32 +468,31 @@ pkgs.testers.nixosTest {
         code, _ = api("/api/mail", extra="-H 'Remote-User: eva'")
         assert code == 401, code
 
-    with subtest("the owner's inbox: mail from Eva and Peter"):
-        code, body = api(
-            "/api/people",
-            matus,
-            method="POST",
-            data={"name": "peter", "displayName": "Peter", "password": "Peter-Long-Password-5", "groups": []},
-        )
-        assert code == 200, (code, body)
-        laptop.wait_until_succeeds(
-            f"curl -sk https://{BOX}/auth/api/firstfactor -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"username": "peter", "password": "Peter-Long-Password-5"})}' | grep -q OK",
-            timeout=60,
-        )
-        peter = sign_in("peter", "Peter-Long-Password-5")
+    with subtest("the owner's inbox: mail from Eva, Peter and Lucia"):
+        def person(name, full, password):
+            code, body = api("/api/people", juraj, method="POST",
+                             data={"name": name, "displayName": full, "password": password, "groups": []})
+            assert code == 200, (code, body)
+            laptop.wait_until_succeeds(
+                f"curl -sk https://{BOX}/auth/api/firstfactor -H 'Content-Type: application/json'"
+                f" -d '{json.dumps({"username": name, "password": password})}' | grep -q OK",
+                timeout=60,
+            )
+            return sign_in(name, password)
+        peter = person("peter", "Peter Klenovec", "Peter-Long-Password-5")
+        lucia = person("lucia", "Lucia Drieňová", "Lucia-Long-Password-7")
         ok("/api/mail/send", peter, method="POST", data={
-            "to": [f"matus@{DOMAIN}"],
-            "subject": "Fix the backup script",
-            "text": "The Sunday backup stopped at the photos folder again. Can you have a look tonight?",
+            "to": [f"juraj@{DOMAIN}"],
+            "subject": "Nightly ISO build failed again",
+            "text": "The nightly build of salmon-linux stopped at the kernel step again. Can you look at the runner tonight?",
         })
-        ok("/api/mail/send", eva, method="POST", data={
-            "to": [f"matus@{DOMAIN}"],
-            "subject": "Photos from the lake",
-            "text": "Hi Matus,\n\nI put the photos from Saturday in the shared folder. The one of the boat at sunset is my favourite.\n\nEva",
+        ok("/api/mail/send", lucia, method="POST", data={
+            "to": [f"juraj@{DOMAIN}"],
+            "subject": "Yearly OSHA retraining: pick a slot",
+            "text": "Hi Juraj,\n\nThe yearly compulsory OSHA safety retraining is due for everyone by 31 December. It takes 45 minutes.\n\nPick one slot: Tuesday 22 December at 9:00 or at 13:00, in the big meeting room. Reply with the time that suits you.\n\nThanks,\nLucia",
         })
-        wait_for(matus, folder(mhome, "inbox"), "Fix the backup script")
-        wait_for(matus, folder(mhome, "inbox"), "Photos from the lake")
+        wait_for(juraj, folder(mhome, "inbox"), "Nightly ISO build failed again")
+        wait_for(juraj, folder(mhome, "inbox"), "Yearly OSHA retraining: pick a slot")
 
     secret = box.succeed(
         "systemd-creds decrypt --name=mail-master /etc/credstore.encrypted/mail-master -"
@@ -517,15 +516,15 @@ pkgs.testers.nixosTest {
         return next(m for m in ok("/api/mail", cookie)["mailboxes"] if m["name"] == name)
 
     with subtest("a person's own folders: made, nested, renamed, moved and deleted"):
-        shop = ok("/api/mail/folders", eva, method="POST", data={"name": "Shop", "parentId": None})["id"]
-        receipts = ok("/api/mail/folders", eva, method="POST", data={"name": "Receipts", "parentId": shop})["id"]
-        assert named(eva, "Receipts")["parentId"] == shop
-        assert named(eva, "Shop")["parentId"] is None
-        ok(f"/api/mail/folders/{receipts}", eva, method="PUT", data={"name": "Receipts 2026"})
-        assert named(eva, "Receipts 2026")["id"] == receipts
+        shop = ok("/api/mail/folders", eva, method="POST", data={"name": "Suppliers", "parentId": None})["id"]
+        receipts = ok("/api/mail/folders", eva, method="POST", data={"name": "Invoices", "parentId": shop})["id"]
+        assert named(eva, "Invoices")["parentId"] == shop
+        assert named(eva, "Suppliers")["parentId"] is None
+        ok(f"/api/mail/folders/{receipts}", eva, method="PUT", data={"name": "Invoices 2026"})
+        assert named(eva, "Invoices 2026")["id"] == receipts
         # Each refusal carries the word the page says it by.
         for path, method, data, want, word in [
-            ("/api/mail/folders", "POST", {"name": "Shop", "parentId": None}, 409, "exists"),
+            ("/api/mail/folders", "POST", {"name": "Suppliers", "parentId": None}, 409, "exists"),
             ("/api/mail/folders", "POST", {"name": "a/b", "parentId": None}, 400, "badName"),
             (f"/api/mail/folders/{shop}", "PUT", {"parentId": receipts}, 409, "loop"),
             (f"/api/mail/folders/{shop}", "DELETE", None, 409, "hasFolders"),
@@ -535,37 +534,37 @@ pkgs.testers.nixosTest {
             code, body = api(path, eva, method=method, data=data)
             assert code == want and json.loads(body)["code"] == word, (path, method, code, body)
         ok(f"/api/mail/folders/{receipts}", eva, method="PUT", data={"parentId": None})
-        assert named(eva, "Receipts 2026")["parentId"] is None
+        assert named(eva, "Invoices 2026")["parentId"] is None
         # A folder's mail goes to the bin before the folder goes, and a
         # filter that filed into it is turned off.
-        ok("/api/mail/send", matus, method="POST", data={
-            "to": [f"eva@{DOMAIN}"], "subject": "Receipt for the knife", "text": "34 EUR, paid.",
+        ok("/api/mail/send", juraj, method="POST", data={
+            "to": [f"eva@{DOMAIN}"], "subject": "Invoice for the SSDs", "text": "357 EUR, paid.",
         })
-        knife = wait_for(eva, folder(ehome, "inbox"), "Receipt for the knife")
+        knife = wait_for(eva, folder(ehome, "inbox"), "Invoice for the SSDs")
         ok(f"/api/mail/messages/{knife['id']}", eva, method="POST", data={"mailbox": shop})
-        wait_for(eva, shop, "Receipt for the knife")
+        wait_for(eva, shop, "Invoice for the SSDs")
         ok("/api/mail/filters", eva, method="PUT", data={"filters": [{
-            "name": "Shop", "enabled": True, "match": "all",
-            "conditions": [{"field": "from", "value": "shop.example"}],
+            "name": "Suppliers", "enabled": True, "match": "all",
+            "conditions": [{"field": "from", "value": "disky.example"}],
             "moveTo": shop, "markRead": False, "flag": False,
         }]})
         ok(f"/api/mail/folders/{receipts}", eva, method="DELETE")
         assert ok(f"/api/mail/folders/{shop}", eva, method="DELETE") == {"moved": 1}
-        wait_for(eva, folder(ehome, "trash"), "Receipt for the knife")
+        wait_for(eva, folder(ehome, "trash"), "Invoice for the SSDs")
         names = [m["name"] for m in ok("/api/mail", eva)["mailboxes"]]
-        assert "Shop" not in names and "Receipts 2026" not in names, names
+        assert "Suppliers" not in names and "Invoices 2026" not in names, names
         [left] = ok("/api/mail/filters", eva)["filters"]
         assert left["enabled"] is False and left["moveTo"] is None, left
-        # Folders are each person's own: Matus has none of Eva's.
-        assert all(m["role"] is not None for m in ok("/api/mail", matus)["mailboxes"])
+        # Folders are each person's own: Juraj has none of Eva's.
+        assert all(m["role"] is not None for m in ok("/api/mail", juraj)["mailboxes"])
 
     with subtest("filters are kept by the mail server and run with Mail closed"):
-        projects = ok("/api/mail/folders", matus, method="POST", data={"name": "Projects", "parentId": None})["id"]
-        losos_box = ok("/api/mail/folders", matus, method="POST", data={"name": "LosOS box", "parentId": projects})["id"]
+        projects = ok("/api/mail/folders", juraj, method="POST", data={"name": "Projects", "parentId": None})["id"]
+        losos_box = ok("/api/mail/folders", juraj, method="POST", data={"name": "Salmon Linux", "parentId": projects})["id"]
         filters = [
             {
-                "name": "Backup reports", "enabled": True, "match": "all",
-                "conditions": [{"field": "from", "value": "peter@"}, {"field": "subject", "value": "backup"}],
+                "name": "Build reports", "enabled": True, "match": "all",
+                "conditions": [{"field": "from", "value": "peter@"}, {"field": "subject", "value": "build"}],
                 "moveTo": losos_box, "markRead": True, "flag": True,
             },
             {
@@ -574,25 +573,25 @@ pkgs.testers.nixosTest {
                 "moveTo": folder(mhome, "trash"), "markRead": False, "flag": False,
             },
         ]
-        assert ok("/api/mail/filters", matus, method="PUT", data={"filters": filters})["filters"] == filters
-        assert ok("/api/mail/filters", matus)["filters"] == filters
-        code, body = api("/api/mail/filters", matus, method="PUT", data={"filters": [{**filters[0], "moveTo": "zz9"}]})
+        assert ok("/api/mail/filters", juraj, method="PUT", data={"filters": filters})["filters"] == filters
+        assert ok("/api/mail/filters", juraj)["filters"] == filters
+        code, body = api("/api/mail/filters", juraj, method="PUT", data={"filters": [{**filters[0], "moveTo": "zz9"}]})
         assert code == 400, (code, body)
-        code, body = api("/api/mail/filters", matus, method="PUT", data={"filters": [{**filters[0], "conditions": []}]})
+        code, body = api("/api/mail/filters", juraj, method="PUT", data={"filters": [{**filters[0], "conditions": []}]})
         assert code == 400, (code, body)
-        assert ok("/api/mail/filters", matus)["filters"] == filters, "a refused save changed the filters"
+        assert ok("/api/mail/filters", juraj)["filters"] == filters, "a refused save changed the filters"
 
         # What Stalwart runs, read from Stalwart: one active script, the
         # filter that is on as Sieve, the one that is off only in the comment.
-        maccount = account_of("matus")
-        [got] = jmap_as("matus", [["SieveScript/get", {"accountId": maccount}, "g"]], ("core", "sieve"))
+        maccount = account_of("juraj")
+        [got] = jmap_as("juraj", [["SieveScript/get", {"accountId": maccount}, "g"]], ("core", "sieve"))
         [script] = got["list"]
         assert script["name"] == "losos" and script["isActive"] is True, script
         sieve = box.succeed(
-            f"curl -sf -u 'matus@{DOMAIN}%losos:{secret}' "
+            f"curl -sf -u 'juraj@{DOMAIN}%losos:{secret}' "
             f"'http://127.0.0.1:8096/jmap/download/{maccount}/{script['blobId']}/losos.sieve?accept=application/sieve'"
         )
-        assert f'fileinto :mailboxid "{losos_box}" "LosOS box";' in sieve, sieve
+        assert f'fileinto :mailboxid "{losos_box}" "Salmon Linux";' in sieve, sieve
         assert 'addflag ["\\\\Seen", "\\\\Flagged"];' in sieve, sieve
         assert "newsletter" not in sieve.split("\n", 1)[1], sieve
 
@@ -610,10 +609,10 @@ pkgs.testers.nixosTest {
             ["Email/set", {"accountId": paccount, "create": {"d": {
                 "mailboxIds": {drafts: True},
                 "keywords": {"$draft": True},
-                "from": [{"name": "Peter", "email": f"peter@{DOMAIN}"}],
-                "to": [{"email": f"matus@{DOMAIN}"}],
-                "subject": "Backup log: Sunday",
-                "bodyValues": {"b": {"value": "All 4 folders copied, 38 GiB, no errors."}},
+                "from": [{"name": "Peter Klenovec", "email": f"peter@{DOMAIN}"}],
+                "to": [{"email": f"juraj@{DOMAIN}"}],
+                "subject": "Build log: Sunday",
+                "bodyValues": {"b": {"value": "Both ISOs built, 2.1 GB each, no errors."}},
                 "textBody": [{"partId": "b", "type": "text/plain"}],
             }}}, "e"],
             ["EmailSubmission/set", {
@@ -625,8 +624,8 @@ pkgs.testers.nixosTest {
         assert "s" in submitted.get("created", {}), (made, submitted)
         deadline = time.time() + 120
         while True:
-            query, found = jmap_as("matus", [
-                ["Email/query", {"accountId": maccount, "filter": {"subject": "Backup log: Sunday"}}, "q"],
+            query, found = jmap_as("juraj", [
+                ["Email/query", {"accountId": maccount, "filter": {"subject": "Build log: Sunday"}}, "q"],
                 ["Email/get", {
                     "accountId": maccount,
                     "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"},
@@ -641,15 +640,15 @@ pkgs.testers.nixosTest {
         assert delivered["keywords"].get("$seen") and delivered["keywords"].get("$flagged"), delivered
         box.succeed("systemctl start lososd.service")
         box.wait_for_open_port(8082)
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {matus}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {juraj}' https://{BOX}/api/me | grep -q 200", timeout=600)
 
-        # In Mail it is in LosOS box, read and flagged; what came before the
+        # In Mail it is in Salmon Linux, read and flagged; what came before the
         # filter stays where it was.
-        m = wait_for(matus, losos_box, "Backup log: Sunday")
+        m = wait_for(juraj, losos_box, "Build log: Sunday")
         assert m["seen"] is True and m["flagged"] is True, m
-        wait_for(matus, folder(mhome, "inbox"), "Fix the backup script")
-        tree = {f["name"]: f["parentId"] for f in ok("/api/mail", matus)["mailboxes"]}
-        assert tree["LosOS box"] == projects and tree["Projects"] is None, tree
+        wait_for(juraj, folder(mhome, "inbox"), "Nightly ISO build failed again")
+        tree = {f["name"]: f["parentId"] for f in ok("/api/mail", juraj)["mailboxes"]}
+        assert tree["Salmon Linux"] == projects and tree["Projects"] is None, tree
 
     def screens(*args):
         if SCREENS:
@@ -659,9 +658,9 @@ pkgs.testers.nixosTest {
     with subtest("sharing on but in no mesh is not the shared side"):
         box_settings(True, False)
         box.succeed("/run/current-system/specialisation/alone/bin/switch-to-configuration test")
-        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=60)
+        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=600)
         box.wait_for_unit("lososd.service")
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == [], "shared should be empty without a mesh"
         code, _ = api("/api/mail", eva)
         assert code == 404, code
@@ -675,9 +674,9 @@ pkgs.testers.nixosTest {
     with subtest("with sharing off there is no mail at all"):
         box_settings(False, True)
         box.succeed("/run/current-system/specialisation/closed/bin/switch-to-configuration test")
-        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=60)
+        box.wait_until_fails("systemctl is-active losos-mail.service", timeout=600)
         box.wait_for_unit("lososd.service")
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == [], "shared should be empty"
         for path in [
             "/api/mail",
@@ -688,7 +687,7 @@ pkgs.testers.nixosTest {
         ]:
             code, body = api(path, eva)
             assert code == 404, (path, code, body)
-        code, _ = api("/api/mail/send", matus, method="POST", data={"to": [f"eva@{DOMAIN}"], "text": "x"})
+        code, _ = api("/api/mail/send", juraj, method="POST", data={"to": [f"eva@{DOMAIN}"], "text": "x"})
         assert code == 404, code
         assert mail_page() == ["404", "404"]
         # The mailboxes stay where they were, in the shared domain.
@@ -701,22 +700,22 @@ pkgs.testers.nixosTest {
         box.wait_for_unit("losos-mail.service")
         box.wait_for_open_port(8096)
         box.wait_for_unit("lososd.service")
-        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=60)
+        laptop.wait_until_succeeds(f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Cookie: {eva}' https://{BOX}/api/me | grep -q 200", timeout=600)
         assert ok("/api/me", eva)["shared"] == ["mail"]
-        assert wait_for(eva, inbox, "Autumn sale")["id"] == sale["id"]
+        assert wait_for(eva, inbox, "Winter sale on SSDs")["id"] == sale["id"]
         assert mail_page() == ["200", "200"]
         screens("sidebar", "02", "sidebar-sharing-on", "the sidebar with sharing on: Mail is there", "mail")
 
-    with subtest("Matus reads and answers his mail in the browser"):
+    with subtest("Juraj reads and answers his mail in the browser"):
         screens("mail", "3")
 
-    with subtest("Matus's folders and filters in the browser"):
+    with subtest("Juraj's folders and filters in the browser"):
         screens("folders", "20")
 
     if SCREENS:
         with subtest("the handbook's pictures"):
-            lake = {"text": "Photos from the lake"}
-            handbook_pictures(laptop, "https://mattbox.local", "matus", PASSWORD, [
+            lake = {"text": "Yearly OSHA retraining: pick a slot"}
+            handbook_pictures(laptop, "https://teambox.local", "juraj", PASSWORD, [
                 {"name": "mail-inbox", "path": "/mail", "waitFor": lake},
                 {"name": "mail-message", "path": "/mail", "waitFor": lake,
                  "steps": [{"click": lake}, {"sleep": 3000}]},

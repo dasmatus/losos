@@ -46,7 +46,7 @@ let
       preBuild = ''
         for pkg in core-pkg/losos_lab_core; do
           mkdir -p "src/lab/$(dirname "$pkg")"
-          printf 'export default async function init() {}\nexport class Lab {}\n' > "src/lab/$pkg.js"
+          printf 'export default async function init() {}\nexport class DiagramCore {}\n' > "src/lab/$pkg.js"
           : > "src/lab/''${pkg}_bg.wasm"
         done
       '';

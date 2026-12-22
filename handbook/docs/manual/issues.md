@@ -6,7 +6,7 @@ slug: /manual/issues
 
 # Issues in LosOS Repos
 
-![The backup-tool project in LosOS Repos: its issues grouped by status, each with its key, priority, labels, due date and assignee, and Inbox, My issues and the projects in the sidebar.](../img/git-issues.png)
+![The salmon-linux project in LosOS Repos: its issues grouped by status, each with its key, priority, labels, due date and assignee, and Inbox, My issues and the projects in the sidebar.](../img/git-issues.png)
 
 LosOS Repos keeps the box's issues: bugs, tasks and ideas, for code and for
 anything else. They live at **Issues** in LosOS Repos's sidebar, at
@@ -54,7 +54,7 @@ Each issue keeps its history: who made it, every change of status,
 priority, person, label or cycle, every comment, and the commits and pull
 requests that named it.
 
-![Issue BT-7 opened beside the list: its status, priority, assignee, label, cycle, estimate and repository, Break it down, the sub-issues and a comment box.](../img/git-issue.png)
+![Issue SL-7 opened beside the list: its status, priority, assignee, label, cycle, estimate and repository, Break it down, the sub-issues and a comment box.](../img/git-issue.png)
 
 ## Lists, the board and views
 
@@ -155,7 +155,7 @@ and Notes.
 
 ![The Overview with two issues pinned in the sidebar and the Issues tile counting three open issues.](../img/issues-pins.png)
 
-![The admin search with "free space" typed, finding issue BT-6 under Issues in LosOS Repos.](../img/issues-search.png)
+![The admin search with "free space" typed, finding issue SL-6 under Issues in LosOS Repos.](../img/issues-search.png)
 
 Chat and Contacts are there on every box that runs them; Mail when the box shares and is in a mesh.
 Every issue with a due date that is given to you is also in a calendar

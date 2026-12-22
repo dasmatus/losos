@@ -16,6 +16,8 @@ spustiť alebo sa pripojiť k sieti Docker Swarm.
 
 ![Stránka Mesh na zariadení bez edge brány s hlásením, že zariadenie beží bez okrajovej brány, bez tunela a mesh klastra, so sivými prepínačmi siete a meshu.](@site/docs/img/mesh-edgeless-sk.png)
 
+![Panel Mesh na teamboxe bez edgeu: žiadny edge a vypnuté prepínače mesh, ktoré ho potrebujú.](@site/docs/img/mesh-edgeless-sk.png)
+
 ## Čo funguje a čo nie
 
 | | Zariadenie bez edgeu |
@@ -40,6 +42,8 @@ druhého a odvtedy odmietne zariadenie, ktoré pod tým istým menom príde s
 iným kľúčom. Je to to isté spojenie, ktoré LosOS Cloud používa s edgeom,
 takže zdieľanie súborov a spoločná úprava fungujú rovnako. Na zariadení bez
 edgeu je zapnuté predvolene (`losos.cloud.mesh.enable`).
+
+![Zdieľané s vami pre Evu na labboxe: Booth plan.md od juraj@teambox.local, zdieľaný po LAN bez edgeu.](@site/docs/img/edgeless-shared-sk.png)
 
 ## Prepínač
 

@@ -15,6 +15,8 @@ to each other, and they can start or join a Docker Swarm mesh on the LAN.
 
 ![The Mesh page on an edgeless box: This box runs without an edge gateway, no tunnel or mesh cluster, and the network and mesh switches greyed out.](../img/mesh-edgeless.png)
 
+![The Mesh pane on teambox, an edgeless box: no edge, and the mesh switches that need one held off.](../img/mesh-edgeless.png)
+
 ## What works, and what does not
 
 | | Edgeless box |
@@ -38,6 +40,8 @@ and from then on refuses a box that comes with a different key under the same
 name. That is the same link LosOS Cloud uses with an edge, so sharing files
 and editing together work the same way. On an edgeless box it is on by
 default (`losos.cloud.mesh.enable`).
+
+![Shared with you for Eva on labbox: Booth plan.md from juraj@teambox.local, shared over the LAN with no edge.](../img/edgeless-shared.png)
 
 ## The switch
 

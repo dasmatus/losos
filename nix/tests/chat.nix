@@ -33,7 +33,7 @@
 # The browser is Chromium under Playwright in the test driver
 # (nix/tests/chat-browser.ts), talking to the box through a SOCKS proxy on
 # the laptop, so the address bar says
-# https://mattbox.local/ and LosOS Login's cookie is the box's own. Every
+# https://teambox.local/ and LosOS Login's cookie is the box's own. Every
 # screenshot lands in the test's output: `nix build
 # .#checks.x86_64-linux.losos-chat` and look in result/shots/. The launch
 # film's states are numbered there with a manifest.json; the pull request's
@@ -69,7 +69,7 @@ let
       pkgs.noto-fonts-color-emoji
     ];
   };
-  picture = ../../admin-ui/app/assets/images/salmon.png;
+  picture = ./fixtures/team-story/calm-pool.png;
 in
 
 pkgs.testers.nixosTest {
@@ -93,7 +93,7 @@ pkgs.testers.nixosTest {
           ../../modules/cloud.nix
         ];
         losos = {
-          hostName = "mattbox";
+          hostName = "teambox";
           backend.package = lososPkgs.losos-ctl;
           # The pins and the look are plugins; without them the page sees 404s.
           backend.plugins = lososPkgs.losos-plugins;
@@ -114,7 +114,7 @@ pkgs.testers.nixosTest {
         };
 
         # The name a real box has; the claim wants it in Host.
-        networking.hostName = "mattbox";
+        networking.hostName = "teambox";
         # configuration.nix's data users, without the rest of it: the
         # owner's, whose folder chat lives in, and the shared one, whose
         # domain an older box kept chat in.
@@ -155,7 +155,7 @@ pkgs.testers.nixosTest {
     laptop =
       { nodes, ... }:
       {
-        networking.extraHosts = "${nodes.box.networking.primaryIPAddress} mattbox.local";
+        networking.extraHosts = "${nodes.box.networking.primaryIPAddress} teambox.local";
         systemd.services.socks = {
           wantedBy = [ "multi-user.target" ];
           after = [ "network-online.target" ];
@@ -189,7 +189,7 @@ pkgs.testers.nixosTest {
     import time
     import urllib.parse
 
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     PASSWORD = "Correct-Horse-Battery-9"
     EVA_PASSWORD = "Eva-Long-Password-3"
     PEOPLE = "/var/lib/losos-identity/users.yml"
@@ -263,25 +263,25 @@ pkgs.testers.nixosTest {
         ])
         box.succeed(f"mkdir -p /etc/nixos/modules && cat > /etc/nixos/modules/overrides.nix <<'EOF'\n{content}\nEOF")
 
-    with subtest("the claim makes Matus, and an administrator adds Eva, who may open her own account"):
+    with subtest("the claim makes Juraj, and an administrator adds Eva, who may open her own account"):
         code, body = call(
             "/api/setup/claim",
             method="POST",
-            data={"name": "matus", "password": PASSWORD},
+            data={"name": "juraj", "password": PASSWORD},
         )
         assert code == 200, (code, body)
         spare = json.loads(body)["token"]
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
-        matus = sign_in("matus", PASSWORD)
-        code, body = call("/api/account", matus, method="POST",
-                          data={"displayName": "Matus", "email": "matus@mattbox.local"})
+        juraj = sign_in("juraj", PASSWORD)
+        code, body = call("/api/account", juraj, method="POST",
+                          data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})
         assert code == 200, (code, body)
         code, body = call(
             "/api/people",
-            matus,
+            juraj,
             method="POST",
-            data={"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local",
+            data={"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local",
                   "password": EVA_PASSWORD, "groups": ["losos-account"]},
         )
         assert code == 200, (code, body)
@@ -309,13 +309,13 @@ pkgs.testers.nixosTest {
 
     with subtest("there are no chat passwords: Synapse refuses every other sign-in"):
         code, body = call(
-            "/_matrix/client/v3/login", matus, method="POST",
-            data={"type": "m.login.password", "identifier": {"type": "m.id.user", "user": "matus"},
+            "/_matrix/client/v3/login", juraj, method="POST",
+            data={"type": "m.login.password", "identifier": {"type": "m.id.user", "user": "juraj"},
                   "password": PASSWORD},
         )
         assert code in (400, 401, 403), (code, body)
         code, body = call(
-            "/_matrix/client/v3/register", matus, method="POST",
+            "/_matrix/client/v3/register", juraj, method="POST",
             data={"username": "mallory", "password": "Mallory-Long-Pass-1"},
         )
         assert code in (401, 403), (code, body)
@@ -332,10 +332,10 @@ pkgs.testers.nixosTest {
                           extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 403, (code, body)
         # Signed in, a device each.
-        m = session(matus)
+        m = session(juraj)
         e = session(eva)
-        assert m["userId"] == "@matus:mattbox.local" and e["userId"] == "@eva:mattbox.local", (m, e)
-        code, body = whoami(matus, m["accessToken"])
+        assert m["userId"] == "@juraj:teambox.local" and e["userId"] == "@eva:teambox.local", (m, e)
+        code, body = whoami(juraj, m["accessToken"])
         assert code == 200 and json.loads(body)["user_id"] == m["userId"], (code, body)
         # A token alone, without the sign-in, is not enough.
         code, body = whoami(None, m["accessToken"])
@@ -344,58 +344,58 @@ pkgs.testers.nixosTest {
         code, body = whoami(eva, m["accessToken"])
         assert code == 403, (code, body)
         # The same device comes back when the page asks for it,
-        again = json.loads(call("/api/chat/session", matus, method="POST",
+        again = json.loads(call("/api/chat/session", juraj, method="POST",
                                 data={"device": m["deviceId"]})[1])
         assert again["deviceId"] == m["deviceId"], (again, m)
         # with a new token of that device. Synapse keeps the earlier one as
         # well, so the page holds on to its own and asks for a new one only
         # once that stops working (src/chat/session.ts).
         assert again["accessToken"] != m["accessToken"], (again, m)
-        assert json.loads(whoami(matus, again["accessToken"])[1])["device_id"] == m["deviceId"]
+        assert json.loads(whoami(juraj, again["accessToken"])[1])["device_id"] == m["deviceId"]
         m = again
         # Everyone on the box can be found.
-        code, body = call("/api/chat/people", matus)
+        code, body = call("/api/chat/people", juraj)
         people = {p["userId"]: p["displayName"] for p in json.loads(body)["people"]}
         assert set(people) == {m["userId"], e["userId"]}, people
-        assert people[e["userId"]] == "Eva", people
-        code, body = call("/api/me", matus)
+        assert people[e["userId"]] == "Eva Lipková", people
+        code, body = call("/api/me", juraj)
         assert "chat" in json.loads(body)["shared"], body
 
     with subtest("messages, uploads and the thread list go through nginx"):
         mt, et = m["accessToken"], e["accessToken"]
-        code, body = call("/_matrix/client/v3/createRoom", matus, method="POST", token=mt,
-                          data={"name": "Budget", "invite": [e["userId"]], "preset": "private_chat"})
+        code, body = call("/_matrix/client/v3/createRoom", juraj, method="POST", token=mt,
+                          data={"name": "Memes", "invite": [e["userId"]], "preset": "private_chat"})
         assert code == 200, (code, body)
         room = json.loads(body)["room_id"]
         q = urllib.parse.quote(room)
         assert call(f"/_matrix/client/v3/rooms/{q}/join", eva, method="POST", token=et, data={})[0] == 200
-        code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/t1", matus,
-                          method="PUT", token=mt, data={"msgtype": "m.text", "body": "Rent is due Friday."})
+        code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/t1", juraj,
+                          method="PUT", token=mt, data={"msgtype": "m.text", "body": "Mesh CI went green on the first try."})
         assert code == 200, (code, body)
         root = json.loads(body)["event_id"]
         code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/t2", eva, method="PUT",
-                          token=et, data={"msgtype": "m.text", "body": "I paid my half.",
+                          token=et, data={"msgtype": "m.text", "body": "Super, ďakujem.",
                                           "m.relates_to": {"rel_type": "m.thread", "event_id": root}})
         assert code == 200, (code, body)
         code, body = call(f"/_matrix/client/v3/rooms/{q}/messages?dir=b&limit=10", eva, token=et)
-        assert "Rent is due Friday." in body, body
-        code, body = call(f"/_matrix/client/v1/rooms/{q}/threads", matus, token=mt)
+        assert "Mesh CI went green on the first try." in body, body
+        code, body = call(f"/_matrix/client/v1/rooms/{q}/threads", juraj, token=mt)
         assert code == 200, (code, body)
         chunk = json.loads(body)["chunk"]
         assert [ev["event_id"] for ev in chunk] == [root], body
         thread = chunk[0]["unsigned"]["m.relations"]["m.thread"]
-        assert thread["count"] == 1 and thread["latest_event"]["content"]["body"] == "I paid my half.", thread
-        code, body = call(f"/_matrix/client/v1/rooms/{q}/threads", matus)
+        assert thread["count"] == 1 and thread["latest_event"]["content"]["body"] == "Super, ďakujem.", thread
+        code, body = call(f"/_matrix/client/v1/rooms/{q}/threads", juraj)
         assert code in (401, 403), (code, body)
         # Media: an upload, and a download only with the sign-in.
-        laptop.succeed("printf 'budget,2026\\nrent,900\\n' > /tmp/budget.csv")
-        code, body = call("/_matrix/media/v3/upload?filename=budget.csv", matus, method="POST", token=mt,
-                          extra="-H 'Content-Type: text/csv' --data-binary @/tmp/budget.csv")
+        laptop.succeed("printf 'machine,seconds\\nlab-01,11\\nlab-04,19\\n' > /tmp/boot-times.csv")
+        code, body = call("/_matrix/media/v3/upload?filename=boot-times.csv", juraj, method="POST", token=mt,
+                          extra="-H 'Content-Type: text/csv' --data-binary @/tmp/boot-times.csv")
         assert code == 200, (code, body)
         mxc = json.loads(body)["content_uri"]
         server, media = mxc.removeprefix("mxc://").split("/", 1)
         code, body = call(f"/_matrix/client/v1/media/download/{server}/{media}", eva, token=et)
-        assert code == 200 and "rent,900" in body, (code, body)
+        assert code == 200 and "lab-01,11" in body, (code, body)
         code, body = call(f"/_matrix/client/v1/media/download/{server}/{media}", token=et)
         assert code == 401, (code, body)
         assert box.succeed("find /home/notshared/data/chat/synapse/media -type f | wc -l").strip() != "0"
@@ -405,32 +405,32 @@ pkgs.testers.nixosTest {
                           token=et, data={"msgtype": "m.text", "body": "Buy cheap watches here."})
         assert code == 200, (code, body)
         spam = json.loads(body)["event_id"]
-        code, body = call("/api/reports", matus, method="POST", data={
+        code, body = call("/api/reports", juraj, method="POST", data={
             "app": "chat", "ref": f"{room}/{spam}", "reason": "spam", "about": "eva"})
         assert code == 200, (code, body)
         report = json.loads(body)["id"]
-        code, body = call("/api/moderation", matus)
+        code, body = call("/api/moderation", juraj)
         assert "chat" in json.loads(body)["hides"], body
-        code, body = call(f"/api/moderation/reports/{report}", matus, method="POST", data={"action": "hide"})
+        code, body = call(f"/api/moderation/reports/{report}", juraj, method="POST", data={"action": "hide"})
         assert code == 200, (code, body)
         # Redacted as its sender: the text is gone for everyone in the room.
-        code, body = call(f"/_matrix/client/v3/rooms/{q}/event/{urllib.parse.quote(spam)}", matus, token=mt)
+        code, body = call(f"/_matrix/client/v3/rooms/{q}/event/{urllib.parse.quote(spam)}", juraj, token=mt)
         assert code == 200 and "cheap watches" not in body and "redacted_because" in body, (code, body)
-        code, body = call("/api/moderation/mute", matus, method="POST", data={"name": "eva", "minutes": 60})
+        code, body = call("/api/moderation/mute", juraj, method="POST", data={"name": "eva", "minutes": 60})
         assert code == 200, (code, body)
         code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/t4", eva, method="PUT",
                           token=et, data={"msgtype": "m.text", "body": "Still here."})
         assert code == 403, (code, body)
         # Reading goes on.
         assert call(f"/_matrix/client/v3/rooms/{q}/messages?dir=b&limit=10", eva, token=et)[0] == 200
-        assert call("/api/moderation/unmute", matus, method="POST", data={"name": "eva"})[0] == 200
+        assert call("/api/moderation/unmute", juraj, method="POST", data={"name": "eva"})[0] == 200
         code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/t5", eva, method="PUT",
                           token=et, data={"msgtype": "m.text", "body": "Sorry about that."})
         assert code == 200, (code, body)
 
     ${builtins.readFile ./chat-sso.py}
     with subtest("signing out of LosOS Login ends chat at the next request"):
-        gone = sign_in("matus", PASSWORD)
+        gone = sign_in("juraj", PASSWORD)
         g = session(gone)
         assert whoami(gone, g["accessToken"])[0] == 200
         curl(f"-o /dev/null -X POST https://{HOST}/auth/api/logout -H 'Cookie: {gone}' "
@@ -440,7 +440,7 @@ pkgs.testers.nixosTest {
         assert call("/api/chat/session", gone, method="POST", data={})[0] == 401
 
     with subtest("removing a person signs their devices out"):
-        code, body = call("/api/people", matus, method="POST",
+        code, body = call("/api/people", juraj, method="POST",
                           data={"name": "petra", "displayName": "Petra",
                                 "password": "Petra-Long-Password-8", "groups": []})
         assert code == 200, (code, body)
@@ -450,7 +450,7 @@ pkgs.testers.nixosTest {
         p = session(petra)
         token = p["accessToken"]
         box.succeed(f"curl -sf -H 'Authorization: Bearer {token}' http://127.0.0.1:8008/_matrix/client/v3/account/whoami")
-        code, body = call("/api/people/remove", matus, method="POST", data={"name": "petra"})
+        code, body = call("/api/people/remove", juraj, method="POST", data={"name": "petra"})
         assert code == 200, (code, body)
         box.wait_until_succeeds(
             f"curl -s -H 'Authorization: Bearer {token}' http://127.0.0.1:8008/_matrix/client/v3/account/whoami"
@@ -471,7 +471,7 @@ pkgs.testers.nixosTest {
         "CHAT_PICTURE": "${picture}",
         "CHAT_RED": "${squares}/red.png",
         "CHAT_GREEN": "${squares}/green.png",
-        "CHAT_MATUS_PASSWORD": PASSWORD,
+        "CHAT_JURAJ_PASSWORD": PASSWORD,
         "CHAT_EVA_PASSWORD": EVA_PASSWORD,
     }
 
@@ -500,12 +500,12 @@ pkgs.testers.nixosTest {
         switch("chatOff")
         box.wait_until_fails("systemctl is-active losos-chat.service")
         box.fail("systemctl cat losos-chat.service")
-        code, body = call("/api/chat", matus)
+        code, body = call("/api/chat", juraj)
         assert code == 404, (code, body)
-        assert "chat" not in json.loads(call("/api/me", matus)[1])["shared"]
-        code, _ = call("/_matrix/client/v3/account/whoami", matus)
+        assert "chat" not in json.loads(call("/api/me", juraj)[1])["shared"]
+        code, _ = call("/_matrix/client/v3/account/whoami", juraj)
         assert code == 404, code
-        code, _ = call("/_matrix/media/v3/config", matus)
+        code, _ = call("/_matrix/media/v3/config", juraj)
         assert code == 404, code
         loc = curl(f"-o /dev/null -w '%{{redirect_url}}' https://{HOST}/chat/")
         assert loc == f"https://{HOST}/", loc
@@ -515,7 +515,7 @@ pkgs.testers.nixosTest {
         switch(None)
         box.wait_for_unit("losos-chat.service")
         box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
-        assert "chat" in json.loads(call("/api/me", matus)[1])["shared"]
+        assert "chat" in json.loads(call("/api/me", juraj)[1])["shared"]
         browser("on")
 
     def rooms(cookie, token):
@@ -524,7 +524,7 @@ pkgs.testers.nixosTest {
         return sorted(json.loads(body)["joined_rooms"])
 
     with subtest("joining a mesh and sharing keeps chat, its account and its history"):
-        before = rooms(matus, session(matus)["accessToken"])
+        before = rooms(juraj, session(juraj)["accessToken"])
         assert before, before
         switch("mesh")
         saved(True)
@@ -532,15 +532,15 @@ pkgs.testers.nixosTest {
         box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
         pid = box.succeed("systemctl show -P MainPID losos-chat.service").strip()
         assert box.succeed(f"ps -o user= -p {pid}").split() == ["notshared"]
-        assert "chat" in json.loads(call("/api/me", matus)[1])["shared"]
-        assert rooms(matus, session(matus)["accessToken"]) == before
+        assert "chat" in json.loads(call("/api/me", juraj)[1])["shared"]
+        assert rooms(juraj, session(juraj)["accessToken"]) == before
         switch(None)
         saved(False)
         box.wait_for_unit("losos-chat.service")
-        assert rooms(matus, session(matus)["accessToken"]) == before
+        assert rooms(juraj, session(juraj)["accessToken"]) == before
 
     with subtest("a homeserver an older box kept in the shared domain moves to the owner's folder"):
-        before = rooms(matus, session(matus)["accessToken"])
+        before = rooms(juraj, session(juraj)["accessToken"])
         box.succeed("systemctl stop losos-chat.service")
         # What an older box looks like: Synapse's folder in the shared
         # user's domain, the owner's folder empty.
@@ -553,7 +553,7 @@ pkgs.testers.nixosTest {
         box.succeed("test -s /home/notshared/data/chat/synapse/homeserver.db")
         box.fail("test -e /home/shared/data/chat/synapse")
         assert box.succeed("stat -c '%U' /home/notshared/data/chat/synapse/homeserver.db").strip() == "notshared"
-        assert rooms(matus, session(matus)["accessToken"]) == before
+        assert rooms(juraj, session(juraj)["accessToken"]) == before
         # A folder that is already there is never written over.
         box.succeed("systemctl stop losos-chat.service")
         box.succeed("install -d -m 0700 -o shared -g shared /home/shared/data/chat/synapse")
