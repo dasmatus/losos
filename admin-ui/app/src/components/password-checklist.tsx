@@ -41,14 +41,12 @@ export function PasswordChecklist({
   password,
   rules = null,
   name = "",
-  className,
 }: {
   password: string;
   /** The box's own rules (`usePasswordRules`). */
   rules?: Rule[] | null;
   /** The sign-in name of the person the password is for. */
   name?: string;
-  className?: string;
 }) {
   const t = useT();
   const setting = { name, now: seconds() };
@@ -68,7 +66,7 @@ export function PasswordChecklist({
     <ul
       aria-label={t("wizard.signin.rules")}
       data-testid="password-rules"
-      className={cn("flex flex-col gap-1 text-[13px]", className)}
+      className="flex flex-col gap-1 text-[13px]"
     >
       {lines.map((line) => (
         <ChecklistLine key={line.id} line={line} />

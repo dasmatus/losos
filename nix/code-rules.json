@@ -694,15 +694,6 @@
     "admin-ui/app/src/screens/settings/window.ts": {
       "constant": 1
     },
-    "admin-ui/app/src/screens/wizard/StepDesktop.tsx": {
-      "constant": 2
-    },
-    "admin-ui/app/src/screens/wizard/StepSignIn.tsx": {
-      "constant": 5
-    },
-    "admin-ui/app/src/screens/wizard/TrustCommand.tsx": {
-      "long-doc-comment": 1
-    },
     "admin-ui/app/src/screens/wizard/api.ts": {
       "constant": 4
     },
@@ -713,7 +704,7 @@
       "constant": 2
     },
     "admin-ui/app/src/screens/wizard/steps.ts": {
-      "constant": 3
+      "constant": 1
     },
     "admin-ui/app/src/sheets/api.ts": {
       "constant": 1
@@ -1073,10 +1064,7 @@
       "constant": 1
     },
     "handbook/src/components/home/index.tsx": {
-      "constant": 4
-    },
-    "handbook/src/pages/companies.tsx": {
-      "constant": 2
+      "constant": 3
     },
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2

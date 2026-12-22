@@ -51,6 +51,6 @@ handbook_pictures(laptop, BASE, *MATUS, [
 
 if BEFORE:
     with subtest("the same pages from before this change"):
-        serve_pages("before")
+        serve_before()
         capture("before", [rules_section("users-rules")], MATUS)
         capture("before", [new_password("account-password")], EVA)

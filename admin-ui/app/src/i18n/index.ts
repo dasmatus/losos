@@ -99,16 +99,16 @@ import widgets from "./widgets";
 import wiki from "./wiki";
 import offline from "./offline";
 import wizard from "./wizard";
+import wizardPage from "./wizard-page";
 
 export type { Entry, Plural, Text } from "./define";
 
 export const MESSAGES = {
   ...shell,
   ...tv,
-  ...home,
-  ...homeDesk,
+  ...home, ...homeDesk,
   ...offline,
-  ...wizard,
+  ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
   ...panes,

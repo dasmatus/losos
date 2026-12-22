@@ -34,20 +34,8 @@ def sign_in(name, password):
     head = laptop.wait_until_succeeds(f"{LOGIN} | grep -i '^set-cookie: losos_session='", timeout=300)
     return head.split(": ", 1)[1].split(";")[0]
 
-with subtest("the wizard lists the four rules every password keeps"):
-    laptop.wait_until_succeeds(f"curl -sfk {BASE}/api/setup/claim | jq -e .ready", timeout=900)
-    wizard = [shot("wizard", "/", "password-rules", [
-        {"click": {"selector": "input[type=password]"}},
-        {"type": "Salmon-river"},
-        {"scroll": at("password-rules")},
-    ])]
-    if BEFORE:
-        serve_pages("before")
-        capture("before", wizard)
-        serve_pages("after")
-    capture("after", wizard)
-
 with subtest("Matus claims the box and adds Eva"):
+    laptop.wait_until_succeeds(f"curl -sfk {BASE}/api/setup/claim | jq -e .ready", timeout=900)
     call("/api/setup/claim", data={"name": "matus", "password": PASSWORD})
     box.wait_for_unit("losos-login.service")
     box.wait_for_open_port(9091)

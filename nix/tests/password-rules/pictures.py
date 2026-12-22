@@ -21,15 +21,15 @@ def shot(name, path, ready, steps):
     return {"name": name, "path": path, "live": True, "settle": 2500, "storage": SEEN,
             "waitFor": at(ready), "steps": steps}
 
-def capture(out, shots, who=None):
+def capture(out, shots, who):
     folder = os.path.join(laptop.out_dir, out)
     os.makedirs(folder, exist_ok=True)
     plan = os.path.join(folder, "plan.json")
     with open(plan, "w") as file:
         json.dump({"variants": LOOKS, "shots": shots}, file)
-    signed_in = [] if who is None else ["--user", who[0], "--password", who[1]]
     run = subprocess.run(
-        [CAPTURE, "--base", BASE, "--plan", plan, "--out", folder, "--proxy", PROXY, *signed_in],
+        [CAPTURE, "--base", BASE, "--plan", plan, "--out", folder, "--proxy", PROXY,
+         "--user", who[0], "--password", who[1]],
         capture_output=True, text=True, timeout=3600,
     )
     print(run.stdout, run.stderr)
@@ -39,9 +39,8 @@ def capture(out, shots, who=None):
             assert page["csp"] == [], f"the policy refused something: {page}"
             assert page["pageWidth"] <= page["width"], f"a page scrolls sideways: {page}"
 
-def serve_pages(which):
-    """Serve the admin pages from before this change, or this change's own."""
-    where = "/specialisation/before" if which == "before" else ""
-    box.succeed(f"/run/booted-system{where}/bin/switch-to-configuration test >&2")
+def serve_before():
+    """Serve the admin pages from before this change."""
+    box.succeed("/run/booted-system/specialisation/before/bin/switch-to-configuration test >&2")
     box.wait_for_open_port(8082)
     laptop.wait_until_succeeds(f"curl -sfk {BASE}/api/setup/claim", timeout=300)
