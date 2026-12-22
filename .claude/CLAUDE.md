@@ -915,7 +915,7 @@ missing.
 `boot.nix`): the root is tmpfs; `/persist` is LUKS-encrypted ext4 (with the
 `encrypt` feature, because fscrypt needs it and btrfs cannot provide it). Only the
 dirs in `environment.persistence."/persist".directories` survive a reboot
-(`/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`, `/etc/rancher`,
+(`/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`,
 `/etc/credstore.encrypted`, the two data homes, `machine-id`). **Anything new that must persist across reboot must be added
 to that list** or it silently vanishes on the next boot. `/persist` is
 `neededForBoot` so impermanence bind-mounts resolve before the sysroot is

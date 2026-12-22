@@ -101,7 +101,7 @@ await check('a plain background draws no field', async () => {
   await page.close();
 });
 
-await check('the first-run wizard over the field stays inside a laptop window', async () => {
+await check('the first-run wizard stays inside a laptop window', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await shellRoutes(page);
   const answers: [string, number, object][] = [
