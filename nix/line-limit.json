@@ -783,7 +783,7 @@
     "nix/tests/repos-pages.nix": 467,
     "nix/tests/repos-reviewer.nix": 306,
     "nix/tests/repos-shots.ts": 503,
-    "nix/tests/repos.nix": 368,
+    "nix/tests/repos.nix": 367,
     "nix/tests/screens/capture.ts": 376,
     "nix/tests/secure-boot.nix": 402,
     "nix/tests/setup-desktop-browser.ts": 233,
