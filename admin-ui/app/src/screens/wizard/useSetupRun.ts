@@ -46,7 +46,9 @@ export function useSetupRun(setup: SetupQuery, onDone: (() => void) | undefined)
   const moving = React.useRef(false);
   const clearing = React.useRef(new AbortController());
   const move = (to: StepId, settle: () => void = () => {}): void => {
-    if (moving.current) return;
+    // Already on the way elsewhere: what the claim answered is still kept,
+    // or a Back pressed while it was sent would lose the spare key.
+    if (moving.current) return settle();
     moving.current = true;
     clearing.current.abort();
     clearing.current = new AbortController();
