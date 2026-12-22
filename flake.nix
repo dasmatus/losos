@@ -1086,19 +1086,17 @@
         # LosOS Reviewer: the code model's reviews of pull requests, on
         # recorded answers (nix/tests/repos-reviewer.nix).
         losos-repos-reviewer = import ./nix/tests/repos-reviewer.nix { inherit pkgs; };
-        # The signed installer medium under OVMF's Secure Boot build: the
-        # real ISO (plus the test backdoor) signed with a throwaway key the
-        # sandbox makes, boots with that key enrolled beside Microsoft's and
-        # proves it from inside, and Ubuntu's Microsoft-signed shim starts on
-        # the same firmware; the same medium is refused by a firmware holding only
-        # Microsoft's keys, a tampered copy is refused, and so is the
-        # unsigned build (nix/tests/secure-boot.nix). Builds the ISO, so it is
-        # the slowest check here.
+        # The signed installer medium under OVMF's Secure Boot build, with a
+        # throwaway key: it starts beside Microsoft's keys, and is refused
+        # without its own key, unsigned or tampered with
+        # (nix/tests/secure-boot.nix). Builds the ISO, so it is slow.
         losos-secure-boot = import ./nix/tests/secure-boot.nix {
           inherit pkgs;
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
+        # The installer ISO as a file on a Ventoy stick, under UEFI and BIOS.
+        losos-ventoy = import ./nix/tests/ventoy.nix { inherit pkgs self; };
         # Two edgeless appliances over mDNS: share, then refuse a changed key.
         losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
         # The appliance boots with no failed unit and switches to a changed one.
