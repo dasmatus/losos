@@ -4,6 +4,7 @@
 import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve, shellRoutes } from './harness.ts';
+import { trustedState } from './setup-state.ts';
 
 const { origin, close } = await serve({ csp: true });
 const browser = await launch();
@@ -95,6 +96,22 @@ await check('a plain background draws no field', async () => {
   const { page } = await open(null);
   await page.getByTestId('desktop').waitFor();
   assert.equal(await page.locator('[data-pixel-field]').count(), 0);
+  await page.close();
+});
+
+await check('the first-run wizard over the field stays inside a laptop window', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await shellRoutes(page);
+  const answers: [string, number, object][] = [
+    ['**/api/setup/claim', 200, { claimed: false, ready: true, waitingFor: null }],
+    ['**/setup/state.json', 200, { ...trustedState(), tls: false, certificate: null }],
+    ['**/api/me', 401, { error: 'sign in first' }],
+  ];
+  for (const [path, status, json] of answers) await page.route(path, (route) => route.fulfill({ status, json }));
+  await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
+  await page.locator('input[name="new-password"]').waitFor();
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(wide <= 1280, `the wizard is ${wide}px wide in a 1280px window`);
   await page.close();
 });
 

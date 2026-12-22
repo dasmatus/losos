@@ -50,8 +50,11 @@ is saved, with no rebuild.
 ### Background
 
 Each person picks their own, and it follows them to every browser they sign
-in to; nobody else's choice changes their page. Pick one of the three shipped
-pictures, or upload one of your own (PNG, JPEG, WebP or GIF, up to 8 MiB).
+in to; nobody else's choice changes their page. Until they pick one it is
+*Pixels*, a field of moving squares in the person's colour. Pick one of the
+three shipped pictures instead, or upload a GIF, PNG, JPEG or WebP of up to
+24 MiB. A GIF plays, except in a browser that asks for reduced motion, which
+shows its first frame.
 The **Veil** slider lays the page colour over the picture, from 20 % to
 90 %, so text stays readable in both the light and the dark theme. *Plain*
 removes the picture again. LosOS Cloud and LosOS Repos show it behind their

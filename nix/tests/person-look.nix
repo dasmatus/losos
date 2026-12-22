@@ -355,7 +355,7 @@ pkgs.testers.nixosTest {
             look = json.loads(body)
             assert look["background"]["url"] == "/api/look/background/matus?v=1", look
             code, body = api("/api/look", ada)
-            assert json.loads(body)["background"] == {"kind": "none"}, body
+            assert json.loads(body)["background"]["name"] == "pixels", body
             # Nobody reads another's picture, or the box's without the key.
             code, _ = api("/api/look/background/matus?v=1", matus, extra="-o /tmp/got.png")
             assert code == 200, code
