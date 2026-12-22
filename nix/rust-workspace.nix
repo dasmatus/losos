@@ -47,6 +47,6 @@ in
     };
     # The branch's vendor hash before the merge:
     # "sha256-MIa0Y+5/IYXF9Sk3KLIAqsSlw/9S1Z4EIBT0ZKgXROE="
-    hash = "sha256-cKQ2caw/lLMxOj5HhWR3AUtKK0GNBydOTbxeQ8l1cTE=";
+    hash = "sha256-ttlqgYtEonDThwQ8U3+zJtMwfVL6SIHrdPVhT6a5vhM=";
   };
 }
