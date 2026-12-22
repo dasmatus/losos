@@ -86,7 +86,7 @@
     "admin-ui/app/src/cloud/photos.tsx": 591,
     "admin-ui/app/src/cloud/quick-text.tsx": 425,
     "admin-ui/app/src/cloud/store.ts": 249,
-    "admin-ui/app/src/components/app-sidebar.tsx": 869,
+    "admin-ui/app/src/components/app-sidebar.tsx": 851,
     "admin-ui/app/src/components/ask-ai.tsx": 375,
     "admin-ui/app/src/components/cloud-picker.tsx": 335,
     "admin-ui/app/src/components/code-editor.tsx": 276,
