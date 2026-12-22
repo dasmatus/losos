@@ -57,7 +57,7 @@ fn an_add_on_needs_a_primary_or_tertiary_connection() {
 #[test]
 fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
     let mut fake = FakeLosos::new();
-    let mcps = store::mcps(&mut store::LososWire(&mut fake));
+    let mcps = store::Catalogue::mcps(&mut fake, store::Look::Now);
     assert!(mcps.total >= 5, "the fallback lists the curated MCPs");
     for item in &mcps.items {
         let launch = store::Launch::of(item).expect("a listed MCP has a launch");
@@ -72,7 +72,7 @@ fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
             item.id
         );
     }
-    let services = store::services(&mut store::LososWire(&mut fake));
+    let services = store::Catalogue::services(&mut fake, store::Look::Now);
     for item in &services.items {
         let launch = store::Launch::of(item).expect("a listed service has an image");
         assert_eq!(launch.runtime.as_str(), "dockerhub");
@@ -91,7 +91,7 @@ fn install_references_translate_to_the_sync_workers_runtimes() {
         kind,
         name: "x".into(),
         summary: String::new(),
-        source: "MCPHub".into(),
+        source: "LosOS".into(),
         publisher: "x".into(),
         verified: None,
         category: None,
@@ -122,7 +122,7 @@ fn install_references_translate_to_the_sync_workers_runtimes() {
         Some(("oci", "ghcr.io/acme/mcp:1".into()))
     );
     assert_eq!(runs(StoreKind::Mcp, "https://github.com/acme/mcp"), None);
-    assert_eq!(runs(StoreKind::Mcp, "mcphub:abc"), None);
+    assert_eq!(runs(StoreKind::Mcp, "registry:abc"), None);
     assert_eq!(runs(StoreKind::Mcp, "npm:bad name; rm -rf /"), None);
     assert_eq!(
         runs(StoreKind::Service, "postgres:latest"),

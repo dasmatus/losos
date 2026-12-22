@@ -14,6 +14,8 @@
 
 const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
 const { chromium } = await import(Bun.env.CHAT_PLAYWRIGHT ?? "playwright");
+const { layoutShots } = await import("./chat-layout-shots.ts");
+const { unlockLabels, unlockWithKey } = await import("./chat-unlock.ts");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
 const HOST = Bun.env.CHAT_HOST ?? "teambox.local";
@@ -123,33 +125,19 @@ async function shot(page, name: string) {
 
 /** The handbook's picture of the conversation (handbook/docs/img/chat*.png),
  *  light, in each of its languages, on a device of Juraj's without his
- *  passkey, unlocked with the recovery key. The labels are src/i18n/chat.ts's. */
-const UNLOCK: Record<string, [string, string, string, string]> = {
-  en: ["Unlock messages", "Recovery key", "Unlock", "This device is unlocked"],
-  sk: ["Odomknúť správy", "Kľúč na obnovenie", "Odomknúť", "Toto zariadenie je odomknuté"],
-  de: ["Nachrichten entsperren", "Wiederherstellungsschlüssel", "Entsperren", "Dieses Gerät ist entsperrt"],
-};
-
-/** A device without the passkey: the button asks for it once more, then
- *  opens the recovery key. */
-async function unlockWithKey(page, [unlock, field, button]: string[], key: string) {
-  await page.locator('[data-chat-keys="needsClick"]').getByRole("button", { name: unlock }).click();
-  await page.locator('[data-chat-keys="fallback"]').getByRole("button", { name: unlock }).click();
-  await page.getByRole("textbox", { name: field }).fill(key);
-  await page.getByRole("button", { name: button, exact: true }).click();
-}
+ *  passkey, unlocked with the recovery key. */
 async function handbook(key: string) {
   for (const [lang, locale] of [["en", "en-US"], ["sk", "sk-SK"], ["de", "de-DE"]]) {
     const page = await person("juraj", "light", locale);
     await page.goto(`${ORIGIN}/chat/`);
     await page.getByRole("button", { name: /Eva/ }).first().click();
-    await unlockWithKey(page, UNLOCK[lang], key);
+    await unlockWithKey(page, unlockLabels[lang], key);
     await page.getByRole("log").getByText("Morning Eva, the boot times are in SL-1.").waitFor();
     await page.getByRole("log").getByText("Nice. Can we pick the kernel in today's call?").waitFor();
     Bun.spawnSync(["mkdir", "-p", `${out}/handbook/${lang}`]);
     // The unlock's toast, which can come after the messages, would sit
     // over the top bar in the picture.
-    const toast = page.locator("[data-toast]").filter({ hasText: UNLOCK[lang][3] });
+    const toast = page.locator("[data-toast]").filter({ hasText: unlockLabels[lang][3] });
     await toast.waitFor();
     await toast.waitFor({ state: "hidden" });
     await page.mouse.move(1279, 899); // off every message's buttons
@@ -313,15 +301,17 @@ async function on() {
   await owner.getByLabel("Thread messages").getByText("I'll bring the boot chart.").waitFor();
   await owner.getByLabel("Thread messages").getByText("Sending…").waitFor({ state: "detached" });
   await shot(owner, "thread");
-  // The thread takes the room's place in the card; closing it brings the
-  // room back.
-  await owner.getByRole("button", { name: "Close threads" }).click();
+  // The thread takes the room's place; the back arrow brings the room back.
+  await owner.getByRole("button", { name: "Back to the conversation" }).click();
   await owner.getByRole("log").getByText("Morning Eva, the boot times are in the issue.", { exact: true }).waitFor();
   await eva.getByRole("log").getByRole("button", { name: /1 reply/ }).waitFor();
-  await eva.getByRole("button", { name: "Threads", exact: true }).click();
-  await eva.getByLabel("Threads in this room").getByText("I'll bring the boot chart.").waitFor();
+  // Both have it under the conversation in the list; Eva's row opens it.
+  await owner.getByLabel("Threads in this room").getByRole("button", { name: /pick the kernel/ }).waitFor();
+  await eva.getByLabel("Threads in this room").getByRole("button", { name: /pick the kernel/ }).click();
+  await eva.getByLabel("Thread messages").getByText("I'll bring the boot chart.").waitFor();
   await shot(eva, "thread-list");
-  await eva.getByRole("button", { name: "Close threads" }).click();
+  await eva.getByRole("button", { name: "Back to the conversation" }).click();
+  await layoutShots(owner, shot);
   await owner.getByRole("main").locator("input[type=file]").first().setInputFiles(PICTURE);
   // Eva's copy waits blurred, and nothing of it is fetched until she
   // presses it.
@@ -347,7 +337,7 @@ async function on() {
   await second.getByRole("heading", { name: "Conversations" }).waitFor();
   await second.getByRole("button", { name: /Eva/ }).first().click();
   await second.getByRole("log").getByText(/no key for this message/).first().waitFor();
-  await unlockWithKey(second, UNLOCK.en, key);
+  await unlockWithKey(second, unlockLabels.en, key);
   await second.getByRole("log").getByText("Morning Eva, the boot times are in SL-1.").waitFor();
   await shot(second, "second-device");
   // A picture the handbook lacks is no reason to fail the test.
