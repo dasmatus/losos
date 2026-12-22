@@ -135,7 +135,23 @@ Each device has one entry under **Devices** in LosOS Cloud, and deleting it
 there ends the syncing. [`losos sync`](terminal#keep-a-folder-in-sync) does the
 same from a terminal.
 
-![The LosOS app: the window's buttons at the top of the sidebar, and how syncing is doing at its foot.](../img/app-sync.png)
+![The LosOS app: the window's buttons in its top right corner, and how syncing is doing at the foot of the sidebar.](../img/app-sync.png)
+
+### The app's window \{#the-apps-window}
+
+The app follows your computer's settings.
+
+- **Mac.** The menu bar has the pages of the sidebar under **Go**, search
+  under **Edit**, the sidebar and zoom under **View**, and the synced folder
+  under **File**. An app such as LosOS Office gets a menu of its own while it
+  is open. On macOS 26 or newer the sidebar is Liquid Glass and follows the
+  slider in System Settings.
+- **Windows and Linux.** The window's buttons are in the top right corner. On
+  Linux they follow your desktop: its button layout, its icon theme, and none
+  where the desktop draws its own.
+- **Size.** The app follows the text size set in Windows, on the Linux desktop
+  and on a phone. **Ctrl** with **+**, **-** and **0** (**Cmd** on a Mac) makes
+  the page larger or smaller.
 
 ## The LosOS app on a phone
 

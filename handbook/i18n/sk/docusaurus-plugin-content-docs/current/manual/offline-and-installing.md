@@ -138,7 +138,23 @@ Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeh
 zmazaním sa synchronizácia skončí. To isté urobí z terminálu
 [`losos sync`](terminal#keep-a-folder-in-sync).
 
-![Aplikácia LosOS: tlačidlá okna hore v bočnom paneli a stav synchronizácie dole.](@site/docs/img/app-sync.png)
+![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie dole v bočnom paneli.](@site/docs/img/app-sync.png)
+
+### Okno aplikácie \{#the-apps-window}
+
+Aplikácia sa riadi nastaveniami vášho počítača.
+
+- **Mac.** V lište s ponukami sú stránky bočného panela v ponuke **Prejsť**,
+  hľadanie v ponuke **Upraviť**, bočný panel a veľkosť v ponuke **Zobraziť** a
+  synchronizovaný priečinok v ponuke **Súbor**. Aplikácia ako LosOS Office má
+  počas otvorenia vlastnú ponuku. V systéme macOS 26 alebo novšom je bočný
+  panel z Liquid Glass a riadi sa posuvníkom v Nastaveniach systému.
+- **Windows a Linux.** Tlačidlá okna sú v pravom hornom rohu. V Linuxe sa
+  riadia pracovným prostredím: rozložením tlačidiel, motívom ikon, a kde
+  prostredie kreslí vlastné, tam nie sú žiadne.
+- **Veľkosť.** Aplikácia sa riadi veľkosťou textu nastavenou vo Windowse, v
+  linuxovom prostredí a v telefóne. **Ctrl** s **+**, **-** a **0** (na Macu
+  **Cmd**) stránku zväčší alebo zmenší.
 
 ## Aplikácia LosOS v telefóne \{#the-losos-app-on-a-phone}
 

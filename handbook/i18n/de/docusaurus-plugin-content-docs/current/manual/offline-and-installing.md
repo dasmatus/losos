@@ -145,7 +145,24 @@ Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
 löscht, beendet den Abgleich. Dasselbe macht
 [`losos sync`](terminal#keep-a-folder-in-sync) im Terminal.
 
-![Die LosOS-App: die Fensterknöpfe oben in der Seitenleiste, der Stand des Abgleichs unten.](@site/docs/img/app-sync.png)
+![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unten in der Seitenleiste.](@site/docs/img/app-sync.png)
+
+### Das Fenster der App \{#the-apps-window}
+
+Die App richtet sich nach den Einstellungen deines Computers.
+
+- **Mac.** In der Menüleiste stehen die Seiten der Seitenleiste unter **Gehe
+  zu**, die Suche unter **Bearbeiten**, Seitenleiste und Zoom unter
+  **Darstellung** und der abgeglichene Ordner unter **Ablage**. Eine App wie
+  LosOS Office hat ein eigenes Menü, solange sie offen ist. Ab macOS 26 ist die
+  Seitenleiste aus Liquid Glass und folgt dem Regler in den
+  Systemeinstellungen.
+- **Windows und Linux.** Die Fensterknöpfe sind oben rechts. Unter Linux
+  richten sie sich nach dem Desktop: nach seiner Anordnung der Knöpfe und
+  seinem Symbolthema, und wo er eigene zeichnet, gibt es keine.
+- **Größe.** Die App folgt der Textgröße von Windows, vom Linux-Desktop und vom
+  Handy. **Strg** mit **+**, **-** und **0** (auf dem Mac **Cmd**) macht die
+  Seite größer oder kleiner.
 
 ## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
 
