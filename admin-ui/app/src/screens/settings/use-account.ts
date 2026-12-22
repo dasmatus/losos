@@ -35,7 +35,7 @@ export interface AccountData {
   state: AccountState;
   busy: boolean;
   refresh: () => void;
-  saveDetails: (displayName: string, email: string) => Promise<Outcome>;
+  saveDetails: (displayName: string) => Promise<Outcome>;
   changePassword: (password: string) => Promise<Outcome>;
 }
 
@@ -106,8 +106,8 @@ export function useAccount(enabled: boolean): AccountData {
   );
 
   const saveDetails = React.useCallback(
-    async (displayName: string, email: string) => {
-      const outcome = await attempt(() => postAccount({ displayName, email }), t("account.failed"));
+    async (displayName: string) => {
+      const outcome = await attempt(() => postAccount({ displayName }), t("account.failed"));
       if (outcome.ok) {
         toast.done(t("account.details.saved"));
         // The name in the top bar comes from /api/me.

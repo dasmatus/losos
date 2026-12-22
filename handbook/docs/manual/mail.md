@@ -33,7 +33,8 @@ in it.
 ## Your address
 
 Your address is your LosOS Login name at the box's mail domain, for
-example `matus@mattbox.home.arpa`. The box makes your mailbox the first time
+example `matus@mattbox.home.arpa`. Everyone who can sign in has one,
+administrators included, and nobody types it. The box makes your mailbox the first time
 you open Mail. There is no separate mail password: Mail is open while you
 are signed in. The spare key opens the admin pages but has no mailbox, so
 Mail asks you to sign in with your own account.

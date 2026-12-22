@@ -33,7 +33,8 @@ poštou.
 ## Vaša adresa \{#your-address}
 
 Vaša adresa je vaše meno v LosOS Login v poštovej doméne zariadenia,
-napríklad `matus@mattbox.home.arpa`. Zariadenie vytvorí schránku, keď prvý
+napríklad `matus@mattbox.home.arpa`. Má ju každý, kto sa môže prihlásiť, aj
+správcovia, a nikto ju nepíše. Zariadenie vytvorí schránku, keď prvý
 raz otvoríte Poštu. Samostatné heslo k pošte neexistuje: Pošta je otvorená,
 kým ste prihlásení. Náhradný kľúč otvorí správcovské stránky, ale nemá
 schránku, takže Pošta vás požiada o prihlásenie vlastným účtom.

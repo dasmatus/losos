@@ -179,7 +179,9 @@ either app. The names `notshared`, `shared` and `losos` are reserved for
 the box's own accounts.
 
 Anyone in the `losos-account` group (Own account on the Users pane) manages
-their name, email address and password via `GET` and `POST /api/account`.
+their name and password via `GET` and `POST /api/account`. lososd makes their
+email address, `<name>@` followed by `losos.mail.domain`, and writes it to the
+people file again at every start.
 LosOS Login stores authenticator apps and passkeys under
 `/var/lib/losos-login`, sealing each app's secret with a key from the
 credential store. The Your account pane adds and removes them through LosOS

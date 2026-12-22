@@ -2,12 +2,12 @@
 # (admin-ui/app/src/lib/presenting.ts, styles/presenting.css).
 #
 # A box with the real lososd, nginx, LosOS Login and the built admin UI, and
-# a laptop on the LAN with a browser. On Your account the laptop types an
-# email address and a new password, then presses Alt+Shift+H, the keys a
-# person reaches for before sharing their screen. The pictures in the
+# a laptop on the LAN with a browser. On Your account the laptop types a
+# new password, then presses Alt+Shift+H, the keys a person reaches for
+# before sharing their screen. The pictures in the
 # derivation's output are the ones the pull request shows:
 #
-#   account  the two fields after the keys: bars with no text painted,
+#   account  the field after the keys: a bar with no text painted,
 #            and the mark beside the bell
 #   menu     the person's menu with Presentation mode and its keys
 #
@@ -52,12 +52,6 @@ let
           path = "/settings/account";
           waitFor = accountReady;
           steps = [
-            {
-              fill = {
-                label = "Email address";
-                value = "jana.horvathova@example.org";
-              };
-            }
             {
               fill = {
                 label = "New password";
