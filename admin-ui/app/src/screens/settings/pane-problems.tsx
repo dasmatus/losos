@@ -29,14 +29,12 @@ import { useProblems, type ProblemsData } from "./use-problems";
 /* What went wrong on this box, and a report of each that the owner can read
  * and send.
  *
- * The box reads its journal every minute (backend/plugins/problems): a
- * service that ended in a failed result, a program that crashed, one the
- * kernel killed because memory ran out. Each is one row, however often it
- * happened. A problem the handbook already explains links that page instead
- * of offering a report. The rest open the report as the box wrote it, the
- * whole text, and Send asks GitHub for a code the owner enters on
- * github.com/login/device: nothing leaves the box before that, and the
- * report goes to an issue anyone can read. */
+ * The box reads its journal every minute (backend/plugins/problems). Each
+ * problem is one row, however often it happened. One the handbook already
+ * explains links that page instead of offering a report. The rest open the
+ * report as the box wrote it, and Send asks GitHub for a code the owner
+ * enters on github.com/login/device: nothing leaves the box before that,
+ * and the report goes to an issue anyone can read. */
 
 export function ProblemsPane({ locked }: { locked: boolean }) {
   const t = useT();
@@ -169,6 +167,8 @@ export function problemSentence(p: Problem, t: ReturnType<typeof useT>): string 
       return t("problems.kind.crashed", { subject, signal: `SIG${p.signal ?? "?"}` });
     case "out-of-memory":
       return t("problems.kind.outOfMemory", { subject });
+    case "stood-still":
+      return t("problems.kind.stoodStill");
     default:
       return t("problems.kind.failed", { subject, result: p.result ?? "failed" });
   }
@@ -231,7 +231,7 @@ function ProblemRow({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted">
-        <Badge variant={p.kind === "failed" ? "warn" : "crit"}>{t(`problems.badge.${badgeKey(p)}`)}</Badge>
+        <Badge variant={p.kind === "failed" || p.kind === "stood-still" ? "warn" : "crit"}>{t(`problems.badge.${badgeKey(p)}`)}</Badge>
         {p.documented !== null && (
           <Badge variant="ok">
             {t("problems.badge.documented", {
@@ -250,8 +250,8 @@ function ProblemRow({
   );
 }
 
-function badgeKey(p: Problem): "failed" | "crashed" | "outOfMemory" {
-  return p.kind === "out-of-memory" ? "outOfMemory" : p.kind;
+function badgeKey({ kind }: Problem): "failed" | "crashed" | "outOfMemory" | "stoodStill" {
+  return kind === "out-of-memory" ? "outOfMemory" : kind === "stood-still" ? "stoodStill" : kind;
 }
 
 // ── The report ──────────────────────────────────────────────────────────

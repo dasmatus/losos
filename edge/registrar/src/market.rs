@@ -53,16 +53,21 @@ mod coin_address;
 mod coin_paid;
 mod coin_record;
 mod coin_settle;
+mod compute_use;
 mod escrow_record;
 mod hardware_orders;
 mod mode;
+mod sharing;
 mod taps;
 mod usdc_check;
 mod usdc_expect;
+
+pub use compute_use::ComputeDraw;
 pub use hardware_orders::{
     HardwareInvoice, HardwareOrder, HardwareReceipt, NewHardwareOrder, Shipping,
 };
 pub use mode::Mode;
+pub use sharing::Sharing;
 pub use taps::{
     ChainFuture, EscrowChain, LendingView, MeterView, QuotedTap, TapChain, TapQuote, WalletReport,
     WARN_RUNWAY_SECS,
@@ -159,66 +164,6 @@ impl Kind {
     #[must_use]
     pub const fn unit(self) -> &'static str {
         crate::plans::plan(self).unit
-    }
-}
-
-/// Which appliances are sharing what *right now*, as the edge knows it from
-/// `/cluster/join`.
-///
-/// The market sells nothing of its own: it monetises what an owner already
-/// contributes to the mesh. An appliance may therefore only sell storage while
-/// its node is enrolled in the mesh cluster, and compute only while it is
-/// enrolled *and* has `losos.cluster.shareCompute` on. The set is rebuilt from
-/// the registry on every call, so an owner who stops sharing withdraws their
-/// listings from the shelf at once; the listings themselves are kept and
-/// reappear when sharing resumes. Orders already paid are unaffected.
-///
-/// The operator's per-tenant `market` bit narrows it the same way (see
-/// [`Sharing::only_sellers`]): turning a seller's opt-in off takes their
-/// listings off the shelf and out of reach of new orders at once, rather than
-/// only stopping them from creating new ones.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct Sharing {
-    enrolled: BTreeSet<String>,
-    compute: BTreeSet<String>,
-    vms: BTreeSet<String>,
-}
-
-impl Sharing {
-    #[must_use]
-    pub fn from_windows(windows: &BTreeMap<String, crate::window::ComputeWindow>) -> Self {
-        Self {
-            enrolled: windows.keys().cloned().collect(),
-            compute: windows
-                .iter()
-                .filter(|(_, w)| w.share_compute)
-                .map(|(k, _)| k.clone())
-                .collect(),
-            vms: windows
-                .iter()
-                .filter(|(_, w)| w.host_vms)
-                .map(|(k, _)| k.clone())
-                .collect(),
-        }
-    }
-
-    /// Keep only the sellers `permitted` accepts: the tenants whose `market`
-    /// bit is on right now.
-    #[must_use]
-    pub fn only_sellers(mut self, permitted: impl Fn(&str) -> bool) -> Self {
-        self.enrolled.retain(|seller| permitted(seller));
-        self.compute.retain(|seller| permitted(seller));
-        self.vms.retain(|seller| permitted(seller));
-        self
-    }
-
-    #[must_use]
-    pub fn allows(&self, seller: &str, kind: Kind) -> bool {
-        match kind {
-            Kind::Storage => self.enrolled.contains(seller),
-            Kind::Compute => self.compute.contains(seller),
-            Kind::Vm => self.vms.contains(seller),
-        }
     }
 }
 
@@ -635,6 +580,9 @@ pub struct MarketState {
     /// Hardware orders (`hardware_orders`), by order id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub hardware_orders: BTreeMap<String, hardware_orders::HardwareOrder>,
+    /// vCPU-hours rented jobs drew from each paid compute order (`compute_use`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub compute_used: BTreeMap<String, u64>,
 }
 
 /// One bought volume's backup door.

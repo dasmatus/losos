@@ -129,10 +129,9 @@ async function waitNote(p, path: string) {
 
 async function after(s, page, anon, base: string) {
   const p = page;
-  // Notes on a box with no notes yet: the page makes the Notes folder and
-  // offers the first note, rather than loading for ever.
+  // On a box with no notes yet, the page makes the Notes folder.
   await p.goto(`${base}/cloud/notes`);
-  await p.waitForSelector("[data-notes-empty] [data-new-note]", { timeout: 120_000 });
+  await p.waitForSelector("[data-notes-empty]", { timeout: 120_000 });
   await s.take(p, "first-note", "Notes on a box with no notes yet", { kind: "none" }, {
     empty: p.locator("[data-notes-empty]"),
   });
@@ -153,9 +152,14 @@ async function after(s, page, anon, base: string) {
     publish: p.locator('[data-slot="context-menu"] [data-item="folder-kb-publish"]'),
   });
   await open.click();
+  const home = p.locator('[data-note-row="Home.md"] a');
+  await home.waitFor();
+  await p.waitForSelector('[data-vault-tree] [data-tree-note="Home.md"]');
+  await s.take(p, "list", "the vault's notes, on the page and under Cloud in the sidebar", { kind: "click", target: "home" }, { home, tree: p.locator("[data-vault-tree]") });
+  await home.click();
   await waitNote(p, "Home.md");
   const tomatoes = p.locator('.note-body a.wikilink[data-note-path="Tomatoes.md"]').first();
-  await s.take(p, "home", "the vault's first note, rendered", { kind: "click", target: "tomatoes" }, {
+  await s.take(p, "home", "a note, rendered", { kind: "click", target: "tomatoes" }, {
     tomatoes,
     tree: p.locator("[data-vault-tree]"),
     side: p.locator("[data-note-side]"),
@@ -222,19 +226,15 @@ async function after(s, page, anon, base: string) {
     preview: p.locator("[data-note-preview]"),
   });
 
-  // Search inside the notes, a word at a time.
+  // The box's search finds text inside the notes.
   await p.goto(vaultUrl(base, "Home.md"));
   await waitNote(p, "Home.md");
-  const field = p.locator("[data-notes-search]");
-  await field.click();
-  typed = "";
-  for (const ch of "ladybirds") {
-    typed += ch;
-    await field.press(ch);
-    if (typed.length >= 3) await p.waitForSelector("[data-search-hits]");
-    await s.take(p, `search-${typed}`, `searching for “${typed}”`, { kind: "type", target: "search" }, { search: field });
-  }
-  const hit = p.locator("[data-search-hits] a").first();
+  await p.keyboard.press("Control+Shift+P");
+  const field = p.getByRole("combobox", { name: /^Search pages/ });
+  await field.fill("ladybirds");
+  const hit = p.locator('[role="option"][data-group="notes"]', { hasText: "Aphids" }).first();
+  await hit.waitFor();
+  await s.take(p, "search-ladybirds", "searching for “ladybirds”", { kind: "click", target: "hit" }, { search: field, hit });
   await hit.click();
   await waitNote(p, "Pests/Aphids.md");
   await s.take(p, "found", "the note the search found", { kind: "none" });

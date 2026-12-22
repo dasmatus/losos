@@ -6,7 +6,7 @@
 //! to do, and a maintainer reading the same thing again learns nothing.
 //! A crash, a program the kernel killed for memory and a usage spike are
 //! never documented this way: each is a bug, or a box too small, worth
-//! hearing about.
+//! hearing about. A box that stood still is not one of those.
 
 use crate::ReportText;
 use serde_json::Value;

@@ -22,6 +22,7 @@ declare global {
 
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { fixtureBase, fixtureEva, fixtureHead, fixtureMe, fixturePatch, fixtureRepo, fixtureRoom } from './repos-fixtures.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -29,45 +30,6 @@ const { check, finish } = runner();
 
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-const HEAD = 'b'.repeat(40);
-const BASE = 'a'.repeat(40);
-const ME = { id: 1, login: 'notshared', full_name: 'Matus', email: 'm@box', is_admin: true, is_bot: false };
-const REPO = {
-  id: 7,
-  owner: { login: 'notshared' },
-  name: 'notes',
-  full_name: 'notshared/notes',
-  description: 'Notes from the garden',
-  private: true,
-  visibility: 'private',
-  default_branch: 'main',
-  empty: false,
-  fork: false,
-  clone_url: 'https://mattbox.local/repos/notshared/notes.git',
-  created: '2026-10-20T10:00:00Z',
-  updated: '2026-10-21T09:00:00Z',
-  permissions: { admin: true, push: true, pull: true },
-};
-const EVA = {
-  id: 9,
-  login: 'eva@kitchenbox.local',
-  full_name: 'Eva',
-  email: '',
-  is_admin: false,
-  is_bot: false,
-  matrix_id: '@eva:kitchenbox.local',
-};
-const ROOM = '!garden:mattbox.local';
-const PATCH = [
-  '@@ -1,3 +1,4 @@',
-  ' # Notes',
-  '-Tomatoes in May.',
-  '+Tomatoes in April.',
-  '+Beans in May.',
-  ' Water every evening.',
-  '',
-].join('\n');
 
 /* A call the page made: `body` is the JSON or partial body the page sent. */
 interface Call {
@@ -93,9 +55,9 @@ function model() {
       merged_by: null as { login: string } | null,
       merged_at: null as string | null,
       merge_commit_sha: null as string | null,
-      head: { ref: 'plant-earlier', sha: HEAD },
-      base: { ref: 'main', sha: BASE },
-      merge_base: BASE,
+      head: { ref: 'plant-earlier', sha: fixtureHead() },
+      base: { ref: 'main', sha: fixtureBase() },
+      merge_base: fixtureBase(),
       ahead_by: 1,
       behind_by: 0,
       mergeable: true,
@@ -104,7 +66,7 @@ function model() {
       reviewers: [
         { login: 'losos-reviewer', is_bot: true, state: 'requested', previous: null, requested: true },
       ],
-      worktree: { id: 1, owner: { login: 'eva' }, computer: 'laptop', name: 'garden', head: HEAD, updated_at: '2026-10-21T08:30:00Z' },
+      worktree: { id: 1, owner: { login: 'eva' }, computer: 'laptop', name: 'garden', head: fixtureHead(), updated_at: '2026-10-21T08:30:00Z' },
       comments: 0,
       review_comments: 1,
       can_merge: true,
@@ -119,7 +81,7 @@ function model() {
         path: 'README.md',
         line: 3,
         side: 'new',
-        commit_id: HEAD,
+        commit_id: fixtureHead(),
         body: 'Beans need warmer soil, so May is right.',
         resolved: false,
         resolved_by: null as { login: string } | null,
@@ -127,9 +89,9 @@ function model() {
       },
     ],
     reviews: [
-      { id: 5, user: { login: 'eva' }, state: 'commented', body: '', commit_id: HEAD, submitted_at: '2026-10-21T08:31:00Z' },
+      { id: 5, user: { login: 'eva' }, state: 'commented', body: '', commit_id: fixtureHead(), submitted_at: '2026-10-21T08:31:00Z' },
     ],
-    repo: { ...REPO, chat_room: null as string | null },
+    repo: { ...fixtureRepo(), chat_room: null as string | null },
     calls: [] as Call[],
   };
 }
@@ -139,12 +101,12 @@ function model() {
 async function open(path: string, {
   locale = 'en-US',
   viewport = { width: 1280, height: 900 },
-  me = ME,
+  me = fixtureMe(),
   room = null as string | null,
 }: {
   locale?: string;
   viewport?: { width: number; height: number };
-  me?: typeof ME | null | ((req: Request) => typeof ME | null);
+  me?: ReturnType<typeof fixtureMe> | null | ((req: Request) => ReturnType<typeof fixtureMe> | null);
   room?: string | null;
 } = {}): Promise<{ page: Page; m: ReturnType<typeof model>; settle: () => Promise<void> }> {
   const m = model();
@@ -199,8 +161,8 @@ async function open(path: string, {
   await page.route('**/api/chat/git-room', (route) => {
     const body = route.request().postDataJSON();
     m.calls.push({ method: 'POST', path: '/api/chat/git-room', body });
-    m.repo.chat_room = ROOM;
-    return json(route, 200, { room: ROOM });
+    m.repo.chat_room = fixtureRoom();
+    return json(route, 200, { room: fixtureRoom() });
   });
   const api = '/repos/api/v1';
   await page.route(`**${api}/**`, (route) => {
@@ -214,8 +176,8 @@ async function open(path: string, {
       const who = typeof me === 'function' ? me(req) : me;
       return who === null ? json(route, 401, { message: 'Sign in first.' }) : json(route, 200, who);
     }
-    if (p === '/matrix/session' && method === 'POST') return json(route, 200, { token: 'chat-tok', login: EVA.login });
-    if (p === '/user/repos') return json(route, 200, [REPO, { ...REPO, id: 8, name: 'site', private: false, visibility: 'public', description: '' }]);
+    if (p === '/matrix/session' && method === 'POST') return json(route, 200, { token: 'chat-tok', login: fixtureEva().login });
+    if (p === '/user/repos') return json(route, 200, [fixtureRepo(), { ...fixtureRepo(), id: 8, name: 'site', private: false, visibility: 'public', description: '' }]);
     if (p === r && method === 'PATCH') {
       Object.assign(m.repo, req.postDataJSON());
       if (m.repo.chat_room === '') m.repo.chat_room = null;
@@ -228,14 +190,14 @@ async function open(path: string, {
     if (p === `${r}/ai-review`) return json(route, 200, { enabled: true, available: true, model: 'qwen2.5-coder:1.5b', reviewer: { login: 'losos-reviewer', full_name: 'LosOS Reviewer' }, canChange: true });
     if (p === `${r}/branches`)
       return json(route, 200, [
-        { name: 'main', default: true, commit: { sha: BASE, subject: 'First notes', date: '2026-10-20T10:00:00Z', author: 'Matus' } },
-        { name: 'plant-earlier', default: false, commit: { sha: HEAD, subject: 'Plant earlier', date: '2026-10-21T08:00:00Z', author: 'Eva' } },
+        { name: 'main', default: true, commit: { sha: fixtureBase(), subject: 'First notes', date: '2026-10-20T10:00:00Z', author: 'Matus' } },
+        { name: 'plant-earlier', default: false, commit: { sha: fixtureHead(), subject: 'Plant earlier', date: '2026-10-21T08:00:00Z', author: 'Eva' } },
       ]);
     if (p === `${r}/contents`)
       return json(route, 200, {
         type: 'dir',
         path: '',
-        commit: BASE,
+        commit: fixtureBase(),
         entries: [
           { name: 'README.md', path: 'README.md', type: 'file', sha: 'c'.repeat(40), size: 52 },
           { name: 'beds', path: 'beds', type: 'dir', sha: 'd'.repeat(40), size: 0 },
@@ -243,22 +205,22 @@ async function open(path: string, {
       });
     if (p === `${r}/readme`)
       return json(route, 200, {
-        type: 'file', name: 'README.md', path: 'README.md', sha: 'c'.repeat(40), commit: BASE, size: 52, binary: false, truncated: false,
+        type: 'file', name: 'README.md', path: 'README.md', sha: 'c'.repeat(40), commit: fixtureBase(), size: 52, binary: false, truncated: false,
         text: '# Notes\n\nTomatoes in **May**.\n\n- water\n- weed\n',
       });
     if (p === `${r}/pulls` && method === 'GET') return json(route, 200, [m.pull]);
     if (p === `${r}/pulls/3` && method === 'GET') return json(route, 200, m.pull);
     if (p === `${r}/pulls/3/commits`)
-      return json(route, 200, [{ sha: HEAD, author: { name: 'Eva', email: 'eva@box' }, date: '2026-10-21T08:00:00Z', subject: 'Plant earlier', body: '' }]);
+      return json(route, 200, [{ sha: fixtureHead(), author: { name: 'Eva', email: 'eva@box' }, date: '2026-10-21T08:00:00Z', subject: 'Plant earlier', body: '' }]);
     if (p === `${r}/pulls/3/files`)
       return json(route, 200, [
-        { filename: 'README.md', previous_filename: null, status: 'modified', additions: 2, deletions: 1, binary: false, patch: PATCH, too_large: false },
+        { filename: 'README.md', previous_filename: null, status: 'modified', additions: 2, deletions: 1, binary: false, patch: fixturePatch(), too_large: false },
       ]);
     if (p === `${r}/issues/3/comments` && method === 'GET') return json(route, 200, []);
     if (p === `${r}/pulls/3/reviews` && method === 'GET') return json(route, 200, m.reviews);
     if (p === `${r}/pulls/3/reviews` && method === 'POST') {
       const body = req.postDataJSON();
-      m.reviews.push({ id: 6, user: { login: 'notshared' }, state: body.event === 'REQUEST_CHANGES' ? 'changes_requested' : 'commented', body: body.body, commit_id: HEAD, submitted_at: '2026-10-21T09:10:00Z' });
+      m.reviews.push({ id: 6, user: { login: 'notshared' }, state: body.event === 'REQUEST_CHANGES' ? 'changes_requested' : 'commented', body: body.body, commit_id: fixtureHead(), submitted_at: '2026-10-21T09:10:00Z' });
       return json(route, 200, m.reviews.at(-1));
     }
     if (p === `${r}/pulls/3/comments` && method === 'GET') return json(route, 200, m.lines);
@@ -274,7 +236,7 @@ async function open(path: string, {
       return json(route, 200, m.lines[0]);
     }
     if (p === `${r}/pulls/3/ai-review`) return json(route, 200, { state: 'reviewing', filesDone: 1, filesTotal: 2, ahead: 0 });
-    if (p === `${r}/commits/${HEAD}/statuses`)
+    if (p === `${r}/commits/${fixtureHead()}/statuses`)
       return json(route, 200, {
         state: 'pending',
         statuses: [
@@ -288,8 +250,8 @@ async function open(path: string, {
     }
     if (p === `${r}/worktrees`)
       return json(route, 200, [
-        { id: 1, owner: { login: 'eva' }, computer: 'laptop', name: 'garden', branch: 'plant-earlier', head: HEAD, branch_exists: true, behind_branch: false, updated_at: '2026-10-21T08:30:00Z' },
-        { id: 2, owner: { login: 'notshared' }, computer: 'desk', name: 'old-try', branch: 'gone', head: BASE, branch_exists: false, behind_branch: false, updated_at: '2026-10-19T08:30:00Z' },
+        { id: 1, owner: { login: 'eva' }, computer: 'laptop', name: 'garden', branch: 'plant-earlier', head: fixtureHead(), branch_exists: true, behind_branch: false, updated_at: '2026-10-21T08:30:00Z' },
+        { id: 2, owner: { login: 'notshared' }, computer: 'desk', name: 'old-try', branch: 'gone', head: fixtureBase(), branch_exists: false, behind_branch: false, updated_at: '2026-10-19T08:30:00Z' },
       ]);
     return json(route, 404, { message: `no stand-in for ${method} ${p}` });
   });
@@ -327,6 +289,19 @@ await check('the code shows the folder and the README as Markdown', async () => 
   await page.close();
 });
 
+await check('the pull request list is the title, state and author, with the rest in a tooltip', async () => {
+  const { page, settle } = await open('/notshared/notes/pulls');
+  const title = page.locator('[data-pulls]').getByRole('link', { name: 'Plant earlier' });
+  await title.waitFor();
+  if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pulls.png`, fullPage: false });
+  assert.equal(await page.locator('[data-pulls] .text-muted').count(), 0, 'no gray text in the list');
+  await title.hover();
+  await page.locator('[data-slot="hint-popup"]', { hasText: '#3' }).waitFor();
+  if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pulls-tooltip.png`, fullPage: false });
+  await settle();
+  await page.close();
+});
+
 await check('a pull request: reviewers, the AI reviewer at work, checks, worktree, merge box', async () => {
   const { page, settle } = await open('/notshared/notes/pulls/3');
   await page.locator('[data-pull-title]', { hasText: 'Plant earlier' }).waitFor();
@@ -335,6 +310,12 @@ await check('a pull request: reviewers, the AI reviewer at work, checks, worktre
   await page.locator('[data-checks]').getByText('mesh-ci/test').waitFor();
   await page.locator('[data-worktree-badge]', { hasText: 'garden on laptop' }).waitFor();
   await page.locator('[data-merge-box="open"]').getByText('Ready to merge').waitFor();
+  const main = page.locator('[data-pull-page]');
+  if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pull.png`, fullPage: true });
+  assert.equal(await main.locator('.text-muted:not(.sr-only):not(svg)').count(), 0, 'no gray text on the pull request');
+  await page.locator('[data-pull-title]').hover();
+  await page.locator('[data-slot="hint-popup"]', { hasText: 'wants to merge' }).waitFor();
+  if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pull-tooltip.png`, fullPage: false });
   // The description's script and javascript: link stay inert/safe.
   assert.equal(await page.evaluate(() => window.__owned), undefined);
   assert.equal(await page.locator('[data-comment] a', { hasText: 'bad' }).count(), 0);
@@ -360,7 +341,7 @@ await check('a line comment goes into a review that asks for changes', async () 
   await page.getByText('Review sent', { exact: true }).first().waitFor();
   const sent = m.calls.find((c) => c.path.endsWith('/pulls/3/reviews'))!;
   assert.equal(sent.body.event, 'REQUEST_CHANGES');
-  assert.equal(sent.body.commit_id, HEAD);
+  assert.equal(sent.body.commit_id, fixtureHead());
   assert.deepEqual(sent.body.comments, [{ path: 'README.md', side: 'old', line: 2, body: 'Why a month earlier?' }]);
   await settle();
   await page.close();
@@ -389,7 +370,7 @@ await check('a squash merge sends the head it showed', async () => {
   await page.locator('[data-merge-box="merged"]').waitFor();
   const merge = m.calls.find((c) => c.path.endsWith('/merge'))!;
   assert.equal(merge.body.style, 'squash');
-  assert.equal(merge.body.head_commit_id, HEAD);
+  assert.equal(merge.body.head_commit_id, fixtureHead());
   assert.equal(merge.body.delete_branch, true);
   await settle();
   await page.close();
@@ -429,7 +410,7 @@ await check("the room switch makes the repository's room in LosOS Chat and the h
   await page.getByText('The room is ready', { exact: true }).first().waitFor();
   const made = m.calls.find((c) => c.path === '/api/chat/git-room')!;
   assert.deepEqual(made.body, { owner: 'notshared', repo: 'notes' });
-  const link = `/chat/?join=${encodeURIComponent(ROOM)}&via=mattbox.local`;
+  const link = `/chat/?join=${encodeURIComponent(fixtureRoom())}&via=mattbox.local`;
   assert.equal(await on.locator('[data-chat-room-open]').getAttribute('href'), link);
   await page.getByRole('link', { name: 'Code' }).first().click();
   await page.locator('[data-readme]').waitFor();
@@ -465,8 +446,8 @@ await check('a visitor goes to their own box to say who they are', async () => {
 
 await check('back from their box, someone of another box keeps to their own branches', async () => {
   const { page, m, settle } = await open('/notshared/notes#chat-token=openid-tok&chat-server=kitchenbox.local&chat-name=Eva', {
-    me: (req: Request) => (req.headers().authorization === 'token chat-tok' ? EVA : null),
-    room: ROOM,
+    me: (req: Request) => (req.headers().authorization === 'token chat-tok' ? fixtureEva() : null),
+    room: fixtureRoom(),
   });
   await page.locator('[data-testid="signed-in-name"]', { hasText: 'Eva' }).waitFor();
   const session = m.calls.find((c) => c.path === '/matrix/session')!;
@@ -476,7 +457,7 @@ await check('back from their box, someone of another box keeps to their own bran
   await page.locator('[data-contributor-note]').getByText('eva@kitchenbox.local/', { exact: false }).waitFor();
   assert.equal(
     await page.locator('[data-chat-room]').getAttribute('href'),
-    `https://kitchenbox.local/chat/?join=${encodeURIComponent(ROOM)}&via=mattbox.local`,
+    `https://kitchenbox.local/chat/?join=${encodeURIComponent(fixtureRoom())}&via=mattbox.local`,
   );
   assert.equal(await page.locator('[data-chat-sign-in]').count(), 0);
   await settle();
