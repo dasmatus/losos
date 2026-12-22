@@ -111,6 +111,23 @@ fn only_a_failed_unit_can_be_documented() {
 }
 
 #[test]
+fn a_box_that_stood_still_has_its_page() {
+    let still = Problem {
+        kind: Kind::StoodStill,
+        unit: None,
+        process: None,
+        signal: None,
+        result: None,
+    };
+    assert_eq!(Kind::parse(still.kind.as_str()), Some(Kind::StoodStill));
+    assert!(still.title().starts_with("The box stood still ["));
+    assert_eq!(
+        documented(&still, &Evidence::default()).map(|k| k.page),
+        Some("troubleshooting/stood-still".to_owned())
+    );
+}
+
+#[test]
 fn times_read_as_utc() {
     assert_eq!(utc(0), "1970-01-01 00:00 UTC");
     assert_eq!(utc(1_793_246_400), "2026-10-29 04:00 UTC");
