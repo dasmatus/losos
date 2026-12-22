@@ -9,7 +9,7 @@
 #
 #   * the owner makes a repository and pushes main, and pushes a branch
 #     from a worktree named "release-notes" on "laptop";
-#   * Eva, a collaborator, pushes the branch fix-backup from a worktree she
+#   * Eva, a collaborator, pushes the branch fix-sync from a worktree she
 #     names with push options, opens pull request #1 and asks the owner for
 #     a review; a check reports on her commit.
 #
@@ -26,7 +26,7 @@
 # it on and asks the bot, which reviews #2 with the stand-in for Ollama from
 # nix/tests/repos-reviewer.nix, and the same pages are pictured again. Then
 # who may see a repository: the owner makes a public one and shares
-# backup-tool with everyone on the box, and a visitor who has not signed
+# salmon-linux with everyone on the box, and a visitor who has not signed
 # in reads the public one (with LOSOS_REPOS_OLD_UI, the same steps on the
 # pages before first). Last, the same addresses on the box without the
 # pages, for the pull request's "before" column.
@@ -95,9 +95,9 @@ pkgs.testers.nixosTest {
         ../../modules/identity.nix
         ../../modules/repos.nix
       ];
-      networking.hostName = "mattbox";
+      networking.hostName = "teambox";
       losos = {
-        hostName = "mattbox";
+        hostName = "teambox";
         backend.package = lososPkgs.losos-ctl;
         # The pins and the look are plugins; without them the page sees 404s.
         backend.plugins = lososPkgs.losos-plugins;
@@ -167,11 +167,11 @@ pkgs.testers.nixosTest {
     import json
     import os
 
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     BASE = f"https://{HOST}"
     CA = "/etc/losos-box.pem"
     PASSWORD = "Correct-Horse-Battery-9"
-    REPO = "notshared/backup-tool"
+    REPO = "notshared/salmon-linux"
 
     ${screens.handbookScript}
 
@@ -222,8 +222,8 @@ pkgs.testers.nixosTest {
             f" && git -c user.name='{name}' -c user.email={email} commit -qm '{message}'"
         )
 
-    MATUS = ("Matus", "matus@mattbox.local")
-    EVA = ("Eva", "eva@mattbox.local")
+    JURAJ = ("Juraj", "juraj@teambox.local")
+    EVA = ("Eva", "eva@teambox.local")
 
     with subtest("the laptop finds the box by name"):
         laptop.wait_until_succeeds(f"getent hosts {HOST}", timeout=120)
@@ -235,53 +235,53 @@ pkgs.testers.nixosTest {
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/setup/claim"
             " -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"name": "matus", "password": PASSWORD})}'"
+            f" -d '{json.dumps({"name": "juraj", "password": PASSWORD})}'"
         )
         assert out.rsplit("\n", 1)[1] == "200", out
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
 
     with subtest("two people, a repository and its main branch"):
-        ok("PUT", "/admin/users/notshared", {"full_name": "matus", "email": MATUS[1]})
-        ok("PUT", "/admin/users/eva", {"full_name": "Eva", "email": EVA[1]})
+        ok("PUT", "/admin/users/notshared", {"full_name": "Juraj Sedliačik", "email": JURAJ[1]})
+        ok("PUT", "/admin/users/eva", {"full_name": "Eva Lipková", "email": EVA[1]})
         owner = token_for("notshared")
         eva = token_for("eva")
         ok("POST", "/user/repos", {
-            "name": "backup-tool",
-            "description": "Copies the photos to the NAS every night",
+            "name": "salmon-linux",
+            "description": "LosOS for office mini-PCs",
             "private": True,
         }, token=owner)
         ok("PUT", f"/repos/{REPO}/collaborators/eva", {"permission": "write"}, token=owner)
         laptop.succeed(
             "mkdir -p /tmp/main && cd /tmp/main && git init -q -b main",
             "cat > /tmp/main/README.md <<'EOF'\n"
-            "# Backup tool\n\n"
-            "Copies the photos from this box to the NAS in the hall, every night at two.\n\n"
+            "# Salmon Linux\n\n"
+            "LosOS for office mini-PCs. This repository keeps the lab's package cache in step with the mirror on labbox, every night at two.\n\n"
             "## Run it\n\n"
-            "```sh\n./backup.sh /srv/photos nas.local:/backup/photos\n```\n\n"
+            "```sh\n./sync-cache.sh /var/cache/salmon labbox.local:/srv/mirror\n```\n\n"
             "- Only changed files are copied.\n"
-            "- A **failed copy** is logged in `/var/log/backup.log`.\n"
+            "- A **failed copy** is logged in `/var/log/sync-cache.log`.\n"
             "EOF",
-            "cat > /tmp/main/backup.sh <<'EOF'\n"
+            "cat > /tmp/main/sync-cache.sh <<'EOF'\n"
             "#!/bin/sh\n"
-            "# Copy a folder to the NAS, keeping what is already there.\n"
+            "# Copy the package cache to the lab mirror, keeping what is already there.\n"
             "set -eu\n\n"
             "from=$1\n"
             "to=$2\n"
-            "log=/var/log/backup.log\n\n"
+            "log=/var/log/sync-cache.log\n\n"
             "echo \"$(date -Is) copying $from\" >> \"$log\"\n"
             "rsync -a --partial \"$from/\" \"$to/\"\n"
             "echo \"$(date -Is) done\" >> \"$log\"\n"
             "EOF",
-            "chmod +x /tmp/main/backup.sh",
+            "chmod +x /tmp/main/sync-cache.sh",
         )
-        commit("/tmp/main", MATUS, "Copy the photos to the NAS")
+        commit("/tmp/main", JURAJ, "Copy the package cache to labbox")
         laptop.succeed(
-            "mkdir -p /tmp/main/systemd && cat > /tmp/main/systemd/backup.timer <<'EOF'\n"
+            "mkdir -p /tmp/main/systemd && cat > /tmp/main/systemd/sync-cache.timer <<'EOF'\n"
             "[Timer]\nOnCalendar=*-*-* 02:00\nPersistent=true\n\n"
             "[Install]\nWantedBy=timers.target\nEOF"
         )
-        commit("/tmp/main", MATUS, "Run it every night at two")
+        commit("/tmp/main", JURAJ, "Run it every night at two")
         laptop.succeed(f"cd /tmp/main && git push -q {url(owner)} main")
         doc = ok("GET", f"/repos/{REPO}")
         assert doc["default_branch"] == "main", doc
@@ -295,55 +295,55 @@ pkgs.testers.nixosTest {
             " && git config --worktree --add push.pushOption computer=laptop",
             "echo '# Changes' > /tmp/release-notes/CHANGES.md",
         )
-        commit("/tmp/release-notes", MATUS, "Start the list of changes")
+        commit("/tmp/release-notes", JURAJ, "Start the list of changes")
         laptop.succeed(f"cd /tmp/release-notes && git push -q {url(owner)} release-notes")
 
-    with subtest("Eva pushes fix-backup from her worktree and opens a pull request"):
+    with subtest("Eva pushes fix-sync from her worktree and opens a pull request"):
         laptop.succeed(
             f"git clone -q {url(eva)} /tmp/eva",
             "cd /tmp/eva && git config extensions.worktreeConfig true"
-            " && git worktree add -q ../fix-backup -b fix-backup",
-            "cd /tmp/fix-backup"
-            " && git config --worktree push.pushOption worktree=fix-backup"
+            " && git worktree add -q ../fix-sync -b fix-sync",
+            "cd /tmp/fix-sync"
+            " && git config --worktree push.pushOption worktree=fix-sync"
             " && git config --worktree --add push.pushOption computer=eva-laptop",
-            "cd /tmp/fix-backup && sed -i"
+            "cd /tmp/fix-sync && sed -i"
             " -e 's|^rsync -a --partial .*|for try in 1 2 3; do\\n"
             "  rsync -a --partial \"$from/\" \"$to/\" \\&\\& break\\n"
             "  echo \"$(date -Is) try $try failed\" >> \"$log\"\\n"
             "  sleep 60\\n"
-            "done|' backup.sh",
-            "grep -q 'for try in 1 2 3' /tmp/fix-backup/backup.sh",
+            "done|' sync-cache.sh",
+            "grep -q 'for try in 1 2 3' /tmp/fix-sync/sync-cache.sh",
         )
-        commit("/tmp/fix-backup", EVA, "Retry a failed copy three times")
+        commit("/tmp/fix-sync", EVA, "Retry a failed copy three times")
         laptop.succeed(
-            "cd /tmp/fix-backup && sed -i 's|^- A \\*\\*failed copy\\*\\* is logged|"
+            "cd /tmp/fix-sync && sed -i 's|^- A \\*\\*failed copy\\*\\* is logged|"
             "- A **failed copy** is tried three times and logged|' README.md"
         )
-        commit("/tmp/fix-backup", EVA, "Say so in the README")
-        laptop.succeed(f"cd /tmp/fix-backup && git push -q {url(eva)} fix-backup")
-        head = laptop.succeed("git -C /tmp/fix-backup rev-parse HEAD").strip()
+        commit("/tmp/fix-sync", EVA, "Say so in the README")
+        laptop.succeed(f"cd /tmp/fix-sync && git push -q {url(eva)} fix-sync")
+        head = laptop.succeed("git -C /tmp/fix-sync rev-parse HEAD").strip()
         pr = ok("POST", f"/repos/{REPO}/pulls", {
-            "title": "Retry a failed copy",
-            "body": "The NAS drops off the network at night now and then, and the copy\n"
+            "title": "Retry a failed sync",
+            "body": "The lab mirror drops off the network at night now and then, and the copy\n"
                     "stopped at the first error. It now tries **three times**, a minute\n"
                     "apart, and logs each failed try.",
-            "head": "fix-backup",
+            "head": "fix-sync",
             "base": "main",
         }, token=eva)
         assert pr["number"] == 1, pr
         ok("POST", f"/repos/{REPO}/pulls/1/requested_reviewers", {"reviewers": ["notshared"]}, token=eva)
-        for context, description in [("CI / build (push)", "Built in 41 s"), ("CI / test (push)", "12 tests passed")]:
+        for context, description in [("Salmon Linux / build (push)", "Built in 41 s"), ("Salmon Linux / test (push)", "12 tests passed")]:
             ok("POST", f"/repos/{REPO}/statuses/{head}",
                {"state": "success", "context": context, "description": description}, token=owner)
         trees = {w["name"]: w for w in ok("GET", f"/repos/{REPO}/worktrees", token=owner)}
-        assert trees["fix-backup"]["computer"] == "eva-laptop", trees
-        assert trees["fix-backup"]["branch"] == "fix-backup", trees
+        assert trees["fix-sync"]["computer"] == "eva-laptop", trees
+        assert trees["fix-sync"]["branch"] == "fix-sync", trees
         assert trees["release-notes"]["computer"] == "laptop", trees
 
     def git_shots(phase, folder, *flags):
         # On a failure the window as it was (failed-<phase>.png) comes out too.
         try:
-            laptop.succeed(f"repos-shots {BASE} matus '{PASSWORD}' /tmp/shots/{folder} {phase} {' '.join(flags)}")
+            laptop.succeed(f"LOSOS_PR2={globals().get('PR2', 2)} repos-shots {BASE} juraj '{PASSWORD}' /tmp/shots/{folder} {phase} {' '.join(flags)}")
         except Exception:
             laptop.copy_from_machine(f"/tmp/shots/{folder}", "failed")
             raise
@@ -354,7 +354,7 @@ pkgs.testers.nixosTest {
         assert [r["state"] for r in reviews] == ["approved"], reviews
         assert reviews[0]["user"]["login"] == "notshared", reviews
         notes = ok("GET", f"/repos/{REPO}/pulls/1/comments")
-        assert len(notes) == 1 and notes[0]["path"] == "backup.sh", notes
+        assert len(notes) == 1 and notes[0]["path"] == "sync-cache.sh", notes
         assert "log line" in notes[0]["body"], notes
 
     with subtest("Eva answers on the line; the owner resolves it and merges"):
@@ -367,42 +367,42 @@ pkgs.testers.nixosTest {
         pr = ok("GET", f"/repos/{REPO}/pulls/1")
         assert pr["merged"] is True, pr
         branches = [b["name"] for b in ok("GET", f"/repos/{REPO}/branches")]
-        assert "fix-backup" not in branches and "release-notes" in branches, branches
+        assert "fix-sync" not in branches and "release-notes" in branches, branches
         # Squashed: one commit on main over the owner's two, with Eva's change.
         laptop.succeed(f"cd /tmp/main && git pull -q {url(owner)} main")
         assert laptop.succeed("git -C /tmp/main rev-list --count main").strip() == "3"
-        laptop.succeed("grep -q 'for try in 1 2 3' /tmp/main/backup.sh")
+        laptop.succeed("grep -q 'for try in 1 2 3' /tmp/main/sync-cache.sh")
         laptop.copy_from_machine("/tmp/shots/after", "shots")
 
     with subtest("LosOS Reviewer: pull request #2 before and after AI review is on"):
         laptop.succeed(
-            "cd /tmp/eva && git fetch -q origin && git checkout -q -b prune-copies origin/main",
+            "cd /tmp/eva && git fetch -q origin && git checkout -q -b prune-isos origin/main",
             "cp ${pruneSh} /tmp/eva/prune.sh && chmod +x /tmp/eva/prune.sh",
         )
-        commit("/tmp/eva", EVA, "Prune old copies on the NAS")
-        laptop.succeed(f"cd /tmp/eva && git push -q {url(eva)} prune-copies")
+        commit("/tmp/eva", EVA, "Prune old ISO builds")
+        laptop.succeed(f"cd /tmp/eva && git push -q {url(eva)} prune-isos")
         pr = ok("POST", f"/repos/{REPO}/pulls", {
-            "title": "Prune old copies",
-            "body": "Keeps the newest seven copies on the NAS and deletes the rest.",
-            "head": "prune-copies",
+            "title": "Prune old ISO builds",
+            "body": "Keeps the newest seven ISO builds on labbox and deletes the rest.",
+            "head": "prune-isos",
             "base": "main",
         }, token=eva)
-        assert pr["number"] == 2, pr
+        PR2 = pr["number"]  # the tracker shares the repository's numbers
         setting = ok("GET", f"/repos/{REPO}/ai-review", token=owner)
         assert setting["enabled"] is False and setting["available"], setting
         assert setting["model"] == "${model}", setting
         git_shots("reviewer", "reviewer-before", "--test", "losos-repos-pages")
-        assert ok("GET", f"/repos/{REPO}/pulls/2/reviews") == []
+        assert ok("GET", f"/repos/{REPO}/pulls/{PR2}/reviews") == []
 
         ok("PUT", f"/repos/{REPO}/ai-review", {"enabled": True}, token=owner)
-        ok("POST", f"/repos/{REPO}/pulls/2/requested_reviewers", {"reviewers": ["losos-reviewer"]}, token=owner)
+        ok("POST", f"/repos/{REPO}/pulls/{PR2}/requested_reviewers", {"reviewers": ["losos-reviewer"]}, token=owner)
         box.wait_until_succeeds(
             f"curl -fsS -H 'Authorization: token {git_admin}'"
-            f" http://127.0.0.1:3000/api/v1/repos/{REPO}/pulls/2/reviews"
+            f" http://127.0.0.1:3000/api/v1/repos/{REPO}/pulls/{PR2}/reviews"
             " | jq -e 'map(select(.user.login == \"losos-reviewer\" and .user.is_bot)) | length == 1'",
             timeout=300,
         )
-        lines = ok("GET", f"/repos/{REPO}/pulls/2/comments")
+        lines = ok("GET", f"/repos/{REPO}/pulls/{PR2}/comments")
         assert [(c["path"], c["line"]) for c in lines] == [("prune.sh", 6)], lines
         assert '```suggestion\n  rm -rf "$TARGET/$d"\n```' in lines[0]["body"], lines[0]
         git_shots("reviewer", "reviewer-after", "--reviewed", "--test", "losos-repos-pages")
@@ -423,7 +423,7 @@ pkgs.testers.nixosTest {
             )
             box.wait_for_open_port(443)
             git_shots("visibility", "visibility-before", "--old", "--test", "losos-repos-pages")
-            ok("DELETE", "/repos/notshared/website")
+            ok("DELETE", "/repos/notshared/salmon-site")
             box.succeed(
                 f"umount {ui}",
                 "/run/booted-system/bin/switch-to-configuration test",
@@ -433,18 +433,18 @@ pkgs.testers.nixosTest {
             box.wait_for_open_port(3000)
             laptop.copy_from_machine("/tmp/shots/visibility-before", "shots")
         git_shots("visibility", "visibility-after", "--test", "losos-repos-pages")
-        site = ok("GET", "/repos/notshared/website")
+        site = ok("GET", "/repos/notshared/salmon-site")
         assert site["visibility"] == "public" and site["private"] is False, site
         tool = ok("GET", f"/repos/{REPO}")
         assert tool["visibility"] == "internal" and tool["private"] is True, tool
         # What the visitor's pages read: the public one, and nothing else.
         found = json.loads(curl(f"https://{HOST}/git/api/v1/repos/search"))
-        assert [r["full_name"] for r in found["data"]] == ["notshared/website"], found
+        assert [r["full_name"] for r in found["data"]] == ["notshared/salmon-site"], found
         laptop.copy_from_machine("/tmp/shots/visibility-after", "shots")
 
     with subtest("the handbook's pictures"):
         page = f"/repos/{REPO}"
-        handbook_pictures(laptop, BASE, "matus", PASSWORD, [
+        handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
             {"name": "git-repos", "path": "/repos/", "waitFor": {"selector": "[data-repos]"}},
             {"name": "git-code", "path": page, "waitFor": {"selector": "[data-readme] h2"}},
             {"name": "git-pull", "path": f"{page}/pulls/1",
@@ -454,7 +454,7 @@ pkgs.testers.nixosTest {
             {"name": "git-settings", "path": f"{page}/settings",
              "waitFor": {"selector": "[data-visibility-field]"},
              "steps": [{"waitFor": {"selector": '[data-ai-review-setting="on"]'}}]},
-            {"name": "git-ai-review", "path": f"{page}/pulls/2/files",
+            {"name": "git-ai-review", "path": f"{page}/pulls/{PR2}/files",
              "waitFor": {"selector": "[data-thread] [data-suggestion]"},
              "steps": [{"scroll": {"selector": "[data-thread]"}}]},
         ])

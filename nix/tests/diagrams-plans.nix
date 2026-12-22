@@ -30,7 +30,7 @@ let
   fromCloud = {
     name = "from-cloud";
     path = opened;
-    steps = ready ++ [ (card "Back up the old NAS") ];
+    steps = ready ++ [ (card "Install on lab-03") ];
     settle = 1500;
   };
   template = key: [
@@ -68,8 +68,8 @@ in
           name = "selected";
           path = opened;
           steps = ready ++ [
-            (card "Everything copied?")
-            { click.selector = "[data-testid=diagram] [data-node][aria-label=\"Everything copied?\"]"; }
+            (card "Disk unlocked?")
+            { click.selector = "[data-testid=diagram] [data-node][aria-label=\"Disk unlocked?\"]"; }
             { waitFor.selector = "[data-testid=size-tag]"; }
           ];
           settle = 800;
@@ -79,8 +79,8 @@ in
           path = opened;
           steps =
             ready
-            ++ [ (card "Back up the old NAS") ]
-            ++ write "tool-note" "Ask the team about the printer"
+            ++ [ (card "Install on lab-03") ]
+            ++ write "tool-note" "Ask Marek for a second USB stick"
             ++ [
               { press = "Escape"; }
               { press = "Control+s"; }
@@ -148,7 +148,7 @@ in
           steps =
             ready
             ++ fresh
-            ++ write "tool-text" "@matus films it\n[@launch.canvas](/diagrams?file=Diagrams%2Flaunch.canvas)"
+            ++ write "tool-text" "@juraj films it\n[@launch.canvas](/diagrams?file=Diagrams%2Flaunch.canvas)"
             ++ [
               { press = "Escape"; }
               { press = "Shift+1"; }
