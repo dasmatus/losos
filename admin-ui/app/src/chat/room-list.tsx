@@ -1,12 +1,12 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
 import { KnownMembership, type MatrixClient, type Room } from "matrix-js-sdk";
-import { Masked } from "@/components/details";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
+import { PreviewLine } from "./preview-line";
+import { isBot, useBotsAllowed, useShowBots } from "./bot-filter";
 import { isStartNotice } from "./rtc";
 import { directPartner, directRooms, isSpace, lastActive, memberName, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
 import type { OpenPlace } from "./route";
@@ -14,7 +14,7 @@ import { ThreadRows } from "./thread-rows";
 import { SuperDuperSecureList } from "./secure/list";
 import { typingLabel, typingMembers } from "./typing";
 import { useTypingTick } from "./use-typing";
-import { Plus, UserPlus, Users } from "@keyline-icons/react";
+import { Bot, Plus, UserPlus, Users } from "@keyline-icons/react";
 
 export interface RoomListProps {
   client: MatrixClient;
@@ -44,6 +44,16 @@ function preview(room: Room, attachment: string): string {
   return body === "" ? "" : `${who}${body}`;
 }
 
+/** Whose picture a room without its own shows: the other person of a
+ *  direct chat, or of a room with just two people in it. */
+function faceOf(client: MatrixClient, room: Room): string | null {
+  if (room.getMxcAvatarUrl() !== null) return null;
+  const partner = directPartner(client, room, directRooms(client));
+  if (partner !== null) return partner;
+  const others = room.getJoinedMembers().filter((member) => member.userId !== client.getSafeUserId());
+  return others.length === 1 ? (others[0]?.userId ?? null) : null;
+}
+
 interface RoomRowProps extends Pick<RoomListProps, "client" | "current" | "thread" | "onOpen"> {
   room: Room;
   invite?: boolean;
@@ -64,6 +74,7 @@ function RoomRow({ client, room, current, thread, onOpen, invite }: RoomRowProps
   );
   const line = invite === true ? t("chat.list.invitedBy", { name: memberName(room, room.getMember(client.getSafeUserId())?.events.member?.getSender() ?? "") }) : preview(room, t("chat.reply.attachment"));
   const shown = typers.length > 0 ? typingLabel(typers, t) : line;
+  const face = faceOf(client, room);
   return (
     <li>
       <button
@@ -75,12 +86,12 @@ function RoomRow({ client, room, current, thread, onOpen, invite }: RoomRowProps
           active ? "bg-accent-wash text-accent" : "text-ink hover:bg-sunk",
         )}
       >
-        <Avatar client={client} id={room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} />
+        <Avatar client={client} id={face ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl() ?? (face === null ? null : room.getMember(face)?.getMxcAvatarUrl())} size={32} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", counts.total > 0 ? "font-semibold" : "font-medium")}>{roomName(room)}</span>
           {shown !== "" && (
             <span className={cn("block truncate text-[12px]", typers.length > 0 ? "text-accent" : "text-muted")}>
-              {typers.length > 0 ? shown : <Masked text={shown} still />}
+              {typers.length > 0 ? shown : <PreviewLine text={shown} />}
             </span>
           )}
         </span>
@@ -118,6 +129,8 @@ function Section({ title, children, action }: { title: string; children: React.R
 export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat, onJoin }: RoomListProps) {
   const t = useT();
   const tick = useEmitted(client, ROOM_EVENTS);
+  const [showBots, setShowBots] = useShowBots();
+  const aiOn = useBotsAllowed();
 
   const { invites, people, rooms } = React.useMemo(() => {
     const direct = directRooms(client);
@@ -127,11 +140,14 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
       .sort((a, b) => lastActive(b) - lastActive(a));
     return {
       invites: shown.filter((room) => room.getMyMembership() === KnownMembership.Invite),
-      people: shown.filter((room) => room.getMyMembership() === KnownMembership.Join && directPartner(client, room, direct) !== null),
+      people: shown.filter((room) => {
+        const partner = room.getMyMembership() === KnownMembership.Join ? directPartner(client, room, direct) : null;
+        return partner !== null && ((aiOn && showBots) || !isBot(partner));
+      }),
       rooms: shown.filter((room) => room.getMyMembership() === KnownMembership.Join && directPartner(client, room, direct) === null),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, tick]);
+  }, [client, tick, showBots, aiOn]);
 
   const plus = (label: string, onClick: () => void, icon = Plus) => (
     <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick}>
@@ -150,7 +166,17 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
             ))}
           </Section>
         )}
-        <Section title={t("chat.list.people")} action={plus(t("chat.list.newChat"), onNewChat, UserPlus)}>
+        <Section
+          title={t("chat.list.people")}
+          action={
+            <span className="flex items-center gap-1">
+              {aiOn && <Button variant="ghost" size="icon-sm" className={cn(showBots && "text-accent")} aria-pressed={showBots} aria-label={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} title={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} onClick={() => setShowBots(!showBots)} data-show-bots>
+                <KeylineIcon icon={Bot} className="size-4" />
+              </Button>}
+              {plus(t("chat.list.newChat"), onNewChat, UserPlus)}
+            </span>
+          }
+        >
           {people.map((room) => (
             <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}

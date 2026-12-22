@@ -25,6 +25,7 @@ import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssi
 import { isAssistant } from "./room-invites";
 import { slotState } from "./rtc";
 import { boxPeople } from "./session";
+import { botsAllowed, botsAllowedNow, isBot, useBotsAllowed } from "./bot-filter";
 import { ChatPerson } from "./who";
 import { Bot, Tag } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
@@ -69,9 +70,9 @@ interface Found {
   contactId?: string;
 }
 
-/** People on this box, then the homeserver's directory (people who share a
- *  room, and other servers' people by full ID), matching a search. */
-export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, compact = false }: { client: MatrixClient; onPick: (userId: string) => void; onTag?: (person: TagPerson) => void; exclude: Set<string>; busy: string | null; reload: number; compact?: boolean }) {
+/** People on this box, then the homeserver's directory (people sharing a room, other
+ *  servers' people by full ID), matching a search; assistants only when searched or `bots`. */
+export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, compact = false, bots = false }: { client: MatrixClient; onPick: (userId: string) => void; onTag?: (person: TagPerson) => void; exclude: Set<string>; busy: string | null; reload: number; compact?: boolean; bots?: boolean }) {
   const t = useT();
   const [term, setTerm] = React.useState("");
   const [found, setFound] = React.useState<Found[] | null>(null);
@@ -85,7 +86,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
     // chat with LosOS the way they can with anyone else. `reload` changes
     // after a bot is made here, so the new assistant joins the list at once.
     const contacts = suggestContacts("", "matrix", { limit: 50 }).catch(() => []);
-    const tag = getTag().catch(() => null);
+    const tag = botsAllowed().then((on) => (on ? getTag() : null)).catch(() => null);
     void Promise.all([boxPeople().catch(() => []), contacts, tag]).then(([people, book, tagView]) => {
       if (!live) return;
       // Someone on the box who is also a contact is one row, shown by the
@@ -125,7 +126,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
     const wanted = term.trim().toLowerCase();
     const handle = setTimeout(() => {
       const local = onBox.filter(
-        (p) => !exclude.has(p.user_id) && (wanted === "" || p.user_id.toLowerCase().includes(wanted) || (p.display_name ?? "").toLowerCase().includes(wanted)),
+        (p) => !exclude.has(p.user_id) && (!isBot(p.user_id) || (botsAllowedNow() && (bots || wanted !== ""))) && (wanted === "" || p.user_id.toLowerCase().includes(wanted) || (p.display_name ?? "").toLowerCase().includes(wanted)),
       );
       const directory =
         wanted === ""
@@ -134,7 +135,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
       void directory.then((results) => {
         if (!live) return;
         const list: Found[] = [...local];
-        for (const r of results) if (!exclude.has(r.user_id) && !list.some((p) => p.user_id === r.user_id)) list.push(r);
+        for (const r of results) if (!exclude.has(r.user_id) && (botsAllowedNow() || !isBot(r.user_id)) && !list.some((p) => p.user_id === r.user_id)) list.push(r);
         // A full Matrix ID is offered even if nothing here knows it.
         if (/^@[^:]+:.+$/.test(term.trim()) && !list.some((r) => r.user_id === term.trim())) list.unshift({ user_id: term.trim() });
         setFound(list);
@@ -144,7 +145,7 @@ export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, com
       live = false;
       clearTimeout(handle);
     };
-  }, [client, term, exclude, onBox]);
+  }, [client, term, exclude, onBox, bots]);
   return (
     <div className="flex flex-col gap-2">
       <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder={t("chat.people.search")} aria-label={t("chat.people.search")} autoFocus={!compact} />
@@ -227,6 +228,7 @@ export function StartChatDialog({ client, open, onOpenChange, onCreated }: Start
   const [tagging, setTagging] = React.useState<TagPerson | null>(null);
   const [creatingBot, setCreatingBot] = React.useState(false);
   const [botsReload, setBotsReload] = React.useState(0);
+  const botsOn = useBotsAllowed();
   const [taken, setTaken] = React.useState<ReadonlySet<string>>(() => new Set());
   const exclude = React.useMemo(() => new Set([client.getSafeUserId()]), [client]);
 
@@ -236,9 +238,7 @@ export function StartChatDialog({ client, open, onOpenChange, onCreated }: Start
     if (!open) return;
     let live = true;
     getTag()
-      .then((view) => {
-        if (live) setTaken(new Set(view.assistants.map((a) => a.slug)));
-      })
+      .then((view) => live && setTaken(new Set(view.assistants.map((a) => a.slug))))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -272,10 +272,10 @@ export function StartChatDialog({ client, open, onOpenChange, onCreated }: Start
           <DialogDescription>{t("chat.start.lead")}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
-          <Button type="button" variant="secondary" size="sm" className="w-full" onClick={() => setCreatingBot(true)}>
+          {botsOn && <Button type="button" variant="secondary" size="sm" className="w-full" onClick={() => setCreatingBot(true)}>
             <KeylineIcon icon={Bot} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("chat.bots.new")}
-          </Button>
+          </Button>}
           {open && (
             <PeoplePicker
               client={client}
