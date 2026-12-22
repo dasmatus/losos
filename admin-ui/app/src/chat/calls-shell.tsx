@@ -1,6 +1,7 @@
 import * as React from "react";
 import { CallsProvider } from "./calls";
-import { type Signed, session, signedNow, signedOutListeners } from "./session";
+import { Handover } from "./handover";
+import { letGo, type Signed, session, signedNow, signedOutListeners } from "./session";
 
 /* Calls belong to the page, not to the chat screen: a call goes on while its
  * people look at Settings or Mail in the same document. App.tsx wraps the
@@ -32,6 +33,9 @@ export default function CallsShell({ children }: { children: React.ReactNode }) 
       signedOutListeners.delete(gone);
     };
   }, []);
+
+  // Another page of this browser answers a call: it needs the client.
+  React.useEffect(() => Handover.listen(letGo), []);
 
   return signed === null ? <>{children}</> : <CallsProvider client={signed.client}>{children}</CallsProvider>;
 }

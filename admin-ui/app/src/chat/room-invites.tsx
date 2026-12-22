@@ -9,6 +9,7 @@ import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { Avatar } from "./avatar";
 import { PeoplePicker } from "./dialogs";
+import { useBotsAllowed } from "./bot-filter";
 import { friendlyMemberLabel } from "./mentions";
 
 /** An assistant's Matrix ID (backend/src/tag.rs), as in `openDirect`. */
@@ -26,6 +27,7 @@ export interface RoomInvitesProps {
 /** Who a new room starts with: people and assistants from one list. */
 export function RoomInvites({ client, invited, onChange }: RoomInvitesProps) {
   const t = useT();
+  const botsOn = useBotsAllowed();
   const exclude = React.useMemo(() => new Set([client.getSafeUserId(), ...invited]), [client, invited]);
   return (
     <Field>
@@ -53,7 +55,7 @@ export function RoomInvites({ client, invited, onChange }: RoomInvitesProps) {
           })}
         </ul>
       )}
-      <PeoplePicker compact client={client} exclude={exclude} busy={null} reload={0} onPick={(userId) => onChange([...invited, userId])} />
+      <PeoplePicker compact bots={botsOn} client={client} exclude={exclude} busy={null} reload={0} onPick={(userId) => onChange([...invited, userId])} />
       {invited.some(isAssistant) && (
         <Alert data-room-in-the-clear>
           <AlertDescription>{t("chat.newRoom.inTheClear")}</AlertDescription>

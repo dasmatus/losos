@@ -32,7 +32,8 @@ Teilt die Box wieder mit ihrem Mesh, ist Mail mit derselben Post zurück.
 ## Deine Adresse \{#your-address}
 
 Deine Adresse ist dein Name in LosOS Login in der Mail-Domain der Box, zum
-Beispiel `matus@mattbox.home.arpa`. Die Box legt dein Postfach an, wenn du
+Beispiel `matus@mattbox.home.arpa`. Alle, die sich anmelden können, haben
+eine, auch Administratoren, und niemand tippt sie ein. Die Box legt dein Postfach an, wenn du
 Mail zum ersten Mal öffnest. Ein eigenes Mail-Passwort gibt es nicht: Mail
 ist offen, solange du angemeldet bist. Der Ersatzschlüssel öffnet die
 Admin-Seiten, hat aber kein Postfach, deshalb bittet Mail dich, dich mit

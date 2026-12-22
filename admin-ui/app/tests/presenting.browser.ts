@@ -4,7 +4,7 @@
  *
  * What is checked, on Your account under the real policy: Alt+Shift+H and
  * the person's menu turn it on and off, and the choice survives a reload
- * from the first frame; the email and password fields paint no text while
+ * from the first frame; the password field paints no text while
  * it is on; a screen share in another tab of the box (a BroadcastChannel
  * beat) and the LosOS app's `losos:os-capture` event each turn it on by
  * themselves and leave the switch alone; and none of it adds a
@@ -56,7 +56,7 @@ async function open(): Promise<{ page: Page; violations: string[] }> {
     }),
   );
   await page.goto(`${origin}/settings/account`, { waitUntil: 'networkidle' });
-  await page.getByTestId('account-email').waitFor();
+  await page.getByTestId('account-new-password').waitFor();
   return { page, violations };
 }
 
@@ -65,21 +65,21 @@ const painted = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-fill-color'));
 const shoot = async (page: Page, name: string) => {
   if (!shots) return;
-  await page.getByTestId('account-email').scrollIntoViewIfNeeded();
+  await page.getByTestId('account-new-password').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${shots}/presenting/${name}.png` });
 };
 
 console.log('admin-ui presentation mode checks');
 
-await check('Alt+Shift+H hides the email field, the mark explains it, and a reload keeps it', async () => {
+await check('Alt+Shift+H hides the password field, the mark explains it, and a reload keeps it', async () => {
   const { page, violations } = await open();
   await page.getByTestId('account-new-password').fill('Correct-Horse-Battery-9');
   await shoot(page, 'before');
   assert.equal(await presenting(page), '');
-  assert.notEqual(await painted(page, 'account-email'), 'rgba(0, 0, 0, 0)');
+  assert.notEqual(await painted(page, 'account-new-password'), 'rgba(0, 0, 0, 0)');
   await page.keyboard.press('Alt+Shift+KeyH');
   assert.equal(await presenting(page), 'manual');
-  assert.equal(await painted(page, 'account-email'), 'rgba(0, 0, 0, 0)');
+  assert.equal(await painted(page, 'account-new-password'), 'rgba(0, 0, 0, 0)');
   await page.getByTestId('presenting-mark').waitFor();
   await shoot(page, 'after');
   await page.reload({ waitUntil: 'domcontentloaded' });
