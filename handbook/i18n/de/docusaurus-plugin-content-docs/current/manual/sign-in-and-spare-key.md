@@ -195,8 +195,9 @@ für den Ersatzschlüssel, der kein Konto hat.
   LosOS Repos zeigen denselben. Nur ein Administrator kann deinen
   Anmeldenamen ändern.
 - **Passwort**: wann du es zuletzt geändert hast und wann es abläuft, wenn
-  die Box diese Regel hat. Ein neues Passwort folgt denselben Regeln wie das
-  erste und öffnet auch LosOS Cloud und LosOS Repos.
+  die Box diese Regel hat. Die Liste unter dem neuen Passwort hakt beim
+  Tippen jede Regel ab. Das neue Passwort öffnet auch LosOS Cloud und LosOS
+  Repos.
 - **Zwei-Faktor-Anmeldung**: deine Authenticator-App und deine Passkeys.
   Du fügst sie direkt hier hinzu oder entfernst sie. Vor einer Änderung
   fragt die Box nach deinem Passwort, außer du hast es in den letzten fünf
@@ -227,6 +228,55 @@ Bevor du die Zwei-Faktor-Anmeldung verlangst, füge deinem eigenen Konto eine
 Authenticator-App oder einen Passkey hinzu. Die Box lehnt die Regel ab,
 solange du keinen hast, damit sie nicht auch dich anhält. Der
 Ersatz-Admin-Schlüssel wird nie angehalten.
+
+## Passwortregeln \{#password-rules}
+
+Jedes Passwort auf der Box hat mindestens 12 Zeichen, einen Groß- und einen
+Kleinbuchstaben, eine Ziffer und ein Sonderzeichen. Ein Administrator kann
+unter **Einstellungen > Benutzer > Passwortregeln** eigene Regeln hinzufügen:
+
+- **Fertige Regeln wählen** hat für jede einen Schalter. Drei machen ein
+  Passwort schwerer zu erraten: 16 Zeichen, kein Anmeldename, keine häufigen
+  Wörter. Die übrigen stammen aus
+  [The Password Game](https://neal.fun/password-game/) von Neal Agarwal.
+- **Regel schreiben** macht eine aus einer Länge, einer Art von Zeichen,
+  Wörtern, die vorkommen oder fehlen sollen, einer Summe oder einem regulären
+  Ausdruck. Du kannst sie in eigenen Worten formulieren.
+
+![Der Abschnitt Passwortregeln: einige Regeln aus dem Spiel und ein Beispielpasswort, das alle erfüllt.](@site/docs/img/password-rules-de.png)
+
+Zum Speichern gibst du ein Beispielpasswort ein, das jede Regel erfüllt. Es
+beweist, dass sich noch eines wählen lässt. Die Box prüft das Beispiel und
+speichert es nicht, also denk dir eines aus, statt dein eigenes einzugeben.
+
+Die Regeln gelten für jedes Passwort, das von da an gesetzt wird, auch für das
+des Eigentümers, und jedes Formular für ein neues Passwort zeigt sie. Bereits
+gesetzte Passwörter funktionieren weiter. Sollen alle ein neues wählen,
+schalte **Passwörter laufen ab** ein.
+
+Die Regeln des Spiels und wie die Box sie liest:
+
+| Regel | Was zählt |
+| --- | --- |
+| Die Ziffern ergeben 25 | Jede Ziffer von 0 bis 9, einzeln |
+| Ein Monatsname | Auf Englisch, Slowakisch oder Deutsch |
+| Eine römische Zahl | Die Großbuchstaben I, V, X, L, C, D und M |
+| Römische Zahlen ergeben multipliziert 35 | Jede ununterbrochene Folge dieser Buchstaben ist eine Zahl, `V-VII` ist also 35 |
+| Ein Sponsor | Pepsi, Starbucks oder Shell |
+| Ein Element mit zwei Buchstaben | Geschrieben wie im Periodensystem, etwa `He` |
+| Ordnungszahlen ergeben 200 | Jedes Element von links nach rechts; zwei Buchstaben gehen vor einem, `Co` ist also Cobalt |
+| Der heutige Mond | Das Emoji der heutigen Mondphase, einen Tag hin oder her |
+| Ein Schaltjahr | Vier Ziffern hintereinander, ab 1000 |
+| 🥚, 🏋️ und drei 🐛 | Das Emoji selbst |
+| Eine Affirmation | I am loved, I am worthy oder I am enough |
+| Die eigene Länge | Die Zahl der Zeichen, in Ziffern |
+| Eine Primzahl als Länge | Die Zahl der Zeichen ist eine Primzahl |
+
+:::warning[Schwerer ist nicht immer sicherer]
+Ein Passwort, das sich niemand merkt, landet auf einem Zettel neben dem
+Bildschirm, und ein Emoji ist auf manchen Geräten schwer zu tippen. Eine hohe
+Mindestlänge bringt mehr Sicherheit als die Regeln des Spiels.
+:::
 
 ## Der Ersatz-Admin-Schlüssel \{#the-spare-admin-key}
 

@@ -701,7 +701,7 @@
       "constant": 2
     },
     "admin-ui/app/src/screens/wizard/StepSignIn.tsx": {
-      "constant": 6
+      "constant": 5
     },
     "admin-ui/app/src/screens/wizard/TrustCommand.tsx": {
       "long-doc-comment": 1

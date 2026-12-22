@@ -214,6 +214,17 @@ Nové heslo musí mať aspoň 12 znakov s malým písmenom, veľkým písmenom,
 číslicou a symbolom, napríklad `-` alebo `!`. Sprievodca počas písania
 ukazuje štyri pravidlá, každé s fajkou.
 
+Správca pridáva vlastné pravidlá zariadenia cez
+`POST /api/people/password-rules`. Uložené sú v `password-rules.json` vedľa
+súboru ľudí a každý prihlásený ich číta cez `GET /api/password-rules`.
+Pravidlo sú údaje, kontrola s jej číslami alebo slovami, takže nič, čo správca
+napíše, sa nespúšťa ako kód; regulárny výraz beží v lineárnom čase. Požiadavka
+nesie vzorové heslo, ktoré musí spĺňať každé pravidlo. lososd ho overí a
+zahodí, takže nesplniteľné pravidlá odmietne. `POST /api/people`,
+`POST /api/people/password` a `POST /api/set-password` podľa nich merajú každé
+nové heslo. `losos-ctl set-password`, ktorý na zariadení môže spustiť iba root,
+overuje len štyri vstavané pravidlá.
+
 :::warning[Stratené heslo aj náhradný kľúč]
 Token sa na zariadení nedá vymeniť, pretože nemá shell. Strata hesla *aj*
 náhradného kľúča znamená preinštalovanie z inštalačného média, ktoré vymaže

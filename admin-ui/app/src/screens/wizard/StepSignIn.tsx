@@ -65,14 +65,10 @@ import {
 } from "@/lib/api";
 import { intlTag, t } from "@/lib/i18n";
 import { Rich, useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import {
   isMissingRoute,
   passwordProblem,
-  passwordRules,
   postSetPassword,
-  MIN_PASSWORD_CHARS,
-  type PasswordRuleId,
 } from "./api";
 import { copyText } from "./copy";
 import {
@@ -80,10 +76,11 @@ import {
   probePasskeySupport,
   type PasskeySupport,
 } from "./passkey";
+import { PasswordChecklist } from "@/components/password-checklist";
 import { toast } from "@/components/ui/toast";
 import { ReadoutRow, StepText } from "./parts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Circle, CircleCheck, CircleUser, Copy, Eye, EyeOff, FingerprintPattern, Info, Key, LoaderCircle, Lock, Printer, ShieldLock } from "@keyline-icons/react";
+import { CircleCheck, CircleUser, Copy, Eye, EyeOff, FingerprintPattern, Info, Key, LoaderCircle, Lock, Printer, ShieldLock } from "@keyline-icons/react";
 
 /* The readiness status ("not ready yet", then "ready"): one id, so the
  * later replaces the earlier and "Password set" settles whichever is up. */
@@ -303,7 +300,7 @@ function PasswordForm({
             </InputGroupAddon>
           </InputGroup>
           <FieldDescription>{t("wizard.signin.hint")}</FieldDescription>
-          <PasswordRules password={password} />
+          <PasswordChecklist password={password} className="mt-1" />
         </Field>
 
         <Field invalid={passwordInvalid} disabled={busy || waiting}>
@@ -384,55 +381,6 @@ function PasswordForm({
         </Alert>
       )}
     </form>
-  );
-}
-
-/* The four rules, each with a tick that fills in as the owner types. On
- * screen before the first keystroke, so a refusal never cites a rule the
- * owner has not seen; and only four, so the list is read rather than
- * skipped. The server checks the same four (backend/src/setup.rs). */
-const RULE_KEYS: Record<
-  PasswordRuleId,
-  | "wizard.signin.rule.length"
-  | "wizard.signin.rule.cases"
-  | "wizard.signin.rule.digit"
-  | "wizard.signin.rule.symbol"
-> = {
-  length: "wizard.signin.rule.length",
-  cases: "wizard.signin.rule.cases",
-  digit: "wizard.signin.rule.digit",
-  symbol: "wizard.signin.rule.symbol",
-};
-
-function PasswordRules({ password }: { password: string }) {
-  const t = useT();
-  return (
-    <ul
-      aria-label={t("wizard.signin.rules")}
-      data-testid="password-rules"
-      className="mt-1 flex flex-col gap-1 text-[13px]"
-    >
-      {passwordRules(password).map((rule) => (
-        <li
-          key={rule.id}
-          data-rule={rule.id}
-          data-met={rule.met ? "true" : "false"}
-          className={cn("flex items-center gap-1.5", rule.met ? "text-ok" : "text-muted")}
-        >
-          <KeylineIcon
-            icon={rule.met ? CircleCheck : Circle}
-            size={16}
-            strokeWidth={1.5}
-            color="currentColor"
-            aria-hidden="true"
-          />
-          {t(RULE_KEYS[rule.id], { count: MIN_PASSWORD_CHARS })}
-          <span className="sr-only">
-            {rule.met ? t("wizard.signin.rule.met") : t("wizard.signin.rule.unmet")}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 

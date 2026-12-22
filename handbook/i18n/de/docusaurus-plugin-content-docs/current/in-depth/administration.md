@@ -238,6 +238,18 @@ Kleinbuchstaben, einem Großbuchstaben, einer Ziffer und einem Symbol wie `-`
 oder `!`. Der Assistent zeigt während der Eingabe die vier Regeln mit je
 einem Haken.
 
+Ein Administrator fügt mit `POST /api/people/password-rules` eigene Regeln der
+Box hinzu. Sie liegen in `password-rules.json` neben der Personendatei, und
+alle Angemeldeten lesen sie über `GET /api/password-rules`. Eine Regel besteht
+aus Daten, einer Prüfung mit ihren Zahlen oder Wörtern, sodass nichts, was ein
+Administrator schreibt, als Code läuft; ein regulärer Ausdruck läuft in
+linearer Zeit. Die Anfrage trägt ein Beispielpasswort, das jede Regel erfüllen
+muss. lososd prüft es und verwirft es, sodass unerfüllbare Regeln abgelehnt
+werden. `POST /api/people`, `POST /api/people/password` und
+`POST /api/set-password` messen jedes neue Passwort daran.
+`losos-ctl set-password`, das nur root auf der Box ausführen kann, prüft allein
+die vier eingebauten Regeln.
+
 :::warning[Passwort und Ersatzschlüssel verloren]
 Das Token lässt sich auf der Box nicht rotieren, da sie keine Shell hat. Wer
 das Passwort *und* den Ersatzschlüssel verliert, muss vom
