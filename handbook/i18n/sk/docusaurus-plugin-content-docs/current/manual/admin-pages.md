@@ -56,13 +56,15 @@ zariadenie, ktoré samo prihlasuje ľudí.
 ## Vyhľadávanie \{#search}
 
 Lupa v hornej časti bočného panela otvorí jeden zoznam, ktorý nájde stránky,
-aplikácie, súbory, poznámky, repozitáre aj úlohy, a vie aj niečo spustiť: novú udalosť,
-zálohu či hovor. Na ktorejkoľvek správcovskej stránke ho
+konverzácie, aplikácie, súbory, poznámky, repozitáre aj úlohy, a vie aj niečo
+spustiť: novú udalosť, zálohu či hovor. Na ktorejkoľvek správcovskej stránke ho
 otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P), rovnako Ctrl+K (na Macu Cmd+K)
 a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 
 - sekcie a panely nastavení, podľa mena alebo podľa slova ako „gpu“ či
   „hostname“, v jazyku na obrazovke alebo v angličtine
+- vaše konverzácie v LosOS Chat, podľa mena, a ľudí, ktorým môžete napísať;
+  názvy ostávajú v tomto prehliadači do odhlásenia a správy sa neprehľadávajú
 - aplikácie v LosOS Cloud a LosOS Repos
 - súbory a priečinky v LosOS Cloud, podľa mena
 - [poznámky](notes-and-knowledge-bases#find-a-note), podľa mena aj slov v
