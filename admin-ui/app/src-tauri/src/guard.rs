@@ -13,6 +13,8 @@ use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 use crate::agent::Agent;
 #[cfg(desktop)]
 use crate::agent::Controls;
+use crate::frame::Frame;
+use crate::titlebar::Titlebar;
 use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
@@ -34,14 +36,18 @@ impl Guard {
             .find(|window| window.label == "main")
             .ok_or("the window named main is missing")?
             .clone();
+        let bar = Titlebar::here();
+        let controls = bar.controls();
         let mut builder = WebviewWindowBuilder::from_config(app, &config)?
-            .on_page_load(|window, page| Start::seen(window.app_handle(), page.url()));
-        if let Some(agent) = Agent::here() {
+            .on_page_load(|window, page| Start::seen(window.app_handle(), page.url()))
+            .initialization_script(Frame::script(&bar));
+        app.manage(std::sync::Mutex::new(bar));
+        if let Some(agent) = Agent::here(controls) {
             builder = builder.user_agent(&agent);
         }
         // The page holds the window's buttons (`frame`), except on macOS.
         #[cfg(desktop)]
-        let builder = builder.decorations(Controls::here() == Controls::System);
+        let builder = builder.decorations(controls == Controls::System);
         #[cfg(desktop)]
         {
             // macOS keeps the key: the keychain trusts each box's certificate once.
@@ -60,7 +66,10 @@ impl Guard {
                 gate.key_hash()
             ));
             app.manage(Guard { gate });
-            Ok(builder.build()?)
+            let window = builder.build()?;
+            #[cfg(target_os = "linux")]
+            crate::titlebar::desktop::Desktop::follow(&window);
+            Ok(window)
         }
         #[cfg(mobile)]
         {
@@ -86,7 +95,7 @@ impl Guard {
             .certificate
             .as_ref()
             .map_or(Trust::Public, |pin| Trust::Pinned(pin.clone()));
-        crate::frame::Frame::admit(window.app_handle(), &probe.url)?;
+        Frame::admit(window.app_handle(), &probe.url)?;
         self.hold_host(window, host, trust, &probe.url)
     }
 

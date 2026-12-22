@@ -1,5 +1,7 @@
 //! The folder as Windows knows it, and the marks on its files.
 
+use std::fs::OpenOptions;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 
 use cloud_filter::placeholder::{ConvertOptions, Placeholder, UpdateOptions};
@@ -95,8 +97,21 @@ impl Explorer {
         }
     }
 
+    /// Open what is at `at` to read or change its mark. Windows refuses its
+    /// own cloud file handle for a file that has no mark yet. The rights are
+    /// `FILE_READ_ATTRIBUTES` and `WRITE_DAC`, which a file set read-only
+    /// allows too, and the flag is the one a folder needs.
+    pub(in crate::sync) fn opened(at: &Path, shared: bool) -> std::io::Result<Placeholder> {
+        OpenOptions::new()
+            .share_mode(if shared { 7 } else { 0 })
+            .access_mode(0x0004_0080)
+            .custom_flags(0x0200_0000)
+            .open(at)
+            .map(Placeholder::from)
+    }
+
     fn marked(at: &Path, path: &str) -> Result<(), Refused> {
-        let mut file = Placeholder::options().write_access().open(at)?;
+        let mut file = Explorer::opened(at, true)?;
         let name = path.as_bytes();
         if file.info()?.is_some() {
             let update = UpdateOptions::default().blob(name).mark_in_sync();
@@ -130,7 +145,7 @@ impl Explorer {
         if !at.exists() {
             return Ok(());
         }
-        let mut file = Placeholder::open(at)?;
+        let mut file = Explorer::opened(at, true)?;
         if file.info()?.is_some() {
             file.hydrate(..)?;
         }

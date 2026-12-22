@@ -1,41 +1,55 @@
 /* The LosOS app's window has no title bar: its buttons and actions are in
  * the page, in the places components/app-slots.tsx keeps for them.
  * `data-losos-app` on <html> says there is a window to make space for:
- * `page` holds the buttons, `system` leaves macOS's own their corner. */
+ * `page`, `left` and `both` say which top corner the page holds the buttons in,
+ * `system` leaves macOS's own their corner. */
 @layer components {
   [data-losos-app-slot],
   [data-losos-app-space] {
     display: none;
   }
 
-  [data-losos-app-slot="actions"]:not(:empty) {
+  [data-losos-app-slot="sync"]:not(:empty) {
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 
-  [data-losos-app="page"] [data-losos-app-slot="window"] {
+  [data-losos-app-slot="actions"]:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  [data-losos-app-slot^="window"]:not(:empty) {
     position: fixed;
     top: 0;
-    right: 0;
     z-index: 45;
     display: flex;
-    border-bottom-left-radius: var(--control-radius);
-    background: var(--ground);
     color: var(--ink);
   }
 
-  [data-losos-app-slot="window"][data-look="gnome"] {
+  [data-losos-app-slot="window"] {
+    right: 0;
+    border-bottom-left-radius: var(--control-radius);
+    background: var(--ground);
+  }
+
+  [data-losos-app-slot="window-left"] {
+    left: 0;
+  }
+
+  [data-losos-app-slot^="window"][data-look="gnome"] {
     padding: 4px;
   }
 
-  [data-losos-app="system"] [data-losos-app-space] {
+  :is([data-losos-app="system"], [data-losos-app="left"], [data-losos-app="both"]) [data-losos-app-space] {
     display: block;
     flex-shrink: 0;
     height: 32px;
   }
 
-  [data-losos-app="system"] [data-losos-app-space][data-strip] {
+  [data-losos-app-space][data-strip] {
     position: sticky;
     top: 0;
     z-index: 30;
@@ -63,6 +77,17 @@
   }
 
   [data-losos-app-slot="actions"] .losos-app-button {
+    border: 1px solid var(--line);
+    padding: 7px 12px;
+    background: var(--surface);
+    font-size: 13px;
+  }
+
+  [data-losos-app-slot="actions"] .losos-app-button:hover {
+    background: var(--sunk);
+  }
+
+  [data-losos-app-slot="sync"] .losos-app-button {
     padding: 6px 8px;
     font-size: 13px;
     text-align: left;
@@ -73,12 +98,11 @@
   }
 
   /* The rail: one under the other, as wide as its other entries. */
-  [data-collapsible="icon"] [data-losos-app-slot] {
-    flex-direction: column;
+  [data-collapsible="icon"] [data-losos-app-slot="sync"] {
     align-items: center;
   }
 
-  [data-collapsible="icon"] [data-losos-app-slot="actions"] .losos-app-button {
+  [data-collapsible="icon"] [data-losos-app-slot="sync"] .losos-app-button {
     width: 36px;
     height: 36px;
     justify-content: center;
@@ -94,15 +118,15 @@
 /* What stands in the top right corner makes room for the window's buttons:
  * a page's first line, the header of a site read without the sidebar, and
  * the notes that slide in. */
-[data-losos-app="page"] [data-shell-body] > main {
+:is([data-losos-app="page"], [data-losos-app="left"], [data-losos-app="both"]) [data-shell-body] > main {
   padding-top: 40px;
 }
 
-[data-losos-app="page"] .losos-shell:not(:has([data-shell-body])) > header > div {
+:is([data-losos-app="page"], [data-losos-app="both"]) .losos-shell:not(:has([data-shell-body])) > header > div {
   padding-right: 150px;
 }
 
-[data-losos-app="page"] [data-app-toasts] {
+:is([data-losos-app="page"], [data-losos-app="both"]) [data-app-toasts] {
   top: 44px;
 }
 

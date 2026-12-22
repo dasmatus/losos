@@ -6,29 +6,25 @@
 /// Who draws the window's buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Controls {
-    /// The page, with what `frame.js` puts into it.
+    /// The page, in its top right corner, with what `frame.js` puts there.
     Page,
+    /// The page, in its top left corner.
+    Left,
+    /// The page, some in either corner.
+    Both,
     /// macOS, over the page's top left corner.
     System,
-    /// A phone, which has none.
+    /// Nobody: a phone, or a desktop whose compositor keeps them.
     None,
 }
 
 impl Controls {
-    pub(crate) fn here() -> Controls {
-        if cfg!(mobile) {
-            Controls::None
-        } else if cfg!(target_os = "macos") {
-            Controls::System
-        } else {
-            Controls::Page
-        }
-    }
-
     /// As nginx and `frame.js` know it.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Controls::Page => "page",
+            Controls::Left => "left",
+            Controls::Both => "both",
             Controls::System => "system",
             Controls::None => "none",
         }
@@ -40,9 +36,9 @@ pub(crate) struct Agent;
 
 impl Agent {
     /// For this computer, or `None` on a phone, which keeps the web view's.
-    pub(crate) fn here() -> Option<String> {
+    pub(crate) fn here(controls: Controls) -> Option<String> {
         let engine = tauri::webview_version().unwrap_or_default();
-        Agent::on(std::env::consts::OS, &engine, Controls::here())
+        Agent::on(std::env::consts::OS, &engine, controls)
     }
 
     /// Setting one replaces the web view's own, so each is written out as

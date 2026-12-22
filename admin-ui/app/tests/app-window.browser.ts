@@ -9,73 +9,11 @@
  *
  * LOSOS_SHOTS=<dir> also writes a screenshot of each there. */
 
-import type { Page } from 'playwright';
 import assert from './assert.ts';
-import { launch, runner, serve, shellRoutes } from './harness.ts';
-import { toursSeen } from './tours-seen';
+import { acts, type AppPage, bar, open, shot, stop } from './app-frame.ts';
+import { runner } from './harness.ts';
 
-const src = `${import.meta.dirname}/../src-tauri/src`;
-const frame = await Bun.file(`${src}/frame.js`).text();
-const drawings = await Bun.file(`${src}/controls.json`).json();
-const { origin, close: closeServer } = await serve({ csp: true });
-const browser = await launch();
 const { check, finish } = runner();
-
-type InPage = {
-  __acts: string[];
-  __violations: string[];
-  __LOSOS_APP__?: { sync(next: { on: boolean; label: string; state: string }): void };
-};
-
-const named = (name: string, label: string) => ({ name, label, path: 'M2 2h12v12H2z' });
-const look = (controls: string, style = 'gnome') => ({
-  controls,
-  look: style,
-  setUp: true,
-  grip: 40,
-  drawings,
-  sync: { off: named('sync-on', 'Sync files to this device'), on: named('open-folder', ''), stop: named('sync-off', 'Stop syncing') },
-  window: [named('minimize', 'Minimize'), named('maximize', 'Maximize'), named('close', 'Close')],
-  actions: [named('set-up', 'Set up this computer'), named('switch-box', 'Switch box')],
-});
-
-interface Asked {
-  controls?: 'page' | 'system';
-  style?: string;
-  width?: number;
-  script?: boolean;
-  path?: string;
-  agent?: string;
-}
-
-async function open({ controls, style, width = 1180, script = true, path = '/', agent }: Asked) {
-  const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 }, ...(agent && { userAgent: agent }) }));
-  const page = await context.newPage();
-  if (controls) await context.addCookies([{ name: 'losos_app', value: controls, url: origin }]);
-  await page.addInitScript(() => {
-    const w = window as unknown as InPage & { __TAURI_INTERNALS__: unknown };
-    w.__acts = [];
-    w.__violations = [];
-    document.addEventListener('securitypolicyviolation', (e) => w.__violations.push(e.violatedDirective));
-    w.__TAURI_INTERNALS__ = {
-      invoke: async (_command: string, args: { name: string }) => {
-        w.__acts.push(args.name);
-        return w.__acts.includes('maximize');
-      },
-    };
-  });
-  if (controls && script) await page.addInitScript(frame.replace('__LOSOS_FRAME__', JSON.stringify(look(controls, style))));
-  await page.route('**/api/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
-  await shellRoutes(page);
-  await page.goto(`${origin}${path}`);
-  await page.locator('.losos-shell').first().waitFor();
-  return { page, close: () => context.close() };
-}
-
-const shot = async (page: Page, name: string) => {
-  if (Bun.env.LOSOS_SHOTS) await page.screenshot({ path: `${Bun.env.LOSOS_SHOTS}/${name}.png` });
-};
-const acts = (page: Page) => page.evaluate(() => (window as unknown as InPage).__acts);
 
 for (const style of ['gnome', 'windows']) {
   await check(`the window's buttons are in its top right corner, ${style}`, async () => {
@@ -92,17 +30,53 @@ for (const style of ['gnome', 'windows']) {
     assert.deepEqual(['minimize', 'maximize', 'close'].filter((name) => !done.includes(name)), []);
     await page.mouse.move(700, 500);
     await shot(page, `app-window-${style}`);
-    assert.deepEqual(await page.evaluate(() => (window as unknown as InPage).__violations), []);
+    assert.deepEqual(await page.evaluate(() => (window as unknown as AppPage).__violations), []);
     await close();
   });
 }
 
-await check('its actions and how sync is doing are at the sidebar\'s foot', async () => {
+await check('a desktop with its buttons on the left has them over the sidebar', async () => {
+  const { page, close } = await open({ controls: 'left' });
+  const held = page.locator('[data-losos-app-slot=window-left]');
+  assert.equal((await held.boundingBox())?.x, 0);
+  assert.deepEqual(await held.locator('button').evaluateAll((all) => all.map((at) => at.title)), ['Close', 'Minimize']);
+  const logo = await page.locator('nav [data-losos-app-space] + div').boundingBox();
+  const box = await held.boundingBox();
+  assert.ok(logo !== null && box !== null && logo.y >= box.height);
+  await shot(page, 'app-window-left');
+  await close();
+});
+
+await check('a compositor with buttons of its own leaves none in the page', async () => {
+  const { page, close } = await open({ controls: 'none' });
+  assert.equal(await page.locator('[data-losos-app-slot^=window] button, [data-losos-app-corner] button').count(), 0);
+  await page.keyboard.press('Control+Shift+O');
+  assert.ok((await acts(page)).includes('switch-box'));
+  await shot(page, 'app-window-none');
+  await close();
+});
+
+await check('the icon theme draws the buttons, and a change of it shows at once', async () => {
   const { page, close } = await open({ controls: 'page' });
-  const held = page.locator('nav [data-losos-app-slot=actions]');
-  await held.getByRole('button', { name: 'Switch box' }).click();
+  const drawn = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M2 2h12v12H2z"/></svg>`;
+  const next = bar('page', { close: `data:image/svg+xml;base64,${btoa(drawn)}` });
+  await page.evaluate((to) => (window as unknown as AppPage).__LOSOS_APP__?.window(to), next);
+  const held = page.locator('[data-losos-app-slot=window]');
+  const mask = await held.getByRole('button', { name: 'Close' }).locator('span').evaluate((at) => getComputedStyle(at).maskImage);
+  assert.ok(mask.includes('data:image/svg+xml'));
+  assert.equal(await held.locator('svg').count(), 2);
+  assert.deepEqual(await page.evaluate(() => (window as unknown as AppPage).__violations), []);
+  await close();
+});
+
+await check('its actions are on the Overview, and how sync is doing at the sidebar\'s foot', async () => {
+  const { page, close } = await open({ controls: 'page' });
+  const actions = page.locator('main [data-losos-app-slot=actions]');
+  await actions.getByRole('button', { name: 'Switch box' }).click();
   const sync = (on: boolean) =>
-    page.evaluate((next) => (window as unknown as InPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced' }), on);
+    page.evaluate((next) => (window as unknown as AppPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced' }), on);
+  assert.equal(await page.locator('nav').getByRole('button', { name: 'Switch box' }).count(), 0);
+  const held = page.locator('nav [data-losos-app-slot=sync]');
   await sync(false);
   await held.getByRole('button', { name: 'Sync files to this device' }).click();
   await sync(true);
@@ -121,7 +95,7 @@ await check('the top of the window moves it, and a button there does not', async
   await page.mouse.down();
   await page.mouse.up();
   assert.ok((await acts(page)).includes('drag'));
-  await page.evaluate(() => ((window as unknown as InPage).__acts.length = 0));
+  await page.evaluate(() => ((window as unknown as AppPage).__acts.length = 0));
   await page.locator('[data-losos-app-slot=window]').getByRole('button', { name: 'Minimize' }).click();
   assert.ok(!(await acts(page)).includes('drag'));
   await close();
@@ -167,6 +141,5 @@ await check('a browser shows no trace of it', async () => {
   await close();
 });
 
-await browser.close();
-await closeServer();
+await stop();
 finish();

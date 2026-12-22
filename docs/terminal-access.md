@@ -282,9 +282,17 @@ The window has no title bar. The app's user agent ends in `LosOSApp/<version>
 (page)`, or `(system)` on macOS, whose own buttons stay. nginx answers it with
 the cookie `losos_app` (`modules/app-window.nix`), which makes the web UI keep
 places for the app (`src/components/app-slots.tsx`): the window's buttons in
-its top right corner on Windows and Linux, macOS's own over the sidebar, and
-the app's actions and the state of syncing at the sidebar's foot. `frame.js`
-fills only those. A page without them gets the buttons in the same corner. The user agent and the cookie change the layout and open nothing.
+the top right corner, macOS's own over the sidebar, the app's actions on the
+Overview and the state of syncing at the sidebar's foot. `frame.js` fills only
+those. A page without them gets the buttons in the same corner.
+
+On Linux the desktop decides (`src-tauri/src/desktop.rs`). GTK's
+`gtk-decoration-layout` gives the buttons, their order and their side, so the
+user agent can also say `(left)`, `(both)` or `(none)`, and the icon theme
+draws them. On Wayland `compositor.rs` first asks for client-side decorations
+with a window that is never shown. A compositor that answers `server_side`, as
+LosOS Desktop, sway and dwl do, keeps the buttons, and the page shows none.
+The user agent and the cookie change the layout and open nothing.
 
 ### Syncing
 

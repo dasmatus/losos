@@ -41,7 +41,7 @@ import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
-import { AppActionsSlot, AppWindowSpace } from "@/components/app-slots";
+import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
@@ -582,7 +582,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
           {rail && <OfflineSyncStatus rail />}
-          <AppActionsSlot />
+          <AppSyncSlot />
           {/* On the rail the bell sits directly above the account button. */}
           <GitAccount />
           <div

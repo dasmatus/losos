@@ -99,3 +99,23 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "show-${{ matrix.platform }}", path: show, retention-days: 7 }
+  explorer:
+    name: "show: explorer"
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0 }
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: explorer-${{ github.sha }}
+          restore-keys: explorer-
+      - run: cargo test --manifest-path admin-ui/tui/Cargo.toml --lib explorer -- --nocapture
+      - if: always()
+        run: cd /c && mkdir -p losos-try && cd losos-try && TMP='C:\losos-try' && cd "$GITHUB_WORKSPACE" && exe=$(ls target/debug/deps/losos-*.exe | head -20) && for e in $exe; do (cd /c/losos-try && "$GITHUB_WORKSPACE/$e" explorer --nocapture); done
