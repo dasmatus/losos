@@ -368,7 +368,7 @@ pkgs.testers.nixosTest {
         ok("/api/account", matus, method="POST", data={"displayName": "Matus"})
         ok("/api/people", matus, method="POST",
            data={"name": "eva", "displayName": "Eva",
-                 "password": EVA_PASSWORD, "groups": []})
+                 "password": EVA_PASSWORD, "groups": ["losos-account"]})
         box.wait_until_succeeds(f"grep -q eva {PEOPLE}")
         time.sleep(5)
         eva = sign_in("eva", EVA_PASSWORD)
