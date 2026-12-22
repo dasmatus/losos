@@ -223,7 +223,6 @@ async function tracker(s, base: string) {
   await typeWords(s, "Write the comparison with other systems", "create", "a new issue", () => ({ dialog }));
   await p.keyboard.press("Control+Enter");
   await dialog.waitFor({ state: "hidden" });
-  // It opens in the project's list, like the issue found above.
   await p.locator("[data-issue-key]", { hasText: "Write the comparison with other systems" }).first().waitFor();
   await s.take("created", "the new issue, open beside the list", { kind: "none" });
 
@@ -370,7 +369,6 @@ const stop = listen((text) => baseline.add(text));
 await page.goto(`${base}/`);
 await page.waitForLoadState("networkidle");
 stop();
-baseline.add("404 GET /api/chat/people"); // chat is off on this box; mentions ask anyway
 const problems: string[] = [];
 listen((text) => {
   if (!baseline.has(text)) problems.push(text);

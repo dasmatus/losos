@@ -200,8 +200,8 @@ await check('install dialog gracefully falls back to fixture assistants', async 
   await dialog.waitFor();
   const picker = dialog.locator('[data-testid="store-mcps-assistant"]');
   await picker.waitFor();
-  const count = await picker.locator('option').count();
-  assert.ok(count >= 1, 'at least one fallback assistant');
+  // The options come a moment after the picker.
+  await picker.locator('option').first().waitFor({ state: 'attached' });
   await dialog.locator('[data-testid="store-mcps-install-confirm"]').click();
   await s.locator('[data-testid="store-mcp"][data-item-id="mcp-github"][data-installed="true"]').waitFor();
 

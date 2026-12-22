@@ -100,6 +100,8 @@ fn run() -> anyhow::Result<()> {
         losos_ctl::io_backend::start_edge_scanner(&backend);
         losos_ctl::io_backend::start_domain_sync(&backend);
         config_repo::start_reconciler(&backend);
+        // Paired boxes form one Swarm over hivemind. See backend/src/docker/hive.rs.
+        losos_ctl::docker::HiveSwarm::start();
         // Follows backups and restores to their end, and walks an erase
         // through its countdown. See backend/src/erase.rs.
         losos_ctl::io_backend::start_erase_driver(&backend);

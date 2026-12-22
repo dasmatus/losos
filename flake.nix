@@ -998,15 +998,15 @@
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
         # Rootless Docker per account, and a Swarm of two boxes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
+        # Three boxes form one Swarm over hivemind, with no token typed.
+        losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh: through the edge's backup
         # door to a rest-server per order, ciphertext only on the volume and
         # on the edge (nix/tests/mesh-backup.nix).
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
-        # Two appliances joined to one mesh cluster: both register with the
-        # Longhorn disk-contribution label and can reach each other on the mesh
-        # LAN. The Longhorn chart and real volume replication are out of scope
-        # (nix/tests/mesh-storage.nix).
+        # Two appliances join one Swarm through an edge and reach each other on
+        # the mesh LAN; no volume moves between them (nix/tests/mesh-storage.nix).
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
         # The text search behind the admin palette: the cloud index pass in
