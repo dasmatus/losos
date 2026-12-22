@@ -249,6 +249,35 @@ the edge would see the token. An old host record that still holds
 `losos_pat_…` and no LosOS Login tokens is refused with a migration
 message. `losos logout` deletes it. `losos login` replaces it.
 
+### The LosOS app
+
+The app on Linux (`admin-ui/app/src-tauri`) runs `losos` for the person. It
+takes a `losos` that answers `losos auth --help`, or downloads the latest
+release's into `~/.local/bin` (`losos::app::Program`, the same check as
+`losos self-update`), and reads what it does from `--json`: one object per
+line, `event` naming it (`admin-ui/tui/src/commands/event.rs`).
+
+1. `losos auth status --json`, and without a sign-in `losos auth login
+   --json`. The `approve` event's link opens in the app's window, only when
+   it is on the box itself.
+2. `losos auth token --json` hands the app the access token. It stays in the
+   app's Rust side; no page, the app's own included, is given it.
+3. `POST /auth/api/oidc/session` with that token as the Bearer answers
+   `Set-Cookie: losos_session=…`, which the app puts in its web view. The
+   window skips this when it already has a session.
+
+That route (`backend/src/signon/oauth/handoff.rs`) takes a live access token
+issued at the same host to a client marked `web_session` in the clients file,
+which is `losos-tui` alone. The session starts at one factor, so a person
+with a second step is asked for it in the window, and it is not remembered.
+It is a session of its own: `losos logout` does not end it, signing out in
+the window does. Each one is in the audit log as `token-signed-in`. A box
+without the route answers 404 and LosOS Login asks in the window instead.
+
+The box's pages see `window.__LOSOS_APP__` in the app and may link to
+`/losos-app/setup`, which the app takes as the way to its setup page
+(`bridge.rs`). Nothing runs until the person presses the button there.
+
 ## The AI agent companion
 
 `losos agents install` puts `losos mcp --host <url>` into the person's AI

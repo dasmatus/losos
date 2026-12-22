@@ -12,6 +12,7 @@ pub mod device;
 pub mod device_rows;
 pub mod digest;
 pub mod endpoints;
+pub mod handoff;
 pub mod http;
 pub mod inspect;
 pub mod page;

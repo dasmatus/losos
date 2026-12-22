@@ -12,6 +12,7 @@ import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
 import { GlassSlider } from "@/components/ui/opaline/glass-slider";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useApple } from "./platform";
 
@@ -80,6 +81,31 @@ export function Level({
       aria-label={label}
       className="w-full accent-accent"
       onChange={(e) => onValueChange(Number(e.currentTarget.value))}
+    />
+  );
+}
+
+/** On or off. Opaline has no switch, so Apple gets the web view's checkbox. */
+export function Choice({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  if (!useApple()) return <Switch isSelected={checked} onChange={onChange} isDisabled={disabled} aria-label={label} />;
+  return (
+    <input
+      type="checkbox"
+      className="size-5 accent-accent"
+      checked={checked}
+      disabled={disabled}
+      aria-label={label}
+      onChange={(e) => onChange(e.currentTarget.checked)}
     />
   );
 }

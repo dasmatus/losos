@@ -5,19 +5,15 @@ import { KeylineIcon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
-  CodeBlockActions,
   CodeBlockContent,
-  CodeBlockCopyButton,
-  CodeBlockHeader,
   CodeBlockLine,
-  CodeBlockTitle,
 } from "@/components/ui/code-block";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/apps";
 import { git, type Dir, type File, type Repo, type TreeEntry } from "./api";
+import { EmptyRepo } from "./empty-repo";
 import { Markdown } from "./markdown";
 import { BranchPicker, ErrorAlert, Loading, NotFound, RepoHeader } from "./parts";
 import { notFound, useLoad, useRepo } from "./store";
@@ -205,30 +201,5 @@ function FileView({ file }: { file: File }) {
       )}
       {file.truncated && <p className="border-t border-line px-4 py-2 text-[12px] text-muted">{t("git.code.truncated")}</p>}
     </section>
-  );
-}
-
-function EmptyRepo({ repo }: { repo: Repo }) {
-  const t = useT();
-  const commands = [
-    `git remote add losos ${repo.clone_url}`,
-    `git push -u losos ${repo.default_branch}`,
-  ].join("\n");
-  return (
-    <Empty className="min-h-64">
-      <EmptyHeader>
-        <EmptyTitle>{t("git.code.emptyTitle")}</EmptyTitle>
-        <EmptyDescription>{t("git.code.emptyBody")}</EmptyDescription>
-      </EmptyHeader>
-      <CodeBlock size="sm" className="w-full max-w-xl">
-        <CodeBlockHeader>
-          <CodeBlockTitle>shell</CodeBlockTitle>
-          <CodeBlockActions>
-            <CodeBlockCopyButton value={commands} size="icon-xs" className="[&_svg]:size-3.5" />
-          </CodeBlockActions>
-        </CodeBlockHeader>
-        <CodeBlockContent className="font-mono text-[12.5px] leading-snug">{commands}</CodeBlockContent>
-      </CodeBlock>
-    </Empty>
   );
 }

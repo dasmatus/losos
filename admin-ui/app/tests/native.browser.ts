@@ -72,16 +72,16 @@ async function open(
           case 'probe': {
             const requested = String(args.url);
             const url = requested.startsWith('https://') ? requested : box;
-            if (probeKind === 'changed') {
-              return { url, certificate: pin, pinned: '0'.repeat(64), changed: true };
-            }
+            if (probeKind === 'changed') return { url, certificate: pin, pinned: '0'.repeat(64), changed: true };
             if (probeKind === 'public') return { url, certificate: null, pinned: null, changed: false };
             return { url, certificate: pin, pinned: null, changed: false };
           }
+          case 'desk':
+            return { url: null, name: null, running: false, steps: [], tools: [], problem: null };
+          case 'losos_state':
+            return { published: false, found: false };
           case 'open_box':
-            return null;
           case 'set_title':
-            return null;
           case 'set_glass':
             return null;
           default:
@@ -111,7 +111,7 @@ const shoot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' });
 };
 
-const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', 'set_glass'];
+const KNOWN_COMMANDS = ['hosts', 'discover', 'probe', 'open_box', 'set_title', 'set_glass', 'desk', 'losos_state'];
 
 for (const platform of ['macos', 'windows']) {
   await check(`${platform}: a typed address with a public certificate opens with accepted null`, async () => {

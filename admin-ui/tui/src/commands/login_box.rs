@@ -99,9 +99,8 @@ impl Io {
         theme: Theme,
     ) -> Result<Granted> {
         if !self.terminal() {
-            self.line(tr!("tui.login.signIn", url = url));
-            self.line(format!("  {}", code.link()));
-            self.line(tr!("tui.agents.signInCode", code = &code.user_code));
+            let heading = tr!("tui.login.signIn", url = url);
+            self.ask_approval(&heading, code.link(), &code.user_code);
             return oidc::finish(
                 http,
                 url,
@@ -142,23 +141,12 @@ impl Io {
         let transport = transport_for(self, &vault.get_host(url)?.expect("just stored"))?;
         match transport.get("/api/me") {
             Ok(me) => {
-                let name = me.get("name").and_then(Value::as_str).unwrap_or("");
-                let role = me.get("role").and_then(Value::as_str).unwrap_or("");
-                if name.is_empty() {
-                    self.line(tr!("tui.login.boxDonePlain", url = url));
-                } else {
-                    self.line(tr!(
-                        "tui.login.boxDone",
-                        url = url,
-                        name = name,
-                        role = role
-                    ));
-                }
+                self.say_who(url, &me);
                 if account_held(&me) {
                     self.line(tr!("tui.login.held"));
                 }
             }
-            Err(_) => self.line(tr!("tui.login.boxDonePlain", url = url)),
+            Err(_) => self.say_who(url, &Value::Null),
         }
         Ok(())
     }

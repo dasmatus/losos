@@ -5,8 +5,9 @@
 # browser on the LAN. It checks that losos-login waits for the claim, nginx
 # sends /auth/ and its question before every /api/ request to it, the page
 # signs a person in without JavaScript, a wrong password and a form from
-# another site are refused, a made-up `Remote-User` is dropped, and signing
-# out ends the session. The pictures of /auth/ land in the output's `shots`.
+# another site are refused, a made-up `Remote-User` is dropped, the terminal's
+# token opens a session of its own (the LosOS app), and signing out
+# ends one. The pictures of /auth/ land in the output's `shots`.
 { pkgs }:
 
 let
@@ -150,6 +151,26 @@ pkgs.testers.nixosTest {
         assert status(f"https://{BOX}/auth/ -H 'Origin: https://{BOX}' {wrong}") == "401"
         assert status(f"https://{BOX}/auth/ -H 'Origin: https://evil.example' {form}") == "403"
         assert status(f"https://{BOX}/api/me -H 'Remote-User: matus'") == "401"
+
+    with subtest("the terminal's token opens a session, and only a live one"):
+        oidc = f"https://{BOX}/auth/api/oidc"
+        ask = "-d client_id=losos-tui --data-urlencode 'scope=openid profile'"
+        code = json.loads(curl(f"-f {oidc}/device-authorization {ask}"))
+        curl(
+            f"-f -o /dev/null https://{BOX}/auth/device -H 'Cookie: {cookie}'"
+            f" -H 'Sec-Fetch-Site: same-origin' -d user_code={code['user_code']} -d verdict=approve"
+        )
+        grant = "--data-urlencode grant_type=urn:ietf:params:oauth:grant-type:device_code"
+        poll = f"-d client_id=losos-tui -d device_code={code['device_code']} {grant}"
+        token = json.loads(curl(f"-f {oidc}/token {poll}"))["access_token"]
+        head = curl(f"-D - -o /dev/null -X POST {oidc}/session -H 'Authorization: Bearer {token}'")
+        found = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
+        assert found and found.group(1) != cookie, head
+        me = json.loads(curl(f"-f https://{BOX}/api/me -H 'Cookie: {found.group(1)}'"))
+        assert me["name"] == "matus", me
+        for bearer in ["", "losos_at_made-up", token + "x"]:
+            refused = status(f"-X POST {oidc}/session -H 'Authorization: Bearer {bearer}'")
+            assert refused == "401", (bearer, refused)
 
     with subtest("signing out ends the session"):
         curl(f"-f -X POST https://{BOX}/auth/api/logout -H 'Cookie: {cookie}'")

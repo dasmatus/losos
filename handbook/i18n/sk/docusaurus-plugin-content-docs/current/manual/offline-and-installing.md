@@ -83,6 +83,38 @@ stránke vydania v časti **Assets**.
   priečinka Aplikácie. Zatiaľ nie je notarizovaný: pri prvom spustení naň
   klikni pravým tlačidlom, vyber **Otvoriť** a potom znova **Otvoriť**.
 
+### Nastavenie počítača z aplikácie \{#set-up-from-the-app}
+
+Na 64-bitovom x86 Linuxe aplikácia prinesie aj `losos`,
+[terminálového klienta](terminal), a použije ho za vás. Vyberte svoje
+zariadenie, porovnajte jeho certifikát a raz sa prihláste v LosOS Login.
+Aplikácia medzitým:
+
+1. stiahla `losos` z posledného vydania do `~/.local/bin` a overila ho podľa
+   zverejneného kontrolného súčtu, ak vo vašej `PATH` ešte nie je `losos`,
+   ktorý to vie;
+2. prihlásila `losos` tak ako `losos auth login`, s prihlásením uloženým
+   v kľúčenke plochy;
+3. tým istým prihlásením prihlásila aj svoje okno.
+
+Potom príde **Nastaviť tento počítač** s prepínačom pre LosOS Repos, LosOS
+Cloud a nájdené nástroje AI. **Nastaviť** spustí `losos repos setup`,
+`losos cloud setup` a `losos agents install` pre tie, ktoré necháte zapnuté.
+Nástroje AI majú vlastné prihlásenie, preto sa LosOS Login kvôli nim opýta
+ešte raz.
+
+Stránka je vždy v ponuke **LosOS** aplikácie, vedľa položky **Použiť
+terminálového klienta**, ktorá otvorí `losos` vo vašom termináli.
+V aplikácii na ňu odkazuje aj váš účet, stránka zariadení v LosOS Cloud
+a prázdny repozitár v LosOS Repos.
+
+Ak sa `losos` nedá stiahnuť alebo nemá prístup ku kľúčenke, aplikácia povie
+prečo. **Otvoriť bez neho** otvorí zariadenie a LosOS Login sa opýta v okne.
+Vo Windowse a na Macu otvára aplikácia zariadenie vždy takto, lebo `losos`
+pre ne zatiaľ nie je.
+
+![Nastaviť tento počítač v aplikácii LosOS: LosOS Repos, LosOS Cloud a nástroje AI, každé s prepínačom.](@site/docs/img/app-set-up-sk.png)
+
 ## Aplikácia LosOS v telefóne \{#the-losos-app-on-a-phone}
 
 Každé vydanie obsahuje aplikáciu LosOS pre Android aj pre iPhone a iPad,
