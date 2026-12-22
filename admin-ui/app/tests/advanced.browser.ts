@@ -572,8 +572,8 @@ await check('the Apps pane draws every box-wide setting of both apps, and Apply 
   await main(page).getByTestId('accordion-cloud').waitFor();
   assert.equal(await main(page).getByTestId('site-cloud').isVisible(), false, 'the LosOS Cloud fold starts open');
   await main(page).getByTestId('accordion-cloud').getByRole('button').first().click();
-  await main(page).getByTestId('accordion-repos').getByRole('button').first().click();
   await main(page).getByTestId('site-cloud').waitFor();
+  await main(page).getByTestId('accordion-repos').getByRole('button').first().click();
   await main(page).getByTestId('site-repos').waitFor();
   for (const name of ON_APPS) {
     assert.equal(await row(page, name).count(), 1, `losos.${name} has no row on the Apps pane`);
