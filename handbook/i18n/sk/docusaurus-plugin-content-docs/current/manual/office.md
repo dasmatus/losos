@@ -148,7 +148,7 @@ headings:
 ---
 ```
 
-`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Rovnaká položka je aj v lište, ktorá sa ukáže pri vybranej šablóne, otvorená šablóna má **Nový dokument z tejto šablóny** v paneli nástrojov aj v palete príkazov a šípka vedľa **Nový dokument** v LosOS Cloud ukáže šablóny v otvorenom priečinku a v priečinku `Templates` na najvyššej úrovni. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže priniesť štýly ani skript.
+`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Rovnaká položka je aj v lište, ktorá sa ukáže pri vybranej šablóne, otvorená šablóna má **Nový dokument z tejto šablóny** v paneli nástrojov aj v palete príkazov a ponuka **Nové** v LosOS Cloud ukáže šablóny v otvorenom priečinku a v priečinku `Templates` na najvyššej úrovni. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže priniesť štýly ani skript.
 
 | Vlastnosť | Hodnoty |
 | --- | --- |
@@ -187,13 +187,13 @@ zachová zmeny všetkých.
 
 ## Dokumenty a prezentácie v Markdowne \{#markdown-documents-and-presentations}
 
-**Nový dokument** a **Nová prezentácia** v lište súborov LosOS Cloud
+**Nový dokument** a **Nová prezentácia** v ponuke **Nové** v LosOS Cloud
 vytvoria v priečinku, v ktorom ste, súbor Markdown s názvom *Dokument bez
 názvu* alebo *Prezentácia bez názvu* a otvoria ho v LosOS Office. Názov
 zmeníte kliknutím naň hore. Súbory Markdown sú vlastné LosOS, takže sa
 otvoria ako každý iný dokument, a každý súbor `.md` ponúka v
 ponuke pravého tlačidla **Otvoriť v LosOS Office**. **Nový zošit** v tej istej
-lište otvorí zošit v LosOS Sheets.
+ponuke otvorí zošit v LosOS Sheets.
 
 Lišta nad textom má tlačidlo na všetko, čo Markdown vie zapísať, v podobe,
 ktorú čítajú GitHub aj Obsidian: nadpisy, tučné písmo, kurzívu,
