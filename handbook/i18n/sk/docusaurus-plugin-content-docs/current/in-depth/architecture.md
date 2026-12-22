@@ -278,10 +278,9 @@ vlastné aplikácie zariadenia bežia na rootless démone `notshared` (doplnky n
 Podmane ako `notshared`; `modules/apps/`, [Formát aplikácií](app-format.md)),
 takže zariadenie, ktoré nič nezdieľa, pre ne nepotrebuje mesh. Každú
 nainštalovanú aplikáciu otvorí na porte z `losos.apps.ports` v lokálnej sieti
-Traefik (`losos-traefik`, pod vlastným používateľom). Cesty číta zo štítkov,
-ktoré zariadenie dá na kontajnery aplikácie, cez API démona `notshared`,
-ktoré smie otvoriť iba skupina Traefiku. Aplikácia `shared` namiesto toho
-dostane súbor s cestou. API Traefiku a jeho metriky Prometheus odpovedajú na
+Traefik (`losos-traefik`, pod vlastným používateľom). Zariadenie mu
+na každú aplikáciu zapíše jeden súbor s cestou a API kontajnerového enginu
+Traefik neotvára. API Traefiku a jeho metriky Prometheus odpovedajú na
 `127.0.0.1:${losos.apps.traefikPort}` (8089), kde ich plugin štatistík
 v lososd raz za minútu číta pre `GET /api/statistics`.
 

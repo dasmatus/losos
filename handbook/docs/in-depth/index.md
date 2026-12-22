@@ -35,8 +35,8 @@ directories listed in `modules/impermanence.nix` survive, on an encrypted
   hosting other boxes' machines.
 - [AI models](ai-models.md). Lending memory to models split across boxes,
   and paying for their answers by the token.
-- [App format](app-format.md). One Compose file per app, run as notshared on
-  rootless Podman: what the box does to it and how to install one.
+- [App format](app-format.md). One Compose file per app, run as a stack on
+  notshared's Docker: what the box does to it and how to install one.
 - [Docker per account](docker.md). A rootless Docker for each account, run by
   a user of its own that only lososd can reach, and Swarm between boxes.
 - [Build with AI](widget-builder.md). A language model on the box writes a

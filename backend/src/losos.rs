@@ -530,7 +530,7 @@ pub trait Losos {
     // per installed item beside it. Every mutation runs under `serialized`,
     // like every other writer of `state.json`.
     /// The whole store, or an empty one when there is no file yet or it does
-    /// not parse. A read error is an error: the quadlet worker reads the
+    /// not parse. A read error is an error: the sync worker reads the
     /// same file.
     /// # Errors
     /// When the store's files exist but cannot be read.
@@ -538,7 +538,7 @@ pub trait Losos {
     /// # Errors
     /// When the store's files cannot be written.
     fn save_store(&mut self, state: &crate::store::State) -> anyhow::Result<()>;
-    /// One installed item's own file, for the Nix/quadlet worker.
+    /// One installed item's own file, for the sync worker.
     /// # Errors
     /// When the record cannot be written.
     fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()>;

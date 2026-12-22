@@ -143,7 +143,7 @@ impl Paths {
     }
 
     /// The app store's aggregate (`/var/lib/losos/store/store.json` on a box).
-    /// The Nix/quadlet worker reads it and one file per installed item.
+    /// The sync worker reads it and one file per installed item.
     #[must_use]
     pub fn store_dir(&self) -> PathBuf {
         self.state_dir.join("store")

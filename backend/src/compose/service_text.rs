@@ -1,21 +1,18 @@
-//! What a shaped service may carry into a generated unit file.
+//! What a shaped service may carry into a stack file.
 //!
-//! Root writes every service of an app as a `.container` file
-//! (`modules/apps/quadlet-text.nix`), one `Key=value` per line. A line
-//! break in any value would start a section of the app's own choosing, run
-//! as root, so the text is checked here and again in the generator. Only a
-//! command's words and the environment's values may hold a line break or a
-//! tab: the generator writes those as escaped, quoted words.
+//! Root's deploy script reads service names, images and platforms line by
+//! line, so none may hold a space, a quote or a control character. Only a
+//! command's words and the environment's values may hold a line break or tab.
 
 use crate::apps::{refuse, Refusal};
 use serde_json::{Map, Value};
 
-/// The services of one shaped project, checked before they are written.
-pub struct UnitText<'a> {
+/// The services of one shaped project, checked before they are deployed.
+pub struct ServiceText<'a> {
     services: &'a Map<String, Value>,
 }
 
-impl<'a> UnitText<'a> {
+impl<'a> ServiceText<'a> {
     #[must_use]
     pub fn new(services: &'a Map<String, Value>) -> Self {
         Self { services }
@@ -28,7 +25,9 @@ impl<'a> UnitText<'a> {
     pub fn check(&self) -> Result<(), Refusal> {
         for (name, service) in self.services {
             if !Self::is_name(name) {
-                return refuse(format!("The service name {name:?} cannot name a unit."));
+                return refuse(format!(
+                    "The service name {name:?} cannot name a service here."
+                ));
             }
             if Self::has_control(service, Self::is_loose) {
                 return refuse(format!(
@@ -71,9 +70,9 @@ impl<'a> UnitText<'a> {
         Ok(())
     }
 
-    /// A control character in any key or string, at any depth. Of a
-    /// service's fields, `is_bad` judges each string in `command`, in
-    /// `entrypoint` past its first word and among `environment`'s values.
+    /// A control character in any key or string, at any depth. `is_bad`
+    /// judges the words of `command` and `entrypoint` and the values of
+    /// `environment`; the rest may hold none at all.
     fn has_control(service: &Value, is_bad: fn(char) -> bool) -> bool {
         let Value::Object(fields) = service else {
             return Self::any_char(service, Self::is_strict);
@@ -85,8 +84,8 @@ impl<'a> UnitText<'a> {
                         words.iter().any(|w| Self::any_char(w, is_bad))
                     }
                     ("entrypoint", Value::Array(words)) => {
-                        words.iter().enumerate().any(|(i, w)| {
-                            Self::any_char(w, if i == 0 { Self::is_strict } else { is_bad })
+                        words.iter().enumerate().any(|(at, word)| {
+                            Self::any_char(word, if at == 0 { Self::is_strict } else { is_bad })
                         })
                     }
                     ("environment", Value::Object(env)) => env
@@ -112,29 +111,28 @@ impl<'a> UnitText<'a> {
         key.chars().any(Self::is_strict)
     }
 
-    fn is_strict(c: char) -> bool {
-        c.is_control()
+    fn is_strict(letter: char) -> bool {
+        letter.is_control()
     }
 
     /// What a quoted word may still carry: a line break or a tab.
-    fn is_loose(c: char) -> bool {
-        c.is_control() && !matches!(c, '\n' | '\t')
+    fn is_loose(letter: char) -> bool {
+        letter.is_control() && !matches!(letter, '\n' | '\t')
     }
 
-    /// The same names Compose and a unit file both take.
+    /// A name Swarm takes after `<stack>_`: letters, digits, dashes and
+    /// underscores, with a letter or digit at each end.
     fn is_name(name: &str) -> bool {
-        name.len() <= 63
+        let plain = |letter: char| letter.is_ascii_alphanumeric();
+        name.starts_with(plain)
+            && name.ends_with(plain)
             && name
                 .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_alphanumeric())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+                .all(|letter| plain(letter) || matches!(letter, '_' | '-'))
     }
 
     /// An image reference: registry, path, tag and digest characters only,
-    /// so no space, quote, `%` or `$` reaches the unit's command line.
+    /// so no space, quote or `$` reaches the deploy script.
     fn is_image(image: &str) -> bool {
         image.len() <= 512
             && image
@@ -146,8 +144,7 @@ impl<'a> UnitText<'a> {
             })
     }
 
-    /// `os/arch` or `os/arch/variant`, as `--platform` takes it. It goes on
-    /// `PodmanArgs=`, which is split on spaces into flags of Podman's own.
+    /// `os/arch` or `os/arch/variant`, as `docker pull --platform` takes it.
     fn is_platform(platform: &str) -> bool {
         let parts: Vec<&str> = platform.split('/').collect();
         (2..=3).contains(&parts.len())

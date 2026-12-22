@@ -1260,9 +1260,8 @@ in
       default = true;
       description = ''
         Let the owner install apps in the LosOS app format, each run as
-        `notshared` on rootless Podman quadlets, without root, with its
-        files in that user's data folder. Images from Docker Hub for the
-        `shared` and `kindashared` side come from the store instead.
+        a stack of `notshared`'s own rootless Docker, with its files in that
+        user's data folder. `shared` and `kindashared` use the store.
       '';
     };
 
@@ -1314,7 +1313,7 @@ in
       default = { };
       visible = false;
       description = ''
-        The box's own apps, run as `notshared` on rootless Podman like an
+        The box's own apps, run on `notshared`'s Docker like an
         installed app and started at every boot. Declared by the modules
         that ship them, never from the Advanced pane.
       '';
@@ -1345,18 +1344,18 @@ in
       '';
     };
 
-    # Every app runs as quadlets now; the podman-compose fallback is gone.
+    # Every app is a Swarm stack now; quadlets came and went.
     # Kept so an older overrides.nix still evaluates; off the pane.
     apps.quadlets = lib.mkOption {
       type = lib.types.bool;
       default = true;
       visible = false;
-      description = "No longer used: every app runs as Podman quadlets.";
+      description = "No longer used: every app runs as a Swarm stack.";
     };
 
     # The app store: lososd writes one record per install under `stateDir`,
-    # modules/quadlets.nix turns each MCP and each Docker Hub service into
-    # its own rootless Podman quadlet. The records are untrusted input: the
+    # modules/store/ turns each MCP into a rootless Podman quadlet and each
+    # Docker Hub service into a Swarm stack. The records are untrusted input: the
     # sync script revalidates every field and refuses one that could give a
     # container a capability, a root uid, a host path or a cluster token.
     store.enable = lib.mkOption {
@@ -1364,8 +1363,9 @@ in
       default = true;
       description = ''
         Let the owner install MCP servers and Docker Hub services from the
-        LosOS store. Each install is a rootless Podman quadlet run as
-        `notshared` (a service: the open account the owner picks), hardened like an app.
+        LosOS store. An MCP server is a rootless Podman quadlet of
+        `notshared`'s, a service a stack on the Docker of the account the
+        owner picks, hardened like an app.
         The sync is driven by lososd and by a systemd path unit that watches
         the state directory, so no shell on the box is needed.
       '';
@@ -1387,8 +1387,8 @@ in
       default = "/etc/containers/systemd/losos-store";
       description = ''
         Where the generated `.container` files live, one per installed MCP
-        (a service runs on Docker, its unit in /run/systemd/system). Quadlet reads the directory at every daemon-reload; the
-        sync script reloads after writing, then starts each unit on its own.
+        (a service is a stack on Docker). Quadlet reads it at every
+        daemon-reload, which the sync script asks for after writing.
       '';
     };
 

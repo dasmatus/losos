@@ -63,11 +63,8 @@ let
 
   run = account: "/run/losos-docker/${account}";
 
-  # crun picks its krun handler from the name it is called by.
-  krun = pkgs.runCommand "losos-krun" { } ''
-    mkdir -p $out/bin
-    ln -s ${pkgs.crun}/bin/crun $out/bin/krun
-  '';
+  krun = import ./docker/krun.nix { inherit pkgs; };
+  pasta = import ./docker/pasta.nix { inherit pkgs; };
   state = account: "/var/lib/losos-docker/${account}";
 
   # The daemon, inside rootlesskit's namespaces. The flags that matter:
@@ -95,7 +92,9 @@ let
       "--exec-opt"
       "native.cgroupdriver=cgroupfs"
       "--add-runtime"
-      "krun=${krun}/bin/krun"
+      "krun=${lib.getExe krun}"
+      # A stack file has no word for it, so the daemon says it for all.
+      "--no-new-privileges"
     ];
 
   # The default runtime is picked at each start, so a box that gains or
@@ -141,6 +140,7 @@ let
         "/run/wrappers"
         pkgs.docker
         pkgs.rootlesskit
+        pasta
         pkgs.passt
         pkgs.iproute2
         pkgs.util-linux
@@ -148,6 +148,8 @@ let
       environment = {
         XDG_RUNTIME_DIR = run account;
         HOME = state account;
+        # A task runs the image the box has; losos-stack fetches new ones.
+        DOCKER_SERVICE_PREFER_OFFLINE_IMAGE = "1";
       };
       serviceConfig = {
         User = "docker-${account}";

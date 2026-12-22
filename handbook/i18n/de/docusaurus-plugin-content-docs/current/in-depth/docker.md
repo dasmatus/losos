@@ -49,18 +49,39 @@ den Boxen hinzu.
 ## Dienste aus dem Store
 
 Ein Dienst aus dem Bereich Store läuft auf dem Docker des Kontos, unter dem
-er läuft. Der Sync des Stores schreibt pro Dienst eine Unit,
-`losos-store-service-<id>`, die den Container als `docker-<Konto>` im
-Netzwerk des Hosts startet, ohne Capabilities und ohne neue Privilegien. Die
-Werte des Dienstes erreichen ihn als Credential der Unit, nie im Text der
-Unit. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
+er läuft. Der Sync des Stores macht aus jedem einen eigenen Stack,
+`store-<id>`, der den Container unter `docker-<Konto>` im Netzwerk des Hosts
+startet, ohne Capabilities und ohne neue Privilegien. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
 Das Home des Kontos bleibt für seine Gruppe und alle anderen zu: Eine
 Zugriffsliste lässt `docker-<Konto>` durch es hindurch bis zu diesem Ordner,
 ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
-`notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
+`notshared`.
+
+PostgreSQL, Redis, MariaDB und MySQL von Docker Hub laufen als
+Datenbankbenutzer ihres eigenen Images. Die Box prüft, ob sie antworten,
+bevor sie als laufend gelten, und übergibt ihnen ihr Passwort als Secret von
+Swarm. Bei jedem anderen Image nutzt die Box die Zustandsprüfung, die das
+Image mitbringt, falls es eine hat, und die Werte, die du eingibst, sind
+Einstellungen des Dienstes. Ein Image, das als root mit zusätzlichen Rechten
+starten muss, etwa `nginx`, läuft hier nicht. `nix/tests/store-docker.nix`
+startet so einen Dienst und eine Datenbank.
 
 ![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Paperless-ngx und Immich zum Installieren.](@site/docs/img/store-services-de.png)
+
+## Stacks
+
+Apps ([App-Format](app-format.md)) und Store-Dienste sind Stacks: Der Docker
+jedes Kontos ist ein Swarm aus einer Box, auf den Loopback-Ports 2471 bis
+2473, und `losos-stack` schickt ihm einen Stack pro App. Swarm startet ihn
+dann nach jedem Neustart, ersetzt einen Dienst, der ausfällt, und bewahrt
+seine Secrets und Configs auf. Ein Update, das nicht funktioniert, geht auf
+die vorherige Version zurück. `losos-stack` holt zuerst die Images und
+wartet, bis jeder Dienst stabil läuft, also sagt eine gescheiterte
+Installation, warum.
+
+`127.0.0.1` in einer App ist der Docker ihres Kontos, nicht die Box: Apps
+eines Kontos erreichen einander dort, die eigenen Dienste der Box nicht.
 
 ## KVM
 

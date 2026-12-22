@@ -273,10 +273,9 @@ Apps installed as `notshared`, along with the box's own apps, run on the
 `notshared` rootless daemon (add-ons run on Podman as `notshared`; see
 `modules/apps/` and [App format](app-format.md)), so a box that shares
 nothing needs no mesh. Traefik (`losos-traefik`, running as its own user)
-exposes each installed app on a LAN port from `losos.apps.ports`. For
-`notshared` apps, Traefik reads container labels through the `notshared`
-daemon's API (restricted to Traefik's group); a `shared` app gets a route
-file instead. Traefik's API and Prometheus metrics answer on
+exposes each installed app on a LAN port from `losos.apps.ports`. The
+box writes one route file per app for it, and no container engine's API is
+open to Traefik. Traefik's API and Prometheus metrics answer on
 `127.0.0.1:${losos.apps.traefikPort}` (8089), where lososd's statistics
 plugin polls them once a minute for `GET /api/statistics`.
 
