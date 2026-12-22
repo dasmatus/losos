@@ -179,6 +179,20 @@
     if (app.menus && local) send("menus", {});
     if (app.measures) measure();
   };
+
+  if (app.measures && window === window.top) {
+    const born = Date.now(); let step = "own"; const log = [];
+    const size = () => { const p = document.createElement("span"); p.style.font = "-apple-system-body"; document.documentElement.append(p); const f = getComputedStyle(p).fontSize; p.remove(); return f; };
+    const out = document.createElement("pre");
+    out.style.cssText = "position:fixed;left:8px;top:330px;z-index:99999;background:#ff0;color:#000;font-size:11px;padding:6px;white-space:pre-wrap;width:300px";
+    const try1 = (ms, name, go) => setTimeout(() => { step = name; go(); }, ms);
+    const root = document.documentElement;
+    try1(9000, "native 1.5", () => { invoke("plugin:losos-bridge|act", { name: "text-size", given: 1.5 }).then((x) => log.push("ok " + x), (e) => log.push("err " + JSON.stringify(e))); });
+    try1(18000, "native 1 + css zoom 1.5", () => { send("text-size", 1); root.style.zoom = "1.5"; });
+    try1(27000, "text-size-adjust 150%", () => { root.style.zoom = ""; root.style.webkitTextSizeAdjust = "150%"; });
+    setInterval(() => { if (document.body && !out.isConnected) document.body.append(out);
+      out.textContent = `${step}  t=${Math.round((Date.now() - born) / 1000)}\nprobe ${size()}  told ${root.style.getPropertyValue("--losos-app-zoom")}\niw ${innerWidth} vv ${visualViewport.width}x${visualViewport.scale} sw ${screen.width} dpr ${devicePixelRatio}\n${log.join("\n")}`; }, 500);
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })(__LOSOS_FRAME__);
