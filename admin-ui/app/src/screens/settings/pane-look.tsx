@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { addHand, removeHandTiles } from "@/lib/widgets";
 import { PAGE_IDS, type PageId } from "@/pages/page";
 import { getPagesState, openPageEditor, subscribePages } from "@/pages/store";
+import { OwnBackground } from "./own-background";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import { Alert, Delete, ImageArrowUp, Pen, Plus } from "@keyline-icons/react";
 
@@ -193,7 +194,7 @@ export function LookPane({ locked }: { locked: boolean }) {
                 onClick={() => fileRef.current?.click()}
               >
                 {background.kind === "upload" ? (
-                  <img src={background.url} alt="" className="size-full object-cover" />
+                  <OwnBackground background={background} />
                 ) : (
                   <div className="grid size-full place-items-center bg-sunk text-muted">
                     <KeylineIcon
@@ -242,9 +243,7 @@ export function LookPane({ locked }: { locked: boolean }) {
                   {t("look.background.remove")}
                 </Button>
               )}
-              {uploading && (
-                <Spinner label={t("look.background.uploading")} className="text-muted" />
-              )}
+              {uploading && <Spinner label={t("look.background.uploading")} className="text-muted" />}
             </div>
           </StackRow>
           <Row last>
