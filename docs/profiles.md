@@ -1,7 +1,7 @@
 # Profiles
 
 Each person on LosOS Login has one profile: a picture, a banner, a colour,
-their pronouns and a line about themselves. lososd keeps it
+their pronouns, a line about themselves and a page of their own. lososd keeps it
 (`backend/src/profiles.rs`) and every page that shows a person reads it from
 there, so a picture changed once shows everywhere. This note is the contract
 for the box's own apps.
@@ -17,7 +17,12 @@ for the box's own apps.
   "accent": "rose",
   "accentChosen": true,
   "picture": "/api/profiles/eva/picture?v=3",
-  "banner": "/api/profiles/eva/banner?v=4"
+  "banner": "/api/profiles/eva/banner?v=4",
+  "page": {
+    "accolades": [{ "emblem": "🛶", "title": "Crossed the lake", "note": "Third try." }],
+    "words": { "title": "On the shelf", "body": "Two books about rivers." },
+    "showcases": ["accolades", "words", "forum", "repos"]
+  }
 }
 ```
 
@@ -34,6 +39,11 @@ for the box's own apps.
   picture is a new `?v=`, so the bytes can be cached for good. Versions are
   never reused on the box, not even when a name is removed and added again,
   and any `?v=` but the current one answers 404.
+- `page` is what `/people/<name>` draws (`backend/src/profiles/page.rs`):
+  up to 24 accolades, each with one emoji, a title of 60 characters and a
+  note of 200; a box of their own words, 2,000 characters of plain text; and
+  the parts of the page in the order they gave them, a missing one hidden.
+  A person's small card shows the first three accolades.
 - The email address is never part of a profile.
 
 With no picture, draw the initials (first letter of the first and last word
@@ -69,11 +79,12 @@ someone else's picture down.
 | Route | Body | Answer |
 |---|---|---|
 | `POST /api/account/profile` | `{"pronouns", "about", "accent"}`, each optional; `"accent": null` goes back to the name's colour | the profile |
+| `POST /api/account/page` | `{"accolades", "words", "showcases"}`, each optional and replaced whole | the profile |
 | `PUT /api/account/picture` | the picture's bytes (PNG, JPEG, GIF or WebP, up to 8 MiB) | the profile |
 | `DELETE /api/account/picture` | | the profile |
 | `PUT /api/account/banner` | the banner's bytes | the profile |
 | `DELETE /api/account/banner` | | the profile |
-| `POST /api/people/profile/clear` | `{"name", "kind": "picture" or "banner"}`, administrators only | `{"name", "kind", "cleared": true}` |
+| `POST /api/people/profile/clear` | `{"name", "kind": "picture", "banner" or "accolades"}`, administrators only | `{"name", "kind", "cleared": true}` |
 
 A refused change is a 400 with the reason in `error`, in words a page can
 show as they are: a file that is not a picture, a picture larger than 8192

@@ -36,10 +36,12 @@ pkgs.writeText "losos-login-clients.json" (
         name = "LosOS companion";
       })
       # lososd treats a terminal token as the person, so their role applies
-      # (backend/src/http.rs).
+      # (backend/src/http.rs). The LosOS app trades it for a session of its
+      # window (web_session, backend/src/signon/oauth/handoff.rs).
       (refreshing // {
         id = "losos-tui";
         name = "LosOS terminal";
+        web_session = true;
       })
       {
         # One call that makes the person's own LosOS Cloud and LosOS Repos
