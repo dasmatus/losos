@@ -30,6 +30,7 @@ mod pem;
 mod saved;
 mod setup;
 mod signing;
+mod start;
 mod terminal;
 mod window;
 mod work;
@@ -37,6 +38,7 @@ mod work;
 use desk::{Desk, Place};
 use guard::Guard;
 use open::Open;
+use start::Start;
 use window::Window;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
@@ -196,17 +198,6 @@ fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
     set
 }
 
-/// The window's page when it started, for Switch box and setting up.
-struct Start(tauri::Url);
-
-impl Start {
-    fn open(app: &tauri::AppHandle) {
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.navigate(app.state::<Start>().0.clone());
-        }
-    }
-}
-
 /// # Panics
 /// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -215,6 +206,7 @@ pub fn run() {
         tauri::generate_handler![hosts, discover, probe, open_box, set_title, set_glass];
     tauri::Builder::default()
         .manage(Desk::default())
+        .manage(Start::default())
         .plugin(bridge::Bridge::plugin())
         .setup(|app| {
             let boxes = app.path().app_data_dir()?.join("boxes.json");
@@ -227,8 +219,7 @@ pub fn run() {
                 std::env::var(name).ok()
             }));
 
-            let main = Guard::start(app)?;
-            app.manage(Start(main.url()?));
+            Guard::start(app)?;
             #[cfg(desktop)]
             menu::Items::add(app)?;
             Ok(())
