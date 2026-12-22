@@ -6,14 +6,14 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "palette.title": { en: "Search", sk: "Hľadať", de: "Suchen" },
   "palette.label": {
-    en: "Search pages, apps, files, repositories and issues",
-    sk: "Hľadať stránky, aplikácie, súbory, repozitáre a úlohy",
-    de: "Seiten, Apps, Dateien, Repositorys und Issues durchsuchen",
+    en: "Search pages, apps, files, notes, repositories and issues",
+    sk: "Hľadať stránky, aplikácie, súbory, poznámky, repozitáre a úlohy",
+    de: "Seiten, Apps, Dateien, Notizen, Repositorys und Issues durchsuchen",
   },
   "palette.placeholder": {
-    en: "Search pages, apps, files, repositories and issues",
-    sk: "Hľadať stránky, aplikácie, súbory, repozitáre a úlohy",
-    de: "Seiten, Apps, Dateien, Repositorys und Issues suchen",
+    en: "Search pages, apps, files, notes, repositories and issues",
+    sk: "Hľadať stránky, aplikácie, súbory, poznámky, repozitáre a úlohy",
+    de: "Seiten, Apps, Dateien, Notizen, Repositorys und Issues suchen",
   },
   "palette.open": {
     en: "Search or jump to ({shortcut})",
@@ -31,6 +31,7 @@ export default defineMessages({
   "palette.group.pages": { en: "Pages", sk: "Stránky", de: "Seiten" },
   "palette.group.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "palette.group.apps": { en: "Apps", sk: "Aplikácie", de: "Apps" },
+  "palette.group.notes": { en: "Notes", sk: "Poznámky", de: "Notizen" },
   "palette.group.files": { en: "Files in LosOS Cloud", sk: "Súbory v LosOS Cloud", de: "Dateien in LosOS Cloud" },
   "palette.group.workbooks": {
     en: "Workbooks in LosOS Sheets",
@@ -64,6 +65,12 @@ export default defineMessages({
     en: "LosOS Cloud did not answer.",
     sk: "LosOS Cloud neodpovedal.",
     de: "LosOS Cloud hat nicht geantwortet.",
+  },
+  "palette.notes.looking": { en: "Looking in your notes", sk: "Hľadám v poznámkach", de: "Suche in deinen Notizen" },
+  "palette.notes.failed": {
+    en: "The notes could not be searched.",
+    sk: "V poznámkach sa nepodarilo hľadať.",
+    de: "Die Notizen konnten nicht durchsucht werden.",
   },
   "palette.workbooks.looking": { en: "Looking in LosOS Sheets", sk: "Hľadám v LosOS Sheets", de: "Suche in LosOS Sheets" },
   "palette.workbooks.failed": {

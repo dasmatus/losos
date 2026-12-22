@@ -81,6 +81,7 @@ restart repairs it on its own, or it needs a reinstall.
 - [An app tile gives 404](./app-tile-404.md)
 - [Apply fails](./apply-fails.md)
 - [Out of room](./out-of-room.md)
+- [The box stood still](./stood-still.md)
 - [No edge found](./edge-not-found.md)
 - [Sharing is refused](./sharing-refused.md)
 - [Getting help](./getting-help.md)

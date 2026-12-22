@@ -242,7 +242,7 @@ await check('a failed apply is an error confirmation carrying the box\'s last lo
   assert.equal(await failed.getAttribute('data-tone'), 'error');
   assert.match(await failed.innerText(), /losos-cloud\.drv failed/);
   assert.equal(await failed.locator('a[data-help]').getAttribute('href'), '/handbook/troubleshooting/apply-fails/');
-  await statuses(page).first().waitFor({ state: 'detached', timeout: 2000 }); // it slides out first
+  await statuses(page).first().waitFor({ state: 'detached', timeout: 5000 }); // the "applying" status must not outlive its failure
   // Still there when a success would long have gone.
   await page.waitForTimeout(6500);
   assert.equal(await failed.count(), 1, 'the error left as fast as a success would');

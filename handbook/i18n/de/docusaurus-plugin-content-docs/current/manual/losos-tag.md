@@ -48,8 +48,9 @@ Erwähnung von einem anderen Server antwortet die Box nicht mit ihren Daten.
 ## Bots
 
 Jeder Bot ist ein echter Chat-Beteiligter — `@LosOS` ist der eingebaute
-— mit Name, Farbe und Maskottchen, Sichtbarkeit und Urheber. **Neuer Bot**
-öffnet einen einzigen, kompakten Dialog zum Anlegen und Bearbeiten; das
+— mit Name, Farbe und Maskottchen, Sichtbarkeit und Urheber. **Neuer Assistent**
+öffnet einen einzigen, kompakten Dialog zum Anlegen und Bearbeiten.
+Schreib dort in ein, zwei Sätzen, was der Assistent macht; das
 gewählte Maskottchen zeigt der Chat. Sprich ihn in einer Nachricht an
 und er antwortet; sprich zwei an und sie antworten, und eine Antwort,
 die einen anderen Bot anspricht, gibt den Zug weiter, höchstens drei
@@ -58,7 +59,7 @@ endlos zu kreisen. Ein Bot liest nur bis zu seiner eigenen Sichtbarkeit,
 was seine Persona auch sagt: die Einstellung der Box ist die Regel,
 nicht die Laune des Modells.
 
-Du kannst einen Bot auch direkt im Chat anlegen: **Jemandem schreiben > Neuer Bot**
+Du kannst einen Bot auch direkt im Chat anlegen: **Jemandem schreiben > Neuer Assistent**
 öffnet denselben Dialog, und der neue Assistent steht danach in dieser Auswahl
 als Beteiligter, dem du schreiben kannst.
 
@@ -72,6 +73,30 @@ ist englisch, in welcher Sprache die Seite auch ist.
 ![Ein Raum in LosOS Chat, in dem Matus @LosOS gefragt hat, welche Fähre sie gebucht haben: unter seiner Nachricht steht die eine Zeile von LosOS Tag, LosOS Tag is reading what it found…](@site/docs/img/losos-tag-status-de.png)
 
 ![Derselbe Raum, wenn die Runde fertig ist: Die Antwort steht dort, wo die Zeile war, als bearbeitet markiert.](@site/docs/img/losos-tag-answer-de.png)
+
+## Im Gruppenchat
+
+Ein Assistent ist Mitglied eines Raums wie alle anderen. Wähle ihn beim
+Erstellen eines Raums unter **Wer dabei ist** aus oder lade ihn später ein.
+Er beantwortet dann die Nachrichten, die ihn mit `@` ansprechen, ihn
+erwähnen oder auf ihn antworten, und bleibt sonst still. In einem Raum nur
+mit dir und dem Assistenten beantwortet er alles. In den Einstellungen des
+Raums kannst du ihn wieder entfernen.
+
+Ein Assistent hört nur die Räume, in denen er Mitglied ist. Vor der Antwort
+liest er die letzten Nachrichten des Raums, auch das, was die anderen
+Assistenten dort gesagt haben, du musst dich also nicht wiederholen. Bis auf
+die Fragen an ihn bleibt das Gehörte im Arbeitsspeicher und wird nie auf die
+Platte geschrieben. Das Wort geht nur an einen Assistenten im selben Raum.
+
+Assistenten können Ende-zu-Ende-verschlüsselte Räume nicht lesen. Ein Raum,
+den du mit einem Assistenten erstellst, ist deshalb nicht verschlüsselt, und
+der Dialog sagt dir das. Eine Einladung in einen verschlüsselten Raum lehnt
+der Assistent ab, und schaltet jemand die Verschlüsselung in einem Raum ein,
+in dem er schon ist, verlässt er ihn.
+
+Räume mit Assistenten sind normale Matrix-Räume und funktionieren genauso in
+Element oder jeder anderen Matrix-App, die an deiner Box angemeldet ist.
 
 ## Fähigkeiten
 
