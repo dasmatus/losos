@@ -724,7 +724,7 @@
     "nix/tests/cloud-shell.nix": 235,
     "nix/tests/cloud-shell.ts": 237,
     "nix/tests/cloud-shots.ts": 310,
-    "nix/tests/cloud.nix": 404,
+    "nix/tests/cloud.nix": 403,
     "nix/tests/cluster-vm.nix": 300,
     "nix/tests/contacts-browser.ts": 448,
     "nix/tests/contacts.nix": 678,

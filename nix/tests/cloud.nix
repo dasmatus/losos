@@ -189,14 +189,13 @@ pkgs.testers.nixosTest {
         assert m, f"no session cookie for {name}: {head}"
         return m.group(1)
 
-    with subtest("a second person, added on the Users pane"):
+    with subtest("the owner's name, and a second person added on the Users pane"):
         cookie = sign_in("juraj", PASSWORD)
         person = {"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local", "password": EVA, "groups": []}
-        out = curl(
-            f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people -H 'Cookie: {cookie}'"
-            f" -H 'Content-Type: application/json' -d '{json.dumps(person)}'"
-        )
-        assert out.rsplit("\n", 1)[1] == "200", out
+        for path, data in [("/api/account", {"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"}), ("/api/people", person)]:
+            out = curl(f"-w '\\n%{{http_code}}' -X POST {BASE}{path} -H 'Cookie: {cookie}'"
+                       f" -H 'Content-Type: application/json' -d '{json.dumps(data)}'")
+            assert out.rsplit("\n", 1)[1] == "200", out
 
     with subtest("the apps find a server where they look for one"):
         status = json.loads(curl(f"-f {BASE}/status.php"))
@@ -374,7 +373,7 @@ pkgs.testers.nixosTest {
                  for i, w in enumerate(["disk", "apps", "rebuilds"])]})},
              "settle": 1500},
             {"name": "apps", "path": "/apps", "waitFor": {"selector": "main h1"},
-             "settle": 1500},
+             "settle": 10000},
         ] + [
             {"name": f"{name}", "path": path, "waitFor": {"selector": "main h1"}, "settle": 1500}
             for name, path in [
