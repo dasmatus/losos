@@ -1,7 +1,7 @@
 //! The `LosOS` app's commands: find a box (saved, or announced over mDNS),
 //! check its certificate with `losos::app::Client` and open the box's own
-//! web UI in the window, where `LosOS` Login signs in. The app keeps no
-//! tokens; the session is the web view's.
+//! web UI in the window, behind the pinning gate (`guard`), where `LosOS`
+//! Login signs in. The app keeps no tokens; the session is the web view's.
 //!
 //! The losos client is blocking (ureq), so every box command runs on
 //! Tauri's blocking pool, never on the main thread.
@@ -16,9 +16,17 @@ use losos::vault::HostKind;
 use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
 
+mod guard;
+#[cfg(target_os = "macos")]
+mod keychain;
+mod open;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod pem;
 mod saved;
 mod window;
 
+use guard::Guard;
+use open::Open;
 use window::Window;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
@@ -129,58 +137,26 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
     .await
 }
 
-/// Check `url`'s certificate, remember it, and navigate the window to
-/// the box's own web UI; with no session the box shows `LosOS` Login.
+/// Check `url`'s certificate, remember it, hold the window to it, and
+/// navigate to the box's own web UI; with no session it shows `LosOS` Login.
 #[tauri::command]
 async fn open_box(
     window: WebviewWindow,
     state: State<'_, Shared>,
+    guard: State<'_, Guard>,
     url: String,
     accepted: Option<String>,
 ) -> Result<(), Failure> {
     let client = state.client.clone();
     let boxes = state.boxes.clone();
-
-    let probe = tauri::async_runtime::spawn_blocking(move || -> Result<Probe, Failure> {
-        let list = saved::load(&boxes);
-        let saved_pin = saved::pin_for(&list, &url);
-        let probe = client.check(&url, accepted.as_deref().or(saved_pin))?;
-        if let (Some(saved), Some(cert)) = (
-            saved::pin_for(&list, &probe.url),
-            probe.certificate.as_deref(),
-        ) {
-            if !losos::app::Pin::same(saved, cert) {
-                return Err(Failure::from(Problem::new(
-                    "losos::certificate_changed",
-                    losos::tr!("tui.login.certChanged2", url = &probe.url),
-                )));
-            }
-        }
-        saved::remember(&boxes, &probe.url, probe.certificate.clone())
-            .map_err(|e| Failure::new("losos::saved", e.to_string()))?;
-        Ok(probe)
+    let probe = tauri::async_runtime::spawn_blocking(move || {
+        Open::check(&client, &boxes, &url, accepted.as_deref())
     })
     .await
     .map_err(|e| Failure::new("losos::glue", e.to_string()))??;
-
-    // Elsewhere the window relies on the system trusting the box's
-    // certificate, which the first-run wizard installs.
-    #[cfg(target_os = "linux")]
-    Window::trust(&window, &probe)?;
-
-    let parsed: tauri::Url = probe
-        .url
-        .parse()
-        .map_err(|_| Failure::new("losos::bad_url", "The box's address is not a URL"))?;
-    if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(Failure::new(
-            "losos::bad_url",
-            "Only a web address can be opened",
-        ));
-    }
-    window
-        .navigate(parsed)
-        .map_err(|e| Failure::new("losos::navigate", e.to_string()))
+    // Every connection the page makes is checked again, by the gate.
+    guard.hold(&window, &probe)?;
+    Open::navigate(&window, &probe.url)
 }
 
 /// The native header: the title bar's text on the desktop.
@@ -211,7 +187,7 @@ fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
 struct Start(tauri::Url);
 
 /// # Panics
-/// When Tauri cannot start the app or the window named `main` is missing.
+/// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -225,6 +201,8 @@ pub fn run() {
             losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
                 std::env::var(name).ok()
             }));
+
+            let main = Guard::start(app)?;
 
             #[cfg(desktop)]
             {
@@ -241,7 +219,7 @@ pub fn run() {
                 menu.insert(&submenu, 1)?;
                 app.set_menu(menu)?;
 
-                let start = app.get_webview_window("main").unwrap().url()?;
+                let start = main.url()?;
                 app.manage(Start(start));
                 app.on_menu_event(|app, event| {
                     if event.id() == "switch-box" {
@@ -253,6 +231,8 @@ pub fn run() {
                 });
             }
 
+            #[cfg(mobile)]
+            drop(main);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "url": "native.html",
         "title": "LosOS",
         "width": 440,
@@ -38,6 +39,9 @@
     ],
     "category": "Utility",
     "shortDescription": "Your LosOS box, from your desktop or phone",
+    "macOS": {
+      "minimumSystemVersion": "14.0"
+    },
     "iOS": {
       "minimumSystemVersion": "15.0"
     },
