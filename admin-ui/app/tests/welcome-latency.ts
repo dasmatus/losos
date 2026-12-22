@@ -1,6 +1,6 @@
 /* How long an impatient owner waits: from the first request for the admin
  * page to an interactive welcome screen — the wizard's first step (the
- * "Trust this box" card, with its Continue button live) on a box nobody has
+ * "Trust this box" card, with its Stay unencrypted button live) on a box nobody has
  * set up yet.
  *
  *   bun run build && bun tests/welcome-latency.ts [out.json] [samples]
@@ -34,7 +34,7 @@ const NOTE_MS = Number(Bun.env.WELCOME_NOTE_MS ?? 5000);
 const DEADLINE_MS = Number(Bun.env.WELCOME_DEADLINE_MS ?? 30_000);
 /* What the wizard's step 1 must show for the first contact to count. */
 const MARKER = /Trust this box/i;
-const CONTINUE = /^Continue$/;
+const CONTINUE = /^Stay unencrypted$/;
 
 const { origin, close: closeServer } = await serve();
 

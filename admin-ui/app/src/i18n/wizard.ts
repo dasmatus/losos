@@ -23,23 +23,8 @@ export default defineMessages({
   },
 
   // ── Wizard.tsx ──────────────────────────────────────────────────────────
-  "wizard.title.named": {
-    en: "Set up {name}",
-    sk: "Nastavenie zariadenia {name}",
-    de: "{name} einrichten",
-  },
-  "wizard.title.unnamed": {
-    en: "Set up this box",
-    sk: "Nastavenie tohto zariadenia",
-    de: "Diese Box einrichten",
-  },
   "wizard.nav.back": { en: "Back", sk: "Späť", de: "Zurück" },
   "wizard.nav.continue": { en: "Continue", sk: "Pokračovať", de: "Weiter" },
-  "wizard.nav.continueWithoutCode": {
-    en: "Continue without a code",
-    sk: "Pokračovať bez kódu",
-    de: "Ohne Code weiter",
-  },
   "wizard.nav.letsGo": { en: "Let's go", sk: "Poďme na to", de: "Los geht's" },
   "wizard.closing.titleNamed": {
     en: "{name} is ready",
@@ -63,12 +48,11 @@ export default defineMessages({
     sk: "Dôverujte tomuto zariadeniu",
     de: "Dieser Box vertrauen",
   },
-  "wizard.steps.signin": {
-    en: "Choose how you sign in",
-    sk: "Vyberte si spôsob prihlásenia",
-    de: "Wähle, wie du dich anmeldest",
+  "wizard.steps.finish": {
+    en: "Nearly home",
+    sk: "Už len chvíľu",
+    de: "Fast geschafft",
   },
-  "wizard.steps.finish": { en: "Your desktop", sk: "Vaša plocha", de: "Dein Desktop" },
   "wizard.rail.label": {
     en: "Setup progress",
     sk: "Priebeh nastavenia",
@@ -155,9 +139,9 @@ export default defineMessages({
 
   // ── passkey.ts ──────────────────────────────────────────────────────────
   "wizard.passkey.needsHttps": {
-    en: "Passkeys need an encrypted connection. Go back a step, install this box's certificate, and reopen this page at its https address.",
-    sk: "Prístupové kľúče potrebujú šifrované pripojenie. Vráťte sa o krok späť, nainštalujte certifikát tohto zariadenia a otvorte túto stránku znova na jeho adrese https.",
-    de: "Passkeys brauchen eine verschlüsselte Verbindung. Geh einen Schritt zurück, installiere das Zertifikat dieser Box und öffne diese Seite erneut unter ihrer https-Adresse.",
+    en: "Browsers make passkeys on encrypted pages only, and this one is not. Your password is enough to sign in.",
+    sk: "Prehliadače vytvárajú prístupové kľúče iba na šifrovaných stránkach a táto šifrovaná nie je. Na prihlásenie stačí vaše heslo.",
+    de: "Browser erstellen Passkeys nur auf verschlüsselten Seiten, und diese ist nicht verschlüsselt. Dein Passwort reicht zum Anmelden.",
   },
   "wizard.passkey.noBrowserSupport": {
     en: "This browser cannot create passkeys.",
@@ -187,9 +171,9 @@ export default defineMessages({
 
   // ── StepTrust.tsx ───────────────────────────────────────────────────────
   "wizard.trust.intro": {
-    en: "This box signs its own certificate, so your browser has never seen it before and will not trust it yet. Install the certificate, then reopen this page at the address below. Everything after this step travels over that connection. That includes the password you are about to set and the passkey you may want, and neither should cross the network in the clear.",
-    sk: "Toto zariadenie si podpisuje vlastný certifikát, takže ho váš prehliadač ešte nikdy nevidel a zatiaľ mu nebude dôverovať. Nainštalujte certifikát a potom túto stránku otvorte znova na adrese nižšie. Všetko po tomto kroku pôjde cez toto pripojenie. Patrí sem aj heslo, ktoré sa chystáte nastaviť, a prístupový kľúč, ktorý možno budete chcieť, a ani jedno by nemalo ísť sieťou nezašifrované.",
-    de: "Diese Box signiert ihr Zertifikat selbst, also hat dein Browser es noch nie gesehen und vertraut ihm noch nicht. Installiere das Zertifikat und öffne diese Seite dann unter der Adresse unten erneut. Alles nach diesem Schritt läuft über diese Verbindung. Dazu gehören das Passwort, das du gleich festlegst, und der Passkey, den du vielleicht möchtest, und beides sollte nicht unverschlüsselt durchs Netzwerk gehen.",
+    en: "The box signs its own certificate, and your browser has not met it yet.",
+    sk: "Zariadenie si podpisuje vlastný certifikát a váš prehliadač ho ešte nepozná.",
+    de: "Die Box signiert ihr Zertifikat selbst, und dein Browser kennt es noch nicht.",
   },
   "wizard.trust.blocked.title": {
     en: "Not available from here",
@@ -212,9 +196,9 @@ export default defineMessages({
     de: "Diese Box stellt keine verschlüsselte Adresse bereit, also gibt es kein Zertifikat, dem du vertrauen müsstest. Du kannst weitermachen.",
   },
   "wizard.trust.absentNoPasskey": {
-    en: "This box is not serving an encrypted address, so there is no certificate to trust. You can continue. The next step will not offer a passkey.",
-    sk: "Toto zariadenie neposkytuje šifrovanú adresu, takže tu nie je žiadny certifikát, ktorému treba dôverovať. Môžete pokračovať, ale v ďalšom kroku nebude ponúknutá možnosť prístupového kľúča.",
-    de: "Diese Box stellt keine verschlüsselte Adresse bereit, also gibt es kein Zertifikat, dem du vertrauen müsstest. Du kannst weitermachen. Der nächste Schritt bietet dann keinen Passkey an.",
+    en: "This box is not serving an encrypted address, so there is no certificate to trust. You can continue, but without a passkey.",
+    sk: "Toto zariadenie neposkytuje šifrovanú adresu, takže tu nie je žiadny certifikát, ktorému treba dôverovať. Môžete pokračovať, ale bez prístupového kľúča.",
+    de: "Diese Box stellt keine verschlüsselte Adresse bereit, also gibt es kein Zertifikat, dem du vertrauen müsstest. Du kannst weitermachen, aber ohne Passkey.",
   },
   "wizard.trust.noTls": {
     en: "{name} is not serving an encrypted address, so there is no certificate to trust. You can continue.",
@@ -222,9 +206,9 @@ export default defineMessages({
     de: "{name} stellt keine verschlüsselte Adresse bereit, also gibt es kein Zertifikat, dem du vertrauen müsstest. Du kannst weitermachen.",
   },
   "wizard.trust.noTlsNoPasskey": {
-    en: "{name} is not serving an encrypted address, so there is no certificate to trust. You can continue. The next step will not offer a passkey.",
-    sk: "Zariadenie {name} neposkytuje šifrovanú adresu, takže tu nie je žiadny certifikát, ktorému treba dôverovať. Môžete pokračovať, ale v ďalšom kroku nebude ponúknutá možnosť prístupového kľúča.",
-    de: "{name} stellt keine verschlüsselte Adresse bereit, also gibt es kein Zertifikat, dem du vertrauen müsstest. Du kannst weitermachen. Der nächste Schritt bietet dann keinen Passkey an.",
+    en: "{name} is not serving an encrypted address, so there is no certificate to trust. You can continue, but without a passkey.",
+    sk: "Zariadenie {name} neposkytuje šifrovanú adresu, takže tu nie je žiadny certifikát, ktorému treba dôverovať. Môžete pokračovať, ale bez prístupového kľúča.",
+    de: "{name} stellt keine verschlüsselte Adresse bereit, also gibt es kein Zertifikat, dem du vertrauen müsstest. Du kannst weitermachen, aber ohne Passkey.",
   },
   "wizard.trust.failed.title": {
     en: "Could not read the setup details",
@@ -238,35 +222,35 @@ export default defineMessages({
   },
   // TrustCommand.tsx — the one-line installer.
   "wizard.trust.quick.title": {
-    en: "The quick way: one line in a terminal",
-    sk: "Rýchla cesta: jeden riadok v termináli",
-    de: "Der schnelle Weg: eine Zeile im Terminal",
+    en: "What the line does",
+    sk: "Čo ten riadok urobí",
+    de: "Was die Zeile tut",
   },
   "wizard.trust.quick.osLabel": {
-    en: "Operating system",
-    sk: "Operačný systém",
-    de: "Betriebssystem",
+    en: "This device",
+    sk: "Tento prístroj",
+    de: "Dieses Gerät",
   },
   "wizard.trust.quick.unix": {
-    en: "macOS / Linux",
-    sk: "macOS / Linux",
-    de: "macOS / Linux",
+    en: "macOS or Linux",
+    sk: "macOS alebo Linux",
+    de: "macOS oder Linux",
   },
   "wizard.trust.quick.windows": { en: "Windows", sk: "Windows", de: "Windows" },
   "wizard.trust.quick.bodyUnix": {
-    en: "On this computer, open Terminal, paste this line and press Enter. macOS asks for your account password once, to change what your keychain trusts.",
-    sk: "Na tomto počítači otvorte Terminál, vložte tento riadok a stlačte Enter. macOS sa raz opýta na heslo k účtu, aby mohol zmeniť, čomu dôveruje vaša kľúčenka.",
-    de: "Öffne auf diesem Computer das Terminal, füge diese Zeile ein und drücke Enter. macOS fragt einmal nach deinem Kontopasswort, um zu ändern, wem dein Schlüsselbund vertraut.",
+    en: "Open Terminal, paste this line and press Enter. macOS asks for your account password once.",
+    sk: "Otvorte Terminál, vložte tento riadok a stlačte Enter. macOS si raz vypýta heslo k vášmu účtu.",
+    de: "Öffne das Terminal, füge diese Zeile ein und drück Enter. macOS fragt einmal nach deinem Kontopasswort.",
   },
   "wizard.trust.quick.bodyWindows": {
-    en: "On this computer, press the Windows key, type PowerShell and press Enter. Paste this line into the window that opens and press Enter. Windows then shows its own dialog asking whether to install the certificate.",
-    sk: "Na tomto počítači stlačte kláves Windows, napíšte PowerShell a stlačte Enter. Do okna, ktoré sa otvorí, vložte tento riadok a stlačte Enter. Windows potom zobrazí vlastný dialóg s otázkou, či certifikát nainštalovať.",
-    de: "Drück auf diesem Computer die Windows-Taste, tipp PowerShell und drück Enter. Füge diese Zeile in das Fenster ein, das sich öffnet, und drück Enter. Windows zeigt dann einen eigenen Dialog, ob das Zertifikat installiert werden soll.",
+    en: "Open PowerShell, paste this line and press Enter. Windows asks whether to install the certificate.",
+    sk: "Otvorte PowerShell, vložte tento riadok a stlačte Enter. Windows sa opýta, či má certifikát nainštalovať.",
+    de: "Öffne PowerShell, füge diese Zeile ein und drück Enter. Windows fragt, ob es das Zertifikat installieren soll.",
   },
   "wizard.trust.quick.bodyPhone": {
-    en: "Phones have no terminal. On this device, use the certificate download below instead. On a computer, this line does the whole step.",
-    sk: "Telefóny nemajú terminál. Na tomto prístroji použite namiesto toho stiahnutie certifikátu nižšie. Na počítači tento riadok urobí celý krok.",
-    de: "Telefone haben kein Terminal. Nimm auf diesem Gerät stattdessen den Zertifikat-Download unten. Auf einem Computer erledigt diese Zeile den ganzen Schritt.",
+    en: "Download the certificate, open it, and let your phone install it.",
+    sk: "Stiahnite certifikát, otvorte ho a nechajte telefón, aby ho nainštaloval.",
+    de: "Lade das Zertifikat herunter, öffne es und lass dein Handy es installieren.",
   },
   "wizard.trust.quick.copy": { en: "Copy", sk: "Kopírovať", de: "Kopieren" },
   "wizard.trust.quick.what": {
@@ -290,14 +274,14 @@ export default defineMessages({
     de: "wenn du magst. Es ist kurz, reiner Text, und sagt ganz oben, was es tut.",
   },
   "wizard.trust.quick.then": {
-    en: "It prints the fingerprint shown below so you can compare the two. Then restart your browser and reopen this page at https://{fqdn}.",
-    sk: "Vypíše odtlačok zobrazený nižšie, aby ste si oba mohli porovnať. Potom reštartujte prehliadač a otvorte túto stránku znova na https://{fqdn}.",
-    de: "Sie gibt den unten gezeigten Fingerabdruck aus, damit du beide vergleichen kannst. Starte danach deinen Browser neu und öffne diese Seite unter https://{fqdn} erneut.",
+    en: "It prints the fingerprint shown above so you can compare the two. Then restart your browser and reopen this page at https://{fqdn}.",
+    sk: "Vypíše odtlačok zobrazený vyššie, aby ste si oba mohli porovnať. Potom reštartujte prehliadač a otvorte túto stránku znova na https://{fqdn}.",
+    de: "Sie gibt den oben gezeigten Fingerabdruck aus, damit du beide vergleichen kannst. Starte danach deinen Browser neu und öffne diese Seite unter https://{fqdn} erneut.",
   },
   "wizard.trust.byHand": {
-    en: "Or by hand. Download the certificate and add it to your browser or system as a trusted authority.",
-    sk: "Alebo ručne. Stiahnite certifikát a pridajte ho do prehliadača alebo systému ako dôveryhodnú autoritu.",
-    de: "Oder von Hand. Lade das Zertifikat herunter und füge es deinem Browser oder System als vertrauenswürdige Stelle hinzu.",
+    en: "Or do it by hand: download the certificate and add it to your browser or system as a trusted authority.",
+    sk: "Alebo to urobte ručne: stiahnite certifikát a pridajte ho do prehliadača alebo systému ako dôveryhodnú autoritu.",
+    de: "Oder von Hand: Lade das Zertifikat herunter und füge es deinem Browser oder System als vertrauenswürdige Stelle hinzu.",
   },
   "wizard.trust.getCert": {
     en: "Get the certificate",
@@ -310,14 +294,14 @@ export default defineMessages({
     de: "Du bist schon auf der verschlüsselten Adresse.",
   },
   "wizard.trust.reopen": {
-    en: "Reopen at https://{fqdn}",
-    sk: "Otvoriť znova na https://{fqdn}",
-    de: "Unter https://{fqdn} neu öffnen",
+    en: "Reopen at {fqdn}",
+    sk: "Otvoriť na {fqdn}",
+    de: "Unter {fqdn} öffnen",
   },
   "wizard.trust.checkFingerprint": {
-    en: "Check this fingerprint",
-    sk: "Skontrolujte tento odtlačok",
-    de: "Prüfe diesen Fingerabdruck",
+    en: "The fingerprint you should see",
+    sk: "Odtlačok, ktorý by ste mali vidieť",
+    de: "Der Fingerabdruck, den du sehen solltest",
   },
   "wizard.trust.fingerprintBody": {
     en: "Your browser shows the same fingerprint when it asks whether to trust the certificate. If the two do not match character for character, stop. Something between you and {name} is not this box.",
@@ -329,15 +313,10 @@ export default defineMessages({
     sk: "Platný do {date}. Toto zariadenie si dovtedy samo vytvorí nový.",
     de: "Gültig bis {date}. Diese Box erstellt vorher von selbst ein neues.",
   },
-  "wizard.trust.unencrypted.title": {
-    en: "This page is not encrypted yet",
-    sk: "Táto stránka zatiaľ nie je šifrovaná",
-    de: "Diese Seite ist noch nicht verschlüsselt",
-  },
   "wizard.trust.unencrypted.body": {
-    en: "You can continue either way. On an unencrypted address no browser will offer to make a passkey, so step 2 will ask you for a password only. If {fqdn} does not open on this computer, stay on the address you are on. The box answers the same there.",
-    sk: "Pokračovať môžete tak či tak. Na nešifrovanej adrese žiadny prehliadač neponúkne vytvorenie prístupového kľúča, takže krok 2 si vypýta iba heslo. Ak sa {fqdn} na tomto počítači neotvorí, zostaňte na adrese, na ktorej ste. Zariadenie tam odpovedá rovnako.",
-    de: "Weitermachen kannst du so oder so. Auf einer unverschlüsselten Adresse bietet kein Browser an, einen Passkey zu erstellen, also fragt Schritt 2 nur nach einem Passwort. Öffnet sich {fqdn} auf diesem Computer nicht, bleib auf der Adresse, auf der du bist. Die Box antwortet dort genauso.",
+    en: "You can continue without it, but on an unencrypted address no browser makes a passkey. If {fqdn} does not open on this computer, stay on the address you are on. The box answers the same there.",
+    sk: "Môžete pokračovať aj bez neho, no na nešifrovanej adrese žiadny prehliadač nevytvorí prístupový kľúč. Ak sa {fqdn} na tomto počítači neotvorí, zostaňte na adrese, na ktorej ste. Zariadenie tam odpovedá rovnako.",
+    de: "Du kannst auch ohne weitermachen, aber auf einer unverschlüsselten Adresse erstellt kein Browser einen Passkey. Öffnet sich {fqdn} auf diesem Computer nicht, bleib auf der Adresse, auf der du bist. Die Box antwortet dort genauso.",
   },
   "wizard.trust.otherName.title": {
     en: "Encrypted, but under another name",
@@ -350,11 +329,11 @@ export default defineMessages({
     de: "Das Zertifikat ist für {fqdn} ausgestellt. Öffne diese Seite dort neu, damit dein Browser es akzeptiert.",
   },
 
-  // ── StepSignIn.tsx ──────────────────────────────────────────────────────
+  // ── StepPassword.tsx, StepKey.tsx, StepPasskey.tsx ──────────────────────────────────────────────────────
   "wizard.signin.intro": {
-    en: "This box made itself a random password when it was installed and showed it to nobody, which is why nothing can sign in yet. Choose one now. It is the one password for everything here: LosOS Cloud, the apps on your phone and computer, and these admin pages.",
-    sk: "Toto zariadenie si pri inštalácii vytvorilo náhodné heslo a nikomu ho neukázalo, preto sa zatiaľ nikto nemôže prihlásiť. Zvoľte si teraz vlastné. Je to jediné heslo na všetko: LosOS Cloud, aplikácie v telefóne a počítači aj tieto správcovské stránky.",
-    de: "Diese Box hat sich bei der Installation ein zufälliges Passwort gegeben und es niemandem gezeigt, deshalb kann sich noch niemand anmelden. Wähl jetzt eins. Es ist das eine Passwort für alles hier: LosOS Cloud, die Apps auf Handy und Computer und diese Admin-Seiten.",
+    en: "It opens your files, your apps and every setting on this box. Nobody can look it up for you.",
+    sk: "Otvorí vaše súbory, aplikácie a všetky nastavenia tohto zariadenia. Nikto vám ho nevie vyhľadať.",
+    de: "Es öffnet deine Dateien, deine Apps und jede Einstellung dieser Box. Niemand kann es für dich nachschlagen.",
   },
   "wizard.signin.waiting.title": {
     en: "Waiting for this box to finish starting",
@@ -461,11 +440,6 @@ export default defineMessages({
     sk: "Zadajte ho znova",
     de: "Gib es noch einmal ein",
   },
-  "wizard.signin.againHint": {
-    en: "Nothing on this box can tell you what you typed, so a slip here means starting the box over.",
-    sk: "Nič na tomto zariadení vám nedokáže povedať, čo ste zadali, takže preklep tu znamená nastavovať zariadenie odznova.",
-    de: "Nichts auf dieser Box kann dir sagen, was du eingegeben hast, also heißt ein Tippfehler hier, die Box neu aufzusetzen.",
-  },
   "wizard.signin.set": {
     en: "Set the password",
     sk: "Nastaviť heslo",
@@ -496,11 +470,6 @@ export default defineMessages({
     sk: "Váš účet v LosOS Cloud",
     de: "Dein Konto in LosOS Cloud",
   },
-  "wizard.signin.done.body": {
-    en: "LosOS Login opens these admin pages. The LosOS Cloud account is the one to type on the sign-in page at the end of the wizard, and in the desktop and phone apps. Both take the password you just set.",
-    sk: "LosOS Login otvára tieto správcovské stránky. Účet LosOS Cloud zadáte na prihlasovacej stránke na konci sprievodcu a v aplikáciách pre počítač a telefón. Oba berú heslo, ktoré ste práve nastavili.",
-    de: "LosOS Login öffnet diese Admin-Seiten. Das Konto in LosOS Cloud gibst du auf der Anmeldeseite am Ende der Einrichtung ein und in den Apps für Computer und Handy. Beide nehmen das Passwort, das du gerade festgelegt hast.",
-  },
   "wizard.signin.err.unauthorized": {
     en: "This box stopped accepting the admin key. Unlock the page again, then set the password.",
     sk: "Toto zariadenie prestalo prijímať správcovský kľúč. Stránku znova odomknite a potom nastavte heslo.",
@@ -511,15 +480,10 @@ export default defineMessages({
     sk: "Softvér na tomto zariadení zatiaľ nevie nastaviť heslo. Aktualizujte ho a vráťte sa.",
     de: "Die Software auf dieser Box kann das Passwort noch nicht festlegen. Aktualisiere sie und komm zurück.",
   },
-  "wizard.signin.key.title": {
-    en: "Your spare admin key, shown only now",
-    sk: "Váš náhradný správcovský kľúč, zobrazí sa iba teraz",
-    de: "Dein Ersatz-Admin-Schlüssel, nur jetzt zu sehen",
-  },
   "wizard.signin.key.body": {
-    en: "From now on you sign in to these admin pages on LosOS Login with your name and password. This key is the spare. It opens every pane even on a day LosOS Login does not answer. The box shows it only now and keeps no copy a browser can ask for again, so copy it into a password manager, or print it and keep the sheet.",
-    sk: "Odteraz sa do týchto správcovských stránok prihlasujete v LosOS Login svojím menom a heslom. Tento kľúč je náhradný. Otvorí každú časť aj v deň, keď LosOS Login neodpovedá. Zariadenie ho zobrazí iba teraz a nenecháva si kópiu, o ktorú by prehliadač mohol znova požiadať, preto si ho skopírujte do správcu hesiel alebo si ho vytlačte a hárok odložte.",
-    de: "Ab jetzt meldest du dich bei LosOS Login mit deinem Namen und Passwort an diesen Admin-Seiten an. Dieser Schlüssel ist der Ersatz. Er öffnet jeden Bereich auch an einem Tag, an dem LosOS Login nicht antwortet. Die Box zeigt ihn nur jetzt und behält keine Kopie, die ein Browser noch einmal abfragen könnte, also kopiere ihn in einen Passwortmanager, oder druck ihn aus und heb das Blatt auf.",
+    en: "If sign-in ever breaks, this key opens the box. You see it only now, so put it in a password manager or print it.",
+    sk: "Ak prihlásenie niekedy zlyhá, tento kľúč zariadenie otvorí. Vidíte ho iba teraz, preto si ho uložte do správcu hesiel alebo vytlačte.",
+    de: "Falls die Anmeldung einmal ausfällt, öffnet dieser Schlüssel die Box. Du siehst ihn nur jetzt, also leg ihn in einen Passwortmanager oder druck ihn aus.",
   },
   "wizard.signin.key.label": {
     en: "Spare admin key",
@@ -532,7 +496,7 @@ export default defineMessages({
     de: "Schlüssel kopieren",
   },
   "wizard.signin.key.print": { en: "Print", sk: "Tlačiť", de: "Drucken" },
-  // The printed sheet. Its own markup in StepSignIn.tsx (KeySheet).
+  // The printed sheet. Its own markup in StepKey.tsx (KeySheet).
   "wizard.signin.key.sheetTitle": {
     en: "Spare admin key for {name}",
     sk: "Náhradný správcovský kľúč pre {name}",
@@ -563,25 +527,10 @@ export default defineMessages({
     sk: "{name} (správca)",
     de: "{name} Admin",
   },
-  "wizard.passkey.heading": {
-    en: "Add a passkey as well",
-    sk: "Pridajte aj prístupový kľúč",
-    de: "Zusätzlich einen Passkey hinzufügen",
-  },
   "wizard.passkey.body": {
-    en: "A passkey signs you in with your face, your fingerprint or your screen lock, from this browser on this device. It adds to the password rather than replacing it. The desktop and phone apps still sign in with the password you just set.",
-    sk: "Prístupový kľúč vás prihlási tvárou, odtlačkom prsta alebo zámkou obrazovky, a to v tomto prehliadači na tomto prístroji. Heslo dopĺňa, nenahrádza ho. Aplikácie pre počítač a telefón sa naďalej prihlasujú heslom, ktoré ste práve nastavili.",
-    de: "Ein Passkey meldet dich mit deinem Gesicht, deinem Fingerabdruck oder deiner Bildschirmsperre an, in diesem Browser auf diesem Gerät. Er kommt zum Passwort dazu und ersetzt es nicht. Die Apps für Computer und Handy melden sich weiter mit dem Passwort an, das du gerade festgelegt hast.",
-  },
-  "wizard.passkey.checking": {
-    en: "Checking what this browser can do.",
-    sk: "Zisťuje sa, čo tento prehliadač dokáže.",
-    de: "Prüfe, was dieser Browser kann.",
-  },
-  "wizard.passkey.unavailable.title": {
-    en: "Not available here",
-    sk: "Tu nie je k dispozícii",
-    de: "Hier nicht verfügbar",
+    en: "Sign in on this device with your face, your fingerprint or your screen lock. Your phone and computer apps keep using the password.",
+    sk: "Prihlasujte sa na tomto prístroji tvárou, odtlačkom prsta alebo zámkou obrazovky. Aplikácie v telefóne a počítači používajú ďalej heslo.",
+    de: "Melde dich auf diesem Gerät mit Gesicht, Fingerabdruck oder Bildschirmsperre an. Die Apps auf Handy und Computer nutzen weiter das Passwort.",
   },
   "wizard.passkey.create": {
     en: "Create passkey",
@@ -599,24 +548,19 @@ export default defineMessages({
     de: "Dieses Gerät hat keine eingebaute Entsperrung per Fingerabdruck oder Gesicht, daher fragt dein Browser nach einem Sicherheitsschlüssel.",
   },
   "wizard.passkey.created.title": {
-    en: "Passkey created",
-    sk: "Prístupový kľúč je vytvorený",
-    de: "Passkey erstellt",
+    en: "Passkey saved",
+    sk: "Prístupový kľúč je uložený",
+    de: "Passkey gespeichert",
   },
   "wizard.passkey.created.body": {
-    en: "Saved as {label}. It works in this browser on this device only.",
-    sk: "Uložený ako {label}. Funguje iba v tomto prehliadači na tomto prístroji.",
-    de: "Gespeichert als {label}. Er funktioniert nur in diesem Browser auf diesem Gerät.",
-  },
-  "wizard.passkey.notYet.title": {
-    en: "Not on this box yet",
-    sk: "Na tomto zariadení zatiaľ nie",
-    de: "Auf dieser Box noch nicht",
+    en: "This device now signs you in with your face, your fingerprint or your screen lock.",
+    sk: "Tento prístroj vás odteraz prihlási tvárou, odtlačkom prsta alebo zámkou obrazovky.",
+    de: "Dieses Gerät meldet dich ab jetzt mit Gesicht, Fingerabdruck oder Bildschirmsperre an.",
   },
   "wizard.passkey.notYet.body": {
-    en: "The software on this box cannot register a passkey yet. The password you set above is enough to sign in. You can add a passkey later, from the security settings inside your files.",
-    sk: "Softvér na tomto zariadení zatiaľ nevie zaregistrovať prístupový kľúč. Na prihlásenie stačí heslo, ktoré ste nastavili vyššie. Prístupový kľúč môžete pridať neskôr v nastaveniach zabezpečenia vo svojich súboroch.",
-    de: "Die Software auf dieser Box kann noch keinen Passkey registrieren. Das Passwort, das du oben festgelegt hast, reicht zum Anmelden. Einen Passkey kannst du später in den Sicherheitseinstellungen in deinen Dateien hinzufügen.",
+    en: "The software on this box cannot register a passkey yet. Your password is enough to sign in, and you can add a passkey later in the security settings.",
+    sk: "Softvér na tomto zariadení zatiaľ nevie zaregistrovať prístupový kľúč. Na prihlásenie stačí heslo a prístupový kľúč môžete pridať neskôr v nastaveniach zabezpečenia.",
+    de: "Die Software auf dieser Box kann noch keinen Passkey registrieren. Dein Passwort reicht zum Anmelden, und einen Passkey kannst du später in den Sicherheitseinstellungen hinzufügen.",
   },
   "wizard.passkey.problem.title": {
     en: "That did not work",
@@ -641,19 +585,19 @@ export default defineMessages({
     de: "LosOS Login startet noch",
   },
   "wizard.desktop.starting.body": {
-    en: "It starts once the box has its first password. This page keeps asking and signs you in when it answers. On a new box this takes a minute.",
-    sk: "Spustí sa, keď má zariadenie prvé heslo. Táto stránka sa pýta ďalej a prihlási vás, hneď ako odpovie. Na novom zariadení to trvá minútu.",
-    de: "Es startet, sobald die Box ihr erstes Passwort hat. Diese Seite fragt weiter nach und meldet dich an, sobald es antwortet. Auf einer neuen Box dauert das eine Minute.",
+    en: "LosOS Login starts once the box has its first password. On a new box this takes a minute.",
+    sk: "LosOS Login sa spustí, keď má zariadenie prvé heslo. Na novom zariadení to trvá minútu.",
+    de: "LosOS Login startet, sobald die Box ihr erstes Passwort hat. Auf einer neuen Box dauert das eine Minute.",
   },
   "wizard.desktop.ready": {
-    en: "This is your desktop, and you are signed in. Your apps, your files and every setting are here.",
-    sk: "Toto je vaša plocha a ste prihlásení. Sú tu vaše aplikácie, súbory a všetky nastavenia.",
-    de: "Das ist dein Desktop, und du bist angemeldet. Hier sind deine Apps, deine Dateien und alle Einstellungen.",
+    en: "You are signed in. Your apps, your files and every setting are here.",
+    sk: "Ste prihlásení. Sú tu vaše aplikácie, súbory a všetky nastavenia.",
+    de: "Du bist angemeldet. Hier sind deine Apps, deine Dateien und alle Einstellungen.",
   },
   "wizard.desktop.readyNamed": {
-    en: "This is your desktop, and you are signed in as {name}. Your apps, your files and every setting are here.",
-    sk: "Toto je vaša plocha a ste prihlásení ako {name}. Sú tu vaše aplikácie, súbory a všetky nastavenia.",
-    de: "Das ist dein Desktop, und du bist als {name} angemeldet. Hier sind deine Apps, deine Dateien und alle Einstellungen.",
+    en: "You are signed in as {name}. Your apps, your files and every setting are here.",
+    sk: "Ste prihlásení ako {name}. Sú tu vaše aplikácie, súbory a všetky nastavenia.",
+    de: "Du bist als {name} angemeldet. Hier sind deine Apps, deine Dateien und alle Einstellungen.",
   },
   "wizard.desktop.spare.title": {
     en: "Signed in with the spare key",
@@ -676,14 +620,14 @@ export default defineMessages({
     de: "LosOS Login hat dein Passwort angenommen, meldet unter dieser Adresse aber nicht an. Dieser Tab bleibt mit dem Ersatzschlüssel angemeldet. Öffne die Box unter ihrem Namen, um dich mit deinem Passwort anzumelden.",
   },
   "wizard.desktop.password.again": {
-    en: "This tab no longer has the password you set in step 2. Type it once more to sign in.",
-    sk: "Táto karta si už nepamätá heslo, ktoré ste nastavili v kroku 2. Zadajte ho ešte raz a prihláste sa.",
-    de: "Dieser Tab kennt das Passwort aus Schritt 2 nicht mehr. Gib es noch einmal ein, um dich anzumelden.",
+    en: "This tab no longer has the password you set. Type it once more to sign in.",
+    sk: "Táto karta si už nepamätá heslo, ktoré ste nastavili. Zadajte ho ešte raz a prihláste sa.",
+    de: "Dieser Tab kennt dein neues Passwort nicht mehr. Gib es noch einmal ein, um dich anzumelden.",
   },
   "wizard.desktop.password.refused": {
-    en: "LosOS Login did not take that password. Type the one you set in step 2.",
-    sk: "LosOS Login toto heslo neprijal. Zadajte to, ktoré ste nastavili v kroku 2.",
-    de: "LosOS Login hat dieses Passwort nicht angenommen. Gib das aus Schritt 2 ein.",
+    en: "LosOS Login did not take that password. Type the one you set during this setup.",
+    sk: "LosOS Login toto heslo neprijal. Zadajte to, ktoré ste nastavili pri tomto nastavení.",
+    de: "LosOS Login hat dieses Passwort nicht angenommen. Gib das ein, das du bei dieser Einrichtung festgelegt hast.",
   },
   "wizard.desktop.password.name": {
     en: "Sign-in name",

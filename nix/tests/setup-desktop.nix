@@ -1,10 +1,11 @@
-# nixos-test-vms config for the first-run wizard's last step, "Your desktop"
+# nixos-test-vms config for the first-run wizard's steps, the last one above
+# all, "Nearly home"
 # (admin-ui/app/src/screens/wizard/StepDesktop.tsx, App.tsx's desktop stage).
 #
 # A box nobody owns, set up the way its owner does it, in a browser, over
 # https at the box's name. What is asserted:
 #
-#   * step 2 claims the box, and step 3 signs the owner in to the box's real
+#   * step 2 claims the box, and the last step signs the owner in to the box's real
 #     LosOS Login with that password from the page itself, waiting for LosOS
 #     Login to start after the claim: no second tab, nothing typed twice;
 #   * the tab lets go of the spare key the claim gave it: sessionStorage has
@@ -13,7 +14,7 @@
 #     with the card docked at its foot;
 #   * "Let's go" grows it into the window, setup is over, the tour opens
 #     over it, and a reload lands on the desktop signed in, not in setup;
-#   * a tab reloaded on step 3 asks for the password once more and goes on
+#   * a tab reloaded on the last step asks for the password once more and goes on
 #     the same way, in light and dark, on a desktop and a phone, in Slovak
 #     and German, with no page error, no Content-Security-Policy violation
 #     beyond the one every load logs (Sonner's stylesheet) and no sideways
@@ -42,7 +43,14 @@ let
   };
   # fonts.nix: the generic families mapped, or the pictures come out serif.
   fonts = import ./fonts.nix { inherit pkgs; };
-  driver = ./setup-desktop-browser.ts;
+  # The browser's half and its camera, side by side.
+  driver = pkgs.lib.fileset.toSource {
+    root = ./.;
+    fileset = pkgs.lib.fileset.unions [
+      ./setup-desktop-browser.ts
+      ./setup-desktop-camera.ts
+    ];
+  };
 in
 
 pkgs.testers.nixosTest {
@@ -109,7 +117,7 @@ pkgs.testers.nixosTest {
         assert claim["claimed"] is False, claim
         box.fail("systemctl is-active losos-login.service")
 
-    with subtest("the owner sets the box up in a browser, and step 3 signs them in"):
+    with subtest("the owner sets the box up in a browser, and the last step signs them in"):
         env = dict(os.environ)
         env.update({
             "PLAYWRIGHT_BROWSERS_PATH": "${browsers}",
@@ -120,7 +128,7 @@ pkgs.testers.nixosTest {
         })
         plan = {"origin": "https://mattbox.local", "map": f"127.0.0.1:{PORT}", "password": PASSWORD, "out": SHOTS}
         run = subprocess.run(
-            ["${pkgs.bun}/bin/bun", "${driver}", json.dumps(plan)],
+            ["${pkgs.bun}/bin/bun", "${driver}/setup-desktop-browser.ts", json.dumps(plan)],
             env=env, capture_output=True, text=True, timeout=5400,
         )
         print(run.stdout)
@@ -152,7 +160,7 @@ pkgs.testers.nixosTest {
         assert seen["errors"] == [], seen["errors"]
         assert all(v.startswith(SONNER) for v in seen["violations"]), seen["violations"]
 
-    with subtest("a tab reloaded on step 3 signs in the same way, in every window and language"):
+    with subtest("a tab reloaded on the last step signs in the same way, in every window and language"):
         assert [v["suffix"] for v in seen["variants"]] == [
             "dark-desktop", "light-phone", "dark-phone", "sk-light-desktop", "de-light-desktop",
         ], seen["variants"]
