@@ -1,0 +1,179 @@
+/* The audit: the auditors, then a question to a screen. Pinned only when
+ * the page may move, as at the end. */
+.arrival {
+  container-type: inline-size;
+  overflow: clip;
+  background: var(--teal-wall);
+}
+.lead {
+  padding: clamp(64px, 11vh, 120px) max(clamp(20px, 5cqw, 64px), calc((100cqw - 1240px) / 2)) 40px;
+}
+.lead p {
+  max-width: 34em;
+  margin: 20px 0 0;
+  font-size: clamp(17px, 1.9cqw, 22px);
+  line-height: 1.5;
+}
+.headline {
+  max-width: 13em;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(36px, 6.4cqw, 88px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.clock {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.queue {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: clamp(150px, 30vh, 260px);
+}
+
+.ask {
+  position: relative;
+}
+.pin {
+  display: grid;
+  align-items: center;
+  container-type: inline-size;
+}
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(24px, 5cqw, 80px);
+  align-items: center;
+  padding: 64px max(clamp(20px, 5cqw, 64px), calc((100cqw - 1240px) / 2));
+}
+.law {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.question {
+  margin: 14px 0 22px;
+  color: inherit;
+  font-size: clamp(30px, 5cqw, 66px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.answer {
+  max-width: 28em;
+  margin: 0;
+  font-size: clamp(16px, 1.8cqw, 21px);
+  line-height: 1.5;
+}
+.show {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  max-height: 78vh;
+  overflow: visible;
+}
+.show text {
+  fill: currentColor;
+  font-size: 23px;
+  font-weight: 600;
+}
+
+/* ── The grounds ──────────────────────────────────────────────────────── */
+.deep {
+  background: var(--band);
+  color: var(--pale);
+}
+.green {
+  background: var(--green-wall);
+}
+.plain {
+  background: var(--ground);
+}
+.violet {
+  background: var(--violet-wall);
+}
+.amber {
+  background: var(--amber-wall);
+}
+.night {
+  background: var(--cellar);
+  color: var(--pale);
+}
+
+/* ── Lines the pictures share ─────────────────────────────────────────── */
+.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.dots {
+  stroke-dasharray: 3 12;
+}
+.cross {
+  fill: none;
+  stroke: var(--crit);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.tick {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@container (max-width: 760px) {
+  .queue {
+    height: 128px;
+  }
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 28px 20px;
+  }
+  .show {
+    order: -1;
+    max-height: 38vh;
+  }
+  .question {
+    margin: 6px 0 10px;
+  }
+}
+
+/* The phone's bottom bar (src/shell/bottom-nav.tsx) covers this much. */
+@media (max-width: 47.99rem) {
+  .pin {
+    padding-bottom: 60px;
+  }
+}
+@media (max-width: 47.99rem) and (max-height: 720px) {
+  .show {
+    max-height: 30vh;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-hb-js]) .ask {
+    height: 210vh;
+  }
+  :global(html[data-hb-js]) .pin {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: clip;
+  }
+  :global(html[data-hb-js]) .answer {
+    --in: clamp(0, (var(--p, 0) - 0.1) * 7, 1);
+    opacity: var(--in);
+    transform: translateY(calc((1 - var(--in)) * 24px));
+  }
+}

@@ -1125,10 +1125,7 @@
       "constant": 1
     },
     "handbook/src/components/home/index.tsx": {
-      "constant": 4
-    },
-    "handbook/src/pages/companies.tsx": {
-      "constant": 2
+      "constant": 3
     },
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2
