@@ -13,13 +13,10 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuButton,
-  SidebarMenuIcon,
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubButton,
@@ -36,10 +33,11 @@ import { cn } from "@/lib/utils";
 import { SHORTCUT_ARIA, openPalette, shortcutLabel } from "@/palette/store";
 import { paneById, paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
 import { canUse, heldBy, sharedApp, useMe } from "@/lib/api";
-import { openInNewTab, usePinItems } from "@/components/pin-menu";
-import { PinsDialog, usePins, useSavePins } from "@/components/pins-dialog";
-import { pinKey, viewPin, type PinView } from "@/lib/pins";
-import { contextMenu } from "@/lib/context-menu";
+import { PinsDialog, usePins } from "@/components/pins-dialog";
+import { Chevron, Glyph } from "@/components/sidebar-glyph";
+import { PinnedSection } from "@/components/sidebar-pins";
+import { NotesEntry } from "@/cloud/notes/sidebar-entry";
+import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
@@ -48,7 +46,7 @@ import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { ArrowRight, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -61,7 +59,8 @@ import { ArrowRight, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, File
  *   Apps
  *   Documents               (a box that edits a folder of documents)
  *   Cloud               ▾   (LosOS Cloud at /cloud/files, wherever it runs)
- *     Notes, Recent, Favorites, Shared with you, Photos, Trash, Devices
+ *     Notes             ▾   (its graph, tags, folders and notes)
+ *     Recent, Favorites, Shared with you, Photos, Trash, Devices
  *   Storage
  *   Mesh                ▾   (the link opens Mesh; the chevron folds)
  *     Market                selling storage and compute, and disk sharing
@@ -601,107 +600,6 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   );
 }
 
-function PinnedSection({
-  views,
-  pathname,
-  rail,
-  onEdit,
-}: {
-  views: readonly PinView[];
-  pathname: string;
-  rail: boolean;
-  onEdit: () => void;
-}) {
-  const t = useT();
-  const { pins } = usePins();
-  const { busy, save } = useSavePins();
-  const items = usePinItems();
-  const link = useSiteLink();
-  // On the rail an empty section is nothing to point at.
-  if (views.length === 0 && rail) return null;
-
-  return (
-    <SidebarGroup role="group" className="mt-2" aria-label={t("pins.title")} data-pins>
-      {/* On the rail the label is gone; a hairline keeps the pins apart
-          from the sections above them. */}
-      <div aria-hidden="true" className="mx-2 mb-1.5 hidden h-px bg-line group-data-[collapsible=icon]/sidebar:block" />
-      <div className="flex items-center group-data-[collapsible=icon]/sidebar:hidden">
-        <SidebarGroupLabel className="flex-1 pb-1">{t("pins.title")}</SidebarGroupLabel>
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label={t("pins.edit")}
-          title={t("pins.edit")}
-          className={cn(
-            "mr-1 flex size-6 items-center justify-center rounded-[6px] text-faint",
-            "transition-[background-color,color] duration-150 hover:bg-surface hover:text-ink",
-            "focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none",
-          )}
-        >
-          <KeylineIcon icon={Pen} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </button>
-      </div>
-      {views.length === 0 ? (
-        <button
-          type="button"
-          onClick={onEdit}
-          className={cn(
-            "mx-1 rounded-control border border-dashed border-line px-2.5 py-2 text-left",
-            "text-[12.5px] leading-snug text-muted transition-colors duration-150 hover:border-accent/45 hover:text-ink",
-          )}
-        >
-          {t("pins.empty")}
-        </button>
-      ) : (
-        <SidebarMenu>
-          {views.map((view) => {
-            const name = view.labelKey !== null ? t(view.labelKey) : view.label;
-            const active = view.inApp && pathname === view.href;
-            const pin = pins.find((candidate) => pinKey(candidate) === view.key) ?? null;
-            return (
-              <SidebarMenuItem
-                key={view.key}
-                ref={contextMenu(() => ({ label: name, sections: [[items.newTab(() => openInNewTab(view.href))], [items.pin(pin)]] }))}
-              >
-                  <SidebarMenuButton
-                    isActive={active}
-                    tooltip={view.detail !== null ? `${name} · ${view.detail}` : name}
-                    render={
-                      view.inApp ? (
-                        link(view.href, {
-                          "aria-current": active ? "page" : undefined,
-                          ...(view.fileType !== undefined ? { "data-file-type": view.fileType } : {}),
-                        })
-                      ) : (
-                        <a
-                          href={view.href}
-                          title={view.detail === null ? name : `${name} · ${view.detail}`}
-                          {...(view.fileType !== undefined ? { "data-file-type": view.fileType } : {})}
-                          {...(view.newTab ? { target: "_blank", rel: "noreferrer noopener" } : {})}
-                        />
-                      )
-                    }
-                  >
-                    <Glyph icon={view.icon} active={active} />
-                    <span className="group-data-[collapsible=icon]/sidebar:sr-only">{name}</span>
-                  </SidebarMenuButton>
-                <SidebarMenuAction
-                  aria-label={t("pins.unpin", { name })}
-                  disabled={busy}
-                  onClick={() => void save(pins.filter((pin) => pinKey(pin) !== view.key))}
-                  className="opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 max-md:opacity-100"
-                >
-                  <KeylineIcon icon={PinOff} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                </SidebarMenuAction>
-              </SidebarMenuItem>
-            );
-          })}
-        </SidebarMenu>
-      )}
-    </SidebarGroup>
-  );
-}
-
 interface TopEntryProps {
   entry: Entry;
   pathname: string;
@@ -709,27 +607,6 @@ interface TopEntryProps {
   rail: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-function Glyph({ icon, active = false }: { icon: IconComponent; active?: boolean }) {
-  return (
-    <SidebarMenuIcon active={active}>
-      <KeylineIcon icon={icon} size={13} strokeWidth={1.5} color="currentColor" />
-    </SidebarMenuIcon>
-  );
-}
-
-function Chevron() {
-  return (
-    <KeylineIcon
-      icon={ArrowRight}
-      size={14}
-      strokeWidth={1.5}
-      color="currentColor"
-      aria-hidden="true"
-      className="transition-transform duration-200 in-data-[panel-open]:rotate-90"
-    />
-  );
 }
 
 function railDestinations(
@@ -952,6 +829,9 @@ function SubEntries({ entries, pathname, search }: { entries: readonly Entry[]; 
         const label = t(entry.label);
         if (entry.kind === "link") {
           const active = isCurrent(entry, pathname, search);
+          if (entry.key === "cloud-notes") {
+            return <NotesEntry key={entry.key} to={entry.to} label={label} icon={entry.icon} here={active} pathname={pathname} search={search} />;
+          }
           return (
             <SidebarMenuSubItem key={entry.key}>
               <SidebarMenuSubButton

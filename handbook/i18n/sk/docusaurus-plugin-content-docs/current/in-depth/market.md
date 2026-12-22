@@ -171,7 +171,11 @@ zmizne, pretože zväzok drží kapacitu v Hiveminde aj po skončení mesiaca.
   k tomu istému zväzku. Zariadenia, ktoré držia repliky Hivemindu, aj edge
   vidia len šifrovaný text restic.
 - **Výpočtový výkon.** Kredit vo vCPU-hodinách, uvedený pod `entitlements`.
-  Zatiaľ ho nič nemeria ani podľa neho neplánuje.
+  Prenajatá úloha (`POST /market/compute/rent`) so sieťou na platbu si pred
+  odoslaním vezme svoj najhorší prípad, vCPU krát časový limit zaokrúhlený
+  nahor na celé hodiny, z jednej živej objednávky a beží len na uzle toho
+  predajcu. Úloha bez siete je zadarmo a beží len na vlastnom uzle
+  volajúceho, a len kým ten box zdieľa výpočtový výkon.
 
 :::note[Obmedzenia, ktoré sa zatiaľ nevynucujú]
 Obmedzenia, o ktorých treba vedieť a z ktorých sa zatiaľ žiadne nevynucuje:
@@ -709,8 +713,9 @@ objednávať nedá.
 - **Spory a vrátenia peňazí, ktoré neurobil edge.** Vrátenie peňazí potom,
   ako predajca dostal zaplatené, je vecou kupujúceho a predajcu: escrow už
   platbu uvoľnil.
-- **Meranie výpočtového výkonu.** Kredit výpočtového výkonu je zápis
-  v účtovníctve a nič podľa neho neplánuje, takže nie je čo merať. Čo sa
+- **Meranie výpočtového výkonu.** Prenajatá úloha si vezme svoj najhorší
+  prípad z kreditu a nič nemeria, čo naozaj spotrebovala, takže nevyužitý
+  čas sa nevracia. Čo sa
   vynucovať dá: kúpené úložisko ohraničuje veľkosť claimu, dvere do záloh
   sú po skončení plateného času zatvorené (ako hovorí
   [Plnenie](#fulfilment)) a repliky vypršaného stroja sú zastavené.

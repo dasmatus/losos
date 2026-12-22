@@ -103,6 +103,7 @@ pub fn turn(
         rooms: &job.rooms,
         clearance,
     };
+    let material = tag.with_talk(job.room.as_deref(), clearance, material);
     let lang = std::env::var("LOSOS_TAG_LANG").unwrap_or_else(|_| "en".into());
     if !material.trim().is_empty() {
         say("is reading what it found");

@@ -40,9 +40,17 @@ files.
    at GitHub and the internet is down, a rebuild that needs to fetch fails.
    Wait, or apply once the internet is back. The box's own description never
    needs the internet.
+6. **The box lost power while saving.** Its record of changes can then be
+   damaged, and an Apply failed at once with "corrupted loose reference" or
+   "reference broken". The box now finds this at the next Apply, repairs the
+   record and goes on. Your settings stay. The history of changes may start
+   over from that day.
 
 ## What to do when it keeps failing
 
+- Read the reason. The Changes widget shows the error the rebuild ended
+  with, and [Settings › Logs](../manual/logs) has everything it printed
+  under **Updates and changes**.
 - Wait for the next 03:00. The nightly rebuild runs the same job with the
   same settings file. If it fails too, it leaves the box as it is.
 - **Settings → Reset** puts every setting back and rebuilds from the
