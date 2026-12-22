@@ -1136,9 +1136,6 @@
     "handbook/src/pages/companies.tsx": {
       "constant": 2
     },
-    "handbook/src/pages/index.tsx": {
-      "constant": 2
-    },
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2
     },
