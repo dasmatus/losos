@@ -800,7 +800,7 @@ function PasskeyPanel({ boxName }: { boxName: string }) {
     switch (outcome.kind) {
       case "registered":
         setAttempt({ kind: "registered", label: outcome.label });
-        toast.success(t("wizard.passkey.created.title"), outcome.label);
+        toast.success(t("wizard.passkey.created.title"), outcome.label, { keep: true });
         return;
       case "cancelled":
         setAttempt({ kind: "idle" });

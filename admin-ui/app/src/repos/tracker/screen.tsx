@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -31,6 +31,7 @@ import { Board } from "./board";
 import { CreateIssue, type Draft } from "./create";
 import { InboxScreen } from "./inbox";
 import { IssueList, grouped } from "./list";
+import { Nothing } from "./nothing";
 import { Palette } from "./palette";
 import { AssigneeMenu, CATEGORY_NAME, LabelMenu, PRIORITIES, PRIORITY_NAME, PriorityIcon, StateIcon, StateMenu, currentCycle } from "./parts";
 import { PinButton } from "./pin";
@@ -39,7 +40,7 @@ import { Reader } from "./reader";
 import { Shortcuts } from "./shortcuts";
 import { typingIn, useTracker } from "./store";
 export { TrackerProvider } from "./provider";
-import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, ListTodo, Menu, Plus, Search, X } from "@keyline-icons/react";
+import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, Plus, Search, X } from "@keyline-icons/react";
 
 /* LosOS Repos's issues at /git/issues: one tracker for every repository and
  * project on the box. A list (or a board) of issues and the open issue
@@ -555,36 +556,6 @@ function optimistic(i: Issue, f: Parameters<typeof tracker.bulk>[1], project: Pr
     if (s !== undefined) next.state = s;
   }
   return next;
-}
-
-function Nothing({ scope, filtered, onCreate }: { scope: Scope; filtered: boolean; onCreate: () => void }) {
-  const t = useT();
-  const { home } = useTracker();
-  const noProjects = home !== null && home.projects.length === 0;
-  return (
-    <Empty className="m-4 border-0">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <KeylineIcon icon={ListTodo} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </EmptyMedia>
-        <EmptyTitle>
-          {noProjects
-            ? t("tracker.empty.noProjects")
-            : filtered
-              ? t("tracker.empty.filtered")
-              : scope.kind === "mine"
-                ? t("tracker.empty.mine")
-                : t("tracker.empty.none")}
-        </EmptyTitle>
-        <EmptyDescription>{noProjects ? t("tracker.empty.noProjectsBody") : t("tracker.empty.body")}</EmptyDescription>
-      </EmptyHeader>
-      {!noProjects && (
-        <Button variant="secondary" onClick={onCreate}>
-          {t("tracker.new")}
-        </Button>
-      )}
-    </Empty>
-  );
 }
 
 // ── Filters and display ───────────────────────────────────────────────────

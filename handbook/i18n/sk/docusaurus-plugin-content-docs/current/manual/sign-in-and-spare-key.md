@@ -67,8 +67,12 @@ stránku.
 vlastníka, ten, ktorý drží súbory a repozitáre spred tejto zmeny. Ktokoľvek
 iný dostane v každej aplikácii vlastný účet, keď ju prvýkrát otvorí,
 pomenovaný podľa svojho prihlasovacieho mena. Obe aplikácie ukazujú celé
-meno a e-mailovú adresu z LosOS Login a zmenia ich, keď ich zmeníte v
+meno z LosOS Login a zmenia ho, keď ho zmeníte vo
 [Vašom účte](#your-account).
+
+E-mailovú adresu nikto nepíše, ani ten, kto zariadenie nastavil. Každá je
+prihlasovacie meno v [poštovej doméne](mail#your-address) zariadenia,
+napríklad `eva@mattbox.home.arpa`.
 
 Cez internet LosOS Login odpovedá na verejnej adrese zariadenia: na jeho
 mene na okrajovom serveri alebo na vlastnej doméne, keď už vedie na
@@ -99,7 +103,7 @@ obnovenie. Moderátori otvárajú aj Moderovanie. Kto nie je správca, dostane �
 Správcovské stránky skryjú panely, ktoré daný človek nemôže použiť.
 
 Ďalšia časť, **Vlastný účet**, otvára panel **Váš účet**, kde si človek
-spravuje vlastné meno, e-mailovú adresu, heslo a druhé faktory. Noví ľudia
+spravuje vlastné meno, heslo a druhé faktory. Noví ľudia
 ju dostanú automaticky. Bez nej si človek nemôže pridať overovaciu
 aplikáciu ani prístupový kľúč a heslo mu mení správca.
 
@@ -173,8 +177,8 @@ nemá.
   vlastných stránok. Zafarbí tlačidlá, odkazy a vybrané miesto v bočnom
   paneli, na stránkach správy, v LosOS Cloud aj v LosOS Repos, s JavaScriptom
   aj bez neho. Kým žiadnu nevyberiete, vaše stránky ostanú modrozelené.
-- **Vaše údaje**: celé meno a e-mailová adresa. LosOS Cloud aj LosOS Repos
-  ukazujú tie isté. Prihlasovacie meno môže zmeniť iba správca.
+- **Vaše údaje**: celé meno. LosOS Cloud aj LosOS Repos
+  ukazujú to isté. Prihlasovacie meno môže zmeniť iba správca.
 - **Heslo**: kedy ste ho naposledy zmenili a kedy vyprší, ak má zariadenie
   také pravidlo. Nové heslo sa riadi rovnakými pravidlami ako prvé a otvára
   aj LosOS Cloud a LosOS Repos.
