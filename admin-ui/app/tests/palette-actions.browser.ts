@@ -128,6 +128,8 @@ await check('a task whose page never gets to it is dropped once the person does 
   assert.notEqual(await waiting(page), null, 'nothing waits for the page');
   await page.mouse.click(1270, 850);
   assert.equal(await waiting(page), null, 'a click did not drop the task');
+  // The palette fades out, and it is a dialog too: only a new one may count.
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   answer();
   await page.locator('[data-task="new-event"]:enabled').waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0, 'the dropped task ran');
