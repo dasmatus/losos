@@ -52,18 +52,15 @@ impl Frame {
             return false;
         };
         let (name, given) = (args["name"].clone(), args["given"].clone());
-        match name.as_str() {
-            Some("menus") => Menus::give(&window, &given),
-            Some("text-size") => Scale::follow(&window, given.as_f64()),
-            _ => {
-                let Ok(action) = Action::deserialize(&name) else {
-                    return false;
-                };
-                Frame::answer(window, action, invoke.resolver);
-                return true;
-            }
+        if name == "menus" {
+            Menus::give(&window, &given);
+            invoke.resolver.resolve(());
+            return true;
         }
-        invoke.resolver.resolve(());
+        let Ok(action) = Action::deserialize(&name) else {
+            return false;
+        };
+        Frame::answer(window, action, invoke.resolver);
         true
     }
 

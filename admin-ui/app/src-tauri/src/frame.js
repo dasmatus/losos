@@ -105,14 +105,17 @@
     else if (id.startsWith("go:/") && !local) location.assign(id.slice(3));
   };
 
-  // An iPhone's text size, which its web view leaves to the page: the size of
-  // its body text against the usual 17.
+  // An iPhone's text size, which its web view leaves to the page and does not
+  // zoom to: the size of its body text against the usual 17.
   const measure = () => {
     const probe = document.createElement("span");
     probe.style.font = "-apple-system-body";
+    probe.style.webkitTextSizeAdjust = "none";
     document.documentElement.append(probe);
-    send("text-size", Number.parseFloat(getComputedStyle(probe).fontSize) / 17);
+    const size = Number.parseFloat(getComputedStyle(probe).fontSize) / 17;
     probe.remove();
+    const kept = Math.min(Math.max(size, 0.75), 2);
+    if (kept > 0) document.documentElement.style.webkitTextSizeAdjust = `${Math.round(kept * 100)}%`;
   };
   if (app.measures) document.addEventListener("visibilitychange", () => document.hidden || measure());
 
