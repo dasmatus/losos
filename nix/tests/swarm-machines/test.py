@@ -106,9 +106,15 @@ with subtest("QEMU is a user of its own with no powers"):
     assert int(fields["Uid"].split()[0]) >= 800000, status
 
 with subtest("a lapse switches it off cleanly, and a renewal finds its disk"):
+    # Swarm removes the container with its log, so follow it from outside.
+    box.succeed(
+        f"systemd-run --setenv=DOCKER_HOST=unix://{sock} -p StandardOutput=file:/tmp/guest.log "
+        f"-p StandardError=inherit $(command -v docker) logs --follow $({docker} ps -q)"
+    )
+    box.wait_until_succeeds("grep 'guest: boot 1 is up' /tmp/guest.log")
     box.succeed(f"{docker} service scale --detach {name}=0")
     box.wait_until_fails("pgrep -f [q]emu-system-x86_64", timeout=200)
-    logs = box.succeed(f"{docker} service logs --raw {name} 2>&1")
+    logs = box.succeed("cat /tmp/guest.log")
     assert "guest: switching off" in logs, logs
     assert "did not switch off in time" not in logs, logs
     box.succeed(f"{docker} volume inspect {name}")
