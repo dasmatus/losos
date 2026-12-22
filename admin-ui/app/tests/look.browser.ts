@@ -77,7 +77,7 @@ const LIMITS = {
   files: 12,
   fileNameChars: 40,
   fileKinds: ['html', 'css', 'js', 'mjs', 'json', 'svg', 'txt', 'md'],
-  imageBytes: 8388608,
+  imageBytes: 25165824,
   veil: { min: 20, max: 90 },
 };
 
@@ -345,7 +345,7 @@ await check('a picture of your own is uploaded as its bytes and painted from the
   assert.equal(writes[0]![0], 'PUT');
   assert.deepEqual(new Uint8Array(writes[0]![2] as Uint8Array), PNG, 'the bytes sent are not the file');
   assert.equal(await bgVar(page), 'url("/api/look/background?v=1")');
-  assert.equal(await page.getByRole('radio', { name: 'Your own picture' }).getAttribute('aria-checked'), 'true');
+  assert.equal(await page.getByRole('radio', { name: 'Your own picture or GIF' }).getAttribute('aria-checked'), 'true');
   await page.getByRole('button', { name: 'Remove the picture' }).click();
   await page.getByText('Background removed.', { exact: true }).first().waitFor();
   assert.deepEqual(writes[1], ['DELETE', '/api/look/background', null]);

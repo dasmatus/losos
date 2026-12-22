@@ -1,10 +1,10 @@
 use super::*;
 
 #[test]
-fn a_fresh_box_has_a_plain_look() {
+fn a_fresh_box_has_the_moving_pixels() {
     let mut l = Mem::default();
     let doc = cmd_look(&mut l, &Whose::Box).unwrap();
-    assert_eq!(doc["background"]["kind"], "none");
+    assert_eq!(doc["background"], pixels());
     assert_eq!(doc["veil"], DEFAULT_VEIL);
     assert_eq!(doc["personal"], false);
     assert_eq!(doc["widgets"].as_array().unwrap().len(), 0);
@@ -70,8 +70,8 @@ fn each_person_has_their_own_background() {
     assert_eq!(b["veil"], 40);
     // Neither touched the box's own, nor the widgets they share.
     assert_eq!(
-        cmd_look(&mut l, &Whose::Box).unwrap()["background"]["kind"],
-        "none"
+        cmd_look(&mut l, &Whose::Box).unwrap()["background"],
+        pixels()
     );
     assert!(l.box_picture().is_none());
 
@@ -101,10 +101,10 @@ fn the_owner_inherits_the_box_background_once() {
     };
     cmd_patch_look(&mut l, &Whose::Box, &veil).unwrap();
 
-    // Someone else starts plain and is given nothing.
+    // Someone else starts on the default and is given nothing.
     let bob = cmd_look(&mut l, &person("bob")).unwrap();
-    assert_eq!(bob["background"]["kind"], "none");
-    assert!(l.people.is_empty(), "reading a plain look writes nothing");
+    assert_eq!(bob["background"], pixels());
+    assert!(l.people.is_empty(), "reading a default look writes nothing");
 
     // The owner's first look is a copy of the box's, picture and veil.
     let ola = owner("ola");
@@ -134,11 +134,58 @@ fn the_owner_inherits_the_box_background_once() {
 }
 
 #[test]
-fn an_owner_with_a_box_picture_gone_missing_starts_plain() {
+fn an_owner_with_a_box_picture_gone_missing_starts_on_the_default() {
     let mut l = Mem::default();
     cmd_upload_background(&mut l, &Whose::Box, png()).unwrap();
     l.pictures.clear();
     let doc = cmd_look(&mut l, &owner("ola")).unwrap();
-    assert_eq!(doc["background"]["kind"], "none");
-    assert_eq!(l.people["ola"].background, Background::None);
+    assert_eq!(doc["background"], pixels());
+    assert_eq!(l.people["ola"].background, Background::default());
+}
+
+/// As an older build wrote them: plain with nobody's pick behind it.
+fn plain_and_unpicked() -> Mine {
+    serde_json::from_value(json!({"background": {"kind": "none"}, "veil": 60})).unwrap()
+}
+
+#[test]
+fn a_plain_look_nobody_picked_becomes_the_default() {
+    let written = json!({
+        "version": 1, "background": {"kind": "none"}, "veil": 60, "widgets": [], "nextId": 4,
+    });
+    let mut l = Mem {
+        look: serde_json::from_value(written).unwrap(),
+        ..Mem::default()
+    };
+    l.people.insert("ola".to_string(), plain_and_unpicked());
+    l.people.insert("bob".to_string(), plain_and_unpicked());
+
+    for whose in [Whose::Box, owner("ola")] {
+        let doc = cmd_look(&mut l, &whose).unwrap();
+        assert_eq!(doc["background"], pixels());
+    }
+    // Only a pick ever gave anyone else a file, so Bob's plain is his own.
+    let bob = cmd_look(&mut l, &person("bob")).unwrap();
+    assert_eq!(bob["background"]["kind"], "none");
+}
+
+#[test]
+fn a_plain_look_somebody_picked_stays() {
+    let mut l = Mem::default();
+    let plain = LookPatch {
+        background: Some(BackgroundChoice::None),
+        veil: None,
+    };
+    for whose in [Whose::Box, owner("ola"), person("bob")] {
+        cmd_patch_look(&mut l, &whose, &plain).unwrap();
+        let doc = cmd_look(&mut l, &whose).unwrap();
+        assert_eq!(doc["background"]["kind"], "none");
+    }
+}
+
+#[test]
+fn a_gif_is_a_background() {
+    let mut l = Mem::default();
+    let doc = cmd_upload_background(&mut l, &person("ada"), b"GIF89a...").unwrap();
+    assert_eq!(doc["background"]["contentType"], "image/gif");
 }

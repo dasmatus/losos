@@ -1,0 +1,53 @@
+# The two admin routes whose request body is over nginx's 10 MB: a person's
+# background picture and the disk image of a machine. Both are the same
+# LAN-only guard, sign-in and lososd as the rest of /api/
+# (modules/containers.nix, modules/identity.nix), with a body cap of their
+# own.
+{ lib, config, ... }:
+
+let
+  admin = config.losos.admin;
+  identity = config.losos.identity.enable;
+  askSignIn = ''
+    auth_request /internal/losos-authz;
+    auth_request_set $losos_user $upstream_http_remote_user;
+    auth_request_set $losos_groups $upstream_http_remote_groups;
+    proxy_set_header Remote-User $losos_user;
+    proxy_set_header Remote-Groups $losos_groups;
+    proxy_set_header X-Losos-As "";
+  '';
+  upload = extraConfig: {
+    proxyPass = "http://127.0.0.1:${toString admin.apiPort}";
+    extraConfig = ''
+      ${import ./lan-only.nix}
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Losos-Via-Edge "";
+      proxy_set_header X-Losos-Edge "";
+      ${lib.optionalString identity askSignIn}
+      ${extraConfig}
+    '';
+  };
+in
+{
+  config = lib.mkIf (admin.enable && admin.ui != null) {
+    services.nginx.virtualHosts."losos-front".locations = {
+      # A GIF that fills a window is often over 10 MB. The look plugin takes
+      # 24 MiB (MAX_IMAGE_BYTES in backend/plugins/look/src/model.rs) and
+      # says so itself; the room above it is for that answer.
+      "= /api/look/background" = upload ''
+        client_max_body_size 32m;
+      '';
+      # The owner's own disk image for a market machine: gigabytes,
+      # streamed through lososd to the edge (backend/src/vm_upload.rs),
+      # which holds it to its own size limit. Unbuffered, so nginx does
+      # not spool the file to disk first, and with no body cap of its own.
+      "= /api/vms/images" = upload ''
+        client_max_body_size 0;
+        proxy_request_buffering off;
+        proxy_http_version 1.1;
+        proxy_read_timeout 6h;
+        proxy_send_timeout 6h;
+      '';
+    };
+  };
+}
