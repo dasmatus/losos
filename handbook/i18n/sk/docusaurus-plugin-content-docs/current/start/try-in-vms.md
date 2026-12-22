@@ -64,6 +64,31 @@ Ak to chcete niekomu ukázať krok po kroku, pridajte `--pause`. Ľahká ukážk
 potom pri každom kroku počká a vypíše, kde v prehliadači otvoriť stránku
 Mesh každého zariadenia a stránku edge.
 
+## Oficiálny edge \{#the-official-edge}
+
+Zariadenia poznajú okrem edge z ukážky ešte jeden:
+`https://losos-edge.onrender.com`, verejný edge, ktorý beží iba pre ukážky.
+Zariadeniu slúži na odpoveď, či existuje edge, cez ktorý by mohlo zdieľať,
+takže keď je počítač online, odmietnutia z krokov 1 a 7 neuvidíte. Ak ich
+chcete vidieť, pridajte `--edge none`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --edge none
+```
+
+Za `--edge` môže byť aj adresa iného edge. Verejný edge žiadne zariadenie
+nezverejňuje: nemá tunel, mesh ani trh a edge vo vlastnej sieti zariadení má
+vždy prednosť. Keď ho nikto nepoužíva, spí, takže zariadenia ho môžu nájsť až
+po minúte. Obrazy túto adresu poznajú od prvého vydania po 0.8.0. Staršie ju
+ignorujú.
+
+Ak chcete nainštalovať skutočné zariadenie, ktoré tento edge pozná, zostavte
+inštalačné médium pre ukážky:
+
+```sh
+nix build .#nixosConfigurations.iso-demo.config.system.build.isoImage
+```
+
 ## Otvorte zariadenia podľa názvu \{#open-the-boxes-by-name}
 
 Virtuálne stroje odpovedajú cez mDNS za `boxa.local`, `boxb.local` a

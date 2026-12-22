@@ -710,9 +710,9 @@ impl Flags {
                 .ok()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            // Set by the CLI from --edgeless.
+            official_edge: crate::install_edge::EdgeChoice::from_medium(),
+            // Set by the CLI from --edgeless and --host-name (or drawn there).
             edgeless: false,
-            // Set by the CLI from --host-name, or drawn there.
             host_name: String::new(),
         }
     }

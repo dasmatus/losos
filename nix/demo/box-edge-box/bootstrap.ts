@@ -16,12 +16,12 @@
 // Options (after `bun run - --` when piped):
 //   --full | --light   pick the size instead of letting the checks pick
 //   --tag TAG          fetch this release tag instead of releases/latest
-//   --pull             accepted for older scripts; no effect
-//   --host-mdns        accepted for cleanup; tap bridging is inactive
+//   --edge URL|none    the official edge the boxes know (default https://losos-edge.onrender.com)
+//   --host-mdns        accepted for cleanup, like --pull; tap bridging is inactive
 //   --write-only       write stage two and stop
 //   --dir DIR          where stage two and the VMs live (default ~/.local/share/losos-demo)
 //
-// Environment: LOSOS_DEMO_MODE, LOSOS_DEMO_DIR, LOSOS_RELEASE_TAG,
+// Environment: LOSOS_DEMO_MODE, LOSOS_DEMO_DIR, LOSOS_RELEASE_TAG, LOSOS_DEMO_EDGE,
 // LOSOS_DEMO_HOST_MDNS=1, and LOSOS_NIX_ARGS for extra `nix` fallback arguments.
 import { spawnSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -69,6 +69,12 @@ export function buildLanNetdev(port: number): string {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`LAN port must be an integer in 1024..65535, not ${port}`);
   return `socket,id=lan,mcast=230.0.0.1:${port},localaddr=127.0.0.1`;
 }
+export function officialEdge(value?: string): string {
+  const url = value?.trim() || "https://losos-edge.onrender.com";
+  if (url !== "none" && !/^https?:\/\/[A-Za-z0-9._:\/-]+$/.test(url)) throw new Error(`the official edge is an http(s) address or none, not ${url}`);
+  return url === "none" ? "" : url;
+}
+export function buildEdgeArgs(url: string): string[] { return url ? ["-smbios", "type=11,value=io.systemd.credential:losos.edge-url=" + url] : []; }
 export function evaluateInstallPoll(s: { alive: boolean; diskBytes: number; quietPolls: number; elapsedMs: number; minInstalledBytes?: number; minElapsedMs?: number; quietNeeded?: number; maxElapsedMs?: number }): "continue" | "done" | "failed_exited_empty" | "failed_timeout" {
   const minInstalledBytes = s.minInstalledBytes ?? 64 * 1024 * 1024, minElapsedMs = s.minElapsedMs ?? 180_000, quietNeeded = s.quietNeeded ?? 6, maxElapsedMs = s.maxElapsedMs ?? 150 * 60_000;
   if (!s.alive) return s.diskBytes >= minInstalledBytes ? "done" : "failed_exited_empty";
@@ -94,11 +100,8 @@ function which(cmd: string): string | null {
 async function fetchRelease(tag?: string): Promise<Release> {
   const endpoint = releaseEndpoint(tag);
   let response: Response;
-  try {
-    response = await fetch(endpoint, { headers: { "User-Agent": "losos-demo", "Accept": "application/vnd.github+json" } });
-  } catch (error) {
-    die(`could not reach GitHub at ${endpoint} (${(error as Error).message})`);
-  }
+  try { response = await fetch(endpoint, { headers: { "User-Agent": "losos-demo", "Accept": "application/vnd.github+json" } }); }
+  catch (error) { die(`could not reach GitHub at ${endpoint} (${(error as Error).message})`); }
   if (response.status === 404) {
     if (tag) die(`GitHub release tag "${tag}" returned HTTP 404 at ${endpoint}`);
     die(`GitHub releases/latest returned HTTP 404 at ${endpoint}: no non-prerelease release is published yet. If you are testing a pre-release, pass --tag <tag>.`);
@@ -107,18 +110,12 @@ async function fetchRelease(tag?: string): Promise<Release> {
   try { return (await response.json()) as Release; }
   catch { die(`GitHub ${endpoint} returned invalid JSON`); }
 }
-const ovmfCandidates = [
-  "/usr/share/OVMF/OVMF_CODE_4M.fd",
-  "/usr/share/OVMF/OVMF_CODE.fd",
-  "/usr/share/edk2/x64/OVMF_CODE.fd",
-  "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd",
-  "/usr/share/qemu/OVMF.fd",
-];
+const ovmfCandidates = ["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/edk2/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/qemu/OVMF.fd"];
 async function main(): Promise<void> {
   const env = process.env as Record<string, string | undefined>;
   let mode = env.LOSOS_DEMO_MODE ?? "auto";
   let dir = env.LOSOS_DEMO_DIR ?? `${env.XDG_DATA_HOME ?? join(homedir(), ".local", "share")}/losos-demo`;
-  let tag = env.LOSOS_RELEASE_TAG ?? "";
+  let tag = env.LOSOS_RELEASE_TAG ?? "", edge = env.LOSOS_DEMO_EDGE;
   const nixArgs = env.LOSOS_NIX_ARGS ?? "";
   const lanPort = env.LOSOS_LAN_PORT ? Number.parseInt(env.LOSOS_LAN_PORT, 10) : 23456;
   if (!Number.isInteger(lanPort) || lanPort < 1024 || lanPort > 65535) die(`LOSOS_LAN_PORT must be an integer in 1024..65535, not ${env.LOSOS_LAN_PORT}`);
@@ -135,9 +132,9 @@ async function main(): Promise<void> {
     else if (a === "--dir") {
       if (i + 1 >= argv.length) die("--dir needs a folder");
       dir = argv[++i];
-    } else if (a === "--tag") {
-      if (i + 1 >= argv.length) die("--tag needs a release tag");
-      tag = argv[++i];
+    } else if (a === "--tag" || a === "--edge") {
+      if (i + 1 >= argv.length) die(a === "--tag" ? "--tag needs a release tag" : "--edge needs an address, or none");
+      if (a === "--tag") tag = argv[++i]; else edge = argv[++i];
     } else if (a === "-h" || a === "--help") {
       const head = readFileSync(resolve(process.argv[1] ?? import.meta.path), "utf8").split("\n").slice(1, 22).map((line) => line.replace(/^\/\/ ?/, "")).join("\n");
       console.log(head);
@@ -145,13 +142,11 @@ async function main(): Promise<void> {
     } else die(`unknown option ${a} (try --help)`);
   }
   // ── What this machine has ─────────────────────────────────────────────────
-  say("LosOS box, edge, box demo");
-  say("");
-  say("This machine:");
+  const boxEdge = officialEdge(edge);
+  say("LosOS box, edge, box demo\n\nThis machine:");
   const run = (cmd: string, args: string[]) => spawnSync(cmd, args, { encoding: "utf8" }).stdout?.trim() ?? "";
   const exists = (path: string) => spawnSync("test", ["-e", path]).status === 0;
-  const osType = run("uname", ["-s"]);
-  const uarch = run("uname", ["-m"]);
+  const osType = run("uname", ["-s"]), uarch = run("uname", ["-m"]);
   if (osType !== "Linux") die(`the demo runs its VMs on Linux; this is ${osType || "unknown"}`);
   if (uarch !== "x86_64") die(`LosOS is built for x86_64; this machine is ${uarch}`);
   row("system", `${osType} ${uarch}`, "ok");
@@ -222,6 +217,7 @@ async function main(): Promise<void> {
   else if (mode !== "full" && mode !== "light") die(`LOSOS_DEMO_MODE is full, light or auto, not ${mode}`);
   const selected = resolveReleaseAssets(release, mode);
   if (!selected.ok) die(selected.error);
+  say(`Official edge: ${boxEdge || "none"}`);
   say(`Release: ${releaseTag}${htmlUrl ? ` (${htmlUrl})` : ""}`);
   for (const asset of selected.assets) {
     const size = asset.size > 0 ? ` (${Math.round(asset.size / 1048576)} MiB)` : "";
@@ -423,6 +419,7 @@ function startEdge(tools) {
 }
 ${buildSwtpmArgs.toString()}
 ${buildLanNetdev.toString()}
+${buildEdgeArgs.toString()}
 ${evaluateInstallPoll.toString()}
 function printTail(path, count) { if (!existsSync(path)) return; try { log("last " + count + " lines of " + path + ":\\n" + readFileSync(path, "utf8").split("\\n").slice(-count).join("\\n")); } catch {} }
 function startSwtpm(tools, n) {
@@ -464,7 +461,7 @@ function waitInstall(n, name, disk) {
 }
 function boxNets(n) {
   return ["-netdev", buildLanNetdev(config.lanPort), "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:b0:1" + n + ":01",
-    "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:80", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:b0:1" + n + ":02"];
+    "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:80", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:b0:1" + n + ":02", ...buildEdgeArgs(config.officialEdge)];
 }
 function tpmArgs(tools, n) { const sock = startSwtpm(tools, n); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
 function startBox(tools, n) {
@@ -550,7 +547,7 @@ async function main() {
 }
 main().catch((error) => die(error instanceof Error ? error.message : String(error)));
 `;
-  const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets };
+  const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets, officialEdge: boxEdge };
   writeFileSync(stage2Path, shebang + body.replace("__CONFIG__", JSON.stringify(stage2Config)), { mode: 0o755 });
   say(`Wrote ${stage2Path} (${mode} demo, release ${releaseTag}).`);
   if (writeOnly) { say(`Run it with: bun ${stage2Path}`); process.exit(0); }

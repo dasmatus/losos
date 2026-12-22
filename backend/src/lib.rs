@@ -66,6 +66,7 @@ pub mod host_name;
 pub mod http;
 pub mod ical;
 pub mod install_console;
+pub mod install_edge;
 pub mod install_report;
 pub mod install_screen;
 pub mod install_unlock;

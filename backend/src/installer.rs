@@ -107,17 +107,6 @@ pub fn render_target(
 pub const EDGELESS_TANG_EDGE: &str =
     "--edgeless and --tang-edge contradict each other: an edgeless box cannot seal its disk to an edge";
 
-/// The target with `losos.edgeless = true;` as its last setting. A separate
-/// step rather than another [`render_target`] argument, so the file a stock
-/// medium writes stays byte for byte the one the installer VM test asserts.
-#[must_use]
-pub fn mark_edgeless(target: &str) -> String {
-    let body = target.strip_suffix("}\n").unwrap_or(target);
-    format!(
-        "{body}  # Installed from the edgeless medium (modules/edgeless.nix).\n  losos.edgeless = true;\n}}\n"
-    )
-}
-
 /// Why an armoured key cannot go into a Nix indented string, if it cannot.
 /// Armour is base64 and header lines, so neither ever appears in a real one.
 #[must_use]
@@ -245,6 +234,8 @@ pub struct Options {
     /// modules/edgeless.nix): written into install-target.nix so every later
     /// rebuild of `#install` keeps it. Never with an edge's Tang key.
     pub edgeless: bool,
+    /// The edge the medium names for the box (`crate::install_edge`).
+    pub official_edge: Option<String>,
     /// What the box is called (`losos.hostName`), written into the clone's
     /// `modules/overrides.nix` so the first boot already answers to it. Empty:
     /// the clone's own, which the plan leaves alone.
@@ -316,11 +307,7 @@ pub fn plan_install(opts: &Options, devs: &[BlockDev]) -> Result<Plan<Extra>, St
         .resolve(&lsblk)
         .map_err(|r| Options::refusal(&r))?;
     let target = render_target(&drives, opts.tpm, &opts.tang, opts.firmware, &opts.gpg_keys);
-    let target = if opts.edgeless {
-        mark_edgeless(&target)
-    } else {
-        target
-    };
+    let target = crate::install_edge::EdgeChoice::of(opts)?.mark(&target);
     if let Some(f) = &opts.emit_target {
         return Ok(Plan(vec![
             Step::Note(Note::Drives(drives)),
@@ -570,6 +557,7 @@ mod tests {
             mirror: None,
             box_name: None,
             edgeless: false,
+            official_edge: None,
             host_name: String::new(),
         }
     }
@@ -599,12 +587,21 @@ mod tests {
     }
 
     #[test]
-    fn mark_edgeless_keeps_the_rest_of_the_file() {
-        let t = render_target(&["/dev/vdb".into()], true, &[], Firmware::Uefi, &[]);
-        let m = mark_edgeless(&t);
-        assert!(m.starts_with(t.strip_suffix("}\n").unwrap()));
-        assert!(m.contains("  losos.tpm.enable = true;\n"));
-        assert!(m.ends_with("losos.edgeless = true;\n}\n"));
+    fn a_mediums_edge_is_written_or_refused_before_any_disk() {
+        let named = |url: &str, edgeless| {
+            let o = Options {
+                official_edge: Some(url.into()),
+                emit_target: Some(PathBuf::from("/t")),
+                edgeless,
+                ..opts()
+            };
+            plan_install(&o, &targets()).map(|p| format!("{:?}", p.0))
+        };
+        let plan = named("https://edge.test", false).unwrap();
+        assert!(plan.contains("registrarUrl = lib.mkDefault"), "{plan}");
+        let typed = named("https://edge.test", true).unwrap();
+        assert!(typed.contains("losos.edgeless = true;") && !typed.contains("registrarUrl"));
+        assert!(named("edge.test", false).is_err());
     }
 
     #[test]

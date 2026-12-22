@@ -1400,7 +1400,7 @@
     },
     "backend/src/installer.rs": {
       "constant": 7,
-      "free-function": 9,
+      "free-function": 8,
       "short-name": 1
     },
     "backend/src/installer_io.rs": {

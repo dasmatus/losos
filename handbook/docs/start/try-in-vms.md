@@ -64,6 +64,30 @@ To show it to someone step by step, add `--pause`. The light demo then waits
 at each step and prints where to open each box's Mesh page and the edge's
 page in a browser.
 
+## The official edge
+
+The boxes know one more edge than the one in the demo:
+`https://losos-edge.onrender.com`, a public edge that runs only for demos. A
+box uses it to answer "is there an edge I could share through", so with the
+computer online the refusals in steps 1 and 7 do not appear. Add `--edge none`
+to see them:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --edge none
+```
+
+`--edge` also takes the address of another edge. The public one publishes no
+box: it has no tunnel, no mesh and no market, and the edge on the boxes' own
+network always comes first. It sleeps when nobody uses it, so the boxes may
+need a minute to find it. The images know the address from the first release
+after 0.8.0. Older ones ignore it.
+
+To install a real box that knows this edge, build the demo installer:
+
+```sh
+nix build .#nixosConfigurations.iso-demo.config.system.build.isoImage
+```
+
 ## Open the boxes by name
 
 The VMs answer for `boxa.local`, `boxb.local` and `edge.local` over mDNS,
