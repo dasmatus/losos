@@ -1093,7 +1093,7 @@ jobs:
         with:
           name: losos-tui
           path: dev-machine
-      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
       - name: push the binary to GHCR as the proxy's images artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
