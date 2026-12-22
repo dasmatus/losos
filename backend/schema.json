@@ -549,11 +549,11 @@
       "additionalProperties": false,
       "required": ["id", "kind", "name", "summary", "source", "publisher", "installRef"],
       "properties": {
-        "id": {"type": "string", "description": "Stable id inside its source catalog. Prefixed by kind and source: mcp:mcphub:…, mcp:openchamber:…, service:dockerhub:…, skill:…, config:…."},
+        "id": {"type": "string", "description": "Stable id inside its source catalog. Prefixed by kind and source: mcp:curated:…, mcp:openchamber:…, service:dockerhub:…, skill:…, config:…."},
         "kind": {"$ref": "#/$defs/storeKind"},
         "name": {"type": "string"},
         "summary": {"type": "string", "description": "One or two sentences from the upstream description, or a checked-in sentence when upstream names none."},
-        "source": {"type": "string", "description": "Which catalog it came from, shown verbatim: MCPHub, OpenChamber integrations, Docker Hub, This box, or an owner/repo[subpath]."},
+        "source": {"type": "string", "description": "Which catalog it came from, shown verbatim: OpenChamber integrations, Docker Hub, This box, or an owner/repo[subpath]."},
         "publisher": {"type": "string"},
         "verified": {"type": "boolean", "description": "Absent or false when the source has not checked the entry."},
         "category": {"type": "string"},
@@ -569,6 +569,8 @@
         "kind": {"$ref": "#/$defs/storeKind"},
         "items": {"type": "array", "items": {"$ref": "#/$defs/storeItem"}},
         "total": {"type": "integer", "description": "items.length; catalogs are not paged."},
+        "refreshing": {"type": "boolean", "description": "Sources are still being read in the background: the same call shows more in a moment. Absent when false."},
+        "unread": {"type": "array", "items": {"type": "string"}, "description": "The sources that did not load, by name. What did load is in items. Absent when empty."},
         "runAs": {"type": "array", "items": {"$ref": "#/$defs/storeRunAs"}, "description": "On GET /api/store/services only: the accounts a service may run as now, notshared first."}
       }
     },
@@ -1993,19 +1995,21 @@
       },
       "GET /api/store/mcps": {
         "auth": true,
+        "in": "query string: again=1 (optional) reads the sources that failed once more",
         "out": "storeList",
-        "note": "External MCP servers from MCPHub (https://www.mcphub.ai/api/servers) and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. One bounded HTTPS GET per source, size caps and an allowlisted-host check; an answer that fails or parses to nothing contributes a checked-in curated subset. Anyone signed in. HTTP-only, like GET /api/apps."
+        "note": "External MCP servers: a checked-in curated list and OpenChamber's integration registry (packages/ui/src/lib/integrations-catalog/registry.ts), with the 19 losos-mcp tools and the 10 companion tools filtered out. Answers at once with what the box keeps while it reads each source in the background (`refreshing`), with one bounded HTTPS GET per source, size caps and an allowlisted-host check; a source that fails is named in `unread`. Anyone signed in. HTTP-only, like GET /api/apps."
       },
       "GET /api/store/services": {
         "auth": true,
+        "in": "query string: again=1 (optional) reads the searches that failed once more",
         "out": "storeList",
-        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=5), one bounded request per curated query, with a checked-in curated fallback, and `runAs`, the accounts a service may run as now. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
+        "note": "Services from Docker Hub's documented search API (/v2/search/repositories/?query=…&page_size=25), one bounded request per curated query, read in the background: of its answers, the one most-pulled image that is named after the query, so each service is one row. A checked-in curated list stands in for what did not load, and `runAs`, the accounts a service may run as now. Administrator only: adding a service changes the whole box, the explicit system/user split of the Apps pane's Services section."
       },
       "GET /api/store/skills": {
         "auth": true,
-        "in": "query string: sources=<owner/repo[subpath][#ref],…> (optional, at most 8)",
+        "in": "query string: sources=<owner/repo[subpath][#ref],…> (optional, at most 8); again=1 (optional) reads the sources that failed once more",
         "out": "storeList",
-        "note": "Skills discovered from skills/<name>/SKILL.md frontmatter in backnotprop/pstack, mattpocock/skills, anthropics/skills (without docx/pdf/pptx/xlsx), openai/plugins, the curated part of openai/skills and dasmatus/dots. Custom sources are restricted to owner/repo[subpath][#ref]; no scheme or host is accepted. Anyone signed in."
+        "note": "Skills discovered from skills/<name>/SKILL.md frontmatter in backnotprop/pstack, mattpocock/skills, anthropics/skills (without docx/pdf/pptx/xlsx), openai/plugins, the curated part of openai/skills and dasmatus/dots. Each repository is read in the background, its file tree up to 8 MiB; one that fails is named in `unread`. Custom sources are restricted to owner/repo[subpath][#ref]; no scheme or host is accepted. Anyone signed in."
       },
       "GET /api/store/installed": {
         "auth": true,

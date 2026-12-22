@@ -19,7 +19,6 @@ export default defineMessages({
     de: "Beschreibe eine, zum Beispiel eine Einkaufsliste oder einen Putzplan, und die KI schreibt sie.",
   },
   "userApps.make": { en: "Make an app", sk: "Vytvoriť aplikáciu", de: "App erstellen" },
-  "userApps.open": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
   "userApps.change": { en: "Change", sk: "Upraviť", de: "Ändern" },
   "userApps.repo.link": { en: "Source", sk: "Zdroj", de: "Quelle" },
   "userApps.repo.title": {
@@ -38,7 +37,6 @@ export default defineMessages({
     de: "Die Box und LosOS Repos haben je eine andere Änderung",
   },
   "userApps.delete": { en: "Delete", sk: "Odstrániť", de: "Löschen" },
-  "userApps.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
   "userApps.listFailed": {
     en: "Could not read your apps from the box.",
     sk: "Vaše aplikácie sa zo zariadenia nepodarilo načítať.",

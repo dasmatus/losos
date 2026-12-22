@@ -19,7 +19,7 @@ The per-install file is authoritative for the contents. lososd
 `cargo`, `oci`, `dockerhub`), `package` (the package, or the image with its
 registry and tag) and, when the package's default program is not the
 server, `command`. The sync takes `runtime` over `source` and `package` over
-`installRef`, because those two are the catalogue's display text ("MCPHub",
+`installRef`, because those two are the catalogue's display text ("LosOS",
 "npm:@scope/pkg"). A file is honoured
 only if root owns it and it is not group/other writable. A record that names
 a privilege (`privileged`, `cap_add`, `user`, `runAs`, `uid`, `volumes`,

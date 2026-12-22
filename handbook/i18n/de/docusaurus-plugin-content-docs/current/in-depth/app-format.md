@@ -7,7 +7,7 @@ mdx:
 
 # App-Format
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos und deine eigenen Apps.](@site/docs/img/apps-de.png)
+![Der Store: deine Apps, die Apps auf der Box und die Seiten unter Store in der Seitenleiste.](@site/docs/img/apps-de.png)
 
 Eine App für eine LosOS-Box ist eine Compose-Datei und die Dateien daneben.
 Die Box führt sie als `notshared` auf Podman ohne root aus, ein Quadlet

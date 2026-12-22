@@ -51,6 +51,7 @@ mod routes_market;
 mod routes_people;
 mod routes_store;
 mod routes_swarm;
+mod store_catalogue;
 mod super_duper_secure;
 mod tag_hear;
 mod tag_listen;
@@ -7273,51 +7274,12 @@ fn owner_in_owner_group(api: &Api) {
 
 // ── The app store ──────────────────────────────────────────────────────────
 // The SPA's typed client (`admin-ui/app/src/store/api.ts`) talks to these ten
-// routes. Every answer is the exact shape of `store/types.ts`; the UI still
-// reads its fixtures, so this boundary is not swapped over in this phase.
+// routes. Every answer is the exact shape of `store/types.ts`. The three
+// catalogues are in http/store_catalogue.rs.
 
 /// A command answer as the JSON `run` reports it.
 fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<serde_json::Value> {
     value.and_then(|v| serde_json::to_value(v).context("encoding the store answer"))
-}
-
-/// `GET /api/store/mcps` — external MCP servers, with the ones this box
-/// already implements filtered out.
-async fn get_store_mcps(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/store/mcps", false, || {
-        run(&api, |b| {
-            let mut list = crate::store::mcps(&mut crate::store::LososWire(b));
-            list.gate = Some(crate::losos::Losos::connection_gate(b).view());
-            store_value(Ok(list))
-        })
-    })
-}
-
-/// `GET /api/store/services` — Docker Hub, an administrator's whole-box
-/// catalogue (sections.json keeps it admin-only).
-async fn get_store_services(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/store/services", false, || {
-        run(&api, |b| store_value(crate::store::ServiceList::of(b)))
-    })
-}
-
-/// `GET /api/store/skills` — `?sources=owner/repo[subpath][#ref],…` adds
-/// custom repositories; each is validated before it becomes a URL.
-async fn get_store_skills(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
-    guarded(&api, &req, "/api/store/skills", false, || {
-        let sources = web::Query::<std::collections::BTreeMap<String, String>>::from_query(
-            req.query_string(),
-        )
-        .ok()
-        .and_then(|q| q.get("sources").cloned())
-        .unwrap_or_default();
-        run(&api, |b| {
-            store_value(Ok(crate::store::skills(
-                &mut crate::store::LososWire(b),
-                &sources,
-            )))
-        })
-    })
 }
 
 /// `GET /api/store/templates` — the document templates checked in with

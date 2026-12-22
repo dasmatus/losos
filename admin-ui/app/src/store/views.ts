@@ -1,11 +1,13 @@
-/* Category views of the Apps page: sidebar sub-items, the pill row, and
- * the compact shelf all share this list so they cannot disagree.
+/* The pages of the Store. The sidebar lists them under Store and page.tsx
+ * draws them, both from this list, so they cannot disagree.
  *
- * `view` is the `?view=` query on /apps. `all` is the default (no query).
- * System-scope views are hidden from anyone who is not an administrator.
- */
+ * `view` is the `?view=` query on /apps; `all` is the Store's own page and
+ * takes no query. The services are for the whole box, so only an
+ * administrator sees them. */
 
 import type { MessageKey } from "@/lib/i18n";
+import type { IconComponent } from "@/lib/icon";
+import { CircleCheck, FileText, Folder, Grid2x2, Image, Puzzle, Server, Share, StickyNote, Workflow } from "@keyline-icons/react";
 
 export type StoreView =
   | "all"
@@ -22,39 +24,37 @@ export type StoreView =
 export interface StoreViewMeta {
   id: StoreView;
   labelKey: MessageKey;
+  icon: IconComponent;
   /** Whole-box services; administrators only. */
   admin?: boolean;
-  /** Service category this view filters to, when it is one of those. */
+  /** The one category of services this page shows. */
   serviceCategory?: string;
 }
 
-/** Sidebar and pill order. The first few pills stay visible; the rest go
- *  under More. */
-export const STORE_VIEWS: readonly StoreViewMeta[] = [
-  { id: "all", labelKey: "store.view.all" },
-  { id: "installed", labelKey: "store.view.installed" },
-  { id: "mcp", labelKey: "store.view.mcp" },
-  { id: "services", labelKey: "store.view.services", admin: true },
-  { id: "automation", labelKey: "store.view.automation", admin: true, serviceCategory: "automation" },
-  { id: "files", labelKey: "store.view.files", admin: true, serviceCategory: "files" },
-  { id: "media", labelKey: "store.view.media", admin: true, serviceCategory: "media" },
-  { id: "skills", labelKey: "store.view.skills" },
-  { id: "templates", labelKey: "store.view.templates" },
-  { id: "sharing", labelKey: "store.view.sharing" },
-];
-
-/** How many pills sit on the row before More. */
-export const STORE_PILL_VISIBLE = 5;
+/** Every page, in the sidebar's order. */
+export function storeViews(): StoreViewMeta[] {
+  return [
+    { id: "all", labelKey: "shell.nav.apps", icon: Grid2x2 },
+    { id: "installed", labelKey: "store.view.installed", icon: CircleCheck },
+    { id: "mcp", labelKey: "store.view.mcp", icon: Puzzle },
+    { id: "services", labelKey: "store.view.services", icon: Server, admin: true },
+    { id: "automation", labelKey: "store.view.automation", icon: Workflow, admin: true, serviceCategory: "automation" },
+    { id: "files", labelKey: "store.view.files", icon: Folder, admin: true, serviceCategory: "files" },
+    { id: "media", labelKey: "store.view.media", icon: Image, admin: true, serviceCategory: "media" },
+    { id: "skills", labelKey: "store.view.skills", icon: StickyNote },
+    { id: "templates", labelKey: "store.view.templates", icon: FileText },
+    { id: "sharing", labelKey: "store.view.sharing", icon: Share },
+  ];
+}
 
 export function storeHref(view: StoreView): string {
   return view === "all" ? "/apps" : `/apps?view=${view}`;
 }
 
 export function parseStoreView(raw: string | null): StoreView {
-  const found = STORE_VIEWS.find((view) => view.id === raw);
-  return found?.id ?? "all";
+  return storeViews().find((view) => view.id === raw)?.id ?? "all";
 }
 
 export function storeViewsFor(admin: boolean): StoreViewMeta[] {
-  return STORE_VIEWS.filter((view) => view.admin !== true || admin);
+  return storeViews().filter((view) => view.admin !== true || admin);
 }

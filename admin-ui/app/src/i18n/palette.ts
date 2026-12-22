@@ -6,14 +6,14 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "palette.title": { en: "Search", sk: "Hľadať", de: "Suchen" },
   "palette.label": {
-    en: "Search pages, apps, files, notes, issues and actions",
-    sk: "Hľadať stránky, aplikácie, súbory, poznámky, úlohy a akcie",
-    de: "Seiten, Apps, Dateien, Notizen, Issues und Aktionen durchsuchen",
+    en: "Search pages, conversations, apps, files, notes, issues and actions",
+    sk: "Hľadať stránky, konverzácie, aplikácie, súbory, poznámky, úlohy a akcie",
+    de: "Seiten, Unterhaltungen, Apps, Dateien, Notizen, Issues und Aktionen durchsuchen",
   },
   "palette.placeholder": {
-    en: "Search pages, apps, files, notes, issues and actions",
-    sk: "Hľadať stránky, aplikácie, súbory, poznámky, úlohy a akcie",
-    de: "Seiten, Apps, Dateien, Notizen, Issues und Aktionen suchen",
+    en: "Search pages, conversations, apps, files, notes, issues and actions",
+    sk: "Hľadať stránky, konverzácie, aplikácie, súbory, poznámky, úlohy a akcie",
+    de: "Seiten, Unterhaltungen, Apps, Dateien, Notizen, Issues und Aktionen suchen",
   },
   "palette.open": {
     en: "Search or jump to ({shortcut})",
@@ -29,6 +29,8 @@ export default defineMessages({
   },
 
   "palette.group.pages": { en: "Pages", sk: "Stránky", de: "Seiten" },
+  "palette.group.conversations": { en: "Conversations in LosOS Chat", sk: "Konverzácie v LosOS Chat", de: "Unterhaltungen in LosOS Chat" },
+  "palette.conversation.invite": { en: "Invitation", sk: "Pozvánka", de: "Einladung" },
   "palette.group.people": { en: "People", sk: "Ľudia", de: "Personen" },
   "palette.group.apps": { en: "Apps", sk: "Aplikácie", de: "Apps" },
   "palette.group.notes": { en: "Notes", sk: "Poznámky", de: "Notizen" },

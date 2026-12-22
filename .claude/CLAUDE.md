@@ -530,6 +530,12 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   with the secret from the `secure-boot` environment (main and `v*` tags only),
   `nix/tests/secure-boot.nix` under OVMF with a throwaway key. The
   certificate is `nix/keys/secure-boot-db.pem`.
+- `ventoy.nix` (iso only, imported by `secure-boot.nix`): the ISO as a file
+  on a Ventoy stick. Ventoy cannot patch the initrd inside the UKI, so stage
+  1 reads its `VentoyOsParam` EFI variable and puts a loop device on the ISO;
+  under BIOS Ventoy's own hook still does it. Never add `/ventoy.dat` to the
+  medium: it turns that hook off. The stick must look in use, or the
+  installer may wipe it. `nix/tests/ventoy.nix` boots both.
 - `branding.nix` (both systems) and `live-branding.nix` (iso only): LosOS
   and the release tag from `nix/version.nix` on the boot menus, the boot
   pictures (losos-project/common's `branding` module, drawn from the
