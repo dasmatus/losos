@@ -87,9 +87,4 @@ export default defineMessages({
     sk: "Obnoviť upozornenie: {title}",
     de: "Benachrichtigung wiederherstellen: {title}",
   },
-  "notifications.assistant.answer": {
-    en: "Assistant answered",
-    sk: "Asistent odpovedal",
-    de: "Assistent hat geantwortet",
-  },
 });

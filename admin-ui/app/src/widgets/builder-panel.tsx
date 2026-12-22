@@ -250,7 +250,7 @@ export function BuilderPanel(props: BuilderPanelProps) {
             wrote = built !== null;
             if (built !== null) now.onWritten(built);
           }
-          if (wrote) toast.success(t(KIND_TEXT[now.kind ?? "widget"].doneTitle), t(KIND_TEXT[now.kind ?? "widget"].doneNote));
+          if (wrote) toast.success(t(KIND_TEXT[now.kind ?? "widget"].doneTitle), t(KIND_TEXT[now.kind ?? "widget"].doneNote), { keep: true });
         }
         void load();
       } catch (error) {
