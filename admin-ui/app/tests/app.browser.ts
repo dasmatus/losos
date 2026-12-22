@@ -2909,7 +2909,7 @@ await check('a claimed reserve reads as claimed, after a reload too', async () =
   const storage = { totalBytes: 100 * GiB, usedBytes: 40 * GiB, reserveBytes: 10 * GiB };
   const { page, errors } = await open({ path: '/storage', stored: true, storage });
   const use = page.getByRole('button', { name: 'Use reserve…' });
-  assert.ok(await use.isEnabled(), 'a reserve the box reports is not offered');
+  await page.locator('button:enabled', { hasText: 'Use reserve…' }).waitFor();
   await use.click();
   await page.getByRole('button', { name: 'Use it', exact: true }).click();
   const spent = page.getByRole('button', { name: 'Reserve in use' });
