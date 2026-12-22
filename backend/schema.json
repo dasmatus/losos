@@ -299,7 +299,7 @@
         },
         "background": {
           "type": "object",
-          "description": "{\"kind\":\"none\"}, {\"kind\":\"shipped\",\"name\":\"tide|grid|dusk|pixels\"} (a picture in the SPA bundle, /backgrounds/<name>.svg), or {\"kind\":\"upload\",\"version\":N,\"contentType\":\"image/...\",\"url\":\"/api/look/background?v=N\"} for a picture the owner uploaded. `url` is added by the render, not stored."
+          "description": "{\"kind\":\"none\"}, {\"kind\":\"shipped\",\"name\":\"tide|grid|dusk|pixels\"} (a picture in the SPA bundle, /backgrounds/<name>.svg; \"pixels\" until somebody picks one), or {\"kind\":\"upload\",\"version\":N,\"contentType\":\"image/...\",\"url\":\"/api/look/background?v=N\"} for a picture the owner uploaded. `url` is added by the render, not stored."
         },
         "veil": {
           "type": "integer",
@@ -2331,9 +2331,9 @@
       },
       "PUT /api/look/background": {
         "auth": true,
-        "in": "the picture's bytes, Content-Type image/png|jpeg|webp|gif|svg+xml, at most limits.imageBytes",
+        "in": "the picture's bytes, Content-Type image/png|jpeg|webp|gif, at most limits.imageBytes",
         "out": "lookResponse",
-        "note": "Upload a background of your own. The bytes are sniffed, not trusted from the header: PNG, JPEG, WebP, GIF and SVG by their magic, 400 for anything else or anything over the limit. Written to /var/lib/losos/background.img before the document, so a crash between the two leaves the old picture, never a dangling reference. Each upload bumps `version`, which the SPA puts in the URL so a browser cache never shows the previous picture."
+        "note": "Upload a background of your own. The bytes are sniffed, not trusted from the header: PNG, JPEG, WebP and GIF by their magic, 400 for anything else or anything over the limit. Written to /var/lib/losos/background.img before the document, so a crash between the two leaves the old picture, never a dangling reference. Each upload bumps `version`, which the SPA puts in the URL so a browser cache never shows the previous picture."
       },
       "DELETE /api/look/background": {
         "auth": true,

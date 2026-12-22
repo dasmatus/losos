@@ -69,7 +69,7 @@ entry in `cache` (lososd's memory, per plugin, gone at restart) or a job.
   "description": "The owner's look.",
   "routes": [
     { "method": "GET", "path": "/api/look" },
-    { "method": "PUT", "path": "/api/look/background", "maxBody": 8650752 },
+    { "method": "PUT", "path": "/api/look/background", "maxBody": 25427968 },
     { "method": "GET", "path": "/api/look/background", "unguarded": true },
     { "method": "DELETE", "path": "/api/look/widgets/{id}" }
   ],

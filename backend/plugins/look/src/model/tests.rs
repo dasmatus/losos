@@ -65,6 +65,10 @@ fn owner(name: &str) -> Whose {
     }
 }
 
+fn pixels() -> Value {
+    json!({ "kind": "shipped", "name": "pixels" })
+}
+
 fn png() -> &'static [u8] {
     b"\x89PNG\r\n\x1a\n0000"
 }

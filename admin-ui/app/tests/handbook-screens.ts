@@ -270,7 +270,7 @@ const LIMITS = {
   files: 12,
   fileNameChars: 40,
   fileKinds: ["html", "css", "js", "mjs", "json", "svg", "txt", "md"],
-  imageBytes: 8388608,
+  imageBytes: 25165824,
   veil: { min: 20, max: 90 },
 };
 const HAND_WIDGET = {

@@ -677,7 +677,7 @@ function BackupsSection({
           />
           <Button
             size="sm"
-            disabled={disabled || view.target === null}
+            disabled={disabled || view.target === null} data-task="back-up"
             onClick={() => void backup.backUp()}
           >
             {t("panes.backup.runs.button")}
