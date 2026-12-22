@@ -2,7 +2,7 @@
 //! not answer, so the Services pane always has rows to show. Each names an
 //! image that exists under its `latest` tag.
 
-use super::{id_for, StoreItem, StoreKind};
+use super::{id_for, ServiceQuery, StoreItem, StoreKind};
 
 /// One checked-in service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,7 +26,18 @@ impl CuratedService {
         ]
     }
 
-    /// The image without its tag, which is also the catalogue's name.
+    /// The search it stands in for, which also names it.
+    fn query(self) -> ServiceQuery {
+        match self {
+            Self::Postgres => ServiceQuery::Postgres,
+            Self::Redis => ServiceQuery::Redis,
+            Self::Nginx => ServiceQuery::Nginx,
+            Self::Mariadb => ServiceQuery::Mariadb,
+            Self::Jellyfin => ServiceQuery::Jellyfin,
+        }
+    }
+
+    /// The image without its tag.
     fn image(self) -> &'static str {
         match self {
             Self::Postgres => "postgres",
@@ -54,25 +65,17 @@ impl CuratedService {
         }
     }
 
-    fn category(self) -> &'static str {
-        match self {
-            Self::Postgres | Self::Redis | Self::Mariadb => "databases",
-            Self::Nginx => "web",
-            Self::Jellyfin => "media",
-        }
-    }
-
     fn item(self) -> StoreItem {
         let image = self.image();
         StoreItem {
             id: id_for("service:dockerhub", image),
             kind: StoreKind::Service,
-            name: image.rsplit('/').next().unwrap_or(image).into(),
+            name: self.query().title().into(),
             summary: self.summary().into(),
             source: "Docker Hub".into(),
             publisher: self.publisher().into(),
             verified: None,
-            category: Some(self.category().into()),
+            category: Some(self.query().category().into()),
             install_ref: format!("{image}:latest"),
             icon_url: None,
         }

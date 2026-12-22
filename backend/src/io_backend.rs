@@ -405,39 +405,6 @@ impl FileCodeStore {
     }
 }
 
-/// Fetch an HTTPS URL with one `curl`, at most `max_bytes` of body within
-/// `timeout_secs`. Nothing goes through a shell, no `--insecure`, and a
-/// redirect may not leave HTTPS. `curl` must be on lososd's unit `path`.
-fn curl_get_bounded(url: &str, max_bytes: usize, timeout_secs: u32) -> anyhow::Result<String> {
-    let out = std::process::Command::new("curl")
-        .args(["--silent", "--show-error", "--fail", "--location"])
-        .args(["--proto", "=https", "--proto-redir", "=https"])
-        .args(["--max-time", &timeout_secs.to_string()])
-        .args(["--max-filesize", &max_bytes.to_string()])
-        .args(["--header", "Accept: application/json"])
-        .arg(url)
-        .output()
-        // `curl` comes from the unit's `path` in modules/daemon.nix, which
-        // *replaces* PATH. Name that here: the bare ENOENT names only
-        // "curl" and sends the reader looking in the wrong file.
-        .context("running curl (is it on lososd's unit path? see modules/daemon.nix)")?;
-
-    if !out.status.success() {
-        // curl's own diagnosis is the useful half and it goes to the
-        // journal. The caller turns this into "the search did not come
-        // back", because an HTTP client's stderr is not something to put
-        // in front of the owner.
-        let why = String::from_utf8_lossy(&out.stderr);
-        anyhow::bail!("the fetch failed: {}", why.trim());
-    }
-    if out.stdout.len() > max_bytes {
-        // --max-filesize only acts on a declared Content-Length, so a
-        // chunked response can still overrun it.
-        anyhow::bail!("the answer was more than {max_bytes} bytes");
-    }
-    String::from_utf8(out.stdout).context("the answer is not UTF-8")
-}
-
 /// Browse the LAN for `_losos-edge._tcp` once, through systemd-resolved.
 ///
 /// `None` when the LAN could not be searched: resolved's socket would not
@@ -1954,6 +1921,8 @@ pub struct IoLosos {
     /// Bumped when the cached scan or the in-flight flag changes, so
     /// `GET /api/edge/watch` can push the Mesh pane a new list.
     edge_watch: tokio::sync::watch::Sender<u64>,
+    /// The store's catalogues, read in the background.
+    shelves: Arc<crate::store::Shelves>,
 }
 
 impl IoLosos {
@@ -1968,6 +1937,7 @@ impl IoLosos {
             edge: Arc::new(Mutex::new(None)),
             scanning: Arc::new(AtomicBool::new(false)),
             edge_watch,
+            shelves: Arc::default(),
         }
     }
 
@@ -2443,17 +2413,16 @@ impl Losos for IoLosos {
         remove_if_present(&self.paths.store_installed_file(id))
     }
 
-    fn store_fetch(
+    fn store_shelf(
         &mut self,
-        url: &str,
-        max_bytes: usize,
-        timeout_secs: u32,
-    ) -> anyhow::Result<String> {
-        // Belt and braces: the pure layer builds only allowlisted URLs, and
-        // curl gets the same check here so a future caller cannot turn this
-        // effect into an SSRF primitive.
-        crate::store::validate_fetch_url(url).map_err(|e| anyhow::anyhow!("{e}"))?;
-        curl_get_bounded(url, max_bytes, timeout_secs)
+        wanted: &crate::store::Shelf,
+        look: crate::store::Look,
+    ) -> crate::store::Shown {
+        self.shelves.look(wanted, look, crate::store::Curl)
+    }
+
+    fn store_kept(&mut self, id: &str) -> Option<crate::store::StoreItem> {
+        self.shelves.find(id)
     }
 
     fn store_token(&mut self) -> anyhow::Result<String> {

@@ -787,9 +787,9 @@
         # on docker-notshared in a VM (nix/tests/store-docker.nix).
         losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
         losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The add-on gate on the Apps pane, and the pull request's pictures
-        # (nix/tests/store-gate.nix).
+        # The Store: the gate on add-ons, and every page while a source hangs.
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
+        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
