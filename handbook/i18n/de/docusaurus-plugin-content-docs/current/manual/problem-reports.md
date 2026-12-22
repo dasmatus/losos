@@ -12,7 +12,7 @@ für das Projekt, schreibt sie einen Bericht, den du ganz lesen und als
 GitHub-Issue an die Entwickler schicken kannst. Nichts verlässt die Box,
 bevor du es abschickst.
 
-![Einstellungen, Probleme: der Hinweis, dass Berichte an dasmatus/losos auf GitHub gehen und die Box zuerst fragt; unter Was schiefging ein Absturz von eva-sync.service, markiert Absturz, mit Lesen und senden und Ausblenden, und ein filler.service, das mit einem Fehler endete, markiert Im Handbuch: Kein Platz mehr, mit Was tun; unter Ausgeblendet wurde ollama beendet, weil der Box der Speicher ausging.](@site/docs/img/settings-problems-de.png)
+![Einstellungen, Probleme: der Hinweis, dass Berichte an dasmatus/losos auf GitHub gehen und die Box zuerst fragt; unter Was schiefging ein Absturz von eva-sync.service, markiert Absturz, mit Lesen und senden und Ausblenden, und ein filler.service, das mit einem Fehler endete, markiert Im Handbuch: Kein Platz mehr; unter Ausgeblendet wurde ollama beendet, weil der Box der Speicher ausging.](@site/docs/img/settings-problems-de.png)
 
 ## Was die Box bemerkt \{#what-the-box-notices}
 
