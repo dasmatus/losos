@@ -98,7 +98,7 @@ const section = (page: Page) => page.getByTestId('store-mcps-section');
 await check('catalogue renders from GET /api/store/mcps', async () => {
   const { page, stub } = await openApps();
   const s = section(page);
-  assert.equal(await s.count(), 1, 'section renders');
+  await s.locator('[data-testid="store-mcp"]').first().waitFor();
   assert.equal(await s.getAttribute('data-scope'), 'user', 'user scope');
   assert.ok(stub.hits.includes('GET /api/store/mcps'), 'hit GET /api/store/mcps');
 
@@ -200,8 +200,8 @@ await check('install dialog gracefully falls back to fixture assistants', async 
   await dialog.waitFor();
   const picker = dialog.locator('[data-testid="store-mcps-assistant"]');
   await picker.waitFor();
-  const count = await picker.locator('option').count();
-  assert.ok(count >= 1, 'at least one fallback assistant');
+  // The options come a moment after the picker.
+  await picker.locator('option').first().waitFor({ state: 'attached' });
   await dialog.locator('[data-testid="store-mcps-install-confirm"]').click();
   await s.locator('[data-testid="store-mcp"][data-item-id="mcp-github"][data-installed="true"]').waitFor();
 

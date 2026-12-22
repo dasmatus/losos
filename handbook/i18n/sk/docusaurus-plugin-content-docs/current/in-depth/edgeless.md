@@ -106,7 +106,7 @@ Rovnaký kompletný postup s dvoma zariadeniami môžeš cez Bun a Nix ukázať 
 prehliadači:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --edge none
 ```
 
 Za posledné `-` pridaj `--pause`, aby postup pri každom kroku čakal na Enter.

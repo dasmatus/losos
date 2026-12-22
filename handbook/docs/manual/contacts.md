@@ -69,6 +69,24 @@ The other apps use the book too. Mail's **To** and **Cc** fields and Chat's
 the box. Someone who is on the box and also in your book shows up once, as
 your contact.
 
+## From a name or a picture \{#from-a-name}
+
+Click someone's name or picture in Chat, Mail, Calendar, LosOS Repos,
+Moderation or Users, and their card opens where you are. It starts with a
+small version of their profile and then shows what you have in common:
+
+- **Chat** lists your direct messages and the rooms you are both in.
+- **Mail** lists the newest messages between you. Mail in the bin or in junk
+  stays out.
+- **Forum** lists what they wrote on the forum and on their blog.
+
+The card shows only what you can already open yourself. An app that is not
+running on the box, or that has nothing from the two of you, is left out.
+
+**Add to contacts** puts them in your book with one click, with their picture,
+email address and chat address. When they are in it already, the button
+opens their page instead.
+
 ## Adding and editing
 
 **New contact** opens the editor. Only the name is required. **More fields**

@@ -1,0 +1,62 @@
+/* The lander's colours, mixed from the web UI's palette (tokens.css) in
+ * light and in dark. Flat fields, so the scene needs no gradients but the
+ * sky's. The flood and the closing words are the same in both. */
+.lander {
+  --sky: #c3dde1;
+  --far: #a5cad0;
+  --mid: #6fa7b0;
+  --pine: #4b8d98;
+  --water: #0e6e7d;
+  --deep: #0b5b68;
+  --bank: #2e7357;
+  --bed: #22404a;
+  --bedrock: #18212a;
+  --rock: #38555f;
+  --foam: #ffffff;
+  --roof: #18212a;
+  --wall: #ffffff;
+  --side: #dce1e6;
+  --pane: #0e6e7d;
+  --lit: #8fd3dc;
+  --jetty: #18212a;
+  --flood: #48b3c0;
+  --night: #0a0e12;
+  --night-ink: #e2e8ee;
+}
+:global(:root[data-theme='dark']) .lander {
+  --sky: #0d2a2f;
+  --far: #12343b;
+  --mid: #164851;
+  --pine: #1b5963;
+  --water: #0f5561;
+  --deep: #0b434d;
+  --bank: #1d4a3a;
+  --bed: #16272e;
+  --bedrock: #0a0e12;
+  --rock: #22383f;
+  --foam: #cfe9ec;
+  --roof: #48b3c0;
+  --wall: #2b3843;
+  --side: #212c36;
+  --pane: #0a0e12;
+  --lit: #bfeaf0;
+  --jetty: #2b3843;
+}
+
+/* Edge to edge: the frame's padding (src/css/frame.css) taken back. */
+.lander {
+  margin: -1.25rem calc(-1 * max(1rem, env(safe-area-inset-right, 0px))) 0
+    calc(-1 * max(1rem, env(safe-area-inset-left, 0px)));
+  color: var(--ink);
+}
+@media (min-width: 40rem) {
+  .lander {
+    margin-right: -1.5rem;
+    margin-left: -1.5rem;
+  }
+}
+@media (max-width: 47.99rem) {
+  :global(html:not([data-hb-js])) .lander {
+    margin-top: 0;
+  }
+}

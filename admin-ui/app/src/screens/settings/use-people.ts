@@ -117,7 +117,7 @@ export function usePeople(enabled: boolean): PeopleData {
   const add = React.useCallback(
     async (person: NewPerson) => {
       const outcome = await attempt(() => postPerson(person), t("users.form.failed"));
-      if (outcome.ok) toast.done(t("users.added", { name: person.name }));
+      if (outcome.ok) toast.done(t("users.added", { name: person.name }), undefined, { keep: true });
       return outcome;
     },
     [attempt],
@@ -129,7 +129,7 @@ export function usePeople(enabled: boolean): PeopleData {
         () => postPersonAccess(name, groups),
         t("users.accessFailed", { name }),
       );
-      if (outcome.ok) toast.done(t("users.accessSaved", { name }));
+      if (outcome.ok) toast.done(t("users.accessSaved", { name }), undefined, { keep: true });
       return outcome;
     },
     [attempt],
@@ -141,7 +141,7 @@ export function usePeople(enabled: boolean): PeopleData {
         () => postPersonPassword(name, password),
         t("users.form.failed"),
       );
-      if (outcome.ok) toast.done(t("users.passwordSaved", { name }));
+      if (outcome.ok) toast.done(t("users.passwordSaved", { name }), undefined, { keep: true });
       return outcome;
     },
     [attempt],
@@ -150,7 +150,7 @@ export function usePeople(enabled: boolean): PeopleData {
   const remove = React.useCallback(
     async (name: string) => {
       const outcome = await attempt(() => postPersonRemove(name), t("users.removeFailed", { name }));
-      if (outcome.ok) toast.done(t("users.removed", { name }));
+      if (outcome.ok) toast.done(t("users.removed", { name }), undefined, { keep: true });
       else if (outcome.message.length > 0)
         toast.error(t("users.removeFailed", { name }), outcome.message, { help: "sign-in-and-spare-key" });
       return outcome.ok;
@@ -173,7 +173,7 @@ export function usePeople(enabled: boolean): PeopleData {
         () => postPersonFactorsReset(name),
         t("users.factorsResetFailed", { name }),
       );
-      if (outcome.ok) toast.done(t("users.factorsReset", { name }));
+      if (outcome.ok) toast.done(t("users.factorsReset", { name }), undefined, { keep: true });
       else if (outcome.message.length > 0)
         toast.error(t("users.factorsResetFailed", { name }), outcome.message, { help: "sign-in-and-spare-key" });
       return outcome.ok;

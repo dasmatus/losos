@@ -73,6 +73,25 @@ Mail und **Jemandem schreiben** im Chat schlagen beim Tippen deine Kontakte
 vor, neben den Personen auf der Box. Wer auf der Box ist und zugleich in
 deinem Adressbuch steht, erscheint einmal, als dein Kontakt.
 
+## Von einem Namen oder Bild aus \{#from-a-name}
+
+Klick in Chat, Mail, Kalender, LosOS Repos, Moderation oder Benutzer auf den
+Namen oder das Bild einer Person, und ihre Karte öffnet sich an Ort und
+Stelle. Sie beginnt mit einer kleinen Fassung ihres Profils und zeigt dann, was
+euch verbindet:
+
+- **Chat** zeigt eure Direktnachrichten und die Räume, in denen ihr beide seid.
+- **Mail** zeigt die neuesten Nachrichten zwischen euch. Was im Papierkorb oder
+  im Spam liegt, bleibt weg.
+- **Forum** zeigt, was die Person im Forum und in ihrem Blog geschrieben hat.
+
+Die Karte zeigt nur, was du auch selbst öffnen kannst. Eine App, die auf der
+Box nicht läuft oder in der ihr nichts gemeinsam habt, fehlt.
+
+**Zu Kontakten hinzufügen** übernimmt die Person mit einem Klick in dein
+Adressbuch, mit Bild, E-Mail-Adresse und Chat-Adresse. Steht sie schon darin,
+öffnet der Knopf ihre Seite.
+
 ## Hinzufügen und bearbeiten \{#adding-and-editing}
 
 **Neuer Kontakt** öffnet den Editor. Nur der Name ist Pflicht. **Weitere

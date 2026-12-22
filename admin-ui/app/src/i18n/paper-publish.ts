@@ -10,7 +10,6 @@ export default defineMessages({
   "paper.publish.summary": { en: "Summary", sk: "Zhrnutie", de: "Zusammenfassung" },
   "paper.publish.category": { en: "Category", sk: "Kategória", de: "Kategorie" },
   "paper.publish.now": { en: "Publish", sk: "Zverejniť", de: "Veröffentlichen" },
-  "paper.publish.open": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
   "paper.publish.onBlog": { en: "Published on your blog", sk: "Zverejnené na vašom blogu", de: "In deinem Blog veröffentlicht" },
   "paper.publish.onForum": { en: "Posted in the forum", sk: "Uverejnené vo fóre", de: "Im Forum veröffentlicht" },
   "paper.publish.failed": { en: "Not published", sk: "Nezverejnené", de: "Nicht veröffentlicht" },

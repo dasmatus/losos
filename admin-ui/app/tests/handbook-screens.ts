@@ -835,7 +835,7 @@ const PEOPLE = {
     {
       name: "eva",
       displayName: "Eva Novak",
-      email: "eva@mattbox.local",
+      email: "eva@mattbox.home.arpa",
       groups: [
         "losos-storage",
         "losos-backup",
@@ -849,7 +849,7 @@ const PEOPLE = {
     {
       name: "matus",
       displayName: "Matus",
-      email: "matus@mattbox.local",
+      email: "matus@mattbox.home.arpa",
       groups: ["losos-admins", "losos-owner", "losos-two-factor"],
       disabled: false,
       twoFactor: true,
@@ -858,7 +858,7 @@ const PEOPLE = {
     {
       name: "oma",
       displayName: "Oma",
-      email: "oma@mattbox.local",
+      email: "oma@mattbox.home.arpa",
       groups: ["losos-viewers", "losos-account", "losos-locked"],
       disabled: false,
       twoFactor: false,
@@ -871,7 +871,7 @@ const PEOPLE = {
 /* The owner's own account, as Your account shows it. */
 const ACCOUNT = {
   name: "matus",
-  displayName: "Matus", email: "matus@mattbox.local",
+  displayName: "Matus", email: "matus@mattbox.home.arpa",
   factors: { app: true, passkeys: ["Laptop"] },
   passwordSetAt: SET_AT,
   passwordExpiresAt: SET_AT + 180 * 24 * 60 * 60,
@@ -1957,7 +1957,7 @@ const stubNotes = async (page: Page): Promise<void> => {
 const OFFICE_ME = {
   login: "matus",
   name: "Matus",
-  email: "matus@mattbox.local",
+  email: "matus@mattbox.home.arpa",
   used: 1e9,
   free: 9e9,
   product: "LosOS Cloud",

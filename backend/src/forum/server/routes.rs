@@ -1,5 +1,5 @@
 use super::{header, web, Api, Articles, Blogs, Board, Comments, Forms, Forum, HttpRequest};
-use super::{HttpResponse, Inbox, Saving, Views, Writing};
+use super::{HttpResponse, Inbox, PersonActivity, Saving, Views, Writing};
 
 // ── The routes ────────────────────────────────────────────────────────────
 
@@ -86,6 +86,10 @@ impl Routes {
         .route("/api/forum/topics", web::post().to(Api::api_start_topic))
         .route("/api/forum/articles", web::post().to(Api::api_publish))
         .route("/api/forum/t/{id}/replies", web::post().to(Api::api_reply))
+        .route(
+            "/api/forum/people/{name}",
+            web::get().to(PersonActivity::written),
+        )
         .route("/api/forum/comments", web::get().to(Comments::api_comments))
         .route("/api/forum/comments", web::post().to(Comments::api_comment))
         .route("/health", web::get().to(|| async { "ok" }))

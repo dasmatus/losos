@@ -198,8 +198,10 @@ nennen. Die Namen `notshared`, `shared` und `losos` sind für die
 eigenen Konten der Box reserviert.
 
 Jede Person mit der Gruppe `losos-account` (Eigenes Konto im Bereich
-Benutzer) pflegt ihren eigenen Namen, ihre E-Mail-Adresse und ihr Passwort
-über `GET` und `POST /api/account`. Authenticator-App und Passkeys hält
+Benutzer) pflegt ihren eigenen Namen und ihr Passwort über `GET` und
+`POST /api/account`. Ihre E-Mail-Adresse, `<name>@` und dahinter
+`losos.mail.domain`, macht lososd und schreibt sie bei jedem Start neu in die
+Personendatei. Authenticator-App und Passkeys hält
 LosOS Login, der eigene Anmeldedienst der Box, in seiner Datenbank unter
 `/var/lib/losos-login`, und das Geheimnis jeder App versiegelt es mit einem
 Schlüssel aus dem Speicher der Zugangsdaten. Der Bereich Dein Konto fügt sie

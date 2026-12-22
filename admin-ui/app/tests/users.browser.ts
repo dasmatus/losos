@@ -63,14 +63,14 @@ interface Person {
 }
 
 const PEOPLE: Person[] = [
-  { name: 'eva', displayName: 'Eva Novak', email: 'eva@mattbox.local', groups: ['losos-storage', 'losos-backup'], disabled: false },
-  { name: 'jan', displayName: 'Jan', email: 'jan@mattbox.local', groups: ['losos-admins'], disabled: false },
-  { name: 'matus', displayName: 'Matus', email: 'matus@mattbox.local', groups: ['losos-admins', 'losos-owner'], disabled: false },
-  { name: 'oma', displayName: 'Oma', email: 'oma@mattbox.local', groups: ['losos-viewers'], disabled: false },
+  { name: 'eva', displayName: 'Eva Novak', email: 'eva@mattbox.home.arpa', groups: ['losos-storage', 'losos-backup'], disabled: false },
+  { name: 'jan', displayName: 'Jan', email: 'jan@mattbox.home.arpa', groups: ['losos-admins'], disabled: false },
+  { name: 'matus', displayName: 'Matus', email: 'matus@mattbox.home.arpa', groups: ['losos-admins', 'losos-owner'], disabled: false },
+  { name: 'oma', displayName: 'Oma', email: 'oma@mattbox.home.arpa', groups: ['losos-viewers'], disabled: false },
   {
     name: 'ivo',
     displayName: 'Ivo',
-    email: 'ivo@mattbox.local',
+    email: 'ivo@mattbox.home.arpa',
     groups: ['losos-account', 'losos-two-factor'],
     disabled: false,
     twoFactor: true,
@@ -80,7 +80,7 @@ const PEOPLE: Person[] = [
   {
     name: 'zoe',
     displayName: 'Zoe',
-    email: 'zoe@mattbox.local',
+    email: 'zoe@mattbox.home.arpa',
     groups: ['losos-account', 'losos-locked'],
     disabled: false,
     twoFactor: false,
@@ -113,14 +113,14 @@ async function open({
   refuse = null,
   refuseRules = null,
   locale = 'en-US',
-  you = 'jan',
+  you = 'jan', shared = [],
 }: {
   path?: string;
   standalone?: boolean;
   refuse?: { status: number; error: string } | null;
   refuseRules?: { status: number; body: unknown } | null;
   locale?: string;
-  you?: string;
+  you?: string; shared?: string[];
 } = {}): Promise<{ page: Page; context: BrowserContext; errors: string[]; posts: { path: string; body: PostBody }[] }> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale });
   const page = await context.newPage();
@@ -142,7 +142,7 @@ async function open({
       admin: true,
       spareKey: false,
       sections: SECTIONS,
-      standalone,
+      standalone, shared,
     }),
   );
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
@@ -155,7 +155,7 @@ async function open({
     const b = body(route);
     posts.push({ path: '/api/people', body: b });
     if (refuse !== null) return json(route, refuse.status, { error: refuse.error });
-    people.push({ name: b.name, displayName: b.displayName || b.name, email: `${b.name}@mattbox.local`, groups: b.groups, disabled: false });
+    people.push({ name: b.name, displayName: b.displayName || b.name, email: `${b.name}@mattbox.home.arpa`, groups: b.groups, disabled: false });
     people.sort((a, z) => a.name.localeCompare(z.name));
     return json(route, 200, { name: b.name });
   });
@@ -272,18 +272,18 @@ await check('a box whose sign-in runs elsewhere has no Users pane', async () => 
 });
 
 await check('the list marks the owner and the caller and gives neither a button', async () => {
-  const { page, context, errors } = await open();
+  const { page, context, errors } = await open({ shared: ['mail'] });
   await page.getByTestId('users-people').waitFor();
   assert.equal(await page.getByTestId('users-person').count(), PEOPLE.length);
   const owner = row(page, 'matus');
   assert.match(await owner.innerText(), /Owner/);
-  assert.equal(await owner.getByRole('button').count(), 0);
+  assert.equal(await owner.locator('button:not([data-slot=popover-trigger])').count(), 0);
   const me = row(page, 'jan');
   assert.match(await me.innerText(), /You/);
-  assert.equal(await me.getByRole('button').count(), 0);
+  assert.equal(await me.locator('button:not([data-slot=popover-trigger])').count(), 0);
   const eva = row(page, 'eva');
   assert.match(await eva.innerText(), /Eva Novak/);
-  assert.match(await eva.innerText(), /eva · eva@mattbox\.local/);
+  assert.match(await eva.innerText(), /eva · eva@mattbox\.home\.arpa/);
   assert.match(await eva.innerText(), /Member/);
   assert.match(await eva.innerText(), /Can change: Storage, Backup/);
   assert.match(await row(page, 'oma').innerText(), /Member/);
@@ -293,11 +293,14 @@ await check('the list marks the owner and the caller and gives neither a button'
   assert.equal(await me.locator('[data-slot="avatar-role"][data-role="admin"]').count(), 1);
   assert.equal(await eva.locator('[data-slot="avatar-role"]').count(), 0);
   assert.deepEqual(
-    await eva.getByRole('button').allInnerTexts(),
+    await eva.locator('button:not([data-slot=popover-trigger])').allInnerTexts(),
     ['Access', 'New password', 'Remove'],
   );
   assert.deepEqual(errors, []);
   await context.close();
+  const without = await open();
+  assert.doesNotMatch(await row(without.page, 'eva').innerText(), /@/, 'an address shows on a box without Mail');
+  await without.context.close();
 });
 
 await check('a new person goes out once the name and password pass, with the groups chosen', async () => {

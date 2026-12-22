@@ -62,9 +62,12 @@ second password. Neither app shows a sign-in page of its own.
 The person who set up the box arrives in both apps as the owner's account,
 the one that holds the files and repositories from before. Anyone else gets
 an account of their own in each app the first time they open it, named
-after their sign-in name. Both apps show the full name and email address
-from LosOS Login, and follow when you change them under
-[Your account](#your-account).
+after their sign-in name. Both apps show the full name from LosOS Login, and
+follow when you change it under [Your account](#your-account).
+
+Nobody types an email address, not even the person who set up the box.
+Everyone's is their sign-in name at the box's [mail domain](mail#your-address),
+for example `eva@mattbox.home.arpa`.
 
 Through the internet, LosOS Login answers at the box's public address: its
 name on the edge, or a domain of your own once it is routed to the box.
@@ -95,7 +98,7 @@ section without changing anything. Anyone signed in sees the overview. The
 admin pages hide the panes a person cannot use.
 
 One more part, **Own account**, opens the **Your account** pane, where a
-person keeps their own name, email address, password and second factors.
+person keeps their own name, password and second factors.
 New people get it by default. Without it, a person cannot add an
 authenticator app or a passkey, and an administrator changes their password
 for them.
@@ -173,8 +176,8 @@ the spare key, which has no account.
   It colours buttons, links and the selected place in the sidebar, in the
   admin pages, LosOS Cloud and LosOS Repos, with or without JavaScript. Until
   you pick one, your pages stay teal.
-- **Your details**: your full name and email address. LosOS Cloud and LosOS
-  Git show the same ones. Only an administrator can change your sign-in
+- **Your details**: your full name. LosOS Cloud and LosOS Repos show the
+  same one. Only an administrator can change your sign-in
   name.
 - **Password**: when you last changed it and when it runs out, if the box
   has that rule. A new password follows the same rules as the first one, and

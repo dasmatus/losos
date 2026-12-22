@@ -1,8 +1,9 @@
 import { toast as sonner } from "sonner";
 import { Toaster as StatusStack } from "./sonner";
 import { Confirmations } from "./toaster";
-import { confirm, dismissAllConfirmations, type ToastAction } from "./use-toast";
+import { confirm, dismissAllConfirmations } from "./use-toast";
 import type { HandbookEntry } from "@/lib/handbook";
+import { helpAction, type NotificationAction } from "@/lib/notification-actions";
 import { recordNotification, type NotificationSource } from "@/lib/notification-center";
 
 /* Status updates and confirmations, in the shape of a macOS notification.
@@ -30,20 +31,24 @@ import { recordNotification, type NotificationSource } from "@/lib/notification-
  * settled or dismissed.
  *
  * An error names its handbook page (`help`, lib/handbook.ts) and the toast
- * carries a "What to do" link to it; `index` when no page fits. Every
+ * carries an icon that opens it; `index` when no page fits. Every
  * toast.error() call passes one, so no refusal leaves the owner with only
  * the box's sentence.
  *
- * Both kinds are recorded in the notification centre (lib/notification-center.ts)
- * as they are raised, so the history at the bell outlives the corner. With Do
- * not disturb on, the record is still made but marked queued and neither
- * stack is called: this file is the one switch that decides both. */
+ * The notification centre (lib/notification-center.ts) keeps every error, and
+ * of the rest only what says `keep`: something somebody else did, a security
+ * change, or the end of a job a person may have walked away from. A small
+ * change of one's own ("Profile saved") is a toast and nothing more. With Do
+ * not disturb on, what is kept goes to the bell and not to the corner; the
+ * answer to a person's own click still shows, or it would be lost. */
 
 export interface StatusOptions {
   /** A stable name, so a later status replaces it and a confirmation can settle it. */
   id?: string;
   /** How long it stays, in milliseconds; Infinity until settled or dismissed. */
   duration?: number;
+  /** Whether the notification centre keeps it too. */
+  keep?: boolean;
   /** Who the notification centre credits with this event; "system" by default. */
   source?: NotificationSource;
 }
@@ -51,10 +56,12 @@ export interface StatusOptions {
 export interface ConfirmOptions {
   /** How long it stays, in milliseconds. Defaults per tone. */
   duration?: number;
+  /** Whether the notification centre keeps it too; an error always is. */
+  keep?: boolean;
   /** The id of the status this confirmation answers; it is dismissed first. */
   settles?: string;
-  /** A button on it, for the one thing to do next. */
-  action?: ToastAction;
+  /** An icon on it and on its entry under the bell, for the one thing to do next. */
+  action?: NotificationAction;
   /** Who the notification centre credits with this event; "system" by default. */
   source?: NotificationSource;
 }
@@ -77,10 +84,10 @@ export const CONFIRM_MS: Record<ConfirmTone, number> = {
 };
 
 function status(title: string, description?: string, options: StatusOptions = {}): string | number {
-  /* Every event is kept, even while Do not disturb holds the corner: the
-   * `queued` answer says no toast was raised for this one. */
-  const recorded = recordNotification({ title, description, source: options.source, tone: "info" });
-  if (recorded.queued) return `queued-${recorded.id}`;
+  if (options.keep === true) {
+    const recorded = recordNotification({ title, description, source: options.source, tone: "info" });
+    if (recorded.queued) return `queued-${recorded.id}`;
+  }
   return sonner.info(title, {
     ...(options.id !== undefined ? { id: options.id } : {}),
     duration: options.duration ?? STATUS_MS,
@@ -94,22 +101,23 @@ function settle(
   description?: string,
   options: ConfirmOptions & { help?: HandbookEntry } = {},
 ): string {
-  const recorded = recordNotification({
-    title,
-    description,
-    source: options.source,
-    tone: tone === "error" ? "error" : "success",
-  });
+  const actions = [
+    ...(options.action !== undefined ? [options.action] : []),
+    ...(options.help !== undefined ? [helpAction(options.help)] : []),
+  ];
+  const recorded =
+    tone === "error" || options.keep === true
+      ? recordNotification({ title, description, actions, source: options.source, tone: tone === "error" ? "error" : "success" })
+      : undefined;
   // An outcome still replaces the status that announced it, even when the
   // outcome itself is held back by Do not disturb.
   if (options.settles !== undefined) sonner.dismiss(options.settles);
-  if (recorded.queued) return `queued-${recorded.id}`;
+  if (recorded?.queued === true) return `queued-${recorded.id}`;
   return confirm({
     tone,
     title,
     ...(description !== undefined && description.length > 0 ? { description } : {}),
-    ...(options.help !== undefined ? { help: options.help } : {}),
-    ...(options.action !== undefined ? { action: options.action } : {}),
+    actions,
     duration: options.duration ?? CONFIRM_MS[tone],
   });
 }

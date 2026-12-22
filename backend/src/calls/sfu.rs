@@ -14,6 +14,8 @@
 
 use super::admit::{CallId, Calls, ParticipantId, Refusal, UserId};
 use super::relay;
+use super::rings::{Rings, Sign};
+use super::rings_wire::RingMsg;
 use super::tap::{Kind, Tap};
 use super::wire::{screen_stream_id, stream_id, MemberInfo, ServerMsg};
 use std::collections::VecDeque;
@@ -28,6 +30,10 @@ use tokio::net::UdpSocket;
 use tokio::sync::{mpsc, oneshot};
 
 mod join;
+mod ring;
+mod socket;
+
+use socket::{Datagram, Out, Socket};
 
 pub type Reply<T> = oneshot::Sender<Result<T, Refusal>>;
 
@@ -96,6 +102,21 @@ pub enum Command {
         on: bool,
         reply: Reply<()>,
     },
+    /// Call `call` rings the people it invites, as `sign` says.
+    Ring {
+        call: CallId,
+        sign: Sign,
+    },
+    /// A page of `user`'s wants to hear their calls ring.
+    Watch {
+        user: UserId,
+        out: mpsc::UnboundedSender<RingMsg>,
+    },
+    /// `user` says no to the call that rings them.
+    Decline {
+        call: CallId,
+        user: UserId,
+    },
 }
 
 /// Who is joining: a person of the room, or a guest on a link.
@@ -128,38 +149,6 @@ pub struct Config {
 pub struct Media {
     pub socket: UdpSocket,
     pub offered: SocketAddr,
-}
-
-/// Where str0m's answers from one offered address go out.
-#[derive(Clone)]
-enum Out {
-    Udp(Arc<UdpSocket>),
-    /// The edge's address with this index on the relay link.
-    Relay(relay::Link, u8),
-}
-
-#[derive(Clone)]
-struct Socket {
-    out: Out,
-    offered: SocketAddr,
-}
-
-impl Socket {
-    /// A full send buffer drops the datagram, as the network would.
-    fn send(&self, packet: &[u8], to: SocketAddr) {
-        match &self.out {
-            Out::Udp(socket) => {
-                let _ = socket.try_send_to(packet, to);
-            }
-            Out::Relay(link, index) => link.send(*index, to, packet),
-        }
-    }
-}
-
-struct Datagram {
-    data: Vec<u8>,
-    source: SocketAddr,
-    destination: SocketAddr,
 }
 
 /// Run the loop until every command sender is dropped.
@@ -237,6 +226,7 @@ pub async fn run(config: Config, mut commands: mpsc::Receiver<Command>) {
         addrs,
         tap: config.tap,
         next_pid: 1,
+        rings: Rings::default(),
     };
 
     loop {
@@ -264,6 +254,7 @@ struct Sfu {
     addrs: Vec<SocketAddr>,
     tap: Option<Tap>,
     next_pid: ParticipantId,
+    rings: Rings,
 }
 
 impl Sfu {
@@ -310,16 +301,7 @@ impl Sfu {
                     let _ = reply.send(call.is_none_or(|id| !self.calls.has_people(&id)));
                 }
             }
-            Command::Screen { pid, on } => {
-                let Some(c) = self.client(pid) else {
-                    return;
-                };
-                if c.screen != on {
-                    c.screen = on;
-                    let call = c.call.clone();
-                    self.announce(&call);
-                }
-            }
+            Command::Screen { pid, on } => self.screen(pid, on),
             Command::Relay { from, to, body } => {
                 let Some(call) = self
                     .clients
@@ -365,7 +347,19 @@ impl Sfu {
                 }
                 let _ = reply.send(r);
             }
+            Command::Ring { call, sign } => self.ring(&call, sign),
+            Command::Watch { user, out } => self.rings.watch(user, out, now),
+            Command::Decline { call, user } => self.decline(&call, &user),
         }
+    }
+
+    fn screen(&mut self, pid: ParticipantId, on: bool) {
+        let Some(client) = self.client(pid).filter(|client| client.screen != on) else {
+            return;
+        };
+        client.screen = on;
+        let call = client.call.clone();
+        self.announce(&call);
     }
 
     fn client(&mut self, pid: ParticipantId) -> Option<&mut Client> {
@@ -477,6 +471,7 @@ impl Sfu {
                 timeout = timeout.min(t);
             }
             if queue.is_empty() {
+                self.rings.follow(&self.calls, Instant::now());
                 return timeout;
             }
             while let Some(p) = queue.pop_front() {

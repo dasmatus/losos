@@ -146,4 +146,24 @@ export default defineMessages({
     sk: "Odstránené z profilu používateľa {name}",
     de: "Aus dem Profil von {name} entfernt",
   },
+
+  "profile.card.open": { en: "About {name}", sk: "Profil: {name}", de: "Profil von {name}" },
+  "profile.card.edit": { en: "Edit your profile", sk: "Upraviť svoj profil", de: "Dein Profil bearbeiten" },
+  "profile.card.inBook": { en: "In your contacts", sk: "Vo vašich kontaktoch", de: "In deinen Kontakten" },
+  "profile.card.added": {
+    en: "{name} is in your contacts",
+    sk: "{name} je vo vašich kontaktoch",
+    de: "{name} ist in deinen Kontakten",
+  },
+  "profile.card.addFailed": {
+    en: "{name} could not be added to your contacts.",
+    sk: "Kontakt {name} sa nepodarilo pridať.",
+    de: "{name} konnte nicht zu deinen Kontakten hinzugefügt werden.",
+  },
+  "profile.card.direct": { en: "Direct messages", sk: "Priame správy", de: "Direktnachrichten" },
+  "profile.card.none": { en: "Nothing in common yet.", sk: "Zatiaľ nič spoločné.", de: "Noch nichts Gemeinsames." },
+  "profile.card.wrote.topic": { en: "Topic", sk: "Téma", de: "Thema" },
+  "profile.card.wrote.reply": { en: "Reply", sk: "Odpoveď", de: "Antwort" },
+  "profile.card.wrote.message": { en: "Message", sk: "Správa", de: "Nachricht" },
+  "profile.card.wrote.article": { en: "Article", sk: "Článok", de: "Artikel" },
 });

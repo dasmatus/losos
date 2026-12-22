@@ -206,27 +206,6 @@ export function Tiles({items}: {items: Feature[]}): ReactNode {
   );
 }
 
-export type Step = {title: ReactNode; body: ReactNode; to: string; link: ReactNode};
-
-export function Steps({items}: {items: Step[]}): ReactNode {
-  return (
-    <ol className={styles.steps}>
-      {items.map((s, i) => (
-        <li key={i} className={styles.step}>
-          <span className={styles.stepNumber} aria-hidden="true">
-            {i + 1}
-          </span>
-          <h3 className={styles.itemTitle}>{s.title}</h3>
-          <p className={styles.itemBody}>{s.body}</p>
-          <Link className={styles.more} to={s.to}>
-            {s.link}
-          </Link>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /* Planned, each with the page that says how far along it is, and its parts
  * in order with the ones already shipped crossed off. The list is the
  * project page's "What is done and what is planned" plus what the code

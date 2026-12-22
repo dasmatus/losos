@@ -333,7 +333,7 @@ function Open({
                     {issue.assignee === null ? (
                       <span className="text-muted">{t("tracker.unassigned")}</span>
                     ) : (
-                      <Person login={issue.assignee} name={nameOf(issue.assignee)} />
+                      <Person login={issue.assignee} name={nameOf(issue.assignee)} plain />
                     )}
                   </PropButton>
                 }

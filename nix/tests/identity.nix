@@ -196,7 +196,7 @@ pkgs.testers.nixosTest {
         code, body = api("/api/me", extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 200 and json.loads(body)["spareKey"] is True, (code, body)
         assert status(f"http://{BOX}/auth/api/health") == "200"
-        box.systemctl("stop losos-login.service")
+        box.systemctl("stop losos-login.path losos-login.service")  # the path would start it again
         code, _ = api("/api/state", extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 200, code
         # The admin pages ask this, over plain http too, and wait while it
@@ -205,7 +205,7 @@ pkgs.testers.nixosTest {
         # Without the key, LosOS Login being down reads as signed out, not 500.
         code, _ = api("/api/me")
         assert code == 401, code
-        box.systemctl("start losos-login.service")
+        box.systemctl("start losos-login.path losos-login.service")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
         # The spare key cannot make a second first administrator.
@@ -257,7 +257,6 @@ pkgs.testers.nixosTest {
             data={
                 "name": "eva",
                 "displayName": "Eva",
-                "email": "eva@mattbox.local",
                 "password": "Eva-Long-Password-3",
                 "groups": ["losos-backup"],
             },
@@ -319,9 +318,9 @@ pkgs.testers.nixosTest {
         # A fresh sign-in, after the restarts above.
         cookie = sign_in("matus", PASSWORD)
         got = git(cookie)
-        # The claim's address is <name>@<the box's hostname>.local.
-        assert got[:2] == ("notshared", "matus") and got[2].startswith("matus@"), got
-        assert git(eva) == ("eva", "Eva", "eva@mattbox.local"), git(eva)
+        # Nobody typed an address: each is <name>@<hostName>.home.arpa.
+        assert got == ("notshared", "matus", "matus@mattbox.home.arpa"), got
+        assert git(eva) == ("eva", "Eva", "eva@mattbox.home.arpa"), git(eva)
         assert git() == (None, None, None)
         forged = "-H 'X-Losos-Cloud-User: notshared' -H 'X-Losos-Cloud-Name: x'"
         assert git(extra=forged) == (None, None, None)
@@ -513,18 +512,18 @@ pkgs.testers.nixosTest {
 
     def add_app(cookie, password, wrong_first=False):
         """Add an authenticator app the way LosOS Login's settings page does:
-        the password typed again first, then the app's secret and its first
-        code. Returns the app's secret and the session's cookie."""
+        the password again, unless typed in the last five minutes, then the
+        app's secret and first code. Returns the secret and the cookie."""
         code, body, cookie = login_api("/secondfactor/totp/register", cookie, method="PUT")
-        assert code == 403 and body["data"]["reason"] == "elevation", (code, body)
         if wrong_first:
             # Once only: three wrong passwords from one address are a ban.
-            code, body, cookie = login_api("/user/session/elevation", cookie,
-                                           data={"password": "Not-The-Password-1"})
-            assert code == 400, (code, body)
-        code, body, cookie = login_api("/user/session/elevation", cookie, data={"password": password})
-        assert code == 200 and body["status"] == "OK", (code, body)
-        code, body, cookie = login_api("/secondfactor/totp/register", cookie, method="PUT")
+            assert code == 403, (code, body)
+            assert login_api("/user/session/elevation", cookie, data={"password": "Not-The-Password-1"})[0] == 400
+        if code == 403:
+            assert body["data"]["reason"] == "elevation", body
+            code, body, cookie = login_api("/user/session/elevation", cookie, data={"password": password})
+            assert code == 200 and body["status"] == "OK", (code, body)
+            code, body, cookie = login_api("/secondfactor/totp/register", cookie, method="PUT")
         assert code == 200, (code, body)
         secret = body["data"]["base32_secret"]
         code, body, cookie = login_api("/secondfactor/totp/register", cookie, data={"token": totp(secret)})
@@ -583,11 +582,11 @@ pkgs.testers.nixosTest {
                          "/./repos/api/v1/user", "/%72epos/api/v1/user")
         }
 
-    with subtest("a person with Own account sets their own name and address"):
+    with subtest("a person with Own account sets their own name, never their address"):
         for name, pw, access in [("oma", "Oma-Long-Password-6", ["losos-account"]),
                                  ("ivo", "Ivo-Long-Password-8", ["losos-backup"])]:
             code, body = api("/api/people", cookie, method="POST", data={
-                "name": name, "displayName": name.title(), "email": f"{name}@mattbox.local",
+                "name": name, "displayName": name.title(),
                 "password": pw, "groups": access,
             })
             assert code == 200, (code, body)
@@ -599,7 +598,7 @@ pkgs.testers.nixosTest {
         code, body = api("/api/account", oma)
         assert code == 200, (code, body)
         mine = json.loads(body)
-        assert mine["name"] == "oma" and mine["email"] == "oma@mattbox.local", mine
+        assert mine["name"] == "oma" and mine["email"] == "oma@mattbox.home.arpa", mine
         assert mine["factors"] == {"app": False, "passkeys": []} and mine["locked"] == [], mine
         assert mine["rules"] == {"twoFactor": False, "passwordDays": 0}, mine
         assert mine["passwordExpiresAt"] is None and mine["passwordSetAt"] > 0, mine
@@ -607,11 +606,9 @@ pkgs.testers.nixosTest {
                          data={"displayName": "Oma Horvathova", "email": "oma@example.org"})
         assert code == 200, (code, body)
         file = json.loads(box.succeed(f"cat {PEOPLE}"))["users"]["oma"]
-        assert file["displayname"] == "Oma Horvathova" and file["email"] == "oma@example.org", file
+        assert file["displayname"] == "Oma Horvathova" and file["email"] == "oma@mattbox.home.arpa", file
         assert file["groups"] == ["losos-account"], file
-        for bad in [{"displayName": "", "email": "oma@example.org"},
-                    {"displayName": "Oma", "email": "not an address"},
-                    {"displayName": "Oma"}]:
+        for bad in [{"displayName": ""}, {"displayName": "Oma\nHorvathova"}, {"email": "oma@example.org"}]:
             assert api("/api/account", oma, method="POST", data=bad)[0] == 400, bad
         # Without the access a person has no account page, and the spare
         # key has no account; an administrator has one.
