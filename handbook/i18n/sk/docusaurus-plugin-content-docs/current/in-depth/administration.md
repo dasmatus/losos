@@ -181,8 +181,10 @@ na zariadení nemôže ani jednej aplikácii pomenovať človeka. Mená
 `notshared`, `shared` a `losos` sú vyhradené pre vlastné účty zariadenia.
 
 Každý človek so skupinou `losos-account` (Vlastný účet na paneli
-Používatelia) si spravuje vlastné meno, e-mailovú adresu a heslo cez `GET` a
-`POST /api/account`. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
+Používatelia) si spravuje vlastné meno a heslo cez `GET` a
+`POST /api/account`. E-mailovú adresu, `<meno>@` a za tým
+`losos.mail.domain`, mu vytvorí lososd a pri každom štarte ju znova zapíše do
+súboru ľudí. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
 vlastná prihlasovacia služba zariadenia, vo svojej databáze v
 `/var/lib/losos-login` a tajomstvo každej aplikácie zapečatí kľúčom z
 úložiska prihlasovacích údajov. Panel Váš účet ich pridáva a odstraňuje cez

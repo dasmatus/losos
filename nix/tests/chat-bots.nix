@@ -16,6 +16,9 @@
 #   * an edit asks nothing again, and neither does lososd starting anew;
 #   * with the master AI switch off no assistant joins or answers.
 #
+# Before that, chat-bots/first_start.py leaves Synapse the database a killed
+# first start leaves, and checks that chat comes up (modules/chat-first-start.nix).
+#
 #   nix build .#checks.x86_64-linux.losos-chat-bots   # result/shots/
 { pkgs }:
 
@@ -99,7 +102,10 @@ pkgs.testers.nixosTest {
         };
         users.groups.notshared.gid = 1000;
         systemd.tmpfiles.rules = [ "d /home/notshared/data 0700 notshared notshared -" ];
-        environment.systemPackages = [ pkgs.curl ];
+        environment.systemPackages = [
+          pkgs.curl
+          pkgs.sqlite
+        ];
         virtualisation = {
           memorySize = 3072;
           cores = 2;
@@ -112,5 +118,6 @@ pkgs.testers.nixosTest {
     CAPTURE = "${screens.capture}/bin/losos-capture"
   ''
   + builtins.readFile ./chat-bots/matrix.py
+  + builtins.readFile ./chat-bots/first_start.py
   + builtins.readFile ./chat-bots/script.py;
 }

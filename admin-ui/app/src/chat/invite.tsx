@@ -9,10 +9,12 @@ import { failed, PeoplePicker } from "./dialogs";
 import { friendlyMemberLabel } from "./mentions";
 import { roomName } from "./model";
 import { isAssistant } from "./room-invites";
+import { useBotsAllowed } from "./bot-filter";
 
 /** Invite people and assistants to a room that exists. */
 export function InviteDialog({ client, room, open, onOpenChange }: { client: MatrixClient; room: Room; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
+  const botsOn = useBotsAllowed();
   const [busy, setBusy] = React.useState<string | null>(null);
   /* An assistant picked for a room it could not read. */
   const [refused, setRefused] = React.useState<string | null>(null);
@@ -34,6 +36,7 @@ export function InviteDialog({ client, room, open, onOpenChange }: { client: Mat
         )}
         {open && (
           <PeoplePicker
+            bots={botsOn}
             client={client}
             exclude={exclude}
             busy={busy}
