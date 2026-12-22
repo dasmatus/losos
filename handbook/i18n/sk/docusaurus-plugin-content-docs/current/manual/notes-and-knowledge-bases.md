@@ -7,8 +7,9 @@ slug: /manual/notes-and-knowledge-bases
 # Poznámky a znalostné bázy
 
 **Poznámky** v [LosOS Cloud](losos-cloud) otvárajú priečinok poznámok,
-súborov `.note` a `.md`, tak, ako Obsidian otvára trezor (vault): poznámky vľavo, otvorenú
-poznámku v strede a vedľa nej poznámky, ktoré na ňu odkazujú. Trezor
+súborov `.note` a `.md`, tak, ako Obsidian otvára trezor (vault). Stránka
+vypíše poznámky, naposledy zmenenú hore, a v bočnom paneli sú pod položkou
+**Cloud**. Pri otvorenej poznámke sú vedľa nej tie, ktoré na ňu odkazujú. Trezor
 Obsidianu synchronizovaný do LosOS Cloud sa otvorí taký, aký je, s
 odkazmi, vloženými časťami, štítkami aj plátnami (canvas). Kým zariadenie
 zdieľa a je v sieti zariadení (mesh), môžete priečinok poznámok zverejniť
@@ -18,6 +19,10 @@ aj ako znalostnú bázu: stránku, ktorú ľudia čítajú v prehliadači.
 
 - **Poznámky** v bočnom paneli otvoria priečinok `Notes` vo vašich
   súboroch. Vytvorí sa pri prvom otvorení.
+- Šípka vedľa položky **Poznámky** v bočnom paneli rozbalí priečinok
+  priamo tam: jeho graf, štítky, priečinky a poznámky. Je na každej
+  stránke zariadenia, takže k poznámke sa odkiaľkoľvek dostanete jedným
+  kliknutím.
 - V časti **Súbory** kliknite pravým tlačidlom na ľubovoľný priečinok a
   vyberte **Otvoriť ako poznámky**.
 - V časti **Súbory** kliknite na súbor `.note` alebo `.md`. Otvorí sa vo
@@ -67,7 +72,7 @@ Obsidiane, nechajte ako `.md`.
 
 ## Čítanie poznámky \{#reading-a-note}
 
-![Poznámky v LosOS Cloud s otvorenou poznámkou Home: vľavo zoznam poznámok a Štítky; uprostred Vlastnosti poznámky, callout, zoznam úloh This week a tabuľka Beds; vpravo Lokálny graf, Odkazujú sem, Odkazuje na, Ešte nenapísané a Osnova.](@site/docs/img/notes-open-sk.png)
+![Poznámky v LosOS Cloud s otvorenou poznámkou Home: v bočnom paneli pod položkou Cloud rozbalené Poznámky s grafom, štítkami, priečinkami a poznámkami; uprostred Vlastnosti poznámky, callout, zoznam úloh This week a tabuľka Beds; vpravo Lokálny graf, Odkazujú sem, Odkazuje na, Ešte nenapísané a Osnova.](@site/docs/img/notes-open-sk.png)
 
 Poznámky rozumejú obom druhom Markdownu, ktoré ľudia píšu, v súboroch
 `.note` aj `.md`:
@@ -107,14 +112,21 @@ políčkom.
   [lišta s akciami](admin-pages#the-bar-over-a-selection).
 - **Myšlienková mapa** nakreslí nadpisy poznámky a zoznamy pod nimi ako
   vetvy. Kliknutím na vetvu nadpisu si prečítate tú časť.
-- Tlačidlo **Graf všetkých poznámok** nad poznámkami ukáže každú poznámku
-  v priečinku a každý odkaz medzi nimi. Prepínače pridajú štítky, prílohy,
+- **Graf** pod položkou **Poznámky** v bočnom paneli
+  ukáže každú poznámku v priečinku a každý odkaz medzi nimi. Prepínače pridajú štítky, prílohy,
   odkazy na ešte nenapísané poznámky a poznámky, na ktoré nič neodkazuje.
   Pole filtruje podľa názvu.
 
-Vyhľadávacie pole nad poznámkami nájde slová v názvoch aj v texte.
-**Štítky** zobrazia všetky štítky; kliknutím na štítok uvidíte jeho
-poznámky.
+**Štítky** pod položkou **Poznámky** v bočnom paneli zobrazia všetky
+štítky. Kliknutím na štítok uvidíte jeho poznámky.
+
+## Nájdite poznámku \{#find-a-note}
+
+[Hľadanie v hornej časti bočného panela](admin-pages#search) nájde
+poznámky podľa názvu, aliasu aj slov v nich, z ktorejkoľvek stránky. Keď
+napíšete `#` a slovo, nájde štítok. Na stránke Poznámky sa otvorí s
+poznámkami zmenenými naposledy a ponúkne aj to, čo stránka vie, napríklad
+**Nová poznámka** a **Graf všetkých poznámok**.
 
 ## Zverejnite priečinok ako znalostnú bázu \{#publish-a-folder-as-a-knowledge-base}
 

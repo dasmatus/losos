@@ -56,7 +56,7 @@ people in itself.
 ## Search
 
 The magnifier at the top of the sidebar opens one list that finds pages,
-apps, files, repositories and issues. Ctrl+Shift+P on any admin page opens it too
+apps, files, notes, repositories and issues. Ctrl+Shift+P on any admin page opens it too
 (Cmd+Shift+P on a Mac), as does Ctrl+K (Cmd+K on a Mac), and so does typing a
 colon anywhere outside a text field. It finds:
 
@@ -64,6 +64,8 @@ colon anywhere outside a text field. It finds:
   "hostname", in the language on screen or in English
 - the apps in LosOS Cloud, and LosOS Repos
 - files and folders in LosOS Cloud, by name
+- [notes](notes-and-knowledge-bases#find-a-note), by name and by the words
+  in them, and their tags after a `#`
 - LosOS Sheets and your workbooks, by name
 - repositories in LosOS Repos
 - issues in LosOS Repos, by their words or their key such as `BT-12`; with

@@ -57,7 +57,7 @@
       "constant": 3
     },
     "admin-ui/app/src/bots/bot-dialog.tsx": {
-      "constant": 3
+      "constant": 1
     },
     "admin-ui/app/src/calendar/app.tsx": {
       "constant": 2
@@ -174,7 +174,7 @@
       "constant": 1
     },
     "admin-ui/app/src/cloud/notes/page.tsx": {
-      "constant": 3
+      "constant": 2
     },
     "admin-ui/app/src/cloud/office/api.ts": {
       "constant": 1
@@ -551,9 +551,6 @@
     "admin-ui/app/src/repos/paths.ts": {
       "long-doc-comment": 1,
       "constant": 1
-    },
-    "admin-ui/app/src/repos/pull.tsx": {
-      "constant": 4
     },
     "admin-ui/app/src/repos/tracker/api.ts": {
       "constant": 1
@@ -1045,9 +1042,6 @@
     },
     "admin-ui/app/tests/repos-mdx.browser.ts": {
       "constant": 6
-    },
-    "admin-ui/app/tests/repos.browser.ts": {
-      "constant": 7
     },
     "admin-ui/app/tests/sensitive-detector.unit.ts": {
       "constant": 1

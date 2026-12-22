@@ -9,7 +9,7 @@ mdx:
 
 # Im Detail
 
-![Die Übersicht einer Box namens mattbox.](@site/docs/img/overview-de.png)
+![Die Übersicht für Juraj mit den letzten Dateien des Teams.](@site/docs/img/overview-de.png)
 
 Der Rest dieses Handbuchs richtet sich an die Besitzer einer Box. Dieses
 Kapitel ist für die Leute, die LosOS bauen, eine Edge betreiben oder ein
