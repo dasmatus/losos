@@ -371,7 +371,7 @@
       "short-name": 1
     },
     "backend/plugins/basic/src/lib.rs": {
-      "free-function": 11,
+      "free-function": 9,
       "long-doc-comment": 1
     },
     "backend/plugins/basic/src/pages.rs": {
@@ -1373,7 +1373,7 @@
     },
     "backend/src/http.rs": {
       "constant": 28,
-      "free-function": 301,
+      "free-function": 298,
       "long-doc-comment": 17,
       "short-name": 18
     },
@@ -1411,8 +1411,8 @@
     "backend/src/io_backend.rs": {
       "constant": 19,
       "free-function": 57,
-      "long-doc-comment": 17,
-      "short-name": 2
+      "long-doc-comment": 19,
+      "short-name": 3
     },
     "backend/src/jsx.rs": {
       "constant": 8,
@@ -1661,8 +1661,8 @@
       "long-doc-comment": 1
     },
     "backend/src/store.rs": {
-      "constant": 20,
-      "free-function": 55,
+      "constant": 5,
+      "free-function": 46,
       "long-doc-comment": 1,
       "short-name": 12
     },

@@ -1,5 +1,5 @@
 # nixos-test-vms config for the add-on gate on the Apps pane
-# (admin-ui/app/src/store/shelf.tsx, backend/plugins/gate). A box with the
+# (admin-ui/app/src/store/gate.tsx, backend/plugins/gate). A box with the
 # real lososd, nginx, LosOS Login and admin UI, and a laptop with a browser.
 # Add-ons run only over a primary or tertiary edge connection: with no edge
 # or a secondary path the pane says why and an install gets 409 (noEdge,
@@ -22,7 +22,7 @@ let
 
   appsReady = {
     role = "heading";
-    name = "Apps";
+    name = if after then "MCP / assistants" else "Apps";
   };
   notice = {
     selector = "[data-testid=store-mcps-gate]";
@@ -30,7 +30,7 @@ let
 
   shot = name: steps: {
     inherit name steps;
-    path = "/apps";
+    path = if after then "/apps?view=mcp" else "/apps";
     waitFor = appsReady;
   };
 

@@ -3168,7 +3168,7 @@ dependencies = [
  "p384",
  "pkcs8 0.11.0",
  "rand 0.10.5",
- "rcgen 0.14.12",
+ "rcgen",
  "sec1 0.8.1",
  "sha2 0.11.3",
  "signature 3.0.0",
@@ -5036,7 +5036,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d75e94d66081e4d8dcd098bd8dc5254800fea14a26389b298410158d834de167"
 dependencies = [
  "byteorder",
- "png 0.18.1",
+ "png",
 ]
 
 [[package]]
@@ -5298,7 +5298,7 @@ dependencies = [
  "image-webp",
  "moxcms",
  "num-traits",
- "png 0.18.1",
+ "png",
  "tiff",
  "zune-core",
  "zune-jpeg",
@@ -5502,6 +5502,15 @@ name = "itertools"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+dependencies = [
+ "either",
+]
+
+[[package]]
+name = "itertools"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
 dependencies = [
  "either",
 ]
@@ -6167,10 +6176,10 @@ dependencies = [
  "losos-access",
  "miette",
  "num-traits",
- "png 0.17.16",
+ "png",
  "rand 0.10.5",
  "ratatui",
- "rcgen 0.13.2",
+ "rcgen",
  "ring 0.17.14",
  "rustls 0.23.47",
  "rustls-pki-types",
@@ -6186,7 +6195,7 @@ dependencies = [
  "unicode-width 0.2.3",
  "ureq",
  "url",
- "webpki-roots 0.26.11",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -6194,7 +6203,7 @@ name = "losos-access"
 version = "0.1.0"
 dependencies = [
  "aes 0.9.4",
- "base64 0.22.1",
+ "base64 0.23.1",
  "cfb-mode",
  "cipher 0.5.2",
  "ed25519-dalek 3.0.0",
@@ -6477,7 +6486,7 @@ name = "losos-pin-gate"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
- "rcgen 0.14.12",
+ "rcgen",
  "rustls 0.23.47",
  "sha2 0.11.3",
  "tokio",
@@ -6676,7 +6685,7 @@ dependencies = [
  "prost",
  "quinn",
  "rand 0.10.5",
- "rcgen 0.14.12",
+ "rcgen",
  "reqwest",
  "ring 0.17.14",
  "rsa",
@@ -7159,7 +7168,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
- "png 0.18.1",
+ "png",
  "serde",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
@@ -7763,9 +7772,9 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "orchard"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae7ceb7b5387bd76cf3c0712f57708795c925cecf097036cedb60b5c3706e8f"
+checksum = "352cc92c2c8888a0aaa8dae74c718cdbabe72b75329af945717488d528c55d82"
 dependencies = [
  "aes 0.9.4",
  "bitvec",
@@ -7851,9 +7860,9 @@ checksum = "87951d615e539b79093477ecd12fd25e8870d41a7f842dfb76bbda747f971117"
 
 [[package]]
 name = "oxc"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "310f666e5f5f0472121cbf6c3bbf88a9edb04f7a9d69a162b27e2ca503117411"
+checksum = "83634cd79103cc43afcb2345b6fa8ae7d8956dec1015e9205176a862a9715368"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -7885,9 +7894,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_allocator"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8cd84b91eac32875df49acbea713a22ea75e01d7d0697851268a91b1b1209e4"
+checksum = "b3fbb8265e7955868b2535456ad5b35069a902135a87036fc079c4ae44df1318"
 dependencies = [
  "allocator-api2 0.2.21",
  "hashbrown 0.17.2",
@@ -7897,9 +7906,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_ast"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "296d37ceb1536c228787c5370537304972b1e6b364af9dc60002d7400dda986e"
+checksum = "0b86e101ab4484b7b46f8cb427a44f0771bc1718db6c1cc90581c64fe80164e2"
 dependencies = [
  "bitflags 2.13.2",
  "oxc_allocator",
@@ -7915,9 +7924,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_ast_macros"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c186c2c08c187562f0395b4c128ad6b0f530bf95736c182c033c7952090d6a87"
+checksum = "63d79e5c84c03c6539683927c33ea58d470877e791d3fb4c520ad51a0062003e"
 dependencies = [
  "phf 0.14.0",
  "proc-macro2",
@@ -7927,9 +7936,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_ast_visit"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5fe673586ce03d72c5f1812285e0760c178c7467b1424227bab9b6d5eb6acbf"
+checksum = "8a6f91e8e1b8806dddb48cd87c935e867d2f03db8edd700a135b0a0fbe2bec70"
 dependencies = [
  "oxc_allocator",
  "oxc_ast",
@@ -7939,9 +7948,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_codegen"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32045f0bdd9cbb957f6d7f60046ae2eb92b374fdf07f13c9696b14d0062830b6"
+checksum = "c33a4f549749f583d10a86f87f95b132b2daf574bd4cce53b6c9537ecd672624"
 dependencies = [
  "bitflags 2.13.2",
  "cow-utils",
@@ -7961,9 +7970,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_compat"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbcb82395a72088e2d4bc74a04674729a2fd69a1956364f387161f0c73784e7a"
+checksum = "a9a04821c1c29a68655cf7aff921577f98986dcbc6e2b62dc72c924b648bf948"
 dependencies = [
  "cow-utils",
  "oxc-browserslist",
@@ -7974,18 +7983,15 @@ dependencies = [
 
 [[package]]
 name = "oxc_data_structures"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8c0621cfcad8fd57171fb1f7406e354a79057a031aebebb7a4c4fbcb24cd268"
-dependencies = [
- "ropey",
-]
+checksum = "c18667bf56f05a000aec23f0b12b8a29bf85ac52e44924cfddc0f65de63e49dc"
 
 [[package]]
 name = "oxc_diagnostics"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f231ad8b3e02bbbf408ec79713a3a680fbf4e4656526b1d9725e0af495720f7"
+checksum = "49b74a0ac4a66c4c5062e9a4b7ab35e369ef85c9c948f547d50e026fb34cb3c4"
 dependencies = [
  "bytecount",
  "cow-utils",
@@ -8001,9 +8007,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_ecmascript"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0379a5cb1c9313de2759ccfdde95cf84a46bd3db3833033df0f826763515f53"
+checksum = "4471e53eac543abcc5f0b712f3589bf886bc4b15a90f3911b7f13b583663e914"
 dependencies = [
  "itoa",
  "memchr",
@@ -8020,9 +8026,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_estree"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e4049cac2ae24b2a18b78dbbbee69b6051906283cf807f59b59530b42a29252"
+checksum = "4285e6192eefffcb6d2109e4f9bb4289ec4b2f7b7063c06045c6e725fb61d5ca"
 
 [[package]]
 name = "oxc_index"
@@ -8036,9 +8042,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_parser"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5cedfca2baea6833fca92d234d84dd151a46ab21aa21b815aa2518383a2e45e"
+checksum = "e478df93a5eb05a946c3c96de24fe183e95ab87e5c277fb4cb2d39483cc4c79b"
 dependencies = [
  "bitflags 2.13.2",
  "cow-utils",
@@ -8061,9 +8067,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_regular_expression"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4df46f0c2326ce8dc3e31f762d6d07a0dedc237b4a3ce6707e6ce5e76b1fc11f"
+checksum = "64f81673201738767a1625dced8bb6827388a631319dc82b91bf8e4b7835d36a"
 dependencies = [
  "bitflags 2.13.2",
  "oxc_allocator",
@@ -8079,14 +8085,15 @@ dependencies = [
 
 [[package]]
 name = "oxc_semantic"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "192102a5094f187ce5d09a64aed3f06aa1349cf10e3f39a5242a277e815de18e"
+checksum = "ff9e0460b49e84c385547575dd08677444842d2e3e93e25abb487b6618bb19f1"
 dependencies = [
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "memchr",
  "oxc_allocator",
  "oxc_ast",
+ "oxc_ast_macros",
  "oxc_ast_visit",
  "oxc_data_structures",
  "oxc_diagnostics",
@@ -8115,9 +8122,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_span"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d293f4835018e98795876e6e091185f4ec94cddbd7fa937f4b61603c0428a41"
+checksum = "cdd378386fd44aeea07ac2802047c4bcb2e0eb4a8010d92d8a1ddfeae0690dfb"
 dependencies = [
  "oxc_allocator",
  "oxc_ast_macros",
@@ -8126,9 +8133,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_str"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "019126cb98cb61290b5737b5eb66f2a26fe9b8b0922a488da628c98fb376f735"
+checksum = "274cf397273edfa40055749e7da08af5a0e12cdef2fadb81e89d2a4d67ebe245"
 dependencies = [
  "compact_str 0.10.0",
  "hashbrown 0.17.2",
@@ -8140,9 +8147,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_syntax"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc2b63e812b2a79c11caec208ad3b8e73d70146b87c016f0f81b5c6b125f7296"
+checksum = "54f484af91ee393726e8f47a83bbead6d13d9162810a68f73c4cbcc0f518bfeb"
 dependencies = [
  "bitflags 2.13.2",
  "cow-utils",
@@ -8160,9 +8167,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_transformer"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "433cdc8500be27669e2d4df5fbf944c8dc077be3bbb390b3fb268037e67dc294"
+checksum = "927029a13ce9ed8bebccf2ad667592a1077592e7b0f7cf08c784387ca86b6d77"
 dependencies = [
  "base64 0.23.1",
  "compact_str 0.10.0",
@@ -8191,9 +8198,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_transformer_plugins"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "241212b1ec517e79231f57f818a876ccc9ecf810db5995b5d63be71cf2ea9fb6"
+checksum = "484dc6896fbc4b7abb420a0ad0e57a08c1d3c913b410424494c586524141555e"
 dependencies = [
  "cow-utils",
  "itoa",
@@ -8214,9 +8221,9 @@ dependencies = [
 
 [[package]]
 name = "oxc_traverse"
-version = "0.162.0"
+version = "0.163.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b92e99a68ec61e51795372dceb9a93f139e1ebf1180154d9287c1ad215a921fc"
+checksum = "e9e840f5969cb75b7e248c0b76d8f25334090a8b683edcaf63e14f3c7ad36ef4"
 dependencies = [
  "itoa",
  "oxc_allocator",
@@ -8446,11 +8453,11 @@ dependencies = [
 
 [[package]]
 name = "pem"
-version = "3.0.6"
+version = "4.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d30c53c26bc5b31a98cd02d20f25a7c8567146caf63ed593a9d87b2775291be"
+checksum = "2562f7914a879222f3cd7641f89ed8f7f0d9784cd17252fb6ca092e7eab03560"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "serde_core",
 ]
 
@@ -8756,13 +8763,13 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pinocchio"
-version = "0.11.2"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6cababcb62a2e739c7078ae16eda02789a6e3edd21bbdded864e85c38a7914d"
+checksum = "402c0799a02d9b979837f50cade9f758898813430873542b87a62aaa3d56022a"
 dependencies = [
  "solana-account-view",
  "solana-address 2.8.0",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-instruction-view",
  "solana-program-error",
 ]
@@ -8814,19 +8821,6 @@ dependencies = [
  "quick-xml",
  "serde",
  "time",
-]
-
-[[package]]
-name = "png"
-version = "0.17.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82151a2fc869e011c153adc57cf2789ccb8d9906ce52c0b39a6b5697749d7526"
-dependencies = [
- "bitflags 1.3.2",
- "crc32fast",
- "fdeflate",
- "flate2",
- "miniz_oxide 0.8.9",
 ]
 
 [[package]]
@@ -9562,28 +9556,17 @@ dependencies = [
 
 [[package]]
 name = "rcgen"
-version = "0.13.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
-dependencies = [
- "pem",
- "ring 0.17.14",
- "rustls-pki-types",
- "time",
- "yasna 0.5.2",
-]
-
-[[package]]
-name = "rcgen"
 version = "0.14.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e"
 dependencies = [
  "aws-lc-rs",
+ "pem",
+ "ring 0.17.14",
  "rustls-pki-types",
  "time",
  "x509-parser",
- "yasna 0.6.0",
+ "yasna",
 ]
 
 [[package]]
@@ -9795,16 +9778,6 @@ checksum = "18bd8a37d17a58532776dcdf6041ce64929adca78e8489d5cacbafe99229d3e1"
 dependencies = [
  "bytemuck",
  "byteorder",
-]
-
-[[package]]
-name = "ropey"
-version = "1.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93411e420bcd1a75ddd1dc3caf18c23155eda2c090631a85af21ba19e97093b5"
-dependencies = [
- "smallvec",
- "str_indices",
 ]
 
 [[package]]
@@ -10804,9 +10777,9 @@ dependencies = [
 
 [[package]]
 name = "solana-account-view"
-version = "2.1.0"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1acd7ff34cf7f09e238921b5aa64d9e517b2e92642c153a5dc15d99c8e25af3d"
+checksum = "6d648359fbdc962a6d4435b8a05b6f4920fa9ea2c12bb92d0284c7eefb81551f"
 dependencies = [
  "solana-address 2.8.0",
  "solana-program-error",
@@ -10838,7 +10811,7 @@ dependencies = [
  "serde_derive",
  "sha2-const-stable",
  "solana-atomic-u64",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-program-error",
  "solana-sanitize",
  "solana-sha256-hasher",
@@ -10879,7 +10852,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f05789c4afc39164132db9dcc117218d412ca1f1271d2c629fc6f554c19e5a44"
 dependencies = [
  "num-bigint 0.4.8",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
 ]
 
 [[package]]
@@ -10950,7 +10923,7 @@ dependencies = [
  "ark-ff 0.5.0",
  "ark-serialize 0.5.0",
  "bytemuck",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "thiserror 2.0.21",
 ]
 
@@ -11116,7 +11089,7 @@ dependencies = [
  "bytemuck",
  "bytemuck_derive",
  "curve25519-dalek 4.1.3",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "subtle",
  "thiserror 2.0.21",
 ]
@@ -11129,9 +11102,9 @@ checksum = "57e5b1c0bc1d4a4d10c88a4100499d954c09d3fecfae4912c1a074dff68b1738"
 
 [[package]]
 name = "solana-define-syscall"
-version = "5.2.0"
+version = "5.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf8209ece2bd9f1450e672858ffc0e5c8c786ff6916d2a862b126dd0128f380f"
+checksum = "8506988b0997022c4f2801985d9c4dccfb18c16e6a38f30390a47d54efeca805"
 
 [[package]]
 name = "solana-derivation-path"
@@ -11262,7 +11235,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef3bc859fc036ed490146793557386cbfae614ebba4adc704c37d94350824ed4"
 dependencies = [
  "solana-address 2.8.0",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-program-error",
 ]
 
@@ -11305,7 +11278,7 @@ checksum = "1ea8442b67a58dd54d5497bfc6cd3106b00f9fe6f6877d33c271c3ec4672eedc"
 dependencies = [
  "bincode",
  "serde",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-pubkey 4.3.0",
  "wincode",
 ]
@@ -11322,13 +11295,13 @@ dependencies = [
 
 [[package]]
 name = "solana-instruction-view"
-version = "2.1.0"
+version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ab7a27d0c4214b9f7389c3dd00b68c93093a67f1dcc5b7893aebe299bbcbb47"
+checksum = "e963ddd242be48f70789a88df09a8d36396ecbf5ada2080358e2d9117290064e"
 dependencies = [
  "solana-account-view",
  "solana-address 2.8.0",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-program-error",
 ]
 
@@ -11452,7 +11425,7 @@ version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "726b7cbbc6be6f1c6f29146ac824343b9415133eee8cce156452ad1db93f8008"
 dependencies = [
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
 ]
 
 [[package]]
@@ -11722,7 +11695,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce0d2e8d53946f04e789476d6c407e4997b7fb412483df5fc10c075c65cb2edf"
 dependencies = [
  "k256 0.13.4",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "thiserror 2.0.21",
 ]
 
@@ -11796,7 +11769,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "11e10e103ab5bd52af341e7bc2f4123a2f4e66bb7ba4e6ca40f1e00cd6314e02"
 dependencies = [
  "sha2 0.10.9",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-hash-512",
 ]
 
@@ -11974,7 +11947,7 @@ dependencies = [
  "solana-clock 3.2.1",
  "solana-cpi",
  "solana-curve25519",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-hash",
  "solana-hash-512",
  "solana-instruction 3.5.1",
@@ -12052,7 +12025,7 @@ dependencies = [
  "serde_derive",
  "solana-account-info",
  "solana-clock 3.2.1",
- "solana-define-syscall 5.2.0",
+ "solana-define-syscall 5.4.0",
  "solana-epoch-rewards",
  "solana-epoch-schedule",
  "solana-fee-calculator",
@@ -12478,12 +12451,6 @@ dependencies = [
  "str0m-proto",
  "time",
 ]
-
-[[package]]
-name = "str_indices"
-version = "0.4.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d08889ec5408683408db66ad89e0e1f93dff55c73a4ccc71c427d5b277ee47e6"
 
 [[package]]
 name = "strength_reduce"
@@ -13051,7 +13018,7 @@ dependencies = [
  "ico",
  "json-patch",
  "plist",
- "png 0.18.1",
+ "png",
  "proc-macro2",
  "quote",
  "semver",
@@ -14057,7 +14024,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation",
- "png 0.18.1",
+ "png",
  "serde",
  "thiserror 2.0.21",
  "windows-sys 0.61.2",
@@ -16224,6 +16191,7 @@ dependencies = [
  "lazy_static",
  "nom 7.1.3",
  "oid-registry",
+ "ring 0.17.14",
  "rusticata-macros",
  "thiserror 2.0.21",
  "time",
@@ -16237,15 +16205,6 @@ checksum = "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
 dependencies = [
  "libc",
  "rustix 1.1.6",
-]
-
-[[package]]
-name = "yasna"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd"
-dependencies = [
- "time",
 ]
 
 [[package]]
@@ -16357,9 +16316,9 @@ dependencies = [
 
 [[package]]
 name = "zcash_address"
-version = "0.14.1"
+version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e78a27a095a3f44b25e265bf31c70fd475182b335e3dd17fe8b10e9ec598a61"
+checksum = "5946cda23d6c1117816f63e2f72db219ff9df1acb27d079983e0666b856b455e"
 dependencies = [
  "bech32",
  "bs58",
@@ -16371,9 +16330,9 @@ dependencies = [
 
 [[package]]
 name = "zcash_encoding"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5296e1755890ada7684e80cd75963b55f361aa895ebe1a0763eb534dc504bc9"
+checksum = "794f61a459ad5cd3dd60ab5b2e9a1756fe0de2bedbf8c256d510886c7b507d81"
 dependencies = [
  "corez",
  "hex",
@@ -16395,9 +16354,9 @@ dependencies = [
 
 [[package]]
 name = "zcash_protocol"
-version = "0.11.0"
+version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "266da226b6be42545b9fc299f1def9f5e525764845b8afa874f167155de943ba"
+checksum = "2ac8b7e3a46e90f13bb984e2ab5c450cd3943b4d3d7c280b0e766b69e721b77b"
 dependencies = [
  "corez",
  "document-features",

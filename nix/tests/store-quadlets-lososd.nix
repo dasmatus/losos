@@ -9,7 +9,7 @@
     # package and command it resolved (backend/src/store.rs, launch_of).
     cat > "$state/installed/ins-0000000000000001.json" <<'JSON'
     { "id": "ins-0000000000000001", "itemId": "mcp:curated:sequential-thinking",
-      "kind": "mcp", "name": "sequential-thinking", "source": "MCPHub",
+      "kind": "mcp", "name": "sequential-thinking", "source": "LosOS",
       "publisher": "Model Context Protocol",
       "installRef": "npm:@modelcontextprotocol/server-sequential-thinking",
       "target": "assistant", "assistantSlug": "losos",

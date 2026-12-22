@@ -64,7 +64,8 @@ obrázok pozadia.
 **Widget.** Dlaždica na nástenke. Vstavaný, zostavený z údajov zariadenia
 alebo napísaný ručne.
 
-**Sprievodca.** Tri kroky, ktoré admin stránky ukážu na novom zariadení:
-dôverovať certifikátu, nastaviť heslo, prihlásiť sa.
+**Sprievodca.** Päť krokov, ktoré admin stránky ukážu na novom zariadení:
+dôverovať certifikátu, nastaviť heslo, odložiť si náhradný kľúč, pridať
+prístupový kľúč, prihlásiť sa.
 
 **Okno.** Denné hodiny, medzi ktorými zariadenie požičiava voľné CPU.

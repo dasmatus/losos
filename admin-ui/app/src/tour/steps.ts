@@ -20,7 +20,8 @@ import { BuilderScene, ChatScene, LendScene, NameScene, ProfileScene, TogetherSc
 import type { SceneProps } from "./parts";
 import { PeopleScene, SignInScene } from "./people-scenes";
 import { ReposScene } from "./repos-scene";
-import { AboutScene, AppsScene, HistoryScene, MeshScene, OverviewScene, StorageScene } from "./scenes";
+import { AboutScene, HistoryScene, MeshScene, OverviewScene, StorageScene } from "./scenes";
+import { AppsScene } from "./store-scene";
 
 export type SceneId =
   | "overview"

@@ -5,8 +5,8 @@ sidebar_position: 3
 
 # Prvé spustenie
 
-Keď prvýkrát otvoríte adresu zariadenia, admin stránky ukážu sprievodcu
-s tromi krokmi. Prejdite ho čoskoro po inštalácii, z počítača vo vašej
+Keď prvýkrát otvoríte adresu zariadenia, admin stránky ukážu nastavenie
+s piatimi krokmi, každý na vlastnej stránke. Prejdite ho čoskoro po inštalácii, z počítača vo vašej
 vlastnej sieti. Kto sprievodcu dokončí prvý, ten zariadenie vlastní.
 
 ## Krok 1: Dôverujte tomuto zariadeniu \{#step-1-trust-this-box}
@@ -55,7 +55,7 @@ alebo `https://<address>`. Tento krok môžete aj preskočiť a vrátiť sa k ne
 neskôr. Ak sa niečo pokazí, pozrite si stránku
 [Varovanie o certifikáte](../troubleshooting/certificate-warning).
 
-## Krok 2: Vyberte si spôsob prihlásenia \{#step-2-choose-how-you-sign-in}
+## Krok 2: Jedno heslo na všetko \{#step-2-one-password-for-everything}
 
 Zvoľte si **prihlasovacie meno** a nastavte **heslo vlastníka**. Meno sa
 píše malými písmenami: začína písmenom, potom nasledujú písmená, číslice,
@@ -74,29 +74,34 @@ a dôvod. Pokračuje sama.
 
 <img src={require("@site/docs/img/wizard-step2-waiting-sk.png").default} alt="Krok 2, kým sa LosOS Cloud ešte inštaluje: stránka hovorí, na čo čaká, a pokračuje sama." width="520" />
 
+## Krok 3: Odložte si náhradný kľúč \{#step-3-keep-the-spare-key}
+
 :::warning[Náhradný kľúč sa ukáže iba raz]
-Keď je heslo nastavené, stránka raz ukáže **náhradný správcovský kľúč**:
+Stránka raz ukáže **náhradný správcovský kľúč**:
 64 znakov s tlačidlami **Kopírovať kľúč** a **Tlačiť**. Vytlačte si ho alebo
 si ho zapíšte a uchovávajte ho mimo zariadenia. Otvorí admin stránky, keď
 LosOS Login neodpovedá. Stránka ho už znova ukázať nevie. Pozrite si
 [Prihlásenie a náhradný kľúč](../manual/sign-in-and-spare-key).
 :::
 
-Keď je heslo nastavené, krok ukáže aj dva riadky a oba berú heslo, ktoré ste
-práve nastavili:
+Pod kľúčom je **Váš účet v LosOS Cloud**, účet, ktorý zadáte v aplikáciách
+pre počítač a telefón spolu s heslom, ktoré ste práve nastavili.
 
-- **Vaše meno v LosOS Login**: vaše nové prihlasovacie meno. Otvára admin
-  stránky.
-- **Váš účet v LosOS Cloud**: účet, ktorý zadáte v aplikáciách
-  pre počítač a telefón.
+<img src={require("@site/docs/img/wizard-step3-spare-key-sk.png").default} alt="Krok 3: náhradný správcovský kľúč s tlačidlami Kopírovať kľúč a Tlačiť a pod ním váš účet v LosOS Cloud." width="520" />
 
-<img src={require("@site/docs/img/wizard-step2-spare-key-sk.png").default} alt="Krok 2 po nastavení hesla: vaše meno v LosOS Login, váš účet v LosOS Cloud a náhradný správcovský kľúč, ukázaný raz, s tlačidlami Kopírovať a Tlačiť." width="520" />
+## Krok 4: Pridajte prístupový kľúč \{#step-4-add-a-passkey}
 
-**Prístupový kľúč** (passkey) pre LosOS Cloud, aby sa telefón alebo
-notebook mohli k vašim súborom prihlásiť bez písania hesla, si môžete pridať
-neskôr v nastaveniach zabezpečenia v LosOS Cloud.
+**Prístupový kľúč** (passkey) vás na tomto prístroji prihlási tvárou,
+odtlačkom prsta alebo zámkou obrazovky. **Vytvoriť prístupový kľúč** ho
+vytvorí a **Teraz nie** ho vynechá. Pridať si ho môžete aj neskôr
+v nastaveniach zabezpečenia. Aplikácie v telefóne a počítači používajú ďalej
+heslo. Prehliadače vytvárajú prístupové kľúče iba na šifrovaných stránkach,
+takže na stránke otvorenej cez obyčajné http krok povie, že prístupový kľúč
+počká.
 
-## Krok 3: Vaša plocha \{#step-3-your-desktop}
+<img src={require("@site/docs/img/wizard-step4-passkey-sk.png").default} alt="Krok 4: tlačidlá Späť, Teraz nie a Vytvoriť prístupový kľúč." width="520" />
+
+## Krok 5: Už len chvíľu \{#step-5-nearly-home}
 
 Sprievodca vás prihlási do LosOS Login menom a heslom z kroku 2, takže už
 nič nepíšete. Na novom zariadení sa LosOS Login spustí až po nastavení
@@ -105,7 +110,7 @@ objaví vaša plocha, už prihlásená: prehľad admin stránok s vaším menom
 v hornej lište. **Poďme na to** ju zväčší na celé okno. Odtiaľto pokračujte
 stránkou [Admin stránky](../manual/admin-pages).
 
-![Krok 3: prihlásená plocha za kartou s textom „Toto je vaša plocha a ste prihlásení ako matus“ a tlačidlami Späť a Poďme na to.](@site/docs/img/wizard-step3-desktop-sk.png)
+![Krok 5: prihlásená plocha za kartou s textom „Vitajte doma“ a „Ste prihlásení ako matus“ a tlačidlami Späť a Poďme na to.](@site/docs/img/wizard-step5-desktop-sk.png)
 
 Ak stránku na tomto kroku znova načítate, opýta sa na heslo ešte raz,
 pretože ho nikde neukladá. Na stránke otvorenej cez obyčajné http alebo na

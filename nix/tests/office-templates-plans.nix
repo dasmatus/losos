@@ -11,11 +11,11 @@ let
   inherit (pkgs) lib;
   row = slug: "[data-item-id='template:losos:${slug}']";
   # The row's button is live once the rest of the shelf has loaded.
-  ready = "${row "din-5008-form-b"} [data-testid=store-template-install]:not([disabled])";
+  ready = "${row "din-5008-form-b"} [data-testid=store-install]:not([disabled])";
   # Adds a template from its row and waits for the row to say so.
   add = slug: [
-    { click.selector = "${row slug} [data-testid=store-template-install]"; }
-    { waitFor.selector = "${row slug}[data-installed=true]"; }
+    { click.selector = "${row slug} [data-testid=store-install]"; }
+    { waitFor.selector = "${row slug} [data-testid=store-template-open]"; }
   ];
   # Opens a group of the Templates view (each is an accordion; only
   # Letters starts open).

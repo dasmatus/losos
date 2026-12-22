@@ -1,0 +1,78 @@
+/* The sections between and after the scenes: plain words on flat colour. */
+.facts {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: clamp(64px, 9vw, 130px) clamp(20px, 5vw, 64px);
+}
+.deep {
+  background: var(--band);
+  color: var(--pale);
+}
+.accent {
+  background: var(--accent);
+  color: var(--surface);
+}
+.wash {
+  background: var(--teal-wall);
+}
+.title {
+  max-width: 15em;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(32px, 4.8vw, 64px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.words {
+  max-width: 34em;
+  margin: 22px 0 0;
+  font-size: clamp(17px, 1.7vw, 22px);
+  line-height: 1.5;
+}
+.pair,
+.trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 20px clamp(28px, 5vw, 80px);
+  margin: clamp(26px, 4vw, 48px) 0 0;
+  padding: 0;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.55;
+  list-style: none;
+}
+.trio {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.pair p,
+.trio li {
+  margin: 0;
+}
+.places {
+  margin: clamp(26px, 4vw, 48px) 0 0;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.45;
+}
+.places > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 2px 32px;
+  padding: 15px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+}
+.places dt {
+  font-weight: 600;
+}
+.places dd {
+  margin: 0;
+}
+.link {
+  display: inline-block;
+  margin-top: 28px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.buttons {
+  margin-top: 28px;
+}

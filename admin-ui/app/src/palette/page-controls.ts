@@ -84,7 +84,7 @@ function pageControls(): Item[] {
  *  on the page (a few, unless `every`), each name once. */
 export function hereItems(every: boolean): Item[] {
   const own: Item[] = (appActions()?.actions ?? [])
-    .filter((action) => action.hidden !== true)
+    .filter((action) => action.hidden !== true && (every || action.whenTyped !== true))
     .map((action) => ({
       id: `here-${action.id}`,
       group: "here",

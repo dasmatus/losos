@@ -3,6 +3,7 @@
 
 use super::Visit;
 use crate::host::Host;
+use crate::store::{Asked, Change};
 use crate::view;
 use crate::{pages, problems, web};
 use losos_plugin::Response;
@@ -17,6 +18,12 @@ impl Visit<'_> {
         let busy = self.rebuild.as_ref().is_some_and(pages::Rebuild::busy);
         let me = &self.ctx.me;
         match (self.ctx.path.as_str(), pane) {
+            ("/apps", _) if me.pane_open("apps") => Change {
+                form: &form,
+                asked: &Asked::of(self.req, me.admin),
+                now: self.now,
+            }
+            .make(host),
             ("/storage", _)
                 if me.pane_open("storage") && web::field(&form, "grow") == Some("1") && !busy =>
             {

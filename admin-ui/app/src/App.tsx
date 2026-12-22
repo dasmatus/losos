@@ -69,7 +69,6 @@ import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
 import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
-import { PixelField } from "@/components/pixel-field/pixel-field";
 
 /* Screens load on demand.
  *
@@ -434,7 +433,6 @@ function Shell() {
   // wander out of halfway.
   const wizard = inSetup && !gitScreen ? (
     <div className={cn(leaving && "wizard-leave")} inert={leaving}>
-      {!preview && <PixelField />}
       <React.Suspense
         fallback={
           <div className="grid min-h-dvh place-items-center bg-ground text-ink">
@@ -496,8 +494,8 @@ function Shell() {
    * has toolbars and a sidebar of its own, and its own <main>. */
   const editing =
     signedIn && !held && location.pathname.startsWith("/office") && location.hash.length > 1;
-  /* Diagrams is a canvas: it takes the window's height and never scrolls it. */
-  const filling = editing || (signedIn && !held && location.pathname.startsWith("/diagrams"));
+  /* Diagrams and Chat take the window's height, as a document does. */
+  const filling = editing || (signedIn && !held && /^\/(diagrams|chat(?!\/vouch))(\/|$)/.test(location.pathname));
 
   const stage = inSetup && !gitScreen ? (leaving ? "live" : "preview") : undefined;
 

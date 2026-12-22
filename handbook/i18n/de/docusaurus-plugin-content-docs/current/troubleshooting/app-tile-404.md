@@ -13,7 +13,7 @@ slug: /troubleshooting/app-tile-404
 
 </div>
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos, und Deine Apps mit App erstellen.](@site/docs/img/apps-de.png)
+![Der Store: deine Apps, die Apps auf der Box und die Seiten unter Store in der Seitenleiste.](@site/docs/img/apps-de.png)
 
 ## „Not Found“ von einer App-Kachel \{#not-found-from-an-app-tile}
 

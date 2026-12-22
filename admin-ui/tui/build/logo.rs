@@ -41,9 +41,9 @@ impl Logo {
 
     fn read(file: &Path) -> Self {
         println!("cargo:rerun-if-changed={}", file.display());
-        let decoder = png::Decoder::new(fs::File::open(file).unwrap());
+        let decoder = png::Decoder::new(std::io::BufReader::new(fs::File::open(file).unwrap()));
         let mut reader = decoder.read_info().unwrap();
-        let mut rgba = vec![0; reader.output_buffer_size()];
+        let mut rgba = vec![0; reader.output_buffer_size().unwrap()];
         let info = reader.next_frame(&mut rgba).unwrap();
         assert_eq!(
             (info.color_type, info.bit_depth),

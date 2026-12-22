@@ -709,7 +709,7 @@ function groupBy(options: readonly OptionDoc[]): [string, OptionDoc[]][] {
   return general === undefined ? rest : [["general", general], ...rest];
 }
 
-/* The Apps pane keeps each app's settings in its own fold (pane-apps.tsx),
+/* The Apps pane keeps each app's settings in its own fold (src/store/landing-page.tsx),
  * opened by the link's hash. */
 function appFold(name: string): string | undefined {
   if (name.startsWith("cloud.")) return "cloud";

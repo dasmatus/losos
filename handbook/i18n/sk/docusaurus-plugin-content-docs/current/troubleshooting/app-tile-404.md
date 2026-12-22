@@ -13,7 +13,7 @@ Prehľade, alebo stará záložka, otvorí stránku „Not Found“.
 
 </div>
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos, a Vaše aplikácie s tlačidlom Vytvoriť aplikáciu.](@site/docs/img/apps-sk.png)
+![Obchod: vaše aplikácie, aplikácie na boxe a stránky pod položkou Obchod v bočnom paneli.](@site/docs/img/apps-sk.png)
 
 ## „Not Found“ z dlaždice aplikácie \{#not-found-from-an-app-tile}
 

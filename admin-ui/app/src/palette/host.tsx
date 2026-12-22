@@ -1,4 +1,6 @@
 import * as React from "react";
+// Named here so sign-out wipes the conversation names on every page.
+import "@/lib/conversations";
 import { followTasks } from "./handoff";
 import { closePalette, isPaletteColon, isPaletteModK, isPaletteShortcut, openPalette, paletteState, subscribePalette } from "./store";
 
