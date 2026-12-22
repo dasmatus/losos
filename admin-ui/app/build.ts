@@ -167,17 +167,17 @@ async function finishPages(outputs: Bun.BuildArtifact[]) {
   }
 }
 
-/* Seven pages: the admin SPA at / (LosOS Diagrams is its screen at
+/* Eight pages: the admin SPA at / (LosOS Diagrams is its screen at
  * /diagrams), LosOS Chat at /chat/ (the admin SPA's own document under
  * chat's CSP, which adds blob: media for decrypted voice messages and
- * videos; modules/chat.nix), a company edge's manage page at /manage/
- * (edge/registrar/src/server/manage.rs), the install progress page at
+ * videos; modules/chat.nix), a call answered from another page at
+ * /chat/answer.html, a company edge's manage page at /manage/, the install progress page at
  * /install/ (modules/installer-watch.nix), LosOS Cloud at /cloud/ and the
  * knowledge bases published from it at /kb/ (modules/cloud.nix), and LosOS
  * spaces published as sites at /wiki/ (modules/containers.nix). LosOS Repos
  * is a screen of the admin SPA at /git/, not a page of its own. They share chunks. */
 export function pages(): string[] {
-  const list = ["index.html", "chat/index.html", "manage/index.html", "install/index.html", "cloud/index.html", "kb/index.html", "wiki/index.html"];
+  const list = ["index.html", "chat/index.html", "chat/answer.html", "manage/index.html", "install/index.html", "cloud/index.html", "kb/index.html", "wiki/index.html"];
   return list.map((p) => `${root}/${p}`);
 }
 

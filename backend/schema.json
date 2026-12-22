@@ -1811,9 +1811,9 @@
       },
       "POST /api/people": {
         "auth": true,
-        "in": "{\"name\":\"...\",\"displayName\":\"...\",\"password\":\"...\",\"groups\":[\"...\"],\"email\":\"...\" (optional)}",
+        "in": "{\"name\":\"...\",\"displayName\":\"...\",\"password\":\"...\",\"groups\":[\"...\"]}",
         "out": "{\"name\": \"...\"}",
-        "note": "Add someone who may sign in at /auth/. `groups` are losos-admins, losos-viewers or losos-<section>; anything else is a 400, as are a bad name or a short password. `email` defaults to <name>@<hostname>.local. 409 for a name already taken, or with standalone:false on a box that does not sign people in itself. Administrators only."
+        "note": "Add someone who may sign in at /auth/. `groups` are losos-admins, losos-viewers or losos-<section>; anything else is a 400, as are a bad name or a short password. Their email address is made for them: <name>@ losos.mail.domain, or @<hostName>.home.arpa. 409 for a name already taken, or with standalone:false on a box that does not sign people in itself. Administrators only."
       },
       "POST /api/people/vouch": {
         "auth": true,
@@ -1911,9 +1911,9 @@
       },
       "POST /api/account": {
         "auth": true,
-        "in": "{\"displayName\": \"...\", \"email\": \"...\"}",
-        "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\"}",
-        "note": "The caller's own name (1 to 100 characters, one line) and email address. LosOS Cloud and LosOS Repos get them too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
+        "in": "{\"displayName\": \"...\"}",
+        "out": "{\"name\": \"...\", \"displayName\": \"...\"}",
+        "note": "The caller's own name (1 to 100 characters, one line). LosOS Cloud and LosOS Repos get it too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
       },
       "GET /api/recovery": {
         "auth": true,
