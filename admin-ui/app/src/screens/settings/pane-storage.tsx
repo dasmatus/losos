@@ -102,6 +102,7 @@ function Disk({ form, storage }: StoragePaneProps) {
               size="sm"
               disabled={form.locked || storage.growing}
               onClick={() => setAdding(true)}
+              data-task="add-disk"
             >
               {t("panes.storage.addDisk.button")}
             </Button>

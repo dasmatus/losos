@@ -467,7 +467,7 @@ await check('History: Update now builds a newer version, and says so when there 
     const statuses: string[] = [];
     await page.route('**/api/status', (route) => {
       statuses.push(route.request().method());
-      return json(route, 200, took ? { state: 'building', progress: 10, message: 'rebuild started', job: 'job-7' } : { state: 'idle', progress: 0, message: '' });
+      return json(route, 200, took && updates.length > 0 ? { state: 'building', progress: 10, message: 'rebuild started', job: 'job-7' } : { state: 'idle', progress: 0, message: '' });
     });
     await page.route('**/api/config/update', (route) => {
       updates.push(route.request().method());

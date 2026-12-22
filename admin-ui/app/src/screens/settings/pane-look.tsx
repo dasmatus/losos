@@ -347,7 +347,7 @@ export function LookPane({ locked }: { locked: boolean }) {
               variant="secondary"
               size="sm"
               disabled={disabled || (look !== null && look.widgets.length >= limits.widgets)}
-              onClick={() => setEditing({})}
+              onClick={() => setEditing({})} data-task="write-widget"
             >
               <KeylineIcon
                 icon={Plus}

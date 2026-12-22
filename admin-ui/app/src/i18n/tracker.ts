@@ -265,9 +265,9 @@ export default defineMessages({
   "tracker.inbox.pick": { en: "Pick something on the left.", sk: "Vyberte niečo vľavo.", de: "Wähle links etwas aus." },
 
   // ── Find anything, keys ───────────────────────────────────────────────
-  "tracker.palette.label": { en: "Find an issue or a place", sk: "Nájsť úlohu alebo miesto", de: "Issue oder Ort finden" },
-  "tracker.palette.placeholder": { en: "Find an issue, a project, a view…", sk: "Nájsť úlohu, projekt, pohľad…", de: "Issue, Projekt, Ansicht finden…" },
-  "tracker.palette.nothing": { en: "Nothing by that name.", sk: "Nič také tu nie je.", de: "Nichts unter diesem Namen." },
+  "tracker.act.priority": { en: "Set priority: {name}", sk: "Nastaviť prioritu: {name}", de: "Priorität setzen: {name}" },
+  "tracker.act.menu": { en: "Change {field}", sk: "Zmeniť: {field}", de: "{field} ändern" },
+  "tracker.act.mine": { en: "Assign to me", sk: "Prideliť mne", de: "Mir zuweisen" },
   "tracker.shortcuts.title": { en: "Keyboard shortcuts", sk: "Klávesové skratky", de: "Tastenkürzel" },
   "tracker.shortcuts.create": { en: "New issue", sk: "Nová úloha", de: "Neues Issue" },
   "tracker.shortcuts.move": { en: "Next and previous issue", sk: "Ďalšia a predošlá úloha", de: "Nächstes und voriges Issue" },
@@ -284,7 +284,7 @@ export default defineMessages({
   "tracker.shortcuts.labels": { en: "Labels", sk: "Štítky", de: "Labels" },
   "tracker.shortcuts.board": { en: "List or board", sk: "Zoznam alebo tabuľa", de: "Liste oder Board" },
   "tracker.shortcuts.search": { en: "Search", sk: "Hľadať", de: "Suchen" },
-  "tracker.shortcuts.palette": { en: "Find anything", sk: "Nájsť čokoľvek", de: "Alles finden" },
+  "tracker.shortcuts.palette": { en: "Find or do anything", sk: "Nájsť alebo spustiť čokoľvek", de: "Alles finden und tun" },
   "tracker.shortcuts.close": { en: "Close the issue, drop the picks", sk: "Zavrieť úlohu, zrušiť výber", de: "Issue schließen, Auswahl aufheben" },
 
   // ── Done and failed ───────────────────────────────────────────────────

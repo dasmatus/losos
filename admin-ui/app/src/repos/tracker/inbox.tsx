@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { when } from "../format";
 import { ErrorAlert, failed, Loading, PageTitle } from "../parts";
 import { useLoad } from "../store";
+import { useTrackerActions } from "./actions";
 import { tracker, type InboxItem } from "./api";
 import { Assignee, StateIcon } from "./parts";
 import { CreateIssue, type Draft } from "./create";
@@ -56,6 +57,7 @@ export function InboxScreen() {
     const same = (items ?? []).filter((i) => !i.read && i.ticketId === item.ticketId).map((i) => i.id);
     if (same.length > 0) void read(same);
   };
+  useTrackerActions(() => setCreating({ project: home?.projects[0]?.key ?? "" }));
   const unread = (items ?? []).filter((i) => !i.read).length;
 
   return (

@@ -16,6 +16,11 @@
 {
   pkgs,
   beforeUi ? null,
+  # Another test on the same box and people: its name, its script and the
+  # plans that script names (nix/tests/search-actions.nix).
+  name ? "losos-home",
+  script ? ./home.py,
+  plans ? import ./home-plans.nix { inherit pkgs; },
 }:
 
 let
@@ -23,21 +28,15 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
   noLab = import ./admin-ui-without-lab.nix;
   screens = import ./screens { inherit pkgs; };
-  inherit (import ./home-plans.nix { inherit pkgs; })
-    overview
-    overviewBefore
-    noScript
-    noScriptBefore
-    message
-    ;
 in
 pkgs.testers.nixosTest {
-  name = "losos-home";
+  inherit name;
   globalTimeout = 3 * 3600;
 
   nodes = {
     box = _: {
       imports = [
+        ./patient.nix
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/tls.nix
@@ -84,6 +83,7 @@ pkgs.testers.nixosTest {
     # Chat's crypto is not slowed down by TCG, and reaches the box through
     # this machine's SOCKS proxy, which resolves names here.
     laptop = { nodes, ... }: {
+      imports = [ ./patient.nix ];
       networking.extraHosts = "${nodes.box.networking.primaryIPAddress} mattbox.local";
       systemd.services.socks = {
         wantedBy = [ "multi-user.target" ];
@@ -107,28 +107,18 @@ pkgs.testers.nixosTest {
         pkgs.jq
       ];
       virtualisation.vlans = [ 1 ];
+      virtualisation.cores = 2;
     };
   };
 
   testScript =
-    builtins.replaceStrings
-      [
-        "@overviewBefore@"
-        "@noScriptBefore@"
-        "@overview@"
-        "@noScript@"
-        "@message@"
-        "@capture@"
-        "@before@"
-      ]
-      [
-        "${overviewBefore}"
-        "${noScriptBefore}"
-        "${overview}"
-        "${noScript}"
-        "${message}"
-        "${screens.capture}"
-        (if beforeUi == null then "False" else "True")
-      ]
-      (builtins.readFile ./home.py);
+    let
+      values = plans // {
+        inherit (screens) capture;
+        before = if beforeUi == null then "False" else "True";
+      };
+    in
+    builtins.replaceStrings (map (key: "@${key}@") (builtins.attrNames values)) (map toString (
+      builtins.attrValues values
+    )) (builtins.readFile ./patient-boot.py + builtins.readFile ./home-seed.py + builtins.readFile script);
 }

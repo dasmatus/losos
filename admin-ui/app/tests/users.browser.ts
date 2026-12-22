@@ -423,7 +423,7 @@ await check('access, a new password and a removal each send their own request', 
   await eva.getByRole('button', { name: 'Access' }).click();
   const accessDialog = page.getByRole('dialog', { name: 'Access for Eva Novak' });
   await accessDialog.waitFor();
-  assert.ok(await accessDialog.getByRole('switch', { name: 'Storage', exact: true }).isChecked());
+  await accessDialog.getByRole('switch', { name: 'Storage', exact: true, checked: true }).waitFor({ state: 'attached' });
   await accessDialog.getByTestId('users-role-select').selectOption('admin');
   await accessDialog.getByTestId('users-access-save').click();
   await accessDialog.waitFor({ state: 'hidden' });
