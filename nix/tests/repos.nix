@@ -98,11 +98,10 @@ pkgs.testers.nixosTest {
           ExecStart = configTree;
         };
       };
-      environment.systemPackages = [
-        pkgs.gitMinimal
-        pkgs.jq
-      ];
+      environment.systemPackages = [ pkgs.gitMinimal pkgs.jq ];
       virtualisation = {
+        # Nothing may run from the state (modules/repos/speedrun-hook.nix).
+        fileSystems."/var/lib/losos-repos" = import ./repos/noexec-state.nix;
         memorySize = 1536;
         cores = 2;
         vlans = [ 1 ];

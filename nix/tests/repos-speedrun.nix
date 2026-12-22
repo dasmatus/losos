@@ -27,6 +27,30 @@
               raise AssertionError(f"{path}: the store does not export the same refs")
           box.succeed(f"git -c safe.directory='*' -C /tmp/rebuilt/{path}.git fsck --strict")
 
+  with subtest("a merge the server makes reaches the store with the state noexec"):
+      box.succeed("findmnt -no OPTIONS /var/lib/losos-repos | grep -qw noexec")
+      laptop.succeed(
+          "cd /tmp/notes && git switch -qc side && echo side > side.md && git add side.md"
+          " && git -c user.name=Matus -c user.email=m@x commit -qm 'A side file'"
+          " && git push -q origin side && git switch -q main"
+      )
+      scopes = ["write:repository", "write:issue", "read:user"]
+      code, made = forge("POST", "/admin/users/matus/tokens", {"name": "merger", "scopes": scopes, "replace": True})
+      assert code == 201, (code, made)
+      merger = made["token"]
+      code, pr = forge("POST", "/repos/matus/notes/pulls", {"title": "Side", "head": "side", "base": "main"}, token=merger)
+      assert code == 201, (code, pr)
+      code, merged = forge("POST", f"/repos/matus/notes/pulls/{pr['number']}/merge", {"style": "merge"}, token=merger)
+      assert code == 200, (code, merged)
+      # No push follows and nothing restarts, so only the hook can do this.
+      box.succeed(f"git -c safe.directory='*' -C {REPOS}/matus/notes.git cat-file -e main:side.md")
+      for _ in range(60):
+          if same_refs("matus/notes"):
+              break
+          time.sleep(1)
+      else:
+          raise AssertionError("the merge did not reach the speedrun store")
+
   with subtest("speedrun clones and pushes over the address git uses"):
       sr = f"http://{BOX}/git/matus/notes"
       laptop.succeed(f"SPEEDRUN_TOKEN={matus} speedrun clone {sr} /tmp/srnotes")

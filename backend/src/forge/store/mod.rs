@@ -4,7 +4,6 @@
 //! through a hook or [`Stores::import_later`]; speedrun pushes reach git
 //! through `speedrun serve receive --git-dir`.
 
-mod hook;
 mod reconcile;
 
 use std::path::{Path, PathBuf};
