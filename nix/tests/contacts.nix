@@ -54,7 +54,7 @@ let
       preBuild = ''
         for f in core-pkg/losos_lab_core; do
           mkdir -p "src/lab/$(dirname "$f")"
-          echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
+          echo 'export default function init() { throw new Error("not in this build"); } export class DiagramCore {}' > "src/lab/$f.js"
           : > "src/lab/''${f}_bg.wasm"
         done
       '';
@@ -102,32 +102,32 @@ let
   # (base64, folded at 75 octets), Apple's item1. groups with X-ABLabel,
   # a Matrix ID as IMPP and a mesh address.
   threeCards = pkgs.runCommand "contacts-3.0.vcf" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
-    photo=$(base64 -w0 ${../../admin-ui/themes/brand/salmon-128.png} | fold -w 74 | sed '2,$s/^/ /')
+    photo=$(base64 -w0 ${./fixtures/team-story/avatar-eva.png} | fold -w 74 | sed '2,$s/^/ /')
     {
       printf 'BEGIN:VCARD\r\nVERSION:3.0\r\n'
-      printf 'N:Nováková;Eva;;;\r\nFN:Eva Nováková\r\n'
-      printf 'EMAIL;TYPE=INTERNET;TYPE=HOME:eva@mattbox.home.arpa\r\n'
-      printf 'IMPP;X-SERVICE-TYPE=Matrix:matrix:u/eva:mattbox.local\r\n'
+      printf 'N:Lipková;Eva;;;\r\nFN:Eva Lipková\r\n'
+      printf 'EMAIL;TYPE=INTERNET;TYPE=HOME:eva@teambox.home.arpa\r\n'
+      printf 'IMPP;X-SERVICE-TYPE=Matrix:matrix:u/eva:teambox.local\r\n'
       printf 'TEL;TYPE=CELL:+421 905 123 456\r\n'
-      printf 'X-LOSOS-MESH:eva@mattbox.local\r\n'
+      printf 'X-LOSOS-MESH:eva@teambox.local\r\n'
       printf 'PHOTO;ENCODING=b;TYPE=PNG:'
       printf '%s' "$photo" | sed 's/$/\r/'
       printf '\nEND:VCARD\r\n'
       printf 'BEGIN:VCARD\r\nVERSION:3.0\r\n'
-      printf 'N:Kováčová;Jana;;;\r\nFN:Jana Kováčová\r\n'
-      printf 'ORG:Pekáreň u Jany\r\nTITLE:Majiteľka\r\n'
-      printf 'item1.EMAIL;TYPE=INTERNET:jana@pekaren.example\r\nitem1.X-ABLabel:_$!<Work>!$_\r\n'
-      printf 'TEL;TYPE=WORK;TYPE=VOICE:+421 2 555 0101\r\n'
-      printf 'ADR;TYPE=WORK:;;Hlavná 12;Košice;;040 01;Slovensko\r\n'
+      printf 'N:Kovalčíková;Ivana;;;\r\nFN:Ivana Kovalčíková\r\n'
+      printf 'ORG:Dielňa Klások s.r.o.\r\nTITLE:Konateľka\r\n'
+      printf 'item1.EMAIL;TYPE=INTERNET:ivana@klasok.example\r\nitem1.X-ABLabel:_$!<Work>!$_\r\n'
+      printf 'TEL;TYPE=WORK;TYPE=VOICE:+421 43 555 0101\r\n'
+      printf 'ADR;TYPE=WORK:;;Priemyselná 4;Martin;;036 01;Slovensko\r\n'
       printf 'BDAY:1984-03-09\r\n'
-      printf 'NOTE:Bread on Fridays\\, rye only.\r\n'
-      printf 'URL:https://pekaren.example\r\n'
-      printf 'X-LOSOS-MESH:jana@kitchenbox.local\r\n'
+      printf 'NOTE:Three offices\\, one box each.\r\n'
+      printf 'URL:https://klasok.example\r\n'
+      printf 'X-LOSOS-MESH:ivana@klasok.local\r\n'
       printf 'END:VCARD\r\n'
       printf 'BEGIN:VCARD\r\nVERSION:3.0\r\n'
-      printf 'N:Bielik;Tomáš;;;\r\nFN:Tomáš Bielik\r\n'
-      printf 'EMAIL:tomas@bielik.example\r\n'
-      printf 'URL:https://matrix.to/#/@tomas:kitchenbox.local\r\n'
+      printf 'N:Pavúčik;Marek;;;\r\nFN:Marek Pavúčik\r\n'
+      printf 'EMAIL:marek@hlbina.example\r\n'
+      printf 'URL:https://matrix.to/#/@marek:labbox.local\r\n'
       printf 'END:VCARD\r\n'
     } > $out
   '';
@@ -138,11 +138,11 @@ let
       "BEGIN:VCARD"
       "VERSION:4.0"
       "UID:urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1"
-      "FN:Zuzana Horváthová"
-      "N:Horváthová;Zuzana;;;"
-      "EMAIL;TYPE=work;PREF=1:zuzana@horvath.example"
+      "FN:Zuzana Kmeťová"
+      "N:Kmeťová;Zuzana;;;"
+      "EMAIL;TYPE=work;PREF=1:zuzana@hlbina.example"
       "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+421-911-222-333"
-      "IMPP;PREF=1:matrix:u/zuzana:kitchenbox.local"
+      "IMPP;PREF=1:matrix:u/zuzana:teambox.local"
       "END:VCARD"
       ""
     ]
@@ -154,11 +154,11 @@ let
     lib.concatStringsSep "\r\n" [
       "BEGIN:VCARD"
       "VERSION:2.1"
-      "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Rak;Ondrej;;;"
-      "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Ondrej Rak"
+      "N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C5=BDihlavn=C3=ADk;Ondrej;;;"
+      "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Ondrej =C5=BDihlavn=C3=ADk"
       "TEL;CELL;PREF:+421903777888"
-      "EMAIL;INTERNET:ondrej@rak.example"
-      "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Sused zo =C5=A1tvrt=C3=A9ho poschodia"
+      "EMAIL;INTERNET:ondrej@hlbina.example"
+      "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Kolega z labu"
       "END:VCARD"
       ""
     ]
@@ -172,9 +172,9 @@ let
       "VERSION:3.0"
       "PRODID:-//Apple Inc.//iPhone OS 26.0//EN"
       "UID:9c1d7e52-phone-marek"
-      "N:Horný;Marek;;;"
-      "FN:Marek Horný"
-      "EMAIL;TYPE=INTERNET;TYPE=HOME:marek@horny.example"
+      "N:Klenovec;Peter;;;"
+      "FN:Peter Klenovec"
+      "EMAIL;TYPE=INTERNET;TYPE=HOME:peter@klenovec.example"
       "CATEGORIES:Family"
       "X-PHONE-RINGTONE:marimba"
       "item2.X-ABRELATEDNAMES:Mama"
@@ -201,8 +201,8 @@ let
       "UID:urn:uuid:5a0e3c1f-work-silvia"
       "FN:Silvia Malinová"
       "N:Malinová;Silvia;;;"
-      "EMAIL;TYPE=work:silvia@firma.example"
-      "ORG:Firma s.r.o."
+      "EMAIL;TYPE=work:silvia@disky.example"
+      "ORG:Rýchle Disky s.r.o."
       "END:VCARD"
       ""
     ]
@@ -228,7 +228,7 @@ pkgs.testers.nixosTest {
           ../../modules/cloud.nix
         ];
         losos = {
-          hostName = "mattbox";
+          hostName = "teambox";
           backend.package = lososPkgs.losos-ctl;
           admin.ui = ui;
           backend.plugins = lososPkgs.losos-plugins;
@@ -246,7 +246,7 @@ pkgs.testers.nixosTest {
           chat.enable = lib.mkForce false;
         };
 
-        networking.hostName = "mattbox";
+        networking.hostName = "teambox";
         users.users.shared = {
           isNormalUser = true;
           uid = 1001;
@@ -281,7 +281,7 @@ pkgs.testers.nixosTest {
     laptop =
       { nodes, ... }:
       {
-        networking.extraHosts = "${nodes.box.networking.primaryIPAddress} mattbox.local";
+        networking.extraHosts = "${nodes.box.networking.primaryIPAddress} teambox.local";
         systemd.services.socks = {
           wantedBy = [ "multi-user.target" ];
           after = [ "network-online.target" ];
@@ -323,7 +323,7 @@ pkgs.testers.nixosTest {
     import time
 
     BEFORE = ${if before then "True" else "False"}
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     PASSWORD = "Correct-Horse-Battery-9"
     EVA_PASSWORD = "Eva-Long-Password-3"
 
@@ -390,18 +390,18 @@ pkgs.testers.nixosTest {
     def names(book):
         return sorted(c["name"] for c in book["contacts"])
 
-    with subtest("the claim makes Matus, and an administrator adds Eva"):
+    with subtest("the claim makes Juraj, and an administrator adds Eva"):
         code, body = call("/api/setup/claim", method="POST",
-                          data={"name": "matus", "password": PASSWORD})
+                          data={"name": "juraj", "password": PASSWORD})
         assert code == 200, (code, body)
         spare = json.loads(body)["token"]
         box.wait_for_unit("losos-login.service")
         box.wait_for_open_port(9091)
-        matus = sign_in("matus", PASSWORD)
-        ok("/api/account", matus, method="POST",
-           data={"displayName": "Matus", "email": "matus@mattbox.local"})
-        ok("/api/people", matus, method="POST",
-           data={"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local",
+        juraj = sign_in("juraj", PASSWORD)
+        ok("/api/account", juraj, method="POST",
+           data={"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"})
+        ok("/api/people", juraj, method="POST",
+           data={"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local",
                  "password": EVA_PASSWORD, "groups": []})
         box.wait_until_succeeds(f"grep -q eva {PEOPLE}")
         time.sleep(5)
@@ -415,7 +415,7 @@ pkgs.testers.nixosTest {
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "true",
         "FONTCONFIG_FILE": "${fonts}",
         "CONTACTS_HOST": HOST,
-        "CONTACTS_MATUS_PASSWORD": PASSWORD,
+        "CONTACTS_JURAJ_PASSWORD": PASSWORD,
         "CONTACTS_OLD_CARD": "${oldCard}",
         "CONTACTS_FFMPEG": "${pkgs.ffmpeg-headless}/bin/ffmpeg",
     }
@@ -443,112 +443,112 @@ pkgs.testers.nixosTest {
             body, code = out.rsplit("\n", 1)
             return int(code), body
 
-        OWNER = f"matus:{PASSWORD}"
+        OWNER = f"juraj:{PASSWORD}"
 
         with subtest("a book is empty until something is put in it, and is only the person's"):
-            assert ok(C, matus) == {"contacts": []}
-            assert "contacts" in ok("/api/me", matus)["shared"]
+            assert ok(C, juraj) == {"contacts": []}
+            assert "contacts" in ok("/api/me", juraj)["shared"]
             # The spare key is not a person, and has no book.
             code, body = call(C, extra=f"-H 'Authorization: Bearer {spare}'")
             assert code in (401, 403), (code, body)
             code, body = call(C)
             assert code == 401, (code, body)
             # A made-up person header is not believed.
-            code, body = call(C, extra="-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: matus'")
+            code, body = call(C, extra="-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'")
             assert code == 401, (code, body)
 
         with subtest("a vCard 3.0 file with a photo comes in, and a second import updates it"):
-            report = upload(f"{C}/import", matus, "/etc/contacts/three.vcf")
+            report = upload(f"{C}/import", juraj, "/etc/contacts/three.vcf")
             assert report == {"added": 3, "updated": 0, "skipped": 0, "photosDropped": 0, "leftOut": 0}, report
-            book = ok(C, matus)
-            assert names(book) == ["Eva Nováková", "Jana Kováčová", "Tomáš Bielik"], book
+            book = ok(C, juraj)
+            assert names(book) == ["Eva Lipková", "Ivana Kovalčíková", "Marek Pavúčik"], book
             by = {c["name"]: c for c in book["contacts"]}
-            eva_card, jana, tomas = by["Eva Nováková"], by["Jana Kováčová"], by["Tomáš Bielik"]
+            eva_card, jana, tomas = by["Eva Lipková"], by["Ivana Kovalčíková"], by["Marek Pavúčik"]
             assert eva_card["book"] == "Contacts", eva_card
-            assert eva_card["matrix"] == "@eva:mattbox.local", eva_card
-            assert eva_card["mesh"] == "eva@mattbox.local", eva_card
-            assert jana["org"] == "Pekáreň u Jany" and jana["title"] == "Majiteľka", jana
-            assert jana["emails"] == [{"value": "jana@pekaren.example", "label": "work"}], jana
-            assert jana["addresses"][0]["locality"] == "Košice", jana
-            assert jana["birthday"] == "1984-03-09" and jana["note"] == "Bread on Fridays, rye only.", jana
-            assert tomas["matrix"] == "@tomas:kitchenbox.local", tomas
+            assert eva_card["matrix"] == "@eva:teambox.local", eva_card
+            assert eva_card["mesh"] == "eva@teambox.local", eva_card
+            assert jana["org"] == "Dielňa Klások s.r.o." and jana["title"] == "Konateľka", jana
+            assert jana["emails"] == [{"value": "ivana@klasok.example", "label": "work"}], jana
+            assert jana["addresses"][0]["locality"] == "Martin", jana
+            assert jana["birthday"] == "1984-03-09" and jana["note"] == "Three offices, one box each.", jana
+            assert tomas["matrix"] == "@marek:labbox.local", tomas
             # The photo, scaled to a JPEG, from its own route.
             assert eva_card.get("photo"), eva_card
             assert "photo" not in jana, jana
             head = curl(f"-o /tmp/photo.jpg -w '%{{http_code}} %{{content_type}}' "
-                        f"-H 'Cookie: {matus}' 'https://{HOST}{eva_card['photo']}'")
+                        f"-H 'Cookie: {juraj}' 'https://{HOST}{eva_card['photo']}'")
             assert head == "200 image/jpeg", head
             assert laptop.succeed("head -c 3 /tmp/photo.jpg | od -An -tx1").split() == ["ff", "d8", "ff"]
             # The same file again: nothing doubles.
-            again = upload(f"{C}/import", matus, "/etc/contacts/three.vcf")
+            again = upload(f"{C}/import", juraj, "/etc/contacts/three.vcf")
             assert again["added"] == 0 and again["updated"] == 3, again
-            assert len(ok(C, matus)["contacts"]) == 3
+            assert len(ok(C, juraj)["contacts"]) == 3
 
         with subtest("vCard 4.0 and 2.1 come in too"):
-            assert upload(f"{C}/import", matus, "/etc/contacts/four.vcf")["added"] == 1
-            assert upload(f"{C}/import", matus, "/etc/contacts/old.vcf")["added"] == 1
-            by = {c["name"]: c for c in ok(C, matus)["contacts"]}
-            zuzana, ondrej = by["Zuzana Horváthová"], by["Ondrej Rak"]
+            assert upload(f"{C}/import", juraj, "/etc/contacts/four.vcf")["added"] == 1
+            assert upload(f"{C}/import", juraj, "/etc/contacts/old.vcf")["added"] == 1
+            by = {c["name"]: c for c in ok(C, juraj)["contacts"]}
+            zuzana, ondrej = by["Zuzana Kmeťová"], by["Ondrej Žihlavník"]
             assert zuzana["uid"] == "urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1", zuzana
-            assert zuzana["matrix"] == "@zuzana:kitchenbox.local", zuzana
+            assert zuzana["matrix"] == "@zuzana:teambox.local", zuzana
             assert zuzana["phones"][0]["value"] == "+421-911-222-333", zuzana
-            assert ondrej["note"] == "Sused zo štvrtého poschodia", ondrej
+            assert ondrej["note"] == "Kolega z labu", ondrej
             assert ondrej["phones"][0]["value"] == "+421903777888", ondrej
             # The 2.1 card is in the browser's import later; take it out again.
-            assert call(f"{C}/{ondrej['id']}", matus, method="DELETE")[0] == 200
-            assert "Ondrej Rak" not in names(ok(C, matus))
+            assert call(f"{C}/{ondrej['id']}", juraj, method="DELETE")[0] == 200
+            assert "Ondrej Žihlavník" not in names(ok(C, juraj))
 
         with subtest("one contact is added, edited and given a photo by hand"):
-            made = ok(C, matus, method="POST",
-                      data={"name": "Peter Dlhý", "emails": [{"value": "peter@dlhy.example", "label": "home"}]})
+            made = ok(C, juraj, method="POST",
+                      data={"name": "Tibor Dlhý", "emails": [{"value": "tibor@dlhy.example", "label": "home"}]})
             pid = made["id"]
             assert re.fullmatch(r"[0-9]+", pid), made
             made["phones"] = [{"value": "+421 948 000 111", "label": "mobile"}]
-            edited = ok(f"{C}/{pid}", matus, method="PUT", data=made)
+            edited = ok(f"{C}/{pid}", juraj, method="PUT", data=made)
             assert edited["phones"][0]["value"] == "+421 948 000 111", edited
-            pic = ok(f"{C}/{pid}/photo", matus, method="PUT",
+            pic = ok(f"{C}/{pid}/photo", juraj, method="PUT",
                      extra="-H 'Content-Type: image/png' --data-binary @${../../admin-ui/app/assets/images/salmon.png}")
             assert pic.get("photo"), pic
-            assert ok(f"{C}/{pid}", matus)["phones"] == edited["phones"]
-            assert call(f"{C}/{pid}", matus, method="DELETE")[0] == 200
-            code, _ = call(f"{C}/{pid}", matus)
+            assert ok(f"{C}/{pid}", juraj)["phones"] == edited["phones"]
+            assert call(f"{C}/{pid}", juraj, method="DELETE")[0] == 200
+            code, _ = call(f"{C}/{pid}", juraj)
             assert code == 404, code
 
         with subtest("per-user tags are saved on the card and change through the tag routes"):
-            made = ok(C, matus, method="POST",
+            made = ok(C, juraj, method="POST",
                       data={"name": "Tagged Person", "emails": [{"value": "tagged@example.org", "label": ""}]})
             tid = made["id"]
             assert made.get("tags", []) == [], made
             # POST adds, without doubling and ignoring case.
-            added = ok(f"{C}/{tid}/tags", matus, method="POST",
+            added = ok(f"{C}/{tid}/tags", juraj, method="POST",
                        data={"tags": ["  Family ", "family", "Work"]})
             assert added["tags"] == ["Family", "Work"], added
             # The single-card route reads them back.
-            assert ok(f"{C}/{tid}", matus)["tags"] == ["Family", "Work"]
+            assert ok(f"{C}/{tid}", juraj)["tags"] == ["Family", "Work"]
             # The card itself carries them as vCard categories.
-            text = laptop.succeed(f"curl -skf -H 'Cookie: {matus}' "
+            text = laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' "
                                   f"'https://{HOST}{C}/export?version=4.0&ids={tid}'")
             assert "CATEGORIES:Family,Work" in text, text
             # PUT replaces the whole list, in the order given.
-            replaced = ok(f"{C}/{tid}/tags", matus, method="PUT", data={"tags": ["Work", "Neighbour"]})
+            replaced = ok(f"{C}/{tid}/tags", juraj, method="PUT", data={"tags": ["Work", "Neighbour"]})
             assert replaced["tags"] == ["Work", "Neighbour"], replaced
             # DELETE takes named ones off, case-insensitively.
-            removed = ok(f"{C}/{tid}/tags", matus, method="DELETE", data={"tags": ["work"]})
+            removed = ok(f"{C}/{tid}/tags", juraj, method="DELETE", data={"tags": ["work"]})
             assert removed["tags"] == ["Neighbour"], removed
             # An ordinary edit of the card keeps the tags.
-            whole = ok(f"{C}/{tid}", matus)
+            whole = ok(f"{C}/{tid}", juraj)
             whole["org"] = "A club"
-            assert ok(f"{C}/{tid}", matus, method="PUT", data=whole)["tags"] == ["Neighbour"]
+            assert ok(f"{C}/{tid}", juraj, method="PUT", data=whole)["tags"] == ["Neighbour"]
             # Nobody else reads or changes this card.
             assert call(f"{C}/{tid}", eva)[0] == 404
             assert call(f"{C}/{tid}/tags", eva, method="PUT", data={"tags": ["Theirs"]})[0] == 404
             # Clearing them takes the CATEGORIES line out of the card.
-            cleared = ok(f"{C}/{tid}/tags", matus, method="PUT", data={"tags": []})
+            cleared = ok(f"{C}/{tid}/tags", juraj, method="PUT", data={"tags": []})
             assert cleared.get("tags", []) == [], cleared
-            text = laptop.succeed(f"curl -skf -H 'Cookie: {matus}' "
+            text = laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' "
                                   f"'https://{HOST}{C}/export?version=4.0&ids={tid}'")
             assert "CATEGORIES" not in text, text
-            assert call(f"{C}/{tid}", matus, method="DELETE")[0] == 200
+            assert call(f"{C}/{tid}", juraj, method="DELETE")[0] == 200
 
         with subtest("the book is LosOS Cloud's address books, the ones a phone syncs"):
             # What the page put in, a phone reads over CardDAV.
@@ -559,17 +559,17 @@ pkgs.testers.nixosTest {
             code, body = dav(OWNER, "PUT", "notshared/contacts/marek.vcf",
                              "-H 'If-None-Match: *' -H 'Content-Type: text/vcard' --data-binary @/etc/contacts/marek.vcf")
             assert code == 201, (code, body)
-            by = {c["name"]: c for c in ok(C, matus)["contacts"]}
-            marek = by["Marek Horný"]
-            assert marek["emails"][0]["value"] == "marek@horny.example", marek
+            by = {c["name"]: c for c in ok(C, juraj)["contacts"]}
+            marek = by["Peter Klenovec"]
+            assert marek["emails"][0]["value"] == "peter@klenovec.example", marek
             # An edit on the page keeps the lines only the phone reads.
             marek["phones"] = [{"value": "+421 907 555 444", "label": "mobile"}]
-            assert ok(f"{C}/{marek['id']}", matus, method="PUT", data=marek)["phones"][0]["value"] == "+421 907 555 444"
+            assert ok(f"{C}/{marek['id']}", juraj, method="PUT", data=marek)["phones"][0]["value"] == "+421 907 555 444"
             code, card = dav(OWNER, "GET", "notshared/contacts/marek.vcf")
             assert code == 200, (code, card)
             for line in ("UID:9c1d7e52-phone-marek", "CATEGORIES:Family", "X-PHONE-RINGTONE:marimba",
                          "item2.X-ABRELATEDNAMES:Mama", "item2.X-ABLabel:_$!<Mother>!$_",
-                         "+421 907 555 444", "FN:Marek Horný"):
+                         "+421 907 555 444", "FN:Peter Klenovec"):
                 assert line in card, (line, card)
             # A second book, made by the phone, is part of the same list.
             code, body = dav(OWNER, "MKCOL", "notshared/work/",
@@ -578,11 +578,11 @@ pkgs.testers.nixosTest {
             code, body = dav(OWNER, "PUT", "notshared/work/silvia.vcf",
                              "-H 'Content-Type: text/vcard' --data-binary @/etc/contacts/silvia.vcf")
             assert code == 201, (code, body)
-            by = {c["name"]: c for c in ok(C, matus)["contacts"]}
+            by = {c["name"]: c for c in ok(C, juraj)["contacts"]}
             assert by["Silvia Malinová"]["book"] == "Work", by["Silvia Malinová"]
-            assert by["Silvia Malinová"]["org"] == "Firma s.r.o.", by["Silvia Malinová"]
+            assert by["Silvia Malinová"]["org"] == "Rýchle Disky s.r.o.", by["Silvia Malinová"]
             # A delete on the page is gone from the phone's next sync.
-            assert call(f"{C}/{marek['id']}", matus, method="DELETE")[0] == 200
+            assert call(f"{C}/{marek['id']}", juraj, method="DELETE")[0] == 200
             code, _ = dav(OWNER, "GET", "notshared/contacts/marek.vcf", "-o /dev/null")
             assert code == 404, code
             # Eva reads none of it, over CardDAV or the API.
@@ -593,65 +593,65 @@ pkgs.testers.nixosTest {
             assert code == 404, code
 
         with subtest("an export reads back into another person's book"):
-            count = len(ok(C, matus)["contacts"])
+            count = len(ok(C, juraj)["contacts"])
             assert count == 5, count
             for version in ("3.0", "4.0"):
-                laptop.succeed(f"curl -skf -H 'Cookie: {matus}' -o /tmp/out-{version}.vcf "
+                laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' -o /tmp/out-{version}.vcf "
                                f"'https://{HOST}{C}/export?version={version}'")
                 text = laptop.succeed(f"cat /tmp/out-{version}.vcf")
                 assert text.count("BEGIN:VCARD") == count and f"VERSION:{version}" in text, text[:400]
                 assert all(len(l.encode()) <= 75 for l in text.split("\r\n")), "a line is not folded"
             report = upload(f"{C}/import", eva, "/tmp/out-4.0.vcf")
             assert report["added"] == count, report
-            assert names(ok(C, eva)) == names(ok(C, matus))
-            mine = {c["name"]: c for c in ok(C, matus)["contacts"]}
+            assert names(ok(C, eva)) == names(ok(C, juraj))
+            mine = {c["name"]: c for c in ok(C, juraj)["contacts"]}
             hers = {c["name"]: c for c in ok(C, eva)["contacts"]}
             for name in mine:
                 for field in ("emails", "phones", "matrix", "mesh", "org", "birthday", "note"):
                     assert mine[name].get(field) == hers[name].get(field), (name, field, mine[name], hers[name])
-            assert hers["Eva Nováková"].get("photo"), hers["Eva Nováková"]
+            assert hers["Eva Lipková"].get("photo"), hers["Eva Lipková"]
             # Eva's land in her own book, over CardDAV too.
             code, body = dav(f"eva:{EVA_PASSWORD}", "PROPFIND", "eva/contacts/", "-H 'Depth: 1'")
             assert code == 207 and body.count(".vcf</d:href>") == count, (code, body[:400])
             # One contact on its own.
-            one = laptop.succeed(f"curl -skf -H 'Cookie: {matus}' "
-                                 f"'https://{HOST}{C}/export?ids={mine['Jana Kováčová']['id']}'")
-            assert one.count("BEGIN:VCARD") == 1 and "FN:Jana Kováčová" in one, one
+            one = laptop.succeed(f"curl -skf -H 'Cookie: {juraj}' "
+                                 f"'https://{HOST}{C}/export?ids={mine['Ivana Kovalčíková']['id']}'")
+            assert one.count("BEGIN:VCARD") == 1 and "FN:Ivana Kovalčíková" in one, one
 
         with subtest("the pickers offer contacts and the people on this box"):
-            # Eva on the box is a contact of Matus's (by Matrix ID): offered once, as the contact.
-            found = ok("/api/contacts/suggest?q=eva&want=matrix", matus)["contacts"]
+            # Eva on the box is a contact of Juraj's (by Matrix ID): offered once, as the contact.
+            found = ok("/api/contacts/suggest?q=eva&want=matrix", juraj)["contacts"]
             assert [(s["source"], s["name"], s.get("matrixId")) for s in found] == [
-                ("contact", "Eva Nováková", "@eva:mattbox.local")], found
+                ("contact", "Eva Lipková", "@eva:teambox.local")], found
             # The book's "On this box" view has her anyway.
-            found = ok("/api/contacts/suggest?q=&want=box", matus)["contacts"]
-            assert [(s["source"], s["name"]) for s in found] == [("box", "Eva")], found
-            # Matus is not in Eva's book; he is on the box.
-            found = ok("/api/contacts/suggest?q=matus&want=matrix", eva)["contacts"]
-            assert ("box", "Matus", "@matus:mattbox.local") in [
+            found = ok("/api/contacts/suggest?q=&want=box", juraj)["contacts"]
+            assert [(s["source"], s["name"]) for s in found] == [("box", "Eva Lipková")], found
+            # Juraj is not in Eva's book; he is on the box.
+            found = ok("/api/contacts/suggest?q=juraj&want=matrix", eva)["contacts"]
+            assert ("box", "Juraj Sedliačik", "@juraj:teambox.local") in [
                 (s["source"], s["name"], s.get("matrixId")) for s in found], found
-            # A word that starts with it first: Kováčová before Nováková.
-            found = ok("/api/contacts/suggest?q=kov&want=email", matus)["contacts"]
-            assert [s["name"] for s in found] == ["Jana Kováčová", "Eva Nováková"], found
-            assert found[0]["emails"] == ["jana@pekaren.example"], found
-            found = ok("/api/contacts/suggest?q=jana&want=mesh", matus)["contacts"]
-            assert found[0]["meshAddress"] == "jana@kitchenbox.local", found
+            # A word that starts with it first: Kovalčíková before Lipková.
+            found = ok("/api/contacts/suggest?q=kov&want=email", juraj)["contacts"]
+            assert [s["name"] for s in found] == ["Ivana Kovalčíková", "Eva Lipková"], found
+            assert found[0]["emails"] == ["ivana@klasok.example"], found
+            found = ok("/api/contacts/suggest?q=ivana&want=mesh", juraj)["contacts"]
+            assert found[0]["meshAddress"] == "ivana@klasok.local", found
             # Accents are not needed to find someone, in any book.
-            found = ok("/api/contacts/suggest?q=tomas&want=any", matus)["contacts"]
-            assert found[0]["name"] == "Tomáš Bielik", found
-            found = ok("/api/contacts/suggest?q=silvia&want=email", matus)["contacts"]
-            assert found[0]["emails"] == ["silvia@firma.example"], found
+            found = ok("/api/contacts/suggest?q=pavucik&want=any", juraj)["contacts"]
+            assert found[0]["name"] == "Marek Pavúčik", found
+            found = ok("/api/contacts/suggest?q=silvia&want=email", juraj)["contacts"]
+            assert found[0]["emails"] == ["silvia@disky.example"], found
 
         with subtest("with chat off and sharing off the book stays, without chat and mail"):
             switch("unshared")
             box.wait_until_fails("systemctl is-active losos-chat.service")
-            assert len(ok(C, matus)["contacts"]) == 5
-            assert "contacts" in ok("/api/me", matus)["shared"]
-            assert "chat" not in ok("/api/me", matus)["shared"]
+            assert len(ok(C, juraj)["contacts"]) == 5
+            assert "contacts" in ok("/api/me", juraj)["shared"]
+            assert "chat" not in ok("/api/me", juraj)["shared"]
             # The pickers still offer the book and the box, with no Matrix IDs.
-            found = ok("/api/contacts/suggest?q=&want=box", matus)["contacts"]
-            assert [(s["source"], s["name"], s.get("matrixId")) for s in found] == [("box", "Eva", None)], found
-            code = curl(f"-o /dev/null -w '%{{http_code}}' -H 'Cookie: {matus}' https://{HOST}/contacts")
+            found = ok("/api/contacts/suggest?q=&want=box", juraj)["contacts"]
+            assert [(s["source"], s["name"], s.get("matrixId")) for s in found] == [("box", "Eva Lipková", None)], found
+            code = curl(f"-o /dev/null -w '%{{http_code}}' -H 'Cookie: {juraj}' https://{HOST}/contacts")
             assert code == "200", code
             browser("off")
 
@@ -661,17 +661,17 @@ pkgs.testers.nixosTest {
             box.wait_until_succeeds("curl -sf http://127.0.0.1:8008/_matrix/client/versions")
             browser("on")
             # The browser imported the 2.1 card and added one contact.
-            assert "Ondrej Rak" in names(ok(C, matus))
-            assert "Lucia Malá" in names(ok(C, matus))
+            assert "Ondrej Žihlavník" in names(ok(C, juraj))
+            assert "Lucia Drieňová" in names(ok(C, juraj))
 
         with subtest("the launch film's pictures"):
             browser("film")
 
         with subtest("the handbook's pictures"):
-            handbook_pictures(box, f"https://{HOST}", "matus", PASSWORD, [
+            handbook_pictures(box, f"https://{HOST}", "juraj", PASSWORD, [
                 {"name": "contacts", "path": "/contacts",
-                 "waitFor": {"selector": 'button:has-text("Eva Nováková")'},
-                 "steps": [{"click": {"selector": 'button:has-text("Eva Nováková")'}}],
+                 "waitFor": {"selector": 'button:has-text("Eva Lipková")'},
+                 "steps": [{"click": {"selector": 'button:has-text("Eva Lipková")'}}],
                  "settle": 1500},
             ], proxy="socks5://127.0.0.1:1080")
   '';

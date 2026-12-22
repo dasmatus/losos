@@ -2,8 +2,7 @@
 //! the list from `GET /api/problems`, a report opened by `?read=<id>` as
 //! the script page's dialog, and the three forms (send, stop, dismiss)
 //! posted to this page. While a report waits for GitHub the page looks
-//! again every three seconds, so the code and then the link appear on
-//! their own.
+//! again every three seconds, so the code and the link appear by themselves.
 
 use crate::host::Host;
 use crate::view::Ctx;
@@ -104,6 +103,7 @@ pub fn sentence(m: &Messages, p: &Value) -> String {
             "problems.kind.outOfMemory",
             &[("subject", Var::from(subject))],
         ),
+        Some("stood-still") => m.t("problems.kind.stoodStill"),
         _ => m.tv(
             "problems.kind.failed",
             &[

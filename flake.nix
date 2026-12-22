@@ -591,9 +591,9 @@
             # (backend/plugins/problems).
             ./modules/problems.nix
             ./modules/identity.nix
-            # LosOS Login and the admin pages' web UI as Podman quadlets,
-            # off by default (lososInternal.quadlets, nix/tests/quadlets.nix):
-            # each its own systemd unit, so a boot times each service apart.
+            # The admin pages' web UI as a Podman quadlet, off by default
+            # (lososInternal.quadlets, nix/tests/quadlets.nix): its own
+            # systemd unit, so a boot times it apart.
             ./modules/quadlets.nix
             # LosOS Chat: Synapse as the shared user while the box shares
             # its storage in a mesh, behind LosOS Login (backend/src/chat.rs).
@@ -857,11 +857,11 @@
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
-        # The mesh's configuration mirror, signed: two boxes and a mirror
-        # anyone may push to (nix/tests/mesh-config.nix).
+        # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        # Problem reports: the box's list and a report sent to a stand-in GitHub.
+        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
+        losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
@@ -959,10 +959,10 @@
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
         # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
-        # Ask AI answered by the box alone: reasoning first, and no loops
-        # (nix/tests/ask-ai.nix).
+        # Ask AI answered by the box alone, with no loops.
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
+        losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };

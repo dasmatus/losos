@@ -27,6 +27,11 @@ fn the_rebuild_unit_inherits_the_daemons_path() {
     );
     assert_eq!(args[command_at..], rebuild_command("/etc/nixos#install"));
     assert!(args.contains(&"--unit=losos-rebuild-20260821-1".to_string()));
+    // Its output stays in the journal, for Settings › Logs and reports.
+    assert!(
+        !args.iter().any(|a| a.contains("StandardOutput")),
+        "{args:?}"
+    );
 }
 
 #[test]
