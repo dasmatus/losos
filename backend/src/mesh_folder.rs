@@ -34,32 +34,33 @@ impl MeshCopy {
     }
 }
 
-/// The labels the folder's id and key are derived from.
-#[derive(Debug, Clone, Copy)]
-enum Label {
-    Folder,
-    Key,
-}
-
-impl Label {
-    fn derived(self) -> String {
-        let text = match self {
-            Label::Folder => "losos mesh configuration folder v1",
-            Label::Key => "losos mesh configuration key v1",
-        };
-        MeshFolder::hex(ring::digest::digest(&ring::digest::SHA256, text.as_bytes()).as_ref())
-    }
-}
-
-/// The folder in this box's hivemind service, reached on its control socket.
+/// A folder in this box's hivemind service, reached on its control socket.
+/// Its id and key are derived from two labels; the configuration mirror's
+/// are [`MeshFolder::new`]'s, the Swarm's join folder has its own.
 pub struct MeshFolder {
     socket: PathBuf,
+    folder: String,
+    key: String,
 }
 
 impl MeshFolder {
     pub fn new(socket: impl Into<PathBuf>) -> Self {
+        Self::named(
+            socket,
+            "losos mesh configuration folder v1",
+            "losos mesh configuration key v1",
+        )
+    }
+
+    /// The folder whose id and key are the SHA-256 of these two labels.
+    pub fn named(socket: impl Into<PathBuf>, folder: &str, key: &str) -> Self {
+        let derived = |text: &str| {
+            Self::hex(ring::digest::digest(&ring::digest::SHA256, text.as_bytes()).as_ref())
+        };
         Self {
             socket: socket.into(),
+            folder: derived(folder)[..32].to_string(),
+            key: derived(key),
         }
     }
 
@@ -93,10 +94,9 @@ impl MeshFolder {
     /// # Errors
     /// With `NotUp`, or when a copy cannot be read.
     pub fn copies(&self) -> anyhow::Result<Vec<MeshCopy>> {
-        self.ask(&["share"])?;
-        let names = self.ask(&["list", "/"])?.unwrap_or_default();
         let mut copies = Vec::new();
-        for box_name in names.split(',').filter(|n| !n.is_empty()) {
+        for box_name in self.boxes()? {
+            let box_name = box_name.as_str();
             let Some(text) = self.read(&Self::path(box_name, OVERRIDES_PATH))? else {
                 continue;
             };
@@ -115,13 +115,38 @@ impl MeshFolder {
     pub fn publish(&self, copy: &MeshCopy) -> anyhow::Result<()> {
         let seal = copy.seal.as_deref().unwrap_or_default();
         for (file, body) in [(OVERRIDES_PATH, copy.text.as_str()), (Seal::path(), seal)] {
-            let path = Self::path(&copy.box_name, file);
-            self.ask(&["write", &path, &Self::hex(body.as_bytes())])?;
+            self.write(&Self::path(&copy.box_name, file), body)?;
         }
         Ok(())
     }
 
-    fn read(&self, path: &str) -> anyhow::Result<Option<String>> {
+    /// The boxes with a copy in the folder, after gathering it from every
+    /// paired box.
+    /// # Errors
+    /// With `NotUp`, or when hivemind refuses.
+    pub fn boxes(&self) -> anyhow::Result<Vec<String>> {
+        self.ask(&["share"])?;
+        let names = self.ask(&["list", "/"])?.unwrap_or_default();
+        Ok(names
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// Write `body` at `path` in the folder. Call [`MeshFolder::boxes`]
+    /// first: a write to a folder not yet shared makes it a person's hive.
+    /// # Errors
+    /// When hivemind refuses a write or does not answer.
+    pub fn write(&self, path: &str, body: &str) -> anyhow::Result<()> {
+        self.ask(&["write", path, &Self::hex(body.as_bytes())])?;
+        Ok(())
+    }
+
+    /// The text at `path`, `None` when the folder has nothing there.
+    /// # Errors
+    /// When hivemind refuses, or the file is not text.
+    pub fn read(&self, path: &str) -> anyhow::Result<Option<String>> {
         let Some(hex) = self.ask(&["read", path])? else {
             return Ok(None);
         };
@@ -137,8 +162,8 @@ impl MeshFolder {
         let (command, rest) = words.split_first().context("an empty command")?;
         let mut line = vec![
             (*command).to_string(),
-            Label::Folder.derived()[..32].to_string(),
-            Label::Key.derived(),
+            self.folder.clone(),
+            self.key.clone(),
         ];
         line.extend(rest.iter().map(|w| (*w).to_string()));
         let mut stream = UnixStream::connect(&self.socket).map_err(|e| {
