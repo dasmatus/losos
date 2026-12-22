@@ -23,6 +23,11 @@ Raz za minútu zariadenie prečíta svoj záznam a hľadá tri druhy problémov:
   `SIGABRT`;
 - program, ktorý jadro **zastavilo, lebo zariadeniu došla pamäť**.
 
+Ak celé zariadenie na niekoľko minút zastalo, napríklad preto, že zaspal
+počítač, na ktorom beží jeho virtuálny stroj, je to tiež jedna položka, a nie
+jedna za každú službu, ktorá sa potom reštartovala. Pozrite
+[Zariadenie zastalo](../troubleshooting/stood-still.md).
+
 Ten istý problém znova je jedna položka s počtom, nie nová.
 **Nastavenia → Problémy** ich zobrazuje od najnovšieho.
 

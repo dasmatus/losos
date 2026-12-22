@@ -71,11 +71,15 @@
 //! model calls the box's tools (search, web search, browse, the granted
 //! MCP servers) natively, a few rounds at most, before it answers.
 
+pub mod cache;
 pub mod grant;
+mod handoff;
+pub(crate) mod heard;
 pub mod mcps;
 mod mesh;
 pub mod queue;
 pub mod reader;
+pub mod rooms;
 pub mod store_mcps;
 pub mod tools;
 pub mod turn;
@@ -92,7 +96,9 @@ use serde_json::{json, Value};
 
 pub use crate::forge::db::Visibility;
 use crate::textsearch::{CloudHit, GitHit};
+use cache::Cache;
 pub use reader::Reader;
+use rooms::Rooms;
 
 /// How the state file writes itself, beside `state.json` and
 /// `pictures.json`.
@@ -692,8 +698,9 @@ pub struct Tag {
     inner: Mutex<State>,
     path: PathBuf,
     signals: std::sync::Mutex<Option<std::sync::mpsc::Sender<queue::Signal>>>,
-    /// The rooms the listener heard since its start, memory only.
+    /// What the assistants heard since their start, memory only.
     cache: Cache,
+    rooms: Rooms,
 }
 
 impl Tag {
@@ -701,6 +708,12 @@ impl Tag {
     pub fn events(&self) -> &Cache {
         &self.cache
     }
+
+    /// Who is in the assistants' rooms.
+    pub fn rooms(&self) -> &Rooms {
+        &self.rooms
+    }
+
     pub fn new(path: PathBuf) -> Self {
         let file = std::fs::read_to_string(&path)
             .ok()
@@ -723,7 +736,8 @@ impl Tag {
             inner: Mutex::new(file),
             path,
             signals: std::sync::Mutex::new(None),
-            cache: Cache::new(),
+            cache: Cache::default(),
+            rooms: Rooms::default(),
         }
     }
 
@@ -1104,90 +1118,6 @@ impl From<&GitHit> for SearchHit {
             source: "git".into(),
             area: None,
         }
-    }
-}
-
-// ── The rooms' events, as the listener heard them ─────────────────────────
-
-/// One message the listener heard, capped at [`CACHE_EVENTS`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CacheEvent {
-    pub room: String,
-    pub sender: String,
-    pub sender_name: String,
-    pub text: String,
-}
-
-/// How many events one listener keeps: the last 4,000, oldest first out.
-pub const CACHE_EVENTS: usize = 4_000;
-/// How much of one event's text the cache keeps.
-pub const MAX_EVENT_CHARS: usize = 2_000;
-
-/// What the tag remembers of the rooms it is in: an in-memory ring, never
-/// written to disk, cross-read for an ask's own room and for unified
-/// search. Bodies only, no attachments, names kept as the homeserver told
-/// them; a redaction is remembered as its absence.
-#[derive(Default)]
-pub struct Cache {
-    inner: Mutex<std::collections::VecDeque<CacheEvent>>,
-}
-
-impl Cache {
-    pub(crate) fn new() -> Self {
-        Cache {
-            inner: Mutex::new(std::collections::VecDeque::new()),
-        }
-    }
-
-    /// Remember one message, dropping the oldest when full.
-    pub fn remember(&self, event: CacheEvent) {
-        let Ok(mut events) = self.inner.lock() else {
-            return;
-        };
-        if events.len() >= CACHE_EVENTS {
-            events.pop_front();
-        }
-        events.push_back(event);
-    }
-
-    /// The events of one room's tail, newest last.
-    pub fn room(&self, room: &str, count: usize) -> Vec<CacheEvent> {
-        let Ok(events) = self.inner.lock() else {
-            return Vec::new();
-        };
-        events
-            .iter()
-            .filter(|e| e.room == room)
-            .rev()
-            .take(count)
-            .cloned()
-            .collect()
-    }
-
-    /// The cache's hits for one query, as `(room, marked_snippet)` pairs,
-    /// one per event whose body matched, marked the way
-    /// [`crate::textsearch::mark`] marks a search result.
-    pub fn find(&self, terms: &[String], max: usize) -> Vec<(String, Vec<String>)> {
-        let Ok(events) = self.inner.lock() else {
-            return Vec::new();
-        };
-        let mut hits: Vec<(String, Vec<String>)> = Vec::new();
-        for event in events.iter().rev() {
-            if hits.len() >= max {
-                break;
-            }
-            let lower = event.text.to_lowercase();
-            if terms
-                .iter()
-                .any(|term| lower.contains(&term.to_lowercase()))
-            {
-                hits.push((
-                    event.room.clone(),
-                    crate::textsearch::mark(&event.text, terms, 120),
-                ));
-            }
-        }
-        hits
     }
 }
 
