@@ -323,7 +323,7 @@ export function NotesPage() {
   };
 
   useAppActions(t("notes.title"), [
-    { id: "new-note", title: t("notes.new"), icon: Plus, run: () => void create() },
+    { id: "new-note", title: t("notes.new"), icon: Plus, hidden: vault === null, run: () => void create() },
     { id: "graph", title: t("notes.graph.open"), icon: Workflow, hidden: view === "graph", run: () => setView("graph") },
     { id: "read", title: t("notes.view.read"), icon: BookOpen, hidden: note === undefined || canvas || view === "read", run: () => setView("read") },
     { id: "edit", title: t("notes.view.edit"), icon: Pen, hidden: note === undefined || canvas || editing, run: () => setView("edit") },

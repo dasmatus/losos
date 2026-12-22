@@ -6,7 +6,8 @@ import { sharedApp } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { folderOf } from "@/notes/links";
 import { displayName, type Hit, type VaultNote } from "@/notes/vault";
-import { fold, type Item } from "./items";
+import type { Item } from "./items";
+import { fold } from "./match";
 import { remoteItems, remoteNote, type Note } from "./remote-rows";
 import { useRemote, type Answer } from "./sources";
 
@@ -88,10 +89,10 @@ function plainPath(path: string): string {
   return path.replace(/^\/+/, "");
 }
 
-export function useNotes(query: string): NotesGroup {
+export function useNotes(query: string, wanted: boolean): NotesGroup {
   const t = useT();
   const first = onNotesPage();
-  const enabled = first || sharedApp("cloud");
+  const enabled = wanted && (first || sharedApp("cloud"));
   const remote = useRemote(enabled, query, first ? 0 : 2, searchNotes);
   const items = remoteItems(remote, query, (value) => toItem(value, query));
   const paths = React.useMemo(() => {

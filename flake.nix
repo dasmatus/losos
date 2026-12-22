@@ -869,9 +869,9 @@
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
+        losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
         losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
-        # The handbook at /handbook/ on the web UI's frame, desktop and phone,
-        # light, dark and without JavaScript (nix/tests/handbook.nix).
+        # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
         # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };

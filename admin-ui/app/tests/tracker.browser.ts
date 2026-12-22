@@ -3,7 +3,7 @@
  * backend/src/forge/tracker/api.rs answers. Every page fails on a CSP
  * violation or an uncaught error. Walked: My issues, the keyboard (j,
  * Enter, s and a state, s on a row with nothing open), the board and a
- * card dragged to another column, the palette, a new issue with c, the
+ * card dragged to another column, the search, a new issue with c, the
  * inbox, a reader who gets no property chips, a description whose Markdown
  * carries script, German, the phone layout, the pins on the admin page's
  * sidebar, a row's right-click menu and a new issue another app links to
@@ -11,6 +11,7 @@
  * runs the same pages against a real box. */
 
 import assert from './assert.ts';
+import { openPalette } from './palette-open.ts';
 import { browser, check, closeServer, finish, open, origin } from './tracker-page.ts';
 
 
@@ -76,15 +77,14 @@ await check('a card dragged to another column changes its status', async () => {
   await page.close();
 });
 
-await check('the palette finds an issue by its words', async () => {
-  const { page, settle } = await open('/issues/p/BT');
-  await page.locator('[data-issue-list]').waitFor();
-  await page.keyboard.press('Control+k');
-  await page.locator('[data-palette]').waitFor();
-  await page.keyboard.type('nearly full');
-  await page.getByRole('option', { name: /nearly full/ }).waitFor();
-  await page.keyboard.press('Enter');
-  await page.waitForURL(/open=BT-2/);
+await check('the search on every page finds an issue, and changes the open one', async () => {
+  const { page, settle } = await open('/issues/p/BT', { pins: [] });
+  await (await openPalette(page)).fill('nearly full');
+  await page.getByRole('option', { name: /nearly full/ }).click();
+  await (await openPalette(page)).fill('priority urgent');
+  await page.locator('[role=option][aria-selected=true]', { hasText: 'Set priority: Urgent' }).waitFor();
+  const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === 'PATCH'), page.keyboard.press('Enter')]);
+  assert.equal(sent.postDataJSON().priority, 1);
   await settle();
   await page.close();
 });
