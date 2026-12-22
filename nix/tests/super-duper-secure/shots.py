@@ -56,6 +56,13 @@ with subtest("after: the mode in LosOS Chat"):
                    {"fill": {"label": "Group name", "value": "Lawyer and me"}}]},
         {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
         {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
+        # A sent message leaves the composer one line tall, and the room
+        # list draws the preview's Markdown instead of its asterisks.
+        {"live": True, "name": "room-preview", "path": "/chat/", "waitFor": ROOMS, "steps": [
+            {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}}, {"type": "Notes"},
+            {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"click": COMPOSER},
+            {"type": "**Hello**, how are you?"}, {"press": "Enter"}, {"waitFor": {"selector": "li strong"}, "timeout": 60000},
+            {"sleep": 1500}]},
     ])
     # The notice names Slovak law in Slovakia and no statute outside the EEA,
     # and Send and attaching stay disabled until the conversation moves to SDSMM.
