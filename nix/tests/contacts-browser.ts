@@ -7,14 +7,14 @@
 //   bun contacts-browser.ts film   <out>  the launch film's states, in <out>/film/
 //
 // As in nix/tests/chat-browser.ts the box is reached through a SOCKS proxy
-// on the LAN, so pages load at https://mattbox.local/. Pictures go to
+// on the LAN, so pages load at https://teambox.local/. Pictures go to
 // <out>/pr/. It exits non-zero at the first step that does not happen,
 // after a picture of every open page.
 
 const { chromium } = await import(Bun.env.CONTACTS_PLAYWRIGHT ?? "playwright");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
-const HOST = Bun.env.CONTACTS_HOST ?? "mattbox.local";
+const HOST = Bun.env.CONTACTS_HOST ?? "teambox.local";
 const ORIGIN = `https://${HOST}`;
 const PROXY = Bun.env.CONTACTS_PROXY ?? "socks5://127.0.0.1:1080";
 const OLD_CARD = Bun.env.CONTACTS_OLD_CARD;
@@ -104,7 +104,7 @@ async function chatPicker(page, name: string) {
 }
 
 async function before() {
-  const owner = await person("matus", Bun.env.CONTACTS_MATUS_PASSWORD);
+  const owner = await person("juraj", Bun.env.CONTACTS_JURAJ_PASSWORD);
   await overview(owner);
   await owner.getByRole("link", { name: "Chat", exact: true }).waitFor();
   await shot(owner, "sidebar-before");
@@ -115,7 +115,7 @@ async function before() {
 async function off() {
   // Without the shared side Contacts stays, LosOS Cloud keeps the book;
   // only the ways to reach someone through chat and mail are gone.
-  const owner = await person("matus", Bun.env.CONTACTS_MATUS_PASSWORD);
+  const owner = await person("juraj", Bun.env.CONTACTS_JURAJ_PASSWORD);
   await overview(owner);
   await contactsLink(owner).waitFor();
   if ((await owner.getByRole("link", { name: "Chat", exact: true }).count()) !== 0) {
@@ -124,10 +124,10 @@ async function off() {
   await shot(owner, "sidebar-sharing-off");
   await contactsLink(owner).click();
   const list = owner.getByRole("region", { name: "Your contacts" });
-  await list.getByRole("button", { name: /Eva Nováková/ }).click();
+  await list.getByRole("button", { name: /Eva Lipková/ }).click();
   const page = owner.getByRole("article");
-  await page.getByRole("heading", { name: "Eva Nováková" }).waitFor();
-  await page.getByText("eva@mattbox.home.arpa").first().waitFor();
+  await page.getByRole("heading", { name: "Eva Lipková" }).waitFor();
+  await page.getByText("eva@teambox.home.arpa").first().waitFor();
   for (const action of ["Mail", "Chat", "Call", "Video"]) {
     if ((await page.getByRole("button", { name: action, exact: true }).count()) !== 0) {
       throw new Error(`a contact has a ${action} button with sharing off`);
@@ -137,7 +137,7 @@ async function off() {
 }
 
 async function on() {
-  const owner = await person("matus", Bun.env.CONTACTS_MATUS_PASSWORD);
+  const owner = await person("juraj", Bun.env.CONTACTS_JURAJ_PASSWORD);
   await overview(owner);
   await contactsLink(owner).waitFor();
   await shot(owner, "sidebar-after");
@@ -146,14 +146,14 @@ async function on() {
   await contactsLink(owner).click();
   await owner.waitForURL(`${ORIGIN}/contacts`);
   const list = owner.getByRole("region", { name: "Your contacts" });
-  await list.getByRole("button", { name: /Jana Kováčová/ }).click();
+  await list.getByRole("button", { name: /Ivana Kovalčíková/ }).click();
   const page = owner.getByRole("article");
-  await page.getByRole("heading", { name: "Jana Kováčová" }).waitFor();
-  await page.getByText("Bread on Fridays, rye only.").waitFor();
+  await page.getByRole("heading", { name: "Ivana Kovalčíková" }).waitFor();
+  await page.getByText("Three offices, one box each.").waitFor();
   await shot(owner, "contacts-person");
 
-  await list.getByRole("button", { name: /Eva Nováková/ }).click();
-  await page.getByRole("heading", { name: "Eva Nováková" }).waitFor();
+  await list.getByRole("button", { name: /Eva Lipková/ }).click();
+  await page.getByRole("heading", { name: "Eva Lipková" }).waitFor();
   for (const action of ["Mail", "Chat", "Call", "Video"]) {
     await page.getByRole("button", { name: action, exact: true }).waitFor();
   }
@@ -170,14 +170,14 @@ async function on() {
   const who = owner.getByRole("textbox", { name: "Name or @name:server" });
   await who.waitFor();
   await who.pressSequentially("eva", { delay: 80 });
-  const tagButton = owner.getByRole("button", { name: "Tags for Eva Nováková" });
+  const tagButton = owner.getByRole("button", { name: "Tags for Eva Lipková" });
   await tagButton.waitFor();
   await tagButton.click();
-  const tags = owner.getByRole("dialog", { name: "Tags for Eva Nováková" });
+  const tags = owner.getByRole("dialog", { name: "Tags for Eva Lipková" });
   await tags.waitFor();
-  await tags.getByRole("textbox", { name: "Add a tag, like Family" }).fill("Neighbour");
+  await tags.getByRole("textbox", { name: "Add a tag, like Family" }).fill("Team");
   await tags.getByRole("button", { name: "Add", exact: true }).click();
-  await tags.getByText("Neighbour").waitFor();
+  await tags.getByText("Team", { exact: true }).waitFor();
   await shot(owner, "tags-dialog");
   await tags.getByRole("button", { name: "Save tags" }).click();
   await tags.waitFor({ state: "detached" });
@@ -185,13 +185,13 @@ async function on() {
 
   // The same page as "before", now with the tag on the card.
   await owner.goto(`${ORIGIN}/contacts`);
-  await list.getByRole("button", { name: /Eva Nováková/ }).click();
-  await page.getByRole("heading", { name: "Eva Nováková" }).waitFor();
-  await page.getByText("Neighbour").waitFor();
+  await list.getByRole("button", { name: /Eva Lipková/ }).click();
+  await page.getByRole("heading", { name: "Eva Lipková" }).waitFor();
+  await page.getByText("Team", { exact: true }).waitFor();
   await shot(owner, "tags-after");
 
   // Right-click on a row: the ways to reach them, edit, export, delete.
-  await list.getByRole("button", { name: /Tomáš Bielik/ }).click({ button: "right" });
+  await list.getByRole("button", { name: /Marek Pavúčik/ }).click({ button: "right" });
   const menu = owner.locator('[data-slot="context-menu"]').first();
   await menu.waitFor();
   const items = (await menu.locator('[role^="menuitem"]').allInnerTexts()).map((s) => s.trim().split("\n")[0]);
@@ -213,23 +213,23 @@ async function on() {
   // A new contact by hand; the chat field offers people as it is typed.
   await owner.getByRole("button", { name: "New contact" }).click();
   const editor = owner.getByRole("dialog");
-  await editor.locator("#contact-name").fill("Lucia Malá");
-  await editor.locator("#contact-org").fill("Knižnica Bystrica");
-  await editor.locator("#contact-email").fill("lucia@kniznica.example");
+  await editor.locator("#contact-name").fill("Lucia Drieňová");
+  await editor.locator("#contact-org").fill("Hlbina Software s.r.o.");
+  await editor.locator("#contact-email").fill("lucia@hlbina.example");
   const matrix = editor.locator("#contact-matrix");
   await matrix.click();
   await matrix.pressSequentially("ev", { delay: 80 });
-  await owner.getByRole("option", { name: /Eva Nováková/ }).waitFor();
+  await owner.getByRole("option", { name: /Eva Lipková/ }).waitFor();
   await shot(owner, "contacts-editor-picker");
   // Escape closes the suggestions, not the editor.
   await owner.keyboard.press("Escape");
-  await owner.getByRole("option", { name: /Eva Nováková/ }).waitFor({ state: "hidden" });
+  await owner.getByRole("option", { name: /Eva Lipková/ }).waitFor({ state: "hidden" });
   if (!(await editor.isVisible())) throw new Error("Escape in the picker closed the editor");
-  await matrix.fill("@lucia:kitchenbox.local");
+  await matrix.fill("@lucia:labbox.local");
   await editor.locator("#contact-name").click();
   await editor.getByRole("button", { name: "Save" }).click();
   await editor.waitFor({ state: "detached" });
-  await page.getByRole("heading", { name: "Lucia Malá" }).waitFor();
+  await page.getByRole("heading", { name: "Lucia Drieňová" }).waitFor();
   await shot(owner, "contacts-saved");
 
   // An import: the old phone's 2.1 card.
@@ -239,7 +239,7 @@ async function on() {
   await importer.getByText("1 added, 0 updated").waitFor();
   await shot(owner, "contacts-import");
   await importer.getByRole("button", { name: "Done" }).click();
-  await list.getByRole("button", { name: /Ondrej Rak/ }).waitFor();
+  await list.getByRole("button", { name: /Ondrej Žihlavník/ }).waitFor();
 
   await owner.getByRole("button", { name: "Export", exact: true }).click();
   await owner.getByRole("dialog").getByRole("button", { name: /vCard 3\.0/ }).waitFor();
@@ -249,12 +249,12 @@ async function on() {
   // Mail: the To field offers contacts, and a contact's Mail opens a message to them.
   await mailTo(owner, "mail-to-after");
   await owner.goto(`${ORIGIN}/contacts`);
-  await list.getByRole("button", { name: /Eva Nováková/ }).click();
+  await list.getByRole("button", { name: /Eva Lipková/ }).click();
   await page.getByRole("button", { name: "Mail", exact: true }).click();
   await owner.waitForURL(`${ORIGIN}/mail**`);
   await owner.locator("#mail-to").waitFor();
   const to = await owner.locator("#mail-to").inputValue();
-  if (!to.includes("eva@mattbox.home.arpa")) throw new Error(`Mail opened to "${to}"`);
+  if (!to.includes("eva@teambox.home.arpa")) throw new Error(`Mail opened to "${to}"`);
   await shot(owner, "mail-from-contact");
 
   // Chat: "Message someone" offers contacts, and a contact's Chat opens the conversation.
@@ -262,10 +262,10 @@ async function on() {
   await owner.goto(`${ORIGIN}/contacts?person=eva`);
   await page.getByText("Has an account on this box").waitFor();
   await owner.goto(`${ORIGIN}/contacts`);
-  await list.getByRole("button", { name: /Eva Nováková/ }).click();
+  await list.getByRole("button", { name: /Eva Lipková/ }).click();
   await page.getByRole("button", { name: "Chat", exact: true }).click();
   await owner.waitForURL(`${ORIGIN}/chat/**`);
-  await owner.getByRole("textbox", { name: "Message Eva" }).waitFor();
+  await owner.getByRole("textbox", { name: "Message Eva Lipková" }).waitFor();
   if (owner.url().includes("with=")) throw new Error(`the link stayed in the address bar: ${owner.url()}`);
   await shot(owner, "chat-from-contact");
 }
@@ -351,7 +351,7 @@ async function record(page) {
 
 async function film() {
   Bun.spawnSync(["mkdir", "-p", `${out}/film`]);
-  const owner = await person("matus", Bun.env.CONTACTS_MATUS_PASSWORD, true);
+  const owner = await person("juraj", Bun.env.CONTACTS_JURAJ_PASSWORD, true);
   await overview(owner);
   await settle(owner);
   const stop = await record(owner);
@@ -361,13 +361,13 @@ async function film() {
   await contactsLink(owner).click();
   await owner.waitForURL(`${ORIGIN}/contacts`);
   const list = owner.getByRole("region", { name: "Your contacts" });
-  const eva = list.getByRole("button", { name: /Eva Nováková/ });
+  const eva = list.getByRole("button", { name: /Eva Lipková/ });
   await eva.waitFor();
   await frame(owner, "The book", { kind: "click", target: "eva" }, { eva });
 
   await eva.click();
   const card = owner.getByRole("article");
-  await card.getByRole("heading", { name: "Eva Nováková" }).waitFor();
+  await card.getByRole("heading", { name: "Eva Lipková" }).waitFor();
   const button = (name) => card.getByRole("button", { name, exact: true });
   await frame(owner, "Eva's card", { kind: "click", target: "mail" }, {
     mail: button("Mail"),
@@ -389,7 +389,7 @@ async function film() {
   await to.waitFor();
   await typed(owner, to, "Eva", "Mail To");
   await frame(owner, "Mail suggests Eva", { kind: "click", target: "eva" }, {
-    eva: owner.getByRole("option", { name: /Eva Nováková/ }).first(),
+    eva: owner.getByRole("option", { name: /Eva Lipková/ }).first(),
   });
   await owner.keyboard.press("Escape");
 

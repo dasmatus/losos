@@ -1,7 +1,5 @@
 import * as React from "react";
 import {
-  DEFAULT_TAG_BOT_COLOR,
-  DEFAULT_TAG_BOT_ICON,
   putTagAssistant,
   TAG_BOT_COLORS,
   TAG_BOT_ICONS,
@@ -17,11 +15,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { Bolt, BookOpen, Bot, Brain, Heart, Leaf, Moon, Shield, Sparkles, Star, Sun, X } from "@keyline-icons/react";
+import { KeylineIcon } from "@/lib/icon";
+import { X } from "@keyline-icons/react";
+import { BotColors, BotIcons, colorOf, iconOf } from "./bot-look";
 
 /* The one New Assistant / Edit Assistant dialog. Settings > Assistants and the "Message
  * someone" picker in LosOS Chat both open it: no second form, no terms notice.
@@ -34,38 +34,6 @@ export type BotRequest = () => Promise<{ ok: true }>;
  *  caller owns the toast, so both entry points report a failure the same way. */
 export type BotSave = (request: BotRequest) => Promise<boolean>;
 
-/** One icon per mascot in backend's `BOT_ICONS`, in the same order. */
-const ICONS: Record<TagBotIcon, IconComponent> = {
-  star: Star,
-  sparkles: Sparkles,
-  bot: Bot,
-  brain: Brain,
-  robot: Bot,
-  heart: Heart,
-  leaf: Leaf,
-  sun: Sun,
-  moon: Moon,
-  bolt: Bolt,
-  book: BookOpen,
-  shield: Shield,
-};
-
-/** Swatches mirror `BOT_COLORS` in backend/src/tag.rs. Static classes so the
- *  CSP's style-src never has to allow an inline style attribute. */
-const COLOR_BG: Record<TagBotColor, string> = {
-  black: "bg-[#262b31]",
-  brown: "bg-[#8a5a3b]",
-  red: "bg-[#b8443f]",
-  orange: "bg-[#d4772c]",
-  amber: "bg-[#c69a24]",
-  green: "bg-[#2e7357]",
-  teal: "bg-[#0e6e7d]",
-  blue: "bg-[#2f5f9e]",
-  purple: "bg-[#6a4c9c]",
-  pink: "bg-[#c05f86]",
-  grey: "bg-[#7b8793]",
-};
-
 /** Git's three labels are reused as they are; only the explanation is
  *  adapted from Git's push/clone to what a reader does. */
 export const TAG_VISIBILITY_HINTS: Record<Visibility, MessageKey> = {
@@ -73,30 +41,6 @@ export const TAG_VISIBILITY_HINTS: Record<Visibility, MessageKey> = {
   internal: "tag.visibility.internalHint",
   public: "tag.visibility.publicHint",
 };
-
-export function colorOf(value: string | undefined): TagBotColor {
-  return TAG_BOT_COLORS.find((color) => color === value) ?? DEFAULT_TAG_BOT_COLOR;
-}
-
-export function iconOf(value: string | undefined): TagBotIcon {
-  return TAG_BOT_ICONS.find((icon) => icon === value) ?? DEFAULT_TAG_BOT_ICON;
-}
-
-/** An assistant's mascot on its colour, as a compact avatar. */
-export function BotAvatar({ bot, className }: { bot: TagAssistant; className?: string }) {
-  const color = colorOf(bot.color);
-  const icon = iconOf(bot.icon);
-  return (
-    <span
-      className={cn("inline-grid size-9 shrink-0 place-items-center rounded-full text-white", COLOR_BG[color], className)}
-      data-bot-color={color}
-      data-bot-icon={icon}
-      aria-hidden="true"
-    >
-      <KeylineIcon icon={ICONS[icon]} size={18} strokeWidth={1.8} color="currentColor" />
-    </span>
-  );
-}
 
 /** A stable slug from the name; an edit keeps its existing one so the chat
  *  participant and the queue's jobs keep pointing at the same bot. */
@@ -133,7 +77,9 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
   const titleId = React.useId();
   const bodyId = React.useId();
   const nameId = React.useId();
+  const promptId = React.useId();
   const [name, setName] = React.useState(bot?.display ?? "");
+  const [prompt, setPrompt] = React.useState(bot?.prompt ?? "");
   const [color, setColor] = React.useState<TagBotColor>(() => colorOf(bot?.color));
   const [icon, setIcon] = React.useState<TagBotIcon>(() => iconOf(bot?.icon));
   const [clearance, setClearance] = React.useState<Visibility>(bot?.clearance ?? "internal");
@@ -150,7 +96,7 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
       putTagAssistant({
         slug,
         display: name.trim(),
-        prompt: bot?.prompt ?? "",
+        prompt: prompt.trim(),
         clearance,
         color,
         icon,
@@ -177,13 +123,13 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
         <DialogHeader>
           <div className="flex items-start justify-between gap-3">
             <span
-              className={cn("inline-grid size-14 shrink-0 place-items-center rounded-card text-white", COLOR_BG[color])}
+              className={cn("inline-grid size-14 shrink-0 place-items-center rounded-card text-white", BotColors[color])}
               data-bot-preview
               data-bot-color={color}
               data-bot-icon={icon}
               aria-hidden="true"
             >
-              <KeylineIcon icon={ICONS[icon]} size={28} strokeWidth={1.7} color="currentColor" />
+              <KeylineIcon icon={BotIcons[icon]} size={28} strokeWidth={1.7} color="currentColor" />
             </span>
             <Button type="button" size="icon-sm" variant="ghost" aria-label={t("tag.bots.close")} disabled={busy} onClick={onClose}>
               <KeylineIcon icon={X} className="size-4" aria-hidden="true" />
@@ -198,6 +144,10 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
             <Input id={nameId} value={name} onChange={(event) => setName(event.target.value)} maxLength={64} required autoFocus />
           </Field>
           <Field>
+            <FieldLabel htmlFor={promptId}>{t("tag.bots.prompt")}</FieldLabel>
+            <Textarea id={promptId} value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={3} maxLength={2000} placeholder={t("tag.bots.promptExample")} />
+          </Field>
+          <Field>
             <FieldLabel>{t("tag.bots.color")}</FieldLabel>
             <ToggleGroup
               variant="outline"
@@ -208,7 +158,7 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
             >
               {TAG_BOT_COLORS.map((one) => (
                 <ToggleGroupItem key={one} value={one} className="size-8 rounded-full p-0 data-[state=on]:ring-2 data-[state=on]:ring-accent" data-bot-color={one} aria-label={t(`tag.bots.color.${one}` as MessageKey)}>
-                  <span className={cn("size-5 rounded-full border border-line", COLOR_BG[one])} />
+                  <span className={cn("size-5 rounded-full border border-line", BotColors[one])} />
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -224,7 +174,7 @@ export function BotDialog({ bot, taken, locked, save, onClose, onSaved }: BotDia
             >
               {TAG_BOT_ICONS.map((one) => (
                 <ToggleGroupItem key={one} value={one} className="size-9 data-[state=on]:bg-accent-wash data-[state=on]:ring-1 data-[state=on]:ring-accent" data-bot-icon={one} aria-label={t(`tag.bots.icon.${one}` as MessageKey)}>
-                  <KeylineIcon icon={ICONS[one]} size={17} strokeWidth={1.6} color="currentColor" aria-hidden="true" />
+                  <KeylineIcon icon={BotIcons[one]} size={17} strokeWidth={1.6} color="currentColor" aria-hidden="true" />
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
