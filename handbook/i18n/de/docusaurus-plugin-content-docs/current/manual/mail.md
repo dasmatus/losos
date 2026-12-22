@@ -8,7 +8,7 @@ slug: /manual/mail
 
 ![LosOS Mail: die Ordner, der Posteingang mit drei Nachrichten und oben Verschlüsselung, Filter und Schreiben.](@site/docs/img/mail-inbox-de.png)
 
-![Eine Nachricht von Eva, neben dem Posteingang geöffnet, darüber die Tasten zum Antworten, Weiterleiten, Verschieben und Löschen.](@site/docs/img/mail-message-de.png)
+![Eine Nachricht von Lucia, neben dem Posteingang geöffnet, darüber die Tasten zum Antworten, Weiterleiten, Verschieben und Löschen.](@site/docs/img/mail-message-de.png)
 
 LosOS Mail ist ein Mail-Programm für die Personen auf der Box. Wer über
 LosOS Login angemeldet ist, hat ein Postfach, und **Mail** in der
@@ -32,7 +32,8 @@ Teilt die Box wieder mit ihrem Mesh, ist Mail mit derselben Post zurück.
 ## Deine Adresse \{#your-address}
 
 Deine Adresse ist dein Name in LosOS Login in der Mail-Domain der Box, zum
-Beispiel `matus@mattbox.home.arpa`. Die Box legt dein Postfach an, wenn du
+Beispiel `matus@mattbox.home.arpa`. Alle, die sich anmelden können, haben
+eine, auch Administratoren, und niemand tippt sie ein. Die Box legt dein Postfach an, wenn du
 Mail zum ersten Mal öffnest. Ein eigenes Mail-Passwort gibt es nicht: Mail
 ist offen, solange du angemeldet bist. Der Ersatzschlüssel öffnet die
 Admin-Seiten, hat aber kein Postfach, deshalb bittet Mail dich, dich mit

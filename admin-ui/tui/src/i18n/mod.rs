@@ -11,6 +11,7 @@
 //! The language comes from `--lang`, else `LC_ALL`, `LC_MESSAGES` and `LANG`,
 //! the way a terminal program reads it: Slovak, German, else English.
 
+mod auth;
 mod messages;
 mod self_update;
 
@@ -20,7 +21,6 @@ use std::sync::OnceLock;
 
 use unicode_normalization::UnicodeNormalization;
 
-/// A plain string, or plural forms chosen by `count`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Text {
     One(&'static str),

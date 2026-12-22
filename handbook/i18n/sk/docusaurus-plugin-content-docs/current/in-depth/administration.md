@@ -50,9 +50,11 @@ bez prestavby.
 ### Pozadie {#background}
 
 Každý si vyberá vlastné a sprevádza ho v každom prehliadači, kde sa
-prihlási; voľba nikoho iného jeho stránku nezmení. Vyberte jeden z troch
-dodaných obrázkov alebo nahrajte vlastný (PNG, JPEG, WebP alebo GIF, do
-8 MiB). Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
+prihlási; voľba nikoho iného jeho stránku nezmení. Kým si nevyberie, sú to
+*Pixely*, pole pohybujúcich sa štvorčekov vo farbe daného človeka. Namiesto
+nich vyberte jeden z troch dodaných obrázkov alebo nahrajte GIF, PNG, JPEG
+alebo WebP do 24 MiB. GIF sa prehráva, okrem prehliadača, ktorý žiada menej
+pohybu; ten ukáže jeho prvú snímku. Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
 90 %, aby text zostal čitateľný vo svetlej aj tmavej téme. *Bez obrázka*
 obrázok opäť odstráni. LosOS Cloud a LosOS Repos ho ukazujú za svojimi
 stránkami tiež.
@@ -181,8 +183,10 @@ na zariadení nemôže ani jednej aplikácii pomenovať človeka. Mená
 `notshared`, `shared` a `losos` sú vyhradené pre vlastné účty zariadenia.
 
 Každý človek so skupinou `losos-account` (Vlastný účet na paneli
-Používatelia) si spravuje vlastné meno, e-mailovú adresu a heslo cez `GET` a
-`POST /api/account`. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
+Používatelia) si spravuje vlastné meno a heslo cez `GET` a
+`POST /api/account`. E-mailovú adresu, `<meno>@` a za tým
+`losos.mail.domain`, mu vytvorí lososd a pri každom štarte ju znova zapíše do
+súboru ľudí. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
 vlastná prihlasovacia služba zariadenia, vo svojej databáze v
 `/var/lib/losos-login` a tajomstvo každej aplikácie zapečatí kľúčom z
 úložiska prihlasovacích údajov. Panel Váš účet ich pridáva a odstraňuje cez

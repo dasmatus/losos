@@ -228,9 +228,8 @@ async function after(s, p, base) {
 async function files(s, p, old: boolean) {
   const row = p.locator(`[data-entry="${DECK}"]`);
   await row.waitFor();
-  await s.take(p, "files", old ? "the files bar" : "the files bar, with New document and New presentation", { kind: "click", target: "newDoc" }, {
-    newDoc: p.getByRole("button", { name: "New document" }),
-    newDeck: p.getByRole("button", { name: "New presentation" }),
+  await s.take(p, "files", old ? "the files bar" : "the files bar, with its New menu", { kind: "click", target: "newDoc" }, {
+    newDoc: p.locator("[data-new=menu]"),
   });
   await row.click({ button: "right" });
   // The box-wide right-click menu (components/context-menu.tsx); an older

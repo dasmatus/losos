@@ -53,9 +53,12 @@ Speichern, ohne Rebuild.
 ### Hintergrund {#background}
 
 Alle wählen ihren eigenen, und er begleitet sie in jeden Browser, in dem sie
-sich anmelden; die Wahl von jemand anderem ändert ihre Seite nicht. Wähle
-eines der drei mitgelieferten Bilder oder lade ein eigenes hoch (PNG, JPEG,
-WebP oder GIF, bis 8 MiB). Der Regler **Schleier** legt die Seitenfarbe
+sich anmelden; die Wahl von jemand anderem ändert ihre Seite nicht. Solange
+niemand etwas wählt, sind es *Pixel*, ein Feld aus wandernden Quadraten in
+der Farbe der Person. Wähle stattdessen eines der drei mitgelieferten Bilder
+oder lade ein GIF, PNG, JPEG oder WebP bis 24 MiB hoch. Ein GIF läuft, außer
+in einem Browser, der weniger Bewegung wünscht; der zeigt sein erstes Bild.
+Der Regler **Schleier** legt die Seitenfarbe
 über das Bild, von 20 % bis 90 %, damit Text im hellen wie im dunklen Theme
 lesbar bleibt. *Schlicht* entfernt das Bild wieder. LosOS Cloud und LosOS
 Git zeigen ihn auch hinter ihren Seiten.
@@ -198,8 +201,10 @@ nennen. Die Namen `notshared`, `shared` und `losos` sind für die
 eigenen Konten der Box reserviert.
 
 Jede Person mit der Gruppe `losos-account` (Eigenes Konto im Bereich
-Benutzer) pflegt ihren eigenen Namen, ihre E-Mail-Adresse und ihr Passwort
-über `GET` und `POST /api/account`. Authenticator-App und Passkeys hält
+Benutzer) pflegt ihren eigenen Namen und ihr Passwort über `GET` und
+`POST /api/account`. Ihre E-Mail-Adresse, `<name>@` und dahinter
+`losos.mail.domain`, macht lososd und schreibt sie bei jedem Start neu in die
+Personendatei. Authenticator-App und Passkeys hält
 LosOS Login, der eigene Anmeldedienst der Box, in seiner Datenbank unter
 `/var/lib/losos-login`, und das Geheimnis jeder App versiegelt es mit einem
 Schlüssel aus dem Speicher der Zugangsdaten. Der Bereich Dein Konto fügt sie

@@ -12,12 +12,18 @@ import { getTheme, subscribeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { appActions } from "./app-actions";
+import { callItems } from "./calls";
+import { go } from "./go";
+import { rank } from "./match";
+import { raiseActions, rowForEnter } from "./order";
+import { hereItems } from "./page-controls";
+import { taskItems } from "./tasks";
 import { remoteItems, remoteNote, textNote, type Note } from "./remote-rows";
-import { actionItems, appItems, pageItems, pinItems, rank, type GroupId, type Item, type Target } from "./items";
+import { useNotes } from "./notes";
+import { textItems } from "./text-items";
+import { actionItems, appItems, pageItems, pinItems, type GroupId, type Item } from "./items";
 import {
-  cloudTextHref,
   fileHref,
-  gitTextHref,
   issueHref,
   repoHref,
   searchCloudText,
@@ -28,20 +34,24 @@ import {
   searchWorkbooks,
   useRemote,
 } from "./sources";
-import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
+import { useSiteBase } from "@/lib/site";
 import { closePalette, paletteState, subscribePalette } from "./store";
 import { boxPeople } from "@/chat/session";
 import { getTag } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
-import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Search } from "@keyline-icons/react";
+import { CircleCheck, Code, FileSpreadsheet, Message, Search } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
- * in LosOS Cloud, a repository in LosOS Repos or one of the owner's pins,
- * and opens it. Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it
- * from anywhere on the page (Ctrl+K yields to a rich-text/code editor
- * binding it for links, and on the LosOS Repos issues tracker to its own
- * Ctrl/Cmd+K palette; host.tsx), a colon typed outside a text field does
- * too, and so does the search button at the top of the sidebar.
+ * or a note in LosOS Cloud, a repository in LosOS Repos or one of the pins,
+ * and opens it, and that finds what the apps can do and does it.
+ * Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it from anywhere on the page (Ctrl+K
+ * yields to an editor binding it for links; host.tsx), a colon typed outside
+ * a text field does too, and so does the search button in the sidebar.
+ *
+ * The actions: what the open app lists (app-actions.ts) and the buttons of
+ * the page on screen (page-controls.ts) come first; what any app can start
+ * from anywhere (tasks.ts) and the box's own follow. A query that starts
+ * with ">" looks at actions alone.
  *
  * Text inside files is its own group: LosOS Cloud's files through the box's
  * index, LosOS Repos's default branches through `git grep`, cloud first.
@@ -57,11 +67,12 @@ import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Search } from 
  * those in a new tab). */
 
 const GROUP_TITLE: Record<GroupId, MessageKey> = {
-  here: "palette.group.actions",
+  here: "palette.group.here",
   pins: "pins.title",
   pages: "palette.group.pages",
   people: "palette.group.people",
   apps: "palette.group.apps",
+  notes: "palette.group.notes",
   files: "palette.group.files",
   workbooks: "palette.group.workbooks",
   repos: "palette.group.repos",
@@ -71,15 +82,15 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
+const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, notes: 8, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
 const TEXT_MIN = 3;
 
-/** Before anything is typed: the pins, where to go, a few repositories,
+/** Before anything is typed: the open vault's notes, the pins, where to go, a few repositories,
  *  the open issues given to the person, what to do. */
-const IDLE_GROUPS: readonly GroupId[] = ["here", "pins", "pages", "repos", "issues", "actions"];
+const IDLE_GROUPS: readonly GroupId[] = ["here", "notes", "pins", "pages", "repos", "issues", "actions"];
 
 interface Group {
   id: GroupId;
@@ -136,24 +147,25 @@ function PaletteBody({ initial }: { initial: string }) {
   React.useSyncExternalStore(subscribeTheme, getTheme, getTheme);
   const navigate = useNavigate();
   const base = useSiteBase();
-  const [query, setQuery] = React.useState(initial);
+  const [text, setQuery] = React.useState(initial);
+  const onlyActions = text.trimStart().startsWith(">");
+  const query = onlyActions ? text.trimStart().slice(1) : text;
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const listId = React.useId();
   const listRef = React.useRef<HTMLDivElement>(null);
   const typed = query.trim().length > 0;
 
-  const files = useRemote(true, query, 2, searchFiles);
-  const workbooks = useRemote(true, query, 2, searchWorkbooks);
-  const repos = useRemote(true, query, 0, searchRepos);
-  const issues = useRemote(true, query, 0, searchIssues);
-  const cloudText = useRemote(true, query, TEXT_MIN, searchCloudText);
-  const gitText = useRemote(true, query, TEXT_MIN, searchGitText);
+  const notes = useNotes(query, !onlyActions);
+  const files = useRemote(!onlyActions, query, 2, searchFiles);
+  const workbooks = useRemote(!onlyActions, query, 2, searchWorkbooks);
+  const repos = useRemote(!onlyActions, query, 0, searchRepos);
+  const issues = useRemote(!onlyActions, query, 0, searchIssues);
+  const cloudText = useRemote(!onlyActions, query, TEXT_MIN, searchCloudText);
+  const gitText = useRemote(!onlyActions, query, TEXT_MIN, searchGitText);
   const pins = React.useSyncExternalStore(subscribePins, getPinsState, getServerPinsState);
-  // The open app's own actions, listed first: its strip keeps only a few.
+  // The open app's own actions and the page's buttons, listed first.
   const inApp = appActions();
-  const here: Item[] = (inApp?.actions ?? [])
-    .filter((action) => action.hidden !== true)
-    .map((action) => ({ id: `here-${action.id}`, group: "here", title: action.title, icon: action.icon, keys: action.keys, words: action.words, target: { kind: "run", run: action.run } }));
+  const here = hereItems(typed || onlyActions);
   const pinned = pinItems(
     pins.pins.flatMap((pin) => {
       const view = viewPin(pin, pins.installed, pins.names);
@@ -208,19 +220,22 @@ function PaletteBody({ initial }: { initial: string }) {
 
   const groups: Group[] = [];
   const push = (id: GroupId, items: Item[], note: Group["note"] = null): void => {
-    if (typed || IDLE_GROUPS.includes(id)) {
-      const shown = items.slice(0, LIMIT[id]);
+    if (onlyActions ? id === "here" || id === "actions" : typed || IDLE_GROUPS.includes(id)) {
+      // Browsing the actions shows them all; a search keeps to the best.
+      const shown = items.slice(0, typed || id !== "actions" ? LIMIT[id] : undefined);
       if (shown.length > 0 || note !== null) groups.push({ id, items: shown, note });
     }
   };
 
   push("here", typed ? rank(here, query) : here);
+  if (notes.first) push("notes", notes.items, notes.note);
   push("pins", typed ? rank(pinned, query) : pinned);
   // Before anything is typed the pages are a plain list of where to go;
   // the line under each name is for telling matches apart.
   push("pages", typed ? rank(pageItems(), query) : pageItems().map((item) => ({ ...item, detail: null })));
-  push("people", typed ? rank(people, query) : people);
+  push("people", typed ? rank([...people, ...callItems(people)], query) : people);
   push("apps", rank(appItems(), query));
+  if (!notes.first) push("notes", notes.items, notes.note);
   push(
     "files",
     remoteItems(files, query, (file) => ({
@@ -231,7 +246,7 @@ function PaletteBody({ initial }: { initial: string }) {
       icon: fileTypeIcon(file.name, file.folder),
       target: { kind: "href", href: fileHref(file) },
       pin: { kind: "file", id: file.id, path: file.path, folder: file.folder },
-    })),
+    }), (file) => !notes.lists(file.path)),
     remoteNote(files, {
       busy: "palette.files.looking",
       signIn: "palette.files.signIn",
@@ -285,41 +300,16 @@ function PaletteBody({ initial }: { initial: string }) {
     })),
     remoteNote(issues, { busy: "palette.issues.looking", failed: "palette.issues.failed" }, t),
   );
-  push(
-    "text",
-    [
-      ...remoteItems(cloudText, query, (hit) => {
-        const cut = hit.path.lastIndexOf("/");
-        return {
-          id: `text-cloud-${hit.path}`,
-          group: "text",
-          title: hit.path.slice(cut + 1),
-          location: cut < 0 ? t("palette.inCloud") : `${t("palette.inCloud")} · ${hit.path.slice(0, cut)}`,
-          snippet: hit.snippet,
-          words: hit.snippet.join(""),
-          icon: FileSearch,
-          target: { kind: "href", href: cloudTextHref(hit) },
-        };
-      }),
-      ...remoteItems(gitText, query, (hit) => ({
-        id: `text-git-${hit.owner}-${hit.repo}-${hit.path}-${hit.line}`,
-        group: "text",
-        title: hit.path.slice(hit.path.lastIndexOf("/") + 1),
-        location: `${hit.owner}/${hit.repo} · ${t("palette.text.line", { line: String(hit.line) })}`,
-        snippet: hit.snippet,
-        words: hit.snippet.join(""),
-        icon: Code,
-        target: { kind: "href", href: gitTextHref(hit) },
-      })),
-    ],
-    textNote(cloudText, gitText, t),
-  );
-  push("actions", typed ? rank(actionItems(), query) : actionItems());
+  push("text", textItems(cloudText, gitText, query, t).filter((item) => !notes.lists(item.path)), textNote(cloudText, gitText, t));
+  const known = new Set(here.map((item) => item.title));
+  const doable = [...taskItems().filter((item) => !known.has(item.title)), ...actionItems()];
+  push("actions", typed ? rank(doable, query) : doable);
 
-  const options = groups.flatMap((group) => group.items);
-  const active = options.find((item) => item.id === activeId) ?? options[0] ?? null;
+  const ordered = raiseActions(groups, query.trim());
+  const options = ordered.flatMap((group) => group.items);
+  const active = rowForEnter(options, activeId);
   const optionId = (item: Item): string => `${listId}-${item.id}`;
-  const stillLooking = groups.some((group) => group.note?.busy === true);
+  const stillLooking = ordered.some((group) => group.note?.busy === true);
 
   React.useEffect(() => {
     if (active === null) return;
@@ -328,7 +318,9 @@ function PaletteBody({ initial }: { initial: string }) {
 
   const choose = (item: Item, newTab = false): void => {
     closePalette();
-    go(item.target, newTab, navigate, base);
+    // After the dialog has closed and given the focus back: an action that
+    // opens a dialog of its own keeps the focus it takes.
+    window.setTimeout(() => go(item.target, newTab, navigate, base), 0);
   };
 
   const move = (by: number): void => {
@@ -389,7 +381,7 @@ function PaletteBody({ initial }: { initial: string }) {
           autoFocus
           autoComplete="off"
           spellCheck={false}
-          value={query}
+          value={text}
           placeholder={t("palette.placeholder")}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -402,19 +394,19 @@ function PaletteBody({ initial }: { initial: string }) {
       </div>
 
       <div ref={listRef} id={listId} role="listbox" aria-label={t("palette.results")} className="min-h-0 flex-1 overflow-y-auto p-1.5">
-        {groups.length === 0 && (
+        {ordered.length === 0 && (
           <p className="animate-fade-in px-3 py-6 text-center text-[13px] text-muted">
             {t("palette.noMatch", { query: query.trim() })}
           </p>
         )}
-        {groups.map((group) => (
+        {ordered.map((group) => (
           <div key={group.id} role="group" aria-labelledby={`${listId}-g-${group.id}`} className="pb-1">
             <div
               id={`${listId}-g-${group.id}`}
               role="presentation"
               className="px-2.5 pt-2 pb-1 text-[11.5px] font-medium tracking-wide text-faint"
             >
-              {group.id === "here" ? inApp?.name : t(GROUP_TITLE[group.id])}
+              {(group.id === "here" ? inApp?.name : undefined) ?? t(GROUP_TITLE[group.id])}
             </div>
             {group.items.map((item) => (
               <Option
@@ -447,6 +439,9 @@ function PaletteBody({ initial }: { initial: string }) {
         </span>
         <span>
           <Kbd>Esc</Kbd> {t("palette.hint.close")}
+        </span>
+        <span>
+          <Kbd>&gt;</Kbd> {t("palette.hint.actions")}
         </span>
       </div>
     </>
@@ -534,40 +529,6 @@ function Option({
         {item.keys !== undefined && <KbdGroup keys={item.keys} className="shrink-0" />}
       </div>
   );
-}
-
-/* A LosOS Repos address on this document (`/git`, `/repos/…`). */
-function isGitAddress(href: string): boolean {
-  return href === "/repos" || href.startsWith("/repos/");
-}
-
-/* `base` is the router's basename (lib/site.tsx): a route is the admin
- * page's, so from LosOS Cloud it is a page load; an address in LosOS Cloud
- * is a router move there and a page load from anywhere else. */
-function go(target: Target, newTab: boolean, navigate: ReturnType<typeof useNavigate>, base: string): void {
-  switch (target.kind) {
-    case "route":
-      if (base !== "") window.location.assign(target.to);
-      else navigate(target.to, target.state === undefined ? undefined : { state: target.state });
-      return;
-    case "href": {
-      if (newTab || target.newTab === true) {
-        window.open(target.href, "_blank", "noopener");
-        return;
-      }
-      // `/git` is folded into this document (lib/site.tsx routeIn): a
-      // LosOS Repos address navigates in-app; anything else still loads.
-      const { path, search, hash } = hrefParts(target.href);
-      const route = routeIn(base, path);
-      if (route === null) window.location.assign(target.href);
-      else if (base === "" && route === path && !isGitAddress(path)) window.location.assign(target.href);
-      else navigate({ pathname: route, search, hash });
-      return;
-    }
-    case "run":
-      target.run();
-      return;
-  }
 }
 
 /** "/Documents/Taxes/x.pdf" -> "/Documents/Taxes". */

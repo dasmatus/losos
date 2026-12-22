@@ -86,7 +86,7 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
       const url = where === "blog" ? String(answer["url"]) : `/forum/t/${topic?.id ?? ""}`;
       setWhere(null);
       toast.done(t(where === "blog" ? "paper.publish.onBlog" : "paper.publish.onForum"), title, {
-        action: { label: t("paper.publish.open"), onClick: () => window.open(url, "_blank", "noopener") },
+        action: { kind: "open", href: url, newTab: true },
       });
     } catch (err) {
       setProblem(`${t("paper.publish.failed")}: ${err instanceof Error ? err.message : String(err)}`);

@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from "react";
 import { type Cam, Camera } from "./camera";
+import type { ToastAction } from "@/components/ui/use-toast";
 import type { MachinesView } from "./canvas/machines";
 import { Core, type Picked, type Snap } from "./core";
 import type { LiveView } from "./live/session";
@@ -50,7 +51,7 @@ export class DiagramStore {
   live: LiveView | null = null;
   machines: MachinesView = { state: "off" };
   ordering: Ordering | null = null;
-  onToast: (text: string) => void = () => {};
+  onToast: (text: string, action?: ToastAction) => void = () => {};
   private version: Record<Channel, number> = { model: 0, cam: 0, people: 0 };
   private listeners: Record<Channel, Set<() => void>> = { model: new Set(), cam: new Set(), people: new Set() };
 
@@ -101,8 +102,8 @@ export class DiagramStore {
     return id === undefined ? undefined : this.snap.edges.find((e) => e.id === id);
   }
 
-  toast(text: string): void {
-    this.onToast(text);
+  toast(text: string, action?: ToastAction): void {
+    this.onToast(text, action);
   }
 
   fit(only?: string[]): void {

@@ -299,7 +299,7 @@
         },
         "background": {
           "type": "object",
-          "description": "{\"kind\":\"none\"}, {\"kind\":\"shipped\",\"name\":\"tide|grid|dusk|pixels\"} (a picture in the SPA bundle, /backgrounds/<name>.svg), or {\"kind\":\"upload\",\"version\":N,\"contentType\":\"image/...\",\"url\":\"/api/look/background?v=N\"} for a picture the owner uploaded. `url` is added by the render, not stored."
+          "description": "{\"kind\":\"none\"}, {\"kind\":\"shipped\",\"name\":\"tide|grid|dusk|pixels\"} (a picture in the SPA bundle, /backgrounds/<name>.svg; \"pixels\" until somebody picks one), or {\"kind\":\"upload\",\"version\":N,\"contentType\":\"image/...\",\"url\":\"/api/look/background?v=N\"} for a picture the owner uploaded. `url` is added by the render, not stored."
         },
         "veil": {
           "type": "integer",
@@ -1778,6 +1778,16 @@
         "out": "{\"people\": [{\"userId\": \"@<name>:<serverName>\", \"displayName\": \"...\"}]}",
         "note": "Everyone in LosOS Login who may chat, so the page can offer them before they have ever signed in: the homeserver's user directory lists only people who share a room. Makes each one's account through the application service on first sight, keeping the display name in step; a disabled person or one a rule of LosOS Login holds is left out. 403 for the spare key and the edge; 503 while the homeserver starts; 404 when chat is not live."
       },
+      "GET /api/chat/rooms": {
+        "auth": true,
+        "out": "{\"rooms\": [{\"id\": \"!...\", \"name\": \"...\"|null, \"direct\": bool, \"at\": milliseconds|null}]}",
+        "note": "?with=<name>: the rooms the caller and that person of this box have both joined (backend/src/chat/joined/shared.rs), direct chats first, then by when that person last wrote (`at`). Asked of the homeserver as the caller, so only what they could open themselves; no message text, which the box cannot read. At most 30. Empty for the caller themselves and for a name the box does not know. 403 for the spare key and the edge; 404 when chat is not live."
+      },
+      "GET /api/mail/with": {
+        "auth": true,
+        "out": "{\"address\": \"...\", \"messages\": [<as GET /api/mail/messages>]}",
+        "note": "?person=<name> or ?address=<address>: the five newest messages in the caller's own mailbox from or to that very address, whatever folder they are in except the bin, junk, drafts and Quarantine (backend/src/mail/together.rs). 400 without a usable address; 404 without mail."
+      },
       "GET /api/contacts/suggest": {
         "auth": true,
         "out": "{\"contacts\": [{\"key\": \"contact:<id>\"|\"box:<name>\", \"source\": \"contact\"|\"box\", \"name\", \"picture\"?, \"emails\": [\"...\"], \"matrixId\"?, \"meshAddress\"?, \"contactId\"?}]}",
@@ -1811,9 +1821,9 @@
       },
       "POST /api/people": {
         "auth": true,
-        "in": "{\"name\":\"...\",\"displayName\":\"...\",\"password\":\"...\",\"groups\":[\"...\"],\"email\":\"...\" (optional)}",
+        "in": "{\"name\":\"...\",\"displayName\":\"...\",\"password\":\"...\",\"groups\":[\"...\"]}",
         "out": "{\"name\": \"...\"}",
-        "note": "Add someone who may sign in at /auth/. `groups` are losos-admins, losos-viewers or losos-<section>; anything else is a 400, as are a bad name or a short password. `email` defaults to <name>@<hostname>.local. 409 for a name already taken, or with standalone:false on a box that does not sign people in itself. Administrators only."
+        "note": "Add someone who may sign in at /auth/. `groups` are losos-admins, losos-viewers or losos-<section>; anything else is a 400, as are a bad name or a short password. Their email address is made for them: <name>@ losos.mail.domain, or @<hostName>.home.arpa. 409 for a name already taken, or with standalone:false on a box that does not sign people in itself. Administrators only."
       },
       "POST /api/people/vouch": {
         "auth": true,
@@ -1867,7 +1877,7 @@
         "auth": true,
         "in": "{\"app\": \"mail\"|\"chat\"|\"profile\"|\"cloud\"|\"git\"|\"notes\"|\"diagrams\"|\"office\"|\"calls\", \"ref\": \"...\", \"reason\": \"spam\"|\"abuse\"|\"sexual\"|\"child\"|\"other\", \"about\": \"...\" (optional), \"note\": \"...\" (optional)}",
         "out": "{\"id\": \"...\"}",
-        "note": "Report something to the box's moderators (backend/src/moderation.rs). `ref` names the thing in its app (a mail id, <room ID>/<event ID> in chat, picture or banner) and is never its content. A report about a child keeps no note. The same report twice is one report; 20 open from one person is a 429. Anyone signed in, guests too."
+        "note": "Report something to the box's moderators (backend/src/moderation.rs). `ref` names the thing in its app (a mail id, <room ID>/<event ID> in chat, picture, banner or accolades) and is never its content. A report about a child keeps no note. The same report twice is one report; 20 open from one person is a 429. Anyone signed in, guests too."
       },
       "GET /api/moderation": {
         "auth": true,
@@ -1878,7 +1888,7 @@
         "auth": true,
         "in": "{\"action\": \"hide\"|\"release\"|\"dismiss\"|\"resolve\"}",
         "out": "the report as it now stands: {\"id\", ..., \"state\", \"handledBy\", \"handledAt\"}",
-        "note": "Act on a report. hide moves a mail into the reporter's Quarantine mailbox (no page lists it and lososd refuses to open it), redacts a chat message as its sender (a chat report's ref is <room ID>/<event ID>), or takes a profile picture or banner down; release lets held mail go; a report about a child can only be hidden, or resolved where the box cannot hide it, never dismissed or released. 409 for a closed report. Moderators and administrators."
+        "note": "Act on a report. hide moves a mail into the reporter's Quarantine mailbox (no page lists it and lososd refuses to open it), redacts a chat message as its sender (a chat report's ref is <room ID>/<event ID>), or takes a profile picture, a banner or the accolades down; release lets held mail go; a report about a child can only be hidden, or resolved where the box cannot hide it, never dismissed or released. 409 for a closed report. Moderators and administrators."
       },
       "POST /api/moderation/mute": {
         "auth": true,
@@ -1911,9 +1921,9 @@
       },
       "POST /api/account": {
         "auth": true,
-        "in": "{\"displayName\": \"...\", \"email\": \"...\"}",
-        "out": "{\"name\": \"...\", \"displayName\": \"...\", \"email\": \"...\"}",
-        "note": "The caller's own name (1 to 100 characters, one line) and email address. LosOS Cloud and LosOS Repos get them too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
+        "in": "{\"displayName\": \"...\"}",
+        "out": "{\"name\": \"...\", \"displayName\": \"...\"}",
+        "note": "The caller's own name (1 to 100 characters, one line). LosOS Cloud and LosOS Repos get it too, in the background (backend/src/app_names.rs). 400 with the reason otherwise. Section account."
       },
       "GET /api/recovery": {
         "auth": true,
@@ -2321,9 +2331,9 @@
       },
       "PUT /api/look/background": {
         "auth": true,
-        "in": "the picture's bytes, Content-Type image/png|jpeg|webp|gif|svg+xml, at most limits.imageBytes",
+        "in": "the picture's bytes, Content-Type image/png|jpeg|webp|gif, at most limits.imageBytes",
         "out": "lookResponse",
-        "note": "Upload a background of your own. The bytes are sniffed, not trusted from the header: PNG, JPEG, WebP, GIF and SVG by their magic, 400 for anything else or anything over the limit. Written to /var/lib/losos/background.img before the document, so a crash between the two leaves the old picture, never a dangling reference. Each upload bumps `version`, which the SPA puts in the URL so a browser cache never shows the previous picture."
+        "note": "Upload a background of your own. The bytes are sniffed, not trusted from the header: PNG, JPEG, WebP and GIF by their magic, 400 for anything else or anything over the limit. Written to /var/lib/losos/background.img before the document, so a crash between the two leaves the old picture, never a dangling reference. Each upload bumps `version`, which the SPA puts in the URL so a browser cache never shows the previous picture."
       },
       "DELETE /api/look/background": {
         "auth": true,

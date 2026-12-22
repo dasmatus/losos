@@ -50,8 +50,11 @@ is saved, with no rebuild.
 ### Background
 
 Each person picks their own, and it follows them to every browser they sign
-in to; nobody else's choice changes their page. Pick one of the three shipped
-pictures, or upload one of your own (PNG, JPEG, WebP or GIF, up to 8 MiB).
+in to; nobody else's choice changes their page. Until they pick one it is
+*Pixels*, a field of moving squares in the person's colour. Pick one of the
+three shipped pictures instead, or upload a GIF, PNG, JPEG or WebP of up to
+24 MiB. A GIF plays, except in a browser that asks for reduced motion, which
+shows its first frame.
 The **Veil** slider lays the page colour over the picture, from 20 % to
 90 %, so text stays readable in both the light and the dark theme. *Plain*
 removes the picture again. LosOS Cloud and LosOS Repos show it behind their
@@ -179,7 +182,9 @@ either app. The names `notshared`, `shared` and `losos` are reserved for
 the box's own accounts.
 
 Anyone in the `losos-account` group (Own account on the Users pane) manages
-their name, email address and password via `GET` and `POST /api/account`.
+their name and password via `GET` and `POST /api/account`. lososd makes their
+email address, `<name>@` followed by `losos.mail.domain`, and writes it to the
+people file again at every start.
 LosOS Login stores authenticator apps and passkeys under
 `/var/lib/losos-login`, sealing each app's secret with a key from the
 credential store. The Your account pane adds and removes them through LosOS

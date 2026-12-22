@@ -22,6 +22,9 @@ Es läuft auf 64-Bit-x86-Linux.
 
 ## Den Client installieren
 
+Die [LosOS-App](offline-and-installing#set-up-from-the-app) installiert ihn
+für dich. Von Hand geht es so:
+
 ```sh
 curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
 unzip -o losos-pages-updates.zip -d losos-pages-updates
@@ -178,3 +181,11 @@ das prüfen kann. `losos --help` listet jeden Befehl.
 `login` in einem Skript druckt denselben Link und wartet. Ist das Zertifikat
 das eigene der Box, gib seinen SHA-256 als `--fingerprint` an, den dein
 Browser zeigt, damit das Skript nicht fragen muss.
+
+`losos auth status` sagt, wer angemeldet ist, und `losos auth token` gibt das
+Zugriffstoken für ein anderes Programm aus; läuft es bald ab, wird es vorher
+erneuert. `losos auth login` und `losos auth logout` sind dasselbe wie
+`losos login` und `losos logout`. Mit `--json` schreibt ein Befehl ein
+JSON-Objekt pro Zeile, etwa `{"event":"approve","link":"…","code":"…"}`,
+während er bei LosOS Login auf dich wartet. Wer das Token hat, kann bis zu
+eine Stunde lang als du handeln, also schreib es nirgends auf.

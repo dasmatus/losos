@@ -21,6 +21,8 @@ pub enum Event {
     SecondRefused,
     /// A passkey alone began a session.
     PasskeySignIn,
+    /// The LosOS app opened a session with the terminal's token.
+    TokenSignIn,
     /// The person added an authenticator app or a passkey.
     FactorAdded,
     /// The person removed one.
@@ -40,6 +42,7 @@ impl Event {
             Self::SecondStep => "second-step",
             Self::SecondRefused => "second-refused",
             Self::PasskeySignIn => "passkey-signed-in",
+            Self::TokenSignIn => "token-signed-in",
             Self::FactorAdded => "factor-added",
             Self::FactorRemoved => "factor-removed",
         }
@@ -52,6 +55,7 @@ impl Event {
             | Self::SignedOut
             | Self::SecondStep
             | Self::PasskeySignIn
+            | Self::TokenSignIn
             | Self::FactorAdded
             | Self::FactorRemoved => {
                 tracing::info!(target: "audit", event = self.as_str(), name, address);

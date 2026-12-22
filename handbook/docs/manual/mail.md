@@ -8,7 +8,7 @@ slug: /manual/mail
 
 ![LosOS Mail: the folders, the inbox with three messages, and Encryption, Filters and Write at the top.](../img/mail-inbox.png)
 
-![A message from Eva, open beside the inbox, with the buttons to reply, forward, move and delete it above.](../img/mail-message.png)
+![A message from Lucia, open beside the inbox, with the buttons to reply, forward, move and delete it above.](../img/mail-message.png)
 
 LosOS Mail is a mail client for the people on the box. Each person signed in
 through LosOS Login has a mailbox, and **Mail** in the sidebar opens it at
@@ -33,7 +33,8 @@ in it.
 ## Your address
 
 Your address is your LosOS Login name at the box's mail domain, for
-example `matus@mattbox.home.arpa`. The box makes your mailbox the first time
+example `matus@mattbox.home.arpa`. Everyone who can sign in has one,
+administrators included, and nobody types it. The box makes your mailbox the first time
 you open Mail. There is no separate mail password: Mail is open while you
 are signed in. The spare key opens the admin pages but has no mailbox, so
 Mail asks you to sign in with your own account.

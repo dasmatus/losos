@@ -28,7 +28,7 @@ notification for a new message says only that a message came.
 A mark with a crossed-out eye sits beside the bell at the foot of the
 sidebar while the mode is on. Hold the pointer over it to see why it is on.
 
-![Settings, Your account in presentation mode: the Email address and New password fields are covered by striped bars and a crossed-out eye icon sits beside the bell at the foot of the sidebar.](../img/presentation-mode.png)
+![Settings, Your account in presentation mode: the New password field is covered by a striped bar and a crossed-out eye icon sits beside the bell at the foot of the sidebar.](../img/presentation-mode.png)
 
 ## Turning it on and off
 

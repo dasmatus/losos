@@ -6,7 +6,7 @@ slug: /manual/issues
 
 # Issues in LosOS Repos
 
-![Das Projekt backup-tool in LosOS Repos: seine Issues nach Status gruppiert, jedes mit Kürzel, Priorität, Labels, Fälligkeit und zuständiger Person, und in der Seitenleiste Posteingang, Meine Issues und die Projekte.](@site/docs/img/git-issues-de.png)
+![Das Projekt salmon-linux in LosOS Repos: seine Issues nach Status gruppiert, jedes mit Kürzel, Priorität, Labels, Fälligkeit und zuständiger Person, und in der Seitenleiste Posteingang, Meine Issues und die Projekte.](@site/docs/img/git-issues-de.png)
 
 LosOS Repos hält die Issues der Box: Fehler, Aufgaben und Ideen, für Code und
 für alles andere. Du findest sie unter **Issues** in der Seitenleiste von
@@ -59,7 +59,7 @@ Jedes Issue behält seinen Verlauf: wer es angelegt hat, jede Änderung von
 Status, Priorität, Person, Label oder Zyklus, jeden Kommentar und die
 Commits und Pull-Requests, die es genannt haben.
 
-![Issue BT-7 neben der Liste geöffnet: Status, Priorität, zuständige Person, Label, Zyklus, Schätzung und Repository, Aufteilen, die Unter-Issues und ein Kommentarfeld.](@site/docs/img/git-issue-de.png)
+![Issue SL-7 neben der Liste geöffnet: Status, Priorität, zuständige Person, Label, Zyklus, Schätzung und Repository, Aufteilen, die Unter-Issues und ein Kommentarfeld.](@site/docs/img/git-issue-de.png)
 
 ## Listen, das Board und Ansichten \{#lists-the-board-and-views}
 
@@ -114,7 +114,7 @@ Die häufigsten:
 | `0` bis `4` | die Priorität setzen |
 | `B` | zwischen Liste und Board wechseln |
 | `/` | in der Liste suchen |
-| `Strg+K` | jedes Issue, Projekt oder jede Ansicht nach Namen finden |
+| `Strg+K` | die [Suche](./admin-pages.md#search) öffnen: ein Issue, Projekt oder eine Ansicht finden oder das offene Issue ändern |
 
 ## Commits und Pull-Requests \{#commits-and-pull-requests}
 
@@ -167,7 +167,7 @@ ebenso im Link-Knopf über markierten Wörtern in Office und Notizen.
 
 ![Die Übersicht mit zwei angehefteten Issues in der Seitenleiste und der Kachel Issues, die drei offene Issues zählt.](@site/docs/img/issues-pins.png)
 
-![Die Suche der Admin-Seiten mit "free space", die Issue BT-6 unter den Issues in LosOS Repos findet.](@site/docs/img/issues-search.png)
+![Die Suche der Admin-Seiten mit "free space", die Issue SL-6 unter den Issues in LosOS Repos findet.](@site/docs/img/issues-search.png)
 
 Chat und Kontakte gibt es auf jeder Box, auf der sie laufen; Mail, wenn die Box teilt und in einem Mesh ist.
 Jedes dir zugewiesene Issue mit Fälligkeitsdatum steht auch in einem

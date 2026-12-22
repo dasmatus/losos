@@ -32,11 +32,6 @@
     # commit's tree is used, never pm's history (nix/check-pins.ts).
     pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e&shallow=1";
     pm.flake = false;
-    # appliance ships (modules/configuration.nix): AGPL-3.0-or-later, the
-    # static musl CLI that replaced the node-based agent stack on the VPS.
-    # Pinned by rev like pm above: main moves on its own schedule and a
-    # ref-following input would rebuild the package (and drag a fetch) on
-    # every eval.
 
     # devenv is deliberately NOT a flake input. The dev environment lives in
     # devenv.nix, driven by the devenv CLI against devenv.yaml (standalone
@@ -397,6 +392,10 @@
             )
           ];
         };
+        # The demo medium: its boxes know the demo's edge on Render.
+        iso-demo = self.nixosConfigurations.iso.extendModules {
+          modules = [ ./nix/demo/official-edge/medium.nix ];
+        };
         # autoprovision: the install medium over the network, for the machine
         # with no stick. The same module set as `iso` above, PXE/iPXE boot
         # shape (kernel + initrd + squashfs store) instead of an El Torito
@@ -591,9 +590,9 @@
             # (backend/plugins/problems).
             ./modules/problems.nix
             ./modules/identity.nix
-            # LosOS Login and the admin pages' web UI as Podman quadlets,
-            # off by default (lososInternal.quadlets, nix/tests/quadlets.nix):
-            # each its own systemd unit, so a boot times each service apart.
+            # The admin pages' web UI as a Podman quadlet, off by default
+            # (lososInternal.quadlets, nix/tests/quadlets.nix): its own
+            # systemd unit, so a boot times it apart.
             ./modules/quadlets.nix
             # LosOS Chat: Synapse as the shared user while the box shares
             # its storage in a mesh, behind LosOS Login (backend/src/chat.rs).
@@ -658,6 +657,8 @@
             ./modules/proxy.nix
             # losos.edgeless: the box with no edge at all (install-edgeless below).
             ./modules/edgeless.nix
+            # An edge named by the host a box in a VM runs on.
+            ./modules/edge-from-host.nix
             # The box on Tor and I2P (losos.hidden.*).
             ./modules/hidden-services.nix
           ]
@@ -847,21 +848,20 @@
         # Calls from chat: three people in real browsers through the box's
         # SFU, whose copy of every frame is ciphertext (nix/tests/calls.nix).
         losos-calls = import ./nix/tests/calls.nix { inherit pkgs; };
-        losos-calls-edge = import ./nix/tests/calls.nix {
-          inherit pkgs;
-          throughEdge = true;
-        };
+        # A call answered on any page of the box, and the bell's list.
+        losos-calls-anywhere = import ./nix/tests/calls-anywhere.nix { inherit pkgs; };
+        losos-calls-edge = import ./nix/tests/calls.nix { inherit pkgs; throughEdge = true; };
         # Screenshots of a booted box; the plan is read when the driver runs.
         losos-screens = import ./nix/tests/screens.nix { inherit pkgs; };
         losos-profiles = import ./nix/tests/profiles.nix { inherit pkgs; };
         losos-profile-screens = import ./nix/tests/profile-screens.nix { inherit pkgs; };
         losos-plugins = import ./nix/tests/plugins.nix { inherit pkgs; };
         losos-channels = import ./nix/tests/channels.nix { inherit pkgs; };
-        # The mesh's configuration mirror, signed: two boxes and a mirror
-        # anyone may push to (nix/tests/mesh-config.nix).
+        # The mesh's configuration mirror, signed: two boxes, one open mirror.
         losos-mesh-config = import ./nix/tests/mesh-config.nix { inherit pkgs; };
-        # Problem reports: the box's list and a report sent to a stand-in GitHub.
+        losos-rebuild-output = import ./nix/tests/rebuild-output.nix { inherit pkgs; };
         losos-problems = import ./nix/tests/problems.nix { inherit pkgs; };
+        losos-problems-stall = import ./nix/tests/problems-stall.nix { inherit pkgs; };
         losos-hidden-services = import ./nix/tests/hidden-services.nix { inherit pkgs; };
         # The edge passes a box's TLS through unread (edge-passthrough), also to a standby.
         losos-edge-passthrough = import ./nix/tests/edge-passthrough.nix { inherit pkgs; };
@@ -869,8 +869,9 @@
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
-        # The handbook at /handbook/ on the web UI's frame, desktop and phone,
-        # light, dark and without JavaScript (nix/tests/handbook.nix).
+        losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
+        losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
+        # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
         # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
@@ -954,15 +955,14 @@
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
-        # One file through Mail, LosOS Cloud, Notes and the box's AI on one
-        # box, with the pull request's pictures (nix/tests/apps-together.nix).
+        # One file through Mail, Cloud, Notes and the AI (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
         # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
-        # Ask AI answered by the box alone: reasoning first, and no loops
-        # (nix/tests/ask-ai.nix).
+        # Ask AI answered by the box alone, with no loops.
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
+        losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
         # Two boxes sharing a note and editing it together, apart and
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
@@ -998,15 +998,15 @@
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
         # Rootless Docker per account, and a Swarm of two boxes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
+        # Three boxes form one Swarm over hivemind, with no token typed.
+        losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh: through the edge's backup
         # door to a rest-server per order, ciphertext only on the volume and
         # on the edge (nix/tests/mesh-backup.nix).
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
-        # Two appliances joined to one mesh cluster: both register with the
-        # Longhorn disk-contribution label and can reach each other on the mesh
-        # LAN. The Longhorn chart and real volume replication are out of scope
-        # (nix/tests/mesh-storage.nix).
+        # Two appliances join one Swarm through an edge and reach each other on
+        # the mesh LAN; no volume moves between them (nix/tests/mesh-storage.nix).
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
         # The text search behind the admin palette: the cloud index pass in
@@ -1103,9 +1103,6 @@
         losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
         # The appliance boots with no failed unit and switches to a changed one.
         losos-boot-units = import ./nix/tests/boot-units.nix { inherit pkgs self; };
-        # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
-        # unlock or to run, and the stock box is untouched
-        # (nix/tests/edgeless-eval.nix).
         # Not a VM: the retired losos.proxy.* / losos.edge.* names still
         # evaluate as losos.edgeGateway.* (nix/tests/edge-gateway-rename.nix).
         losos-edge-gateway-rename = import ./nix/tests/edge-gateway-rename.nix {
@@ -1160,6 +1157,8 @@
               ];
             }).config;
         };
+        losos-demo-edge-eval = import ./nix/demo/official-edge/eval.nix { inherit pkgs self; };
+        losos-demo-edge = import ./nix/tests/demo-edge.nix { inherit pkgs; };
         # Not a VM: Super duper secure messaging mode (SimpleX beside Matrix,
         # Tor by default, sensitive-topic suggestions) on the install
         # configuration, plus tor.enable = false and suggestions on/off

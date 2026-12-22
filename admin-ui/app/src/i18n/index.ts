@@ -1,8 +1,6 @@
-/* The message catalogue: one module per area of the UI, merged here.
- *
- * Keys are namespaced by their module ("home.…", "wizard.…") so two areas can
- * never claim the same key, and every entry carries en, sk and de side by side
- * — see define.ts. lib/i18n.ts is the only reader. */
+/* The message catalogue: one module per area of the UI, merged here. Keys are
+ * namespaced by their module ("home.…"), so no two areas claim one, and each
+ * carries en, sk and de (define.ts). */
 
 import access from "./access";
 import account from "./account";
@@ -12,6 +10,7 @@ import apps from "./apps";
 import basic from "./basic";
 import calendar from "./calendar";
 import calls from "./calls";
+import incomingCalls from "./incoming-calls";
 import chat from "./chat";
 import emoji from "./emoji";
 import gifs from "./gifs";
@@ -21,8 +20,7 @@ import secureChatLaw from "./secure-chat-law";
 import secureChatLawEea from "./secure-chat-law-eea";
 import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
-import cloud from "./cloud";
-import cloudApps from "./cloud-apps";
+import cloud from "./cloud-all";
 import credentials from "./credentials";
 import hive from "./hive";
 import swarm from "./swarm";
@@ -35,6 +33,7 @@ import forum from "./forum";
 import games from "./games";
 import git from "./repos";
 import tracker from "./tracker";
+import trackerForm from "./tracker-form";
 import gitReview from "./repos-review";
 import home from "./home";
 import homeDesk from "./home-desk";
@@ -72,6 +71,7 @@ import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
+import profilePage from "./profile-page";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
@@ -114,14 +114,13 @@ export const MESSAGES = {
   ...widgets,
   ...apps,
   ...userApps,
-  ...cloudApps,
   ...cloud,
   ...collab,
   ...notes,
   ...notifications,
   ...privacy,
   ...git,
-  ...tracker,
+  ...tracker, ...trackerForm,
   ...gitReview,
   ...install,
   ...installWatch,
@@ -142,7 +141,7 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...ownFactors,
-  ...profile,
+  ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,
   ...diagramsErrors,
@@ -154,7 +153,7 @@ export const MESSAGES = {
   ...pagesDesk,
   ...palette,
   ...pins,
-  ...calls,
+  ...calls, ...incomingCalls,
   ...manage,
   ...chat,
   ...emoji,

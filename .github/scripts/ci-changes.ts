@@ -123,7 +123,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
     "modules/options.nix",
-    "nix/options-doc.nix",
+    "nix/options-doc.nix", "nix/ringtone/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",
     ...pkgs,

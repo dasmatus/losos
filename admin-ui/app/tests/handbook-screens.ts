@@ -270,7 +270,7 @@ const LIMITS = {
   files: 12,
   fileNameChars: 40,
   fileKinds: ["html", "css", "js", "mjs", "json", "svg", "txt", "md"],
-  imageBytes: 8388608,
+  imageBytes: 25165824,
   veil: { min: 20, max: 90 },
 };
 const HAND_WIDGET = {
@@ -835,7 +835,7 @@ const PEOPLE = {
     {
       name: "eva",
       displayName: "Eva Novak",
-      email: "eva@mattbox.local",
+      email: "eva@mattbox.home.arpa",
       groups: [
         "losos-storage",
         "losos-backup",
@@ -849,7 +849,7 @@ const PEOPLE = {
     {
       name: "matus",
       displayName: "Matus",
-      email: "matus@mattbox.local",
+      email: "matus@mattbox.home.arpa",
       groups: ["losos-admins", "losos-owner", "losos-two-factor"],
       disabled: false,
       twoFactor: true,
@@ -858,7 +858,7 @@ const PEOPLE = {
     {
       name: "oma",
       displayName: "Oma",
-      email: "oma@mattbox.local",
+      email: "oma@mattbox.home.arpa",
       groups: ["losos-viewers", "losos-account", "losos-locked"],
       disabled: false,
       twoFactor: false,
@@ -871,7 +871,7 @@ const PEOPLE = {
 /* The owner's own account, as Your account shows it. */
 const ACCOUNT = {
   name: "matus",
-  displayName: "Matus", email: "matus@mattbox.local",
+  displayName: "Matus", email: "matus@mattbox.home.arpa",
   factors: { app: true, passkeys: ["Laptop"] },
   passwordSetAt: SET_AT,
   passwordExpiresAt: SET_AT + 180 * 24 * 60 * 60,
@@ -1875,9 +1875,8 @@ const stubPagesEditor = async (page: Page): Promise<void> => {
   });
 };
 
-/* ── Notes (src/cloud/notes/, src/notes/): one note open in LosOS Cloud's
- * Notes view, on the kitchen-garden vault in tests/fixtures/vault. ──────
- * The index is made here the way tests/notes.browser.ts makes it. */
+/* ── Notes: one note of the vault in tests/fixtures/vault open in LosOS
+ * Cloud, its index made the way tests/notes.browser.ts makes it. ── */
 const NOTES_FIXTURE = "tests/fixtures/vault";
 const NOTES_ROOT = "Notes";
 function scanNote(text: string): { title: string | null; aliases: string[]; tags: string[]; links: { target: string; embed: boolean }[]; private: boolean } {
@@ -1947,6 +1946,7 @@ const stubNotes = async (page: Page): Promise<void> => {
     }
     return json(route, 200, {});
   });
+  await page.route(/^\w+:\/\/[^/]+\/api\/me$/, (route) => json(route, 200, { ...ME_OWNER, shared: ["cloud"] }));
   await page.route("**/kb/api/**", (route) => json(route, 404, { code: "notFound", error: "no such site" }));
   await page.route("**/auth/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>LosOS Login</p>" }));
 };
@@ -1957,7 +1957,7 @@ const stubNotes = async (page: Page): Promise<void> => {
 const OFFICE_ME = {
   login: "matus",
   name: "Matus",
-  email: "matus@mattbox.local",
+  email: "matus@mattbox.home.arpa",
   used: 1e9,
   free: 9e9,
   product: "LosOS Cloud",

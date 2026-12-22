@@ -218,7 +218,6 @@ let
       pname ? "losos-plugins",
       names ? [
         "assistant"
-        "anchor"
         "look"
         "pins"
         "mail"
@@ -351,7 +350,7 @@ images
       url = "https://huggingface.co/KanariKanaru/nsfw-image-detection-384-onnx/resolve/8edc47eedf74b30fd379673bc202fe3b754b1538/model.onnx";
       hash = "sha256-6TUOV2YIr+S1egif/rDrr6E4nNzqSILdYd8oxF8cJNI=";
     }}";
-    env.LOSOS_RINGTONE = lib.optionalString (builtins.pathExists "${commonSrc}/modules/branding/ringtone") "${import "${commonSrc}/modules/branding/ringtone" { inherit pkgs; }}";
+    env.LOSOS_RINGTONE = "${import ./ringtone { inherit pkgs; }}"; # what a call rings with, rendered by the build
 
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the
