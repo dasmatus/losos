@@ -45,6 +45,12 @@ pub trait Engine {
         advertise: &str,
     ) -> anyhow::Result<()>;
 
+    /// How many services the Swarm runs; only a manager can say.
+    ///
+    /// # Errors
+    /// The socket refuses, or this engine is no manager.
+    fn swarm_services(&self) -> anyhow::Result<usize>;
+
     /// Leaves the Swarm, forced, so the last manager can leave too.
     ///
     /// # Errors

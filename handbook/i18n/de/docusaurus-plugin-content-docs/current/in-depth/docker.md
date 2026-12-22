@@ -128,6 +128,34 @@ laufen, wem sie gehören und wer ihre Sockets öffnen kann. Dann verbindet es di
 beiden `notshared`-Daemons zu einem Swarm und startet einen Dienst, der auf
 beiden Boxen antwortet.
 
+### Beitritt über Hivemind
+
+Eine Box im Mesh (`losos.cluster.enable`) bildet ihren Swarm auch selbst,
+mit den Boxen, mit denen sie über [Hivemind](hivemind.md) gekoppelt ist,
+ohne Edge und ohne eingetippten Token. Alle 20 Sekunden schreibt lososd das
+Angebot der Box in einen eigenen Hivemind-Ordner: in welchem Swarm sie ist,
+seine Manager und, bei einem Manager, die Beitritts-Token. Das Angebot ist
+mit dem Mesh-Schlüssel der Box signiert, demselben, der die
+Mesh-Konfiguration signiert, und eine Box nimmt nur Angebote an, die mit
+einem Schlüssel signiert sind, dem sie vertraut
+(`losos.autoprovision.trustedKeys`), und in den letzten drei Minuten
+signiert wurden. Eine Box in keinem Swarm tritt dem Swarm der Box mit dem
+niedrigsten Namen bei: als Manager, bis drei Manager bereit sind, danach als
+Worker. Wird kein Swarm angeboten, startet die Box mit dem niedrigsten Namen
+einen. Boxen, die jede einen eigenen Swarm gestartet haben, bevor sie
+voneinander wussten, landen in einem: Eine Box allein in einem Swarm ohne
+Dienste verlässt ihn und tritt dem größeren Swarm bei, bei gleicher Größe
+dem der Box mit dem niedrigsten Namen. Ein Swarm mit einer zweiten Box oder
+einem Dienst zieht nie um. Manager entfernen auch den toten Eintrag, den
+eine Box hinterlässt, wenn ihr Beitritt auf halbem Weg scheitert, damit er
+nie gegen das Quorum der Manager zählt.
+
+`nix/tests/swarm-hivemind.nix` startet drei Boxen, die sich über Hivemind
+koppeln und selbst einen Swarm mit drei Managern bilden. Danach läuft ein
+Dienst auf allen dreien, und eine Box wird ausgeschaltet, während der Swarm
+ihre Aufgabe auf eine lebende Box verschiebt. Der Dienst hat keinen Zustand:
+Ein Volume bleibt auf der Box, die es geschrieben hat.
+
 ## Grenzen
 
 Der Daemon hat keinen systemd-Benutzermanager, den er um Scopes bitten könnte,
