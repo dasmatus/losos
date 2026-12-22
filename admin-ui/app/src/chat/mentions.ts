@@ -2,6 +2,7 @@ import { KnownMembership, type MatrixClient, type Room, type RoomMember } from "
 import { ACCENTS, type Profile } from "@/lib/api";
 import type { Mention } from "@/lib/mentions";
 import { boxNames, hue, localpart, shownName } from "./model";
+import { botsAllowedNow, isBot } from "./bot-filter";
 
 /* Room members as @ mentions for the shared picker: people and per-user
  * bots first, with the friendly name and colour every other page shows,
@@ -58,6 +59,7 @@ export function roomMemberMentions(room: Room, client: MatrixClient): Mention[] 
   return room
     .getMembers()
     .filter((m) => m.membership === KnownMembership.Join || m.membership === KnownMembership.Invite)
+    .filter((m) => botsAllowedNow() || !isBot(m.userId))
     .sort((a, b) => Number(a.userId === me) - Number(b.userId === me) || friendlyMemberLabel(a.userId, a.name).localeCompare(friendlyMemberLabel(b.userId, b.name)))
     .map(memberToMention);
 }
