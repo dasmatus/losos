@@ -1,5 +1,6 @@
 import * as React from "react";
 import { isAbort, isUnauthorized } from "@/lib/api";
+import { isNote } from "@/notes/links";
 import { listWorkbooks, type Workbook } from "@/sheets/api";
 import { authedGet, isRecord, nonEmptyString, notPresent } from "@/screens/settings/http";
 
@@ -9,10 +10,8 @@ export { issueHref, searchIssues, type TrackerIssue } from "@/lib/issues";
  * cloud, workbooks in LosOS Sheets, repositories and issues in LosOS Repos,
  * text inside the files of both, and apps to install.
  *
- * All but one go through lososd. The page is served under
- * `connect-src 'self'`, and the two apps' own APIs want credentials this
- * page does not hold, so the box looks things up and the palette lists
- * what it found. Issues are the exception (lib/issues.ts): LosOS Repos's
+ * All but one go through lososd: the two apps' own APIs want credentials
+ * this page does not hold, so the box looks things up. Issues are the exception (lib/issues.ts): LosOS Repos's
  * tracker is asked directly, as the person signed in through LosOS Login,
  * since it alone knows which projects they may read. A route the box does not serve (404) hides its group for
  * the rest of the visit rather than painting an error under every key. */
@@ -70,7 +69,7 @@ export type Remote<T> =
   | { kind: "absent" }
   | { kind: "failed" };
 
-type Answer<T> = { items: readonly T[]; partial?: boolean } | { blocked: Blocked };
+export type Answer<T> = { items: readonly T[]; partial?: boolean } | { blocked: Blocked };
 
 function blockedReason(value: unknown): Blocked {
   return value === "signIn" || value === "noGit" || value === "off" ? value : "notUp";
@@ -174,8 +173,9 @@ function segments(path: string): string {
 }
 
 /* A cloud hit opens its folder in LosOS Cloud's Files: the index knows
- * paths, not the file ids the web app's ?fileid= wants. */
+ * paths, not the file ids the web app's ?fileid= wants. A note opens. */
 export function cloudTextHref(hit: CloudText): string {
+  if (isNote(hit.path)) return `/cloud/notes/open?file=${encodeURIComponent(hit.path)}`;
   const cut = hit.path.lastIndexOf("/");
   return cut < 0 ? "/cloud/files" : `/cloud/files/${segments(hit.path.slice(0, cut))}`;
 }

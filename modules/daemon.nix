@@ -330,10 +330,9 @@ in
         # same reason.
         Restart = "always";
         RestartSec = "2";
-        # /var/lib/losos (state.json + rebuild.log) — persisted via
-        # impermanence's whole-/var bind mount. 0700: state.json records the
-        # appliance's mode/settings and the rebuild log quotes the flake, and
-        # systemd's default 0755 makes both world-readable.
+        # /var/lib/losos (state.json) — persisted via impermanence's
+        # whole-/var bind mount. 0700: state.json records the appliance's
+        # mode/settings, and systemd's default 0755 is world-readable.
         StateDirectory = "losos";
         StateDirectoryMode = "0700";
 

@@ -428,7 +428,7 @@ with no room to build. journald keeps at most `losos.logs.journalMaxUse`
 (512 MB) and a month. Docker keeps three files of 10 MiB per container for
 Swarm services and containers, which covers LosOS Cloud, LosOS Repos and the
 apps, since they log to stdout. logrotate rotates lososd's `audit.log` and
-`rebuild.log` at 10 MB and adds a 20 MB bound to the nginx rule nixpkgs
+`moderation.log` at 10 MB and adds a 20 MB bound to the nginx rule nixpkgs
 ships. A tmpfiles rule deletes Nix build logs older than 30 days, which the
 garbage collector leaves behind. libvirt rotates its own log files, and on an
 edge `bitcoind` logs only to the journal. `nix/tests/invariants.nix` pins the
