@@ -143,3 +143,16 @@ fn what_is_installed_beside_losos_is_found_by_it() {
     let own = bin.to_str().unwrap();
     assert!(matches!(&events[..], [Event::Line { text }] if text.ends_with(own)));
 }
+
+#[test]
+fn a_download_still_open_elsewhere_is_waited_for() {
+    let dir = tempfile::tempdir().unwrap();
+    Fake::put(&dir.path().join(".local/bin"), Fake::current());
+    let path = Program::home(dir.path());
+    let writer = std::fs::OpenOptions::new().append(true).open(&path);
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        drop(writer);
+    });
+    assert!(Program::find(dir.path(), std::ffi::OsStr::new("")).is_some());
+}
