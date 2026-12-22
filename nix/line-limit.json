@@ -16,7 +16,7 @@
   "baseline": {
     ".github/actions/github-release/action.yml": 311,
     ".github/scripts/channels.py": 605,
-    ".github/scripts/check-package-freshness.py": 389,
+    ".github/scripts/check-package-freshness.py": 267,
     ".github/scripts/ci-changes.ts": 349,
     ".github/scripts/pr-issue-link.test.ts": 439,
     ".github/scripts/pr-issue-link.ts": 725,

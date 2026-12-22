@@ -485,7 +485,7 @@ und die Schlüsseldatei der Festplatte bleiben, LosOS ist also weiterhin
 installiert, und die Box öffnet den Einrichtungsassistenten.
 `/var/lib/losos-erase/report.json` hält fest, was das Löschen außerhalb der
 Box aufgegeben hat, als Zählwerte, und Einstellungen, Zurücksetzen zeigt es an.
-`nix/tests/erase.nix` durchläuft den ganzen Zyklus gegen einen MinIO-Bucket in
+`nix/tests/erase.nix` durchläuft den ganzen Zyklus gegen einen RustFS-Bucket in
 einer VM.
 :::
 

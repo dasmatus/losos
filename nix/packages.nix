@@ -138,7 +138,7 @@ let
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
       version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps;
+      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
       nativeBuildInputs = [
         pkgs.wasm-bindgen-cli
         pkgs.lld
@@ -234,7 +234,7 @@ let
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
       version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps;
+      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
       nativeBuildInputs = [ pkgs.wasm-tools pkgs.lld ];
       env = pluginProfile;
       buildPhase = ''
@@ -515,7 +515,7 @@ images
   losos-ctl = buildRustPackage {
     pname = "losos-ctl";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "backend";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
@@ -539,7 +539,7 @@ images
   losos-registrar = buildRustPackage {
     pname = "losos-registrar";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
@@ -565,7 +565,7 @@ images
   losos-registrar-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-registrar-static";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
     doCheck = false;
   };
@@ -576,7 +576,7 @@ images
   speedrun = buildRustPackage {
     pname = "speedrun";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "tools/speedrun/speedrun";
     # Its release build as before the workspace: fat LTO and abort on panic,
     # which the workspace's profile cannot set for one package.
@@ -593,7 +593,7 @@ images
   losos-hivemind = buildRustPackage {
     pname = "losos-hivemind";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "backend/hivemind-server";
     doCheck = false;
     meta.mainProgram = "losos-hivemind";
@@ -604,7 +604,7 @@ images
   losos = buildRustPackage {
     pname = "losos";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
@@ -623,7 +623,7 @@ images
   losos-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-static";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
     env.LOSOS_VERSION = version;
     doCheck = false;

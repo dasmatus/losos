@@ -47,4 +47,9 @@ in
     };
     hash = "sha256-cKQ2caw/lLMxOj5HhWR3AUtKK0GNBydOTbxeQ8l1cTE=";
   };
+
+  # The C libraries come from the crates Cargo.lock names, as in every
+  # `cargo test` of the shells and CI. nixpkgs' cargoSetupHook would link its
+  # own aws-lc and SQLite instead.
+  dontCargoUseSystemLibs = true;
 }
