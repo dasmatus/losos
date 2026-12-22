@@ -1,4 +1,5 @@
-/* The app shell: the signed-in box's screens, or Connect when there is none.
+/* The app shell: setting up this computer for the signed-in box, or Connect
+ * when there is none.
  * The Liquid Glass level wraps everything in one LiquidGlassProvider, so
  * every Opaline surface takes its blur from the slider, and the native
  * header (the macOS title bar, the window title elsewhere) follows the
@@ -14,6 +15,8 @@ import { Note } from "./kit";
 import { useApple, useReduceTransparency } from "./platform";
 import { glassLevel, glassOptics, useSettings } from "./settings";
 import { Connect } from "./screens/Connect";
+import { Setup } from "./screens/Setup";
+import { useDesk } from "./use-desk";
 
 export function App() {
   const t = useT();
@@ -25,7 +28,9 @@ export function App() {
     if (inApp()) void glue.setGlass(glass).catch(() => {});
   }, [glass]);
 
-  const title = t("native.connect.title");
+  const view = useDesk();
+  const signedIn = view !== null && view.url !== null && view.name !== null;
+  const title = t(signedIn ? "native.setup.title" : "native.connect.title");
   React.useEffect(() => {
     document.title = title;
     if (inApp()) void glue.setTitle(title).catch(() => {});
@@ -40,9 +45,10 @@ export function App() {
 
   const optics = glassOptics(glass);
 
-  /* After sign-in the window navigates to the box's own web UI
-   * (open_box), so the native side only ever shows Connect. */
-  const body = inApp() ? <Connect /> : <Note>{t("native.notApp")}</Note>;
+  /* After sign-in the window navigates to the box's own web UI, so the
+   * native side only ever shows Connect and Set up. */
+  const screen = view === null ? null : signedIn ? <Setup view={view} /> : <Connect last={view} />;
+  const body = inApp() ? screen : <Note>{t("native.notApp")}</Note>;
 
   return (
     /* refraction={0}: Tauri's Apple webview is WebKit, which cannot run

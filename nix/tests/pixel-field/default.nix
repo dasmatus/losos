@@ -1,7 +1,8 @@
 # nixos-test-vms config for the moving pixel field
 # (admin-ui/app/src/components/pixel-field/): behind the first-run wizard,
-# and behind the shell for a person who picks Pixels under Settings › Look,
-# in the theme's ground and the person's own accent.
+# and behind the shell for a person who has picked no background, in the
+# theme's ground and the person's own accent. Then a GIF of that person's
+# own takes its place, over nginx's usual 10 MB too.
 #
 # A box with the real lososd and its plugins, nginx, LosOS Login and the
 # built admin UI, and a laptop on the LAN with a browser. The browser takes
@@ -27,7 +28,7 @@ let
   ui = import ../admin-ui-without-lab.nix lososPkgs.losos-admin-ui;
   password = "Correct-Horse-Battery-9";
 
-  plans = import ./plans.nix { inherit pkgs after; };
+  plans = import ./plans.nix { inherit pkgs; };
 in
 
 pkgs.testers.nixosTest {
@@ -123,7 +124,7 @@ pkgs.testers.nixosTest {
         assert m, head
         cookie = f"-H 'Cookie: {m.group(1)}'"
 
-    with subtest("Matus picks Pixels, and it is behind his pages in both themes"):
+    with subtest("Matus has picked nothing: Pixels is behind his pages in both themes"):
         capture("look", "matus")
         if AFTER:
             look = json.loads(curl(f"{cookie} https://{BOX}/api/look"))
@@ -136,6 +137,22 @@ pkgs.testers.nixosTest {
         capture("accent", "matus")
         me = json.loads(curl(f"{cookie} https://{BOX}/api/me"))
         assert me["accent"] == "rose" and me["accentChosen"] is True, me
+
+    if AFTER:
+        with subtest("a GIF of his own takes its place, and one over 10 MB arrives whole"):
+            capture("gif", "matus")
+            look = json.loads(curl(f"{cookie} https://{BOX}/api/look"))
+            assert look["background"]["contentType"] == "image/gif", look
+            laptop.succeed("(printf GIF89a; head -c 12000000 /dev/zero) > /tmp/big.gif")
+            url = f"https://{BOX}/api/look/background"
+            put = f"-X PUT --data-binary @/tmp/big.gif -H 'Content-Type: image/gif' {url}"
+            assert curl(f"-o /dev/null -w '%{{http_code}}' {put}") == "401"
+            look = json.loads(curl(f"{cookie} {put}"))
+            curl(f"-f {cookie} -o /tmp/got.gif 'https://{BOX}{look['background']['url']}'")
+            laptop.succeed("cmp /tmp/big.gif /tmp/got.gif")
+        with subtest("Plain, once picked, stays plain"):
+            curl(f"-f {cookie} -X DELETE {url}")
+            assert json.loads(curl(f"{cookie} https://{BOX}/api/look"))["background"] == {"kind": "none"}
 
     laptop.copy_from_machine("/tmp/screens", "")
   '';

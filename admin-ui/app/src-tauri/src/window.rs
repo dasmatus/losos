@@ -16,6 +16,15 @@ impl Window {
             .map_err(|e| Failure::new("losos::window", e.to_string()))
     }
 
+    /// The title while `LosOS` Login asks to compare `code`, in two halves
+    /// as its page shows it.
+    pub(crate) fn with_code(code: &str) -> String {
+        match code.split_at_checked(code.len() / 2) {
+            Some((first, second)) if !code.contains('-') => format!("LosOS: {first}-{second}"),
+            _ => format!("LosOS: {code}"),
+        }
+    }
+
     /// The Liquid Glass level's native half. On macOS the window sits on an
     /// `NSVisualEffectView` (sidebar material) while the level is above 0;
     /// the blur radius is Opaline's CSS backdrop blur, since the system
@@ -58,5 +67,16 @@ impl Window {
                 }
             })
             .map_err(|e| Failure::new("losos::webview", e.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_title_shows_the_code_as_the_page_does() {
+        assert_eq!(Window::with_code("TNZMRDPZ"), "LosOS: TNZM-RDPZ");
+        assert_eq!(Window::with_code("TNZM-RDPZ"), "LosOS: TNZM-RDPZ");
     }
 }

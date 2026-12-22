@@ -104,7 +104,7 @@ class Shots {
     await this.page.screenshot({ path: join(this.out, file), timeout: 180_000 });
     const found = {};
     for (const [key, loc] of Object.entries(targets)) {
-      const b = await loc.boundingBox().catch(() => null);
+      const b = await loc.boundingBox({ timeout: 10_000 }).catch(() => null);
       if (b) found[key] = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
     }
     const url = new URL(this.page.url());
@@ -136,6 +136,9 @@ async function signIn(page, base: string, name: string, password: string) {
 
 const row = (p, key: string) => p.locator(`[data-issue-key="${key}"]`).first();
 
+/** A page of LosOS Repos, on the sidebar every page has. */
+const sidebar = (p, name: string) => p.getByRole("navigation", { name: "Sections", exact: true }).getByRole("link", { name, exact: true }).first();
+
 /** Typed one word at a time, a picture after each, as the film shows typing. */
 async function typeWords(s, text: string, slug: string, title: string, targets) {
   const words = text.split(" ");
@@ -150,10 +153,10 @@ async function tracker(s, base: string) {
   await p.goto(`${base}/repos/issues`);
   await p.locator("[data-tracker-scope=mine]").waitFor();
   await row(p, "SL-5").waitFor();
-  const project = p.getByText("salmon-linux", { exact: true }).first(); // the list's group, not the sidebar
+  const project = p.locator("[data-tracker-scope]").getByText("salmon-linux", { exact: true }).first();
   await s.take("my-issues", "the issues given to me, across projects", { kind: "click", target: "project" }, {
     project,
-    inbox: p.locator("[data-slot=sidebar-menu-button]", { hasText: "Inbox" }).first(),
+    inbox: sidebar(p, "Inbox"),
   });
 
   await p.goto(`${base}/repos/issues/p/SL`);
@@ -195,15 +198,15 @@ async function tracker(s, base: string) {
     card: doing.locator('[data-issue-key="SL-8"]'),
   });
 
-  // Ctrl+K finds any issue by its words.
+  // The search finds any issue by its words.
   await p.keyboard.press("Control+k");
-  const palette = p.locator("[data-palette]");
+  const palette = p.getByRole("dialog").filter({ has: p.getByRole("combobox") });
   await palette.waitFor();
   await typeWords(s, "free space", "palette", "the palette", () => ({ palette }));
   const found = p.getByRole("option", { name: /Check free space/ });
   await found.waitFor();
   await s.take("palette-found", "the issue a pull request closed", { kind: "press", target: "found" }, { found });
-  await p.keyboard.press("Enter");
+  await found.click();
   await p.locator("[data-links]").waitFor();
   await p.locator("[data-links]").scrollIntoViewIfNeeded();
   await s.take("closed-by-pull", "closed by Eva's merged pull request", { kind: "none" }, {
@@ -220,8 +223,6 @@ async function tracker(s, base: string) {
   await typeWords(s, "Write the comparison with other systems", "create", "a new issue", () => ({ dialog }));
   await p.keyboard.press("Control+Enter");
   await dialog.waitFor({ state: "hidden" });
-  // The palette's issue opened in its project's list, so the new issue
-  // opens there too.
   await p.locator("[data-issue-key]", { hasText: "Write the comparison with other systems" }).first().waitFor();
   await s.take("created", "the new issue, open beside the list", { kind: "none" });
 
@@ -249,7 +250,7 @@ async function tracker(s, base: string) {
   await p.goto(`${base}/repos/notshared/salmon-linux`);
   await p.locator("[data-readme]").waitFor();
   await s.take("repository", "the repository, with its issues in the sidebar", { kind: "none" }, {
-    issues: p.locator("[data-slot=sidebar-menu-button]", { hasText: "Issues" }).last(),
+    issues: sidebar(p, "Issues"),
   });
 
   // The rest of the box: pins on the admin page's sidebar and its search.
@@ -289,7 +290,7 @@ async function tracker(s, base: string) {
   await hit.waitFor();
   await s.take("search-found", "an issue found from the admin page", { kind: "click", target: "hit" }, { hit });
   await hit.click();
-  await p.waitForURL(/\/issues\/SL-6/);
+  await p.waitForURL(/\/repos\/issues\/.*SL-6/);
   await p.locator("[data-reader]").waitFor();
   await s.take("search-opened", "the issue, opened from the admin page");
 }
@@ -344,8 +345,8 @@ page.setDefaultTimeout(180_000);
 page.setDefaultNavigationTimeout(180_000);
 await signIn(page, base, name, password);
 // What the admin page logs on a plain load is the baseline; the issue
-// pages may log nothing beyond it.
-const baseline = new Set();
+// pages may log nothing beyond it. This box runs no Chat.
+const baseline = new Set(["404 GET /api/chat/people"]);
 const listen = (sink) => {
   const onConsole = (m) => {
     if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) sink(m.text());
@@ -368,7 +369,6 @@ const stop = listen((text) => baseline.add(text));
 await page.goto(`${base}/`);
 await page.waitForLoadState("networkidle");
 stop();
-baseline.add("404 GET /api/chat/people"); // chat is off on this box; mentions ask anyway
 const problems: string[] = [];
 listen((text) => {
   if (!baseline.has(text)) problems.push(text);

@@ -25,10 +25,13 @@ everyone on the box picks their own, and yours follows you to every browser
 you sign in to, LosOS Cloud and LosOS Repos included. A change takes effect as
 soon as you save it, with no rebuild.
 
-![Settings, Look: the backgrounds Plain, Tide, Grid, Dusk and your own picture, the veil slider, and the hand-written widgets kept on this box.](../img/settings-look.png)
+![Settings, Look: the backgrounds Plain, Tide, Grid, Dusk, Pixels and your own picture or GIF, the veil slider, and the hand-written widgets kept on this box.](../img/settings-look.png)
 
-- **Your background**: one of three shipped pictures (Tide, Grid, Dusk), an
-  upload of your own (PNG, JPEG, WebP or GIF, up to 8 MiB), or Plain.
+- **Your background**: Pixels, a field of slowly moving squares in your
+  colour, is what everyone starts with. You can pick one of three shipped
+  pictures (Tide, Grid, Dusk), upload your own GIF, PNG, JPEG or WebP of up
+  to 24 MiB, or choose Plain. A GIF plays behind your pages. If your device
+  asks for reduced motion, Pixels and a GIF stand still.
 - **Veil**: lays the page colour over the picture, from 20 % to 90 %, so
   text stays readable in the light and the dark theme.
 - **Widgets written by hand**: the hand-written widgets kept on this box,

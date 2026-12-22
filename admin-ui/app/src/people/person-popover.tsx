@@ -1,15 +1,10 @@
 import * as React from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { dialogOf, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { SharedRoom } from "./activity";
 import { PersonCard } from "./person-card";
 import type { Who } from "./who";
-
-/** A page inside a modal dialog is all a press can reach, so the card is
- *  drawn there; anywhere else it goes on the page itself. */
-const dialogOf = (node: Element | null): HTMLElement | undefined =>
-  node?.closest<HTMLElement>("dialog[open]") ?? undefined;
 
 /** Makes a person's name or picture open their card. `picture` is for the
  *  one of a pair the keyboard skips, since the name beside it does the same. */

@@ -12,6 +12,8 @@ mod signon_oauth_common;
 #[macro_use]
 #[path = "signon_oauth_common/web.rs"]
 mod web;
+#[path = "signon_oauth_common/session.rs"]
+mod session;
 
 #[actix_web::test]
 async fn the_terminal_signs_in_refreshes_and_signs_out() {
