@@ -18,8 +18,8 @@ import {
   selectDownloader as edgelessSelectDownloader,
 } from "./edgeless/bootstrap.ts";
 
-test("box-edge-box: asks GitHub for latest or one encoded tag", () => {
-  expect(releaseEndpoint()).toBe("https://api.github.com/repos/dasmatus/losos/releases/latest");
+test("box-edge-box: asks GitHub for the newest releases or one encoded tag", () => {
+  expect(releaseEndpoint()).toBe("https://api.github.com/repos/dasmatus/losos/releases?per_page=20");
   expect(releaseEndpoint("v1.2.3")).toBe(
     "https://api.github.com/repos/dasmatus/losos/releases/tags/v1.2.3",
   );
@@ -99,8 +99,8 @@ test("box-edge-box: builds aria2c arguments and falls back to curl or fetch", ()
   expect(selectDownloader(() => null)).toMatchObject({ kind: "fetch", bin: null });
 });
 
-test("edgeless: asks GitHub for latest or one encoded tag", () => {
-  expect(edgelessReleaseEndpoint()).toBe("https://api.github.com/repos/dasmatus/losos/releases/latest");
+test("edgeless: asks GitHub for the newest releases or one encoded tag", () => {
+  expect(edgelessReleaseEndpoint()).toBe("https://api.github.com/repos/dasmatus/losos/releases?per_page=20");
   expect(edgelessReleaseEndpoint("v1.2.3")).toBe(
     "https://api.github.com/repos/dasmatus/losos/releases/tags/v1.2.3",
   );
