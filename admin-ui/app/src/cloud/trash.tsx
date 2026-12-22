@@ -14,7 +14,7 @@ import { ConfirmDialog, explain, failed } from "./dialogs";
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
 import { bump, useRevision } from "./store";
 import { Delete, Undo } from "@keyline-icons/react";
-import { Hint } from "@/components/hint";
+import { ViewHeader } from "./view-header";
 
 export function TrashView() {
   const t = useT();
@@ -51,16 +51,13 @@ export function TrashView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-h-9 flex-wrap items-center gap-3">
-        <Hint text={t("cloud.trash.summary", { days })}>
-          <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.trash")}</h1>
-        </Hint>
+      <ViewHeader title={t("cloud.nav.trash")} summary={t("cloud.trash.summary", { days })}>
         {items !== null && items.length > 0 && (
-          <Button size="sm" variant="secondary" className="ml-auto" onClick={() => setEmptying(true)}>
+          <Button size="sm" variant="secondary" onClick={() => setEmptying(true)}>
             {t("cloud.trash.empty")}
           </Button>
         )}
-      </div>
+      </ViewHeader>
       {error !== null ? (
         <Alert variant="crit">
           <AlertDescription>{error}</AlertDescription>
@@ -80,80 +77,78 @@ export function TrashView() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="rounded-card border border-line bg-surface">
-          <Table data-trash>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>{t("cloud.col.name")}</TableHead>
-                <TableHead className="max-md:hidden">{t("cloud.trash.from")}</TableHead>
-                <TableHead className="max-sm:hidden">{t("cloud.trash.deleted")}</TableHead>
-                <TableHead className="w-0">
-                  <span className="sr-only">{t("cloud.trash.actions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <TableRow
-                  key={item.id}
-                  data-entry={item.name}
-                  ref={contextMenu(() => ({
-                    label: item.name,
-                    sections: [
-                      [{ id: "restore", label: t("cloud.trash.restore"), icon: Undo, onSelect: () => void restore(item) }],
-                      [
-                        {
-                          id: "purge",
-                          label: `${t("cloud.trash.purgeConfirm")}…`,
-                          icon: Delete,
-                          danger: true,
-                          onSelect: () => setPurging(item),
-                        },
-                      ],
+        <Table data-trash>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t("cloud.col.name")}</TableHead>
+              <TableHead className="max-md:hidden">{t("cloud.trash.from")}</TableHead>
+              <TableHead className="max-sm:hidden">{t("cloud.trash.deleted")}</TableHead>
+              <TableHead className="w-0">
+                <span className="sr-only">{t("cloud.trash.actions")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow
+                key={item.id}
+                data-entry={item.name}
+                ref={contextMenu(() => ({
+                  label: item.name,
+                  sections: [
+                    [{ id: "restore", label: t("cloud.trash.restore"), icon: Undo, onSelect: () => void restore(item) }],
+                    [
+                      {
+                        id: "purge",
+                        label: `${t("cloud.trash.purgeConfirm")}…`,
+                        icon: Delete,
+                        danger: true,
+                        onSelect: () => setPurging(item),
+                      },
                     ],
-                  }))}
-                >
-                  <TableCell className="w-full max-w-0">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <KeylineIcon
-                        icon={iconFor({ dir: item.dir, mime: "", name: item.name })}
-                        size={22}
-                        strokeWidth={1.5}
-                        color="currentColor"
-                        className={item.dir ? "text-accent" : "text-muted"}
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 truncate font-medium">{item.name}</span>
-                      {!item.dir && <span className="numeric text-[12px] text-faint">{formatBytes(item.size)}</span>}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-muted max-md:hidden">{parentOf(item.original) || t("cloud.nav.files")}</TableCell>
-                  <TableCell className="text-muted max-sm:hidden" title={formatFull(item.deleted)}>
-                    {formatWhen(item.deleted)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button size="sm" variant="ghost" className="text-ink" onClick={() => void restore(item)}>
-                        <KeylineIcon icon={Undo} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                        {t("cloud.trash.restore")}
-                      </Button>
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        className="hover:text-crit"
-                        aria-label={t("cloud.trash.purge", { name: item.name })}
-                        title={t("cloud.trash.purge", { name: item.name })}
-                        onClick={() => setPurging(item)}
-                      >
-                        <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                  ],
+                }))}
+              >
+                <TableCell className="w-full max-w-0">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <KeylineIcon
+                      icon={iconFor({ dir: item.dir, mime: "", name: item.name })}
+                      size={22}
+                      strokeWidth={1.5}
+                      color="currentColor"
+                      className={item.dir ? "text-accent" : "text-muted"}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 truncate font-medium">{item.name}</span>
+                    {!item.dir && <span className="numeric text-[12px] text-faint">{formatBytes(item.size)}</span>}
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted max-md:hidden">{parentOf(item.original) || t("cloud.nav.files")}</TableCell>
+                <TableCell className="text-muted max-sm:hidden" title={formatFull(item.deleted)}>
+                  {formatWhen(item.deleted)}
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" className="text-ink" onClick={() => void restore(item)}>
+                      <KeylineIcon icon={Undo} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                      {t("cloud.trash.restore")}
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      className="hover:text-crit"
+                      aria-label={t("cloud.trash.purge", { name: item.name })}
+                      title={t("cloud.trash.purge", { name: item.name })}
+                      onClick={() => setPurging(item)}
+                    >
+                      <KeylineIcon icon={Delete} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       <ConfirmDialog

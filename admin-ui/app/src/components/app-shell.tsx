@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ShellPixelField } from "@/components/pixel-field/shell-field";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -13,9 +14,25 @@ import { cn } from "@/lib/utils";
  * held: the box's name and logo at its head, the palette in a field under
  * them, and the person's menu at its foot, where sidebar-10 puts it. What
  * the bar and its margins took is the page's now: `main` has the rest of
- * the width, with no column ceiling, so a calendar, a canvas or a table of
- * files uses the window it was given. nix/tests/cloud-shell.nix measures the
+ * the width, with no column ceiling, so a calendar or a canvas uses the
+ * window it was given; a page of lists keeps to a PageColumn in its middle. nix/tests/cloud-shell.nix measures the
  * logo and the sidebar on every one of these addresses on an installed box. */
+
+/** The outside of the frame: the page's ground and the person's background
+ *  behind everything in it. `signedOut` shows the sign-in's own field. */
+export function ShellFrame({
+  signedOut = false,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div"> & { signedOut?: boolean }) {
+  return (
+    <div className={cn("losos-shell min-h-dvh text-ink", className)} {...props}>
+      <ShellPixelField signedOut={signedOut} />
+      {children}
+    </div>
+  );
+}
 
 /** The sidebar and `main` side by side, full bleed. `fill` gives `main` the
  *  rest of the window's height and no document scroll, for an editor. */
@@ -45,6 +62,17 @@ export function ShellBody({
         {children}
       </main>
     </SidebarProvider>
+  );
+}
+
+/** The column a page of lists keeps to in the middle of `main`, as LosOS
+ *  Repos and every place in LosOS Cloud do. `wide` is for a list and what is
+ *  open in it side by side. */
+export function PageColumn({ wide = false, children }: { wide?: boolean; children: React.ReactNode }) {
+  return (
+    <div data-page-column="" className={cn("mx-auto w-full px-4 pt-5 pb-12 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl")}>
+      {children}
+    </div>
   );
 }
 

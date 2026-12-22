@@ -158,7 +158,7 @@ await check('the selection bar makes a document from a picked template', () =>
 
 await check("the toolbar's template menu makes a document from a template", () =>
   makesFromList(async (page) => {
-    await page.locator('[data-new=from-template]').click();
+    await page.locator('[data-new=menu]').click();
     await page.locator('[data-template="Templates/Letter.tmplt"]').click();
   }),
 );

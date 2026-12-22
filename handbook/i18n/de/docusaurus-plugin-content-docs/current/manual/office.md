@@ -154,7 +154,7 @@ headings:
 ---
 ```
 
-`template` nennt ein in LosOS Office eingebautes Aussehen (`stn-01-6910`, die slowakischen Regeln für Schriftstücke) oder eine Vorlagendatei in LosOS Cloud, über einen Pfad ab dem Ordner des Dokuments oder, mit führendem `/`, ab ganz oben. Die Eigenschaften der Vorlage gelten zuerst, die des Dokuments haben Vorrang, so behält ein Dokument die Ränder der Vorlage und ändert nur die Schrift. Ein Rechtsklick auf eine Vorlage und **Neues Dokument aus Vorlage** legt daneben ein Dokument an, das sie nennt. Derselbe Punkt steht in der Leiste, die bei einer ausgewählten Vorlage erscheint, eine offene Vorlage hat **Neues Dokument aus dieser Vorlage** in ihrer Werkzeugleiste und in der Befehlspalette, und der Pfeil neben **Neues Dokument** in LosOS Cloud listet die Vorlagen im offenen Ordner und im obersten Ordner `Templates`. Das neue Dokument ist gepackt (`.paperx`), beginnt mit dem Text der Vorlage und übernimmt ihre übrigen Eigenschaften, etwa die Sprache, während sein Aussehen weiter der Vorlage folgt. Aus einer Vorlage werden nur diese Eigenschaften gelesen; eine Vorlage kann kein Stylesheet und kein Skript mitbringen.
+`template` nennt ein in LosOS Office eingebautes Aussehen (`stn-01-6910`, die slowakischen Regeln für Schriftstücke) oder eine Vorlagendatei in LosOS Cloud, über einen Pfad ab dem Ordner des Dokuments oder, mit führendem `/`, ab ganz oben. Die Eigenschaften der Vorlage gelten zuerst, die des Dokuments haben Vorrang, so behält ein Dokument die Ränder der Vorlage und ändert nur die Schrift. Ein Rechtsklick auf eine Vorlage und **Neues Dokument aus Vorlage** legt daneben ein Dokument an, das sie nennt. Derselbe Punkt steht in der Leiste, die bei einer ausgewählten Vorlage erscheint, eine offene Vorlage hat **Neues Dokument aus dieser Vorlage** in ihrer Werkzeugleiste und in der Befehlspalette, und das Menü **Neu** in LosOS Cloud listet die Vorlagen im offenen Ordner und im obersten Ordner `Templates`. Das neue Dokument ist gepackt (`.paperx`), beginnt mit dem Text der Vorlage und übernimmt ihre übrigen Eigenschaften, etwa die Sprache, während sein Aussehen weiter der Vorlage folgt. Aus einer Vorlage werden nur diese Eigenschaften gelesen; eine Vorlage kann kein Stylesheet und kein Skript mitbringen.
 
 | Eigenschaft | Werte |
 | --- | --- |
@@ -194,13 +194,13 @@ Niemand wartet, bis jemand fertig ist, und ein Speichern behält die
 
 ## Markdown-Dokumente und Präsentationen \{#markdown-documents-and-presentations}
 
-**Neues Dokument** und **Neue Präsentation** in der Dateileiste von LosOS
+**Neues Dokument** und **Neue Präsentation** im Menü **Neu** von LosOS
 Cloud legen in dem Ordner, in dem du gerade bist, eine Markdown-Datei mit
 dem Namen *Unbenanntes Dokument* oder *Unbenannte Präsentation* an und
 öffnen sie in LosOS Office. Klick oben auf den Namen, um ihn zu ändern.
 Markdown-Dateien gehören LosOS selbst, sie öffnen sich also wie jedes andere
 Dokument, und jede `.md`-Datei bietet im Rechtsklickmenü **In
-LosOS Office öffnen** an. **Neues Arbeitsbuch** in derselben Leiste öffnet ein
+LosOS Office öffnen** an. **Neues Arbeitsbuch** im selben Menü öffnet ein
 Arbeitsbuch in LosOS Sheets.
 
 Die Leiste über dem Text hat einen Knopf für alles, was Markdown schreiben
