@@ -4,8 +4,11 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use losos::app::Program;
+use tauri::{Manager, WebviewWindow};
 
-use crate::Failure;
+use crate::desk::Desk;
+use crate::setup::Setup;
+use crate::{Failure, Start};
 
 /// A terminal program and the arguments that come before what it runs.
 pub(crate) struct Terminal(&'static str, &'static [&'static str]);
@@ -36,6 +39,25 @@ impl Terminal {
             .stderr(Stdio::null());
         Program::own_environment(&mut command);
         command
+    }
+
+    /// The terminal client at the box the window is at; without one, or
+    /// without `losos` or a terminal, the native page says what is missing.
+    pub(crate) fn at(window: &WebviewWindow) {
+        let opened = Setup::work(window)
+            .and_then(|work| Terminal::open(work.program.path(), &work.place.url));
+        if let Err(refused) = opened {
+            Terminal::missing(window, refused);
+        }
+    }
+
+    /// Say on the native page what is missing; `losos` is downloaded there.
+    pub(crate) fn missing(window: &WebviewWindow, refused: Failure) {
+        let desk = window.state::<Desk>();
+        if let Some((_, visit)) = desk.place() {
+            desk.change(visit, |view| view.problem = Some(refused));
+        }
+        Start::open(window.app_handle());
     }
 
     /// Open `losos` at the box `url` in the first terminal that starts.

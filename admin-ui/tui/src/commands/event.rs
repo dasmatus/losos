@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::Io;
 use crate::agents::Found;
 use crate::problem::Problem;
+use crate::sync::Status;
 use crate::tr;
 
 /// One line of `--json`. Text no other event carries is a [`Event::Line`].
@@ -51,6 +52,8 @@ pub enum Event {
     Installed {
         id: String,
     },
+    /// How `losos sync` is doing.
+    Sync(Status),
     Problem {
         code: String,
         message: String,
