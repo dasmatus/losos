@@ -956,12 +956,12 @@ in
             # the API; with `git.site.requireSignIn` it is behind LosOS
             # Login like LosOS Cloud's (modules/cloud.nix). Not LAN-guarded
             # like `/`: a visitor through an edge reads public repositories.
-            # Without the admin UI there are no pages, and the socket
-            # answers the rest as before.
+            # `=404` makes /index.html a file served here, not an internal
+            # redirect into the LAN-only `/` that 403'd every visitor.
             "/repos/" =
               if gitPages then
                 {
-                  tryFiles = "$uri /index.html";
+                  tryFiles = "$uri /index.html =404";
                   extraConfig = lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
                     auth_request /internal/losos-app-sign-in;
                     error_page 401 = @losos-app-sign-in;
