@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
-
 import {
   ClientEvent,
   EventType,
@@ -28,9 +27,9 @@ import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
-import { failed, ImageViewer, JoinDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
-import { InviteDialog } from "./invite";
+import { failed, ImageViewer, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
 import { NewRoomDialog } from "./new-room";
+import { RoomDialogs } from "./room-dialogs";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
 import { SensitivePopup } from "./secure/popup";
@@ -51,7 +50,8 @@ import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, s
 import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
-import { ArrowLeft, Bell, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ChatPerson } from "./who";
+import { ArrowLeft, Bell, Bot, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
  * bar and sidebar like Mail: a header, a row of spaces and a search, then
@@ -220,10 +220,9 @@ function useNotifications(client: MatrixClient, current: string | null): void {
         title: t("notifications.person.message"),
         description: `${roomName(room)}: ${ev.sender?.name ?? ""}: ${body}`,
         source: "person",
-        tone: "info",
+        actions: [{ kind: "reply", href: `/chat/#/room/${encodeURIComponent(room.roomId)}` }],
       });
-      // Do not disturb holds back the desktop alert too; the queued record
-      // above is where the message waits until the owner looks at the bell.
+      // Do not disturb holds back the desktop alert too: the message waits at the bell.
       if (recorded.queued) return;
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const note = new Notification(roomName(room), { body: `${ev.sender?.name ?? ""}: ${body}`, tag: room.roomId });
@@ -515,17 +514,7 @@ function ChatHome({ signed }: { signed: Signed }) {
       <StartChatDialog client={client} open={dialog === "chat"} onOpenChange={(o) => setDialog(o ? "chat" : null)} onCreated={setCurrent} />
       <JoinDialog client={client} open={dialog === "join"} onOpenChange={(o) => setDialog(o ? "join" : null)} onJoined={setCurrent} space={space} />
       {room !== null && (
-        <>
-          <InviteDialog client={client} room={room} open={dialog === "invite"} onOpenChange={(o) => setDialog(o ? "invite" : null)} />
-          <RoomSettingsDialog
-            client={client}
-            room={room}
-            open={dialog === "settings"}
-            onOpenChange={(o) => setDialog(o ? "settings" : null)}
-            onLeft={() => setCurrent(null)}
-            onInvite={() => setDialog("invite")}
-          />
-        </>
+        <RoomDialogs client={client} room={room} open={dialog === "invite" || dialog === "settings" ? dialog : null} onOpen={setDialog} onLeft={() => setCurrent(null)} />
       )}
       <SecurityDialog
         client={client}
@@ -625,10 +614,10 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
           <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label={t("chat.back")} onClick={onBack}>
             <KeylineIcon icon={ArrowLeft} className="size-4" />
           </Button>
-          <Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} />
+          <ChatPerson client={client} id={partner} name={roomName(room)} picture><Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} /></ChatPerson>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
-              {roomName(room)}
+              <ChatPerson client={client} id={partner} name={roomName(room)} className="truncate">{roomName(room)}</ChatPerson>
               {encrypted && (
                 <span title={t("chat.room.encrypted")} aria-label={t("chat.room.encrypted")}>
                   <KeylineIcon icon={Lock} className="size-3.5 text-ok" />

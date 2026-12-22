@@ -65,6 +65,32 @@ Um es jemandem Schritt für Schritt zu zeigen, fügen Sie `--pause` hinzu. Die
 leichte Demo wartet dann bei jedem Schritt und gibt aus, wo im Browser die
 Mesh-Seite jeder Box und die Seite der Edge zu öffnen sind.
 
+## Die offizielle Edge \{#the-official-edge}
+
+Die Boxen kennen neben der Edge der Demo noch eine:
+`https://losos-edge.onrender.com`, eine öffentliche Edge, die nur für Demos
+läuft. Eine Box beantwortet damit die Frage, ob es eine Edge gibt, über die
+sie teilen könnte. Ist der Rechner online, erscheinen die Ablehnungen aus den
+Schritten 1 und 7 deshalb nicht. Mit `--edge none` sehen Sie sie:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run - --edge none
+```
+
+`--edge` nimmt auch die Adresse einer anderen Edge. Die öffentliche Edge
+veröffentlicht keine Box: Sie hat keinen Tunnel, kein Mesh und keinen Markt,
+und die Edge im eigenen Netz der Boxen hat immer Vorrang. Sie schläft, wenn
+niemand sie benutzt, daher finden die Boxen sie manchmal erst nach einer
+Minute. Die Images kennen die Adresse ab der ersten Version nach 0.8.0.
+Ältere ignorieren sie.
+
+Für eine echte Box, die diese Edge kennt, bauen Sie das Installationsmedium
+für Demos:
+
+```sh
+nix build .#nixosConfigurations.iso-demo.config.system.build.isoImage
+```
+
 ## Die Boxen beim Namen öffnen \{#open-the-boxes-by-name}
 
 Die VMs antworten über mDNS für `boxa.local`, `boxb.local` und

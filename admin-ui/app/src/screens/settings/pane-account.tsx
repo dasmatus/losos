@@ -1,6 +1,6 @@
 import * as React from "react";
 import { CloudPicker } from "@/components/cloud-picker";
-import { ProfileCard } from "@/components/person";
+import { ProfileCard } from "@/components/profile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -36,7 +36,7 @@ import { useProfile, type ProfileData } from "./use-profile";
 import { KeylineIcon } from "@/lib/icon";
 import { Lock } from "@keyline-icons/react";
 
-/* Your account: name, email address, password and second factors, which
+/* Your account: name, password and second factors, which
  * are changed right here (own-factors.tsx), behind the password.
  * Someone a rule holds (backend/src/login.rs) sees only this pane (App.tsx). */
 
@@ -397,27 +397,25 @@ function DetailsSection({
   disabled: boolean;
 }) {
   const t = useT();
-  const ids = { name: React.useId(), email: React.useId() };
+  const id = React.useId();
   const [name, setName] = React.useState(account.displayName);
-  const [email, setEmail] = React.useState(account.email);
   const [error, setError] = React.useState<string | null>(null);
 
   // A fresh answer (after a save, or the tab's focus coming back) is the new
   // starting point, unless the person is in the middle of typing.
-  const saved = React.useRef({ name: account.displayName, email: account.email });
+  const saved = React.useRef(account.displayName);
   React.useEffect(() => {
-    setName((typed) => (typed === saved.current.name ? account.displayName : typed));
-    setEmail((typed) => (typed === saved.current.email ? account.email : typed));
-    saved.current = { name: account.displayName, email: account.email };
-  }, [account.displayName, account.email]);
+    setName((typed) => (typed === saved.current ? account.displayName : typed));
+    saved.current = account.displayName;
+  }, [account.displayName]);
 
-  const changed = name.trim() !== account.displayName || email.trim() !== account.email;
-  const ready = changed && name.trim().length > 0 && email.includes("@");
+  const changed = name.trim() !== account.displayName;
+  const ready = changed && name.trim().length > 0;
 
   const submit = async () => {
     if (!ready) return;
     setError(null);
-    const outcome = await data.saveDetails(name.trim(), email.trim());
+    const outcome = await data.saveDetails(name.trim());
     if (!outcome.ok && outcome.message.length > 0) setError(outcome.message);
   };
 
@@ -430,29 +428,16 @@ function DetailsSection({
         }}
       >
         <Group>
-          <FieldRow id={ids.name} title={t("account.details.name")}>
+          <FieldRow id={id} title={t("account.details.name")} last>
             <Input
-              id={ids.name}
+              id={id}
               data-testid="account-name"
               value={name}
               maxLength={100}
               autoComplete="name"
               disabled={disabled}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </FieldRow>
-          <FieldRow id={ids.email} title={t("account.details.email")} last>
-            <Input
-              id={ids.email}
-              data-testid="account-email"
-              data-private=""
-              type="email"
-              value={email}
-              maxLength={254}
-              autoComplete="email"
-              disabled={disabled}
               aria-invalid={error !== null ? true : undefined}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => setName(event.target.value)}
             />
           </FieldRow>
         </Group>
