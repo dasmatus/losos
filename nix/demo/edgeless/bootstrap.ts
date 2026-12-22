@@ -10,8 +10,9 @@
 // and OVMF come from the system, with Nix only a fallback for a missing
 // runtime tool. --host-mdns only cleans up an old tap.
 //
-// Options: --iso, --tag TAG, --host-mdns, --write-only, --dir DIR, -h/--help.
-// Environment: LOSOS_RELEASE_TAG, LOSOS_DEMO_DIR, LOSOS_DEMO_HOST_MDNS=1,
+// Options: --iso, --tag TAG, --edge URL|none (the official edge the boxes know,
+// default https://losos-edge.onrender.com), --host-mdns, --write-only, --dir DIR, -h/--help.
+// Environment: LOSOS_DEMO_EDGE, LOSOS_RELEASE_TAG, LOSOS_DEMO_DIR, LOSOS_DEMO_HOST_MDNS=1,
 // LOSOS_DEMO_SU and LOSOS_NIX_ARGS for extra `nix` fallback arguments.
 import { spawnSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -46,6 +47,12 @@ export function buildLanNetdev(port: number): string {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error(`LAN port must be an integer in 1024..65535, not ${port}`);
   return `socket,id=lan,mcast=230.0.0.1:${port},localaddr=127.0.0.1`;
 }
+export function officialEdge(value?: string): string {
+  const url = value?.trim() || "https://losos-edge.onrender.com";
+  if (url !== "none" && !/^https?:\/\/[A-Za-z0-9._:\/-]+$/.test(url)) throw new Error(`the official edge is an http(s) address or none, not ${url}`);
+  return url === "none" ? "" : url;
+}
+export function buildEdgeArgs(url: string): string[] { return url ? ["-smbios", "type=11,value=io.systemd.credential:losos.edge-url=" + url] : []; }
 export function evaluateInstallPoll(s: { alive: boolean; diskBytes: number; quietPolls: number; elapsedMs: number; minInstalledBytes?: number; minElapsedMs?: number; quietNeeded?: number; maxElapsedMs?: number }): "continue" | "done" | "failed_exited_empty" | "failed_timeout" {
   const minInstalledBytes = s.minInstalledBytes ?? 64 * 1024 * 1024, minElapsedMs = s.minElapsedMs ?? 180_000, quietNeeded = s.quietNeeded ?? 6, maxElapsedMs = s.maxElapsedMs ?? 150 * 60_000;
   if (!s.alive) return s.diskBytes >= minInstalledBytes ? "done" : "failed_exited_empty";
@@ -83,12 +90,11 @@ async function main(): Promise<void> {
   const env = process.env as Record<string, string | undefined>;
   let mode: "demo" | "iso" = "demo";
   let dir = env.LOSOS_DEMO_DIR ?? `${env.XDG_DATA_HOME ?? join(homedir(), ".local", "share")}/losos-edgeless-demo`;
-  let tag = env.LOSOS_RELEASE_TAG ?? "";
+  let tag = env.LOSOS_RELEASE_TAG ?? "", edge = env.LOSOS_DEMO_EDGE;
   const nixArgs = env.LOSOS_NIX_ARGS ?? "";
   const lanPort = env.LOSOS_LAN_PORT ? Number.parseInt(env.LOSOS_LAN_PORT, 10) : 23457;
   if (!Number.isInteger(lanPort) || lanPort < 1024 || lanPort > 65535) die(`LOSOS_LAN_PORT must be an integer in 1024..65535, not ${env.LOSOS_LAN_PORT}`);
-  let writeOnly = false;
-  let hostMdns = env.LOSOS_DEMO_HOST_MDNS === "1";
+  let writeOnly = false, hostMdns = env.LOSOS_DEMO_HOST_MDNS === "1";
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -98,14 +104,15 @@ async function main(): Promise<void> {
     else if (a === "--dir") {
       if (i + 1 >= argv.length) die("--dir needs a folder");
       dir = argv[++i];
-    } else if (a === "--tag") {
-      if (i + 1 >= argv.length) die("--tag needs a release tag");
-      tag = argv[++i];
+    } else if (a === "--tag" || a === "--edge") {
+      if (i + 1 >= argv.length) die(a === "--tag" ? "--tag needs a release tag" : "--edge needs an address, or none");
+      if (a === "--tag") tag = argv[++i]; else edge = argv[++i];
     } else if (a === "-h" || a === "--help") {
-      say("LosOS edgeless mesh demo\n\n  curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -\n\nOptions: --iso, --tag TAG, --host-mdns, --write-only, --dir DIR, -h/--help");
+      say("LosOS edgeless mesh demo\n\n  curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -\n\nOptions: --iso, --tag TAG, --edge URL|none, --host-mdns, --write-only, --dir DIR, -h/--help");
       process.exit(0);
     } else die(`unknown option ${a} (try --help)`);
   }
+  const boxEdge = officialEdge(edge);
   say("LosOS edgeless mesh demo\n\nThis machine:");
   const run = (cmd: string, args: string[]) => spawnSync(cmd, args, { encoding: "utf8" }).stdout?.trim() ?? "";
   const exists = (path: string) => spawnSync("test", ["-e", path]).status === 0;
@@ -142,10 +149,10 @@ async function main(): Promise<void> {
   row("mDNS", mdnsHost && mdnsNss ? `${mdnsHost}, NSS enabled` : mdnsHost ? `${mdnsHost}, no NSS integration` : "none", hostMdns ? "host tap requested" : "VM-to-VM discovery needs no host service");
   if (availGib < 10) { say(`Two complete edgeless appliances need about 10 GiB of free memory; this machine has ${availGib} GiB available now.`); say("Stop other builds or VMs, or use a machine with more memory, then run this again."); process.exit(1); }
   const release = await fetchRelease(tag || undefined);
-  const releaseTag = typeof release.tag_name === "string" ? release.tag_name : "";
-  const htmlUrl = typeof release.html_url === "string" ? release.html_url : "";
+  const releaseTag = typeof release.tag_name === "string" ? release.tag_name : "", htmlUrl = typeof release.html_url === "string" ? release.html_url : "";
   const selected = resolveReleaseAssets(release, mode);
   if (!selected.ok) die(selected.error);
+  say(`Official edge: ${boxEdge || "none"}`);
   say(`Release: ${releaseTag}${htmlUrl ? ` (${htmlUrl})` : ""}`);
   for (const asset of selected.assets) {
     const size = asset.size > 0 ? ` (${Math.round(asset.size / 1048576)} MiB)` : "";
@@ -154,8 +161,7 @@ async function main(): Promise<void> {
   if (hostMdns) say("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use the https://127.0.0.1 forwards. VM-to-VM mDNS works automatically.");
   const boxMem = memGib >= 24 ? 8192 : 4096;
   const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z").slice(0, 16) + "Z";
-  const stage2Path = join(dir, "stage2.ts");
-  const markerPath = join(dir, ".losos-edgeless-demo.json");
+  const stage2Path = join(dir, "stage2.ts"), markerPath = join(dir, ".losos-edgeless-demo.json");
   const shebang = `#!/usr/bin/env bun
 // LosOS edgeless mesh demo: stage two, written by bootstrap.ts on ${stamp}
 // for this machine. Run it again any time:
@@ -184,8 +190,7 @@ function sleepFor(seconds) { if (seconds > 0) spawnSync("sleep", [String(seconds
 function readPid(path) { try { return Number(readFileSync(path, "utf8").trim()) || 0; } catch { return 0; } }
 function alive(pid) { return Number.isInteger(pid) && pid > 0 && spawnSync("kill", ["-0", String(pid)], { stdio: "ignore" }).status === 0; }
 function which(cmd) {
-  const p = spawnSync("which", [cmd], { encoding: "utf8" });
-  return p.status === 0 ? (p.stdout || "").trim().split("\\n")[0] || null : null;
+  const p = spawnSync("which", [cmd], { encoding: "utf8" }); return p.status === 0 ? (p.stdout || "").trim().split("\\n")[0] || null : null;
 }
 function stopPid(pidFile) {
   const pid = readPid(pidFile);
@@ -340,6 +345,7 @@ function launch(tools, args, name) {
 }
 ${buildSwtpmArgs.toString()}
 ${buildLanNetdev.toString()}
+${buildEdgeArgs.toString()}
 ${evaluateInstallPoll.toString()}
 function printTail(path, count) { if (!existsSync(path)) return; try { log("last " + count + " lines of " + path + ":\\n" + readFileSync(path, "utf8").split("\\n").slice(-count).join("\\n")); } catch {} }
 function startSwtpm(tools, name) {
@@ -381,7 +387,7 @@ function waitInstall(name, disk) {
 }
 function boxNets(n) {
   return ["-netdev", buildLanNetdev(config.lanPort), "-device", "virtio-net-pci,netdev=lan,mac=52:54:00:ed:1" + n + ":01",
-    "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:443", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:ed:1" + n + ":02"];
+    "-netdev", "user,id=host,hostfwd=tcp:127.0.0.1:" + (18080 + n) + "-:443", "-device", "virtio-net-pci,netdev=host,mac=52:54:00:ed:1" + n + ":02", ...buildEdgeArgs(config.officialEdge)];
 }
 function tpmArgs(tools, name) { const sock = startSwtpm(tools, name); return ["-chardev", "socket,id=chrtpm,path=" + sock, "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-tis,tpmdev=tpm0"]; }
 function startBox(tools, n) {
@@ -412,14 +418,8 @@ function asRoot(args) {
     ? spawnSync(args[0], args.slice(1), { stdio: "inherit" }).status ?? 1
     : spawnSync(config.suCmd, args, { stdio: "inherit" }).status ?? 1;
 }
-function ipCmd() {
-  return which("ip") || findIn(pull("iproute2"), "ip");
-}
+function ipCmd() { return which("ip") || findIn(pull("iproute2"), "ip"); }
 function hostMdnsUp() {
-  if (!config.hostMdns) return;
-  log("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use https://127.0.0.1:18081/ or https://127.0.0.1:18082/ instead. VM-to-VM mDNS works automatically.");
-}
-function hostMdnsPlug() {
   if (!config.hostMdns) return;
   log("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use https://127.0.0.1:18081/ or https://127.0.0.1:18082/ instead. VM-to-VM mDNS works automatically.");
 }
@@ -444,7 +444,7 @@ async function runDemo() {
   await downloadAssets();
   mkdirSync(stateDir, { recursive: true });
   startBox(tools, 1); startBox(tools, 2);
-  hostMdnsUp(); hostMdnsPlug();
+  hostMdnsUp();
   log("demo started in " + config.dir + "; stop with: bun " + process.argv[1] + " down");
 }
 async function main() {
@@ -459,7 +459,7 @@ async function main() {
 }
 main().catch((error) => die(error instanceof Error ? error.message : String(error)));
 `;
-  const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets };
+  const stage2Config = { mode, tag: releaseTag, dir, kvm, boxMem, hostMdns, mdnsHost, suCmd, nix, nixArgs, lanPort, assets: selected.assets, officialEdge: boxEdge };
   writeFileSync(stage2Path, shebang + body.replace("__CONFIG__", JSON.stringify(stage2Config)), { mode: 0o755 });
   writeFileSync(markerPath, JSON.stringify({ version: 2, stage2: "stage2.ts", tag: releaseTag, mode }, null, 2) + "\n", { mode: 0o600 });
   say(`Wrote ${stage2Path} (${mode} mode, release ${releaseTag}).`);

@@ -111,7 +111,7 @@ Derselbe vollständige Ablauf mit zwei Boxen lässt sich mit Bun und Nix im
 Browser zeigen:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --edge none
 ```
 
 Füge `--pause` nach dem letzten `-` hinzu, um bei jedem Schritt auf die
