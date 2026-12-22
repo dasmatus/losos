@@ -32,6 +32,9 @@
     text.textContent = action.label;
     const line = { fill: "none", stroke: "currentColor", "stroke-width": 1.25, "stroke-linejoin": "round" };
     made.append(svg("0 0 16 16", 16, { ...line, "stroke-linecap": "round", d: action.path }), text);
+    // The narrow sidebar hides the words, so there a tooltip says them.
+    const hint = () => (made.title = getComputedStyle(text).display === "none" ? action.label : action.detail || "");
+    made.addEventListener("pointerenter", hint);
     return made;
   };
 
