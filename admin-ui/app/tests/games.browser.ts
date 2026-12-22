@@ -443,7 +443,7 @@ await check("the wizard's wait offers the game, and it gives way when the box is
     json(route, 200, { hostName: 'mattbox', fqdn: 'mattbox.local', address: '192.168.122.56', tls: false, certificate: null }),
   );
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
+  // Nothing to trust on this box, so the wizard opens on the sign-in step.
   await offer(page).click();
   await game(page).waitFor();
   assert.ok(await page.locator('input[name="new-password"]').isDisabled(), 'the form opened while the box was not ready');
