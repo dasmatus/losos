@@ -27,10 +27,10 @@ import { CloudCog, Minus, Plus } from "@keyline-icons/react";
  * The offer is for boxes that share their disk with the mesh and for no
  * others: lososd answers `notSharing` otherwise and refuses every action
  * (backend/src/losos.rs, cmd_vms), and this pane then draws one greyed
- * sentence saying so and where the switch is. The edge runs the machines on
- * KubeVirt, on boxes that host them, and imports each replica's disk from
- * the catalogue (LosOS and the systems Quickemu knows that ship a cloud
- * image) or from an image this box uploaded.
+ * sentence saying so and where the switch is. Each replica is a Docker Swarm
+ * service on the box that hosts it, its disk made from the catalogue (LosOS
+ * and the systems Quickemu knows that ship a cloud image) or from an image
+ * this box uploaded.
  *
  * Four groups: start a machine (image, replicas, a host's offer, the price
  * and its half-and-half split), the box's own images, its machines and what
@@ -40,18 +40,14 @@ import { CloudCog, Minus, Plus } from "@keyline-icons/react";
 
 const STATUS_DOT: Record<string, DotState> = {
   Running: "ok",
-  Starting: "pending",
   Preparing: "pending",
-  Paused: "warn",
   Stopped: "idle",
   Failed: "crit",
 };
 
 const STATUS_WORD: Record<string, MessageKey> = {
   Running: "machines.replica.running",
-  Starting: "machines.replica.starting",
   Preparing: "machines.replica.preparing",
-  Paused: "machines.replica.paused",
   Stopped: "machines.replica.stopped",
   Failed: "machines.replica.failed",
 };
@@ -710,7 +706,7 @@ function HostSection({
       const digits = minorDigits(account.currency);
       return setProblem(t("panes.market.priceInvalid", { example: (5 / 10 ** digits).toFixed(digits) }));
     }
-    if (!Number.isInteger(cap) || cap < 1 || cap > 50) {
+    if (!Number.isInteger(cap) || cap < 1 || cap > 16) {
       return setProblem(t("machines.host.capacityInvalid"));
     }
     setProblem(null);

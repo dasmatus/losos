@@ -1899,7 +1899,7 @@
     },
     "edge/registrar/src/config.rs": {
       "constant": 2,
-      "free-function": 10,
+      "free-function": 9,
       "long-doc-comment": 5
     },
     "edge/registrar/src/domains.rs": {
@@ -1996,7 +1996,7 @@
     "edge/registrar/src/market.rs": {
       "constant": 27,
       "free-function": 43,
-      "long-doc-comment": 20,
+      "long-doc-comment": 19,
       "short-name": 5
     },
     "edge/registrar/src/market/hardware_orders.rs": {
@@ -2042,7 +2042,7 @@
     },
     "edge/registrar/src/opts.rs": {
       "constant": 2,
-      "free-function": 26,
+      "free-function": 25,
       "long-doc-comment": 13,
       "short-name": 7
     },
@@ -2139,9 +2139,8 @@
     },
     "edge/registrar/src/server/vm.rs": {
       "constant": 3,
-      "free-function": 22,
-      "long-doc-comment": 3,
-      "short-name": 2
+      "free-function": 16,
+      "long-doc-comment": 2
     },
     "edge/registrar/src/slots.rs": {
       "constant": 6,
@@ -2185,10 +2184,10 @@
       "short-name": 4
     },
     "edge/registrar/src/vms.rs": {
-      "constant": 14,
-      "free-function": 14,
-      "long-doc-comment": 2,
-      "short-name": 3
+      "constant": 10,
+      "free-function": 9,
+      "long-doc-comment": 1,
+      "short-name": 2
     },
     "edge/registrar/src/window.rs": {
       "free-function": 4,
@@ -2254,7 +2253,7 @@
       "long-doc-comment": 1
     },
     "edge/registrar/tests/market.rs": {
-      "constant": 4,
+      "constant": 3,
       "long-doc-comment": 1
     },
     "edge/registrar/tests/monero.rs": {

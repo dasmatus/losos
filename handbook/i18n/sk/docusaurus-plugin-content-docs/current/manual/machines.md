@@ -12,8 +12,9 @@ sa predáva po **replikách**: každá replika je jedna kópia stroja s vlastný
 diskom, ktorá mesiac beží na boxe, ktorý ju hosťuje.
 
 Platí sa cez [Trh](../in-depth/market). Každý predaj sa delí na polovicu
-medzi vlastníka hosťujúceho boxu a LosOS. Stroje bežia ako služby Docker Swarm meshu na edge, s diskami
-v spoločnom úložisku Hivemind; registrar edge predáva repliky a vytvára stroje.
+medzi vlastníka hosťujúceho boxu a LosOS. Stroje bežia ako služby Docker Swarm, každý
+s diskom na boxe, ktorý ho hosťuje; registrar edge predáva repliky a vytvára
+stroje.
 
 ![Panel Mesh na boxe bez edge; Stroje sú pod Mesh.](@site/docs/img/mesh-none-sk.png)
 
@@ -28,14 +29,15 @@ zmenu a stránka Stroje ponúkne formulár.
 
 Katalóg ukazuje veľkosti, ktoré edge predáva. Vyberte jednu, povedzte, koľko
 replík chcete, a zaplaťte. Edge vytvorí stroje; každá replika dostane vlastný
-disk importovaný z obrazu, ktorý ponuka uvádza. Stránka ukazuje stroje, ktoré
+disk vytvorený zo systému, ktorý si vyberiete. Stránka ukazuje stroje, ktoré
 prenajímate, ich stav a kedy obdobie končí.
 
 ## Hosťovanie
 
 Box, ktorý zdieľa, môže aj hosťovať. Stránka ukazuje, čo hosťujete a koľko
 zarábate. Hosťovanie používa ten istý účet na Trhu ako predaj úložiska alebo
-výpočtového výkonu.
+výpočtového výkonu. Hosťovaný stroj sa dostane na internet, ale nie k vášmu
+boxu ani k iným zariadeniam vo vašej domácej sieti.
 
 Stranu edge nájdete vo [Virtuálnych strojoch](../in-depth/virtual-machines):
 ako registrar predáva repliky, ako sa importujú disky a z akých dôvodov

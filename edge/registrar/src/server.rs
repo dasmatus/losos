@@ -71,9 +71,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{Mutex, Notify, Semaphore};
 
 use crate::action::Action;
-use crate::config::{
-    desired_config_with_hosts, uplink_config, vm_routes, TenantView, UplinkTarget,
-};
+use crate::config::{desired_config_with_hosts, uplink_config, Routes, TenantView, UplinkTarget};
 use crate::domains::{self, Doh, DomainError, Domains, DomainsView, Vouched};
 use crate::error::ApiError;
 use crate::gateway::Gateway;
@@ -100,6 +98,7 @@ mod hardware;
 mod heartbeat;
 use heartbeat::HeartbeatReq;
 mod llm;
+mod machines;
 mod manage;
 mod names;
 mod open;
@@ -611,7 +610,7 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
         if market.vm_opts().is_some_and(|o| o.domain.is_some()) {
             state
                 .discovery
-                .set_vms(vm_routes(&market.vm_routes().await));
+                .set_vms(Routes::to_machines(&market.vm_routes().await));
         }
     }
 
@@ -2366,10 +2365,7 @@ async fn check_published(
 /// control API means a previous attempt created the object and died before the
 /// order was marked, and counts as success. Nothing is ever deleted — a lapsed
 /// order stops being reported as an entitlement but its volume is the buyer's
-/// data, and removing it is an operator decision.
-///
-/// Compute orders have nothing to provision: they are a ledger credit.
-/// Machine orders are fulfilled by `vm::fulfil` first, on the same pass.
+/// data. `machines::Keeper` fulfils machine orders first, on the same pass.
 /// Which of `watched` (sellers with a running, held slot) are online, and
 /// whether this pass could tell at all. Online is the seller's node `Ready`
 /// in the mesh, which is what serves what they sold; when the control API
@@ -2505,7 +2501,7 @@ async fn fulfil_market(st: &AppState) {
     market.settle_escrow().await;
     st.models_pass(market).await;
     market.taps_pass().await;
-    vm::fulfil(st, market).await;
+    machines::Keeper::pass(st, market).await;
     let pending = market.pending_provisions().await;
     let lapsed = market.lapsed_volumes().await;
     if pending.is_empty() && lapsed.is_empty() {
@@ -3259,6 +3255,7 @@ async fn reconcile_once(st: &AppState) -> Result<()> {
     let hub_hosts = st.hub_hosts().await;
     st.publish_box_names(&enriched, &extra_hosts, &hub_hosts, &mut zone_names);
     st.assign_llm_ports(&mut enriched).await;
+    st.assign_machines(&mut enriched).await;
     st.failover
         .apply(&mut enriched, std::time::Instant::now())
         .await;

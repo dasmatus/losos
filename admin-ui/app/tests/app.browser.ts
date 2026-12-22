@@ -3104,7 +3104,7 @@ await check('your machines show each replica and the address they share', async 
   await mine.getByText('web', { exact: true }).waitFor();
   await mine.getByText('vm-0123456789ab-0').waitFor();
   await mine.getByText('running', { exact: true }).waitFor();
-  await mine.getByText('copying its disk', { exact: true }).waitFor();
+  await mine.getByText('getting ready', { exact: true }).waitFor();
   const address = mine.getByRole('link', { name: 'https://vm-0123456789ab.vms.example.net' });
   assert.equal(await address.getAttribute('rel'), 'noreferrer');
   // An uploaded image is offered next to the catalogue.
@@ -3137,7 +3137,7 @@ await check('a hosting box offers replicas at a price per replica-month', async 
   await host.getByLabel('Price per replica-month (EUR)').fill('7,50');
   await host.getByLabel('Replicas you will run').fill('60');
   await host.getByRole('button', { name: 'Offer' }).click();
-  await host.getByText('Offer between 1 and 50 replicas.').waitFor();
+  await host.getByText('Offer between 1 and 16 replicas.').waitFor();
   assert.deepEqual(vmPosts, []);
   await host.getByLabel('Replicas you will run').fill('5');
   await host.getByRole('button', { name: 'Offer' }).click();

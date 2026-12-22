@@ -189,9 +189,7 @@ export default defineMessages({
     de: "Wenn der Edge Maschinen veröffentlicht, teilen sich die Replikate dort eine Adresse.",
   },
   "machines.replica.running": { en: "running", sk: "beží", de: "läuft" },
-  "machines.replica.starting": { en: "starting", sk: "štartuje", de: "startet" },
-  "machines.replica.preparing": { en: "copying its disk", sk: "kopíruje disk", de: "kopiert die Festplatte" },
-  "machines.replica.paused": { en: "paused", sk: "pozastavený", de: "pausiert" },
+  "machines.replica.preparing": { en: "getting ready", sk: "pripravuje sa", de: "wird vorbereitet" },
   "machines.replica.stopped": { en: "stopped", sk: "zastavený", de: "angehalten" },
   "machines.replica.failed": { en: "failed", sk: "zlyhal", de: "fehlgeschlagen" },
 
@@ -267,9 +265,9 @@ export default defineMessages({
     de: "Replikate, die du betreibst",
   },
   "machines.host.capacityInvalid": {
-    en: "Offer between 1 and 50 replicas.",
-    sk: "Ponúknite 1 až 50 replík.",
-    de: "Biete zwischen 1 und 50 Replikate an.",
+    en: "Offer between 1 and 16 replicas.",
+    sk: "Ponúknite 1 až 16 replík.",
+    de: "Biete zwischen 1 und 16 Replikate an.",
   },
   "machines.host.list": { en: "Offer", sk: "Ponúknuť", de: "Anbieten" },
   "machines.host.offer": {

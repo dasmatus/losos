@@ -1,0 +1,115 @@
+{
+  "Labels": {
+    "losos.market/managed": "true",
+    "losos.market/order": "vm-0123456789ab"
+  },
+  "Mode": {
+    "Replicated": {
+      "Replicas": 1
+    }
+  },
+  "Name": "vm-0123456789ab-1",
+  "TaskTemplate": {
+    "ContainerSpec": {
+      "CapabilityAdd": [
+        "CHOWN",
+        "DAC_OVERRIDE",
+        "KILL",
+        "SETGID",
+        "SETUID"
+      ],
+      "CapabilityDrop": [
+        "ALL"
+      ],
+      "Env": [
+        "LOSOS_MACHINE={\"cpus\":1,\"disk_gib\":20,\"efi\":true,\"emulate\":false,\"memory_mib\":4096,\"name\":\"vm-0123456789ab-1\",\"port\":22203,\"source\":{\"http\":\"https://example.org/disk.qcow2\"}}"
+      ],
+      "Healthcheck": {
+        "Interval": 15000000000,
+        "Retries": 4,
+        "StartPeriod": 21600000000000,
+        "Test": [
+          "CMD",
+          "/bin/losos-machine",
+          "check"
+        ],
+        "Timeout": 15000000000
+      },
+      "Image": "losos.local/machine:1",
+      "Mounts": [
+        {
+          "Source": "vm-0123456789ab-1",
+          "Target": "/disk",
+          "Type": "volume",
+          "VolumeOptions": {
+            "Labels": {
+              "losos.market/managed": "true",
+              "losos.market/order": "vm-0123456789ab"
+            }
+          }
+        },
+        {
+          "Target": "/run/machine",
+          "TmpfsOptions": {
+            "Mode": 1023,
+            "SizeBytes": 16777216
+          },
+          "Type": "tmpfs"
+        },
+        {
+          "Source": "/dev/kvm",
+          "Target": "/dev/kvm",
+          "Type": "bind"
+        }
+      ],
+      "Privileges": {
+        "NoNewPrivileges": true
+      },
+      "ReadOnly": true,
+      "Secrets": [
+        {
+          "File": {
+            "GID": "0",
+            "Mode": 256,
+            "Name": "user-data",
+            "UID": "0"
+          },
+          "SecretID": "SECRET",
+          "SecretName": "vm-0123456789ab"
+        }
+      ],
+      "StopGracePeriod": 95000000000
+    },
+    "LogDriver": {
+      "Name": "json-file",
+      "Options": {
+        "max-file": "2",
+        "max-size": "1m"
+      }
+    },
+    "Networks": [
+      {
+        "Target": "host"
+      }
+    ],
+    "Placement": {
+      "Constraints": [
+        "engine.labels.losos.node==seller-box"
+      ]
+    },
+    "Resources": {
+      "Limits": {
+        "MemoryBytes": 4831838208,
+        "NanoCPUs": 1000000000,
+        "Pids": 256
+      },
+      "Reservations": {
+        "MemoryBytes": 4294967296
+      }
+    },
+    "RestartPolicy": {
+      "Condition": "any",
+      "Delay": 10000000000
+    }
+  }
+}

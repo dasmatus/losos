@@ -3,14 +3,14 @@
 //! Two kinds of route live here. The small ones (the catalogue, a buyer's
 //! machines, an upload ticket, removing an upload) are ordinary market routes
 //! inside the router's body cap, timeout and concurrency guard. The two
-//! transfers (a box streaming a buyer's QCOW2 up, CDI's importer streaming it
+//! transfers (a box streaming a buyer's QCOW2 up, a machine streaming it
 //! back down) cannot fit a 16 KiB, five-second budget, so [`transfer_router`]
 //! is merged outside those layers with its own: at most [`MAX_TRANSFERS`] at
 //! once, [`TRANSFER_IDLE`] without a byte and the transfer is dropped, and an
 //! upload is held to `--vm-upload-max-gib`. Both are authorised by a
 //! capability in the path rather than an appliance token, because neither
 //! caller holds one: lososd hands the box's token to the ticket route only,
-//! and CDI is only ever told a URL.
+//! and a machine is only ever told a URL.
 
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -27,11 +27,13 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
-use super::{kube_access, kube_create, market_of, market_tenant, AppState, KubeAccess, MarketAuth};
+use super::machines::Keeper;
+use super::{market_of, market_tenant, AppState, MarketAuth};
 use crate::action::Action;
 use crate::error::ApiError;
-use crate::market::{namespace_for, Market, MarketError};
-use crate::vms::{self, ReplicaStatus, Shape, VmProvision};
+use crate::machines::ReplicaStatus;
+use crate::market::{Market, MarketError};
+use crate::vms::{self, Shape};
 
 /// Transfers in flight at once, uploads and fetches together. A transfer
 /// holds a connection for minutes, so this is kept well under the guard's
@@ -114,8 +116,7 @@ pub(super) struct MachineView {
 }
 
 /// `POST /market/vms/status`: what each replica of the caller's machines is
-/// doing. One list call to the mesh for the buyer's namespace, whatever the
-/// number of orders. 503 when the mesh does not answer.
+/// doing. Two calls to the mesh, whatever the number of orders. 503 when the mesh does not answer.
 pub(super) async fn status(
     State(st): State<AppState>,
     Json(req): Json<MarketAuth>,
@@ -128,25 +129,10 @@ pub(super) async fn status(
     if orders.is_empty() {
         return Ok(Json(Vec::new()));
     }
-    let Some(namespace) = namespace_for(&req.appliance_id) else {
-        return Ok(Json(Vec::new()));
-    };
-    let kube = kube_access(&st).await?;
-    let url = format!(
-        "{}/apis/kubevirt.io/v1/namespaces/{namespace}/virtualmachines?labelSelector={}%3Dtrue",
-        kube.api,
-        vms::MANAGED_LABEL,
-    );
-    let list = kube_get(&kube, &url).await?;
-    Ok(Json(
-        orders
-            .into_iter()
-            .map(|(order_id, _, replicas)| MachineView {
-                replicas: vms::replica_statuses(&order_id, replicas, &list),
-                order_id,
-            })
-            .collect(),
-    ))
+    let opts = market.vm_opts().ok_or(MarketError::Unconfigured)?;
+    let told = Keeper::of(&st, &market, opts)?.statuses(orders).await?;
+    let view = |(order_id, replicas)| MachineView { order_id, replicas };
+    Ok(Json(told.into_iter().map(view).collect()))
 }
 
 #[derive(Debug, Deserialize)]
@@ -476,11 +462,10 @@ async fn open_part(path: &Path) -> std::io::Result<tokio::fs::File> {
     Ok(tokio::fs::File::from_std(file))
 }
 
-/// `GET /market/vm-images/fetch/{token}`: a stored upload, for CDI's
-/// importer. The token is the credential; it is written only into the
-/// owner's own `DataVolumes`. Serves one byte range when asked
-/// (`Range: bytes=a-b`), which lets the importer read the QCOW2 in place
-/// rather than download it to scratch space first. `HEAD` answers the size.
+/// `GET /market/vm-images/fetch/{token}`: a stored upload, for the
+/// machine that boots it. The token is the credential; only the owner's own
+/// machines are told it. Serves one byte range when asked
+/// (`Range: bytes=a-b`), so a download that broke off goes on. `HEAD` answers the size.
 async fn fetch(
     State(st): State<AppState>,
     UrlPath(token): UrlPath<String>,
@@ -631,147 +616,18 @@ fn parse_range(value: &str, len: u64) -> Range {
 
 // ── fulfilment ───────────────────────────────────────────────────────────
 
-/// The machine half of the market's reconcile pass: drop uploads whose
-/// ticket ran out, create the replicas and Service of every paid order that
-/// has none, halt every replica of a lapsed order, and publish the routes
-/// of the live ones.
-///
-/// Idempotent like the storage half: a `409` on create is an earlier pass
-/// that died before the order was marked, and a `404` on halt is a replica
-/// the operator already deleted. Disks are never deleted here.
-pub(super) async fn fulfil(st: &AppState, market: &Market) {
-    let Some(opts) = market.vm_opts().cloned() else {
-        return;
-    };
+/// Drop the uploads whose ticket ran out, with their files.
+pub(super) async fn sweep(market: &Market, opts: &vms::VmOpts) {
     match market.sweep_uploads().await {
         Ok(dropped) => {
             for id in dropped {
-                delete_upload_files(&opts, &id).await;
+                delete_upload_files(opts, &id).await;
             }
         }
         Err(e) => tracing::error!(
             target: Action::Market.target(),
             "could not drop expired image uploads: {e}",
         ),
-    }
-    let pending = market.pending_vms().await;
-    let lapsed = market.lapsed_vms().await;
-    if !pending.is_empty() || !lapsed.is_empty() {
-        match kube_access(st).await {
-            Ok(kube) => {
-                for p in pending {
-                    create_machines(&kube, market, &opts, &p).await;
-                }
-                for (order_id, namespace, replicas) in lapsed {
-                    halt_machines(&kube, market, &order_id, &namespace, replicas).await;
-                }
-            }
-            Err(e) => tracing::error!(
-                target: Action::Market.target(),
-                "{} machine order(s) cannot be started and {} cannot be halted: {e}",
-                pending.len(),
-                lapsed.len(),
-            ),
-        }
-    }
-    publish_routes(st, market, &opts).await;
-}
-
-async fn create_machines(kube: &KubeAccess, market: &Market, opts: &vms::VmOpts, p: &VmProvision) {
-    match create_machines_inner(kube, opts, p).await {
-        Ok(service_ip) => match market.mark_vm_created(&p.order_id, service_ip).await {
-            Ok(()) => tracing::info!(
-                target: Action::Market.target(),
-                "started {} replica(s) of order {} on {}",
-                p.replicas,
-                p.order_id,
-                p.host,
-            ),
-            Err(e) => tracing::error!(
-                target: Action::Market.target(),
-                "machines for order {} exist but could not be recorded: {e}",
-                p.order_id,
-            ),
-        },
-        Err(e) => tracing::error!(
-            target: Action::Market.target(),
-            "starting machines for order {}: {e}",
-            p.order_id,
-        ),
-    }
-}
-
-/// Namespace, then each replica, then the Service; the Service's cluster IP
-/// is what Traefik is pointed at.
-async fn create_machines_inner(
-    kube: &KubeAccess,
-    opts: &vms::VmOpts,
-    p: &VmProvision,
-) -> Result<Option<String>, ApiError> {
-    super::ensure_namespace(kube, &p.namespace).await?;
-    let machines = format!(
-        "{}/apis/kubevirt.io/v1/namespaces/{}/virtualmachines",
-        kube.api, p.namespace,
-    );
-    for name in vms::replica_names(&p.order_id, p.replicas) {
-        let manifest = vms::vm_manifest(p, &name, opts.shape, opts.storage_class.as_deref());
-        kube_create(kube, &machines, &manifest).await?;
-    }
-    let services = format!("{}/api/v1/namespaces/{}/services", kube.api, p.namespace);
-    kube_create(
-        kube,
-        &services,
-        &vms::service_manifest(&p.order_id, &p.namespace),
-    )
-    .await?;
-    let service = kube_get(kube, &format!("{services}/{}", vms::stem(&p.order_id))).await?;
-    Ok(service["spec"]["clusterIP"]
-        .as_str()
-        .filter(|ip| ip.parse::<std::net::IpAddr>().is_ok())
-        .map(str::to_string))
-}
-
-async fn halt_machines(
-    kube: &KubeAccess,
-    market: &Market,
-    order_id: &str,
-    namespace: &str,
-    replicas: u64,
-) {
-    for name in vms::replica_names(order_id, replicas) {
-        let url = format!(
-            "{}/apis/kubevirt.io/v1/namespaces/{namespace}/virtualmachines/{name}",
-            kube.api,
-        );
-        if let Err(e) = kube_merge_patch(kube, &url, &vms::halt_patch()).await {
-            tracing::error!(
-                target: Action::Market.target(),
-                "halting {namespace}/{name} of lapsed order {order_id}: {e}",
-            );
-            return;
-        }
-    }
-    match market.mark_vm_halted(order_id).await {
-        Ok(()) => tracing::info!(
-            target: Action::Market.target(),
-            "halted the {replicas} replica(s) of lapsed order {order_id}; their disks are kept",
-        ),
-        Err(e) => tracing::error!(
-            target: Action::Market.target(),
-            "replicas of order {order_id} are halted but could not be recorded: {e}",
-        ),
-    }
-}
-
-/// Publish the live machines' routes beside the boxes', so Traefik drops the
-/// routers of halted ones on its next poll.
-async fn publish_routes(st: &AppState, market: &Market, opts: &vms::VmOpts) {
-    if opts.domain.is_none() {
-        return;
-    }
-    let routes = crate::config::vm_routes(&market.vm_routes().await);
-    if st.discovery.set_vms(routes) {
-        tracing::info!(target: Action::Market.target(), "machine routes changed");
     }
 }
 
@@ -790,46 +646,6 @@ async fn delete_upload_files(opts: &vms::VmOpts, id: &str) {
             ),
         }
     }
-}
-
-async fn kube_get(kube: &KubeAccess, url: &str) -> Result<serde_json::Value, ApiError> {
-    let response = kube
-        .client
-        .get(url)
-        .bearer_auth(&kube.token)
-        .send()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("GET {url}: {e}")))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(ApiError::KubeApi(format!("GET {url} -> {status}")));
-    }
-    response
-        .json()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("GET {url}: {e}")))
-}
-
-/// A JSON merge patch; `404` counts as done (the object is gone).
-async fn kube_merge_patch(
-    kube: &KubeAccess,
-    url: &str,
-    patch: &serde_json::Value,
-) -> Result<(), ApiError> {
-    let response = kube
-        .client
-        .patch(url)
-        .bearer_auth(&kube.token)
-        .header(header::CONTENT_TYPE, "application/merge-patch+json")
-        .body(patch.to_string())
-        .send()
-        .await
-        .map_err(|e| ApiError::KubeApi(format!("PATCH {url}: {e}")))?;
-    let status = response.status();
-    if status.is_success() || status == StatusCode::NOT_FOUND {
-        return Ok(());
-    }
-    Err(ApiError::KubeApi(format!("PATCH {url} -> {status}")))
 }
 
 #[cfg(test)]

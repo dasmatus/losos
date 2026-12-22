@@ -2,9 +2,9 @@
 //!
 //! A box that shares its storage with the mesh (`losos.sharingMyStorage`)
 //! can also host other people's virtual machines, and any market tenant can
-//! rent them. The hypervisor is `KubeVirt` on the edge's mesh cluster, with CDI
-//! importing the disk images (`modules/edge.nix`, `losos.edgeGateway.vms`); this
-//! module is what the market needs to sell and fulfil them.
+//! rent them. A machine is QEMU in a Docker Swarm service on the hosting box
+//! ([`crate::machines`], `losos.edgeGateway.vms`); this module is what the
+//! market needs to sell one.
 //!
 //! How it fits the market (`crate::market`):
 //!
@@ -17,34 +17,32 @@
 //!     half ([`VM_FEE_BPS`]): the hosting box's owner is paid half and the
 //!     platform keeps the other half as its fee. The operator's
 //!     `--market-fee-bps` does not apply to machines.
-//!   * Once paid, the reconciler creates N `VirtualMachine`s in the buyer's
-//!     `market-<buyer>` namespace, pinned to the hosting box by its
-//!     `losos.dev/appliance` node label, each importing its own disk from the
-//!     chosen image, and one `Service` in front of them. With `--vm-domain`
-//!     set the edge's Traefik serves that Service at
+//!   * Once paid, the reconciler makes N Swarm services pinned to the hosting
+//!     box, each fetching its own disk from the chosen image. With
+//!     `--vm-domain` set the edge's Traefik serves them at
 //!     `https://<order>.<vm-domain>`, load-balanced over the replicas.
-//!   * When the month runs out every replica is halted (`runStrategy:
-//!     Halted`), which hands the replicas back to the listing. The disks stay:
-//!     they hold the buyer's data, and removing them is the operator's call,
-//!     as it is for a storage order's volume.
+//!   * When the month runs out every replica is scaled to nothing, which hands
+//!     the replicas back to the listing. The disks stay: they hold the
+//!     buyer's data, and removing them is the operator's call, as it is for a
+//!     storage order's volume.
 //!
 //! The image catalogue ([`Catalogue`]) is the `LosOS` demo image plus every
 //! system Quickemu supports that publishes a ready-to-boot cloud disk. The
 //! rest of Quickemu's list ships installer ISOs only; those need an install
 //! console in the browser, which does not exist yet, so the catalogue names
 //! them and offers none of them. A buyer may also upload their own QCOW2:
-//! the file is kept on the edge ([`Upload`]) and each replica imports it from
-//! a capability URL only the cluster is told.
+//! the file is kept on the edge ([`Upload`]) and each replica fetches it
+//! from a capability URL only its service is told.
 //!
-//! Everything in this file is pure: manifests, validation, the catalogue and
-//! the QCOW2 header check. The routes and the control API calls are in
-//! `server.rs`, next to the storage fulfilment they mirror.
+//! Everything in this file is pure: validation, the catalogue and the QCOW2
+//! header check. The routes are in `server/vm.rs`, the fulfilment in
+//! `server/machines.rs`.
 
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 
+use crate::machines::Place;
 use crate::market::MarketError;
 
 /// The platform's half of a machine sale, in basis points. Not an operator
@@ -53,8 +51,6 @@ use crate::market::MarketError;
 pub const VM_FEE_BPS: u32 = 5_000;
 /// Most replicas one order may run.
 pub const MAX_REPLICAS: u64 = 10;
-/// Most replicas one box may offer to host.
-pub const MAX_HOSTED_REPLICAS: u64 = 50;
 /// Largest cloud-init document a buyer may hand a machine.
 pub const MAX_USER_DATA: usize = 16 * 1024;
 /// Longest display name of a machine or an upload.
@@ -67,15 +63,8 @@ pub const UPLOAD_TICKET_SECS: u64 = 3600;
 pub const MAX_DISK_GIB: u64 = 512;
 /// The most memory a replica may ask for.
 pub const MAX_MEMORY_MIB: u64 = 64 * 1024;
-/// The node label every `LosOS` box carries in the mesh (`modules/cluster.nix`).
+/// The node label rented compute picks its box by (`server/rent.rs`).
 pub const APPLIANCE_LABEL: &str = "losos.dev/appliance";
-/// The compute-window taint (`modules/edge.nix`). A machine tolerates it: a
-/// box that hosts machines has agreed to run them around the clock, and a
-/// paid month cannot stop every morning.
-pub const WINDOW_TAINT: &str = "losos.dev/compute-window";
-/// Label on everything the market creates, and the order it belongs to.
-pub const MANAGED_LABEL: &str = "losos.market/managed";
-pub const ORDER_LABEL: &str = "losos.market/order";
 
 /// The built-in catalogue. An operator can replace it with
 /// `--vm-catalogue`; the file has the same shape.
@@ -85,10 +74,9 @@ pub const DEFAULT_CATALOGUE: &str = include_str!("../vm-images.json");
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
-    /// A disk image over https (QCOW2, raw, optionally xz or gz): CDI's
-    /// `http` source.
+    /// A disk image over https (QCOW2, raw, optionally xz or gz).
     Http(String),
-    /// A `KubeVirt` container disk, `docker://…`: CDI's `registry` source.
+    /// A container image with the disk under `disk/`, `docker://…`.
     Registry(String),
 }
 
@@ -97,15 +85,6 @@ impl Source {
         match self {
             Source::Http(url) => url.starts_with("https://") && plain_url(url),
             Source::Registry(url) => url.starts_with("docker://") && plain_url(url),
-        }
-    }
-
-    /// The `spec.source` of a CDI `DataVolume`.
-    #[must_use]
-    pub fn cdi(&self) -> Value {
-        match self {
-            Source::Http(url) => json!({ "http": { "url": url } }),
-            Source::Registry(url) => json!({ "registry": { "url": url } }),
         }
     }
 }
@@ -275,15 +254,24 @@ pub struct VmOrder {
     pub name: String,
     #[serde(default)]
     pub user_data: Option<String>,
-    /// Every replica's `VirtualMachine` and the `Service` exist.
+    /// Every replica's Swarm service exists.
     #[serde(default)]
     pub created: bool,
     /// Every replica was halted after the order lapsed.
     #[serde(default)]
     pub halted: bool,
-    /// The Service's cluster IP, once known; the edge's Traefik routes to it.
+    /// Where each replica is reached, chosen before it is made.
     #[serde(default)]
-    pub service_ip: Option<String>,
+    pub places: Vec<Place>,
+}
+
+impl VmOrder {
+    /// Made and not switched off again. An order from before machines had
+    /// places is not: what ran it is gone, so it is made anew.
+    #[must_use]
+    pub fn running(&self) -> bool {
+        self.created && !self.halted && !self.places.is_empty()
+    }
 }
 
 /// The hostname-safe stem of an order: `vm-` and the first twelve hex digits
@@ -301,7 +289,7 @@ pub fn stem(order_id: &str) -> String {
     format!("vm-{hex}")
 }
 
-/// The `VirtualMachine` names of an order's replicas, `<stem>-<n>`.
+/// The service names of an order's replicas, `<stem>-<n>`.
 #[must_use]
 pub fn replica_names(order_id: &str, replicas: u64) -> Vec<String> {
     let stem = stem(order_id);
@@ -326,21 +314,22 @@ impl Default for Shape {
     }
 }
 
-/// The `--vm-*` settings: present when the edge's mesh runs `KubeVirt`.
+/// The `--vm-*` settings: present when the edge sells machines.
 #[derive(Debug, Clone)]
 pub struct VmOpts {
     /// `--vm-catalogue`; `None` is the built-in [`DEFAULT_CATALOGUE`].
     pub catalogue: Option<String>,
     pub shape: Shape,
-    /// `--vm-storage-class`: where replicas' disks are claimed from. `None`
-    /// leaves it to the cluster's default class.
-    pub storage_class: Option<String>,
+    /// `--vm-port-range`: the loopback ports the edge reaches machines at.
+    pub edge_ports: (u16, u16),
+    /// `--vm-emulate`: run machines without KVM, slowly.
+    pub emulate: bool,
     /// `--vm-upload-dir`: where buyers' images are kept. 0700.
     pub upload_dir: String,
     /// `--vm-upload-max-gib`, in bytes: the largest file one upload may be.
     pub max_upload_bytes: u64,
-    /// `--vm-fetch-base`: this registrar's public https origin, which CDI's
-    /// importer on the hosting box fetches an upload from.
+    /// `--vm-fetch-base`: this registrar's public https origin, which the
+    /// machine on the hosting box fetches an upload from.
     pub fetch_base: String,
     /// `--vm-domain`: machines are published as `https://<order>.<domain>`.
     /// `None` publishes nothing.
@@ -363,7 +352,7 @@ impl VmOpts {
         std::path::Path::new(&self.upload_dir).join(format!("{id}.qcow2"))
     }
 
-    /// The URL CDI fetches an upload from.
+    /// The URL a machine fetches an upload from.
     #[must_use]
     pub fn fetch_url(&self, token: &str) -> String {
         format!(
@@ -406,9 +395,8 @@ impl VmOpts {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VmProvision {
     pub order_id: String,
-    pub namespace: String,
-    /// The hosting box's appliance id, which is its node's
-    /// `losos.dev/appliance` label.
+    /// The hosting box's appliance id, which is its engine's `losos.node`
+    /// label.
     pub host: String,
     pub replicas: u64,
     pub source: Source,
@@ -416,166 +404,6 @@ pub struct VmProvision {
     pub memory_mib: u64,
     pub efi: bool,
     pub user_data: Option<String>,
-}
-
-/// One replica's `VirtualMachine`.
-///
-/// It boots from its own `DataVolume`, imported by CDI from `p.source` on the
-/// hosting box (the storage class decides where the disk lives; the edge's
-/// default keeps it in the box's shared directory), with one virtio NIC
-/// behind the pod network's masquerade. It is pinned to the hosting box and
-/// tolerates the compute-window taint.
-#[must_use]
-pub fn vm_manifest(
-    p: &VmProvision,
-    name: &str,
-    shape: Shape,
-    storage_class: Option<&str>,
-) -> Value {
-    let order = stem(&p.order_id);
-    let disk = format!("{name}-disk");
-    // Access and volume mode spelled out: CDI reads them from the class's
-    // StorageProfile otherwise, and a local-path class has none.
-    let mut storage = json!({
-        "accessModes": ["ReadWriteOnce"],
-        "volumeMode": "Filesystem",
-        "resources": { "requests": { "storage": format!("{}Gi", p.disk_gib) } },
-    });
-    if let Some(class) = storage_class {
-        storage["storageClassName"] = json!(class);
-    }
-    let mut disks = vec![json!({ "name": "root", "disk": { "bus": "virtio" } })];
-    let mut volumes = vec![json!({ "name": "root", "dataVolume": { "name": disk } })];
-    if let Some(user_data) = &p.user_data {
-        disks.push(json!({ "name": "cloudinit", "disk": { "bus": "virtio" } }));
-        volumes.push(json!({
-            "name": "cloudinit",
-            "cloudInitNoCloud": { "userData": user_data },
-        }));
-    }
-    let mut domain = json!({
-        "cpu": { "cores": shape.cpu },
-        "memory": { "guest": format!("{}Mi", p.memory_mib.max(shape.memory_mib)) },
-        "devices": {
-            "disks": disks,
-            "interfaces": [{ "name": "default", "masquerade": {} }],
-        },
-    });
-    if p.efi {
-        // No Secure Boot: it needs SMM, which not every host offers, and the
-        // LosOS image's loader is not signed for the guest's firmware anyway.
-        domain["firmware"] = json!({ "bootloader": { "efi": { "secureBoot": false } } });
-    }
-    json!({
-        "apiVersion": "kubevirt.io/v1",
-        "kind": "VirtualMachine",
-        "metadata": {
-            "name": name,
-            "namespace": p.namespace,
-            "labels": { MANAGED_LABEL: "true", ORDER_LABEL: order },
-        },
-        "spec": {
-            "runStrategy": "Always",
-            "dataVolumeTemplates": [{
-                "metadata": { "name": disk },
-                "spec": { "source": p.source.cdi(), "storage": storage },
-            }],
-            "template": {
-                "metadata": {
-                    "labels": { MANAGED_LABEL: "true", ORDER_LABEL: order },
-                },
-                "spec": {
-                    "nodeSelector": { APPLIANCE_LABEL: p.host },
-                    "tolerations": [{
-                        "key": WINDOW_TAINT,
-                        "operator": "Exists",
-                    }],
-                    "domain": domain,
-                    "networks": [{ "name": "default", "pod": {} }],
-                    "volumes": volumes,
-                },
-            },
-        },
-    })
-}
-
-/// The `Service` in front of an order's replicas: port 80 on each.
-#[must_use]
-pub fn service_manifest(order_id: &str, namespace: &str) -> Value {
-    let order = stem(order_id);
-    json!({
-        "apiVersion": "v1",
-        "kind": "Service",
-        "metadata": {
-            "name": order,
-            "namespace": namespace,
-            "labels": { MANAGED_LABEL: "true", ORDER_LABEL: order },
-        },
-        "spec": {
-            "selector": { ORDER_LABEL: order },
-            "ports": [{ "name": "http", "port": 80, "targetPort": 80, "protocol": "TCP" }],
-        },
-    })
-}
-
-/// The merge patch that stops a replica and keeps its disk.
-#[must_use]
-pub fn halt_patch() -> Value {
-    json!({ "spec": { "runStrategy": "Halted" } })
-}
-
-/// What a replica is doing, from its `VirtualMachine`'s
-/// `status.printableStatus` (`Provisioning`, `Starting`, `Running`,
-/// `Stopped`, `ErrorUnschedulable`, …). The buyer sees one word of it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ReplicaStatus {
-    pub name: String,
-    pub status: String,
-}
-
-/// Read the replicas out of a `VirtualMachineList`, in replica order. One
-/// that is not in the list yet reads `Preparing`, like one whose disk is
-/// still importing.
-#[must_use]
-pub fn replica_statuses(order_id: &str, replicas: u64, list: &Value) -> Vec<ReplicaStatus> {
-    let found: std::collections::BTreeMap<&str, &str> =
-        list["items"].as_array().map_or_default(|items| {
-            items
-                .iter()
-                .filter_map(|vm| {
-                    Some((
-                        vm["metadata"]["name"].as_str()?,
-                        vm["status"]["printableStatus"]
-                            .as_str()
-                            .unwrap_or("Starting"),
-                    ))
-                })
-                .collect()
-        });
-    replica_names(order_id, replicas)
-        .into_iter()
-        .map(|name| {
-            let status = found.get(name.as_str()).map_or("Pending", |s| *s);
-            ReplicaStatus {
-                status: printable(status).to_string(),
-                name,
-            }
-        })
-        .collect()
-}
-
-/// Squash `KubeVirt`'s status words into the handful the page draws.
-fn printable(status: &str) -> &'static str {
-    match status {
-        "Running" => "Running",
-        "Stopped" | "Stopping" | "Halted" => "Stopped",
-        "Provisioning" | "WaitingForVolumeBinding" | "Pending" => "Preparing",
-        "Starting" | "Migrating" => "Starting",
-        "Paused" => "Paused",
-        s if s.starts_with("Error") || s.contains("Error") || s == "CrashLoopBackOff" => "Failed",
-        "Terminating" => "Stopped",
-        _ => "Starting",
-    }
 }
 
 // ── uploads ──────────────────────────────────────────────────────────────
@@ -591,8 +419,8 @@ pub struct Upload {
     /// the file is stored.
     #[serde(default)]
     pub ticket: Option<String>,
-    /// The capability CDI fetches the file with. Only ever written into the
-    /// buyer's own `DataVolumes`.
+    /// The capability a machine fetches the file with. Only ever told to the
+    /// buyer's own machines.
     pub token: String,
     pub created_at: u64,
     /// Bytes on the edge, once stored.
@@ -698,20 +526,6 @@ pub fn fetch_base_ok(url: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn provision() -> VmProvision {
-        VmProvision {
-            order_id: "ord_0123456789abcdef01234567".to_string(),
-            namespace: "market-buyer-box".to_string(),
-            host: "seller-box".to_string(),
-            replicas: 2,
-            source: Source::Http("https://example.org/disk.qcow2".to_string()),
-            disk_gib: 20,
-            memory_mib: 0,
-            efi: false,
-            user_data: None,
-        }
-    }
-
     #[test]
     fn a_fetch_base_is_https_with_a_host_and_nothing_secret() {
         assert!(fetch_base_ok("https://register.example.org"));
@@ -787,80 +601,6 @@ mod tests {
             ]
         );
         assert!(names.iter().all(|n| n.len() < 63));
-    }
-
-    #[test]
-    fn a_replica_is_pinned_to_its_host_and_tolerates_the_window() {
-        let mut p = provision();
-        p.user_data = Some("#cloud-config\n".to_string());
-        let vm = vm_manifest(
-            &p,
-            "vm-0123456789ab-0",
-            Shape::default(),
-            Some("losos-vm-local"),
-        );
-        let spec = &vm["spec"]["template"]["spec"];
-        assert_eq!(spec["nodeSelector"][APPLIANCE_LABEL], "seller-box");
-        assert_eq!(spec["tolerations"][0]["key"], WINDOW_TAINT);
-        assert_eq!(spec["domain"]["cpu"]["cores"], 1);
-        assert_eq!(spec["domain"]["memory"]["guest"], "2048Mi");
-        assert_eq!(vm["metadata"]["namespace"], "market-buyer-box");
-        assert_eq!(vm["spec"]["runStrategy"], "Always");
-        let dv = &vm["spec"]["dataVolumeTemplates"][0];
-        assert_eq!(dv["metadata"]["name"], "vm-0123456789ab-0-disk");
-        assert_eq!(
-            dv["spec"]["source"]["http"]["url"],
-            "https://example.org/disk.qcow2"
-        );
-        assert_eq!(
-            dv["spec"]["storage"]["resources"]["requests"]["storage"],
-            "20Gi"
-        );
-        assert_eq!(dv["spec"]["storage"]["storageClassName"], "losos-vm-local");
-        assert_eq!(
-            spec["volumes"][1]["cloudInitNoCloud"]["userData"],
-            "#cloud-config\n"
-        );
-        // The Service selects every replica of the order and nothing else.
-        let svc = service_manifest(&p.order_id, &p.namespace);
-        assert_eq!(svc["spec"]["selector"][ORDER_LABEL], "vm-0123456789ab");
-        assert_eq!(
-            vm["spec"]["template"]["metadata"]["labels"][ORDER_LABEL],
-            "vm-0123456789ab"
-        );
-    }
-
-    #[test]
-    fn without_user_data_no_cloud_init_disk_is_attached() {
-        let vm = vm_manifest(&provision(), "vm-x-0", Shape::default(), None);
-        let spec = &vm["spec"]["template"]["spec"];
-        assert_eq!(spec["volumes"].as_array().map(Vec::len), Some(1));
-        assert!(vm["spec"]["dataVolumeTemplates"][0]["spec"]["storage"]
-            .get("storageClassName")
-            .is_none());
-        assert!(spec["domain"].get("firmware").is_none());
-    }
-
-    #[test]
-    fn an_efi_image_with_more_memory_gets_both() {
-        let mut p = provision();
-        p.efi = true;
-        p.memory_mib = 4096;
-        let vm = vm_manifest(&p, "vm-x-0", Shape::default(), None);
-        let domain = &vm["spec"]["template"]["spec"]["domain"];
-        assert_eq!(domain["firmware"]["bootloader"]["efi"]["secureBoot"], false);
-        assert_eq!(domain["memory"]["guest"], "4096Mi");
-    }
-
-    #[test]
-    fn statuses_come_back_in_replica_order_and_missing_ones_are_preparing() {
-        let list = json!({ "items": [
-            { "metadata": { "name": "vm-0123456789ab-1" }, "status": { "printableStatus": "Running" } },
-            { "metadata": { "name": "vm-0123456789ab-0" }, "status": { "printableStatus": "ErrorUnschedulable" } },
-        ]});
-        let s = replica_statuses("ord_0123456789abcdef01234567", 3, &list);
-        let words: Vec<&str> = s.iter().map(|r| r.status.as_str()).collect();
-        assert_eq!(words, ["Failed", "Running", "Preparing"]);
     }
 
     #[test]

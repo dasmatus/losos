@@ -15,5 +15,11 @@
       "identity"
       "engine"
     ] "LosOS Login is the box's only sign-in now (modules/login.nix); drop this setting.")
+    (lib.mkRemovedOptionModule [
+      "losos"
+      "edgeGateway"
+      "vms"
+      "hostPath"
+    ] "A machine keeps its disk in a Docker volume on the box that hosts it; drop this setting.")
   ];
 }

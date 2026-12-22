@@ -12,6 +12,7 @@ use crate::market::{
 };
 use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 
+mod machines;
 mod serve;
 mod serve_links;
 mod serve_parts;
@@ -121,11 +122,11 @@ pub struct ServeOpts {
     /// appliance joins. Managers listen on port 2377; pointing at another port
     /// fails at join time with no hint about which one was meant.
     pub mesh_server_addr: Option<String>,
-    /// The mesh control API the stale-node cleanup talks to. Loopback by
-    /// default: the registrar runs on the same host as the Swarm manager.
+    /// The mesh Docker's socket (`crate::engine`), `--engine-socket`.
+    pub engine_socket: Option<std::path::PathBuf>,
+    /// The mesh control API the stale-node cleanup talks to, on loopback.
     pub kube_api: String,
-    /// Bearer token for `kube_api`, extracted from the `losos-registrar`
-    /// `ServiceAccount` by `losos-mesh-rbac.service`.
+    /// Bearer token for `kube_api`.
     pub kube_token_file: Option<String>,
     /// The mesh cluster CA. The cleanup client pins its root store to this
     /// file and disables the built-in webpki roots, so a public CA cannot
@@ -327,7 +328,7 @@ pub struct AnnounceOpts {
 }
 
 /// `join` options. Runs once per boot on the appliance, from
-/// `losos-mesh-join.service`, before `losos-docker-notshared.service`.
+/// `losos-mesh-join.service`, before `losos-docker-mesh.service`.
 ///
 /// It authenticates with the *same* `/var/secrets/losos-proxy-token` the
 /// announce client uses — mesh enrolment mints no second credential — and
@@ -845,7 +846,7 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
         storage_class: storage_class.to_string(),
         storage_image,
         hardware_catalogue: hardware,
-        vms: parse_vms(args)?,
+        vms: crate::vms::VmOpts::parse(args)?,
         usdc,
         btc: parse_btc(args, currency)?,
         xmr: parse_xmr(args, currency)?,
@@ -1022,85 +1023,6 @@ fn parse_zec(args: &[String], currency: &str) -> Result<Option<crate::zcash::Zec
 /// to the seller, which only a direct-pay edge offers.
 fn parse_usdc(args: &[String], currency: &str) -> Result<Option<crate::stablecoin::UsdcOpts>> {
     crate::stablecoin::UsdcOpts::parse(args, currency)
-}
-
-/// The `--vm-*` flags: virtual machines on the mesh (`crate::vms`), turned on
-/// by `--vm-enable` on an edge that runs the market. The catalogue is loaded
-/// here so a bad file stops the unit at start rather than at the first order.
-fn parse_vms(args: &[String]) -> Result<Option<crate::vms::VmOpts>> {
-    if !args.iter().any(|a| a == "--vm-enable") {
-        return Ok(None);
-    }
-    let catalogue = arg(args, "--vm-catalogue").map(str::to_string);
-    crate::vms::Catalogue::load(catalogue.as_deref())
-        .map_err(|e| miette!("bad --vm-catalogue: {e}"))?;
-    let number = |flag: &str, default: u64, range: std::ops::RangeInclusive<u64>| -> Result<u64> {
-        match arg(args, flag) {
-            None => Ok(default),
-            Some(raw) => raw
-                .parse::<u64>()
-                .ok()
-                .filter(|n| range.contains(n))
-                .ok_or_else(|| {
-                    miette!(
-                        "bad {flag} {raw:?}; expected {}..={}",
-                        range.start(),
-                        range.end()
-                    )
-                }),
-        }
-    };
-    let defaults = crate::vms::Shape::default();
-    let shape = crate::vms::Shape {
-        cpu: u32::try_from(number("--vm-cpu", u64::from(defaults.cpu), 1..=16)?)
-            .map_err(|_| miette!("bad --vm-cpu"))?,
-        memory_mib: number(
-            "--vm-memory-mib",
-            defaults.memory_mib,
-            512..=crate::vms::MAX_MEMORY_MIB,
-        )?,
-        disk_gib: number(
-            "--vm-disk-gib",
-            defaults.disk_gib,
-            1..=crate::vms::MAX_DISK_GIB,
-        )?,
-    };
-    let storage_class = arg(args, "--vm-storage-class").map(str::to_string);
-    if let Some(class) = &storage_class {
-        if !crate::relay::dns_name(class) {
-            return Err(miette!(
-                "bad --vm-storage-class {class:?}; expected a DNS-1123 subdomain"
-            ));
-        }
-    }
-    let fetch_base = req(args, "--vm-fetch-base")?
-        .trim_end_matches('/')
-        .to_string();
-    if !crate::vms::fetch_base_ok(&fetch_base) {
-        return Err(miette!(
-            "--vm-fetch-base must be this registrar's public https:// origin"
-        ));
-    }
-    let domain = arg(args, "--vm-domain").map(str::to_string);
-    if let Some(d) = &domain {
-        if !crate::relay::dns_name(d) || !d.contains('.') {
-            return Err(miette!("bad --vm-domain {d:?}; expected a domain name"));
-        }
-    }
-    Ok(Some(crate::vms::VmOpts {
-        catalogue,
-        shape,
-        storage_class,
-        upload_dir: arg(args, "--vm-upload-dir")
-            .unwrap_or("/var/lib/losos-registrar/vm-images")
-            .to_string(),
-        max_upload_bytes: number("--vm-upload-max-gib", 32, 1..=crate::vms::MAX_DISK_GIB)?
-            * 1024
-            * 1024
-            * 1024,
-        fetch_base,
-        domain,
-    }))
 }
 
 /// A hardware catalogue flag: the file must load, in the edge's currency, so

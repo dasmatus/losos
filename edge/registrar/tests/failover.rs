@@ -16,6 +16,7 @@ fn view(id: &str, port: u16, tls: &[&str]) -> TenantView {
         llm_port: None,
         tls: Some(tls.iter().map(|n| (*n).to_string()).collect()),
         serve_port: None,
+        machines: Vec::new(),
     }
 }
 

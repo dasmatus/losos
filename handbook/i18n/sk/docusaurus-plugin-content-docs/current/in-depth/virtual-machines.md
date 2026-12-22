@@ -16,11 +16,11 @@ mesiac beží na zariadení, ktoré ju hosťuje. Platí sa cez [trh](/in-depth/m
 každý predaj sa delí **na polovicu** medzi vlastníka hosťujúceho zariadenia a
 LosOS.
 
-Stroje bežia ako služby Docker Swarm na rootless Docker démone zariadenia,
-s diskami importovanými do spoločného úložiska Hivemind mesi cez šifrovanú
-overlay sieť `losos-mesh`. Repliky predáva a stroje vytvára `losos-registrar`
-na okrajovom serveri; vlastník robí všetko na stránke **Stroje**
-v administrácii (v bočnom paneli pod **Mesh**, na adrese `/machines`).
+Každá replika je jedna služba Docker Swarm na hosťujúcom zariadení: kontajner,
+v ktorom beží QEMU s KVM zariadenia a nič iné. Jej disk je zväzok Dockeru na
+tomto zariadení. Repliky predáva a služby vytvára `losos-registrar` na
+okrajovom serveri; vlastník robí všetko na stránke **Stroje** v administrácii
+(v bočnom paneli pod **Mesh**, na adrese `/machines`).
 
 ## Kto to môže používať {#who-can-use-it}
 
@@ -97,7 +97,7 @@ virtuálna veľkosť obrazu. Pri obraze, ktorý potrebuje firmvér UEFI, zaškrt
 ## Repliky a cena {#replicas-and-the-price}
 
 Hosťujúce zariadenie ponúka stroje s cenou **za repliku na mesiac** a s
-počtom replík, ktoré je ochotné spustiť (najviac 50). Kupujúci vyberie systém,
+počtom replík, ktoré je ochotné spustiť (najviac 16). Kupujúci vyberie systém,
 názov, ponuku hostiteľa a počet replík (najviac 10 a nie viac, než má
 hostiteľ voľných) a zaplatí faktúru v USDC z peňaženky na paneli Trh.
 
@@ -119,26 +119,29 @@ hosťujúceho zariadenia dostane 9,00 a LosOS si ponechá 9,00.
 
 Keď edge potvrdí platbu na blockchaine, reconciler registrátora:
 
-1. vytvorí v sieti mesh priestor štítkov kupujúceho `market-<buyer id>`, ak
-   ešte neexistuje;
-2. vytvorí jednu službu Docker Swarm na repliku s menom `vm-<order>-0`, `-1` a
-   tak ďalej, pripnutú k hosťujúcemu zariadeniu cez jeho štítok uzla
-   `losos.dev/appliance`, každú s vlastným diskom, ktorý prípravca zväzkov
-   Swarmu naimportuje do spoločného úložiska Hivemind `losos-vm-local`;
-3. vytvorí pred replikami jednu službu Docker Swarm na porte 80, publikovanú
-   cez vstavaný routing mesh.
+1. vyberie každej replike miesto: port na hosťujúcom zariadení a port na
+   okrajovom serveri;
+2. uloží cloud-init kupujúceho ako tajomstvo Docker Swarmu, ak ho zadal;
+3. vytvorí jednu službu Swarmu na repliku s menom `vm-<order>-0`, `-1` a tak
+   ďalej, pripnutú k hosťujúcemu zariadeniu cez štítok jeho démona
+   `losos.node`.
+
+Pri prvom štarte služba stiahne obraz do svojho zväzku, skontroluje ho,
+vytvorí z neho disk stroja a stroj spustí. Stroj, ktorý sa zastaví, sa spustí
+znova.
 
 Ak je nastavené `losos.edgeGateway.vms.domain`, Traefik na okrajovom serveri
-sprístupní túto službu na `https://vm-<order>.<domain>`, rozloženú medzi
-repliky, s certifikátom od Let's Encrypt. Bez neho stroje verejnú adresu
-nemajú.
+sprístupní port 80 strojov na `https://vm-<order>.<domain>`, rozložený medzi
+repliky, s certifikátom od Let's Encrypt. Požiadavky idú vlastným tunelom
+hosťujúceho zariadenia na okrajový server, takže zariadenie pre ne neotvára
+žiadny port. Bez domény stroje adresu nemajú.
 
-Stránka Stroje ukazuje každý stroj so stavom každej repliky (beží, štartuje,
-kopíruje disk, pozastavený, zastavený alebo zlyhal) a jeho adresu a kým sa
+Stránka Stroje ukazuje každý stroj so stavom každej repliky (beží, pripravuje
+sa, zastavený alebo zlyhal) a jeho adresu a kým sa
 niektorá replika ešte rozbieha, pýta sa znova každých 15 sekúnd.
 
-**Keď mesiac uplynie**, každá replika sa škáluje na nulu (`replicas: 0`) a jej
-miesto sa vráti do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
+**Keď mesiac uplynie**, každá replika sa škáluje na nulu (hosťovi sa
+stlačí vypínač a čaká sa 80 sekúnd) a jej miesto sa vráti do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
 kupujúceho a ich odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri
 zväzku objednávky úložiska.
 
@@ -146,22 +149,22 @@ zväzku objednávky úložiska.
 
 Zariadenie hosťuje stroje, kým je zapojené do siete mesh, zdieľa svoj disk a
 má zapnuté `losos.vms.host` (predvolené). Vtedy sa pripája s
-`--host-vms true` a edge gateway mu dovolí ponúkať stroje. Na takom
-zariadení sa načítajú moduly jadra `kvm-intel`, `kvm-amd`, `tun` a `vhost_net`
-a disky replík sú v `losos.edgeGateway.vms.hostPath` (predvolene `/home/shared/vms`),
-teda v domovskom priečinku zdieľaného používateľa a vnútri zdieľanej dátovej
-domény.
+`--host-vms true` a edge gateway mu dovolí ponúkať stroje. Také
+zariadenie si obraz, v ktorom stroje bežia, načíta z vlastného úložiska
+a disky replík sú zväzky vlastného démona Dockeru siete mesh (`docker-mesh`,
+v `/var/lib/losos-docker/mesh`), na šifrovanom dátovom oddiele a mimo súborov
+všetkých účtov.
 
 :::warning[Stroje ignorujú výpočtové okno]
-Stroje bežia nepretržite. Docker Swarm obmedzenia umiestnenia a prípravca
-diskov tolerujú štítok výpočtového okna, pretože stroj kúpený na mesiac sa
-nemôže každé ráno zastaviť. Ponúknite len toľko replík, koľko zariadenie unesie popri vlastnej
-práci.
+Stroje bežia nepretržite. Ich služby nežiadajú štítok uzla pre výpočtové okno,
+pretože stroj kúpený na mesiac sa nemôže každé ráno zastaviť. Ponúknite len
+toľko replík, koľko zariadenie unesie popri vlastnej práci: Swarm odmietne
+repliku, na ktorú zariadeniu nezostáva pamäť.
 :::
 
 ### Vnorená virtualizácia {#nested-virtualisation}
 
-Služby strojov potrebujú na hosťujúcom zariadení `/dev/kvm`. Na skutočnom mini-PC
+Stroje potrebujú na hosťujúcom zariadení `/dev/kvm`. Na skutočnom mini-PC
 je to VT-x alebo AMD-V procesora. Zariadenie, ktoré je samo virtuálnym
 strojom, potrebuje od svojho hostiteľa **vnorenú virtualizáciu**
 (`kvm_intel nested=1` alebo `kvm_amd nested=1` a `-cpu host` v QEMU). Bez nej
@@ -186,12 +189,8 @@ losos.edge = {
 };
 ```
 
-`modules/edge-vms.nix` nasadí runtime strojov na Docker Swarm mesh
-okrajového servera: obraz QEMU/KVM spúšťaný ako služba Swarmu a importér
-diskov, ktorý každý nahraný QCOW2 premení na zväzok v spoločnom úložisku
-Hivemind `losos-vm-local`, ktorý disk zviaže až vtedy, keď je jeho služba
-umiestnená, a nikdy žiadny nezmaže. Registrátor dostane právo čítať, vytvárať
-a meniť služby a zväzky Swarmu.
+Samotný okrajový server žiadny stroj nespúšťa. Registrátor hovorí s jeho
+démonom `docker-mesh`, správcom Swarmu, cez jeho Unixový socket.
 
 Pre `domain` nasmerujte na edge gateway záznam DNS so zástupným znakom
 (`*.vms.example.net`). Kým sú stroje zapnuté, časový limit čítania na verejnom
@@ -231,6 +230,19 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
 - Lístok na nahranie sa do curl dostane v dočasnom súbore, nie v príkazovom
   riadku.
 - Nič, čo registrátor robí, nezmaže disk kupujúceho.
+- Hosť je ohradený dvakrát: cez KVM a cez kontajner s koreňom len na čítanie,
+  v ktorom QEMU nemá žiadnu capability, má vlastný filter systémových volaní a
+  používateľa, ktorého nemá žiadny iný proces.
+- Hosť sa dostane na internet, ale nie na hosťujúce zariadenie, do jeho domácej
+  siete ani k inému stroju. Firewall v sieťovom priestore démona odmietne tomuto
+  používateľovi každú súkromnú adresu; prejde len DNS na menné servery
+  zariadenia. Ak sa firewall nenačíta, démon sa nespustí.
+- Port stroja firewall hosťujúceho zariadenia z miestnej siete neprepustí.
+  Dostane sa k nemu len vlastný tunel zariadenia.
+- Cloud-init kupujúceho sa na hosťujúce zariadenie dostane ako tajomstvo
+  Swarmu, držané v pamäti. Pred vlastníkom zariadenia ho to neskryje, pretože
+  ten má v rukách disk aj pamäť stroja: do prenajatého stroja nedávajte nič, čo
+  jeho hostiteľ nesmie vidieť.
 
 ## Čo nie je pokryté {#not-covered}
 
@@ -239,6 +251,4 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
 - Žiadna živá migrácia: replika beží na zariadení, na ktorom bola predaná.
 - Žiadne snímky, žiadna zmena veľkosti bežiaceho stroja, žiadna voľba veľkosti
   pri objednávke.
-- Testy vo VM nespúšťajú skutočný stroj; testy registrátora prechádzajú
-  objednávkou, nahrávaním a vytvorením strojov proti falošnému správcovi
-  Swarmu a blockchainu.
+- Dve repliky jednej objednávky sa nemôžu spojiť medzi sebou.

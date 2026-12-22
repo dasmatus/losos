@@ -97,7 +97,7 @@ let
   # Only derivations may come out of this file — every attribute here becomes a
   # flake package, and a non-derivation breaks `nix flake check` and
   # `nix flake show` for everything else too.
-  images = import ./images.nix { inherit pkgs; };
+  images = import ./images.nix { inherit pkgs; } // import ./machine-image.nix { inherit pkgs buildRustPackage rustWorkspace; };
   # What Mesh CI's jobs run in unless they name an image.
   losos-image-ci-base = import ./ci-base-image.nix { inherit pkgs; };
 

@@ -1,0 +1,116 @@
+import json
+
+sock = "/run/losos-docker/mesh/docker.sock"
+docker = f"DOCKER_HOST=unix://{sock} docker"
+stem = "vm-0123456789ab"
+
+
+def api(path, body):
+    box.succeed(f"cat > /tmp/ask.json <<'EOF'\n{json.dumps(body)}\nEOF")
+    return json.loads(
+        box.succeed(
+            f"curl -sS --fail-with-body --unix-socket {sock} -X POST "
+            f"-H 'Content-Type: application/json' -d @/tmp/ask.json http://docker{path}"
+        )
+    )
+
+
+def machine(path):
+    return box.succeed(f"curl -s -m 30 http://127.0.0.1:{port}{path}").strip()
+
+
+def boots(count):
+    # QEMU emulates inside an emulated box here, so a boot takes minutes.
+    box.wait_until_succeeds(
+        f"{docker} service logs --raw {name} 2>&1 | grep 'guest: boot {count} is up'",
+        timeout=1800,
+    )
+    box.wait_until_succeeds(
+        f"curl -s -m 20 http://127.0.0.1:{port}/ | grep -qx 'boot {count}'", timeout=180
+    )
+
+
+home.start()
+home.wait_for_unit("nginx.service")
+home.wait_for_unit("dnsmasq.service")
+box.start()
+box.wait_for_unit("multi-user.target")
+box.wait_until_succeeds(f"{docker} info >/dev/null", timeout=900)
+
+with subtest("the runner's image is loaded, behind the firewall"):
+    box.wait_until_succeeds(f"{docker} image inspect losos.local/machine:1 >/dev/null", timeout=600)
+    pid = box.succeed("pgrep -u docker-mesh -x dockerd").split()[0]
+    inside = f"nsenter -t {pid} -U -n"
+    rules = box.succeed(f"{inside} nft list table inet losos_guests")
+    assert "skuid 8006" in rules and "10.0.2.3" in rules, rules
+
+with subtest("a machine boots with its renter's cloud-init"):
+    box.succeed(
+        f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx active || "
+        f"{docker} swarm init --listen-addr 0.0.0.0:2377 --advertise-addr 192.168.1.1"
+    )
+    text = "#cloud-config\n# a renter's secret\n"
+    import base64
+
+    secret = api("/secrets/create", {"Name": stem, "Data": base64.b64encode(text.encode()).decode()})
+    spec = json.load(open(spec_file))
+    task = spec["TaskTemplate"]
+    container = task["ContainerSpec"]
+    container["Secrets"][0]["SecretID"] = secret["ID"]
+    told = json.loads(container["Env"][0].removeprefix("LOSOS_MACHINE="))
+    port = told["port"]
+    told.update(
+        source={"http": "https://edge.test/guest.qcow2"},
+        memory_mib=384,
+        disk_gib=1,
+        efi=False,
+        emulate=True,
+    )
+    container["Env"] = [f"LOSOS_MACHINE={json.dumps(told)}", "SSL_CERT_FILE=/ca.pem"]
+    box.succeed(f"install -Dm644 {ca} /var/lib/test/ca.pem")
+    container["Mounts"] = [m for m in container["Mounts"] if m["Source" if "Source" in m else "Type"] != "/dev/kvm"]
+    container["Mounts"].append(
+        {"Type": "bind", "Source": "/var/lib/test/ca.pem", "Target": "/ca.pem", "ReadOnly": True}
+    )
+    task["Resources"]["Limits"]["MemoryBytes"] = 1 << 30
+    task["Resources"]["Reservations"]["MemoryBytes"] = 384 << 20
+    api("/services/create", spec)
+    name = spec["Name"]
+    boots(1)
+    assert machine("/user-data") == text.strip()
+    shown = box.succeed(f"{docker} service inspect {name}")
+    assert "a renter's secret" not in shown
+
+with subtest("the home network does not reach its port"):
+    home.fail(f"curl -s -m 5 http://192.168.1.1:{port}/")
+
+with subtest("the guest reaches the internet and nothing nearer"):
+    home.succeed("curl -sf http://192.168.1.254/ && curl -sf http://203.0.113.5/")
+    assert machine("/cgi-bin/reach?203.0.113.5:80") == "open"
+    assert machine("/cgi-bin/reach?internet.test:80") == "open"
+    for near in (
+        "192.168.1.254:53",
+        "192.168.1.254:80",
+        "192.168.1.254:443",
+        "192.168.1.1:2377",
+        "10.0.2.2:2377",
+        f"10.0.2.2:{port}",
+    ):
+        assert machine(f"/cgi-bin/reach?{near}") == "closed", near
+
+with subtest("QEMU is a user of its own with no powers"):
+    qemu = box.succeed("pgrep -f qemu-system-x86_64 | tail -1").strip()
+    status = box.succeed(f"cat /proc/{qemu}/status")
+    fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
+    assert int(fields["CapEff"], 16) == 0 and fields["NoNewPrivs"].strip() == "1", status
+    assert int(fields["Uid"].split()[0]) >= 800000, status
+
+with subtest("a lapse switches it off cleanly, and a renewal finds its disk"):
+    box.succeed(f"{docker} service scale --detach {name}=0")
+    box.wait_until_fails("pgrep -f qemu-system-x86_64", timeout=200)
+    logs = box.succeed(f"{docker} service logs --raw {name} 2>&1")
+    assert "guest: switching off" in logs, logs
+    assert "did not switch off in time" not in logs, logs
+    box.succeed(f"{docker} volume inspect {name}")
+    box.succeed(f"{docker} service scale --detach {name}=1")
+    boots(2)

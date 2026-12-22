@@ -16,11 +16,11 @@ running for a month on the box that hosts it. Payment goes through the
 [market](market.md), and every sale is split **half and half** between the
 owner of the hosting box and LosOS.
 
-The machines run as Docker Swarm services on the box's rootless Docker daemon,
-with their disks imported into the mesh's Hivemind pooled storage over the
-encrypted `losos-mesh` overlay. The edge's `losos-registrar` sells the
-replicas and creates the machines; the admin UI's **Machines** page (under
-**Mesh** in the sidebar, at `/machines`) is where an owner does all of it.
+Each replica is one Docker Swarm service on the hosting box: a container that
+runs QEMU with the box's KVM and holds nothing else. Its disk is a Docker
+volume on that box. The edge's `losos-registrar` sells the replicas and
+creates the services; the admin UI's **Machines** page (under **Mesh** in the
+sidebar, at `/machines`) is where an owner does all of it.
 
 ## Who can use it
 
@@ -97,7 +97,7 @@ firmware; Secure Boot is off either way.
 ## Replicas and the price
 
 A hosting box lists machines priced **per replica-month**, with the number of
-replicas it is willing to run (at most 50). A buyer picks a system, a name, a
+replicas it is willing to run (at most 16). A buyer picks a system, a name, a
 host's offer and a number of replicas (at most 10, and no more than the host
 has free), and pays the USDC invoice from the wallet on the Market pane.
 
@@ -118,47 +118,51 @@ box's owner receives 9.00 and LosOS keeps 9.00.
 
 Once the edge has confirmed the payment on chain, the registrar's reconciler:
 
-1. creates the buyer's label scope `market-<buyer id>` on the mesh, if needed;
-2. creates one Docker Swarm service per replica, named `vm-<order>-0`, `-1`
-   and so on, placed on the hosting box by its `losos.dev/appliance` node
-   label, each with its own disk imported by the Swarm volume preparer into
-   the `losos-vm-local` Hivemind pool;
-3. creates one Docker Swarm service in front of the replicas, on port 80,
-   published through the built-in routing mesh.
+1. picks a place for each replica: a port on the hosting box and one on the
+   edge;
+2. stores the buyer's cloud-init as a Docker Swarm secret, if there is one;
+3. creates one Swarm service per replica, named `vm-<order>-0`, `-1` and so on,
+   pinned to the hosting box by its `losos.node` engine label.
 
-With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves that service at
-`https://vm-<order>.<domain>`, spread over the replicas, with a certificate
-from Let's Encrypt. Without it the machines have no public address.
+On its first start the service downloads the image into its volume, checks
+it, makes the machine's disk from it and starts the guest. A machine that
+stops is started again.
+
+With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves port 80 of the
+machines at `https://vm-<order>.<domain>`, spread over the replicas, with a
+certificate from Let's Encrypt. The requests travel through the hosting box's
+own tunnel to the edge, so the box opens no port for them. Without a domain
+the machines have no address.
 
 The Machines page shows each machine with the state of every replica
-(running, starting, copying its disk, paused, stopped or failed) and its
-address, and asks again every 15 seconds while a replica is still on its way
-up.
+(running, getting ready, stopped or failed) and its address, and asks again
+every 15 seconds while a replica is still on its way up.
 
 **When the month runs out** the edge scales every replica to zero
-(`replicas: 0`) and its place goes back to the host's listing. The disks stay. They hold the
-buyer's data, and removing them is the operator's decision, as it is for a
-storage order's volume.
+(which presses the guest's power button and waits 80 seconds) and its place
+goes back to the host's listing. The disks stay. They hold the buyer's data,
+and removing them is the operator's decision, as it is for a storage order's
+volume.
 
 ## Hosting machines
 
 A box hosts machines while it is enrolled in the mesh, shares its disk, and
 has `losos.vms.host` on (the default). It then joins with `--host-vms true`,
-and the edge lets it list machines. On such a box the `kvm-intel`, `kvm-amd`,
-`tun` and `vhost_net` kernel modules are loaded, and the replicas' disks live
-under `losos.edgeGateway.vms.hostPath` (`/home/shared/vms` by default), in the shared
-user's home and so inside the shared data domain.
+and the edge lets it list machines. Such a box loads the image that runs
+machines from its own store, and the replicas' disks are volumes of the
+mesh's own Docker daemon (`docker-mesh`, under `/var/lib/losos-docker/mesh`),
+on the encrypted data partition and outside every account's files.
 
 :::warning[Machines ignore the compute window]
-Machines run around the clock. Docker Swarm's placement constraints and the
-disk preparer tolerate the compute-window label, because a machine bought for
-a month cannot stop each morning. Offer only as many replicas as the box can
-carry next to its own work.
+Machines run around the clock. Their services do not ask for the compute
+window's node label, because a machine bought for a month cannot stop each
+morning. Offer only as many replicas as the box can carry next to its own
+work: Swarm refuses one that the box has no memory left for.
 :::
 
 ### Nested virtualisation
 
-The machine services need `/dev/kvm` on the hosting box. On a real mini-PC that is the
+The machines need `/dev/kvm` on the hosting box. On a real mini-PC that is the
 processor's VT-x or AMD-V. A box that is itself a virtual machine needs
 **nested virtualisation** from its host (`kvm_intel nested=1` or
 `kvm_amd nested=1`, and `-cpu host` in QEMU). Without it the operator can set
@@ -182,12 +186,8 @@ losos.edge = {
 };
 ```
 
-`modules/edge-vms.nix` deploys the machine runtime on the edge's Docker Swarm
-mesh: a QEMU/KVM image started as a Swarm service, and a disk importer that
-turns each uploaded QCOW2 into a volume in the `losos-vm-local` Hivemind pool,
-which binds a disk only once its service is placed and never deletes one. The
-registrar gets permission to read, create and patch Swarm services and
-volumes.
+The edge itself runs no machine. The registrar talks to the edge's own
+`docker-mesh` daemon, the Swarm's manager, over its Unix socket.
 
 For `domain`, point a wildcard DNS record (`*.vms.example.net`) at the edge.
 While machines are on, the edge raises Traefik's read timeout on the public
@@ -226,6 +226,18 @@ tenant token and are limited to four transfers at a time.
 - The upload ticket travels to curl in a temporary file, not on its command
   line.
 - Nothing the registrar does deletes a buyer's disk.
+- The guest is walled in twice: by KVM, and by a container with a read-only
+  root, where QEMU has no capability, its own system call filter and a user no
+  other process has.
+- A guest reaches the internet and not the hosting box, its home network or
+  another machine. A firewall in the daemon's network namespace refuses every
+  private address to that user; only DNS to the box's name servers passes. If
+  the firewall does not load, the daemon does not start.
+- The hosting box's firewall drops the machine's port from the local network.
+  Only the box's own tunnel reaches it.
+- The buyer's cloud-init reaches the hosting box as a Swarm secret, kept in
+  memory. This does not hide it from the box's owner, who controls the machine's
+  disk and memory: put nothing in a rented machine that its host must not see.
 
 ## Not covered
 
@@ -233,5 +245,4 @@ tenant token and are limited to four transfers at a time.
   what cloud-init sets up.
 - No live migration: a replica runs on the box it was sold on.
 - No snapshots, no resizing a running machine, no choice of size per order.
-- The VM tests do not boot a real machine; the registrar's tests run the
-  order, upload and fulfilment flow against a fake Swarm manager and chain.
+- No way for two replicas of one order to talk to each other.
