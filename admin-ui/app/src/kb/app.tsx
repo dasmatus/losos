@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { DisplayMenu } from "@/components/preferences-menu";
+import { ReaderFrame } from "@/components/reader-frame";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -123,7 +124,7 @@ export function KbRoot() {
   const vault = React.useMemo(() => (site === null ? null : new Vault(site.vault)), [site]);
 
   return (
-    <div className="losos-shell min-h-dvh text-ink" data-kb={slug}>
+    <ReaderFrame data-kb={slug}>
       <Header title={site?.title ?? ""} go={go} />
       {failure !== null ? (
         <Empty className="mx-auto mt-10 min-h-72 max-w-xl" data-kb-missing>
@@ -140,7 +141,7 @@ export function KbRoot() {
       ) : (
         <Reader site={site} vault={vault} pathname={pathname} hash={hash} go={go} />
       )}
-    </div>
+    </ReaderFrame>
   );
 }
 
@@ -157,14 +158,13 @@ function Header({ title, go }: { title: string; go: (url: string) => void }) {
             event.preventDefault();
             go(BASE);
           }}
-          className="flex min-w-0 items-center gap-2.5 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="mr-auto flex min-w-0 items-center gap-2.5 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <img src={logo.url} alt="" width={32} height={32} className="size-8" />
           <span className="truncate text-[15px] font-semibold tracking-tight" data-kb-title>
             {title || t("notes.title")}
           </span>
         </a>
-        <div className="flex-1" />
         <DisplayMenu />
       </div>
     </header>
@@ -267,7 +267,7 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
   } else {
     const folder = folderOf(path);
     middle = (
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface px-5 py-4" data-slot="card">
         <header className="flex flex-col gap-1">
           {folder !== "" && <p className="truncate text-[12.5px] text-muted">{folder.split("/").join(" / ")}</p>}
           <h1 className="text-[19px] leading-tight font-semibold tracking-tight" data-note-title>
@@ -331,7 +331,7 @@ function Reader({ site, vault, pathname, hash, go }: { site: Site; vault: Vault;
               href={(p) => pageOf(p)}
               onOpen={(p) => open(p)}
               onHeading={(id) => open(path, id)}
-              className="xl:sticky xl:top-20 xl:w-64 xl:shrink-0 xl:self-start"
+              className="rounded-card border border-line bg-surface p-3 xl:sticky xl:top-20 xl:w-64 xl:shrink-0 xl:self-start"
             />
           )}
         </div>
@@ -362,7 +362,7 @@ function Contents({ vault, current, onOpen }: { vault: Vault; current: string | 
   }, [q]);
 
   return (
-    <div className="flex flex-col gap-4 rounded-card border border-hair bg-surface p-3" data-kb-contents>
+    <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-3" data-slot="card" data-kb-contents>
       <div className="relative">
         <KeylineIcon
           icon={Search}
