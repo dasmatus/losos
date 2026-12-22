@@ -17,6 +17,19 @@ pub(super) struct Local {
 }
 
 impl Local {
+    /// Leave the empty file that says a folder is the synced one. Explorer
+    /// shows a name that starts with a dot, so there it is hidden.
+    pub(super) fn mark(at: &File) -> io::Result<()> {
+        let mut options = fs::OpenOptions::new();
+        options.create(true).append(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            options.attributes(0x2);
+        }
+        options.open(at).map(drop)
+    }
+
     pub(super) fn new(root: PathBuf) -> Local {
         Local { root }
     }

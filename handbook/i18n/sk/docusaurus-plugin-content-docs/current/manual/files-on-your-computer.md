@@ -165,11 +165,11 @@ serverov.
 
 ## Aplikácie pre počítač a telefón \{#the-desktop-and-phone-apps}
 
-Zdieľanie slúži na otváranie súborov tam, kde sú. Na synchronizáciu kópie
-priečinka alebo na nahrávanie fotiek z telefónu použite aplikáciu LosOS,
-ktorá sa synchronizuje s LosOS Cloud. Zadajte jej adresu
-`https://<name>.local`. Na prihlásenie otvorí LosOS Login v prehliadači
-a potom si nechá vlastné heslo aplikácie.
+Zdieľanie slúži na otváranie súborov tam, kde sú. Ak chcete mať kópiu svojich
+súborov v počítači alebo v telefóne, použite aplikáciu LosOS a zapnite v nej
+synchronizáciu; pozrite si [súbory v tomto
+zariadení](offline-and-installing#sync-with-the-app). Použije prihlásenie,
+ktoré už aplikácia má.
 
 Na počítači s Linuxom a terminálovým klientom `losos` nastaví správcu súborov
 za vás `losos cloud setup`; pozrite [Terminálový klient](terminal).

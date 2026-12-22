@@ -27,7 +27,7 @@ if [ "$os" = macos ]; then
   done
   pem=$(ls "$TMPDIR"losos-gate/*.pem | head -1); openssl x509 -in "$pem" -noout -subject -ext subjectAltName
   sudo security add-trusted-cert -d -r trustRoot -p ssl -k /Library/Keychains/System.keychain "$pem"
-  kill $first; pkill SecurityAgent; sleep 2; shot "$out/macos-clear.png"
+  kill $first; pkill security; sudo pkill -9 SecurityAgent; sudo pkill -9 authorizationhost; sleep 3; shot "$out/macos-clear.png"
 fi
 if [ "$os" = windows ]; then
   echo "127.0.0.1 mattbox.test" >> /c/Windows/System32/drivers/etc/hosts

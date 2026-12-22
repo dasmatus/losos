@@ -177,7 +177,7 @@ impl Pass<'_> {
             return Ok(base);
         }
         fs::create_dir_all(at).map_err(|error| Pass::disk(&error))?;
-        fs::write(&mark, "").map_err(|error| Pass::disk(&error))?;
+        Local::mark(&mark).map_err(|error| Pass::disk(&error))?;
         Ok(Base {
             url: credential.url.clone(),
             user: credential.user.clone(),

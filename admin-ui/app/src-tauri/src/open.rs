@@ -98,6 +98,7 @@ impl Open {
                 "Only a web address can be opened",
             ));
         }
+        Window::title(window, "LosOS")?;
         Window::grow(window);
         window
             .navigate(parsed)

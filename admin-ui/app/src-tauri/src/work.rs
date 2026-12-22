@@ -139,8 +139,8 @@ impl Work {
             let said = losos::tr!("tui.app.elsewhere", url = &self.place.url);
             return Err(Failure::new("losos::app::elsewhere", said));
         }
-        Window::title(&self.window, &Window::with_code(code))?;
         Open::navigate(&self.window, link)?;
+        Window::title(&self.window, &Window::with_code(code))?;
         self.approve_own(code);
         Ok(())
     }

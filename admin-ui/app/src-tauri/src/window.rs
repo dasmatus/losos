@@ -26,11 +26,29 @@ impl Window {
                 .inner_size()
                 .is_ok_and(|size| size.to_logical::<f64>(scale).width < 700.0);
             if narrow {
-                let _ = window.set_size(tauri::LogicalSize::new(1180.0, 800.0));
+                Window::spread(window, scale);
             }
         }
         #[cfg(mobile)]
         let _ = window;
+    }
+
+    /// 1180 × 800, or what the screen has free of it, and all on the screen.
+    #[cfg(desktop)]
+    fn spread(window: &WebviewWindow, scale: f64) {
+        let mut size = tauri::PhysicalSize::new(1180.0 * scale, 800.0 * scale);
+        let screen = window.current_monitor().ok().flatten();
+        if let (Some(screen), Ok(at)) = (screen, window.outer_position()) {
+            let free = screen.work_area();
+            let (left, top) = (f64::from(free.position.x), f64::from(free.position.y));
+            let (wide, high) = (f64::from(free.size.width), f64::from(free.size.height));
+            size = tauri::PhysicalSize::new(size.width.min(wide), size.height.min(high));
+            let _ = window.set_position(tauri::PhysicalPosition::new(
+                f64::from(at.x).min(left + wide - size.width).max(left),
+                f64::from(at.y).min(top + high - size.height).max(top),
+            ));
+        }
+        let _ = window.set_size(size);
     }
 
     /// The title while `LosOS` Login asks to compare `code`, in two halves
