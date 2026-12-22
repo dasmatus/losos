@@ -1,21 +1,21 @@
 //! The people who may sign in to this box, and the groups they are in.
 //!
-//! Authelia (`modules/identity.nix`) signs people in against its file
-//! backend, and this daemon is that file's only writer: it lives at
+//! LosOS Login (`losos-login`, `modules/login.nix`) signs people in against
+//! this file, and this daemon is its only writer: it lives at
 //! `$LOSOS_PEOPLE_FILE` (`/var/lib/losos-identity/users.yml`), owned by
-//! root and readable by Authelia's group. Authelia watches the directory and
-//! reloads the file when it changes, so a write here takes effect without a
-//! restart. The file is JSON, which is YAML too, so neither side needs a
-//! YAML writer.
+//! root and readable by LosOS Login's group. LosOS Login reads it on every
+//! sign-in and every request, so a write here takes effect without a
+//! restart. The file is JSON, which is YAML too, the shape Authelia's file
+//! backend read, so a box moved from Authelia keeps its people.
 //!
-//! Passwords are argon2id hashes in PHC form with Authelia's own default
-//! parameters, so a hash made here is one Authelia checks and the other way
-//! round. The plaintext never reaches a file or an argv.
+//! Passwords are argon2id hashes in PHC form with Authelia's default
+//! parameters, so the hashes an older box made still check out. The
+//! plaintext never reaches a file or an argv.
 //!
 //! Groups decide what a person may do in the admin pages
-//! (`crate::sections`). Authelia hands the groups to nginx too, but lososd
-//! reads them from this file on every call, so a person taken out of a group
-//! loses the section at once rather than at their next sign-in.
+//! (`crate::sections`). LosOS Login hands the groups to nginx too, but
+//! lososd reads them from this file on every call, so a person taken out
+//! of a group loses the section at once rather than at their next sign-in.
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::setup::Secret;
 
-/// Where `modules/identity.nix` points Authelia.
+/// Where `modules/identity.nix` points LosOS Login.
 const DEFAULT_FILE: &str = "/var/lib/losos-identity/users.yml";
 /// Directory that may contain the people file.
 const PEOPLE_DIR: &str = "/var/lib/losos-identity";
@@ -59,11 +59,11 @@ const RESERVED: [&str; 5] = [
     "losos",
     crate::chat::GIT_BOT,
 ];
-/// Sign-in names: what Authelia and the audit log show. Lower case so two
+/// Sign-in names: what LosOS Login and the audit log show. Lower case so two
 /// people cannot differ by case alone.
 const MAX_NAME_CHARS: usize = 32;
 
-/// One person as Authelia's file backend stores them.
+/// One person as the people file stores them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Record {
     #[serde(default)]
@@ -192,7 +192,7 @@ impl Person {
     }
 }
 
-/// A name Authelia and this daemon will both accept: 1 to 32 characters,
+/// A name LosOS Login and this daemon will both accept: 1 to 32 characters,
 /// lower-case letters, digits, `.`, `-` and `_`, starting with a letter.
 pub(crate) fn validate_name(name: &str) -> Result<&str, String> {
     let ok_start = name.chars().next().is_some_and(|c| c.is_ascii_lowercase());
@@ -420,7 +420,7 @@ impl People {
                 .arg(&path)
                 .status();
             if !status.is_ok_and(|s| s.success()) {
-                tracing::warn!(group = %group, "could not hand the people file to Authelia's group");
+                tracing::warn!(group = %group, "could not hand the people file to LosOS Login's group");
             }
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640))?;
         }
