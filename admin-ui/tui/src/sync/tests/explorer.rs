@@ -5,9 +5,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use cloud_filter::placeholder::{Placeholder, UpdateOptions};
+use cloud_filter::placeholder::UpdateOptions;
 
 use super::pair::Pair;
+use crate::sync::explorer::Explorer;
 use crate::sync::{Pass, Watch};
 
 type Seen = Result<Option<(bool, i64)>, String>;
@@ -15,8 +16,9 @@ type Seen = Result<Option<(bool, i64)>, String>;
 /// Whether Windows has `at` marked as the same on the box, and how much of
 /// it is on the disk.
 fn on_disk(at: &Path) -> Seen {
-    let info = Placeholder::open(at)
-        .and_then(|file| file.info())
+    let info = Explorer::opened(at, true)
+        .map_err(|error| error.to_string())?
+        .info()
         .map_err(|error| error.to_string())?;
     Ok(info.map(|info| (info.is_in_sync(), info.on_disk_data_size())))
 }
@@ -36,11 +38,7 @@ fn marked(at: &Path, size: i64) {
 
 /// What **Free up space** does.
 fn free(at: &Path) {
-    let mut file = Placeholder::options()
-        .exclusive()
-        .write_access()
-        .open(at)
-        .unwrap();
+    let mut file = Explorer::opened(at, false).unwrap();
     file.update(UpdateOptions::default().dehydrate(), None)
         .unwrap();
 }

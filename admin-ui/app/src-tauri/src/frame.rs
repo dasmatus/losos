@@ -7,11 +7,11 @@ use serde_json::{json, Value};
 use tauri::ipc::{CapabilityBuilder, Invoke};
 use tauri::{AppHandle, Manager, WebviewWindow, Wry};
 
-use crate::agent::Controls;
 use crate::desk::Desk;
 use crate::setup::Setup;
 use crate::sync::Sync;
 use crate::terminal::Terminal;
+use crate::titlebar::Titlebar;
 use crate::{Failure, Start};
 
 /// What a press in the page does.
@@ -38,11 +38,13 @@ pub(crate) struct Frame;
 
 impl Frame {
     /// The script every page of the window starts with.
-    pub(crate) fn script() -> String {
-        include_str!("frame.js").replace("__LOSOS_FRAME__", &Frame::look().to_string())
+    pub(crate) fn script(bar: &Titlebar) -> String {
+        include_str!("frame.js")
+            .replace("__LOSOS_BUTTONS__", include_str!("buttons.js"))
+            .replace("__LOSOS_FRAME__", &Frame::look(bar).to_string())
     }
 
-    fn look() -> Value {
+    fn look(bar: &Titlebar) -> Value {
         let button = |name: &str, label: String, path: &str| json!({ "name": name, "label": label, "path": path });
         let mut actions = Vec::new();
         if Setup::published() {
@@ -63,7 +65,7 @@ impl Frame {
             "M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13",
         ));
         json!({
-            "controls": Controls::here().name(),
+            "bar": bar.look(),
             "setUp": Setup::published(),
             // As tall as the space the web UI keeps: styles/app-window.css.
             "grip": 40,
@@ -74,18 +76,13 @@ impl Frame {
                 { "name": "maximize", "label": losos::tr!("tui.app.maximize") },
                 { "name": "close", "label": losos::tr!("tui.app.close") },
             ],
-            "drawings": Frame::drawings(),
+            "drawings": Titlebar::drawings(),
             "sync": {
                 "off": button("sync-on", losos::tr!("tui.sync.turnOn"), "M3 8a5 5 0 0 1 9-3M13 8a5 5 0 0 1-9 3M12 2v3H9M4 14v-3h3"),
                 "on": button("open-folder", String::new(), "M2 4h4l1.5 1.5H14v7H2z"),
                 "stop": button("sync-off", losos::tr!("tui.sync.turnOff"), "M4 4l8 8M12 4l-8 8"),
             },
         })
-    }
-
-    /// The window buttons' drawings, tauri-controls' own.
-    fn drawings() -> Value {
-        serde_json::from_str(include_str!("controls.json")).unwrap_or_default()
     }
 
     /// Answer the page's `act`.
@@ -116,7 +113,10 @@ impl Frame {
 
     pub(crate) fn act(window: &WebviewWindow, action: Action) -> Result<(), Failure> {
         match action {
-            Action::Shown => Sync::tell(window),
+            Action::Shown => {
+                Titlebar::tell(window);
+                Sync::tell(window);
+            }
             Action::SyncOn => Sync::turn(window, true),
             Action::SyncOff => Sync::turn(window, false),
             Action::OpenFolder => Sync::open(window)?,
@@ -176,10 +176,10 @@ mod tests {
 
     #[test]
     fn the_script_carries_its_look() {
-        let script = Frame::script();
-        assert!(!script.contains("__LOSOS_FRAME__"));
+        let script = Frame::script(&Titlebar::default());
+        assert!(!script.contains("__LOSOS_FRAME__") && !script.contains("__LOSOS_BUTTONS__"));
         assert!(script.contains(r#""name":"close""#));
-        let drawings = Frame::drawings();
+        let drawings = Titlebar::drawings();
         for name in ["minimize", "maximize", "restore", "close"] {
             assert!(drawings[name]["path"].is_string(), "{name}");
         }
@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn every_button_is_an_action_the_app_knows() {
-        let look = Frame::look();
+        let look = Frame::look(&Titlebar::default());
         let shown = ["window", "actions"].map(|list| look[list].as_array().unwrap().clone());
         let sync = ["off", "on", "stop"].map(|name| look["sync"][name].clone());
         for button in shown.concat().into_iter().chain(sync) {

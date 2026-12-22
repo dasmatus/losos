@@ -4,8 +4,7 @@
 //! a `losos` for this computer, the app signs in with `losos auth login`
 //! (`setup`); the keychain has the token and the web view its session.
 //!
-//! The losos client is blocking (ureq), so every box command runs on
-//! Tauri's blocking pool, never on the main thread.
+//! The losos client blocks, so box commands run on Tauri's blocking pool.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -36,6 +35,7 @@ mod signing;
 mod start;
 mod sync;
 mod terminal;
+mod titlebar;
 mod window;
 mod work;
 

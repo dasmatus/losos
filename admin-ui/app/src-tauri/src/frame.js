@@ -9,69 +9,13 @@
   const act = (name) => invoke?.("plugin:losos-bridge|act", { name })?.then(resized, () => {});
   const local = location.protocol === "tauri:" || location.hostname === "tauri.localhost";
   let sync = null;
-  let maximized = false;
 
-  const svg = (box, size, drawn) => {
-    const at = "http://www.w3.org/2000/svg";
-    const made = document.createElementNS(at, "svg");
-    const line = document.createElementNS(at, "path");
-    const set = (on, attributes) => {
-      for (const [name, value] of Object.entries(attributes)) on.setAttribute(name, value);
-    };
-    set(made, { viewBox: box, width: size, height: size, "aria-hidden": "true" });
-    set(line, drawn);
-    made.append(line);
-    return made;
-  };
-
-  const press = ({ name, label }) => {
-    const made = document.createElement("button");
-    made.type = "button";
-    made.dataset.lososAppAction = name;
-    made.title = label;
-    made.setAttribute("aria-label", label);
-    made.addEventListener("click", () => act(name));
-    return made;
-  };
-
-  // One of the app's own actions, drawn by the web UI's styles.
-  const button = (action) => {
-    const made = press(action);
-    made.className = "losos-app-button";
-    const text = document.createElement("span");
-    text.textContent = action.label;
-    const line = { fill: "none", stroke: "currentColor", "stroke-width": 1.25, "stroke-linejoin": "round" };
-    made.append(svg("0 0 16 16", 16, { ...line, "stroke-linecap": "round", d: action.path }), text);
-    return made;
-  };
-
-  // The window's buttons look as tauri-controls draws them: Windows 11's
-  // wide flat ones, or GNOME's round ones.
-  const looks = {
-    windows: { width: "46px", height: "32px", rest: "transparent", over: 6 },
-    gnome: { width: "24px", height: "24px", borderRadius: "12px", margin: "4px", rest: 13, over: 20 },
-  };
-  const shade = (part) => (typeof part === "number" ? `color-mix(in srgb, currentColor ${part}%, transparent)` : part);
-  const control = (action) => {
-    const made = press(action);
-    const { rest, over, ...shape } = looks[app.look];
-    const flat = { all: "unset", boxSizing: "border-box", display: "grid", placeItems: "center", flexShrink: 0 };
-    Object.assign(made.style, flat, shape, { background: shade(rest) });
-    const drawing = app.drawings[action.name === "maximize" && maximized ? "restore" : action.name];
-    const size = app.look === "gnome" ? 9 : 10;
-    const own = { fill: "none", stroke: "currentColor", "stroke-width": 1.5, d: action.path };
-    made.append(drawing ? svg(drawing.box, size, { fill: "currentColor", d: drawing.path }) : svg("0 0 16 16", size + 4, own));
-    const red = action.name === "close" && app.look === "windows";
-    const lit = (on) => {
-      made.style.background = on && red ? "#c42b1c" : shade(on ? over : rest);
-      made.style.color = on && red ? "#fff" : "";
-    };
-    made.addEventListener("pointerenter", () => lit(true));
-    made.addEventListener("pointerleave", () => lit(false));
-    made.addEventListener("focus", () => (made.style.outline = made.matches(":focus-visible") ? "2px solid" : ""));
-    made.addEventListener("blur", () => (made.style.outline = ""));
-    return made;
-  };
+  // What the drawings go by (buttons.js): which buttons stand on which side,
+  // the desktop's setting on Linux; whether the window fills the screen; and
+  // whether the page's own policy lets the icon theme's pictures in.
+  const state = { bar: app.bar, maximized: false, themed: true };
+  const { button, control } = __LOSOS_BUTTONS__(app, act, state);
+  const inPage = () => state.bar.left.length + state.bar.right.length > 0;
 
   // How `losos sync` is doing: a row that opens the folder and one to stop
   // it, or the one that turns it on.
@@ -83,21 +27,24 @@
     return sync.on ? [row, button(app.sync.stop)] : [row];
   };
 
+  const buttons = (side) => state.bar[side].map((name) => control(app.window.find((action) => action.name === name)));
   const contents = {
-    window: () => (app.controls === "page" ? app.window.map(control) : []),
-    actions: () => [...status(), ...app.actions.map(button)],
+    "window-left": () => buttons("left"),
+    window: () => buttons("right"),
+    sync: status,
+    actions: () => app.actions.map(button),
   };
 
-  // The corner of a page that keeps no place: the window's buttons and, on
+  // The corners of a page that keeps no place: the window's buttons and, on
   // a box's page, the way to another box.
-  const corner = () => {
+  const corner = (side) => {
     const box = document.createElement("div");
-    box.dataset.lososAppCorner = "";
+    box.dataset.lososAppCorner = side;
     const edge = app.look === "windows" ? "0" : "4px";
-    const place = { position: "fixed", top: edge, right: edge, zIndex: 2147483647, display: "flex" };
+    const place = { position: "fixed", top: edge, [side]: edge, zIndex: 2147483647, display: "flex" };
     Object.assign(box.style, place, { color: "CanvasText" });
-    const away = local ? [] : app.actions.filter((action) => action.name === "switch-box");
-    box.append(...away.map(control), ...contents.window());
+    const away = local || side === "left" ? [] : app.actions.filter((action) => action.name === "switch-box");
+    box.append(...away.map(control), ...buttons(side));
     return box;
   };
 
@@ -109,15 +56,15 @@
       if (make && slot.childElementCount === 0) slot.append(...make());
     }
     const windowed = document.querySelector("[data-losos-app-slot=window]") !== null;
-    const held = document.querySelector("[data-losos-app-corner]");
-    if (windowed) held?.remove();
-    else if (held === null && document.body && app.controls === "page") document.body.append(corner());
+    const held = document.querySelectorAll("[data-losos-app-corner]");
+    if (windowed) for (const box of held) box.remove();
+    else if (held.length === 0 && document.body && inPage()) document.body.append(corner("left"), corner("right"));
   };
 
   // The top of the window moves it, as a title bar would, except where the
   // page has something to press or read there.
   const grips = (event) => {
-    if (event.button !== 0 || event.clientY > app.grip || app.controls === "none") return false;
+    if (event.button !== 0 || event.clientY > app.grip || state.bar.controls === "none") return false;
     const at = event.target;
     if (!(at instanceof Element)) return false;
     if (at.closest("a,button,input,textarea,select,label,summary,canvas,iframe,video,[role],[contenteditable],[tabindex]")) return false;
@@ -130,7 +77,7 @@
   });
   window.addEventListener("keydown", (event) => {
     const keys = (event.ctrlKey || event.metaKey) && event.shiftKey && event.code === "KeyO";
-    if (!keys || app.controls !== "page") return;
+    if (!keys || state.bar.controls === "system") return;
     event.preventDefault();
     act("switch-box");
   });
@@ -143,21 +90,33 @@
 
   const shown = (next) => {
     sync = next;
-    redraw("actions");
+    redraw("sync");
   };
+  // The desktop's setting changed, or the page started with an older one.
+  const barred = (next) => {
+    if (JSON.stringify(next) === JSON.stringify(state.bar)) return;
+    state.bar = next;
+    document.documentElement.dataset.lososApp = state.bar.controls;
+    redraw("window");
+  };
+  document.addEventListener("securitypolicyviolation", (event) => {
+    if (!state.themed || event.effectiveDirective !== "img-src" || !event.blockedURI.startsWith("data")) return;
+    state.themed = false;
+    redraw("window");
+  });
   Object.defineProperty(window, "__LOSOS_APP__", {
-    value: Object.freeze({ setUp: app.setUp, sync: shown }),
+    value: Object.freeze({ setUp: app.setUp, sync: shown, window: barred }),
   });
 
   // Redraw what the app put in, in the places of one kind.
   const redraw = (kind) => {
-    for (const slot of document.querySelectorAll(`[data-losos-app-slot=${kind}]`)) slot.replaceChildren();
-    if (kind === "window") document.querySelector("[data-losos-app-corner]")?.remove();
+    for (const slot of document.querySelectorAll(`[data-losos-app-slot^=${kind}]`)) slot.replaceChildren();
+    if (kind === "window") for (const box of document.querySelectorAll("[data-losos-app-corner]")) box.remove();
     fill();
   };
   const resized = (now) => {
-    if (now === maximized) return;
-    maximized = now;
+    if (now === state.maximized) return;
+    state.maximized = now;
     redraw("window");
   };
   let settling = 0;
@@ -169,7 +128,7 @@
   const start = () => {
     // The box says it too, by the cookie nginx sets for this window; one from
     // before that, or a page opened first, learns it here.
-    document.documentElement.dataset.lososApp ??= app.controls;
+    document.documentElement.dataset.lososApp = state.bar.controls;
     fill();
     remember();
     new MutationObserver(fill).observe(document.documentElement, { childList: true, subtree: true });

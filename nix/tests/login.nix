@@ -181,7 +181,7 @@ pkgs.testers.nixosTest {
 
     with subtest("only the LosOS app is told to make space for its window buttons"):
         page = f"-D - -o /dev/null https://{BOX}/"
-        for kind in ["page", "system"]:
+        for kind in ["page", "left", "both", "system"]:
             head = curl(f"-A 'Mozilla/5.0 LosOSApp/0.1.0 ({kind})' {page}")
             assert f"losos_app={kind};" in head, head
         assert "losos_app" not in curl(f"-A 'Mozilla/5.0' {page}")

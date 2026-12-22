@@ -15,7 +15,6 @@ impl Bridge {
     /// The plugin every page of the window is loaded with.
     pub(crate) fn plugin() -> TauriPlugin<Wry> {
         Builder::new("losos-bridge")
-            .js_init_script(Frame::script())
             .invoke_handler(Frame::invoked)
             .on_navigation(|webview, url| {
                 let app = webview.app_handle();

@@ -4,18 +4,28 @@
  * nothing inside, so it leaves what the app added alone. */
 
 /** Where the window's buttons go on Windows and Linux: the window's top
- *  right corner, over every page. */
+ *  corners, over every page. A Linux desktop's setting picks the side. */
 export function AppWindowSlot() {
-  return <div data-losos-app-slot="window" />;
+  return (
+    <>
+      <div data-losos-app-slot="window-left" />
+      <div data-losos-app-slot="window" />
+    </>
+  );
 }
 
-/** The space macOS's own buttons stand in, at its top left. `strip` is the
+/** The space for buttons at the top left, macOS's own among them. `strip` is the
  *  one across the top of a window too narrow for the sidebar. */
 export function AppWindowSpace({ strip = false }: { strip?: boolean }) {
   return <div data-losos-app-space="" data-strip={strip ? "" : undefined} />;
 }
 
-/** Where the app's own actions and its sync status go. */
+/** Where the app's own actions go, on the Overview. */
 export function AppActionsSlot() {
-  return <div data-losos-app-slot="actions" />;
+  return <div data-losos-app-slot="actions" className="lg:col-span-2" />;
+}
+
+/** Where the state of `losos sync` goes, at the sidebar's foot. */
+export function AppSyncSlot() {
+  return <div data-losos-app-slot="sync" />;
 }
