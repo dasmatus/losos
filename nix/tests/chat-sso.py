@@ -1,6 +1,6 @@
 # The chat VM test's subtest for other Matrix apps (Element and the rest):
 # single sign-on through LosOS Login. nix/tests/chat.nix reads it into its
-# test script, inside the flow that defines call, curl, eva, q, et and matus.
+# test script, inside the flow that defines call, curl, eva, q, et and juraj.
 with subtest("another Matrix app signs in with LosOS Login and keeps only its token"):
     # The flows an app such as Element reads: single sign-on through
     # LosOS Login, and no password.
@@ -48,11 +48,11 @@ with subtest("another Matrix app signs in with LosOS Login and keeps only its to
     assert call(f"/_matrix/client/v3/account/whoami?access_token={at}", token=at)[0] == 403
     assert call("/_matrix/client/v3/account/whoami", token="not-a-token")[0] == 401
     # Muted in the app as on the page.
-    assert call("/api/moderation/mute", matus, method="POST", data={"name": "eva", "minutes": 60})[0] == 200
+    assert call("/api/moderation/mute", juraj, method="POST", data={"name": "eva", "minutes": 60})[0] == 200
     code, body = call(f"/_matrix/client/v3/rooms/{q}/send/m.room.message/e2", method="PUT",
                       token=at, data={"msgtype": "m.text", "body": "Muted?"})
     assert code == 403, (code, body)
-    assert call("/api/moderation/unmute", matus, method="POST", data={"name": "eva"})[0] == 200
+    assert call("/api/moderation/unmute", juraj, method="POST", data={"name": "eva"})[0] == 200
     # Synapse asks lososd only through nginx's loopback listener; lososd's
     # own port stays closed to the account Synapse runs as.
     box.fail("runuser -u notshared -- curl -sf -m 5 http://127.0.0.1:8082/internal/chat/cas/proxyValidate")

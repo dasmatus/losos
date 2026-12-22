@@ -12,7 +12,6 @@ export default defineMessages({
   "notes.loading": { en: "Loading notes", sk: "Načítavajú sa poznámky", de: "Notizen werden geladen" },
   "notes.new": { en: "New note", sk: "Nová poznámka", de: "Neue Notiz" },
   "notes.untitled": { en: "Untitled", sk: "Bez názvu", de: "Ohne Titel" },
-  "notes.tree.label": { en: "Notes in this folder", sk: "Poznámky v tomto priečinku", de: "Notizen in diesem Ordner" },
   "notes.tags": { en: "Tags", sk: "Štítky", de: "Tags" },
   "notes.search.label": { en: "Search notes", sk: "Hľadať v poznámkach", de: "Notizen durchsuchen" },
   "notes.search.placeholder": { en: "Search names and text", sk: "Hľadať v názvoch a texte", de: "Namen und Text durchsuchen" },
@@ -28,11 +27,9 @@ export default defineMessages({
   "notes.error.vault": { en: "Notes could not open this folder", sk: "Poznámky nemohli otvoriť tento priečinok", de: "Notizen konnten diesen Ordner nicht öffnen" },
   "notes.error.create": { en: "The note was not made", sk: "Poznámka sa nevytvorila", de: "Die Notiz wurde nicht angelegt" },
   "notes.error.save": { en: "The change was not saved", sk: "Zmena sa neuložila", de: "Die Änderung wurde nicht gespeichert" },
-  "notes.tag.count": {
-    en: { one: "{count} note", other: "{count} notes" },
-    sk: { one: "{count} poznámka", few: "{count} poznámky", many: "{count} poznámky", other: "{count} poznámok" },
-    de: { one: "{count} Notiz", other: "{count} Notizen" },
-  },
+  "notes.col.name": { en: "Name", sk: "Názov", de: "Name" },
+  "notes.col.folder": { en: "Folder", sk: "Priečinok", de: "Ordner" },
+  "notes.col.updated": { en: "Updated", sk: "Zmenené", de: "Geändert" },
 
   // ── a note ──
   "notes.view.label": { en: "Show the note as", sk: "Zobraziť poznámku ako", de: "Notiz anzeigen als" },

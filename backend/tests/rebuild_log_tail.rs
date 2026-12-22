@@ -1,8 +1,6 @@
-//! The one line of the rebuild log the admin UI ever sees.
+//! The one line of a job's log file the admin UI ever sees.
 //!
-//! `log_tail` is what makes the progress line move while a rebuild runs, and
-//! what puts the Nix error next to "rebuild failed (exit 1)" when one doesn't.
-//! It reads only the last [`LOG_WINDOW`] bytes of a file that grows to many
+//! `log_tail` is what puts restic's error next to a failed backup. It reads only the last [`LOG_WINDOW`] bytes of a file that grows to many
 //! megabytes, so the seek is the part worth holding to a standard — the pure
 //! line picking is covered next to the function itself.
 

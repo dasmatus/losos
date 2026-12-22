@@ -43,15 +43,15 @@ server is never answered from the box's data.
 ## Bots
 
 Every bot is a real chat participant (`@LosOS` is the built-in one), with
-a name, a colour, a mascot, a visibility and a maker. **New Bot** opens one
-compact dialog for both creating and editing, and the mascot you pick is the
-one Chat shows. Tag one bot in a message and it answers; tag two and both
+a name, a colour, a mascot, a visibility and a maker. **New Assistant** opens one
+compact dialog for both creating and editing. Say there what the assistant
+does, in a sentence or two; the mascot you pick is the one Chat shows. Tag one bot in a message and it answers; tag two and both
 answer. If a bot tags another bot in its reply, the turn passes on for up to
 three handoffs, so two bots can carry a thread without looping forever. A bot reads only up to its own visibility,
 whatever its persona says: the box's setting is the rule, not the
 model's mood.
 
-You can also make one without leaving Chat: **Message someone > New Bot**
+You can also make one without leaving Chat: **Message someone > New Assistant**
 opens the very same dialog, and the new assistant joins that picker as a
 participant you can message.
 
@@ -64,6 +64,28 @@ rather than silence. The line is in English, whatever the page's language.
 ![A room in LosOS Chat where Matus asked @LosOS which ferry they booked: under his message, LosOS Tag's one line reads LosOS Tag is reading what it found…](../img/losos-tag-status.png)
 
 ![The same room when the turn is done: the answer stands where the line was, marked as edited.](../img/losos-tag-answer.png)
+
+## In a group chat
+
+An assistant is a member of a room like anyone else. Pick it under **Who is
+in it** when you make a room, or invite it to a room later. It then answers
+the messages that name it with `@`, mention it or reply to it, and it stays
+quiet otherwise. In a room of just you and the assistant it answers
+everything. You can remove it again from the room's settings.
+
+An assistant hears only the rooms it is a member of. It reads the room's
+last messages before it answers, including what the other assistants there
+said, so you don't have to repeat yourself. Apart from the questions put to
+it, what it heard is kept in memory and never written to disk. The turn
+passes only to an assistant that is in the same room.
+
+Assistants can't read end-to-end encrypted rooms. A room you make with an
+assistant in it is therefore not encrypted, and the dialog says so. An
+assistant invited to an encrypted room declines, and one already in a room
+leaves when somebody turns encryption on.
+
+Rooms with assistants are normal Matrix rooms, so they work the same from
+Element or any other Matrix app signed in to your box.
 
 ## Skills
 
