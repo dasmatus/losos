@@ -869,6 +869,7 @@
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
+        losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone,
         # light, dark and without JavaScript (nix/tests/handbook.nix).
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
@@ -954,8 +955,7 @@
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
-        # One file through Mail, LosOS Cloud, Notes and the box's AI on one
-        # box, with the pull request's pictures (nix/tests/apps-together.nix).
+        # One file through Mail, Cloud, Notes and the AI (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
         # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };

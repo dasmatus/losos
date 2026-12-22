@@ -359,7 +359,7 @@ await check('the owner, administrators and other moderators have no buttons for 
   const { page, context } = await open();
   await page.getByTestId('moderation-people').waitFor();
   for (const name of ['matus', 'jan', 'mia']) {
-    assert.equal(await who(page, name).getByRole('button').count(), 0, name);
+    assert.equal(await who(page, name).locator('button:not([data-slot=popover-trigger])').count(), 0, name);
   }
   assert.equal(await who(page, 'eva').getByTestId('moderation-mute').count(), 1);
   await context.close();

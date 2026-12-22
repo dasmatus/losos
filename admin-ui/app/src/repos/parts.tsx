@@ -3,9 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { gp } from "./paths";
 import { KeylineIcon } from "@/lib/icon";
 
-import { PersonAvatar, type AvatarSize } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -17,7 +15,7 @@ import { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import { chatToken, GitError, roomLink, type Branch, type Repo } from "./api";
-import { notFound, useFaces, useMe, useRepo } from "./store";
+import { notFound, useMe, useRepo } from "./store";
 import { Copy, Message } from "@keyline-icons/react";
 
 /* Pieces every page of LosOS Repos draws the same way. */
@@ -58,43 +56,7 @@ export function Loading({ rows = 4 }: { rows?: number }) {
   );
 }
 
-export function BotBadge() {
-  const t = useT();
-  return (
-    <Badge variant="local" className="px-1.5 py-0 text-[11px]">
-      {t("git.bot")}
-    </Badge>
-  );
-}
-
-/** A person's face and name; a bot carries its badge. */
-export function Person({
-  login,
-  name,
-  bot = false,
-  size = "xs",
-  className,
-}: {
-  login: string;
-  /** The name to show when the box has no profile for this account. */
-  name?: string;
-  bot?: boolean;
-  size?: AvatarSize;
-  className?: string;
-}) {
-  const faces = useFaces();
-  const known = faces(login);
-  const face = name !== undefined && known.displayName === login ? { ...known, displayName: name } : known;
-  return (
-    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
-      <PersonAvatar person={face} size={size} />
-      <span className="truncate font-medium text-ink" title={login}>
-        {face.displayName || login}
-      </span>
-      {bot && <BotBadge />}
-    </span>
-  );
-}
+export { BotBadge, Person } from "./person";
 
 /* Visibility is shared with LosOS Wiki and LosOS Tag. The components live in
  * components/visibility.tsx; the re-export keeps every Git caller importing
