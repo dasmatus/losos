@@ -443,7 +443,7 @@ await check("the wizard's wait offers the game, and it gives way when the box is
   // The Continue below is the trust step's, shown only with TLS on.
   await page.route('**/setup/state.json', (route) => json(route, 200, trustedState()));
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
-  // Nothing to trust on this box, so the wizard opens on the sign-in step.
+  await page.getByRole('button', { name: /^Continue$/ }).click();
   await offer(page).click();
   await game(page).waitFor();
   assert.ok(await page.locator('input[name="new-password"]').isDisabled(), 'the form opened while the box was not ready');
