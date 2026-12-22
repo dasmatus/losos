@@ -21,6 +21,12 @@ def post(path, body, headers):
         raise Exception(f"POST {path}: {refused.code} {refused.read()!r}") from refused
 
 
+def print_rebuild_log(auth):
+    """What the rebuild printed, from Settings › Logs: the box has no shell."""
+    path = "/api/logs/download?unit=rebuilds&priority=7&span=boot"
+    answer(path, lambda _status, body: print(body), 60, auth)
+
+
 def ready(status, body):
     assert status == 200, status
     assert json.loads(body)["ready"] is True, body
@@ -56,4 +62,6 @@ def apply_settings(settings):
 
     answer("/api/status", settled, 3600, auth)
     print(f"{job}: {message}")
+    if message.startswith("failed: "):
+        print_rebuild_log(auth)
     return message
