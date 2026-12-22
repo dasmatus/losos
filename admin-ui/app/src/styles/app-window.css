@@ -77,3 +77,13 @@
     display: none;
   }
 }
+
+/* A phone's status bar keeps its ground as the page scrolls under it. */
+.losos-shell::before {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--ground);
+  content: "";
+}

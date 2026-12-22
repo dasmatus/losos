@@ -1,2 +1,0 @@
-function Kn(n,t){let e=n.replace(/[\\`*[\]<>{}~$|]/g,"\\$&");if(e=e.replace(/(^|[^\p{L}\p{N}])_|_(?=[^\p{L}\p{N}]|$)/gu,(r)=>r.replace("_","\\_")),e=e.replace(/&(?=[a-zA-Z#][a-zA-Z0-9]*;)/g,"\\&"),t)e=e.replace(/^(\s*)([#+=-])/,"$1\\$2").replace(/^(\s*\d+)([.)])/,"$1\\$2");return e}function p(n){return n.replace(/&/g,"&amp;").replace(/"/g,"&quot;")}function En(n){let t="";for(let[e,r]of n)if(r===!0)t+=` ${e}`;else if(typeof r==="number")t+=` ${e}="${r}"`;else if(typeof r==="string"&&r!=="")t+=` ${e}="${p(r)}"`;return t}
-export{Kn,En};

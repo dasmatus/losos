@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.Keep
 import androidx.core.view.ViewCompat
@@ -18,6 +19,7 @@ class MainActivity : TauriActivity() {
     super.onCreate(savedInstanceState)
     // The page draws between the status bar and the keyboard or the
     // gesture bar, never under them.
+    findViewById<View>(android.R.id.content).setBackgroundColor(getColor(R.color.losos_ground))
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
       val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
       val taken = insets.getInsets(types)

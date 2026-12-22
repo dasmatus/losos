@@ -19,8 +19,14 @@ const files = '/remote.php/dav/files/matus/';
 /* What the page does by itself: no tours, and the actions. */
 const script = `<script>
 for (const name of ['losos-tour', 'losos-tour:matus']) localStorage.setItem(name, 'seen');
-${JSON.stringify(actions)}.forEach((name, at) => setTimeout(() =>
-  document.querySelector('[data-losos-app-action=' + name + ']')?.click(), 5000 * (at + 1)));
+const press = (name) => {
+  const button = document.querySelector('[data-losos-app-action=' + name + ']');
+  // On a phone the actions are in the sheet behind More.
+  if (button) return button.click();
+  [...document.querySelectorAll('[data-slot=bottom-nav] button')].at(-1)?.click();
+  setTimeout(() => document.querySelector('[data-losos-app-action=' + name + ']')?.click(), 2000);
+};
+${JSON.stringify(actions)}.forEach((name, at) => setTimeout(press, 5000 * (at + 1), name));
 </script>`;
 
 /* The newest change below a path is its ETag, as the box's changes on the
