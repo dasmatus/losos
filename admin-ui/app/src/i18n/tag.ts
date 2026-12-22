@@ -64,6 +64,12 @@ export default defineMessages({
   "tag.bots.edit": { en: "Edit", sk: "Upraviť", de: "Bearbeiten" },
   "tag.bots.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
   "tag.bots.name": { en: "Name", sk: "Názov", de: "Name" },
+  "tag.bots.prompt": { en: "What it does", sk: "Čo robí", de: "Was er macht" },
+  "tag.bots.promptExample": {
+    en: "Keeps track of what we decided and who does what.",
+    sk: "Sleduje, na čom sme sa dohodli a kto čo robí.",
+    de: "Behält im Blick, was wir beschlossen haben und wer was macht.",
+  },
   "tag.bots.color": { en: "Colour", sk: "Farba", de: "Farbe" },
   "tag.bots.color.black": { en: "Black", sk: "Čierna", de: "Schwarz" },
   "tag.bots.color.brown": { en: "Brown", sk: "Hnedá", de: "Braun" },

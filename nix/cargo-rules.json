@@ -350,18 +350,6 @@
     "backend/hivemind/src/object.rs": {
       "short-name": 2
     },
-    "backend/plugins/anchor/src/lib.rs": {
-      "constant": 7,
-      "free-function": 46,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
-    "backend/plugins/anchor/src/model.rs": {
-      "constant": 11,
-      "free-function": 17,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
     "backend/plugins/assistant/src/lib.rs": {
       "constant": 2,
       "free-function": 14,
@@ -1386,9 +1374,9 @@
       "short-name": 1
     },
     "backend/src/http.rs": {
-      "constant": 29,
-      "free-function": 311,
-      "long-doc-comment": 18,
+      "constant": 28,
+      "free-function": 301,
+      "long-doc-comment": 17,
       "short-name": 18
     },
     "backend/src/ical.rs": {
@@ -1699,7 +1687,7 @@
       "long-doc-comment": 3
     },
     "backend/src/tag.rs": {
-      "constant": 28,
+      "constant": 26,
       "free-function": 16,
       "long-doc-comment": 3,
       "short-name": 1
@@ -1712,7 +1700,7 @@
     },
     "backend/src/tag/queue.rs": {
       "constant": 8,
-      "free-function": 11,
+      "free-function": 10,
       "long-doc-comment": 2
     },
     "backend/src/tag/tools.rs": {

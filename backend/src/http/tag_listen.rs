@@ -1,18 +1,23 @@
 //! LosOS Tag's start in lososd: the queue's runner thread and, while LosOS
-//! Chat runs, the rooms' listener.
+//! Chat runs, one listener per assistant ([`super::tag_hear`]).
+
+use std::collections::HashMap;
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 use actix_web::web;
 
-use super::{listen_tag_events, Api, TagPost};
+use super::tag_hear::Listener;
+use super::{Api, TagPost};
 
 /// LosOS Tag's threads in lososd.
 pub(super) struct TagThreads;
 
 impl TagThreads {
     /// When the tag runs on this box: asks run on the queue
-    /// ([`crate::tag::queue::run`]) with LosOS Chat on or off, and while Chat runs
-    /// the listener hears every room's unencrypted messages over the application
-    /// service's `/sync` ([`super::listen_tag_events`]); answers post back into rooms.
+    /// ([`crate::tag::queue::run`]) with LosOS Chat on or off, and while Chat
+    /// runs every assistant hears the rooms it is a member of; answers post
+    /// back into those rooms.
     pub(super) fn start(api: &web::Data<Api>) {
         if std::env::var_os("LOSOS_TAG").is_none() || crate::ai::blocked("TAG") {
             return;
@@ -32,7 +37,26 @@ impl TagThreads {
             .ok();
         });
         if api.chat.live() {
-            listen_tag_events(api.clone());
+            let api = api.clone();
+            let _ = std::thread::spawn(move || Self::keep_listening(&api));
+        }
+    }
+
+    /// One listener for each assistant that is on, those made or switched on
+    /// later too. A listener ends when its assistant is switched off or the
+    /// homeserver fails it; the next look starts it again if it should run.
+    fn keep_listening(api: &web::Data<Api>) {
+        let mut running: HashMap<String, JoinHandle<()>> = HashMap::new();
+        loop {
+            running.retain(|_, listener| !listener.is_finished());
+            for assistant in api.tag.state().assistants {
+                if assistant.enabled && !running.contains_key(&assistant.slug) {
+                    let slug = assistant.slug.clone();
+                    let listener = Listener::new(api.clone(), assistant);
+                    running.insert(slug, std::thread::spawn(move || listener.run()));
+                }
+            }
+            std::thread::sleep(Duration::from_secs(5));
         }
     }
 }

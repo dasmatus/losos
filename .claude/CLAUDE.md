@@ -415,9 +415,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`losos.tag.*`, Settings › LosOS Tag): LosOS Tag, the assistant people
   tag in LosOS Chat. Every assistant is a real Matrix user
   (`@tag-<slug>:<serverName>`) lososd mints through its application
-  service; a listener thread pulls the AS `/sync`, remembers the rooms'
-  bodies in a 4,000-event ring, and every `@handle` mention becomes an
-  ask on the queue. The queue is the T3 Code fork's scheduler shape: a
+  service and an ordinary member of the rooms it is invited to: one sync
+  loop per assistant (`http/tag_hear.rs`), as that user, since Synapse
+  refuses `/sync` to the service's own. It leaves encrypted rooms, keeps
+  the bodies in a 4,000-event ring, and each message that names it becomes
+  an ask on the queue. `nix/tests/chat-bots.nix` boots it. The queue is the T3 Code fork's scheduler shape: a
   5 s cached `/proc/meminfo` probe (<10% available = pressure), pressure
   pauses suggestion-origin work and never drops it, the reaper sweeps
   done jobs on the normal or the compressed (60 s floor) threshold and
