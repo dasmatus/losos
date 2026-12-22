@@ -374,7 +374,7 @@
     "backend/plugins/problems/src/lib.rs": 545,
     "backend/plugins/problems/src/model.rs": 503,
     "backend/plugins/report/src/install.rs": 211,
-    "backend/plugins/report/src/problem.rs": 246,
+    "backend/plugins/report/src/problem.rs": 244,
     "backend/plugins/statistics/src/model.rs": 353,
     "backend/src/access.rs": 373,
     "backend/src/add_disk.rs": 491,
