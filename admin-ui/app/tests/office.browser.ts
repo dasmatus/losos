@@ -250,8 +250,8 @@ await check('in LosOS Cloud a document opens in Office, in the same frame as the
   await page.waitForFunction(() =>
     [...document.querySelectorAll('a')].some((a) => a.getAttribute('href') === '/cloud/office/42'),
   );
-  await page.goto(`${origin}/cloud/office/42`);
-  await page.getByRole('button', { name: 'Back to files' }).first().waitFor();
+  // Back is drawn before the document is asked for.
+  await Promise.all([page.waitForResponse((r) => opened.length > 0 && r.ok()), page.goto(`${origin}/cloud/office/42`)]);
   assert.deepEqual(opened, ['42']);
   await page.getByRole('button', { name: 'Back to files' }).first().click();
   await page.waitForURL(/\/cloud\/files/);
