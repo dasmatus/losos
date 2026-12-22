@@ -33,23 +33,7 @@ fn marked(at: &Path, size: i64) {
         std::thread::sleep(Duration::from_millis(100));
         seen = on_disk(at);
     }
-    let root = at.ancestors().find(|at| at.ends_with("LosOS")).unwrap();
-    for entry in fs::read_dir(root).unwrap() {
-        eprintln!("there: {entry:?}");
-    }
-    eprintln!("record: {:?}", walk(root.parent().unwrap()));
     panic!("{} is {seen:?}", at.display());
-}
-
-fn walk(at: &Path) -> Vec<String> {
-    let mut all = Vec::new();
-    for entry in fs::read_dir(at).unwrap().flatten() {
-        let path = entry.path();
-        all.push(path.display().to_string());
-        if path.is_dir() { all.extend(walk(&path)); }
-        else if path.to_string_lossy().contains("sync") { all.push(fs::read_to_string(&path).unwrap_or_default()); }
-    }
-    all
 }
 
 /// What **Free up space** does.
@@ -78,6 +62,7 @@ fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
         .try_init();
     let pair = Pair::beside(&std::env::current_dir().unwrap());
     pair.set("notes.txt", "from the box");
+    pair.cloud.shelf().put("Plans", Ok(None));
     pair.set("Plans/trip.txt", "tea and bread");
     let folder = pair.folder();
     folder.want(true).unwrap();
@@ -92,8 +77,7 @@ fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
                     device: "thinkpad",
                 },
             }
-            .run(|| !ends.load(Ordering::SeqCst), |status| tracing::debug!(?status, "now"))
-            .inspect_err(|error| tracing::debug!(?error, "ended"))
+            .run(|| !ends.load(Ordering::SeqCst), |_| {})
         });
         let _ends = Ends(&ends);
         let (notes, trip) = (pair.at("notes.txt"), pair.at("Plans/trip.txt"));
