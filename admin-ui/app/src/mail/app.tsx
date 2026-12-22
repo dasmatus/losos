@@ -24,7 +24,6 @@ import { openReport } from "@/components/report-dialog";
 import { MailHtml } from "./pictures";
 import * as React from "react";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-
 import { Button } from "@/components/ui/button";
 import { PersonAvatar, type PersonLike } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -76,6 +75,8 @@ import { useLocale, useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
 import { contextMenu, type MenuBuilder, type MenuItem } from "@/lib/context-menu";
 import { PeopleField } from "@/contacts/suggest";
+import { Sender } from "./sender";
+import { useOpenLink } from "./open-link";
 import { readMailIntent, withoutMailIntent } from "@/lib/intents";
 import { cn } from "@/lib/utils";
 import {
@@ -162,7 +163,7 @@ function Failed({ text, onRetry, className }: { text: string; onRetry?: () => vo
 
 /* Whom an address draws as: a person on the box with their picture and
  * colour (GET /api/profiles), anyone else by their initials. */
-type Faces = (address: MailAddress) => PersonLike;
+export type Faces = (address: MailAddress) => PersonLike;
 
 function useFaces(home: MailHome): Faces {
   const [byAddress, setByAddress] = React.useState<ReadonlyMap<string, PersonLike>>(new Map());
@@ -407,6 +408,7 @@ function Mailbox({ home, onHome }: { home: MailHome; onHome: (home: MailHome) =>
       setOpenError(message(error));
     }
   };
+  useOpenLink((id) => void openMessage(id));
 
   const act = async (work: () => Promise<unknown>, done: MessageKey, close = false) => {
     try {
@@ -1295,13 +1297,7 @@ function Reader({
           <h2 className="text-[17px] leading-tight font-semibold tracking-tight break-words">
             {opened?.subject || m.subject || t("mail.noSubject")}
           </h2>
-          <p className="flex items-center gap-2 pt-1 text-sm break-words">
-            {m.from[0] !== undefined && <PersonAvatar person={faces(m.from[0])} size="sm" />}
-            <span className="min-w-0">
-              <span className="text-muted">{t("mail.from")} </span>
-              {m.from.map(full).join(", ")}
-            </span>
-          </p>
+          <Sender from={m.from} faces={faces} full={full} own={home.address} />
           {m.to.length > 0 && (
             <p className="text-sm break-words">
               <span className="text-muted">{t("mail.to")} </span>

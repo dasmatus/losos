@@ -70,6 +70,24 @@ a **Napísať niekomu** v Chate pri písaní ponúkajú vaše kontakty popri
 ľuďoch na zariadení. Kto je na zariadení a zároveň vo vašom adresári, sa
 zobrazí raz, ako váš kontakt.
 
+## Z mena alebo obrázka \{#from-a-name}
+
+Kliknite na meno alebo obrázok človeka v Chate, Pošte, Kalendári, LosOS
+Repos, Moderovaní alebo v Používateľoch a priamo na mieste sa otvorí jeho
+karta. Začína sa malou verziou jeho profilu a pokračuje tým, čo máte spoločné:
+
+- **Chat** zobrazí vaše priame správy a miestnosti, v ktorých ste obaja.
+- **Pošta** zobrazí najnovšie správy medzi vami. Pošta v koši a v spame sa
+  neukáže.
+- **Fórum** zobrazí, čo napísal na fóre a na svojom blogu.
+
+Karta ukazuje len to, čo si už teraz môžete otvoriť aj sami. Aplikácia, ktorá
+na zariadení nebeží alebo v ktorej spolu nič nemáte, sa vynechá.
+
+**Pridať do kontaktov** ho jedným kliknutím uloží do vášho adresára aj
+s obrázkom, e-mailovou adresou a adresou v chate. Ak tam už je, tlačidlo
+otvorí jeho stránku.
+
 ## Pridávanie a úpravy \{#adding-and-editing}
 
 **Nový kontakt** otvorí editor. Povinné je len meno. **Ďalšie polia**
