@@ -1,20 +1,25 @@
-/* Connect: an address, the box's certificate when it is its own, then
- * the box's own web UI; LosOS Login inside it when no session. */
+/* Connect: an address, the box's certificate when it is its own, then the
+ * sign-in with `losos` (use-enter.ts), which ends at the box or at Set up. */
 
 import * as React from "react";
 
 import { useT } from "@/lib/i18n-react";
-import { glue, groupPin, GlueError, type Found, type Host, type Probe } from "../glue";
+import type { View } from "../desk";
+import { glue, groupPin, GlueError, words, type Found, type Host, type Probe } from "../glue";
 import { Action, Field, Note, Panel } from "../kit";
+import { Row } from "./Row";
+import { SigningIn } from "./SigningIn";
+import { useEnter } from "./use-enter";
 
 type Step =
   | { kind: "address" }
   | { kind: "asking" }
   | { kind: "certificate"; probe: Probe };
 
-export function Connect() {
+export function Connect({ last }: { last: View }) {
   const t = useT();
-  const [address, setAddress] = React.useState("");
+  const entering = useEnter(last);
+  const [address, setAddress] = React.useState(last.url ?? "");
   const [step, setStep] = React.useState<Step>({ kind: "address" });
   const [problem, setProblem] = React.useState<string | null>(null);
 
@@ -32,12 +37,13 @@ export function Connect() {
   }, [look]);
 
   const fail = (e: unknown) => {
-    setProblem(e instanceof GlueError ? [e.message, e.help].filter(Boolean).join(" ") : String(e));
+    setProblem(words(e));
     setStep({ kind: "address" });
   };
 
-  const openBox = async (url: string, accepted: string | null) => {
-    await glue.openBox(url, accepted);
+  const openBox = (url: string, accepted: string | null) => {
+    setStep({ kind: "address" });
+    void entering.enter(url, accepted);
   };
 
   /* A found or saved box takes exactly the typed address's path: probe,
@@ -56,7 +62,7 @@ export function Connect() {
         setStep({ kind: "certificate", probe });
         return;
       }
-      await openBox(probe.url, null);
+      openBox(probe.url, null);
     } catch (e) {
       fail(e);
     }
@@ -76,6 +82,8 @@ export function Connect() {
     setAddress(found.url);
     void connect(found.url);
   };
+
+  if (entering.stage !== null) return <SigningIn entering={entering} />;
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 p-6">
@@ -143,7 +151,7 @@ export function Connect() {
             <Action onClick={() => setStep({ kind: "address" })}>{t("native.cert.back")}</Action>
             <Action
               primary
-              onClick={() => void openBox(step.probe.url, step.probe.certificate).catch(fail)}
+              onClick={() => openBox(step.probe.url, step.probe.certificate)}
             >
               {t("native.cert.same")}
             </Action>
@@ -151,24 +159,5 @@ export function Connect() {
         </Panel>
       )}
     </div>
-  );
-}
-
-function Row({
-  name,
-  detail,
-  disabled,
-  onClick,
-}: {
-  name: string;
-  detail: string;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Action className="h-auto w-full flex-col items-start gap-0.5 py-2 text-left" disabled={disabled} onClick={onClick}>
-      <span className="font-medium">{name}</span>
-      <span className="text-xs text-muted">{detail}</span>
-    </Action>
   );
 }

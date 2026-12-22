@@ -8,8 +8,12 @@ use clap::{ArgAction, Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use crate::i18n::t;
 use crate::VERSION;
 
+mod auth;
+mod computer;
 mod help;
 
+pub use auth::AuthCommand;
+pub use computer::{CloudCommand, ReposCommand};
 use help::Help;
 
 #[derive(Debug, Parser)]
@@ -44,6 +48,9 @@ pub struct Global {
     #[arg(long, global = true, value_name = "dark|light", value_parser = ["dark", "light"], hide_possible_values = true)]
     pub theme: Option<String>,
 
+    #[arg(long = "json", global = true)]
+    pub events: bool,
+
     #[arg(short, long, global = true, action = ArgAction::Count)]
     pub verbose: u8,
 
@@ -71,6 +78,10 @@ pub enum Command {
     Logout {
         #[arg(value_name = "URL")]
         url: String,
+    },
+    Auth {
+        #[command(subcommand)]
+        command: AuthCommand,
     },
     Hosts,
     Key {
@@ -200,28 +211,6 @@ pub enum OptionsCommand {
         name: String,
         #[arg(long)]
         yes: bool,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum CloudCommand {
-    Setup {
-        #[arg(long, value_name = "NAME")]
-        device: Option<String>,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum ReposCommand {
-    Setup {
-        #[arg(long, value_name = "NAME")]
-        device: Option<String>,
-    },
-    /// git's credential helper protocol, for the helper `git setup` names.
-    #[command(hide = true)]
-    Credential {
-        #[arg(value_name = "ACTION")]
-        action: String,
     },
 }
 

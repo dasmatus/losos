@@ -1,7 +1,8 @@
 //! The `LosOS` app's commands: find a box (saved, or announced over mDNS),
 //! check its certificate with `losos::app::Client` and open the box's own
-//! web UI in the window, behind the pinning gate (`guard`), where `LosOS`
-//! Login signs in. The app keeps no tokens; the session is the web view's.
+//! web UI in the window, behind the pinning gate (`guard`). Where there is
+//! a `losos` for this computer, the app signs in with `losos auth login`
+//! (`setup`); the keychain has the token and the web view its session.
 //!
 //! The losos client is blocking (ureq), so every box command runs on
 //! Tauri's blocking pool, never on the main thread.
@@ -16,21 +17,30 @@ use losos::vault::HostKind;
 use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
 
+mod bridge;
+mod desk;
 mod guard;
 #[cfg(target_os = "macos")]
 mod keychain;
+#[cfg(desktop)]
+mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod pem;
 mod saved;
+mod setup;
+mod signing;
+mod terminal;
 mod window;
+mod work;
 
+use desk::{Desk, Place};
 use guard::Guard;
 use open::Open;
 use window::Window;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Failure {
     code: String,
     message: String,
@@ -156,6 +166,10 @@ async fn open_box(
     .map_err(|e| Failure::new("losos::glue", e.to_string()))??;
     // Every connection the page makes is checked again, by the gate.
     guard.hold(&window, &probe)?;
+    window.state::<Desk>().begin(Some(Place {
+        url: probe.url.clone(),
+        pin: probe.certificate,
+    }));
     Open::navigate(&window, &probe.url)
 }
 
@@ -182,15 +196,26 @@ fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
     set
 }
 
-/// The window's page when it started, for Switch box.
-#[cfg(desktop)]
+/// The window's page when it started, for Switch box and setting up.
 struct Start(tauri::Url);
+
+impl Start {
+    fn open(app: &tauri::AppHandle) {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.navigate(app.state::<Start>().0.clone());
+        }
+    }
+}
 
 /// # Panics
 /// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let boxes: fn(tauri::ipc::Invoke) -> bool =
+        tauri::generate_handler![hosts, discover, probe, open_box, set_title, set_glass];
     tauri::Builder::default()
+        .manage(Desk::default())
+        .plugin(bridge::Bridge::plugin())
         .setup(|app| {
             let boxes = app.path().app_data_dir()?.join("boxes.json");
             app.manage(Shared {
@@ -203,41 +228,12 @@ pub fn run() {
             }));
 
             let main = Guard::start(app)?;
-
+            app.manage(Start(main.url()?));
             #[cfg(desktop)]
-            {
-                let switch = tauri::menu::MenuItem::with_id(
-                    app,
-                    "switch-box",
-                    losos::tr!("tui.app.switchBox"),
-                    true,
-                    Some("CmdOrCtrl+Shift+O"),
-                )?;
-                let submenu = tauri::menu::Submenu::with_items(app, "LosOS", true, &[&switch])?;
-                let menu = tauri::menu::Menu::default(app.handle())?;
-                // Second: on macOS the first submenu is the application menu.
-                menu.insert(&submenu, 1)?;
-                app.set_menu(menu)?;
-
-                let start = main.url()?;
-                app.manage(Start(start));
-                app.on_menu_event(|app, event| {
-                    if event.id() == "switch-box" {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let start = app.state::<Start>();
-                            let _ = window.navigate(start.0.clone());
-                        }
-                    }
-                });
-            }
-
-            #[cfg(mobile)]
-            drop(main);
+            menu::Items::add(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            hosts, discover, probe, open_box, set_title, set_glass
-        ])
+        .invoke_handler(move |invoke| setup::Setup::invoked(invoke).is_none_or(boxes))
         .run(tauri::generate_context!())
         .expect("the LosOS app could not start");
 }

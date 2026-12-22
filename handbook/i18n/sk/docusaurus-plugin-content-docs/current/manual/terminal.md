@@ -22,6 +22,9 @@ Beží na 64-bitovom x86 Linuxe.
 
 ## Nainštalujte klienta
 
+[Aplikácia LosOS](offline-and-installing#set-up-from-the-app) ho nainštaluje
+za vás. Ručne ho nainštalujete takto:
+
 ```sh
 curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
 unzip -o losos-pages-updates.zip -d losos-pages-updates
@@ -170,3 +173,11 @@ Skončí s 1, keď zariadenie odpovie chybou, takže to skript vie skontrolovať
 `login` v skripte vypíše ten istý odkaz a čaká. Keď je certifikát vlastný
 certifikát zariadenia, odovzdajte jeho SHA-256 ako `--fingerprint`, ten,
 ktorý ukazuje prehliadač, aby sa skript nemusel pýtať.
+
+`losos auth status` povie, kto je prihlásený, a `losos auth token` vypíše
+prístupový token pre iný program; ak čoskoro vyprší, najprv ho obnoví.
+`losos auth login` a `losos auth logout` sú to isté ako `losos login`
+a `losos logout`. S `--json` príkaz vypisuje jeden objekt JSON na riadok,
+napríklad `{"event":"approve","link":"…","code":"…"}`, kým na vás čaká
+v LosOS Login. Kto má token, môže až hodinu konať za vás, preto si ho nikam
+nezapisujte.
