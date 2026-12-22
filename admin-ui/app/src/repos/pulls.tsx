@@ -3,7 +3,8 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Hint } from "@/components/hint";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useT } from "@/lib/i18n-react";
@@ -14,7 +15,14 @@ import { useLoad } from "./store";
 import { gp } from "./paths";
 import { Plus } from "@keyline-icons/react";
 
-/* A repository's pull requests, open or closed. */
+/* A repository's pull requests, open or closed. A row is its title, state
+ * and author; the number, age and branches are the title's tooltip. */
+
+function pullMeta(p: Issue, opened: string, full: string): string {
+  const head = p.pull_request?.head;
+  const branches = head === null || head === undefined ? "" : ` · ${head} → ${p.pull_request?.base ?? ""}`;
+  return `#${p.number} · ${opened} (${full})${branches}`;
+}
 
 export function PullsView() {
   return <WithRepo>{(repo) => <Pulls repo={repo} />}</WithRepo>;
@@ -63,8 +71,11 @@ function Pulls({ repo }: { repo: Repo }) {
       ) : pulls.data.length === 0 ? (
         <Empty className="min-h-56">
           <EmptyHeader>
-            <EmptyTitle>{t(state === "open" ? "git.pulls.noneOpen" : "git.pulls.noneClosed")}</EmptyTitle>
-            <EmptyDescription>{t("git.pulls.noneBody")}</EmptyDescription>
+            <EmptyTitle>
+              <Hint text={t("git.pulls.noneBody")}>
+                <span>{t(state === "open" ? "git.pulls.noneOpen" : "git.pulls.noneClosed")}</span>
+              </Hint>
+            </EmptyTitle>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -73,24 +84,15 @@ function Pulls({ repo }: { repo: Repo }) {
             {pulls.data.map((p) => (
               <TableRow key={p.number}>
                 <TableCell>
-                  <div className="flex min-w-0 flex-col gap-1 py-0.5">
-                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 py-0.5">
+                    <Hint text={pullMeta(p, t("git.pulls.opened", { when: when(p.created_at) }), whenFull(p.created_at))} focusable={false}>
                       <Link to={gp(`${base}/pulls/${p.number}`)} className="truncate font-medium text-ink hover:underline">
                         {p.title}
                       </Link>
-                      <PullState pull={p} />
-                    </span>
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
-                      <span>#{p.number}</span>
-                      <Person login={p.user.login} />
-                      <span title={whenFull(p.created_at)}>{t("git.pulls.opened", { when: when(p.created_at) })}</span>
-                      {p.pull_request?.head !== null && p.pull_request?.head !== undefined && (
-                        <span className="font-mono text-[12px]">
-                          {p.pull_request.head} → {p.pull_request.base}
-                        </span>
-                      )}
-                    </span>
-                  </div>
+                    </Hint>
+                    <PullState pull={p} />
+                    <Person login={p.user.login} />
+                  </span>
                 </TableCell>
               </TableRow>
             ))}

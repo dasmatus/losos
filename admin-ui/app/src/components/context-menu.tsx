@@ -320,7 +320,7 @@ export function ContextMenuHost({
                   ref={popup}
                   data-slot="context-menu"
                   aria-label={shown.label}
-                  finalFocus={{ current: shown.returnFocus }}
+                  finalFocus={() => (shown.returnFocus?.isConnected && shown.returnFocus !== document.body ? shown.returnFocus : false)}
                   className={POPUP}
                 >
                   <Sections sections={shown.sections} />
