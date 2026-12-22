@@ -1115,8 +1115,8 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow === 'hidden' || getComputedStyle(document.body).overflow === 'hidden'), true, 'the page behind the sheet still scrolls');
   await nav(page).locator('a[aria-current="page"]').filter({ hasText: 'Mesh' }).waitFor();
   // A page the bar does not name lights More instead.
-  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click();
-  await nav(page).getByRole('link', { name: 'About', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click(); // The fold opens before About is pressed:
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))).then(() => nav(page).getByRole('link', { name: 'About', exact: true }).click());
   await page.waitForURL(origin + '/settings/about');
   await sheet.waitFor({ state: 'detached' });
   assert.equal(await bar.locator('a[aria-current="page"]').count(), 0);
