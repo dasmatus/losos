@@ -93,7 +93,8 @@
   const corner = () => {
     const box = document.createElement("div");
     box.dataset.lososAppCorner = "";
-    const place = { position: "fixed", top: "4px", right: "4px", zIndex: 2147483647, display: "flex" };
+    const edge = app.look === "windows" ? "0" : "4px";
+    const place = { position: "fixed", top: edge, right: edge, zIndex: 2147483647, display: "flex" };
     Object.assign(box.style, place, { color: "CanvasText" });
     const away = local ? [] : app.actions.filter((action) => action.name === "switch-box");
     box.append(...away.map(control), ...contents.window());
@@ -103,6 +104,7 @@
   const fill = () => {
     const slots = document.querySelectorAll("[data-losos-app-slot]");
     for (const slot of slots) {
+      slot.dataset.look = app.look;
       const make = contents[slot.dataset.lososAppSlot];
       if (make && slot.childElementCount === 0) slot.append(...make());
     }

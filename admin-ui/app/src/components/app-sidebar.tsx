@@ -41,13 +41,13 @@ import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
-import { AppActionsSlot, AppWindowSlot } from "@/components/app-slots";
+import { AppActionsSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import { Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -527,7 +527,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
       >
         {!isMobile && (
           <SidebarHeader>
-            <AppWindowSlot />
+            <AppWindowSpace />
             <div className="flex items-center gap-2 group-data-[collapsible=icon]/sidebar:flex-col">
               <TooltipProvider>
                 <Tooltip>

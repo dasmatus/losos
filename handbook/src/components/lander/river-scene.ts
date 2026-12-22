@@ -22,6 +22,7 @@ export class RiverScene {
   readonly captions: HTMLElement[];
   camera: Camera = {x: 0, y: 0, unit: 1};
   salmonX = 0;
+  turn = 0;
   speed = 0;
   under = true;
   painted = 0;
@@ -90,7 +91,8 @@ export class RiverScene {
     const {x: left, y: top, unit} = this.camera;
     const [x, y] = [place(story, Axis.X), place(story, Axis.Y)];
     const across = (x - left) * unit;
-    canvas.style.transform = `translate3d(${across - canvas.offsetWidth * 0.55}px,${(y - top) * unit - canvas.offsetHeight / 2}px,0) rotate(${lean(story) * 0.8}rad)`;
+    this.turn = lean(story) * 0.8;
+    canvas.style.transform = `translate3d(${across - canvas.offsetWidth * 0.55}px,${(y - top) * unit - canvas.offsetHeight / 2}px,0) rotate(${this.turn}rad)`;
     this.speed = Math.abs(x - this.salmonX);
     this.salmonX = x;
     const atSea = x < 3860;

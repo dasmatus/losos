@@ -2,10 +2,10 @@
  * script (src-tauri/src/frame.js) puts the window's buttons and its actions
  * into the places the sidebar keeps for them (src/components/app-slots.tsx).
  *
- * What is checked, under the box's own policy: the buttons are in the
- * sidebar and each reaches the app; the page makes the space by nginx's
+ * What is checked, under the box's own policy: the buttons are in
+ * the window's top right corner and each reaches the app; the page makes the space by nginx's
  * cookie before the script runs; macOS keeps its own buttons and only the
- * space; a narrow window has them in a strip; a browser has no trace.
+ * space; a narrow window has them there too; a browser has no trace.
  *
  * LOSOS_SHOTS=<dir> also writes a screenshot of each there. */
 
@@ -78,9 +78,15 @@ const shot = async (page: Page, name: string) => {
 const acts = (page: Page) => page.evaluate(() => (window as unknown as InPage).__acts);
 
 for (const style of ['gnome', 'windows']) {
-  await check(`the sidebar holds the window's buttons, ${style}`, async () => {
+  await check(`the window's buttons are in its top right corner, ${style}`, async () => {
     const { page, close } = await open({ controls: 'page', style });
-    const held = page.locator('nav [data-losos-app-slot=window]');
+    const held = page.locator('[data-losos-app-slot=window]');
+    const box = await held.boundingBox();
+    assert.equal(box?.y, 0);
+    // The scroll bar's own lane is outside of it.
+    assert.ok(box.x + box.width >= 1164);
+    const first = await page.locator('[data-shell-body] > main > *').first().boundingBox();
+    assert.ok(first !== null && first.y >= box.height);
     for (const name of ['Minimize', 'Maximize', 'Close']) await held.getByRole('button', { name }).click();
     const done = await acts(page);
     assert.deepEqual(['minimize', 'maximize', 'close'].filter((name) => !done.includes(name)), []);
@@ -116,31 +122,30 @@ await check('the top of the window moves it, and a button there does not', async
   await page.mouse.up();
   assert.ok((await acts(page)).includes('drag'));
   await page.evaluate(() => ((window as unknown as InPage).__acts.length = 0));
-  await page.locator('nav').getByRole('button', { name: 'Minimize' }).click();
+  await page.locator('[data-losos-app-slot=window]').getByRole('button', { name: 'Minimize' }).click();
   assert.ok(!(await acts(page)).includes('drag'));
   await close();
 });
 
 await check('the space is there before the app puts anything in it', async () => {
   const { page, close } = await open({ controls: 'page', script: false });
-  const held = await page.locator('nav [data-losos-app-slot=window]').boundingBox();
-  assert.equal(held?.height, 32);
+  const main = page.locator('[data-shell-body] > main');
+  assert.equal(await main.evaluate((at) => getComputedStyle(at).paddingTop), '40px');
   await close();
 });
 
 await check('macOS keeps its own buttons and the page only their space', async () => {
   const { page, close } = await open({ controls: 'system' });
-  const held = page.locator('nav [data-losos-app-slot=window]');
-  assert.equal((await held.boundingBox())?.height, 32);
-  assert.equal(await held.locator('button').count(), 0);
+  assert.equal((await page.locator('nav [data-losos-app-space]').boundingBox())?.height, 32);
+  assert.equal(await page.locator('[data-losos-app-slot=window] button').count(), 0);
   assert.equal(await page.locator('[data-losos-app-corner]').count(), 0);
   await shot(page, 'app-window-macos');
   await close();
 });
 
-await check('a narrow window has the buttons in a strip across its top', async () => {
+await check('a narrow window has them in the same corner', async () => {
   const { page, close } = await open({ controls: 'page', width: 440 });
-  await page.locator('[data-strip]').getByRole('button', { name: 'Close' }).click();
+  await page.locator('[data-losos-app-slot=window]').getByRole('button', { name: 'Close' }).click();
   assert.ok((await acts(page)).includes('close'));
   await shot(page, 'app-window-narrow');
   await close();
@@ -157,7 +162,7 @@ await check('the app on an iPhone is not told to install LosOS', async () => {
 
 await check('a browser shows no trace of it', async () => {
   const { page, close } = await open({});
-  assert.equal(await page.locator('[data-losos-app-slot]:visible').count(), 0);
+  assert.equal(await page.locator(':is([data-losos-app-slot], [data-losos-app-space]):visible').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.lososApp), undefined);
   await close();
 });

@@ -281,10 +281,10 @@ The box's pages see `window.__LOSOS_APP__` in the app and may link to
 The window has no title bar. The app's user agent ends in `LosOSApp/<version>
 (page)`, or `(system)` on macOS, whose own buttons stay. nginx answers it with
 the cookie `losos_app` (`modules/app-window.nix`), which makes the web UI keep
-places for the app (`src/components/app-slots.tsx`): the window's buttons at
-the top of the sidebar, its actions and the state of syncing at the foot.
-`frame.js` fills only those. A page without them gets the buttons in its
-corner. The user agent and the cookie change the layout and open nothing.
+places for the app (`src/components/app-slots.tsx`): the window's buttons in
+its top right corner on Windows and Linux, macOS's own over the sidebar, and
+the app's actions and the state of syncing at the sidebar's foot. `frame.js`
+fills only those. A page without them gets the buttons in the same corner. The user agent and the cookie change the layout and open nothing.
 
 ### Syncing
 
