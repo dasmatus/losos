@@ -46,15 +46,24 @@ oder du sie nicht erlaubt hast, bist du mit ausgeschalteter Kamera dabei,
 und eine Meldung sagt das; die anderen hören dich wie gewohnt. Ohne
 Mikrofon hörst du nur zu, und der Mikrofonknopf fragt erneut danach.
 
-In einer Direktnachricht bekommt die andere Person in der Ecke ihrer
-Chat-Seite eine Karte, die anderthalb Minuten lang klingelt. In einem Raum
+In einer Direktnachricht bekommt die andere Person eine Karte in der Ecke
+der Seite der Box, die sie gerade offen hat, auch in LosOS Cloud und in den
+Einstellungen, und sie klingelt anderthalb Minuten lang. In einem Raum
 bekommen alle sie, wenn die Person, die den Anruf startet, den ganzen Raum
 benachrichtigen darf, was standardmäßig ein Raum-Admin ist; sonst sehen die
 anderen den Anruf in der Zeitleiste. **Annehmen** tritt so bei, wie der
 Anruf gestartet wurde. Bei einem Videoanruf tritt **Ohne Video annehmen**
 nur mit dem Mikrofon bei. **Ablehnen** blendet die Karte aus. In einer
 Direktnachricht erfährt es auch die Person, die anruft, und ihr Anruf
-schließt sich.
+schließt sich. Die Knöpfe der Karte sind Symbole; den Namen zeigt der
+Mauszeiger, wenn er darauf ruht.
+
+Nimmst du außerhalb des Chats an, öffnet sich der Anruf über der Seite, auf
+der du bist, und danach ist sie so, wie du sie verlassen hast. LosOS Chat in
+einem anderen Tab desselben Browsers wartet, bis der Anruf vorbei ist, und
+verbindet sich dann wieder. Bist du schon in einem Anruf, sagt dir das
+Annehmen das und ändert nichts. Einen Anruf, den du nicht angenommen hast,
+findest du unter der Glocke, mit Symbolen zum Zurückrufen und zum Schreiben.
 
 Die Zeitleiste des Raums zeigt, dass ein Anruf begonnen hat. Solange er
 läuft, hat die Zeile einen Knopf **Beitreten**, damit auch zurückkommen

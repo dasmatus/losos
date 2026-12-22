@@ -53,6 +53,20 @@ shows no warning. The certificate does not contain the IP address, so
 `https://<address>` always warns. Use plain `http://<address>` or the name
 instead.
 
+## In the LosOS app
+
+The LosOS app does not need the certificate installed. The first time you
+open a box, it shows the certificate's fingerprint for you to compare with
+the one under Access in the box's web pages, then keeps it. After that, every
+connection the app's window makes to the box goes through a small proxy
+inside the app, which lets it through only if the box shows that same
+certificate. Another certificate is refused, even one your computer would
+trust, such as one from a company's inspecting proxy. On macOS (version 14
+or newer) the app asks for your password once per box, to let the keychain
+trust the app's own certificate for that box. The phone apps cannot route
+their window through such a proxy yet, so they open only boxes whose
+certificate a public authority signed. Use the browser on a phone otherwise.
+
 ## "Find my box"
 
 If you would rather not read a screen and type an address, open

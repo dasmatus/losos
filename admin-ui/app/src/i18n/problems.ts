@@ -95,7 +95,6 @@ export default defineMessages({
   },
   "problems.read": { en: "Read the report", sk: "Prečítať hlásenie", de: "Bericht lesen" },
   "problems.readAndSend": { en: "Read and send", sk: "Prečítať a odoslať", de: "Lesen und senden" },
-  "problems.whatToDo": { en: "What to do", sk: "Čo robiť", de: "Was tun" },
   "problems.dismiss": { en: "Dismiss", sk: "Skryť", de: "Ausblenden" },
   "problems.dismissFailed": {
     en: "Could not dismiss the problem.",
@@ -105,7 +104,6 @@ export default defineMessages({
   "problems.badge.failed": { en: "Error", sk: "Chyba", de: "Fehler" },
   "problems.badge.crashed": { en: "Crash", sk: "Pád", de: "Absturz" },
   "problems.badge.outOfMemory": { en: "Out of memory", sk: "Málo pamäte", de: "Kein Speicher" },
-  "problems.badge.stoodStill": { en: "Stood still", sk: "Zastavenie", de: "Stillstand" },
   "problems.badge.documented": {
     en: "In the handbook: {title}",
     sk: "V príručke: {title}",

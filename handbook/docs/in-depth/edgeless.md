@@ -103,7 +103,7 @@ The same complete two-appliance walk can be shown in a browser with Bun and
 Nix:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --edge none
 ```
 
 Add `--pause` after the final `-` to wait for Enter at each step. The demo

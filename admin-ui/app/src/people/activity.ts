@@ -1,0 +1,57 @@
+import { call, type MailSummary, type RequestOptions } from "@/lib/api";
+import type { Met } from "./who";
+
+/* What the reader and one person share, app by app. Each answers for the
+ * signed-in reader alone: rooms both are in, mail in the reader's own
+ * mailbox, and what the person wrote where the whole box can read it. */
+
+/** A chat room both are in. */
+export interface SharedRoom {
+  id: string;
+  name: string | null;
+  direct: boolean;
+  at: number | null;
+  /** The last thing they wrote, which only Chat's own page can read. */
+  said?: string;
+}
+
+/** Something they wrote in LosOS Forum or on their blog. */
+export interface Written {
+  kind: "topic" | "reply" | "message" | "article";
+  title: string;
+  excerpt: string;
+  url: string;
+  /** In seconds. */
+  at: number;
+}
+
+export async function sharedRooms(met: Met, options: RequestOptions): Promise<SharedRoom[]> {
+  if (met.name === null) return [];
+  const answer = await call<{ rooms: SharedRoom[] }>(`/api/chat/rooms?with=${encodeURIComponent(met.name)}`, options);
+  return answer.rooms;
+}
+
+export async function mailWith(met: Met, options: RequestOptions): Promise<MailSummary[]> {
+  const address = met.address ?? (met.name === null ? met.emails[0] : undefined);
+  if (address === undefined && met.name === null) return [];
+  const who = new URLSearchParams(address === undefined ? { person: met.name ?? "" } : { address });
+  const answer = await call<{ messages: MailSummary[] }>(`/api/mail/with?${who.toString()}`, options);
+  return answer.messages;
+}
+
+export async function writtenBy(met: Met, options: RequestOptions): Promise<Written[]> {
+  if (met.name === null) return [];
+  const answer = await call<{ items: Written[] }>(`/api/forum/people/${encodeURIComponent(met.name)}`, options);
+  return answer.items;
+}
+
+/** The rooms Chat's own page knows of, over the ones the box listed: they
+ *  carry names, words and people on other servers. Direct chats first. */
+export function joinRooms(listed: readonly SharedRoom[], live: readonly SharedRoom[]): SharedRoom[] {
+  const rooms = new Map(listed.map((room) => [room.id, room]));
+  for (const room of live) {
+    const known = rooms.get(room.id);
+    rooms.set(room.id, { ...known, ...room, at: Math.max(known?.at ?? 0, room.at ?? 0) || null });
+  }
+  return [...rooms.values()].sort((a, b) => Number(b.direct) - Number(a.direct) || (b.at ?? 0) - (a.at ?? 0));
+}

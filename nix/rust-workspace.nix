@@ -7,6 +7,7 @@
 let
   inherit (pkgs) lib;
   members = [
+    "admin-ui/app/pin-gate"
     "admin-ui/app/src-tauri"
     "admin-ui/lab/core"
     "admin-ui/tui"
@@ -44,6 +45,6 @@ in
         ./../Cargo.lock
       ];
     };
-    hash = "sha256-XrpgkBWwKvZj2WZpmgeGhG5CK2PbrzwHl104zvK7mFs=";
+    hash = "sha256-cKQ2caw/lLMxOj5HhWR3AUtKK0GNBydOTbxeQ8l1cTE=";
   };
 }

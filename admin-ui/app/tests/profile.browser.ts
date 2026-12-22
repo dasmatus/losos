@@ -231,11 +231,11 @@ await check('a fresh profile is the initials on the colour of the name', async (
 await check('a full name saved in Your details moves onto the profile card', async () => {
   const { page, context, errors } = await open();
   const card = page.getByTestId('profile-card');
-  await card.waitFor();
   assert.equal(await card.locator('[data-slot=avatar]').innerText(), 'EN');
   await page.getByTestId('account-name').fill('Eva Horváth');
   await page.getByTestId('account-details-save').click();
-  await card.getByText('Eva Horváth').waitFor();
+  await card.getByText('Eva Horváth').waitFor(); // A small change of one's own never enters the bell's list.
+  assert.equal(await page.evaluate(() => localStorage.getItem('losos.notificationCentre.v1')), null);
   assert.equal(await card.locator('[data-slot=avatar]').innerText(), 'EH');
   assert.deepEqual(errors, []);
   await context.close();
@@ -484,7 +484,7 @@ await check('the banner is blurred behind the sidebar card, and the whole card o
   // No banner: the wash of their colour, and no arrow anywhere on the card.
   await card.locator('[data-slot=person-card-backdrop][data-accent=violet]').waitFor();
   assert.equal(await card.getByTestId('person-card-banner').count(), 0);
-  assert.equal(await card.locator('svg').count(), 0, 'the card still draws an arrow');
+  assert.equal(await card.locator('svg:not([data-testid=offline-sync-status] *)').count(), 0, 'the card still draws an arrow (the sync check aside)');
 
   box.images['eva/banner'] = await photo(page, 1500, 500);
   box.profile.banner = '/api/profiles/eva/banner?v=9';
