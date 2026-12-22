@@ -37,7 +37,7 @@ p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
 p384 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
 ed25519-dalek = "3"
 x509-cert = { version = "0.3", default-features = false }
-base64 = "0.22"
+base64 = "0.23"
 
 [lints]
 workspace = true
