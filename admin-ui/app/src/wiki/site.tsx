@@ -15,6 +15,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DisplayMenu } from "@/components/preferences-menu";
+import { ReaderFrame } from "@/components/reader-frame";
 import { Spinner } from "@/components/ui/spinner";
 import { git, GitError, type Wiki, type WikiHit, type WikiPage, type WikiSpace } from "@/repos/api";
 import { useLocale, useT } from "@/lib/i18n-react";
@@ -87,7 +88,7 @@ export function WikiSite() {
   }, [space]);
 
   return (
-    <div className="losos-shell min-h-dvh text-ink" data-wiki-site-root>
+    <ReaderFrame data-wiki-site-root>
       <Header title={space?.repo ?? ""} home={space?.base ?? ROOT} go={go} signedIn={me.data !== null} />
       {space === null ? (
         <Directory go={go} />
@@ -98,7 +99,7 @@ export function WikiSite() {
       ) : (
         <Space owner={space.owner} repo={space.repo} base={space.base} wiki={wiki.data} path={path} go={go} />
       )}
-    </div>
+    </ReaderFrame>
   );
 }
 
@@ -168,11 +169,9 @@ function Directory({ go }: { go: (url: string) => void }) {
   const spaces: WikiSpace[] = (list.data?.wikis ?? []).filter((s) => s.pages > 0);
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 sm:px-6" data-wiki-directory>
-      <div className="flex flex-col gap-1">
-        <Hint text={t("wiki.site.summary")}>
-          <h1 className="w-fit text-[22px] font-semibold tracking-tight">{t("wiki.site.title")}</h1>
-        </Hint>
-      </div>
+      <Hint text={t("wiki.site.summary")}>
+        <h1 className="w-fit text-[22px] font-semibold tracking-tight">{t("wiki.site.title")}</h1>
+      </Hint>
       {list.error !== null ? (
         <Missing error={list.error} signedIn />
       ) : list.data === null ? (
@@ -236,7 +235,7 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
     <div className="mx-auto flex w-full max-w-[96rem] gap-6 px-4 py-6 sm:px-6">
       <aside
         className={cn(
-          "w-64 shrink-0 flex-col gap-3 max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-72 max-lg:overflow-y-auto max-lg:border-r max-lg:border-line max-lg:bg-surface max-lg:p-4 lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto",
+          "w-64 shrink-0 flex-col gap-3 max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-72 max-lg:overflow-y-auto max-lg:border-r max-lg:border-line max-lg:bg-surface max-lg:p-4 lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:rounded-card lg:border lg:border-line lg:bg-surface lg:p-3",
           tree ? "flex" : "hidden",
         )}
         aria-label={t("wiki.pagesOf", { space: repo })}
@@ -278,7 +277,7 @@ function Space({ owner, repo, base, wiki, path, go }: { owner: string; repo: str
             {t("wiki.site.pages")}
           </Button>
         </div>
-        <div className="rounded-card border border-line bg-surface">
+        <div className="rounded-card border border-line bg-surface" data-slot="card">
           {search !== "" ? (
             <Results owner={owner} repo={repo} q={search} base={base} go={go} onOpen={open} />
           ) : !wiki.exists || name === "" ? (
