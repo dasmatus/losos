@@ -35,6 +35,7 @@ import forum from "./forum";
 import games from "./games";
 import git from "./repos";
 import tracker from "./tracker";
+import trackerForm from "./tracker-form";
 import gitReview from "./repos-review";
 import home from "./home";
 import homeDesk from "./home-desk";
@@ -121,7 +122,7 @@ export const MESSAGES = {
   ...notifications,
   ...privacy,
   ...git,
-  ...tracker,
+  ...tracker, ...trackerForm,
   ...gitReview,
   ...install,
   ...installWatch,
@@ -154,8 +155,7 @@ export const MESSAGES = {
   ...pagesDesk,
   ...palette,
   ...pins,
-  ...calls,
-  ...incomingCalls,
+  ...calls, ...incomingCalls,
   ...manage,
   ...chat,
   ...emoji,

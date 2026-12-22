@@ -1076,9 +1076,6 @@
     "admin-ui/app/tests/tour-fixtures.ts": {
       "constant": 9
     },
-    "admin-ui/app/tests/tracker.browser.ts": {
-      "constant": 3
-    },
     "admin-ui/app/tests/tv-fixtures.ts": {
       "constant": 8
     },
@@ -1125,9 +1122,6 @@
       "constant": 4
     },
     "handbook/src/pages/companies.tsx": {
-      "constant": 2
-    },
-    "handbook/src/pages/index.tsx": {
       "constant": 2
     },
     "handbook/src/web-ui/i18n.ts": {
