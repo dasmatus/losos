@@ -98,6 +98,7 @@ mod ci;
 mod ci_artifacts;
 mod hardware;
 mod heartbeat;
+mod jobs;
 use heartbeat::HeartbeatReq;
 mod llm;
 mod manage;
@@ -107,8 +108,6 @@ mod operator;
 mod provider;
 mod publish;
 mod relayed;
-mod rent;
-mod rent_submit;
 mod router;
 mod storage;
 mod stores;
@@ -117,7 +116,6 @@ mod tenants;
 mod uplink_list;
 mod vm;
 
-use rent::ComputeRentReq;
 use tenants::Tenants;
 
 pub use provider::Discovery;
@@ -1950,19 +1948,6 @@ async fn market_rpc(
     ))
 }
 
-/// `POST /market/compute/rent`: submit a fenced rented-compute job
-/// (`SkyPilot` Phase 4). Free only on the caller's own node; anything else is
-/// paid from one of its compute orders first (`server/rent_submit.rs`).
-async fn market_compute_rent(
-    State(st): State<AppState>,
-    Json(req): Json<ComputeRentReq>,
-) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
-    let market = market_tenant(&st, &req.auth).await?;
-    let sharing = sharing_of(&st).await?;
-    let submitted = req.submit(&st, &market, &sharing).await?;
-    Ok((StatusCode::ACCEPTED, Json(submitted)))
-}
-
 /// `GET /market/hardware`: what the operator sells, anonymous like the shelf.
 /// 503 unless the edge runs the market and was given a catalogue.
 async fn market_hardware(State(st): State<AppState>) -> Result<Json<Catalogue>, ApiError> {
@@ -2476,6 +2461,7 @@ async fn fulfil_market(st: &AppState) {
     // A coin payment seen in time completes its order even after the hold
     // ran out, so read the payments before expiring anything.
     market.settle_coins().await;
+    jobs::Jobs::tend(st, market).await;
     match market.expire_stale().await {
         Ok(expired) => {
             for id in expired {

@@ -147,6 +147,9 @@ hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
 troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
 živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
 
+[Úloha](../manual/jobs) je služba, ktorá raz prebehne na jednom boxe. lososd ju
+spustí, prečíta jej výstup a odstráni ju.
+
 ### Štítky, vyprázdnenie a okno výpočtov
 
 Ponuka boxu tiež menuje jeho uzol Swarmu a tri štítky: `losos.box` (jeho

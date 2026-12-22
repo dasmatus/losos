@@ -115,6 +115,7 @@ pub(super) fn serve_opts(
         // supplies no stub gets a URL that cannot connect, which is the
         // honest shape of "this edge has no cluster".
         engine_socket: None,
+        jobs_file: None,
         kube_api: mesh
             .kube_api
             .unwrap_or_else(|| "https://127.0.0.1:6443".to_string()),

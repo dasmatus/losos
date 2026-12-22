@@ -1,6 +1,4 @@
-//! Hand-rolled argument parsing. Kept dependency-free (no clap) because the
-//! surface is small and fixed; every flag has a NixOS-module default so the
-//! binary is only ever invoked with the values the module generates.
+//! Argument parsing. Every flag has a NixOS-module default.
 
 use std::time::Duration;
 
@@ -123,6 +121,8 @@ pub struct ServeOpts {
     pub mesh_server_addr: Option<String>,
     /// The mesh Docker's socket (`crate::engine`), `--engine-socket`.
     pub engine_socket: Option<std::path::PathBuf>,
+    /// What rented jobs may ask for (`losos_jobs::Rules`); none without it.
+    pub jobs_file: Option<std::path::PathBuf>,
     /// The mesh control API the stale-node cleanup talks to, on loopback.
     pub kube_api: String,
     /// Bearer token for `kube_api`.

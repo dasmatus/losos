@@ -148,6 +148,9 @@ on all three, and one box is switched off while the Swarm moves its task to
 a living box. The service is stateless: a volume stays on the box that
 wrote it.
 
+A [job](../manual/jobs) is a service that runs once on one box. lososd starts it,
+reads its output and removes it.
+
 ### Labels, draining and the compute window
 
 A box's offer also names its Swarm node and three labels: `losos.box` (its

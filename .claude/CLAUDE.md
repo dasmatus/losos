@@ -40,7 +40,8 @@ Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
 root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
-losos-ctl), `backend/access` (the terminal envelope, a path dependency of
+losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
+registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
 and `backend/hivemind-server`, `backend/plugins/*`
@@ -680,6 +681,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the SHA-256 of a key the buyer's box derives from its recovery code and
   the order (`backup.rs` `door_secret`, `modules/backup.nix` makes it again
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
+- `backend/jobs` (`losos-jobs`, pure: the request, the Swarm service, the
+  state, the logs, the record) + `backend/src/jobs/` (`/api/jobs`) +
+  `edge/registrar/src/server/jobs.rs` (`losos.edgeGateway.jobs.*`,
+  `/market/compute/{rent,jobs}`): run-once containers as Docker Swarm
+  `replicated-job` services on `docker-mesh`, which replaced SkyPilot. A job
+  has no network, a read-only root, no capabilities and uid 65534; its output
+  comes back as `docker service logs` through the manager, so a box opens no
+  port. `engine.labels.losos.node` places it, `node.labels.losos.window ==
+  open` keeps a rented one inside the seller's window, and its run is never
+  restarted. A box runs any image for its administrators; an edge only the
+  digests its operator listed, paid from a compute order (worst case drawn at
+  the start, the rest given back at the end). `idle/owner.rs` leaves
+  `docker-mesh`'s CPU out of the owner's load, or a rented job would close the
+  window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
 - `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
   virtual machines on the mesh, sold per replica-month through the market
   with a fixed 50/50 fee the escrow invoice carries. KubeVirt and CDI from

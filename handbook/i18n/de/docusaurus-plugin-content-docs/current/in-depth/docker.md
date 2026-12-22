@@ -160,6 +160,9 @@ Dienst auf allen dreien, und eine Box wird ausgeschaltet, während der Swarm
 ihre Aufgabe auf eine lebende Box verschiebt. Der Dienst hat keinen Zustand:
 Ein Volume bleibt auf der Box, die es geschrieben hat.
 
+Ein [Job](../manual/jobs) ist ein Dienst, der einmal auf einer Box läuft.
+lososd startet ihn, liest seine Ausgabe und entfernt ihn.
+
 ### Labels, Leeren und das Rechenfenster
 
 Das Angebot einer Box nennt auch ihren Swarm-Knoten und drei Labels:

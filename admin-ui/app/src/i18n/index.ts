@@ -22,8 +22,7 @@ import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
 import cloud from "./cloud-all";
 import credentials from "./credentials";
-import hive from "./hive";
-import swarm from "./swarm";
+import swarm from "./swarm-all";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
@@ -135,7 +134,6 @@ export const MESSAGES = {
   ...advanced,
   ...access,
   ...credentials,
-  ...hive,
   ...swarm,
   ...logs,
   ...problems,
