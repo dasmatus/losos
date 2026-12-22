@@ -7,7 +7,7 @@ use losos::commands::Event;
 use tauri::{Manager, Url, WebviewWindow};
 
 use crate::desk::{Desk, Part, Place, Stage, Step, Tool};
-use crate::entry::Entry;
+use crate::open::Open;
 use crate::window::Window;
 use crate::{Failure, Start};
 
@@ -142,7 +142,7 @@ impl Work {
             return Err(Failure::new("losos::app::elsewhere", said));
         }
         Window::title(&self.window, &Window::with_code(code))?;
-        Entry::navigate(&self.window, link)
+        Open::navigate(&self.window, link)
     }
 
     /// Back from `LosOS` Login to the native page; a window the person took

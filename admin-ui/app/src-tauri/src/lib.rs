@@ -1,8 +1,8 @@
 //! The `LosOS` app's commands: find a box (saved, or announced over mDNS),
 //! check its certificate with `losos::app::Client` and open the box's own
-//! web UI in the window. Where there is a `losos` for this computer, the
-//! app signs in with `losos auth login` (setup.rs); the keychain has the
-//! token and the web view its session.
+//! web UI in the window, behind the pinning gate (`guard`). Where there is
+//! a `losos` for this computer, the app signs in with `losos auth login`
+//! (`setup`); the keychain has the token and the web view its session.
 //!
 //! The losos client is blocking (ureq), so every box command runs on
 //! Tauri's blocking pool, never on the main thread.
@@ -19,9 +19,14 @@ use tauri::{Manager, State, WebviewWindow};
 
 mod bridge;
 mod desk;
-mod entry;
+mod guard;
+#[cfg(target_os = "macos")]
+mod keychain;
 #[cfg(desktop)]
 mod menu;
+mod open;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod pem;
 mod saved;
 mod setup;
 mod signing;
@@ -30,7 +35,8 @@ mod window;
 mod work;
 
 use desk::{Desk, Place};
-use entry::Entry;
+use guard::Guard;
+use open::Open;
 use window::Window;
 
 /// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
@@ -141,31 +147,30 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
     .await
 }
 
-/// Check `url`'s certificate, remember it, and navigate the window to
-/// the box's own web UI; with no session the box shows `LosOS` Login.
+/// Check `url`'s certificate, remember it, hold the window to it, and
+/// navigate to the box's own web UI; with no session it shows `LosOS` Login.
 #[tauri::command]
 async fn open_box(
     window: WebviewWindow,
     state: State<'_, Shared>,
+    guard: State<'_, Guard>,
     url: String,
     accepted: Option<String>,
 ) -> Result<(), Failure> {
     let client = state.client.clone();
     let boxes = state.boxes.clone();
-
     let probe = tauri::async_runtime::spawn_blocking(move || {
-        Entry::check(&client, &boxes, &url, accepted.as_deref())
+        Open::check(&client, &boxes, &url, accepted.as_deref())
     })
     .await
     .map_err(|e| Failure::new("losos::glue", e.to_string()))??;
-    // Elsewhere the window relies on the system trusting the box's
-    // certificate, which the first-run wizard installs.
-    Window::trust(&window, &probe)?;
+    // Every connection the page makes is checked again, by the gate.
+    guard.hold(&window, &probe)?;
     window.state::<Desk>().begin(Some(Place {
         url: probe.url.clone(),
         pin: probe.certificate,
     }));
-    Entry::navigate(&window, &probe.url)
+    Open::navigate(&window, &probe.url)
 }
 
 /// The native header: the title bar's text on the desktop.
@@ -203,7 +208,7 @@ impl Start {
 }
 
 /// # Panics
-/// When Tauri cannot start the app or the window named `main` is missing.
+/// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let boxes: fn(tauri::ipc::Invoke) -> bool =
@@ -222,11 +227,10 @@ pub fn run() {
                 std::env::var(name).ok()
             }));
 
-            let start = app.get_webview_window("main").unwrap().url()?;
-            app.manage(Start(start));
+            let main = Guard::start(app)?;
+            app.manage(Start(main.url()?));
             #[cfg(desktop)]
             menu::Items::add(app)?;
-
             Ok(())
         })
         .invoke_handler(move |invoke| setup::Setup::invoked(invoke).is_none_or(boxes))

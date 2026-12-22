@@ -1,0 +1,119 @@
+//! What holds the web view to a box's saved certificate. On the desktop
+//! every request goes through the pinning gate (`losos-pin-gate`), and the
+//! web view is told to take the gate's certificate for the box: an
+//! exception in `WebKitGTK`, the key's hash in `WebView2`, the keychain on
+//! macOS. The phone web views have no proxy to route, so they refuse.
+
+use losos::app::Probe;
+#[cfg(desktop)]
+use losos_pin_gate::Gate;
+use losos_pin_gate::Trust;
+use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use crate::Failure;
+
+/// The gate, once the app has started it.
+pub(crate) struct Guard {
+    #[cfg(desktop)]
+    gate: Gate,
+}
+
+impl Guard {
+    /// Start the gate and make the main window behind it.
+    /// # Errors
+    /// When the gate cannot listen or the window cannot be made.
+    pub(crate) fn start(app: &App) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
+        let config = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|window| window.label == "main")
+            .ok_or("the window named main is missing")?
+            .clone();
+        let builder = WebviewWindowBuilder::from_config(app, &config)?;
+        #[cfg(desktop)]
+        {
+            // macOS keeps the key: the keychain trusts each box's certificate once.
+            let store = cfg!(target_os = "macos")
+                .then(|| app.path().app_data_dir().map(|dir| dir.join("gate")))
+                .transpose()?;
+            let gate = tauri::async_runtime::block_on(Gate::start(store))?;
+            let builder = builder.proxy_url(gate.proxy_url().parse()?);
+            // WebView2 takes its proxy from the arguments once they are set, so
+            // they carry it, the key the gate signs with and Tauri's own.
+            #[cfg(windows)]
+            let builder = builder.additional_browser_args(&format!(
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+                 --proxy-server={} --ignore-certificate-errors-spki-list={}",
+                gate.proxy_url(),
+                gate.key_hash()
+            ));
+            app.manage(Guard { gate });
+            Ok(builder.build()?)
+        }
+        #[cfg(mobile)]
+        {
+            app.manage(Guard {});
+            Ok(builder.build()?)
+        }
+    }
+
+    /// Hold every connection the window makes to the probed box to the
+    /// certificate the probe checked.
+    /// # Errors
+    /// When the address has no host, or on a phone, when the box's
+    /// certificate is its own.
+    pub(crate) fn hold(&self, window: &WebviewWindow, probe: &Probe) -> Result<(), Failure> {
+        let url: tauri::Url = probe
+            .url
+            .parse()
+            .map_err(|_| Failure::new("losos::bad_url", "The box's address is not a URL"))?;
+        let host = url
+            .host_str()
+            .ok_or_else(|| Failure::new("losos::bad_url", "The box's address has no host"))?;
+        let trust = probe
+            .certificate
+            .as_ref()
+            .map_or(Trust::Public, |pin| Trust::Pinned(pin.clone()));
+        self.hold_host(window, host, trust, &probe.url)
+    }
+
+    #[cfg(desktop)]
+    fn hold_host(
+        &self,
+        window: &WebviewWindow,
+        host: &str,
+        trust: Trust,
+        _url: &str,
+    ) -> Result<(), Failure> {
+        let leaf = self
+            .gate
+            .hold(host, trust)
+            .map_err(|error| Failure::new("losos::gate", error.to_string()))?;
+        #[cfg(target_os = "linux")]
+        crate::window::Window::trust(window, host, &leaf)?;
+        #[cfg(target_os = "macos")]
+        crate::keychain::Keychain::trust(host, &leaf)?;
+        let _ = (window, leaf);
+        Ok(())
+    }
+
+    #[cfg(mobile)]
+    fn hold_host(
+        &self,
+        window: &WebviewWindow,
+        host: &str,
+        trust: Trust,
+        url: &str,
+    ) -> Result<(), Failure> {
+        let _ = (window, host);
+        match trust {
+            Trust::Public => Ok(()),
+            Trust::Pinned(_) => Err(Failure::from(losos::problem::Problem::new(
+                "losos::certificate_unguarded",
+                losos::tr!("native.cert.phone", url = url),
+            ))),
+        }
+    }
+}
