@@ -1,6 +1,6 @@
 //! How large the page is drawn: the system's text size times the person's
-//! own zoom. The scale of the screen is the web view's work, and on Linux
-//! and Android so is the text size.
+//! own zoom. The scale of the screen is the web view's work, and on Linux,
+//! Windows and Android so is the text size.
 
 mod system;
 
@@ -75,10 +75,10 @@ impl Scale {
         (self.system * self.own).clamp(0.5, 4.0)
     }
 
-    /// The factor to ask of the web view: `WebKitGTK` has the system's in
-    /// already.
+    /// The factor to ask of the web view: `WebKitGTK` and `WebView2` have
+    /// the system's in already.
     fn zoomed(self) -> f64 {
-        if cfg!(target_os = "linux") {
+        if cfg!(any(target_os = "linux", windows)) {
             self.own
         } else {
             self.factor()
