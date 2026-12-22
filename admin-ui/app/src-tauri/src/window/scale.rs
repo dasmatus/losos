@@ -107,9 +107,9 @@ impl Scale {
         Scale::tell(window);
     }
 
-    /// Take `size`, the system's text size against its usual one. An iPhone
-    /// has only its page to say it, so nothing said changes nothing.
-    pub(crate) fn follow(window: &WebviewWindow, size: Option<f64>) {
+    /// Take `size`, the system's text size against its usual one. Nothing
+    /// said changes nothing: an iPhone's page follows it itself (`frame.js`).
+    fn follow(window: &WebviewWindow, size: Option<f64>) {
         let Some(size) = size.filter(|size| size.is_finite()) else {
             return;
         };
