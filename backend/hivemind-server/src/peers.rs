@@ -14,11 +14,26 @@ pub struct Peer {
 }
 
 impl Index {
-    /// Pin `peer`'s key and address, replacing any earlier pairing.
-    ///
+    /// Pin `peer`'s key and address, replacing any earlier pairing. A write
+    /// that meets another in flight is tried again, so a pairing is never
+    /// kept on one side only.
     /// # Errors
-    /// Turso's.
+    /// Turso's, once the tries run out.
     pub async fn pair(&self, peer: &Peer) -> Result<(), IndexError> {
+        let mut tries = 0;
+        loop {
+            match self.pin(peer).await {
+                Err(e) if tries < 40 => {
+                    tries += 1;
+                    eprintln!("<5>hivemind: pinning {} waits ({e:?})", peer.name);
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                }
+                done => return done,
+            }
+        }
+    }
+
+    async fn pin(&self, peer: &Peer) -> Result<(), IndexError> {
         let sql = "INSERT INTO peers (box, public, url) VALUES (?1, ?2, ?3) \
                    ON CONFLICT(box) DO UPDATE SET public = ?2, url = ?3";
         self.conn

@@ -31,7 +31,7 @@ import { useProblems, type ProblemsData } from "./use-problems";
  *
  * The box reads its journal every minute (backend/plugins/problems). Each
  * problem is one row, however often it happened. One the handbook already
- * explains links that page instead of offering a report. The rest open the
+ * explains carries the link to that page and no other label. The rest open the
  * report as the box wrote it, and Send asks GitHub for a code the owner
  * enters on github.com/login/device: nothing leaves the box before that,
  * and the report goes to an issue anyone can read. */
@@ -202,7 +202,7 @@ function ProblemRow({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {p.documented === null ? (
+          {p.documented === null && (
             <Button
               size="sm"
               variant="secondary"
@@ -212,16 +212,6 @@ function ProblemRow({
             >
               {t(canSend && p.sent === null ? "problems.readAndSend" : "problems.read")}
             </Button>
-          ) : (
-            <a
-              href={`${HANDBOOK_BASE}${p.documented.page}/`}
-              target="_blank"
-              rel="noopener"
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
-              data-testid="problem-documented"
-            >
-              {t("problems.whatToDo")}
-            </a>
           )}
           {!p.dismissed && (
             <Button size="sm" variant="ghost" disabled={locked} onClick={() => void data.dismiss(p.id)}>
@@ -231,27 +221,35 @@ function ProblemRow({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted">
-        <Badge variant={p.kind === "failed" || p.kind === "stood-still" ? "warn" : "crit"}>{t(`problems.badge.${badgeKey(p)}`)}</Badge>
-        {p.documented !== null && (
-          <Badge variant="ok">
-            {t("problems.badge.documented", {
-              title: p.documented.title[locale] ?? p.documented.title.en,
-            })}
-          </Badge>
+        {p.documented === null ? (
+          <Badge variant={badgeKey(p) === "failed" ? "warn" : "crit"}>{t(`problems.badge.${badgeKey(p)}`)}</Badge>
+        ) : (
+          <a
+            href={`${HANDBOOK_BASE}${p.documented.page}/`}
+            target="_blank"
+            rel="noopener"
+            className="rounded-full hover:underline"
+            data-testid="problem-documented"
+          >
+            <Badge variant="ok">
+              {t("problems.badge.documented", { title: p.documented.title[locale] ?? p.documented.title.en })}
+            </Badge>
+          </a>
         )}
         {p.sent !== null && (
           <a href={p.sent.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
             {t(p.sent.existing ? "problems.sentExisting" : "problems.sent")}
           </a>
         )}
-        <span className="numeric tabular-nums">{p.id}</span>
+        {p.documented === null && <span className="numeric tabular-nums">{p.id}</span>}
       </div>
     </StackRow>
   );
 }
 
-function badgeKey({ kind }: Problem): "failed" | "crashed" | "outOfMemory" | "stoodStill" {
-  return kind === "out-of-memory" ? "outOfMemory" : kind === "stood-still" ? "stoodStill" : kind;
+/** The label of a problem the handbook does not explain. */
+function badgeKey({ kind }: Problem): "failed" | "crashed" | "outOfMemory" {
+  return kind === "out-of-memory" ? "outOfMemory" : kind === "crashed" ? "crashed" : "failed";
 }
 
 // ── The report ──────────────────────────────────────────────────────────
