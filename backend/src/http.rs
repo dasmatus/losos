@@ -53,6 +53,7 @@ mod super_duper_secure;
 mod tag_hear;
 mod tag_listen;
 mod tag_mention;
+mod together;
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -93,6 +94,7 @@ struct Api {
     builder: crate::builder::Builder,
     /// The people LosOS Login signs in (`crate::people`).
     people: crate::people::People,
+    mail_domain: crate::people::MailDomain,
     /// LosOS Login's word on companion tokens (`crate::companion`).
     companion: crate::companion::Companion,
     /// LosOS Desktop computers joined to this box (`crate::directory`).
@@ -797,8 +799,8 @@ async fn get_people(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 }
 
 /// `POST /api/people`: add someone. Body `{"name", "displayName",
-/// "password", "groups"}`; `email` is optional and defaults to the name at
-/// the box's `.local` address, as the owner's does.
+/// "password", "groups"}`. Their address is made for them
+/// (`crate::people::MailDomain`).
 async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     const SHAPE: &str = r#"body must be JSON: {"name": "...", "displayName": "...", "password": "...", "groups": [...]}"#;
     guarded(&api, &req, "/api/people", true, || {
@@ -825,14 +827,7 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             Ok(g) => g,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
-        let email = match field("email").filter(|e| !e.is_empty()) {
-            Some(e) if e.contains('@') && !e.contains(char::is_whitespace) => e.to_string(),
-            Some(_) => return err(StatusCode::BAD_REQUEST, "that is not an email address"),
-            None => {
-                let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-                format!("{name}@{}.local", host.trim())
-            }
-        };
+        let email = api.mail_domain.address(name);
         let display = field("displayName").unwrap_or("");
         let refs: Vec<&str> = groups.iter().map(String::as_str).collect();
         match api.people.add(name, display, &email, &secret, &refs) {
@@ -1506,9 +1501,9 @@ async fn get_account(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `POST /api/account`: `{"displayName", "email"}`, the caller's own.
+/// `POST /api/account`: `{"displayName"}`, the caller's own.
 async fn post_account(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"displayName": "...", "email": "..."}"#;
+    const SHAPE: &str = r#"body must be JSON: {"displayName": "..."}"#;
     guarded_as(&api, &req, "/api/account", true, |who| {
         let Some(person) = who.person() else {
             return err(
@@ -1522,17 +1517,15 @@ async fn post_account(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -
         let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&body) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
-        let field = |k: &str| doc.get(k).and_then(|v| v.as_str());
-        let (Some(display), Some(email)) = (field("displayName"), field("email")) else {
+        let Some(display) = doc.get("displayName").and_then(|v| v.as_str()) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
-        match api.people.set_details(&person.name, display, email) {
+        match api.people.set_display_name(&person.name, display) {
             Ok(()) => {
                 sync_names_later(api.clone(), Some(person.name.clone()));
                 HttpResponse::Ok().json(serde_json::json!({
                 "name": person.name,
                 "displayName": display.trim(),
-                "email": email.trim(),
                 }))
             }
             Err(e) => error_response(&e),
@@ -4098,7 +4091,7 @@ async fn post_claim(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> 
     if let Err(e) = crate::setup::validate_password(password) {
         return err(StatusCode::BAD_REQUEST, &e);
     }
-    let email = format!("{name}@{}.local", hostname.trim());
+    let email = api.mail_domain.address(&name);
     // A box claimed before people signed in through LosOS Login: the spare key
     // makes the first account, once.
     if authorized(&api, &req) {
@@ -6026,8 +6019,7 @@ async fn get_mail(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>` — a page of
-/// a folder, newest first, optionally only what matches `q`.
+/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>`: a page.
 async fn get_mail_messages(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/mail/messages", false, |who| {
         let person = match mail_person(&api, who) {
@@ -7466,6 +7458,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
 
     actix_web::rt::System::new().block_on(async move {
         let people = crate::people::People::from_env();
+        let mail_domain = crate::people::MailDomain::from_env();
+        if let Err(e) = people.give_addresses(&mail_domain) {
+            tracing::warn!(error = ?e, "people's addresses could not be written");
+        }
         // The Windows shares' accounts live on /run: written again at
         // every start.
         if let Err(e) = people.sync_windows() {
@@ -7483,6 +7479,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             port,
             builder: crate::builder::Builder::from_env(),
             people,
+            mail_domain,
             companion: crate::companion::Companion::from_env(),
             directory: crate::directory::Directory::from_env(),
             login,

@@ -244,6 +244,14 @@ change that took, a widget added. A question that needs your answer, such as
 resetting the box or using the reserve, opens a dialog instead. The safe
 choice comes first.
 
+The bell at the foot of the sidebar keeps what you may need later: errors,
+messages, missed calls and reminders, the end of an Apply, and changes to
+who can sign in, such as a device you signed out. Your own small changes,
+such as a saved profile, only show for a moment. What you can do about a
+notification is an icon on it, both at the top right and under the bell:
+reply, call, open, or the handbook page for an error. Rest the pointer on an
+icon for its name.
+
 ![A settings pane with a change not applied yet: the apply bar at the bottom with Discard and Apply.](../img/settings-apply-bar.png)
 
 ## A game while you wait

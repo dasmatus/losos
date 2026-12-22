@@ -537,6 +537,8 @@ await check('a widget in several files: a new file, linked styles, a script, an 
   await editor.getByLabel('New file name').fill('dot.svg');
   await editor.getByRole('button', { name: 'Add', exact: true }).click();
   await typeInto(page, editor, 'dot.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="5"/></svg>');
+  await fileButton(editor, 'app.js').click();
+  await typeInto(page, editor, 'app.js', 'fetch("data.json").then((r) => r.json()).then((d) => { const word = document.getElementById("word"); if (word) word.textContent = d.word + ":" + losos.files.length; });');
   await fileButton(editor, 'index.html').click();
   await typeInto(page, editor, 'index.html', [
     '<link rel="stylesheet" href="style.css">',
@@ -544,8 +546,6 @@ await check('a widget in several files: a new file, linked styles, a script, an 
     '<img id="dot" src="dot.svg" alt="">',
     '<script src="app.js"></script>',
   ].join('\n'));
-  await fileButton(editor, 'app.js').click();
-  await typeInto(page, editor, 'app.js', 'fetch("data.json").then((r) => r.json()).then((d) => { document.getElementById("word").textContent = d.word + ":" + losos.files.length; });');
   const preview = page.getByTestId('hand-preview').frameLocator('iframe');
   await preview.locator('#word').filter({ hasText: 'from json:5' }).waitFor({ timeout: 10000 });
   // The stylesheet applied, and the picture loaded from its data: URL.

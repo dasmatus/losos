@@ -6,8 +6,8 @@ slug: /manual/sheets
 
 # LosOS Sheets
 
-LosOS Sheets is a spreadsheet that is also a database. In LosOS Cloud's
-files bar at `https://<address>/cloud/files`, choose **New workbook**; it
+LosOS Sheets is a spreadsheet that is also a database. In LosOS Cloud
+at `https://<address>/cloud/files`, choose **New workbook** in the **New** menu; it
 opens at `/sheets` with the new workbook selected. The box's search finds
 LosOS Sheets and your workbooks by name. The grid you edit and the SQL you
 query are two views of the same file: a grid edit is a database write, and a

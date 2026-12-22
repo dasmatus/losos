@@ -194,7 +194,7 @@ await check("Cloud's files bar makes a workbook and opens it in Sheets", async (
   });
   await page.route("**/sheets/api/workbooks/made01/sheets", (route) => json(route, 200, []));
   await page.goto(`${origin}/cloud/files`);
-  await page.getByRole("button", { name: "New workbook" }).click();
+  for (const what of ["menu", "workbook"]) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/sheets\?workbook=made01$/);
   assert.deepEqual(created, ["Untitled workbook"]);
   await page.getByTestId("sheets-workbook").getByText("Untitled workbook").waitFor();

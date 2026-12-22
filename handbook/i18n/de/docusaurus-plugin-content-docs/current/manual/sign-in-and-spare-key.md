@@ -68,9 +68,12 @@ beiden Apps zeigt eine eigene Anmeldeseite.
 Wer die Box eingerichtet hat, kommt in beiden Apps als das Konto des
 Eigentümers an, das die Dateien und Repositorys von vorher hält. Alle
 anderen bekommen in jeder App beim ersten Öffnen ein eigenes Konto, benannt
-nach ihrem Anmeldenamen. Beide Apps zeigen den vollständigen Namen und die
-E-Mail-Adresse aus LosOS Login und ziehen nach, wenn du sie unter
-[Dein Konto](#your-account) änderst.
+nach ihrem Anmeldenamen. Beide Apps zeigen den vollständigen Namen aus LosOS
+Login und ziehen nach, wenn du ihn unter [Dein Konto](#your-account) änderst.
+
+Eine E-Mail-Adresse tippt niemand ein, auch nicht, wer die Box einrichtet.
+Jede ist der Anmeldename in der [Mail-Domain](mail#your-address) der Box, zum
+Beispiel `eva@mattbox.home.arpa`.
 
 Über das Internet antwortet LosOS Login unter der öffentlichen Adresse der
 Box: ihrem Namen am Edge oder einer eigenen Domain, sobald sie zur Box
@@ -104,7 +107,7 @@ angemeldet ist. Die Admin-Seiten blenden die Bereiche aus, die eine Person
 nicht benutzen kann.
 
 Ein weiterer Teil, **Eigenes Konto**, öffnet den Bereich **Dein Konto**, in
-dem eine Person ihren eigenen Namen, ihre E-Mail-Adresse, ihr Passwort und
+dem eine Person ihren eigenen Namen, ihr Passwort und
 ihre zweiten Faktoren pflegt. Neue Personen bekommen ihn von Anfang an.
 Ohne ihn kann eine Person weder eine Authenticator-App noch einen Passkey
 hinzufügen, und ein Administrator ändert ihr Passwort.
@@ -188,8 +191,8 @@ für den Ersatzschlüssel, der kein Konto hat.
   den gewählten Platz in der Seitenleiste, in den Verwaltungsseiten, in
   LosOS Cloud und in LosOS Repos, mit oder ohne JavaScript. Solange du keine
   wählst, bleiben deine Seiten petrolfarben.
-- **Deine Angaben**: vollständiger Name und E-Mail-Adresse. LosOS Cloud und
-  LosOS Repos zeigen dieselben. Nur ein Administrator kann deinen
+- **Deine Angaben**: dein vollständiger Name. LosOS Cloud und
+  LosOS Repos zeigen denselben. Nur ein Administrator kann deinen
   Anmeldenamen ändern.
 - **Passwort**: wann du es zuletzt geändert hast und wann es abläuft, wenn
   die Box diese Regel hat. Ein neues Passwort folgt denselben Regeln wie das

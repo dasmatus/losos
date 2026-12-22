@@ -59,9 +59,9 @@ function pane(id: SettingsPaneId): Pick<Task, "place" | "path" | "shown"> {
 }
 
 const tasks: readonly Task[] = [
-  { id: "new-document", title: "office.md.newDoc", place: "shell.nav.cloud", icon: FilePlus, words: "create write paper office word text", path: "/cloud/files", control: '[data-new="paper"]', shown: files },
-  { id: "new-presentation", title: "office.md.newDeck", place: "shell.nav.cloud", icon: ChartColumn, words: "create slides deck office powerpoint", path: "/cloud/files", control: '[data-new="slides"]', shown: files },
-  { id: "new-workbook", title: "sheets.new", place: "shell.nav.cloud", icon: FileSpreadsheet, words: "create spreadsheet sheet table office excel", path: "/cloud/files", control: '[data-new="workbook"]', shown: files },
+  { id: "new-document", title: "office.md.newDoc", place: "shell.nav.cloud", icon: FilePlus, words: "create write paper office word text", path: "/cloud/files", shown: files },
+  { id: "new-presentation", title: "office.md.newDeck", place: "shell.nav.cloud", icon: ChartColumn, words: "create slides deck office powerpoint", path: "/cloud/files", shown: files },
+  { id: "new-workbook", title: "sheets.new", place: "shell.nav.cloud", icon: FileSpreadsheet, words: "create spreadsheet sheet table office excel", path: "/cloud/files", shown: files },
   { id: "new-folder", title: "cloud.folder.new", place: "shell.nav.cloud", icon: FolderPlus, words: "create directory files", path: "/cloud/files", shown: files },
   { id: "new-note", title: "notes.new", place: "notes.title", icon: StickyNotePlus, words: "create write markdown obsidian vault", path: "/cloud/notes", control: "[data-new-note]", shown: files },
   { id: "write-mail", title: "palette.task.mail", place: "shell.nav.mail", icon: Pen, words: "new compose message email send", path: composeMailHref({}), direct: true, shown: () => sharedApp("mail") },

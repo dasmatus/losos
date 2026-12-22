@@ -75,7 +75,7 @@ console.log('paper checks');
 
 await check('New document makes the next free Untitled document.paperx, packed by the box, and opens it in Office', async () => {
   const { page, context, errors, made } = await openCloud('/cloud/files', { taken: ['Untitled document.paperx'] });
-  await page.getByRole('button', { name: 'New document' }).click();
+  for (const what of ['menu', 'paper']) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made.length, 1, JSON.stringify(made));
   assert.equal(made[0]!.path, 'Untitled document 2.paperx');
@@ -91,7 +91,7 @@ await check('New document makes the next free Untitled document.paperx, packed b
 
 await check('New presentation starts with a title slide and one more', async () => {
   const { page, context, made } = await openCloud('/cloud/files');
-  await page.getByRole('button', { name: 'New presentation' }).click();
+  for (const what of ['menu', 'slides']) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made[0]!.path, 'Untitled presentation.slidesx');
   assert.equal(made[0]!.pack, '1');
@@ -102,7 +102,7 @@ await check('New presentation starts with a title slide and one more', async () 
 
 await check('New template starts with a title page in the STN 01 6910 look', async () => {
   const { page, context, made } = await openCloud('/cloud/files');
-  await page.getByRole('button', { name: 'New template' }).click();
+  for (const what of ['menu', 'tmplt']) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made[0]!.path, 'Untitled template.tmpltx');
   assert.equal(made[0]!.pack, '1');

@@ -7,7 +7,7 @@ slug: /manual/sheets
 # LosOS Sheets
 
 LosOS Sheets ist eine Tabelle, die zugleich eine Datenbank ist. Wählen Sie in
-der Dateileiste von LosOS Cloud unter `https://<Adresse>/cloud/files` die
+LosOS Cloud unter `https://<Adresse>/cloud/files` im Menü **Neu** die
 Option **Neues Arbeitsbuch**; es öffnet sich unter `/sheets` mit dem neuen
 Arbeitsbuch ausgewählt. Die Suche der Box findet LosOS Sheets und Ihre
 Arbeitsbücher nach Namen. Das Raster, das Sie bearbeiten, und das SQL, das Sie

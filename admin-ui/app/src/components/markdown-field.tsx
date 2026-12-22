@@ -9,37 +9,11 @@ import type { MentionFieldHandle, MentionFieldProps } from "@/components/mention
 import { liveMarkdown, liveMarkdownKeymap, liveMarkdownTheme, setMentionNames } from "@/components/live-markdown";
 import { markdownHighlight } from "@/lib/markdown-highlight";
 import { cn } from "@/lib/utils";
+import { compactTheme } from "./markdown-field-theme";
 
 export type MarkdownFieldProps = MentionFieldProps;
 
 const EMPTY_NAMES: ReadonlyMap<string, string> = new Map();
-
-const compactTheme = EditorView.theme({
-  "&": {
-    backgroundColor: "transparent",
-    color: "var(--ink)",
-    fontSize: "14.5px",
-    lineHeight: "1.4",
-    minWidth: "0",
-  },
-  "&.cm-focused": { outline: "none" },
-  ".cm-scroller": {
-    backgroundColor: "transparent",
-    fontFamily: "inherit",
-    lineHeight: "1.4",
-    maxHeight: "33vh",
-    minHeight: "calc(1.4em + 16px)",
-    overflow: "auto",
-  },
-  ".cm-content": {
-    backgroundColor: "transparent",
-    caretColor: "var(--accent)",
-    minHeight: "1.4em",
-    padding: "8px 12px",
-  },
-  ".cm-line": { padding: "0" },
-  ".cm-placeholder": { color: "var(--faint)" },
-});
 
 function disabledExtensions(disabled: boolean): Extension {
   return [EditorView.editable.of(!disabled), EditorState.readOnly.of(disabled)];

@@ -4,6 +4,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "admin-ui/app/pin-gate",
   "admin-ui/app/src-tauri",
   "admin-ui/lab/core",
   "admin-ui/tui",
@@ -47,6 +48,7 @@ members = [
 # toolchain of their own: the desktop app (WebKitGTK) and the Solana
 # program (`cargo build-sbf`).
 default-members = [
+  "admin-ui/app/pin-gate",
   "admin-ui/lab/core",
   "admin-ui/tui",
   "backend",

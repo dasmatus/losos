@@ -250,6 +250,14 @@ zmena sa podarila, widget pribudol. Otázka, na ktorú musíte odpovedať,
 napríklad reset zariadenia alebo použitie rezervy, namiesto toho otvorí
 dialóg. Bezpečná voľba je v ňom prvá.
 
+Zvonček dole v bočnom paneli si necháva to, čo môžete potrebovať neskôr:
+chyby, správy, zmeškané hovory a pripomienky, koniec použitia zmien a zmeny
+v tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlastné
+drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá
+s upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
+odpovedať, zavolať, otvoriť alebo stránka príručky k chybe. Názov ikony
+ukáže kurzor, keď na nej postojí.
+
 ![Panel nastavení so zmenou, ktorá ešte nie je použitá: lišta dole s tlačidlami Zahodiť a Použiť.](@site/docs/img/settings-apply-bar-sk.png)
 
 ## Hra počas čakania \{#a-game-while-you-wait}

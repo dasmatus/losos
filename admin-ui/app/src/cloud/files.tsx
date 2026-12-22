@@ -14,9 +14,10 @@ import { cloud, isAbort, joinPath, parentOf, type Entry } from "./api";
 import { NameDialog, explain, failed } from "./dialogs";
 import { EntryTable, SelectionBar, folderHref, sortEntries, type SortKey } from "./entries";
 import { createPaper, type Kind } from "./office/paper/new";
-import { NewDocument } from "./office/paper/new-menu";
+import { NewMenu, UploadButton } from "./files-actions";
 import { bump, enqueue, useRevision } from "./store";
-import { ArrowRight, ChartColumn, CloudUpload, File as FileIcon, FileSpreadsheet, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
+import { ViewHeader } from "./view-header";
+import { ArrowRight, CloudUpload, FolderArrowUp, FolderPlus, Upload } from "@keyline-icons/react";
 
 type Loaded = { state: "loading" } | { state: "error"; message: string; missing: boolean } | { state: "ready"; entries: Entry[] };
 
@@ -201,35 +202,9 @@ export function FilesView() {
         });
       }}
     >
-      <div className="flex min-h-9 flex-wrap items-center gap-3">
-        <Crumbs path={path} />
-        <div className="ml-auto flex items-center gap-2">
-          <NewDocument here={entries} onBlank={() => newDocument("paper")} disabled={making} />
-          <Button size="sm" variant="secondary" onClick={() => newDocument("slides")} disabled={making} data-new="slides">
-            <KeylineIcon icon={ChartColumn} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("office.md.newDeck")}</span>
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => newDocument("tmplt")} disabled={making} data-new="tmplt">
-            <KeylineIcon icon={FileIcon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("office.md.newTemplate")}</span>
-          </Button>
-          <Button size="sm" variant="secondary" onClick={newWorkbook} disabled={making} data-new="workbook">
-            <KeylineIcon icon={FileSpreadsheet} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("sheets.new")}</span>
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setCreating(true)} data-task="new-folder">
-            <KeylineIcon icon={FolderPlus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("cloud.folder.new")}</span>
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => folderInput.current?.click()} className="max-sm:hidden">
-            <KeylineIcon icon={FolderArrowUp} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("cloud.upload.folder")}
-          </Button>
-          <Button size="sm" onClick={() => fileInput.current?.click()}>
-            <KeylineIcon icon={Upload} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("cloud.upload.files")}
-          </Button>
-        </div>
+      <ViewHeader title={t("cloud.nav.files")} summary={t("cloud.view.files")} lead={path !== "" && <Crumbs path={path} />}>
+        <UploadButton onFiles={() => fileInput.current?.click()} onFolder={() => folderInput.current?.click()} />
+        <NewMenu here={entries} onNew={newDocument} onWorkbook={newWorkbook} onFolder={() => setCreating(true)} disabled={making} />
         <input
           ref={fileInput}
           type="file"
@@ -254,7 +229,7 @@ export function FilesView() {
             event.target.value = "";
           }}
         />
-      </div>
+      </ViewHeader>
 
       {picked.length > 0 && <SelectionBar entries={picked} folder={path} onClear={() => setSelected(new Set())} />}
 
@@ -287,16 +262,14 @@ export function FilesView() {
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="rounded-card border border-line bg-surface">
-          <EntryTable
-            entries={entries}
-            selected={selected}
-            onSelectedChange={setSelected}
-            sort={sort}
-            onSort={onSort}
-            highlight={highlight}
-          />
-        </div>
+        <EntryTable
+          entries={entries}
+          selected={selected}
+          onSelectedChange={setSelected}
+          sort={sort}
+          onSort={onSort}
+          highlight={highlight}
+        />
       )}
 
       {over && (
