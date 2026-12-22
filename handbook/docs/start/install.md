@@ -33,6 +33,10 @@ own. **It wipes every fixed disk in the machine.**
 1. Download the installer ISO and its `.sha256` from the
    [latest release](https://github.com/dasmatus/losos/releases) and
    write it to the stick with balenaEtcher, Rufus in DD mode, or `dd`.
+   With [Ventoy](https://www.ventoy.net) on the stick, copy the ISO onto it
+   as a file instead, then pick it in Ventoy's menu and choose
+   **Boot in normal mode**. Use Ventoy 1.1.19 or newer. The installer leaves
+   the Ventoy stick alone.
 2. In the machine's firmware, either **turn Secure Boot off** or add the
    LosOS certificate next to Microsoft's, so the firmware can verify the
    stick. Don't delete Microsoft's certificates to make room.
