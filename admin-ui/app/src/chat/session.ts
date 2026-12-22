@@ -25,6 +25,7 @@ import {
 import { getTag, signInUrl } from "@/lib/api";
 import { Handover } from "./handover";
 import { boxNames, rememberBots } from "./model";
+import { botsAllowed } from "./bot-filter";
 import { SecretKeys } from "./secret-keys";
 
 export { recoveryKeyBytes, SecretKeys } from "./secret-keys";
@@ -235,11 +236,10 @@ export async function signIn(): Promise<Signed> {
       for (const p of people) boxNames.set(p.userId, p.displayName);
     })
     .catch(() => undefined);
-  await getTag()
-    .then((view) => {
-      const domain = client.getDomain();
-      if (domain) rememberBots(view.assistants, domain);
-    })
+  // Assistants only while the box's AI switch lets LosOS Tag run.
+  await botsAllowed()
+    .then((on) => (on ? getTag() : { assistants: [] }))
+    .then((view) => (client.getDomain() ? rememberBots(view.assistants, client.getDomain() ?? "") : undefined))
     .catch(() => undefined);
   await client.initRustCrypto({
     useIndexedDB: true,

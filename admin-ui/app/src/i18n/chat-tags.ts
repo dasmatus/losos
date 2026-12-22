@@ -3,7 +3,8 @@ import { defineMessages } from "./define";
 /* Tags made in LosOS Chat's "Message someone" picker (src/chat/person-tags.tsx).
  * A tag is the owner's own word for a person, kept in that person's card in
  * LosOS Contacts (CATEGORIES), so it follows them to the phone. Kept apart
- * from chat.ts: that module holds the conversation and thinking-trace strings. */
+ * from chat.ts: that module holds the conversation and thinking-trace strings.
+ * The room list's switch for assistants and bots (chat/bot-filter.ts) is here too. */
 export default defineMessages({
   "chat.tags.title": { en: "Tags for {name}", sk: "Značky pre {name}", de: "Tags für {name}" },
   "chat.tags.lead": {
@@ -24,4 +25,6 @@ export default defineMessages({
   },
   "chat.tags.add": { en: "Add", sk: "Pridať", de: "Hinzufügen" },
   "chat.tags.save": { en: "Save tags", sk: "Uložiť značky", de: "Tags speichern" },
+  "chat.list.showBots": { en: "Show assistants and bots", sk: "Zobraziť asistentov a botov", de: "Assistenten und Bots zeigen" },
+  "chat.list.hideBots": { en: "Hide assistants and bots", sk: "Skryť asistentov a botov", de: "Assistenten und Bots ausblenden" },
 });
