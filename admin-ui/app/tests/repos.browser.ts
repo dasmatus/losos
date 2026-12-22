@@ -296,7 +296,7 @@ await check('the pull request list is the title, state and author, with the rest
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pulls.png`, fullPage: false });
   assert.equal(await page.locator('[data-pulls] .text-muted').count(), 0, 'no gray text in the list');
   await title.hover();
-  await page.locator('[data-slot="tooltip-content"]', { hasText: '#3' }).waitFor();
+  await page.locator('[data-slot="hint-popup"]', { hasText: '#3' }).waitFor();
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pulls-tooltip.png`, fullPage: false });
   await settle();
   await page.close();
@@ -314,7 +314,7 @@ await check('a pull request: reviewers, the AI reviewer at work, checks, worktre
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pull.png`, fullPage: true });
   assert.equal(await main.locator('.text-muted:not(.sr-only):not(svg)').count(), 0, 'no gray text on the pull request');
   await page.locator('[data-pull-title]').hover();
-  await page.locator('[data-slot="tooltip-content"]', { hasText: 'wants to merge' }).waitFor();
+  await page.locator('[data-slot="hint-popup"]', { hasText: 'wants to merge' }).waitFor();
   if (Bun.env.GIT_SHOTS) await page.screenshot({ path: `${Bun.env.GIT_SHOTS}/pull-tooltip.png`, fullPage: false });
   // The description's script and javascript: link stay inert/safe.
   assert.equal(await page.evaluate(() => window.__owned), undefined);
