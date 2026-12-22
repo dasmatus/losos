@@ -41,6 +41,7 @@ use std::time::Instant;
 mod chat_sso;
 mod edge_refusal;
 mod plugin_route;
+mod profile_page;
 mod reach;
 mod refusal;
 mod routes_box;
@@ -54,6 +55,7 @@ mod super_duper_secure;
 mod tag_hear;
 mod tag_listen;
 mod tag_mention;
+mod together;
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -1999,15 +2001,14 @@ async fn post_people_age(api: web::Data<Api>, req: HttpRequest, body: web::Bytes
     })
 }
 
-/// `POST /api/people/profile/clear`: `{"name", "kind": "picture|banner"}`.
-/// An administrator takes down a picture someone else put up. The rest of
-/// the profile stays theirs.
+/// `POST /api/people/profile/clear`: `{"name", "kind"}`. An administrator
+/// takes down a picture, a banner or the accolades someone else put up.
 async fn post_people_profile_clear(
     api: web::Data<Api>,
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"name": "...", "kind": "picture|banner"}"#;
+    const SHAPE: &str = r#"body must be JSON: {"name": "...", "kind": "picture|banner|accolades"}"#;
     guarded_as(&api, &req, "/api/people/profile/clear", true, |who| {
         if !api.people.headers {
             return not_standalone();
@@ -2017,7 +2018,7 @@ async fn post_people_profile_clear(
             doc.get("name").and_then(|v| v.as_str()),
             doc.get("kind")
                 .and_then(|v| v.as_str())
-                .and_then(crate::profiles::Kind::parse),
+                .and_then(crate::profiles::Part::parse),
         ) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
@@ -2028,7 +2029,7 @@ async fn post_people_profile_clear(
             }
             Err(e) => return error_response(&e),
         }
-        match api.profiles.remove_image(name, kind) {
+        match api.profiles.take_down(name, kind) {
             Ok(_) => {
                 api.moderation.note(
                     crate::login::now(),
@@ -2352,16 +2353,16 @@ async fn post_moderation_report(
                 let Some(about) = report.about.as_deref() else {
                     return err(StatusCode::CONFLICT, "the report names nobody's profile");
                 };
-                let Some(kind) = crate::profiles::Kind::parse(&report.reference) else {
+                let Some(part) = crate::profiles::Part::parse(&report.reference) else {
                     return err(
                         StatusCode::CONFLICT,
-                        "a picture or a banner can be taken down; the rest of a profile is its owner's",
+                        "a picture, a banner or the accolades can be taken down; the rest is its owner's",
                     );
                 };
                 if let Err(resp) = moderated(&api, who, about) {
                     return *resp;
                 }
-                if let Err(e) = api.profiles.remove_image(about, kind) {
+                if let Err(e) = api.profiles.take_down(about, part) {
                     return error_response(&e);
                 }
             }
@@ -6019,8 +6020,7 @@ async fn get_mail(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>` — a page of
-/// a folder, newest first, optionally only what matches `q`.
+/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>`: a page.
 async fn get_mail_messages(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/mail/messages", false, |who| {
         let person = match mail_person(&api, who) {

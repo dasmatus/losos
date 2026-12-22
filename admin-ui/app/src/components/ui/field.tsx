@@ -28,14 +28,14 @@ import { cn } from "@/lib/utils";
 export const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-crit", {
   variants: {
     orientation: {
-      vertical: "flex-col [&>*]:w-full [&>.sr-only]:w-auto",
+      vertical: "flex-col [&>*]:w-full [&>.sr-only]:w-px",
       horizontal: cn(
         "flex-row items-center",
         "[&>[data-slot=field-label]]:flex-auto",
         "has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:[&>[data-slot=switch]]:mt-px",
       ),
       responsive: cn(
-        "flex-col [&>*]:w-full [&>.sr-only]:w-auto",
+        "flex-col [&>*]:w-full [&>.sr-only]:w-px",
         "@md/field-group:flex-row @md/field-group:items-center @md/field-group:[&>*]:w-auto",
         "@md/field-group:[&>[data-slot=field-label]]:flex-auto",
         "@md/field-group:has-[>[data-slot=field-content]]:items-start",

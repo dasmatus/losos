@@ -73,6 +73,48 @@ Mail und **Jemandem schreiben** im Chat schlagen beim Tippen deine Kontakte
 vor, neben den Personen auf der Box. Wer auf der Box ist und zugleich in
 deinem Adressbuch steht, erscheint einmal, als dein Kontakt.
 
+## Von einem Namen oder Bild aus \{#from-a-name}
+
+Klick in Chat, Mail, Kalender, LosOS Repos, Moderation oder Benutzer auf den
+Namen oder das Bild einer Person, und ihre Karte öffnet sich an Ort und
+Stelle. Sie beginnt mit einer kleinen Fassung ihres Profils und zeigt dann, was
+euch verbindet:
+
+- **Chat** zeigt eure Direktnachrichten und die Räume, in denen ihr beide seid.
+- **Mail** zeigt die neuesten Nachrichten zwischen euch. Was im Papierkorb oder
+  im Spam liegt, bleibt weg.
+- **Forum** zeigt, was die Person im Forum und in ihrem Blog geschrieben hat.
+
+Die Karte zeigt nur, was du auch selbst öffnen kannst. Eine App, die auf der
+Box nicht läuft oder in der ihr nichts gemeinsam habt, fehlt.
+
+**Zu Kontakten hinzufügen** übernimmt die Person mit einem Klick in dein
+Adressbuch, mit Bild, E-Mail-Adresse und Chat-Adresse. Steht sie schon darin,
+öffnet der Knopf ihre Seite.
+
+## Deine eigene Profilseite \{#profile-page}
+
+Alle auf der Box haben eine Profilseite. **Ganzes Profil ansehen** auf der
+Karte einer Person öffnet sie, und auf deiner eigenen Karte öffnet derselbe
+Link deine.
+
+Auf deiner Seite schaltet **Seite gestalten** das Bearbeiten ein:
+
+- **Auszeichnungen** sind Dinge, auf die du stolz bist, ernst oder albern.
+  **Hinzufügen** fragt nach einem Emoji, wofür es ist, und nach der Geschichte
+  dazu, falls es eine gibt. Die ersten drei stehen auch auf der Karte, die dein
+  Name öffnet, also schieb deine liebsten nach oben.
+- **In eigenen Worten** ist Platz für alles andere, unter einem Titel deiner
+  Wahl.
+- **Forum** und **Repositories** füllen sich von selbst mit dem, was du
+  geschrieben hast, und mit deinen Repositories in LosOS Repos. Andere sehen
+  nur die Repositories, die sie öffnen dürfen.
+
+Die Pfeile schieben einen Teil nach oben oder unten, und das durchgestrichene
+Auge blendet ihn aus. Ausgeblendete Teile warten am Ende der Seite, bis du sie
+wieder hinzufügst. Deine Seite sehen alle, die an der Box angemeldet sind. Ist
+auf der Seite von jemand anderem etwas nicht in Ordnung, nimm **Melden**.
+
 ## Hinzufügen und bearbeiten \{#adding-and-editing}
 
 **Neuer Kontakt** öffnet den Editor. Nur der Name ist Pflicht. **Weitere

@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
-import { ChevronDown } from "@keyline-icons/react";
+import { ChevronDown, Cloud, CloudUpload, Download, FilePlus, FolderOpen, Image } from "@keyline-icons/react";
 import { CloudDialog } from "../canvas/cloud-dialog";
+import { useAppActions } from "@/palette/app-actions";
 import { ops } from "../ops";
 import { useDiagram } from "../store";
 
@@ -18,6 +19,18 @@ export function FileMenu() {
   const picker = React.useRef<HTMLInputElement>(null);
   const [cloud, setCloud] = React.useState<"open" | "save" | null>(null);
   const f = ops().files;
+  // The menu's items, in the search on every page. The bar's own buttons
+  // are found there as they are.
+  useAppActions(t("dg.title"), [
+    { id: "new-diagram", title: t("dg.file.new"), icon: FilePlus, words: "new diagram create blank", run: () => f.startNew() },
+    { id: "open-file", title: t("dg.file.open"), icon: FolderOpen, words: "open file computer canvas", run: () => picker.current?.click() },
+    { id: "cloud-open", title: t("dg.file.cloudOpen"), icon: Cloud, words: "open cloud", hidden: !s.cloud, run: () => setCloud("open") },
+    { id: "cloud-save", title: t("dg.file.cloudSave"), icon: CloudUpload, words: "save cloud", hidden: !s.cloudFile, run: () => void f.saveQuick() },
+    { id: "cloud-save-as", title: t("dg.file.cloudSaveAs"), icon: CloudUpload, words: "save as copy cloud", hidden: !s.cloud, run: () => setCloud("save") },
+    { id: "download", title: t("dg.file.download"), icon: Download, words: "download export canvas", run: () => void f.download() },
+    { id: "svg", title: t("dg.file.svg"), icon: Image, words: "export picture svg", run: () => void f.picture("svg") },
+    { id: "png", title: t("dg.file.png"), icon: Image, words: "export picture png", run: () => void f.picture("png") },
+  ]);
   return (
     <>
       <DropdownMenu>

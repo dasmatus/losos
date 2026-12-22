@@ -12,7 +12,7 @@ use super::{
     post_people_rules, post_people_vouch, post_person, post_person_access,
     post_person_factors_reset, post_person_password, post_person_remove, post_pictures,
     post_pictures_trust, post_report, post_roles, post_roles_remove, post_schizo, post_windows,
-    put_account_banner, put_account_picture, Routes,
+    profile_page::ProfilePage, put_account_banner, put_account_picture, Routes,
 };
 use actix_web::web;
 
@@ -56,6 +56,7 @@ impl Routes {
             .route("/api/windows", web::get().to(get_windows))
             .route("/api/windows", web::post().to(post_windows))
             .route("/api/account/profile", web::post().to(post_account_profile))
+            .configure(ProfilePage::routes)
             .route("/api/pictures", web::get().to(get_pictures))
             .route("/api/pictures", web::post().to(post_pictures))
             .route("/api/pictures/trust", web::post().to(post_pictures_trust))

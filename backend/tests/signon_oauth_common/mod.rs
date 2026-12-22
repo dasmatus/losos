@@ -46,7 +46,7 @@ impl Fixture {
               "grants": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
               "scopes": ["openid", "profile", "offline_access"],
               "access_seconds": 3600, "refresh_seconds": 2_592_000 },
-            { "id": "losos-tui", "name": "LosOS terminal",
+            { "id": "losos-tui", "name": "LosOS terminal", "web_session": true,
               "grants": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
               "scopes": ["openid", "profile", "offline_access"],
               "access_seconds": 3600, "refresh_seconds": 2_592_000 },

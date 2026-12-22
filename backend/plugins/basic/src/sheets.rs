@@ -43,11 +43,7 @@ impl Sheets {
     /// ([`view::Backdrop::sheet`]); anything else is an empty sheet. Cached:
     /// another picture or veil is another address.
     pub(crate) fn look(req: &Request) -> Response {
-        let backdrop = web::query(req, "bg").and_then(|url| {
-            let veil = web::query(req, "veil")?.parse().ok()?;
-            Some(view::Backdrop { url, veil }).filter(view::Backdrop::sound)
-        });
-        let css = backdrop.map_or_default(|b| b.css());
+        let css = view::Backdrop::from_query(req).map_or_default(|b| b.css());
         Response::bytes(200, "text/css; charset=utf-8", css.into_bytes())
             .header("cache-control", "private, max-age=31536000, immutable")
             .header("x-content-type-options", "nosniff")

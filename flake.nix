@@ -32,11 +32,6 @@
     # commit's tree is used, never pm's history (nix/check-pins.ts).
     pm.url = "git+https://github.com/losos-project/pm?ref=master&rev=30abe308587967a71ee9142915d735d784430a9e&shallow=1";
     pm.flake = false;
-    # appliance ships (modules/configuration.nix): AGPL-3.0-or-later, the
-    # static musl CLI that replaced the node-based agent stack on the VPS.
-    # Pinned by rev like pm above: main moves on its own schedule and a
-    # ref-following input would rebuild the package (and drag a fetch) on
-    # every eval.
 
     # devenv is deliberately NOT a flake input. The dev environment lives in
     # devenv.nix, driven by the devenv CLI against devenv.yaml (standalone
@@ -397,6 +392,10 @@
             )
           ];
         };
+        # The demo medium: its boxes know the demo's edge on Render.
+        iso-demo = self.nixosConfigurations.iso.extendModules {
+          modules = [ ./nix/demo/official-edge/medium.nix ];
+        };
         # autoprovision: the install medium over the network, for the machine
         # with no stick. The same module set as `iso` above, PXE/iPXE boot
         # shape (kernel + initrd + squashfs store) instead of an El Torito
@@ -658,6 +657,8 @@
             ./modules/proxy.nix
             # losos.edgeless: the box with no edge at all (install-edgeless below).
             ./modules/edgeless.nix
+            # An edge named by the host a box in a VM runs on.
+            ./modules/edge-from-host.nix
             # The box on Tor and I2P (losos.hidden.*).
             ./modules/hidden-services.nix
           ]
@@ -868,8 +869,9 @@
         losos-hive-pane = import ./nix/tests/hive-pane.nix { inherit pkgs; };
         losos-design = import ./nix/tests/design.nix { inherit pkgs; };
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
-        # The handbook at /handbook/ on the web UI's frame, desktop and phone,
-        # light, dark and without JavaScript (nix/tests/handbook.nix).
+        losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
+        losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
+        # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
         # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
@@ -953,8 +955,7 @@
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
-        # One file through Mail, LosOS Cloud, Notes and the box's AI on one
-        # box, with the pull request's pictures (nix/tests/apps-together.nix).
+        # One file through Mail, Cloud, Notes and the AI (nix/tests/apps-together.nix).
         losos-apps-together = import ./nix/tests/apps-together.nix { inherit pkgs; };
         # The box's AI: one model for every feature, and Tag's one tool loop.
         losos-assistant-models = import ./nix/tests/assistant-models.nix { inherit pkgs; };
@@ -1102,9 +1103,6 @@
         losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
         # The appliance boots with no failed unit and switches to a changed one.
         losos-boot-units = import ./nix/tests/boot-units.nix { inherit pkgs self; };
-        # Not a VM: the edgeless target (losos.edgeless) needs no edge, to
-        # unlock or to run, and the stock box is untouched
-        # (nix/tests/edgeless-eval.nix).
         # Not a VM: the retired losos.proxy.* / losos.edge.* names still
         # evaluate as losos.edgeGateway.* (nix/tests/edge-gateway-rename.nix).
         losos-edge-gateway-rename = import ./nix/tests/edge-gateway-rename.nix {
@@ -1159,6 +1157,8 @@
               ];
             }).config;
         };
+        losos-demo-edge-eval = import ./nix/demo/official-edge/eval.nix { inherit pkgs self; };
+        losos-demo-edge = import ./nix/tests/demo-edge.nix { inherit pkgs; };
         # Not a VM: Super duper secure messaging mode (SimpleX beside Matrix,
         # Tor by default, sensitive-topic suggestions) on the install
         # configuration, plus tor.enable = false and suggestions on/off

@@ -351,7 +351,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
               <KeylineIcon icon={Download} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("contacts.export")}
             </Button>
-            <Button onClick={() => setEditing({})}>
+            <Button onClick={() => setEditing({})} data-task="new-contact">
               <KeylineIcon icon={UserPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("contacts.new")}
             </Button>

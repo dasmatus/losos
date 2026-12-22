@@ -1,7 +1,6 @@
-/* The message catalogue: one module per area of the UI, merged here.
- *
- * Keys are namespaced by their module ("home.…"), so no two areas claim one,
- * and each carries en, sk and de (define.ts). lib/i18n.ts is the only reader. */
+/* The message catalogue: one module per area of the UI, merged here. Keys are
+ * namespaced by their module ("home.…"), so no two areas claim one, and each
+ * carries en, sk and de (define.ts). */
 
 import access from "./access";
 import account from "./account";
@@ -21,8 +20,7 @@ import secureChatLaw from "./secure-chat-law";
 import secureChatLawEea from "./secure-chat-law-eea";
 import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
-import cloud from "./cloud";
-import cloudApps from "./cloud-apps";
+import cloud from "./cloud-all";
 import credentials from "./credentials";
 import hive from "./hive";
 import swarm from "./swarm";
@@ -73,6 +71,7 @@ import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
+import profilePage from "./profile-page";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
@@ -115,7 +114,6 @@ export const MESSAGES = {
   ...widgets,
   ...apps,
   ...userApps,
-  ...cloudApps,
   ...cloud,
   ...collab,
   ...notes,
@@ -143,7 +141,7 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...ownFactors,
-  ...profile,
+  ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,
   ...diagramsErrors,

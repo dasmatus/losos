@@ -23,7 +23,7 @@ on:
       - "admin-ui/app/native.html"
       - "admin-ui/app/scripts/build-native.ts"
       - "admin-ui/app/scripts/tauri-mobile.sh"
-      - "admin-ui/app/tests/native.browser.ts"
+      - "admin-ui/app/tests/native*.browser.ts"
       - "admin-ui/tui/src/**"
       - "admin-ui/tui/Cargo.*"
       - "backend/access/**"
@@ -98,13 +98,13 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun scripts/build-native.ts
-      - name: the frontend in Chromium, under the app's CSP (tests/native.browser.ts)
+      - name: the frontend in Chromium, under the app's CSP (tests/native*.browser.ts)
         if: matrix.platform == 'linux'
         working-directory: admin-ui/app
         run: |
-          bunx playwright install --with-deps chromium
-          mkdir -p "$RUNNER_TEMP/shots"
-          LOSOS_SHOTS="$RUNNER_TEMP/shots" LOSOS_VIDEO_DIR="$RUNNER_TEMP/videos" bun tests/native.browser.ts
+          bunx playwright install --with-deps chromium && mkdir -p "$RUNNER_TEMP/shots"
+          export LOSOS_SHOTS="$RUNNER_TEMP/shots" LOSOS_VIDEO_DIR="$RUNNER_TEMP/videos"
+          bun tests/native.browser.ts && bun tests/native-setup.browser.ts
       - uses: ./.github/actions/browser-videos
         if: ${{ !cancelled() && matrix.platform == 'linux' }}
         with: { name: playwright-videos-native, dir: "${{ runner.temp }}/videos" }

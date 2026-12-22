@@ -2,7 +2,7 @@
  *
  * An app keeps only a short strip of controls and lists the rest of what it
  * can do here, so every action stays one search away. The app that mounts
- * last owns the group; leaving takes its actions away again:
+ * last owns the group; leaving gives it back to the one before:
  *
  *   useAppActions(t("office.name"), [{ id: "bold", title: "Bold", … }]);
  *
@@ -23,6 +23,8 @@ export interface AppAction {
   hidden?: boolean;
   /** Offered only once something is typed: one of many, like a catalogue's rows. */
   whenTyped?: boolean;
+  /** Deletes something: never the row Enter takes by itself. */
+  careful?: boolean;
   run: () => void;
 }
 
@@ -32,11 +34,10 @@ export interface AppActions {
   actions: readonly AppAction[];
 }
 
-let current: AppActions | null = null;
+const mounted: AppActions[] = [];
 const listeners = new Set<() => void>();
 
-function publish(next: AppActions | null): void {
-  current = next;
+function changed(): void {
   for (const listener of listeners) listener();
 }
 
@@ -46,7 +47,7 @@ export function subscribeAppActions(listener: () => void): () => void {
 }
 
 export function appActions(): AppActions | null {
-  return current;
+  return mounted.at(-1) ?? null;
 }
 
 /** Offers `actions` in the palette while the calling component is mounted.
@@ -63,9 +64,11 @@ export function useAppActions(name: string, actions: readonly AppAction[]): void
         return latest.current.actions;
       },
     };
-    publish(mine);
+    mounted.push(mine);
+    changed();
     return () => {
-      if (current === mine) publish(null);
+      mounted.splice(mounted.indexOf(mine), 1);
+      changed();
     };
   }, []);
 }

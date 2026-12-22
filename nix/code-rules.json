@@ -170,9 +170,6 @@
     "admin-ui/app/src/cloud/mesh/share-dialog.tsx": {
       "constant": 2
     },
-    "admin-ui/app/src/cloud/mesh/shared.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/cloud/notes/page.tsx": {
       "constant": 2
     },
@@ -301,7 +298,7 @@
       "constant": 1
     },
     "admin-ui/app/src/components/ui/sidebar.tsx": {
-      "constant": 8
+      "constant": 7
     },
     "admin-ui/app/src/components/ui/theme-toggle.tsx": {
       "constant": 1
@@ -395,7 +392,7 @@
       "constant": 1
     },
     "admin-ui/app/src/lib/look.ts": {
-      "constant": 8
+      "constant": 5
     },
     "admin-ui/app/src/lib/mentions.ts": {
       "constant": 7
@@ -524,7 +521,7 @@
       "constant": 4
     },
     "admin-ui/app/src/palette/host.tsx": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/palette/items.ts": {
       "constant": 1
@@ -533,7 +530,6 @@
       "constant": 1
     },
     "admin-ui/app/src/palette/store.ts": {
-      "long-doc-comment": 1,
       "constant": 1
     },
     "admin-ui/app/src/repos/api.ts": {

@@ -31,8 +31,8 @@ import { Board } from "./board";
 import { CreateIssue, type Draft } from "./create";
 import { InboxScreen } from "./inbox";
 import { IssueList, grouped } from "./list";
+import { useTrackerActions } from "./actions";
 import { Nothing } from "./nothing";
-import { Palette } from "./palette";
 import { AssigneeMenu, CATEGORY_NAME, LabelMenu, PRIORITIES, PRIORITY_NAME, PriorityIcon, StateIcon, StateMenu, currentCycle } from "./parts";
 import { PinButton } from "./pin";
 import { CyclesView, NewProject, ProjectTabs } from "./projects";
@@ -48,7 +48,7 @@ import { BookmarkPlus, Delete, Filter as FilterIcon, Grid2x2, Keyboard, Menu, Pl
  * on a phone one at a time. Everything is a keystroke away: c makes an
  * issue, j and k move, Enter opens, x selects, s, p, a and l change the
  * state, priority, assignee and labels of the open or selected ones,
- * / searches and Ctrl+K (or Cmd+K) finds anything.
+ * / searches, and the search on every page (Ctrl+K) lists all of it.
  *
  * What a page shows lives in its address (?layout=board&assignee=me&open=
  * LOS-12), so a reload, Back and a shared link land on the same thing. */
@@ -188,7 +188,6 @@ function ScopeScreen({ scope }: { scope: Scope }) {
   const [focus, setFocus] = React.useState<string | null>(open);
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = React.useState<Draft | null>(null);
-  const [palette, setPalette] = React.useState(false);
   const [help, setHelp] = React.useState(false);
   const [menu, setMenu] = React.useState<"state" | "priority" | "assignee" | "labels" | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -254,14 +253,19 @@ function ScopeScreen({ scope }: { scope: Scope }) {
   };
   // Tells the reader to read its issue again after a change from here.
   const [round, setRound] = React.useState(0);
+  const create = () => setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" });
+  useTrackerActions(create, {
+    layout,
+    chosen: targets().length > 0,
+    onLayout: (next) => set({ layout: next }),
+    onMenu: setMenu,
+    onPriority: (priority) => void change({ priority }, "tracker.done.priority"),
+    onAssign: (assignee) => void change({ assignee }, "tracker.done.assignee"),
+    onHelp: () => setHelp(true),
+  });
 
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setPalette(true);
-        return;
-      }
       if (event.metaKey || event.ctrlKey || event.altKey || typingIn(event.target)) return;
       const at = focus === null ? -1 : order.indexOf(focus);
       const move = (by: number) => {
@@ -301,7 +305,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
           break;
         case "c":
           event.preventDefault();
-          setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" });
+          create();
           break;
         case "/":
           event.preventDefault();
@@ -370,7 +374,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
           <KeylineIcon icon={Keyboard} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
         </Button>
         <Button
-          onClick={() => setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" })}
+          onClick={create}
           disabled={home !== null && home.projects.length === 0}
           data-new-issue
         >
@@ -433,7 +437,7 @@ function ScopeScreen({ scope }: { scope: Scope }) {
               <Loading rows={8} />
             </div>
           ) : shown.length === 0 && layout === "list" ? (
-            <Nothing scope={scope} filtered={Object.keys(extra).length > 0} onCreate={() => setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" })} />
+            <Nothing scope={scope} filtered={Object.keys(extra).length > 0} onCreate={create} />
           ) : layout === "board" ? (
             <Board
               issues={shown}
@@ -505,18 +509,6 @@ function ScopeScreen({ scope }: { scope: Scope }) {
           }}
         />
       )}
-      <Palette
-        open={palette}
-        onClose={() => setPalette(false)}
-        onOpenIssue={(k) => {
-          setPalette(false);
-          navigate(gp(`/issues/${k}`));
-        }}
-        onCreate={() => {
-          setPalette(false);
-          setCreating({ project: project?.key ?? home?.projects[0]?.key ?? "" });
-        }}
-      />
       <Shortcuts open={help} onClose={() => setHelp(false)} />
       {saving && (
         <SaveView

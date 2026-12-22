@@ -1,6 +1,5 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
 import {
   ClientEvent,
   Direction,
@@ -31,6 +30,7 @@ import { carriesFile, fileNameOf, infoOf, MessageBody, sourceOf } from "./messag
 import { buildItems, continues, type Item, type Message, memberName, plainBody, shownName, useEmitted } from "./model";
 import { typingLabel, typingMembers } from "./typing";
 import { useTypingTick } from "./use-typing";
+import { ChatPerson } from "./who";
 import { canMakeIssue, issueTitleFrom, newIssueHref, quotedFrom } from "@/lib/intents";
 import { CirclePlus, CloudUpload, Copy, CornerDownLeft, Delete, FaceSmile, FaceSmilePlus, Flag, MessageSquare, Pen } from "@keyline-icons/react";
 
@@ -392,12 +392,12 @@ export function MessageRow({ client, room, item, grouped, me, actions, seenBy }:
       data-event-id={ev.getId()}
     >
       <div className="w-8 shrink-0">
-        {!grouped && <Avatar client={client} id={sender} name={name} mxc={member?.getMxcAvatarUrl()} />}
+        {!grouped && <ChatPerson client={client} id={sender} name={name} picture><Avatar client={client} id={sender} name={name} mxc={member?.getMxcAvatarUrl()} /></ChatPerson>}
       </div>
       <div className="min-w-0 flex-1">
         {!grouped && (
           <p className="flex items-baseline gap-2">
-            <span className="text-[13.5px] font-semibold">{name}</span>
+            <ChatPerson client={client} id={sender} name={name}><span className="text-[13.5px] font-semibold">{name}</span></ChatPerson>
             <time className="text-[11.5px] text-faint tabular-nums" dateTime={new Date(ev.getTs()).toISOString()}>
               {clock(ev.getTs())}
             </time>
