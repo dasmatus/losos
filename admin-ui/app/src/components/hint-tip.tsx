@@ -19,6 +19,27 @@ enum Tip {
   Gap = 8,
 }
 
+/** Whether the Tab key brought the focus. A text field matches
+ *  :focus-visible after a click and when a dialog opens on it too, and a
+ *  hint opened then covers the dialog's own buttons. The handbook renders
+ *  this file with no document too. */
+export class TabFocus {
+  private static last = false;
+
+  static {
+    if (typeof document !== "undefined") TabFocus.watch();
+  }
+
+  private static watch(): void {
+    document.addEventListener("keydown", (event) => { TabFocus.last = event.key === "Tab"; }, true);
+    document.addEventListener("pointerdown", () => { TabFocus.last = false; }, true);
+  }
+
+  static brought(): boolean {
+    return TabFocus.last;
+  }
+}
+
 export type TipSource = "pointer" | "touch" | "focus";
 
 interface Spot {

@@ -1,11 +1,10 @@
-/* The installed apps on the Apps pane, and what is no longer there.
+/* The installed apps on the Store page, and what is no longer there.
  *
  * The real dist/ bundle under the admin page's CSP, the API stubbed with
  * page.route(). New apps come from the store; the pane lists what runs,
  * opens it on its own port and removes it after a confirmation. The Helm
- * catalogue search and its install dialog are gone, and nothing on the
- * page asks for them. Every check also fails on a page error or a CSP
- * violation.
+ * catalogue search is gone, and nothing on the page asks for it. Every
+ * check also fails on a page error or a CSP violation.
  *
  * SCREENSHOTS=<dir> also writes the screens the pull request shows. */
 
@@ -113,6 +112,7 @@ async function open(apps: AppRecord[] = [], locale = 'en-US') {
 const shot = async (target: Page | Locator, name: string) => {
   if (SHOTS !== null) await target.screenshot({ path: `${SHOTS}/${name}.png` });
 };
+const rowOf = (page: Page, release: string) => page.locator(`[data-testid=box-app][data-release=${release}]`).innerText();
 
 console.log('admin-ui installed apps checks');
 
@@ -139,7 +139,7 @@ await check('an installed app opens on its own port and is removed after a confi
   const link = page.getByRole('link', { name: 'Open' });
   assert.equal(await link.getAttribute('href'), 'http://127.0.0.1:30001/');
   const text = await page.locator('main').innerText();
-  assert.match(text, /Notes, made for this box, runs as notshared/);
+  assert.match(await rowOf(page, 'notes'), /Notes\s+Running\s+notshared/);
   // The page never names what runs an app.
   assert.doesNotMatch(text, /podman|compose|kube|helm|quadlet/i);
   assert.equal(await page.getByRole('button', { name: 'Change' }).count(), 0);
@@ -160,7 +160,7 @@ await check('an installed app opens on its own port and is removed after a confi
 await check('a chart an older box installed is listed and can only be removed', async () => {
   const { page, writes, clean } = await open([OLD_CHART, MADE]);
   await page.getByRole('heading', { name: 'Installed apps' }).waitFor();
-  assert.match(await page.locator('main').innerText(), /jellyfin, made for this box, runs as notshared/);
+  assert.match(await rowOf(page, 'jellyfin'), /jellyfin\s+Running\s+notshared/);
   assert.equal(await page.getByRole('button', { name: 'Change' }).count(), 0);
   await page.getByRole('button', { name: 'Remove' }).first().click();
   const confirm = page.locator('dialog[open]');

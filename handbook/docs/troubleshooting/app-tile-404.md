@@ -13,7 +13,7 @@ Overview, or an old bookmark, opens a "Not Found" page.
 
 </div>
 
-![The Apps pane: LosOS Cloud, LosOS Repos, and Your apps with Make an app.](../img/apps.png)
+![The Store: your apps, the apps on the box, and the pages under Store in the sidebar.](../img/apps.png)
 
 ## "Not Found" from an app tile
 
