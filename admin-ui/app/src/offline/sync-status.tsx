@@ -52,12 +52,16 @@ export function OfflineSyncStatus({ rail = false }: { rail?: boolean }) {
   const title = sync.conflictPaths.length > 0 ? `${label}\n${sync.conflictPaths.join("\n")}` : label;
   const shared = { role: "status", "aria-live": "polite", "aria-label": label, title, "data-testid": "offline-sync-status", "data-phase": phase } as const;
   if (rail) return <StatusDot state={dot} className="mx-auto" aria-hidden={false} {...shared} />;
-  if (phase === "syncing") return <StatusDot state="pending" className="shrink-0" aria-hidden={false} {...shared} />;
   const icon = phase === "synced" ? CircleCheck : AlertIcon;
   const tone = phase === "synced" ? "text-ok" : phase === "conflict" ? "text-crit" : "text-warn";
+  // One fixed box for every phase, so a phase change never moves the menu anchored to the row.
   return (
-    <span className={cn("inline-flex shrink-0", tone)} {...shared}>
-      <KeylineIcon icon={icon} size={13} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
+    <span className={cn("inline-flex size-[13px] shrink-0 items-center justify-center", tone)} {...shared}>
+      {phase === "syncing" ? (
+        <StatusDot state="pending" />
+      ) : (
+        <KeylineIcon icon={icon} size={13} strokeWidth={1.75} color="currentColor" aria-hidden="true" />
+      )}
     </span>
   );
 }
