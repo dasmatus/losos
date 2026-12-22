@@ -16,6 +16,23 @@ impl Window {
             .map_err(|e| Failure::new("losos::window", e.to_string()))
     }
 
+    /// Room for a box's pages: the native page's window is as narrow as a
+    /// phone. One the person made wider stays as it is.
+    pub(crate) fn grow(window: &WebviewWindow) {
+        #[cfg(desktop)]
+        {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let narrow = window
+                .inner_size()
+                .is_ok_and(|size| size.to_logical::<f64>(scale).width < 700.0);
+            if narrow {
+                let _ = window.set_size(tauri::LogicalSize::new(1180.0, 800.0));
+            }
+        }
+        #[cfg(mobile)]
+        let _ = window;
+    }
+
     /// The title while `LosOS` Login asks to compare `code`, in two halves
     /// as its page shows it.
     pub(crate) fn with_code(code: &str) -> String {

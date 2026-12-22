@@ -1,0 +1,78 @@
+/* The offline page, in the web app's palette (src/styles/tokens.css:
+ * --ground, --surface, --ink, --muted, --line, --accent). Copied, because
+ * the bundled stylesheet has a hashed name that changes with every build. */
+:root {
+  color-scheme: light dark;
+  --ground: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #18212a;
+  --muted: #5c6a77;
+  --line: #dce1e6;
+  --accent: #0e6e7d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0a0e12;
+    --surface: #141b22;
+    --ink: #e2e8ee;
+    --muted: #94a2b0;
+    --line: #212c36;
+    --accent: #48b3c0;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0a0e12;
+  --surface: #141b22;
+  --ink: #e2e8ee;
+  --muted: #94a2b0;
+  --line: #212c36;
+  --accent: #48b3c0;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.card {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 28px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: center;
+}
+.logo {
+  display: block;
+  margin: 0 auto 12px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+p {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+button {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

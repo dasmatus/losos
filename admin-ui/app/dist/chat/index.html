@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>LosOS</title>
+    <link rel="icon" type="image/png" href="/assets/losos-6c87sm0t.png" />
+    <!--
+      Blocking CLASSIC script, on purpose. It stamps data-theme on <html>
+      before the first paint so a stored Light/Dark choice never flashes the
+      other way. It cannot be inline: the admin CSP is `script-src 'self'`.
+      It cannot be `type="module"`: module scripts are deferred and run after
+      the parse, which is after the paint. The bundler makes every
+      <script src> part of the page's module bundle, so the page names it in
+      this placeholder, which build.ts and dev.ts turn into the tag.
+    -->
+    <script src="/theme-boot.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-jkm71xv2.css"><script type="module" crossorigin src="/assets/index-1mkhctjw.js"></script><link rel="modulepreload" crossorigin href="/assets/index-pgbxhk91.js"><link rel="modulepreload" crossorigin href="/assets/index-811q919n.js"><link rel="modulepreload" crossorigin href="/assets/index-k47412m1.js"><link rel="modulepreload" crossorigin href="/assets/index-7p5p5gsp.js"><link rel="modulepreload" crossorigin href="/assets/index-5r63b5da.js"><link rel="modulepreload" crossorigin href="/assets/index-06nv6rr0.js"><link rel="modulepreload" crossorigin href="/assets/index-hah6j82n.js"><link rel="modulepreload" crossorigin href="/assets/index-ejz0y6sx.js"><link rel="modulepreload" crossorigin href="/assets/index-fazvxpq3.js"><link rel="modulepreload" crossorigin href="/assets/index-cy018cse.js"><link rel="modulepreload" crossorigin href="/assets/index-m10ezd1q.js"><link rel="modulepreload" crossorigin href="/assets/index-2wwwkcts.js"><link rel="modulepreload" crossorigin href="/assets/index-6xcz4qce.js"><link rel="modulepreload" crossorigin href="/assets/index-psvnhga9.js"><link rel="modulepreload" crossorigin href="/assets/index-s87fq186.js"><link rel="modulepreload" crossorigin href="/assets/index-s4agrqm8.js"><link rel="modulepreload" crossorigin href="/assets/index-e4drf3at.js"><link rel="modulepreload" crossorigin href="/assets/index-empvygc5.js"></head>
+  <body>
+    <div id="root"></div>
+    
+  </body>
+</html>

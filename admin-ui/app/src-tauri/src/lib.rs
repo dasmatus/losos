@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use losos::app::{Client, Host, Probe};
 use losos::discover::Found;
+use losos::keychain::own::Own;
 use losos::vault::HostKind;
 use tauri::{Manager, State, WebviewWindow};
 
@@ -37,7 +38,7 @@ mod terminal;
 mod window;
 mod work;
 
-use desk::{Desk, Place};
+use desk::Desk;
 use failure::Failure;
 use guard::Guard;
 use open::Open;
@@ -130,25 +131,12 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
 #[tauri::command]
 async fn open_box(
     window: WebviewWindow,
-    state: State<'_, Shared>,
-    guard: State<'_, Guard>,
     url: String,
     accepted: Option<String>,
 ) -> Result<(), Failure> {
-    let client = state.client.clone();
-    let boxes = state.boxes.clone();
-    let probe = tauri::async_runtime::spawn_blocking(move || {
-        Open::check(&client, &boxes, &url, accepted.as_deref())
-    })
-    .await
-    .map_err(|e| Failure::new("losos::glue", e.to_string()))??;
-    // Every connection the page makes is checked again, by the gate.
-    guard.hold(&window, &probe)?;
-    window.state::<Desk>().begin(Some(Place {
-        url: probe.url.clone(),
-        pin: probe.certificate,
-    }));
-    Open::navigate(&window, &probe.url)
+    tauri::async_runtime::spawn_blocking(move || Open::enter(&window, &url, accepted.as_deref()))
+        .await
+        .map_err(|error| Failure::new("losos::glue", error.to_string()))?
 }
 
 /// The native header: the title bar's text on the desktop.
@@ -202,15 +190,16 @@ pub fn run() {
         .manage(Desk::default())
         .plugin(bridge::Bridge::plugin())
         .setup(|app| {
-            let boxes = app.path().app_data_dir()?.join("boxes.json");
+            let own = app.path().app_data_dir()?;
             app.manage(Shared {
-                client: Arc::new(Client::real()),
-                boxes,
+                client: Arc::new(Client::new(Own::keychain(&own))),
+                boxes: own.join("boxes.json"),
             });
 
             let main = Guard::start(app)?;
             app.manage(Start(main.url()?));
             sync::Sync::start(&main);
+            Open::named(&main);
             #[cfg(target_os = "macos")]
             menu::Items::add(app)?;
             Ok(())
