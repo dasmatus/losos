@@ -18,11 +18,34 @@ mdx:
 - a tmpfs `/tmp` and `noexec` on `/dev/shm`
 - dbus-broker
 - systemd sandboxing for `nginx` and `lososd`
+- the clock over NTS (below)
+- no setuid `sudo`, `su`, `passwd`, `chsh`, `newgrp`, `sg` or `mount.cifs`,
+  since nobody logs in to the box
+- `proc_mem.force_override=never`, so a process cannot use `/proc/PID/mem` to
+  change its own read-only code
+- no 32-bit programs (`ia32_emulation=0`), in containers either
+
+These hold whether or not it is on:
+
+- Intel and AMD microcode, loaded before the kernel starts
+- `nosuid,nodev` on `/` and `/persist`, and `noexec` too on `/boot`
 
 :::note[Why the module sets these itself]
 NixOS removed its hardened profile in 26.05 and `linux_hardened` no longer
 exists, so `modules/hardening.nix` sets these directly.
 :::
+
+## The clock
+
+chrony sets the clock over NTS (Network Time Security), so the box knows
+which server answered and that nobody changed the answer. It asks five
+servers run by different organisations and needs two of them to agree. It
+never falls back to plain NTP. A network that blocks TCP port 4460 leaves the
+box on its own hardware clock, which drifts slowly.
+
+A box whose clock battery is flat starts in the past, where no certificate is
+valid yet. Until the first update chrony skips the certificates' dates, but
+still checks their names and signatures.
 
 ## mDNS
 
@@ -70,3 +93,12 @@ containerd or static Go binaries, nor anything inside a container.
 | strict `rp_filter`    | Drops mDNS replies (the only way to find the box) and breaks overlay networking. It is `2` (loose). |
 | no user namespaces    | Stops rootless Docker and containerd.                           |
 | `noexec` on `/tmp`    | Nix builds run there, and the nightly rebuild must work.        |
+
+LosOS also leaves these out:
+
+| Setting                      | Why not                                                  |
+| ---------------------------- | -------------------------------------------------------- |
+| `hidepid` on `/proc`         | systemd does not support it. Services get `ProtectProc=invisible` instead. |
+| strict DNSSEC                | Lookups fail behind routers that do not pass it on.      |
+| a random MAC address         | The router could not keep one address for the box.       |
+| LUKS integrity               | cryptsetup cannot grow such a volume.                    |

@@ -817,6 +817,7 @@
         losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs common; };
         losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
         losos-hardening = import ./nix/tests/hardening.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
+        losos-time = import ./nix/tests/time.nix { inherit pkgs; };
         losos-resize = import ./nix/tests/resize.nix { inherit pkgs; };
         losos-tls = import ./nix/tests/tls.nix { inherit pkgs; };
         losos-setup = import ./nix/tests/setup.nix { inherit pkgs; };
@@ -1168,9 +1169,8 @@
           inherit pkgs self;
           inherit (nixpkgs) lib;
         };
-        # Not a VM: evaluates the install configuration and asserts on the
-        # merged option values, so `nix flake check --no-build` turns red the
-        # moment a load-bearing default drifts (nix/tests/invariants.nix).
+        # Not a VM: asserts on the evaluated install configuration, so
+        # `nix flake check --no-build` turns red when a default drifts.
         losos-invariants = import ./nix/tests/invariants.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;

@@ -40,8 +40,23 @@ in
     # BIOS boot partition GRUB's core image needs.
     disks = config.losos.targetDrives;
     biosBoot = config.losos.bios;
-    # Volatile root: rebuilt from the closure on every boot.
-    tmpfsRoot.enable = true;
+    # Volatile root: rebuilt from the closure on every boot. The setuid
+    # wrappers and /dev are mounts of their own.
+    tmpfsRoot = {
+      enable = true;
+      options = [
+        "mode=755"
+        "nosuid"
+        "nodev"
+      ];
+    };
+    # Kernels and GRUB, read by the firmware; nothing runs from it here.
+    esp.mountOptions = [
+      "umask=0077"
+      "nosuid"
+      "nodev"
+      "noexec"
+    ];
 
     persist = {
       pool = "lvm";
@@ -117,7 +132,13 @@ in
         "encrypt"
       ];
       mountpoint = "/persist";
-      mountOptions = [ "noatime" ];
+      # The bind mounts over it (/nix, /var, the homes) inherit these. Not
+      # noexec: the store is on it.
+      mountOptions = [
+        "noatime"
+        "nosuid"
+        "nodev"
+      ];
     };
   };
 

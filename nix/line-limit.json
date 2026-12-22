@@ -734,7 +734,7 @@
     "nix/tests/erase.nix": 437,
     "nix/tests/fixtures/office-import/generate.py": 223,
     "nix/tests/front-vhost.nix": 481,
-    "nix/tests/hardening.nix": 372,
+    "nix/tests/hardening.nix": 338,
     "nix/tests/hidden-services.nix": 610,
     "nix/tests/identity.nix": 754,
     "nix/tests/impermanence.nix": 267,
