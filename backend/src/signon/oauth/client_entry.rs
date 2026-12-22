@@ -25,6 +25,8 @@ pub(super) struct Entry {
     secret_digest_file: Option<PathBuf>,
     #[serde(default)]
     introspect: bool,
+    #[serde(default)]
+    web_session: bool,
 }
 
 /// The file: `{"clients": [...]}`.
@@ -94,6 +96,9 @@ impl Entry {
         let Some(path) = entry.secret_digest_file else {
             bail!("a client that asks about tokens needs secret_digest_file");
         };
+        if entry.web_session {
+            bail!("a client that asks about tokens opens no session");
+        }
         if !grants.is_empty() || entry.access_seconds.is_some() || entry.refresh_seconds.is_some() {
             bail!("a client that asks about tokens has no grants and no lifespans");
         }
@@ -108,6 +113,7 @@ impl Entry {
             refresh_seconds: 0,
             secret: Some(Digest::parse(text.trim())?),
             introspect: true,
+            web_session: false,
         })
     }
 
@@ -143,6 +149,7 @@ impl Entry {
             refresh_seconds: refresh,
             secret: None,
             introspect: false,
+            web_session: entry.web_session,
         })
     }
 }

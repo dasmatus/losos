@@ -19,6 +19,7 @@ import { formatFull, formatWhen } from "./format";
 import { bump, useRevision } from "./store";
 import { Laptop, Smartphone } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
+import { SetUpHere } from "@/components/set-up-here";
 
 function phoneLike(name: string): boolean {
   return /android|iphone|ipad|ios|mobile/i.test(name);
@@ -74,6 +75,7 @@ export function DevicesView() {
         </div>
         <Address label={t("cloud.devices.server")} value={origin} />
         <Address label={t("cloud.devices.webdav")} value={`${origin}/remote.php/webdav/`} />
+        <SetUpHere />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="cloud-devices-title">

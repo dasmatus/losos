@@ -82,6 +82,36 @@ Each release carries the LosOS app for Linux, Windows and Mac, under
   Applications. It is not notarised yet: the first time, right-click it,
   choose **Open**, then **Open** again.
 
+### Set up the computer from the app \{#set-up-from-the-app}
+
+On 64-bit x86 Linux the app also brings `losos`,
+[the terminal client](terminal), and uses it for you. Pick your box, compare
+its certificate and sign in at LosOS Login once. The app then has:
+
+1. downloaded `losos` from the latest release into `~/.local/bin`, checked
+   against its published checksum, unless a `losos` that can do this is
+   already on your `PATH`;
+2. signed `losos` in, as `losos auth login` does, with the sign-in kept in
+   the desktop's keychain;
+3. signed its own window in with the same sign-in.
+
+**Set up this computer** comes next, with a switch each for LosOS Repos,
+LosOS Cloud and the AI tools it found. **Set up** runs `losos repos setup`,
+`losos cloud setup` and `losos agents install` for the ones left on. The AI
+tools get a sign-in of their own, so LosOS Login asks once more for them.
+
+The page is always in the app's **LosOS** menu, next to **Use the terminal
+client**, which opens `losos` in your terminal. In the app, **Your account**,
+the devices page of LosOS Cloud and an empty repository in LosOS Repos link to
+it too.
+
+If `losos` cannot be downloaded or cannot reach the keychain, the app says
+why. **Open without it** opens the box, and LosOS Login asks in the window.
+On Windows and Mac the app always opens the box that way, since there is no
+`losos` for them yet.
+
+![Set up this computer in the LosOS app: LosOS Repos, LosOS Cloud and the AI tools, each with a switch.](../img/app-set-up.png)
+
 ## The LosOS app on a phone
 
 Each release carries the LosOS app for Android and for iPhone and iPad,

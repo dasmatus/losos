@@ -1,7 +1,6 @@
 //! The window's own work: the title bar's text, the glass level and, on
 //! Linux, the box's certificate in the web view.
 
-#[cfg(target_os = "linux")]
 use losos::app::Probe;
 use tauri::WebviewWindow;
 
@@ -16,6 +15,15 @@ impl Window {
         window
             .set_title(title)
             .map_err(|e| Failure::new("losos::window", e.to_string()))
+    }
+
+    /// The title while `LosOS` Login asks to compare `code`, in two halves
+    /// as its page shows it.
+    pub(crate) fn with_code(code: &str) -> String {
+        match code.split_at_checked(code.len() / 2) {
+            Some((first, second)) if !code.contains('-') => format!("LosOS: {first}-{second}"),
+            _ => format!("LosOS: {code}"),
+        }
     }
 
     /// The Liquid Glass level's native half. On macOS the window sits on an
@@ -79,5 +87,23 @@ impl Window {
                 }
             })
             .map_err(|e| Failure::new("losos::webview", e.to_string()))
+    }
+
+    /// Elsewhere the system decides, by its own trusted certificates.
+    #[cfg(not(target_os = "linux"))]
+    pub(crate) fn trust(window: &WebviewWindow, probe: &Probe) -> Result<(), Failure> {
+        let _ = (window, probe);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_title_shows_the_code_as_the_page_does() {
+        assert_eq!(Window::with_code("TNZMRDPZ"), "LosOS: TNZM-RDPZ");
+        assert_eq!(Window::with_code("TNZM-RDPZ"), "LosOS: TNZM-RDPZ");
     }
 }
