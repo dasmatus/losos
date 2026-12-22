@@ -12,7 +12,7 @@ let
         {
           id = "week";
           type = "group";
-          label = "Moving the office to LosOS";
+          label = "Salmon Linux install check";
           x = -620;
           y = -300;
           width = 1240;
@@ -22,19 +22,19 @@ let
         {
           id = "nas";
           type = "text";
-          text = "## Back up the old NAS\n- [x] photos\n- [x] shared drive\n- [ ] invoices from 2024";
+          text = "## Install on lab-03\n- [x] boot the USB stick\n- [x] TPM unlock\n- [ ] join the mesh";
           x = -580;
           y = -240;
           width = 300;
           height = 180;
           "x-tasks-plugin" = {
-            due = "2026-10-30";
+            due = "2026-12-18";
           };
         }
         {
           id = "copied";
           type = "text";
-          text = "Everything copied?";
+          text = "Disk unlocked?";
           x = -200;
           y = -220;
           width = 240;
@@ -47,7 +47,7 @@ let
         {
           id = "cloud";
           type = "text";
-          text = "**LosOS Cloud**\nfiles for the whole team";
+          text = "**Mesh storage**\nthree boxes, one pool";
           x = 140;
           y = -230;
           width = 260;
@@ -60,7 +60,7 @@ let
         {
           id = "dns";
           type = "text";
-          text = "Point `office.example` at the box";
+          text = "Point `lab.example` at the edge";
           x = 140;
           y = 0;
           width = 260;
@@ -73,7 +73,7 @@ let
         {
           id = "fix";
           type = "text";
-          text = "> [!warning] Not yet\n> copy what is missing, then check again";
+          text = "> [!warning] Not yet\n> enrol the TPM again, then reboot";
           x = -580;
           y = 40;
           width = 320;

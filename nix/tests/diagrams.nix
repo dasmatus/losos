@@ -42,9 +42,9 @@ pkgs.testers.nixosTest {
         (modules + "/identity.nix")
         (modules + "/cloud.nix")
       ];
-      networking.hostName = "mattbox";
+      networking.hostName = "teambox";
       losos = {
-        hostName = "mattbox";
+        hostName = "teambox";
         backend.package = lososPkgs.losos-ctl;
         backend.plugins = lososPkgs.losos-plugins;
         admin.ui = lososPkgs.losos-admin-ui;
@@ -112,12 +112,12 @@ pkgs.testers.nixosTest {
     def capture(plan):
         laptop.succeed(
             f"losos-capture --base https://{BOX} --plan /etc/losos-test/plan-{plan}.json "
-            f"--out /tmp/screens/{plan} --user matus --password '{PASSWORD}'",
+            f"--out /tmp/screens/{plan} --user juraj --password '{PASSWORD}'",
             timeout=2400,
         )
 
     with subtest("claim the box and sign in"):
-        claim = json.dumps({"name": "matus", "password": PASSWORD})
+        claim = json.dumps({"name": "juraj", "password": PASSWORD})
         laptop.wait_until_succeeds(
             f"curl -sfk https://{BOX}/api/setup/claim -H 'Host: {BOX}' | jq -e .ready", timeout=600
         )
@@ -131,7 +131,7 @@ pkgs.testers.nixosTest {
         box.systemctl("start losos-identity-setup.service")
         box.wait_until_succeeds("systemctl is-active losos-login.service")
         box.wait_for_open_port(9091)
-        cookie = sign_in("matus", PASSWORD)
+        cookie = sign_in("juraj", PASSWORD)
 
     with subtest("/lab/ moves to /diagrams/, and /diagrams/ is the admin page"):
         moved = curl(f"-o /dev/null -w '%{{http_code}} %{{redirect_url}}' 'https://{BOX}/lab/?file=x'")
@@ -143,10 +143,10 @@ pkgs.testers.nixosTest {
 
     DAV = f"https://{BOX}/remote.php/webdav/"
     with subtest("a diagram from another tool goes into LosOS Cloud"):
-        code = curl(f"-u 'matus:{PASSWORD}' -X MKCOL -o /dev/null -w '%{{http_code}}' '{DAV}Diagrams'")
+        code = curl(f"-u 'juraj:{PASSWORD}' -X MKCOL -o /dev/null -w '%{{http_code}}' '{DAV}Diagrams'")
         assert code == "201", code
         code = curl(
-            f"-u 'matus:{PASSWORD}' -T /etc/losos-test/launch.canvas -o /dev/null -w '%{{http_code}}' "
+            f"-u 'juraj:{PASSWORD}' -T /etc/losos-test/launch.canvas -o /dev/null -w '%{{http_code}}' "
             f"'{DAV}Diagrams/launch.canvas'"
         )
         assert code in ("201", "204"), code
@@ -154,18 +154,18 @@ pkgs.testers.nixosTest {
     with subtest("the pictures"):
         for plan in ${builtins.toJSON (builtins.attrNames plans)}:
             capture(plan)
-        handbook_pictures(laptop, f"https://{BOX}", "matus", PASSWORD, [
+        handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, [
             {"name": "diagrams", "path": "${opened}",
-             "steps": ${builtins.toJSON (ready ++ [ (card "Back up the old NAS") ])}, "settle": 1500},
+             "steps": ${builtins.toJSON (ready ++ [ (card "Install on lab-03") ])}, "settle": 1500},
         ])
 
     with subtest("the change made on the page is in LosOS Cloud, other tools' keys kept"):
-        doc = json.loads(curl(f"-f -u 'matus:{PASSWORD}' '{DAV}Diagrams/launch.canvas'"))
+        doc = json.loads(curl(f"-f -u 'juraj:{PASSWORD}' '{DAV}Diagrams/launch.canvas'"))
         texts = [n.get("text", "") for n in doc["nodes"]]
-        assert "Ask the team about the printer" in texts, texts
+        assert "Ask Marek for a second USB stick" in texts, texts
         assert doc["x-board-plugin"] == {"lane": "this week"}, doc.get("x-board-plugin")
         nas = next(n for n in doc["nodes"] if n["id"] == "nas")
-        assert nas["x-tasks-plugin"] == {"due": "2026-10-30"}, nas
+        assert nas["x-tasks-plugin"] == {"due": "2026-12-18"}, nas
         copied = next(n for n in doc["nodes"] if n["id"] == "copied")
         assert copied["styleAttributes"]["shape"] == "diamond", copied
 

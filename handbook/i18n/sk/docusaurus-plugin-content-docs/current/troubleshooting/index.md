@@ -81,6 +81,7 @@ hovorí, čo zhromaždiť, skôr ako sa opýtate.
 - [Dlaždica aplikácie vráti 404](/troubleshooting/app-tile-404.md)
 - [Použitie zmien zlyhá](/troubleshooting/apply-fails.md)
 - [Nie je miesto](/troubleshooting/out-of-room.md)
+- [Zariadenie zastalo](/troubleshooting/stood-still.md)
 - [Nenašiel sa žiadny edge](/troubleshooting/edge-not-found.md)
 - [Zdieľanie je odmietnuté](/troubleshooting/sharing-refused.md)
 - [Kde hľadať pomoc](/troubleshooting/getting-help.md)
