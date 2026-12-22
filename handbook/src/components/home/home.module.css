@@ -239,42 +239,6 @@
   white-space: nowrap;
 }
 
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.step {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 0;
-  padding: 1.25rem;
-  background: var(--sunk);
-  border: 1px solid var(--line);
-  border-radius: var(--card-radius);
-}
-.step .itemBody {
-  flex: 1;
-  margin-bottom: 0.875rem;
-}
-.stepNumber {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-bottom: 0.75rem;
-  border-radius: 9999px;
-  background: var(--accent-wash);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .split {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -336,7 +300,6 @@
 /* ── Narrower screens: the SPA's own breakpoint, then a phone ─────────── */
 @media (max-width: 996px) {
   .grid,
-  .steps,
   .soonGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -353,7 +316,6 @@
     padding: 1.25rem 0 1.5rem;
   }
   .grid,
-  .steps,
   .soonGrid {
     grid-template-columns: minmax(0, 1fr);
   }
