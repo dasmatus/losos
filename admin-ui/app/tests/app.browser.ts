@@ -1109,14 +1109,14 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
   // Measured once its slide has finished: a fixed wait read it mid-rise on a busy machine.
-  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
   const up = (await sheet.boundingBox())!;
   assert.ok(Math.abs(up.y + up.height - 800) <= 1 && up.x <= 1 && up.width >= 374, `the sheet did not rise from the bottom: ${JSON.stringify(up)}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow === 'hidden' || getComputedStyle(document.body).overflow === 'hidden'), true, 'the page behind the sheet still scrolls');
   await nav(page).locator('a[aria-current="page"]').filter({ hasText: 'Mesh' }).waitFor();
   // A page the bar does not name lights More instead.
-  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click();
-  await nav(page).getByRole('link', { name: 'About', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click(); // The fold opens before About is pressed:
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null)))).then(() => nav(page).getByRole('link', { name: 'About', exact: true }).click());
   await page.waitForURL(origin + '/settings/about');
   await sheet.waitFor({ state: 'detached' });
   assert.equal(await bar.locator('a[aria-current="page"]').count(), 0);
@@ -1138,7 +1138,7 @@ await check('a flick down closes the phone sheet', async () => {
   await more(page).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
-  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
   const up = (await sheet.boundingBox())!;
   // Take hold of the title row and flick it down.
   const x = up.x + 60;
@@ -1601,9 +1601,9 @@ async function choose(page: Page, slot: string, name: string) {
   await page.getByTestId('signed-in-as').click();
   const trigger = page.locator(`[data-slot="${slot}"]`);
   const choices = page.locator(`[data-slot="${slot}-choices"]`);
-  await trigger.click();
-  // A submenu can already be open from the pointer resting on its trigger, in
-  // which case the click above closed it; reopen so the choice is there.
+  await trigger.evaluate((el) => Promise.all((el.closest('[role="menu"]')?.getAnimations({ subtree: true }) ?? []).map((a) => a.finished.catch(() => null))));
+  await trigger.click(); // Not mid-animation: a click on a moving row can open the next row's submenu.
+  // A submenu already open from the resting pointer was closed by that click: reopen it.
   if (!(await choices.isVisible())) await trigger.click();
   await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }

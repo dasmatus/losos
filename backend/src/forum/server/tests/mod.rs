@@ -103,4 +103,5 @@ mod blog;
 mod board;
 mod federation;
 mod forgery;
+mod person;
 mod publish;

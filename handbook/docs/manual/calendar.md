@@ -6,7 +6,7 @@ slug: /manual/calendar
 
 # Calendar
 
-![LosOS Calendar's week: your calendars and two subscriptions on the left, a school timetable and a tax deadline from the subscriptions, and Review the box, an event with a video call in LosOS Chat.](../img/calendar-week.png)
+![LosOS Calendar's week: your calendars and two subscriptions on the left, a team rota and a tax deadline from the subscriptions, and Salmon Linux 0.1 review, an event with a video call in LosOS Chat.](../img/calendar-week.png)
 
 LosOS Calendar keeps your events and the calendars you follow. **Calendar**
 in the sidebar opens it at `/calendar`. Your calendars are yours alone.
@@ -66,7 +66,7 @@ When a phone changed an event while you were editing it, saving says so
 instead of overwriting the phone's change. Close the editor and open the
 event again to see what changed.
 
-![An event open: Review the box, with its video call in LosOS Chat and Join the call, the calendar, the reminder, Matus as organiser and Eva going, and Email guests and Send invitations below.](../img/calendar-event.png)
+![An event open: Salmon Linux 0.1 review, with its video call in LosOS Chat and Join the call, the calendar, the reminder, Juraj as organiser and Eva going, and Email guests and Send invitations below.](../img/calendar-event.png)
 
 ## Invitations
 
@@ -86,15 +86,15 @@ cancelled in your calendar.
 ## Reminders
 
 A reminder shows on whichever admin page you have open: the event's name,
-when it starts, and **Join the call** for a call or **Open** for anything
-else. If you allowed notifications in your browser, it also shows as a
+when it starts, and an icon that starts the call, or opens the event when
+there is none. The bell at the foot of the sidebar keeps it too. If you allowed notifications in your browser, it also shows as a
 notification while the tab is in the background. Reminders show only
 while a page of the box is open somewhere.
 
 ## Subscriptions
 
 **Subscribe** follows a calendar that someone else publishes, such as a
-list of tax deadlines or a timetable from EduPage. Paste its address, which
+list of tax deadlines or a team rota from your HR system. Paste its address, which
 starts with `webcal://`, `https://` or `http://`, choose how often to read
 it and a colour, and Calendar reads it once before keeping it.
 

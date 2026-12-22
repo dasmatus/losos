@@ -9,7 +9,7 @@
 //
 //   bun repos-shots.ts BASE NAME PASSWORD OUT PHASE [--reviewed] [--old] [--commit SHA] [--test NAME] [--ca FILE]
 //
-// BASE is the box (https://mattbox.local), OUT a folder for NN-slug.png and
+// BASE is the box (https://teambox.local), OUT a folder for NN-slug.png and
 // manifest.json (a later phase adds to the pictures an earlier one left).
 // PHASE is one of
 //
@@ -24,14 +24,14 @@
 //            switch on, LosOS Reviewer's review, its check and its comment
 //            on a line;
 //   visibility
-//            a new public repository, website; backup-tool shared with
+//            a new public repository, salmon-site; salmon-linux shared with
 //            the box from its settings; the list; then a visitor who has
-//            not signed in, on /git/ and on website. With --old, the same
+//            not signed in, on /git/ and on salmon-site. With --old, the same
 //            steps on the pages before repositories had three levels: the
 //            private switch, and the sign-in page for the visitor.
 //
-// The repository is notshared/backup-tool with pull request #1 from the
-// branch fix-backup and #2 from prune-copies, as the test makes them. The browser trusts the box's
+// The repository is notshared/salmon-linux with pull request #1 from the
+// branch fix-sync and #2 from prune-isos, as the test makes them. The browser trusts the box's
 // certificate by its public key (--ca, default /etc/losos-box.pem).
 //
 // Playwright comes from PLAYWRIGHT_CORE (a path to playwright-core, as
@@ -45,7 +45,7 @@ const exists = (file: string): Promise<boolean> => Bun.file(file).exists();
 const join = (...parts: string[]): string => parts.join("/");
 
 const VIEW = { width: 1280, height: 900 };
-const REPO = "/repos/notshared/backup-tool";
+const REPO = "/repos/notshared/salmon-linux";
 
 const { chromium } = await import(Bun.env.PLAYWRIGHT_CORE ?? "playwright-core");
 
@@ -164,15 +164,15 @@ async function browse(s, base: string) {
   const p = s.page;
   await p.goto(`${base}/git/`);
   await p.waitForSelector("[data-repos]");
-  const repo = p.getByRole("link", { name: "backup-tool", exact: true });
+  const repo = p.getByRole("link", { name: "salmon-linux", exact: true });
   await s.take("repos", "the owner's repositories", { kind: "click", target: "repo" }, {
     repo,
     create: p.getByRole("button", { name: "New repository" }),
   });
   await repo.click();
   // A README's own headings sit one level under the page's title.
-  await p.locator("[data-readme] h2", { hasText: "Backup tool" }).waitFor();
-  const script = p.getByRole("link", { name: "backup.sh", exact: true });
+  await p.locator("[data-readme] h2", { hasText: "Salmon Linux" }).waitFor();
+  const script = p.getByRole("link", { name: "sync-cache.sh", exact: true });
   await s.take("code", "the code of main, with its README", { kind: "click", target: "script" }, {
     script,
     readme: p.locator("[data-readme]"),
@@ -183,7 +183,7 @@ async function browse(s, base: string) {
   const pulls = p.getByRole("link", { name: "Pull requests", exact: true }).first();
   await s.take("file", "one file, with line numbers", { kind: "click", target: "pulls" }, { pulls });
   await pulls.click();
-  const pull = p.getByRole("link", { name: "Retry a failed copy", exact: true });
+  const pull = p.getByRole("link", { name: "Retry a failed sync", exact: true });
   await pull.waitFor();
   await s.take("pulls", "the open pull requests", { kind: "click", target: "pull" }, { pull });
   await pull.click();
@@ -199,11 +199,11 @@ async function browse(s, base: string) {
     merge: p.locator("[data-merge-box]"),
   });
   await files.click();
-  await p.locator('[data-file-diff="backup.sh"]').waitFor();
+  await p.locator('[data-file-diff="sync-cache.sh"]').waitFor();
   await s.take("files", "what the pull request changes", { kind: "hover", target: "line" }, {
-    line: p.locator('[data-file-diff="backup.sh"] tr[data-row="add"]').first(),
+    line: p.locator('[data-file-diff="sync-cache.sh"] tr[data-row="add"]').first(),
   });
-  const line = p.locator('[data-file-diff="backup.sh"] tr[data-row="add"]').first();
+  const line = p.locator('[data-file-diff="sync-cache.sh"] tr[data-row="add"]').first();
   await line.hover();
   await line.locator("[data-comment-line]").click();
   const composer = p.locator("[data-composer] textarea");
@@ -246,9 +246,9 @@ async function finish(s, base: string) {
   });
   const worktrees = p.getByRole("link", { name: "Worktrees", exact: true }).first();
   await worktrees.click();
-  await p.locator('[data-worktree="fix-backup"]').waitFor();
+  await p.locator('[data-worktree="fix-sync"]').waitFor();
   await s.take("worktrees", "the worktrees that push here", { kind: "none" }, {
-    fix: p.locator('[data-worktree="fix-backup"]'),
+    fix: p.locator('[data-worktree="fix-sync"]'),
     notes: p.locator('[data-worktree="release-notes"]'),
     how: p.locator("[data-worktree-howto]"),
   });
@@ -257,7 +257,7 @@ async function finish(s, base: string) {
   await box.getByText("Ready to merge").waitFor();
   await box.locator("button", { hasText: "Squash" }).click();
   // On by default: make sure of it rather than click it, which would turn it off.
-  const drop = box.getByRole("switch", { name: "Delete fix-backup afterwards" });
+  const drop = box.getByRole("switch", { name: "Delete fix-sync afterwards" });
   if (!(await drop.isChecked())) await drop.click();
   await box.scrollIntoViewIfNeeded();
   await s.take("merge", "approved, checks green: squash and delete the branch", { kind: "click", target: "merge" }, {
@@ -269,9 +269,9 @@ async function finish(s, base: string) {
   await p.locator('[data-merge-box="merged"]').scrollIntoViewIfNeeded();
   await s.take("merged", "merged into main", { kind: "none" }, { box: p.locator('[data-merge-box="merged"]') });
   await p.goto(`${base}${REPO}/worktrees`);
-  await p.locator('[data-worktree="fix-backup"]').getByText("Branch deleted").waitFor();
+  await p.locator('[data-worktree="fix-sync"]').getByText("Branch deleted").waitFor();
   await s.take("worktrees-after", "the worktree's branch, merged and gone", { kind: "none" }, {
-    fix: p.locator('[data-worktree="fix-backup"]'),
+    fix: p.locator('[data-worktree="fix-sync"]'),
   });
 }
 
@@ -300,7 +300,7 @@ async function reviewer(s, base: string, reviewed: boolean) {
     await setting.scrollIntoViewIfNeeded();
     await s.take(`ai-review-setting${theme}`, `the repository's AI review, ${state} (${scheme})`, { kind: "none" }, { setting });
 
-    await p.goto(`${base}${REPO}/pulls/2`);
+    await p.goto(`${base}${REPO}/pulls/${Bun.env.LOSOS_PR2 ?? "2"}`);
     await p.locator("[data-pull-title]").waitFor();
     const targets = { reviewers: p.locator("[data-reviewers]") };
     if (reviewed) {
@@ -319,7 +319,7 @@ async function reviewer(s, base: string, reviewed: boolean) {
       targets,
     );
 
-    await p.goto(`${base}${REPO}/pulls/2/files`);
+    await p.goto(`${base}${REPO}/pulls/${Bun.env.LOSOS_PR2 ?? "2"}/files`);
     await p.locator('[data-file-diff="prune.sh"]').waitFor();
     const lineTargets = {};
     if (reviewed) {
@@ -342,8 +342,8 @@ async function visibility(s, base: string, old: boolean) {
   await p.goto(`${base}/git/`);
   await p.getByRole("button", { name: "New repository" }).click();
   const dialog = p.getByRole("dialog");
-  await dialog.getByLabel("Name").fill("website");
-  await dialog.getByLabel("Description").fill("The family's web page");
+  await dialog.getByLabel("Name").fill("salmon-site");
+  await dialog.getByLabel("Description").fill("The Salmon Linux web page");
   if (old) {
     const lock = dialog.getByRole("switch", { name: "Private" });
     // React Aria's switch hides its input under the label, which takes the
@@ -357,7 +357,7 @@ async function visibility(s, base: string, old: boolean) {
     create: dialog.getByRole("button", { name: "Create" }),
   });
   await dialog.getByRole("button", { name: "Create" }).click();
-  await p.waitForURL(/\/git\/notshared\/website$/);
+  await p.waitForURL(/\/(git|repos)\/notshared\/salmon-site$/);
 
   await p.goto(`${base}${REPO}/settings`);
   await p.getByRole("button", { name: "Save" }).waitFor();
@@ -374,7 +374,7 @@ async function visibility(s, base: string, old: boolean) {
   }
 
   await p.goto(`${base}/git/`);
-  await p.getByRole("link", { name: "website" }).waitFor();
+  await p.getByRole("link", { name: "salmon-site" }).waitFor();
   await s.take("list", "the repositories, each with who may see it", { kind: "none" }, {
     rows: p.locator("table"),
   });
@@ -396,11 +396,11 @@ async function visibility(s, base: string, old: boolean) {
   await v.goto(`${base}/git/`);
   // LosOS Login draws its form after a loading screen.
   if (old) await v.locator("#username-textfield, input[autocomplete=username]").first().waitFor();
-  else await v.getByRole("link", { name: "notshared/website" }).waitFor();
+  else await v.getByRole("link", { name: "notshared/salmon-site" }).waitFor();
   await away.take("visitor-list", old ? "a visitor is sent to sign in" : "a visitor sees the public repositories", {
     kind: "none",
   }, old ? {} : { signIn: v.locator("[data-sign-in]") });
-  await v.goto(`${base}/git/notshared/website`);
+  await v.goto(`${base}/git/notshared/salmon-site`);
   if (old) await v.locator("#username-textfield, input[autocomplete=username]").first().waitFor();
   else await v.locator("[data-visibility=public]").first().waitFor();
   await away.take("visitor-code", old ? "a public repository, to a visitor" : "a public repository, read without signing in");

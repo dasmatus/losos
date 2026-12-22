@@ -6354,6 +6354,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "losos",
+ "losos-pin-gate",
  "serde",
  "serde_json",
  "tauri",
@@ -6600,6 +6601,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-pin-gate"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "rcgen 0.14.12",
+ "rustls 0.23.46",
+ "sha2 0.11.3",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots 1.0.12",
+]
+
+[[package]]
 name = "losos-plugin"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6608,15 +6622,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "wit-bindgen 0.63.0",
-]
-
-[[package]]
-name = "losos-plugin-anchor"
-version = "0.1.0"
-dependencies = [
- "losos-plugin",
- "serde",
- "serde_json",
 ]
 
 [[package]]

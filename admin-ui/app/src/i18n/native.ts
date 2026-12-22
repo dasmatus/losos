@@ -37,6 +37,11 @@ export default defineMessages({
     sk: "Certifikát sa zmenil. Skontrolujte ho pred pripojením.",
     de: "Das Zertifikat hat sich geändert. Prüfe es, bevor du dich verbindest.",
   },
+  "native.cert.phone": {
+    en: "{url} uses a certificate of its own, and the phone app cannot hold every connection to it yet. Open it in the browser, or give the box a certificate a public authority signs.",
+    sk: "{url} používa vlastný certifikát a aplikácia v telefóne zatiaľ nevie strážiť každé spojenie s ním. Otvorte ho v prehliadači alebo dajte zariadeniu certifikát podpísaný verejnou autoritou.",
+    de: "{url} nutzt ein eigenes Zertifikat, und die App auf dem Telefon kann noch nicht jede Verbindung dorthin daran binden. Öffne die Box im Browser oder gib ihr ein Zertifikat, das eine öffentliche Stelle signiert.",
+  },
   "native.notApp": {
     en: "This page is the LosOS app's own and only works inside the app.",
     sk: "Táto stránka patrí aplikácii LosOS a funguje len v nej.",

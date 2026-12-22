@@ -56,7 +56,7 @@ zariadenie, ktoré samo prihlasuje ľudí.
 ## Vyhľadávanie \{#search}
 
 Lupa v hornej časti bočného panela otvorí jeden zoznam, ktorý nájde stránky,
-aplikácie, súbory, repozitáre aj úlohy. Na ktorejkoľvek správcovskej stránke ho
+aplikácie, súbory, poznámky, repozitáre aj úlohy. Na ktorejkoľvek správcovskej stránke ho
 otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P), rovnako Ctrl+K (na Macu Cmd+K)
 a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 
@@ -64,6 +64,8 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
   „hostname“, v jazyku na obrazovke alebo v angličtine
 - aplikácie v LosOS Cloud a LosOS Repos
 - súbory a priečinky v LosOS Cloud, podľa mena
+- [poznámky](notes-and-knowledge-bases#find-a-note), podľa mena aj slov v
+  nich, a ich štítky po znaku `#`
 - LosOS Sheets a vaše zošity, podľa mena
 - repozitáre v LosOS Repos
 - úlohy v LosOS Repos, podľa slov alebo kľúča ako `BT-12`; keď nič
@@ -228,6 +230,14 @@ Krátke stavové správy sa objavujú vpravo hore: zmena sa práve používa,
 zmena sa podarila, widget pribudol. Otázka, na ktorú musíte odpovedať,
 napríklad reset zariadenia alebo použitie rezervy, namiesto toho otvorí
 dialóg. Bezpečná voľba je v ňom prvá.
+
+Zvonček dole v bočnom paneli si necháva to, čo môžete potrebovať neskôr:
+chyby, správy, zmeškané hovory a pripomienky, koniec použitia zmien a zmeny
+v tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlastné
+drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá
+s upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
+odpovedať, zavolať, otvoriť alebo stránka príručky k chybe. Názov ikony
+ukáže kurzor, keď na nej postojí.
 
 ![Panel nastavení so zmenou, ktorá ešte nie je použitá: lišta dole s tlačidlami Zahodiť a Použiť.](@site/docs/img/settings-apply-bar-sk.png)
 

@@ -59,7 +59,7 @@ Personen anmeldet.
 ## Suche \{#search}
 
 Die Lupe oben in der Seitenleiste öffnet eine Liste, die Seiten, Apps,
-Dateien, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
+Dateien, Notizen, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
 Admin-Seite ebenfalls (Cmd+Umschalt+P auf einem Mac), ebenso Strg+K (Cmd+K
 auf einem Mac), und genauso ein Doppelpunkt, den du irgendwo außerhalb eines
 Textfelds tippst. Sie findet:
@@ -68,6 +68,8 @@ Textfelds tippst. Sie findet:
   „gpu“ oder „hostname“, in der Sprache auf dem Bildschirm oder auf Englisch
 - die Apps in LosOS Cloud und LosOS Repos
 - Dateien und Ordner in LosOS Cloud, nach Namen
+- [Notizen](notes-and-knowledge-bases#find-a-note), nach Namen und nach den
+  Wörtern darin, und ihre Tags nach einem `#`
 - LosOS Sheets und deine Arbeitsbücher, nach Namen
 - Repositorys in LosOS Repos
 - Issues in LosOS Repos, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
@@ -247,6 +249,15 @@ angewendet wird, eine Änderung, die übernommen wurde, ein hinzugefügtes
 Widget. Eine Frage, die deine Antwort braucht, etwa das Zurücksetzen der Box
 oder das Freigeben der Reserve, öffnet stattdessen einen Dialog. Die sichere
 Wahl steht an erster Stelle.
+
+Die Glocke unten in der Seitenleiste behält, was du später brauchen
+könntest: Fehler, Nachrichten, verpasste Anrufe und Erinnerungen, das Ende
+eines Anwendens und Änderungen daran, wer sich anmelden kann, etwa ein
+abgemeldetes Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes
+Profil, erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst,
+zeigt ein Symbol darauf, oben rechts und unter der Glocke: antworten,
+anrufen, öffnen oder die Handbuchseite zu einem Fehler. Den Namen eines
+Symbols zeigt der Mauszeiger, wenn er darauf ruht.
 
 ![Ein Einstellungsbereich mit einer noch nicht angewendeten Änderung: unten die Leiste mit Verwerfen und Anwenden.](@site/docs/img/settings-apply-bar-de.png)
 

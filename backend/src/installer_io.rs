@@ -261,9 +261,8 @@ impl Console {
     /// long before `NetworkManager` has a DHCP lease, so the first clone used to
     /// die with "Could not resolve host" and drop the owner to a root shell.
     /// It now waits for the flake's host to resolve, then retries the clone a
-    /// couple of times for a flaky first connection. Nothing destructive has
-    /// run by this point, so waiting is always safe. A channel branch the
-    /// remote does not have falls back to its default branch.
+    /// couple of times for a flaky first connection; nothing destructive has
+    /// run yet. A channel the remote lacks falls back to its default branch.
     pub(crate) fn clone_flake(&mut self, argv: &[String]) -> anyhow::Result<()> {
         let [.., url, work] = argv else {
             bail!("the clone has no URL and directory: {}", argv.join(" "));
@@ -711,9 +710,9 @@ impl Flags {
                 .ok()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
-            // Set by the CLI from --edgeless.
+            official_edge: crate::install_edge::EdgeChoice::from_medium(),
+            // Set by the CLI from --edgeless and --host-name (or drawn there).
             edgeless: false,
-            // Set by the CLI from --host-name, or drawn there.
             host_name: String::new(),
         }
     }
@@ -1020,6 +1019,7 @@ pub fn run_install(opts: &Options, splash: Option<Splash>) -> anyhow::Result<()>
         step.run(&mut machine)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
     }
+    rustix::fs::sync(); // "Done" means on the disk: the owner may pull the plug.
     Ok(())
 }
 

@@ -8,24 +8,20 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge, StatusDot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { CanvasView } from "@/notes/canvas-view";
-import { GraphView } from "@/notes/graph";
-import { folderOf, isNote } from "@/notes/links";
+import { folderOf } from "@/notes/links";
 import { anchorFor, flavourOf, renderNote, toNote, type Rendered } from "@/notes/markdown";
 import { MindMap, outline } from "@/notes/mindmap";
 import { NoteView, useNotesReady } from "@/notes/note-view";
 import { NoteSide } from "@/notes/side";
-import { VaultTree } from "@/notes/tree";
-import { DEFAULT_GRAPH, displayName, Vault, type GraphOptions, type Hit, type VaultIndex } from "@/notes/vault";
-import { cloud, CloudError, isAbort, joinPath, parentOf } from "../api";
+import { displayName, type Vault } from "@/notes/vault";
+import { useAppActions } from "@/palette/app-actions";
+import { cloud, isAbort, joinPath, parentOf } from "../api";
 import { collab } from "../collab/api";
 import { CollabEditor, type Connection, type Presence } from "../collab/editor";
 import type { PresenceUser } from "../collab/cursors";
@@ -34,91 +30,30 @@ import { accentFor } from "../collab/people";
 import { explain } from "../dialogs";
 import { getReach, subscribeReach } from "@/offline/reachability";
 import { cloudSource, notes, readText, writeText } from "./api";
+import { createNote, pathForLink } from "./create";
 import { onText, wikilinkCompletion } from "./editing";
+import { NotesHeader } from "./header";
+import { NoteTable } from "./note-table";
+import { VaultGraph } from "./vault-graph";
+import { isDefaultVault, openVault, reloadVault, useOpenVault } from "./vault-store";
 import { EditorQuickActions, ReaderQuickActions } from "../quick-text";
-import { ArrowLeft, PanelLeft, Plus, Search, Tag, Workflow } from "@keyline-icons/react";
+import { ArrowLeft, BookOpen, Pen, Plus, Share, StickyNote, Workflow } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
 
 /* /cloud/notes: a folder of Markdown as Obsidian opens it, a vault.
  *
- * The vault's notes on the left (folders, search, tags), the open note in
- * the middle, read, edited together or drawn as a mind map, and beside it
- * its local graph, backlinks and outline. `?view=graph` is the whole
- * vault's graph and `?tag=` the notes with a tag. The vault is the folder
+ * Without a note it lists them all, as LosOS Repos lists repositories. The
+ * open note is read, edited together or drawn as a mind map, with its local
+ * graph, backlinks and outline beside it. The vault's folders and tags are
+ * under Cloud in the sidebar (sidebar-notes.tsx) and its text is found by
+ * the one search (palette/notes.ts). `?view=graph` is the whole vault's
+ * graph and `?tag=` the notes with a tag. The vault is the folder
  * named in `?vault=`, "Notes" in the home by default; a folder holding
  * `.obsidian` is found from any note inside it (/notes/open). Links,
  * embeds and tags resolve as Obsidian resolves them (src/notes/). */
 
-const DEFAULT_VAULT = "Notes";
 type View = "read" | "edit" | "map" | "graph";
 const VIEWS: readonly View[] = ["read", "edit", "map", "graph"];
-
-function signature(index: VaultIndex): string {
-  const parts: string[] = [];
-  for (const n of index.notes) parts.push(`${n.path}\t${n.etag}`);
-  for (const n of index.canvases) parts.push(`${n.path}\t${n.etag}`);
-  for (const f of index.files) parts.push(f.path);
-  parts.push(...index.folders);
-  return parts.join("\n");
-}
-
-/** The vault, listed again every few seconds while the page is shown, so
- * links and the graph follow what is typed here and on other devices. */
-function useVault(root: string) {
-  const [vault, setVault] = React.useState<Vault | null>(null);
-  const [error, setError] = React.useState<unknown>(null);
-  // The listing last drawn; null until the first, so an empty vault (a new
-  // box's Notes, whose signature is "") is drawn too.
-  const seen = React.useRef<string | null>(null);
-
-  const reload = React.useCallback(
-    async (signal?: AbortSignal) => {
-      const index = await notes.vault(root, signal);
-      const sig = signature(index);
-      if (sig !== seen.current) {
-        seen.current = sig;
-        setVault(new Vault(index));
-      }
-    },
-    [root],
-  );
-
-  React.useEffect(() => {
-    seen.current = null;
-    setVault(null);
-    setError(null);
-    const controller = new AbortController();
-    const first = async () => {
-      try {
-        await reload(controller.signal);
-      } catch (err) {
-        if (isAbort(err)) return;
-        // The default vault is made on first use.
-        if (root === DEFAULT_VAULT && err instanceof CloudError && err.status === 404) {
-          try {
-            await cloud.mkdir(root);
-            await reload(controller.signal);
-            return;
-          } catch (again) {
-            if (!isAbort(again)) setError(again);
-            return;
-          }
-        }
-        setError(err);
-      }
-    };
-    void first();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") reload().catch(() => {});
-    }, 5000);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [root, reload]);
-
-  return { vault, error, reload };
-}
 
 /** The open note's text, read again when the vault says it changed. */
 function useText(root: string, path: string | null, etag: string | undefined, paused: boolean) {
@@ -218,7 +153,7 @@ function OfflineNoteEditor({
             placeholder={t("notes.edit.placeholder")}
             className="min-h-[55dvh]"
           />
-          <div className="max-xl:hidden rounded-card border border-hair bg-surface px-7 py-5" aria-label={t("notes.edit.preview")}>
+          <div className="hidden rounded-card border border-hair bg-surface px-7 py-5 xl:block" aria-label={t("notes.edit.preview")}>
             {preview}
           </div>
         </div>
@@ -232,16 +167,17 @@ export function NotesPage() {
   useLocale();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { hash } = useLocation();
-  const root = params.get("vault") ?? DEFAULT_VAULT;
+  const { hash, search } = useLocation();
+  const root = openVault("/cloud/notes", search);
   const asked = params.get("view") as View | null;
   const tag = params.get("tag");
-  const { vault, error, reload } = useVault(root);
+  const { vault, error } = useOpenVault(root);
+  const reload = () => reloadVault(root);
   // LosOS Cloud's own root, for an address that works outside the app.
   const cloudRoot = useHref("/").replace(/\/$/, "");
   const source = React.useMemo(() => cloudSource(root), [root]);
 
-  const path = params.get("note") ?? (tag === null && asked !== "graph" ? (vault?.home()?.path ?? null) : null);
+  const path = tag === null && asked !== "graph" ? params.get("note") : null;
   const note = path === null ? undefined : vault?.note(path);
   const canvas = path !== null && /\.canvas$/i.test(path);
   const view: View = tag !== null ? "read" : asked !== null && VIEWS.includes(asked) && !(canvas && asked !== "graph") ? asked : "read";
@@ -252,7 +188,6 @@ export function NotesPage() {
   React.useEffect(() => setLive(null), [path, editing]);
   const shown = React.useDeferredValue(editing ? (live ?? text) : text);
 
-  const [tree, setTree] = React.useState(false);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const vaultRef = React.useRef(vault);
   vaultRef.current = vault;
@@ -268,7 +203,6 @@ export function NotesPage() {
       const next = as ?? (view === "edit" ? "edit" : "read");
       if (next !== "read") q.set("view", next);
       navigate(`/notes?${q.toString()}${sub === "" ? "" : `#${encodeURIComponent(sub)}`}`);
-      setTree(false);
     },
     [navigate, root, view],
   );
@@ -282,7 +216,6 @@ export function NotesPage() {
 
   const showTag = (name: string) => {
     navigate(`/notes?${new URLSearchParams({ vault: root, tag: name }).toString()}`);
-    setTree(false);
   };
 
   const notesReady = useNotesReady();
@@ -321,29 +254,13 @@ export function NotesPage() {
 
   const create = async (target?: string) => {
     if (vault === null) return;
-    let rel: string;
-    if (target !== undefined) {
-      const name = (target.split("#")[0] ?? "").split("|")[0]?.trim() ?? "";
-      if (name === "") return;
-      const found = vault.find(name, path ?? "");
-      if (found !== null) {
-        open(found.path);
-        return;
-      }
-      // New notes go to the vault's top, as Obsidian puts them by default.
-      rel = name.includes("/") ? (isNote(name) ? name : `${name}.note`) : vault.freeName("", name);
-    } else {
-      rel = vault.freeName(path === null ? "" : folderOf(path), t("notes.untitled"));
-    }
+    const wanted = target === undefined ? null : pathForLink(vault, target);
+    if (target !== undefined && wanted === null) return;
+    const found = target === undefined ? null : vault.find(target.split(/[#|]/)[0]?.trim() ?? "", path ?? "");
+    if (found !== null) return open(found.path);
+    const rel = wanted ?? vault.freeName(path === null ? "" : folderOf(path), t("notes.untitled"));
     try {
-      const folder = folderOf(rel);
-      if (folder !== "" && !vault.index.folders.includes(folder)) {
-        await cloud.mkdir(joinPath(root, folder)).catch((err: unknown) => {
-          if (!(err instanceof CloudError && err.code === "exists")) throw err;
-        });
-      }
-      await writeText(joinPath(root, rel), "", { create: true });
-      await reload();
+      await createNote(root, vault, rel);
       open(rel, "", "edit");
     } catch (err) {
       toast.error(t("notes.error.create"), explain(err), { help: "index" });
@@ -405,6 +322,15 @@ export function NotesPage() {
     }
   };
 
+  useAppActions(t("notes.title"), [
+    { id: "new-note", title: t("notes.new"), icon: Plus, run: () => void create() },
+    { id: "graph", title: t("notes.graph.open"), icon: Workflow, hidden: view === "graph", run: () => setView("graph") },
+    { id: "read", title: t("notes.view.read"), icon: BookOpen, hidden: note === undefined || canvas || view === "read", run: () => setView("read") },
+    { id: "edit", title: t("notes.view.edit"), icon: Pen, hidden: note === undefined || canvas || editing, run: () => setView("edit") },
+    { id: "map", title: t("notes.view.map"), icon: Share, hidden: note === undefined || canvas || view === "map", run: () => setView("map") },
+    { id: "convert", title: t("notes.convert.action"), icon: StickyNote, hidden: note === undefined || !/\.md$/i.test(path ?? "") || editing, run: () => void convert() },
+  ]);
+
   if (error !== null) {
     return (
       <Empty className="mx-auto mt-6 min-h-72 max-w-xl">
@@ -429,38 +355,32 @@ export function NotesPage() {
     );
   }
 
-  const left = (
-    <VaultPane
-      vault={vault}
-      root={root}
-      current={path}
-      tag={tag}
-      href={(p) => href(p)}
-      onOpen={(p) => open(p)}
-      onTag={showTag}
-      onNew={() => void create()}
-      onGraph={() => setView("graph")}
-      graph={view === "graph"}
-    />
-  );
-
   let middle: React.ReactNode;
   if (tag !== null) {
-    middle = <TagList vault={vault} tag={tag} href={(p) => href(p)} onOpen={(p) => open(p)} />;
-  } else if (view === "graph") {
-    middle = <VaultGraph vault={vault} onOpen={(p) => open(p, "", "read")} />;
-  } else if (path === null) {
     middle = (
-      <Empty className="min-h-72" data-notes-empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("notes.empty.title")}</EmptyTitle>
-          <EmptyDescription>{t("notes.empty.text")}</EmptyDescription>
-        </EmptyHeader>
-        <Button onClick={() => void create()} data-new-note>
-          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {t("notes.new")}
-        </Button>
-      </Empty>
+      <div className="flex flex-col gap-4" data-tag-view={tag}>
+        <NotesHeader title={`#${tag}`} onNew={() => void create()} />
+        <NoteTable root={root} notes={vault.tagged(tag)} />
+      </div>
+    );
+  } else if (view === "graph") {
+    middle = <VaultGraph vault={vault} onNew={() => void create()} onOpen={(p) => open(p, "", "read")} />;
+  } else if (path === null) {
+    const all = [...vault.byPath.values()];
+    middle = (
+      <div className="flex flex-col gap-4" data-notes-list>
+        <NotesHeader title={isDefaultVault(root) ? t("notes.title") : vault.index.name || t("notes.title")} onNew={() => void create()} />
+        {all.length > 0 ? (
+          <NoteTable root={root} notes={all} />
+        ) : (
+          <Empty className="min-h-64" data-notes-empty>
+            <EmptyHeader>
+              <EmptyTitle>{t("notes.empty.title")}</EmptyTitle>
+              <EmptyDescription>{t("notes.empty.text")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </div>
     );
   } else if (note === undefined) {
     middle = (
@@ -475,17 +395,17 @@ export function NotesPage() {
     const folder = folderOf(path);
     middle = (
       <div className="flex min-w-0 flex-col gap-4">
-        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div className="flex min-w-0 flex-col gap-1">
+        <NotesHeader
+          title={displayName(note)}
+          above={
             <p className="truncate text-[12.5px] text-muted" data-note-folder>
               {[vault.index.name, ...(folder === "" ? [] : folder.split("/"))].join(" / ")}
             </p>
-            <h1 className="truncate text-[19px] leading-tight font-semibold tracking-tight" data-note-title>
-              {displayName(note)}
-            </h1>
-          </div>
+          }
+          onNew={() => void create()}
+        >
           {!canvas && (
-            <div className="flex flex-wrap items-center gap-2">
+            <>
               {/\.md$/i.test(path) && view === "read" && (
                 <Button variant="outline" size="sm" onClick={() => void convert()} disabled={converting} title={t("notes.convert.what")} data-convert-note>
                   {converting && <Spinner />}
@@ -503,9 +423,9 @@ export function NotesPage() {
                   {t("notes.view.map")}
                 </ToggleGroupItem>
               </ToggleGroup>
-            </div>
+            </>
           )}
-        </header>
+        </NotesHeader>
         {textError !== null && !editing && (
           <Alert variant="crit">
             <AlertDescription>{explain(textError)}</AlertDescription>
@@ -591,249 +511,14 @@ export function NotesPage() {
     ) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 lg:flex-row lg:gap-6" data-notes-page data-vault={root}>
-      <div className="lg:hidden">
-        <Button variant="outline" size="sm" onClick={() => setTree((v) => !v)} aria-expanded={tree} data-tree-toggle>
-          <KeylineIcon icon={PanelLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {vault.index.name || t("notes.title")}
-        </Button>
-      </div>
-      <div className={cn("lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:w-64 lg:shrink-0 lg:self-start lg:overflow-y-auto", !tree && "max-lg:hidden")}>
-        {left}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-6 xl:flex-row">
-        <div className="min-w-0 flex-1">{middle}</div>
-        {side}
-      </div>
+    <div className="flex w-full flex-col gap-6 xl:flex-row" data-notes-page data-vault={root}>
+      <div className="min-w-0 flex-1">{middle}</div>
+      {side}
     </div>
-  );
-}
-
-/** One of the graph's switches, its name beside the track: the Switch is
- * the track alone, and an outside label reaches its input by `id`. */
-function GraphFlag({ name, label, on, onChange }: { name: string; label: string; on: boolean; onChange: (on: boolean) => void }) {
-  const id = React.useId();
-  return (
-    <span className="inline-flex items-center gap-2">
-      <Switch id={id} size="sm" isSelected={on} onChange={onChange} data-graph-option={name} />
-      <label htmlFor={id} className="cursor-pointer text-[13px] whitespace-nowrap text-ink">
-        {label}
-      </label>
-    </span>
   );
 }
 
 const NO_RESOLVER = { note: () => null, file: () => null, href: () => "#" };
-
-function VaultPane({
-  vault,
-  root,
-  current,
-  tag,
-  href,
-  onOpen,
-  onTag,
-  onNew,
-  onGraph,
-  graph,
-}: {
-  vault: Vault;
-  root: string;
-  current: string | null;
-  tag: string | null;
-  href: (path: string) => string;
-  onOpen: (path: string) => void;
-  onTag: (tag: string) => void;
-  onNew: () => void;
-  onGraph: () => void;
-  graph: boolean;
-}) {
-  const t = useT();
-  const [q, setQ] = React.useState("");
-  const [hits, setHits] = React.useState<Hit[] | null>(null);
-
-  React.useEffect(() => {
-    const text = q.trim();
-    if (text === "") {
-      setHits(null);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      notes.search(root, text, controller.signal).then(
-        (r) => setHits(r.hits),
-        () => {},
-      );
-    }, 250);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, root]);
-
-  const tags = vault.tagCounts().slice(0, 40);
-
-  return (
-    <div className="flex flex-col gap-4 rounded-card border border-hair bg-surface p-3" data-vault-pane>
-      <div className="flex items-center gap-1">
-        <h2 className="min-w-0 flex-1 truncate px-1 text-[14px] font-semibold tracking-tight" data-vault-name>
-          {vault.index.name || t("notes.title")}
-        </h2>
-        <Button size="icon-sm" variant="ghost" onClick={onNew} aria-label={t("notes.new")} title={t("notes.new")} data-new-note>
-          <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant={graph ? "secondary" : "ghost"}
-          onClick={onGraph}
-          aria-label={t("notes.graph.open")}
-          title={t("notes.graph.open")}
-          aria-pressed={graph}
-          data-graph-button
-        >
-          <KeylineIcon icon={Workflow} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        </Button>
-      </div>
-      <div className="relative">
-        <KeylineIcon
-          icon={Search}
-          size={14}
-          strokeWidth={1.5}
-          color="currentColor"
-          className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          placeholder={t("notes.search.placeholder")}
-          aria-label={t("notes.search.label")}
-          className="h-8 pl-8 text-[13px]"
-          data-notes-search
-        />
-      </div>
-      {hits !== null ? (
-        <ul className="flex flex-col gap-1" aria-label={t("notes.search.results")} data-search-hits>
-          {hits.length === 0 && <li className="px-1.5 text-[12.5px] text-faint">{t("notes.search.none")}</li>}
-          {hits.map((h, i) => (
-            <li key={`${h.path}:${h.line}:${i}`}>
-              <a
-                href={href(h.path)}
-                onClick={(event) => {
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
-                  event.preventDefault();
-                  onOpen(h.path);
-                }}
-                className="block rounded-control px-1.5 py-1 hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent"
-              >
-                <span className="block truncate text-[13px] font-medium text-ink">{displayName({ path: h.path, title: null })}</span>
-                {h.text !== "" && <span className="line-clamp-2 text-[12px] text-muted">{h.text}</span>}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <VaultTree vault={vault} current={current} href={href} onOpen={onOpen} label={t("notes.tree.label")} />
-      )}
-      {tags.length > 0 && (
-        <section className="flex flex-col gap-2 border-t border-hair pt-3" data-tags>
-          <h2 className="flex items-center gap-1.5 px-1 text-[12px] font-semibold tracking-wide text-muted uppercase">
-            <KeylineIcon icon={Tag} size={13} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("notes.tags")}
-          </h2>
-          <ul className="flex flex-wrap gap-1">
-            {tags.map(({ tag: name, count }) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  onClick={() => onTag(name)}
-                  aria-pressed={tag?.toLowerCase() === name.toLowerCase()}
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-[12px] focus-visible:outline-2 focus-visible:outline-accent",
-                    tag?.toLowerCase() === name.toLowerCase() ? "bg-accent text-surface" : "bg-accent-wash text-accent hover:bg-accent/15",
-                  )}
-                  data-tag-chip={name}
-                >
-                  #{name} <span className="tabular-nums opacity-70">{count}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
-  );
-}
-
-function TagList({ vault, tag, href, onOpen }: { vault: Vault; tag: string; href: (path: string) => string; onOpen: (path: string) => void }) {
-  const t = useT();
-  const tagged = vault.tagged(tag);
-  return (
-    <div className="flex flex-col gap-4" data-tag-view={tag}>
-      <h1 className="text-[19px] leading-tight font-semibold tracking-tight">#{tag}</h1>
-      <p className="text-[13px] text-muted">{t("notes.tag.count", { count: tagged.length })}</p>
-      <ul className="flex flex-col divide-y divide-hair rounded-card border border-hair bg-surface">
-        {tagged.map((n) => (
-          <li key={n.path}>
-            <a
-              href={href(n.path)}
-              onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
-                event.preventDefault();
-                onOpen(n.path);
-              }}
-              className="flex items-baseline justify-between gap-4 px-4 py-2.5 hover:bg-sunk focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <span className="truncate text-[14px] font-medium text-ink">{displayName(n)}</span>
-              <span className="truncate text-[12px] text-faint">{folderOf(n.path)}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function VaultGraph({ vault, onOpen }: { vault: Vault; onOpen: (path: string) => void }) {
-  const t = useT();
-  const [options, setOptions] = React.useState<GraphOptions>(DEFAULT_GRAPH);
-  const graph = React.useMemo(() => vault.graph(options), [vault, options]);
-  const flag = (key: "tags" | "attachments" | "missing" | "orphans", label: string) => (
-    <GraphFlag key={key} name={key} label={label} on={options[key]} onChange={(on) => setOptions((o) => ({ ...o, [key]: on }))} />
-  );
-  return (
-    <div className="flex flex-col gap-4" data-vault-graph>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-[19px] leading-tight font-semibold tracking-tight">{t("notes.graph.title")}</h1>
-        <p className="text-[13px] text-muted">{t("notes.graph.count", { notes: graph.nodes.length, links: graph.edges.length })}</p>
-      </header>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Input
-          type="search"
-          value={options.filter}
-          onChange={(event) => setOptions((o) => ({ ...o, filter: event.target.value }))}
-          placeholder={t("notes.graph.filter")}
-          aria-label={t("notes.graph.filter")}
-          className="h-8 w-56 text-[13px]"
-        />
-        <label className="flex items-center gap-2">{flag("tags", t("notes.graph.tags"))}</label>
-        <label className="flex items-center gap-2">{flag("attachments", t("notes.graph.attachments"))}</label>
-        <label className="flex items-center gap-2">{flag("missing", t("notes.graph.missing"))}</label>
-        <label className="flex items-center gap-2">{flag("orphans", t("notes.graph.orphans"))}</label>
-      </div>
-      <GraphView
-        nodes={graph.nodes}
-        edges={graph.edges}
-        onOpen={(node) => {
-          if (node.kind === "note" || node.kind === "canvas") onOpen(node.key);
-        }}
-        label={t("notes.graph.title")}
-        className="h-[68dvh] min-h-96 rounded-card border border-hair bg-surface"
-      />
-    </div>
-  );
-}
 
 function NoteEditor({
   file,
@@ -928,7 +613,7 @@ function NoteEditor({
           extensions={extensions}
           className="min-h-[55dvh]"
         />
-        <div className="max-xl:hidden rounded-card border border-hair bg-surface px-7 py-5" aria-label={t("notes.edit.preview")} data-note-preview>
+        <div className="hidden rounded-card border border-hair bg-surface px-7 py-5 xl:block" aria-label={t("notes.edit.preview")} data-note-preview>
           {preview}
         </div>
       </div>

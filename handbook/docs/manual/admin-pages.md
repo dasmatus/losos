@@ -56,7 +56,7 @@ people in itself.
 ## Search
 
 The magnifier at the top of the sidebar opens one list that finds pages,
-apps, files, repositories and issues. Ctrl+Shift+P on any admin page opens it too
+apps, files, notes, repositories and issues. Ctrl+Shift+P on any admin page opens it too
 (Cmd+Shift+P on a Mac), as does Ctrl+K (Cmd+K on a Mac), and so does typing a
 colon anywhere outside a text field. It finds:
 
@@ -64,6 +64,8 @@ colon anywhere outside a text field. It finds:
   "hostname", in the language on screen or in English
 - the apps in LosOS Cloud, and LosOS Repos
 - files and folders in LosOS Cloud, by name
+- [notes](notes-and-knowledge-bases#find-a-note), by name and by the words
+  in them, and their tags after a `#`
 - LosOS Sheets and your workbooks, by name
 - repositories in LosOS Repos
 - issues in LosOS Repos, by their words or their key such as `BT-12`; with
@@ -223,6 +225,14 @@ Short status messages appear at the top right: a change being applied, a
 change that took, a widget added. A question that needs your answer, such as
 resetting the box or using the reserve, opens a dialog instead. The safe
 choice comes first.
+
+The bell at the foot of the sidebar keeps what you may need later: errors,
+messages, missed calls and reminders, the end of an Apply, and changes to
+who can sign in, such as a device you signed out. Your own small changes,
+such as a saved profile, only show for a moment. What you can do about a
+notification is an icon on it, both at the top right and under the bell:
+reply, call, open, or the handbook page for an error. Rest the pointer on an
+icon for its name.
 
 ![A settings pane with a change not applied yet: the apply bar at the bottom with Discard and Apply.](../img/settings-apply-bar.png)
 

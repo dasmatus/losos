@@ -21,8 +21,7 @@
 # The browsers are Chromium under Playwright in the test driver, as in
 # nix/tests/chat.nix: the pages reach the box through a SOCKS proxy on the
 # laptop, and the media through a UDP port forwarded to the box, which the
-# SFU offers as the address to send to (the same arrangement as a port
-# forwarded by a router). Screenshots land in result/shots/pr/.
+# SFU offers as its address. Screenshots land in result/shots/pr/.
 #
 # With `throughEdge` (the losos-calls-edge check) the box tunnels through an
 # edge, as a box in a mesh does, and opens no port for calls: losos-calls
@@ -33,31 +32,14 @@
 {
   pkgs,
   throughEdge ? false,
+  scenario ? null, # another script after the shared one (calls-anywhere.nix)
 }:
 
 let
   inherit (pkgs) lib;
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
-  # The admin UI as it ships, without LosOS Diagrams' WebAssembly (as
-  # nix/tests/chat.nix): a stand-in takes the place of its core, so
-  # the bundle builds without Rust, and only /diagrams, which no step here
-  # opens, would fail.
-  ui = lososPkgs.losos-admin-ui.overrideAttrs (_: {
-    pname = "losos-admin-ui-without-lab";
-    preBuild = ''
-      for f in core-pkg/losos_lab_core; do
-        mkdir -p "src/lab/$(dirname "$f")"
-        echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
-        : > "src/lab/''${f}_bg.wasm"
-      done
-    '';
-    buildPhase = ''
-      runHook preBuild
-      bun build.ts
-      runHook postBuild
-    '';
-  });
+  ui = import ./admin-ui-without-lab.nix lososPkgs.losos-admin-ui;
 
   browsers = pkgs.playwright-driver.browsers.override {
     withFirefox = false;
@@ -304,7 +286,7 @@ let
 in
 
 pkgs.testers.nixosTest {
-  name = if throughEdge then "losos-calls-edge" else "losos-calls";
+  name = scenario.name or (if throughEdge then "losos-calls-edge" else "losos-calls");
 
   extraPythonPackages = p: [
     # Playwright for Python from a git checkout of its tag: the release
@@ -335,7 +317,8 @@ pkgs.testers.nixosTest {
           ../../modules/calls.nix
           ../../modules/proxy.nix
           secretFiles
-        ];
+        ]
+        ++ (scenario.modules or [ ]);
         losos = {
           hostName = "mattbox";
           backend.package = lososPkgs.losos-ctl;
@@ -407,8 +390,6 @@ pkgs.testers.nixosTest {
       };
 
     # A computer on the LAN whose SOCKS proxy carries the pages' traffic.
-    #
-    # (The edge, with throughEdge, is added below.)
     laptop =
       { nodes, ... }:
       {
@@ -495,12 +476,8 @@ pkgs.testers.nixosTest {
     import json
     import os
     import re
-    import struct
-    import subprocess
-    import tarfile
     import threading
     import time
-    import urllib.parse
 
     HOST = "mattbox.local"
     PASSWORDS = {
@@ -804,9 +781,9 @@ pkgs.testers.nixosTest {
             ignore_https_errors=True,
             **({"record_video_dir": f"{FILM}/raw", "record_video_size": {"width": 2560, "height": 1800}} if name == "matus" and FILMING else {}),
         )
+        context.add_init_script(f"for (const k of ['losos-tour', 'losos-tour:{name}']) localStorage.setItem(k, 'seen');")  # tour taken
         if name == "matus":
             clip_start["matus"] = time.time()
-        if name == "matus":
             context.add_init_script(SLIDE)
         page = context.new_page()
         page.set_default_timeout(90000)
@@ -960,6 +937,12 @@ pkgs.testers.nixosTest {
 
     def room_button(page, name):
         return page.get_by_role("button", name=re.compile(name)).first
+  ''
+  + scenario.script or ''
+    import struct
+    import subprocess
+    import tarfile
+    import urllib.parse
 
     with subtest("Matus writes to Eva; with calls off the room has no call buttons"):
         switch("nocalls")

@@ -137,8 +137,8 @@ await check('the tour is wider than the other dialogs, and still fits a phone', 
     const { page, context } = await openApp();
     await page.setViewportSize({ width, height: 900 });
     await tour(page).waitFor({ timeout: 5000 });
-    const box = (await page.locator('dialog[open]').boundingBox())!;
-    assert.ok(Math.abs(box.width - expected) <= 2, `at ${width} px the tour is ${box.width} px wide, not ${expected}`);
+    const wide = await page.locator('dialog[open]').evaluate((el: HTMLElement) => el.offsetWidth); // not scaled as it opens
+    assert.ok(Math.abs(wide - expected) <= 2, `at ${width} px the tour is ${wide} px wide, not ${expected}`);
     await context.close();
   }
 });

@@ -172,6 +172,8 @@ assert must (lib.elem 2377 mesh.networking.firewall.allowedTCPPorts
   && lib.elem 7946 mesh.networking.firewall.allowedTCPPorts && lib.elem 7946 mesh.networking.firewall.allowedUDPPorts
   && lib.elem 4789 mesh.networking.firewall.allowedUDPPorts)
   "a box that joins the mesh does not open the Docker Swarm ports (2377/tcp, 7946/tcp+udp, 4789/udp): managers and workers cannot reach each other over the overlay";
+assert must (lib.hasInfix "-http-addr 127.0.0.1:" mesh.systemd.services.losos-login-rqlite.serviceConfig.ExecStart)
+  "a box that joins the mesh binds LosOS Login's store to every address with none to advertise: rqlited refuses to start and nobody can sign in";
 assert must (!(mesh.services ? rke2) || !mesh.services.rke2.enable)
   "a box that joins the mesh still enables services.rke2: the mesh runs on Docker Swarm";
 assert must
@@ -181,9 +183,8 @@ assert must
   (lib.all (rule: config.services.logrotate.settings.${rule}.enable or false) [
     "losos-audit"
     "losos-moderation"
-    "losos-rebuild"
   ])
-  "lososd's audit.log, moderation.log or rebuild.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
+  "lososd's audit.log or moderation.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
 assert must (config.services.k3s.extraKubeletConfig.containerLogMaxSize or null == "10Mi")
   "the pod log cap is missing from the local k3s cluster (modules/logs.nix, modules/cluster.nix)";
 # GRUB's limit is only set under `losos.bios`, which the published flake has

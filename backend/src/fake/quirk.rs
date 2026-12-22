@@ -21,7 +21,7 @@ pub enum Quirk {
     /// Model a remote that cannot be reached.
     FetchFails,
     /// Model a configuration repository that has stopped being one (a
-    /// corrupted `.git`); `config_commit` errors until `config_repair` runs.
+    /// corrupted `.git`); `config_commit` errors until `config_heal` runs.
     Broken,
     /// Files outside the box's own were changed since the mark.
     EditedOutside,

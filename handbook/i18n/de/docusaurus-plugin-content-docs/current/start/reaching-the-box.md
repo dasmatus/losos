@@ -59,6 +59,22 @@ zeigt `https://<name>.local` keine Warnung. Das Zertifikat enthält die
 IP-Adresse nicht, also warnt `https://<address>` immer. Nimm stattdessen
 einfaches `http://<address>` oder den Namen.
 
+## In der LosOS-App \{#in-the-losos-app}
+
+Die LosOS-App braucht das installierte Zertifikat nicht. Wenn du eine Box zum
+ersten Mal öffnest, zeigt sie den Fingerabdruck des Zertifikats, damit du ihn
+mit dem unter Zugriff in der Weboberfläche der Box vergleichst, und merkt
+ihn sich dann. Danach geht jede Verbindung, die das Fenster der App zur Box
+aufbaut, über einen kleinen Proxy in der App, der sie nur durchlässt, wenn
+die Box genau dieses Zertifikat zeigt. Ein anderes Zertifikat wird
+abgelehnt, auch eines, dem dein Rechner vertrauen würde, etwa das eines
+prüfenden Firmen-Proxys. Unter macOS (ab Version 14) fragt die App einmal pro
+Box nach deinem Passwort, damit der Schlüsselbund dem eigenen Zertifikat der
+App für diese Box vertraut. Die Apps auf dem Telefon können ihr Fenster noch
+nicht über so einen Proxy leiten, deshalb öffnen sie nur Boxen, deren
+Zertifikat eine öffentliche Stelle signiert hat. Nimm sonst auf dem Telefon
+den Browser.
+
 ## „Find my box“ \{#find-my-box}
 
 Wenn du lieber keinen Bildschirm ablesen und keine Adresse tippen willst,

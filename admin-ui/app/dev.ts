@@ -8,6 +8,7 @@
  * build.ts bundles it. The fixed-name files build.ts writes beside the
  * pages are made here on request instead. */
 import index from "./index.html";
+import answer from "./chat/answer.html";
 import chat from "./chat/index.html";
 import manage from "./manage/index.html";
 import install from "./install/index.html";
@@ -56,7 +57,7 @@ const css = { "Content-Type": "text/css", "Cache-Control": "no-store" };
 /* Each page's own route, under /_page/, is Bun's bundled HTML; the paths
  * a browser asks for answer with that HTML, its placeholder made into the
  * classic tag (build.ts's classicScripts). */
-const PAGES = { index, chat, manage, install, cloud, kb, wiki, diagrams, guest };
+const PAGES = { index, chat, answer, manage, install, cloud, kb, wiki, diagrams, guest };
 type Page = keyof typeof PAGES;
 const pageRoutes = Object.fromEntries(Object.entries(PAGES).map(([name, html]) => [`/_page/${name}`, html]));
 
@@ -103,6 +104,7 @@ const server = Bun.serve({
     }),
     // A knowledge base's data, read as nobody.
     "/kb/api/*": proxy(cloudApi, { keepHost: true }),
+    "/chat/answer.html": page("answer"),
     "/chat/*": page("chat"),
     "/manage/*": page("manage"),
     "/install/*": page("install"),

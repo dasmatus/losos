@@ -3,7 +3,7 @@ import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
-import { ShellBody, ShellDocument } from "@/components/app-shell";
+import { ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/repos/session";
 import { MeshNotice } from "@/components/mesh-notice";
@@ -62,7 +62,7 @@ import { useT } from "@/lib/i18n-react";
 import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { cn } from "@/lib/utils";
-import { chatDocument } from "@/chat/document";
+import { CallsHolder } from "@/chat/calls-holder";
 import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { Compass, Search } from "@keyline-icons/react";
 import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
@@ -70,7 +70,6 @@ import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
 import { PixelField } from "@/components/pixel-field/pixel-field";
-import { ShellPixelField } from "@/components/pixel-field/shell-field";
 
 /* Screens load on demand.
  *
@@ -116,9 +115,6 @@ const Reminders = React.lazy(() => import("@/calendar/reminders"));
 const Chat = React.lazy(() => import("@/chat/app"));
 /* Another box asks who the person is, for its LosOS Repos (src/chat/vouch.tsx). */
 const ChatVouch = React.lazy(() => import("@/chat/vouch"));
-/* Calls outlive the chat screen, so the shell holds them, on a document
- * loaded at /chat/ only: elsewhere matrix-js-sdk stays out of the page. */
-const CallsShell = React.lazy(() => import("@/chat/calls-shell"));
 /* Mesh CI (src/ci/): on the shared side too, beside LosOS Repos. */
 const Ci = React.lazy(() => import("@/ci/app"));
 /* LosOS Repos (src/repos/): a screen of this shell at /git, its own chunk.
@@ -232,10 +228,6 @@ function useGate(): Gate {
   // dialog that cannot reach LosOS Login; the offline banner says so.
   if (unreachable && who !== null) return "open";
   return claimed ? "signin" : "setup";
-}
-
-function CallsHolder({ children }: { children: React.ReactNode }) {
-  return chatDocument() ? <CallsShell>{children}</CallsShell> : <>{children}</>;
 }
 
 /** The shell's page area: an open document fills the width, the routed
@@ -512,19 +504,18 @@ function Shell() {
   const shell = (
     <>
     <BottomNavHost.Provider value={stage === undefined ? null : stageElement}>
-    <div
+    <ShellFrame
       ref={holdStage}
       data-testid="desktop"
       data-stage={stage}
       data-page-editor={editingPage ? "" : undefined}
       inert={stage === "preview"}
       className={cn(
-        "losos-shell min-h-dvh text-ink",
         filling && "flex h-dvh flex-col",
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
+      signedOut={!signedIn && !gitScreen && stage === undefined}
     >
-      <ShellPixelField signedOut={!signedIn && !gitScreen && stage === undefined} />
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {apple ? (
@@ -558,7 +549,7 @@ function Shell() {
           <PageEditorDock target={pageEditor} />
         </React.Suspense>
       )}
-    </div>
+    </ShellFrame>
     </BottomNavHost.Provider>
     {wizard}
     <Toaster />

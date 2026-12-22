@@ -87,6 +87,7 @@ was du sammeln solltest, bevor du fragst.
 - [Eine App-Kachel liefert 404](/troubleshooting/app-tile-404.md)
 - [Anwenden schlägt fehl](/troubleshooting/apply-fails.md)
 - [Kein Platz mehr](/troubleshooting/out-of-room.md)
+- [Die Box stand still](/troubleshooting/stood-still.md)
 - [Keine Edge gefunden](/troubleshooting/edge-not-found.md)
 - [Teilen wird abgelehnt](/troubleshooting/sharing-refused.md)
 - [Hilfe bekommen](/troubleshooting/getting-help.md)
