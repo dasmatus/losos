@@ -102,7 +102,7 @@ export function useAccess(enabled: boolean): AccessData {
       setBusy(true);
       try {
         await postAccessRevoke(id);
-        toast.done(t("access.tokens.revoked", { name }));
+        toast.done(t("access.tokens.revoked", { name }), undefined, { keep: true });
         return true;
       } catch (error) {
         if (!isUnauthorized(error)) {

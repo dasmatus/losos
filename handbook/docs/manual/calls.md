@@ -46,14 +46,21 @@ none or because you did not allow it, you join with your camera off and a
 message says so; the others hear you as usual. Without a microphone you
 join listening only, and the microphone button asks for it again.
 
-In a direct message the other person gets a card in the corner of their
-chat page that rings for a minute and a half. In a room everyone gets it
+In a direct message the other person gets a card in the corner of whatever
+page of the box they have open, LosOS Cloud and the settings included, that
+rings for a minute and a half. In a room everyone gets it
 when the person starting the call may notify the whole room, which by
 default means a room admin; otherwise the others see the call in the
 timeline. **Answer** joins the way the call was started. On a video call,
 **Answer without video** joins with the microphone only. **Decline** hides
 the card. In a direct message it also tells the caller, whose call then
-closes.
+closes. The card's buttons are icons; rest the pointer on one for its name.
+
+Answered away from chat, the call opens over the page you are on, and the
+page is there as you left it when the call is over. LosOS Chat in another tab
+of the same browser waits for the end of the call and then connects again. If
+you are already in a call, answering says so and changes nothing. A call you
+did not take is listed under the bell, with icons to call back and to write.
 
 The room's timeline says that a call started. While it lasts, the line has
 a **Join** button, so someone who missed the ring, or who left, can come
