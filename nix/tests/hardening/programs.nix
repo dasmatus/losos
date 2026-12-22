@@ -9,7 +9,9 @@
       import ctypes
       import mmap
 
-      page = mmap.mmap(-1, mmap.PAGESIZE)
+      # Only a private page can be forced: the kernel gives the writer a copy.
+      PRIVATE = mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS
+      page = mmap.mmap(-1, mmap.PAGESIZE, flags=PRIVATE)
       page[:3] = b"old"
       address = ctypes.addressof(ctypes.c_char.from_buffer(page))
       libc = ctypes.CDLL(None)
