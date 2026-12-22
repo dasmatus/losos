@@ -43,7 +43,8 @@
       "minimumSystemVersion": "14.0"
     },
     "iOS": {
-      "minimumSystemVersion": "15.0"
+      "minimumSystemVersion": "15.0",
+      "frameworks": ["BackgroundTasks"]
     },
     "android": {
       "minSdkVersion": 24

@@ -268,9 +268,9 @@ line, `event` naming it (`admin-ui/tui/src/commands/event.rs`).
 
 That route (`backend/src/signon/oauth/handoff.rs`) takes a live access token
 issued at the same host to a client marked `web_session` in the clients file,
-which is `losos-tui` alone. The session starts at one factor, so a person
-with a second step is asked for it in the window, and it is not remembered.
-It is a session of its own: `losos logout` does not end it, signing out in
+which is `losos-tui` alone. The session starts at the level of the session
+that approved the token, so a second step passed there is not asked for again,
+and it lasts as long as **Remember me** does. It is a session of its own: `losos logout` does not end it, signing out in
 the window does. Each one is in the audit log as `token-signed-in`. A box
 without the route answers 404 and LosOS Login asks in the window instead.
 
@@ -278,14 +278,40 @@ The box's pages see `window.__LOSOS_APP__` in the app and may link to
 `/losos-app/setup`, which the app takes as the way to its setup page
 (`bridge.rs`). Nothing runs until the person presses the button there.
 
+The window has no title bar. The app's user agent ends in `LosOSApp/<version>
+(page)`, or `(system)` on macOS, whose own buttons stay. nginx answers it with
+the cookie `losos_app` (`modules/app-window.nix`), which makes the web UI keep
+places for the app (`src/components/app-slots.tsx`): the window's buttons at
+the top of the sidebar, its actions and the state of syncing at the foot.
+`frame.js` fills only those. A page without them gets the buttons in its
+corner. The user agent and the cookie change the layout and open nothing.
+
+### Syncing
+
+`losos sync` (`admin-ui/tui/src/sync/`) compares the folder, LosOS Cloud over
+WebDAV and what both were after the last pass, and carries the difference out
+with `If-Match`, so a file changed meanwhile is never overwritten. The record
+is in the client's state folder. `sync background on` registers a systemd user
+unit, a launch agent or a value of the Windows Run key.
+
+The app uses the same code. On Linux it runs `losos sync background on`. On
+Windows and macOS it registers itself with `--sync <url>`, and on a phone it
+syncs in its own process, on Android under a foreground service. There it asks
+`POST /api/devices/backups` with its window's session for an app password and
+keeps it in the Credential Manager, the Keychain, or on Android in the app's
+private files. LosOS Cloud replaces a computer's app password when the same
+computer asks again, so each has one entry under Devices.
+
 ## The AI agent companion
 
 `losos agents install` puts `losos mcp --host <url>` into the person's AI
 tools (handbook: AI tools on your computer). The companion uses no key and
 no access token of the person's. It signs in to LosOS Login with OAuth 2.0
 device authorization (RFC 8628) as the public client `losos-companion`
-(`modules/identity.nix`): a POST to `/auth/api/oidc/device-authorization`
-gives a link with the code in it, the person approves on LosOS Login's
+(`modules/identity.nix`). On a computer where `losos` is signed in, it trades
+that token for the companion's (RFC 8693 token exchange, `vouches_for` in the
+clients file, `oauth/exchange.rs`) and nobody is asked. Otherwise a POST to
+`/auth/api/oidc/device-authorization` gives a link with the code in it, the person approves on LosOS Login's
 consent page after the usual sign-in (password, and the second factor of a
 person in `losos-two-factor`; `losos-locked` is denied), and the client
 polls `/auth/api/oidc/token` for an access token (an hour) and a refresh

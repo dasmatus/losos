@@ -7,7 +7,7 @@ use super::{unavailable, Attributes, Item, Keychain};
 use crate::problem::Result;
 
 /// One entry of the service `losos` for each set of attributes.
-pub struct NativeKeychain;
+pub(super) struct NativeKeychain;
 
 impl NativeKeychain {
     fn entry(attributes: Attributes<'_>) -> Result<Entry> {

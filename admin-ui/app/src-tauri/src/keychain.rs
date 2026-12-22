@@ -30,7 +30,7 @@ impl Keychain {
             .args([
                 "add-trusted-cert",
                 "-r",
-                "trustAsRoot",
+                "trustRoot",
                 "-p",
                 "ssl",
                 "-s",

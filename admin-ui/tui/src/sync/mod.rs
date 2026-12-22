@@ -7,6 +7,8 @@
 mod apply;
 pub mod background;
 mod base;
+#[cfg(windows)]
+mod explorer;
 pub mod folder;
 mod local;
 mod names;

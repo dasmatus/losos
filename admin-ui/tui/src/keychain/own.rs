@@ -3,7 +3,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{unavailable, Attributes, Item, Keychain, SecretTool};
+#[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
+use super::SecretTool;
+use super::{unavailable, Attributes, Item, Keychain};
 
 #[cfg(any(windows, target_os = "macos", target_os = "ios"))]
 mod native;

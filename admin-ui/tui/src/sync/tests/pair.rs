@@ -21,6 +21,16 @@ impl Pair {
         }
     }
 
+    /// The same in a folder of `parent`: Windows shows none of a temporary
+    /// folder's in File Explorer.
+    #[cfg(windows)]
+    pub(super) fn beside(parent: &std::path::Path) -> Pair {
+        Pair {
+            dir: tempfile::tempdir_in(parent).unwrap(),
+            cloud: Cloud::open(),
+        }
+    }
+
     pub(super) fn at(&self, path: &str) -> PathBuf {
         self.dir.path().join("LosOS").join(path)
     }

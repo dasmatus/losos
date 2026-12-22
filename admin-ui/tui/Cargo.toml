@@ -67,6 +67,10 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] 
 [target.'cfg(any(windows, target_os = "macos", target_os = "ios"))'.dependencies]
 keyring = { version = "3.6", features = ["apple-native", "windows-native"] }
 
+# The synced folder in Windows' File Explorer (src/sync/explorer/).
+[target.'cfg(windows)'.dependencies]
+cloud-filter = "0.1"
+
 # The browser build (nix/packages.nix, losos-tui-wasm). getrandom — drawn
 # from by rand and rustls' ring — refuses to compile on wasm32 without the
 # "js" shim (features are additive across the graph; native stays untouched).

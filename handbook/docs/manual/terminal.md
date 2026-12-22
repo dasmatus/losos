@@ -160,6 +160,24 @@ under **Security** in LosOS Cloud's settings, or under **Applications** in
 LosOS Repos's. Running a setup again replaces that computer's password or
 token.
 
+## Keep a folder in sync \{#keep-a-folder-in-sync}
+
+```sh
+losos sync
+losos sync background on
+```
+
+The first makes `~/LosOS` and your files in LosOS Cloud the same once, both
+ways. The second does it from now on, in the background, after every sign-in
+to this computer. `losos sync status` says how it is doing and `losos sync
+background off` stops it. `--folder` picks another folder, and `--watch` keeps
+one `losos` running in the terminal instead.
+
+What happens to a file changed on both sides is on
+[the app's page](offline-and-installing#sync-with-the-app). A folder or a box
+that was replaced needs `losos sync --fresh`, which compares every file again
+and deletes none.
+
 ## In a script
 
 `losos call` sends one request and prints the answer:

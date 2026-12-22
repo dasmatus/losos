@@ -23,15 +23,26 @@ impl Watch<'_> {
         mut seen: impl FnMut(&Status),
     ) -> Result<()> {
         let _held = self.pass.folder.lock()?;
+        #[cfg(windows)]
+        let shown = super::explorer::Explorer::show(&self.pass);
         let mut goes_on = || goes_on() && self.pass.folder.wanted();
         while goes_on() {
             let started = Instant::now();
-            let failed = self.once(&mut seen).is_err();
+            let done = self.once(&mut seen);
+            let failed = done.is_err();
+            #[cfg(windows)]
+            if let (Some(shown), Ok(report)) = (&shown, &done) {
+                shown.mark(&report.settled);
+            }
             let rest = Watch::rest(started.elapsed(), failed);
             let until = Instant::now() + rest;
             while goes_on() && Instant::now() < until {
                 std::thread::sleep(Duration::from_millis(250));
             }
+        }
+        #[cfg(windows)]
+        if let Some(shown) = shown.filter(|_| !self.pass.folder.wanted()) {
+            shown.end();
         }
         Ok(())
     }

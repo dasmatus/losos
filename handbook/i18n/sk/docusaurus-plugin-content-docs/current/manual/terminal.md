@@ -159,6 +159,24 @@ iné meno. Prístup počítača zoberiete vymazaním jeho položky v časti
 **Zabezpečenie** v nastaveniach LosOS Cloud alebo v časti **Aplikácie** v
 LosOS Repos. Nové nastavenie nahradí heslo alebo token toho počítača.
 
+## Synchronizovaný priečinok \{#keep-a-folder-in-sync}
+
+```sh
+losos sync
+losos sync background on
+```
+
+Prvý príkaz raz zosúladí `~/LosOS` a vaše súbory v LosOS Cloud, oboma smermi.
+Druhý to odteraz robí na pozadí, po každom prihlásení do tohto počítača.
+`losos sync status` povie, ako na tom je, a `losos sync background off` to
+zastaví. `--folder` zvolí iný priečinok a `--watch` nechá namiesto toho jeden
+`losos` bežať v termináli.
+
+Čo sa stane so súborom zmeneným na oboch stranách, je na
+[stránke aplikácie](offline-and-installing#sync-with-the-app). Vymenený
+priečinok alebo zariadenie potrebuje `losos sync --fresh`, ktorý znova porovná
+všetky súbory a žiadny nezmaže.
+
 ## V skripte
 
 `losos call` pošle jednu požiadavku a vypíše odpoveď:

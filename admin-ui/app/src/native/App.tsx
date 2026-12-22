@@ -66,6 +66,8 @@ export function App() {
             (titleBarStyle Overlay); this strip keeps content clear of it
             and lets the window be dragged by it. */}
         {apple && <div data-tauri-drag-region className="h-7 w-full" />}
+        {/* Windows and Linux: the app puts the window's buttons in this row. */}
+        <div data-tauri-drag-region className="hidden h-10 w-full [[data-losos-app=page]_&]:block" />
         {body}
       </main>
     </LiquidGlassProvider>
