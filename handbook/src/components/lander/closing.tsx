@@ -35,7 +35,7 @@ export function Closing(): ReactNode {
     <section ref={section} className={styles.closing} data-theme-dark="">
       <canvas ref={canvas} className={styles.band} aria-hidden="true" />
       <div className={styles.words}>
-        <img className={styles.fish} src={coho} width={521} height={165} alt="" />
+        <img className={styles.fish} src={coho} width={521} height={165} alt="" data-salmon="" />
         <h2 className={styles.title}>
           <Translate id="losos.home.closing.title">Start swimming</Translate>
         </h2>
