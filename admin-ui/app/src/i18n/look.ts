@@ -14,11 +14,11 @@ export default defineMessages({
   "look.background.grid": { en: "Grid", sk: "Mriežka", de: "Raster" },
   "look.background.dusk": { en: "Dusk", sk: "Súmrak", de: "Abenddämmerung" },
   "look.background.pixels": { en: "Pixels", sk: "Pixely", de: "Pixel" },
-  "look.background.own": { en: "Your own picture", sk: "Vlastný obrázok", de: "Eigenes Bild" },
+  "look.background.own": { en: "Your own picture or GIF", sk: "Vlastný obrázok alebo GIF", de: "Eigenes Bild oder GIF" },
   "look.background.choose": {
-    en: "Choose a picture…",
-    sk: "Vybrať obrázok…",
-    de: "Bild auswählen …",
+    en: "Choose a picture or GIF…",
+    sk: "Vybrať obrázok alebo GIF…",
+    de: "Bild oder GIF auswählen …",
   },
   "look.background.replace": { en: "Replace…", sk: "Nahradiť…", de: "Ersetzen …" },
   "look.background.remove": {

@@ -173,6 +173,7 @@ await check(
   async () => {
     const { page, stub } = await openApps(ADMIN_ME);
     const section = page.getByTestId("store-services-section");
+    await waitForServices(page);
     assert.equal(await section.count(), 1, "section renders");
     assert.equal(
       await section.getAttribute("data-scope"),
@@ -180,7 +181,6 @@ await check(
       "system scope",
     );
     assert.ok(stub.hits.includes("GET /api/store/services"), "GET /api/store/services");
-    await waitForServices(page);
 
     const rows = serviceRows(page);
     assert.ok((await rows.count()) >= 3, "fixture services render");

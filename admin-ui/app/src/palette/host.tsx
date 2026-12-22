@@ -1,6 +1,7 @@
 import * as React from "react";
 // Named here so sign-out wipes the conversation names on every page.
 import "@/lib/conversations";
+import { followTasks } from "./handoff";
 import { closePalette, isPaletteColon, isPaletteModK, isPaletteShortcut, openPalette, paletteState, subscribePalette } from "./store";
 
 /* The command palette (./command-palette.tsx): its own chunk, fetched the
@@ -22,12 +23,10 @@ const CommandPalette = React.lazy(() => import("./command-palette"));
  * whether it was handled is read after, on the bubble side, for the colon.
  *
  * Ctrl/Cmd+K (isPaletteModK) also works inside a plain input, textarea or
- * select, but yields — nothing opened, nothing preventDefaulted — in two
- * cases: the key is aimed at a rich-text or code editor that binds it for
- * links (contenteditable, ProseMirror, CodeMirror; Office's Paper and
- * Markdown both insert a link on Ctrl/Cmd+K), or the page is the LosOS Repos
- * issues tracker, which binds Ctrl/Cmd+K for its own "Find anything"
- * palette (src/repos/tracker/screen.tsx). Ctrl/Cmd+Shift+P is unaffected. */
+ * select, but yields — nothing opened, nothing preventDefaulted — when the
+ * key is aimed at a rich-text or code editor that binds it for links
+ * (contenteditable, ProseMirror, CodeMirror; Office's Paper and Markdown
+ * both insert a link on Ctrl/Cmd+K). Ctrl/Cmd+Shift+P is unaffected. */
 export function PaletteHost({ enabled }: { enabled: boolean }) {
   const open = React.useSyncExternalStore(subscribePalette, () => paletteState().open, () => false);
   // Once fetched, the palette stays mounted so it can close the way it opened.
@@ -35,6 +34,9 @@ export function PaletteHost({ enabled }: { enabled: boolean }) {
   React.useEffect(() => {
     if (open) setLoaded(true);
   }, [open]);
+
+  // An action picked on another page, finished on this one.
+  React.useEffect(() => (enabled ? followTasks() : undefined), [enabled]);
 
   React.useEffect(() => {
     if (!enabled) {
@@ -50,8 +52,7 @@ export function PaletteHost({ enabled }: { enabled: boolean }) {
         return;
       }
       if (!isPaletteModK(event)) return;
-      // Ctrl+K / Cmd+K: two yields, the key is left to whoever binds it.
-      if (inLinkEditor(event.target) || onIssuesTracker()) return;
+      if (inLinkEditor(event.target)) return;
       event.preventDefault();
       event.stopPropagation();
       togglePalette();
@@ -92,17 +93,6 @@ function inLinkEditor(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   if (target instanceof HTMLElement && target.isContentEditable) return true;
   return target.closest(LINK_EDITOR) !== null;
-}
-
-/* The LosOS Repos issues tracker (/repos/issues/…, src/repos/tracker/) binds
- * Ctrl/Cmd+K to its own issue palette ("Find anything"), so on its routes
- * the chord is left to it; unified search keeps its other ways in. */
-const ISSUES_ROOT = "/repos/issues";
-function onIssuesTracker(): boolean {
-  const path = window.location.pathname.replace(/\/+$/, "");
-  if (path === ISSUES_ROOT || path.startsWith(`${ISSUES_ROOT}/`)) return true;
-  // A repository's issues route redirects to the tracker under /git/issues.
-  return /^\/git\/[^/]+\/[^/]+\/issues$/.test(path);
 }
 
 /** The chord inside a same-origin frame (the Office editor): keys pressed

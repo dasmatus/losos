@@ -49,8 +49,9 @@ async function assistants(): Promise<Item[]> {
     }));
 }
 
-/** Conversations there are, and the people there is none with yet. */
-export function useChatItems(): { conversations: Item[]; people: Item[] } {
+/** Conversations there are, the people there is none with yet, and everyone,
+ *  since a call can go to either. */
+export function useChatItems(): { conversations: Item[]; people: Item[]; everyone: Item[] } {
   const t = useT();
   const open = useConversations();
   const [others, setOthers] = React.useState<Item[]>([]);
@@ -72,5 +73,6 @@ export function useChatItems(): { conversations: Item[]; people: Item[] } {
       target: { kind: "href", href: `/chat/${placeHash(conversation.id)}` },
     })),
     people: others.filter((item) => !known.has(item.id)),
+    everyone: others,
   };
 }
