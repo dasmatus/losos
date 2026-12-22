@@ -26,7 +26,7 @@ P
 adb shell input tap ${at:-500 980}
 for i in $(seq 60); do grep -q "GET /api/s" "$out/box.log" && break; sleep 3; done; echo "page after $i"; tail -3 "$out/box.log"
 for n in $(seq -w 1 14); do sleep 3; adb exec-out screencap -p > "$out/android-$n.png"; done
-for at in 1.0 1.5; do adb shell settings put system font_scale $at; sleep 14; adb exec-out screencap -p > "$out/android-text-$at.png"; done
+for at in 1.0 1.5; do adb shell settings put system font_scale $at; sleep 3; adb shell am start -W -n $pkg/.MainActivity; sleep 11; adb exec-out screencap -p > "$out/android-text-$at.png"; done
 adb shell settings put system font_scale 1.0
 adb root; sleep 4; for f in $(adb shell ls /data/anr); do adb pull /data/anr/$f "$out/"; done
 adb shell dumpsys activity services $pkg | head -30

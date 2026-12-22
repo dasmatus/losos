@@ -4,7 +4,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: show-mac
+  group: show-two
   cancel-in-progress: true
 jobs:
   desktop:
@@ -14,10 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: macos, runner: xcode-27, look: glass }
-          - { platform: macos, runner: xcode-27, look: plain }
           - { platform: macos, runner: macos-26, look: glass }
-          - { platform: macos, runner: macos-26, look: plain }
     defaults: { run: { shell: bash } }
     env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0, MANIFEST: admin-ui/app/src-tauri/Cargo.toml }
     steps:
@@ -43,3 +40,57 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "show-${{ matrix.runner }}-${{ matrix.look }}", path: show, retention-days: 7 }
+  phone:
+    name: "show: ${{ matrix.platform }}"
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: android, runner: ubuntu-24.04, targets: x86_64-linux-android }
+    defaults: { run: { shell: bash } }
+    env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: admin-ui/app/package.json }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.targets }}" }
+      - uses: actions/setup-java@v6
+        if: matrix.platform == 'android'
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v4
+        if: matrix.platform == 'android'
+        with: { packages: platform-tools }
+      - if: matrix.platform == 'android'
+        run: |
+          sdkmanager "ndk;27.0.12077973"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - working-directory: admin-ui/app
+        run: |
+          bun install --frozen-lockfile
+          bunx @tauri-apps/cli@2.13.0 ${{ matrix.platform }} init --ci
+          scripts/tauri-mobile.sh ${{ matrix.platform }}
+      - if: matrix.platform == 'android'
+        uses: ./.github/actions/android-apk
+        with: { args: "--debug --apk --target x86_64" }
+      - if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash show/android.sh
+      - if: matrix.platform == 'ios'
+        working-directory: admin-ui/app
+        run: bunx @tauri-apps/cli@2.13.0 ios build --debug --target aarch64-sim
+      - if: matrix.platform == 'ios'
+        run: bash show/ios.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "show-${{ matrix.platform }}", path: show, retention-days: 7 }
