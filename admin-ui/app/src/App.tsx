@@ -3,7 +3,7 @@ import { ReportDialogHost } from "@/components/report-dialog";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
-import { ShellBody, ShellDocument } from "@/components/app-shell";
+import { ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GitSession } from "@/repos/session";
 import { MeshNotice } from "@/components/mesh-notice";
@@ -70,7 +70,6 @@ import { GlassButton } from "@/components/ui/opaline/glass-button";
 import { GlassCard, GlassCardContent } from "@/components/ui/opaline/glass-card";
 import { GlassInput } from "@/components/ui/opaline/glass-input";
 import { PixelField } from "@/components/pixel-field/pixel-field";
-import { ShellPixelField } from "@/components/pixel-field/shell-field";
 
 /* Screens load on demand.
  *
@@ -103,9 +102,9 @@ const Mail = React.lazy(() => import("@/mail/app"));
 /* LosOS Wiki (src/wikis/): the box's directory of wikis and the editor of
  * LosOS Repos's spaces. */
 const Wikis = React.lazy(() => import("@/wikis/app"));
-/* LosOS Contacts (src/contacts/): kept in chat's homeserver, so on the
- * shared side only, like Mail and Chat. */
+/* LosOS Contacts (src/contacts/) and a person's profile page. */
 const Contacts = React.lazy(() => import("@/contacts/app"));
+const Person = React.lazy(() => import("@/people/page/screen"));
 /* LosOS Calendar (src/calendar/): LosOS Cloud's calendars, with
  * subscriptions and invitations. Its reminders are a small chunk of their
  * own the shell holds, so they show on every screen. */
@@ -122,8 +121,7 @@ const Ci = React.lazy(() => import("@/ci/app"));
  * Public repositories read without an account; the screen keeps its own
  * auth against /git/api/v1. */
 const Git = React.lazy(() => import("@/repos/app").then((m) => ({ default: m.GitApp })));
-/* LosOS Diagrams (src/lab/): its own chunk with the Rust core's
- * WebAssembly, fetched when /diagrams is first opened. */
+/* LosOS Diagrams (src/lab/): its own chunk with the Rust core. */
 const Diagrams = React.lazy(() => import("@/lab/app"));
 const WidgetBoard = React.lazy(() =>
   import("@/widgets/board").then((m) => ({ default: m.WidgetBoard })),
@@ -293,6 +291,7 @@ function ShellInner({
               <Route path="/mail" element={<Mail />} />
               {/* nginx answers /contacts with 404 off the shared side too. */}
               <Route path="/contacts" element={<Contacts />} />
+              <Route path="/people/:name" element={<Person />} />
               {/* nginx answers /calendar with 404 without LosOS Cloud too. */}
               <Route path="/calendar" element={<Calendar />} />
               {/* nginx serves /chat/ only on the shared side, under chat's
@@ -505,19 +504,18 @@ function Shell() {
   const shell = (
     <>
     <BottomNavHost.Provider value={stage === undefined ? null : stageElement}>
-    <div
+    <ShellFrame
       ref={holdStage}
       data-testid="desktop"
       data-stage={stage}
       data-page-editor={editingPage ? "" : undefined}
       inert={stage === "preview"}
       className={cn(
-        "losos-shell min-h-dvh text-ink",
         filling && "flex h-dvh flex-col",
         stage !== undefined && "desktop-stage h-dvh overflow-hidden",
       )}
+      signedOut={!signedIn && !gitScreen && stage === undefined}
     >
-      <ShellPixelField signedOut={!signedIn && !gitScreen && stage === undefined} />
       <ContextMenuHost page={pageMenu} search={searchable ? (text) => openPalette(text) : undefined} />
 
       {apple ? (
@@ -551,7 +549,7 @@ function Shell() {
           <PageEditorDock target={pageEditor} />
         </React.Suspense>
       )}
-    </div>
+    </ShellFrame>
     </BottomNavHost.Provider>
     {wizard}
     <Toaster />

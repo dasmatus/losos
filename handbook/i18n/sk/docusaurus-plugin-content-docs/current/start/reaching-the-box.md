@@ -54,6 +54,21 @@ v [prvom spustení, kroku 1](first-run#step-1-trust-this-box),
 adresu, takže `https://<address>` varuje vždy. Použite namiesto toho
 obyčajné `http://<address>` alebo názov.
 
+## V aplikácii LosOS \{#in-the-losos-app}
+
+Aplikácia LosOS nepotrebuje nainštalovaný certifikát. Keď zariadenie otvoríte
+prvýkrát, ukáže odtlačok certifikátu, aby ste ho porovnali s tým v časti
+Prístup na webových stránkach zariadenia, a potom si ho zapamätá. Odvtedy ide
+každé spojenie okna aplikácie so zariadením cez malý proxy server v
+aplikácii, ktorý ho pustí ďalej, len ak zariadenie ukáže ten istý certifikát.
+Iný certifikát odmietne, aj taký, ktorému by váš počítač dôveroval, napríklad
+certifikát firemného kontrolného proxy servera. Na macOS (verzia 14 alebo
+novšia) si aplikácia raz pre každé zariadenie vypýta vaše heslo, aby kľúčenka
+dôverovala vlastnému certifikátu aplikácie pre toto zariadenie. Aplikácie v
+telefóne zatiaľ nevedia viesť svoje okno cez taký proxy server, preto otvoria
+len zariadenia s certifikátom podpísaným verejnou autoritou. Inak v telefóne
+použite prehliadač.
+
 ## „Find my box“ \{#find-my-box}
 
 Ak nechcete čítať obrazovku a prepisovať adresu, otvorte

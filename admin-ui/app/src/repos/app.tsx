@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from "react-router-do
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
+import { PageColumn } from "@/components/app-shell";
 import { GitError } from "./api";
 import { ErrorAlert, Loading, NotFound } from "./parts";
 import { BranchesView, CommitsView } from "./history";
@@ -55,7 +55,7 @@ function GitShell() {
   const wide = local.startsWith("/issues");
   if (signedOut) return <SignedOut />;
   return (
-    <div className={cn("mx-auto w-full px-4 pt-5 pb-12 sm:px-6", wide ? "max-w-[100rem]" : "max-w-6xl")}>
+    <PageColumn wide={wide}>
       <GitRepoNav />
       <main className="min-w-0">
         <Routes>
@@ -77,7 +77,7 @@ function GitShell() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-    </div>
+    </PageColumn>
   );
 }
 

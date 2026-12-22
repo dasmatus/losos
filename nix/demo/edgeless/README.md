@@ -6,25 +6,27 @@ Run two complete edgeless LosOS appliances on one private LAN with one line:
 curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
 ```
 
-The script downloads pre-built release assets straight from GitHub Releases
-and checks them against their `.sha256` sidecars. It never evaluates or builds
-any LosOS Nix flake. Options go after `--`, for example
-`| bun run - --host-mdns` or `| bun run - --iso`.
+The script downloads pre-built images from the GitHub release, and the demo
+disk, too large for a release asset, from the project's registry on ghcr.io. It
+checks them against their `.sha256` sidecars. It never evaluates or builds any
+LosOS Nix flake. Options go after `--`, for example `| bun run - --host-mdns`
+or `| bun run - --iso`.
 
 ## Options
 
     --iso              install both boxes from the installer ISO with swtpm
-    --tag TAG          fetch this release tag instead of releases/latest
+    --tag TAG          fetch this release instead of the newest one
+    --edge URL|none    the official edge the boxes know (see below)
     --host-mdns        accepted for cleanup; tap bridging is inactive
     --write-only       write stage two and stop
     --dir DIR          where stage two, images and VMs live
     -h, --help         show help
 
-Stage one resolves `releases/latest` on GitHub. If that answers HTTP 404
-because no stable release is published yet, it stops and tells you to pass
-`--tag TAG` for a pre-release; it never falls back to listing or sorting
-releases. `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`, `LOSOS_DEMO_HOST_MDNS=1`,
-`LOSOS_DEMO_SU` and `LOSOS_NIX_ARGS` are the matching environment variables.
+Stage one lists the releases on GitHub and takes the newest stable one that has
+the images it needs. While every release is a pre-release, it takes the newest
+of those. `--tag TAG` names one instead. `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`,
+`LOSOS_RELEASE_TAG`, `LOSOS_DEMO_HOST_MDNS=1`, `LOSOS_DEMO_SU` and
+`LOSOS_NIX_ARGS` are the matching environment variables.
 
 ## The two stages
 
@@ -51,6 +53,9 @@ Images are downloaded into `<dir>/images` with `aria2c` when present. If
 `curl -fSL -C -` and then to built-in `fetch()`. A cached image is reused when
 its SHA-256 sidecar or expected size matches; downloads are verified against
 the sidecar when one exists.
+
+Without KVM the VMs run in emulation, where a box takes several minutes to
+answer. They are given 15 minutes, not systemd's 90 seconds, to find their disk.
 
 Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
 QEMU's built-in loopback multicast socket
@@ -93,5 +98,10 @@ leftover `vde-tap77` device from an older run.
 `clean` stops the VMs and removes the demo folder, including the generated
 `stage2.ts`, images and disks. Run `down` instead to keep disks and images.
 
-The demo's boxes discover each other only through mDNS on their private LAN;
-no fixed discovery host is configured.
+The demo's boxes discover each other only through mDNS on their private LAN.
+
+## The official edge
+
+The demo starts no edge, but its boxes know a public one,
+`https://losos-edge.onrender.com` ([what it is](../official-edge/README.md)).
+For a run with no edge at all, add `--edge none`.

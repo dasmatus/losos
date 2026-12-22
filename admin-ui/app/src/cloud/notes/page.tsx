@@ -13,7 +13,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocale, useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
 import { CanvasView } from "@/notes/canvas-view";
 import { folderOf } from "@/notes/links";
 import { anchorFor, flavourOf, renderNote, toNote, type Rendered } from "@/notes/markdown";
@@ -324,7 +323,7 @@ export function NotesPage() {
   };
 
   useAppActions(t("notes.title"), [
-    { id: "new-note", title: t("notes.new"), icon: Plus, run: () => void create() },
+    { id: "new-note", title: t("notes.new"), icon: Plus, hidden: vault === null, run: () => void create() },
     { id: "graph", title: t("notes.graph.open"), icon: Workflow, hidden: view === "graph", run: () => setView("graph") },
     { id: "read", title: t("notes.view.read"), icon: BookOpen, hidden: note === undefined || canvas || view === "read", run: () => setView("read") },
     { id: "edit", title: t("notes.view.edit"), icon: Pen, hidden: note === undefined || canvas || editing, run: () => setView("edit") },
@@ -512,7 +511,7 @@ export function NotesPage() {
     ) : null;
 
   return (
-    <div className={cn("mx-auto flex w-full flex-col gap-6 xl:flex-row", note === undefined ? "max-w-6xl" : "max-w-[100rem]")} data-notes-page data-vault={root}>
+    <div className="flex w-full flex-col gap-6 xl:flex-row" data-notes-page data-vault={root}>
       <div className="min-w-0 flex-1">{middle}</div>
       {side}
     </div>

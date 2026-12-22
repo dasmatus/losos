@@ -1,5 +1,5 @@
 # nixos-test-vms config for the store's document templates
-# (backend/src/store/templates.rs, admin-ui/app/src/store/templates-section.tsx)
+# (backend/src/store/templates.rs, admin-ui/app/src/store/templates-page.tsx)
 # and the letter blocks LosOS Office places by the template's `letter:` keys
 # (admin-ui/app/src/cloud/office/paper/letter.ts).
 #

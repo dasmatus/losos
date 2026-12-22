@@ -10,7 +10,7 @@ mod show;
 use crate::host::Host;
 use crate::settings::{Mine, Watch};
 use crate::view::{self, Ctx, Me};
-use crate::{custom, pages, web, Cookies};
+use crate::{custom, pages, store, web, Cookies};
 use losos_page::html::Html;
 use losos_page::ui::Toast;
 use losos_plugin::{Request, Response};
@@ -81,6 +81,7 @@ impl<'r> Visit<'r> {
             pages::grow_toast(m, flash),
             pages::domain_toast(m, flash),
             pages::look_toast(m, flash),
+            store::Flash::toast(m, flash),
         ];
         self.toasts.extend(words.into_iter().flatten());
         if let Some(why) = flash.strip_prefix("nostart") {

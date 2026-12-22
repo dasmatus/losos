@@ -38,7 +38,7 @@ import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 import { ApplyBar } from "@/screens/settings/apply-bar";
-import { BoxApps } from "@/screens/settings/pane-apps";
+import { BoxApps } from "@/store/box-apps";
 import {
   Group,
   GroupCaption,

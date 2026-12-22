@@ -277,10 +277,10 @@ await check('the list marks the owner and the caller and gives neither a button'
   assert.equal(await page.getByTestId('users-person').count(), PEOPLE.length);
   const owner = row(page, 'matus');
   assert.match(await owner.innerText(), /Owner/);
-  assert.equal(await owner.getByRole('button').count(), 0);
+  assert.equal(await owner.locator('button:not([data-slot=popover-trigger])').count(), 0);
   const me = row(page, 'jan');
   assert.match(await me.innerText(), /You/);
-  assert.equal(await me.getByRole('button').count(), 0);
+  assert.equal(await me.locator('button:not([data-slot=popover-trigger])').count(), 0);
   const eva = row(page, 'eva');
   assert.match(await eva.innerText(), /Eva Novak/);
   assert.match(await eva.innerText(), /eva · eva@mattbox\.home\.arpa/);
@@ -292,7 +292,7 @@ await check('the list marks the owner and the caller and gives neither a button'
   assert.equal(await owner.locator('[data-slot="avatar-role"][data-role="owner"]').count(), 1);
   assert.equal(await me.locator('[data-slot="avatar-role"][data-role="admin"]').count(), 1);
   assert.equal(await eva.locator('[data-slot="avatar-role"]').count(), 0);
-  assert.deepEqual(await eva.getByRole('button').allInnerTexts(), ['Access', 'New password', 'Remove']);
+  assert.deepEqual(await eva.locator('button:not([data-slot=popover-trigger])').allInnerTexts(), ['Access', 'New password', 'Remove']);
   assert.deepEqual(errors, []);
   await context.close();
   const without = await open();
@@ -423,7 +423,7 @@ await check('access, a new password and a removal each send their own request', 
   await eva.getByRole('button', { name: 'Access' }).click();
   const accessDialog = page.getByRole('dialog', { name: 'Access for Eva Novak' });
   await accessDialog.waitFor();
-  assert.ok(await accessDialog.getByRole('switch', { name: 'Storage', exact: true }).isChecked());
+  await accessDialog.getByRole('switch', { name: 'Storage', exact: true, checked: true }).waitFor({ state: 'attached' });
   await accessDialog.getByTestId('users-role-select').selectOption('admin');
   await accessDialog.getByTestId('users-access-save').click();
   await accessDialog.waitFor({ state: 'hidden' });

@@ -1012,8 +1012,7 @@ await check('a fold opens by itself on one of its pages, and folds away from the
   await page.keyboard.press('Enter');
   assert.equal(await settings.getAttribute('aria-expanded'), 'false');
   const hardware = nav(page).getByRole('link', { name: 'Hardware', exact: true, includeHidden: true });
-  await page.waitForTimeout(300);
-  assert.equal(await hardware.isVisible(), false, 'a folded page link is still visible');
+  await hardware.waitFor({ state: 'hidden' });
   assert.equal(await hardware.evaluate((el) => el.closest('[hidden]') !== null), true, 'a folded page link is still reachable');
   await page.keyboard.press('Enter');
   assert.equal(await settings.getAttribute('aria-expanded'), 'true');
@@ -1114,9 +1113,9 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   assert.ok(Math.abs(up.y + up.height - 800) <= 1 && up.x <= 1 && up.width >= 374, `the sheet did not rise from the bottom: ${JSON.stringify(up)}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow === 'hidden' || getComputedStyle(document.body).overflow === 'hidden'), true, 'the page behind the sheet still scrolls');
   await nav(page).locator('a[aria-current="page"]').filter({ hasText: 'Mesh' }).waitFor();
-  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click(); // About, which the bar does not name, lights More. The fold opens first:
-  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
-  await nav(page).getByRole('link', { name: 'About', exact: true }).click();
+  // A page the bar does not name lights More instead.
+  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click(); // The fold opens before About is pressed:
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null)))).then(() => nav(page).getByRole('link', { name: 'About', exact: true }).click());
   await page.waitForURL(origin + '/settings/about');
   await sheet.waitFor({ state: 'detached' });
   assert.equal(await bar.locator('a[aria-current="page"]').count(), 0);
@@ -1603,8 +1602,7 @@ async function choose(page: Page, slot: string, name: string) {
   const choices = page.locator(`[data-slot="${slot}-choices"]`);
   await trigger.evaluate((el) => Promise.all((el.closest('[role="menu"]')?.getAnimations({ subtree: true }) ?? []).map((a) => a.finished.catch(() => null))));
   await trigger.click(); // Not mid-animation: a click on a moving row can open the next row's submenu.
-  // A submenu already open from the resting pointer was closed by that click: reopen it.
-  if (!(await choices.isVisible())) await trigger.click();
+  if (!(await choices.isVisible())) await trigger.click(); // That click closed one the resting pointer had opened.
   await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }
 
@@ -2331,8 +2329,7 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
 
 await check('with no edge gateway in reach the Mesh pane keeps searching and a stock name still greys the join switch', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE });
-  const row = page.locator('[data-edge="searching"]');
-  await row.waitFor();
+  const row = page.locator('[data-edge="searching"][data-discovery="none"]');
   const text = await row.innerText();
   assert.match(text, /Searching for edge gateways/);
   assert.match(text, /Last looked/);
@@ -2350,8 +2347,8 @@ await check('with no edge gateway in reach the Mesh pane keeps searching and a s
 await check('a named box can join the mesh with no edge in reach or the tunnel off', async () => {
   for (const settings of [{ ...SETTINGS, hostName: 'kitchen' }, { ...JOINABLE, proxyEnable: false }]) {
     const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE, settings });
-    await page.locator('[data-edge="searching"]').waitFor();
-    assert.equal(await page.getByRole('switch', { name: 'Join the mesh', exact: true }).isDisabled(), false);
+    await page.locator('[data-edge="searching"][data-discovery="none"]').waitFor();
+    await page.getByRole('switch', { name: 'Join the mesh', exact: true, disabled: false }).waitFor();
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -2374,8 +2371,7 @@ await check('while a browse is running the Mesh pane shows Searching for edge ga
 
 await check('an opt-in registrarUrl is named when no edge answers, and is never invented', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE_CONFIGURED });
-  const text = await page.locator('[data-edge="searching"]').innerText();
-  assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
+  assert.match(await page.locator('[data-edge="searching"][data-discovery="none"]').innerText(), /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -2909,7 +2905,7 @@ await check('a claimed reserve reads as claimed, after a reload too', async () =
   const storage = { totalBytes: 100 * GiB, usedBytes: 40 * GiB, reserveBytes: 10 * GiB };
   const { page, errors } = await open({ path: '/storage', stored: true, storage });
   const use = page.getByRole('button', { name: 'Use reserve…' });
-  assert.ok(await use.isEnabled(), 'a reserve the box reports is not offered');
+  await page.locator('button:enabled', { hasText: 'Use reserve…' }).waitFor();
   await use.click();
   await page.getByRole('button', { name: 'Use it', exact: true }).click();
   const spent = page.getByRole('button', { name: 'Reserve in use' });

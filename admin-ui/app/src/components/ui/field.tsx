@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { HintScopeTitle, HintScopeWords, useHintScope } from "@/components/hint-scope";
+import { TabFocus } from "@/components/hint-tip";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -21,20 +22,20 @@ import { cn } from "@/lib/utils";
  *
  * The description is never grey text under the control: it is visually
  * hidden (the control still points at it) and shown as the label's hint,
- * at the pointer, on a tap, or under the control when the keyboard focuses
- * it (components/hint.tsx). */
+ * at the pointer, on a tap, or under the control when Tab reaches it
+ * (components/hint.tsx). */
 
 export const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:text-crit", {
   variants: {
     orientation: {
-      vertical: "flex-col [&>*]:w-full [&>.sr-only]:w-auto",
+      vertical: "flex-col [&>*]:w-full [&>.sr-only]:w-px",
       horizontal: cn(
         "flex-row items-center",
         "[&>[data-slot=field-label]]:flex-auto",
         "has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:[&>[data-slot=switch]]:mt-px",
       ),
       responsive: cn(
-        "flex-col [&>*]:w-full [&>.sr-only]:w-auto",
+        "flex-col [&>*]:w-full [&>.sr-only]:w-px",
         "@md/field-group:flex-row @md/field-group:items-center @md/field-group:[&>*]:w-auto",
         "@md/field-group:[&>[data-slot=field-label]]:flex-auto",
         "@md/field-group:has-[>[data-slot=field-content]]:items-start",
@@ -59,7 +60,7 @@ export function Field({ className, orientation, invalid, disabled, onFocus, onBl
     <div
       onFocus={(event) => {
         onFocus?.(event);
-        if (present && event.target.matches(":focus-visible")) control.current?.showUnder(event.target);
+        if (present && TabFocus.brought()) control.current?.showUnder(event.target);
       }}
       onBlur={(event) => {
         onBlur?.(event);
