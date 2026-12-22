@@ -178,4 +178,10 @@
   height: env(safe-area-inset-top, 0px);
   background: var(--ground);
   content: "";
+
+  /* An iPhone's largest text sizes: a tab bar's names keep theirs, as in
+   * Apple's own, or they run into each other. */
+  [data-losos-app] .apple-bottom-nav {
+    -webkit-text-size-adjust: 100%;
+  }
 }
