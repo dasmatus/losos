@@ -17,10 +17,9 @@
 //!     media APIs (`/internal/chat/authz`). It wants a live LosOS Login
 //!     session (it asks LosOS Login with the request's own cookie), a person who
 //!     is still on the box and not held to their own account, and, when the
-//!     request carries a Matrix token, a token of that same person. So a
-//!     person who signs out of LosOS Login, or is removed there, loses chat
-//!     at their next request, and a token copied out of one person's browser
-//!     opens nothing in another's.
+//!     request carries a Matrix token, a token of that same person. So a person
+//!     who signs out of LosOS Login, or is removed there, loses chat at their
+//!     next request, and a token copied out of one browser opens nothing in another.
 //!   * Removing a person ([`Chat::close`]) also signs every one of their
 //!     devices out of Synapse, so nothing they held keeps working anywhere.
 //!   * Other Matrix apps (Element and the rest) sign in through LosOS
@@ -1638,6 +1637,7 @@ impl LoginGate for LoginService {
 mod tests {
     mod fake;
     mod fake_rooms;
+    mod shared_rooms;
     mod sso;
     mod tickets;
     mod token;

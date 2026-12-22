@@ -44,6 +44,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{json, Value};
+mod together;
 
 /// The administrator's name, `STALWART_RECOVERY_ADMIN` in
 /// `modules/mail.nix`. It manages the server's registry and acts as each
@@ -1069,7 +1070,6 @@ pub(crate) fn parse_list(resp: &Value, position: usize) -> Result<Page, Refused>
     })
 }
 
-/// Open message `id`: read it with its bodies, and mark it read.
 /// The calls that open message `id`: its parts, and with `mark_read`, the
 /// `$seen` keyword. The LosOS companion opens without marking, so a message
 /// an AI tool read still waits for its person.
@@ -1711,9 +1711,8 @@ impl Mail {
         Mail::new(config, Box::new(Loopback { addr }))
     }
 
-    /// The configuration, if mail is live on this box: on, and the box
-    /// sharing its storage (`modules/mail.nix` sets the environment only
-    /// then).
+    /// The configuration, if mail is live on this box
+    /// (`modules/mail.nix` sets the environment only then).
     pub fn open(&self) -> Option<&Config> {
         self.config.as_ref()
     }
@@ -2925,4 +2924,5 @@ mod tests {
     }
 
     mod messages;
+    mod together;
 }

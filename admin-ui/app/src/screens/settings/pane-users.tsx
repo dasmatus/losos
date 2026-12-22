@@ -1,6 +1,6 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { PersonPopover } from "@/people/person-popover";
 import { PersonAvatar, RoleBadge } from "@/components/person";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -260,9 +260,9 @@ function PeopleSection({
           return (
             <StackRow key={person.name} data-testid="users-person" data-person={person.name} className="gap-1.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <PersonAvatar person={{ ...person, role }} size="md" showRole data-testid="users-avatar" />
+                <PersonPopover who={person} picture><PersonAvatar person={{ ...person, role }} size="md" showRole data-testid="users-avatar" /></PersonPopover>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm leading-snug text-ink">{person.displayName}</p>
+                  <p className="truncate text-sm leading-snug text-ink"><PersonPopover who={person}>{person.displayName}</PersonPopover></p>
                   <p className="truncate text-[12.5px] leading-snug text-muted">
                     {person.name}
                     {sharedApp("mail") && person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}

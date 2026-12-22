@@ -4,6 +4,7 @@ import { fileTypeIcon } from "@/lib/file-icons";
 import { usePeople, type Mention, type MentionKind } from "@/lib/mentions";
 import { hrefParts, routeIn, useSiteBase } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { PersonPopover } from "@/people/person-popover";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { CircleCheck, GitBranch, Mail, Message } from "@keyline-icons/react";
 
@@ -68,6 +69,15 @@ export function MentionChip({
     contentEditable: false as const,
     suppressContentEditableWarning: true,
   };
+  const matrixId = mention.kind === "person" ? mention.matrixId : undefined;
+  const isBot = matrixId?.startsWith("@tag-") === true;
+  if (interactive && to === undefined && person !== undefined && !isBot && (matrixId !== undefined || people.has(person.name))) {
+    return (
+      <PersonPopover who={{ displayName: label, ...(matrixId === undefined ? { name: person.name } : { matrixId }) }} className="align-baseline">
+        <span {...props}>{inner}</span>
+      </PersonPopover>
+    );
+  }
   if (!interactive || to === undefined || to === "") {
     return <span {...props}>{inner}</span>;
   }
