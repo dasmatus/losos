@@ -6,7 +6,7 @@ slug: /manual/calendar
 
 # Kalender
 
-![Eine Woche in LosOS Calendar: links deine Kalender und zwei Abos, ein Stundenplan und eine Steuerfrist aus den Abos und Review the box, ein Termin mit Videoanruf in LosOS Chat.](@site/docs/img/calendar-week-de.png)
+![Eine Woche in LosOS Calendar: links deine Kalender und zwei Abos, ein Dienstplan des Teams und eine Steuerfrist aus den Abos und Salmon Linux 0.1 review, ein Termin mit Videoanruf in LosOS Chat.](@site/docs/img/calendar-week-de.png)
 
 LosOS Calendar bewahrt deine Termine und die Kalender auf, denen du folgst.
 **Kalender** in der Seitenleiste öffnet ihn unter `/calendar`. Deine
@@ -71,7 +71,7 @@ Hat ein Handy den Termin geändert, während du ihn bearbeitet hast, sagt das
 Speichern das, statt die Änderung des Handys zu überschreiben. Schließ den
 Editor und öffne den Termin erneut, um zu sehen, was sich geändert hat.
 
-![Ein geöffneter Termin: Review the box, mit seinem Videoanruf in LosOS Chat und Anruf beitreten, dem Kalender, der Erinnerung, Matus als Organisator und Eva, die kommt, und unten Gästen schreiben und Einladungen senden.](@site/docs/img/calendar-event-de.png)
+![Ein geöffneter Termin: Salmon Linux 0.1 review, mit seinem Videoanruf in LosOS Chat und Anruf beitreten, dem Kalender, der Erinnerung, Juraj als Organisator und Eva, die kommt, und unten Gästen schreiben und Einladungen senden.](@site/docs/img/calendar-event-de.png)
 
 ## Einladungen \{#invitations}
 
@@ -100,7 +100,7 @@ irgendwo eine Seite der Box offen ist.
 ## Abonnements \{#subscriptions}
 
 **Abonnieren** folgt einem Kalender, den jemand anderes veröffentlicht,
-etwa einer Liste von Steuerfristen oder einem Stundenplan aus EduPage. Füge
+etwa einer Liste von Steuerfristen oder einem Dienstplan aus eurem HR-System. Füge
 seine Adresse ein, die mit `webcal://`, `https://` oder `http://` beginnt,
 wähle, wie oft er gelesen wird, und eine Farbe. Der Kalender liest ihn
 einmal, bevor er ihn behält.
