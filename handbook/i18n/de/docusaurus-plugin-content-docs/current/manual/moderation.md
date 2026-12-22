@@ -76,7 +76,7 @@ ihrer App möglich sind:
 - **Nachricht ausblenden** entfernt eine gemeldete Nachricht aus LosOS
   Chat auf jedem Gerät. Im Raum bleibt ein Hinweis, dass eine Nachricht
   gelöscht wurde. Das geht bei Nachrichten von Personen auf dieser Box.
-- **Entfernen** nimmt ein gemeldetes Profilbild oder Banner herunter.
+- **Entfernen** nimmt ein gemeldetes Profilbild, ein Banner oder Auszeichnungen herunter.
 - **Erledigt** schließt eine Meldung, die du anders gelöst hast, zum
   Beispiel im Gespräch mit der Person.
 - **Kein Problem** schließt eine Meldung, die nichts braucht.

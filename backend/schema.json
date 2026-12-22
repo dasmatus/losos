@@ -1877,7 +1877,7 @@
         "auth": true,
         "in": "{\"app\": \"mail\"|\"chat\"|\"profile\"|\"cloud\"|\"git\"|\"notes\"|\"diagrams\"|\"office\"|\"calls\", \"ref\": \"...\", \"reason\": \"spam\"|\"abuse\"|\"sexual\"|\"child\"|\"other\", \"about\": \"...\" (optional), \"note\": \"...\" (optional)}",
         "out": "{\"id\": \"...\"}",
-        "note": "Report something to the box's moderators (backend/src/moderation.rs). `ref` names the thing in its app (a mail id, <room ID>/<event ID> in chat, picture or banner) and is never its content. A report about a child keeps no note. The same report twice is one report; 20 open from one person is a 429. Anyone signed in, guests too."
+        "note": "Report something to the box's moderators (backend/src/moderation.rs). `ref` names the thing in its app (a mail id, <room ID>/<event ID> in chat, picture, banner or accolades) and is never its content. A report about a child keeps no note. The same report twice is one report; 20 open from one person is a 429. Anyone signed in, guests too."
       },
       "GET /api/moderation": {
         "auth": true,
@@ -1888,7 +1888,7 @@
         "auth": true,
         "in": "{\"action\": \"hide\"|\"release\"|\"dismiss\"|\"resolve\"}",
         "out": "the report as it now stands: {\"id\", ..., \"state\", \"handledBy\", \"handledAt\"}",
-        "note": "Act on a report. hide moves a mail into the reporter's Quarantine mailbox (no page lists it and lososd refuses to open it), redacts a chat message as its sender (a chat report's ref is <room ID>/<event ID>), or takes a profile picture or banner down; release lets held mail go; a report about a child can only be hidden, or resolved where the box cannot hide it, never dismissed or released. 409 for a closed report. Moderators and administrators."
+        "note": "Act on a report. hide moves a mail into the reporter's Quarantine mailbox (no page lists it and lososd refuses to open it), redacts a chat message as its sender (a chat report's ref is <room ID>/<event ID>), or takes a profile picture, a banner or the accolades down; release lets held mail go; a report about a child can only be hidden, or resolved where the box cannot hide it, never dismissed or released. 409 for a closed report. Moderators and administrators."
       },
       "POST /api/moderation/mute": {
         "auth": true,

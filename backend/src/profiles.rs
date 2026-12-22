@@ -30,6 +30,15 @@ use serde_json::{json, Value};
 
 use crate::people::BadDetails;
 
+mod accent;
+mod page;
+mod part;
+
+pub use accent::Accent;
+pub use page::Page;
+pub(crate) use page::PageChange;
+pub(crate) use part::Part;
+
 const DEFAULT_DIR: &str = "/var/lib/losos/profiles";
 /// Most bytes in one upload, before it is decoded.
 pub const MAX_UPLOAD_BYTES: usize = 8 * 1024 * 1024;
@@ -82,56 +91,6 @@ impl Kind {
     }
 }
 
-/// The colours a person can pick, each a pair of tokens in
-/// `admin-ui/app/src/styles/tokens.css` (`--person-<name>` and
-/// `--person-<name>-wash`) with a light and a dark value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Accent {
-    Teal,
-    Blue,
-    Violet,
-    Rose,
-    Amber,
-    Green,
-}
-
-impl Accent {
-    pub const ALL: [Accent; 6] = [
-        Accent::Teal,
-        Accent::Blue,
-        Accent::Violet,
-        Accent::Rose,
-        Accent::Amber,
-        Accent::Green,
-    ];
-
-    pub(crate) fn parse(s: &str) -> Option<Accent> {
-        Accent::ALL.into_iter().find(|a| a.as_str() == s)
-    }
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Accent::Teal => "teal",
-            Accent::Blue => "blue",
-            Accent::Violet => "violet",
-            Accent::Rose => "rose",
-            Accent::Amber => "amber",
-            Accent::Green => "green",
-        }
-    }
-
-    /// The colour of someone who has not picked one: the same for the same
-    /// name on every page, so two people side by side usually differ.
-    pub(crate) fn of_name(name: &str) -> Accent {
-        // FNV-1a: stable across builds, unlike the standard library's hasher.
-        let hash = name.bytes().fold(0x811c_9dc5_u32, |h, b| {
-            (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
-        });
-        Accent::ALL[hash as usize % Accent::ALL.len()]
-    }
-}
-
 /// One stored picture: which upload it is and its type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stored {
@@ -157,6 +116,8 @@ pub struct Profile {
     pub picture: Option<Stored>,
     #[serde(default)]
     pub banner: Option<Stored>,
+    #[serde(default)]
+    pub page: Page,
 }
 
 fn first_version() -> u64 {
@@ -280,6 +241,7 @@ pub(crate) fn render(person: &crate::people::Listed, profile: &Profile) -> Value
         "picture": url(Kind::Picture),
         "banner": url(Kind::Banner),
         "role": crate::roles::role_of(&person.groups).role.as_str(),
+        "page": profile.page,
     })
 }
 

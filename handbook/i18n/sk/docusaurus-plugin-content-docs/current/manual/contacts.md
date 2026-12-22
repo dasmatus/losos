@@ -88,6 +88,26 @@ na zariadení nebeží alebo v ktorej spolu nič nemáte, sa vynechá.
 s obrázkom, e-mailovou adresou a adresou v chate. Ak tam už je, tlačidlo
 otvorí jeho stránku.
 
+## Vlastná profilová stránka \{#profile-page}
+
+Každý na zariadení má svoju profilovú stránku. Otvorí ju **Zobraziť celý
+profil** na karte človeka a na vašej karte rovnaký odkaz otvorí tú vašu.
+
+Na svojej stránke zapnete úpravy tlačidlom **Usporiadať stránku**:
+
+- **Úspechy** sú veci, na ktoré ste hrdí, vážne aj pre zábavu. **Pridať** si
+  vypýta emoji, za čo úspech je, a príbeh, ak nejaký je. Prvé tri vidno aj na
+  karte, ktorú otvorí vaše meno, preto si obľúbené posuňte vyššie.
+- **Vlastnými slovami** je miesto na čokoľvek iné pod nadpisom, ktorý si
+  zvolíte.
+- **Fórum** a **Repozitáre** sa vyplnia samy tým, čo ste napísali, a vašimi
+  repozitármi v LosOS Repos. Ľudia vidia len repozitáre, ktoré smú otvoriť.
+
+Šípky posúvajú časť vyššie alebo nižšie a prečiarknuté oko ju skryje. Skryté
+časti čakajú na konci stránky, kým ich nepridáte späť. Vašu stránku vidí každý,
+kto sa na zariadení prihlási. Ak na cudzej stránke nie je niečo v poriadku,
+použite **Nahlásiť**.
+
 ## Pridávanie a úpravy \{#adding-and-editing}
 
 **Nový kontakt** otvorí editor. Povinné je len meno. **Ďalšie polia**

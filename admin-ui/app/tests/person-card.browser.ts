@@ -35,6 +35,10 @@ async function apps(page: Page): Promise<Box> {
   const book: object[] = [{ id: 'c9', name: 'Shop', emails: [{ value: 'News@shop.example', label: '' }] }];
   await shellRoutes(page, { ...SHELL_ME, shared: ['mail', 'chat', 'contacts'] });
   await page.route('**/api/profiles', (route) => json(route, 200, { people: [profile('matus', 'Matus'), profile('eva', 'Eva')] }));
+  await page.route('**/api/profiles/eva', (route) => {
+    const accolades = ['Survived the office printer', 'Climbed Rysy', 'Best soup', 'Ate the last slice'].map((title) => ({ emblem: '🏆', title, note: '' }));
+    return json(route, 200, { ...profile('eva', 'Eva'), page: { accolades, words: { title: '', body: '' }, showcases: ['accolades'] } });
+  });
   await page.route('**/api/mail', (route) =>
     json(route, 200, {
       address: 'matus@box.home.arpa', name: 'Matus',
@@ -100,6 +104,10 @@ await check('a sender opens as their small profile with what the two share', asy
   const topic = card(page).getByTestId('person-card-forum').getByTestId('person-card-item');
   await topic.getByText('Who has the ladder?').waitFor();
   assert.equal(await topic.getAttribute('href'), '/forum/t/4');
+  const proud = card(page).getByTestId('person-card-accolades').getByRole('listitem');
+  await proud.first().getByText('Survived the office printer').waitFor();
+  assert.equal(await proud.count(), 3, 'the card has room for the first three');
+  assert.equal(await card(page).getByTestId('person-card-page').getAttribute('href'), '/people/eva');
   assert.deepEqual(box.asked, ['?address=eva%40box.home.arpa']);
   assert.deepEqual(errors, []);
   await page.close();

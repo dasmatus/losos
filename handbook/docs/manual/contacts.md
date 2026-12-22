@@ -87,6 +87,26 @@ running on the box, or that has nothing from the two of you, is left out.
 email address and chat address. When they are in it already, the button
 opens their page instead.
 
+## A profile page of your own \{#profile-page}
+
+Everyone on the box has a profile page. **See the whole profile** on someone's
+card opens it, and on your own card the same link opens yours.
+
+On your page, **Arrange your page** turns on the editing:
+
+- **Accolades** are things you are proud of, serious or silly. **Add** asks for
+  an emoji, what it is for, and the story if there is one. The first three
+  also show on the card your name opens, so move your favourites up.
+- **In a few words** is a box for anything else, under a title you choose.
+- **Forum** and **Repositories** fill themselves in with what you wrote and
+  with your repositories in LosOS Repos. People see only the repositories
+  they may open.
+
+The arrows move a part up or down, and the crossed-out eye hides it. Hidden
+parts wait at the end of the page until you add them back. Everyone signed in
+to the box can see your page; use **Report** on someone else's page if what
+they wrote is not all right.
+
 ## Adding and editing
 
 **New contact** opens the editor. Only the name is required. **More fields**
