@@ -21,6 +21,7 @@
   "speech": [
     "POST /api/mail/send",
     "POST /api/account/profile",
+    "POST /api/account/page",
     "PUT /api/account/picture",
     "PUT /api/account/banner"
   ],
@@ -238,6 +239,7 @@
     "GET /api/account": "account",
     "POST /api/account": "account",
     "POST /api/account/profile": "account",
+    "POST /api/account/page": "account",
     "PUT /api/account/picture": "account",
     "DELETE /api/account/picture": "account",
     "PUT /api/account/banner": "account",

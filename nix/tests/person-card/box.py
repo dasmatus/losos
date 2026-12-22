@@ -69,6 +69,15 @@ with subtest("Matus claims the box, and Eva has a profile"):
     call("/api/account/banner", eva, method="PUT", upload=f"{PICTURES}/banner.png")
     call("/api/account/profile", eva, method="POST",
          data={"pronouns": "she/her", "about": "Canoes, maps and too many plants.", "accent": "teal"})
+    ACCOLADES = [
+        {"emblem": "🛶", "title": "Crossed the lake without tipping", "note": "Third try. The camera did not make the first two."},
+        {"emblem": "🪴", "title": "Kept a fern alive for a whole year", "note": ""},
+        {"emblem": "🗺️", "title": "Never lost, only exploring", "note": "Ask about the bog."},
+        {"emblem": "🥇", "title": "Shipped the spring release", "note": "Two weeks early, which nobody believes."},
+    ]
+    WORDS = {"title": "On the shelf right now", "body": "Two books about rivers and one about sheds.\nLend me yours."}
+    call("/api/account/page", eva, method="POST", data={"accolades": ACCOLADES})
+    call("/api/account/page", eva, method="POST", data={"words": WORDS, "showcases": ["accolades", "words", "forum"]})
 
 with subtest("they share a direct chat and a room, and Eva has one of her own"):
     chat_matus = (matus, call("/api/chat/session", matus, method="POST", data={})["accessToken"])

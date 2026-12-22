@@ -69,7 +69,7 @@ v jeho aplikácii dá urobiť:
 - **Skryť správu** odstráni nahlásenú správu z LosOS Chat na každom
   zariadení. V miestnosti zostane poznámka, že správa bola zmazaná. Funguje
   pri správach od ľudí na tomto zariadení.
-- **Odstrániť ho** stiahne nahlásenú profilovú fotku alebo banner.
+- **Odstrániť ho** stiahne nahlásenú profilovú fotku, banner alebo úspechy.
 - **Vybavené** uzavrie nahlásenie, ktoré ste vyriešili inak, napríklad
   rozhovorom s daným človekom.
 - **Bez problému** uzavrie nahlásenie, ktoré nič nepotrebuje.

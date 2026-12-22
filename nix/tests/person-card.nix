@@ -27,6 +27,20 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
   noLab = import ./admin-ui-without-lab.nix;
   screens = import ./screens { inherit pkgs; };
+  # The same browser with an emoji font, for the accolades.
+  capture = pkgs.writeShellScriptBin "losos-capture" (
+    builtins.replaceStrings
+      [ "${import ./fonts.nix { inherit pkgs; }}" ]
+      [
+        "${
+          import ./fonts.nix {
+            inherit pkgs;
+            extra = [ pkgs.noto-fonts-color-emoji ];
+          }
+        }"
+      ]
+      screens.capture.text
+  );
   pictures = import ./profile-pictures.nix { inherit pkgs; };
   gateDir = "/run/losos-test-gate";
 in
@@ -129,7 +143,7 @@ pkgs.testers.nixosTest {
 
   testScript = ''
     BEFORE = ${if beforeUi == null then "False" else "True"}
-    CAPTURE = "${screens.capture}/bin/losos-capture"
+    CAPTURE = "${capture}/bin/losos-capture"
     GATE = "${gateDir}"
   ''
   + builtins.readFile ./person-card/box.py

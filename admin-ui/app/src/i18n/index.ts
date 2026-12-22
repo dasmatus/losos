@@ -1,5 +1,4 @@
 /* The message catalogue: one module per area of the UI, merged here.
- *
  * Keys are namespaced by their module ("home.…"), so no two areas claim one,
  * and each carries en, sk and de (define.ts). lib/i18n.ts is the only reader. */
 
@@ -73,6 +72,7 @@ import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
+import profilePage from "./profile-page";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
@@ -143,7 +143,7 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...ownFactors,
-  ...profile,
+  ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,
   ...diagramsErrors,
