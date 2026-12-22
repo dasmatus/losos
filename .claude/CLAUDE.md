@@ -1315,9 +1315,12 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn design relied on
   containers having their own subnet, and the `lanOnly` guard denied it first.
   That depth is gone: never write a `deny <podCidr>` rule, because it can't match.
-- **The compute window is enforced on the edge, in the appliance's zone.** The
-  NoSchedule taint can only be written by the edge (NodeRestriction lets no one
-  else), so the comparison happens on a machine that is not the owner's — an
+- **The compute window is enforced on the edge, in the appliance's zone.** A
+  box's Swarm node can only be labelled by a manager, and the edge's
+  `losos-mesh-window` sets `losos.window=open|closed` on it
+  (`modules/edge-mesh.nix`, the node found by the `losos.node` engine label of
+  `docker-mesh`); windowed work is constrained to `open`, and a service paid
+  around the clock is not. So the comparison happens on a machine that is not the owner's — an
   edge VPS running UTC against an appliance shipping `Europe/Berlin`. The zone
   therefore travels with the two bounds (`--window-tz`, `ComputeWindow.tz`) and
   the edge evaluates each node with `TZ="$tz" date`. Before that it read its own
@@ -1325,7 +1328,9 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   winter and 01:00–09:00 in summer, sliding an hour at each DST change — which
   handed strangers' pods the first hours of the owner's working day, the exact
   thing the feature exists to prevent. Don't hoist `now` back out of the
-  per-node loop in `modules/edge.nix`: it is per-node because the zone is.
+  per-node loop in `modules/edge-mesh.nix`: it is per-node because the zone
+  is. lososd's node tending (`docker/tend.rs`) keeps every label it does not
+  set, `losos.window` included, and only undoes its own drain.
 - **The market is the registrar's third opt-in.** `/market/*` (USDC and coins,
   `edge/registrar/src/market.rs`, `handbook/docs/in-depth/market.md`) answers 503 unless
   `losos.edge.market.enable`, and 403 unless `losos.edge.tenants.<id>.market`.

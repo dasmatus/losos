@@ -15,6 +15,7 @@ The daemon runs rootless, as a system user made only for it:
 | `notshared` | `docker-notshared` | always |
 | `shared` | `docker-shared` | the box shares its storage in a mesh |
 | `kindashared` | `docker-kindashared` | the box shares with its local gateways |
+| the mesh | `docker-mesh` | the box is in a mesh |
 
 ## Why a separate user
 
@@ -88,7 +89,9 @@ the kernel log and the clock, and allows only Unix, IP and netlink sockets.
 ## Swarm
 
 Docker Swarm is the box's mesh and its only container orchestration layer,
-replacing Kubernetes, k3s, rke2, kubectl and Helm. The same daemon can be a
+replacing Kubernetes, k3s, rke2, kubectl and Helm. It runs in a daemon of
+its own, `docker-mesh`, apart from the owner's `docker-notshared`, so the
+mesh's tasks never run in the owner's account. The same daemon can be a
 Swarm manager or worker; the role is picked at run time, so every box boots
 the same image. Swarm listens on every address inside the namespace and
 advertises the box's LAN address, so port 2377 reaches a manager the same way
@@ -144,6 +147,38 @@ and form one Swarm with three managers by themselves. A service then runs
 on all three, and one box is switched off while the Swarm moves its task to
 a living box. The service is stateless: a volume stays on the box that
 wrote it.
+
+### Labels, draining and the compute window
+
+A box's offer also names its Swarm node and three labels: `losos.box` (its
+name), `losos.kvm` (whether its containers start in a KVM guest) and
+`losos.sharing` (whether it shares its storage). Only a manager can change
+a node, so every manager sets each box's labels from its offer, and a
+stack can place a service with a constraint such as
+`node.labels.losos.sharing == true`. Labels that do not start with
+`losos.` are left as they are.
+
+Before a box goes down, for its nightly reboot or an erase, it is drained.
+The unit `losos-swarm-drain` waits on shutdown: it asks lososd to mark the
+box's offer as draining, a manager sets the node to `drain`, and the Swarm
+moves its tasks to other boxes. Once no task runs on the box any more,
+lososd says so and the shutdown goes on, after two minutes at most. When the
+box is back, its offer asks for `active` again.
+
+On an edge with the mesh on, `losos-mesh-window` keeps the compute window
+each box set: every minute it reads the windows the boxes sent and labels
+each box's node `losos.window=open` inside its window, while its owner
+shares compute and is away, and `losos.window=closed` otherwise. Work that
+keeps to the window is placed with `node.labels.losos.window == open`, and
+Swarm stops it when the label turns `closed`. A service paid around the
+clock, such as a rented machine, has no such constraint and keeps running.
+The window is read in the box's own time zone, and a window that cannot be
+read means `closed`. The edge finds a box's node by the engine label
+`losos.node`, which `docker-mesh` carries with the box's mesh node name.
+lososd keeps every label it does not set, so a box never undoes the edge's.
+
+`nix/tests/swarm-hivemind.nix` checks the labels and the drain on its three
+boxes.
 
 ## Limits
 

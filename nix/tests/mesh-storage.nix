@@ -178,17 +178,17 @@ pkgs.testers.nixosTest {
     edge_ip = edge.succeed("cat /etc/losos-test-edge-ip").strip()
 
     for m in (appliance_a, appliance_b):
-        m.wait_for_unit("losos-docker-notshared.service")
+        m.wait_for_unit("losos-docker-mesh.service")
         m.wait_until_succeeds(
-            "test -S /run/losos-docker/notshared/docker.sock", timeout=120
+            "test -S /run/losos-docker/mesh/docker.sock", timeout=120
         )
         m.wait_for_unit("losos-mesh-join.service")
         m.succeed(
-            "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock "
+            "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock "
             f"docker swarm join --token {token} {edge_ip}:2377"
         )
         m.wait_until_succeeds(
-            "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock "
+            "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock "
             "docker info --format '{{.Swarm.LocalNodeState}}' | grep -qx active",
             timeout=120,
         )

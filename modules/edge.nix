@@ -901,6 +901,7 @@ in
   imports = [
     ./mdns.nix
     ./edge-passport.nix
+    ./edge-mesh.nix
   ];
 
   config = lib.mkIf enabled {
@@ -1450,55 +1451,7 @@ in
       pathConfig.PathExists = uplinkTunnelConfig;
     };
 
-    # ── Mesh control plane (Docker Swarm manager) ─────────────────────────
-    # The edge runs the same rootless Docker daemon as an appliance
-    # (modules/docker.nix) and initialises a Swarm on its LAN address. The
-    # worker join token it writes is what the registrar hands to enrolled
-    # tenants over the join route.
-    losos.docker.enable = lib.mkIf meshEnabled true;
-
-    systemd.services.losos-mesh-swarm = lib.mkIf meshEnabled {
-      description = "losos mesh swarm — initialise Docker Swarm and write the worker join token";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "losos-docker-notshared.service" ];
-      requires = [ "losos-docker-notshared.service" ];
-
-      environment = {
-        DOCKER_HOST = "unix:///run/losos-docker/notshared/docker.sock";
-      };
-
-      path = [
-        pkgs.coreutils
-        pkgs.docker-client
-        pkgs.gnugrep
-      ];
-
-      script = ''
-        set -eu
-        state=$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)
-        if [ "$state" != "active" ]; then
-          docker swarm init \
-            --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \
-            --listen-addr 0.0.0.0:2377
-        fi
-        if ! docker network inspect losos-mesh >/dev/null 2>&1; then
-          docker network create --driver overlay --opt encrypted --attachable losos-mesh
-        fi
-        install -d -m 0700 ${lib.escapeShellArg (builtins.dirOf (toString cfg.cluster.agentTokenFile))}
-        umask 077
-        docker swarm join-token -q worker > ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}.tmp
-        mv ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}.tmp ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}
-        chmod 0600 ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}
-      '';
-
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        UMask = "0077";
-        PrivateTmp = true;
-        NoNewPrivileges = true;
-      };
-    };
+    # ── Mesh control plane: modules/edge-mesh.nix (Swarm, compute window) ──
 
     # ── On the LAN: let appliances find this edge ────────────────────────
     # DNS-SD over systemd-resolved's mDNS (modules/mdns.nix), which also

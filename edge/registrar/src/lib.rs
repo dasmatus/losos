@@ -21,7 +21,7 @@
 //!     join. POSTs `/cluster/join` with the same per-appliance token
 //!     `announce` uses, and writes the Swarm worker join token the edge
 //!     returns. Bounded retry, then a non-zero exit: the unit is
-//!     `Requires=`d by `losos-docker-notshared.service`, so failing loudly is
+//!     `Requires=`d by `losos-docker-mesh.service`, so failing loudly is
 //!     what stops the Swarm join wedging on a token that never arrived.
 //!
 //! The pure core ([`config::desired_config`]) is separated from IO so the

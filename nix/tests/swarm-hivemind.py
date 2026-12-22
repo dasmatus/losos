@@ -6,7 +6,7 @@ import time
 
 boxes = [alpha, beta, gamma]
 sock = "/run/losos-hivemind/control.sock"
-docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
+docker = "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker"
 
 def ask(node, *words):
     line = "\t".join(words)
@@ -33,7 +33,7 @@ def serving(node, ip):
 start_all()
 for node in boxes:
     node.wait_for_unit("losos-hivemind.service")
-    node.wait_for_unit("losos-docker-notshared.service")
+    node.wait_for_unit("losos-docker-mesh.service")
     node.wait_for_unit("lososd.service")
 
 with subtest("the boxes pair over hivemind and trust each other's mesh keys"):
@@ -97,18 +97,44 @@ with subtest("a service replicated over the Swarm answers on every box"):
         raise
     print(alpha.succeed(f"{docker} service ps web"))
 
-with subtest("a box switched off: the Swarm moves its task and keeps answering"):
+def node_says(node, field):
+    return alpha.succeed(f"{docker} node inspect {node.name} --format '{{{{{field}}}}}'").strip()
+
+def running_on():
+    return alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").split()
+
+with subtest("managers label every box's node from its offer"):
+    for node in boxes:
+        until(f"{node.name}'s labels", lambda: node_says(node, 'index .Spec.Labels "losos.box"') == node.name)
+        assert node_says(node, 'index .Spec.Labels "losos.kvm"') == "false"
+        assert node_says(node, 'index .Spec.Labels "losos.sharing"') in ("true", "false")
+        assert node_says(node, 'index .Description.Engine.Labels "losos.node"') != ""
+
+with subtest("a box going down is drained first, and comes back active"):
     alpha.succeed(f"{docker} service scale --detach web=1")
-    until("one task", lambda: len(alpha.succeed(f"{docker} service ps web -q -f desired-state=running").split()) == 1)
+    until("one task", lambda: len(running_on()) == 1)
+    where = next(n for n in boxes if n.name == running_on()[0])
+    # Stopping the unit is what a shutdown does; it waits for the drain.
+    where.succeed("systemctl stop losos-swarm-drain")
+    where.succeed("journalctl -u losos-swarm-drain | grep -q 'drained: the mesh moved'")
+    assert node_says(where, ".Spec.Availability") == "drain"
+    until("the task off the drained box", lambda: running_on() and running_on()[0] != where.name)
+    where.succeed("systemctl start losos-swarm-drain")
+    until(f"{where.name} active again", lambda: node_says(where, ".Spec.Availability") == "active")
+
+with subtest("a box switched off: the Swarm moves its task and keeps answering"):
     task = alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").strip()
     victim = next(n for n in boxes if n.name == task)
     keep = [n for n in boxes if n is not victim]
     print(f"web runs on {task}; switching it off")
     victim.crash()
     def moved():
-        out = keep[0].succeed(
+        # The dead box may have been the Raft leader: the managers answer
+        # DeadlineExceeded until they elect another, so a failure is a "not yet".
+        code, out = keep[0].execute(
             f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}} {{{{.CurrentState}}}}'"
-        ).split()
+        )
+        out = out.split() if code == 0 else []
         return out and out[0] != task and out[1] == "Running" and out[0]
     now = until("the task on a living box", moved)
     host = next(n for n in keep if n.name == now)

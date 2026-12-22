@@ -89,7 +89,7 @@ pub const PATH_UNITS: [&str; 2] = [
 /// The mesh units modules/cluster.nix runs, restarted in this order when the
 /// box moves to another secondary cluster: the join that fetches the new
 /// cluster's token, then the Docker daemon that joins the Swarm.
-pub const MESH_UNITS: [&str; 2] = ["losos-mesh-join.service", "losos-docker-notshared.service"];
+pub const MESH_UNITS: [&str; 2] = ["losos-mesh-join.service", "losos-docker-mesh.service"];
 
 /// Ceiling for one whole LAN browse, resolving included: what a resolved
 /// that accepts the call and then never answers can cost a scan.

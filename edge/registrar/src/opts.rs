@@ -327,7 +327,7 @@ pub struct AnnounceOpts {
 }
 
 /// `join` options. Runs once per boot on the appliance, from
-/// `losos-mesh-join.service`, before `losos-docker-notshared.service`.
+/// `losos-mesh-join.service`, before `losos-docker-mesh.service`.
 ///
 /// It authenticates with the *same* `/var/secrets/losos-proxy-token` the
 /// announce client uses — mesh enrolment mints no second credential — and
