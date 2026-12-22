@@ -136,6 +136,11 @@ im Ordner gelöschte Datei landet im Papierkorb der Cloud. Fehlt der ganze
 Ordner, etwa weil ein Laufwerk nicht angeschlossen ist, hält der Abgleich an
 und löscht nichts.
 
+Unter Windows hat der Ordner im Explorer einen eigenen Eintrag **LosOS**, und
+jede Datei zeigt, ob sie auf der Box gleich ist. Mit einem Rechtsklick und
+**Speicherplatz freigeben** bleibt sie nur auf der Box; beim Öffnen kommt sie
+zurück. **Abgleich beenden** holt vorher alle solchen Dateien zurück.
+
 Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
 löscht, beendet den Abgleich. Dasselbe macht
 [`losos sync`](terminal#keep-a-folder-in-sync) im Terminal.

@@ -126,6 +126,11 @@ yours under a name such as `notes (laptop 2026-12-22 16.30).md`. A file you
 delete in the folder goes to the cloud's bin. If the whole folder is gone, as
 with a drive that is not plugged in, syncing stops and deletes nothing.
 
+On Windows the folder has its own **LosOS** entry in File Explorer, and every
+file shows whether it is the same on the box. Right-click a file and choose
+**Free up space** to keep it only on the box; opening it brings it back.
+**Stop syncing** brings back every such file first.
+
 Each device has one entry under **Devices** in LosOS Cloud, and deleting it
 there ends the syncing. [`losos sync`](terminal#keep-a-folder-in-sync) does the
 same from a terminal.

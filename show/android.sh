@@ -10,6 +10,8 @@ adb push boxes.json /data/local/tmp/; adb shell run-as $pkg cp /data/local/tmp/b
 sleep 25; adb logcat -c
 adb shell am start -W -n $pkg/.MainActivity; sleep 15
 adb shell dumpsys activity activities | grep -E "ResumedActivity|mFinishing" | head
+adb logcat -b crash -d | tail -60
+adb logcat -d | grep -E "RustStdout|panick|FATAL|tombstone|libc    " | tail -30
 adb shell pidof $pkg || { adb shell am start -W -n $pkg/.MainActivity; sleep 12; }
 adb exec-out screencap -p > "$out/android-0.png"
 adb shell uiautomator dump /sdcard/ui.xml; adb pull /sdcard/ui.xml "$out/"

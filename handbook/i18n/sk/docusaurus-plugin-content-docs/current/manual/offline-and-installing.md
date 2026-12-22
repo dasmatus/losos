@@ -129,6 +129,11 @@ názvom, váš pod názvom ako `notes (laptop 2026-12-22 16.30).md`. Súbor, kto
 v priečinku zmažete, pôjde do koša cloudu. Ak chýba celý priečinok, napríklad
 na nepripojenom disku, synchronizácia zastane a nič nezmaže.
 
+Vo Windowse má priečinok v Prieskumníkovi vlastnú položku **LosOS** a pri
+každom súbore je vidno, či je na zariadení rovnaký. Kliknite naň pravým
+tlačidlom a voľbou **Uvoľniť miesto** ho nechajte iba na zariadení; otvorením sa
+vráti. **Zastaviť synchronizáciu** najprv vráti všetky takéto súbory.
+
 Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeho
 zmazaním sa synchronizácia skončí. To isté urobí z terminálu
 [`losos sync`](terminal#keep-a-folder-in-sync).
