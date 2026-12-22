@@ -464,7 +464,7 @@ nächtlicher Neubau ohne Platz zum Bauen. Das Journal ist auf
 drei Dateien zu 10 MiB pro Container für Swarm-Dienste und Container vor; das
 deckt LosOS Cloud, LosOS Repos und die Apps ab, weil sie auf stdout
 protokollieren. logrotate
-rotiert `audit.log` und `rebuild.log` von lososd bei 10 MB und ergänzt die
+rotiert `audit.log` und `moderation.log` von lososd bei 10 MB und ergänzt die
 nginx-Regel, die nixpkgs mitbringt, um eine Grenze von 20 MB. Eine
 tmpfiles-Regel löscht Nix-Build-Protokolle, die älter als 30 Tage sind und
 die die Garbage Collection liegen lässt. libvirt rotiert seine
