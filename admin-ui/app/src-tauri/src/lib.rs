@@ -33,6 +33,7 @@ mod pem;
 mod saved;
 mod setup;
 mod signing;
+mod start;
 mod sync;
 mod terminal;
 mod window;
@@ -42,6 +43,7 @@ use desk::Desk;
 use failure::Failure;
 use guard::Guard;
 use open::Open;
+use start::Start;
 #[cfg(desktop)]
 pub use sync::Alone;
 use window::Window;
@@ -162,17 +164,6 @@ fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
     set
 }
 
-/// The window's page when it started, for Switch box and setting up.
-struct Start(tauri::Url);
-
-impl Start {
-    fn open(app: &tauri::AppHandle) {
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.navigate(app.state::<Start>().0.clone());
-        }
-    }
-}
-
 /// # Panics
 /// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -188,6 +179,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_opener::init());
     builder
         .manage(Desk::default())
+        .manage(Start::default())
         .plugin(bridge::Bridge::plugin())
         .setup(|app| {
             let own = app.path().app_data_dir()?;
@@ -197,7 +189,6 @@ pub fn run() {
             });
 
             let main = Guard::start(app)?;
-            app.manage(Start(main.url()?));
             sync::Sync::start(&main);
             Open::named(&main);
             #[cfg(target_os = "macos")]

@@ -490,7 +490,7 @@ pub fn field() -> El {
         .attr("role", "group")
         .attr("data-slot", "field")
         .attr("data-orientation", "vertical")
-        .class("group/field flex w-full gap-2 data-[invalid=true]:text-crit flex-col [&>*]:w-full [&>.sr-only]:w-auto")
+        .class("group/field flex w-full gap-2 data-[invalid=true]:text-crit flex-col [&>*]:w-full [&>.sr-only]:w-px")
 }
 
 #[must_use]

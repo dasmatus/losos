@@ -50,9 +50,11 @@ bez prestavby.
 ### Pozadie {#background}
 
 Každý si vyberá vlastné a sprevádza ho v každom prehliadači, kde sa
-prihlási; voľba nikoho iného jeho stránku nezmení. Vyberte jeden z troch
-dodaných obrázkov alebo nahrajte vlastný (PNG, JPEG, WebP alebo GIF, do
-8 MiB). Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
+prihlási; voľba nikoho iného jeho stránku nezmení. Kým si nevyberie, sú to
+*Pixely*, pole pohybujúcich sa štvorčekov vo farbe daného človeka. Namiesto
+nich vyberte jeden z troch dodaných obrázkov alebo nahrajte GIF, PNG, JPEG
+alebo WebP do 24 MiB. GIF sa prehráva, okrem prehliadača, ktorý žiada menej
+pohybu; ten ukáže jeho prvú snímku. Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
 90 %, aby text zostal čitateľný vo svetlej aj tmavej téme. *Bez obrázka*
 obrázok opäť odstráni. LosOS Cloud a LosOS Repos ho ukazujú za svojimi
 stránkami tiež.

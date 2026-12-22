@@ -511,7 +511,8 @@ let
   ) adminHeaders;
 in
 {
-  imports = [ ./app-window.nix ];
+  imports = [ ./api-uploads.nix ./app-window.nix ];
+
   assertions = [
     {
       assertion = config.losos.admin.enable -> config.losos.admin.ui != null;
@@ -702,24 +703,6 @@ in
             '';
           };
           "@losos-basic-sign-in".extraConfig = "return 303 /basic/sign-in?next=$losos_basic_back;";
-          # The owner's own disk image for a market machine: gigabytes,
-          # streamed through lososd to the edge (backend/src/vm_upload.rs),
-          # which holds it to its own size limit. Unbuffered, so nginx does
-          # not spool the file to disk first, and with no body cap of its
-          # own. The same LAN-only guard and the same lososd as /api/.
-          "= /api/vms/images" = {
-            proxyPass = "http://127.0.0.1:${toString adminApiPort}";
-            extraConfig = ''
-              ${lanOnly}
-              proxy_set_header X-Real-IP $remote_addr;
-              ${notTheEdge}
-              client_max_body_size 0;
-              proxy_request_buffering off;
-              proxy_http_version 1.1;
-              proxy_read_timeout 6h;
-              proxy_send_timeout 6h;
-            '';
-          };
           # An answer from a model split across boxes takes minutes; lososd
           # gives the edge 17 of them.
           "= /api/market/llm/chat" = {
