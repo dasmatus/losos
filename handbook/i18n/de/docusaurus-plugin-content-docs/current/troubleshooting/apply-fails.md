@@ -46,9 +46,17 @@ weiter. Ein Rebuild berührt deine Dateien nie.
    Rebuild fehl, der etwas herunterladen muss. Warte, oder wende an, sobald
    das Internet wieder da ist. Die eigene Beschreibung der Box braucht nie
    das Internet.
+6. **Der Strom fiel beim Speichern aus.** Dann kann der Änderungsverlauf der
+   Box beschädigt sein, und ein Anwenden scheiterte sofort mit "corrupted
+   loose reference" oder "reference broken". Die Box erkennt das jetzt beim
+   nächsten Anwenden, repariert den Verlauf und macht weiter. Deine
+   Einstellungen bleiben. Der Verlauf kann an diesem Tag neu beginnen.
 
 ## Was tun, wenn es immer wieder fehlschlägt \{#what-to-do-when-it-keeps-failing}
 
+- Lies den Grund. Das Widget Änderungen zeigt den Fehler, mit dem der
+  Rebuild geendet hat, und in [Einstellungen › Protokolle](../manual/logs)
+  steht unter **Updates und Änderungen** alles, was er ausgegeben hat.
 - Warte auf die nächsten 03:00 Uhr. Der nächtliche Rebuild führt denselben
   Job mit derselben Einstellungsdatei aus. Schlägt auch er fehl, lässt er
   die Box, wie sie ist.

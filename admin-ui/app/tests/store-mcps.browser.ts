@@ -98,12 +98,12 @@ const section = (page: Page) => page.getByTestId('store-mcps-section');
 await check('catalogue renders from GET /api/store/mcps', async () => {
   const { page, stub } = await openApps();
   const s = section(page);
+  const items = s.locator('[data-testid="store-mcp"]');
+  await items.first().waitFor();
   assert.equal(await s.count(), 1, 'section renders');
   assert.equal(await s.getAttribute('data-scope'), 'user', 'user scope');
   assert.ok(stub.hits.includes('GET /api/store/mcps'), 'hit GET /api/store/mcps');
 
-  const items = s.locator('[data-testid="store-mcp"]');
-  await items.first().waitFor();
   assert.equal(await items.count(), 3, 'three fixture MCP entries');
 
   const github = s.locator('[data-testid="store-mcp"][data-item-id="mcp-github"]');

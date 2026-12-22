@@ -59,7 +59,7 @@ Personen anmeldet.
 ## Suche \{#search}
 
 Die Lupe oben in der Seitenleiste öffnet eine Liste, die Seiten, Apps,
-Dateien, Repositorys und Issues findet und auch etwas tut: einen neuen
+Dateien, Notizen, Repositorys und Issues findet und auch etwas tut: einen neuen
 Termin, eine Sicherung, einen Anruf. Strg+Umschalt+P öffnet sie auf jeder
 Admin-Seite ebenfalls (Cmd+Umschalt+P auf einem Mac), ebenso Strg+K (Cmd+K
 auf einem Mac), und genauso ein Doppelpunkt, den du irgendwo außerhalb eines
@@ -69,6 +69,8 @@ Textfelds tippst. Sie findet:
   „gpu“ oder „hostname“, in der Sprache auf dem Bildschirm oder auf Englisch
 - die Apps in LosOS Cloud und LosOS Repos
 - Dateien und Ordner in LosOS Cloud, nach Namen
+- [Notizen](notes-and-knowledge-bases#find-a-note), nach Namen und nach den
+  Wörtern darin, und ihre Tags nach einem `#`
 - LosOS Sheets und deine Arbeitsbücher, nach Namen
 - Repositorys in LosOS Repos
 - Issues in LosOS Repos, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
@@ -91,8 +93,8 @@ Eintrag in einem neuen Tab.
   Dateimenü von LosOS Diagrams, Status und Priorität eines offenen Issues.
 - Was eine App beginnen kann, steht auf jeder Seite bereit. Wähle „Neuer
   Termin“, während du im Speicher bist, und die Box öffnet den Kalender mit
-  dem neuen Termin zum Ausfüllen. Genauso ein neues Dokument, einen Ordner,
-  einen Kontakt, ein Issue, ein Repository oder Diagramm, eine E-Mail, eine
+  dem neuen Termin zum Ausfüllen. Genauso ein neues Dokument, eine Notiz, einen
+  Ordner, einen Kontakt, ein Issue, ein Repository oder Diagramm, eine E-Mail, eine
   Sicherung, ein Laufwerk, eine Person oder ein Zugriffstoken.
 - Der Name einer Person mit „anrufen“ oder „Videoanruf“ lässt es bei ihr in
   LosOS Chat klingeln.

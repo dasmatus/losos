@@ -241,7 +241,7 @@ pkgs.testers.nixosTest {
     code, body = api("POST", "/api/change", {"mode": "mesh"})
     if code != "200":
         print(box.execute("journalctl -u lososd --no-pager -n 40")[1])
-        print(box.execute("cat /var/lib/losos/state.json /var/lib/losos/rebuild.log")[1])
+        print(box.execute("cat /var/lib/losos/state.json; journalctl --no-pager -u 'losos-rebuild-*'")[1])
     assert code == "200", f"change to mesh with an edge in reach answered {code}: {body!r}"
     state = json.loads(box.succeed("losos-ctl state --json"))
     assert state["mode"] == "mesh" and state["sharing"] is True, state

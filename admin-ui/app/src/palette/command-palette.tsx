@@ -19,11 +19,11 @@ import { raiseActions, rowForEnter } from "./order";
 import { hereItems } from "./page-controls";
 import { taskItems } from "./tasks";
 import { remoteItems, remoteNote, textNote, type Note } from "./remote-rows";
+import { useNotes } from "./notes";
+import { textItems } from "./text-items";
 import { actionItems, appItems, pageItems, pinItems, type GroupId, type Item } from "./items";
 import {
-  cloudTextHref,
   fileHref,
-  gitTextHref,
   issueHref,
   repoHref,
   searchCloudText,
@@ -39,10 +39,10 @@ import { closePalette, paletteState, subscribePalette } from "./store";
 import { boxPeople } from "@/chat/session";
 import { getTag } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
-import { CircleCheck, Code, FileSearch, FileSpreadsheet, Message, Search } from "@keyline-icons/react";
+import { CircleCheck, Code, FileSpreadsheet, Message, Search } from "@keyline-icons/react";
 
 /* The command palette: one box that finds a page, a setting, an app, a file
- * in LosOS Cloud, a repository in LosOS Repos or one of the owner's pins,
+ * or a note in LosOS Cloud, a repository in LosOS Repos or one of the pins,
  * and opens it, and that finds what the apps can do and does it.
  * Ctrl/Cmd+Shift+P or Ctrl/Cmd+K opens it from anywhere on the page (Ctrl+K
  * yields to an editor binding it for links; host.tsx), a colon typed outside
@@ -72,6 +72,7 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
   pages: "palette.group.pages",
   people: "palette.group.people",
   apps: "palette.group.apps",
+  notes: "palette.group.notes",
   files: "palette.group.files",
   workbooks: "palette.group.workbooks",
   repos: "palette.group.repos",
@@ -81,15 +82,15 @@ const GROUP_TITLE: Record<GroupId, MessageKey> = {
 };
 
 /** How many rows a group shows. The palette is for jumping, not browsing. */
-const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
+const LIMIT: Record<GroupId, number> = { here: 40, pins: 8, pages: 8, people: 6, apps: 6, notes: 8, files: 8, workbooks: 6, repos: 6, issues: 6, text: 8, actions: 8 };
 
 /** Letters typed before the box is asked what is inside the files: fewer
  *  match nearly every document. */
 const TEXT_MIN = 3;
 
-/** Before anything is typed: the pins, where to go, a few repositories,
+/** Before anything is typed: the open vault's notes, the pins, where to go, a few repositories,
  *  the open issues given to the person, what to do. */
-const IDLE_GROUPS: readonly GroupId[] = ["here", "pins", "pages", "repos", "issues", "actions"];
+const IDLE_GROUPS: readonly GroupId[] = ["here", "notes", "pins", "pages", "repos", "issues", "actions"];
 
 interface Group {
   id: GroupId;
@@ -154,6 +155,7 @@ function PaletteBody({ initial }: { initial: string }) {
   const listRef = React.useRef<HTMLDivElement>(null);
   const typed = query.trim().length > 0;
 
+  const notes = useNotes(query, !onlyActions);
   const files = useRemote(!onlyActions, query, 2, searchFiles);
   const workbooks = useRemote(!onlyActions, query, 2, searchWorkbooks);
   const repos = useRemote(!onlyActions, query, 0, searchRepos);
@@ -226,12 +228,14 @@ function PaletteBody({ initial }: { initial: string }) {
   };
 
   push("here", typed ? rank(here, query) : here);
+  if (notes.first) push("notes", notes.items, notes.note);
   push("pins", typed ? rank(pinned, query) : pinned);
   // Before anything is typed the pages are a plain list of where to go;
   // the line under each name is for telling matches apart.
   push("pages", typed ? rank(pageItems(), query) : pageItems().map((item) => ({ ...item, detail: null })));
   push("people", typed ? rank([...people, ...callItems(people)], query) : people);
   push("apps", rank(appItems(), query));
+  if (!notes.first) push("notes", notes.items, notes.note);
   push(
     "files",
     remoteItems(files, query, (file) => ({
@@ -242,7 +246,7 @@ function PaletteBody({ initial }: { initial: string }) {
       icon: fileTypeIcon(file.name, file.folder),
       target: { kind: "href", href: fileHref(file) },
       pin: { kind: "file", id: file.id, path: file.path, folder: file.folder },
-    })),
+    }), (file) => !notes.lists(file.path)),
     remoteNote(files, {
       busy: "palette.files.looking",
       signIn: "palette.files.signIn",
@@ -296,35 +300,7 @@ function PaletteBody({ initial }: { initial: string }) {
     })),
     remoteNote(issues, { busy: "palette.issues.looking", failed: "palette.issues.failed" }, t),
   );
-  push(
-    "text",
-    [
-      ...remoteItems(cloudText, query, (hit) => {
-        const cut = hit.path.lastIndexOf("/");
-        return {
-          id: `text-cloud-${hit.path}`,
-          group: "text",
-          title: hit.path.slice(cut + 1),
-          location: cut < 0 ? t("palette.inCloud") : `${t("palette.inCloud")} · ${hit.path.slice(0, cut)}`,
-          snippet: hit.snippet,
-          words: hit.snippet.join(""),
-          icon: FileSearch,
-          target: { kind: "href", href: cloudTextHref(hit) },
-        };
-      }),
-      ...remoteItems(gitText, query, (hit) => ({
-        id: `text-git-${hit.owner}-${hit.repo}-${hit.path}-${hit.line}`,
-        group: "text",
-        title: hit.path.slice(hit.path.lastIndexOf("/") + 1),
-        location: `${hit.owner}/${hit.repo} · ${t("palette.text.line", { line: String(hit.line) })}`,
-        snippet: hit.snippet,
-        words: hit.snippet.join(""),
-        icon: Code,
-        target: { kind: "href", href: gitTextHref(hit) },
-      })),
-    ],
-    textNote(cloudText, gitText, t),
-  );
+  push("text", textItems(cloudText, gitText, query, t).filter((item) => !notes.lists(item.path)), textNote(cloudText, gitText, t));
   const known = new Set(here.map((item) => item.title));
   const doable = [...taskItems().filter((item) => !known.has(item.title)), ...actionItems()];
   push("actions", typed ? rank(doable, query) : doable);

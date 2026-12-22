@@ -56,7 +56,7 @@ zariadenie, ktoré samo prihlasuje ľudí.
 ## Vyhľadávanie \{#search}
 
 Lupa v hornej časti bočného panela otvorí jeden zoznam, ktorý nájde stránky,
-aplikácie, súbory, repozitáre aj úlohy, a vie aj niečo spustiť: novú udalosť,
+aplikácie, súbory, poznámky, repozitáre aj úlohy, a vie aj niečo spustiť: novú udalosť,
 zálohu či hovor. Na ktorejkoľvek správcovskej stránke ho
 otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P), rovnako Ctrl+K (na Macu Cmd+K)
 a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
@@ -65,6 +65,8 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
   „hostname“, v jazyku na obrazovke alebo v angličtine
 - aplikácie v LosOS Cloud a LosOS Repos
 - súbory a priečinky v LosOS Cloud, podľa mena
+- [poznámky](notes-and-knowledge-bases#find-a-note), podľa mena aj slov v
+  nich, a ich štítky po znaku `#`
 - LosOS Sheets a vaše zošity, podľa mena
 - repozitáre v LosOS Repos
 - úlohy v LosOS Repos, podľa slov alebo kľúča ako `BT-12`; keď nič
@@ -86,8 +88,8 @@ Ctrl+Enter alebo Cmd+Enter otvorí položku na novej karte.
   Diagrams, stav a priorita otvorenej úlohy.
 - To, čo vie aplikácia začať, sa ponúka na každej stránke. Vyberte „Nová
   udalosť“ v Úložisku a zariadenie otvorí Kalendár s novou udalosťou
-  pripravenou na vyplnenie. Rovnako nový dokument, priečinok, kontakt, úlohu,
-  repozitár či diagram, e-mail, zálohu, disk, človeka alebo prístupový token.
+  pripravenou na vyplnenie. Rovnako nový dokument, poznámku, priečinok, kontakt,
+  úlohu, repozitár či diagram, e-mail, zálohu, disk, človeka alebo prístupový token.
 - „Zavolať“ alebo „Videohovor“ s menom človeka mu zazvoní v LosOS Chat.
 - Je tam aj svetlá alebo tmavá téma, jazyk, prehliadka, táto príručka a
   odhlásenie.

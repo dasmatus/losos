@@ -6,7 +6,7 @@ slug: /manual/issues
 
 # Úlohy v LosOS Repos
 
-![Projekt backup-tool v LosOS Repos: jeho úlohy zoskupené podľa stavu, každá s kľúčom, prioritou, štítkami, termínom a riešiteľom, a v bočnom paneli Doručené, Moje úlohy a projekty.](@site/docs/img/git-issues-sk.png)
+![Projekt salmon-linux v LosOS Repos: jeho úlohy zoskupené podľa stavu, každá s kľúčom, prioritou, štítkami, termínom a riešiteľom, a v bočnom paneli Doručené, Moje úlohy a projekty.](@site/docs/img/git-issues-sk.png)
 
 LosOS Repos drží úlohy zariadenia: chyby, práce a nápady, pre kód aj pre
 čokoľvek iné. Nájdete ich pod **Úlohy** v bočnom paneli LosOS Repos, na adrese
@@ -54,7 +54,7 @@ Každá úloha si pamätá svoju históriu: kto ju vytvoril, každú zmenu stavu
 priority, riešiteľa, štítku či cyklu, každý komentár a commity a pull
 requesty, ktoré ju spomenuli.
 
-![Úloha BT-7 otvorená vedľa zoznamu: stav, priorita, riešiteľ, štítok, cyklus, odhad a repozitár, rozdelenie na menšie úlohy, podúlohy a pole na komentár.](@site/docs/img/git-issue-sk.png)
+![Úloha SL-7 otvorená vedľa zoznamu: stav, priorita, riešiteľ, štítok, cyklus, odhad a repozitár, rozdelenie na menšie úlohy, podúlohy a pole na komentár.](@site/docs/img/git-issue-sk.png)
 
 ## Zoznamy, nástenka a pohľady \{#lists-the-board-and-views}
 
@@ -154,7 +154,7 @@ vybranými slovami v Office a Poznámkach.
 
 ![Prehľad s dvoma pripnutými úlohami v bočnom paneli a dlaždicou, ktorá počíta tri otvorené úlohy.](@site/docs/img/issues-pins.png)
 
-![Vyhľadávanie správcovských stránok s napísaným "free space", ktoré nachádza úlohu BT-6 v skupine úloh LosOS Repos.](@site/docs/img/issues-search.png)
+![Vyhľadávanie správcovských stránok s napísaným "free space", ktoré nachádza úlohu SL-6 v skupine úloh LosOS Repos.](@site/docs/img/issues-search.png)
 
 Chat a Kontakty sú tam na každom zariadení, na ktorom bežia; Mail, keď zariadenie zdieľa a je v sieti mesh.
 Každá vaša úloha s termínom je aj v odbere kalendára na

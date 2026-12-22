@@ -22,7 +22,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/progress";
 import { toast } from "@/components/ui/toast";
 import { unslothModelsByTps, ollamaModelId, DEFAULT_UNSLOTH_MODEL } from "@/chat/unsloth-models";
-import { BotAvatar, BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
+import { BotAvatar } from "@/bots/bot-look";
+import { BotDialog, TAG_VISIBILITY_HINTS, type BotSave } from "@/bots/bot-dialog";
 import { Group, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { Pen, Plus, X } from "@keyline-icons/react";
 
@@ -30,8 +31,7 @@ import { Pen, Plus, X } from "@keyline-icons/react";
  * visibility at which each may read. Visibility is Git's three-word scale —
  * private, internal, public — shared through components/visibility.tsx, never
  * a free-text level. The pane is a list of assistants; the shared compact dialog in
- * bots/bot-dialog.tsx makes a new assistant or edits an existing one (Chat opens the
- * same one). Skills and asks stay where they were. */
+ * bots/bot-dialog.tsx makes a new assistant or edits one, here and in Chat. */
 
 type Loading = { kind: "loading" } | { kind: "ready"; view: TagView } | { kind: "failed"; message: string };
 

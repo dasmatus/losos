@@ -56,7 +56,7 @@ people in itself.
 ## Search
 
 The magnifier at the top of the sidebar opens one list that finds pages,
-apps, files, repositories and issues, and does things: a new event, a
+apps, files, notes, repositories and issues, and does things: a new event, a
 backup, a call. Ctrl+Shift+P on any admin page opens it too
 (Cmd+Shift+P on a Mac), as does Ctrl+K (Cmd+K on a Mac), and so does typing a
 colon anywhere outside a text field. It finds:
@@ -65,6 +65,8 @@ colon anywhere outside a text field. It finds:
   "hostname", in the language on screen or in English
 - the apps in LosOS Cloud, and LosOS Repos
 - files and folders in LosOS Cloud, by name
+- [notes](notes-and-knowledge-bases#find-a-note), by name and by the words
+  in them, and their tags after a `#`
 - LosOS Sheets and your workbooks, by name
 - repositories in LosOS Repos
 - issues in LosOS Repos, by their words or their key such as `BT-12`; with
@@ -85,8 +87,8 @@ Ctrl+Enter or Cmd+Enter opens one in a new tab.
   the status and priority of an open issue.
 - What an app can start is offered on every page. Pick "New event" while you
   are in Storage, and the box opens Calendar with the new event ready to fill
-  in. The same goes for a new document, folder, contact, issue, repository
-  or diagram, an email, a backup, a disk, a person or an access token.
+  in. The same goes for a new document, note, folder, contact, issue,
+  repository or diagram, an email, a backup, a disk, a person or an access token.
 - "Call" or "Video call" with a person's name rings them in LosOS Chat.
 - The light or dark theme, the language, the tour, this handbook and signing
   out are there too.

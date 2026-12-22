@@ -88,6 +88,31 @@ await check('it crosses into LosOS Cloud, a page of its own, and there runs in p
   await page.close();
 });
 
+await check('a new note waits until the notes have loaded, and only one is made', async () => {
+  const { page, errors } = await open('/storage');
+  const loaded = Promise.withResolvers<void>();
+  const made: string[] = [];
+  await page.route('**/cloud/api/notes/vault**', async (route) => {
+    await loaded.promise;
+    await json(route, 200, { root: 'Notes', name: 'Notes', folderId: 7, notes: [], canvases: [], files: [], folders: [] });
+  });
+  await page.route('**/cloud/api/files/content**', (route) => {
+    if (route.request().method() !== 'PUT') return route.fulfill({ status: 200, contentType: 'text/markdown', headers: { etag: '"e"' }, body: '' });
+    made.push(route.request().url());
+    return json(route, 201, {});
+  });
+  await (await openPalette(page)).fill('new note');
+  await option(page, /^New note/).click();
+  await page.waitForURL(/\/cloud\/notes/);
+  await page.waitForTimeout(500);
+  assert.deepEqual(made, [], 'a note was made before the notes had loaded');
+  loaded.resolve();
+  await page.waitForURL(/note=Untitled/);
+  assert.equal(made.length, 1);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 await check('a task whose page never gets to it is dropped once the person does something', async () => {
   const { page } = await open('/storage');
   // The calendar answers late: the button is not there on arrival.
