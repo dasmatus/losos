@@ -44,16 +44,11 @@ export function StepList({ steps }: { steps: WatchStep[] }) {
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p
-                className={cn(
-                  "text-[13px] leading-snug font-medium",
-                  done ? "text-muted" : active ? "text-ink" : "text-faint",
-                )}
-              >
+              <p className={cn("text-[13px] leading-snug", active && "font-medium")}>
                 {step.todo}
               </p>
               {active && step.doing !== "" && (
-                <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{step.doing}</p>
+                <p className="mt-0.5 text-[12.5px] leading-snug">{step.doing}</p>
               )}
             </div>
             {!active && <span className="sr-only">{state}</span>}

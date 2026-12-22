@@ -36,10 +36,10 @@ export function LogViewer({ logs }: { logs: LogEntry[] }) {
     <section aria-label={t("installWatch.log.title")} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[13px] font-medium text-ink">{t("installWatch.log.title")}</h2>
-        <Badge variant="neutral">{t("installWatch.log.count", { count: logs.length })}</Badge>
+        <Badge variant="neutral" className="text-ink">{t("installWatch.log.count", { count: logs.length })}</Badge>
       </div>
       {logs.length === 0 ? (
-        <p className="rounded-control border border-line bg-sunk px-3 py-6 text-center text-[12.5px] text-faint">
+        <p className="rounded-control border border-line bg-sunk px-3 py-6 text-center text-[12.5px] text-ink">
           {t("installWatch.log.empty")}
         </p>
       ) : (
@@ -51,7 +51,7 @@ export function LogViewer({ logs }: { logs: LogEntry[] }) {
             aria-label={t("installWatch.log.autoScroll")}
             tabIndex={0}
             onScroll={onScroll}
-            className="numeric max-h-56 overflow-y-auto rounded-control border border-line bg-sunk px-3 py-2 text-[12px] leading-relaxed break-words whitespace-pre-wrap text-muted focus-visible:outline-none"
+            className="numeric max-h-56 overflow-y-auto rounded-control border border-line bg-sunk px-3 py-2 text-[12px] leading-relaxed break-words whitespace-pre-wrap text-ink focus-visible:outline-none"
           >
             {logs.map((entry) => (
               <div key={entry.seq} data-log-seq={entry.seq}>

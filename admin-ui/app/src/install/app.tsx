@@ -5,10 +5,11 @@ import { KeylineIcon, type IconComponent } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
 import { logoFor } from "@/lib/logo";
+import { Hint } from "@/components/hint";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { LanguagePicker } from "@/components/ui/language-picker";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
@@ -52,6 +53,11 @@ function connectionVariant(state: ConnectionState): "neutral" | "ok" | "warn" | 
   return state === ConnectionState.Rebooting ? "local" : "warn";
 }
 
+/** The neutral badge writes in grey; this page has no grey text. */
+function connectionInk(state: ConnectionState): string | undefined {
+  return state === ConnectionState.Connecting ? "text-ink" : undefined;
+}
+
 function AlertGlyph({ icon }: { icon: IconComponent }) {
   return <KeylineIcon icon={icon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />;
 }
@@ -79,13 +85,14 @@ export function InstallWatchRoot() {
             <div className="flex min-w-0 items-center gap-3">
               <img src={logo.url} alt="" title={t(logo.tip)} width={44} height={44} className="size-11 shrink-0 rounded-control object-cover" />
               <div className="min-w-0">
-                <CardTitle className="text-[17px]">{t("installWatch.title")}</CardTitle>
-                <CardDescription>{t("installWatch.subtitle")}</CardDescription>
+                <Hint forward text={t("installWatch.subtitle")}>
+                  <CardTitle className="text-[17px]">{t("installWatch.title")}</CardTitle>
+                </Hint>
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {status !== null && <Badge variant={statusVariant(status)}>{t(statusKey(status))}</Badge>}
-              <Badge variant={connectionVariant(watch.connection)}>{t(connectionKey(watch.connection))}</Badge>
+              <Badge variant={connectionVariant(watch.connection)} className={connectionInk(watch.connection)}>{t(connectionKey(watch.connection))}</Badge>
             </div>
           </div>
         </CardHeader>
@@ -95,11 +102,11 @@ export function InstallWatchRoot() {
               <KeylineIcon icon={HardDrive} size={18} strokeWidth={1.5} color="currentColor" className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
               <div className="min-w-0">
                 <dt className="font-medium text-ink">{t("installWatch.host")}</dt>
-                <dd className="numeric break-all text-muted">
+                <dd className="numeric break-all">
                   {snapshot === null ? t("installWatch.waiting") : snapshot.hostName}
                 </dd>
                 <dt className="mt-1.5 font-medium text-ink">{t("installWatch.target")}</dt>
-                <dd className="numeric break-all text-muted">
+                <dd className="numeric break-all">
                   {drives.length > 0 ? drives.join(", ") : t("installWatch.waiting")}
                 </dd>
               </div>
@@ -108,7 +115,7 @@ export function InstallWatchRoot() {
               <KeylineIcon icon={Clock} size={18} strokeWidth={1.5} color="currentColor" className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
               <div>
                 <dt className="font-medium text-ink">{t("installWatch.elapsed")}</dt>
-                <dd className="numeric text-muted">{formatElapsed(watch.elapsedSecs)}</dd>
+                <dd className="numeric">{formatElapsed(watch.elapsedSecs)}</dd>
               </div>
             </div>
           </dl>
@@ -154,12 +161,12 @@ export function InstallWatchRoot() {
           )}
 
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
+            <div className="flex items-center justify-between gap-2 text-[12.5px]">
               <span>{t("installWatch.progress")}</span>
               <span className="numeric">{percent}%</span>
             </div>
             <Progress value={percent} label={t("installWatch.progress")} />
-            {activity !== "" && <p className="text-[12.5px] text-muted">{activity}</p>}
+            {activity !== "" && <p className="text-[12.5px]">{activity}</p>}
           </div>
 
           <Separator />
@@ -167,12 +174,9 @@ export function InstallWatchRoot() {
           <Separator />
           <LogViewer logs={watch.logs} />
         </CardContent>
-        <CardFooter className="justify-between">
-          <p className="text-[11.5px] text-faint">{t("installWatch.footer")}</p>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <LanguagePicker />
-            <ThemeToggle />
-          </div>
+        <CardFooter className="justify-end gap-1.5">
+          <LanguagePicker />
+          <ThemeToggle />
         </CardFooter>
       </Card>
     </main>

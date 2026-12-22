@@ -11,11 +11,6 @@ export default defineMessages({
     sk: "Zariadenie sa pripravuje. Túto kartu môžete zavrieť a vrátiť sa neskôr.",
     de: "Die Box richtet sich ein. Du kannst diesen Tab schließen und später wiederkommen.",
   },
-  "installWatch.footer": {
-    en: "This page updates itself. No account is needed.",
-    sk: "Táto stránka sa aktualizuje sama. Účet nie je potrebný.",
-    de: "Diese Seite aktualisiert sich selbst. Du brauchst kein Konto.",
-  },
 
   // ── Target and progress ───────────────────────────────────────────────
   "installWatch.host": { en: "Box", sk: "Zariadenie", de: "Box" },
