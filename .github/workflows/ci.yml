@@ -257,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/tear backend/volumes backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -373,7 +373,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/tear backend/volumes backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to

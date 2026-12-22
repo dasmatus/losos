@@ -1,0 +1,121 @@
+---
+title: Docker volumes on several boxes
+sidebar_position: 12
+mdx:
+  format: md
+---
+
+# Docker volumes on several boxes
+
+An ordinary Docker volume stays on the box that made it. When Swarm moves a
+service to another box, the service starts there with an empty volume. The
+volume driver `losos` keeps a volume in several copies, on boxes that are
+paired over [Hivemind](hivemind.md), so the data is there wherever the
+service starts. Every box in the mesh has the driver.
+
+## Asking for one
+
+In a Compose file:
+
+```yaml
+services:
+  db:
+    image: postgres:17
+    volumes:
+      - db:/var/lib/postgresql/data
+volumes:
+  db:
+    driver: losos
+    driver_opts:
+      size: 20G
+      copies: "3"
+```
+
+For a single service, the same as a mount:
+`--mount type=volume,src=db,dst=/data,volume-driver=losos,volume-opt=size=20G,volume-opt=copies=3`.
+
+| Option | Meaning | Without it |
+| --- | --- | --- |
+| `size` | The volume's size, from `64M` to `4T`. It stays as it was made. | `10G` |
+| `copies` | On how many boxes it is kept, from 1 to 5. | `3` |
+
+A name means the same volume on every box. The first copy goes on the box
+that makes the volume, the others on the paired boxes that share their
+storage and have the most free space. Each of them must be paired with all
+the others. If there are too few such boxes, Docker shows the reason and no
+volume is made. The space is taken as data is written, not at the start.
+
+## What a switched-off box costs
+
+A write that an app has flushed to disk (`fsync`) is on a majority of the
+copies before the app goes on.
+
+| Copies | Boxes that may be off |
+| --- | --- |
+| 1 or 2 | none |
+| 3 or 4 | one |
+| 5 | two |
+
+One box at a time mounts a volume. Several containers on that box may share
+it. When that box loses power, Swarm starts the service elsewhere, and the
+new box takes the volume over once the old one has been silent for about
+30 seconds. Everything flushed before is there. What an app wrote and never
+flushed may be lost, as when any computer loses power.
+
+While too few copies are in reach, a flush waits, and the app with it. It
+goes on by itself when enough boxes are back. A box that was off catches up on the
+blocks it missed while the service keeps running. A box that comes back
+believing that it still has the volume can change nothing: the other copies
+refuse its writes.
+
+`docker volume inspect` shows the size, the boxes and, on the box that has
+it mounted, a state: `ready` when every copy has every write, `degraded`
+when a majority has, `stalled` when writes are waiting.
+
+An update of a service with such a volume must stop the old task before it
+starts the new one (`order: stop-first`, Swarm's own default).
+
+## Deleting one
+
+`docker volume rm` deletes every copy. It refuses while a box has the volume
+mounted, and when a majority of its boxes cannot be asked. A box that was
+off deletes its copy by itself within a few minutes of coming back.
+
+## Who can read it
+
+The copies travel over Hivemind's sealed links and lie on each box's
+encrypted disk. They are not sealed against the boxes that hold them: a
+paired box that shares its storage can read the volumes it keeps, and a
+paired box can ask for any volume's blocks. That is unlike people's files in
+a hive. Pair only boxes whose owners you trust with the services' data.
+
+## How it works
+
+`losos-hivemind` holds the copies, each an SQLite file under
+`/var/lib/losos-hivemind/volumes`. It answers for them to paired boxes on
+the same LAN port and links as the rest of Hivemind.
+
+`losos-volumes`, a service that runs as root, is Docker's volume plugin. For
+a mounted volume it serves a disk to the box's own kernel over a Unix socket
+(NBD), with an ext4 filesystem on it. When the filesystem flushes, all
+blocks written since the last flush go to every copy as one step from one
+version to the next. A copy takes the step whole or not at all, and only if
+it stands at the version before.
+
+To mount a volume, a box asks the copies for a promise to take no older
+writer, and needs a majority of them. Any two majorities share a box, so one
+of those copies has the last flushed write. The new writer brings a majority
+up to that version before the volume opens.
+
+`nix/tests/swarm-volumes.nix` boots three boxes and runs a service that
+counts on such a volume. The box it runs on loses power, and the service
+goes on from the same number on another box. The first box comes back and
+catches up, then the second one loses power, and the first carries on.
+
+## Limits
+
+- The boxes and the size are chosen when the volume is made. A copy is not
+  moved when a box leaves for good.
+- An app's flush waits for the network. A database on such a volume is
+  slower than on the box's own disk.
+- All the copies are on boxes that reach each other on one LAN.

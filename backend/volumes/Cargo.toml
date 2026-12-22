@@ -1,0 +1,42 @@
+# losos-volumes: Docker volumes kept in several copies on paired boxes.
+# The library is the copy store and the messages, which losos-hivemind
+# serves to paired boxes; the program is the Docker volume plugin and the
+# disk each mounted volume is.
+[package]
+name = "losos-volumes"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "Docker volumes kept in several copies on paired boxes, with quorum writes"
+license = "AGPL-3.0-or-later"
+
+[lib]
+name = "losos_volumes"
+path = "src/lib.rs"
+
+[[bin]]
+name = "losos-volumes"
+path = "src/main.rs"
+
+[dependencies]
+# One SQLite file per copy: a commit is one transaction, so a copy is
+# never half written after a power cut.
+rusqlite = { version = "0.44", features = ["bundled"] }
+rustix = { version = "1", features = ["fs"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+aws-lc-rs = "1.19"
+axum = "0.8"
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "net", "sync", "time", "io-util", "signal", "process"] }
+tracing = "0.1"
+losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
+
+[lints]
+workspace = true

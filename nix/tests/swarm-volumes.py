@@ -1,0 +1,130 @@
+# The script of nix/tests/swarm-volumes.nix, after swarm-boxes.py. `image`
+# (the counting service's tarball) is set by the Nix file.
+by_name = {node.name: node for node in boxes}
+
+def told():
+    """What every box that is on says, for a failed wait."""
+    for node in boxes:
+        if not node.booted:
+            continue
+        for command in [
+            "journalctl -u losos-volumes -o cat | tail -40",
+            "journalctl -u losos-hivemind -o cat | tail -10",
+            "journalctl -u losos-docker-notshared -o cat | grep -i volume | tail -10",
+            f"{docker} service ps count --no-trunc",
+        ]:
+            print(node.name, node.execute(command)[1])
+
+def wait(what, check, timeout=900):
+    try:
+        return until(what, check, timeout)
+    except AssertionError:
+        told()
+        raise
+
+def runs_on(asked):
+    """The box a running count task is on, as `asked` knows it."""
+    out = asked.execute(
+        f"{docker} service ps count -f desired-state=running --format '{{{{.Node}}}} {{{{.CurrentState}}}}'"
+    )[1].split()
+    return by_name.get(out[0]) if len(out) > 1 and out[1] == "Running" else None
+
+def page(node, name):
+    """One of the service's pages on `node`, asked for on that box."""
+    status, out = node.execute(f"curl -fsS --max-time 5 http://{address(node)}:18080/{name}")
+    return out.strip() if status == 0 else ""
+
+def status_of(node):
+    out = node.succeed(f"{docker} volume inspect counted --format '{{{{json .Status}}}}'")
+    return json.loads(out)
+
+def copies(node):
+    return node.succeed("ls /var/lib/losos-hivemind/volumes").split()
+
+def moved_from(old, asked):
+    """The new home of the service once `old` is off, counting again."""
+    now = wait("the service on another box", lambda: (runs_on(asked) or old) is not old and runs_on(asked))
+    wait(f"the count on {now.name}", lambda: page(now, "count"))
+    return now
+
+with subtest("every Docker knows the volume driver"):
+    for node in boxes:
+        wait(
+            f"the driver on {node.name}",
+            lambda: "losos" in json.loads(node.succeed(f"{docker} info --format '{{{{json .Plugins.Volume}}}}'")),
+        )
+        node.succeed(f"{docker} load < {image}")
+
+with subtest("a service counts on a volume with three copies"):
+    alpha.succeed(
+        f"{docker} service create --detach --no-resolve-image --name count --network host"
+        " --mount type=volume,src=counted,dst=/data,volume-driver=losos,volume-opt=size=256M,volume-opt=copies=3"
+        " --restart-condition any count:1"
+    )
+    first = wait("the service", lambda: runs_on(alpha))
+    wait("a few numbers", lambda: int(page(first, "count") or 0) >= 5)
+    status = status_of(first)
+    print("the volume on", first.name, status)
+    assert status["state"] == "ready" and status["copies"] == 3, status
+    assert all("counted.volume" in copies(node) for node in boxes)
+    print(first.succeed("findmnt -t ext4 /var/lib/losos-volumes/counted"))
+
+with subtest("another box may not mount it meanwhile"):
+    second = next(node for node in boxes if node is not first)
+    code, out = second.execute(
+        f"{docker} run --rm --network host"
+        " --mount type=volume,src=counted,dst=/data,volume-driver=losos count:1 true 2>&1",
+        timeout=300,
+    )
+    print(out)
+    assert code != 0 and "has it mounted" in out, out
+
+with subtest("the volume service dies: Docker follows and the service goes on"):
+    before = int(page(first, "count"))
+    first.succeed("systemctl kill --signal=KILL losos-volumes.service")
+    wait("the count anywhere", lambda: any(int(page(node, "start") or 0) >= before for node in boxes))
+    first = wait("the service", lambda: runs_on(alpha))
+    wait(f"the count on {first.name}", lambda: page(first, "count"))
+    first.succeed("journalctl -u losos-volumes | grep -q 'counted: mounted'")
+
+with subtest("its box loses power: the service goes on elsewhere with every number"):
+    before = int(page(first, "count"))
+    first.crash()
+    others = [node for node in boxes if node is not first]
+    now = moved_from(first, others[0])
+    start = int(page(now, "start"))
+    print(f"{first.name} had told {before}; {now.name} started from {start}")
+    assert start >= before, "a number that was on disk is gone"
+    assert page(now, "file") == "file: OK", page(now, "file")
+    status = status_of(now)
+    print("the volume on", now.name, status)
+    assert status["state"] == "degraded" and first.name + ".local" not in status["current"], status
+
+with subtest("the box comes back and its copy catches up"):
+    first.start()
+    first.wait_for_unit("losos-docker-notshared.service")
+    wait("all three copies in step", lambda: status_of(now)["state"] == "ready")
+    wait(f"{first.name} in the Swarm", lambda: len([n for n in nodes_seen(now) if n["Status"] == "Ready"]) == 3)
+
+with subtest("the second box loses power: the one that was off carries on"):
+    third = next(node for node in boxes if node not in (first, now))
+    third.succeed(f"{docker} node update --availability drain {third.name}")
+    before = int(page(now, "count"))
+    now.crash()
+    back = moved_from(now, third)
+    assert back is first, back.name
+    start = int(page(back, "start"))
+    print(f"{now.name} had told {before}; {back.name} started from {start}")
+    assert start >= before, "a number that was on disk is gone"
+    assert page(back, "file") == "file: OK", page(back, "file")
+
+with subtest("deleting the volume deletes every copy"):
+    now.start()
+    now.wait_for_unit("losos-docker-notshared.service")
+    wait("all three copies in step", lambda: status_of(back)["state"] == "ready")
+    back.succeed(f"{docker} service rm count")
+    wait("the volume deleted", lambda: back.execute(f"{docker} volume rm counted")[0] == 0, 300)
+    for node in boxes:
+        # A box too slow to answer the delete clears its copy by itself.
+        wait(f"{node.name}'s copy gone", lambda: "counted.volume" not in copies(node))
+        assert "/nbd" not in node.succeed("cat /proc/mounts")

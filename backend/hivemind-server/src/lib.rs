@@ -25,3 +25,4 @@ pub mod roster;
 pub mod serve;
 pub mod service;
 pub mod shared;
+pub mod volumes;

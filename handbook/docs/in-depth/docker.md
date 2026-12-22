@@ -142,8 +142,8 @@ the managers' quorum.
 `nix/tests/swarm-hivemind.nix` boots three boxes that pair over hivemind
 and form one Swarm with three managers by themselves. A service then runs
 on all three, and one box is switched off while the Swarm moves its task to
-a living box. The service is stateless: a volume stays on the box that
-wrote it.
+a living box. That service keeps no data. One that does
+can put it on [a volume with copies on several boxes](docker-volumes.md).
 
 ## Limits
 

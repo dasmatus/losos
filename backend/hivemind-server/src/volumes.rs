@@ -1,0 +1,142 @@
+//! Copies of volumes (`losos-volumes`) over hivemind's links: this box
+//! answers paired boxes about the copies it holds (`/volume`), and passes
+//! its own volume service's requests, which come on a Unix socket, to the
+//! box each one names.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use losos_hivemind::Error;
+use losos_volumes::message::{Message, Reply, Request};
+use losos_volumes::relay::Framed;
+use losos_volumes::shelf::Shelf;
+use losos_volumes::state::About;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::net::{UnixListener, UnixStream};
+use tokio_tungstenite::WebSocketStream;
+
+use crate::remote::Dialled;
+use crate::service::Service;
+
+/// How long a link may stay quiet or an answer take.
+#[derive(Debug, Clone, Copy)]
+#[repr(u64)]
+enum Wait {
+    Answer = 5,
+    Quiet = 120,
+}
+
+impl Wait {
+    async fn within<Out, Fail>(
+        self,
+        work: impl std::future::Future<Output = Result<Out, Fail>>,
+    ) -> Option<Out> {
+        let wait = Duration::from_secs(self as u64);
+        tokio::time::timeout(wait, work).await.ok()?.ok()
+    }
+}
+
+impl Service {
+    /// Answer a paired box about this box's copies until it goes quiet.
+    pub(crate) async fn answer_volumes<S>(&self, ws: WebSocketStream<S>)
+    where
+        S: AsyncRead + AsyncWrite + Unpin,
+    {
+        let Some(mut session) = self.greet(ws).await else {
+            return;
+        };
+        while let Some(asked) = Wait::Quiet.within(session.recv_bytes()).await {
+            let peer = session.peer.clone();
+            let Ok(answer) = self.volume_answer(peer, &asked).await else {
+                return;
+            };
+            if session.send_bytes(&answer).await.is_err() {
+                return;
+            }
+        }
+    }
+
+    /// The answer to one encoded request from the box `peer`.
+    async fn volume_answer(&self, caller: String, asked: &[u8]) -> anyhow::Result<Vec<u8>> {
+        let asked = Message::<Request>::decode(asked)?;
+        if asked.head == Request::About {
+            let about = self.about().await?;
+            return Message::from(Reply::About(about)).encode();
+        }
+        let Some(copies) = self.shelf.clone() else {
+            let why = "this box keeps no volumes".to_string();
+            return Message::from(Reply::Refused { why }).encode();
+        };
+        tokio::task::spawn_blocking(move || copies.answer(&caller, asked).encode()).await?
+    }
+
+    async fn about(&self) -> anyhow::Result<About> {
+        let peers = self.index.peers().await;
+        let peers = peers.map_err(|_| anyhow::anyhow!("the index does not answer"))?;
+        let copies = self.shelf.as_deref();
+        Ok(About {
+            name: self.name.clone(),
+            peers: peers.into_iter().map(|peer| peer.name).collect(),
+            shares: self.standby && copies.is_some(),
+            free: copies.map_or(0, Shelf::free),
+        })
+    }
+
+    /// Answer the volume service on `listener` until the process ends.
+    pub async fn volume_desk(self: Arc<Self>, listener: UnixListener) {
+        loop {
+            match listener.accept().await {
+                Ok((stream, _)) => {
+                    let me = self.clone();
+                    tokio::spawn(async move { Box::pin(me.pass_on(stream)).await });
+                }
+                Err(error) => eprintln!("<4>hivemind: volume accept failed: {error}"),
+            }
+        }
+    }
+
+    /// Pass each request on one connection to the box its first frame names.
+    async fn pass_on(&self, mut stream: UnixStream) -> Option<()> {
+        let to = String::from_utf8(Framed::take(&mut stream).await.ok()?).ok()?;
+        let mut link: Option<Dialled> = None;
+        loop {
+            let asked = Framed::take(&mut stream).await.ok()?;
+            let answer = if to.is_empty() {
+                self.volume_answer(self.name.clone(), &asked).await
+            } else {
+                Box::pin(self.ask_volumes(&mut link, &to, &asked))
+                    .await
+                    .ok_or_else(|| anyhow::anyhow!("{to} is out of reach"))
+            };
+            let answer = Framed::answer(answer);
+            Framed::put(&mut stream, &answer).await.ok()?;
+        }
+    }
+
+    /// Ask `to` over `link`. One that broke while quiet is dialled again;
+    /// every request is safe to ask twice.
+    async fn ask_volumes(
+        &self,
+        link: &mut Option<Dialled>,
+        to: &str,
+        asked: &[u8],
+    ) -> Option<Vec<u8>> {
+        if let Some(mut open) = link.take() {
+            if let Some(answer) = Wait::Answer.within(Self::exchange(&mut open, asked)).await {
+                *link = Some(open);
+                return Some(answer);
+            }
+        }
+        let mut open = Box::pin(Wait::Answer.within(self.dial_at(to, "/volume"))).await?;
+        let answer = Wait::Answer
+            .within(Self::exchange(&mut open, asked))
+            .await?;
+        *link = Some(open);
+        Some(answer)
+    }
+
+    async fn exchange(link: &mut Dialled, asked: &[u8]) -> Result<Vec<u8>, Error> {
+        link.send_bytes(asked).await?;
+        link.recv_bytes().await
+    }
+}

@@ -142,7 +142,8 @@ pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov
 `nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
 hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
 troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
-živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
+živý box. Táto služba nemá žiadne dáta. Služba, ktorá ich má, ich môže mať na
+[zväzku s kópiami na viacerých boxoch](docker-volumes.md).
 
 ## Obmedzenia
 

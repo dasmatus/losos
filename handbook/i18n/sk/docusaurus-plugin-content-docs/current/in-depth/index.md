@@ -43,6 +43,8 @@ oddiele `/persist`.
 - [Docker pre každý účet](/in-depth/docker.md). Docker bez roota pre každý
   účet, spustený vlastným používateľom, ku ktorému sa dostane len lososd, a
   Swarm medzi zariadeniami.
+- [Zväzky Dockera na viacerých boxoch](/in-depth/docker-volumes.md). Dáta
+  služby v kópiách na spárovaných boxoch, takže sú tam, aj keď je box vypnutý.
 - [Vytvoriť s AI](/in-depth/widget-builder.md). Jazykový model na zariadení
   napíše widget alebo aplikáciu podľa opisu a zariadenie ich skontroluje a
   vyskúša.

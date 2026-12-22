@@ -588,16 +588,11 @@ images
     meta.mainProgram = "speedrun";
   };
 
-  # losos-hivemind (modules/hivemind.nix). Its suites run via cargo test
-  # in the lint lane (crates.json lists both hivemind crates).
-  losos-hivemind = buildRustPackage {
-    pname = "losos-hivemind";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
-    buildAndTestSubdir = "backend/hivemind-server";
-    doCheck = false;
-    meta.mainProgram = "losos-hivemind";
-  };
+  # The service between paired boxes, and Docker's volumes on it.
+  inherit (import ./hivemind-packages.nix { inherit buildRustPackage rustWorkspace; })
+    losos-hivemind
+    losos-volumes
+    ;
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
   # terminal) run via cargo test in CI's test job, as with the crates above.
