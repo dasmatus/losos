@@ -2,6 +2,7 @@
 //! client's request until it is answered, polled to the end or expired.
 
 use super::store::Grants;
+use crate::signon::rules::Level;
 use crate::signon::sql::SqlValue;
 
 /// What the person said about a device code.
@@ -43,6 +44,8 @@ pub struct Pending {
     pub polled: Option<u64>,
     pub answer: Answer,
     pub name: Option<String>,
+    /// How far the session that answered it had got.
+    pub level: Level,
 }
 
 impl Grants {
@@ -72,7 +75,7 @@ impl Grants {
     /// The device code whose digest or user code (`column`) is `value`.
     fn device_where(&self, column: &str, value: &str) -> anyhow::Result<Option<Pending>> {
         let sql = format!(
-            "SELECT digest, user_code, client, scope, host, expires, interval, polled, answer, name
+            "SELECT digest, user_code, client, scope, host, expires, interval, polled, answer, name, level
              FROM device_codes WHERE {column} = ?1"
         );
         let row = self.db.query_opt(&sql, &[SqlValue::text(value)])?;
@@ -88,6 +91,7 @@ impl Grants {
                 polled: row.opt_int(7)?.map(Self::seconds),
                 answer: Answer::from_number(row.int(8)?),
                 name: row.opt_text(9)?,
+                level: Level::from_number(row.int(10)?).unwrap_or(Level::OneFactor),
             })
         })
         .transpose()
@@ -125,20 +129,27 @@ impl Grants {
         Ok(())
     }
 
-    /// Record `answer` by `name` on a code still waiting at `now`; false
-    /// when there is no such code.
+    /// Record `answer` by `name`, from a session at `level`, on a code still
+    /// waiting at `now`; false when there is no such code.
     ///
     /// # Errors
     /// When the store fails.
-    pub fn answer(&self, code: &str, answer: Answer, name: &str, now: u64) -> anyhow::Result<bool> {
+    pub fn answer(
+        &self,
+        code: &str,
+        answer: Answer,
+        (name, level): (&str, Level),
+        now: u64,
+    ) -> anyhow::Result<bool> {
         let changed = self.db.execute(
-            "UPDATE device_codes SET answer = ?2, name = ?3
+            "UPDATE device_codes SET answer = ?2, name = ?3, level = ?5
              WHERE user_code = ?1 AND answer = 0 AND expires > ?4",
             &[
                 SqlValue::text(code),
                 SqlValue::Int(answer.number()),
                 SqlValue::text(name),
                 SqlValue::Int(Self::stamp(now)),
+                SqlValue::Int(i64::from(level.number())),
             ],
         )?;
         Ok(changed == 1)

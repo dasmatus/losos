@@ -12,6 +12,7 @@ pub mod device;
 pub mod device_rows;
 pub mod digest;
 pub mod endpoints;
+pub mod exchange;
 pub mod handoff;
 pub mod http;
 pub mod inspect;
@@ -24,6 +25,7 @@ pub mod store;
 pub mod token_rows;
 
 use crate::people::{People, Person, LOCKED};
+use crate::signon::rules::Level;
 use clients::Clients;
 use store::Grants;
 
@@ -34,6 +36,15 @@ pub struct Issued {
     pub refresh_token: Option<String>,
     pub expires_in: u64,
     pub scope: String,
+}
+
+/// Who a new pair of tokens is for, and what was allowed.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Holding<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) level: Level,
+    pub(crate) scope: &'a str,
+    pub(crate) host: &'a str,
 }
 
 /// The provider: its clients, its store, and the people file.

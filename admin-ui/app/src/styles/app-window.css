@@ -1,0 +1,79 @@
+/* The LosOS app's window has no title bar: its buttons and actions are in
+ * the page, in the places components/app-slots.tsx keeps for them.
+ * `data-losos-app` on <html> says there is a window to make space for:
+ * `page` holds the buttons, `system` leaves macOS's own their corner. */
+@layer components {
+  [data-losos-app-slot] {
+    display: none;
+  }
+
+  [data-losos-app-slot="actions"]:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  :is([data-losos-app="page"], [data-losos-app="system"]) [data-losos-app-slot="window"] {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: flex-end;
+    min-height: 32px;
+    color: var(--ink);
+  }
+
+  [data-losos-app-slot="window"][data-strip] {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    padding: 2px 8px;
+    background: var(--ground);
+  }
+
+  .losos-app-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--control-radius);
+    color: var(--ink);
+  }
+
+  .losos-app-button:hover {
+    background: var(--surface);
+  }
+
+  .losos-app-button svg {
+    flex-shrink: 0;
+  }
+
+  [data-collapsible="icon"] .losos-app-button span {
+    display: none;
+  }
+
+  [data-losos-app-slot="actions"] .losos-app-button {
+    padding: 6px 8px;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .losos-app-button[data-losos-app-sync="failed"] svg {
+    color: var(--crit);
+  }
+
+  /* The rail: one under the other, as wide as its other entries. */
+  [data-collapsible="icon"] [data-losos-app-slot] {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  [data-collapsible="icon"] [data-losos-app-slot="actions"] .losos-app-button {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* The strip is for a page with no sidebar beside it. */
+  body:has([data-slot="sidebar-header"] [data-losos-app-slot="window"]) [data-losos-app-slot="window"][data-strip] {
+    display: none;
+  }
+}

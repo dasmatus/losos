@@ -1,0 +1,150 @@
+/* The LosOS app's window in the web UI: no title bar, so the app's own
+ * script (src-tauri/src/frame.js) puts the window's buttons and its actions
+ * into the places the sidebar keeps for them (src/components/app-slots.tsx).
+ *
+ * What is checked, under the box's own policy: the buttons are in the
+ * sidebar and each reaches the app; the page makes the space by nginx's
+ * cookie before the script runs; macOS keeps its own buttons and only the
+ * space; a narrow window has them in a strip; a browser has no trace.
+ *
+ * LOSOS_SHOTS=<dir> also writes a screenshot of each there. */
+
+import type { Page } from 'playwright';
+import assert from './assert.ts';
+import { launch, runner, serve, shellRoutes } from './harness.ts';
+import { toursSeen } from './tours-seen';
+
+const src = `${import.meta.dirname}/../src-tauri/src`;
+const frame = await Bun.file(`${src}/frame.js`).text();
+const drawings = await Bun.file(`${src}/controls.json`).json();
+const { origin, close: closeServer } = await serve({ csp: true });
+const browser = await launch();
+const { check, finish } = runner();
+
+type InPage = {
+  __acts: string[];
+  __violations: string[];
+  __LOSOS_APP__?: { sync(next: { label: string; state: string }): void };
+};
+
+const named = (name: string, label: string) => ({ name, label, path: 'M2 2h12v12H2z' });
+const look = (controls: string, style = 'gnome') => ({
+  controls,
+  look: style,
+  setUp: true,
+  grip: 40,
+  drawings,
+  icons: { folder: 'M2 4h4l1.5 1.5H14v7H2z' },
+  window: [named('minimize', 'Minimize'), named('maximize', 'Maximize'), named('close', 'Close')],
+  actions: [named('set-up', 'Set up this computer'), named('switch-box', 'Switch box')],
+});
+
+interface Asked {
+  controls?: 'page' | 'system';
+  style?: string;
+  width?: number;
+  script?: boolean;
+  path?: string;
+}
+
+async function open({ controls, style, width = 1180, script = true, path = '/' }: Asked) {
+  const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 } }));
+  const page = await context.newPage();
+  if (controls) await context.addCookies([{ name: 'losos_app', value: controls, url: origin }]);
+  await page.addInitScript(() => {
+    const w = window as unknown as InPage & { __TAURI_INTERNALS__: unknown };
+    w.__acts = [];
+    w.__violations = [];
+    document.addEventListener('securitypolicyviolation', (e) => w.__violations.push(e.violatedDirective));
+    w.__TAURI_INTERNALS__ = {
+      invoke: async (_command: string, args: { name: string }) => {
+        w.__acts.push(args.name);
+        return w.__acts.includes('maximize');
+      },
+    };
+  });
+  if (controls && script) await page.addInitScript(frame.replace('__LOSOS_FRAME__', JSON.stringify(look(controls, style))));
+  await page.route('**/api/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await shellRoutes(page);
+  await page.goto(`${origin}${path}`);
+  await page.locator('.losos-shell').first().waitFor();
+  return { page, close: () => context.close() };
+}
+
+const shot = async (page: Page, name: string) => {
+  if (Bun.env.LOSOS_SHOTS) await page.screenshot({ path: `${Bun.env.LOSOS_SHOTS}/${name}.png` });
+};
+const acts = (page: Page) => page.evaluate(() => (window as unknown as InPage).__acts);
+
+for (const style of ['gnome', 'windows']) {
+  await check(`the sidebar holds the window's buttons, ${style}`, async () => {
+    const { page, close } = await open({ controls: 'page', style });
+    const held = page.locator('nav [data-losos-app-slot=window]');
+    for (const name of ['Minimize', 'Maximize', 'Close']) await held.getByRole('button', { name }).click();
+    const done = await acts(page);
+    assert.deepEqual(['minimize', 'maximize', 'close'].filter((name) => !done.includes(name)), []);
+    await page.mouse.move(700, 500);
+    await shot(page, `app-window-${style}`);
+    assert.deepEqual(await page.evaluate(() => (window as unknown as InPage).__violations), []);
+    await close();
+  });
+}
+
+await check('its actions and how sync is doing are at the sidebar\'s foot', async () => {
+  const { page, close } = await open({ controls: 'page' });
+  const held = page.locator('nav [data-losos-app-slot=actions]');
+  await held.getByRole('button', { name: 'Switch box' }).click();
+  await page.evaluate(() => (window as unknown as InPage).__LOSOS_APP__?.sync({ label: 'Synced', state: 'synced' }));
+  await held.getByRole('button', { name: 'Synced' }).click();
+  const done = await acts(page);
+  assert.ok(done.includes('switch-box') && done.includes('open-folder'), String(done));
+  await close();
+});
+
+await check('the top of the window moves it, and a button there does not', async () => {
+  const { page, close } = await open({ controls: 'page' });
+  await page.mouse.move(600, 6);
+  await page.mouse.down();
+  await page.mouse.up();
+  assert.ok((await acts(page)).includes('drag'));
+  await page.evaluate(() => ((window as unknown as InPage).__acts.length = 0));
+  await page.locator('nav').getByRole('button', { name: 'Minimize' }).click();
+  assert.ok(!(await acts(page)).includes('drag'));
+  await close();
+});
+
+await check('the space is there before the app puts anything in it', async () => {
+  const { page, close } = await open({ controls: 'page', script: false });
+  const held = await page.locator('nav [data-losos-app-slot=window]').boundingBox();
+  assert.equal(held?.height, 32);
+  await close();
+});
+
+await check('macOS keeps its own buttons and the page only their space', async () => {
+  const { page, close } = await open({ controls: 'system' });
+  const held = page.locator('nav [data-losos-app-slot=window]');
+  assert.equal((await held.boundingBox())?.height, 32);
+  assert.equal(await held.locator('button').count(), 0);
+  assert.equal(await page.locator('[data-losos-app-corner]').count(), 0);
+  await shot(page, 'app-window-macos');
+  await close();
+});
+
+await check('a narrow window has the buttons in a strip across its top', async () => {
+  const { page, close } = await open({ controls: 'page', width: 440 });
+  await page.locator('[data-strip]').getByRole('button', { name: 'Close' }).click();
+  assert.ok((await acts(page)).includes('close'));
+  await shot(page, 'app-window-narrow');
+  await close();
+});
+
+await check('a browser shows no trace of it', async () => {
+  const { page, close } = await open({});
+  assert.equal(await page.locator('[data-losos-app-slot]:visible').count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.lososApp), undefined);
+  await close();
+});
+
+await browser.close();
+await closeServer();
+finish();

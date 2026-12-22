@@ -98,6 +98,7 @@ fn grants_lifecycle_over_rqlite() {
         polled: None,
         answer: Answer::Waiting,
         name: None,
+        level: Level::OneFactor,
     };
     grants.put_device(&pending).expect("put device");
     let kept = grants.device("code-digest").expect("device").expect("kept");
@@ -106,12 +107,18 @@ fn grants_lifecycle_over_rqlite() {
         ("ABCD-EFGH", Answer::Waiting)
     );
     assert!(grants
-        .answer("ABCD-EFGH", Answer::Approved, "eva", 100)
+        .answer(
+            "ABCD-EFGH",
+            Answer::Approved,
+            ("eva", Level::TwoFactor),
+            100
+        )
         .expect("answer"));
     let pair = |access: &str, refresh: &str| Pair {
         grant_id: "grant-1".into(),
         client: "losos-tui".into(),
         name: "eva".into(),
+        level: Level::TwoFactor,
         scope: "openid offline_access".into(),
         host: "box.local".into(),
         issued: 100,
