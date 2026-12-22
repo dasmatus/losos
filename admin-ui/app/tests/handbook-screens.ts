@@ -17,6 +17,7 @@
 
 import type { Page, Route } from "playwright";
 import { launch, serve } from "./harness.ts";
+import { storeShots, stubStorePages } from "./handbook-store.ts";
 import { wizardSetPassword, wizardToPasskey, wizardToPassword } from "./wizard-walk.ts";
 import { initSync as initMdx, Mdx } from "../src/mdx/pkg/losos_mdx.js";
 
@@ -643,23 +644,6 @@ const CONFIG = {
 };
 
 /* One app installed in the LosOS app format, running as the owner. */
-const APPS = {
-  available: true,
-  apps: [
-    {
-      release: "vaultwarden",
-      kind: "compose",
-      title: "Vaultwarden",
-      runAs: "notshared",
-      frontPort: 30000,
-      appPort: 8080,
-      phase: "running",
-      message: null,
-      updatedAt: 1791451800,
-    },
-  ],
-};
-
 /* The UI's message catalogue, so a click can name a button in the language
  * the shot is taken in: T(lang)(key, vars) is what t(key, vars) draws. */
 type Lang = "en" | "sk" | "de";
@@ -1457,7 +1441,7 @@ async function open({
       minted: true,
     }),
   );
-  await page.route("**/api/apps", (route) => json(route, 200, APPS));
+  await stubStorePages(page);
   await page.route("**/api/look", (route) => {
     if (route.request().method() === "GET") return json(route, 200, current);
     const patch = route.request().postDataJSON();
@@ -2175,7 +2159,7 @@ const SHOTS: Shot[] = [
       await settle(page, 800);
     },
   },
-  { name: "apps", path: "/apps", langs: true },
+  ...storeShots(),
   /* The box-wide settings of both apps, with the trash emptied after two
    * weeks. */
   {
@@ -2190,7 +2174,7 @@ const SHOTS: Shot[] = [
     },
     overrides: { "cloud.trashDays": "14" },
     crop: {
-      selector: '[data-testid="site-cloud"], [data-testid="site-repos"]',
+      selector: '[data-testid="accordion-cloud"], [data-testid="accordion-repos"]',
       pad: 8,
     },
   },

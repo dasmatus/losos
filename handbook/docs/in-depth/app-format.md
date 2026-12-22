@@ -7,7 +7,7 @@ mdx:
 
 # App format
 
-![The Apps pane: LosOS Cloud, LosOS Repos and your own apps.](../img/apps.png)
+![The Store: your apps, the apps on the box, and the pages under Store in the sidebar.](../img/apps.png)
 
 An app for a LosOS box is one Compose file and the files beside it. The box
 runs it as `notshared` on rootless Podman, one quadlet (a systemd unit) per

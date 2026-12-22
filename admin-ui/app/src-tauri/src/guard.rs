@@ -10,7 +10,7 @@ use losos_pin_gate::Gate;
 use losos_pin_gate::Trust;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
-use crate::Failure;
+use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
 pub(crate) struct Guard {
@@ -31,7 +31,8 @@ impl Guard {
             .find(|window| window.label == "main")
             .ok_or("the window named main is missing")?
             .clone();
-        let builder = WebviewWindowBuilder::from_config(app, &config)?;
+        let builder = WebviewWindowBuilder::from_config(app, &config)?
+            .on_page_load(|window, page| Start::seen(window.app_handle(), page.url()));
         #[cfg(desktop)]
         {
             // macOS keeps the key: the keychain trusts each box's certificate once.
