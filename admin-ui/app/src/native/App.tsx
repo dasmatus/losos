@@ -58,7 +58,7 @@ export function App() {
     <LiquidGlassProvider blur={optics.blur} variant={optics.variant} refraction={0}>
       <main
         className={cn(
-          "min-h-dvh",
+          "min-h-dvh pt-[env(safe-area-inset-top,0px)]",
           apple && "bg-linear-to-br from-accent/25 via-transparent to-crit/15",
         )}
       >

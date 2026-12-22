@@ -429,9 +429,8 @@
   background-color: var(--ground);
   /* The page ends above the phone's bottom bar, and clear of a notch on a
    * phone held sideways (the pages ask for viewport-fit=cover). */
-  padding-bottom: var(--bottom-nav);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) var(--bottom-nav)
+    env(safe-area-inset-left, 0px);
 }
 
 /* The page editor (src/pages/editor.tsx) docks at the right edge, or at the

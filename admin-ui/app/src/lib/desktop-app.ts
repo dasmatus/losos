@@ -7,6 +7,11 @@ export function inDesktopApp(): boolean {
   return (globalThis as { __LOSOS_APP__?: { setUp?: boolean } }).__LOSOS_APP__?.setUp === true;
 }
 
+/** True in the LosOS app's window, on a computer or a phone. */
+export function inLososApp(): boolean {
+  return "__LOSOS_APP__" in globalThis;
+}
+
 /** Open the app's setup page. The app stops the page load itself. */
 export function openDesktopSetup(): void {
   window.location.assign("/losos-app/setup");

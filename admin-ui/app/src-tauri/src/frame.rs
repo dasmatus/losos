@@ -99,12 +99,18 @@ impl Frame {
         let (true, Some(action), Some(window)) = (named, action, window) else {
             return false;
         };
-        match Frame::act(&window, action) {
+        let answer = move || match Frame::act(&window, action) {
             Ok(()) => invoke
                 .resolver
                 .resolve(window.is_maximized().unwrap_or_default()),
             Err(refused) => invoke.resolver.reject(refused),
-        }
+        };
+        // Android's page stands still until this returns, and what an action
+        // asks of the window waits for the page.
+        #[cfg(mobile)]
+        std::thread::spawn(answer);
+        #[cfg(desktop)]
+        answer();
         true
     }
 

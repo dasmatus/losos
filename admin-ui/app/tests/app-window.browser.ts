@@ -45,10 +45,11 @@ interface Asked {
   width?: number;
   script?: boolean;
   path?: string;
+  agent?: string;
 }
 
-async function open({ controls, style, width = 1180, script = true, path = '/' }: Asked) {
-  const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 } }));
+async function open({ controls, style, width = 1180, script = true, path = '/', agent }: Asked) {
+  const context = await toursSeen(await browser.newContext({ viewport: { width, height: 800 }, ...(agent && { userAgent: agent }) }));
   const page = await context.newPage();
   if (controls) await context.addCookies([{ name: 'losos_app', value: controls, url: origin }]);
   await page.addInitScript(() => {
@@ -143,6 +144,15 @@ await check('a narrow window has the buttons in a strip across its top', async (
   assert.ok((await acts(page)).includes('close'));
   await shot(page, 'app-window-narrow');
   await close();
+});
+
+await check('the app on an iPhone is not told to install LosOS', async () => {
+  for (const script of [true, false]) {
+    const { page, close } = await open({ controls: 'page', width: 390, script, agent: 'Mozilla/5.0 (iPhone) LosOSApp/0.1.0' });
+    await page.locator('[data-slot="bottom-nav"]').waitFor();
+    assert.equal(await page.locator('[data-testid="install-offer"]').count(), script ? 0 : 1);
+    await close();
+  }
 });
 
 await check('a browser shows no trace of it', async () => {
