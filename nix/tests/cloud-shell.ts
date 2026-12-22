@@ -178,9 +178,9 @@ try {
   for (const what of ["menu", "paper"]) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+/);
   const docPath = new URL(page.url()).pathname;
-  await visit("office-document", docPath, { waitFor: "[data-markdown-office] [contenteditable=true]", palette: false });
+  await visit("office-document", docPath, { waitFor: "[data-paper-office] [contenteditable=true]", palette: false });
   await tryPalette("office-document-text", async () => {
-    await page.locator("[data-markdown-office] [contenteditable=true]").first().click();
+    await page.locator("[data-paper-office] [contenteditable=true]").first().click();
   });
   await tryPalette("office-document");
 } catch (e) {
