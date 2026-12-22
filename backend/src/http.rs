@@ -26,9 +26,8 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path, cmd_factory_reset,
-    cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
-    cmd_storage,
+    cmd_apply, cmd_change, cmd_config, cmd_edge, cmd_edge_path, cmd_factory_reset, cmd_grow,
+    cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status, cmd_storage,
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
@@ -6871,12 +6870,13 @@ async fn get_config(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/config", false, || run(&api, cmd_config))
 }
 
-/// `POST /api/config/sync` — one sync with LosOS Repos, now, then the same
-/// document as the read. Mutating (it can push, fast-forward and rebuild),
-/// so audited.
+/// `POST /api/config/sync` — one sync, then the same document. Audited.
 async fn post_config_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/config/sync", true, || {
-        run(&api, cmd_config_sync)
+        match api.backend.sync_config() {
+            Ok(document) => HttpResponse::Ok().json(document),
+            Err(e) => error_response(&e),
+        }
     })
 }
 

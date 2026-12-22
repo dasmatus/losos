@@ -26,12 +26,9 @@ def ready(status, body):
     assert json.loads(body)["ready"] is True, body
 
 
-def pushed(status, body):
-    # The first push to LosOS Repos carries the whole tree and holds the
-    # lock an Apply needs: minutes under TCG, past nginx's timeout.
+def configured(status, body):
     assert status == 200, status
-    sync = json.loads(body)["sync"]
-    assert sync["state"] == "ok", sync
+    assert json.loads(body)["enabled"] is True, body
 
 
 def apply_settings(settings):
@@ -40,8 +37,14 @@ def apply_settings(settings):
     owner = json.dumps({"name": "owner", "password": "Correct-horse-9-battery"})
     token = post("/api/setup/claim", owner, {"Content-Type": "application/json"})["token"]
     auth = {"Authorization": f"Bearer {token}"}
-    answer("/api/config", pushed, 3600, auth)
+    # Pressed at once, as a new owner does. The first copy of the whole tree
+    # to LosOS Repos is usually still running, minutes under TCG.
+    print(answer("/api/config", configured, 600, auth))
+    pressed = time.monotonic()
     job = post("/api/apply", settings, {**auth, "Content-Type": "text/plain"})["job"]
+    waited = time.monotonic() - pressed
+    print(f"Apply answered after {waited:.0f} s")
+    assert waited < 300, waited
     message = ""
 
     def settled(status, body):

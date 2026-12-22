@@ -321,7 +321,9 @@ gehört. Das Konto wird bei der ersten Synchronisierung als Administrator
 von LosOS Repos angelegt. Ein Reconciler in lososd läuft alle 30 s:
 
 - er committet alles Uncommittete und pusht den Branch der Box, wenn LosOS
-  Git zurückliegt;
+  Git zurückliegt. Der erste Push einer neuen Box trägt den ganzen Baum und
+  kann Minuten dauern. Die Historie zeigt so lange *Wartet*, und Anwenden
+  funktioniert währenddessen;
 - wenn LosOS Repos voraus ist, weil du das Repository geklont,
   `modules/overrides.nix` bearbeitet und gepusht hast, prüft er das neue
   `overrides.nix` so, wie Apply geprüft wird, spult per Fast-Forward darauf

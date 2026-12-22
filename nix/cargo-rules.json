@@ -1411,8 +1411,8 @@
     "backend/src/io_backend.rs": {
       "constant": 19,
       "free-function": 57,
-      "long-doc-comment": 19,
-      "short-name": 3
+      "long-doc-comment": 17,
+      "short-name": 2
     },
     "backend/src/jsx.rs": {
       "constant": 8,
@@ -1442,9 +1442,9 @@
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 64,
-      "long-doc-comment": 30,
-      "short-name": 60
+      "free-function": 61,
+      "long-doc-comment": 28,
+      "short-name": 57
     },
     "backend/src/losos/mesh.rs": {
       "free-function": 4,
@@ -1817,8 +1817,7 @@
       "long-doc-comment": 1
     },
     "backend/tests/rebuild_supervisor.rs": {
-      "constant": 2,
-      "long-doc-comment": 1
+      "constant": 2
     },
     "backend/tests/recovery.rs": {
       "constant": 1,

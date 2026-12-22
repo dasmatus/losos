@@ -20,6 +20,7 @@ pub mod device_backups;
 mod heal;
 mod mesh;
 mod pull;
+pub(crate) mod sync;
 pub(crate) use mesh::cmd_mesh_sync;
 
 /// Anything the commands need from the outside world.
@@ -348,9 +349,10 @@ pub trait Losos {
     /// # Errors
     /// When git cannot move the branch.
     fn config_fast_forward(&mut self, to: &str) -> anyhow::Result<()>;
+    /// Make the commit `sha` the head of the remote's `branch`.
     /// # Errors
     /// When the push fails.
-    fn config_push(&mut self, url: &str, branch: &str) -> anyhow::Result<()>;
+    fn config_push(&mut self, url: &str, branch: &str, sha: &str) -> anyhow::Result<()>;
     /// A file as it is at `rev`, or `None` when that commit has no such file.
     /// # Errors
     /// When git cannot read the commit.
@@ -2068,116 +2070,6 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     }))
 }
 
-/// Bring the box and LosOS Repos in step, once, and report
-/// (`POST /api/config/sync`, and the daemon's reconciler every half minute).
-///
-/// The decision is [`crate::config_repo::plan_sync`] over the two branch
-/// heads; what happens on each answer is written out in [`try_sync`]. Every
-/// way this can fail is a *report*, not an error: LosOS Repos not up yet is the
-/// normal state of a box in its first minutes, and the owner reads the
-/// outcome on the History pane either way.
-pub(crate) fn cmd_config_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
-    let last = l.load_sync_report()?.map(|report| report.detail);
-    let report = sync_once(l);
-    // Tried again every half minute, and said once.
-    if report.state == "error" && last.as_ref() != Some(&report.detail) {
-        tracing::warn!(error = %report.detail, "configuration sync failed");
-    }
-    l.save_sync_report(&report)?;
-    cmd_config(l)
-}
-
-fn sync_once<L: Losos>(l: &mut L) -> crate::config_repo::SyncReport {
-    use crate::config_repo::{NotUp, SyncReport};
-    let Some(repo) = l.config_repo() else {
-        return SyncReport::new(
-            "off",
-            "LosOS Repos is off on this box; changes are still committed here.",
-        );
-    };
-    match try_sync(l, &repo) {
-        Ok(report) => report,
-        Err(e) if e.downcast_ref::<NotUp>().is_some() => {
-            tracing::info!(reason = %e, "configuration sync: LosOS Repos is not up");
-            SyncReport::new("unavailable", e.to_string())
-        }
-        Err(e) => SyncReport::new("error", format!("{e:#}")),
-    }
-}
-
-/// One sync, with every effect spelled out in order.
-///
-///  1. anything uncommitted in `/etc/nixos` is committed, so the push below
-///     carries it (and so a box the installer left with no commit gets one);
-///  2. on LosOS Repos, the owner's account and the private repository are
-///     made if missing (both calls are idempotent);
-///  3. the remote branch is fetched and the plan decided;
-///  4. ahead → push. Behind → the pushed `overrides.nix` goes through the
-///     same two gates an Apply does, then the branch is fast-forwarded and a
-///     rebuild queued, unless one is running, in which case it waits.
-///     Diverged → reported; this box never force-pushes over the owner's
-///     commits and never merges on its own.
-fn try_sync<L: Losos>(
-    l: &mut L,
-    repo: &RepoConfig,
-) -> anyhow::Result<crate::config_repo::SyncReport> {
-    use crate::config_repo::{plan_sync, SyncPlan, SyncReport};
-
-    // Damaged by a power cut, the repository is repaired here with the files
-    // as they are. When its history could not be saved, a mirror with the old
-    // one reports diverged, which the History pane explains.
-    heal::Commit::of_loose_changes(l)?.make(l)?;
-    let Some(head) = l.config_head()? else {
-        return Ok(SyncReport::new(
-            "error",
-            "the configuration directory is not a git repository",
-        ));
-    };
-
-    if repo.via_server() {
-        ensure_owner(l, repo)?;
-        ensure_repo(l, repo, &head.branch)?;
-    }
-
-    let url = repo.remote();
-    let remote = l.config_fetch(&url, &head.branch)?;
-    let (local_in_remote, remote_in_local) = match remote.as_deref() {
-        Some(r) if r != head.sha => (
-            l.config_is_ancestor(&head.sha, r)?,
-            l.config_is_ancestor(r, &head.sha)?,
-        ),
-        _ => (false, false),
-    };
-    let short = |sha: &str| sha.chars().take(10).collect::<String>();
-    let mut report = match plan_sync(
-        Some(&head.sha),
-        remote.as_deref(),
-        local_in_remote,
-        remote_in_local,
-    ) {
-        SyncPlan::Nothing => SyncReport::new("ok", "LosOS Repos has this box's configuration."),
-        SyncPlan::Push => {
-            l.config_push(&url, &head.branch)?;
-            let mut r = SyncReport::new("ok", format!("Pushed {} to LosOS Repos.", short(&head.sha)));
-            r.remote_head = Some(head.sha.clone());
-            return Ok(r);
-        }
-        SyncPlan::FastForward => pull::Pull {
-            appliance: l,
-            head: &head.sha,
-            remote: remote.as_deref().expect("a fast-forward has a remote head"),
-        }
-        .take()?,
-        SyncPlan::Diverged => SyncReport::new(
-            "diverged",
-            "LosOS Repos and this box have each moved on, so the box keeps its own configuration. \
-             Reset the branch on LosOS Repos to the box's commit, or push again from a fresh clone.",
-        ),
-    };
-    report.remote_head = remote;
-    Ok(report)
-}
-
 /// The gates an Apply goes through, over a pushed `overrides.nix`: the
 /// shape, the option document, and the edge gate (`crate::edge`), so a
 /// commit that turns sharing on with no edge in reach is refused the same
@@ -2470,6 +2362,7 @@ pub(crate) fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, Str
 
 #[cfg(test)]
 mod tests {
+    use super::sync::tests::cmd_config_sync;
     use super::*;
     use crate::fake::FakeLosos;
     #[cfg(test)]
