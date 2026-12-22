@@ -46,13 +46,13 @@
 let
   lososPkgs = import ../packages.nix { inherit pkgs; };
 
-  # Pictures for the nudity warning's stand-in model (nudity-stand-in.py):
-  # red ones are flagged, green ones are not.
-  squares = pkgs.runCommand "chat-test-squares" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-    mkdir $out
-    magick -size 480x320 xc:'#d01010' $out/red.png
-    magick -size 480x320 xc:'#10b030' $out/green.png
-  '';
+  squares = import ./chat-squares.nix { inherit pkgs; };
+
+  # The browser's script and the modules it imports.
+  browserSrc = pkgs.lib.fileset.toSource {
+    root = ./.;
+    fileset = pkgs.lib.fileset.unions [ ./chat-browser.ts ./chat-layout-shots.ts ./chat-unlock.ts ];
+  };
 
   ui = import ./ui-without-lab.nix { inherit pkgs lososPkgs; };
 
@@ -477,7 +477,7 @@ pkgs.testers.nixosTest {
 
     def browser(phase):
         run = subprocess.Popen(
-            ["${pkgs.bun}/bin/bun", "${./chat-browser.ts}", phase, SHOTS],
+            ["${pkgs.bun}/bin/bun", "${browserSrc}/chat-browser.ts", phase, SHOTS],
             env=browser_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
         # How loaded the box is while the page works, in case a step stalls.

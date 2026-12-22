@@ -545,17 +545,16 @@ pub trait Losos {
     /// # Errors
     /// When the record exists but cannot be deleted.
     fn remove_installed(&mut self, id: &str) -> anyhow::Result<()>;
-    /// One bounded HTTPS GET from a catalog host, checked against the
-    /// allowlist in `crate::store` first.
-    /// # Errors
-    /// When the fetch cannot be made (the source cannot be reached or answers
-    /// too much); the caller turns that into its checked-in fallback.
-    fn store_fetch(
+    /// What one catalogue source holds now ([`crate::store::Shelves`]).
+    fn store_shelf(
         &mut self,
-        url: &str,
-        max_bytes: usize,
-        timeout_secs: u32,
-    ) -> anyhow::Result<String>;
+        shelf: &crate::store::Shelf,
+        look: crate::store::Look,
+    ) -> crate::store::Shown;
+    /// A catalogue row the box keeps, by its id.
+    fn store_kept(&mut self, _id: &str) -> Option<crate::store::StoreItem> {
+        None
+    }
     /// A fresh opaque token for an install record or a share: 192 bits from
     /// the system random source on a box, a counter in the fake.
     /// # Errors

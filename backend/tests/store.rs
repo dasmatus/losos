@@ -5,7 +5,7 @@
 use assert_fs::TempDir;
 use losos_ctl::fake::FakeLosos;
 use losos_ctl::io_backend::{IoLosos, Paths};
-use losos_ctl::losos::Losos;
+use losos_ctl::store::Wire;
 use losos_ctl::store::{self, Forbidden, InstallRequest, ShareRequest, StoreKind};
 use serde_json::{json, Value};
 
@@ -93,18 +93,7 @@ fn a_docker_service_needs_an_administrator() {
 }
 
 #[test]
-fn a_hosted_remote_mcp_entry_is_rejected_by_both_sources() {
-    // MCPHub: a cloud-only row and an install command that wraps a hosted
-    // SaaS endpoint. Neither is an install on this box.
-    let mcphub = r#"[
-      {"id":"hosted","name":"Hosted Remote","installCommand":"npx mcp-remote https://mcp.linear.app/mcp"},
-      {"id":"cloud","name":"Cloud Only","repositoryUrl":"https://linear.app"},
-      {"id":"local","name":"Local Filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
-    ]"#;
-    let items = store::parse_mcphub(mcphub);
-    let ids: Vec<_> = items.iter().map(|i| i.id.as_str()).collect();
-    assert_eq!(ids, ["mcp:mcphub:local"]);
-
+fn a_hosted_remote_mcp_entry_is_rejected() {
     // OpenChamber registry: hosted SaaS MCP endpoints, no local command.
     let registry = r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
@@ -159,14 +148,6 @@ fn a_local_command_and_a_loopback_http_mcp_are_kept() {
 fn the_served_mcp_list_contains_no_hosted_entry() {
     let mut fake = FakeLosos::new();
     fake.store_responses.insert(
-        store::MCPHUB_URL.to_string(),
-        r#"[
-          {"id":"hosted","name":"Hosted","installCommand":"npx mcp-remote https://mcp.linear.app/mcp"},
-          {"id":"local","name":"Local Filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
-        ]"#
-        .into(),
-    );
-    fake.store_responses.insert(
         store::OPENCHAMBER_REGISTRY_URL.to_string(),
         r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
@@ -179,18 +160,28 @@ fn the_served_mcp_list_contains_no_hosted_entry() {
     name: 'Own Service',
     components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
   },
+  {
+    id: 'own-notes',
+    name: 'Own Notes',
+    components: [{ kind: 'mcp', local: { command: ['npx', 'own-notes'] } }],
+  },
 ];"
         .into(),
     );
 
-    let list = store::mcps(&mut store::LososWire(&mut fake));
+    let list = store::Catalogue::mcps(&mut fake, store::Look::Now);
     // The loopback service is not hosted, but it is not something the box
-    // installs either (nothing to run), so only the package is listed.
-    assert_eq!(list.total, 1);
-    assert_eq!(
-        list.items[0].install_ref,
-        "npm:@modelcontextprotocol/server-filesystem"
-    );
+    // installs either (nothing to run), so only the package is listed,
+    // beside the servers checked in with the box.
+    let ids: Vec<_> = list
+        .items
+        .iter()
+        .map(|item| item.id.as_str())
+        .filter(|id| !id.starts_with("mcp:curated:"))
+        .collect();
+    assert_eq!(ids, ["mcp:openchamber:own-notes"]);
+    assert!(list.total > 1, "the checked-in servers are always listed");
+    assert!(list.unread.is_empty() && !list.refreshing);
     assert!(list.items.iter().all(|i| {
         !i.install_ref.contains("mcp.linear.app") && !i.install_ref.contains("mcp.notion.com")
     }));
@@ -342,7 +333,7 @@ fn the_file_backend_writes_the_aggregate_and_one_file_per_install() {
             .unwrap();
     assert_eq!(one["id"], record.id);
     assert_eq!(one["kind"], "mcp");
-    assert_eq!(one["source"], "MCPHub");
+    assert_eq!(one["source"], "LosOS");
     assert_eq!(one["installRef"], "npm:@modelcontextprotocol/server-memory");
     assert_eq!(one["target"], "box");
     assert!(one.get("assistantSlug").is_none());
@@ -392,17 +383,15 @@ fn concurrent_installs_each_keep_their_own_record() {
 }
 
 #[test]
-fn the_file_backend_refuses_a_loopback_or_plain_http_catalog_url() {
-    let dir = TempDir::new().unwrap();
-    let mut backend = IoLosos::new(paths_in(&dir));
+fn the_box_s_wire_refuses_a_loopback_or_plain_http_catalog_url() {
     for bad in [
         "http://127.0.0.1:8082/api/state",
         "https://localhost/api",
         "https://192.168.1.1/api",
-        "https://www.mcphub.ai@evil.example/x",
+        "https://hub.docker.com@evil.example/x",
         "http://169.254.169.254/latest/meta-data/",
     ] {
-        assert!(backend.store_fetch(bad, 1024, 1).is_err(), "{bad}");
+        assert!(store::Curl.get(bad, 1024, 1).is_err(), "{bad}");
     }
-    assert!(store::validate_fetch_url(store::MCPHUB_URL).is_ok());
+    assert!(store::CatalogueUrl::check(&store::ServiceQuery::Redis.url()).is_ok());
 }
