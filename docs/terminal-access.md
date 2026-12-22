@@ -300,10 +300,11 @@ lists in the command palette (`src/lib/app-menus.ts`); `given.rs` keeps only
 paths on the box and caps their number. A choice goes back to the page by name.
 
 The page is drawn at the system's text size times the person's zoom
-(`window/scale.rs`): Windows' `TextScaleFactor` from the registry, an iPhone's
-body text as the page measures it. WebKitGTK, WebView2 and Android's web
-view draw it by themselves, so there the app sets only the window's size and
-the person's zoom. On macOS 26 and later the window has an `NSGlassEffectView` under a
+(`window/scale.rs`). WebKitGTK, WebView2 and Android's web view draw the text
+size by themselves, so there the app sets only the window's size and the
+person's zoom. An iPhone's web view ignores a zoom, so `frame.js` measures the
+body text there and sets `-webkit-text-size-adjust`, up to twice the usual
+size. On macOS 26 and later the window has an `NSGlassEffectView` under a
 sidebar that lets it through, and `window/glass.rs` hands the page the slider,
 which macOS keeps in the undocumented `NSGlassTintAmount`.
 

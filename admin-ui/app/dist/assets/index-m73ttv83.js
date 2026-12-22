@@ -1,0 +1,2 @@
+import{e,t,o,a,Ir,r}from"/assets/index-447jmzsy.js";import{zl}from"/assets/index-b2b6zk9a.js";function gr({entry:n,label:i,className:l}){let m=r();return t("a",{href:zl(n),target:"_blank",rel:"noopener","data-help":n,className:a("inline-flex items-center gap-1 text-[12.5px] font-medium text-accent underline-offset-2 hover:underline",l),children:[e(o,{icon:Ir,size:14,strokeWidth:1.5,color:"currentColor","aria-hidden":"true"}),i??m("ui.whatToDo")]})}
+export{gr};
