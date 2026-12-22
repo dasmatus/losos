@@ -56,9 +56,7 @@ let
       ++ after;
     };
   option = name: { waitFor.selector = "[role=listbox] [role=option]:has-text('${name}')"; };
-  dialog = name: {
-    waitFor.selector = "dialog[open]:not(:has([role=listbox])):has-text('${name}')";
-  };
+  dialog = name: { waitFor.selector = "dialog[open] h2:has-text('${name}')"; };
   storage = "main h1";
   issue = "/repos/issues/p/GAR?open=GAR-1";
   reader = "article h2, article textarea, article [data-prop=priority]";
