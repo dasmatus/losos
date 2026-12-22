@@ -99,7 +99,7 @@ with subtest("the guest reaches the internet and nothing nearer"):
         assert machine(f"/cgi-bin/reach?{near}") == "closed", near
 
 with subtest("QEMU is a user of its own with no powers"):
-    qemu = box.succeed("pgrep -f qemu-system-x86_64 | tail -1").strip()
+    qemu = box.succeed("pgrep -f [q]emu-system-x86_64 | tail -1").strip()
     status = box.succeed(f"cat /proc/{qemu}/status")
     fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
     assert int(fields["CapEff"], 16) == 0 and fields["NoNewPrivs"].strip() == "1", status
@@ -107,7 +107,7 @@ with subtest("QEMU is a user of its own with no powers"):
 
 with subtest("a lapse switches it off cleanly, and a renewal finds its disk"):
     box.succeed(f"{docker} service scale --detach {name}=0")
-    box.wait_until_fails("pgrep -f qemu-system-x86_64", timeout=200)
+    box.wait_until_fails("pgrep -f [q]emu-system-x86_64", timeout=200)
     logs = box.succeed(f"{docker} service logs --raw {name} 2>&1")
     assert "guest: switching off" in logs, logs
     assert "did not switch off in time" not in logs, logs

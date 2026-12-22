@@ -61,9 +61,10 @@ pkgs.testers.runNixOSTest {
       enable = true;
       settings = {
         no-resolv = true;
-        address = [
-          "/edge.test/192.168.1.254"
-          "/internet.test/203.0.113.5"
+        local = "/test/";
+        host-record = [
+          "edge.test,192.168.1.254"
+          "internet.test,203.0.113.5"
         ];
       };
     };

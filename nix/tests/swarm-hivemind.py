@@ -129,9 +129,12 @@ with subtest("a box switched off: the Swarm moves its task and keeps answering")
     print(f"web runs on {task}; switching it off")
     victim.crash()
     def moved():
-        out = keep[0].succeed(
+        # The dead box may have been the Raft leader: the managers answer
+        # DeadlineExceeded until they elect another, so a failure is a "not yet".
+        code, out = keep[0].execute(
             f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}} {{{{.CurrentState}}}}'"
-        ).split()
+        )
+        out = out.split() if code == 0 else []
         return out and out[0] != task and out[1] == "Running" and out[0]
     now = until("the task on a living box", moved)
     host = next(n for n in keep if n.name == now)
