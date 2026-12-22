@@ -30,7 +30,7 @@ Kým je režim zapnutý, vedľa zvončeka na spodku bočného panela je značka
 s prečiarknutým okom. Keď na ňu podržíte ukazovateľ, uvidíte, prečo je
 zapnutý.
 
-![Nastavenia Váš účet v prezentačnom režime: polia E-mailová adresa a Nové heslo sú zakryté pruhovanými lištami a vedľa zvončeka v päte bočného panela je ikona prečiarknutého oka.](@site/docs/img/presentation-mode-sk.png)
+![Nastavenia Váš účet v prezentačnom režime: pole Nové heslo je zakryté pruhovanou lištou a vedľa zvončeka v päte bočného panela je ikona prečiarknutého oka.](@site/docs/img/presentation-mode-sk.png)
 
 ## Zapnutie a vypnutie
 

@@ -26,7 +26,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { CustomRole, LoginRules, PeopleResponse, PersonEntry, Role } from "@/lib/api";
+import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
@@ -265,7 +265,7 @@ function PeopleSection({
                   <p className="truncate text-sm leading-snug text-ink">{person.displayName}</p>
                   <p className="truncate text-[12.5px] leading-snug text-muted">
                     {person.name}
-                    {person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}
+                    {sharedApp("mail") && person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">

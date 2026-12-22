@@ -7,12 +7,13 @@ import { cn } from "@/lib/utils";
  *  title's place inside a folder or a person. */
 export function ViewHeader({
   title,
-  summary,
+  summary = "",
   lead = false,
   children,
 }: {
   title: string;
-  summary: string;
+  /** What the page is, on its title. */
+  summary?: string;
   lead?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -28,7 +29,7 @@ export function ViewHeader({
           lead
         )}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2 empty:hidden">{children}</div>
+      <div className="ml-auto flex flex-wrap items-center gap-2 empty:hidden">{children}</div>
     </div>
   );
 }

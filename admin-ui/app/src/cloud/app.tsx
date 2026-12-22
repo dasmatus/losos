@@ -29,6 +29,8 @@ import { TrashView } from "./trash";
 import { UploadsPanel } from "./uploads";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
 
+const IncomingCalls = React.lazy(() => import("@/calls/incoming"));
+
 /* LosOS Cloud at /cloud/: the person's files in the browser, beside the
  * desktop and phone apps that sync them. It is a document of its own (its
  * own nginx location and API, src/cloud/api.ts) in the box's one frame
@@ -51,7 +53,7 @@ export function CloudRoot() {
 }
 
 function Shell() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const connecting = pathname.startsWith("/connect/");
   const editing = pathname.startsWith("/edit/") || pathname.startsWith("/office/");
   const pageMenu = usePageMenu();
@@ -94,8 +96,8 @@ function Shell() {
         </ShellBody>
       ) : (
         <ShellBody sidebar={sidebar}>
-          {/* A vault has panes of its own and wants the width. */}
-          <PageColumn wide={pathname.startsWith("/notes")}>
+          {/* An open note has its links and outline beside it. */}
+          <PageColumn wide={pathname === "/notes" && new URLSearchParams(search).has("note")}>
             <OfflineBanner />
             <InstallOffer />
             <Routes>
@@ -119,6 +121,9 @@ function Shell() {
       )}
       <UploadsPanel />
       <PaletteHost enabled />
+      <React.Suspense fallback={null}>
+        <IncomingCalls />
+      </React.Suspense>
     </ShellFrame>
   );
 }

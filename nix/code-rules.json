@@ -99,7 +99,7 @@
       "constant": 3
     },
     "admin-ui/app/src/chat/calls.tsx": {
-      "constant": 6
+      "constant": 4
     },
     "admin-ui/app/src/chat/dialogs.tsx": {
       "constant": 2
@@ -396,9 +396,6 @@
     },
     "admin-ui/app/src/lib/mentions.ts": {
       "constant": 7
-    },
-    "admin-ui/app/src/lib/notification-center.ts": {
-      "constant": 3
     },
     "admin-ui/app/src/lib/nudity.ts": {
       "constant": 3
@@ -1075,9 +1072,6 @@
     },
     "admin-ui/app/tests/tour-fixtures.ts": {
       "constant": 9
-    },
-    "admin-ui/app/tests/tracker.browser.ts": {
-      "constant": 3
     },
     "admin-ui/app/tests/tv-fixtures.ts": {
       "constant": 8

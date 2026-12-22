@@ -41,6 +41,10 @@ async function open(path: string, width = 1680): Promise<{ page: Page; errors: s
   await page.route('**/cloud/api/devices', (route) =>
     route.fulfill(json({ devices: [{ id: 1, name: 'Laptop', created: 1_700_000_000, lastUsed: 1_700_000_000 }] })),
   );
+  const home = { id: 5, path: 'Home.md', size: 9, mtime: 1, etag: 'a', title: null, aliases: [], tags: [], links: [], private: false };
+  await page.route('**/cloud/api/notes/vault**', (route) =>
+    route.fulfill(json({ root: 'Notes', name: 'Notes', folderId: 7, notes: [home], canvases: [], files: [], folders: [] })),
+  );
   await page.goto(`${origin}${path}`);
   return { page, errors, close: () => context.close() };
 }
@@ -69,6 +73,17 @@ for (const [place, title] of [
     await close();
   });
 }
+
+await check('Notes has the same head and column, and an open note more room', async () => {
+  const { page, close } = await open('/cloud/notes');
+  await page.locator('[data-page-column] [data-view-header] [data-new-note]').waitFor();
+  const width = () => page.locator('[data-page-column]').evaluate((el) => el.getBoundingClientRect().width);
+  assert.equal(await width(), 1152);
+  await page.locator('[data-note-row="Home.md"] a').click();
+  await page.waitForSelector('[data-note="Home.md"]');
+  assert.ok((await width()) > 1152);
+  await close();
+});
 
 await check('the page an app opens to sign in has the background too', async () => {
   const { page, close } = await open('/cloud/connect/abc');
