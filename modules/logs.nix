@@ -15,10 +15,9 @@
 #                   json-file driver limits.
 #   nginx           /var/log/nginx/*.log, rotated by nixpkgs' own rule
 #                   weekly; this adds a size bound for a busy week.
-#   lososd          audit.log (one line per admin call), moderation.log
-#                   and rebuild.log (every Apply appends a whole
-#                   nixos-rebuild) are lososd's
-#                   own; rotated at 10 MiB, three kept.
+#   lososd          audit.log (one line per admin call) and moderation.log
+#                   are lososd's own; rotated at 10 MiB, three kept. A
+#                   rebuild's output is in the journal.
 #   nix             A compressed build log per derivation built on the
 #                   machine, under /nix/var/log/nix/drvs. The garbage
 #                   collector leaves them, so they are cleaned after 30 days.
@@ -50,12 +49,9 @@ in
       # The moderators' log (backend/src/moderation.rs) is opened per line
       # too, created 0600; the Moderation pane reads the current file only.
       losos-moderation.path = "/var/lib/losos/moderation.log";
-      # A rebuild unit holds rebuild.log open in append mode for as long as
-      # it runs, so the file is copied and truncated in place.
-      losos-rebuild = {
-        path = "/var/lib/losos/rebuild.log";
-        copytruncate = true;
-      };
     };
   };
+
+  # Rebuilds logged to this file once; nothing writes or reads it now.
+  systemd.tmpfiles.rules = lib.mkIf lososd [ "r /var/lib/losos/rebuild.log" ];
 }

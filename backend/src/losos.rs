@@ -17,6 +17,7 @@ use crate::overrides::{parse_settings, DEFAULT_OVERRIDES_NIX};
 use serde_json::{json, Value};
 
 pub mod device_backups;
+mod heal;
 mod mesh;
 mod pull;
 pub(crate) use mesh::cmd_mesh_sync;
@@ -46,10 +47,10 @@ pub trait Losos {
     /// # Errors
     /// When the rebuild unit cannot be started.
     fn spawn_rebuild(&mut self, job: &str) -> anyhow::Result<()>;
-    /// Last non-empty line of the rebuild log, or `""`.
+    /// Last non-empty line `job`'s rebuild has printed, or `""`.
     /// # Errors
-    /// When the rebuild log exists but cannot be read.
-    fn rebuild_log_tail(&mut self) -> anyhow::Result<String>;
+    /// When what it printed cannot be read.
+    fn rebuild_log_tail(&mut self, job: &str) -> anyhow::Result<String>;
     /// # Errors
     /// When the job counter cannot be kept.
     fn next_job_id(&mut self) -> anyhow::Result<String>;
@@ -328,12 +329,11 @@ pub trait Losos {
     /// # Errors
     /// When git cannot make the commit.
     fn config_commit(&mut self, subject: &str, body: &str) -> anyhow::Result<Option<String>>;
-    /// Make `/etc/nixos` a fresh repository with the files as they are when
-    /// an interrupted write corrupted `.git` beyond git's own repair, so the
-    /// box keeps rebuilding and the mirror follows again.
+    /// Check the repository of `/etc/nixos` and repair one a power cut
+    /// damaged, keeping the files. Whether it was damaged.
     /// # Errors
-    /// When git cannot set the repository right.
-    fn config_repair(&mut self) -> anyhow::Result<()>;
+    /// When it cannot be checked or set right.
+    fn config_heal(&mut self) -> anyhow::Result<bool>;
     /// The remote branch's head after fetching it, `None` when the remote
     /// has no such branch yet. A remote that cannot be reached is a
     /// [`crate::config_repo::NotUp`] error.
@@ -840,7 +840,11 @@ pub(crate) fn commit_settings<L: Losos>(
 ) -> Value {
     let changes = crate::overrides::describe_changes(before, after);
     let (subject, body) = crate::overrides::commit_message(title, &changes);
-    match l.config_commit(&subject, &body) {
+    let commit = heal::Commit {
+        subject: &subject,
+        body: &body,
+    };
+    match commit.make_for_a_build(l) {
         Ok(Some(sha)) => Value::String(sha),
         Ok(None) => Value::Null,
         Err(e) => {
@@ -2073,7 +2077,12 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// normal state of a box in its first minutes, and the owner reads the
 /// outcome on the History pane either way.
 pub(crate) fn cmd_config_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
+    let last = l.load_sync_report()?.map(|report| report.detail);
     let report = sync_once(l);
+    // Tried again every half minute, and said once.
+    if report.state == "error" && last.as_ref() != Some(&report.detail) {
+        tracing::warn!(error = %report.detail, "configuration sync failed");
+    }
     l.save_sync_report(&report)?;
     cmd_config(l)
 }
@@ -2092,21 +2101,8 @@ fn sync_once<L: Losos>(l: &mut L) -> crate::config_repo::SyncReport {
             tracing::info!(reason = %e, "configuration sync: LosOS Repos is not up");
             SyncReport::new("unavailable", e.to_string())
         }
-        Err(e) => {
-            tracing::warn!(error = ?e, "configuration sync failed");
-            SyncReport::new("error", format!("{e:#}"))
-        }
+        Err(e) => SyncReport::new("error", format!("{e:#}")),
     }
-}
-
-/// Whether a commit error means the repository itself is broken, rather
-/// than something else (e.g. a permission problem) that repairing would
-/// not fix.
-fn repository_broken(error: &anyhow::Error) -> bool {
-    let text = format!("{error:#}");
-    text.contains("not a git repository")
-        || text.contains("corrupted loose reference")
-        || text.contains("corrupted loose object")
 }
 
 /// One sync, with every effect spelled out in order.
@@ -2127,32 +2123,16 @@ fn try_sync<L: Losos>(
 ) -> anyhow::Result<crate::config_repo::SyncReport> {
     use crate::config_repo::{plan_sync, SyncPlan, SyncReport};
 
-    let subject = if l.config_head()?.is_none() {
-        "Configuration as installed"
-    } else {
-        "Uncommitted changes"
-    };
-    // A box that has stopped being a repository — an interrupted write can
-    // corrupt `.git` beyond git's own repair — is made one again with the
-    // files as they are, so the box keeps rebuilding and the mirror follows.
-    // The history is new; a mirror with the old one reports diverged, which
-    // the History pane explains.
-    let committed = match l.config_commit(subject, "") {
-        Ok(v) => v,
-        Err(e) if repository_broken(&e) => {
-            tracing::warn!(error = ?e, "the configuration repository is broken; making a fresh one");
-            l.config_repair()?;
-            l.config_commit(subject, "")?
-        }
-        Err(e) => return Err(e),
-    };
+    // Damaged by a power cut, the repository is repaired here with the files
+    // as they are. When its history could not be saved, a mirror with the old
+    // one reports diverged, which the History pane explains.
+    heal::Commit::of_loose_changes(l)?.make(l)?;
     let Some(head) = l.config_head()? else {
         return Ok(SyncReport::new(
             "error",
             "the configuration directory is not a git repository",
         ));
     };
-    let _ = committed;
 
     if repo.via_server() {
         ensure_owner(l, repo)?;
@@ -2312,11 +2292,7 @@ fn try_follow<L: Losos>(
             false,
         ));
     }
-    if l.config_head()?.is_none() {
-        l.config_commit("Configuration as installed", "")?;
-    } else {
-        l.config_commit("Uncommitted changes", "")?;
-    }
+    heal::Commit::of_loose_changes(l)?.make_for_a_build(l)?;
     if l.config_head()?.is_none() {
         return Ok((
             SyncReport::new(
@@ -2452,14 +2428,14 @@ fn ensure_repo<L: Losos>(l: &mut L, repo: &RepoConfig, branch: &str) -> anyhow::
 /// implementation detail of one call path, not a promise, and the admin UI
 /// should not have to depend on it. Absent when idle: there is no job.
 /// # Errors
-/// When the state or the rebuild log cannot be read.
+/// When the state or the rebuild's output cannot be read.
 pub fn cmd_status<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let s = l.load_state()?;
     let Some(rb) = s.rebuild else {
         return Ok(json!({ "state": "idle", "progress": 0, "message": "" }));
     };
     if rb.state == RebuildState::Building {
-        let tail = l.rebuild_log_tail()?;
+        let tail = l.rebuild_log_tail(&rb.job)?;
         let message = if tail.is_empty() { rb.message } else { tail };
         return Ok(json!({
             "state": RebuildState::Building.as_str(),
@@ -2478,7 +2454,7 @@ pub fn cmd_status<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 /// Map a finished unit's exit code to the state the UI should show.
 ///
-/// On failure the last log line is appended, because "exit 1" alone tells the
+/// On failure the reason from the log is appended, because "exit 1" alone tells the
 /// user nothing about which Nix expression blew up.
 pub(crate) fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, String) {
     if code == 0 {

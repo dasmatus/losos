@@ -48,7 +48,7 @@ in
 
     systemd.services = lib.mkMerge [
       {
-        lososd.environment = {
+        lososd.environment = import ../nix/durable-git.nix // {
           LOSOS_OPTIONS_FILE = "/etc/losos/options.json";
           LOSOS_CONFIG_DIR = "/etc/nixos";
         }

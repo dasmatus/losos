@@ -6,14 +6,14 @@
 //! survives, and [`start_supervisor`] re-attaches a watcher to it when the new
 //! daemon process comes up.
 //!
-//! The watcher, the poll, the log tail and the `systemd-run` call are
+//! The unit writes to the journal, where Settings › Logs and a problem
+//! report read it too ([`output`]). The watcher, the poll and `systemd-run` are
 //! `losos-unit-watch` (losos-project/common). What stays here is LosOS's:
 //! the unit's name, the `nixos-rebuild` command, and where the outcome goes
 //! (`state.json`, under the state lock).
 //!
 //! **Do not add `--collect`.** The unit's `ExecMainStatus` has to stay readable
-//! after it exits, which is how the exit code is recovered. Dead units are
-//! cleaned up by the reboot anyway: the appliance root is a tmpfs.
+//! after it exits, which is how the exit code is recovered. A reboot cleans up.
 
 use crate::io_backend::{read_state, write_state, IoLosos, Paths};
 use crate::losos::unit_outcome;
@@ -23,10 +23,11 @@ use std::path::Path;
 use std::thread::JoinHandle;
 
 pub use losos_unit_watch::{Poll, Units};
+pub use output::Output;
 
 /// How long a log line may be before the UI gets an unreadable wall of text.
 pub const LOG_LINE_CAP: u64 = LogBound::LineChars.value();
-/// Bytes of the tail of the rebuild log to consider.
+/// Bytes of the tail of a log file to consider.
 pub const LOG_WINDOW: u64 = LogBound::WindowBytes.value();
 /// Consecutive unreadable polls tolerated before the unit counts as gone.
 pub const MAX_UNKNOWN_POLLS: u32 = Patience::UnknownPolls.count();
@@ -46,7 +47,7 @@ pub fn last_log_line(lines: &[String]) -> String {
     Tail::last_line(lines)
 }
 
-/// Last non-empty line of the rebuild log, reading only its end.
+/// Last non-empty line of the log at `path`, reading only its end.
 #[must_use]
 pub fn log_tail(path: &Path) -> String {
     Tail::of_file(path)
@@ -68,24 +69,22 @@ pub fn poll_named(unit: &str) -> Poll {
 
 /// The `nixos-rebuild` invocation the transient unit runs.
 ///
-/// `--impure` is load-bearing, not a convenience: flake.nix reads
-/// `modules/install-target.nix` and `modules/overrides.nix` from `/etc/nixos`
-/// when it can, so a remote `losos.upgradeFlakeUri` keeps this box's drives,
-/// firmware mode, unlock mode and settings. The nightly upgrade passes the
-/// same flag (modules/updates.nix). Under the default local `flake_ref` both
-/// files are in-tree and the flag changes nothing.
+/// `--impure` is load-bearing: flake.nix reads `install-target.nix` and
+/// `overrides.nix` from `/etc/nixos/modules`, so a remote
+/// `losos.upgradeFlakeUri` keeps this box's drives, firmware mode, unlock
+/// mode and settings. The nightly upgrade passes it too (modules/updates.nix).
 pub(crate) fn rebuild_command(flake_ref: &str) -> [&str; 5] {
     ["nixos-rebuild", "switch", "--flake", flake_ref, "--impure"]
 }
 
 /// The shipped [`Units`] for rebuilds: `losos-rebuild-<job>` running
-/// [`rebuild_command`], its output appended to the rebuild log.
+/// [`rebuild_command`], its output in the journal under the unit's name.
 #[must_use]
 pub fn rebuilds(paths: &Paths) -> Systemd {
     Systemd {
         prefix: UNIT_PREFIX.to_string(),
         description: "losos rebuild".to_string(),
-        log: Some(paths.rebuild_log()),
+        log: None,
         command: rebuild_command(&paths.flake_ref)
             .map(str::to_string)
             .to_vec(),
@@ -94,10 +93,8 @@ pub fn rebuilds(paths: &Paths) -> Systemd {
 
 /// The `systemd-run` arguments that start `job`'s transient unit.
 ///
-/// `--setenv=PATH` with no value hands the unit lososd's own PATH:
-/// systemd-run resolves `nixos-rebuild` against lososd's PATH
-/// (modules/daemon.nix puts it there), and PID 1's compiled-in PATH holds
-/// neither `nix` nor `git`.
+/// `--setenv=PATH` hands it lososd's own PATH (modules/daemon.nix), since
+/// PID 1's holds neither `nix` nor `git`.
 #[must_use]
 pub fn launch_args(paths: &Paths, job: &str) -> Vec<String> {
     rebuilds(paths).transient(job).args()
@@ -135,9 +132,9 @@ fn finish_locked(paths: &Paths, job: &str, st: RebuildState, progress: i64, mess
 }
 
 /// Where a rebuild's outcome goes: `state.json`.
-struct Rebuilds(IoLosos);
+struct Rebuilds<O>(IoLosos, O);
 
-impl Record for Rebuilds {
+impl<O: Output> Record for Rebuilds<O> {
     fn finished(&self, job: &str, end: End) {
         let (st, progress, message) = match end {
             End::Vanished => (
@@ -145,7 +142,7 @@ impl Record for Rebuilds {
                 0,
                 "rebuild unit vanished (reboot or manual stop mid-rebuild) — system state unknown; apply again to retry".to_string(),
             ),
-            End::Exited(code) => unit_outcome(code, &log_tail(&self.0.paths.rebuild_log())),
+            End::Exited(code) => unit_outcome(code, &self.1.reason(job)),
         };
         let _guard = self.0.lock_state();
         finish_locked(&self.0.paths, job, st, progress, message);
@@ -174,15 +171,15 @@ impl Record for Rebuilds {
 
 /// Watch a transient unit to completion and record the result. Blocking: call
 /// it on its own thread.
-pub fn watch_unit(backend: &IoLosos, job: &str, units: &mut dyn Units) {
-    Watch::run(job, units, &Rebuilds(backend.clone()));
+pub fn watch_unit<U: Units + Output>(backend: &IoLosos, job: &str, units: &mut U) {
+    let output = units.clone();
+    Watch::run(job, units, &Rebuilds(backend.clone(), output));
 }
 
 /// Start a rebuild for `job` and watch it in the background.
 ///
 /// If `systemd-run` cannot be started at all, the tracked rebuild is flipped
-/// straight to failed; otherwise the UI would sit at "building" forever with
-/// no watcher on the way.
+/// straight to failed, or the UI would sit at "building" forever.
 pub(crate) fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> {
     // The handle is dropped, which detaches the watcher: it outlives the
     // command that queued the rebuild by design.
@@ -194,32 +191,35 @@ pub(crate) fn spawn_rebuild(backend: &IoLosos, job: &str) -> anyhow::Result<()> 
 ///
 /// # Errors
 /// When the watcher thread cannot be started.
-pub fn spawn_rebuild_with<U: Units>(
+pub fn spawn_rebuild_with<U: Units + Output>(
     backend: &IoLosos,
     job: &str,
     units: U,
 ) -> anyhow::Result<JoinHandle<()>> {
-    Watch::spawn(job, units, Rebuilds(backend.clone()))
+    let output = units.clone();
+    Watch::spawn(job, units, Rebuilds(backend.clone(), output))
         .map_err(|detail| anyhow::anyhow!("failed to start rebuild: {detail}"))
 }
 
 /// Re-attach a watcher to an in-flight rebuild at daemon startup.
 ///
-/// Load-bearing: `nixos-rebuild switch` restarts `lososd` during activation,
-/// killing the watcher thread that started the rebuild. Without this, a state
-/// file that says `building` would stay that way forever and the admin UI
-/// would spin indefinitely.
+/// Load-bearing: `nixos-rebuild switch` restarts `lososd`, killing the watcher
+/// thread. Without this, `state.json` would say `building` forever.
 pub fn start_supervisor(backend: &IoLosos) {
-    // Detached on purpose: the daemon's job here is to get a watcher running,
-    // not to wait for the rebuild.
+    // Detached on purpose: nothing here waits for the rebuild.
     let _ = start_supervisor_with(backend, rebuilds(&backend.paths));
 }
 
 /// [`start_supervisor`] over an explicit [`Units`]. `None` means the state
 /// file recorded no rebuild in flight, so nothing was spawned.
-pub fn start_supervisor_with<U: Units>(backend: &IoLosos, units: U) -> Option<JoinHandle<()>> {
-    Watch::reattach(units, Rebuilds(backend.clone()))
+pub fn start_supervisor_with<U: Units + Output>(
+    backend: &IoLosos,
+    units: U,
+) -> Option<JoinHandle<()>> {
+    let output = units.clone();
+    Watch::reattach(units, Rebuilds(backend.clone(), output))
 }
 
+mod output;
 #[cfg(test)]
 mod tests;

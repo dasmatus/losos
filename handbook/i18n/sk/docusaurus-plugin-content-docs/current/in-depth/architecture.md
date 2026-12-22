@@ -434,7 +434,7 @@ rovnakom zväzku ako `/nix`, takže záznam, ktorý rastie bez konca, skončí
 nočnou prestavbou, ktorá nemá kde zostavovať. Žurnál má strop
 `losos.logs.journalMaxUse` (512 MB) a mesiac. Docker si
 nechá tri súbory po 10 MiB na kontajner pre služby Swarmu a kontajnery, čo
-pokrýva LosOS Cloud, LosOS Repos aj aplikácie, lebo zapisujú na stdout. logrotate otáča `audit.log` a `rebuild.log` démona
+pokrýva LosOS Cloud, LosOS Repos aj aplikácie, lebo zapisujú na stdout. logrotate otáča `audit.log` a `moderation.log` démona
 lososd pri 10 MB a pravidlu pre nginx, ktoré dodáva nixpkgs, pridáva hranicu
 20 MB. Pravidlo tmpfiles maže záznamy zostavení Nixu staršie ako 30 dní,
 ktoré zberač odpadu nechá tak. libvirt otáča svoje súbory
