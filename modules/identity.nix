@@ -520,7 +520,6 @@ in
           ${passPerson}
         '';
         "/api/".extraConfig = askSignIn;
-        "= /api/vms/images".extraConfig = askSignIn;
         "= /api/market/llm/chat".extraConfig = askSignIn;
       }
       # LosOS Login's cookie is Secure, so the pages without JavaScript are
