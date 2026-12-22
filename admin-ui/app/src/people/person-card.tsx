@@ -3,35 +3,29 @@ import { ProfileCard } from "@/components/profile-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLoaded } from "@/home/load";
-import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
-import { canHandTo, chatWithHref, composeMailHref } from "@/lib/intents";
 import { useSiteLink } from "@/lib/site";
-import { Mail, MessageSquare, MessagesSquare, Phone } from "@keyline-icons/react";
-import { joinRooms, mailWith, sharedRooms, writtenBy, type SharedRoom } from "./activity";
-import { ActivityList } from "./activity-list";
-import { BookButton } from "./book-button";
-import { mailLines, mapLoaded, roomLines, writtenLines } from "./happenings";
+import { ArrowRight } from "@keyline-icons/react";
+import { Reaching } from "./actions";
+import type { SharedRoom } from "./activity";
+import { InCommon } from "./in-common";
+import { Medal } from "./page/medal";
+import { pagedProfile } from "./page/api";
 import { meet, type Met, type Who } from "./who";
 
 /* What a person's name or picture opens anywhere on the box: their profile
- * in miniature, adding them to contacts, reaching them, and what the reader
- * shares with them in LosOS Chat, Mail and Forum. The box answers each part
- * for the reader alone, so the card shows nothing they could not open. */
+ * in miniature with the accolades they put first, adding them to contacts,
+ * reaching them, and what the reader shares with them in LosOS Chat, Mail
+ * and Forum. The box answers each part for the reader alone, so the card
+ * shows nothing they could not open. */
 
-function Reach({ href, icon, label }: { href: string; icon: IconComponent; label: string }) {
-  return (
-    <a href={href} aria-label={label} title={label} className={buttonVariants({ variant: "secondary", size: "icon-sm" })}>
-      <KeylineIcon icon={icon} size={15} aria-hidden="true" />
-    </a>
-  );
-}
+/** How many accolades the card has room for. */
+const topAccolades = 3;
 
 function Actions({ met }: { met: Met }) {
   const t = useT();
   const link = useSiteLink();
-  const chat = canHandTo("chat") ? met.matrixId : undefined;
-  const mail = canHandTo("mail") ? met.emails[0] : undefined;
   if (met.self) {
     return (
       <div className="px-4 pb-4">
@@ -44,32 +38,40 @@ function Actions({ met }: { met: Met }) {
   }
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
-      <BookButton met={met} />
-      {chat !== undefined && <Reach href={chatWithHref(chat)} icon={MessageSquare} label={t("contacts.act.chat")} />}
-      {chat !== undefined && <Reach href={chatWithHref(chat, { call: "voice" })} icon={Phone} label={t("contacts.act.call")} />}
-      {mail !== undefined && <Reach href={composeMailHref({ to: [mail] })} icon={Mail} label={t("contacts.act.mail")} />}
+      <Reaching met={met} />
     </div>
   );
 }
 
-function Activity({ met, live }: { met: Met; live: readonly SharedRoom[] }) {
+/** The accolades they put first, and the way to the whole page. */
+function Proud({ name }: { name: string }) {
   const t = useT();
-  const rooms = useLoaded(!met.self && canHandTo("chat"), async (signal) => {
-    const listed = await sharedRooms(met, { signal }).catch(() => []);
-    return joinRooms(listed, live);
-  });
-  const mail = useLoaded(!met.self && canHandTo("mail"), (signal) => mailWith(met, { signal }));
-  const forum = useLoaded(met.name !== null, (signal) => writtenBy(met, { signal }));
-  const parts = [rooms, mail, forum];
-  if (parts.every((part) => part.state === "absent")) return null;
-  const empty = parts.every((part) => part.state === "absent" || (part.state === "ready" && part.value.length === 0));
-  if (empty && met.self) return null;
+  const link = useSiteLink();
+  const page = useLoaded(true, (signal) => pagedProfile(name, { signal }));
+  if (page.state === "absent") return null;
+  const accolades = page.state === "ready" ? (page.value.page?.accolades ?? []) : [];
   return (
-    <div className="flex flex-col gap-3 border-t border-hair px-2 py-3">
-      {empty && <p className="px-2 text-[13px] text-ink">{t("profile.card.none")}</p>}
-      <ActivityList id="chat" icon={MessageSquare} title={t("shell.nav.chat")} items={mapLoaded(rooms, (all) => roomLines(all, t))} />
-      <ActivityList id="mail" icon={Mail} title={t("shell.nav.mail")} items={mapLoaded(mail, (all) => mailLines(all, t))} />
-      <ActivityList id="forum" icon={MessagesSquare} title={t("shell.nav.forum")} items={mapLoaded(forum, (all) => writtenLines(all, t))} />
+    <div className="flex flex-col gap-2 border-t border-hair px-4 py-3">
+      {accolades.length > 0 && (
+        <ul className="flex flex-col gap-1.5" aria-label={t("profile.page.accolades")} data-testid="person-card-accolades">
+          {accolades.slice(0, topAccolades).map((accolade, at) => (
+            <li key={`${at}-${accolade.title}`} className="flex min-w-0 items-center gap-2 text-[13px] text-ink">
+              <Medal emblem={accolade.emblem} small />
+              <span className="min-w-0 truncate">{accolade.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {link(`/people/${encodeURIComponent(name)}`, {
+        className: "inline-flex items-center gap-1 self-start text-[13px] font-medium text-accent no-underline hover:underline",
+        "data-testid": "person-card-page",
+        children: (
+          <>
+            {t("profile.page.open")}
+            <KeylineIcon icon={ArrowRight} size={14} aria-hidden="true" />
+          </>
+        ),
+      })}
     </div>
   );
 }
@@ -99,7 +101,10 @@ export function PersonCard({ who, live }: { who: Who; live: readonly SharedRoom[
     <>
       <ProfileCard profile={met.profile} look="mini" handle={met.handle} />
       <Actions met={met} />
-      <Activity met={met} live={live} />
+      {met.name !== null && <Proud name={met.name} />}
+      <div className="border-t border-hair empty:hidden">
+        <InCommon met={met} live={live} />
+      </div>
     </>
   );
 }

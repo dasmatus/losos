@@ -6,6 +6,7 @@
   "license": "EUPL-1.2",
   "description": "LosOS admin UI: the box's admin SPA, built by Bun into static files served by the front Nginx vhost, and the LosOS app frontend.",
   "scripts": {
+    "posttest:browser": "bun tests/profile-page.browser.ts",
     "dev": "bun dev.ts",
     "tauri": "bunx @tauri-apps/cli@2.13.0",
     "build": "bun scripts/check-hints.ts && bun build.ts",

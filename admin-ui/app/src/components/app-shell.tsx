@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AppWindowSlot } from "@/components/app-slots";
+import { AppWindowSlot, AppWindowSpace } from "@/components/app-slots";
 import { ShellPixelField } from "@/components/pixel-field/shell-field";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,8 @@ export function ShellFrame({
   return (
     <div className={cn("losos-shell min-h-dvh text-ink", className)} {...props}>
       <ShellPixelField signedOut={signedOut} />
-      {!signedOut && <AppWindowSlot strip />}
+      {!signedOut && <AppWindowSlot />}
+      {!signedOut && <AppWindowSpace strip />}
       {children}
     </div>
   );

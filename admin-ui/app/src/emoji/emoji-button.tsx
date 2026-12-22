@@ -6,7 +6,7 @@
 import * as React from "react";
 import { FaceSmile } from "@keyline-icons/react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { dialogOf, Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { EmojiPicker } from "./picker";
@@ -32,6 +32,7 @@ export function EmojiButton({ onPick, label, returnFocus, side = "top", align = 
   // Each opening starts a fresh picker: no old search, the top of the list.
   const [opening, setOpening] = React.useState(0);
   const name = label ?? t("emoji.open");
+  const trigger = React.useRef<HTMLButtonElement>(null);
   return (
     <Popover
       open={open}
@@ -41,6 +42,7 @@ export function EmojiButton({ onPick, label, returnFocus, side = "top", align = 
       }}
     >
       <PopoverTrigger
+        ref={trigger}
         disabled={disabled}
         aria-label={name}
         title={name}
@@ -54,7 +56,7 @@ export function EmojiButton({ onPick, label, returnFocus, side = "top", align = 
           )
         }
       />
-      <PopoverContent side={side} align={align} finalFocus={
+      <PopoverContent side={side} align={align} container={dialogOf(trigger.current)} finalFocus={
           returnFocus === undefined
             ? true
             : () => {

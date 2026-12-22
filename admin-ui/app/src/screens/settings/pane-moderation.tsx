@@ -175,7 +175,7 @@ function ReportsSection({ view, data, disabled }: { view: ModerationView; data: 
 
 function thingOf(report: Report): MessageKey {
   if (report.app === "profile") {
-    return report.ref === "banner" ? "moderation.report.thing.banner" : "moderation.report.thing.picture";
+    return report.ref === "banner" || report.ref === "accolades" ? `moderation.report.thing.${report.ref}` : "moderation.report.thing.picture";
   }
   if (report.app === "mail" || report.app === "chat") return "moderation.report.thing.message";
   return "moderation.report.thing.other";

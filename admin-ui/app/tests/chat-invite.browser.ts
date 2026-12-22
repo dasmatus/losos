@@ -15,6 +15,7 @@ await context.addInitScript(() => ["losos-tour", "losos-tour:matus"].forEach((ke
 
 const page: Page = await context.newPage();
 await chatBox(page);
+await page.route("**/api/ai", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ tag: true }) }));
 await page.route("**/api/tag", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ assistants: [{ slug: "scribe", display: "Scribe", enabled: true }] }) }));
 const invited: string[] = [];
 await page.route("**/_matrix/client/v3/rooms/*/invite", async (route) => {
