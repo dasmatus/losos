@@ -51,7 +51,7 @@ import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
 import { ChatPerson } from "./who";
-import { ArrowLeft, Bell, Bot, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ArrowLeft, Bell, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
  * bar and sidebar like Mail: a header, a row of spaces and a search, then

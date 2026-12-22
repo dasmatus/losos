@@ -22,6 +22,9 @@ It runs on 64-bit x86 Linux.
 
 ## Install the client
 
+The [LosOS app](offline-and-installing#set-up-from-the-app) installs it for
+you. To install it by hand:
+
 ```sh
 curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
 unzip -o losos-pages-updates.zip -d losos-pages-updates
@@ -171,3 +174,11 @@ It exits 1 when the box answers with an error, so a script can check it.
 `login` in a script prints the same link and waits. When the certificate is
 the box's own, pass its SHA-256 as `--fingerprint`, the one your browser
 shows, so the script does not have to ask.
+
+`losos auth status` says who is signed in, and `losos auth token` prints the
+access token for another program, renewed first if it is about to run out.
+`losos auth login` and `losos auth logout` are the same as `losos login` and
+`losos logout`. With `--json`, a command writes one JSON object per line,
+such as `{"event":"approve","link":"…","code":"…"}` while it waits for you at
+LosOS Login. Anyone with the token can act as you for up to an hour, so do
+not write it down anywhere.

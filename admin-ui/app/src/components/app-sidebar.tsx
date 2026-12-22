@@ -46,7 +46,7 @@ import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
 import { reposCurrent, reposEntry } from "@/components/sidebar-repos";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-import { ArrowRight, BookOpen, Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, GitBranch, Grid2x2, HardDrive, Home, Image, Inbox, LibraryBig, ListTodo, Mail, Message, MonitorSmartphone, Pen, PinOff, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
+import { Calendar, CircleCheck, Clock, Cloud, Contacts, Delete, FileText, Folder, Grid2x2, HardDrive, Home, Image, LibraryBig, Mail, Message, MonitorSmartphone, Pen, Puzzle, Search, Server, Settings, Share, Shield, Star, StickyNote, Users, Workflow } from "@keyline-icons/react";
 
 /* The one panel: every destination on this page in a single sidebar, in the
  * shape of shadcn's Sidebar ("collapses to icons"), inside the recessed box.
@@ -443,21 +443,21 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
     if (me !== null && folder !== "unknown") rememberShell({ shared: me.shared ?? [], office: folder === "yes" });
   }, [me, folder]);
 
-  // Which folds are open. One that holds the current page opens by itself.
+  // The page's own fold opens when the page changes, not at a late answer.
   const [openFolds, setOpenFolds] = React.useState<Record<string, boolean>>({});
+  const drawnFor = React.useRef<string | null>(null);
   React.useEffect(() => {
+    const moved = drawnFor.current !== `${pathname}?${searchParams.toString()}`;
+    drawnFor.current = `${pathname}?${searchParams.toString()}`;
     setOpenFolds((current) => {
       const next = { ...current };
       for (const entry of tree) {
-        // A fold that holds the page opens, and so does a link that has
-        // entries of its own when it is the page (Mesh shows Market).
         const here = entry.kind === "link" && isCurrent(entry, pathname, searchParams);
-        if (here || containsCurrent(entry, pathname, searchParams)) next[entry.key] = true;
+        if ((here || containsCurrent(entry, pathname, searchParams)) && (moved || !(entry.key in next))) next[entry.key] = true;
       }
       return next;
     });
-    // A phone's panel closes once a destination is chosen.
-    setOpenMobile(false);
+    if (moved) setOpenMobile(false); // a phone's panel closes once a destination is chosen
   }, [pathname, searchParams, setOpenMobile, tree]);
 
   const tabs = bottomTabs(tree, pathname, searchParams, t);

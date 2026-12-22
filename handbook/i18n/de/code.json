@@ -673,6 +673,9 @@
   "losos.companies.audit.body": {
     "message": "Das fragen DSGVO und NIS2, und das tut die Box im Keller dafür."
   },
+  "losos.companies.ask.disk.law": {
+    "message": "DSGVO Art. 32 Abs. 1 Buchst. a"
+  },
   "losos.companies.ask.disk.title": {
     "message": "Sind persönliche Daten verschlüsselt?"
   },
@@ -681,6 +684,9 @@
   },
   "losos.companies.ask.disk.key": {
     "message": "Der Schlüssel bleibt"
+  },
+  "losos.companies.ask.border.law": {
+    "message": "DSGVO Art. 28 und Kapitel V"
   },
   "losos.companies.ask.border.title": {
     "message": "Wer verarbeitet sie noch, und in welchem Land?"
@@ -694,6 +700,9 @@
   "losos.companies.ask.border.outside": {
     "message": "Drittländer"
   },
+  "losos.companies.ask.logs.law": {
+    "message": "DSGVO Art. 5 Abs. 1 Buchst. e"
+  },
   "losos.companies.ask.logs.title": {
     "message": "Wie lange bewahren Sie Protokolle auf?"
   },
@@ -702,6 +711,9 @@
   },
   "losos.companies.ask.logs.limit": {
     "message": "30 Tage"
+  },
+  "losos.companies.ask.backup.law": {
+    "message": "NIS2 Art. 21 Abs. 2 Buchst. c"
   },
   "losos.companies.ask.backup.title": {
     "message": "Was passiert, wenn der Rechner ausfällt?"
@@ -715,11 +727,17 @@
   "losos.companies.ask.backup.new": {
     "message": "Neue Box, gleicher Code"
   },
+  "losos.companies.ask.lock.law": {
+    "message": "NIS2 Art. 21 Abs. 2 Buchst. d"
+  },
   "losos.companies.ask.lock.title": {
     "message": "Woher wissen Sie, welche Software darauf läuft?"
   },
   "losos.companies.ask.lock.answer": {
     "message": "Ganz LosOS ist öffentlicher Quellcode. Jede Box baut aus festgelegten Eingaben in einer Lock-Datei, also können Sie jede davon prüfen."
+  },
+  "losos.companies.ask.gate.law": {
+    "message": "NIS2 Art. 21 Abs. 2 Buchst. i"
   },
   "losos.companies.ask.gate.title": {
     "message": "Wer kommt an die Verwaltung?"

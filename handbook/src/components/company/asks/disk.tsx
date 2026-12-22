@@ -32,7 +32,7 @@ export function DiskAsk(): ReactNode {
   return (
     <Ask
       ground={Ground.Deep}
-      law="GDPR Art. 32(1)(a)"
+      law={<Translate id="losos.companies.ask.disk.law">GDPR Art. 32(1)(a)</Translate>}
       play={play}
       title={<Translate id="losos.companies.ask.disk.title">Is personal data encrypted?</Translate>}
       answer={

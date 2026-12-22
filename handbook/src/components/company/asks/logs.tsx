@@ -39,7 +39,7 @@ export function LogsAsk(): ReactNode {
   return (
     <Ask
       ground={Ground.Plain}
-      law="GDPR Art. 5(1)(e)"
+      law={<Translate id="losos.companies.ask.logs.law">GDPR Art. 5(1)(e)</Translate>}
       play={play}
       title={<Translate id="losos.companies.ask.logs.title">How long do you keep logs?</Translate>}
       answer={

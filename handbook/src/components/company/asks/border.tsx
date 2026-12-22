@@ -27,7 +27,7 @@ export function BorderAsk(): ReactNode {
   return (
     <Ask
       ground={Ground.Green}
-      law="GDPR Art. 28, Chapter V"
+      law={<Translate id="losos.companies.ask.border.law">GDPR Art. 28, Chapter V</Translate>}
       play={play}
       title={
         <Translate id="losos.companies.ask.border.title">Who else processes it, and in which country?</Translate>

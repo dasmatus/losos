@@ -32,7 +32,7 @@ fn an_upload_that_is_not_a_picture_is_refused_and_nothing_is_written() {
     let err = cmd_upload_background(&mut l, &Whose::Box, b"<svg/>").unwrap_err();
     assert!(err.downcast_ref::<Invalid>().is_some(), "{err}");
     assert!(l.pictures.is_empty());
-    assert_eq!(l.look.background, Background::None);
+    assert_eq!(l.look.background, Background::default());
 
     let big = vec![0u8; MAX_IMAGE_BYTES + 1];
     let err = cmd_upload_background(&mut l, &person("ada"), &big).unwrap_err();

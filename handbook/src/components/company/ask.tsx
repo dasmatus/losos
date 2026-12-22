@@ -15,7 +15,7 @@ export enum Ground {
 
 type Props = {
   ground: Ground;
-  law: string;
+  law: ReactNode;
   title: ReactNode;
   answer: ReactNode;
   still?: number;

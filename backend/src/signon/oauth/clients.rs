@@ -51,6 +51,8 @@ pub struct Client {
     pub secret: Option<super::digest::Digest>,
     /// Whether it may use the introspection endpoint.
     pub introspect: bool,
+    /// Whether its access token opens a browser session ([`super::handoff`]).
+    pub web_session: bool,
 }
 
 impl Client {

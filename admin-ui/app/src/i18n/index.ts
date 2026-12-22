@@ -71,6 +71,7 @@ import agents from "./agents";
 import pins from "./pins";
 import problems from "./problems";
 import profile from "./profile";
+import profilePage from "./profile-page";
 import quick from "./quick";
 import report from "./report";
 import settings from "./settings";
@@ -140,7 +141,7 @@ export const MESSAGES = {
   ...moderation,
   ...account,
   ...ownFactors,
-  ...profile,
+  ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,
   ...diagramsErrors,

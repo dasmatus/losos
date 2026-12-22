@@ -673,6 +673,9 @@
   "losos.companies.audit.body": {
     "message": "Toto sa pýtajú GDPR a NIS2 a toto s tým robí box v pivnici."
   },
+  "losos.companies.ask.disk.law": {
+    "message": "GDPR čl. 32 ods. 1 písm. a)"
+  },
   "losos.companies.ask.disk.title": {
     "message": "Sú osobné údaje šifrované?"
   },
@@ -681,6 +684,9 @@
   },
   "losos.companies.ask.disk.key": {
     "message": "Kľúč zostáva tu"
+  },
+  "losos.companies.ask.border.law": {
+    "message": "GDPR čl. 28 a kapitola V"
   },
   "losos.companies.ask.border.title": {
     "message": "Kto ďalší ich spracúva a v ktorej krajine?"
@@ -694,6 +700,9 @@
   "losos.companies.ask.border.outside": {
     "message": "Tretie krajiny"
   },
+  "losos.companies.ask.logs.law": {
+    "message": "GDPR čl. 5 ods. 1 písm. e)"
+  },
   "losos.companies.ask.logs.title": {
     "message": "Ako dlho uchovávate logy?"
   },
@@ -702,6 +711,9 @@
   },
   "losos.companies.ask.logs.limit": {
     "message": "30 dní"
+  },
+  "losos.companies.ask.backup.law": {
+    "message": "NIS2 čl. 21 ods. 2 písm. c)"
   },
   "losos.companies.ask.backup.title": {
     "message": "Čo sa stane, keď počítač odíde?"
@@ -715,11 +727,17 @@
   "losos.companies.ask.backup.new": {
     "message": "Nový box, ten istý kód"
   },
+  "losos.companies.ask.lock.law": {
+    "message": "NIS2 čl. 21 ods. 2 písm. d)"
+  },
   "losos.companies.ask.lock.title": {
     "message": "Ako viete, aký softvér na ňom beží?"
   },
   "losos.companies.ask.lock.answer": {
     "message": "Celý LosOS je verejný zdrojový kód. Každý box sa stavia z pevne určených vstupov v jednom súbore zámkov, takže si môžete overiť každý z nich."
+  },
+  "losos.companies.ask.gate.law": {
+    "message": "NIS2 čl. 21 ods. 2 písm. i)"
   },
   "losos.companies.ask.gate.title": {
     "message": "Kto sa dostane k správe boxu?"

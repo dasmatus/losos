@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n-react";
 import { KeylineIcon } from "@/lib/icon";
+import { useAppActions } from "@/palette/app-actions";
 import { ChartColumn, ChevronDown, File as FileIcon, FilePlus, FileSpreadsheet, FolderArrowUp, FolderPlus, Plus, Upload } from "@keyline-icons/react";
 import { cloud, type Entry } from "./api";
 import { shownName, type Kind } from "./office/paper/new";
@@ -64,6 +65,15 @@ export function NewMenu({
   const t = useT();
   const navigate = useNavigate();
   const { templates, load } = useTemplates(here);
+  // The search offers the same list, and brings what was picked on another page.
+  const made = [
+    { id: "new-document", kind: "paper", title: t("office.md.newDoc"), icon: FilePlus, run: () => onNew("paper") },
+    { id: "new-presentation", kind: "slides", title: t("office.md.newDeck"), icon: ChartColumn, run: () => onNew("slides") },
+    { id: "new-workbook", kind: "workbook", title: t("sheets.new"), icon: FileSpreadsheet, run: onWorkbook },
+    { id: "new-template", kind: "tmplt", title: t("office.md.newTemplate"), icon: FileIcon, run: () => onNew("tmplt") },
+    { id: "new-folder", kind: "folder", title: t("cloud.folder.new"), icon: FolderPlus, run: onFolder },
+  ];
+  useAppActions(t("shell.nav.cloud"), made.map((one) => ({ ...one, hidden: disabled })));
   return (
     <DropdownMenu onOpenChange={(open) => open && load()}>
       <DropdownMenuTrigger render={<Button size="sm" disabled={disabled} data-new="menu" />}>
@@ -71,27 +81,15 @@ export function NewMenu({
         {t("cloud.new")}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-(--available-height) max-w-80 overflow-y-auto">
-        <DropdownMenuItem onClick={() => onNew("paper")} data-new="paper">
-          <MenuIcon icon={FilePlus} />
-          {t("office.md.newDoc")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onNew("slides")} data-new="slides">
-          <MenuIcon icon={ChartColumn} />
-          {t("office.md.newDeck")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={onWorkbook} data-new="workbook">
-          <MenuIcon icon={FileSpreadsheet} />
-          {t("sheets.new")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onNew("tmplt")} data-new="tmplt">
-          <MenuIcon icon={FileIcon} />
-          {t("office.md.newTemplate")}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={onFolder} data-new="folder">
-          <MenuIcon icon={FolderPlus} />
-          {t("cloud.folder.new")}
-        </DropdownMenuItem>
+        {made.map((one) => (
+          <React.Fragment key={one.id}>
+            {one.kind === "folder" && <DropdownMenuSeparator />}
+            <DropdownMenuItem onClick={one.run} data-new={one.kind}>
+              <MenuIcon icon={one.icon} />
+              {one.title}
+            </DropdownMenuItem>
+          </React.Fragment>
+        ))}
         {templates.length > 0 && (
           <>
             <DropdownMenuSeparator />

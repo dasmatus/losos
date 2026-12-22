@@ -29,7 +29,7 @@ export function GateAsk(): ReactNode {
   return (
     <Ask
       ground={Ground.Night}
-      law="NIS2 Art. 21(2)(i)"
+      law={<Translate id="losos.companies.ask.gate.law">NIS2 Art. 21(2)(i)</Translate>}
       play={play}
       title={<Translate id="losos.companies.ask.gate.title">Who can get to the admin pages?</Translate>}
       answer={

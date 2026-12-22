@@ -22,7 +22,7 @@ export function LockAsk(): ReactNode {
   return (
     <Ask
       ground={Ground.Amber}
-      law="NIS2 Art. 21(2)(d)"
+      law={<Translate id="losos.companies.ask.lock.law">NIS2 Art. 21(2)(d)</Translate>}
       play={play}
       title={<Translate id="losos.companies.ask.lock.title">How do you know what software it runs?</Translate>}
       answer={

@@ -36,7 +36,7 @@ export function BackupAsk(): ReactNode {
   return (
     <Ask
       ground={Ground.Violet}
-      law="NIS2 Art. 21(2)(c)"
+      law={<Translate id="losos.companies.ask.backup.law">NIS2 Art. 21(2)(c)</Translate>}
       still={0.61}
       play={play}
       title={<Translate id="losos.companies.ask.backup.title">What happens when the machine dies?</Translate>}

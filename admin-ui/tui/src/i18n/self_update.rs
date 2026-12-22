@@ -1,13 +1,16 @@
 //! The self-update command's words, kept apart from the rest of the client's.
 
-use super::{messages, Entry, Text};
+use super::{auth::Auth, messages, Entry, Text};
 
 /// The self-update command's words.
 pub(super) struct SelfUpdate;
 
 impl SelfUpdate {
     pub(super) fn entries() -> impl Iterator<Item = &'static (&'static str, Entry)> {
-        messages::TUI.iter().chain(SelfUpdate::messages().iter())
+        messages::TUI
+            .iter()
+            .chain(SelfUpdate::messages().iter())
+            .chain(Auth::messages().iter())
     }
 
     pub(super) fn messages() -> &'static [(&'static str, Entry)] {
