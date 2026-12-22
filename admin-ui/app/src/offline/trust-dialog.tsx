@@ -19,7 +19,11 @@ export default function TrustDialog({ open, onOpenChange }: { open: boolean; onO
       </DialogHeader>
       <DialogBody data-testid="trust-dialog">
         {query.kind === "loading" && <Skeleton className="h-16 w-full" />}
-        {query.kind === "ready" && <ReadyTrust query={query} />}
+        {query.kind === "ready" && (
+          <div className="flex flex-col gap-4">
+            <ReadyTrust query={query} />
+          </div>
+        )}
         {query.kind !== "loading" && query.kind !== "ready" && (
           <p className="text-[13px]">
             {t("offline.trust.unavailable")} <HelpLink entry="certificate-warning" />

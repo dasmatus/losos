@@ -63,7 +63,7 @@ background picture.
 **Widget.** A tile on the board. Built-in, built from readings, or written
 by hand.
 
-**Wizard.** The three steps the admin pages show on a new box: trust the
-certificate, set the password, sign in.
+**Wizard.** The five steps the admin pages show on a new box: trust the
+certificate, set the password, keep the spare key, add a passkey, sign in.
 
 **Window.** The daily hours between which a box lends spare CPU.
