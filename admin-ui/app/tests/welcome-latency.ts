@@ -25,6 +25,7 @@
 
 import type { Page } from 'playwright';
 import { launch, serve } from './harness.ts';
+import { trustedState } from './setup-state.ts';
 
 const [out = '/tmp/welcome-latency.json', samplesArg = ''] = Bun.argv.slice(2);
 const SAMPLES = Number(Bun.env.WELCOME_SAMPLES ?? (samplesArg || 7));
@@ -58,26 +59,8 @@ async function wire(page: Page) {
       body: JSON.stringify({ claimed: false, ready: true, waitingFor: null }),
     });
   });
-  /* Trust is shown only when tls is on and a certificate is present
-   * (trustFulfilled in useActiveSteps). tls: false skipped the card. */
   await page.route('**/setup/state.json', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        hostName: 'mattbox',
-        fqdn: 'mattbox.local',
-        address: '192.168.122.56',
-        tls: true,
-        certificate: {
-          url: '/setup/losos-ca.crt',
-          fingerprint: 'sha256:' + 'ab'.repeat(32),
-          fingerprintDisplay: 'AB:'.repeat(31) + 'AB',
-          expires: '2028-01-01T00:00:00Z',
-          install: { node: '/setup/trust.ts', ps1: '/setup/trust.ps1' },
-        },
-      }),
-    }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(trustedState()) }),
   );
 }
 
