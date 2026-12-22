@@ -24,7 +24,6 @@ mod frame;
 mod guard;
 #[cfg(target_os = "macos")]
 mod keychain;
-#[cfg(target_os = "macos")]
 mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -191,8 +190,7 @@ pub fn run() {
             let main = Guard::start(app)?;
             sync::Sync::start(&main);
             Open::named(&main);
-            #[cfg(target_os = "macos")]
-            menu::Items::add(app)?;
+            menu::Menus::add(app);
             Ok(())
         })
         .invoke_handler(move |invoke| setup::Setup::invoked(invoke).is_none_or(boxes))

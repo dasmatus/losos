@@ -35,12 +35,51 @@ if [ "$os" = windows ]; then
 fi
 [ "$os" = windows ] && powershell -NoProfile -Command '(New-Object -ComObject Shell.Application).MinimizeAll()'
 LOSOS_APP_BOX=https://mattbox.test:8765 "$exe" > "$out/app.log" 2>&1 &
+names() { osascript -e 'tell application "System Events" to tell process "losos-app"
+set out to ""
+repeat with m in menu bar items of menu bar 1
+set out to out & linefeed & (name of m as text) & ": "
+try
+repeat with i in menu items of menu 1 of m
+set out to out & (name of i as text) & " | "
+end repeat
+end try
+end repeat
+return out
+end tell' 2>&1; }
+menus() {
+  names
+  for m in LosOS File Edit View Go Window Help; do
+    (osascript -e "tell application \"System Events\" to tell process \"losos-app\" to click menu bar item \"$m\" of menu bar 1" >/dev/null 2>&1 &)
+    sleep 2; shot "$out/menu-$m.png"; osascript -e 'tell application "System Events" to key code 53'; sleep 1
+  done
+  osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Storage" of menu 1 of menu bar item "Go" of menu bar 1' 2>&1 | tail -1
+  sleep 3; shot "$out/menu-went.png"
+  osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Zoom In" of menu 1 of menu bar item "View" of menu bar 1' 2>&1 | tail -1
+  sleep 2; shot "$out/menu-zoomed.png"
+}
+glasses() {
+  sw_vers; defaults read -g | grep -i glass
+  for at in 0 0.5 1; do
+    defaults write -g NSGlassTintAmount -float $at
+    osascript -e 'tell application "Finder" to activate'; sleep 1
+    osascript -e 'tell application "System Events" to set frontmost of process "losos-app" to true'; sleep 3; shot "$out/glass-$at.png"
+  done
+}
+texts() {
+  for at in 100 150; do
+    MSYS_NO_PATHCONV=1 reg add 'HKCU\Software\Microsoft\Accessibility' /v TextScaleFactor /t REG_DWORD /d $at /f
+    LOSOS_APP_BOX=https://mattbox.test:8765 "$exe" > "$out/text-$at.log" 2>&1 & sleep 14; shot "$out/text-$at.png"; taskkill //F //IM losos-app.exe; sleep 2
+  done
+}
 for n in $(seq -w 1 26); do
   shot "$out/$os-$n.png"
   [ "$n" = 14 ] && echo "Written on $os" > "$HOME/LosOS/from-$os.txt"
   sleep 1
 done
-sleep 12
+[ "$os" = macos ] && menus && glasses
+[ "$os" = windows ] && taskkill //F //IM losos-app.exe && texts
+sleep 2
 echo "--- on this machine"; ls -R "$HOME/LosOS"; echo "--- on the box"; ls -R "$work/files"
 { [ "$os" = windows ] && MSYS_NO_PATHCONV=1 reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'; ls ~/Library/LaunchAgents; } 2>/dev/null
 cat "$out/app.log"; tail -20 "$out/box.log"

@@ -1,6 +1,10 @@
 //! The window's own work: the title bar's text, the glass level and, on
 //! Linux, the pinning gate's certificate in the web view.
 
+#[cfg(target_os = "macos")]
+pub(crate) mod glass;
+pub(crate) mod scale;
+
 use tauri::WebviewWindow;
 
 use crate::Failure;
@@ -21,7 +25,7 @@ impl Window {
     pub(crate) fn grow(window: &WebviewWindow) {
         #[cfg(desktop)]
         {
-            let scale = window.scale_factor().unwrap_or(1.0);
+            let scale = window.scale_factor().unwrap_or(1.0) * scale::Scale::now(window);
             let narrow = window
                 .inner_size()
                 .is_ok_and(|size| size.to_logical::<f64>(scale).width < 700.0);
@@ -60,13 +64,16 @@ impl Window {
         }
     }
 
-    /// The Liquid Glass level's native half. On macOS the window sits on an
-    /// `NSVisualEffectView` (sidebar material) while the level is above 0;
-    /// the blur radius is Opaline's CSS backdrop blur, since the system
-    /// material has no radius to set.
+    /// The Liquid Glass level's native half before macOS 26 (`glass`): the
+    /// window sits on an `NSVisualEffectView` (sidebar material) while the
+    /// level is above 0; the blur radius is Opaline's CSS backdrop blur,
+    /// since the system material has no radius to set.
     #[cfg(target_os = "macos")]
     pub(crate) fn glass(window: &WebviewWindow, level: u8) -> Result<(), Failure> {
         use tauri::window::{Effect, EffectState, EffectsBuilder};
+        if glass::Glass::laid(window) {
+            return Ok(());
+        }
         let effects = (level > 0).then(|| {
             EffectsBuilder::new()
                 .effect(Effect::Sidebar)

@@ -46,7 +46,8 @@
   :is([data-losos-app="system"], [data-losos-app="left"], [data-losos-app="both"]) [data-losos-app-space] {
     display: block;
     flex-shrink: 0;
-    height: 32px;
+    /* macOS's own buttons do not grow with the page. */
+    height: calc(32px / var(--losos-app-zoom, 1));
   }
 
   [data-losos-app-space][data-strip] {
@@ -128,6 +129,45 @@
 
 :is([data-losos-app="page"], [data-losos-app="both"]) [data-app-toasts] {
   top: 44px;
+}
+
+/* Liquid Glass follows the slider in macOS's settings, from clear at 0 to
+ * tinted at 1. `glass-behind`: the window has the system's own glass under
+ * the page, so the sidebar lets it through and adds little. */
+:root[data-losos-glass] {
+  --glass-tint-frosted: rgba(var(--surface-rgb), calc(0.35 + 0.6 * var(--losos-glass)));
+}
+
+[data-losos-glass] [data-slot="liquid-glass-backdrop"] {
+  -webkit-backdrop-filter: blur(calc(6px + 18px * var(--losos-glass))) saturate(1.8);
+  backdrop-filter: blur(calc(6px + 18px * var(--losos-glass))) saturate(1.8);
+}
+
+[data-losos-app="system"][data-losos-glass-behind] {
+  &,
+  & body,
+  & .losos-shell:has(> [data-shell-body]) {
+    background-color: transparent;
+  }
+
+  & [data-shell-body] > main,
+  & .losos-shell:not(:has(> [data-shell-body])) {
+    background-color: var(--ground);
+  }
+
+  & nav[data-slot="sidebar"] [data-slot="liquid-glass-tint"] {
+    background-color: color-mix(in srgb, var(--sunk) calc(10% + 40% * var(--losos-glass, 0.5)), transparent);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-losos-glass] {
+    --glass-tint-frosted: var(--surface);
+  }
+
+  [data-losos-app="system"][data-losos-glass-behind] nav[data-slot="sidebar"] {
+    background-color: var(--sunk);
+  }
 }
 
 /* A phone's status bar keeps its ground as the page scrolls under it. */

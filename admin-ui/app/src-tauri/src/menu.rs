@@ -1,51 +1,44 @@
-//! The app's entries in its own menu, in the menu bar of macOS. Elsewhere the page has its
-//! actions (`frame`) and the window no bar.
+//! The menu bar of macOS (`bar`), with what the open page gives it (`given`).
+//! Elsewhere the page has the app's actions (`frame`) and the window no bar.
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::{App, AppHandle, Manager};
+#[cfg(target_os = "macos")]
+mod bar;
+#[cfg(any(test, target_os = "macos"))]
+mod given;
+#[cfg(target_os = "macos")]
+mod parts;
 
-use crate::frame::{Action, Frame};
-use crate::setup::Setup;
+use serde_json::Value;
+use tauri::{App, WebviewWindow};
 
-/// Those entries.
-pub(crate) struct Items;
+/// The app's menus, where there are any.
+pub(crate) struct Menus;
 
-impl Items {
-    pub(crate) fn add(app: &App) -> tauri::Result<()> {
-        let item = |id: &str, text: String, keys: Option<&str>| {
-            MenuItem::with_id(app, id, text, true, keys)
-        };
-        let switch = item(
-            "switch-box",
-            losos::tr!("tui.app.switchBox"),
-            Some("CmdOrCtrl+Shift+O"),
-        )?;
-        let menu = Menu::default(app.handle())?;
-        // The first menu of the bar has the app's name and is the app's own.
-        let bar = menu.items()?;
-        if let Some(own) = bar.first().and_then(|first| first.as_submenu()) {
-            // Below About and its line.
-            own.insert(&PredefinedMenuItem::separator(app)?, 2)?;
-            if Setup::published() {
-                own.insert(&item("terminal", losos::tr!("tui.app.terminal"), None)?, 2)?;
-                own.insert(&item("set-up", losos::tr!("tui.app.setUp"), None)?, 2)?;
-            }
-            own.insert(&switch, 2)?;
+impl Menus {
+    /// Set them up; the app works without them too.
+    pub(crate) fn add(app: &App) {
+        #[cfg(target_os = "macos")]
+        if let Err(error) = bar::Bar::add(app) {
+            eprintln!("the menu bar: {error}");
         }
-        app.set_menu(menu)?;
-        app.on_menu_event(|app, event| Items::chosen(app, event.id().as_ref()));
-        Ok(())
+        let _ = app;
     }
 
-    fn chosen(app: &AppHandle, id: &str) {
-        let action = match id {
-            "switch-box" => Action::SwitchBox,
-            "set-up" => Action::SetUp,
-            "terminal" => Action::Terminal,
-            _ => return,
-        };
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = Frame::act(&window, action);
+    /// Show the pages and actions the open page named.
+    pub(crate) fn give(window: &WebviewWindow, given: &Value) {
+        // Menus are the main thread's, where a choice in them is heard too.
+        #[cfg(target_os = "macos")]
+        {
+            let (own, given) = (window.clone(), given::Given::read(given));
+            let _ = window.run_on_main_thread(move || bar::Bar::fill(&own, given));
         }
+        let _ = (window, given);
+    }
+
+    /// Show how `losos sync` is doing, as the page is told it.
+    pub(crate) fn sync(window: &WebviewWindow, said: &Value) {
+        #[cfg(target_os = "macos")]
+        bar::Bar::sync(window, said);
+        let _ = (window, said);
     }
 }
