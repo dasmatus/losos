@@ -25,11 +25,13 @@ zariadení si vyberá vlastné a vaše vás sprevádza v každom prehliadači, k
 sa prihlásite, vrátane LosOS Cloud a LosOS Repos. Zmena platí hneď, ako ju
 uložíte, bez nového zostavenia.
 
-![Nastavenia, Vzhľad: pozadia Bez obrázka, Príliv, Mriežka, Súmrak a váš vlastný obrázok, posuvník závoja a ručne písané widgety uložené na tomto zariadení.](@site/docs/img/settings-look-sk.png)
+![Nastavenia, Vzhľad: pozadia Bez obrázka, Príliv, Mriežka, Súmrak, Pixely a váš vlastný obrázok alebo GIF, posuvník závoja a ručne písané widgety uložené na tomto zariadení.](@site/docs/img/settings-look-sk.png)
 
-- **Vaše pozadie**: jeden z troch dodaných obrázkov (Príliv, Mriežka,
-  Súmrak), vlastný nahraný obrázok (PNG, JPEG, WebP alebo GIF, do 8 MiB)
-  alebo Bez obrázka.
+- **Vaše pozadie**: každý začína s pozadím Pixely, poľom pomaly sa
+  pohybujúcich štvorčekov vo vašej farbe. Môžete si vybrať jeden z troch
+  dodaných obrázkov (Príliv, Mriežka, Súmrak), nahrať vlastný GIF, PNG, JPEG
+  alebo WebP do 24 MiB, alebo zvoliť Bez obrázka. GIF sa za vašimi stránkami
+  prehráva. Ak vaše zariadenie žiada menej pohybu, Pixely aj GIF stoja.
 - **Závoj**: kladie farbu stránky cez obrázok, od 20 % do 90 %, aby text
   zostal čitateľný vo svetlej aj tmavej téme.
 - **Widgety napísané ručne**: ručne písané widgety uložené na tomto

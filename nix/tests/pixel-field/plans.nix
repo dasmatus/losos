@@ -1,8 +1,15 @@
 # The laptop's plans for nix/tests/pixel-field: what it opens, in which
 # themes, and the steps on the way (nix/tests/screens/capture.ts).
-{ pkgs, after }:
+{ pkgs }:
 
 let
+  # A GIF of slow colour, as somebody might upload.
+  gif = pkgs.runCommand "drift.gif" { nativeBuildInputs = [ pkgs.ffmpeg-headless ]; } ''
+    ffmpeg -nostdin -loglevel error -bitexact -f lavfi \
+      -i gradients=s=960x600:c0=0x12355b:c1=0xd72638:c2=0xf5a623:n=3:seed=7:d=2:r=10:speed=0.05 \
+      -vf "split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse" -f gif $out
+  '';
+
   inherit (pkgs) lib;
   sel = selector: { inherit selector; };
   both = [
@@ -46,40 +53,47 @@ let
         }
       ];
     };
-    # Matus picks Pixels (before: the pane as it was, with no Pixels).
+    # The pane before Matus picks anything.
     look = plan "look" {
       variants = [ (builtins.head both) ];
       shots = [
-        (
-          {
-            name = "look";
-            path = "/settings/look";
-            waitFor = {
-              role = "radiogroup";
-              name = "Your background";
-            };
-          }
-          // (
-            if after then
-              {
-                steps = [
-                  {
-                    click = {
-                      role = "radio";
-                      name = "Pixels";
-                    };
-                  }
-                  { waitText = "Background set."; }
-                  { sleep = 2000; }
-                ];
-              }
-            else
-              { settle = 2000; }
-          )
-        )
+        {
+          name = "look";
+          path = "/settings/look";
+          waitFor = {
+            role = "radiogroup";
+            name = "Your background";
+          };
+          settle = 2000;
+        }
       ];
     };
     home = plan "home" { shots = [ (home "home") ]; };
+    # He uploads a GIF. The stills are under reduced motion, so they hold its
+    # first frame.
+    gif = plan "gif" {
+      shots = [
+        {
+          name = "look-gif";
+          path = "/settings/look";
+          waitFor = {
+            role = "radiogroup";
+            name = "Your background";
+          };
+          steps = [
+            {
+              upload = {
+                selector = "[data-testid=background-file]";
+                file = "${gif}";
+              };
+            }
+            { waitText = "Background set."; }
+            { sleep = 4500; }
+          ];
+        }
+        (home "home-gif")
+      ];
+    };
     # Matus picks Rose as his colour on his profile, then goes home.
     accent = plan "accent" {
       variants = [ (lib.last both) ];

@@ -244,7 +244,7 @@ export default function WikisScreen() {
           <PaneHeader title={t("wiki.title")} summary={t("wiki.summary")} />
         </div>
         {!gitDown && (
-          <Button onClick={() => setMaking(true)} className="shrink-0">
+          <Button onClick={() => setMaking(true)} className="shrink-0" data-task="new-space">
             <KeylineIcon icon={Plus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("wiki.space.new")}
           </Button>
