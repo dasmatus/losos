@@ -1,7 +1,6 @@
 //! The window's own work: the title bar's text, the glass level and, on
-//! Linux, the box's certificate in the web view.
+//! Linux, the pinning gate's certificate in the web view.
 
-use losos::app::Probe;
 use tauri::WebviewWindow;
 
 use crate::Failure;
@@ -50,31 +49,12 @@ impl Window {
         let _ = (window, level);
     }
 
-    /// Make `WebKit` trust the box's own certificate for its host.
+    /// Make `WebKit` take `der` (the pinning gate's certificate) for
+    /// `host`; nothing else on the machine trusts it.
     #[cfg(target_os = "linux")]
-    pub(crate) fn trust(window: &WebviewWindow, probe: &Probe) -> Result<(), Failure> {
-        let Some(der) = probe.certificate_der.clone() else {
-            return Ok(());
-        };
-        let url = probe
-            .url
-            .parse::<tauri::Url>()
-            .map_err(|_| Failure::new("losos::bad_url", "The box's address is not a URL"))?;
-        let host = url
-            .host_str()
-            .ok_or_else(|| Failure::new("losos::bad_url", "The box's address has no host"))?
-            .to_string();
-        let encoded = {
-            use base64::Engine as _;
-            base64::engine::general_purpose::STANDARD.encode(der)
-        };
-        let body = encoded
-            .as_bytes()
-            .chunks(64)
-            .map(|chunk| std::str::from_utf8(chunk).unwrap())
-            .collect::<Vec<_>>()
-            .join("\n");
-        let pem = format!("-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n");
+    pub(crate) fn trust(window: &WebviewWindow, host: &str, der: &[u8]) -> Result<(), Failure> {
+        let pem = crate::pem::Pem::certificate(der);
+        let host = host.to_string();
         window
             .with_webview(move |webview| {
                 use webkit2gtk::{WebContextExt, WebViewExt};
@@ -87,13 +67,6 @@ impl Window {
                 }
             })
             .map_err(|e| Failure::new("losos::webview", e.to_string()))
-    }
-
-    /// Elsewhere the system decides, by its own trusted certificates.
-    #[cfg(not(target_os = "linux"))]
-    pub(crate) fn trust(window: &WebviewWindow, probe: &Probe) -> Result<(), Failure> {
-        let _ = (window, probe);
-        Ok(())
     }
 }
 

@@ -11,9 +11,9 @@ use tauri::ipc::{Invoke, InvokeBody, InvokeMessage};
 use tauri::{Manager, WebviewWindow, Wry};
 
 use crate::desk::{Desk, Part, Place, Stage, Step};
-use crate::entry::Entry;
+use crate::guard::Guard;
+use crate::open::Open;
 use crate::terminal::Terminal;
-use crate::window::Window;
 use crate::work::Work;
 use crate::{Failure, Shared};
 
@@ -68,8 +68,8 @@ impl Ask {
             Ask::SignIn { url, accepted } => {
                 let shared = window.state::<Shared>();
                 let accepted = accepted.as_deref();
-                let probe = Entry::check(&shared.client, &shared.boxes, &url, accepted)?;
-                Window::trust(window, &probe)?;
+                let probe = Open::check(&shared.client, &shared.boxes, &url, accepted)?;
+                window.state::<Guard>().hold(window, &probe)?;
                 desk.begin(Some(Place {
                     url: probe.url,
                     pin: probe.certificate,
@@ -80,7 +80,7 @@ impl Ask {
             Ask::SetUp { parts, tools } => Setup::start(window, parts, tools).map(|()| Value::Null),
             Ask::Enter => {
                 let (place, _) = desk.place().ok_or_else(Setup::nowhere)?;
-                Entry::navigate(window, &place.url).map(|()| Value::Null)
+                Open::navigate(window, &place.url).map(|()| Value::Null)
             }
             Ask::OpenTerminal => {
                 let work = Setup::work(window)?;

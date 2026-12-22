@@ -6,7 +6,7 @@ use losos::commands::Event;
 use tauri::webview::cookie::SameSite;
 use tauri::webview::Cookie;
 
-use crate::entry::Entry;
+use crate::open::Open;
 use crate::work::Work;
 use crate::Failure;
 
@@ -17,7 +17,7 @@ impl Work {
         match self.drive(&["auth", "status", "--host", &self.place.url]) {
             Ok(events) => {
                 self.signed_in(&events)?;
-                return Entry::navigate(&self.window, &self.place.url);
+                return Open::navigate(&self.window, &self.place.url);
             }
             Err(refused) if matches!(&*refused.code, "losos::host" | "losos::login") => {}
             Err(refused) => return Err(refused),
