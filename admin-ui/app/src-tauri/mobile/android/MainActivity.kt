@@ -8,12 +8,22 @@ import android.os.Bundle
 import android.provider.DocumentsContract
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.Keep
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /** The app's window. src/sync/phone.rs calls the three methods by name. */
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // The page draws between the status bar and the keyboard or the
+    // gesture bar, never under them.
+    ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
+      val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+      val taken = insets.getInsets(types)
+      view.setPadding(taken.left, taken.top, taken.right, taken.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
   }
 
   @Keep

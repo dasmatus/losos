@@ -46,6 +46,8 @@ fn the_terminals_sign_in_covers_the_companion() {
         true,
         "the terminal keeps its own"
     );
+    let browser = box_.service.check(Some(&box_.sessions[0]), "/", at);
+    assert_eq!(browser.person.expect("still signed in").name, "eva");
     let refresh = companion.refresh_token.expect("refresh");
     assert!(box_.oauth.refresh("losos-companion", &refresh, at).is_ok());
 }

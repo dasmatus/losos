@@ -24,9 +24,10 @@ for n in re.findall(r'<node[^>]*>',t):
 P
 )
 adb shell input tap ${at:-500 900}
-for n in $(seq -w 1 14); do sleep 2; adb exec-out screencap -p > "$out/android-$n.png"; done
+for i in $(seq 60); do grep -q "GET /api/s" "$out/box.log" && break; sleep 3; done; echo "page after $i"; tail -3 "$out/box.log"
+for n in $(seq -w 1 14); do sleep 3; adb exec-out screencap -p > "$out/android-$n.png"; done
 adb shell dumpsys activity services $pkg | head -30
 adb shell run-as $pkg ls -R LosOS
-adb shell am start -a android.intent.action.VIEW -d content://$pkg.files/root/losos -t vnd.android.document/root; sleep 5
+adb shell am start -a android.intent.action.VIEW -d content://$pkg.files/root/losos -t vnd.android.document/root; sleep 12
 adb exec-out screencap -p > "$out/android-files.png"
-adb logcat -d | grep -iE "losos|Rust|AndroidRuntime|FATAL|DEBUG  *:|WebView" | grep -v AppsFilter | tail -150 > "$out/logcat.txt"; tail -20 "$out/box.log"; tail -30 "$out/logcat.txt"; true
+sleep 1; adb logcat -d | grep -vE "glBind|NetworkFactory" | grep -iE "losos|chromium|Rust|AndroidRuntime|FATAL|DEBUG  *:|WebView" | grep -v AppsFilter | tail -150 > "$out/logcat.txt"; tail -20 "$out/box.log"; tail -30 "$out/logcat.txt"; true
