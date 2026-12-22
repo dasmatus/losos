@@ -172,6 +172,20 @@ pkgs.testers.nixosTest {
             refused = status(f"-X POST {oidc}/session -H 'Authorization: Bearer {bearer}'")
             assert refused == "401", (bearer, refused)
 
+    with subtest("the terminal's token signs the companion in, and nothing else"):
+        swap = "--data-urlencode grant_type=urn:ietf:params:oauth:grant-type:token-exchange"
+        ask = f"{swap} -d subject_token={token} {oidc}/token"
+        got = json.loads(curl(f"-f -d client_id=losos-companion {ask}"))
+        assert got["access_token"] != token and got["refresh_token"], got.keys()
+        assert status(f"-d client_id=losos-backups {ask}") == "400"
+
+    with subtest("only the LosOS app is told to make space for its window buttons"):
+        page = f"-D - -o /dev/null https://{BOX}/"
+        for kind in ["page", "system"]:
+            head = curl(f"-A 'Mozilla/5.0 LosOSApp/0.1.0 ({kind})' {page}")
+            assert f"losos_app={kind};" in head, head
+        assert "losos_app" not in curl(f"-A 'Mozilla/5.0' {page}")
+
     with subtest("signing out ends the session"):
         curl(f"-f -X POST https://{BOX}/auth/api/logout -H 'Cookie: {cookie}'")
         assert status(f"https://{BOX}/api/me -H 'Cookie: {cookie}'") == "401"

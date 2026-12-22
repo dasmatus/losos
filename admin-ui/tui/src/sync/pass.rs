@@ -17,6 +17,8 @@ use crate::tr;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     pub changed: usize,
+    /// The paths both sides now have the same at.
+    pub settled: Vec<String>,
     /// Files left as they are, and why.
     pub skipped: Vec<String>,
     /// Something moved meanwhile, so another pass finds more to do.
@@ -44,6 +46,7 @@ impl Pass<'_> {
         for _ in 0..5 {
             let report = self.run(&mut seen)?;
             all.changed += report.changed;
+            all.settled.extend(report.settled);
             all.skipped = report.skipped;
             all.again = report.again;
             if !report.again {
@@ -136,7 +139,10 @@ impl Pass<'_> {
         base: &mut Base,
     ) -> Result<()> {
         match outcome {
-            Ok(Outcome::Done) => report.changed += usize::from(step.counts()),
+            Ok(Outcome::Done) => {
+                report.changed += usize::from(step.counts());
+                report.settled.push(step.path().to_string());
+            }
             Ok(Outcome::Again) => {
                 base.doubt(step.path());
                 report.again = true;

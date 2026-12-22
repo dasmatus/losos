@@ -7,7 +7,10 @@ adb install -r "$(find admin-ui/app/src-tauri/gen/android -name '*.apk' | head -
 adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 echo '[{"url":"http://10.0.2.2:8765","pin":null}]' > boxes.json
 adb push boxes.json /data/local/tmp/; adb shell run-as $pkg cp /data/local/tmp/boxes.json /data/user/0/$pkg/boxes.json
-adb logcat -c; adb shell am start -W -n $pkg/.MainActivity; sleep 12
+sleep 25; adb logcat -c
+adb shell am start -W -n $pkg/.MainActivity; sleep 15
+adb shell dumpsys activity activities | grep -E "ResumedActivity|mFinishing" | head
+adb shell pidof $pkg || { adb shell am start -W -n $pkg/.MainActivity; sleep 12; }
 adb exec-out screencap -p > "$out/android-0.png"
 adb shell uiautomator dump /sdcard/ui.xml; adb pull /sdcard/ui.xml "$out/"
 at=$(python3 - "$out/ui.xml" <<'P'
@@ -22,5 +25,6 @@ adb shell input tap ${at:-500 900}
 for n in $(seq -w 1 14); do sleep 2; adb exec-out screencap -p > "$out/android-$n.png"; done
 adb shell dumpsys activity services $pkg | head -30
 adb shell run-as $pkg ls -R LosOS
-adb shell content query --uri content://$pkg.files/root
-adb logcat -d | grep -iE "losos|RustStdout|AndroidRuntime|FATAL" | tail -60 > "$out/logcat.txt"; tail -20 "$out/box.log"; tail -30 "$out/logcat.txt"; true
+adb shell am start -a android.intent.action.VIEW -d content://$pkg.files/root/losos -t vnd.android.document/root; sleep 5
+adb exec-out screencap -p > "$out/android-files.png"
+adb logcat -d | grep -iE "losos|Rust|AndroidRuntime|FATAL|DEBUG  *:|WebView" | grep -v AppsFilter | tail -150 > "$out/logcat.txt"; tail -20 "$out/box.log"; tail -30 "$out/logcat.txt"; true

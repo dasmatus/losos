@@ -97,11 +97,11 @@ its certificate and sign in at LosOS Login once. The app then has:
 
 **Set up this computer** comes next, with a switch each for LosOS Repos,
 LosOS Cloud and the AI tools it found. **Set up** runs `losos repos setup`,
-`losos cloud setup` and `losos agents install` for the ones left on. The AI
-tools get a sign-in of their own, so LosOS Login asks once more for them.
+`losos cloud setup` and `losos agents install` for the ones left on. They all
+use the sign-in you approved, so LosOS Login does not ask again.
 
-The page is always in the app's **LosOS** menu, next to **Use the terminal
-client**, which opens `losos` in your terminal. In the app, **Your account**,
+The page is always at the foot of the app's sidebar, next to **Use the
+terminal client**, which opens `losos` in your terminal. In the app, **Your account**,
 the devices page of LosOS Cloud and an empty repository in LosOS Repos link to
 it too.
 
@@ -111,6 +111,26 @@ On Windows and Mac the app always opens the box that way, since there is no
 `losos` for them yet.
 
 ![Set up this computer in the LosOS app: LosOS Repos, LosOS Cloud and the AI tools, each with a switch.](../img/app-set-up.png)
+
+### Keep your files on this device \{#sync-with-the-app}
+
+**Sync files to this device**, at the foot of the sidebar in the app, keeps a
+`LosOS` folder in your home folder the same as your files in LosOS Cloud, both
+ways. It works on Linux, Windows and Mac, starts again when you sign in to the
+computer, and goes on with the app closed. The sidebar shows how it is doing,
+a click on that opens the folder, and **Stop syncing** ends it and leaves the
+files where they are.
+
+A file changed on both sides is kept twice: the box's under its own name,
+yours under a name such as `notes (laptop 2026-12-22 16.30).md`. A file you
+delete in the folder goes to the cloud's bin. If the whole folder is gone, as
+with a drive that is not plugged in, syncing stops and deletes nothing.
+
+Each device has one entry under **Devices** in LosOS Cloud, and deleting it
+there ends the syncing. [`losos sync`](terminal#keep-a-folder-in-sync) does the
+same from a terminal.
+
+![The LosOS app: the window's buttons at the top of the sidebar, and how syncing is doing at its foot.](../img/app-sync.png)
 
 ## The LosOS app on a phone
 
@@ -130,3 +150,11 @@ under **Assets** on the release page.
 The first time the app connects to a box, it shows the fingerprint of the
 box's certificate. Compare it with the one under **Access** in the box's web
 UI before you choose **They match**.
+
+**Sync files to this device** is in the sidebar on a phone too.
+
+- **Android.** Your files also appear in the Files app and in every app's
+  file picker, under **LosOS**, where they can be opened, changed, added and
+  deleted. Android shows a notification while syncing runs.
+- **iPhone and iPad.** Your files are in the Files app under **On My iPhone**,
+  **LosOS**. With the app closed, iOS decides when it may sync.

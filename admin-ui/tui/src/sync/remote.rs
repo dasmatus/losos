@@ -128,9 +128,14 @@ impl Remote {
         )
     }
 
+    /// Begin to read the file at `path`.
+    pub(super) fn open(&self, path: &str) -> Result<Answer> {
+        self.call("GET", path, &[], None)
+    }
+
     /// Fetch `path` into `part`: its `ETag`, or `None` when it is gone.
     pub(super) fn download(&self, path: &str, part: &std::path::Path) -> Result<Told> {
-        let mut answer = self.call("GET", path, &[], None)?;
+        let mut answer = self.open(path)?;
         match answer.status {
             200 => {}
             404 => return Ok(Told::Changed),

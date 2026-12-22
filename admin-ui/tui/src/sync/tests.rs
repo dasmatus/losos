@@ -1,6 +1,8 @@
 //! Whole passes between a folder on the disk and a small cloud.
 
 mod cloud;
+#[cfg(windows)]
+mod explorer;
 mod pair;
 mod shelf;
 
