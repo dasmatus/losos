@@ -200,11 +200,11 @@ impl Cert {
             .unwrap();
         Cert {
             pem: made.cert.pem(),
-            key: made.key_pair.serialize_pem(),
+            key: made.signing_key.serialize_pem(),
             der: made.cert.der().to_vec(),
             #[cfg(not(target_arch = "wasm32"))]
-            key_der: made.key_pair.serialize_der(),
-            spki: made.key_pair.public_key_der(),
+            key_der: made.signing_key.serialize_der(),
+            spki: rcgen::PublicKeyData::subject_public_key_info(&made.signing_key),
         }
     }
 
