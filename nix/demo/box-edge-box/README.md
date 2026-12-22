@@ -14,6 +14,7 @@ any LosOS Nix code. Options go after `--`, for example
 
     --full | --light   pick the size instead of letting the checks pick
     --tag TAG          fetch this release tag instead of releases/latest
+    --edge URL|none    the official edge the boxes know (see below)
     --host-mdns        accepted for cleanup; tap bridging is inactive
     --write-only       write stage two and stop
     --dir DIR          where stage two, images and VMs live
@@ -22,7 +23,7 @@ any LosOS Nix code. Options go after `--`, for example
 Stage one resolves `releases/latest` on GitHub. If that answers HTTP 404
 because no stable release is published yet, it stops and tells you to pass
 `--tag TAG` for a pre-release; it never falls back to listing or sorting
-releases. `LOSOS_DEMO_MODE`, `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`,
+releases. `LOSOS_DEMO_MODE`, `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`,
 `LOSOS_DEMO_HOST_MDNS=1`, `LOSOS_NIX_ARGS` and `LOSOS_DEMO_SU` are the matching
 environment variables. `--pull` is accepted for older scripts and ignored.
 
@@ -98,8 +99,15 @@ demo image.
 7. The edge is switched off: both notice, stop their tunnels and refuse
    sharing again, and keep serving their own network.
 
-The edge gateway is discovered through mDNS; no fixed discovery host is
-configured. The public names resolve to the edge through the tunnel path.
+The edge gateway is discovered through mDNS. The public names resolve to the
+edge through the tunnel path.
+
+## The official edge
+
+Besides the gateway VM, the boxes know a public edge,
+`https://losos-edge.onrender.com` ([what it is](../official-edge/README.md)).
+The gateway on their own network comes first. With the public one in reach the
+boxes do not refuse to share in steps 1 and 7; add `--edge none` to see that.
 
 ## What differs from a real site
 

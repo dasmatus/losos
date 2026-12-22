@@ -53,6 +53,7 @@ mod super_duper_secure;
 mod tag_hear;
 mod tag_listen;
 mod tag_mention;
+mod together;
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -6018,8 +6019,7 @@ async fn get_mail(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>` — a page of
-/// a folder, newest first, optionally only what matches `q`.
+/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>`: a page.
 async fn get_mail_messages(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/mail/messages", false, |who| {
         let person = match mail_person(&api, who) {
