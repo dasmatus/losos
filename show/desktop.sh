@@ -49,17 +49,29 @@ return out
 end tell' 2>&1; }
 menus() {
   names
+  osascript -e 'tell application "Finder" to close every window' -e 'tell application "System Events" to set frontmost of process "losos-app" to true'; sleep 2
   for m in LosOS File Edit View Go Window Help; do
     (osascript -e "tell application \"System Events\" to tell process \"losos-app\" to click menu bar item \"$m\" of menu bar 1" >/dev/null 2>&1 &)
     sleep 2; shot "$out/menu-$m.png"; osascript -e 'tell application "System Events" to key code 53'; sleep 1
   done
-  osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Storage" of menu 1 of menu bar item "Go" of menu bar 1' 2>&1 | tail -1
+  osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Wiki" of menu 1 of menu bar item "Go" of menu bar 1' 2>&1 | tail -1
   sleep 3; shot "$out/menu-went.png"
   osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Zoom In" of menu 1 of menu bar item "View" of menu bar 1' 2>&1 | tail -1
   sleep 2; shot "$out/menu-zoomed.png"
 }
 glasses() {
   sw_vers; defaults read -g | grep -i glass
+  ls "/System/Library/Desktop Pictures" | head -40
+  pic=$(ls "/System/Library/Desktop Pictures"/*.heic "/System/Library/Desktop Pictures"/*.madesktop 2>/dev/null | head -1); echo "picture $pic"
+  python3 - <<'P'
+import zlib,struct
+w,h=1024,768
+rows=b''.join(b'\0'+b''.join(bytes(((x*255//w),(80 if (x//64+y//64)%2 else 200),255-(y*255//h))) for x in range(w)) for y in range(h))
+c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
+open('/tmp/desk.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(rows))+c(b'IEND',b''))
+P
+  osascript -e 'tell application "System Events" to set picture of every desktop to "/tmp/desk.png"'
+  osascript -e 'tell application "System Events" to tell process "losos-app" to click menu item "Actual Size" of menu 1 of menu bar item "View" of menu bar 1' -e 'tell application "System Events" to tell process "losos-app" to set size of window 1 to {900, 560}' -e 'tell application "System Events" to tell process "losos-app" to set position of window 1 to {60, 70}'; sleep 3
   for at in 0 0.5 1; do
     defaults write -g NSGlassTintAmount -float $at
     osascript -e 'tell application "Finder" to activate'; sleep 1
