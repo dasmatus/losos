@@ -5,9 +5,9 @@
 //
 // Surveys this machine, picks full (two boxes installed from the installer ISO,
 // with KVM, 14 GiB and 60 GB) or light (two boxes from the demo disk, 6 GiB and
-// 15 GB), resolves the GitHub release's pre-built assets, writes
-// $LOSOS_DEMO_DIR/stage2.ts and runs it. Images come from GitHub Releases into
-// <dir>/images with aria2c (or curl / fetch) and are checked against their
+// 15 GB), finds the newest GitHub release's pre-built images, writes
+// $LOSOS_DEMO_DIR/stage2.ts and runs it. Images come from that release (the demo disk
+// from ghcr.io) into <dir>/images with aria2c (or curl / fetch) and are checked against their
 // .sha256 sidecars. No Nix flake is evaluated or built; QEMU, swtpm and
 // OVMF are used from the system, with Nix only a fallback for a missing runtime
 // tool. --host-mdns is the only step that needs root (sudo, doas, run0, or
@@ -15,7 +15,7 @@
 //
 // Options (after `bun run - --` when piped):
 //   --full | --light   pick the size instead of letting the checks pick
-//   --tag TAG          fetch this release tag instead of releases/latest
+//   --tag TAG          fetch this release instead of the newest one
 //   --edge URL|none    the official edge the boxes know (default https://losos-edge.onrender.com)
 //   --host-mdns        accepted for cleanup, like --pull; tap bridging is inactive
 //   --write-only       write stage two and stop
@@ -28,14 +28,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown; size?: unknown };
-type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown };
+type Release = { tag_name?: unknown; html_url?: unknown; assets?: unknown; draft?: unknown; prerelease?: unknown };
 export type ResolvedAsset = { role: string; name: string; url: string; size: number; sha256Url?: string };
 export type ReleaseResult = { ok: true; tag: string; htmlUrl: string; assets: ResolvedAsset[] } | { ok: false; error: string };
 const apiBase = "https://api.github.com/repos/dasmatus/losos/releases";
+const demoRegistry = "https://ghcr.io/v2/dasmatus/losos-demo-qcow2"; // past the 2 GiB a release asset may have
 const assetRoles = { edge: "edge-gateway", iso: "installer-iso", demo: "demo-disk" };
 export function releaseEndpoint(tag?: string): string {
   const trimmed = typeof tag === "string" ? tag.trim() : "";
-  return trimmed ? `${apiBase}/tags/${encodeURIComponent(trimmed)}` : `${apiBase}/latest`;
+  return trimmed ? `${apiBase}/tags/${encodeURIComponent(trimmed)}` : `${apiBase}?per_page=20`;
 }
 export function resolveReleaseAssets(release: Release, mode: "full" | "light"): ReleaseResult {
   const tag = typeof release?.tag_name === "string" ? release.tag_name.trim() : "";
@@ -48,11 +49,11 @@ export function resolveReleaseAssets(release: Release, mode: "full" | "light"): 
   const resolved: ResolvedAsset[] = [];
   for (const want of required) {
     const found = assets.find((a) => a?.name === want.name);
-    const url = typeof found?.browser_download_url === "string" ? found.browser_download_url : "";
-    if (!found || !url) { missing.push(want.name); continue; }
     const sidecar = assets.find((a) => a?.name === `${want.name}.sha256`);
     const shaUrl = typeof sidecar?.browser_download_url === "string" ? sidecar.browser_download_url : undefined;
-    const size = typeof found.size === "number" && Number.isFinite(found.size) && found.size >= 0 ? found.size : 0;
+    const url = typeof found?.browser_download_url === "string" ? found.browser_download_url : shaUrl && want.role === assetRoles.demo ? demoRegistry : "";
+    if (!url) { missing.push(want.name); continue; }
+    const size = typeof found?.size === "number" && Number.isFinite(found.size) && found.size >= 0 ? found.size : 0;
     resolved.push({ role: want.role, name: want.name, url, size, ...(shaUrl ? { sha256Url: shaUrl } : {}) });
   }
   if (missing.length > 0) return {
@@ -60,6 +61,19 @@ export function resolveReleaseAssets(release: Release, mode: "full" | "light"): 
     error: `release ${tag} (${htmlUrl || "no html_url"}) is missing required asset(s): ${missing.join(", ")}`,
   };
   return { ok: true, tag, htmlUrl, assets: resolved };
+}
+export function pickRelease(releases: Release[], mode: "full" | "light"): Release {
+  const usable = releases.filter((r) => r.draft !== true && resolveReleaseAssets(r, mode).ok);
+  return usable.find((r) => r.prerelease !== true) ?? usable[0] ?? releases[0] ?? {};
+}
+export async function directUrl(url: string, sha: string): Promise<string> {
+  const registry = "https://ghcr.io/v2/";
+  if (!url.startsWith(registry)) return url;
+  const pass = (await (await fetch("https://ghcr.io/token?scope=repository:" + url.slice(registry.length) + ":pull")).json()) as { token?: string };
+  const blob = await fetch(url + "/blobs/sha256:" + sha, { redirect: "manual", headers: { Authorization: "Bearer " + pass.token } });
+  const location = blob.headers.get("location");
+  if (!location) throw new Error("the registry answered HTTP " + blob.status + " for " + url);
+  return location;
 }
 export function buildAria2Args(url: string, destDir: string, filename: string): string[] {
   return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url];
@@ -75,6 +89,7 @@ export function officialEdge(value?: string): string {
   return url === "none" ? "" : url;
 }
 export function buildEdgeArgs(url: string): string[] { return url ? ["-smbios", "type=11,value=io.systemd.credential:losos.edge-url=" + url] : []; }
+export function buildSlowArgs(kvm: boolean): string[] { return kvm ? [] : ["-smbios", "type=11,value=io.systemd.boot.kernel-cmdline-extra=systemd.default_device_timeout_sec=900"]; } // emulation can take longer than systemd's 90 s to find a disk
 export function evaluateInstallPoll(s: { alive: boolean; diskBytes: number; quietPolls: number; elapsedMs: number; minInstalledBytes?: number; minElapsedMs?: number; quietNeeded?: number; maxElapsedMs?: number }): "continue" | "done" | "failed_exited_empty" | "failed_timeout" {
   const minInstalledBytes = s.minInstalledBytes ?? 64 * 1024 * 1024, minElapsedMs = s.minElapsedMs ?? 180_000, quietNeeded = s.quietNeeded ?? 6, maxElapsedMs = s.maxElapsedMs ?? 150 * 60_000;
   if (!s.alive) return s.diskBytes >= minInstalledBytes ? "done" : "failed_exited_empty";
@@ -97,18 +112,14 @@ function which(cmd: string): string | null {
   const out = p.status === 0 ? (p.stdout ?? "").trim().split("\n")[0] ?? "" : "";
   return out || null;
 }
-async function fetchRelease(tag?: string): Promise<Release> {
+async function fetchRelease(tag: string, mode: "full" | "light"): Promise<Release> {
   const endpoint = releaseEndpoint(tag);
   let response: Response;
   try { response = await fetch(endpoint, { headers: { "User-Agent": "losos-demo", "Accept": "application/vnd.github+json" } }); }
   catch (error) { die(`could not reach GitHub at ${endpoint} (${(error as Error).message})`); }
-  if (response.status === 404) {
-    if (tag) die(`GitHub release tag "${tag}" returned HTTP 404 at ${endpoint}`);
-    die(`GitHub releases/latest returned HTTP 404 at ${endpoint}: no non-prerelease release is published yet. If you are testing a pre-release, pass --tag <tag>.`);
-  }
+  if (response.status === 404 && tag) die(`GitHub release tag "${tag}" returned HTTP 404 at ${endpoint}`);
   if (!response.ok) die(`GitHub ${endpoint} answered HTTP ${response.status}`);
-  try { return (await response.json()) as Release; }
-  catch { die(`GitHub ${endpoint} returned invalid JSON`); }
+  try { return tag ? ((await response.json()) as Release) : pickRelease((await response.json()) as Release[], mode); } catch { die(`GitHub ${endpoint} returned invalid JSON`); }
 }
 const ovmfCandidates = ["/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/edk2/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/qemu/OVMF.fd"];
 async function main(): Promise<void> {
@@ -161,14 +172,12 @@ async function main(): Promise<void> {
   const memGib = Math.floor(memKbOf("MemTotal") / 1048576);
   const availGib = Math.floor(memKbOf("MemAvailable") / 1048576);
   row("memory", `${memGib} GiB, ${availGib} GiB free`, "");
-  mkdirSync(dir, { recursive: true });
-  dir = resolve(dir);
+  mkdirSync(dir, { recursive: true }); dir = resolve(dir);
   function dfGiBFree(path: string): number {
     const p = spawnSync("df", ["-Pk", path], { encoding: "utf8" }); if (p.status !== 0) return 0;
     const free = Number((p.stdout?.split("\n")[1] ?? "").split(/\s+/)[3]); return Number.isFinite(free) ? Math.floor(free / 1e6) : 0;
   }
-  const diskGb = dfGiBFree(dir);
-  row("disk", `${diskGb} GB free in ${dir}`, "");
+  const diskGb = dfGiBFree(dir); row("disk", `${diskGb} GB free in ${dir}`, "");
   let nix = "";
   for (const candidate of ["nix", "/nix/var/nix/profiles/default/bin/nix"]) {
     if (candidate === "nix") { const found = which("nix"); if (found) { nix = found; break; } }
@@ -200,9 +209,6 @@ async function main(): Promise<void> {
   else row("mDNS", "none", "the boxes' .local names stay inside the VMs' network");
   say("");
   // ── Release and size ──────────────────────────────────────────────────────
-  const release = await fetchRelease(tag || undefined);
-  const releaseTag = typeof release.tag_name === "string" ? release.tag_name : "";
-  const htmlUrl = typeof release.html_url === "string" ? release.html_url : "";
   let fullOk = true, whyNotFull = "";
   if (!kvm) { fullOk = false; whyNotFull = "no KVM (installing two boxes in software takes hours)"; }
   if (memGib < 14) whyNotFull = `${whyNotFull ? `${whyNotFull}; ` : ""}${memGib} GiB of memory, 14 needed`;
@@ -215,12 +221,13 @@ async function main(): Promise<void> {
   } else if (mode === "full" && !fullOk) say(`Full demo asked for, though: ${whyNotFull}. Carrying on.`);
   else if (mode === "light" && !lightOk) say("Light demo asked for on a machine below its needs. Carrying on.");
   else if (mode !== "full" && mode !== "light") die(`LOSOS_DEMO_MODE is full, light or auto, not ${mode}`);
-  const selected = resolveReleaseAssets(release, mode);
+  const selected = resolveReleaseAssets(await fetchRelease(tag, mode), mode);
   if (!selected.ok) die(selected.error);
+  const { tag: releaseTag, htmlUrl } = selected;
   say(`Official edge: ${boxEdge || "none"}`);
   say(`Release: ${releaseTag}${htmlUrl ? ` (${htmlUrl})` : ""}`);
   for (const asset of selected.assets) {
-    const size = asset.size > 0 ? ` (${Math.round(asset.size / 1048576)} MiB)` : "";
+    const size = asset.size > 0 ? ` (${Math.round(asset.size / 1048576)} MiB)` : asset.url === demoRegistry ? " (about 5 GB, from the project's container registry)" : "";
     say(`  asset      ${asset.name}${size}${asset.sha256Url ? " + .sha256" : ""}`);
   }
   say("");
@@ -249,7 +256,7 @@ async function main(): Promise<void> {
 `;
   const body = `import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -307,7 +314,7 @@ function scanOvmf(roots) {
 }
 function findOvmf() {
   for (const [code, vars] of ovmfPairs) if (existsSync(code)) return { code, vars: vars && existsSync(vars) ? vars : "" };
-  const out = pull("OVMF");
+  const out = pull("OVMF.fd");
   if (out) { const pair = scanOvmf(out.split("\\n").map((s) => s.trim()).filter(Boolean)); if (pair.code) return pair; }
   return { code: "", vars: "" };
 }
@@ -320,15 +327,9 @@ function requireRuntime() {
   return { ...tools, ovmf };
 }
 // ── Downloads: aria2c if present, else curl, else fetch; cached and verified ──
-let chosenDownloader = null;
-function chooseDownloader() {
-  if (chosenDownloader) return chosenDownloader;
-  const aria = which("aria2c");
-  if (aria) return (chosenDownloader = { kind: "aria2c", bin: aria, note: "" });
-  const curl = which("curl"), note = "aria2c is missing; install aria2 for faster parallel downloads.";
-  return (chosenDownloader = curl ? { kind: "curl", bin: curl, note: note + " Falling back to curl." } : { kind: "fetch", bin: "", note: note + " Falling back to fetch()." });
-}
-function buildAria2Args(url, destDir, filename) { return ["-x", "16", "-s", "16", "-k", "1M", "--continue=true", "--auto-file-renaming=false", "--allow-overwrite=true", "--summary-interval=5", "-d", destDir, "-o", filename, url]; }
+${selectDownloader.toString()}
+${directUrl.toString()}
+${buildAria2Args.toString()}
 async function sha256File(path) { const hash = createHash("sha256"); for await (const chunk of createReadStream(path)) hash.update(chunk); return hash.digest("hex"); }
 async function sidecarSha(asset, dest) {
   if (asset.sha256Url) {
@@ -343,18 +344,19 @@ async function sidecarSha(asset, dest) {
   if (existsSync(local)) { try { const match = readFileSync(local, "utf8").match(/[0-9a-fA-F]{64}/); if (match) return match[0].toLowerCase(); } catch {} }
   return "";
 }
-async function download(url, dest, filename) {
-  const downloader = chooseDownloader();
-  if (downloader.note) log(downloader.note);
-  if (downloader.kind === "aria2c") {
-    if (spawnSync(downloader.bin, buildAria2Args(url, dirname(dest), filename), { stdio: "inherit" }).status !== 0) die("aria2c failed for " + filename);
-  } else if (downloader.kind === "curl") {
-    if (spawnSync(downloader.bin, ["-fSL", "-C", "-", "-o", dest, url], { stdio: "inherit" }).status !== 0) die("curl failed for " + filename);
-  } else {
-    const response = await fetch(url, { headers: { "User-Agent": "losos-demo" } });
-    if (!response.ok || !response.body) die("download " + filename + " answered HTTP " + response.status);
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(dest));
-  }
+async function tryDownload(url, dest, filename) {
+  const { kind, bin } = selectDownloader(which);
+  if (kind === "aria2c") return spawnSync(bin, buildAria2Args(url, dirname(dest), filename), { stdio: "inherit" }).status === 0;
+  if (kind === "curl") return spawnSync(bin, ["-fSL", "-C", "-", "-o", dest, url], { stdio: "inherit" }).status === 0;
+  const response = await fetch(url, { headers: { "User-Agent": "losos-demo" } });
+  if (!response.ok || !response.body) return false;
+  await pipeline(Readable.fromWeb(response.body), createWriteStream(dest)); return true;
+}
+// A registry address lasts ten minutes, so each try asks for a new one and carries on from what is there.
+async function download(asset, dest, sha) {
+  const { note } = selectDownloader(which); if (note) log(note);
+  for (let tries = 0; tries < 5; tries++) if (await tryDownload(await directUrl(asset.url, sha), dest, asset.name)) return;
+  die("could not download " + asset.name);
 }
 async function ensureAsset(asset) {
   mkdirSync(imagesDir, { recursive: true });
@@ -367,7 +369,7 @@ async function ensureAsset(asset) {
     else { log(asset.name + " has the wrong size; downloading again"); rmSync(dest, { force: true }); }
   }
   log("downloading " + asset.name + (asset.size > 0 ? " (" + Math.round(asset.size / 1048576) + " MiB)" : ""));
-  await download(asset.url, dest, asset.name);
+  await download(asset, dest, expectedSha);
   if (expectedSha) {
     const got = await sha256File(dest);
     if (got !== expectedSha) { rmSync(dest, { force: true }); die("SHA-256 mismatch for " + asset.name + ": expected " + expectedSha + ", got " + got); }
@@ -388,11 +390,11 @@ function assetPath(role) {
 function ovmfArgs(tools, name) {
   if (!tools.ovmf.vars) return ["-bios", tools.ovmf.code];
   const vars = join(stateDir, name + "-efivars.fd");
-  if (!existsSync(vars)) copyFileSync(tools.ovmf.vars, vars);
+  if (!existsSync(vars)) writeFileSync(vars, readFileSync(tools.ovmf.vars)); // a copy would keep Nix's read-only mode
   return ["-drive", "if=pflash,format=raw,unit=0,readonly=on,file=" + tools.ovmf.code, "-drive", "if=pflash,format=raw,unit=1,file=" + vars];
 }
 function baseArgs(name, mem) {
-  return ["-name", name, "-machine", config.kvm ? "q35,accel=kvm" : "q35,accel=tcg", "-cpu", config.kvm ? "host" : "max", "-smp", "2", "-m", String(mem), "-device", "virtio-rng-pci"];
+  return ["-name", name, "-machine", config.kvm ? "q35,accel=kvm" : "q35,accel=tcg", "-cpu", config.kvm ? "host" : "max", "-smp", "2", "-m", String(mem), "-device", "virtio-rng-pci", ...buildSlowArgs(config.kvm)];
 }
 function daemonArgs(name) {
   return ["-display", "none", "-serial", "file:" + join(stateDir, name + ".log"), "-qmp", "unix:" + join(stateDir, name + ".qmp") + ",server,nowait", "-daemonize", "-pidfile", join(stateDir, name + ".pid")];
@@ -420,6 +422,7 @@ function startEdge(tools) {
 ${buildSwtpmArgs.toString()}
 ${buildLanNetdev.toString()}
 ${buildEdgeArgs.toString()}
+${buildSlowArgs.toString()}
 ${evaluateInstallPoll.toString()}
 function printTail(path, count) { if (!existsSync(path)) return; try { log("last " + count + " lines of " + path + ":\\n" + readFileSync(path, "utf8").split("\\n").slice(-count).join("\\n")); } catch {} }
 function startSwtpm(tools, n) {
@@ -506,10 +509,6 @@ function hostMdnsUp() {
   if (!config.hostMdns) return;
   log("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use http://127.0.0.1:18081/, http://127.0.0.1:18082/ or http://127.0.0.1:18443/ instead. VM-to-VM mDNS works automatically.");
 }
-function hostMdnsPlug() {
-  if (!config.hostMdns) return;
-  log("--host-mdns tap bridging is not active with the built-in QEMU multicast socket LAN; use http://127.0.0.1:18081/, http://127.0.0.1:18082/ or http://127.0.0.1:18443/ instead. VM-to-VM mDNS works automatically.");
-}
 function hostMdnsOff() {
   stopPid(join(stateDir, "plug2tap.pid"));
   if (!existsSync("/sys/class/net/" + tap)) return;
@@ -532,7 +531,7 @@ async function runDemo() {
   await downloadAssets();
   mkdirSync(stateDir, { recursive: true });
   startEdge(tools); startBox(tools, 1); startBox(tools, 2);
-  hostMdnsUp(); hostMdnsPlug();
+  hostMdnsUp();
   log("demo started in " + config.dir + "; stop with: bun " + process.argv[1] + " down");
 }
 async function main() {

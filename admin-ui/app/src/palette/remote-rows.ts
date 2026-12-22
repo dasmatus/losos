@@ -3,7 +3,8 @@
 
 import type { MessageKey } from "@/lib/i18n";
 import type { useT } from "@/lib/i18n-react";
-import { rank, type Item } from "./items";
+import type { Item } from "./items";
+import { rank } from "./match";
 import type { Remote } from "./sources";
 
 /** A line in place of, or under, the rows: still looking, or why not. */

@@ -106,7 +106,7 @@ list. The ones used most:
 | `0` to `4` | set its priority |
 | `B` | switch between list and board |
 | `/` | search the list |
-| `Ctrl+K` | find any issue, project or view by name |
+| `Ctrl+K` | open the [search](./admin-pages.md#search): find an issue, project or view, or change the open one |
 
 ## Commits and pull requests
 

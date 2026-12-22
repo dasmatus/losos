@@ -28,15 +28,13 @@ script is the demo and the rehearsal for a real site.
 `build` downloads the release assets `losos-installer-<tag>.iso` and
 `losos-edge-gateway-<tag>.qcow2` (with their `.sha256` sidecars when the
 release has them) from GitHub Releases into the state directory's `images/`,
-then links them as `losos.iso` and `edge-base.qcow2`. It asks
-`releases/latest` by default, or
-`releases/tags/<encodeURIComponent(tag)>` with `--tag TAG` (or
-`LOSOS_RELEASE_TAG`); a 404 from `releases/latest` tells you to pass `--tag`
-for a pre-release instead of guessing. `--iso` and `--edge-qcow2` skip the
-matching download and use the files you give. `aria2c` is used when it is on
-PATH (16 connections, resumable) and cached files are checksum-verified;
-without `aria2c` the download falls back to `curl -fSL -C -`, then built-in
-`fetch()`.
+then links them as `losos.iso` and `edge-base.qcow2`. It takes the newest
+stable release that has both, or the newest pre-release while there is no
+stable one; `--tag TAG` (or `LOSOS_RELEASE_TAG`) names one instead. `--iso` and
+`--edge-qcow2` skip the matching download and use the files you give. `aria2c`
+is used when it is on PATH (16 connections, resumable) and cached files are
+checksum-verified; without `aria2c` the download falls back to
+`curl -fSL -C -`, then built-in `fetch()`.
 
 Open <http://127.0.0.1:8080/mesh> (box 1) and <http://127.0.0.1:8081/mesh>
 (box 2) while it runs and sign in with the password `up` printed, to watch

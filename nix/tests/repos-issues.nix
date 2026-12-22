@@ -86,6 +86,7 @@ pkgs.testers.nixosTest {
   nodes = {
     box = _: {
       imports = [
+        ./patient.nix
         ../../modules/options.nix
         ../../modules/mdns.nix
         ../../modules/containers.nix
@@ -118,6 +119,7 @@ pkgs.testers.nixosTest {
     };
 
     laptop = _: {
+      imports = [ ./patient.nix ];
       services.avahi = {
         enable = true;
         nssmdns4 = true;
@@ -152,15 +154,13 @@ pkgs.testers.nixosTest {
 
     ${screens.handbookScript}
 
-    # One VM after the other: two TCG guests started together can miss the
-    # driver's wait for a shell.
-    box.start()
+    ${builtins.readFile ./patient-boot.py}
+    boot(box)
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("losos-repos.service")
     box.wait_for_open_port(3000)
-    laptop.start()
-    laptop.succeed("true")
+    boot(laptop)
 
     cert = box.succeed("cat /var/lib/losos-tls/cert.pem")
     laptop.succeed(f"cat > {CA} <<'EOF'\n{cert}EOF")

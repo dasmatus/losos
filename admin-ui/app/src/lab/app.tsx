@@ -35,7 +35,7 @@ async function bootOnce(): Promise<void> {
   const s = new DiagramStore(await Core.load());
   setStore(s);
   setOps(new Ops(s));
-  s.onToast = (text) => void toast.done(text, undefined, { duration: text.length > 90 ? 6000 : 3600 });
+  s.onToast = (text, action) => void toast.done(text, undefined, { duration: action !== undefined ? 12000 : text.length > 90 ? 6000 : 3600, action });
   const [cloud, ordering] = await Promise.all([probeCloud(), readOrdering()]);
   s.cloud = cloud;
   s.ordering = ordering;

@@ -11,7 +11,7 @@ use losos_pin_gate::Trust;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::agent::{Agent, Controls};
-use crate::Failure;
+use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
 pub(crate) struct Guard {
@@ -32,7 +32,8 @@ impl Guard {
             .find(|window| window.label == "main")
             .ok_or("the window named main is missing")?
             .clone();
-        let mut builder = WebviewWindowBuilder::from_config(app, &config)?;
+        let mut builder = WebviewWindowBuilder::from_config(app, &config)?
+            .on_page_load(|window, page| Start::seen(window.app_handle(), page.url()));
         if let Some(agent) = Agent::here() {
             builder = builder.user_agent(&agent);
         }

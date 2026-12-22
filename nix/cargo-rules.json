@@ -421,7 +421,7 @@
     },
     "backend/plugins/look/src/model.rs": {
       "constant": 9,
-      "free-function": 21,
+      "free-function": 20,
       "long-doc-comment": 3,
       "short-name": 9
     },

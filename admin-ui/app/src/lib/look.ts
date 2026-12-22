@@ -11,8 +11,8 @@
  * below writes the box first and the snapshot second — so what the page
  * shows is what the box has, never what it hoped to have.
  *
- * The picture reaches the screen as two CSS custom properties on <html>,
- * set through CSSOM (`style.setProperty`), which the admin CSP allows where
+ * The picture reaches the screen as two CSS custom properties on <html>
+ * (lib/wallpaper.ts), set through CSSOM (`style.setProperty`), which the admin CSP allows where
  * a `style` attribute or an injected <style> element would be refused (see
  * the house rules in App.tsx). styles/index.css paints `--losos-bg-image`
  * under a veil of the theme's own ground colour at `--losos-bg-veil`
@@ -27,6 +27,7 @@
  */
 
 import { applyPersonAccent } from "./person-accent";
+import { Wallpaper } from "./wallpaper";
 import {
   deleteBackground,
   deleteHandWidget,
@@ -66,6 +67,11 @@ export function pixelStrength(veil: number): number {
   return Math.max(0.15, Math.min(1, (100 - veil) / 60));
 }
 
+/** Whether a background may play: a GIF, or a WebP, which can. */
+export function canMove(background: LookBackground): boolean {
+  return background.kind === "upload" && /^image\/(gif|webp)$/.test(background.contentType);
+}
+
 export function shippedUrl(name: string): string {
   return `/backgrounds/${encodeURIComponent(name)}.svg`;
 }
@@ -93,7 +99,7 @@ export const DEFAULT_LIMITS: LookLimits = {
   files: 12,
   fileNameChars: 40,
   fileKinds: ["html", "css", "js", "mjs", "json", "svg", "txt", "md"],
-  imageBytes: 8 * 1024 * 1024,
+  imageBytes: 24 * 1024 * 1024,
   veil: { min: 20, max: 90 },
 };
 
@@ -329,26 +335,9 @@ export async function paintOwnAccent(): Promise<void> {
 
 // ── Painting the background ───────────────────────────────────────────────
 
-export const BG_IMAGE_VAR = "--losos-bg-image";
-export const BG_VEIL_VAR = "--losos-bg-veil";
-export const BG_CLASS = "has-bg";
-
-/* CSSOM writes only: `style.setProperty` and `classList` are allowed under
- * `style-src 'self'`; `setAttribute("style", …)` is not. Idempotent, and
- * cheap enough to run on every snapshot. */
 function applyBackground(look: LookResponse | null): void {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
   const url = look === null || isPixelField(look.background) ? null : backgroundUrl(look.background);
-  if (url === null) {
-    root.style.removeProperty(BG_IMAGE_VAR);
-    root.style.removeProperty(BG_VEIL_VAR);
-    root.classList.remove(BG_CLASS);
-    return;
-  }
-  root.style.setProperty(BG_IMAGE_VAR, `url("${url.replace(/["\\]/g, "")}")`);
-  root.style.setProperty(BG_VEIL_VAR, String(clampVeil(look?.veil ?? DEFAULT_VEIL) / 100));
-  root.classList.add(BG_CLASS);
+  Wallpaper.paint(look === null || url === null ? null : { url, moving: canMove(look.background), veil: clampVeil(look.veil) });
 }
 
 function clampVeil(value: number): number {

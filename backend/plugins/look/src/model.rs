@@ -35,6 +35,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+mod background;
+
+pub use background::{Background, Mine};
 pub use losos_widget::{
     is_file_name, parse_files, validate_files, Invalid, WidgetFile, ENTRY_FILE, FILE_KINDS,
     MAX_FILES, MAX_FILE_NAME_CHARS, MAX_WIDGET_BYTES,
@@ -144,8 +147,9 @@ pub fn is_person_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_'))
 }
 
-/// Largest background picture accepted, in bytes.
-pub const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+/// Largest background picture accepted, in bytes: room for a GIF that
+/// fills a window.
+pub const MAX_IMAGE_BYTES: usize = 24 * 1024 * 1024;
 /// The veil over the picture — how much of the theme's ground colour sits on
 /// top of it, in percent — may not be so thin that text becomes unreadable
 /// nor so thick that the picture is pointless.
@@ -161,23 +165,6 @@ pub const SHIPPED: &[&str] = &["tide", "grid", "dusk", "pixels"];
 /// after it a person's; `?v=` makes a replacement a new URL so no cache
 /// serves the old one, and the name keeps two people on one browser apart.
 pub const BACKGROUND_ROUTE: &str = "/api/look/background";
-
-/// What sits behind the admin page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub enum Background {
-    /// The theme's plain ground colour.
-    None,
-    /// One of [`SHIPPED`].
-    Shipped { name: String },
-    /// A picture the owner uploaded, kept beside the document.
-    Upload {
-        /// Bumped on every upload; the page puts it in the URL.
-        version: u64,
-        #[serde(rename = "contentType")]
-        content_type: String,
-    },
-}
 
 /// How wide a widget sits on the board: half a row, or the whole of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,8 +224,11 @@ impl From<StoredWidget> for HandWidget {
 pub struct Look {
     #[serde(default = "one")]
     pub version: u32,
-    #[serde(default = "no_background")]
+    #[serde(default)]
     pub background: Background,
+    /// [`Mine::chosen`], for the box's own.
+    #[serde(default)]
+    pub chosen: bool,
     #[serde(default = "default_veil")]
     pub veil: u8,
     #[serde(default)]
@@ -255,36 +245,16 @@ fn one() -> u32 {
 fn one_u64() -> u64 {
     1
 }
-fn no_background() -> Background {
-    Background::None
-}
 fn default_veil() -> u8 {
     DEFAULT_VEIL
-}
-
-/// One person's background, at `$LOSOS_STATE_DIR/looks/<name>.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Mine {
-    #[serde(default = "no_background")]
-    pub background: Background,
-    #[serde(default = "default_veil")]
-    pub veil: u8,
-}
-
-impl Default for Mine {
-    fn default() -> Self {
-        Mine {
-            background: Background::None,
-            veil: DEFAULT_VEIL,
-        }
-    }
 }
 
 impl Default for Look {
     fn default() -> Self {
         Look {
             version: 1,
-            background: Background::None,
+            background: Background::default(),
+            chosen: false,
             veil: DEFAULT_VEIL,
             widgets: Vec::new(),
             next_id: 1,
@@ -456,30 +426,21 @@ pub fn is_widget_id(id: &str) -> bool {
 /// Why it was refused, or why the store failed.
 pub fn mine<S: Store>(l: &mut S, whose: &Whose) -> anyhow::Result<Mine> {
     match whose {
-        Whose::Box => {
-            let look = l.load_look();
-            Ok(Mine {
-                background: look.background,
-                veil: look.veil,
-            })
-        }
+        Whose::Box => Ok(Mine::of_box(l.load_look())),
         Whose::Person { name, owner } => {
             if let Some(mine) = l.load_person(name) {
-                return Ok(mine);
+                // The owner's file may be a copy nobody picked.
+                return Ok(if *owner { mine.settled() } else { mine });
             }
             if !owner {
                 return Ok(Mine::default());
             }
-            let look = l.load_look();
-            let mut copy = Mine {
-                background: look.background,
-                veil: look.veil,
-            };
+            let mut copy = Mine::of_box(l.load_look());
             if matches!(copy.background, Background::Upload { .. }) {
                 // The bytes first, as on an upload.
                 match l.read_picture(None)? {
                     Some(bytes) => l.write_picture(Some(name), &bytes)?,
-                    None => copy.background = Background::None,
+                    None => copy.background = Background::default(),
                 }
             }
             l.save_person(name, &copy)?;
@@ -493,6 +454,7 @@ fn save_mine<S: Store>(l: &mut S, whose: &Whose, mine: &Mine) -> anyhow::Result<
         Whose::Box => {
             let mut look = l.load_look();
             look.background = mine.background.clone();
+            look.chosen = mine.chosen;
             look.veil = mine.veil;
             l.save_look(&look)
         }
@@ -581,6 +543,7 @@ pub fn cmd_patch_look<S: Store>(
             l.remove_picture(whose.name())?;
         }
         mine.background = next;
+        mine.chosen = true;
     }
     save_mine(l, whose, &mine)?;
     Ok(render(&l.load_look(), &mine, whose))
@@ -616,6 +579,7 @@ pub fn cmd_upload_background<S: Store>(
         version,
         content_type: content_type.to_string(),
     };
+    mine.chosen = true;
     save_mine(l, whose, &mine)?;
     Ok(render(&l.load_look(), &mine, whose))
 }

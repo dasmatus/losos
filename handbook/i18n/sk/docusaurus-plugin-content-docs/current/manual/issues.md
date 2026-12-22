@@ -105,7 +105,7 @@ Najčastejšie:
 | `0` až `4` | nastaví jej prioritu |
 | `B` | prepne medzi zoznamom a nástenkou |
 | `/` | hľadá v zozname |
-| `Ctrl+K` | nájde ktorúkoľvek úlohu, projekt alebo pohľad podľa mena |
+| `Ctrl+K` | otvorí [vyhľadávanie](./admin-pages.md#search): nájde úlohu, projekt či pohľad alebo zmení otvorenú úlohu |
 
 ## Commity a pull requesty \{#commits-and-pull-requests}
 

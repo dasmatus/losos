@@ -308,7 +308,7 @@ Mention the stove.
 await check('a presentation has its slides in a strip and plays full screen', async () => {
   const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
   const strip = page.getByTestId('paper-filmstrip');
-  await strip.waitFor();
+  await strip.locator('button').nth(2).waitFor();
   assert.equal(await strip.locator('button').count(), 3);
   // A new slide from the bar lands in the file.
   await caretAfter(page, 'Route');
@@ -370,7 +370,7 @@ await check('a real PowerPoint deck converts into slides that open in the strip'
 
   const { page, context, errors, room } = await openPaper('Udalosti zo zivota itakov IV_OST.slides', out.body);
   const strip = page.getByTestId('paper-filmstrip');
-  await strip.waitFor();
+  await strip.locator('button').nth(3).waitFor();
   assert.equal(await strip.locator('button').count(), 4);
   await page.getByTestId('paper-present').click();
   await page.keyboard.press('Home');
