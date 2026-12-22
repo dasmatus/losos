@@ -242,8 +242,8 @@ pkgs.testers.runNixOSTest {
 
     ${builtins.readFile ./iso-install/apply.py}
 
-    with subtest("an Apply on the installed box reads the installed configuration"):
+    with subtest("an Apply on the installed box rebuilds it"):
         said = apply_settings("_:\n{\n  losos.hostName = \"${hostName}\";\n}\n")
-        assert "github.com" in said, said
+        assert said.startswith("done: "), said
   '';
 }

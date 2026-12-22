@@ -2,9 +2,8 @@
 # Spliced into iso-install.nix's test script after `answer` and `box`.
 #
 # This is the one test where `nixos-rebuild` reads the /etc/nixos the real
-# installer laid. The box is offline and its flake inputs are not in its
-# store, so the rebuild has to fail; the check is where. Reaching for
-# github.com means the installed tree is a flake Nix can open and read.
+# installer laid. The installer left everything that tree is built from in
+# the box's store, so the same settings applied again rebuild offline.
 import ssl
 
 
@@ -27,12 +26,21 @@ def ready(status, body):
     assert json.loads(body)["ready"] is True, body
 
 
+def pushed(status, body):
+    # The first push to LosOS Repos carries the whole tree and holds the
+    # lock an Apply needs: minutes under TCG, past nginx's timeout.
+    assert status == 200, status
+    sync = json.loads(body)["sync"]
+    assert sync["state"] == "ok", sync
+
+
 def apply_settings(settings):
     """Apply `settings` as the first owner; the rebuild's last message."""
     answer("/api/setup/claim", ready, 1800)
     owner = json.dumps({"name": "owner", "password": "Correct-horse-9-battery"})
     token = post("/api/setup/claim", owner, {"Content-Type": "application/json"})["token"]
     auth = {"Authorization": f"Bearer {token}"}
+    answer("/api/config", pushed, 3600, auth)
     job = post("/api/apply", settings, {**auth, "Content-Type": "text/plain"})["job"]
     message = ""
 
@@ -43,6 +51,6 @@ def apply_settings(settings):
         assert state["state"] in ("done", "failed"), state["state"]
         message = f"{state['state']}: {state['message']}"
 
-    answer("/api/status", settled, 1800, auth)
+    answer("/api/status", settled, 3600, auth)
     print(f"{job}: {message}")
     return message
