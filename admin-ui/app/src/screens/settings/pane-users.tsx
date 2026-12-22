@@ -1,6 +1,6 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { PersonPopover } from "@/people/person-popover";
 import { PersonAvatar, RoleBadge } from "@/components/person";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { CustomRole, LoginRules, PeopleResponse, PersonEntry, Role } from "@/lib/api";
+import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
@@ -260,12 +260,12 @@ function PeopleSection({
           return (
             <StackRow key={person.name} data-testid="users-person" data-person={person.name} className="gap-1.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <PersonAvatar person={{ ...person, role }} size="md" showRole data-testid="users-avatar" />
+                <PersonPopover who={person} picture><PersonAvatar person={{ ...person, role }} size="md" showRole data-testid="users-avatar" /></PersonPopover>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm leading-snug text-ink">{person.displayName}</p>
+                  <p className="truncate text-sm leading-snug text-ink"><PersonPopover who={person}>{person.displayName}</PersonPopover></p>
                   <p className="truncate text-[12.5px] leading-snug text-muted">
                     {person.name}
-                    {person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}
+                    {sharedApp("mail") && person.email.length > 0 && <> · <span data-private="">{person.email}</span></>}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">

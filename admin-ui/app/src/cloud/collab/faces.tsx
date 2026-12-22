@@ -1,5 +1,7 @@
+import type * as React from "react";
 import { useT } from "@/lib/i18n-react";
 import { PersonAvatar } from "@/components/person";
+import { PersonPopover } from "@/people/person-popover";
 import type { Presence } from "./editor";
 import { boxOf, nameOf } from "./people";
 
@@ -8,6 +10,17 @@ import { boxOf, nameOf } from "./people";
  * same person in two tabs is one face. */
 
 const SHOWN = 5;
+
+/** Someone on this box opens their card; of a visitor from another box
+ *  this one knows nothing but the name. */
+function FaceOf({ here, user, children }: { here: boolean; user: Presence["user"]; children: React.ReactNode }) {
+  if (!here) return <>{children}</>;
+  return (
+    <PersonPopover who={{ name: nameOf(user.address), displayName: user.name }} label className="rounded-full">
+      {children}
+    </PersonPopover>
+  );
+}
 
 export function Faces({ people, me }: { people: readonly Presence[]; me: string }) {
   const t = useT();
@@ -28,11 +41,13 @@ export function Faces({ people, me }: { people: readonly Presence[]; me: string 
           const picture = boxOf(user.address) === boxOf(me) ? (user.picture ?? null) : null;
           return (
             <li key={user.address} title={`${label}\n${user.address}`} data-face={user.address}>
-              <PersonAvatar
-                person={{ name: nameOf(user.address), displayName: user.name, accent: user.accent, picture }}
-                size="sm"
-                className="border-2 border-surface ring-2 ring-person"
-              />
+              <FaceOf here={boxOf(user.address) === boxOf(me)} user={user}>
+                <PersonAvatar
+                  person={{ name: nameOf(user.address), displayName: user.name, accent: user.accent, picture }}
+                  size="sm"
+                  className="border-2 border-surface ring-2 ring-person"
+                />
+              </FaceOf>
               <span className="sr-only">{label}</span>
             </li>
           );

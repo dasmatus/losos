@@ -7,6 +7,8 @@ use serde_json::Value;
 
 use super::{encode, Chat, ChatError};
 
+mod shared;
+
 impl Chat {
     /// The rooms `name` has joined, asked as them through the application
     /// service. An error means none: a reader is never given a room the

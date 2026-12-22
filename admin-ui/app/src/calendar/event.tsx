@@ -12,8 +12,8 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
-
 import { PersonAvatar } from "@/components/person";
+import { PersonPopover } from "@/people/person-popover";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -287,9 +287,9 @@ export function EventDetails({
                   .filter((p, i, all) => all.findIndex((q) => q.email === p.email) === i)
                   .map((p) => (
                     <li key={p.email} className="flex items-center gap-2">
-                      <PersonAvatar person={{ name: p.email, displayName: p.name || p.email }} size="xs" />
+                      <PersonPopover who={{ address: p.email, displayName: p.name || p.email, self: p.email.toLowerCase() === me }} picture><PersonAvatar person={{ name: p.email, displayName: p.name || p.email }} size="xs" /></PersonPopover>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{p.name || p.email}</span>
+                        <PersonPopover who={{ address: p.email, displayName: p.name || p.email, self: p.email.toLowerCase() === me }} className="block max-w-full truncate">{p.name || p.email}</PersonPopover>
                         {p.name !== undefined && p.name !== "" && <span className="block truncate text-[12px] text-muted">{p.email}</span>}
                       </span>
                       {p.organizer ? <Badge variant="secondary">{t("calendar.organizer")}</Badge> : statusBadge(p.status, t)}

@@ -227,7 +227,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   A membership is a sticky `org.matrix.msc4143.rtc.member` event (MSC4354)
   with a delayed leave (MSC4140), both of which only Synapse has; each
   publishes an `org.losos.sfu` transport, and the page always dials its own
-  `/calls/api/ws`. The SFU
+  `/calls/api/ws`. The SFU also tells every page of a person's what rings
+  them (`GET /calls/api/rings`, `calls/rings.rs`): away from `/chat/`,
+  `src/calls/incoming.tsx` draws the card and answers in a frame of
+  `/chat/answer.html`, and `chat/handover.ts` keeps one Matrix client per
+  browser. The SFU
   owns the call id: `POST /calls/api/calls` hands back the room's live call
   (`created:false`), so two starts never split. Ringing is MSC4075
   (`org.matrix.msc4075.rtc.notification`, the SDK's receiving rules),

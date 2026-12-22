@@ -30,6 +30,8 @@ import { TrashView } from "./trash";
 import { UploadsPanel } from "./uploads";
 import { InstallOffer, OfflineBanner } from "@/offline/notices";
 
+const IncomingCalls = React.lazy(() => import("@/calls/incoming"));
+
 /* LosOS Cloud at /cloud/: the person's files in the browser, beside the
  * desktop and phone apps that sync them. It is a document of its own (its
  * own nginx location and API, src/cloud/api.ts) in the box's one frame
@@ -118,6 +120,9 @@ function Shell() {
       )}
       <UploadsPanel />
       <PaletteHost enabled />
+      <React.Suspense fallback={null}>
+        <IncomingCalls />
+      </React.Suspense>
     </div>
   );
 }
