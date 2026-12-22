@@ -1,5 +1,6 @@
 //! Rented compute (`POST /market/compute/rent`): what a request may ask
-//! for, and the fenced Docker Swarm workload it becomes.
+//! for, and the fenced Docker Swarm workload it becomes. Submitting it is in
+//! `rent_submit.rs`.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -7,6 +8,17 @@ use serde_json::Value;
 use super::MarketAuth;
 use crate::error::ApiError;
 use crate::market::MarketError;
+use crate::vms::APPLIANCE_LABEL;
+
+/// Where a job runs and what it is billed: the node of the box whose share
+/// it uses, the paid order it draws from (none on the owner's own node),
+/// and the prices it is metered at.
+pub(super) struct Placement<'a> {
+    pub(super) node: &'a str,
+    pub(super) order: Option<&'a str>,
+    pub(super) cpu_price: u64,
+    pub(super) mib_price: u64,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +57,12 @@ impl RentableComputeConfig {
 }
 
 impl ComputeRentReq {
+    /// The most this job can use, in whole vCPU-hours: what it draws from a
+    /// paid compute order before it is submitted.
+    pub(super) fn vcpu_hours(&self) -> u64 {
+        (u64::from(self.vcpu) * u64::from(self.max_seconds)).div_ceil(3600)
+    }
+
     /// Refused unless the image is allow-listed and the size, runtime and
     /// command are in bounds.
     pub(super) fn admit(&self, cfg: &RentableComputeConfig) -> Result<(), ApiError> {
@@ -78,8 +96,9 @@ impl ComputeRentReq {
     }
 
     /// The Job for this rental: non-root, no host mounts or devices, its
-    /// runtime capped, labelled with the tenant and the prices.
-    pub(super) fn job(&self, job_name: &str, cpu_price: u64, mib_price: u64) -> Value {
+    /// runtime capped, pinned to one box's node, labelled with the tenant,
+    /// the order and the prices.
+    pub(super) fn job(&self, job_name: &str, place: &Placement) -> Value {
         let cpu_m = format!("{}m", self.vcpu.saturating_mul(1000));
         let mem_mi = format!("{}Mi", self.memory_mib);
         let owner_free = self.network.is_none();
@@ -119,8 +138,9 @@ impl ComputeRentReq {
                     "losos.dev/memory-mib": self.memory_mib.to_string(),
                     "losos.dev/network-family": self.network.clone().unwrap_or_else(|| "owner".to_string()),
                     "losos.dev/owner-free": owner_free.to_string(),
-                    "losos.dev/price-cpu-hour": cpu_price.to_string(),
-                    "losos.dev/price-mib-hour": mib_price.to_string()
+                    "losos.dev/order": place.order.unwrap_or_default(),
+                    "losos.dev/price-cpu-hour": place.cpu_price.to_string(),
+                    "losos.dev/price-mib-hour": place.mib_price.to_string()
                 }
             },
             "spec": {
@@ -132,11 +152,44 @@ impl ComputeRentReq {
                     "spec": {
                         "restartPolicy": "Never",
                         "automountServiceAccountToken": false,
+                        "nodeSelector": { APPLIANCE_LABEL: place.node },
                         "securityContext": { "runAsNonRoot": true, "seccompProfile": { "type": "RuntimeDefault" } },
                         "containers": [container]
                     }
                 }
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ComputeRentReq, Placement, APPLIANCE_LABEL};
+
+    fn request(network: Option<&str>) -> ComputeRentReq {
+        serde_json::from_value(serde_json::json!({
+            "appliance_id": "buyer", "token": "t", "vcpu": 2, "memoryMib": 512,
+            "image": "img", "maxSeconds": 5400, "network": network
+        }))
+        .expect("a request")
+    }
+
+    #[test]
+    fn a_job_is_pinned_to_the_node_whose_share_it_uses() {
+        let place = Placement {
+            node: "seller",
+            order: Some("ord_a"),
+            cpu_price: 3,
+            mib_price: 1,
+        };
+        let job = request(Some("base")).job("rent-x", &place);
+        let pod = &job["spec"]["template"]["spec"];
+        assert_eq!(pod["nodeSelector"][APPLIANCE_LABEL], "seller");
+        assert_eq!(job["metadata"]["annotations"]["losos.dev/order"], "ord_a");
+    }
+
+    #[test]
+    fn a_job_draws_its_worst_case_in_whole_vcpu_hours() {
+        assert_eq!(request(None).vcpu_hours(), 3);
     }
 }

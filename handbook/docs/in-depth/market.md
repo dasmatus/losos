@@ -170,8 +170,12 @@ gone, because the volume still holds Hivemind capacity after the month ends.
   order id. A replacement box with the same recovery code can therefore
   reach the same volume, and both the edge and Hivemind replica boxes see
   only restic ciphertext.
-- **Compute.** A credit in vCPU-hours, listed under `entitlements`. Nothing
-  meters or schedules against it yet.
+- **Compute.** A credit in vCPU-hours, listed under `entitlements`. A
+  rented job (`POST /market/compute/rent`) with a billing network takes its
+  worst case, vCPU times its time cap rounded up to whole hours, from one
+  live order before it is submitted, and runs only on that seller's node.
+  A job without a network is free and runs only on the caller's own node,
+  and only while that box shares compute.
 
 :::note[Limits not enforced yet]
 Limits to know about, none of which are enforced yet:
@@ -714,8 +718,9 @@ from until then.
 - **Disputes, and refunds the edge did not make.** A refund after the seller
   was paid is between the buyer and the seller: the escrow has already
   released the payment.
-- **Metering compute.** The compute credit is a ledger entry, and nothing
-  schedules against it yet, so there is nothing to meter. What can be
+- **Metering compute.** A rented job draws its worst case from the
+  credit, and nothing meters what it really used, so unused time is not
+  given back. What can be
   enforced is: bought storage is capped by its claim's size, the backup
   door is shut once the paid time is over
   ([Fulfilment](#fulfilment) says how), and a lapsed machine's replicas are
