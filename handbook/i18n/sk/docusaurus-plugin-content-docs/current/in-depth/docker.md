@@ -120,6 +120,30 @@ registra edge brány a pripojí sa k správcovi uvedenému v
 bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démonov
 `notshared` do Swarmu a spustí službu, ktorá odpovedá na oboch zariadeniach.
 
+### Pripojenie cez hivemind
+
+Box v sieti (`losos.cluster.enable`) si svoj Swarm zostaví aj sám, s boxmi,
+s ktorými je spárovaný cez [Hivemind](hivemind.md), bez edge a bez
+vpisovania tokenu. Každých 20 sekúnd lososd zapíše ponuku boxu do vlastného
+priečinka hivemindu: v ktorom Swarme je, jeho správcov a pri správcovi aj
+tokeny na pripojenie. Ponuka je podpísaná kľúčom boxu pre sieť, tým istým,
+ktorým sa podpisuje konfigurácia siete, a box prijme len ponuky podpísané
+kľúčom, ktorému dôveruje (`losos.autoprovision.trustedKeys`), a podpísané
+za posledné tri minúty. Box, ktorý nie je v žiadnom Swarme, sa pripojí k
+Swarmu boxu s najnižším menom: ako správca, kým nie sú pripravení traja
+správcovia, potom ako pracovník. Keď žiadny Swarm ponúknutý nie je, jeden
+založí box s najnižším menom. Boxy, ktoré si každý založili vlastný Swarm
+skôr, než o sebe vedeli, skončia v jednom: box sám vo Swarme bez služieb ho
+opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu
+s najnižším menom. Swarm s druhým boxom alebo so službou sa nikdy nepresúva.
+Správcovia tiež odstránia mŕtvy záznam, ktorý po sebe nechá box, keď sa jeho
+pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov.
+
+`nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
+hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
+troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
+živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
+
 ## Obmedzenia
 
 Démon nemá používateľského správcu systemd, ktorého by požiadal o scope, preto
