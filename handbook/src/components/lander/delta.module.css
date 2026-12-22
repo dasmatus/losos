@@ -1,0 +1,30 @@
+.delta {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: clamp(72px, 10vw, 150px) 1.5rem clamp(40px, 6vw, 88px);
+}
+.title {
+  margin: 0;
+  font-size: clamp(36px, 5.4vw, 76px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.words {
+  max-width: 36em;
+  margin: 28px 0;
+  font-size: clamp(18px, 1.9vw, 25px);
+  line-height: 1.45;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.links a {
+  color: var(--accent);
+}

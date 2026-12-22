@@ -1,0 +1,47 @@
+/* Always the dark palette (data-theme-dark, tokens.css), day or night. */
+.closing {
+  position: relative;
+  overflow: clip;
+  padding: clamp(80px, 11vw, 160px) 24px;
+  background: var(--night);
+  color: var(--night-ink);
+  text-align: center;
+}
+.band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  image-rendering: pixelated;
+  mask:
+    repeating-linear-gradient(90deg, #000 0 14px, #0000 0 16px),
+    repeating-linear-gradient(#000 0 14px, #0000 0 16px);
+  mask-composite: intersect;
+}
+.words {
+  position: relative;
+}
+.words p {
+  max-width: 34rem;
+  margin: 16px auto 26px;
+  font-size: 17px;
+  line-height: 1.55;
+}
+.words > :last-child {
+  justify-content: center;
+}
+.title {
+  color: inherit;
+  margin: 0;
+  font-size: clamp(36px, 5.4vw, 76px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.fish {
+  display: block;
+  width: min(440px, 80%);
+  height: auto;
+  margin: 0 auto 26px;
+  transform: translateX(calc((0.55 - var(--p, 0.55)) * -60vw)) rotate(-6deg);
+}
