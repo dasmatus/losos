@@ -44,8 +44,8 @@ admin pages.
 ## Signing in
 
 Open **Chat** in the sidebar, or go to `https://<name>.local/chat/`. Chat is
-one of the [admin pages](admin-pages), with the same top bar and sidebar, the conversations
-on the left and the open one beside them. It uses your LosOS Login sign-in. There is no separate chat password.
+one of the [admin pages](admin-pages), beside the same sidebar, and takes the rest of the window: the
+conversations on the left, the open one beside them. It uses your LosOS Login sign-in. There is no separate chat password.
 
 When you sign out of LosOS Login, chat signs out too. When an administrator
 removes someone in **Settings** > **Users**, that person's chat devices are
@@ -103,7 +103,7 @@ mode](super-duper-secure-messaging).
 
 ## Writing to people
 
-- **A direct message:** click **Message someone** and pick a person. Everyone
+- **A direct message:** click **Message someone**, the icon beside **People**, and pick a person. Everyone
   with a LosOS Login account on the box is in the list, and so is everyone in
   your [contacts](contacts) with a chat address. A contact's **Chat** button
   opens the same conversation. The tag button beside a person in this picker
@@ -113,21 +113,21 @@ mode](super-duper-secure-messaging).
   compact dialog as in **Settings > Assistants** sets the assistant's name,
   colour, mascot and visibility; once saved it appears in this picker as a
   participant you can message. The assistant's model is set afterwards in Settings.
-- **A room:** click **New room**, give it a name, and choose whether it is
+- **A room:** click **New room**, the plus beside **Rooms**, give it a name, and choose whether it is
   public on the box or by invitation only. Invite people from the room's
   header.
-- **Spaces** group rooms. They are the row of buttons above the
-  conversations, beside the search; make one with **New space** and add rooms
-  to it in each room's settings.
 - **Find rooms to join** lists the public rooms on the box.
+- **To find a conversation**, use the search at the top of the sidebar
+  (Ctrl+K). It finds conversations by name from every page.
 
 ## In a conversation
 
 Hover over a message to reply, reply in a thread, edit or delete it. The
 quick reactions show in a pill under it. Press one to add it, and press it
 again to take it back. Right-click a message for the same and to copy its text
-([the right-click menu](admin-pages#the-right-click-menu)). The thread button
-in the room's header lists the room's threads.
+([the right-click menu](admin-pages#the-right-click-menu)). A room's
+threads are listed under it in the conversations, the latest first; click one
+to open it, and the arrow at its top to go back.
 
 While someone writes, **Eva is typing…** shows above the messages and under
 the conversation's name in the list; it goes away when they send or stop
@@ -172,7 +172,7 @@ as plain text.
 
 A small row of faces under a message shows who has read up to there.
 
-![Juraj's conversation with Eva Lipková in LosOS Chat: his edited message about the boot times, her question with two reactions and a reply in a thread, his answer with a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
+![Juraj's conversation with Eva Lipková in LosOS Chat: its thread is a row under her name in the list, and beside it his edited message about the boot times, her question with two reactions and a reply in a thread, his answer with a picture, and the paper clip, the cloud button and the microphone.](../img/chat.png)
 
 ## GIFs
 
