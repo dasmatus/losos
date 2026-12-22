@@ -177,13 +177,13 @@ await check('the list says where reports go and draws each kind', async () => {
 
   // The handbook explains the full disk: its page, and no report.
   const full = row(page, FULL.id);
-  assert.ok((await full.innerText()).includes('In the handbook: Out of room'));
-  assert.equal(await full.getByRole('link', { name: 'What to do' }).getAttribute('href'), '/handbook/troubleshooting/out-of-room/');
+  assert.equal(await full.getByRole('link', { name: 'In the handbook: Out of room' }).getAttribute('href'), '/handbook/troubleshooting/out-of-room/');
+  assert.deepEqual(await full.locator('[data-slot="badge"]').allInnerTexts(), ['In the handbook: Out of room'], 'the link is not the only label');
   assert.equal(await full.getByRole('button', { name: /Read/ }).count(), 0);
 
   // So is a pause of the whole box, which names no service.
   assert.ok((await row(page, still.id).innerText()).includes('The box stood still for more than a minute'));
-  assert.equal(await row(page, still.id).getByRole('link', { name: 'What to do' }).getAttribute('href'), '/handbook/troubleshooting/stood-still/');
+  assert.equal(await row(page, still.id).getByRole('link', { name: /^In the handbook/ }).getAttribute('href'), '/handbook/troubleshooting/stood-still/');
 
   // A dismissed one sits under its own heading, without Dismiss.
   const oom = row(page, OOM.id);
