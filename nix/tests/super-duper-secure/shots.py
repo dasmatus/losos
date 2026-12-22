@@ -55,6 +55,9 @@ with subtest("after: the mode in LosOS Chat"):
          "steps": [{"click": NEW}, {"click": {"role": "tab", "name": "New group"}},
                    {"fill": {"label": "Group name", "value": "Lawyer and me"}}]},
         {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
+        # The same conversation scrolled to its composer: one line, like a room's.
+        {"live": True, "name": "conversation-composer", "path": contact, "waitFor": {"text": SECRET},
+         "steps": [{"click": COMPOSER}, {"type": "Draft"}, {"sleep": 1000}]},
         {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
         # A sent message leaves the composer one line tall, and the room
         # list draws the preview's Markdown instead of its asterisks.
