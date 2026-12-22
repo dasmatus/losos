@@ -249,7 +249,7 @@ await check('in LosOS Cloud a document opens in Office, in the same frame as the
   await page.waitForFunction(() =>
     [...document.querySelectorAll('a')].some((a) => a.getAttribute('href') === '/cloud/office/42'),
   );
-  await Promise.all([page.waitForRequest('**/office/open'), page.goto(`${origin}/cloud/office/42`)]);
+  await page.goto(`${origin}/cloud/office/42`);
   await page.getByRole('button', { name: 'Back to files' }).first().waitFor();
   for (let tries = 0; opened.length === 0 && tries < 50; tries += 1) await page.waitForTimeout(100);
   assert.deepEqual(opened, ['42']);
