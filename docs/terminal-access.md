@@ -299,7 +299,15 @@ Windows and macOS it registers itself with `--sync <url>`, and on a phone it
 syncs in its own process, on Android under a foreground service. There it asks
 `POST /api/devices/backups` with its window's session for an app password and
 keeps it in the Credential Manager, the Keychain, or on Android in the app's
-private files. LosOS Cloud replaces a computer's app password when the same
+private files. On Windows the folder is a sync root of the Cloud Files API while it is
+watched (`sync/explorer/`): files are whole by default, one that is freed is
+fetched again when it is opened, in the version the record names, and the
+folder is let go only when every file is back. On Android it is a
+`DocumentsProvider` (`LososFiles.kt`), on iOS the app's own folder in Files.
+There is no File Provider extension for Apple systems: it needs a signed app
+with a developer team, and the app is not signed.
+
+LosOS Cloud replaces a computer's app password when the same
 computer asks again, so each has one entry under Devices.
 
 ## The AI agent companion
