@@ -130,7 +130,8 @@ await check('a task whose page never gets to it is dropped once the person does 
   assert.equal(await waiting(page), null, 'a click did not drop the task');
   answer();
   await page.locator('[data-task="new-event"]:enabled').waitFor();
-  assert.equal(await page.getByRole('dialog').count(), 0, 'the dropped task ran');
+  // The palette's own dialog may still be fading out, closed.
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'the dropped task ran');
   await page.close();
 });
 

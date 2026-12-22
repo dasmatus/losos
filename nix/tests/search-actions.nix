@@ -1,8 +1,9 @@
 # nixos-test-vms config for the actions in the search
 # (admin-ui/app/src/palette/), on the box, people and data of
 # nix/tests/home.nix: from Storage a new event opens in Calendar and a new
-# folder in LosOS Cloud, a page of its own, where it is made; Eva can be
-# called by name; an open issue's priority is set from the same search.
+# folder in LosOS Cloud, a page of its own, where it is made, and a new
+# room in LosOS Chat, another one; Eva can be called by name; an open
+# issue's priority is set from the same search.
 #
 # `beforeUi` is home.nix's: the admin pages from before this, for the pull
 # request's "before" pictures of the same searches.
@@ -74,12 +75,19 @@ import ./home.nix {
         { press = "Enter"; }
         (dialog "New event")
       ])
+      (search "room" "/storage" storage "room" [ (option "New room") ])
+      (search "room-opened" "/storage" storage "room" [
+        (option "New room")
+        { press = "Enter"; }
+        (dialog "New room" // { timeout = 180000; })
+      ])
       (search "call" "/storage" storage "call eva" [ (option "Video call Eva") ])
       (search "issue" issue reader "priority" [ (option "Set priority: Urgent") ])
     ];
     previous = plan looks [
       (search "storage" "/storage" storage "" [ ])
       (search "event" "/storage" storage "new event" [ ])
+      (search "room" "/storage" storage "room" [ ])
       (search "call" "/storage" storage "call eva" [ ])
       (search "issue" issue reader "priority" [ ])
     ];

@@ -149,8 +149,8 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, tick, showBots, aiOn]);
 
-  const plus = (label: string, onClick: () => void, icon = Plus) => (
-    <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick}>
+  const plus = (task: string, label: string, onClick: () => void, icon = Plus) => (
+    <Button variant="ghost" size="icon-sm" aria-label={label} title={label} data-task={task} onClick={onClick}>
       <KeylineIcon icon={icon} className="size-4" />
     </Button>
   );
@@ -173,7 +173,7 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
               {aiOn && <Button variant="ghost" size="icon-sm" className={cn(showBots && "text-accent")} aria-pressed={showBots} aria-label={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} title={t(showBots ? "chat.list.hideBots" : "chat.list.showBots")} onClick={() => setShowBots(!showBots)} data-show-bots>
                 <KeylineIcon icon={Bot} className="size-4" />
               </Button>}
-              {plus(t("chat.list.newChat"), onNewChat, UserPlus)}
+              {plus("new-chat", t("chat.list.newChat"), onNewChat, UserPlus)}
             </span>
           }
         >
@@ -182,7 +182,7 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
           ))}
           {people.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noPeople")}</li>}
         </Section>
-        <Section title={t("chat.list.rooms")} action={plus(t("chat.list.newRoom"), onNewRoom)}>
+        <Section title={t("chat.list.rooms")} action={plus("new-room", t("chat.list.newRoom"), onNewRoom)}>
           {rooms.map((room) => (
             <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}
