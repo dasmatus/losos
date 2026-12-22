@@ -225,10 +225,10 @@ pkgs.testers.nixosTest {
         # in the served document is the only evidence the arrangement survived
         # the build. See admin-ui/app/build.ts.
         assert "/theme-boot.js" in body, f"the pre-paint theme script is not linked: {body!r}"
-        # The fallback itself: a path that exists only as a client-side route
-        # must return the SAME document, not a 404 and not a different page.
+        # The fallback itself: a client-side route returns the SAME document.
         deep = noadmin.succeed("curl -s http://appliance/settings/network")
-        assert deep == body, "the SPA fallback did not serve index.html for a deep link"
+        # Only the no-JS redirect names the path asked for (sub_filter in containers.nix).
+        assert deep.replace("url=/basic/settings/network", "url=/basic/") == body, "the SPA fallback did not serve index.html for a deep link"
 
     with subtest("LAN source, same box: 403, the hostNetwork gap closed"):
         # A hostNetwork pod has no address of its own, so it can source-bind the
