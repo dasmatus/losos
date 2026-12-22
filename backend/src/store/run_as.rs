@@ -6,7 +6,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Closed, Invalid, StoreKind, StoreList};
+use super::{Catalogue, Closed, Invalid, Look, StoreKind, StoreList};
 use crate::apps::RunAs;
 use crate::losos::Losos;
 use crate::model::Settings;
@@ -142,9 +142,9 @@ impl ServiceList {
     ///
     /// # Errors
     /// The box's settings cannot be read.
-    pub fn of<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<Self> {
+    pub fn of<L: Losos + ?Sized>(losos: &mut L, look: Look) -> anyhow::Result<Self> {
         let run_as = Accounts::read(losos)?.open();
-        let list = super::services(&mut super::LososWire(losos));
+        let list = Catalogue::services(losos, look);
         Ok(Self { list, run_as })
     }
 }

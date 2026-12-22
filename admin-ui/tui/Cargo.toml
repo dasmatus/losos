@@ -31,7 +31,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # exchange, and ring in the browser build.
 ureq = { version = "2", default-features = false, features = ["tls"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
-webpki-roots = "0.26"
+webpki-roots = "1.0"
 url = "2"
 # The versions losos-access and rPGP already use.
 rand = "0.10"
@@ -75,13 +75,13 @@ ratatui = { version = "0.30", default-features = false, features = [] }
 rustls-pki-types = { version = "1", default-features = false, features = ["web", "alloc"] }
 
 [build-dependencies]
-png = "0.17"
+png = "0.18"
 
 [dev-dependencies]
 # The screenshots example crops what Chromium shoots.
-png = "0.17"
+png = "0.18"
 tiny_http = { version = "0.12", features = ["ssl-rustls"] }
-rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 tempfile = "3"
 
 [lints]

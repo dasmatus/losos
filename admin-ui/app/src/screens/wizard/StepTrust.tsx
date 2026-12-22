@@ -1,226 +1,147 @@
-/* Step 1 — Trust this box.
+/* Step 1: Trust this box.
  *
  * The box signs its own certificate (modules/tls.nix), so every browser on
  * the network treats its https address as untrusted until the owner installs
  * it. This step hands over the certificate and the fingerprint to check it
  * against, and asks them to come back on the encrypted address.
  *
- * It is the one step that can be skipped honestly: the certificate may already
- * be installed, or `losos.tls.enable` may be off, and either way the rest of
- * the wizard still works over plain http.
- *
- * Whether skipping costs the passkey is a question about the BROWSER, not
- * about the box, and this step used to get that wrong — it read the box's
- * `tls` flag and promised "the passkey option will not be offered", while step
- * 2 read `window.isSecureContext` and offered it anyway. The two part company
- * on `http://localhost` and `http://127.0.0.1`, which are secure contexts
- * whatever the box is doing. Both now read `passkeysPossibleHere()`.
- */
+ * It is the one step that can be skipped honestly: the rest of the setup
+ * still works over plain http, only without a passkey. */
 
+import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { Alert as AlertIcon, CircleCheck, Download, Globe, Info, SquareArrowOutUpRight } from "@keyline-icons/react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
+import { HelpLink } from "@/components/ui/help-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { ReadoutRow, StepText } from "./parts";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { HelpLink } from "@/components/ui/help-link";
-import { passkeysPossibleHere } from "./passkey";
-import { TrustCommand } from "./TrustCommand";
 import { useTrustedHttps } from "@/offline/trust";
+import { ReadoutRow, StepActions, StepHead, StepText, type StepNav } from "./parts";
+import { passkeysPossibleHere } from "./passkey";
+import { commandFor, detectPlatform, scriptFor, TrustCommand, type Platform } from "./TrustCommand";
+import { TrustDetails } from "./TrustDetails";
+import { TrustPlatform } from "./TrustPlatform";
 import type { SetupQuery } from "./useSetupState";
-import { Alert as AlertIcon, BadgeCheck, CircleCheck, Download, Globe, Info, ShieldLock, SquareArrowOutUpRight } from "@keyline-icons/react";
-import { HintMark } from "@/components/hint";
 
-export function StepTrust({ query }: { query: SetupQuery }) {
+export function StepTrust({ query, back, forward }: StepNav & { query: SetupQuery }) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-5">
-      <StepText>{t("wizard.trust.intro")}</StepText>
-
-      {query.kind === "loading" && <LoadingTrust />}
-      {query.kind === "ready" && <ReadyTrust query={query} />}
-
-      {query.kind === "blocked" && (
-        <Alert variant="warn">
-          <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertTitle>{t("wizard.trust.blocked.title")}</AlertTitle>
-          <AlertDescription>
-            <p>{t("wizard.trust.blocked.body")}</p>
-            <HelpLink entry="certificate-warning" />
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {query.kind === "absent" && (
-        <Alert variant="default">
-          <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertTitle>{t("wizard.trust.nothing.title")}</AlertTitle>
-          <AlertDescription>
-            <p>
-              {passkeysPossibleHere()
-                ? t("wizard.trust.absent")
-                : t("wizard.trust.absentNoPasskey")}
-            </p>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {query.kind === "failed" && (
-        <Alert variant="crit">
-          <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertTitle>{t("wizard.trust.failed.title")}</AlertTitle>
-          <AlertDescription>
-            <p className="break-words">{query.message}</p>
-            <p>{t("wizard.trust.failed.body")}</p>
-            <HelpLink entry="certificate-warning" />
-          </AlertDescription>
-        </Alert>
-      )}
-    </div>
+    <>
+      <StepHead title={t("wizard.steps.trust")}>{t("wizard.trust.intro")}</StepHead>
+      <div className="wizard-ask">
+        {query.kind === "loading" && <Skeleton className="h-16 w-full" aria-busy="true" />}
+        {query.kind === "ready" && <ReadyTrust query={query} back={back} forward={forward} />}
+        {query.kind === "blocked" && (
+          <Alert variant="warn">
+            <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <AlertTitle>{t("wizard.trust.blocked.title")}</AlertTitle>
+            <AlertDescription>
+              <p>{t("wizard.trust.blocked.body")}</p>
+              <HelpLink entry="certificate-warning" />
+            </AlertDescription>
+          </Alert>
+        )}
+        {query.kind === "absent" && (
+          <NothingToInstall words={t(passkeysPossibleHere() ? "wizard.trust.absent" : "wizard.trust.absentNoPasskey")} />
+        )}
+        {query.kind === "failed" && (
+          <Alert variant="crit">
+            <KeylineIcon icon={AlertIcon} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            <AlertTitle>{t("wizard.trust.failed.title")}</AlertTitle>
+            <AlertDescription>
+              <p className="break-words">{query.message}</p>
+              <p>{t("wizard.trust.failed.body")}</p>
+              <HelpLink entry="certificate-warning" />
+            </AlertDescription>
+          </Alert>
+        )}
+        {query.kind !== "ready" && (
+          <StepActions>
+            {back}
+            {forward}
+          </StepActions>
+        )}
+      </div>
+    </>
   );
 }
 
-function LoadingTrust() {
+function NothingToInstall({ words }: { words: string }) {
+  const t = useT();
   return (
-    <div className="flex flex-col gap-3" aria-busy="true">
-      <Skeleton className="h-9 w-56" />
-      <Skeleton className="h-16 w-full" />
-    </div>
+    <Alert variant="default">
+      <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      <AlertTitle>{t("wizard.trust.nothing.title")}</AlertTitle>
+      <AlertDescription>
+        <p>{words}</p>
+      </AlertDescription>
+    </Alert>
   );
 }
 
+/** The step for a box that has answered, also drawn by the banner's dialog
+ *  (offline/trust-dialog.tsx), which has no Back and no next step. */
 export function ReadyTrust({
   query,
-}: {
-  query: Extract<SetupQuery, { kind: "ready" }>;
-}) {
+  back = null,
+  forward = null,
+}: Partial<StepNav> & { query: Extract<SetupQuery, { kind: "ready" }> }) {
   const t = useT();
-  const { fqdn, tls, certificate } = query.state;
+  const { fqdn, tls, certificate, hostName, address } = query.state;
   const secure = useTrustedHttps();
   const onTheRightName = secure && window.location.hostname === fqdn;
+  const [platform, setPlatform] = React.useState<Platform>(detectPlatform);
+  const nav = (
+    <StepActions>
+      {back}
+      {forward}
+    </StepActions>
+  );
 
   if (!tls || certificate === null) {
+    const words = passkeysPossibleHere() ? "wizard.trust.noTls" : "wizard.trust.noTlsNoPasskey";
     return (
-      <Alert variant="default">
-        <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        <AlertTitle>{t("wizard.trust.nothing.title")}</AlertTitle>
-        <AlertDescription>
-          <p>
-            {passkeysPossibleHere()
-              ? t("wizard.trust.noTls", { name: query.state.hostName })
-              : t("wizard.trust.noTlsNoPasskey", { name: query.state.hostName })}
-          </p>
-        </AlertDescription>
-      </Alert>
+      <>
+        <NothingToInstall words={t(words, { name: hostName })} />
+        {nav}
+      </>
     );
   }
 
-  // The one-line installer leads, the download follows as the manual route.
-  // Not on a page the browser already trusts: the step is done there, and a
-  // panel asking to install what is installed reads as "something is wrong".
-  const quick = secure ? null : certificate.install;
-
+  // Not on a page the browser already trusts: the step is done there, and
+  // asking to install what is installed reads as "something is wrong".
+  const install = secure ? null : certificate.install;
+  const line = install !== null && platform !== "phone";
   return (
-    <div className="flex flex-col gap-5">
-      {quick !== null && (
-        <TrustCommand
-          install={quick}
-          fqdn={fqdn}
-          address={query.state.address}
-        />
-      )}
-
-      {quick !== null && (
-        <p className="text-[13px] leading-snug text-muted">
-          {t("wizard.trust.byHand")}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        {/* An anchor, not a button: this is a download, and the browser's own
-            handling of the content type is what opens Firefox's import dialog
-            and iOS' profile flow. No `download` attribute for that reason —
-            it would force a plain save on browsers that would otherwise
-            offer to install it. */}
+    <>
+      {install !== null && <TrustPlatform value={platform} onChange={setPlatform} />}
+      {line && <TrustCommand command={commandFor(platform, install, address)} />}
+      {/* An anchor with no `download`: the browser's own handling of the
+          type is what opens Firefox's import dialog and iOS' profile flow. */}
+      {!line && (
         <a
           href={certificate.url}
-          className={cn(buttonVariants({ variant: "primary" }))}
+          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-fit")}
           rel="noopener"
         >
-          <KeylineIcon
-            icon={Download}
-            size={18}
-            strokeWidth={1.5}
-            color="currentColor"
-            aria-hidden="true"
-          />
+          <KeylineIcon icon={Download} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
           {t("wizard.trust.getCert")}
         </a>
-
-        {onTheRightName ? (
-          <span className="inline-flex items-center gap-1.5 text-[13px] text-ok">
-            <KeylineIcon
-              icon={CircleCheck}
-              size={18}
-              strokeWidth={1.5}
-              color="currentColor"
-              aria-hidden="true"
-            />
-            {t("wizard.trust.alreadyEncrypted")}
-          </span>
-        ) : (
-          <a
-            href={`https://${fqdn}${window.location.pathname}${window.location.search}`}
-            className={cn(buttonVariants({ variant: "secondary" }))}
-          >
-            <KeylineIcon
-              icon={SquareArrowOutUpRight}
-              size={18}
-              strokeWidth={1.5}
-              color="currentColor"
-              aria-hidden="true"
-            />
-            {t("wizard.trust.reopen", { fqdn })}
-          </a>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4 rounded-control border border-line bg-sunk px-4 py-3.5">
-        <ReadoutRow label={t("wizard.trust.checkFingerprint")}>
-          <code className="numeric text-[12.5px] leading-relaxed break-all text-ink select-all">
-            {certificate.fingerprintDisplay}
-          </code>
-          <HintMark text={t("wizard.trust.fingerprintBody", { name: query.state.hostName })} />
-        </ReadoutRow>
-        {certificate.expires.length > 0 && (
-          <p className="flex items-center gap-1.5 text-[12.5px] text-faint">
-            <KeylineIcon
-              icon={BadgeCheck}
-              size={16}
-              strokeWidth={1.5}
-              color="currentColor"
-              aria-hidden="true"
-            />
-            {t("wizard.trust.validUntil", {
-              date: formatExpiry(certificate.expires),
-            })}
-          </p>
-        )}
-      </div>
-
-      {!secure && (
-        <Alert variant="warn">
-          <KeylineIcon icon={ShieldLock} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertTitle>{t("wizard.trust.unencrypted.title")}</AlertTitle>
-          <AlertDescription>
-            <p>{t("wizard.trust.unencrypted.body", { fqdn })}</p>
-          </AlertDescription>
-        </Alert>
       )}
-
+      <ReadoutRow label={t("wizard.trust.checkFingerprint")}>
+        <code className="numeric text-[14px] leading-relaxed break-all text-ink select-all">{certificate.fingerprintDisplay}</code>
+      </ReadoutRow>
+      {!secure && (
+        <TrustDetails
+          state={query.state}
+          script={line ? scriptFor(platform, install, address) : null}
+          certificate={certificate.url}
+          expires={expiryDate(certificate.expires)}
+        />
+      )}
       {secure && !onTheRightName && (
         <Alert variant="default">
           <KeylineIcon icon={Globe} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
@@ -230,17 +151,31 @@ export function ReadyTrust({
           </AlertDescription>
         </Alert>
       )}
-    </div>
+      <StepActions>
+        {back}
+        {onTheRightName ? (
+          <StepText className="inline-flex items-center gap-1.5">
+            <KeylineIcon icon={CircleCheck} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("wizard.trust.alreadyEncrypted")}
+          </StepText>
+        ) : (
+          <a
+            href={`https://${fqdn}${window.location.pathname}${window.location.search}`}
+            className={cn(buttonVariants({ size: "lg" }))}
+          >
+            <KeylineIcon icon={SquareArrowOutUpRight} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("wizard.trust.reopen", { fqdn })}
+          </a>
+        )}
+        {forward}
+      </StepActions>
+    </>
   );
 }
 
-/* The document carries ISO 8601 in UTC. Shown in the reader's own locale,
- * because a date is the one field here nobody has to compare character for
- * character — unlike the fingerprint two elements up. The reader's locale is
- * the interface language, so the date reads in the same language as the
- * sentence around it. */
-function formatExpiry(iso: string): string {
+/** The document's ISO date in the interface language, or null for none. */
+function expiryDate(iso: string): string | null {
+  if (iso === "") return null;
   const when = new Date(iso);
-  if (Number.isNaN(when.getTime())) return iso;
-  return when.toLocaleDateString(intlTag(), { dateStyle: "long" });
+  return Number.isNaN(when.getTime()) ? iso : when.toLocaleDateString(intlTag(), { dateStyle: "long" });
 }
