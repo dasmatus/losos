@@ -251,7 +251,7 @@ in
           say "LosOS: THE MEDIUM HAS BEEN ALTERED: its system image does not match the hash"
           say "LosOS: in the signed loader (expected $expected, found $actual). Refusing to start it."
           sleep 5
-          systemctl --no-block poweroff
+          /bin/systemctl --no-block poweroff
           exit 1
         fi
         say "LosOS: the medium's system image matches the signed hash"

@@ -311,9 +311,9 @@ pkgs.testers.nixosTest {
         m = firmware(signed_iso, "${lososVars}", "signed")
         m.start()
         m.wait_for_unit("multi-user.target")
-        # The installer's menu on tty1, with its Secure Boot line.
-        m.wait_until_tty_matches("1", "Choose the firmware mode")
-        m.wait_until_tty_matches("1", "Secure Boot: enabled")
+        # The installer's menu, with its Secure Boot line, is on the splash.
+        m.wait_until_tty_matches("1", "firmware menu on the boot screen")
+        time.sleep(8)  # the panel's opening, well inside the menu's 30 s
         m.screenshot("01-signed-tty1-installer")
 
         status = m.succeed("bootctl status")
@@ -346,12 +346,12 @@ pkgs.testers.nixosTest {
         for cn in ["LosOS test KEK", "Microsoft Corporation KEK CA 2011", "Microsoft Corporation KEK 2K CA 2023"]:
             assert cn in kek, (cn, kek)
 
-        # The same facts on the screen, for the record. tty8: the medium
-        # autologs root in on every console logind spawns a getty for
-        # (tty1-tty6), and agetty hangs the tty up as it starts, which
-        # turns a write already in flight on tty2 into EIO.
-        # Each certificate's subject is on the line after "Subject:"; the
-        # screen shows only the CN, so every line fits.
+        # The same facts on the screen, for the record. Not on tty1-tty6: a
+        # getty there hangs the tty up as it starts, and a write gets EIO.
+        # The splash goes first: its end redraws the consoles.
+        m.succeed("systemctl stop losos-installer.service; plymouth quit --wait || true")
+        time.sleep(5)
+        # Only the CN, from the line after "Subject:", so every line fits.
         cns = "grep -A1 Subject: | grep -o 'CN=[^,]*'"
         m.succeed(
             "{ echo '# bootctl status | head -12'; bootctl status 2>/dev/null | head -12;"
