@@ -121,11 +121,11 @@ pub struct ServeOpts {
     /// appliance joins. Managers listen on port 2377; pointing at another port
     /// fails at join time with no hint about which one was meant.
     pub mesh_server_addr: Option<String>,
-    /// The mesh control API the stale-node cleanup talks to. Loopback by
-    /// default: the registrar runs on the same host as the Swarm manager.
+    /// The mesh Docker's socket (`crate::engine`), `--engine-socket`.
+    pub engine_socket: Option<std::path::PathBuf>,
+    /// The mesh control API the stale-node cleanup talks to, on loopback.
     pub kube_api: String,
-    /// Bearer token for `kube_api`, extracted from the `losos-registrar`
-    /// `ServiceAccount` by `losos-mesh-rbac.service`.
+    /// Bearer token for `kube_api`.
     pub kube_token_file: Option<String>,
     /// The mesh cluster CA. The cleanup client pins its root store to this
     /// file and disables the built-in webpki roots, so a public CA cannot
