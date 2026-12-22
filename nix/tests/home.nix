@@ -28,6 +28,12 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
   noLab = import ./admin-ui-without-lab.nix;
   screens = import ./screens { inherit pkgs; };
+  # Under TCG udev can take past systemd's 90 seconds for the console the
+  # test shell needs, and Synapse past five minutes to start (appliance-vm.nix).
+  patient.systemd.settings.Manager = {
+    DefaultDeviceTimeoutSec = lib.mkForce 1200;
+    DefaultTimeoutStartSec = lib.mkForce 1800;
+  };
 in
 pkgs.testers.nixosTest {
   inherit name;
@@ -36,6 +42,7 @@ pkgs.testers.nixosTest {
   nodes = {
     box = _: {
       imports = [
+        patient
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/tls.nix
@@ -82,6 +89,7 @@ pkgs.testers.nixosTest {
     # Chat's crypto is not slowed down by TCG, and reaches the box through
     # this machine's SOCKS proxy, which resolves names here.
     laptop = { nodes, ... }: {
+      imports = [ patient ];
       networking.extraHosts = "${nodes.box.networking.primaryIPAddress} mattbox.local";
       systemd.services.socks = {
         wantedBy = [ "multi-user.target" ];
@@ -105,6 +113,7 @@ pkgs.testers.nixosTest {
         pkgs.jq
       ];
       virtualisation.vlans = [ 1 ];
+      virtualisation.cores = 2;
     };
   };
 

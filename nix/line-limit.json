@@ -269,7 +269,7 @@
     "admin-ui/app/tests/access.browser.ts": 304,
     "admin-ui/app/tests/account.browser.ts": 333,
     "admin-ui/app/tests/advanced.browser.ts": 700,
-    "admin-ui/app/tests/app.browser.ts": 3541,
+    "admin-ui/app/tests/app.browser.ts": 3540,
     "admin-ui/app/tests/calendar.browser.ts": 301,
     "admin-ui/app/tests/calls.browser.ts": 637,
     "admin-ui/app/tests/cdp-ws.bend": 498,

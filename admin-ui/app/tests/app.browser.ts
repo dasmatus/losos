@@ -1012,8 +1012,7 @@ await check('a fold opens by itself on one of its pages, and folds away from the
   await page.keyboard.press('Enter');
   assert.equal(await settings.getAttribute('aria-expanded'), 'false');
   const hardware = nav(page).getByRole('link', { name: 'Hardware', exact: true, includeHidden: true });
-  await page.waitForTimeout(300);
-  assert.equal(await hardware.isVisible(), false, 'a folded page link is still visible');
+  await hardware.waitFor({ state: 'hidden' });
   assert.equal(await hardware.evaluate((el) => el.closest('[hidden]') !== null), true, 'a folded page link is still reachable');
   await page.keyboard.press('Enter');
   assert.equal(await settings.getAttribute('aria-expanded'), 'true');
@@ -2331,7 +2330,7 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
 
 await check('with no edge gateway in reach the Mesh pane keeps searching and a stock name still greys the join switch', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE });
-  const row = page.locator('[data-edge="searching"]');
+  const row = page.locator('[data-edge="searching"][data-discovery="none"]');
   await row.waitFor();
   const text = await row.innerText();
   assert.match(text, /Searching for edge gateways/);
@@ -2350,8 +2349,8 @@ await check('with no edge gateway in reach the Mesh pane keeps searching and a s
 await check('a named box can join the mesh with no edge in reach or the tunnel off', async () => {
   for (const settings of [{ ...SETTINGS, hostName: 'kitchen' }, { ...JOINABLE, proxyEnable: false }]) {
     const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE, settings });
-    await page.locator('[data-edge="searching"]').waitFor();
-    assert.equal(await page.getByRole('switch', { name: 'Join the mesh', exact: true }).isDisabled(), false);
+    await page.locator('[data-edge="searching"][data-discovery="none"]').waitFor();
+    await page.getByRole('switch', { name: 'Join the mesh', exact: true, disabled: false }).waitFor();
     assert.deepEqual(errors, []);
     await page.close();
   }
@@ -2374,7 +2373,7 @@ await check('while a browse is running the Mesh pane shows Searching for edge ga
 
 await check('an opt-in registrarUrl is named when no edge answers, and is never invented', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE_CONFIGURED });
-  const text = await page.locator('[data-edge="searching"]').innerText();
+  const text = await page.locator('[data-edge="searching"][data-discovery="none"]').innerText();
   assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
   assert.deepEqual(errors, []);
   await page.close();
