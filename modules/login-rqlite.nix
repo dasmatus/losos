@@ -13,8 +13,9 @@ let
   enabled =
     cfg.enable && rqlite.enable && config.losos.admin.enable && config.losos.admin.ui != null;
   peopleFile = "/var/lib/losos-identity/users.yml";
-  cluster =
-    config.losos.cluster.enable || rqlite.join != [ ] || rqlite.advertiseAddr != null;
+  # rqlited refuses to start on 0.0.0.0 with no address to advertise, and being
+  # in the mesh gives it none, so only advertiseAddr leaves loopback.
+  cluster = rqlite.advertiseAddr != null;
   bind = if cluster then "0.0.0.0" else "127.0.0.1";
   dataDir = "/var/lib/losos-login-rqlite";
   ready = pkgs.writeShellScript "losos-login-rqlite-ready" ''
@@ -30,6 +31,13 @@ let
 in
 {
   config = lib.mkIf enabled {
+    assertions = [
+      {
+        assertion = rqlite.join == [ ] || cluster;
+        message = "losos.identity.rqlite.join needs losos.identity.rqlite.advertiseAddr: peers must reach this node.";
+      }
+    ];
+
     systemd.services.losos-login-rqlite = {
       description = "rqlite Raft-replicated SQLite store for LosOS Login";
       after = [ "network.target" ];
