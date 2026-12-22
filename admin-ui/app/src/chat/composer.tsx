@@ -117,13 +117,6 @@ export function Composer({ client, room, threadRoot = null, threadLatest = null,
     return () => wire?.stop();
   }, []);
 
-  // The box grows with what is typed, up to a third of the window.
-  React.useLayoutEffect(() => {
-    const el = area.current?.node;
-    if (el === undefined) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, Math.round(window.innerHeight / 3))}px`;
-  }, [text]);
 
   const typing = (on: boolean): void => {
     typist.current?.update(on);
