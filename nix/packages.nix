@@ -124,9 +124,7 @@ let
   # A Lab crate built for wasm32 as the wasm-bindgen web package the Lab
   # page imports: <wasm>.js, its .d.ts and the .wasm. Plain rustPlatform
   # rather than fast-build.nix's: the native lld stdenv does not apply, and
-  # rustc links wasm32 with its own rust-lld. wasm-bindgen-cli
-  # must be the version the crates pin (=0.2.127); the CLI refuses a module
-  # built against another one.
+  # rustc links wasm32 with its own rust-lld.
   labWasm =
     {
       pname,
@@ -140,7 +138,7 @@ let
       version = "0.1.0";
       inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
       nativeBuildInputs = [
-        pkgs.wasm-bindgen-cli
+        (import ./wasm-bindgen.nix { inherit pkgs; lockFile = ../Cargo.lock; })
         pkgs.lld
       ];
       buildPhase = ''
