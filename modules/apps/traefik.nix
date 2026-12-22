@@ -104,6 +104,7 @@ in
         CapabilityBoundingSet = "";
         ProtectSystem = "strict";
         ProtectHome = true;
+        ProtectProc = "invisible";
         PrivateTmp = true;
         PrivateDevices = true;
         ProtectKernelTunables = true;
