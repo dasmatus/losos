@@ -4,17 +4,17 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: show-two
+  group: show-wi
   cancel-in-progress: true
 jobs:
   desktop:
-    name: "show: ${{ matrix.runner }} ${{ matrix.look }}"
+    name: "show: ${{ matrix.platform }}"
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { platform: macos, runner: macos-26, look: glass }
+          - { platform: windows, runner: windows-latest }
     defaults: { run: { shell: bash } }
     env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0, MANIFEST: admin-ui/app/src-tauri/Cargo.toml }
     steps:
@@ -33,13 +33,11 @@ jobs:
           restore-keys: show-${{ matrix.platform }}-
       - working-directory: admin-ui/app
         run: bun install --frozen-lockfile && bun scripts/build-native.ts
-      - if: matrix.look == 'plain'
-        run: perl -0pi -e 's/if apply_liquid_glass/if false && apply_liquid_glass/' admin-ui/app/src-tauri/src/window/glass.rs
       - run: cargo build --manifest-path "$MANIFEST"
       - run: bash show/desktop.sh ${{ matrix.platform }}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: "show-${{ matrix.runner }}-${{ matrix.look }}", path: show, retention-days: 7 }
+        with: { name: "show-${{ matrix.platform }}", path: show, retention-days: 7 }
   phone:
     name: "show: ${{ matrix.platform }}"
     runs-on: ${{ matrix.runner }}
@@ -47,7 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: android, runner: ubuntu-24.04, targets: x86_64-linux-android }
+          - { platform: ios, runner: xcode-27, targets: aarch64-apple-ios-sim }
     defaults: { run: { shell: bash } }
     env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0 }
     steps:
@@ -90,6 +88,7 @@ jobs:
         working-directory: admin-ui/app
         run: bunx @tauri-apps/cli@2.13.0 ios build --debug --target aarch64-sim
       - if: matrix.platform == 'ios'
+        timeout-minutes: 15
         run: bash show/ios.sh
       - uses: actions/upload-artifact@v7
         if: always()

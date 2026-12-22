@@ -301,8 +301,9 @@ paths on the box and caps their number. A choice goes back to the page by name.
 
 The page is drawn at the system's text size times the person's zoom
 (`window/scale.rs`): Windows' `TextScaleFactor` from the registry, an iPhone's
-body text as the page measures it. WebKitGTK and Android's web view have it in
-already. On macOS 26 and later the window has an `NSGlassEffectView` under a
+body text as the page measures it. WebKitGTK, WebView2 and Android's web
+view draw it by themselves, so there the app sets only the window's size and
+the person's zoom. On macOS 26 and later the window has an `NSGlassEffectView` under a
 sidebar that lets it through, and `window/glass.rs` hands the page the slider,
 which macOS keeps in the undocumented `NSGlassTintAmount`.
 
