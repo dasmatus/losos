@@ -15,14 +15,14 @@ import {
   symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
+import { pickRelease, releaseEndpoint } from "../box-edge-box/bootstrap.ts";
 import { die, log } from "./ui.ts";
 import { have } from "./tools.ts";
 
 type Release = { tag: string; htmlUrl: string; assets: Map<string, string> };
 
 async function fetchRelease(tag: string): Promise<Release> {
-  const base = "https://api.github.com/repos/dasmatus/losos/releases";
-  const url = tag ? `${base}/tags/${encodeURIComponent(tag)}` : `${base}/latest`;
+  const url = releaseEndpoint(tag);
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "User-Agent": "losos-edge-lan",
@@ -30,15 +30,10 @@ async function fetchRelease(tag: string): Promise<Release> {
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const res = await fetch(url, { headers });
   if (!res.ok) {
-    if (res.status === 404 && !tag) {
-      die(
-        "GitHub releases/latest returned HTTP 404. If you are testing a pre-release, " +
-          "pass --tag <tag> or set LOSOS_RELEASE_TAG.",
-      );
-    }
     die(`GitHub ${url} returned HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
-  const doc = (await res.json()) as {
+  const found = await res.json();
+  const doc = (tag ? found : pickRelease(found, "full")) as {
     tag_name?: string;
     html_url?: string;
     assets?: { name?: string; browser_download_url?: string }[];
