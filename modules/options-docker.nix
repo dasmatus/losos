@@ -2,7 +2,10 @@
 # and LosOS's Docker Swarm mesh cluster layer. Imported by options-split.nix.
 { lib, ... }:
 {
-  imports = [ ./docker.nix ];
+  imports = [
+    ./docker.nix
+    ./docker/swarm-net.nix
+  ];
 
   options.losos.docker = {
     enable = lib.mkOption {

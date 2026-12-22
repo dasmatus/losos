@@ -230,6 +230,7 @@
     "store_skills": { "route": "GET /api/store/skills", "kind": "read", "does": "Skills the store offers.", "query": {"sources": "More repositories, owner/repo[subpath][#ref], comma-separated."} },
     "store_templates": { "route": "GET /api/store/templates", "kind": "read", "does": "The document templates that come with the box." },
     "swarm_status": { "route": "GET /api/swarm", "kind": "read", "does": "The box's Docker Swarm state, manager addresses, join tokens for admins and nodes." },
+    "swarm_networks": { "route": "GET /api/swarm/net", "kind": "read", "does": "The box's Swarm overlay networks: the tasks behind each service address, and the boxes the encrypted data path reaches." },
     "swarm_join": { "route": "POST /api/swarm/join", "kind": "destructive", "does": "Join this box to another Docker Swarm with its manager address and token.", "body": "{\"manager\": \"host:2377\", \"token\": \"SWMTKN-...\", \"advertiseAddr\"?}" },
     "swarm_leave": { "route": "POST /api/swarm/leave", "kind": "destructive", "does": "Take this box out of its Docker Swarm." },
     "swarm_start": { "route": "POST /api/swarm/init", "kind": "destructive", "does": "Start a Docker Swarm on this box as its first manager.", "body": "{\"advertiseAddr\"?}" },

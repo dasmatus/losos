@@ -499,7 +499,7 @@ in
               echo "mesh join: already in a Swarm; not re-joining"
               exit 0
             fi
-            docker swarm join --token "$(cat ${lib.escapeShellArg (toString cfg.tokenFile)})" ${lib.escapeShellArg swarmManager}
+            docker swarm join --data-path-addr "$(cat /run/losos-swarm-net/address)" --token "$(cat ${lib.escapeShellArg (toString cfg.tokenFile)})" ${lib.escapeShellArg swarmManager}
           '';
 
           serviceConfig = {

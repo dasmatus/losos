@@ -32,7 +32,7 @@ control plane:
 | Discovery & balance | built-in load balancer and internal DNS service discovery |
 | Transport           | encrypted attachable overlay network `losos-mesh`        |
 | Storage             | Hivemind pools storage over `losos-mesh`                  |
-| Ports               | 2377/tcp (manager), 7946/tcp+udp (gossip), 4789/udp (VXLAN) |
+| Ports               | 2377/tcp (manager), 7946/tcp+udp (gossip), 4790/udp (overlays), 4790/tcp (public key) |
 
 :::warning[Keep your own services off the mesh]
 Your own apps run on the box's own rootless Docker daemons, not in the mesh.

@@ -170,8 +170,10 @@ assert must (mesh.losos.docker.enable && mesh.systemd.services ? losos-mesh-join
   "a mesh box must enable losos.docker, provide losos-mesh-join.service, and default serverAddr to the edge Swarm manager on :2377";
 assert must (lib.elem 2377 mesh.networking.firewall.allowedTCPPorts
   && lib.elem 7946 mesh.networking.firewall.allowedTCPPorts && lib.elem 7946 mesh.networking.firewall.allowedUDPPorts
-  && lib.elem 4789 mesh.networking.firewall.allowedUDPPorts)
-  "a box that joins the mesh does not open the Docker Swarm ports (2377/tcp, 7946/tcp+udp, 4789/udp): managers and workers cannot reach each other over the overlay";
+  && lib.elem 4790 mesh.networking.firewall.allowedUDPPorts
+  && lib.elem 4790 mesh.networking.firewall.allowedTCPPorts
+  && !(lib.elem 4789 mesh.networking.firewall.allowedUDPPorts))
+  "a box that joins the mesh does not open the Docker Swarm ports (2377/tcp, 7946/tcp+udp, and 4790/tcp+udp for the encrypted overlay path) or opens the plain VXLAN port 4789: boxes cannot reach each other over the overlay, or strangers on the LAN can write into it";
 assert must (lib.hasInfix "-http-addr 127.0.0.1:" mesh.systemd.services.losos-login-rqlite.serviceConfig.ExecStart)
   "a box that joins the mesh binds LosOS Login's store to every address with none to advertise: rqlited refuses to start and nobody can sign in";
 assert must (!(mesh.services ? rke2) || !mesh.services.rke2.enable)

@@ -34,6 +34,7 @@ members = [
   "backend/plugins/problems",
   "backend/plugins/report",
   "backend/plugins/statistics",
+  "backend/plugins/swarmnet",
   "backend/plugins/widget",
   "backend/tear",
   "edge/contracts/solana",

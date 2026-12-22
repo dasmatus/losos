@@ -10,6 +10,7 @@ mod engine;
 mod hive;
 pub mod mesh;
 mod offer;
+mod overlay;
 mod prune;
 mod swarm;
 

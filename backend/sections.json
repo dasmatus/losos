@@ -52,6 +52,7 @@
     "POST /api/hive/code": "admin",
     "POST /api/hive/pair": "admin",
     "GET /api/swarm": "signed-in",
+    "GET /api/swarm/net": "signed-in",
     "POST /api/swarm/init": "admin",
     "POST /api/swarm/join": "admin",
     "POST /api/swarm/leave": "admin",

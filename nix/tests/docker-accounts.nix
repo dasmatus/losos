@@ -39,7 +39,10 @@ let
   };
 
   box = shares: _: {
-    imports = [ ../../modules/options.nix ];
+    imports = [
+      ../../modules/options.nix
+      ../../modules/credentials.nix
+    ];
     virtualisation = {
       memorySize = 2048;
       cores = 2;

@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::sync::mpsc;
 mod offer_tests;
+mod overlay_tests;
 mod swarm_init_tests;
 /// A stand-in daemon: answers each request in turn with the next canned
 /// `(status, body)` and sends back the request line and body it got.
