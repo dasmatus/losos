@@ -659,7 +659,7 @@
     "edge/vercel/src/settings.rs": 232,
     "edge/vercel/src/store.rs": 256,
     "edge/vercel/tests/host.rs": 221,
-    "flake.nix": 1198,
+    "flake.nix": 1196,
     "handbook/src/components/home/home.module.css": 373,
     "handbook/src/components/home/index.tsx": 512,
     "handbook/src/pages/companies.tsx": 642,
