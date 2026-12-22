@@ -2,7 +2,10 @@
 # and LosOS's Docker Swarm mesh cluster layer. Imported by options-split.nix.
 { lib, ... }:
 {
-  imports = [ ./docker.nix ];
+  imports = [
+    ./docker.nix
+    ./swarm-drain.nix
+  ];
 
   options.losos.docker = {
     enable = lib.mkOption {
@@ -13,6 +16,15 @@
         as its own homeless user docker-notshared, docker-shared or
         docker-kindashared, whose socket only root (lososd) opens. The shared
         and kindashared daemons run only while that side of the box is live.
+      '';
+    };
+    mesh = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Run docker-mesh, the daemon that holds the mesh Swarm and nothing
+        else, so whoever manages that Swarm reaches none of the accounts'
+        data. On by itself while losos.cluster.enable; an edge sets it.
       '';
     };
     kvm = lib.mkOption {

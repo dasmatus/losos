@@ -643,7 +643,7 @@
     "modules/edge-exit.nix": 266,
     "modules/edge-inference.nix": 333,
     "modules/edge-vms.nix": 413,
-    "modules/edge.nix": 1560,
+    "modules/edge.nix": 1513,
     "modules/fscrypt.nix": 353,
     "modules/identity.nix": 555,
     "modules/installer.nix": 386,

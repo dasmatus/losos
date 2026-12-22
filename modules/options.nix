@@ -1235,11 +1235,11 @@ in
       description = ''
         Contribute this box's CPU to the mesh during the window below ("share
         my compute when I sleep"), and only while the box is actually idle.
-        Outside the window, or while the box is busy, the edge holds a
-        NoSchedule taint on this box's mesh node, so mesh work is repelled.
+        Outside the window, or while the box is busy, the edge labels this
+        box's Swarm node losos.window=closed (modules/edge-mesh.nix).
         This box's OWN cloud, Git and apps are unaffected in either case:
-        they live on the box and in the local cluster, which has no taint
-        and no scheduler.
+        they live on the box, outside the mesh's Swarm, which never runs in
+        the owner's account.
       '';
     };
 
@@ -1502,7 +1502,7 @@ in
       description = ''
         Start of the compute-sharing window, HH:MM in this box's own timezone
         (config.time.timeZone). The zone is sent to the edge alongside the two
-        bounds, because the edge is what writes the NoSchedule taint and so
+        bounds, because the edge is what labels the box's Swarm node and so
         compares the window against its own clock — an edge VPS runs UTC while
         this appliance ships Europe/Berlin, and without the zone a window
         entered here would be enforced at the offset, sliding again at DST.

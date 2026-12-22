@@ -12,6 +12,7 @@ pub mod mesh;
 mod offer;
 mod prune;
 mod swarm;
+mod tend;
 
 pub use account::Account;
 pub use daemon::Daemon;
@@ -19,6 +20,7 @@ pub use engine::Engine;
 pub use hive::HiveSwarm;
 pub use offer::{Offer, Step};
 pub use swarm::{Swarm, SwarmJoin, SwarmNode, SwarmStatus};
+pub use tend::NodeWish;
 
 #[cfg(test)]
 mod tests;
