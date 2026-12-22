@@ -3,8 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
@@ -12,50 +10,17 @@ import { useT } from "@/lib/i18n-react";
 import { CloudError, isAbort } from "../api";
 import { editable, editHref, mesh, type Incoming, type RemoteEntry } from "../collab/api";
 import { sharedDiagramHref } from "../open-diagrams";
-import { PersonAvatar } from "@/components/person";
-import { accentFor, nameOf } from "../collab/people";
-import { formatBytes, formatWhen, iconFor } from "../format";
+import { isDiagram } from "./mime";
 import { meshError } from "./share-dialog";
-import { ArrowLeft, Download, Folder, Users } from "@keyline-icons/react";
+import { IncomingTable, RemoteTable } from "./shared-table";
+import { ArrowRight, Users } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
-
-/** A JSON Canvas file opens in LosOS Diagrams, edited together there too. */
-const DIAGRAM = /\.canvas$/i;
+import { ViewHeader } from "../view-header";
 
 /* /cloud/shared: what people on other boxes shared with this person, and
  * /cloud/shared/<share>?folder=<id> to look inside a shared folder. The
  * files stay on the owner's box; a text file opens in the editor here as a
  * copy kept in step with theirs, anything else downloads through this box. */
-
-function mimeOf(name: string): string {
-  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  const known: Record<string, string> = {
-    md: "text/markdown",
-    note: "text/markdown",
-    txt: "text/plain",
-    csv: "text/csv",
-    pdf: "application/pdf",
-    png: "image/png",
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    odt: "application/vnd.oasis.opendocument.text",
-    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ods: "application/vnd.oasis.opendocument.spreadsheet",
-  };
-  return known[ext] ?? "application/octet-stream";
-}
-
-function Owner({ s }: { s: Incoming }) {
-  const name = nameOf(s.ownerRemote);
-  return (
-    <PersonAvatar
-      aria-hidden="true"
-      className="size-9 text-[12.5px]"
-      person={{ name, displayName: s.ownerName || name, accent: accentFor(name) }}
-    />
-  );
-}
 
 export function SharedView() {
   const t = useT();
@@ -106,18 +71,14 @@ export function SharedView() {
 
   const open = (s: Incoming) => {
     if (s.folder) navigate(`/shared/${encodeURIComponent(s.id)}`);
-    else window.location.assign(DIAGRAM.test(s.name) ? sharedDiagramHref(s.id, s.fileId) : editable(s.name) ? editHref(s.fileId, s.id) : mesh.fileUrl(s.id, s.fileId));
+    else window.location.assign(isDiagram(s.name) ? sharedDiagramHref(s.id, s.fileId) : editable(s.name) ? editHref(s.fileId, s.id) : mesh.fileUrl(s.id, s.fileId));
   };
 
   const shown = (items ?? []).filter((s) => s.state !== "declined");
 
   return (
     <div className="flex flex-col gap-4" data-shared-view>
-      <div className="flex flex-col gap-1">
-        <Hint text={t("mesh.shared.lead")}>
-          <h1 className="min-h-9 w-fit text-[15px] leading-9 font-semibold tracking-tight">{t("mesh.shared.title")}</h1>
-        </Hint>
-      </div>
+      <ViewHeader title={t("mesh.shared.title")} summary={t("mesh.shared.lead")} />
       {error !== null && (
         <Alert variant="warn">
           <AlertDescription>{error}</AlertDescription>
@@ -140,65 +101,28 @@ export function SharedView() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="flex flex-col divide-y divide-hair rounded-card border border-line bg-surface" data-incoming>
-          {shown.map((s) => (
-            <li key={`${s.remote}/${s.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-incoming-share={`${s.remote}/${s.id}`}>
-              <Owner s={s} />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex min-w-0 items-center gap-2">
-                  <KeylineIcon
-                    icon={iconFor({ dir: s.folder, mime: mimeOf(s.name), name: s.name })}
-                    size={16}
-                    strokeWidth={1.5}
-                    color="currentColor"
-                    className={s.folder ? "text-accent" : "text-muted"}
-                    aria-hidden="true"
-                  />
-                  {s.state === "accepted" ? (
-                    <a
-                      href={s.folder ? `/cloud/shared/${encodeURIComponent(s.id)}` : undefined}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        open(s);
-                      }}
-                      className="truncate text-[14px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-                      role={s.folder ? undefined : "link"}
-                      tabIndex={0}
-                    >
-                      {s.name}
-                    </a>
-                  ) : (
-                    <span className="truncate text-[14px] font-medium">{s.name}</span>
-                  )}
-                  {s.state === "pending" && <Badge variant="local">{t("mesh.shared.new")}</Badge>}
-                  <Badge variant="outline">{t(s.perm === "edit" ? "mesh.shared.canEdit" : "mesh.shared.viewOnly")}</Badge>
-                  {s.unsynced && <Badge variant="warn">{t("mesh.shared.unsynced", { box: s.remote })}</Badge>}
-                </span>
-                <span className="truncate text-[12.5px] text-muted">
-                  {t("mesh.shared.from", { name: s.ownerName, address: s.ownerRemote })}
-                  {s.folder ? "" : ` · ${formatBytes(s.size)}`}
-                  {` · ${formatWhen(s.created)}`}
-                </span>
-              </div>
-              {s.state === "pending" ? (
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant="ghost" onClick={() => answer(s, false)}>
-                    {t("mesh.shared.decline")}
-                  </Button>
-                  <Button size="sm" onClick={() => answer(s, true)} data-accept={`${s.remote}/${s.id}`}>
-                    {t("mesh.shared.accept")}
-                  </Button>
-                </div>
-              ) : (
-                <Button size="sm" variant="secondary" onClick={() => open(s)} data-open={`${s.remote}/${s.id}`}>
-                  {s.folder || editable(s.name) ? t("mesh.shared.open") : t("collab.download")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <IncomingTable items={shown} onAnswer={answer} onOpen={open} />
       )}
     </div>
+  );
+}
+
+/** Where a shared folder is, as a folder of the person's own says it; who
+ *  shared it is on its name. */
+function Place({ name, from }: { name: string; from: string }) {
+  const t = useT();
+  return (
+    <nav aria-label={t("cloud.crumbs")} className="flex min-w-0 flex-wrap items-center gap-1 text-[19px] leading-tight font-semibold tracking-tight">
+      <Link to="/shared" className="text-muted hover:text-ink">
+        {t("mesh.shared.title")}
+      </Link>
+      <KeylineIcon icon={ArrowRight} size={14} strokeWidth={1.5} color="currentColor" className="text-faint" aria-hidden="true" />
+      <Hint text={from}>
+        <h1 className="truncate" aria-current="page">
+          {name}
+        </h1>
+      </Hint>
+    </nav>
   );
 }
 
@@ -229,22 +153,11 @@ export function SharedFolderView() {
 
   return (
     <div className="flex flex-col gap-4" data-shared-folder>
-      <Link
-        to="/shared"
-        className="inline-flex w-fit items-center gap-1 rounded-control text-[13px] text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        <KeylineIcon icon={ArrowLeft} size={14} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        {t("mesh.shared.back")}
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="flex items-center gap-2 text-[15px] leading-9 font-semibold tracking-tight">
-          <KeylineIcon icon={Folder} size={18} strokeWidth={1.5} color="currentColor" className="text-accent" aria-hidden="true" />
-          {info?.name ?? ""}
-        </h1>
-        {info !== null && (
-          <p className="text-[12.5px] text-muted">{t("mesh.shared.from", { name: info.ownerName, address: info.ownerRemote })}</p>
-        )}
-      </div>
+      <ViewHeader
+        title={t("mesh.shared.title")}
+        summary={t("mesh.shared.lead")}
+        lead={<Place name={info?.name ?? ""} from={info === null ? "" : t("mesh.shared.from", { name: info.ownerName, address: info.ownerRemote })} />}
+      />
       {error !== null ? (
         <Alert variant="warn">
           <AlertDescription>{error}</AlertDescription>
@@ -256,50 +169,7 @@ export function SharedFolderView() {
       ) : entries.length === 0 ? (
         <p className="text-[13px] text-faint">{t("mesh.shared.emptyFolder")}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-hair rounded-card border border-line bg-surface">
-          {entries.map((e) => {
-            const href = e.folder
-              ? `/cloud/shared/${encodeURIComponent(share)}?folder=${e.id}`
-              : DIAGRAM.test(e.name)
-                ? sharedDiagramHref(share, e.id)
-                : editable(e.name)
-                ? editHref(e.id, share)
-                : mesh.fileUrl(share, e.id);
-            return (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
-                <KeylineIcon
-                  icon={iconFor({ dir: e.folder, mime: mimeOf(e.name), name: e.name })}
-                  size={20}
-                  strokeWidth={1.5}
-                  color="currentColor"
-                  className={e.folder ? "text-accent" : "text-muted"}
-                  aria-hidden="true"
-                />
-                {e.folder ? (
-                  <Link to={href.replace(/^\/cloud/, "")} className="min-w-0 flex-1 truncate text-[14px] hover:underline">
-                    {e.name}
-                  </Link>
-                ) : (
-                  <a href={href} className="min-w-0 flex-1 truncate text-[14px] hover:underline" data-remote-file={e.name}>
-                    {e.name}
-                  </a>
-                )}
-                {!e.folder && <span className="text-[12.5px] text-muted tabular-nums">{formatBytes(e.size)}</span>}
-                {!e.folder && (
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={t("collab.download")}
-                    title={t("collab.download")}
-                    onClick={() => window.location.assign(mesh.fileUrl(share, e.id))}
-                  >
-                    <KeylineIcon icon={Download} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <RemoteTable share={share} entries={entries} />
       )}
     </div>
   );

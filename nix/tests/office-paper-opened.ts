@@ -99,14 +99,14 @@ export async function templates(s, p, base: string, old: boolean) {
     ...(old ? {} : { pick }),
   });
   await row.getByRole("checkbox").uncheck();
-  const arrow = p.locator("[data-new=from-template]");
-  if (!old) await arrow.click();
+  const newMenu = p.locator("[data-new=menu]");
+  await newMenu.click();
   const listed = p.locator(`[data-template="${Sample.Letterhead}"]`);
-  await s.take(p, "template-new-menu", old ? "the files bar's New document" : "the arrow beside New document lists the templates here and in Templates", { kind: old ? "none" : "click", target: "listed" }, {
-    newDoc: p.getByRole("button", { name: "New document" }).first(),
+  await s.take(p, "template-new-menu", old ? "the files bar's New menu" : "the New menu lists the templates here and in Templates", { kind: old ? "none" : "click", target: "listed" }, {
+    newDoc: p.locator("[data-new=paper]"),
     ...(old ? {} : { listed }),
   });
-  if (!old) await p.keyboard.press("Escape");
+  await p.keyboard.press("Escape");
   await row.click({ button: "right" });
   const menu = p.locator('[data-slot="context-menu"], [data-row-menu]').first();
   await menu.waitFor();

@@ -292,10 +292,7 @@ await check('the list marks the owner and the caller and gives neither a button'
   assert.equal(await owner.locator('[data-slot="avatar-role"][data-role="owner"]').count(), 1);
   assert.equal(await me.locator('[data-slot="avatar-role"][data-role="admin"]').count(), 1);
   assert.equal(await eva.locator('[data-slot="avatar-role"]').count(), 0);
-  assert.deepEqual(
-    await eva.locator('button:not([data-slot=popover-trigger])').allInnerTexts(),
-    ['Access', 'New password', 'Remove'],
-  );
+  assert.deepEqual(await eva.locator('button:not([data-slot=popover-trigger])').allInnerTexts(), ['Access', 'New password', 'Remove']);
   assert.deepEqual(errors, []);
   await context.close();
   const without = await open();

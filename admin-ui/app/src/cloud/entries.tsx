@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { contextMenu } from "@/lib/context-menu";
@@ -147,13 +148,11 @@ export function EntryTable({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-10">
-              <input
-                type="checkbox"
-                role="checkbox"
+              <Checkbox
                 aria-label={t("cloud.selectAll")}
                 checked={all}
+                indeterminate={!all && entries.some((e) => selected.has(e.path))}
                 onChange={() => onSelectedChange(all ? new Set() : new Set(entries.map((e) => e.path)))}
-                className="size-4 accent-accent"
               />
             </TableHead>
             {head("name", t("cloud.col.name"))}
@@ -184,13 +183,10 @@ export function EntryTable({
                 }}
               >
                 <TableCell>
-                  <input
-                    type="checkbox"
-                    role="checkbox"
+                  <Checkbox
                     aria-label={t("cloud.select", { name: entry.name })}
                     checked={isSel}
                     onChange={(event) => pick(index, entry, (event.nativeEvent as MouseEvent).shiftKey)}
-                    className="size-4 accent-accent"
                   />
                 </TableCell>
                 <TableCell className="max-w-0 w-full">

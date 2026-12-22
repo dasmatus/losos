@@ -187,8 +187,8 @@ async function selectBack(p, n: number) {
 
 async function after(s, p, base: string) {
   await p.goto(`${base}/cloud/files`);
-  const newDoc = p.getByRole("button", { name: "New document" });
-  await newDoc.waitFor();
+  const newDoc = p.locator("[data-new=paper]");
+  await p.locator("[data-new=menu]").click();
 
   // A document, written on the page.
   await opened(p, () => newDoc.click());
@@ -304,7 +304,8 @@ async function after(s, p, base: string) {
 
   // A presentation: slides in the strip, each a 16:9 card on the desk.
   await p.goto(`${base}/cloud/files`);
-  await opened(p, () => p.getByRole("button", { name: "New presentation" }).click());
+  await p.locator("[data-new=menu]").click();
+  await opened(p, () => p.locator("[data-new=slides]").click());
   await waitPaper(p, DECK);
   await caretAfter(p, "What it is about");
   await p.locator("[data-testid=paper-toolbar] [data-action=slide]").click();
@@ -361,9 +362,8 @@ async function after(s, p, base: string) {
 async function files(s, p, old: boolean) {
   const row = p.locator(`[data-entry="${DOC}"]`);
   await row.waitFor();
-  await s.take(p, "files", old ? "the files bar" : "the files bar: New document makes a .paperx, New presentation a .slidesx", { kind: "click", target: "newDoc" }, {
-    newDoc: p.getByRole("button", { name: "New document" }),
-    newDeck: p.getByRole("button", { name: "New presentation" }),
+  await s.take(p, "files", old ? "the files bar" : "the files bar: New makes a .paperx, a .slidesx and more", { kind: "click", target: "newDoc" }, {
+    newDoc: p.locator("[data-new=menu]"),
   });
   await row.click({ button: "right" });
   const menu = p.locator('[data-slot="context-menu"], [data-row-menu]').first();

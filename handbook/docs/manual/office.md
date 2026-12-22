@@ -153,7 +153,7 @@ headings:
 
 `template` names either a built-in look (`stn-01-6910`, the Slovak rules for writing documents) or a template file in LosOS Cloud, given relative to the document's folder or from the root with a leading `/`. The template's properties apply first and the document's own override them, so a document can keep a template's margins and change only its font.
 
-To start a document from a template, right-click the template and choose **New document from template**, or use the same item in the selection bar. An open template also offers **New document from this template** on its toolbar and in the command palette, and the arrow beside **New document** in LosOS Cloud lists templates from the current folder and the top-level `Templates` folder.
+To start a document from a template, right-click the template and choose **New document from template**, or use the same item in the selection bar. An open template also offers **New document from this template** on its toolbar and in the command palette, and the **New** menu in LosOS Cloud lists templates from the current folder and the top-level `Templates` folder.
 
 The new document is packed (`.paperx`). It starts with the template's text and copies its other properties (such as language), while its look continues to follow the template. Only the properties below are read from a template; a template cannot bring a stylesheet or script.
 
@@ -195,12 +195,12 @@ save keeps everyone's changes.
 
 ## Markdown documents and presentations
 
-**New document** and **New presentation** in LosOS Cloud's files bar make
+**New document** and **New presentation** in LosOS Cloud's **New** menu make
 a Markdown file in the folder you are in, named *Untitled document* or
 *Untitled presentation*, and open it in LosOS Office. Click the name at the
 top to change it. Markdown files are LosOS's own, so they open like any other
 document, and any `.md` file offers **Open in LosOS Office** in its right-click
-menu. The same bar's **New workbook** opens a workbook in LosOS Sheets.
+menu. The same menu's **New workbook** opens a workbook in LosOS Sheets.
 
 The toolbar above the editor covers the Markdown syntax that GitHub and
 Obsidian both read: headings, inline formatting (bold, italic,
