@@ -20,7 +20,7 @@ impl Bot {
         let dir = scratch("review");
         let asked = Arc::new(Mutex::new(Vec::new()));
         let ollama = stand_in(asked.clone());
-        let s = start(&dir, Some(&format!("http://127.0.0.1:{ollama}")));
+        let s = Server::start(&dir, Some(&format!("http://127.0.0.1:{ollama}")));
         let owner = format!("token {}", account(&s, "notshared", true));
         let jana_token = account(&s, "jana", false);
         let jana = format!("token {jana_token}");

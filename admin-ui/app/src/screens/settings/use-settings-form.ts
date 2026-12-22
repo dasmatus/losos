@@ -403,7 +403,7 @@ export function useSettingsForm(): SettingsForm {
         toast.success(
           t("settings.form.doneTitle"),
           say(statusMsg(status.message, "settings.form.doneMessage")),
-          { settles: REBUILD_STATUS },
+          { settles: REBUILD_STATUS, keep: true },
         );
         void load().catch((error: unknown) => setLoadError(describe(error)));
         return;

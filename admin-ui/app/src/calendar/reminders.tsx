@@ -64,12 +64,10 @@ export default function Reminders() {
           const isCall = (r.event.call === "video" || r.event.call === "voice") && other?.matrix !== undefined && sharedApp("chat");
           toast.done(t("calendar.reminder.title", { title }), t("calendar.reminder.at", { when }), {
             duration: 120_000,
+            keep: true,
             action: isCall
-              ? {
-                  label: t("calendar.call.join"),
-                  onClick: () => window.location.assign(chatWithHref(other?.matrix ?? "", { call: r.event.call === "voice" ? "voice" : "video" })),
-                }
-              : { label: t("calendar.reminder.open"), onClick: () => window.location.assign(`/calendar?event=${encodeURIComponent(r.event.id)}`) },
+              ? { kind: r.event.call === "voice" ? "call" : "video", href: chatWithHref(other?.matrix ?? "", { call: r.event.call === "voice" ? "voice" : "video" }) }
+              : { kind: "open", href: `/calendar?event=${encodeURIComponent(r.event.id)}` },
           });
           if (document.hidden && "Notification" in window && Notification.permission === "granted") {
             try {

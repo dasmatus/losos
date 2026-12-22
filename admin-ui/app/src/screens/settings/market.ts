@@ -82,7 +82,7 @@ function announcePaid(previous: Map<string, MarketOrder["status"]>, account: Mar
           unit: unitKey === undefined ? order.unit : t(unitKey, { count: order.quantity }),
         }),
         // Settles the "order placed, finish paying" status the buy raised.
-        { settles: ORDER_STATUS },
+        { settles: ORDER_STATUS, keep: true },
       );
     }
   }

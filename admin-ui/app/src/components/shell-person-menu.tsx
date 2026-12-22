@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { PersonAvatar } from "@/components/person";
 import { PersonMenu, type PersonMenuPerson } from "@/components/person-menu";
 import { DisplayMenu } from "@/components/preferences-menu";
@@ -9,8 +10,9 @@ import { cn } from "@/lib/utils";
 /* The sidebar's footer: the person's row, or the appearance and language
  * menu for a page nobody is signed in to. The row reads GET /api/me, the
  * same answer the bar read before it, so the name, the picture, the accent,
- * Your account and Sign out stay exactly as they were. */
-export function ShellPersonMenu({ className }: { className?: string }) {
+ * Your account and Sign out stay exactly as they were. `mark` follows the
+ * name: the sidebar's sync check (offline/sync-status.tsx). */
+export function ShellPersonMenu({ className, mark }: { className?: string; mark?: React.ReactNode }) {
   const t = useT();
   const me = useMe();
   const link = useSiteLink();
@@ -30,6 +32,7 @@ export function ShellPersonMenu({ className }: { className?: string }) {
   const person: PersonMenuPerson = {
     label: name,
     tip,
+    mark,
     subtitle: me.spareKey ? undefined : (me.name ?? undefined),
     // Only a colour they picked becomes their accent; the spare key keeps the teal.
     accent: !me.spareKey && me.accentChosen === true ? (me.accent ?? null) : null,
