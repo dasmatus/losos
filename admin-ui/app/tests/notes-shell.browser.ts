@@ -183,6 +183,16 @@ await check('at exactly 1280 pixels the note is still drawn beside the editor', 
   await context.close();
 });
 
+await check('a menu closed after a right click leaves the focus off the logo', async () => {
+  const { page, context } = await open('/cloud/notes');
+  await page.locator('[data-note-row] td').last().click({ button: 'right' });
+  await page.locator('[data-slot="context-menu"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-slot="context-menu"]').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-slot="sidebar"]') === null), true);
+  await context.close();
+});
+
 await browser.close();
 await closeServer();
 finish();
