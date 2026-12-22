@@ -1,4 +1,4 @@
-/* Step 3 — Your desktop.
+/* Step 5: home.
  *
  * The owner chose a name and a password in step 2, and this step signs them
  * in to LosOS Login with exactly those, from this page: the same call LosOS
@@ -23,17 +23,13 @@
 
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { Info } from "@keyline-icons/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { adoptSession, isAbort, loadMe, signInPageReady, signInWithPassword } from "@/lib/api";
 import { Rich, useT } from "@/lib/i18n-react";
-import { StepText } from "./parts";
-import { Info, LogIn } from "@keyline-icons/react";
+import { PasswordAgain } from "./PasswordAgain";
+import { StepActions, StepHead, StepText, WaitCells, type StepNav } from "./parts";
 
 /** A name and the password set for it in step 2. */
 export interface Credentials {
@@ -46,7 +42,9 @@ export interface Credentials {
 export type DesktopSignIn = "person" | "plainHttp" | "noLogin" | "address";
 
 /* Asked again this often while LosOS Login starts. */
-const RETRY_MS = 2000;
+enum Retry {
+  Ms = 2000,
+}
 
 type Phase =
   | { kind: "asking" }
@@ -54,7 +52,7 @@ type Phase =
   | { kind: "password"; refused: boolean }
   | { kind: "done"; how: DesktopSignIn };
 
-export interface StepDesktopProps {
+export interface StepDesktopProps extends StepNav {
   /** The LosOS Login name step 2 made, or null when this tab does not know it. */
   login: string | null;
   /** What step 2 set, while the wizard still holds it. */
@@ -64,7 +62,7 @@ export interface StepDesktopProps {
   onSignedIn: (how: DesktopSignIn) => void;
 }
 
-export function StepDesktop({ login, credentials, signedIn, onSignedIn }: StepDesktopProps) {
+export function StepDesktop({ login, credentials, signedIn, onSignedIn, back, forward }: StepDesktopProps) {
   const t = useT();
   const [phase, setPhase] = React.useState<Phase>(() =>
     signedIn === null ? { kind: "asking" } : { kind: "done", how: signedIn },
@@ -100,13 +98,13 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn }: StepDe
       const tryOnce = async (): Promise<void> => {
         if (!(await signInPageReady(signal))) {
           setPhase({ kind: "starting" });
-          timer = window.setTimeout(() => void tryOnce().catch(ignoreAbort), RETRY_MS);
+          timer = window.setTimeout(() => void tryOnce().catch(ignoreAbort), Retry.Ms);
           return;
         }
         const answer = await signInWithPassword(given.login, given.password, signal);
         if (answer === "notYet") {
           setPhase({ kind: "starting" });
-          timer = window.setTimeout(() => void tryOnce().catch(ignoreAbort), RETRY_MS);
+          timer = window.setTimeout(() => void tryOnce().catch(ignoreAbort), Retry.Ms);
           return;
         }
         if (answer === "refused") {
@@ -125,63 +123,72 @@ export function StepDesktop({ login, credentials, signedIn, onSignedIn }: StepDe
     };
   }, [attempt, signedIn, onSignedIn, credentials]);
 
-  if (phase.kind === "done") {
-    return phase.how === "person" ? (
-      <StepText data-testid="desktop-ready">
-        {login === null ? (
-          t("wizard.desktop.ready")
-        ) : (
-          <Rich k="wizard.desktop.readyNamed" vars={{ name: <span className="numeric text-ink">{login}</span> }} />
-        )}
-      </StepText>
-    ) : (
-      <Alert variant="default" data-testid="desktop-spare-key">
-        <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-        <AlertTitle>{t("wizard.desktop.spare.title")}</AlertTitle>
-        <AlertDescription>
-          <p>{t(SPARE_REASON[phase.how])}</p>
-        </AlertDescription>
-      </Alert>
-    );
-  }
+  const actions = (
+    <StepActions>
+      {back}
+      {forward}
+    </StepActions>
+  );
 
-  if (phase.kind === "password") {
+  if (phase.kind === "done") {
     return (
-      <PasswordAgain
-        login={login}
-        refused={phase.refused}
-        onSubmit={(credentials) => {
-          setPhase({ kind: "asking" });
-          setAttempt(credentials);
-        }}
-      />
+      <>
+        <StepHead title={t("wizard.desktop.home")} />
+        <div className="wizard-ask">
+          {phase.how === "person" ? (
+            <StepText data-testid="desktop-ready">
+              {login === null ? (
+                t("wizard.desktop.ready")
+              ) : (
+                <Rich k="wizard.desktop.readyNamed" vars={{ name: <strong>{login}</strong> }} />
+              )}
+            </StepText>
+          ) : (
+            <Alert variant="default" data-testid="desktop-spare-key">
+              <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+              <AlertTitle>{t("wizard.desktop.spare.title")}</AlertTitle>
+              <AlertDescription>
+                <p>{t(spareReason[phase.how])}</p>
+              </AlertDescription>
+            </Alert>
+          )}
+          {actions}
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <span className="inline-flex items-center gap-2 text-sm text-muted">
-        <Spinner size={14} />
-        {login === null ? t("wizard.desktop.signingIn") : t("wizard.desktop.signingInNamed", { name: login })}
-      </span>
-      {phase.kind === "starting" && (
-        <Alert variant="default" role="status">
-          <KeylineIcon icon={Info} size={19} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertTitle>{t("wizard.desktop.starting.title")}</AlertTitle>
-          <AlertDescription>
-            <p>{t("wizard.desktop.starting.body")}</p>
-          </AlertDescription>
-        </Alert>
-      )}
-      {/* Not part of the status: a live region would read out every point
-          scored. It stays open once the wait is over, until it is closed. */}
-      {game.offer}
-      {game.panel !== null && <div className="w-full max-w-[560px]">{game.panel}</div>}
-    </div>
+    <>
+      <StepHead title={t("wizard.steps.finish")}>{t("wizard.desktop.starting.body")}</StepHead>
+      <div className="wizard-ask">
+        {phase.kind === "password" ? (
+          <PasswordAgain
+            login={login}
+            refused={phase.refused}
+            onSubmit={(credentials) => {
+              setPhase({ kind: "asking" });
+              setAttempt(credentials);
+            }}
+          />
+        ) : (
+          <div role="status" className="flex flex-col gap-3 text-[17px] font-medium text-ink">
+            <p>{login === null ? t("wizard.desktop.signingIn") : t("wizard.desktop.signingInNamed", { name: login })}</p>
+            {phase.kind === "starting" && <p>{t("wizard.desktop.starting.title")}</p>}
+            <WaitCells />
+          </div>
+        )}
+        {/* Not part of the status: a live region would read out every point
+            scored. It stays open once the wait is over, until it is closed. */}
+        {game.offer !== null && <div>{game.offer}</div>}
+        {game.panel !== null && <div className="w-full max-w-[560px]">{game.panel}</div>}
+        {actions}
+      </div>
+    </>
   );
 }
 
-const SPARE_REASON = {
+const spareReason = {
   plainHttp: "wizard.desktop.spare.plainHttp",
   noLogin: "wizard.desktop.spare.noLogin",
   address: "wizard.desktop.spare.address",
@@ -189,70 +196,4 @@ const SPARE_REASON = {
 
 function ignoreAbort(error: unknown): void {
   if (!isAbort(error)) throw error;
-}
-
-/* A tab reloaded on this step has forgotten the password, and a refused one
- * is asked again: the name too when this tab never knew it. */
-function PasswordAgain({
-  login,
-  refused,
-  onSubmit,
-}: {
-  login: string | null;
-  refused: boolean;
-  onSubmit: (credentials: Credentials) => void;
-}) {
-  const t = useT();
-  const [name, setName] = React.useState(login ?? "");
-  const [password, setPassword] = React.useState("");
-  const nameId = React.useId();
-  const passwordId = React.useId();
-  const errorId = React.useId();
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (name.trim() === "" || password === "") return;
-        onSubmit({ login: name.trim(), password });
-      }}
-    >
-      <StepText>{t(refused ? "wizard.desktop.password.refused" : "wizard.desktop.password.again")}</StepText>
-      <FieldGroup>
-        {login === null && (
-          <Field>
-            <FieldLabel htmlFor={nameId}>{t("wizard.desktop.password.name")}</FieldLabel>
-            <Input
-              id={nameId}
-              name="username"
-              autoComplete="username"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-        )}
-        <Field data-invalid={refused ? "true" : undefined}>
-          <FieldLabel htmlFor={passwordId}>{t("wizard.desktop.password.label")}</FieldLabel>
-          <Input
-            id={passwordId}
-            name="current-password"
-            type="password"
-            autoComplete="current-password"
-            autoFocus
-            aria-invalid={refused}
-            aria-describedby={refused ? errorId : undefined}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-          {refused && <FieldError id={errorId}>{t("wizard.desktop.password.wrong")}</FieldError>}
-        </Field>
-      </FieldGroup>
-      <div>
-        <Button type="submit" size="sm" disabled={name.trim() === "" || password === ""}>
-          <KeylineIcon icon={LogIn} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {t("wizard.desktop.password.submit")}
-        </Button>
-      </div>
-    </form>
-  );
 }

@@ -1,0 +1,128 @@
+/* The foot of the setup page (the language, the salmon), the wait, what a
+ * phone changes, and the last step over the desktop. */
+
+.wizard-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.wizard-language {
+  position: relative;
+  z-index: 1;
+  height: 44px;
+  margin: 0 0 20px max(clamp(20px, 5vw, 72px), (100% - 1180px) / 2);
+  background: none;
+}
+.wizard-language select {
+  font-size: 15px;
+}
+.wizard-salmon {
+  width: min(66vw, 460px);
+  height: auto;
+  margin: -24px -3vw -36px 0;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+@media (min-width: 1000px) {
+  .wizard-salmon {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(38vw, 560px);
+    margin: 0 -3vw -46px 0;
+  }
+}
+
+/* A short laptop window: the type gives way before the buttons do. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .wizard-title {
+    font-size: clamp(34px, 4vw, 54px);
+  }
+  .wizard-lead {
+    margin-top: 10px;
+  }
+  .wizard-ask {
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .wizard-step {
+    padding-block: 24px 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .wizard-two {
+    grid-template-columns: 1fr;
+  }
+  .wizard-line {
+    flex-direction: column;
+  }
+  .wizard-pick {
+    display: flex;
+    width: 100%;
+  }
+  .wizard-pick [data-slot="toggle-group-item"] {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+  .wizard-actions > :not(.mr-auto) {
+    flex: 1 1 auto;
+  }
+  .wizard-language {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+
+/* Over the desktop, the step moves to the foot of the window and the
+ * desktop has the rest. */
+.wizard-page.wizard-dock {
+  position: fixed;
+  inset: auto 0 20px;
+  z-index: 40;
+  width: min(36rem, 100% - 32px);
+  min-height: 0;
+  margin-inline: auto;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.5);
+}
+.wizard-dock .wizard-step {
+  width: auto;
+  margin: 0;
+  padding: 24px;
+}
+.wizard-dock .wizard-rail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.wizard-dock .wizard-title {
+  font-size: 34px;
+}
+.wizard-dock .wizard-ask {
+  margin-top: 12px;
+}
+
+/* Cells that light up one after another while the page waits. */
+.wizard-wait {
+  display: flex;
+  gap: 4px;
+}
+.wizard-wait i {
+  width: 18px;
+  height: 18px;
+  background: var(--accent);
+  animation: wizard-beat 1.2s infinite backwards;
+}
+.wizard-wait i:nth-child(2) { animation-delay: 120ms; }
+.wizard-wait i:nth-child(3) { animation-delay: 240ms; }
+.wizard-wait i:nth-child(4) { animation-delay: 360ms; }
+.wizard-wait i:nth-child(5) { animation-delay: 480ms; }
+.wizard-wait i:nth-child(6) { animation-delay: 600ms; }
+.wizard-wait i:nth-child(7) { animation-delay: 720ms; }
+@keyframes wizard-beat {
+  0%, 70%, 100% { opacity: 0.2; }
+  30% { opacity: 1; }
+}
