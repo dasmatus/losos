@@ -62,7 +62,7 @@ import { useT } from "@/lib/i18n-react";
 import { useTvLayout } from "@/components/ui/tv-toggle";
 import { useWaitGame } from "@/components/play-while-waiting";
 import { cn } from "@/lib/utils";
-import { chatDocument } from "@/chat/document";
+import { CallsHolder } from "@/chat/calls-holder";
 import { useWebPlatform, isApplePlatform } from "@/lib/web-platform";
 import { Compass, Search } from "@keyline-icons/react";
 import { LiquidGlassProvider } from "@/components/ui/opaline/liquid-glass";
@@ -116,9 +116,6 @@ const Reminders = React.lazy(() => import("@/calendar/reminders"));
 const Chat = React.lazy(() => import("@/chat/app"));
 /* Another box asks who the person is, for its LosOS Repos (src/chat/vouch.tsx). */
 const ChatVouch = React.lazy(() => import("@/chat/vouch"));
-/* Calls outlive the chat screen, so the shell holds them, on a document
- * loaded at /chat/ only: elsewhere matrix-js-sdk stays out of the page. */
-const CallsShell = React.lazy(() => import("@/chat/calls-shell"));
 /* Mesh CI (src/ci/): on the shared side too, beside LosOS Repos. */
 const Ci = React.lazy(() => import("@/ci/app"));
 /* LosOS Repos (src/repos/): a screen of this shell at /git, its own chunk.
@@ -232,10 +229,6 @@ function useGate(): Gate {
   // dialog that cannot reach LosOS Login; the offline banner says so.
   if (unreachable && who !== null) return "open";
   return claimed ? "signin" : "setup";
-}
-
-function CallsHolder({ children }: { children: React.ReactNode }) {
-  return chatDocument() ? <CallsShell>{children}</CallsShell> : <>{children}</>;
 }
 
 /** The shell's page area: an open document fills the width, the routed

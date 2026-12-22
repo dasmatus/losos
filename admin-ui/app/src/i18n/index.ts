@@ -1,8 +1,7 @@
 /* The message catalogue: one module per area of the UI, merged here.
  *
- * Keys are namespaced by their module ("home.…", "wizard.…") so two areas can
- * never claim the same key, and every entry carries en, sk and de side by side
- * — see define.ts. lib/i18n.ts is the only reader. */
+ * Keys are namespaced by their module ("home.…"), so no two areas claim one,
+ * and each carries en, sk and de (define.ts). lib/i18n.ts is the only reader. */
 
 import access from "./access";
 import account from "./account";
@@ -12,6 +11,7 @@ import apps from "./apps";
 import basic from "./basic";
 import calendar from "./calendar";
 import calls from "./calls";
+import incomingCalls from "./incoming-calls";
 import chat from "./chat";
 import emoji from "./emoji";
 import gifs from "./gifs";
@@ -155,7 +155,7 @@ export const MESSAGES = {
   ...pagesDesk,
   ...palette,
   ...pins,
-  ...calls,
+  ...calls, ...incomingCalls,
   ...manage,
   ...chat,
   ...emoji,

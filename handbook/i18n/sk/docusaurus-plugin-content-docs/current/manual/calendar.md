@@ -89,8 +89,9 @@ jeho otvorenie označí udalosť vo vašom kalendári ako zrušenú.
 ## Pripomienky \{#reminders}
 
 Pripomienka sa zobrazí na tej stránke administrácie, ktorú máte práve
-otvorenú: názov udalosti, kedy začína a **Pripojiť sa k hovoru** pri hovore
-alebo **Otvoriť** pri čomkoľvek inom. Ak ste v prehliadači povolili
+otvorenú: názov udalosti, kedy začína a ikona, ktorá začne hovor alebo
+otvorí udalosť, ak v nej hovor nie je. Nájdete ju aj pod zvončekom dole
+v bočnom paneli. Ak ste v prehliadači povolili
 upozornenia, zobrazí sa aj ako upozornenie, kým je karta na pozadí.
 Pripomienka sa zobrazí, len keď je niekde otvorená stránka zariadenia.
 

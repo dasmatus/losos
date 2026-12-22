@@ -226,9 +226,9 @@ pkgs.testers.nixosTest {
         # the build. See admin-ui/app/build.ts.
         assert "/theme-boot.js" in body, f"the pre-paint theme script is not linked: {body!r}"
         # The fallback itself: a path that exists only as a client-side route
-        # must return the SAME document, not a 404 and not a different page.
+        # must return the SAME document but for its own page under /basic/.
         deep = noadmin.succeed("curl -s http://appliance/settings/network")
-        assert deep == body, "the SPA fallback did not serve index.html for a deep link"
+        assert deep == body.replace('url=/basic/"', 'url=/basic/settings/network"'), "the SPA fallback did not serve index.html for a deep link"
 
     with subtest("LAN source, same box: 403, the hostNetwork gap closed"):
         # A hostNetwork pod has no address of its own, so it can source-bind the
@@ -310,9 +310,8 @@ pkgs.testers.nixosTest {
                     f"{label}: {name} = {hdrs[name]!r} lacks {needle!r}"
         # connect-src is plain 'self', and the CSP no longer interpolates $host.
         # The map value used to carry http://$host:3456 so the dashboard could
-        # probe the Tahoe web UI cross-origin; Tahoe-LAFS is gone, along with
-        # that vhost and the probe, so a :3456 entry here would be a grant to
-        # nothing.
+        # probe the Tahoe web UI cross-origin; Tahoe-LAFS is gone, so a :3456
+        # entry here would be a grant to nothing.
         csp = headers(noadmin, "http://appliance/")["content-security-policy"]
         assert "connect-src 'self';" in csp, f"connect-src is not plain 'self': {csp}"
         assert ":3456" not in csp, f"CSP still grants the retired Tahoe WUI: {csp}"
@@ -405,9 +404,8 @@ pkgs.testers.nixosTest {
         # The page a hand-written widget runs in (backend/src/look.rs,
         # admin-ui/app/public/widget-frame/). It needs inline script, which
         # the admin policy refuses, so the header map has an arm for that one
-        # directory. The frame is sandboxed by the embedding <iframe>, not by
-        # these headers; what the headers must do is keep the loose policy
-        # from leaking to any other path, and let the box's own pages embed it.
+        # directory. The embedding <iframe> sandboxes it; the headers keep
+        # the loose policy to it and let the box's own pages embed it.
         frame = headers(noadmin, "http://appliance/widget-frame/")
         fcsp = frame["content-security-policy"]
         assert "script-src 'unsafe-inline'" in fcsp, f"the frame cannot run a widget: {fcsp}"
@@ -415,8 +413,10 @@ pkgs.testers.nixosTest {
         assert "x-frame-options" not in frame, \
             f"X-Frame-Options would block the board's own iframe: {frame['x-frame-options']!r}"
         assert frame["x-content-type-options"] == "nosniff"
-        # The admin page itself stays strict: no inline script anywhere else.
-        for path in ("/", "/settings/look", "/widget-frame", "/assets/"):
+        # An answered call's page is the other one they may embed, under chat's policy.
+        call = headers(noadmin, "http://appliance/chat/answer.html")
+        assert "x-frame-options" not in call and "frame-ancestors 'self'" in call["content-security-policy"], call
+        for path in ("/", "/settings/look", "/widget-frame", "/assets/", "/chat/"):
             hdrs = headers(noadmin, f"http://appliance{path}")
             got = hdrs.get("content-security-policy", "")
             assert "'unsafe-inline'" not in got, f"{path}: the frame policy leaked: {got}"

@@ -122,7 +122,7 @@ export function useAccount(enabled: boolean): AccountData {
     async (password: string) => {
       const outcome = await attempt(() => postSetPassword(password), t("account.failed"));
       if (outcome.ok) {
-        toast.done(t("account.password.saved"));
+        toast.done(t("account.password.saved"), undefined, { keep: true });
         void loadMe().catch(() => null);
       }
       return outcome;

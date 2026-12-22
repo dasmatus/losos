@@ -847,10 +847,9 @@
         # Calls from chat: three people in real browsers through the box's
         # SFU, whose copy of every frame is ciphertext (nix/tests/calls.nix).
         losos-calls = import ./nix/tests/calls.nix { inherit pkgs; };
-        losos-calls-edge = import ./nix/tests/calls.nix {
-          inherit pkgs;
-          throughEdge = true;
-        };
+        # A call answered on any page of the box, and the bell's list.
+        losos-calls-anywhere = import ./nix/tests/calls-anywhere.nix { inherit pkgs; };
+        losos-calls-edge = import ./nix/tests/calls.nix { inherit pkgs; throughEdge = true; };
         # Screenshots of a booted box; the plan is read when the driver runs.
         losos-screens = import ./nix/tests/screens.nix { inherit pkgs; };
         losos-profiles = import ./nix/tests/profiles.nix { inherit pkgs; };

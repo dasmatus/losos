@@ -19,6 +19,9 @@
 //!   recording here; [`stream`] hands it to ffmpeg for an RTMP address.
 //!   That stream is public by choice, and the page says so.
 //!
+//! * A call rings on every page its people have open, not only in chat
+//!   ([`rings`]).
+//!
 //! * Someone with no account comes in only on a guest link to one call,
 //!   which only the box's official edge makes ([`guests`]).
 //!
@@ -32,6 +35,8 @@ pub mod admit;
 pub mod guests;
 pub mod person;
 pub mod relay;
+pub mod rings;
+pub mod rings_wire;
 pub mod rooms;
 pub mod server;
 pub mod sfu;

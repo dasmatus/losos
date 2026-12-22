@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { HandbookEntry } from "@/lib/handbook";
+import type { NotificationAction } from "@/lib/notification-actions";
 
 /* The confirmation store behind shadcn's Toast (toaster.tsx): the list of
  * "done" messages on screen, newest first. shadcn's own use-toast.ts is the
- * model, trimmed: no update() or action buttons, a cap of five rather than
+ * model, trimmed: no update(), actions that are links, a cap of five rather than
  * one, and a lifetime chosen per tone by the house API (toast.tsx) rather
  * than a near-infinite default. Radix owns the countdown, the pause while
  * the pointer rests on the stack, the swipe and the exit animation; this
@@ -18,16 +18,10 @@ export interface Confirmation {
   description?: string;
   /** Milliseconds before Radix closes it; Infinity never does. */
   duration: number;
-  /** The handbook page an error leads to, as a "What to do" link. */
-  help?: HandbookEntry;
-  /** One button that acts on it: join the call a reminder is for. */
-  action?: ToastAction;
+  /** What can be done about it, as icons: join the call a reminder is for,
+   *  or the handbook page an error leads to. */
+  actions?: readonly NotificationAction[];
   open: boolean;
-}
-
-export interface ToastAction {
-  label: string;
-  onClick: () => void;
 }
 
 /* Five is a stack, six is a wall. The oldest is closed to make room. */

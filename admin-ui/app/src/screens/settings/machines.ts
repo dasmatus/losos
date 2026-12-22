@@ -190,7 +190,7 @@ export function useMachines(enabled: boolean): MachinesData {
               putVmImage(file, { name, efi }, {
                 onProgress: (percent) => setUploading({ name, percent }),
               }),
-            () => toast.success(t("machines.images.storedTitle"), t("machines.images.storedBody", { name })),
+            () => toast.success(t("machines.images.storedTitle"), t("machines.images.storedBody", { name }), { keep: true }),
           )) !== null
         );
       } finally {
