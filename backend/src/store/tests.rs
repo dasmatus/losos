@@ -1,35 +1,6 @@
 use super::*;
 
 #[test]
-fn a_mcphub_row_maps_onto_the_ui_item_and_a_bad_row_is_dropped() {
-    let body = r#"[{
-          "id":"abc-123","name":"Playwright","description":"Browser automation",
-          "iconUrl":null,"authorName":"Automata Labs","repositoryUrl":"https://github.com/Automata-Labs-team/MCP-Server-Playwright",
-          "packageName":"mcp-server-playwright","packageType":"npm","verified":true,
-          "category":"browser-automation","installCommand":""
-        },{"name":"No id","description":"x"}]"#;
-    let items = parse_mcphub(body);
-    assert_eq!(items.len(), 1);
-    assert_eq!(items[0].id, "mcp:mcphub:abc-123");
-    assert_eq!(items[0].install_ref, "npm:mcp-server-playwright");
-    assert_eq!(items[0].publisher, "Automata Labs");
-    assert_eq!(items[0].verified, Some(true));
-    assert_eq!(items[0].category.as_deref(), Some("browser-automation"));
-}
-
-#[test]
-fn the_implemented_tools_are_excluded_from_mcphub() {
-    let body = r#"[
-          {"id":"1","name":"Tag Skill","packageName":"tag-skill"},
-          {"id":"2","name":"mail_search","packageName":"mail-search"},
-          {"id":"3","name":"filesystem","packageName":"@modelcontextprotocol/server-filesystem","packageType":"npm"}
-        ]"#;
-    let items = parse_mcphub(body);
-    assert_eq!(items.len(), 1);
-    assert_eq!(items[0].name, "filesystem");
-}
-
-#[test]
 fn the_integration_registry_keeps_local_and_self_hosted_mcps_only() {
     let body = r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
@@ -91,19 +62,6 @@ fn the_english_messages_give_a_real_description() {
 }
 
 #[test]
-fn docker_results_become_one_record_per_image() {
-    let body = r#"{"count":2,"results":[
-          {"repo_name":"postgres","short_description":"The database","is_official":true},
-          {"repo_name":"jellyfin/jellyfin","short_description":"Media","is_official":false}
-        ]}"#;
-    let items = parse_docker_results(body);
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0].install_ref, "postgres:latest");
-    assert_eq!(items[0].verified, Some(true));
-    assert_eq!(items[1].id, "service:dockerhub:jellyfin:jellyfin");
-}
-
-#[test]
 fn frontmatter_names_a_skill_and_a_changed_upstream_costs_no_panic() {
     let good =
         "---\nname: architect\ndescription: \"Sketch the shape first.\"\n---\n\n# Architect\n";
@@ -131,6 +89,7 @@ fn a_custom_source_is_only_owner_repo_subpath_and_ref() {
     for bad in [
         "https://evil.example/repo",
         "owner/repo/../../etc",
+        "owner/repo/./etc",
         "owner/repo?x=1",
         "owner",
         "owner/repo#http://evil",
@@ -142,19 +101,20 @@ fn a_custom_source_is_only_owner_repo_subpath_and_ref() {
 
 #[test]
 fn only_allowlisted_https_hosts_may_be_fetched() {
-    for good in [MCPHUB_URL, OPENCHAMBER_REGISTRY_URL, DOCKERHUB_SEARCH_URL] {
-        assert!(validate_fetch_url(good).is_ok(), "{good}");
+    for good in [OPENCHAMBER_REGISTRY_URL, &ServiceQuery::Redis.url()] {
+        assert!(CatalogueUrl::check(good).is_ok(), "{good}");
     }
     for bad in [
-        "http://www.mcphub.ai/api/servers",
+        "http://hub.docker.com/v2/search/repositories/",
+        "https://www.mcphub.ai/api/servers",
         "https://127.0.0.1/api",
         "https://localhost/api",
         "https://192.168.1.1/api",
-        "https://www.mcphub.ai@evil.example/x",
+        "https://hub.docker.com@evil.example/x",
         "https://evil.example/x",
         "file:///etc/passwd",
     ] {
-        assert!(validate_fetch_url(bad).is_err(), "{bad}");
+        assert!(CatalogueUrl::check(bad).is_err(), "{bad}");
     }
 }
 

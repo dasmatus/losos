@@ -88,7 +88,7 @@ fn the_store_installed_adapter_reads_lososds_own_file() {
                   "name": "postgres", "source": "Docker Hub", "publisher": "Docker Official Images",
                   "target": "box", "values": { "POSTGRES_PASSWORD": "hunter2" } },
                 { "id": "ins-2", "itemId": "mcp:curated:time", "kind": "mcp", "name": "time",
-                  "source": "MCPHub", "publisher": "x", "target": "box" }
+                  "source": "LosOS", "publisher": "x", "target": "box" }
             ],
             "shares": []
         }))
