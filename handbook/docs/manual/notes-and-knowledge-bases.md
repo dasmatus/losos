@@ -7,8 +7,9 @@ slug: /manual/notes-and-knowledge-bases
 # Notes and knowledge bases
 
 **Notes** in [LosOS Cloud](losos-cloud) opens a folder of notes, `.note`
-and `.md` files, the way Obsidian opens a vault: the notes on the left, the open note in the
-middle, and beside it the notes that link to it. An Obsidian vault synced
+and `.md` files, the way Obsidian opens a vault. The page lists the notes,
+the one changed last on top, and the sidebar has them under **Cloud**. An
+open note has the notes that link to it beside it. An Obsidian vault synced
 into LosOS Cloud opens as it is, with its links, embeds, tags and canvases.
 While the box shares and is in a mesh, a folder of notes can also be
 published as a knowledge base: a site that people read in a browser.
@@ -17,6 +18,9 @@ published as a knowledge base: a site that people read in a browser.
 
 - **Notes** in the sidebar opens the folder `Notes` in your files. It is
   made the first time you open it.
+- The arrow beside **Notes** in the sidebar unfolds the folder there: its
+  graph, its tags, its folders and its notes. It is on every page of the
+  box, so a note is one click away from anywhere.
 - Right-click any folder in **Files** and choose **Open as notes**.
 - Click a `.note` or `.md` file in **Files**. It opens in its vault: the nearest folder
   above it with an `.obsidian` folder inside, as Obsidian finds a vault, or
@@ -62,7 +66,7 @@ name a note without its ending, so they keep working. Obsidian opens only
 
 ## Reading a note
 
-![LosOS Cloud Notes with the note Home open: the list of notes and tags on the left; in the middle the note's properties, a callout, a This week checklist and a Beds table; on the right the local graph, Linked here, Links to, Not written yet and Outline.](../img/notes-open.png)
+![LosOS Cloud Notes with the note Home open: Notes unfolded under Cloud in the sidebar, with the graph, the tags, the folders and the notes; in the middle the note's properties, a callout, a This week checklist and a Beds table; on the right the local graph, Linked here, Links to, Not written yet and Outline.](../img/notes-open.png)
 
 Both kinds of Markdown people write are understood, in `.note` and `.md`
 files alike:
@@ -99,12 +103,20 @@ the note. Tick a task box and the note is saved with the box ticked.
   [a bar of actions](admin-pages#the-bar-over-a-selection) above them.
 - **Mind map** draws the note's headings and the lists under them as
   branches. Click a heading's branch to read that part.
-- **Graph of all notes**, above the notes, shows every note in the folder
+- **Graph**, under **Notes** in the sidebar, shows every note in the folder
   and every link between them. Switches add tags, attachments, links to notes
   not written yet, and notes nothing links to. The field filters by name.
 
-The search field above the notes finds words in names and in the text.
-**Tags** lists every tag; click one to see its notes.
+**Tags**, under **Notes** in the sidebar, lists every tag. Click one to see
+its notes.
+
+## Find a note
+
+The [search at the top of the sidebar](admin-pages#search) finds notes by
+name, by alias and by the words in them, from any page. Type `#` and a word
+to find a tag. On the Notes page it opens with the notes changed last, and
+it also lists what the page can do, such as **New note** and **Graph of all
+notes**.
 
 ## Publish a folder as a knowledge base
 

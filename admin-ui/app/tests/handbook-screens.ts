@@ -1875,9 +1875,8 @@ const stubPagesEditor = async (page: Page): Promise<void> => {
   });
 };
 
-/* ── Notes (src/cloud/notes/, src/notes/): one note open in LosOS Cloud's
- * Notes view, on the kitchen-garden vault in tests/fixtures/vault. ──────
- * The index is made here the way tests/notes.browser.ts makes it. */
+/* ── Notes: one note of the vault in tests/fixtures/vault open in LosOS
+ * Cloud, its index made the way tests/notes.browser.ts makes it. ── */
 const NOTES_FIXTURE = "tests/fixtures/vault";
 const NOTES_ROOT = "Notes";
 function scanNote(text: string): { title: string | null; aliases: string[]; tags: string[]; links: { target: string; embed: boolean }[]; private: boolean } {
@@ -1947,6 +1946,7 @@ const stubNotes = async (page: Page): Promise<void> => {
     }
     return json(route, 200, {});
   });
+  await page.route(/^\w+:\/\/[^/]+\/api\/me$/, (route) => json(route, 200, { ...ME_OWNER, shared: ["cloud"] }));
   await page.route("**/kb/api/**", (route) => json(route, 404, { code: "notFound", error: "no such site" }));
   await page.route("**/auth/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>LosOS Login</p>" }));
 };

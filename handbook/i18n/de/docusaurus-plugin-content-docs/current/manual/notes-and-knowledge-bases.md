@@ -7,8 +7,10 @@ slug: /manual/notes-and-knowledge-bases
 # Notizen und Wissensbasen
 
 **Notizen** in [LosOS Cloud](losos-cloud) öffnet einen Ordner mit Notizen,
-`.note`- und `.md`-Dateien, so, wie Obsidian einen Vault öffnet: die Notizen links, die
-offene Notiz in der Mitte und daneben die Notizen, die auf sie verlinken.
+`.note`- und `.md`-Dateien, so, wie Obsidian einen Vault öffnet. Die Seite
+listet die Notizen auf, die zuletzt geänderte oben, und in der Seitenleiste
+stehen sie unter **Cloud**. Neben einer offenen Notiz stehen die Notizen,
+die auf sie verlinken.
 Ein Obsidian-Vault, der in LosOS Cloud synchronisiert wird, öffnet sich so,
 wie er ist, mit seinen Links, Einbettungen, Tags und Canvases. Solange die
 Box teilt und in einem Mesh ist, kannst du einen Ordner mit Notizen auch als
@@ -18,6 +20,10 @@ Wissensbasis veröffentlichen: eine Seite, die Leute im Browser lesen.
 
 - **Notizen** in der Seitenleiste öffnet den Ordner `Notes` in deinen
   Dateien. Er wird beim ersten Öffnen angelegt.
+- Der Pfeil neben **Notizen** in der Seitenleiste klappt den Ordner dort
+  auf: seinen Graph, seine Tags, seine Ordner und seine Notizen. Das geht
+  auf jeder Seite der Box, eine Notiz ist also von überall einen Klick
+  entfernt.
 - Klick in **Dateien** mit der rechten Maustaste auf einen Ordner und wähl
   **Als Notizen öffnen**.
 - Klick in **Dateien** auf eine `.note`- oder `.md`-Datei. Sie öffnet sich
@@ -68,7 +74,7 @@ in Obsidian bearbeitest, als `.md`.
 
 ## Eine Notiz lesen \{#reading-a-note}
 
-![Notizen in LosOS Cloud mit der offenen Notiz Home: links die Liste der Notizen und Tags; in der Mitte die Eigenschaften der Notiz, ein Callout, eine Checkliste This week und eine Tabelle Beds; rechts Lokaler Graph, Verlinkt hierher, Verlinkt auf, Noch nicht geschrieben und Gliederung.](@site/docs/img/notes-open-de.png)
+![Notizen in LosOS Cloud mit der offenen Notiz Home: in der Seitenleiste unter Cloud die aufgeklappten Notizen mit Graph, Tags, Ordnern und Notizen; in der Mitte die Eigenschaften der Notiz, ein Callout, eine Checkliste This week und eine Tabelle Beds; rechts Lokaler Graph, Verlinkt hierher, Verlinkt auf, Noch nicht geschrieben und Gliederung.](@site/docs/img/notes-open-de.png)
 
 Beide Arten von Markdown, die Leute schreiben, werden verstanden, in
 `.note`- wie in `.md`-Dateien:
@@ -112,13 +118,21 @@ Haken gespeichert.
   [eine Leiste mit Aktionen](admin-pages#the-bar-over-a-selection) darüber.
 - **Mindmap** zeichnet die Überschriften der Notiz und die Listen darunter
   als Äste. Klick auf den Ast einer Überschrift, um diesen Teil zu lesen.
-- Der Knopf **Graph aller Notizen** über den Notizen zeigt jede Notiz im
-  Ordner und jeden Link zwischen ihnen. Schalter fügen Tags, Anhänge, Links
+- **Graph** unter **Notizen** in der Seitenleiste zeigt jede
+  Notiz im Ordner und jeden Link zwischen ihnen. Schalter fügen Tags, Anhänge, Links
   auf noch nicht geschriebene Notizen und Notizen hinzu, auf die nichts
   verlinkt. Das Feld filtert nach Namen.
 
-Das Suchfeld über den Notizen findet Wörter in Namen und im Text. **Tags**
-listet jeden Tag auf; klick auf einen, um seine Notizen zu sehen.
+**Tags** unter **Notizen** in der Seitenleiste listet jeden Tag auf. Klick
+auf einen, um seine Notizen zu sehen.
+
+## Eine Notiz finden \{#find-a-note}
+
+Die [Suche oben in der Seitenleiste](admin-pages#search) findet Notizen
+nach Name, nach Alias und nach den Wörtern darin, von jeder Seite aus. Tipp
+`#` und ein Wort, um einen Tag zu finden. Auf der Seite Notizen öffnet sie
+sich mit den zuletzt geänderten Notizen und bietet auch an, was die Seite
+kann, etwa **Neue Notiz** und **Graph aller Notizen**.
 
 ## Einen Ordner als Wissensbasis veröffentlichen \{#publish-a-folder-as-a-knowledge-base}
 
