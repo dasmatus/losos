@@ -1,5 +1,5 @@
 /* Your account (src/screens/settings/pane-account.tsx): a person's own name,
- * email address, password and second factors on LosOS Login.
+ * password and second factors on LosOS Login.
  *
  * What is checked: the pane is in the sidebar for a person with the Own
  * account section and never for the spare key; the details and a new
@@ -68,14 +68,14 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
   const box = {
     locked: [...locked],
     displayName: 'Eva Novak',
-    email: 'eva@mattbox.local',
+    email: 'eva@mattbox.home.arpa',
     app: false,
     ownApp,
     elevated: false,
   };
   const posts: { path: string; body: unknown }[] = [];
   const body = (route: Route) =>
-    JSON.parse(route.request().postData() ?? '{}') as { displayName: string; email: string; password: string };
+    JSON.parse(route.request().postData() ?? '{}') as { displayName: string; password: string };
   const sections = () => (box.locked.length > 0 ? ['account'] : ['backup', 'account']);
 
   await page.route('**/api/**', (route) => json(route, 200, {}));
@@ -118,7 +118,6 @@ async function open({ path = '/settings/account', locked = [], spareKey = false,
     const b = body(route);
     posts.push({ path: '/api/account', body: b });
     box.displayName = b.displayName;
-    box.email = b.email;
     return json(route, 200, { name: 'eva', ...b });
   });
   await page.route('**/api/profiles/eva', (route) =>
@@ -212,12 +211,12 @@ await check('the details go out once they changed, and the password once it pass
   const save = page.getByTestId('account-details-save');
   assert.ok(await save.isDisabled(), 'Save is on with nothing changed');
   await page.getByTestId('account-name').fill('Eva Nováková');
-  await page.getByTestId('account-email').fill('eva@example.org');
+  assert.equal(await page.getByLabel(/e-?mail/i).count(), 0, 'the box makes the address, nobody types it');
   await save.click();
   await page.waitForFunction(() => (document.querySelector('[data-testid="account-details-save"]') as HTMLButtonElement | null)?.disabled === true);
   assert.deepEqual(posts.at(-1), {
     path: '/api/account',
-    body: { displayName: 'Eva Nováková', email: 'eva@example.org' },
+    body: { displayName: 'Eva Nováková' },
   });
   await page.waitForFunction(() => document.querySelector('[data-testid="signed-in-as"]')?.textContent?.includes('Eva Nováková'));
 
