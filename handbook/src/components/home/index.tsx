@@ -1,28 +1,15 @@
 import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
-import ThemedImage from '@theme/ThemedImage';
-import Translate, {translate} from '@docusaurus/Translate';
-import useBaseUrl from '@docusaurus/useBaseUrl';
-import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
-
-import overviewLight from '@site/docs/img/overview.png';
-import overviewDark from '@site/docs/img/overview-dark.png';
-import overviewLightSk from '@site/docs/img/overview-sk.png';
-import overviewDarkSk from '@site/docs/img/overview-dark-sk.png';
-import overviewLightDe from '@site/docs/img/overview-de.png';
-import overviewDarkDe from '@site/docs/img/overview-dark-de.png';
-
+import Translate from '@docusaurus/Translate';
 import {Hint} from '@/components/hint';
 import {buttonVariants} from '@/components/ui/button';
-import {logoTip, useHalloween} from '@site/src/lib/logo';
 import styles from './home.module.css';
 
-/* The sections the public site's own pages are built from: the landing
- * page (src/pages/index.tsx) and LosOS for companies
- * (src/pages/companies.tsx). Each page brings its own words; the shapes,
- * the screenshot, the "Coming soon" cards and the requirements are shared,
- * so the two pages cannot drift apart. */
+/* The parts the public site's own pages share: the landing page
+ * (src/pages/index.tsx) and LosOS for companies (src/pages/companies.tsx).
+ * Both draw their buttons, the "Coming soon" cards and the requirements
+ * from here, so the two pages cannot drift apart. */
 
 export {styles};
 
@@ -76,135 +63,7 @@ export function Actions({
   );
 }
 
-export function Hero({
-  eyebrow,
-  title,
-  lead,
-  body,
-  primary,
-  secondary,
-  fine,
-}: {
-  eyebrow: ReactNode;
-  title: ReactNode;
-  lead: ReactNode;
-  body: ReactNode;
-  primary: Action;
-  secondary?: Action;
-  fine: ReactNode;
-}): ReactNode {
-  const halloween = useHalloween();
-  const salmon = useBaseUrl('/img/salmon.png');
-  const plate = useBaseUrl('/img/plate.png');
-  const logo = halloween ? plate : salmon;
-  const tip = logoTip(halloween);
-  /* The salmon stays a small mark beside the title, so the first screen of
-   * a phone shows the admin pages (<Screen />, right below) and not a fish. */
-  return (
-    <header className={styles.hero}>
-      <p className={styles.eyebrow}>{eyebrow}</p>
-      <h1 className={styles.heroTitle}>
-        <img className={styles.mark} src={logo} width={64} height={64} alt="" title={tip} />
-        {title}
-      </h1>
-      <p className={styles.heroLead}>{lead}</p>
-      <p className={styles.heroBody}>{body}</p>
-      <Actions primary={primary} secondary={secondary} hint={fine} />
-    </header>
-  );
-}
-
-// The admin pages in the language the handbook is read in.
-const OVERVIEW: Record<string, {light: string; dark: string}> = {
-  en: {light: overviewLight, dark: overviewDark},
-  sk: {light: overviewLightSk, dark: overviewDarkSk},
-  de: {light: overviewLightDe, dark: overviewDarkDe},
-};
-
-export function Screen(): ReactNode {
-  const {i18n} = useDocusaurusContext();
-  return (
-    <figure className={styles.screen}>
-      <Hint
-        focusable={false}
-        text={
-          <Translate id="losos.home.screen.caption">
-            The admin pages, where you set up and look after the box.
-          </Translate>
-        }>
-        <div>
-          <ThemedImage
-            className={styles.screenImage}
-            sources={OVERVIEW[i18n.currentLocale] ?? OVERVIEW.en}
-            alt={translate({
-              id: 'losos.home.screen.alt',
-              message:
-                'The admin pages of a box: the app tiles for LosOS Cloud and LosOS Repos, the storage card and a board of widgets.',
-            })}
-            width={1600}
-            height={1125}
-          />
-        </div>
-      </Hint>
-    </figure>
-  );
-}
-
-export function Section({
-  title,
-  children,
-}: {
-  title: ReactNode;
-  children: ReactNode;
-}): ReactNode {
-  return (
-    <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-/* A section with its words on the left and a picture on the right, which
- * stacks below the words on a narrow screen. */
-export function Split({
-  title,
-  children,
-  aside,
-}: {
-  title: ReactNode;
-  children: ReactNode;
-  aside: ReactNode;
-}): ReactNode {
-  return (
-    <section className={styles.section}>
-      <div className={styles.split}>
-        <div>
-          <h2 className={styles.sectionTitle}>{title}</h2>
-          {children}
-        </div>
-        {aside}
-      </div>
-    </section>
-  );
-}
-
-export type Feature = {title: ReactNode; body: ReactNode; to: string};
-
-/* One linked card per feature, three to a row. A `to` that starts with
- * https:// leaves the site. */
-export function Tiles({items}: {items: Feature[]}): ReactNode {
-  return (
-    <div className={styles.grid}>
-      {items.map((f, i) => (
-        <Link key={i} to={f.to} className={styles.tile}>
-          <h3 className={styles.itemTitle}>{f.title}</h3>
-          <p className={styles.itemBody}>{f.body}</p>
-        </Link>
-      ))}
-    </div>
-  );
-}
+type Feature = {title: ReactNode; body: ReactNode; to: string};
 
 /* Planned, each with the page that says how far along it is, and its parts
  * in order with the ones already shipped crossed off. The list is the
@@ -464,28 +323,6 @@ export function Requirements(): ReactNode {
           </Translate>
         </p>
       </div>
-    </section>
-  );
-}
-
-/* The closing card: a heading, a sentence and the two buttons that end
- * each page. */
-export function Closing({
-  title,
-  body,
-  primary,
-  secondary,
-}: {
-  title: ReactNode;
-  body: ReactNode;
-  primary: Action;
-  secondary?: Action;
-}): ReactNode {
-  return (
-    <section className={styles.closing}>
-      <h2 className={styles.sectionTitle}>{title}</h2>
-      <p className={styles.prose}>{body}</p>
-      <Actions primary={primary} secondary={secondary} />
     </section>
   );
 }

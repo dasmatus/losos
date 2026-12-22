@@ -1,0 +1,191 @@
+/* Two offices side by side. As written, the pictures stand above the four
+ * hours of the day; the media query at the end pins them together. */
+.offices {
+  --side: max(clamp(20px, 5cqw, 64px), calc((100cqw - 1240px) / 2));
+  position: relative;
+  background: var(--rented);
+}
+.pin {
+  position: relative;
+  container-type: inline-size;
+}
+.rooms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 480px;
+}
+.half {
+  position: relative;
+  min-width: 0;
+  overflow: clip;
+}
+.rented {
+  background: var(--rented);
+}
+.owned {
+  background: var(--owned);
+}
+.rented .room {
+  filter: grayscale(0.7);
+}
+.room {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+.wire {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.cut {
+  fill: none;
+  stroke: var(--crit);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+/* ── The words ────────────────────────────────────────────────────────── */
+.hours {
+  display: grid;
+  gap: 48px;
+  margin: 0;
+  padding: 56px var(--side);
+  list-style: none;
+}
+.hour {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 5cqw;
+}
+.title {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(26px, 4.6cqw, 60px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.clock {
+  margin-right: 0.3em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.words {
+  max-width: 34em;
+  margin: 14px 0 0;
+  font-size: clamp(16px, 1.8cqw, 20px);
+  line-height: 1.5;
+}
+.note {
+  max-width: 25em;
+  margin: 0;
+  font-size: clamp(16px, 1.7cqw, 20px);
+  line-height: 1.45;
+}
+.note b {
+  display: block;
+}
+@container (max-width: 760px) {
+  .rooms {
+    height: 300px;
+  }
+  .hour {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The phone's bottom bar (src/shell/bottom-nav.tsx) covers this much. */
+@media (max-width: 47.99rem) {
+  .offices {
+    --bar: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-hb-js]) .offices {
+    height: 850vh;
+  }
+  :global(html[data-hb-js]) .pin {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: clip;
+  }
+  /* The office across the street slides in beside the one with the box. */
+  :global(html[data-hb-js]) .rooms {
+    --in: clamp(0, (var(--p, 0) - 0.03) * 14, 1);
+    grid-template-columns: calc(50% * var(--in)) minmax(0, 1fr);
+    height: 100%;
+  }
+  :global(html[data-hb-js]) .room {
+    height: 66%;
+  }
+  :global(html[data-hb-js]) .rented .room {
+    right: 0;
+    left: auto;
+    width: 50cqw;
+  }
+  :global(html[data-hb-js]) .hours {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+  }
+  :global(html[data-hb-js]) .wide,
+  :global(html[data-hb-js]) .hour {
+    top: clamp(28px, 7vh, 72px);
+    right: var(--side);
+    left: var(--side);
+  }
+  :global(html[data-hb-js]) .hour {
+    gap: 14px 0;
+  }
+  :global(html[data-hb-js]) .note {
+    margin-right: 24px;
+  }
+  :global(html[data-hb-js]) .ours {
+    margin-left: clamp(20px, 3cqw, 48px);
+  }
+  /* A narrow page stacks them, each under its own words. */
+  @container (max-width: 760px) {
+    :global(html[data-hb-js]) .rooms {
+      grid-template: 1fr 1fr / minmax(0, 1fr);
+      padding: 116px 0 var(--bar, 0px);
+      background: var(--ground);
+    }
+    :global(html[data-hb-js]) .room {
+      height: calc(100% - 74px);
+    }
+    :global(html[data-hb-js]) .rented .room {
+      width: 100%;
+    }
+    :global(html[data-hb-js]) .wide,
+    :global(html[data-hb-js]) .hour {
+      top: 0;
+      right: 0;
+      left: 0;
+      padding: 22px 20px 0;
+    }
+    :global(html[data-hb-js]) .wide {
+      min-height: 190px;
+      background: var(--ground);
+    }
+    :global(html[data-hb-js]) .hour {
+      grid-template: 94px 1fr 1fr / 1fr;
+      gap: 0;
+      height: calc(100% - var(--bar, 0px));
+    }
+    :global(html[data-hb-js]) .note {
+      margin: 10px 0 0;
+      line-height: 1.35;
+    }
+  }
+}

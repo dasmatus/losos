@@ -22,9 +22,8 @@
   // it, or the one that turns it on. The menu bar of macOS has the last two.
   const status = () => {
     if (sync === null || (app.menus && !sync.on)) return [];
-    const row = button(sync.on ? { ...app.sync.on, label: sync.label } : app.sync.off);
+    const row = button(sync.on ? { ...app.sync.on, ...sync, name: app.sync.on.name } : app.sync.off);
     row.dataset.lososAppSync = sync.state;
-    if (sync.detail) row.title = sync.detail;
     return sync.on && !app.menus ? [row, button(app.sync.stop)] : [row];
   };
 

@@ -8,8 +8,8 @@
  *
  * sessionStorage, beside the token and with the same lifetime: it is about
  * this tab's run through setup, and closing the tab ends both. The key itself
- * is not stored here. It is the token the claim released, so a resumed step 2
- * shows the token this tab already holds. */
+ * is not stored here. It is the token the claim released, so a resumed key
+ * step shows the token this tab already holds. */
 
 import { getToken } from "@/lib/api";
 import type { DesktopSignIn } from "./StepDesktop";
@@ -23,12 +23,12 @@ export interface SetupProgress {
   step: StepId;
   /** The account step 2 set a password for, or null before that. */
   account: string | null;
-  /** The LosOS Login name step 2 made, for step 3 to sign in with. */
+  /** The LosOS Login name step 2 made, for the last step to sign in with. */
   login: string | null;
   /** Step 2 claimed the box from this tab, so the spare key is the token. */
   keyShown: boolean;
-  /** How step 3 left this tab signed in, or null before it has. Never the
-   *  password: a tab reloaded on step 3 asks for it again. */
+  /** How the last step left this tab signed in, or null before it has. Never the
+   *  password: a tab reloaded there asks for it again. */
   signedIn: DesktopSignIn | null;
 }
 
@@ -69,7 +69,7 @@ export function clearProgress(): void {
   }
 }
 
-/** The spare key to show again on a resumed step 2, or null. */
+/** The spare key to show again on a resumed key step, or null. */
 export function resumedKey(progress: SetupProgress | null): string | null {
   return progress?.keyShown === true ? getToken() : null;
 }

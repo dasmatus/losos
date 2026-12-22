@@ -1,0 +1,17 @@
+/* Set out one after another, unless the page may move (scroll.ts). */
+.caption {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-hb-js]) .caption {
+    --in: clamp(0, (var(--p, 0) - var(--from)) * 30, 1);
+    --out: clamp(0, (var(--p, 0) - var(--to)) * 30, 1);
+    position: absolute;
+    visibility: hidden;
+    opacity: calc(var(--in) - var(--out));
+    transform: translateY(calc((1 - var(--in) - var(--out)) * 22px));
+  }
+  :global(html[data-hb-js]) .caption[data-on] {
+    visibility: visible;
+  }
+}
