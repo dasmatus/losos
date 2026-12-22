@@ -196,7 +196,7 @@ pkgs.testers.nixosTest {
         code, body = api("/api/me", extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 200 and json.loads(body)["spareKey"] is True, (code, body)
         assert status(f"http://{BOX}/auth/api/health") == "200"
-        box.systemctl("stop losos-login.service")
+        box.systemctl("stop losos-login.path losos-login.service")  # the path would start it again
         code, _ = api("/api/state", extra=f"-H 'Authorization: Bearer {spare}'")
         assert code == 200, code
         # The admin pages ask this, over plain http too, and wait while it
@@ -205,7 +205,7 @@ pkgs.testers.nixosTest {
         # Without the key, LosOS Login being down reads as signed out, not 500.
         code, _ = api("/api/me")
         assert code == 401, code
-        box.systemctl("start losos-login.service")
+        box.systemctl("start losos-login.path losos-login.service")
         box.wait_for_open_port(9091)
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
         # The spare key cannot make a second first administrator.
