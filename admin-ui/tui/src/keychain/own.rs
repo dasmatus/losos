@@ -25,6 +25,8 @@ impl Own {
         #[cfg(any(windows, target_os = "macos", target_os = "ios"))]
         return Arc::new(native::NativeKeychain);
         #[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
-        Arc::new(SecretTool::new("secret-tool"))
+        Arc::new(SecretTool::new(
+            std::env::var("LOSOS_SECRET_TOOL").unwrap_or_else(|_| "secret-tool".into()),
+        ))
     }
 }

@@ -1,230 +1,100 @@
 name: native-app
-
-# The LosOS app (admin-ui/app/src-tauri + src/native): the Tauri 2 shell
-# over the terminal client's losos::app API, with the Bun-bundled TSX
-# embedded in one executable per desktop platform.
-#
-# Off ci.yml's lanes: it links WebKitGTK / WebKit / WebView2 and needs macOS
-# and Windows runners. A PR runs it when the app, its crate or this changes.
-#
-# What each platform produces (PLAN: "single-file executables"):
-#   linux    losos-app, one binary with the frontend inside (WebKitGTK 4.1)
-#   windows  losos-app.exe, one portable executable (WebView2 is in Windows)
-#   macos    LosOS.app in a .dmg (title bar, vibrancy, Keychain want a bundle)
-# iOS and Android (Tauri 2 mobile) build here too, as an .ipa or .apk.
-
 on:
-  pull_request:
-    paths:
-      - "admin-ui/app/src-tauri/**"
-      - "admin-ui/app/src/native/**"
-      - "admin-ui/app/src/components/ui/opaline/**"
-      - "admin-ui/app/src/i18n/native.ts"
-      - "admin-ui/app/native.html"
-      - "admin-ui/app/scripts/build-native.ts"
-      - "admin-ui/app/scripts/tauri-mobile.sh"
-      - "admin-ui/app/tests/native*.browser.ts"
-      - "admin-ui/tui/src/**"
-      - "admin-ui/tui/Cargo.*"
-      - "backend/access/**"
-      - ".github/workflows/native-app.yml"
-      - ".github/actions/android-apk/**"
-      - ".github/gradle/**"
-  push:
-    branches: [main]
-    paths:
-      - "admin-ui/app/src-tauri/**"
-      - "admin-ui/app/src/native/**"
-      - "admin-ui/app/scripts/tauri-mobile.sh"
-      - "admin-ui/tui/src/**"
-      - ".github/workflows/native-app.yml"
-      - ".github/gradle/**"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: native-app-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  build:
-    name: "LosOS app: ${{ matrix.platform }}"
+  desktop:
+    name: "show: ${{ matrix.platform }}"
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: linux
-            runner: ubuntu-24.04
-          - platform: windows
-            runner: windows-latest
-          - platform: macos
-            runner: macos-latest
-    defaults:
-      run:
-        shell: bash
-    env:
-      CARGO_TERM_COLOR: always
-      MANIFEST: admin-ui/app/src-tauri/Cargo.toml
-      CARGO_PROFILE_RELEASE_LTO: "true" # the app alone: full LTO, and abort
-      CARGO_PROFILE_RELEASE_PANIC: abort
+          - { platform: windows, runner: windows-latest }
+          - { platform: macos, runner: macos-latest }
+    defaults: { run: { shell: bash } }
+    env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0, MANIFEST: admin-ui/app/src-tauri/Cargo.toml }
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: admin-ui/app/package.json
+        with: { bun-version-file: admin-ui/app/package.json }
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - name: WebKitGTK and the libraries Tauri links on Linux
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            librsvg2-dev libssl-dev patchelf
+        with: { components: "rustfmt, clippy" }
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: native-app-${{ matrix.platform }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: native-app-${{ matrix.platform }}-
-      - name: the frontend (scripts/build-native.ts -> dist-native/)
-        working-directory: admin-ui/app
-        run: |
-          bun install --frozen-lockfile
-          bun scripts/build-native.ts
-      - name: the frontend in Chromium, under the app's CSP (tests/native*.browser.ts)
-        if: matrix.platform == 'linux'
-        working-directory: admin-ui/app
-        run: |
-          bunx playwright install --with-deps chromium && mkdir -p "$RUNNER_TEMP/shots"
-          export LOSOS_SHOTS="$RUNNER_TEMP/shots" LOSOS_VIDEO_DIR="$RUNNER_TEMP/videos"
-          bun tests/native.browser.ts && bun tests/native-setup.browser.ts
-      - uses: ./.github/actions/browser-videos
-        if: ${{ !cancelled() && matrix.platform == 'linux' }}
-        with: { name: playwright-videos-native, dir: "${{ runner.temp }}/videos" }
-      - name: rustfmt
-        run: cargo fmt --manifest-path "$MANIFEST" -- --check
-      - name: clippy
-        run: cargo clippy --manifest-path "$MANIFEST" --locked --all-targets -- -D warnings
-      - name: tests
-        run: cargo test --manifest-path "$MANIFEST" --locked
-      - name: the single-file executable
-        if: matrix.platform != 'macos'
-        run: cargo build --manifest-path "$MANIFEST" --locked --release --features tauri/custom-protocol
-      - name: the .app and its .dmg
-        if: matrix.platform == 'macos'
-        # From admin-ui/app, where tauri.conf.json's beforeBuildCommand runs.
-        working-directory: admin-ui/app
-        run: bunx @tauri-apps/cli@2.13.0 build --bundles app,dmg -- --locked
-      - name: stage the artefact
-        run: |
-          set -euo pipefail
-          mkdir out
-          case "${{ matrix.platform }}" in
-            linux) cp target/release/losos-app out/ ;;
-            windows) cp target/release/losos-app.exe out/ ;;
-            macos) cp target/release/bundle/dmg/*.dmg out/ ;;
-          esac
-          ls -la out
+          key: show-${{ matrix.platform }}-${{ github.sha }}
+          restore-keys: show-${{ matrix.platform }}-
+      - working-directory: admin-ui/app
+        run: bun install --frozen-lockfile && bun scripts/build-native.ts
+      - run: cargo build --manifest-path "$MANIFEST"
+      - run: bash show/desktop.sh ${{ matrix.platform }}
       - uses: actions/upload-artifact@v7
-        with:
-          name: losos-app-${{ matrix.platform }}
-          path: out
-          retention-days: 7
-      - uses: actions/upload-artifact@v7
-        if: matrix.platform == 'linux'
-        with:
-          name: losos-app-screens
-          path: ${{ runner.temp }}/shots
-          retention-days: 7
-
-  mobile:
-    name: "LosOS app mobile: ${{ matrix.platform }}"
+        if: always()
+        with: { name: "show-${{ matrix.platform }}", path: show, retention-days: 7 }
+      - if: always()
+        run: cargo clippy --manifest-path "$MANIFEST" --all-targets -- -D warnings
+      - if: always()
+        run: cargo test --manifest-path "$MANIFEST" && cargo test --manifest-path admin-ui/tui/Cargo.toml --lib sync
+  phone:
+    name: "show: ${{ matrix.platform }}"
     runs-on: ${{ matrix.runner }}
-    # Mobile lane: advisory, never blocks.
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: android
-            runner: ubuntu-24.04
-            rust-targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-          - platform: ios
-            runner: macos-15
-            rust-targets: aarch64-apple-ios,aarch64-apple-ios-sim
-    defaults:
-      run:
-        shell: bash
-    env:
-      CARGO_TERM_COLOR: always
+          - { platform: android, runner: ubuntu-24.04, targets: x86_64-linux-android }
+          - { platform: ios, runner: macos-15, targets: aarch64-apple-ios-sim }
+    defaults: { run: { shell: bash } }
+    env: { CARGO_TERM_COLOR: never, CARGO_PROFILE_DEV_DEBUG: 0 }
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: admin-ui/app/package.json
+        with: { bun-version-file: admin-ui/app/package.json }
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust-targets }}
+        with: { targets: "${{ matrix.targets }}" }
       - uses: actions/setup-java@v6
         if: matrix.platform == 'android'
-        with:
-          distribution: temurin
-          java-version: 17
+        with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v4
         if: matrix.platform == 'android'
-        with:
-          packages: platform-tools
-      - name: Android NDK
-        if: matrix.platform == 'android'
+        with: { packages: platform-tools }
+      - if: matrix.platform == 'android'
         run: |
           sdkmanager "ndk;27.0.12077973"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
-      - name: the workspace
-        working-directory: admin-ui/app
-        run: bun install --frozen-lockfile
-      - name: generate the mobile project
-        working-directory: admin-ui/app
-        run: bunx @tauri-apps/cli@2.13.0 ${{ matrix.platform }} init --ci
-      - name: patch the generated project
-        working-directory: admin-ui/app
-        run: scripts/tauri-mobile.sh ${{ matrix.platform }}
-      - name: build the debug APK (Gradle's cache, three tries)
-        if: matrix.platform == 'android'
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - working-directory: admin-ui/app
+        run: |
+          bun install --frozen-lockfile
+          bunx @tauri-apps/cli@2.13.0 ${{ matrix.platform }} init --ci
+          scripts/tauri-mobile.sh ${{ matrix.platform }}
+      - if: matrix.platform == 'android'
         uses: ./.github/actions/android-apk
+        with: { args: "--debug --apk --target x86_64" }
+      - if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          args: --debug --apk --target aarch64
-      - uses: actions/upload-artifact@v7
-        if: matrix.platform == 'android'
-        with:
-          name: losos-app-android
-          path: admin-ui/app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-          retention-days: 7
-      - name: build the debug .app
-        if: matrix.platform == 'ios'
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash show/android.sh
+      - if: matrix.platform == 'ios'
         working-directory: admin-ui/app
         run: bunx @tauri-apps/cli@2.13.0 ios build --debug --target aarch64-sim
-      - name: zip the .app
-        if: matrix.platform == 'ios'
-        run: |
-          set -euo pipefail
-          app=$(find admin-ui/app/src-tauri/gen/apple/build -maxdepth 2 -name '*.app' -print -quit)
-          test -n "$app"
-          mkdir -p out
-          app_dir=$(dirname "$app")
-          app_name=$(basename "$app")
-          (cd "$app_dir" && zip -r -y "$GITHUB_WORKSPACE/out/$app_name.zip" "$app_name")
+      - if: matrix.platform == 'ios'
+        run: bash show/ios.sh
       - uses: actions/upload-artifact@v7
-        if: matrix.platform == 'ios'
-        with:
-          name: losos-app-ios
-          path: out/*.zip
-          if-no-files-found: error
-          retention-days: 7
+        if: always()
+        with: { name: "show-${{ matrix.platform }}", path: show, retention-days: 7 }

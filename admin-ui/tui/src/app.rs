@@ -74,13 +74,6 @@ impl Client {
         Client { keychain }
     }
 
-    /// The desktop's Secret Service, as `losos` itself uses it.
-    #[must_use]
-    pub fn real() -> Client {
-        let tool = std::env::var("LOSOS_SECRET_TOOL").unwrap_or_else(|_| "secret-tool".into());
-        Client::new(Arc::new(crate::keychain::SecretTool::new(tool)))
-    }
-
     fn vault(&self) -> Vault {
         Vault::new(self.keychain.clone())
     }

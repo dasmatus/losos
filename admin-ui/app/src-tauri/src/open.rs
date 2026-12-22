@@ -5,9 +5,12 @@ use std::path::Path;
 
 use losos::app::{Client, Pin, Probe};
 use losos::problem::Problem;
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
-use crate::{saved, Failure};
+use crate::desk::{Desk, Place};
+use crate::guard::Guard;
+use crate::window::Window;
+use crate::{saved, Failure, Shared};
 
 pub(crate) struct Open;
 
@@ -43,6 +46,45 @@ impl Open {
         Ok(probe)
     }
 
+    /// Check the box at `url`, hold the window to its certificate and show
+    /// its own web UI; with no session that is `LosOS` Login.
+    /// # Errors
+    /// Those of [`Open::check`], or when the window cannot be held.
+    pub(crate) fn enter(
+        window: &WebviewWindow,
+        url: &str,
+        accepted: Option<&str>,
+    ) -> Result<(), Failure> {
+        let shared = window.state::<Shared>();
+        let probe = Open::check(&shared.client, &shared.boxes, url, accepted)?;
+        // Every connection the page makes is checked again, by the gate.
+        window.state::<Guard>().hold(window, &probe)?;
+        window.state::<Desk>().begin(Some(Place {
+            url: probe.url.clone(),
+            pin: probe.certificate,
+        }));
+        Open::navigate(window, &probe.url)
+    }
+
+    /// A debug build opens the box named in its environment, for a test that
+    /// cannot press buttons.
+    pub(crate) fn named(window: &WebviewWindow) {
+        let named = std::env::var("LOSOS_APP_BOX").ok();
+        let Some(url) = named.filter(|_| cfg!(debug_assertions)) else {
+            return;
+        };
+        let window = window.clone();
+        std::thread::spawn(move || {
+            // Its own page first, as when a person picks a box there.
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let shown = window.state::<Shared>().client.probe(&url).ok();
+            let accepted = shown.and_then(|probe| probe.certificate);
+            if let Err(refused) = Open::enter(&window, &url, accepted.as_deref()) {
+                eprintln!("losos: {refused:?}");
+            }
+        });
+    }
+
     /// Navigate the window to the box's web address.
     /// # Errors
     /// When it is not an http or https address, or the web view refuses.
@@ -56,6 +98,7 @@ impl Open {
                 "Only a web address can be opened",
             ));
         }
+        Window::grow(window);
         window
             .navigate(parsed)
             .map_err(|error| Failure::new("losos::navigate", error.to_string()))

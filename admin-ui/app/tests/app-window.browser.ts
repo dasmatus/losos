@@ -24,7 +24,7 @@ const { check, finish } = runner();
 type InPage = {
   __acts: string[];
   __violations: string[];
-  __LOSOS_APP__?: { sync(next: { label: string; state: string }): void };
+  __LOSOS_APP__?: { sync(next: { on: boolean; label: string; state: string }): void };
 };
 
 const named = (name: string, label: string) => ({ name, label, path: 'M2 2h12v12H2z' });
@@ -34,7 +34,7 @@ const look = (controls: string, style = 'gnome') => ({
   setUp: true,
   grip: 40,
   drawings,
-  icons: { folder: 'M2 4h4l1.5 1.5H14v7H2z' },
+  sync: { off: named('sync-on', 'Sync files to this device'), on: named('open-folder', ''), stop: named('sync-off', 'Stop syncing') },
   window: [named('minimize', 'Minimize'), named('maximize', 'Maximize'), named('close', 'Close')],
   actions: [named('set-up', 'Set up this computer'), named('switch-box', 'Switch box')],
 });
@@ -94,10 +94,17 @@ await check('its actions and how sync is doing are at the sidebar\'s foot', asyn
   const { page, close } = await open({ controls: 'page' });
   const held = page.locator('nav [data-losos-app-slot=actions]');
   await held.getByRole('button', { name: 'Switch box' }).click();
-  await page.evaluate(() => (window as unknown as InPage).__LOSOS_APP__?.sync({ label: 'Synced', state: 'synced' }));
-  await held.getByRole('button', { name: 'Synced' }).click();
+  const sync = (on: boolean) =>
+    page.evaluate((next) => (window as unknown as InPage).__LOSOS_APP__?.sync({ on: next, label: 'Up to date', state: 'synced' }), on);
+  await sync(false);
+  await held.getByRole('button', { name: 'Sync files to this device' }).click();
+  await sync(true);
+  await held.getByRole('button', { name: 'Up to date' }).click();
+  await shot(page, 'app-window-sync');
+  await held.getByRole('button', { name: 'Stop syncing' }).click();
   const done = await acts(page);
-  assert.ok(done.includes('switch-box') && done.includes('open-folder'), String(done));
+  const due = ['switch-box', 'sync-on', 'open-folder', 'sync-off'];
+  assert.deepEqual(due.filter((name) => !done.includes(name)), []);
   await close();
 });
 
