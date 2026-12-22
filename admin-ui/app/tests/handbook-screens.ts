@@ -17,6 +17,7 @@
 
 import type { Page, Route } from "playwright";
 import { launch, serve } from "./harness.ts";
+import { wizardSetPassword, wizardToPasskey, wizardToPassword } from "./wizard-walk.ts";
 import { initSync as initMdx, Mdx } from "../src/mdx/pkg/losos_mdx.js";
 
 /* The same wasm renderer the box uses for a changed page's HTML, and the
@@ -1504,28 +1505,6 @@ const hideToasts = (page: Page) =>
       (el as HTMLElement).style.display = "none";
   });
 
-/* The wizard's steps, each from a fresh page: Continue past the certificate,
- * then the password, then on to signing in. */
-const wizardToPassword = async (page: Page, t: Translator) => {
-  await page
-    .getByRole("button", { name: t("wizard.nav.continue") })
-    .first()
-    .click();
-  await settle(page);
-};
-const wizardSetPassword = async (page: Page, t: Translator) => {
-  await wizardToPassword(page, t);
-  await page.locator('input[name="username"]').fill("matus");
-  const inputs = page.locator('input[type="password"]');
-  const n = await inputs.count();
-  for (let i = 0; i < n; i++) await inputs.nth(i).fill(PASSWORD);
-  await page
-    .getByRole("button", { name: t("wizard.signin.set") })
-    .first()
-    .click();
-  await settle(page, 1500);
-  await hideToasts(page);
-};
 const openPins = async (page: Page, t: Translator) => {
   await page
     .getByRole("group", { name: t("pins.title") })
@@ -3171,8 +3150,6 @@ const SHOTS: Shot[] = [
     path: "/",
     claimed: false,
     signedIn: false,
-    full: true,
-    crop: "column",
     langs: true,
   },
   {
@@ -3189,7 +3166,6 @@ const SHOTS: Shot[] = [
     signedIn: false,
     ready: false,
     waitingFor: "LosOS Login is still starting",
-    crop: "column",
     langs: true,
     act: async (page, t) => {
       await wizardToPassword(page, t);
@@ -3201,7 +3177,6 @@ const SHOTS: Shot[] = [
     path: "/",
     claimed: false,
     signedIn: false,
-    crop: "column",
     langs: true,
     act: async (page, t) => {
       await wizardToPassword(page, t);
@@ -3216,18 +3191,31 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    name: "wizard-step2-spare-key",
+    name: "wizard-step3-spare-key",
     path: "/",
     claimed: false,
     signedIn: false,
-    full: true,
-    crop: "column",
     langs: true,
-    act: wizardSetPassword,
+    act: async (page, t) => {
+      await wizardSetPassword(page, t);
+      await hideToasts(page);
+    },
+  },
+  {
+    name: "wizard-step4-passkey",
+    path: "/",
+    claimed: false,
+    signedIn: false,
+    at: "https://mattbox.local",
+    langs: true,
+    act: async (page, t) => {
+      await wizardSetPassword(page, t);
+      await wizardToPasskey(page, t);
+    },
   },
   {
     // The last step: signed in, the desktop behind the card.
-    name: "wizard-step3-desktop",
+    name: "wizard-step5-desktop",
     path: "/",
     claimed: false,
     signedIn: false,
@@ -3237,10 +3225,8 @@ const SHOTS: Shot[] = [
     langs: true,
     act: async (page, t) => {
       await wizardSetPassword(page, t);
-      await page
-        .getByRole("button", { name: t("wizard.nav.continue") })
-        .last()
-        .click();
+      await wizardToPasskey(page, t);
+      await page.getByRole("button", { name: t("wizard.passkey.notNow") }).click();
       await page.getByTestId("desktop-ready").waitFor({ timeout: 10_000 });
       await settle(page, 1500);
       await hideToasts(page);

@@ -1,17 +1,17 @@
 /* The browser half of nix/tests/setup-desktop.nix: set up a booted box the
- * way its owner does, through the wizard, and photograph the last step.
+ * way its owner does, through the wizard, and photograph every step.
  *
  *   bun setup-desktop-browser.ts '{"origin": "https://mattbox.local",
  *     "map": "127.0.0.1:18443", "password": "…", "out": "/…/shots"}'
  *
- * One browser walks the three steps from a box nobody owns: the claim in
- * step 2, then step 3 signing in to the box's real LosOS Login with that
+ * One browser walks the five steps from a box nobody owns: the claim with
+ * the password, then the last step signing in to the box's real LosOS Login with that
  * password and drawing the desktop behind the card. The arrival and the
  * growth on "Let's go" are taken frame by frame: every animation frozen
  * through the DevTools protocol, then each moved to the times below and
  * photographed, so a slow emulated machine misses none. Then the same last
  * step in more windows and languages, each a fresh browser whose tab holds
- * the spare key and is on step 3, as a tab reloaded there is: it asks for
+ * the spare key and is on that step, as a tab reloaded there is: it asks for
  * the password once more and goes on the same way.
  *
  * `map` sends the box's name to the forwarded port, so the page is at the
@@ -19,12 +19,13 @@
  * test script asserts on. Playwright is nixpkgs' playwright-core, named by
  * LOSOS_PLAYWRIGHT. */
 
-const join = (...parts: string[]): string => parts.join('/');
+import { Camera } from './setup-desktop-camera.ts';
 
 const { chromium } = await import(Bun.env.LOSOS_PLAYWRIGHT);
 type Plan = { origin: string; map: string; password: string; out: string };
 const plan = JSON.parse(Bun.argv[2]) as Plan;
 Bun.spawnSync(["mkdir", "-p", plan.out]);
+const { shot, looks, freeze, frames, thaw } = new Camera(plan.out);
 
 /* Milliseconds into the motion: the desktop arriving (900 ms) and the card
  * after it, then the desktop growing (700 ms). */
@@ -52,7 +53,7 @@ async function open({ locale = 'en-US', colorScheme = 'light', width = 1280, hei
     timezoneId: 'Europe/Bratislava',
   });
   if (seed !== null) {
-    // A tab on step 3 that holds the spare key and has forgotten the password.
+    // A tab on the last step that holds the spare key and has forgotten the password.
     await context.addInitScript((s) => {
       if (sessionStorage.getItem('seeded') !== null) return;
       sessionStorage.setItem('seeded', '1');
@@ -76,42 +77,6 @@ async function open({ locale = 'en-US', colorScheme = 'light', width = 1280, hei
   return { context, page, errors };
 }
 
-const shot = (page, name) => page.screenshot({ path: join(plan.out, `${name}.png`), timeout: 300000 });
-
-/* Freeze the page's clock of animations; what starts after this waits at 0. */
-async function freeze(context, page) {
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Animation.enable');
-  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 });
-  await page.evaluate(() => {
-    window.__before = new Set(document.getAnimations());
-  });
-  return cdp;
-}
-
-/* Each animation started since `freeze` moved to each time, and photographed. */
-async function frames(page, name: string, times: number[]) {
-  for (const ms of times) {
-    const count = await page.evaluate((time) => {
-      const fresh = document.getAnimations().filter((a) => !window.__before.has(a) && a.effect?.getComputedTiming().iterations !== Infinity);
-      for (const a of fresh) a.currentTime = time;
-      return fresh.length;
-    }, ms);
-    if (ms === 0) console.error(`${name}: ${count} animations`);
-    await shot(page, `${name}-${String(ms).padStart(3, '0')}ms`);
-  }
-}
-
-/* Let the frozen animations end, and the clock run again. */
-async function thaw(cdp, page) {
-  await page.evaluate(() => {
-    for (const a of document.getAnimations()) {
-      if (!window.__before.has(a) && a.effect?.getComputedTiming().iterations !== Infinity) a.finish();
-    }
-  });
-  await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
-}
-
 const stage = (page) => page.getByTestId('desktop').getAttribute('data-stage');
 const whoAmI = (page) =>
   page.evaluate(async () => {
@@ -125,12 +90,16 @@ const result = { variants: [] };
 {
   const { context, page, errors } = await open({ motion: true });
   await page.goto(`${plan.origin}/`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-
-  // Step 2: the box takes a password once it is ready for one.
+  // A browser that refuses the box's certificate gets the page about it.
   const name = page.locator('input[name="username"]');
+  await page.waitForTimeout(3000);
+  await looks(page, 'setup-1-first');
+  if (!(await name.isVisible())) await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+  // The box takes a password once it is ready for one.
   await name.waitFor();
   await page.waitForFunction(() => !document.querySelector('input[name="username"]')?.disabled, null, { timeout: 900000 });
+  await looks(page, 'setup-2-password');
   await name.fill('matus');
   await page.locator('input[name="new-password"]').fill(plan.password);
   await page.locator('input[name="confirm-password"]').fill(plan.password);
@@ -138,9 +107,15 @@ const result = { variants: [] };
   await page.getByText('notshared').first().waitFor({ timeout: 300000 });
   result.token = await page.evaluate(() => sessionStorage.getItem('losos-token'));
   result.account = 'notshared';
+  await page.getByText('Password set').waitFor({ state: 'detached', timeout: 60000 });
+  await looks(page, 'setup-3-key');
 
-  // Step 3: signed in by the page itself, the desktop arriving behind it.
+  // No passkey, then the last step: signed in by the page itself, the
+  // desktop arriving behind it.
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Not now', exact: true }).waitFor();
+  await looks(page, 'setup-4-passkey');
+  await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await page.getByText('Signing you in as matus').waitFor({ timeout: 60000 });
   let cdp = await freeze(context, page);
   await page.getByTestId('desktop-ready').waitFor({ timeout: 600000 });
