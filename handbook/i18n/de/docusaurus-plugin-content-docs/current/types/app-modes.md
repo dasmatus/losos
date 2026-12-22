@@ -31,7 +31,7 @@ also nie vom Netz nehmen.
 
 ## Wo die Apps sind \{#where-the-apps-are}
 
-![Der Bereich Apps: LosOS Cloud, LosOS Repos, und die installierten Apps der Box.](@site/docs/img/apps-de.png)
+![Der Store: deine Apps, die Apps auf der Box und die Seiten unter Store in der Seitenleiste.](@site/docs/img/apps-de.png)
 
 | App          | Adresse             | Hinweis                                                                                   |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |

@@ -45,6 +45,8 @@ in
         ./../Cargo.lock
       ];
     };
-    hash = "sha256-wS9kpD7zj4iF0E+2/etTEV0pBcZUy4S6OUx/xs88Gx8=";
+    # The branch's vendor hash before the merge:
+    # "sha256-MIa0Y+5/IYXF9Sk3KLIAqsSlw/9S1Z4EIBT0ZKgXROE="
+    hash = "sha256-IwlVM2MMggBlmaTnnj2ZEMt4C4/c6e06H6L8tlcL5Sc=";
   };
 }

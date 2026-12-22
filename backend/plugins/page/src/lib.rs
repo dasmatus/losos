@@ -3,9 +3,9 @@
 //! the two look alike: an HTML builder ([`html`]), the catalogue's text
 //! ([`i18n`]), the icons ([`icons`]), the components ([`ui`], [`fold`]) and the
 //! frame around a page ([`shell`]), with the sidebar a person sees
-//! ([`nav`]), Settings › Logs ([`logs`]), which lososd's log reader
-//! draws too, and LosOS Forum and the blogs ([`forum`]), which the
-//! losos-forum service draws for every browser.
+//! ([`nav`], and the Store's pages in it, [`store_view`]), Settings › Logs
+//! ([`logs`]), which lososd's log reader draws too, and LosOS Forum and the
+//! blogs ([`forum`]), which the losos-forum service draws for every browser.
 #![forbid(unsafe_code)]
 
 pub mod fold;
@@ -18,4 +18,6 @@ pub mod nav;
 pub mod person_menu;
 pub mod shell;
 pub mod sidebar;
+pub mod store_view;
+pub mod table;
 pub mod ui;

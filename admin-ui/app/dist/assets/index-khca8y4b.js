@@ -1,0 +1,2 @@
+function sw(e){return`/chat/answer.html#${new URLSearchParams({room:e.room,call:e.call,video:e.video?"1":"0"}).toString()}`}function Aw(e){let n=new URLSearchParams(e.replace(/^#/,"")),[r,o]=[n.get("room"),n.get("call")];return r===null||o===null?null:{room:r,call:o,video:n.get("video")==="1"}}function qf(e){window.parent.postMessage(e,window.location.origin)}function lw(e,n){if(n.origin!==window.location.origin||e===null||n.source!==e.contentWindow)return null;let r=n.data;return r?.answer==="failed"||r?.answer==="over"||r?.answer==="done"?r:null}
+export{sw,Aw,qf,lw};

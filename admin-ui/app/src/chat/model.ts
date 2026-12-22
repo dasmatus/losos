@@ -110,15 +110,6 @@ export function unread(room: Room): { total: number; highlight: number } {
   };
 }
 
-/** The rooms a space lists as children (m.space.child with a `via`). */
-export function spaceChildren(space: Room): string[] {
-  return space.currentState
-    .getStateEvents(EventType.SpaceChild)
-    .filter((ev) => Array.isArray(ev.getContent()["via"]) && (ev.getContent()["via"] as unknown[]).length > 0)
-    .map((ev) => ev.getStateKey() ?? "")
-    .filter((id) => id !== "");
-}
-
 /** Whether `userId` may send state of `type` in `room`. */
 export function maySend(room: Room, userId: string, type: string): boolean {
   return room.currentState.maySendStateEvent(type, userId);

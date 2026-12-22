@@ -64,34 +64,36 @@ async function storeErrorMessage(response: Response): Promise<string> {
 
 // ── Routes ─────────────────────────────────────────────────────────────────
 
-/** GET /api/store/mcps — external MCP servers, with LosOS's own already-
- *  implemented tools filtered out. */
-export function listStoreMcps(options: RequestOptions = {}): Promise<StoreList> {
-  return storeTransport<StoreList>({ method: "GET", path: "/api/store/mcps" }, options);
+/** What a list route is asked with: `again` reads the sources that failed
+ *  once more instead of answering with what the box kept. */
+type ListOptions = RequestOptions & { again?: boolean };
+
+function listCatalogue(path: string, { again = false, ...options }: ListOptions, query: Record<string, string> = {}): Promise<StoreList> {
+  const asked = new URLSearchParams({ ...query, ...(again ? { again: "1" } : {}) }).toString();
+  return storeTransport<StoreList>({ method: "GET", path: asked === "" ? path : `${path}?${asked}` }, options);
 }
 
-/** GET /api/store/services — services that can be added to this system. */
-export function listStoreServices(options: RequestOptions = {}): Promise<StoreList> {
-  return storeTransport<StoreList>({ method: "GET", path: "/api/store/services" }, options);
+/** GET /api/store/mcps: external MCP servers, without the tools LosOS
+ *  already has. */
+export function listStoreMcps(options: ListOptions = {}): Promise<StoreList> {
+  return listCatalogue("/api/store/mcps", options);
 }
 
-/** GET /api/store/skills — skills an assistant can carry. `sources` is the
- *  `?sources=` list of extra `owner/repo` trees the box should also read. */
-export function listStoreSkills(
-  options: RequestOptions & { sources?: string } = {},
-): Promise<StoreList> {
-  const { sources, ...rest } = options;
-  const path =
-    sources !== undefined && sources !== ""
-      ? `/api/store/skills?sources=${encodeURIComponent(sources)}`
-      : "/api/store/skills";
-  return storeTransport<StoreList>({ method: "GET", path }, rest);
+/** GET /api/store/services: services that can be added to this box. */
+export function listStoreServices(options: ListOptions = {}): Promise<StoreList> {
+  return listCatalogue("/api/store/services", options);
+}
+
+/** GET /api/store/skills: skills an assistant can carry. `sources` names
+ *  more `owner/repo` trees the box should read too. */
+export function listStoreSkills({ sources = "", ...options }: ListOptions & { sources?: string } = {}): Promise<StoreList> {
+  return listCatalogue("/api/store/skills", options, sources === "" ? {} : { sources });
 }
 
 /** GET /api/store/templates — LosOS Office templates after national
  *  standards, shipped with the box. */
-export function listStoreTemplates(options: RequestOptions = {}): Promise<StoreList> {
-  return storeTransport<StoreList>({ method: "GET", path: "/api/store/templates" }, options);
+export function listStoreTemplates(options: ListOptions = {}): Promise<StoreList> {
+  return listCatalogue("/api/store/templates", options);
 }
 
 /** GET /api/store/installed — everything installed from the store. */

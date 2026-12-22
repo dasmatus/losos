@@ -44,7 +44,7 @@ daemon joins a Swarm, Swarm adds the encrypted attachable overlay network
 
 ## Store services
 
-A service from the Apps pane runs on the Docker of the account it runs as.
+A service from the Store runs on the Docker of the account it runs as.
 The store's sync worker writes one unit per service,
 `losos-store-service-<id>`, which runs the container as `docker-<account>`
 on the host network, with no capabilities and no new privileges. The

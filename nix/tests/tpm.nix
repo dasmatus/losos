@@ -172,6 +172,7 @@ pkgs.testers.nixosTest {
         machine.wait_for_unit("multi-user.target")
         assert machine.succeed("findmnt -no SOURCE /persist").strip() == "/dev/mapper/persist"
         assert machine.succeed("findmnt -no FSTYPE /persist").strip() == "ext4"
+        assert "rw,nosuid,nodev" in machine.succeed("findmnt -no OPTIONS /persist")
         machine.succeed("test -f /persist/etc/keys/persist-keyfile")
         # The unit that opened it, from the initrd journal (flushed into this
         # boot's). A chip that failed would have fallen back to a prompt and

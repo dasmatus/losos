@@ -7,7 +7,7 @@ mdx:
 
 # Formát aplikácií
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos a vaše vlastné aplikácie.](@site/docs/img/apps-sk.png)
+![Obchod: vaše aplikácie, aplikácie na boxe a stránky pod položkou Obchod v bočnom paneli.](@site/docs/img/apps-sk.png)
 
 Aplikácia pre zariadenie LosOS je jeden súbor Compose a súbory vedľa neho.
 Zariadenie ju spúšťa ako `notshared` na Podmane bez roota, jeden quadlet

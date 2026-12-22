@@ -31,7 +31,7 @@ mesh cez polnoc ich nikdy nesmie odpojiť.
 
 ## Kde sú aplikácie \{#where-the-apps-are}
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos, a nainštalované aplikácie zariadenia.](@site/docs/img/apps-sk.png)
+![Obchod: vaše aplikácie, aplikácie na boxe a stránky pod položkou Obchod v bočnom paneli.](@site/docs/img/apps-sk.png)
 
 | Aplikácia    | Adresa              | Poznámka                                                                                  |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |

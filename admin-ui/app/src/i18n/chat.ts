@@ -92,9 +92,6 @@ export default defineMessages({
     sk: { one: "{count} neprečítaná správa", few: "{count} neprečítané správy", many: "{count} neprečítaných správ", other: "{count} neprečítaných správ" },
     de: { one: "{count} ungelesene Nachricht", other: "{count} ungelesene Nachrichten" },
   },
-  "chat.spaces.label": { en: "Spaces", sk: "Priestory", de: "Bereiche" },
-  "chat.spaces.all": { en: "All conversations", sk: "Všetky konverzácie", de: "Alle Unterhaltungen" },
-  "chat.spaces.new": { en: "New space", sk: "Nový priestor", de: "Neuer Bereich" },
   "chat.empty.title": { en: "Pick a conversation", sk: "Vyberte konverzáciu", de: "Unterhaltung auswählen" },
   "chat.empty.lead": {
     en: "Write to someone on this box, or start a room for a group. Messages between people are end-to-end encrypted.",
@@ -192,7 +189,6 @@ export default defineMessages({
   "chat.composer.editFailed": { en: "The edit was not saved", sk: "Úprava sa neuložila", de: "Die Änderung wurde nicht gespeichert" },
 
   // ── threads ──
-  "chat.thread.title": { en: "Threads", sk: "Vlákna", de: "Threads" },
   "chat.thread.one": { en: "Thread", sk: "Vlákno", de: "Thread" },
   "chat.thread.panel": { en: "Threads in this room", sk: "Vlákna v tejto miestnosti", de: "Threads in diesem Raum" },
   "chat.thread.label": { en: "Thread messages", sk: "Správy vo vlákne", de: "Nachrichten im Thread" },
@@ -202,14 +198,9 @@ export default defineMessages({
     sk: { one: "{count} odpoveď", few: "{count} odpovede", many: "{count} odpovedí", other: "{count} odpovedí" },
     de: { one: "{count} Antwort", other: "{count} Antworten" },
   },
-  "chat.thread.all": { en: "All threads", sk: "Všetky vlákna", de: "Alle Threads" },
-  "chat.thread.close": { en: "Close threads", sk: "Zavrieť vlákna", de: "Threads schließen" },
-  "chat.thread.none": {
-    en: "No threads here yet. Point at a message and pick Reply in a thread to start one.",
-    sk: "Zatiaľ tu nie sú vlákna. Ukážte na správu a vyberte Odpovedať vo vlákne.",
-    de: "Hier gibt es noch keine Threads. Zeig auf eine Nachricht und wähle Im Thread antworten.",
-  },
-  "chat.thread.listFailed": { en: "The list of threads did not load.", sk: "Zoznam vlákien sa nenačítal.", de: "Die Liste der Threads wurde nicht geladen." },
+  "chat.thread.all": { en: "Show all {count}", sk: "Zobraziť všetky ({count})", de: "Alle {count} anzeigen" },
+  "chat.thread.fewer": { en: "Show fewer", sk: "Zobraziť menej", de: "Weniger anzeigen" },
+  "chat.thread.close": { en: "Back to the conversation", sk: "Späť na konverzáciu", de: "Zurück zur Unterhaltung" },
   "chat.thread.placeholder": { en: "Reply in the thread", sk: "Odpovedať vo vlákne", de: "Im Thread antworten" },
 
   // ── calls ──
@@ -247,12 +238,6 @@ export default defineMessages({
     en: "A room is a conversation for a group of people and assistants. You can invite more later.",
     sk: "Miestnosť je konverzácia pre skupinu ľudí a asistentov. Ďalších môžete pozvať neskôr.",
     de: "Ein Raum ist eine Unterhaltung für eine Gruppe aus Personen und Assistenten. Weitere kannst du später einladen.",
-  },
-  "chat.newSpace.title": { en: "New space", sk: "Nový priestor", de: "Neuer Bereich" },
-  "chat.newSpace.lead": {
-    en: "A space groups rooms, for a team or a project. Rooms made while it is picked go into it.",
-    sk: "Priestor zoskupuje miestnosti pre tím alebo projekt. Miestnosti vytvorené, keď je vybraný, patria doň.",
-    de: "Ein Bereich fasst Räume zusammen, für ein Team oder ein Projekt. Räume, die erstellt werden, während er ausgewählt ist, gehören dazu.",
   },
   "chat.newRoom.name": { en: "Name", sk: "Názov", de: "Name" },
   "chat.newRoom.topic": { en: "Topic", sk: "Téma", de: "Thema" },
@@ -292,7 +277,6 @@ export default defineMessages({
   },
   "chat.invite.sent": { en: "{name} is invited", sk: "{name} je pozvaný(á)", de: "{name} ist eingeladen" },
   "chat.join.title": { en: "Rooms on this box", sk: "Miestnosti na tomto boxe", de: "Räume auf dieser Box" },
-  "chat.join.spaceTitle": { en: "Rooms in this space", sk: "Miestnosti v tomto priestore", de: "Räume in diesem Bereich" },
   "chat.join.lead": {
     en: "Join a listed room, or type a room's address.",
     sk: "Pripojte sa k uvedenej miestnosti alebo napíšte adresu miestnosti.",
@@ -326,7 +310,6 @@ export default defineMessages({
     sk: "Zapnúť šifrovanie end-to-end? Znova sa nedá vypnúť.",
     de: "Ende-zu-Ende-Verschlüsselung einschalten? Sie lässt sich nicht wieder abschalten.",
   },
-  "chat.settings.spaces": { en: "In spaces", sk: "V priestoroch", de: "In Bereichen" },
   "chat.settings.people": {
     en: { one: "{count} person", other: "{count} people" },
     sk: { one: "{count} človek", few: "{count} ľudia", many: "{count} ľudí", other: "{count} ľudí" },

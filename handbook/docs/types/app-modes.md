@@ -31,7 +31,7 @@ them offline.
 
 ## Where the apps are
 
-![The Apps pane: LosOS Cloud, LosOS Repos, and the box's installed apps.](../img/apps.png)
+![The Store: your apps, the apps on the box, and the pages under Store in the sidebar.](../img/apps.png)
 
 | App          | Address             | Note                                                                                      |
 | ------------ | ------------------- | ----------------------------------------------------------------------------------------- |

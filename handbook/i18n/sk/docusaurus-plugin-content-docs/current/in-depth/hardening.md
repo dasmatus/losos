@@ -18,11 +18,34 @@ mdx:
 - tmpfs `/tmp` a `noexec` na `/dev/shm`
 - dbus-broker
 - systemd sandboxing pre `nginx` a `lososd`
+- hodiny cez NTS (nižšie)
+- žiadne setuid pre `sudo`, `su`, `passwd`, `chsh`, `newgrp`, `sg` a
+  `mount.cifs`, lebo na zariadenie sa nikto neprihlasuje
+- `proc_mem.force_override=never`, aby proces nemohol cez `/proc/PID/mem`
+  zmeniť vlastný kód určený len na čítanie
+- žiadne 32-bitové programy (`ia32_emulation=0`), ani v kontajneroch
+
+Tieto platia bez ohľadu na to, či je zapnuté:
+
+- mikrokód pre Intel a AMD, načítaný pred štartom kernelu
+- `nosuid,nodev` na `/` a `/persist`, na `/boot` aj `noexec`
 
 :::note[Prečo ich modul nastavuje sám]
 NixOS vo verzii 26.05 odstránil svoj hardened profil a `linux_hardened` už
 neexistuje, preto ich `modules/hardening.nix` nastavuje priamo.
 :::
+
+## Hodiny {#the-clock}
+
+Hodiny nastavuje chrony cez NTS (Network Time Security), takže zariadenie
+vie, ktorý server odpovedal a že odpoveď nikto nezmenil. Pýta sa piatich
+serverov rôznych organizácií a dva z nich sa musia zhodnúť. Na obyčajné NTP
+nikdy neprejde. V sieti, ktorá blokuje TCP port 4460, beží zariadenie podľa
+vlastných hardvérových hodín, ktoré sa odchyľujú len pomaly.
+
+Zariadenie s vybitou batériou hodín naštartuje v minulosti, kde ešte žiadny
+certifikát neplatí. Do prvej aktualizácie preto chrony neberie do úvahy
+dátumy certifikátov, no ich mená a podpisy overuje stále.
 
 ## mDNS {#mdns}
 
@@ -71,3 +94,12 @@ containerd ani statických Go binárok, ani do ničoho vnútri kontajnera.
 | prísny `rp_filter`    | Zahadzuje odpovede mDNS (jediný spôsob, ako zariadenie nájsť) a rozbíja overlay sieťovanie. Je na `2` (voľný). |
 | žiadne user namespaces | Zastaví rootless Docker aj containerd.                        |
 | `noexec` na `/tmp`    | Bežia tam buildy Nixu a nočný rebuild musí fungovať.            |
+
+LosOS vynecháva aj tieto:
+
+| Nastavenie                   | Prečo nie                                                |
+| ---------------------------- | -------------------------------------------------------- |
+| `hidepid` na `/proc`         | systemd ho nepodporuje. Služby namiesto toho dostanú `ProtectProc=invisible`. |
+| prísne DNSSEC                | Dopyty zlyhajú za routermi, ktoré ho neprepúšťajú.       |
+| náhodná MAC adresa           | Router by zariadeniu nevedel držať stálu adresu.         |
+| integrita LUKS               | cryptsetup taký zväzok nevie zväčšiť.                    |

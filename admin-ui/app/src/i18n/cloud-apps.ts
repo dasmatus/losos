@@ -10,9 +10,4 @@ export default defineMessages({
     sk: "Nastavenia pre všetkých",
     de: "Die Einstellungen für alle",
   },
-  "cloudApps.settings.title": {
-    en: "Settings for everyone",
-    sk: "Nastavenia pre všetkých",
-    de: "Einstellungen für alle",
-  },
 });

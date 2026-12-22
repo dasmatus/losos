@@ -1,0 +1,72 @@
+//! The Store's three catalogues over HTTP. Each answers at once with what
+//! the box keeps; `refreshing` says that asking again soon shows more.
+//! `?again=1` reads a source that failed once more.
+
+use std::collections::BTreeMap;
+
+use actix_web::{web, Handler, HttpRequest, HttpResponse};
+
+use super::{guarded, run, store_value, Api};
+use crate::losos::Losos;
+use crate::store::{Catalogue, Look, ServiceList};
+
+/// The query of a catalogue request.
+pub(super) struct StoreCatalogue(BTreeMap<String, String>);
+
+impl StoreCatalogue {
+    /// The handler that answers with one of the lists below.
+    pub(super) fn answer(
+        list: fn(&web::Data<Api>, &HttpRequest) -> HttpResponse,
+    ) -> impl Handler<(web::Data<Api>, HttpRequest), Output = HttpResponse> {
+        move |api: web::Data<Api>, req: HttpRequest| async move { list(&api, &req) }
+    }
+
+    fn asked(req: &HttpRequest) -> Self {
+        Self(
+            web::Query::<BTreeMap<String, String>>::from_query(req.query_string())
+                .map(web::Query::into_inner)
+                .unwrap_or_default(),
+        )
+    }
+
+    fn look(&self) -> Look {
+        if self.0.contains_key("again") {
+            Look::Again
+        } else {
+            Look::Now
+        }
+    }
+
+    /// `GET /api/store/mcps`, with whether add-ons may run here now.
+    pub(super) fn mcps(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
+        let look = Self::asked(req).look();
+        guarded(api, req, "/api/store/mcps", false, || {
+            run(api, |losos| {
+                let mut list = Catalogue::mcps(losos, look);
+                list.gate = Some(losos.connection_gate().view());
+                store_value(Ok(list))
+            })
+        })
+    }
+
+    /// `GET /api/store/services`, an administrator's catalogue
+    /// (sections.json keeps it admin-only).
+    pub(super) fn services(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
+        let look = Self::asked(req).look();
+        guarded(api, req, "/api/store/services", false, || {
+            run(api, |losos| store_value(ServiceList::of(losos, look)))
+        })
+    }
+
+    /// `GET /api/store/skills`; `?sources=owner/repo[/subpath][#ref],…` adds
+    /// repositories, each checked before it becomes a URL.
+    pub(super) fn skills(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
+        let asked = Self::asked(req);
+        let added = asked.0.get("sources").map_or("", String::as_str);
+        guarded(api, req, "/api/store/skills", false, || {
+            run(api, |losos| {
+                store_value(Ok(Catalogue::skills(losos, added, asked.look())))
+            })
+        })
+    }
+}

@@ -787,9 +787,9 @@
         # on docker-notshared in a VM (nix/tests/store-docker.nix).
         losos-store-quadlets = import ./nix/tests/store-quadlets.nix { inherit pkgs; };
         losos-store-docker = import ./nix/tests/store-docker.nix { inherit pkgs; };
-        # The add-on gate on the Apps pane, and the pull request's pictures
-        # (nix/tests/store-gate.nix).
+        # The Store: the gate on add-ons, and every page while a source hangs.
         losos-store-gate = import ./nix/tests/store-gate.nix { inherit pkgs; };
+        losos-store-pages = import ./nix/tests/store-pages.nix { inherit pkgs; };
         losos-edge-proxy = import ./nix/tests/edge-vm.nix { inherit pkgs; };
         losos-edge-exit = import ./nix/tests/edge-exit.nix { inherit pkgs; };
         losos-quic = import ./nix/tests/quic.nix { inherit pkgs; };
@@ -817,6 +817,7 @@
         losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs common; };
         losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
         losos-hardening = import ./nix/tests/hardening.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
+        losos-time = import ./nix/tests/time.nix { inherit pkgs; };
         losos-resize = import ./nix/tests/resize.nix { inherit pkgs; };
         losos-tls = import ./nix/tests/tls.nix { inherit pkgs; };
         losos-setup = import ./nix/tests/setup.nix { inherit pkgs; };
@@ -1086,19 +1087,17 @@
         # LosOS Reviewer: the code model's reviews of pull requests, on
         # recorded answers (nix/tests/repos-reviewer.nix).
         losos-repos-reviewer = import ./nix/tests/repos-reviewer.nix { inherit pkgs; };
-        # The signed installer medium under OVMF's Secure Boot build: the
-        # real ISO (plus the test backdoor) signed with a throwaway key the
-        # sandbox makes, boots with that key enrolled beside Microsoft's and
-        # proves it from inside, and Ubuntu's Microsoft-signed shim starts on
-        # the same firmware; the same medium is refused by a firmware holding only
-        # Microsoft's keys, a tampered copy is refused, and so is the
-        # unsigned build (nix/tests/secure-boot.nix). Builds the ISO, so it is
-        # the slowest check here.
+        # The signed installer medium under OVMF's Secure Boot build, with a
+        # throwaway key: it starts beside Microsoft's keys, and is refused
+        # without its own key, unsigned or tampered with
+        # (nix/tests/secure-boot.nix). Builds the ISO, so it is slow.
         losos-secure-boot = import ./nix/tests/secure-boot.nix {
           inherit pkgs;
           iso = self.nixosConfigurations.iso;
           inherit (self.packages.${system}) losos-sign-iso;
         };
+        # The installer ISO as a file on a Ventoy stick, under UEFI and BIOS.
+        losos-ventoy = import ./nix/tests/ventoy.nix { inherit pkgs self; };
         # Two edgeless appliances over mDNS: share, then refuse a changed key.
         losos-edgeless-mesh = import ./nix/tests/edgeless-mesh.nix { inherit pkgs self; };
         # The appliance boots with no failed unit and switches to a changed one.
@@ -1168,9 +1167,8 @@
           inherit pkgs self;
           inherit (nixpkgs) lib;
         };
-        # Not a VM: evaluates the install configuration and asserts on the
-        # merged option values, so `nix flake check --no-build` turns red the
-        # moment a load-bearing default drifts (nix/tests/invariants.nix).
+        # Not a VM: asserts on the evaluated install configuration, so
+        # `nix flake check --no-build` turns red when a default drifts.
         losos-invariants = import ./nix/tests/invariants.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;

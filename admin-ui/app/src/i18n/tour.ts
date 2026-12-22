@@ -34,9 +34,9 @@ export default defineMessages({
   },
   "tour.apps.title": { en: "Add more apps", sk: "Pridajte ďalšie aplikácie", de: "Weitere Apps hinzufügen" },
   "tour.apps.body": {
-    en: "Search under Apps and install what you find. It runs on this box, next to your files.",
-    sk: "Vyhľadajte ich v časti Aplikácie a nainštalujte. Pobežia na tomto zariadení, vedľa vašich súborov.",
-    de: "Such unter Apps und installiere, was du findest. Es läuft auf dieser Box, neben deinen Dateien.",
+    en: "Install what you need from the Store. It runs on this box, next to your files.",
+    sk: "Nainštalujte si, čo potrebujete, z Obchodu. Pobeží to na tomto zariadení, vedľa vašich súborov.",
+    de: "Installiere aus dem Store, was du brauchst. Es läuft auf dieser Box, neben deinen Dateien.",
   },
   "tour.byName.title": { en: "Get paid at this box's name", sk: "Platby na názov zariadenia", de: "Bezahlt werden über den Namen der Box" },
   "tour.byName.body": {

@@ -602,9 +602,6 @@
     "admin-ui/app/src/screens/settings/hour-strip.tsx": {
       "constant": 1
     },
-    "admin-ui/app/src/screens/settings/installed-row.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/screens/settings/machines.ts": {
       "constant": 1
     },
@@ -742,32 +739,8 @@
     "admin-ui/app/src/statistics/widget.tsx": {
       "constant": 2
     },
-    "admin-ui/app/src/store/fixtures.ts": {
-      "constant": 12
-    },
     "admin-ui/app/src/store/gate.tsx": {
       "long-doc-comment": 1
-    },
-    "admin-ui/app/src/store/mcps-section.tsx": {
-      "constant": 3
-    },
-    "admin-ui/app/src/store/sections.ts": {
-      "constant": 9
-    },
-    "admin-ui/app/src/store/services-section.tsx": {
-      "constant": 3
-    },
-    "admin-ui/app/src/store/sharing-section.tsx": {
-      "constant": 7
-    },
-    "admin-ui/app/src/store/shelf.tsx": {
-      "constant": 1
-    },
-    "admin-ui/app/src/store/skills-section.tsx": {
-      "constant": 8
-    },
-    "admin-ui/app/src/store/views.ts": {
-      "constant": 2
     },
     "admin-ui/app/src/tour/clock.ts": {
       "constant": 1
@@ -782,7 +755,7 @@
       "constant": 1
     },
     "admin-ui/app/src/tour/scenes.tsx": {
-      "constant": 8
+      "constant": 7
     },
     "admin-ui/app/src/tour/store.ts": {
       "constant": 1
@@ -956,7 +929,7 @@
       "constant": 2
     },
     "admin-ui/app/tests/handbook-screens.ts": {
-      "constant": 93
+      "constant": 92
     },
     "admin-ui/app/tests/harness.ts": {
       "constant": 14
@@ -1051,21 +1024,6 @@
     "admin-ui/app/tests/spa-code-blocks.browser.ts": {
       "constant": 4
     },
-    "admin-ui/app/tests/store-mcps.browser.ts": {
-      "constant": 3
-    },
-    "admin-ui/app/tests/store-services.browser.ts": {
-      "constant": 5
-    },
-    "admin-ui/app/tests/store-sharing.browser.ts": {
-      "constant": 7
-    },
-    "admin-ui/app/tests/store-skills.browser.ts": {
-      "constant": 5
-    },
-    "admin-ui/app/tests/store.browser.ts": {
-      "constant": 7
-    },
     "admin-ui/app/tests/toasts.browser.ts": {
       "constant": 4
     },
@@ -1142,7 +1100,7 @@
       "constant": 7
     },
     "nix/tests/chat-browser.ts": {
-      "constant": 8
+      "constant": 7
     },
     "nix/tests/cloud-shell.ts": {
       "constant": 1

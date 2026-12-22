@@ -283,7 +283,7 @@ pkgs.testers.nixosTest {
         assert got.startswith("stub-git /api/v1/user"), f"/repos/api/ prefix not stripped: {got!r}"
         for page in ("/repos/", "/repos/notshared/x/pulls/1/files"):
             got = appliance.succeed(f"curl -s http://127.0.0.1{page}")
-            assert '<div id="git">' in got, f"{page}: not LosOS Repos's page: {got[:200]!r}"
+            assert '<div id="root">' in got, f"{page}: not the admin SPA's page: {got[:200]!r}"
     with subtest("nothing under /.well-known/ leaves the admin SPA"):
         # The LAN-only `/` location answers every one of them.
         got = code(appliance, "http://127.0.0.1/.well-known/nodeinfo")

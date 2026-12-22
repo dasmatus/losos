@@ -37,7 +37,10 @@ eingebaute Festplatte im Rechner.**
 1. Lade das Installer-ISO und seine `.sha256` aus dem
    [neuesten Release](https://github.com/dasmatus/losos/releases)
    herunter und schreib es mit balenaEtcher, Rufus im DD-Modus oder `dd` auf
-   den Stick.
+   den Stick. Ist [Ventoy](https://www.ventoy.net) auf dem Stick, kopiere das
+   ISO stattdessen als Datei darauf, wähle es im Menü von Ventoy aus und nimm
+   **Boot in normal mode**. Nutze Ventoy 1.1.19 oder neuer. Den Ventoy-Stick
+   lässt der Installer in Ruhe.
 2. **Schalte Secure Boot** in der Firmware des Rechners **aus**, oder füge
    das LosOS-Zertifikat neben dem von Microsoft hinzu, damit die Firmware den
    Stick prüfen kann. Lösche dafür nicht die Zertifikate von Microsoft.

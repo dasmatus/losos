@@ -115,7 +115,7 @@ fn the_open_accounts_follow_the_two_sides() {
 #[test]
 fn the_service_list_names_the_open_accounts() {
     let mut fake = box_sharing(true, true, false);
-    let list = store::ServiceList::of(&mut fake).unwrap();
+    let list = store::ServiceList::of(&mut fake, store::Look::Now).unwrap();
     let doc = serde_json::to_value(&list).unwrap();
     assert_eq!(doc["runAs"], json!(["notshared", "shared"]));
     assert_eq!(doc["kind"], "service");
