@@ -107,9 +107,12 @@ impl Scale {
         Scale::tell(window);
     }
 
-    /// Take `size`, the system's text size against its usual one.
+    /// Take `size`, the system's text size against its usual one. An iPhone
+    /// has only its page to say it, so nothing said changes nothing.
     pub(crate) fn follow(window: &WebviewWindow, size: Option<f64>) {
-        let size = size.filter(|size| size.is_finite()).unwrap_or(1.0);
+        let Some(size) = size.filter(|size| size.is_finite()) else {
+            return;
+        };
         let system = size.clamp(0.75, 3.0);
         Scale::change(window, |now| Scale { system, ..now });
     }
