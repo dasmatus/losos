@@ -77,9 +77,8 @@ export function hasSiteSettings(form: SiteForm, app: "cloud" | "repos"): boolean
   return form.options?.options.some((o) => !o.readOnly && own(o.name)) ?? false;
 }
 
-/* One app's settings, under the title the accordion it sits in leaves room
- * for: the app's name is on the accordion. A page with no accordion (the
- * edge's, src/manage/) names the app in `title` instead. */
+/* One app's settings. Its name is on the accordion it sits in; a page with
+ * no accordion (the edge's, src/manage/) names the app in `title` instead. */
 export function SiteSettings({
   form,
   app,
@@ -111,7 +110,7 @@ export function SiteSettings({
   return (
     <>
       {app === "cloud" && cloudRows && (
-        <PaneSection data-testid="site-cloud" title={title ?? t("cloudApps.settings.title")}>
+        <PaneSection data-testid="site-cloud" title={title}>
           <Group>
             {cloud.trash !== null && (
               <NumberRow
@@ -129,7 +128,7 @@ export function SiteSettings({
       )}
 
       {app === "repos" && reposRows && (
-        <PaneSection data-testid="site-repos" title={title ?? t("cloudApps.settings.title")}>
+        <PaneSection data-testid="site-repos" title={title}>
           <Group>
             {repos.signIn !== null && (
               <BoolRow
