@@ -7,8 +7,7 @@
 //
 // As in nix/tests/contacts-browser.ts the box is reached through a SOCKS
 // proxy on the LAN, so pages load at https://mattbox.local/. Pictures go to
-// <out>/pr/. It exits non-zero at the first step that does not happen,
-// after a picture of every open page.
+// <out>/pr/. The first step that fails ends it, after a picture of each page.
 
 const { chromium } = await import(Bun.env.CALENDAR_PLAYWRIGHT ?? "playwright");
 
@@ -36,6 +35,7 @@ async function person(name: string, password: string, { film = false, phone = fa
     reducedMotion: "reduce",
     ignoreHTTPSErrors: true,
   });
+  await context.addInitScript((who) => ["losos-tour", `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, "seen")), name);
   const page = await context.newPage();
   page.setDefaultTimeout(120_000);
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
