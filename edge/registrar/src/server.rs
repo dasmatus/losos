@@ -108,6 +108,7 @@ mod provider;
 mod publish;
 mod relayed;
 mod rent;
+mod rent_submit;
 mod router;
 mod storage;
 mod stores;
@@ -116,7 +117,7 @@ mod tenants;
 mod uplink_list;
 mod vm;
 
-use rent::{ComputeRentReq, RentableComputeConfig};
+use rent::ComputeRentReq;
 use tenants::Tenants;
 
 pub use provider::Discovery;
@@ -1949,70 +1950,17 @@ async fn market_rpc(
     ))
 }
 
-/// `POST /market/compute/rent`: submit a fenced rented-compute job (`SkyPilot`
-/// Phase 4). Admission enforces allow-listed images, resource bounds, and a
-/// fenced job spec (non-root, no host mounts/devices, capped runtime).
+/// `POST /market/compute/rent`: submit a fenced rented-compute job
+/// (`SkyPilot` Phase 4). Free only on the caller's own node; anything else is
+/// paid from one of its compute orders first (`server/rent_submit.rs`).
 async fn market_compute_rent(
     State(st): State<AppState>,
     Json(req): Json<ComputeRentReq>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
-    let _market = market_tenant(&st, &req.auth).await?;
-    let cfg = RentableComputeConfig::load().await?;
-    req.admit(&cfg)?;
-
-    // Runtime behavior: submit a fenced workload to the mesh's Swarm scheduler
-    // in the skypilot-jobs namespace (admission/fencing enforced by manifest).
-    // Best-effort: if the control API is unavailable, report unavailable.
-    let kube = kube_access(&st).await.map_err(|e| match e {
-        ApiError::MeshUnconfigured | ApiError::KubeApi(_) => {
-            ApiError::Market(MarketError::Unavailable("compute cluster unavailable"))
-        }
-        other => other,
-    })?;
-    let id =
-        crate::identity::random_hex(8).unwrap_or_else(|| format!("{}", crate::market::now_secs()));
-    let job_name = format!("rent-{id}");
-    // Owner-local jobs (no billing network) run on the owner's share free.
-    let owner_free = req.network.is_none();
-    let cpu_price = if owner_free {
-        0
-    } else {
-        cfg.compute_price_per_cpu_hour
-    };
-    let mib_price = if owner_free {
-        0
-    } else {
-        cfg.compute_price_per_mib_hour
-    };
-    let job = req.job(&job_name, cpu_price, mib_price);
-    kube_create(
-        &kube,
-        &format!("{}/apis/batch/v1/namespaces/skypilot-jobs/jobs", kube.api),
-        &job,
-    )
-    .await
-    .map_err(|e| match e {
-        ApiError::KubeApi(_) => {
-            ApiError::Market(MarketError::Unavailable("could not submit compute job"))
-        }
-        other => other,
-    })?;
-
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(serde_json::json!({
-            "job": job_name,
-            "namespace": "skypilot-jobs",
-            "state": "submitted",
-            "maxSeconds": req.max_seconds,
-            "metering": {
-                "unit": "compute-seconds",
-                "ownerFree": owner_free,
-                "pricePerCpuHour": cpu_price,
-                "pricePerMibHour": mib_price
-            }
-        })),
-    ))
+    let market = market_tenant(&st, &req.auth).await?;
+    let sharing = sharing_of(&st).await?;
+    let submitted = req.submit(&st, &market, &sharing).await?;
+    Ok((StatusCode::ACCEPTED, Json(submitted)))
 }
 
 /// `GET /market/hardware`: what the operator sells, anonymous like the shelf.

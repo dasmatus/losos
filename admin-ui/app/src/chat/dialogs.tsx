@@ -7,7 +7,6 @@ import {
   type MatrixClient,
   Preset,
   type Room,
-  Visibility,
 } from "matrix-js-sdk";
 import { BotDialog, type BotSave } from "@/bots/bot-dialog";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,7 @@ import { Avatar } from "./avatar";
 import { directPartner, directRooms, localpart, maySend, rememberBots, roomName } from "./model";
 import { TagPersonDialog, type TagPerson } from "./person-tags";
 import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssistant } from "@/lib/api";
+import { isAssistant } from "./room-invites";
 import { slotState } from "./rtc";
 import { boxPeople } from "./session";
 import { Bot, Tag } from "@keyline-icons/react";
@@ -38,13 +38,13 @@ function asPerson(a: TagAssistant, server: string): Found {
   return { user_id: `@${TAG_PREFIX}${a.slug}:${server}`, display_name: a.display };
 }
 
-const ENCRYPTION = { type: EventType.RoomEncryption, state_key: "", content: { algorithm: "m.megolm.v1.aes-sha2" as const } };
+export const ENCRYPTION = { type: EventType.RoomEncryption, state_key: "", content: { algorithm: "m.megolm.v1.aes-sha2" as const } };
 
 export function failed(t: ReturnType<typeof useT>, error: unknown): void {
   toast.error(t("chat.dialog.failed"), error instanceof Error ? error.message : String(error), { help: "chat" });
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2">
       <div>
@@ -61,97 +61,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-export interface NewRoomProps {
-  client: MatrixClient;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onCreated: (roomId: string) => void;
-}
-
-/** A new room: name, topic, who may join, encryption. */
-export function NewRoomDialog({ client, open, onOpenChange, onCreated }: NewRoomProps) {
-  const t = useT();
-  const ids = React.useId();
-  const [name, setName] = React.useState("");
-  const [topic, setTopic] = React.useState("");
-  const [open_, setPublic] = React.useState(false);
-  const [encrypted, setEncrypted] = React.useState(true);
-  const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (open) {
-      setName("");
-      setTopic("");
-      setPublic(false);
-      setEncrypted(true);
-    }
-  }, [open]);
-
-  const create = async (): Promise<void> => {
-    setBusy(true);
-    try {
-      const alias = open_ ? name.trim().toLowerCase().replace(/[^a-z0-9._=-]+/g, "-").replace(/^-+|-+$/g, "") : "";
-      const { room_id } = await client.createRoom({
-        name: name.trim(),
-        ...(topic.trim() !== "" ? { topic: topic.trim() } : {}),
-        preset: open_ ? Preset.PublicChat : Preset.PrivateChat,
-        visibility: open_ ? Visibility.Public : Visibility.Private,
-        ...(alias !== "" ? { room_alias_name: alias } : {}),
-        // A private room can hold calls from the start (MSC4196 asks for
-        // the slot at creation); a public one cannot, until an admin
-        // starts one.
-        initial_state: !encrypted ? [] : open_ ? [ENCRYPTION] : [ENCRYPTION, slotState],
-      });
-      onOpenChange(false);
-      onCreated(room_id);
-    } catch (error) {
-      failed(t, error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} labelledBy="chat-new-room">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void create();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle id="chat-new-room">{t("chat.newRoom.title")}</DialogTitle>
-          <DialogDescription>{t("chat.newRoom.lead")}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="flex flex-col gap-3">
-          <Field>
-            <FieldLabel htmlFor={`${ids}-name`}>{t("chat.newRoom.name")}</FieldLabel>
-            <Input id={`${ids}-name`} value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} autoFocus />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${ids}-topic`}>{t("chat.newRoom.topic")}</FieldLabel>
-            <Textarea id={`${ids}-topic`} value={topic} onChange={(event) => setTopic(event.target.value)} rows={2} maxLength={500} />
-          </Field>
-          <Row label={t("chat.newRoom.public")} hint={open_ ? t("chat.newRoom.publicOn") : t("chat.newRoom.publicOff")}>
-            <Switch isSelected={open_} onChange={(on) => { setPublic(on); if (on) setEncrypted(false); }} aria-label={t("chat.newRoom.public")} />
-          </Row>
-          <Row label={t("chat.newRoom.encrypted")} hint={t("chat.newRoom.encryptedHint")}>
-            <Switch isSelected={encrypted} onChange={setEncrypted} aria-label={t("chat.newRoom.encrypted")} />
-          </Row>
-        </DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("chat.dialog.cancel")}
-          </Button>
-          <Button type="submit" disabled={busy || name.trim() === ""}>
-            {busy && <Spinner size={14} />}
-            {t("chat.dialog.create")}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
-  );
-}
-
 interface Found {
   user_id: string;
   display_name?: string;
@@ -162,7 +71,7 @@ interface Found {
 
 /** People on this box, then the homeserver's directory (people who share a
  *  room, and other servers' people by full ID), matching a search. */
-function PeoplePicker({ client, onPick, onTag, exclude, busy, reload }: { client: MatrixClient; onPick: (userId: string) => void; onTag?: (person: TagPerson) => void; exclude: Set<string>; busy: string | null; reload: number }) {
+export function PeoplePicker({ client, onPick, onTag, exclude, busy, reload, compact = false }: { client: MatrixClient; onPick: (userId: string) => void; onTag?: (person: TagPerson) => void; exclude: Set<string>; busy: string | null; reload: number; compact?: boolean }) {
   const t = useT();
   const [term, setTerm] = React.useState("");
   const [found, setFound] = React.useState<Found[] | null>(null);
@@ -238,8 +147,8 @@ function PeoplePicker({ client, onPick, onTag, exclude, busy, reload }: { client
   }, [client, term, exclude, onBox]);
   return (
     <div className="flex flex-col gap-2">
-      <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder={t("chat.people.search")} aria-label={t("chat.people.search")} autoFocus />
-      <ul className="max-h-72 overflow-y-auto">
+      <Input value={term} onChange={(event) => setTerm(event.target.value)} placeholder={t("chat.people.search")} aria-label={t("chat.people.search")} autoFocus={!compact} />
+      <ul className={cn("overflow-y-auto", compact ? "max-h-28" : "max-h-72")}>
         {found === null && (
           <li className="flex justify-center p-4">
             <Spinner size={16} />
@@ -293,12 +202,11 @@ export async function openDirect(client: MatrixClient, userId: string): Promise<
   /* Tag assistants have no client crypto: Megolm in a bot DM means the
    * listener never sees the ask, and the person gets "unable to decrypt".
    * The application service posts in the clear; keep the room that way. */
-  const withBot = /^@tag-[^:]+:/.test(userId);
   const { room_id } = await client.createRoom({
     is_direct: true,
     invite: [userId],
     preset: Preset.TrustedPrivateChat,
-    initial_state: withBot ? [] : [ENCRYPTION, slotState],
+    initial_state: isAssistant(userId) ? [] : [ENCRYPTION, slotState],
   });
   const content = { ...((client.getAccountData(EventType.Direct)?.getContent() ?? {}) as Record<string, string[]>) };
   content[userId] = [...(content[userId] ?? []), room_id];
@@ -306,7 +214,14 @@ export async function openDirect(client: MatrixClient, userId: string): Promise<
   return room_id;
 }
 
-export function StartChatDialog({ client, open, onOpenChange, onCreated }: NewRoomProps) {
+interface StartChatProps {
+  client: MatrixClient;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCreated: (roomId: string) => void;
+}
+
+export function StartChatDialog({ client, open, onOpenChange, onCreated }: StartChatProps) {
   const t = useT();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [tagging, setTagging] = React.useState<TagPerson | null>(null);
@@ -412,43 +327,6 @@ export function StartChatDialog({ client, open, onOpenChange, onCreated }: NewRo
         />
       )}
     </>
-  );
-}
-
-export function InviteDialog({ client, room, open, onOpenChange }: { client: MatrixClient; room: Room; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const t = useT();
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const exclude = React.useMemo(
-    () => new Set(room.getMembers().filter((m) => m.membership === KnownMembership.Join || m.membership === KnownMembership.Invite).map((m) => m.userId)),
-    [room, open],
-  );
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} labelledBy="chat-invite">
-      <DialogHeader>
-        <DialogTitle id="chat-invite">{t("chat.invite.title", { room: roomName(room) })}</DialogTitle>
-      </DialogHeader>
-      <DialogBody>
-        {open && (
-          <PeoplePicker
-            client={client}
-            exclude={exclude}
-            busy={busy}
-            reload={0}
-            onPick={(userId) => {
-              setBusy(userId);
-              client
-                .invite(room.roomId, userId)
-                .then(() => {
-                  toast.done(t("chat.invite.sent", { name: localpart(userId) }));
-                  onOpenChange(false);
-                })
-                .catch((error: unknown) => failed(t, error))
-                .finally(() => setBusy(null));
-            }}
-          />
-        )}
-      </DialogBody>
-    </Dialog>
   );
 }
 

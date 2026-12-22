@@ -171,7 +171,7 @@ ako obyčajný text.
 
 Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
-![Konverzácia s Evou v LosOS Chat: jej vlákno je riadok pod jej menom v zozname a vedľa je jej správa s reakciami a odpoveďou vo vlákne, obrázok, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
+![Jurajova konverzácia s Evou Lipkovou v LosOS Chat: jej vlákno je riadok pod Eviným menom v zozname a vedľa je jeho upravená správa o časoch spúšťania, jej otázka s dvoma reakciami a odpoveďou vo vlákne, jeho odpoveď s obrázkom, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
 
 ## GIFy
 

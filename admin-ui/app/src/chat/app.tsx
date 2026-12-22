@@ -25,10 +25,11 @@ import { recordNotification } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
-import { AnchorView, useHashAnchor } from "./anchor";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
-import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
+import { failed, ImageViewer, JoinDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
+import { InviteDialog } from "./invite";
+import { NewRoomDialog } from "./new-room";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
 import { SensitivePopup } from "./secure/popup";
@@ -39,7 +40,7 @@ import { joinLinkedRoom, linkedCall, linkedRoom, withoutCall, withoutLink, withU
 import { useDetailsOn } from "@/components/details";
 import { isPresenting } from "@/lib/presenting";
 import { blackOut } from "@/lib/sensitive";
-import { directPartner, directRooms, isSpace, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
+import { directPartner, directRooms, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
 import { type OpenPlace, placeHash, useChatPlace } from "./route";
 import { useKeptConversations } from "./use-conversations";
 import { RoomList } from "./room-list";
@@ -51,7 +52,7 @@ import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, s
 import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
-import { ArrowLeft, Bell, Bot, Key, Lock, MessageSquare, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ArrowLeft, Bell, Key, Lock, MessageSquare, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), beside their
  * sidebar, over the whole window as a document in LosOS Office is: one card
@@ -250,7 +251,6 @@ function ChatHome({ signed }: { signed: Signed }) {
   const me = client.getSafeUserId();
   const [{ room: current, thread }, setCurrent] = useChatPlace();
   const superDuperRoute = useSuperDuperRoute();
-  const [anchorId, setAnchorId] = useHashAnchor();
   const [dialog, setDialog] = React.useState<"room" | "chat" | "join" | "invite" | "settings" | "security" | null>(null);
   const [verification, setVerification] = React.useState<VerificationRequest | null>(null);
   const [trust, recheck] = useTrust(client);
@@ -339,14 +339,10 @@ function ChatHome({ signed }: { signed: Signed }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Card className="flex min-h-0 flex-1 overflow-hidden" data-chat-frame="">
-        {anchorId !== null ? (
-          <AnchorView onBack={() => setAnchorId(null)} />
-        ) : (
-          <>
-            <section
-              aria-label={t("chat.list.label")}
-              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
-            >
+        <section
+          aria-label={t("chat.list.label")}
+          className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
+        >
           <div className="flex h-14 shrink-0 items-center gap-1 border-b border-hair px-4">
             <Hint text={t("chat.summary", { id: me })}>
               <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("chat.list.label")}</h1>
@@ -356,9 +352,6 @@ function ChatHome({ signed }: { signed: Signed }) {
                 <KeylineIcon icon={Bell} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               </Button>
             )}
-            <Button variant="ghost" size="icon-sm" aria-label={t("chat.anchor.open")} title={t("chat.anchor.open")} onClick={() => setAnchorId("")}>
-              <KeylineIcon icon={Bot} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </Button>
             <Button variant="ghost" size="icon-sm" aria-label={t("chat.security.title")} title={t("chat.security.title")} data-trust={trust} onClick={() => setDialog("security")}>
               <KeylineIcon icon={Key} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
@@ -397,8 +390,6 @@ function ChatHome({ signed }: { signed: Signed }) {
               </EmptyHeader>
             </Empty>
           </section>
-        )}
-          </>
         )}
       </Card>
 

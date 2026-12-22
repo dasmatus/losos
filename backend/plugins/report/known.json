@@ -14,6 +14,16 @@
       "when": ["could not resolve host", "couldn't resolve host", "unable to download", "temporary failure in name resolution"]
     },
     {
+      "id": "stood-still",
+      "page": "troubleshooting/stood-still",
+      "title": {
+        "en": "The box stood still",
+        "sk": "Zariadenie zastalo",
+        "de": "Die Box stand still"
+      },
+      "when": ["the box stood still"]
+    },
+    {
       "id": "installer-no-network",
       "page": "start/install",
       "title": { "en": "Install LosOS", "sk": "Inštalácia LosOS", "de": "LosOS installieren" },

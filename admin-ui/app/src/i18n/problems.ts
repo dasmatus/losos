@@ -72,6 +72,11 @@ export default defineMessages({
     sk: "{subject} bol zastavený: zariadeniu došla pamäť",
     de: "{subject} wurde beendet: der Box ging der Speicher aus",
   },
+  "problems.kind.stoodStill": {
+    en: "The box stood still for more than a minute",
+    sk: "Zariadenie na viac ako minútu zastalo",
+    de: "Die Box stand länger als eine Minute still",
+  },
   "problems.kind.failed": {
     en: "{subject} stopped with an error ({result})",
     sk: "{subject} skončil chybou ({result})",
@@ -100,6 +105,7 @@ export default defineMessages({
   "problems.badge.failed": { en: "Error", sk: "Chyba", de: "Fehler" },
   "problems.badge.crashed": { en: "Crash", sk: "Pád", de: "Absturz" },
   "problems.badge.outOfMemory": { en: "Out of memory", sk: "Málo pamäte", de: "Kein Speicher" },
+  "problems.badge.stoodStill": { en: "Stood still", sk: "Zastavenie", de: "Stillstand" },
   "problems.badge.documented": {
     en: "In the handbook: {title}",
     sk: "V príručke: {title}",

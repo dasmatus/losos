@@ -23,11 +23,11 @@ async function append(path: string, line: string) {
 
 const { chromium } = await import(`${Bun.env.PLAYWRIGHT_CORE}/index.mjs`);
 
-const HOST = 'mattbox.local';
+const HOST = 'teambox.local';
 const BASE = `https://${HOST}`;
 const OUT = '/tmp/shots';
 const PROFILE = '/tmp/shots-profile';
-const NAME = 'matus';
+const NAME = 'juraj';
 const PASSWORD = Bun.env.MAIL_SCREENS_PASSWORD ?? '';
 const VIEWPORT = { width: 1280, height: 900 };
 // The caret is the film's to draw.
@@ -131,17 +131,17 @@ async function mail(first: string) {
   const context = await browser();
   const page = await signedIn(context);
   await page.goto(`${BASE}/mail`);
-  const row = page.getByRole('button', { name: /Photos from the lake/ });
+  const row = page.getByRole('button', { name: /Yearly OSHA retraining: pick a slot/ });
   await row.waitFor({ timeout: 120_000 });
-  await shot(page, name('inbox'), 'the inbox with mail from Eva and Peter', { kind: 'click', target: 'message' }, {
+  await shot(page, name('inbox'), 'the inbox with mail from Eva, Peter and Lucia', { kind: 'click', target: 'message' }, {
     message: await target(row),
   });
 
   await row.click();
   const reply = page.getByRole('button', { name: 'Reply', exact: true });
   await reply.waitFor();
-  await page.getByText('the boat at sunset', { exact: false }).first().waitFor();
-  await shot(page, name('message'), "Eva's message, opened", { kind: 'click', target: 'reply' }, {
+  await page.getByText('compulsory OSHA safety retraining', { exact: false }).first().waitFor();
+  await shot(page, name('message'), "Lucia's message, opened", { kind: 'click', target: 'reply' }, {
     reply: await target(reply),
   });
 
@@ -153,7 +153,7 @@ async function mail(first: string) {
   await page.keyboard.press('Control+Home');
   const send = dialog.getByRole('button', { name: 'Send', exact: true });
   await shot(page, name('reply'), 'a reply, ready to write', { kind: 'type', target: 'body' }, { body: await target(body) });
-  const words = 'They look great, send the rest when you can.'.split(' ');
+  const words = 'Tuesday at 9:00 works for me. Thanks, Lucia.'.split(' ');
   for (const [i, word] of words.entries()) {
     const last = i === words.length - 1;
     await page.keyboard.type(last ? word : `${word} `);
@@ -170,7 +170,7 @@ async function mail(first: string) {
   await dialog.waitFor({ state: 'detached' });
   await noToasts(page);
   await page.getByRole('navigation', { name: 'Folders' }).getByRole('button', { name: /Sent/ }).click();
-  await page.getByRole('button', { name: /Re: Photos from the lake/ }).waitFor({ timeout: 60_000 });
+  await page.getByRole('button', { name: /Re: Yearly OSHA retraining: pick a slot/ }).waitFor({ timeout: 60_000 });
   await shot(page, name('sent'), 'the reply, in Sent');
   await context.close();
 }
@@ -183,17 +183,17 @@ async function folders(first: string) {
   await page.goto(`${BASE}/mail`);
   // The tree is the wide screen's; the row of folders is hidden at this size.
   const tree = page.getByRole('navigation', { name: 'Folders' }).filter({ has: page.getByRole('heading') });
-  const losos = tree.locator('[data-folder="LosOS box"]');
+  const losos = tree.locator('[data-folder="Salmon Linux"]');
   await losos.waitFor({ timeout: 120_000 });
-  await page.getByRole('button', { name: /Photos from the lake/ }).waitFor();
-  await shot(page, name('folder-tree'), 'the folders as a tree: LosOS box inside Projects', { kind: 'click', target: 'folder' }, {
+  await page.getByRole('button', { name: /Yearly OSHA retraining: pick a slot/ }).waitFor();
+  await shot(page, name('folder-tree'), 'the folders as a tree: Salmon Linux inside Projects', { kind: 'click', target: 'folder' }, {
     folder: await target(losos),
   });
 
   await losos.click();
-  const filed = page.getByRole('button', { name: /Backup log: Sunday/ });
+  const filed = page.getByRole('button', { name: /Build log: Sunday/ });
   await filed.waitFor({ timeout: 60_000 });
-  await shot(page, name('filed'), "Peter's backup log, filed here by a filter, read and flagged", { kind: 'none' }, {
+  await shot(page, name('filed'), "Peter's build log, filed here by a filter, read and flagged", { kind: 'none' }, {
     message: await target(filed),
   });
 
@@ -208,18 +208,18 @@ async function folders(first: string) {
   const dialog = page.getByRole('dialog');
   const field = dialog.getByLabel('Name');
   await field.waitFor();
-  await field.pressSequentially('Receipts');
+  await field.pressSequentially('Customers');
   const create = dialog.getByRole('button', { name: 'Create' });
   await shot(page, name('new-folder'), 'a new folder, named', { kind: 'click', target: 'create' }, { create: await target(create) });
   await create.click();
   await dialog.waitFor({ state: 'detached' });
   await noToasts(page);
-  await page.getByRole('heading', { level: 2, name: 'Receipts' }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'Customers' }).waitFor();
   await shot(page, name('new-folder-open'), 'the new folder, open and empty');
 
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const filters = page.getByRole('dialog');
-  const backups = filters.locator('[data-filter="Backup reports"]');
+  const backups = filters.locator('[data-filter="Build reports"]');
   await backups.waitFor();
   await shot(page, name('filters'), 'the filters, in the order they run', { kind: 'click', target: 'edit' }, {
     edit: await target(backups.getByRole('button', { name: 'Edit' })),
@@ -227,7 +227,7 @@ async function folders(first: string) {
   await backups.getByRole('button', { name: 'Edit' }).click();
   const editor = page.getByRole('dialog');
   await editor.getByLabel('Name').waitFor();
-  await shot(page, name('filter'), "a filter: Peter's backup mail goes to LosOS box, read and flagged");
+  await shot(page, name('filter'), "a filter: Peter's build mail goes to Salmon Linux, read and flagged");
   await editor.getByRole('button', { name: 'Cancel' }).click();
   await context.close();
 }

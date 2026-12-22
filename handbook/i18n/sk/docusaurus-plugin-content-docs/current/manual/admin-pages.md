@@ -56,7 +56,7 @@ zariadenie, ktoré samo prihlasuje ľudí.
 ## Vyhľadávanie \{#search}
 
 Lupa v hornej časti bočného panela otvorí jeden zoznam, ktorý nájde stránky,
-konverzácie, aplikácie, súbory, repozitáre aj úlohy. Na ktorejkoľvek správcovskej stránke ho
+konverzácie, aplikácie, súbory, poznámky, repozitáre aj úlohy. Na ktorejkoľvek správcovskej stránke ho
 otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P), rovnako Ctrl+K (na Macu Cmd+K)
 a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 
@@ -66,6 +66,8 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
   názvy ostávajú v tomto prehliadači do odhlásenia a správy sa neprehľadávajú
 - aplikácie v LosOS Cloud a LosOS Repos
 - súbory a priečinky v LosOS Cloud, podľa mena
+- [poznámky](notes-and-knowledge-bases#find-a-note), podľa mena aj slov v
+  nich, a ich štítky po znaku `#`
 - LosOS Sheets a vaše zošity, podľa mena
 - repozitáre v LosOS Repos
 - úlohy v LosOS Repos, podľa slov alebo kľúča ako `BT-12`; keď nič

@@ -59,7 +59,7 @@ Personen anmeldet.
 ## Suche \{#search}
 
 Die Lupe oben in der Seitenleiste öffnet eine Liste, die Seiten,
-Unterhaltungen, Apps, Dateien, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
+Unterhaltungen, Apps, Dateien, Notizen, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
 Admin-Seite ebenfalls (Cmd+Umschalt+P auf einem Mac), ebenso Strg+K (Cmd+K
 auf einem Mac), und genauso ein Doppelpunkt, den du irgendwo außerhalb eines
 Textfelds tippst. Sie findet:
@@ -71,6 +71,8 @@ Textfelds tippst. Sie findet:
   Nachrichten werden nicht durchsucht
 - die Apps in LosOS Cloud und LosOS Repos
 - Dateien und Ordner in LosOS Cloud, nach Namen
+- [Notizen](notes-and-knowledge-bases#find-a-note), nach Namen und nach den
+  Wörtern darin, und ihre Tags nach einem `#`
 - LosOS Sheets und deine Arbeitsbücher, nach Namen
 - Repositorys in LosOS Repos
 - Issues in LosOS Repos, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
