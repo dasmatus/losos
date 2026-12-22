@@ -51,8 +51,8 @@ async function person(name: string, colorScheme = "dark", locale = "en-US") {
     locale,
     timezoneId: "Europe/Bratislava",
     reducedMotion: "reduce", ignoreHTTPSErrors: true, acceptDownloads: true,
-    // Settings folds open and the member tour seen, so neither covers a page.
-    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: Object.entries({ "losos-settings-folds": "open", "losos-tour": "seen", [`losos-tour:${name}`]: "seen" }).map(([key, value]) => ({ name: key, value })) }] },
+    // Settings folds open, the member tour seen and the mesh and trust notices put away, so none covers a page.
+    storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: Object.entries({ "losos-settings-folds": "open", "losos-tour": "seen", "losos-mesh-notice": "dismissed", "losos.installOffer.trustDismissed": "1", [`losos-tour:${name}`]: "seen" }).map(([key, value]) => ({ name: key, value })) }] },
   });
   // Each has taken their tour (src/tour/) here before; first loads are slow under emulation.
   await context.addInitScript((who) => ["losos-tour", `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, "seen")), name);
