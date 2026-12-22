@@ -245,13 +245,13 @@ async function openCloud(path: string, { office = true }: { office?: boolean } =
 
 await check('in LosOS Cloud a document opens in Office, in the same frame as the box\'s pages', async () => {
   const { page, context, errors, opened } = await openCloud('/cloud/files');
-  const doc = page.getByRole('link', { name: 'Trip plan.docx' }).first();
-  await doc.waitFor();
+  await page.getByRole('link', { name: 'Trip plan.docx' }).first().waitFor();
   await page.waitForFunction(() =>
     [...document.querySelectorAll('a')].some((a) => a.getAttribute('href') === '/cloud/office/42'),
   );
   await Promise.all([page.waitForRequest('**/office/open'), page.goto(`${origin}/cloud/office/42`)]);
   await page.getByRole('button', { name: 'Back to files' }).first().waitFor();
+  for (let tries = 0; opened.length === 0 && tries < 50; tries += 1) await page.waitForTimeout(100);
   assert.deepEqual(opened, ['42']);
   await page.getByRole('button', { name: 'Back to files' }).first().click();
   await page.waitForURL(/\/cloud\/files/);
