@@ -591,9 +591,9 @@
             # (backend/plugins/problems).
             ./modules/problems.nix
             ./modules/identity.nix
-            # LosOS Login and the admin pages' web UI as Podman quadlets,
-            # off by default (lososInternal.quadlets, nix/tests/quadlets.nix):
-            # each its own systemd unit, so a boot times each service apart.
+            # The admin pages' web UI as a Podman quadlet, off by default
+            # (lososInternal.quadlets, nix/tests/quadlets.nix): its own
+            # systemd unit, so a boot times it apart.
             ./modules/quadlets.nix
             # LosOS Chat: Synapse as the shared user while the box shares
             # its storage in a mesh, behind LosOS Login (backend/src/chat.rs).

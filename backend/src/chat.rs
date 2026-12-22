@@ -15,7 +15,7 @@
 //!     end-to-end keys stay valid.
 //!   * nginx asks [`Chat::authorize`] about every request to the client and
 //!     media APIs (`/internal/chat/authz`). It wants a live LosOS Login
-//!     session (it asks Authelia with the request's own cookie), a person who
+//!     session (it asks LosOS Login with the request's own cookie), a person who
 //!     is still on the box and not held to their own account, and, when the
 //!     request carries a Matrix token, a token of that same person. So a
 //!     person who signs out of LosOS Login, or is removed there, loses chat
@@ -221,7 +221,7 @@ pub struct Config {
     pub server_name: String,
     /// The application service token, read at each use.
     pub as_token_file: PathBuf,
-    /// `host:port` of LosOS Login (Authelia) on loopback.
+    /// `host:port` of LosOS Login on loopback.
     pub login: String,
     /// Whether other servers may reach this one.
     pub federation: bool,
@@ -371,7 +371,7 @@ impl Chat {
         match Config::from_env() {
             Some(config) => {
                 let homeserver = Box::new(Loopback(config.homeserver.clone()));
-                let gate = Box::new(Authelia(config.login.clone()));
+                let gate = Box::new(LoginService(config.login.clone()));
                 Chat::new(config, homeserver, gate)
             }
             None => Chat::off(),
@@ -1587,11 +1587,11 @@ impl Homeserver for Loopback {
     }
 }
 
-/// LosOS Login (Authelia) on loopback, asked the question nginx asks it
+/// LosOS Login on loopback, asked the question nginx asks it
 /// before every `/api/` request.
-pub struct Authelia(pub String);
+pub struct LoginService(pub String);
 
-impl LoginGate for Authelia {
+impl LoginGate for LoginService {
     fn ask(&self, asked: &Asked) -> Result<Option<(String, Vec<String>)>, ChatError> {
         let cookie = asked.cookie.as_deref().unwrap_or("");
         for v in [
