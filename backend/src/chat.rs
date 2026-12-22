@@ -15,11 +15,11 @@
 //!     end-to-end keys stay valid.
 //!   * nginx asks [`Chat::authorize`] about every request to the client and
 //!     media APIs (`/internal/chat/authz`). It wants a live LosOS Login
-//!     session (the request's own cookie), a person who is still on the box
-//!     and not held to their own account, and, when the request carries a
-//!     Matrix token, a token of that same person. So a person who signs out
-//!     of LosOS Login, or is removed there, loses chat at their next request,
-//!     and a token copied out of one browser opens nothing in another.
+//!     session (it asks LosOS Login with the request's own cookie), a person who
+//!     is still on the box and not held to their own account, and, when the
+//!     request carries a Matrix token, a token of that same person. So a person
+//!     who signs out of LosOS Login, or is removed there, loses chat at their
+//!     next request, and a token copied out of one browser opens nothing in another.
 //!   * Removing a person ([`Chat::close`]) also signs every one of their
 //!     devices out of Synapse, so nothing they held keeps working anywhere.
 //!   * Other Matrix apps (Element and the rest) sign in through LosOS
@@ -36,6 +36,7 @@
 //! is never chunked), behind the two traits below so the logic is tested
 //! without either server.
 
+mod assistants;
 mod joined;
 
 use std::collections::{BTreeSet, HashMap};
@@ -219,7 +220,7 @@ pub struct Config {
     pub server_name: String,
     /// The application service token, read at each use.
     pub as_token_file: PathBuf,
-    /// `host:port` of LosOS Login (Authelia) on loopback.
+    /// `host:port` of LosOS Login on loopback.
     pub login: String,
     /// Whether other servers may reach this one.
     pub federation: bool,
@@ -369,7 +370,7 @@ impl Chat {
         match Config::from_env() {
             Some(config) => {
                 let homeserver = Box::new(Loopback(config.homeserver.clone()));
-                let gate = Box::new(Authelia(config.login.clone()));
+                let gate = Box::new(LoginService(config.login.clone()));
                 Chat::new(config, homeserver, gate)
             }
             None => Chat::off(),
@@ -1380,41 +1381,6 @@ impl Chat {
         }
         Ok(())
     }
-
-    /// One pull of the application service's own `/sync`: everything on
-    /// this box's rooms, since `since`. LosOS Tag's listener cross-reads
-    /// it for `@handle`s; when `since` is `None` the homeserver hands the
-    /// room list at once and `next_batch` where the live one goes on.
-    pub(crate) fn sync(&self, since: Option<&str>) -> Result<(String, Value), ChatError> {
-        let inner = self.inner()?;
-        let token = inner.as_token()?;
-        let since = match since {
-            Some(since) => format!("&since={}", encode(since)),
-            None => String::new(),
-        };
-        let pulled = inner.homeserver.call(
-            "GET",
-            &format!("/_matrix/client/v3/sync?set=offline&timeout=0{since}"),
-            &token,
-            None,
-        )?;
-        if pulled.status != 200 {
-            return Err(ChatError::Homeserver {
-                status: pulled.status,
-                errcode: pulled.errcode(),
-            });
-        }
-        let next_batch = pulled
-            .body
-            .get("next_batch")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or(ChatError::Homeserver {
-                status: 200,
-                errcode: "the sync answer names no next_batch".to_string(),
-            })?;
-        Ok((next_batch, pulled.body))
-    }
 }
 
 impl Inner {
@@ -1620,11 +1586,11 @@ impl Homeserver for Loopback {
     }
 }
 
-/// LosOS Login (Authelia) on loopback, asked the question nginx asks it
+/// LosOS Login on loopback, asked the question nginx asks it
 /// before every `/api/` request.
-pub struct Authelia(pub String);
+pub struct LoginService(pub String);
 
-impl LoginGate for Authelia {
+impl LoginGate for LoginService {
     fn ask(&self, asked: &Asked) -> Result<Option<(String, Vec<String>)>, ChatError> {
         let cookie = asked.cookie.as_deref().unwrap_or("");
         for v in [

@@ -108,11 +108,10 @@ impl Service {
             public: &public,
         };
         match self.pairing.answer(ws, &card).await {
-            Ok(peer) => {
-                if self.index.pair(&peer).await.is_ok() {
-                    eprintln!("<5>hivemind: paired with {}", peer.name);
-                }
-            }
+            Ok(peer) => match self.index.pair(&peer).await {
+                Ok(()) => eprintln!("<5>hivemind: paired with {}", peer.name),
+                Err(e) => eprintln!("<3>hivemind: {} could not be pinned: {e:?}", peer.name),
+            },
             Err(e) => eprintln!("<4>hivemind: a pairing was refused: {e:?}"),
         }
     }

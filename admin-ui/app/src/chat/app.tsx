@@ -25,10 +25,11 @@ import { cn } from "@/lib/utils";
 import { PaneHeader } from "@/screens/settings/rows";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
-import { AnchorView, useHashAnchor } from "./anchor";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
-import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
+import { failed, ImageViewer, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
+import { NewRoomDialog } from "./new-room";
+import { RoomDialogs } from "./room-dialogs";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
 import { SensitivePopup } from "./secure/popup";
@@ -309,7 +310,6 @@ function ChatHome({ signed }: { signed: Signed }) {
   const me = client.getSafeUserId();
   const [current, setCurrent] = useHashRoom();
   const superDuperRoute = useSuperDuperRoute();
-  const [anchorId, setAnchorId] = useHashAnchor();
   const [space, setSpace] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState("");
   const [dialog, setDialog] = React.useState<"room" | "space" | "chat" | "join" | "invite" | "settings" | "security" | null>(null);
@@ -415,12 +415,6 @@ function ChatHome({ signed }: { signed: Signed }) {
               <KeylineIcon icon={Bell} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             </Button>
           )}
-          {anchorId === null && (
-            <Button variant="secondary" onClick={() => setAnchorId("")}>
-              <KeylineIcon icon={Bot} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              <span className="max-sm:hidden">{t("chat.anchor.open")}</span>
-            </Button>
-          )}
           <Button onClick={() => setDialog("chat")}>
             <KeylineIcon icon={UserPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("chat.list.newChat")}
@@ -443,14 +437,10 @@ function ChatHome({ signed }: { signed: Signed }) {
       <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
 
       <Card className="flex h-[min(46rem,calc(100dvh-15rem))] min-h-[26rem] overflow-hidden">
-        {anchorId !== null ? (
-          <AnchorView onBack={() => setAnchorId(null)} />
-        ) : (
-          <>
-            <section
-              aria-label={t("chat.list.label")}
-              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
-            >
+        <section
+          aria-label={t("chat.list.label")}
+          className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
+        >
           <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{spaceRoom !== null ? roomName(spaceRoom) : t("chat.list.label")}</h2>
             <Button variant="ghost" size="icon-sm" aria-label={t("chat.security.title")} title={t("chat.security.title")} data-trust={trust} onClick={() => setDialog("security")}>
@@ -500,8 +490,6 @@ function ChatHome({ signed }: { signed: Signed }) {
             </Empty>
           </section>
         )}
-          </>
-        )}
       </Card>
 
       <NewRoomDialog client={client} open={dialog === "room"} onOpenChange={(o) => setDialog(o ? "room" : null)} space={space} onCreated={setCurrent} />
@@ -527,17 +515,7 @@ function ChatHome({ signed }: { signed: Signed }) {
       <StartChatDialog client={client} open={dialog === "chat"} onOpenChange={(o) => setDialog(o ? "chat" : null)} onCreated={setCurrent} />
       <JoinDialog client={client} open={dialog === "join"} onOpenChange={(o) => setDialog(o ? "join" : null)} onJoined={setCurrent} space={space} />
       {room !== null && (
-        <>
-          <InviteDialog client={client} room={room} open={dialog === "invite"} onOpenChange={(o) => setDialog(o ? "invite" : null)} />
-          <RoomSettingsDialog
-            client={client}
-            room={room}
-            open={dialog === "settings"}
-            onOpenChange={(o) => setDialog(o ? "settings" : null)}
-            onLeft={() => setCurrent(null)}
-            onInvite={() => setDialog("invite")}
-          />
-        </>
+        <RoomDialogs client={client} room={room} open={dialog === "invite" || dialog === "settings" ? dialog : null} onOpen={setDialog} onLeft={() => setCurrent(null)} />
       )}
       <SecurityDialog
         client={client}

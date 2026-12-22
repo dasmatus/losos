@@ -36,15 +36,10 @@ In scope, the appliance's own surfaces:
 Out of scope: the demo hosts, a box whose owner gave you an account, and
 reports that the admin token is powerful — the model documents that it is.
 
-One boundary belongs to someone else. LosOS Login is Authelia, as this
-repository wires it (`modules/identity.nix`): a flaw in Authelia itself —
-its sessions, its storage backends, its web server — should be reported
-upstream, at
-[Authelia's security policy](https://github.com/authelia/authelia/blob/master/SECURITY.md).
-How the box wires it is still ours: the `auth_request` pass nginx makes,
-the people file lososd writes, the bearer-token bypass that keeps the
-spare key working. If you cannot tell which side of that line your finding
-is on, report it here and it will be forwarded.
+LosOS Login (`backend/src/signon/`, `modules/login.nix`) is the box's own
+sign-in service and in scope: its sessions, second factors, OAuth device
+flow and page, the `auth_request` pass nginx makes, the people file lososd
+writes, and the bearer-token bypass that keeps the spare key working.
 
 ## Handling
 
