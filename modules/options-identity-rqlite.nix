@@ -30,13 +30,13 @@
     join = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Optional rqlite peer HTTP addresses to join an existing Raft cluster across Swarm nodes.";
+      description = "Raft addresses (host:raftPort) of rqlite peers to join across Swarm nodes. Needs advertiseAddr.";
     };
 
     advertiseAddr = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Optional host or IP advertised to Raft peers in a multi-node Swarm.";
+      description = "Host or IP the other rqlite nodes reach this one at. Unset, the store listens on loopback only.";
     };
   };
 }
