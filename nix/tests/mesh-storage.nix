@@ -23,9 +23,9 @@
 #   path between the appliances — not a volume written on one box and read on
 #   another. Firewalls are off, so reachability says something about the LAN,
 #   not about the appliance's real port posture.
-# The mesh join is stubbed as in cluster-vm.nix; tokens are fixtures and
+# The mesh join is stubbed; tokens are fixtures and
 # the script joins with the real `docker swarm join`.
-# Local-only gate, like nix/tests/cluster-vm.nix.
+# Local-only gate.
 { pkgs }:
 
 let

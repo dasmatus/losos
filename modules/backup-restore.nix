@@ -6,7 +6,6 @@
   lib,
   domains,
   mail,
-  k3s,
   cloudDb,
   gitDb,
   forumDb,
@@ -16,9 +15,6 @@
 }:
 
 let
-  # The local cluster's containerd (modules/cluster.nix, `localCriSocket`):
-  # the box's own pods are the ones holding the app data.
-  localCri = "unix:///run/containerd/containerd.sock";
   mailPlanMarker = "/home/shared/data/mail/plan.sha256";
 in
 {
@@ -28,16 +24,9 @@ in
     "losos-sheets.service"
     "losos-forum.service"
   ]
-  ++ lib.optional mail "losos-mail.service"
-  ++ [ "k3s.service" ];
+  ++ lib.optional mail "losos-mail.service";
 
   stopped = ''
-    ${lib.optionalString k3s ''
-      # Stopping k3s leaves its pods running; stop them through the
-      # runtime so nothing writes while the files are swapped.
-      crictl --runtime-endpoint ${localCri} pods --quiet \
-        | xargs -r crictl --runtime-endpoint ${localCri} stopp || true
-    ''}
     # A backup from before the rename holds LosOS Git's state under its old
     # name; it goes back under the new one.
     if [ ! -d "$out/var/lib/losos-repos" ] && [ -d "$out/var/lib/losos-git" ]; then

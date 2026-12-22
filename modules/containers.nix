@@ -11,10 +11,9 @@
 # This file used to *define* the services as well, as systemd-nspawn
 # containers on private veths (10.231.1.2 and 10.231.2.2) with NAT for egress.
 # All of that is gone: LosOS Cloud and LosOS Repos run on the host, and the
-# local cluster (modules/cluster.nix) runs only the `shared` apps.
+# owner's apps are rootless containers (modules/apps/, modules/quadlets.nix).
 #
-# The local cluster runs no CNI (--flannel-backend=none), so its pods share the
-# host's network namespace and bind 127.0.0.1. That is why the routes below
+# Those containers share the host's network namespace and bind 127.0.0.1. That is why the routes below
 # proxy to loopback and to sockets instead of container addresses — and why
 # `lanOnly` lost a layer of depth. That loss is spelled out where the guard is defined;
 # do not re-add a deny rule for a subnet that no longer exists.
@@ -997,9 +996,8 @@ in
   # ── Firewall ──────────────────────────────────────────────────────────────
   # Nginx owns :80 and nothing else on the box holds a public port: LosOS
   # Git binds a Unix socket and 127.0.0.1 (modules/repos.nix), LosOS Cloud a
-  # socket (modules/cloud.nix), the lososd API is loopback, and neither k3s
-  # instance adds to allowedTCPPorts, so 6443/9345/10250/10260 stay closed
-  # against NixOS' default-deny firewall. The port is opened whenever the front
+  # socket (modules/cloud.nix), the lososd API is loopback, and the
+  # Docker daemons listen on Unix sockets. The port is opened whenever the front
   # vhost has any route to serve — the admin SPA, LosOS Cloud or Git — because
   # gating it on the admin flag alone took the service routes down with the
   # dashboard.

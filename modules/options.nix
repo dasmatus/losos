@@ -780,7 +780,7 @@ in
     # a cohesive security policy" — so modules/hardening.nix splits the safe
     # part from the parts that can break something, and the second group is
     # opt-in. Every flag is asserted in nix/tests/hardening.nix, which also asserts
-    # that nothing here blocks the kernel surface k3s, Docker Swarm and
+    # that nothing here blocks the kernel surface Docker Swarm and
     # containerd need.
     hardening.enable = lib.mkOption {
       type = lib.types.bool;
@@ -817,7 +817,7 @@ in
         (environment.memoryAllocator.provider). Be clear about the blast
         radius: it works by LD_PRELOAD, so it covers the host's dynamically
         linked processes (nginx, resolved, lososd) and neither the static Go
-        binaries of k3s/containerd/dockerd nor anything inside a container, which has
+        binaries of containerd/dockerd nor anything inside a container, which has
         its own rootfs. A real hardening win over a smaller surface than it
         first appears, at a throughput and memory cost.
       '';
@@ -1160,21 +1160,11 @@ in
     };
 
     # ── Compute mesh (appliance side) ───────────────────────────────────────
-    # Two container layers run on the appliance and they are deliberately
-    # different. See
-    # docs/superpowers/specs/2026-09-09-k3s-mesh-design.md.
-    #
-    #   LOCAL  services.k3s, role=server, /var/lib/rancher/k3s — runs THIS
-    #          box's `shared` apps from the catalogue, while the box shares
-    #          and is in a mesh. It has no off-box dependency, so the appliance
-    #          boots and serves its own data with the edge unreachable.
-    #   MESH   Docker Swarm on rootless Docker (modules/docker.nix) — joins
-    #          the LAN mesh for storage and compute, or starts one alone.
-    #          Gated on losos.cluster.enable; no edge is required.
-    #
-    # The split exists because the mesh must not take this box's own services
+    # Docker Swarm on the rootless daemons (modules/docker.nix). A box joins
+    # the mesh on its LAN or through an edge, or starts one alone; no edge is
+    # required. The box's own services never run in it: it must not take them
     # down when an edge is unreachable, and this box reboots unconditionally
-    # at 00:07 (modules/updates.nix). Keep local workloads off the mesh.
+    # at 00:07 (modules/updates.nix).
     cluster.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -1219,16 +1209,6 @@ in
       '';
     };
 
-    cluster.kubeletPort = lib.mkOption {
-      type = lib.types.port;
-      default = 10260;
-      description = ''
-        Compatibility option retained for the local cluster's manifests and
-        existing configurations. The Docker Swarm mesh has no kubelet; the
-        local k3s server still holds the default 10250.
-      '';
-    };
-
     cluster.shareCompute = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -1238,8 +1218,7 @@ in
         Outside the window, or while the box is busy, the edge holds a
         NoSchedule taint on this box's mesh node, so mesh work is repelled.
         This box's OWN cloud, Git and apps are unaffected in either case:
-        they live on the box and in the local cluster, which has no taint
-        and no scheduler.
+        they live on the box and never run on the mesh.
       '';
     };
 
@@ -1485,7 +1464,7 @@ in
         and can never grant it outside one.
 
         The default is 0.25 rather than something near zero because an idle
-        losos box is not at rest: kubelet, containerd, dockerd, Postgres, Redis and
+        losos box is not at rest: containerd, dockerd, Postgres, Redis and
         a PHP-FPM pool all tick over, so a threshold near zero would mean
         "never idle" and compute sharing would quietly never happen. 1.0 per
         core is the other end — fully committed, by which point the owner is
@@ -1521,43 +1500,6 @@ in
         default. Note that midnight-reboot.timer (00:07) and system.autoUpgrade
         (03:00) both fall inside the default window.
       '';
-    };
-
-    cluster.rke2.package = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.docker;
-      defaultText = lib.literalExpression "pkgs.docker";
-      description = "Compatibility option retained for existing configurations; the mesh runs on Docker Swarm.";
-    };
-
-    cluster.k3s.package = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.k3s;
-      defaultText = lib.literalExpression "pkgs.k3s";
-      description = "k3s derivation for the appliance-side local cluster server.";
-    };
-
-    # ── Workload images ─────────────────────────────────────────────────────
-    # The OCI images the LOCAL cluster runs, wired by modules/defaults.nix to
-    # this flake's own derivations (nix/images.nix). Internal: they are an
-    # implementation detail of container mode, not a knob.
-    #
-    # They are listed in the k3s instance's `images` option, which symlinks each
-    # into /var/lib/rancher/k3s/agent/images for the agent to import, so the
-    # pods can run with imagePullPolicy: Never and nothing is fetched from a
-    # container registry at runtime.
-    #
-    # The images themselves are NOT built on the appliance: an image is
-    # hundreds of MiB, and system.autoUpgrade would rebuild it at 03:00 on a mini-PC
-    # with a tmpfs root, three hours before the unconditional 00:07 reboot.
-    # They come from this project's own Nix binary cache instead. That is a
-    # deliberate, documented relaxation: nothing is pulled from a *container*
-    # registry, but the box does substitute from a cache it trusts.
-    workloads.pauseImage = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = null;
-      internal = true;
-      description = "Pause (sandbox) image for the local cluster's pods.";
     };
 
     # ── The credential manager (modules/credentials.nix) ────────────────────
@@ -2696,6 +2638,30 @@ in
       internal = true;
       visible = false;
       description = "Retired with rathole. Accepted and ignored.";
+    };
+
+    # The local k3s and the rke2 mesh, replaced by rootless containers and
+    # Docker Swarm.
+    cluster.kubeletPort = lib.mkOption {
+      type = lib.types.anything;
+      default = 10260;
+      internal = true;
+      visible = false;
+      description = "Retired with Kubernetes. Accepted and ignored.";
+    };
+    cluster.k3s = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Kubernetes. Accepted and ignored.";
+    };
+    cluster.rke2 = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Kubernetes. Accepted and ignored.";
     };
 
     # ── GPU hardware acceleration ──────────────────────────────────────────

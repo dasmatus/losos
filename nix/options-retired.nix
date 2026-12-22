@@ -14,5 +14,8 @@
   "apps.quadlets" = "retired: every app runs as Podman quadlets; accepted and ignored";
   "tag.spilloverStart" = "retired: nothing read it; accepted and ignored";
   "tag.spilloverPressured" = "retired: nothing read it; accepted and ignored";
+  "cluster.kubeletPort" = "retired with Kubernetes; accepted and ignored";
+  "cluster.k3s" = "retired with Kubernetes; accepted and ignored";
+  "cluster.rke2" = "retired with Kubernetes; accepted and ignored";
   "identity.engine" = "retired: LosOS Login is the only sign-in";
 }

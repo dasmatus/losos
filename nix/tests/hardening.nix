@@ -9,28 +9,28 @@
 # settings than a cohesive security policy" — is also the reason this module is
 # staged behind separate flags rather than one boolean.
 #
-# The appliance runs a local k3s server for its own apps plus a Docker
-# Swarm daemon that joins the edge for mesh compute. That makes this test's
+# The appliance runs its apps in rootless containers, and a Docker Swarm
+# daemon joins the mesh for compute. That makes this test's
 # second job at least as important as its first. Nearly every published baseline
 # was written for a machine that does not run a container runtime, and roughly
 # half of what they recommend breaks one:
 #
 #   * blacklisting `overlay` breaks containerd's snapshotter,
 #   * blacklisting `br_netfilter`, `vxlan` or the `nf_conntrack` family breaks
-#     k3s flannel and Docker Swarm overlay networking,
+#     Docker Swarm overlay networking,
 #   * blacklisting `iscsi_tcp` or `dm_crypt` breaks encrypted storage and
 #     volume attach,
 #   * and **strict `rp_filter` breaks Docker overlay networking outright** —
 #     which is the second independent reason this module sets 2 rather than 1.
 #
 # So there is a whole subtest asserting the things the hardening does *not*
-# block. A hardening layer that quietly stops pods scheduling on a box with no
+# block. A hardening layer that quietly stops containers starting on a box with no
 # shell is worse than no hardening layer at all.
 #
 # Three nodes, because a hardening option has three ways to be wrong:
 #
 #   * `hardened` — the default. The baseline landed, the appliance still
-#     serves, mDNS still resolves, and Kubernetes' kernel surface is intact.
+#     serves, mDNS still resolves, and the container runtimes' kernel surface is intact.
 #   * `full` — every opt-in flag at once (AppArmor, graphene-hardened malloc,
 #     nosmt, usbguard). They are opt-in precisely because they are the ones
 #     that can break something, so "all of them together and the box still
@@ -39,11 +39,9 @@
 #     same whether it is on or off is an easy bug to ship and a hard one to
 #     notice.
 #
-# Deliberately does NOT boot k3s or Docker Swarm. Pulling the ~2.6 GiB container images
-# into a test VM is a multi-hour build that exercises no line of this module —
-# the same reasoning nix/tests/admin-vm.nix gives. What this file asserts is that
-# the *kernel surface* those two need is untouched; that they then come up is
-# nix/tests/cluster-vm.nix's job.
+# Deliberately does NOT boot Docker. What this file asserts is that the
+# *kernel surface* it needs is untouched; that it then comes up is
+# nix/tests/docker-accounts.nix's job.
 { pkgs, commonHardening }:
 
 let
@@ -147,8 +145,7 @@ pkgs.testers.nixosTest {
         assert sysctl(hardened, "kernel.perf_event_paranoid") == "3"
         # ptrace_scope 2 (admin-only), not 3 (nobody, and not reversible
         # without a reboot) — the appliance's own recovery paths need root to
-        # still be able to attach, and `crictl exec` into a pod is the only way
-        # anyone debugs this box.
+        # still be able to attach, and it is the only way anyone debugs this box.
         assert sysctl(hardened, "kernel.yama.ptrace_scope") == "2"
         # security.protectKernelImage sets this one, as a boolean.
         assert sysctl(hardened, "kernel.kexec_load_disabled") == "1"
@@ -169,31 +166,31 @@ pkgs.testers.nixosTest {
         assert sysctl(hardened, "net.ipv6.conf.all.accept_redirects") == "0"
 
     with subtest("unprivileged eBPF is off but root eBPF is untouched"):
-        # kubelet, containerd and calico load eBPF as root. This sysctl gates
-        # bpf() for UNPRIVILEGED callers only, so it costs Kubernetes nothing
+        # containerd loads eBPF as root. This sysctl gates
+        # bpf() for UNPRIVILEGED callers only, so it costs containers nothing
         # while removing a large LPE surface from everything else on the box.
-        # Spelled out because "disable eBPF" on a Kubernetes node reads like a
+        # Spelled out because "disable eBPF" on a container host reads like a
         # mistake unless you know which half is disabled.
         assert sysctl(hardened, "kernel.unprivileged_bpf_disabled") == "1"
         assert sysctl(hardened, "net.core.bpf_jit_harden") == "2"
 
     # ── The compatibility half ────────────────────────────────────────────
-    with subtest("the hardening does not block what Kubernetes needs"):
+    with subtest("the hardening does not block what containers need"):
         # Every one of these is on somebody's hardening checklist, and every
         # one of them would break this appliance.
         for mod in (
             "overlay",        # containerd's snapshotter
-            "br_netfilter",   # k3s flannel and Docker overlay networking
+            "br_netfilter",   # Docker overlay networking
             "bridge",
             "veth",
-            "vxlan",          # flannel's backend
-            "nf_conntrack",   # kube-proxy's iptables dataplane
+            "vxlan",          # Docker overlay networking
+            "nf_conntrack",   # connection tracking for NAT
             "dm_crypt",       # encrypted storage volumes
             "iscsi_tcp",      # iSCSI volume attach
         ):
             hardened.succeed(f"modprobe {mod}")
 
-        # Runtime-settable, because k3s and Docker Swarm set these themselves at start.
+        # Runtime-settable, because Docker Swarm sets these itself at start.
         # The hardening must not pin them to 0 — a sysctl the module declares
         # is re-applied by systemd-sysctl and would fight the runtime.
         hardened.succeed("sysctl -w net.ipv4.ip_forward=1")
@@ -212,8 +209,8 @@ pkgs.testers.nixosTest {
 
     with subtest("user namespaces are left alone, and that is deliberate too"):
         # security.allowUserNamespaces = false sets user.max_user_namespaces
-        # to 0. containerd, kubelet and dockerd need namespaces; zeroing this is
-        # the standard way to make a Kubernetes node stop working.
+        # to 0. containerd and dockerd need namespaces; zeroing this
+        # stops every rootless container on the box.
         assert int(sysctl(hardened, "user.max_user_namespaces")) > 0
 
     with subtest("the KSPP kernel parameters are on the command line"):
@@ -338,11 +335,11 @@ pkgs.testers.nixosTest {
         # passes vacuously on a box where the allocator is off and fails on one
         # where it is on, which is exactly backwards.
         #
-        # Worth knowing what this does NOT cover: k3s, Docker, containerd are
-        # static Go binaries and ignore preloading entirely, and a pod has its
+        # Worth knowing what this does NOT cover: Docker and containerd are
+        # static Go binaries and ignore preloading entirely, and a container has its
         # own rootfs and therefore its own (absent) preload file. So this
         # hardens the host's dynamically linked processes — nginx, resolved,
-        # lososd — and nothing inside Kubernetes.
+        # lososd — and nothing inside a container.
         preload = full.succeed("cat /etc/ld-nix.so.preload")
         assert "hardened_malloc" in preload, f"ld-nix.so.preload: {preload!r}"
 
