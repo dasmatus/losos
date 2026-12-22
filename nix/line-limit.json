@@ -280,7 +280,7 @@
     "admin-ui/app/tests/fixtures/voice/agent-call.mjs": 230,
     "admin-ui/app/tests/fixtures/voice/assistant-call.mjs": 247,
     "admin-ui/app/tests/fixtures/voice/harness.ts": 364,
-    "admin-ui/app/tests/games.browser.ts": 460,
+    "admin-ui/app/tests/games.browser.ts": 461,
     "admin-ui/app/tests/handbook-screens.ts": 3406,
     "admin-ui/app/tests/harness.ts": 386,
     "admin-ui/app/tests/logs.browser.ts": 262,
