@@ -484,7 +484,7 @@ await check('the banner is blurred behind the sidebar card, and the whole card o
   // No banner: the wash of their colour, and no arrow anywhere on the card.
   await card.locator('[data-slot=person-card-backdrop][data-accent=violet]').waitFor();
   assert.equal(await card.getByTestId('person-card-banner').count(), 0);
-  assert.equal(await card.locator('svg').count(), 0, 'the card still draws an arrow');
+  assert.equal(await card.locator('svg:not([data-testid=offline-sync-status] *)').count(), 0, 'the card still draws an arrow (the sync check aside)');
 
   box.images['eva/banner'] = await photo(page, 1500, 500);
   box.profile.banner = '/api/profiles/eva/banner?v=9';

@@ -13,7 +13,7 @@ photos, calendar and code, and it looks after itself. It has no screen to log
 in to, no shell and no SSH. You reach it from a web browser on the same
 network, and once a night it rebuilds and restarts itself.
 
-![The admin pages of a box called mattbox: the app tiles, the storage card and the board of widgets.](./img/overview.png)
+![The Overview for Juraj: the team's recent files, among them the price offer for Klások, and the board of widgets.](./img/overview.png)
 
 This handbook is the owner's manual, for the person who has the box on their
 desk. The people who build LosOS, run an edge or cut a release read the

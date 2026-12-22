@@ -6,7 +6,7 @@ slug: /manual/calendar
 
 # Kalendár
 
-![Týždeň v LosOS Calendar: vľavo vaše kalendáre a dva odbery, rozvrh hodín a daňový termín z odberov a Review the box, udalosť s videohovorom v LosOS Chat.](@site/docs/img/calendar-week-sk.png)
+![Týždeň v LosOS Calendar: vľavo vaše kalendáre a dva odbery, rozpis služieb tímu a daňový termín z odberov a Salmon Linux 0.1 review, udalosť s videohovorom v LosOS Chat.](@site/docs/img/calendar-week-sk.png)
 
 LosOS Calendar uchováva vaše udalosti a kalendáre, ktoré sledujete. Položka
 **Kalendár** v bočnom paneli ho otvorí na adrese `/calendar`. Vaše kalendáre
@@ -70,7 +70,7 @@ Keď telefón zmenil udalosť počas toho, ako ste ju upravovali, uloženie to
 oznámi a zmenu z telefónu neprepíše. Zatvorte editor a otvorte udalosť
 znova, aby ste videli, čo sa zmenilo.
 
-![Otvorená udalosť: Review the box, s videohovorom v LosOS Chat a tlačidlom Pripojiť sa k hovoru, kalendár, pripomienka, Matus ako organizátor a Eva, ktorá príde, a dole Napísať hosťom a Poslať pozvánky.](@site/docs/img/calendar-event-sk.png)
+![Otvorená udalosť: Salmon Linux 0.1 review, s videohovorom v LosOS Chat a tlačidlom Pripojiť sa k hovoru, kalendár, pripomienka, Juraj ako organizátor a Eva, ktorá príde, a dole Napísať hosťom a Poslať pozvánky.](@site/docs/img/calendar-event-sk.png)
 
 ## Pozvánky \{#invitations}
 
@@ -98,7 +98,7 @@ Pripomienka sa zobrazí, len keď je niekde otvorená stránka zariadenia.
 ## Odbery \{#subscriptions}
 
 **Odoberať** sleduje kalendár, ktorý zverejňuje niekto iný, napríklad
-zoznam daňových termínov alebo rozvrh z EduPage. Vložte jeho adresu, ktorá
+zoznam daňových termínov alebo rozpis služieb z vášho HR systému. Vložte jeho adresu, ktorá
 začína `webcal://`, `https://` alebo `http://`, zvoľte, ako často ho čítať,
 a farbu. Kalendár ho raz prečíta a až potom si ho ponechá.
 

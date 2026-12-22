@@ -11,7 +11,7 @@ of what went wrong. When something on that list is new to the project, it
 writes a report you can read in full and send to the developers as a
 GitHub issue. Nothing leaves the box until you send it.
 
-![Settings, Problems: a notice that reports go to dasmatus/losos on GitHub and that it Asks first; under What went wrong, a crash of eva-sync.service marked Crash with Read and send and Dismiss, and a failed filler.service marked In the handbook: Out of room with What to do; under Dismissed, ollama was stopped because the box ran out of memory.](../img/settings-problems.png)
+![Settings, Problems: a notice that reports go to dasmatus/losos on GitHub and that it Asks first; under What went wrong, a crash of eva-sync.service marked Crash with Read and send and Dismiss, and a failed filler.service marked In the handbook: Out of room; under Dismissed, ollama was stopped because the box ran out of memory.](../img/settings-problems.png)
 
 ## What the box notices
 
