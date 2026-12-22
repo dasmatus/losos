@@ -335,8 +335,8 @@ function PaletteBody({ initial }: { initial: string }) {
         if (active !== null) choose(active, event.ctrlKey || event.metaKey);
         break;
       case "Escape":
-        // Closed here as well as by the dialog's own cancel, which a
-        // dialog shown again just after it closed can miss.
+        // Also the dialog's cancel, which a reopened dialog can miss; an open menu takes its own.
+        if (event.defaultPrevented || document.querySelector('[role="menu"]') !== null) return;
         event.preventDefault();
         closePalette();
         break;
