@@ -37,6 +37,16 @@ fn free(at: &Path) {
         .unwrap();
 }
 
+/// Ends the watching when the test is over, a failed one included: the scope
+/// waits for it.
+struct Ends<'a>(&'a AtomicBool);
+
+impl Drop for Ends<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
 #[test]
 fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
     let pair = Pair::beside(&std::env::current_dir().unwrap());
@@ -57,6 +67,7 @@ fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
             }
             .run(|| !ends.load(Ordering::SeqCst), |_| {})
         });
+        let _ends = Ends(&ends);
         let (notes, trip) = (pair.at("notes.txt"), pair.at("Plans/trip.txt"));
         soon("marked", || on_disk(&trip) == Some((true, 13)));
         soon("marked", || on_disk(&notes) == Some((true, 12)));
