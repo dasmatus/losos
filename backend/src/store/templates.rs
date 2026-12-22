@@ -159,6 +159,8 @@ impl Template {
             kind: Some(StoreKind::Template),
             total: items.len(),
             gate: None,
+            refreshing: false,
+            unread: Vec::new(),
             items,
         }
     }

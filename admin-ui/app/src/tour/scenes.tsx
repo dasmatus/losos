@@ -23,10 +23,10 @@ import { useLocale, useT } from "@/lib/i18n-react";
 import { CATALOGUE, type AppId } from "@/lib/apps";
 import { logoFor } from "@/lib/logo";
 import { describeWindow } from "@/screens/settings/window";
-import { BAR, BEAT, E, clamp, fd, hitPulse, hold, lmix, mix, prog } from "./motion";
+import { BAR, BEAT, E, clamp, hitPulse, hold, lmix, mix, prog } from "./motion";
 import { Glyph, Hatch, useSvgId } from "./glyph";
 import { Caption, Heading, W, type SceneProps } from "./parts";
-import { Cloud, File, Folder, GitBranch, MusicNote, Search } from "@keyline-icons/react";
+import { File, Folder } from "@keyline-icons/react";
 
 /* ── 1. Overview: an app opens from its tile and folds back into it ─────── */
 
@@ -197,135 +197,6 @@ export function OverviewScene({ frame: f }: SceneProps) {
                 </g>
               );
             })}
-          </g>
-        </g>
-      )}
-    </>
-  );
-}
-
-/* ── 2. Apps: search, install, and the app joins the ones on this box ───── */
-
-const QUERY = "jellyfin";
-
-export function AppsScene({ frame: f }: SceneProps) {
-  const t = useT();
-  const slot = (i: number) => ({ x: 22 + i * 92, y: 56 });
-
-  // Typing on beats 1 to 2.5, deleted again at the end of the loop.
-  const typed = f < 9 * BEAT ? clamp(fd((f - 20) / 6), 0, QUERY.length) : clamp(QUERY.length - fd((f - 9 * BEAT - 6) / 3), 0, QUERY.length);
-  const caretOn = f >= 14 && f < 10 * BEAT + 10 && fd(f / 16) % 2 === 0;
-  const result = hold(f, 2 * BEAT + 16, 6 * BEAT + 24, 14);
-  const resultRise = mix(6, 0, prog(f, 2 * BEAT + 16, 3 * BEAT, E.out));
-  const press = hitPulse(f - 4 * BEAT, 2, 5);
-  const installing = prog(f, 4 * BEAT + 4, 6 * BEAT + 16, E.ui);
-  // The new app's icon flies from the result row to the free slot.
-  const fly = prog(f, 6 * BEAT + 20, 8 * BEAT, E.glide);
-  const name = hold(f, 7 * BEAT + 26, 10 * BEAT + 4, 14);
-  const fade = 1 - prog(f, 10 * BEAT + 4, 11 * BEAT, E.smooth);
-
-  const rowIcon = { x: 12, y: 196, size: 26 };
-  const target = slot(2);
-  const flyer = {
-    x: mix(rowIcon.x, target.x, fly),
-    y: mix(rowIcon.y, target.y, fly),
-    size: lmix(rowIcon.size, 36, fly),
-  };
-
-  const mine = [
-    { icon: Cloud, name: "LosOS Cloud" },
-    { icon: GitBranch, name: "LosOS Repos" },
-  ];
-
-  return (
-    <>
-      <Heading>{t("shell.nav.apps")}</Heading>
-      <Caption y={34}>{t("panes.apps.onThisBox")}</Caption>
-      <rect x="0.5" y="40.5" width={W - 1} height="84" rx="8" className="fill-surface stroke-line" />
-      {mine.map((app, i) => {
-        const { x, y } = slot(i);
-        return (
-          <g key={app.name}>
-            <rect x={x + 0.5} y={y + 0.5} width="35" height="35" rx="8" className="fill-surface stroke-line" />
-            <g className="text-ink">
-              <Glyph icon={app.icon} x={x + 9} y={y + 9} size={18} />
-            </g>
-            <text x={x + 18} y={y + 52} fontSize="9" textAnchor="middle" className="fill-ink">
-              {app.name}
-            </text>
-          </g>
-        );
-      })}
-      <rect
-        x={target.x + 0.5}
-        y={target.y + 0.5}
-        width="35"
-        height="35"
-        rx="8"
-        fill="none"
-        strokeDasharray="3 3"
-        className="stroke-line"
-        opacity={1 - fly * fade}
-      />
-      <text x={target.x + 18} y={target.y + 52} fontSize="9" textAnchor="middle" className="fill-ink" opacity={name * fade}>
-        {QUERY}
-      </text>
-
-      <Caption y={148}>{t("store.title")}</Caption>
-      <rect x="0.5" y="154.5" width={W - 1} height="26" rx="6" className="fill-surface stroke-line" />
-      <g className="text-faint">
-        <Glyph icon={Search} x={9} y={162} size={11} />
-      </g>
-      {typed === 0 ? (
-        <text x="26" y="170.5" fontSize="9.5" className="fill-faint">
-          {t("store.search.placeholder")}
-        </text>
-      ) : (
-        <text x="26" y="170.5" fontSize="9.5" className="fill-ink font-mono">
-          {QUERY.slice(0, typed)}
-        </text>
-      )}
-      {caretOn && <rect x={26 + typed * 5.15 + 0.5} y="162" width="1" height="11" className="fill-ink" />}
-
-      {/* The search's one answer, and its Install button. */}
-      <g opacity={result} transform={`translate(0 ${resultRise})`}>
-        <rect x="0.5" y="186.5" width={W - 1} height="48" rx="8" className="fill-surface stroke-line" />
-        {fly < 0.001 && (
-          <>
-            <rect x={rowIcon.x + 0.5} y={rowIcon.y + 0.5} width={rowIcon.size - 1} height={rowIcon.size - 1} rx="6" className="fill-surface stroke-line" />
-            <g className="text-ink">
-              <Glyph icon={MusicNote} x={rowIcon.x + 6} y={rowIcon.y + 6} size={14} />
-            </g>
-          </>
-        )}
-        <text x="48" y="205" fontSize="10" fontWeight="600" className="fill-ink">
-          {QUERY}
-        </text>
-        <text x="48" y="218" fontSize="8.5" className="fill-muted">
-          A media server for your films and music.
-        </text>
-        <g transform={`translate(${W - 46} 210) scale(${1 - 0.06 * press}) translate(${-34} ${-11})`}>
-          <rect width="68" height="22" rx="5" className="fill-accent" />
-          <text x="34" y="14.2" fontSize="9.5" textAnchor="middle" className="fill-surface">
-            {t("install.button")}
-          </text>
-        </g>
-        <rect x="8" y="229" width={(W - 16) * installing} height="2" rx="1" className="fill-accent" opacity={installing > 0 ? 1 : 0} />
-      </g>
-
-      {/* The icon on its way to the free slot, then resting in it. */}
-      {fly > 0.001 && (
-        <g opacity={fade}>
-          <rect
-            x={flyer.x + 0.5}
-            y={flyer.y + 0.5}
-            width={flyer.size - 1}
-            height={flyer.size - 1}
-            rx={mix(6, 8, fly)}
-            className="fill-surface stroke-line"
-          />
-          <g className="text-ink">
-            <Glyph icon={MusicNote} x={flyer.x + flyer.size * 0.25} y={flyer.y + flyer.size * 0.25} size={flyer.size * 0.5} />
           </g>
         </g>
       )}

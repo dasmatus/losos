@@ -4,6 +4,7 @@
 use super::Visit;
 use crate::host::Host;
 use crate::settings::Watch;
+use crate::store::{Asked, Store};
 use crate::tour::Tour;
 use crate::{pages, problems, view, web};
 use losos_page::html::Html;
@@ -16,6 +17,10 @@ impl Visit<'_> {
     pub(crate) fn show(&mut self, host: &mut dyn Host) -> Response {
         let path = self.ctx.path.clone();
         let ctx = &self.ctx;
+        let asked = Asked::of(self.req, ctx.me.admin);
+        if path == "/apps" && asked.again && ctx.me.pane_open("apps") {
+            return Store::reread(host, &asked, ctx.me.admin);
+        }
         let (status, title, main) = match (path.as_str(), view::pane_at(&path)) {
             ("/", _) => self.overview(host),
             ("/search", _) => {
@@ -34,6 +39,7 @@ impl Visit<'_> {
             (_, Some(p)) if !ctx.me.pane_open(p) => {
                 (404, ctx.m.t("basic.notFound.title"), pages::not_found(ctx))
             }
+            ("/apps", _) => self.store(host, &asked),
             (_, Some(p)) => self.pane(host, p),
             _ => match pages::label_of(ctx, &path) {
                 Some((label, glyph)) => (200, label.clone(), pages::later(ctx, &label, glyph)),
@@ -56,6 +62,18 @@ impl Visit<'_> {
             self.ctx.m.t("shell.nav.overview"),
             pages::overview(host, &self.ctx, &o, custom.as_deref()),
         )
+    }
+
+    /// The Store's page `?view=` names.
+    fn store(&mut self, host: &mut dyn Host, asked: &Asked) -> (u16, String, Html) {
+        asked.view.mark(&mut self.ctx.nav);
+        self.ctx.here = asked.view.href();
+        let page = Store::read(host, &self.ctx, asked);
+        let (again, title, main) = (page.again(), page.title(), page.main());
+        if again {
+            self.ctx.refresh = Some(3);
+        }
+        (200, title, main)
     }
 
     /// The settings pane `pane`, which this person may open.

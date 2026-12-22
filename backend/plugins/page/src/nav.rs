@@ -3,9 +3,8 @@
 //! /api/me`. Shared by lososd's basic plugin and the log reader
 //! (backend/src/logs/), which draws the same sidebar around its page.
 
-use crate::i18n::Messages;
-use crate::icons;
 use crate::shell::{self, NavEntry};
+use crate::{i18n::Messages, icons, store_view::StoreView};
 use serde_json::Value;
 
 mod folds;
@@ -109,7 +108,8 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
             }
         };
     let apps = link("apps", "/apps", "shell.nav.apps", icons::LAYOUT_GRID);
-    push_pane(&mut out, apps, "apps", vec![]);
+    let store = StoreView::entries(m, me.admin, me.pane_open("apps"));
+    push_pane(&mut out, apps, "apps", store);
     if office {
         out.push(link(
             "documents",
