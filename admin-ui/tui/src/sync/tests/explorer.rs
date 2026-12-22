@@ -10,20 +10,28 @@ use cloud_filter::placeholder::{Placeholder, UpdateOptions};
 use super::pair::Pair;
 use crate::sync::{Pass, Watch};
 
-/// Try `done` for half a minute.
-fn soon(what: &str, done: impl Fn() -> bool) {
+type Seen = Result<Option<(bool, i64)>, String>;
+
+/// Whether Windows has `at` marked as the same on the box, and how much of
+/// it is on the disk.
+fn on_disk(at: &Path) -> Seen {
+    let info = Placeholder::open(at)
+        .and_then(|file| file.info())
+        .map_err(|error| error.to_string())?;
+    Ok(info.map(|info| (info.is_in_sync(), info.on_disk_data_size())))
+}
+
+/// Wait half a minute for `at` to be marked with all of it here.
+fn marked(at: &Path, size: i64) {
+    let mut seen = on_disk(at);
     for _ in 0..300 {
-        if done() {
+        if seen == Ok(Some((true, size))) {
             return;
         }
         std::thread::sleep(Duration::from_millis(100));
+        seen = on_disk(at);
     }
-    panic!("never {what}");
-}
-
-fn on_disk(at: &Path) -> Option<(bool, i64)> {
-    let info = Placeholder::open(at).ok()?.info().ok()??;
-    Some((info.is_in_sync(), info.on_disk_data_size()))
+    panic!("{} is {seen:?}", at.display());
 }
 
 /// What **Free up space** does.
@@ -49,6 +57,11 @@ impl Drop for Ends<'_> {
 
 #[test]
 fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::DEBUG)
+        .with_test_writer()
+        .without_time()
+        .try_init();
     let pair = Pair::beside(&std::env::current_dir().unwrap());
     pair.set("notes.txt", "from the box");
     pair.set("Plans/trip.txt", "tea and bread");
@@ -69,11 +82,11 @@ fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
         });
         let _ends = Ends(&ends);
         let (notes, trip) = (pair.at("notes.txt"), pair.at("Plans/trip.txt"));
-        soon("marked", || on_disk(&trip) == Some((true, 13)));
-        soon("marked", || on_disk(&notes) == Some((true, 12)));
+        marked(&trip, 13);
+        marked(&notes, 12);
         free(&notes);
         free(&trip);
-        assert_eq!(on_disk(&notes).unwrap().1, 0);
+        assert_eq!(on_disk(&notes), Ok(Some((true, 0))));
         assert_eq!(fs::read_to_string(&notes).unwrap(), "from the box");
         // Nothing was sent back or deleted for it.
         std::thread::sleep(Duration::from_secs(12));
@@ -84,7 +97,7 @@ fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
         folder.want(false).unwrap();
         watching.join().unwrap().unwrap();
         // Off again: an ordinary folder with every file in it.
-        assert!(on_disk(&trip).is_none());
+        assert_eq!(on_disk(&trip), Ok(None));
         assert_eq!(
             pair.read("Plans/trip.txt").as_deref(),
             Some("tea and bread")

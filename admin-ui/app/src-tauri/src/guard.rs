@@ -10,7 +10,9 @@ use losos_pin_gate::Gate;
 use losos_pin_gate::Trust;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
-use crate::agent::{Agent, Controls};
+use crate::agent::Agent;
+#[cfg(desktop)]
+use crate::agent::Controls;
 use crate::{Failure, Start};
 
 /// The gate, once the app has started it.
