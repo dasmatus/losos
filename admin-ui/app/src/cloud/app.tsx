@@ -1,7 +1,7 @@
 import * as React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppSidebar } from "@/components/app-sidebar";
-import { ShellBody, ShellDocument } from "@/components/app-shell";
+import { PageColumn, ShellBody, ShellDocument, ShellFrame } from "@/components/app-shell";
 import { ContextMenuHost, usePageMenu } from "@/components/context-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
@@ -11,7 +11,6 @@ import { useT } from "@/lib/i18n-react";
 import { followAuth } from "@/lib/look";
 import { followPins } from "@/lib/pins";
 import { SiteBaseProvider } from "@/lib/site";
-import { cn } from "@/lib/utils";
 import { PaletteHost } from "@/palette/host";
 import { openPalette } from "@/palette/store";
 import { EditPage } from "./collab/page";
@@ -54,7 +53,7 @@ export function CloudRoot() {
 }
 
 function Shell() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const connecting = pathname.startsWith("/connect/");
   const editing = pathname.startsWith("/edit/") || pathname.startsWith("/office/");
   const pageMenu = usePageMenu();
@@ -73,17 +72,17 @@ function Shell() {
   if (connecting) {
     // The page an app opens to sign in: no sidebar, no palette, just the card.
     return (
-      <div className="losos-shell min-h-dvh text-ink">
+      <ShellFrame>
         <Routes>
           <Route path="/connect/:token" element={<ConnectPage />} />
         </Routes>
-      </div>
+      </ShellFrame>
     );
   }
 
   const sidebar = <AppSidebar footer={<Usage />} />;
   return (
-    <div className={cn("losos-shell min-h-dvh text-ink", editing && "flex h-dvh flex-col")}>
+    <ShellFrame className={editing ? "flex h-dvh flex-col" : undefined}>
       <ContextMenuHost page={pageMenu} search={(text) => openPalette(text)} />
       {editing ? (
         // A document beside the sidebar, the rest of the window's height.
@@ -96,26 +95,28 @@ function Shell() {
           </ShellDocument>
         </ShellBody>
       ) : (
-        // A vault has panes of its own and wants the width.
         <ShellBody sidebar={sidebar}>
-          <OfflineBanner />
-          <InstallOffer />
-          <Routes>
-            <Route path="/" element={<Navigate to="/files" replace />} />
-            <Route path="/files/*" element={<FilesView />} />
-            <Route path="/notes" element={<NotesPage />} />
-            <Route path="/notes/open" element={<NotesOpen />} />
-            <Route path="/open/:file" element={<OpenFile />} />
-            <Route path="/recent" element={<ListView kind="recent" />} />
-            <Route path="/favorites" element={<ListView kind="favorites" />} />
-            <Route path="/search" element={<ListView kind="search" />} />
-            <Route path="/shared" element={<SharedView />} />
-            <Route path="/shared/:share" element={<SharedFolderView />} />
-            <Route path="/photos" element={<PhotosView />} />
-            <Route path="/trash" element={<TrashView />} />
-            <Route path="/devices" element={<DevicesView />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          {/* An open note has its links and outline beside it. */}
+          <PageColumn wide={pathname === "/notes" && new URLSearchParams(search).has("note")}>
+            <OfflineBanner />
+            <InstallOffer />
+            <Routes>
+              <Route path="/" element={<Navigate to="/files" replace />} />
+              <Route path="/files/*" element={<FilesView />} />
+              <Route path="/notes" element={<NotesPage />} />
+              <Route path="/notes/open" element={<NotesOpen />} />
+              <Route path="/open/:file" element={<OpenFile />} />
+              <Route path="/recent" element={<ListView kind="recent" />} />
+              <Route path="/favorites" element={<ListView kind="favorites" />} />
+              <Route path="/search" element={<ListView kind="search" />} />
+              <Route path="/shared" element={<SharedView />} />
+              <Route path="/shared/:share" element={<SharedFolderView />} />
+              <Route path="/photos" element={<PhotosView />} />
+              <Route path="/trash" element={<TrashView />} />
+              <Route path="/devices" element={<DevicesView />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </PageColumn>
         </ShellBody>
       )}
       <UploadsPanel />
@@ -123,7 +124,7 @@ function Shell() {
       <React.Suspense fallback={null}>
         <IncomingCalls />
       </React.Suspense>
-    </div>
+    </ShellFrame>
   );
 }
 
