@@ -22,7 +22,12 @@ impl Daemon {
     }
 
     /// One call: the status, and the body read as JSON (null when empty).
-    fn call(&self, method: &str, path: &str, body: Option<&Value>) -> anyhow::Result<(u16, Value)> {
+    pub(super) fn call(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> anyhow::Result<(u16, Value)> {
         let sent = body.map_or_default(Value::to_string);
         let kind = body.map(|_| "application/json");
         let (status, raw) = crate::ci::net::unix_http(
@@ -44,7 +49,12 @@ impl Daemon {
     }
 
     /// A call that must answer 200; anything else is the daemon's message.
-    fn expect_ok(&self, method: &str, path: &str, body: Option<&Value>) -> anyhow::Result<Value> {
+    pub(super) fn expect_ok(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> anyhow::Result<Value> {
         let (status, answer) = self.call(method, path, body)?;
         if status != 200 {
             let said = answer["message"]
@@ -170,6 +180,11 @@ impl Engine for Daemon {
         body["JoinToken"] = json!(token);
         self.expect_ok("POST", "/swarm/join", Some(&body))?;
         Ok(())
+    }
+
+    fn swarm_services(&self) -> anyhow::Result<usize> {
+        let answer = self.expect_ok("GET", "/services", None)?;
+        Ok(answer.as_array().map_or(0, Vec::len))
     }
 
     fn swarm_leave(&self) -> anyhow::Result<()> {

@@ -503,7 +503,7 @@ await check('the status indicator reads in Slovak and German', async () => {
     await shellRoutes(page);
     await page.goto(origin + '/');
     await page.locator('[data-testid="desktop"]').waitFor();
-    await page.getByText(text, { exact: true }).first().waitFor();
+    await page.locator(`[data-testid="offline-sync-status"][aria-label="${text}"]`).waitFor();
     await context.close();
   }
 });
