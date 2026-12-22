@@ -107,7 +107,7 @@ const result = { variants: [] };
   await page.getByText('notshared').first().waitFor({ timeout: 300000 });
   result.token = await page.evaluate(() => sessionStorage.getItem('losos-token'));
   result.account = 'notshared';
-  await page.getByText('Password set').waitFor({ state: 'detached', timeout: 60000 });
+  await page.getByText('Password set', { exact: true }).waitFor({ state: 'detached', timeout: 60000 });
   await looks(page, 'setup-3-key');
 
   // No passkey, then the last step: signed in by the page itself, the
@@ -179,12 +179,11 @@ for (const v of [
   const words = WORDS[v.locale ?? 'en-US'];
   const { context, page, errors } = await open({ ...v, seed: { token: result.token, account: result.account } });
   await page.goto(`${plan.origin}/`, { waitUntil: 'networkidle' });
-  const field = page.getByLabel(words.password, { exact: true });
-  await field.waitFor();
-  await field.fill(plan.password);
+  await page.getByLabel(words.password, { exact: true }).fill(plan.password);
   await page.getByRole('button', { name: words.signIn, exact: true }).click();
   await page.getByTestId('desktop-ready').waitFor({ timeout: 120000 });
-  await page.getByTestId('signed-in-avatar').waitFor({ timeout: 120000 });
+  // A phone's sidebar is folded away, and the person with it.
+  if (v.width === undefined) await page.getByTestId('signed-in-avatar').waitFor({ timeout: 120000 });
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1500);
   await shot(page, `preview-${v.suffix}`);

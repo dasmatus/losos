@@ -782,7 +782,7 @@
     "nix/tests/repos.nix": 368,
     "nix/tests/screens/capture.ts": 376,
     "nix/tests/secure-boot.nix": 402,
-    "nix/tests/setup-desktop-browser.ts": 208,
+    "nix/tests/setup-desktop-browser.ts": 207,
     "nix/tests/setup.nix": 370,
     "nix/tests/together-shots.ts": 325,
     "nix/tests/tour.nix": 202,
