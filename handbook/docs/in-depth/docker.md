@@ -120,6 +120,31 @@ registrar and joins the manager named by `losos.cluster.serverAddr` through
 run, who owns them and who can open their sockets. It also forms a Swarm of
 the two `notshared` daemons and runs a service that answers on both boxes.
 
+### Joining over hivemind
+
+A box in the mesh (`losos.cluster.enable`) also forms its Swarm by itself
+with the boxes it is paired with over [Hivemind](hivemind.md), with no edge
+and no token typed. Every 20 seconds lososd writes the box's offer into a
+hivemind folder of its own: the Swarm it is in, its managers and, on a
+manager, the join tokens. The offer is signed with the box's mesh key, the
+same key that signs the mesh configuration, and a box takes only offers
+signed by a key it trusts (`losos.autoprovision.trustedKeys`) and signed in
+the last three minutes. A box in no Swarm joins the lowest-named box's
+Swarm, as a manager until there are three managers that are ready and as a
+worker after that. When no Swarm is offered, the lowest-named box starts
+one. Boxes that each started a Swarm before they heard each other end in
+one: a box alone in a Swarm with no services leaves it and joins the bigger
+Swarm, or the lowest-named box's when they are the same size. A Swarm with
+a second box or a service never moves. Managers also clear the dead entry a
+box leaves behind when its join fails half way, so it never counts against
+the managers' quorum.
+
+`nix/tests/swarm-hivemind.nix` boots three boxes that pair over hivemind
+and form one Swarm with three managers by themselves. A service then runs
+on all three, and one box is switched off while the Swarm moves its task to
+a living box. The service is stateless: a volume stays on the box that
+wrote it.
+
 ## Limits
 
 The daemon has no systemd user manager to ask for scopes, so it places

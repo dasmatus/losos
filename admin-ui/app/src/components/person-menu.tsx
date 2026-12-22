@@ -34,6 +34,8 @@ export interface PersonMenuPerson {
   label: string;
   /** The longer line at the top of the menu, and the trigger's aria-label. */
   tip: string;
+  /** A small mark after the name in the full-width row (the sync check). */
+  mark?: React.ReactNode;
   /** The second line under the name in the sidebar's full-width row. */
   subtitle?: string | undefined;
   /** Their picture (PersonAvatar size xs); a person icon without one. */
@@ -120,8 +122,11 @@ export function PersonMenu({
         )}
         {full ? (
           <span className="flex min-w-0 flex-1 flex-col text-left group-data-[collapsible=icon]/sidebar:hidden">
-            <span data-testid="signed-in-name" className="truncate text-[13px] leading-tight font-medium">
-              {person.label}
+            <span className="flex min-w-0 items-center gap-1">
+              <span data-testid="signed-in-name" className="truncate text-[13px] leading-tight font-medium">
+                {person.label}
+              </span>
+              {person.mark}
             </span>
             {person.subtitle !== undefined && (
               <span className="truncate text-[11.5px] leading-tight text-muted">{person.subtitle}</span>
