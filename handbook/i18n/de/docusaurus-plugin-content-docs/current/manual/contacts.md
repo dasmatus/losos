@@ -92,6 +92,29 @@ Box nicht läuft oder in der ihr nichts gemeinsam habt, fehlt.
 Adressbuch, mit Bild, E-Mail-Adresse und Chat-Adresse. Steht sie schon darin,
 öffnet der Knopf ihre Seite.
 
+## Deine eigene Profilseite \{#profile-page}
+
+Alle auf der Box haben eine Profilseite. **Ganzes Profil ansehen** auf der
+Karte einer Person öffnet sie, und auf deiner eigenen Karte öffnet derselbe
+Link deine.
+
+Auf deiner Seite schaltet **Seite gestalten** das Bearbeiten ein:
+
+- **Auszeichnungen** sind Dinge, auf die du stolz bist, ernst oder albern.
+  **Hinzufügen** fragt nach einem Emoji, wofür es ist, und nach der Geschichte
+  dazu, falls es eine gibt. Die ersten drei stehen auch auf der Karte, die dein
+  Name öffnet, also schieb deine liebsten nach oben.
+- **In eigenen Worten** ist Platz für alles andere, unter einem Titel deiner
+  Wahl.
+- **Forum** und **Repositories** füllen sich von selbst mit dem, was du
+  geschrieben hast, und mit deinen Repositories in LosOS Repos. Andere sehen
+  nur die Repositories, die sie öffnen dürfen.
+
+Die Pfeile schieben einen Teil nach oben oder unten, und das durchgestrichene
+Auge blendet ihn aus. Ausgeblendete Teile warten am Ende der Seite, bis du sie
+wieder hinzufügst. Deine Seite sehen alle, die an der Box angemeldet sind. Ist
+auf der Seite von jemand anderem etwas nicht in Ordnung, nimm **Melden**.
+
 ## Hinzufügen und bearbeiten \{#adding-and-editing}
 
 **Neuer Kontakt** öffnet den Editor. Nur der Name ist Pflicht. **Weitere

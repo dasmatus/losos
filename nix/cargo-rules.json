@@ -101,7 +101,7 @@
       "free-function": 5
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 61,
+      "free-function": 59,
       "short-name": 5
     },
     "admin-ui/tui/src/computer.rs": {
@@ -1565,10 +1565,10 @@
       "free-function": 2
     },
     "backend/src/profiles.rs": {
-      "constant": 9,
+      "constant": 8,
       "free-function": 8,
       "long-doc-comment": 1,
-      "short-name": 2
+      "short-name": 1
     },
     "backend/src/receipt.rs": {
       "constant": 1,

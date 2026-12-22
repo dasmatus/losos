@@ -4,16 +4,11 @@
 //! - [`Client::probe`]: reach a box anonymously, learn its certificate.
 //! - [`Client::check`]: probe plus the certificate guard; a confirmed
 //!   certificate is the caller's to remember.
-//! - [`Client::discover`], [`Client::discover_at`]: boxes announcing
-//!   `_losos._tcp`, not in the keychain yet.
+//! - [`Client::discover`]: boxes announcing `_losos._tcp`, not saved yet.
 //! - [`Client::hosts`]: every host the keychain holds.
-//!
-//! Sign-in is LosOS Login in the web view; the app keeps no tokens. Nothing
-//! here prompts or prints; every refusal is a [`Problem`] whose message the
-//! app shows as it is.
-//!
-//! A box only. An edge still wants the signed envelope and its GPG key,
-//! which stay with the terminal client.
+//! Sign-in is `losos auth login`, run by [`Program`] and approved in the web
+//! view. Nothing here prompts or prints; a refusal is a [`Problem`].
+//! A box only: an edge's signed envelope stays with the terminal client.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -30,7 +25,14 @@ use crate::tr;
 use crate::vault::{normalize_url, HostKind, Vault};
 
 mod pin;
+mod program;
+mod running;
+mod session;
+#[cfg(all(test, unix))]
+mod tests;
 pub use pin::Pin;
+pub use program::Program;
+pub use running::{Running, Stop};
 
 /// One host the keychain holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -86,9 +88,7 @@ impl Client {
     /// Boxes announcing `_losos._tcp` on this network that the keychain
     /// does not hold yet, found by mDNS for `window_ms` (half a second to
     /// five). Nothing about a box is trusted for being found: the app
-    /// still probes it, shows a self-signed certificate for confirming and
-    /// signs in with `LosOS` Login, exactly as for a typed address. Works the
-    /// same with or without an edge, since the box announces itself.
+    /// still probes it and shows its certificate, as for a typed address.
     /// # Errors
     /// When the mDNS socket cannot be opened.
     pub fn discover(&self, window_ms: u64) -> Result<Vec<Found>> {

@@ -5,6 +5,9 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import {Actions} from '@site/src/components/home';
 import {captions} from './captions';
 import coho from './coho.webp';
+import {Leap} from './leap';
+import leap from './leap.module.css';
+import {useSalmonHome} from './leaving';
 import {RiverScene, type Stage} from './river-scene';
 import styles from './river.module.css';
 import {Behind, Ground} from './world';
@@ -14,7 +17,7 @@ function Opening(): ReactNode {
   return (
     <>
       <p className={styles.brand}>
-        <img src={mark} width={32} height={32} alt="" />
+        <img src={mark} width={32} height={32} alt="" data-part="mark" />
         LosOS
       </p>
       <h1 className={styles.title}>
@@ -55,11 +58,12 @@ function Words({from, to, on, children}: {from: number; to: number; on?: boolean
   );
 }
 
-/** The landing page's opening: a salmon swims in from the sea, leaps the
- * fall and comes home as the page scrolls. Without scripts, or with motion
+/** The landing page's opening: the logo's salmon jumps into the sea, leaps
+ * the fall and comes home as the page scrolls. Without scripts, or with motion
  * reduced, it is one still picture with its words set out below. */
 export function River(): ReactNode {
   const section = useRef<HTMLElement>(null);
+  const flyer = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const root = section.current!;
     const part = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-part='${name}']`)!;
@@ -72,10 +76,13 @@ export function River(): ReactNode {
       spray: part('spray'),
       flood: part('flood'),
     };
-    return new RiverScene(stage, coho).start();
+    const scene = new RiverScene(stage, coho);
+    const stops = [scene.start(), new Leap(scene, flyer.current!, coho).start()];
+    return () => stops.forEach((stop) => stop());
   }, []);
+  useSalmonHome(coho, leap.flyer);
   return (
-    <section ref={section} className={styles.river}>
+    <section ref={section} className={clsx(styles.river, leap.river)}>
       <div className={styles.pin}>
         <div className={styles.picture} data-part="picture" aria-hidden="true">
           <Behind />
@@ -87,6 +94,7 @@ export function River(): ReactNode {
             width={640}
             height={300}
             data-part="fish"
+            data-salmon=""
           />
           <canvas className={clsx(styles.layer, styles.mosaic)} data-part="crest" />
           <canvas className={clsx(styles.layer, styles.spray)} data-part="spray" />
@@ -104,6 +112,14 @@ export function River(): ReactNode {
         </ol>
         <canvas className={clsx(styles.layer, styles.flood)} data-part="flood" aria-hidden="true" />
       </div>
+      <canvas
+        ref={flyer}
+        className={leap.flyer}
+        width={640}
+        height={300}
+        data-salmon=""
+        aria-hidden="true"
+      />
     </section>
   );
 }

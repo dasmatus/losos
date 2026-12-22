@@ -7,8 +7,7 @@
 //! way it pins the host key: at login the certificate is taken as shown and
 //! its SHA-256 kept with the host, and every later call must see that same
 //! certificate. Login can take any certificate because trust there comes
-//! from the host key's fingerprint, which the owner compares by eye, and
-//! every call after it is sealed to that key whatever carries it.
+//! from the host key's fingerprint, which the owner compares by eye.
 
 use std::io::Read;
 use std::sync::{Arc, Mutex};
@@ -17,6 +16,7 @@ use std::time::Duration;
 use rustls::{client::WebPkiServerVerifier, crypto::CryptoProvider, RootCertStore};
 
 mod agent;
+mod session;
 mod verifier;
 use verifier::Verifier;
 

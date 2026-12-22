@@ -32,6 +32,7 @@ pub enum OauthRoute {
     Token,
     Revocation,
     Introspection,
+    Session,
 }
 
 impl OauthRoute {
@@ -43,6 +44,7 @@ impl OauthRoute {
             Self::Token => "/auth/api/oidc/token",
             Self::Revocation => "/auth/api/oidc/revocation",
             Self::Introspection => "/auth/api/oidc/introspection",
+            Self::Session => "/auth/api/oidc/session",
         }
     }
 
@@ -64,7 +66,8 @@ impl OauthRoute {
                 Self::Introspection
                     .resource()
                     .route(web::post().to(Self::introspection)),
-            );
+            )
+            .route(Self::Session.path(), web::post().to(Self::session));
         super::page::DevicePage::register(cfg);
     }
 
