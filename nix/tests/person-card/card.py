@@ -49,12 +49,18 @@ def shot(name, path, ready, steps):
 def pages(card):
     """The same three pages, with Eva's card open in each when `card`."""
     def opened(name):
-        return [{"click": {"selector": name}}, {"waitFor": {"selector": "[data-testid=person-card-forum]"}, "timeout": 120000}] if card else []
+        return [
+            {"click": {"selector": name}},
+            {"waitFor": {"selector": "[data-testid=person-card] :text('Who has the big ladder?')"}, "timeout": 120000},
+            {"waitFor": {"selector": "[data-testid=person-card-add]:enabled"}, "timeout": 120000},
+            # Pictures come last on an emulated box.
+            {"sleep": 5000},
+        ] if card else []
     letter = f"/mail?message={letters['Plan for the lake']}" if card else "/mail"
-    read = [] if card else [{"click": {"text": "Plan for the lake"}}, {"waitText": "Two canoes, lunch on the far shore, back by five."}]
+    read = [] if card else [{"click": {"text": "Plan for the lake"}}, {"waitFor": {"selector": "text=Two canoes, lunch on the far shore, back by five. >> visible=true"}}]
     return [
-        shot("chat", f"/chat/#/room/{trip}", "text=I will bring the maps.", opened(f"[data-event-id] {FROM_EVA}")),
-        shot("mail", letter, "text=Plan for the lake", read + opened(FROM_EVA)),
+        shot("chat", f"/chat/#/room/{trip}", "[data-event-id]:has-text('I will bring the maps.')", opened(f"[data-event-id] {FROM_EVA}")),
+        shot("mail", letter, "text=Plan for the lake >> visible=true", read + opened(FROM_EVA)),
         shot("people", "/settings/users", "[data-person=eva]", opened("[data-person=eva] [data-testid=person-name]")),
     ]
 
