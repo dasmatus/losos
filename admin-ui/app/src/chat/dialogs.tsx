@@ -1,5 +1,4 @@
 import * as React from "react";
-
 import { KeylineIcon } from "@/lib/icon";
 import {
   EventType,
@@ -26,6 +25,7 @@ import { ApiError, getTag, suggestContacts, type ContactSuggestion, type TagAssi
 import { isAssistant } from "./room-invites";
 import { slotState } from "./rtc";
 import { boxPeople } from "./session";
+import { ChatPerson } from "./who";
 import { Bot, Tag } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 
@@ -496,9 +496,9 @@ export function RoomSettingsDialog({ client, room, open, onOpenChange, onLeft, o
           <ul className="max-h-56 overflow-y-auto rounded-control border border-hair">
             {members.map((member) => (
               <li key={member.userId} className="flex items-center gap-2.5 px-2 py-1.5">
-                <Avatar client={client} id={member.userId} name={member.name} mxc={member.getMxcAvatarUrl()} size={24} />
+                <ChatPerson client={client} id={member.userId} name={member.name} picture><Avatar client={client} id={member.userId} name={member.name} mxc={member.getMxcAvatarUrl()} size={24} /></ChatPerson>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium">{member.name}</span>
+                  <ChatPerson client={client} id={member.userId} name={member.name} className="block max-w-full truncate text-[13px] font-medium">{member.name}</ChatPerson>
                   <span className="block truncate text-[11.5px] text-muted">
                     {member.userId}
                     {member.membership === KnownMembership.Invite ? ` · ${t("chat.settings.invited")}` : ""}

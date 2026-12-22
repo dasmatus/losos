@@ -15,6 +15,7 @@ any LosOS Nix flake. Options go after `--`, for example
 
     --iso              install both boxes from the installer ISO with swtpm
     --tag TAG          fetch this release tag instead of releases/latest
+    --edge URL|none    the official edge the boxes know (see below)
     --host-mdns        accepted for cleanup; tap bridging is inactive
     --write-only       write stage two and stop
     --dir DIR          where stage two, images and VMs live
@@ -23,8 +24,9 @@ any LosOS Nix flake. Options go after `--`, for example
 Stage one resolves `releases/latest` on GitHub. If that answers HTTP 404
 because no stable release is published yet, it stops and tells you to pass
 `--tag TAG` for a pre-release; it never falls back to listing or sorting
-releases. `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`, `LOSOS_DEMO_HOST_MDNS=1`,
-`LOSOS_DEMO_SU` and `LOSOS_NIX_ARGS` are the matching environment variables.
+releases. `LOSOS_DEMO_EDGE`, `LOSOS_DEMO_DIR`, `LOSOS_RELEASE_TAG`,
+`LOSOS_DEMO_HOST_MDNS=1`, `LOSOS_DEMO_SU` and `LOSOS_NIX_ARGS` are the matching
+environment variables.
 
 ## The two stages
 
@@ -93,5 +95,10 @@ leftover `vde-tap77` device from an older run.
 `clean` stops the VMs and removes the demo folder, including the generated
 `stage2.ts`, images and disks. Run `down` instead to keep disks and images.
 
-The demo's boxes discover each other only through mDNS on their private LAN;
-no fixed discovery host is configured.
+The demo's boxes discover each other only through mDNS on their private LAN.
+
+## The official edge
+
+The demo starts no edge, but its boxes know a public one,
+`https://losos-edge.onrender.com` ([what it is](../official-edge/README.md)).
+For a run with no edge at all, add `--edge none`.
