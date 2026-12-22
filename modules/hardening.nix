@@ -4,7 +4,8 @@
 # BPF and hardened_malloc) is losos-project/common's hardening module, which
 # LosOS Desktop uses too; this file says what the appliance takes from it.
 # The appliance's own half stays here: the /tmp and /dev/shm mounts,
-# dbus-broker, sudo and the unit sandboxes of nginx and lososd.
+# dbus-broker and the unit sandboxes of nginx and lososd, and in
+# modules/hardening/ the clock, setuid programs and a few kernel settings.
 #
 # There is no upstream profile to import instead: `profiles/hardened.nix` was
 # removed in NixOS 26.05 and `linux_hardened` is a `throw`. So the settings
@@ -74,6 +75,12 @@ let
   };
 in
 {
+  imports = [
+    ./hardening/kernel.nix
+    ./hardening/setuid.nix
+    ./hardening/time.nix
+  ];
+
   config = lib.mkMerge [
     {
       losos.common.hardening = {
@@ -146,9 +153,6 @@ in
       # Per-message policy in far less C, and lososd's whole privileged
       # surface is a system-bus interface (modules/daemon.nix).
       services.dbus.implementation = "broker";
-
-      # No interactive account to escalate from, but closing it costs nothing.
-      security.sudo.execWheelOnly = true;
 
       systemd.services = lib.mkMerge [
         {

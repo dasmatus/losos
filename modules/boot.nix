@@ -56,6 +56,12 @@ in
   # and the edge VPS keep the nixpkgs default kernel.
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # CPU microcode, loaded before the kernel starts. Several of the side-channel
+  # mitigations modules/hardening.nix asks for need newer microcode than an
+  # old mini-PC's last BIOS carries. Both, since one image installs on either.
+  hardware.cpu.intel.updateMicrocode = true;
+  hardware.cpu.amd.updateMicrocode = true;
+
   # systemd stage 1 is a hard prerequisite for TPM2-based LUKS unlock, and
   # also gives us clean crypttab handling for the keyfile path.
   boot.initrd.systemd.enable = true;

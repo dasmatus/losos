@@ -174,6 +174,8 @@ settings are listed individually.
 kernel pointers and logs, unprivileged eBPF, ptrace, `userfaultfd`,
 `fs.protected_*` and the network stack; a module blacklist that also blocks
 explicit `modprobe`; a tmpfs `/tmp` and `noexec` on `/dev/shm`; dbus-broker;
+the clock over NTS; no setuid programs but the few something needs;
+`proc_mem.force_override=never`; no 32-bit system calls;
 systemd sandboxing on `nginx` and `lososd`; mDNS is systemd-resolved, under its
 own upstream sandbox, in place of Avahi (`modules/mdns.nix`).
 

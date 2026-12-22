@@ -56,13 +56,16 @@ people in itself.
 ## Search
 
 The magnifier at the top of the sidebar opens one list that finds pages,
-apps, files, notes, repositories and issues, and does things: a new event, a
-backup, a call. Ctrl+Shift+P on any admin page opens it too
+conversations, apps, files, notes, repositories and issues, and does things: a
+new event, a backup, a call. Ctrl+Shift+P on any admin page opens it too
 (Cmd+Shift+P on a Mac), as does Ctrl+K (Cmd+K on a Mac), and so does typing a
 colon anywhere outside a text field. It finds:
 
 - the sections and settings panes, by name or by a word such as "gpu" or
   "hostname", in the language on screen or in English
+- your conversations in LosOS Chat, by name, and people to write to;
+  the names stay in this browser until you sign out, and messages are not
+  searched
 - the apps in LosOS Cloud, and LosOS Repos
 - files and folders in LosOS Cloud, by name
 - [notes](notes-and-knowledge-bases#find-a-note), by name and by the words
