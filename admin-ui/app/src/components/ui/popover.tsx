@@ -40,3 +40,8 @@ function PopoverContent({
 }
 
 export { Popover, PopoverTrigger, PopoverContent };
+
+/** A modal dialog is all a press can reach while it is open, so a popover
+ *  inside one is drawn in it (`container`); undefined anywhere else. */
+export const dialogOf = (node: Element | null): HTMLElement | undefined =>
+  node?.closest<HTMLElement>("dialog[open]") ?? undefined;

@@ -39,7 +39,7 @@ export async function mailWith(met: Met, options: RequestOptions): Promise<MailS
   return answer.messages;
 }
 
-export async function writtenBy(met: Met, options: RequestOptions): Promise<Written[]> {
+export async function writtenBy(met: Pick<Met, "name">, options: RequestOptions): Promise<Written[]> {
   if (met.name === null) return [];
   const answer = await call<{ items: Written[] }>(`/api/forum/people/${encodeURIComponent(met.name)}`, options);
   return answer.items;
