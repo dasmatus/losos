@@ -30,7 +30,7 @@ pub struct Running {
 impl Running {
     /// # Errors
     /// When the program cannot be started.
-    pub(super) fn start(mut command: Command) -> std::io::Result<Running> {
+    pub(super) fn start(command: &mut Command) -> std::io::Result<Running> {
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
