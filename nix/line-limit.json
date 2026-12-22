@@ -101,7 +101,7 @@
     "admin-ui/app/src/components/ui/code-block.tsx": 290,
     "admin-ui/app/src/components/ui/opaline/glass-refraction.ts": 310,
     "admin-ui/app/src/components/ui/opaline/liquid-glass.tsx": 361,
-    "admin-ui/app/src/components/ui/sidebar.tsx": 570,
+    "admin-ui/app/src/components/ui/sidebar.tsx": 552,
     "admin-ui/app/src/contacts/app.tsx": 904,
     "admin-ui/app/src/contacts/editor.tsx": 483,
     "admin-ui/app/src/games/arcade.tsx": 305,

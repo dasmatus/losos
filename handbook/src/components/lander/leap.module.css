@@ -1,0 +1,30 @@
+/* The salmon on its way between the logo and the water: over the whole window,
+ * sidebar included, so it hangs outside the river's own clipped picture. */
+.flyer {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  display: none;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+  will-change: transform;
+}
+.flyer[data-flying],
+.flyer[data-homing] {
+  display: block;
+}
+
+/* Until it lands there is no salmon in the river, from the first paint on. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-hb-js]) .river:not([data-landed]) [data-part='fish'] {
+    visibility: hidden;
+  }
+}
+
+/* While it is out, its place in the logo is empty (logo.ts). */
+:global(html[data-salmon-out] [data-slot='sidebar-header']) img,
+:global(html[data-salmon-out] [data-part='mark']) {
+  opacity: 0;
+}
