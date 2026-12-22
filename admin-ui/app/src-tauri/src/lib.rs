@@ -12,17 +12,19 @@ use std::sync::Arc;
 
 use losos::app::{Client, Host, Probe};
 use losos::discover::Found;
-use losos::problem::Problem;
 use losos::vault::HostKind;
-use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
 
+mod agent;
+mod approval;
 mod bridge;
 mod desk;
+mod failure;
+mod frame;
 mod guard;
 #[cfg(target_os = "macos")]
 mod keychain;
-#[cfg(desktop)]
+#[cfg(target_os = "macos")]
 mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -30,42 +32,18 @@ mod pem;
 mod saved;
 mod setup;
 mod signing;
+mod sync;
 mod terminal;
 mod window;
 mod work;
 
 use desk::{Desk, Place};
+use failure::Failure;
 use guard::Guard;
 use open::Open;
+#[cfg(desktop)]
+pub use sync::Alone;
 use window::Window;
-
-/// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
-#[derive(Debug, Clone, Serialize)]
-pub struct Failure {
-    code: String,
-    message: String,
-    help: Option<String>,
-}
-
-impl From<Problem> for Failure {
-    fn from(p: Problem) -> Failure {
-        Failure {
-            code: p.code.to_string(),
-            message: p.message,
-            help: p.help,
-        }
-    }
-}
-
-impl Failure {
-    fn new(code: &str, message: impl Into<String>) -> Failure {
-        Failure {
-            code: code.to_string(),
-            message: message.into(),
-            help: None,
-        }
-    }
-}
 
 struct Shared {
     client: Arc<Client>,
@@ -211,9 +189,16 @@ impl Start {
 /// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before the bridge, whose script carries the frame's words.
+    losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
+        std::env::var(name).ok()
+    }));
     let boxes: fn(tauri::ipc::Invoke) -> bool =
         tauri::generate_handler![hosts, discover, probe, open_box, set_title, set_glass];
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_opener::init());
+    builder
         .manage(Desk::default())
         .plugin(bridge::Bridge::plugin())
         .setup(|app| {
@@ -223,31 +208,14 @@ pub fn run() {
                 boxes,
             });
 
-            losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
-                std::env::var(name).ok()
-            }));
-
             let main = Guard::start(app)?;
             app.manage(Start(main.url()?));
-            #[cfg(desktop)]
+            sync::Sync::start(&main);
+            #[cfg(target_os = "macos")]
             menu::Items::add(app)?;
             Ok(())
         })
         .invoke_handler(move |invoke| setup::Setup::invoked(invoke).is_none_or(boxes))
         .run(tauri::generate_context!())
         .expect("the LosOS app could not start");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_problem_reaches_the_webview_whole() {
-        let f = Failure::from(Problem::new("losos::path", "no").help("try /api"));
-        let v = serde_json::to_value(f).unwrap();
-        assert_eq!(v["code"], "losos::path");
-        assert_eq!(v["message"], "no");
-        assert_eq!(v["help"], "try /api");
-    }
 }

@@ -10,11 +10,15 @@ use crate::VERSION;
 
 mod auth;
 mod computer;
+mod edge;
 mod help;
+mod sync;
 
 pub use auth::AuthCommand;
 pub use computer::{CloudCommand, ReposCommand};
+pub use edge::{EdgeCommand, EscrowCommand, SecretCommand};
 use help::Help;
+pub use sync::{Switch, SyncArgs, SyncCommand};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -113,6 +117,7 @@ pub enum Command {
         #[command(subcommand)]
         command: ReposCommand,
     },
+    Sync(SyncArgs),
     Agents {
         #[command(subcommand)]
         command: Option<AgentsCommand>,
@@ -226,38 +231,6 @@ pub enum KeyCommand {
     Remove {
         #[arg(value_name = "FINGERPRINT")]
         fingerprint: String,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum EdgeCommand {
-    Secret {
-        #[command(subcommand)]
-        command: SecretCommand,
-    },
-    Reconcile,
-    Escrow {
-        #[command(subcommand)]
-        command: EscrowCommand,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum SecretCommand {
-    List,
-    Set {
-        #[arg(value_name = "NAME")]
-        name: String,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum EscrowCommand {
-    Releaser {
-        #[arg(long = "new", conflicts_with = "replace")]
-        make: bool,
-        #[arg(long)]
-        replace: bool,
     },
 }
 

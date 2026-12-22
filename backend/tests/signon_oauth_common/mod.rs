@@ -43,10 +43,12 @@ impl Fixture {
         std::fs::write(&digest, Opaque::digest(&secret)).expect("digest");
         let clients = json!({ "clients": [
             { "id": "losos-companion", "name": "LosOS companion",
-              "grants": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
+              "grants": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token",
+                         "urn:ietf:params:oauth:grant-type:token-exchange"],
               "scopes": ["openid", "profile", "offline_access"],
               "access_seconds": 3600, "refresh_seconds": 2_592_000 },
             { "id": "losos-tui", "name": "LosOS terminal", "web_session": true,
+              "vouches_for": ["losos-companion"],
               "grants": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
               "scopes": ["openid", "profile", "offline_access"],
               "access_seconds": 3600, "refresh_seconds": 2_592_000 },

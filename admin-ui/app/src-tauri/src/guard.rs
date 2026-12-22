@@ -10,6 +10,7 @@ use losos_pin_gate::Gate;
 use losos_pin_gate::Trust;
 use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
+use crate::agent::{Agent, Controls};
 use crate::Failure;
 
 /// The gate, once the app has started it.
@@ -31,7 +32,13 @@ impl Guard {
             .find(|window| window.label == "main")
             .ok_or("the window named main is missing")?
             .clone();
-        let builder = WebviewWindowBuilder::from_config(app, &config)?;
+        let mut builder = WebviewWindowBuilder::from_config(app, &config)?;
+        if let Some(agent) = Agent::here() {
+            builder = builder.user_agent(&agent);
+        }
+        // The page holds the window's buttons (`frame`), except on macOS.
+        #[cfg(desktop)]
+        let builder = builder.decorations(Controls::here() == Controls::System);
         #[cfg(desktop)]
         {
             // macOS keeps the key: the keychain trusts each box's certificate once.
@@ -76,6 +83,7 @@ impl Guard {
             .certificate
             .as_ref()
             .map_or(Trust::Public, |pin| Trust::Pinned(pin.clone()));
+        crate::frame::Frame::admit(window.app_handle(), &probe.url)?;
         self.hold_host(window, host, trust, &probe.url)
     }
 

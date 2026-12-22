@@ -1,7 +1,6 @@
 //! The words on screen.
 //!
-//! Two catalogues: the web UI's own (`admin-ui/app/src/i18n`, read by
-//! `build.rs` into a table at compile time), so a pane name, a row title or
+//! Two catalogues: the web UI's own (`admin-ui/app/src/i18n`, by `build.rs`), so a pane name, a row title or
 //! a caption reads exactly as it does in the browser, and this client's few
 //! strings of its own ([`messages`], every key in en, sk and de). Lookup and
 //! plural choice follow the web UI's `lib/i18n.ts`: the form comes from the
@@ -14,6 +13,7 @@
 mod auth;
 mod messages;
 mod self_update;
+mod sync;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};

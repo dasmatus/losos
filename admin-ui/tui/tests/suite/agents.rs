@@ -1,8 +1,7 @@
 //! `losos agents` and `losos mcp` in a home folder of their own: each AI
 //! tool's settings in its own format, the tools that take the companion
 //! through a command of their own played by tests/fake-bin/agent-tool, and
-//! a box on loopback that signs the companion in the way `LosOS` Login does
-//! and answers its calls.
+//! a box on loopback that signs the companion in and answers its calls.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,6 +17,7 @@ use serde_json::{json, Value};
 
 mod installed;
 mod mcp;
+mod vouched;
 
 const SELF: &str = "/opt/losos/bin/losos";
 

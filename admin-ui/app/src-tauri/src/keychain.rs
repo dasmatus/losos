@@ -15,9 +15,9 @@ impl Keychain {
     /// When the file cannot be written or the owner declines.
     pub(crate) fn trust(host: &str, der: &[u8]) -> Result<(), Failure> {
         let folder = std::env::temp_dir().join("losos-gate");
-        std::fs::create_dir_all(&folder).map_err(Keychain::failed)?;
+        std::fs::create_dir_all(&folder).map_err(|error| Keychain::failed(&error))?;
         let file = folder.join(format!("{}.pem", host.replace([':', '/'], "_")));
-        std::fs::write(&file, Pem::certificate(der)).map_err(Keychain::failed)?;
+        std::fs::write(&file, Pem::certificate(der)).map_err(|error| Keychain::failed(&error))?;
         let trusted = Command::new("/usr/bin/security")
             .args(["verify-cert", "-q", "-L", "-p", "ssl", "-s", host, "-c"])
             .arg(&file)
@@ -38,7 +38,7 @@ impl Keychain {
             ])
             .arg(&file)
             .status()
-            .map_err(Keychain::failed)?;
+            .map_err(|error| Keychain::failed(&error))?;
         if added.success() {
             Ok(())
         } else {
@@ -49,7 +49,7 @@ impl Keychain {
         }
     }
 
-    fn failed(error: std::io::Error) -> Failure {
+    fn failed(error: &std::io::Error) -> Failure {
         Failure::new("losos::keychain", error.to_string())
     }
 }

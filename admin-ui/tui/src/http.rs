@@ -11,11 +11,11 @@
 
 use std::io::Read;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use rustls::{client::WebPkiServerVerifier, crypto::CryptoProvider, RootCertStore};
 
 mod agent;
+pub mod files;
 mod session;
 mod verifier;
 use verifier::Verifier;
@@ -56,6 +56,8 @@ pub enum HttpError {
 #[derive(Clone)]
 pub struct Http {
     agent: ureq::Agent,
+    /// The same without an end to a whole call, for files of any size.
+    streams: ureq::Agent,
     verifier: Arc<Verifier>,
 }
 
@@ -64,9 +66,7 @@ pub struct Http {
 const MAX_BODY: u64 = 4 << 20;
 
 impl Http {
-    /// aws-lc-rs, whose default key exchanges put the X25519MLKEM768
-    /// hybrid first; ring, which has no ML-KEM, only where aws-lc-rs does
-    /// not build (the browser).
+    /// aws-lc-rs puts the X25519MLKEM768 hybrid first; ring, in the browser.
     #[cfg(not(target_arch = "wasm32"))]
     fn provider() -> CryptoProvider {
         rustls::crypto::aws_lc_rs::default_provider()
@@ -101,13 +101,13 @@ impl Http {
             .dangerous()
             .with_custom_certificate_verifier(verifier.clone())
             .with_no_client_auth();
-        let agent = agent::Agent::builder()
-            .tls_config(Arc::new(config))
-            .timeout_connect(Duration::from_secs(15))
-            .timeout(Duration::from_secs(120))
-            .redirects(0)
-            .build();
-        Http { agent, verifier }
+        let config = Arc::new(config);
+        let (agent, streams) = agent::Agent::pair(&config);
+        Http {
+            agent,
+            streams,
+            verifier,
+        }
     }
 
     /// The SHA-256 of a certificate that was taken only because of the

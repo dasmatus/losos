@@ -34,14 +34,17 @@ pkgs.writeText "losos-login-clients.json" (
       (refreshing // {
         id = "losos-companion";
         name = "LosOS companion";
+        grants = refreshing.grants ++ [ "urn:ietf:params:oauth:grant-type:token-exchange" ];
       })
       # lososd treats a terminal token as the person, so their role applies
       # (backend/src/http.rs). The LosOS app trades it for a session of its
-      # window (web_session, backend/src/signon/oauth/handoff.rs).
+      # window (web_session, backend/src/signon/oauth/handoff.rs), and `losos
+      # agents install` for the companion's tokens (vouches_for, exchange.rs).
       (refreshing // {
         id = "losos-tui";
         name = "LosOS terminal";
         web_session = true;
+        vouches_for = [ "losos-companion" ];
       })
       {
         # One call that makes the person's own LosOS Cloud and LosOS Repos

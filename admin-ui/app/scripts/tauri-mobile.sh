@@ -39,6 +39,9 @@ permissions = [
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.ACCESS_WIFI_STATE",
     "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.POST_NOTIFICATIONS",
 ]
 
 def has_permission(name, body):
@@ -85,11 +88,18 @@ if "android:roundIcon" not in tag:
     )
     text = text[: app_tag.start()] + new_tag + text[app_tag.end() :]
 
+# The sync service and the documents provider (src-tauri/mobile/android).
+if ".LososFiles" not in text:
+    parts = Path("src-tauri/mobile/android/manifest.xml").read_text(encoding="utf-8")
+    text = text.replace("</application>", parts + "    </application>", 1)
+
 if text != original:
     path.write_text(text, encoding="utf-8")
 PY
 
     cp -R src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
+    cp -R src-tauri/mobile/android/res/. src-tauri/gen/android/app/src/main/res/
+    cp src-tauri/mobile/android/*.kt src-tauri/gen/android/app/src/main/java/us/dasmat/losos/companion/
 
     if [[ -n "${LOSOS_RELEASE_STORE_FILE:-}" ]]; then
       if [[ ! -f "$build_gradle" ]]; then
@@ -130,6 +140,11 @@ KTS
     rm -rf "$icons"
     mkdir -p "$icons"
     cp src-tauri/icons/ios/* "$icons/"
+    # iOS wakes the app to sync (src-tauri/mobile/ios).
+    main="$(find src-tauri/gen/apple/Sources -name main.mm -print -quit)"
+    if ! grep -qF 'LososBackground' "$main"; then
+      cat src-tauri/mobile/ios/background.mm >> "$main"
+    fi
     ;;
   *)
     printf 'unknown platform %s; expected android or ios\n' "$platform" >&2

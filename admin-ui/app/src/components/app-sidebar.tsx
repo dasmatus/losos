@@ -41,6 +41,7 @@ import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { AppActionsSlot, AppWindowSlot } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
@@ -521,12 +522,12 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         mobileTitle={t("shell.nav.label")}
         mobileActions={search}
         closeLabel={t("ui.dismiss")}
-        // The Apple shell's provider (App.tsx) supplies the frosted glass
-        // settings; the nav renders as their surface. Phones keep the sheet.
+        // The provider in App.tsx supplies the glass settings; phones keep the sheet.
         glass={isApplePlatform(webPlatform) && !isMobile}
       >
         {!isMobile && (
           <SidebarHeader>
+            <AppWindowSlot />
             <div className="flex items-center gap-2 group-data-[collapsible=icon]/sidebar:flex-col">
               <TooltipProvider>
                 <Tooltip>
@@ -572,8 +573,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
             ))}
           </SidebarMenu>
           </RailFlyoutOpen.Provider>
-          {/* Signed out there is nothing to show; the box keeps the list,
-              and a box that did not send one (an older build) gets none. */}
+          {/* Nothing while signed out, or for a box too old to send a list. */}
           {(pins.status === "ready" || pins.pins.length > 0) && heldBy().length === 0 && (
             <PinnedSection views={views} pathname={pathname} rail={rail} onEdit={openEditor} />
           )}
@@ -582,8 +582,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
           {rail && <OfflineSyncStatus rail />}
-          {/* On the rail the bell sits directly above the account button;
-              expanded, they stay a row: the person, then the bell. */}
+          <AppActionsSlot />
+          {/* On the rail the bell sits directly above the account button. */}
           <GitAccount />
           <div
             data-testid="sidebar-account-footer"
