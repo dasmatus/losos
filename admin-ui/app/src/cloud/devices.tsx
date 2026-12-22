@@ -128,7 +128,7 @@ export function DevicesView() {
           if (d === null) return;
           cloud.revokeDevice(d.id).then(
             () => {
-              toast.done(t("cloud.devices.revoked", { name: d.name }));
+              toast.done(t("cloud.devices.revoked", { name: d.name }), undefined, { keep: true });
               bump();
             },
             (err: unknown) => failed(t("cloud.devices.revokeFailed"), err),

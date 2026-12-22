@@ -1,27 +1,19 @@
 use super::*;
 
 #[test]
-fn a_person_sets_their_own_name_and_email_within_limits() {
+fn a_person_sets_their_own_name_within_limits() {
     let (_d, p) = people();
     let s = a_password();
     p.add("eva", "", "eva@box.local", &s, &[]).unwrap();
-    p.set_details("eva", " Eva Novak ", "eva@example.org")
-        .unwrap();
+    p.set_display_name("eva", " Eva Novak ").unwrap();
     let eva = p.list().unwrap().remove(0);
     assert_eq!(
         (eva.display_name.as_str(), eva.email.as_str()),
-        ("Eva Novak", "eva@example.org")
+        ("Eva Novak", "eva@box.local")
     );
-    for (name, email) in [
-        ("", "eva@example.org"),
-        ("Eva\nNovak", "eva@example.org"),
-        ("Eva", "not an address"),
-    ] {
-        let e = p.set_details("eva", name, email).unwrap_err();
-        assert!(
-            e.downcast_ref::<BadDetails>().is_some(),
-            "{name:?} {email:?}"
-        );
+    for name in ["", "Eva\nNovak"] {
+        let e = p.set_display_name("eva", name).unwrap_err();
+        assert!(e.downcast_ref::<BadDetails>().is_some(), "{name:?}");
     }
     assert!(p.check_password("eva", &s).unwrap());
     assert!(!p

@@ -22,10 +22,13 @@ import {
   type MatrixClient,
   SyncState,
 } from "matrix-js-sdk";
-import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
 import { getTag, signInUrl } from "@/lib/api";
+import { Handover } from "./handover";
 import { boxNames, rememberBots } from "./model";
 import { botsAllowed } from "./bot-filter";
+import { SecretKeys } from "./secret-keys";
+
+export { recoveryKeyBytes, SecretKeys } from "./secret-keys";
 
 export interface ChatView {
   available: boolean;
@@ -193,37 +196,6 @@ export interface Signed {
   keys: SecretKeys;
 }
 
-/** The secret storage key, once a passkey or the person gave it on this
- *  page load. */
-export class SecretKeys {
-  private cached = new Map<string, Uint8Array<ArrayBuffer>>();
-
-  set(keyId: string, key: Uint8Array<ArrayBuffer>): void {
-    this.cached.set(keyId, key);
-  }
-
-  peek(keyId: string): Uint8Array<ArrayBuffer> | undefined {
-    return this.cached.get(keyId);
-  }
-
-  get(keyIds: string[]): Promise<[string, Uint8Array<ArrayBuffer>] | null> {
-    for (const id of keyIds) {
-      const key = this.cached.get(id);
-      if (key !== undefined) return Promise.resolve([id, key]);
-    }
-    return Promise.resolve(null);
-  }
-}
-
-/** A typed recovery key, as the secret storage key it encodes. */
-export function recoveryKeyBytes(text: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    return decodeRecoveryKey(text.trim());
-  } catch {
-    return null;
-  }
-}
-
 /** Sign this page in: who LosOS Login says this is, a device for them, and
  *  a running client with end-to-end encryption. */
 export async function signIn(): Promise<Signed> {
@@ -332,6 +304,8 @@ export const signedOutListeners = new Set<() => void>();
 export function session(): Promise<Signed> {
   if (pending !== null) return pending;
   const attempt: Promise<Signed> = (async () => {
+    // A call answered on another page has this browser's Matrix client now.
+    await Handover.free();
     const signed = await signIn();
     onSignedOut(signed.client, () => {
       storeToken(signed.name, null);
@@ -348,6 +322,17 @@ export function session(): Promise<Signed> {
     if (pending === attempt) pending = null;
   });
   return attempt;
+}
+
+/** Let go of the session, for the page that answers a call (handover.ts).
+ *  The screens ask for it again, and get it once that call is over. */
+export async function letGo(): Promise<void> {
+  const signed = await pending?.catch(() => null);
+  if (signed === null || signed === undefined || signed !== ready) return;
+  signed.client.stopClient();
+  ready = null;
+  pending = null;
+  for (const listener of signedOutListeners) listener();
 }
 
 /** The session, once it is up; null before and after. */

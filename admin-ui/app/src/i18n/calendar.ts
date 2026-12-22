@@ -138,7 +138,6 @@ export default defineMessages({
   },
   "calendar.reminder.title": { en: "Coming up: {title}", sk: "Čoskoro: {title}", de: "Gleich: {title}" },
   "calendar.reminder.at": { en: "Starts {when}", sk: "Začína o {when}", de: "Beginnt um {when}" },
-  "calendar.reminder.open": { en: "Open", sk: "Otvoriť", de: "Öffnen" },
 
   // ── repeats ──
   "calendar.repeat.none": { en: "Does not repeat", sk: "Neopakuje sa", de: "Keine Wiederholung" },

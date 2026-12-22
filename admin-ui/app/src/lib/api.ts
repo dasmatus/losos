@@ -2901,11 +2901,11 @@ export function getAccount(options: RequestOptions = {}): Promise<Account> {
   return call<Account>("/api/account", options);
 }
 
-/** POST /api/account — their own name and email address. */
+/** POST /api/account — their own name. */
 export function postAccount(
-  details: { displayName: string; email: string },
+  details: { displayName: string },
   options: RequestOptions = {},
-): Promise<{ name: string; displayName: string; email: string }> {
+): Promise<{ name: string; displayName: string }> {
   return postJson("/api/account", details, options);
 }
 

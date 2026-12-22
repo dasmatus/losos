@@ -28,9 +28,9 @@ import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
-import { failed, ImageViewer, JoinDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
-import { InviteDialog } from "./invite";
+import { failed, ImageViewer, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
 import { NewRoomDialog } from "./new-room";
+import { RoomDialogs } from "./room-dialogs";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
 import { SensitivePopup } from "./secure/popup";
@@ -220,10 +220,9 @@ function useNotifications(client: MatrixClient, current: string | null): void {
         title: t("notifications.person.message"),
         description: `${roomName(room)}: ${ev.sender?.name ?? ""}: ${body}`,
         source: "person",
-        tone: "info",
+        actions: [{ kind: "reply", href: `/chat/#/room/${encodeURIComponent(room.roomId)}` }],
       });
-      // Do not disturb holds back the desktop alert too; the queued record
-      // above is where the message waits until the owner looks at the bell.
+      // Do not disturb holds back the desktop alert too: the message waits at the bell.
       if (recorded.queued) return;
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const note = new Notification(roomName(room), { body: `${ev.sender?.name ?? ""}: ${body}`, tag: room.roomId });
@@ -507,17 +506,7 @@ function ChatHome({ signed }: { signed: Signed }) {
       <StartChatDialog client={client} open={dialog === "chat"} onOpenChange={(o) => setDialog(o ? "chat" : null)} onCreated={setCurrent} />
       <JoinDialog client={client} open={dialog === "join"} onOpenChange={(o) => setDialog(o ? "join" : null)} onJoined={setCurrent} space={space} />
       {room !== null && (
-        <>
-          <InviteDialog client={client} room={room} open={dialog === "invite"} onOpenChange={(o) => setDialog(o ? "invite" : null)} />
-          <RoomSettingsDialog
-            client={client}
-            room={room}
-            open={dialog === "settings"}
-            onOpenChange={(o) => setDialog(o ? "settings" : null)}
-            onLeft={() => setCurrent(null)}
-            onInvite={() => setDialog("invite")}
-          />
-        </>
+        <RoomDialogs client={client} room={room} open={dialog === "invite" || dialog === "settings" ? dialog : null} onOpen={setDialog} onLeft={() => setCurrent(null)} />
       )}
       <SecurityDialog
         client={client}

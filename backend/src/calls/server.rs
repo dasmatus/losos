@@ -11,6 +11,8 @@
 //! * `GET /calls/api/stream`, podcast mode's websocket ([`super::stream`]).
 //! * `POST /calls/api/invites` `{call, pid}` → `{url}`: a guest
 //!   link, made by the box's official edge ([`super::guests`]).
+//! * `GET /calls/api/rings`, a websocket that says which calls ring the
+//!   person ([`super::rings`]), and `POST /calls/api/decline` `{call}`.
 //! * `GET /calls/guest/ws`, a guest's websocket: no LosOS Login in front,
 //!   the invite is the way in. nginx serves it to the internet.
 //! * `GET /calls/api/health` → `ok`.
@@ -18,7 +20,7 @@
 use super::admit::{CallId, ParticipantId, Refusal, UserId};
 use super::person::{remote_user, Resolve};
 use super::sfu::{Command, Who};
-use super::wire::{ClientMsg, CreateCall, CreateInvite, ServerMsg};
+use super::wire::{ClientMsg, CreateCall, ServerMsg};
 use actix_web::{web, HttpRequest, HttpResponse};
 use actix_ws::{AggregatedMessage, Session};
 use std::fmt::Write as _;
@@ -26,7 +28,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
+mod invite;
 mod join;
+mod rings;
 
 /// A signalling message carries one SDP; a few dozen m-lines fit easily.
 pub const MAX_MESSAGE: usize = 64 * 1024;
@@ -53,7 +57,9 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
             .route("/calls", web::post().to(create))
             .route("/ws", web::get().to(ws))
             .route("/stream", web::get().to(super::stream::ws))
-            .route("/invites", web::post().to(invite)),
+            .route("/invites", web::post().to(invite::Invites::make))
+            .route("/rings", web::get().to(rings::RingPages::open))
+            .route("/decline", web::post().to(rings::RingPages::decline)),
     );
     cfg.service(web::scope("/calls/guest").route("/ws", web::get().to(guest_ws)));
 }
@@ -78,56 +84,6 @@ fn new_call_id() -> Option<CallId> {
     random_hex().map(CallId)
 }
 
-/// A guest link for a call: the SFU opens the call to the invite, then
-/// asks the edge for the link.
-async fn invite(
-    state: web::Data<State>,
-    req: HttpRequest,
-    body: web::Json<CreateInvite>,
-) -> HttpResponse {
-    let body = body.into_inner();
-    let Some(edge) = state.edge.clone() else {
-        return refused(Refusal::NoEdge);
-    };
-    let call = match CallId::parse(&body.call) {
-        Ok(c) => c,
-        Err(r) => return refused(r),
-    };
-    let user = match state.resolve.resolve(remote_user(&req)) {
-        Ok(u) => u,
-        Err(r) => return refused(r),
-    };
-    let Some(invite) = random_hex() else {
-        return HttpResponse::InternalServerError().finish();
-    };
-    let (reply, answer) = oneshot::channel();
-    let cmd = Command::Invite {
-        call: call.clone(),
-        pid: body.pid,
-        user: user.clone(),
-        invite: invite.clone(),
-        reply,
-    };
-    if state.commands.send(cmd).await.is_err() {
-        return HttpResponse::ServiceUnavailable().finish();
-    }
-    match answer.await {
-        Ok(Ok(())) => {}
-        Ok(Err(r)) => return refused(r),
-        Err(_) => return HttpResponse::ServiceUnavailable().finish(),
-    }
-    match edge.link(&call.0, &invite).await {
-        Ok(url) => {
-            tracing::info!("{user} made a guest link for call {}", call.0);
-            HttpResponse::Ok().json(serde_json::json!({ "url": url }))
-        }
-        Err(e) => {
-            tracing::warn!("the edge made no guest link: {e}");
-            refused(Refusal::NoEdge)
-        }
-    }
-}
-
 async fn create(
     state: web::Data<State>,
     req: HttpRequest,
@@ -147,7 +103,7 @@ async fn create(
         state.rooms.clone(),
         body.room.clone(),
         creator.clone(),
-        body.token,
+        body.token.clone(),
     );
     let invited = match web::block(move || rooms.joined(&room, &person, &token)).await {
         Ok(Ok(members)) => members,
@@ -158,7 +114,7 @@ async fn create(
     let cmd = Command::Create {
         id: id.clone(),
         creator: creator.clone(),
-        room: body.room,
+        room: body.room.clone(),
         invited,
         video: body.video,
         reply,
@@ -170,6 +126,7 @@ async fn create(
         Ok(Ok((call, created))) => {
             if created {
                 tracing::info!("{creator} started call {}", call.0);
+                rings::RingPages::announce(&state, call.clone(), &creator, body);
             } else {
                 tracing::info!("{creator} asked for call {}, which their room has", call.0);
             }
