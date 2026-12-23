@@ -7,8 +7,9 @@
 #   docker-notshared    always, for the owner's apps
 #   docker-shared       while the shared side is live (lososInternal.sharedSide)
 #   docker-kindashared  while the box shares with its local gateways
-#   docker-mesh         while in the mesh (cluster.enable, or an edge): the
-#                       mesh Swarm's tasks only, labelled with the node name
+#   docker-mesh         the mesh Swarm's tasks only, labelled with the node
+#                       name: at boot while in the mesh (cluster.enable, or
+#                       an edge), else started on demand by the LAN's Swarm
 #
 # The daemon user is not the account: it has no home, no password, no login
 # and no data of its own beyond its image store, so a container that breaks
@@ -63,11 +64,14 @@ let
       live = internal.kindasharedSide;
       subIds = 700000;
     };
+    # Always set up; started at boot only in the mesh (meshAtBoot),
+    # otherwise on demand (docker/mesh-on-demand.nix).
     mesh = {
-      live = cfg.mesh || config.losos.cluster.enable;
+      live = true;
       subIds = 800000;
     };
   };
+  meshAtBoot = cfg.mesh || config.losos.cluster.enable;
   # What a node says of itself: its name to an edge, and to paired boxes.
   labels = account: lib.optional (account == "mesh") "--label=losos.node=${config.losos.cluster.nodeName}"
     ++ lib.optional (account == "mesh" && config.losos.autoprovision.enable) "--label=losos.box=${config.losos.autoprovision.box}";
@@ -123,7 +127,7 @@ let
     name = "losos-docker-${account}";
     value = {
       description = "Rootless Docker for ${account}";
-      wantedBy = [ "multi-user.target" ];
+      wantedBy = lib.optional (account != "mesh" || meshAtBoot) "multi-user.target";
       # The profiles are in the kernel before the first container is.
       after = [
         "network-online.target"
@@ -167,6 +171,8 @@ let
   };
 in
 {
+  imports = [ ./docker/mesh-on-demand.nix ];
+
   config = lib.mkIf cfg.enable {
     users.users = lib.mapAttrs' user accounts;
     users.groups = lib.mapAttrs' (account: _: lib.nameValuePair "docker-${account}" { }) accounts;

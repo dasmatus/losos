@@ -69,7 +69,7 @@ fn a_wish_drains_and_relabels_but_keeps_labels_it_does_not_set() {
     assert_eq!(wanted["Role"], "worker");
     assert_eq!(
         wanted["Labels"],
-        json!({"losos.box": "node-a", "losos.window": "open", "owner": "kept"})
+        json!({"losos.box": "node-a", "losos.drained": "1", "losos.window": "open", "owner": "kept"})
     );
 }
 
@@ -83,13 +83,26 @@ fn a_node_with_no_labels_gets_them() {
 }
 
 #[test]
-fn a_pause_stays_but_a_drain_is_undone() {
+fn a_pause_and_a_hand_made_drain_stay_but_our_drain_is_undone() {
     let wish = &NodeWish::from_offers("node-a", &offer("nodea", false), &[])[0];
     let paused = json!({"Availability": "pause", "Labels": {"losos.box": "node-a"}});
     assert_eq!(wish.apply(&paused), None);
-    let drained = json!({"Availability": "drain", "Labels": {"losos.box": "node-a"}});
-    assert_eq!(
-        wish.apply(&drained).expect("a change")["Availability"],
-        "active"
-    );
+    let by_hand = json!({"Availability": "drain", "Labels": {"losos.box": "node-a"}});
+    assert_eq!(wish.apply(&by_hand), None);
+    let ours = json!({"Availability": "drain",
+        "Labels": {"losos.box": "node-a", "losos.drained": "1"}});
+    let wanted = wish.apply(&ours).expect("a change");
+    assert_eq!(wanted["Availability"], "active");
+    assert_eq!(wanted["Labels"], json!({"losos.box": "node-a"}));
+}
+
+#[test]
+fn a_drain_wish_does_not_claim_a_drain_made_by_hand() {
+    let mut fake = offer("nodea", true);
+    fake.labels
+        .insert("losos.drained".to_owned(), "1".to_owned());
+    let wish = &NodeWish::from_offers("node-a", &fake, &[])[0];
+    assert!(!wish.labels.contains_key("losos.drained"));
+    let by_hand = json!({"Availability": "drain", "Labels": {"losos.box": "node-a"}});
+    assert_eq!(wish.apply(&by_hand), None);
 }
