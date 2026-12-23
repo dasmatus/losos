@@ -38,7 +38,7 @@ oddiele `/persist`.
 - [Modely AI](/in-depth/ai-models.md). Požičiavanie pamäte modelom rozdeleným
   medzi zariadenia a platba za ich odpovede po tokenoch.
 - [Formát aplikácií](/in-depth/app-format.md). Jeden súbor Compose na
-  aplikáciu, spustený ako notshared na Podmane bez roota: čo s ním zariadenie
+  aplikáciu, spustený ako stack na Dockeri účtu notshared: čo s ním zariadenie
   urobí a ako ho nainštalovať.
 - [Docker pre každý účet](/in-depth/docker.md). Docker bez roota pre každý
   účet, spustený vlastným používateľom, ku ktorému sa dostane len lososd, a

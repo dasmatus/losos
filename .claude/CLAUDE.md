@@ -140,6 +140,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `kindashared`) is the account mail, Mesh CI and the knowledge bases run as;
   `sideLive` gates them. Chat and calls are not among them: they run on
   every box as `notshared` (`lososInternal.chatUser`).
+- Swarm networking (`docker/swarm-{net,link,unit}.nix`,
+  `backend/plugins/swarmnet`): overlays, the routing mesh and service VIPs on
+  rootless Docker. IPVS's netlink wants the box's own CAP_NET_ADMIN, so the
+  plugin reads each daemon's `/networks/<id>?verbose=true` and writes an
+  nftables table per sandbox (`ingress_sbox` by Docker's mark, `lb_<id>` by
+  VIP) into `/run/losos-swarm-net/plan/<account>`; `losos-swarm-net@<account>`
+  applies them as `docker-<account>` inside the daemon's namespaces. Keep
+  `ip_vs` and `xt_ipvs` loaded though nothing uses them: Docker stops before
+  it marks a port without them. ESP does not cross pasta, so the data path is
+  WireGuard (4790/udp), a device made on the host and moved into the mesh
+  daemon's namespace; its address is `fd` + the SHA-256 of the public key, so
+  a key fetched from 4790/tcp is checked against what Swarm gossips.
+  `/var/lib/docker` is bind-mounted per daemon because libnetwork hard-codes
+  it. `nix/tests/swarm-net.nix` boots three boxes.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed
@@ -361,26 +375,31 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
   user picks the account. Apps (a Compose file in the LosOS app format from
   `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
-  rootless Podman quadlets as `notshared`, `losos-podman-app@<name>`, no
-  cluster needed; Helm and the chart search are gone, and a chart an older
+  `notshared`'s rootless Docker as Swarm stacks, `app-<name>`, no other box
+  needed; Helm and the chart search are gone, and a chart an older
   box installed is only removable. `losos-app-shape` (`compose.rs`) puts
   every service on the host network without root, turns volumes into
   folders in that user's data domain and refuses privileges. Each one's
   Compose file is committed, as `notshared`, to that user's own Git repo
   `/var/lib/losos-podman/notshared/apps`, apart from `/etc/nixos`.
-  `losos-app-<name>` transient units do the work. `losos-traefik` (its own
+  `losos-app-<name>` transient units do the work through `losos-stack`
+  (`modules/stacks.nix`): secrets and configs named by their hash, health
+  checks, start-first only for a service with no port and no data, and back
+  to the last working stack when an update fails. Each account's Docker is
+  its own one-box Swarm on loopback (2471 to 2473). `losos-traefik` (its own
   user) holds `losos.apps.ports`, an entrypoint `port-<n>` each, LAN only
   through the `lan-only@file` ipAllowList (RFC 1918 minus 10.42/16), IPv4
   only (Go listens on both families, so the firewall resets IPv6 to the
   range; an IPv6 LAN address looks like anyone's). Routes
-  are labels `compose.rs` writes on every service (`app-<name>`, dropping an
-  app's own `traefik.*`/`losos.*`), read through `losos-podman-api`, a
-  socket-activated Podman API of `notshared` only Traefik's group opens; a
-  `shared` app gets a route file in `/var/lib/losos-apps/traefik/`. No
-  nginx forward, no reload. API and metrics on `127.0.0.1:8089`
+  are one file per app in `/var/lib/losos-apps/traefik/` (`app-<name>`; an
+  app's own `traefik.*`/`losos.*` labels are dropped). No nginx forward, no
+  reload. API and metrics on `127.0.0.1:8089`
   (`losos.apps.traefikPort`), the job waits on it. Settings › Statistics and
   the Overview's Statistics tile draw `src/statistics/` (shared with the
-  edge's manage page). `nix/tests/podman-apps.nix` boots it.
+  edge's manage page). `nix/tests/apps.nix` boots it,
+  `nix/tests/apps-update.nix` updates, breaks and rolls one back. The store's
+  services are stacks too, `store-<id>` (`modules/store/`,
+  `nix/tests/store-docker.nix`); its MCPs stay Podman quadlets.
 - `chat.nix` + `backend/src/chat.rs` + `admin-ui/app/src/chat/` (LosOS
   Chat, `/chat/`, its own page of the admin UI): Synapse (unit
   `losos-chat`, SQLite) as `notshared` in `/home/notshared/data/chat/synapse`

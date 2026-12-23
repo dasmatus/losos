@@ -965,15 +965,15 @@
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
-        # Apps run as notshared on rootless Podman, with no cluster: the box's
-        # own and one in the LosOS app format (nix/tests/podman-apps.nix).
-        losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
-        # What an app may write into the units root makes of it: a line
-        # break, a quote or a flag stays inside its value, and root makes
-        # them from its own copy of the shaped project.
-        losos-app-unit-text = import ./nix/tests/app-unit-text.nix { inherit pkgs; };
-        # Not a VM: the same generator and Podman's quadlet in dry-run mode.
-        losos-app-quadlet-text = import ./nix/tests/app-quadlet-text.nix { inherit pkgs; };
+        # Apps as Swarm stacks of notshared's Docker, with no cluster: the
+        # box's own and ones in the LosOS app format (nix/tests/apps.nix).
+        losos-apps = import ./nix/tests/apps.nix { inherit pkgs; };
+        # A bad update rolls back; an app from before Docker moves over.
+        losos-apps-update = import ./nix/tests/apps-update.nix { inherit pkgs; };
+        # What an app may write into its stack stays inside its value.
+        losos-app-text = import ./nix/tests/app-text.nix { inherit pkgs; };
+        # Not a VM: a store MCP's quadlet in Podman's dry-run mode.
+        losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
           # The real option document, so the Advanced pane is drawn from
@@ -993,11 +993,12 @@
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, its limits, its AppArmor profiles, and Swarms over hivemind.
+        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms and their networks.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
+        losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
@@ -1010,15 +1011,13 @@
         # its sandbox, PDFs, a changed file, the Git search and who may ask
         # (nix/tests/search.nix).
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
-        # Not a VM: the Sheets module's service, socket and nginx route
-        # (nix/tests/sheets.nix).
+        # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
-        # LosOS Forum and the blogs, with a fediverse server of the test's
-        # own (nix/tests/forum.nix).
+        # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         # Not a VM: the browser package of the Sheets formula engine, loaded
         # the way the CSR page loads it (nix/tests/sheets-wasm.nix).

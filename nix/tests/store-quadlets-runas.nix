@@ -45,8 +45,8 @@ in
   '';
 
   checks = ''
-    [[ ! -e "$udir/losos-store-service-svc-mesh.service" ]] \
-      || { echo "FAIL: a closed side's service got a unit"; exit 1; }
+    [[ ! -e "$stacks/store-svc-mesh" ]] \
+      || { echo "FAIL: a closed side's service got a stack"; exit 1; }
 
     echo '=== both sharing sides open: one service each, run as their own account ==='
     side="$work/sides"
@@ -65,22 +65,20 @@ in
       "installRef": "ghcr.io/losos/mcp-echo:1", "target": "box", "runAs": "shared" }
     JSON
     LOSOS_STORE_DIR="$side/store" LOSOS_STORE_QUADLET_DIR="$side/quadlets" LOSOS_STORE_UNIT_DIR="$side/units" \
-      LOSOS_STORE_TRAEFIK_DIR="$side/traefik" LOSOS_STORE_HOME_ROOT="$side/home" \
+      LOSOS_STORE_TRAEFIK_DIR="$side/traefik" LOSOS_STORE_STACKS_DIR="$side/stacks" LOSOS_STORE_HOME_ROOT="$side/home" \
       ${sync}/bin/losos-store-sync
-    [[ "$(find "$side/units" "$side/quadlets" -name 'losos-store-*' | wc -l)" == 2 ]] \
-      || { echo "FAIL: expected the two sharing services alone"; ls "$side/units"; exit 1; }
+    [[ "$(ls "$side/stacks" | wc -l)" == 2 && -z "$(ls "$side/quadlets")" ]] \
+      || { echo "FAIL: expected the two sharing services alone"; ls "$side/stacks" "$side/quadlets"; exit 1; }
     for user in shared kindashared; do
       id=svc-mesh; [[ "$user" == kindashared ]] && id=svc-local
-      f="$side/units/losos-store-service-$id.service"
-      for line in "User=docker-$user" "Group=docker-$user" "Requires=losos-docker-$user.service" \
-                  "unix:///run/losos-docker/$user/docker.sock" \
-                  "\"$side/home/$user/data/store/$id:/data\"" "LoadCredential=store-values.env:"; do
-        grep -Fq "$line" "$f" || { echo "FAIL: $f lacks $line"; cat "$f"; exit 1; }
-      done
-      if grep -Eq 'notshared' "$f"; then echo "FAIL: $f runs as the owner"; exit 1; fi
+      held="$side/stacks/store-$id"
+      [[ "$(< "$held/account")" == "$user" ]] || { echo "FAIL: $id is not $user's"; exit 1; }
+      jq -e --arg data "$side/home/$user/data/store/$id" '.services.service
+        | .volumes == [{ type: "bind", source: $data, target: "/data" }]
+          and .user == "redis" and .cap_drop == ["ALL"]
+          and .healthcheck.test == ["CMD", "redis-cli", "-p", "6379", "ping"]' \
+        "$held/next/stack.json" > /dev/null || { echo "FAIL: the stack of $id"; cat "$held/next/stack.json"; exit 1; }
     done
-    [[ ! -e "$side/units/losos-store-service-svc-nobody.service" ]] \
-      || { echo "FAIL: an unknown account got a unit"; exit 1; }
     [[ ! -e "$side/quadlets/losos-store-mcp-mcp-mesh.container" ]] \
       || { echo "FAIL: an MCP ran as another account than the owner's"; exit 1; }
   '';
