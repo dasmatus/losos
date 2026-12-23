@@ -58,5 +58,7 @@ Apple it follows the system: Apple publishes no API for its system-wide
 Liquid Glass level, so the app follows Reduce Transparency (no blur when
 it is on), and the in-app slider is an optional on-device override.
 
-The admin browser tests are `bun run test:browser`. Nothing but Bun and
-Cargo lints this repository, so there is no separate typecheck.
+The admin browser tests are `bun run test:browser`, which runs every
+`*.unit` and `*.browser` file in `tests/` except those listed in
+`tests/not-in-suite.txt`. Nothing but Bun and Cargo lints this repository,
+so there is no separate typecheck.
