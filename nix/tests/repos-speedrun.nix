@@ -16,15 +16,18 @@
           a = box.succeed(f"git -c safe.directory='*' -C {REPOS}/{path}.git {refs}")
           b = box.succeed(f"git -c safe.directory='*' -C /tmp/rebuilt/{path}.git {refs}")
           return a.strip() != "" and a == b
+
+      def wait_same_refs(path, why):
+          for _ in range(60):
+              if same_refs(path):
+                  return
+              time.sleep(1)
+          raise AssertionError(f"{path}: {why}")
+
       box.wait_until_succeeds(f"test -d {REPOS}/matus/notes.speedrun", timeout=60)
       box.wait_until_succeeds(f"test -d {REPOS}/notshared/photos.speedrun", timeout=60)
       for path in ["matus/notes", "notshared/photos", "notshared/losos-config"]:
-          for _ in range(30):
-              if same_refs(path):
-                  break
-              time.sleep(1)
-          else:
-              raise AssertionError(f"{path}: the store does not export the same refs")
+          wait_same_refs(path, "the store does not export the same refs")
           box.succeed(f"git -c safe.directory='*' -C /tmp/rebuilt/{path}.git fsck --strict")
 
   with subtest("a merge the server makes reaches the store with the state noexec"):
@@ -34,6 +37,9 @@
           " && git -c user.name=Matus -c user.email=m@x commit -qm 'A side file'"
           " && git push -q origin side && git switch -q main"
       )
+      # The push is taken in after git has its answer: let that finish, or a
+      # late import could carry the merge over in the hook's place.
+      wait_same_refs("matus/notes", "the push did not reach the speedrun store")
       scopes = ["write:repository", "write:issue", "read:user"]
       code, made = forge("POST", "/admin/users/matus/tokens", {"name": "merger", "scopes": scopes, "replace": True})
       assert code == 201, (code, made)
@@ -44,12 +50,7 @@
       assert code == 200, (code, merged)
       # No push follows and nothing restarts, so only the hook can do this.
       box.succeed(f"git -c safe.directory='*' -C {REPOS}/matus/notes.git cat-file -e main:side.md")
-      for _ in range(60):
-          if same_refs("matus/notes"):
-              break
-          time.sleep(1)
-      else:
-          raise AssertionError("the merge did not reach the speedrun store")
+      wait_same_refs("matus/notes", "the merge did not reach the speedrun store")
 
   with subtest("speedrun clones and pushes over the address git uses"):
       sr = f"http://{BOX}/git/matus/notes"
