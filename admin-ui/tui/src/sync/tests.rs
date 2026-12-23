@@ -3,6 +3,7 @@
 mod cloud;
 #[cfg(windows)]
 mod explorer;
+mod nested;
 mod owner;
 mod pair;
 #[cfg(not(target_arch = "wasm32"))]

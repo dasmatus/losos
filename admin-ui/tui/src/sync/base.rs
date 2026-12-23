@@ -23,6 +23,9 @@ pub(super) struct Base {
     /// Where the files of the box's other accounts are, by login.
     #[serde(default)]
     pub(super) others: BTreeMap<String, PathBuf>,
+    /// The folders that were synced before those, and whose files they have.
+    #[serde(default)]
+    pub(super) left: BTreeMap<PathBuf, String>,
     /// The folders this pass did not finish.
     #[serde(skip)]
     pub(super) doubted: BTreeSet<String>,
