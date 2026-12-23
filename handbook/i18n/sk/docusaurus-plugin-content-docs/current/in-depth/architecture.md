@@ -379,8 +379,8 @@ vrstva, ktorá nič nestojí: parametre jadra, sysctl, čierna listina modulov,
 a `lososd`. mDNS je systemd-resolved v sandboxe jeho vlastnej upstream
 jednotky (`modules/mdns.nix`). Čierna listina blokuje aj explicitný `modprobe`.
 Obyčajné `boot.blacklistedKernelModules` to **nerobí**; zastaví iba
-automatické načítanie cez aliasy. Štyri voliteľné príznaky nesú to, čo môže
-niečo pokaziť: `apparmor`, `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
+automatické načítanie cez aliasy. `apparmor` obmedzuje kontajnery a je zapnutý. Tri
+voliteľné príznaky nesú to, čo môže niečo pokaziť: `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
 neimportuje, pretože živé médium potrebuje squashfs. `nix/tests/hardening.nix`
 overuje obe polovice, vrátane toho, že nič neblokuje funkcie jadra, ktoré
 potrebujú rootless Docker, containerd a overlay sieť Docker Swarmu.

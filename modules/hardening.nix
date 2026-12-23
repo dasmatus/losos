@@ -14,7 +14,9 @@
 #   * `losos.hardening.enable` (on by default) is the layer that costs nothing
 #     this appliance was using. Nothing in it can take the box off the
 #     network, stop a service starting, or stop a pod scheduling.
-#   * the four opt-in flags are the ones that can, each on its own switch.
+#   * the other four flags are the ones that can, each on its own switch.
+#     AppArmor is on, for the containers (modules/docker/apparmor.nix); the
+#     rest are opt-in.
 #
 # ── The constraint that shapes everything below ──────────────────────────────
 #
@@ -125,7 +127,7 @@ in
         # an explicit modprobe as well.
         modules.blockExplicitLoad = true;
 
-        # The opt-ins apply whether or not the baseline is on.
+        # These apply whether or not the baseline is on.
         apparmor.enable = cfg.apparmor;
         nosmt.enable = cfg.nosmt;
         usbguard.enable = cfg.usbguard;

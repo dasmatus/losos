@@ -648,7 +648,7 @@
     "modules/log-reader.nix": 370,
     "modules/mail.nix": 527,
     "modules/network-unlock.nix": 262,
-    "modules/options.nix": 5395,
+    "modules/options.nix": 5394,
     "modules/proxy.nix": 310,
     "modules/public-tls.nix": 252,
     "modules/quadlets.nix": 753,

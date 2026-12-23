@@ -1,6 +1,6 @@
 # The start script of a per-account Docker daemon (modules/docker.nix):
 # it picks the default runtime, krun where the daemon user can open
-# /dev/kvm and runc otherwise, then execs rootlesskit and dockerd.
+# /dev/kvm and losos-runc otherwise, then execs rootlesskit and dockerd.
 #
 # On a processor with VT-x or AMD-V, udev loads kvm-intel or kvm-amd during
 # coldplug, which can be after this unit starts. The unit's device policy
@@ -14,7 +14,7 @@
 { pkgs, kvm }:
 account: daemon:
 pkgs.writeShellScript "losos-docker-${account}" ''
-  runtime=runc
+  runtime=losos-runc
   usable() { [ -c /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; }
   emulated() { [ "$(${pkgs.systemd}/bin/systemd-detect-virt --vm)" = qemu ]; }
   if ${kvm} && ! emulated && ${pkgs.gnugrep}/bin/grep -qwE 'vmx|svm' /proc/cpuinfo; then

@@ -38,7 +38,7 @@ options in full.
 | Mesh     | Hours                       | `losos.cluster.computeWindow.{start,end}`           | unset                   |
 | Market   | Share my disk               | `losos.sharingMyStorage`                            | off                     |
 | Hardware | Graphics                    | `losos.gpu.enable`                                  | off                     |
-| Security | AppArmor                    | `losos.hardening.apparmor`                          | off                     |
+| Security | AppArmor                    | `losos.hardening.apparmor`                          | on                      |
 | Security | Hardened memory allocator   | `losos.hardening.malloc`                            | off                     |
 | Security | No SMT                      | `losos.hardening.nosmt`                             | off                     |
 | Security | USBGuard                    | `losos.hardening.usbguard`                          | off                     |
