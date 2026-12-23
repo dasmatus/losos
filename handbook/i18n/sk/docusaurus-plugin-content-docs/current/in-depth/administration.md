@@ -450,7 +450,7 @@ Zrušiť sa dá iba v krokoch 1 a 2. `/nix`, `/etc/nixos` a kľúčový súbor
 disku zostanú, takže LosOS je stále nainštalovaný a zariadenie otvorí
 sprievodcu nastavením. `/var/lib/losos-erase/report.json` uchováva, čoho sa
 vymazanie vzdalo mimo zariadenia, ako počty, a Nastavenia, Reset to ukazuje.
-`nix/tests/erase.nix` prebehne celý cyklus voči bucketu MinIO v jednej VM.
+`nix/tests/erase.nix` prebehne celý cyklus voči bucketu RustFS v jednej VM.
 :::
 
 ## Používatelia {#users}

@@ -445,7 +445,7 @@ Cancelling is possible in steps 1 and 2 only. `/nix`, `/etc/nixos` and the
 disk's keyfile stay, so LosOS is still installed and the box opens the
 setup wizard. `/var/lib/losos-erase/report.json` keeps what the erase gave
 up outside the box, as counts, and Settings, Reset shows it.
-`nix/tests/erase.nix` runs the whole cycle against a MinIO bucket in one VM.
+`nix/tests/erase.nix` runs the whole cycle against a RustFS bucket in one VM.
 :::
 
 ## Users
