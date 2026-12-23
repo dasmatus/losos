@@ -1,6 +1,9 @@
 //! Machines while the mesh has nothing to run them: no new listing or order
 //! is taken, and a held payment for one is not released to its seller.
 
+#[cfg(test)]
+mod refunds;
+
 use super::{now_secs, paid_live, Kind, Market, MarketError, MarketState};
 
 impl Kind {
