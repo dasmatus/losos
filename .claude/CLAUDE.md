@@ -518,7 +518,12 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor`, `malloc`, `nosmt`, `usbguard` opt-in. The kernel half is
+  `apparmor` on for the containers and `malloc`, `nosmt`, `usbguard` opt-in.
+  `modules/docker/apparmor.nix` holds the containers' profiles: rootless
+  dockerd can apply none, so the host loads them and `docker/runtime.nix`, a
+  front before runc and krun, names one in each container's config. Never
+  name the runtime `runc`: that one is unconfined, `losos-runc` is not.
+  `nix/tests/docker-apparmor.nix` boots it. The kernel half is
   losos-project/common's `hardening` module (flake input `common`, shared
   with LosOS Desktop); this file sets it from `losos.hardening.*` and keeps
   the appliance's own half. `nix/tests/hardening.nix` asserts both halves.
@@ -1140,8 +1145,8 @@ blocks explicit `modprobe` (plain `boot.blacklistedKernelModules` does **not** �
 it only stops alias autoloading), `boot.tmp.useTmpfs`, dbus-broker, and systemd
 sandboxing on `nginx`/`lososd`. mDNS is systemd-resolved (`mdns.nix`,
 `losos.mdns.*`, set by modules and kept off the Advanced pane), on every
-physical interface and with LLMNR off; there is no Avahi. Four opt-in flags — `apparmor`,
-`malloc`, `nosmt`, `usbguard` — carry what can break something. Not imported by
+physical interface and with LLMNR off; there is no Avahi. `apparmor` is on; three opt-in flags, `malloc`,
+`nosmt` and `usbguard`, carry what can break something. Not imported by
 `iso`: the live medium needs squashfs. `nix/tests/hardening.nix` asserts both halves,
 including that nothing blocks the kernel surface k3s, rke2, containerd and
 Longhorn need.

@@ -56,12 +56,12 @@ nastavení, obnovení hesla a resetov.
 
 Predvolene zapnuté: parametre a sysctl na spevnenie jadra, zoznam zakázaných
 modulov jadra, `/tmp` v tmpfs a systemd sandbox pre webový server, mDNS
-a riadiaci démon. Štyri ochrany, ktoré môžu niečo pokaziť, sa zapínajú na
-paneli Zabezpečenie: AppArmor, spevnený alokátor pamäte, vypnuté SMT,
-USBGuard. [Hardening](/in-depth/hardening.md) opisuje každý prepínač a čo
+a riadiaci démon a AppArmor okolo každého kontajnera. Tri ochrany, ktoré môžu
+niečo pokaziť, sa zapínajú na paneli Zabezpečenie: spevnený alokátor pamäte,
+vypnuté SMT, USBGuard. [Hardening](/in-depth/hardening.md) opisuje každý prepínač a čo
 stojí.
 
-![Nastavenia, Zabezpečenie: štyri ďalšie ochrany, ktoré sú predvolene vypnuté, každá s tým, čo stojí.](@site/docs/img/settings-security-sk.png)
+![Nastavenia, Zabezpečenie: štyri ďalšie ochrany, AppArmor predvolene zapnutý a tri vypnuté.](@site/docs/img/settings-security-sk.png)
 
 ## Známe obmedzenia bez prikrášľovania \{#known-limitations-stated-plainly}
 
