@@ -2,13 +2,14 @@
 //! with a stand-in for hivemind that reaches boxes in memory.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use losos_volumes::device::Account;
 use losos_volumes::link::Link as _;
 use losos_volumes::message::{Message, Reply, Request};
 use losos_volumes::mounts::Mounts;
 use losos_volumes::plugin::Plugin;
+use losos_volumes::record::Record;
 use losos_volumes::relay::Framed;
 use losos_volumes::state::About;
 use serde_json::{json, Value};
@@ -21,7 +22,12 @@ use crate::common::{Host, Mesh, Wire};
 pub(crate) struct Hive {
     pub(crate) mesh: Mesh,
     pub(crate) run: PathBuf,
+    pub(crate) mounts: Arc<Mounts>,
+    /// A volume another box makes at the very moment box0 makes one.
+    pub(crate) rival: Rival,
 }
+
+type Rival = Arc<Mutex<Option<Record>>>;
 
 impl Hive {
     /// `count` boxes with no volume yet.
@@ -31,9 +37,11 @@ impl Hive {
         std::fs::create_dir(&run).expect("folder");
         let listener = UnixListener::bind(run.join("hive.sock")).expect("bind");
         let hosts = mesh.hosts.clone();
+        let rival = Rival::default();
+        let other = rival.clone();
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
-                tokio::spawn(Self::pass_on(hosts.clone(), stream));
+                tokio::spawn(Self::pass_on(hosts.clone(), other.clone(), stream));
             }
         });
         let mounts = Arc::new(Mounts::new(
@@ -54,10 +62,15 @@ impl Hive {
             let router = Plugin { account, mounts }.router();
             tokio::spawn(async move { axum::serve(listener, router).await });
         }
-        Self { mesh, run }
+        Self {
+            mesh,
+            run,
+            mounts,
+            rival,
+        }
     }
 
-    async fn pass_on(hosts: Vec<Arc<Host>>, mut stream: UnixStream) -> Option<()> {
+    async fn pass_on(hosts: Vec<Arc<Host>>, rival: Rival, mut stream: UnixStream) -> Option<()> {
         let to = String::from_utf8(Framed::take(&mut stream).await.ok()?).ok()?;
         let to = if to.is_empty() { "box0" } else { &to };
         let host = hosts.iter().find(|host| host.name == to)?.clone();
@@ -73,6 +86,14 @@ impl Hive {
             let asked = Framed::take(&mut stream).await.ok()?;
             let asked = Message::<Request>::decode(&asked).ok()?;
             let renamed = asked.head == Request::About;
+            if matches!(asked.head, Request::Create { .. }) {
+                let made = rival.lock().expect("rival").take();
+                if let Some(record) = made {
+                    let at = hosts.iter().find(|host| host.name == record.boxes[0])?;
+                    let made = at.shelf.answer(&at.name, Request::Create { record }.into());
+                    assert!(matches!(made.head, Reply::Done { .. }), "{made:?}");
+                }
+            }
             let answer = wire.ask(asked).await.and_then(|answer| {
                 let about = Message::from(Reply::About(about.clone()));
                 if renamed { about } else { answer }.encode()

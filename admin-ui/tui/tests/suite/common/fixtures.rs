@@ -23,7 +23,6 @@ pub(crate) fn settings() -> Value {
       "shareCompute": true,
       "computeWindowStart": "23:00",
       "computeWindowEnd": "07:00",
-      "hardeningApparmor": false,
       "hardeningMalloc": true,
       "hardeningNosmt": false,
       "hardeningUsbguard": false

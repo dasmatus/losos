@@ -47,7 +47,7 @@ impl HiveSwarm {
     }
 
     /// After the offers are read: a manager brings every node in line with
-    /// its box's offer and keeps three managers, and a box that asked for a
+    /// its box's offer, their leader keeps three managers, and a box that asked for a
     /// drain says when it is done.
     pub(super) fn tend_nodes(&self, swarm: &Swarm, mine: &Offer, heard: &[(String, Offer)]) {
         if matches!(swarm, Swarm::Manager { .. }) {
@@ -55,7 +55,7 @@ impl HiveSwarm {
             if let Err(e) = self.engine.tend(&wishes) {
                 tracing::warn!(error = ?e, "swarm: a node could not be updated");
             }
-            if let Err(e) = self.engine.keep_managers(&wishes) {
+            if let Err(e) = self.engine.keep_managers(mine.node.as_deref(), &wishes) {
                 tracing::warn!(error = ?e, "swarm: a worker could not be promoted");
             }
         }
