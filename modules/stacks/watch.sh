@@ -11,9 +11,16 @@ always() {
   [[ "$(docker service inspect --format '{{.Spec.TaskTemplate.RestartPolicy.Condition}}' "$1")" == any ]]
 }
 
+# Whether every copy the service wants is running now.
+complete() {
+  local running wanted
+  IFS=/ read -r running wanted < <(docker service ls --filter "id=$1" --format '{{.Replicas}}')
+  [[ "$running" == "${wanted%% *}" ]]
+}
+
 # One word for the whole stack: ok, wait or failed.
 state() {
-  local ids id word=ok update running wanted
+  local ids id word=ok update
   ids=$(services)
   [[ -n "$ids" ]] || { echo wait; return; }
   for id in $ids; do
@@ -22,8 +29,7 @@ state() {
       rollback* | paused) echo failed; return ;;
       updating) word='wait' ;;
     esac
-    IFS=/ read -r running wanted < <(docker service ls --filter "id=$id" --format '{{.Replicas}}')
-    if [[ "$running" != "${wanted%% *}" ]]; then
+    if ! complete "$id"; then
       # A service that runs once and ends has done its work.
       if always "$id" || [[ "$(docker service ps --format '{{.CurrentState}}' "$id" | head -n 1)" != Complete* ]]; then
         word='wait'
@@ -52,14 +58,17 @@ settled() {
       *) steady=0 ;;
     esac
     ((steady < 5)) || return 0
-    # A first start that only ever ends: three copies in a row.
+    # A first start that only ever ends: no copy up, and two ended ones, which
+    # is all Swarm keeps beside the next (own_swarm's history limit). One that
+    # waited for another service that way may run by now.
     if [[ ! -e "$root/current" ]] && ((SECONDS - start > 240)); then
       local id ends
       for id in $(services); do
+        ! complete "$id" || continue
         ends='Failed\|Rejected'
         ! always "$id" || ends+='\|Complete'
         [[ "$(docker service ps --filter desired-state=shutdown --format '{{.CurrentState}}' "$id" \
-          | grep -c "^\($ends\)")" -lt 3 ]] || return 1
+          | grep -c "^\($ends\)")" -lt 2 ]] || return 1
       done
     fi
     sleep 2

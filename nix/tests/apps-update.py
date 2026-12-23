@@ -73,6 +73,9 @@ with subtest("a secret and a config are Swarm's, and reach the service"):
     assert len(first_secret) == 1, first_secret
 
 with subtest("an update that does not work goes back"):
+    # What a build before the box's own tags saved: only the app's own tag.
+    box.succeed(f"sed -i 's#losos-held:app-board[.][0-9a-f]*#localhost/losos-hello:1#' {held}/app-board/current/stack.json")
+    box.succeed(f"grep -q localhost/losos-hello:1 {held}/app-board/current/stack.json")
     board = install("sick", "failed")
     print(board["message"])
     assert "went back" in board["message"], board
@@ -101,7 +104,11 @@ with subtest("a service with no port and no data is replaced start first"):
     assert new["CreatedAt"] < old["Status"]["Timestamp"], (new["Status"], old["Status"])
 
 with subtest("a service that keeps ending does not count as running"):
-    install("ends", "failed", release="ends")
+    # Well before the fifteen minutes a slow start may take.
+    install("ends", "failed", timeout=700, release="ends")
+
+with subtest("a service that may end counts as done"):
+    install("once", "running", release="once")
 
 with subtest("one of the box's own apps that is no longer listed goes"):
     # Marked as one, on a box that lists none.

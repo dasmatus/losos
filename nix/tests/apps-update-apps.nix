@@ -80,6 +80,20 @@ let
       images = [ "${moved}" ];
     } { command = [ "sleep" "100000" ]; };
     third = board "three" "hunter2" meta { };
+    # Works that are done once they end well.
+    once = {
+      release = "once";
+      title = "Once";
+      compose = builtins.toJSON {
+        "x-losos".images = [ "${image}" ];
+        services = pkgs.lib.genAttrs [ "no" "on-failure" ] (restart: {
+          image = "localhost/losos-hello:1";
+          command = [ "true" ];
+          inherit restart;
+        });
+      };
+      files = { };
+    };
     # Ends well each time, and is started again each time.
     ends = {
       release = "ends";
