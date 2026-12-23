@@ -43,6 +43,7 @@ export interface Repo {
   permissions: { admin: boolean; push: boolean; pull: boolean };
   /** The repository's room in LosOS Chat, when its owner made one. */
   chat_room?: string | null;
+  chat_via?: string | null;
 }
 
 export interface Branch {
@@ -556,10 +557,9 @@ export async function makeChatRoom(owner: string, repo: string): Promise<string>
 }
 
 /** Where a room opens: this box's chat, or, for someone of another box, their
- *  own, which joins it over federation. An id with no server is of this box. */
-export function roomLink(room: string, me: User | null): string {
-  const via = room.includes(":") ? room.slice(room.indexOf(":") + 1) : window.location.hostname;
-  const query = `?join=${encodeURIComponent(room)}&via=${encodeURIComponent(via)}`;
+ *  own, which joins it over the server the repository names. */
+export function roomLink(room: string, via: string | null | undefined, me: User | null): string {
+  const query = `?join=${encodeURIComponent(room)}${via ? `&via=${encodeURIComponent(via)}` : ""}`;
   const home = me?.matrix_id ? me.matrix_id.slice(me.matrix_id.indexOf(":") + 1) : null;
   return home !== null ? `https://${home}/chat/${query}` : `/chat/${query}`;
 }
