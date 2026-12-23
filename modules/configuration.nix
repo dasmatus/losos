@@ -8,7 +8,7 @@
 }:
 
 {
-  imports = [ ./mdns.nix ];
+  imports = [ ./mdns.nix ./network-wait.nix ];
 
   # No nixpkgs.overlays. The one entry this file used to carry rebuilt
   # tahoe-lafs against Python 3.12 — nixos-unstable moved to 3.14 and
