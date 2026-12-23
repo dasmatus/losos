@@ -87,16 +87,21 @@ const eva = await tab('eva');
 await jan.evaluate((o) => window.joinTone(o), { socket: socket('jan'), call, me: JAN, hz: HZ });
 await eva.evaluate((o) => window.listenPitch(o), { socket: socket('eva'), call, me: EVA });
 
-/* The pitch eva hears, once it has settled on what jan sends. */
-const heard = async () => {
+const near = (got, want, pct = 5) => Math.abs(got - want) / want < pct / 100;
+/* The pitch eva hears, measured again while it is still moving to the one
+ * wanted: on a loaded machine a change of voice takes seconds to arrive. */
+const heard = async (want) => {
   await until('a stream from jan', () => eva.evaluate(() => window.analyser !== undefined));
-  await new Promise((r) => setTimeout(r, 1500));
-  return eva.evaluate(() => window.pitch(2000));
+  const end = Date.now() + 15000;
+  for (;;) {
+    const r = await eva.evaluate(() => window.pitch(2000));
+    if (near(r.hz, want) || Date.now() > end) return r;
+  }
 };
-const within = (got, want, pct = 5) => assert.ok(Math.abs(got - want) / want < pct / 100, `${got.toFixed(1)} Hz is not ${want.toFixed(1)} Hz within ${pct}%`);
+const within = (got, want, pct = 5) => assert.ok(near(got, want, pct), `${got.toFixed(1)} Hz is not ${want.toFixed(1)} Hz within ${pct}%`);
 
 await check('natural: eva hears the 300 Hz tone, sealed and opened', async () => {
-  const r = await heard();
+  const r = await heard(HZ);
   assert.ok(r.peak > 0.1, JSON.stringify(r));
   within(r.hz, HZ);
 });
@@ -104,15 +109,16 @@ await check('natural: eva hears the 300 Hz tone, sealed and opened', async () =>
 for (const [preset, semitones] of [['deep', -4], ['high', 4], ['giant', -8]]) {
   await check(`${preset}: eva hears it ${Math.abs(semitones)} semitones ${semitones < 0 ? 'lower' : 'higher'}`, async () => {
     await jan.evaluate((p) => window.changeVoice(p), preset);
-    const r = await heard();
+    const want = HZ * 2 ** (semitones / 12);
+    const r = await heard(want);
     assert.ok(r.peak > 0.05, JSON.stringify(r));
-    within(r.hz, HZ * 2 ** (semitones / 12));
+    within(r.hz, want);
   });
 }
 
 await check('natural again: the changer is taken out and the tone is back', async () => {
   await jan.evaluate(() => window.changeVoice('off'));
-  within((await heard()).hz, HZ);
+  within((await heard(HZ)).hz, HZ);
 });
 
 await browser.close();

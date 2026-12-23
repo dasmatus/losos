@@ -263,6 +263,13 @@ fails on any `node:` import. Playwright takes binary data only as a Node
 `Buffer`, so the checks hand it a file path instead (`stash` in
 `tests/harness.ts`), and `wsBytes` for a WebSocket route.
 
+`bun run test:browser` is `tests/suite.ts`: it runs every
+`tests/*.unit.{ts,mjs}` and `tests/*.browser.{ts,mjs}` in name order, so a
+new test file needs no entry in `package.json`. A failed file does not stop
+the ones after it, and the failures are listed at the end. A file that must
+stay out goes into `tests/not-in-suite.txt` with its reason. To run one file:
+`bun tests/<name>.browser.ts`.
+
 `tests/advanced.browser.ts` renders every option the box declares. Outside
 nix it reads `tests/fixtures/options.json`, a copy of the document
 `nix/options-doc.nix` generates; refresh it after changing
