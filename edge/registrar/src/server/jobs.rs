@@ -168,9 +168,9 @@ impl Jobs {
         let market = market_tenant(&st, &req.auth).await?;
         let mut job = Self::mine(&market, &req).await?;
         let jobs = Self::of(&st).await.map_err(ApiError::Market)?;
-        if job.record.stop(crate::market::now_secs()) {
-            jobs.finish(&market, &job).await.map_err(ApiError::Market)?;
-        }
+        jobs.stop_now(&market, &mut job)
+            .await
+            .map_err(ApiError::Market)?;
         Ok(Json(JobView::of(&job, None)))
     }
 }
