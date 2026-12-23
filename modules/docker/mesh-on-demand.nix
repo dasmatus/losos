@@ -36,8 +36,6 @@ in
   config = lib.mkIf onDemand {
     systemd.paths.losos-docker-mesh = {
       wantedBy = [ "multi-user.target" ];
-      # The mesh's own Swarm is set aside first (swarm-move.nix).
-      after = [ "losos-swarm-move.service" ];
       pathConfig.PathExists = "/var/lib/losos-docker/mesh/data/swarm/docker-state.json";
     };
     systemd.services.losos-docker-mesh.wants = [ "losos-docker-mesh-ports.service" ];

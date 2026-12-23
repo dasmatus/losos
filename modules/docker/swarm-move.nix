@@ -30,6 +30,9 @@ let
 in
 {
   config = lib.mkIf config.losos.docker.enable {
+    # Off the mesh too, so a start the path unit asks for at boot waits until
+    # the mesh's Swarm is set aside. Not on the path unit: paths.target comes
+    # before basic.target, and this unit after it.
     systemd.services.losos-docker-mesh = {
       requires = lib.mkIf on [ "losos-swarm-move.service" ];
       after = [ "losos-swarm-move.service" ];
