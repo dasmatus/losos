@@ -76,11 +76,17 @@ import ./home.nix {
         (dialog "New event")
       ])
       (search "room" "/storage" storage "room" [ (option "New room") ])
-      (search "room-opened" "/storage" storage "room" [
-        (option "New room")
-        { press = "Enter"; }
-        (dialog "New room" // { timeout = 180000; })
-      ])
+      # Chat's sync keeps a connection busy, so this one never goes quiet.
+      (
+        search "room-opened" "/storage" storage "room" [
+          (option "New room")
+          { press = "Enter"; }
+          (dialog "New room" // { timeout = 180000; })
+        ]
+        // {
+          live = true;
+        }
+      )
       (search "call" "/storage" storage "call eva" [ (option "Video call Eva") ])
       (search "issue" issue reader "priority" [ (option "Set priority: Urgent") ])
     ];
