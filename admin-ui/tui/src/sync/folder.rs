@@ -64,8 +64,12 @@ impl Folder {
     /// Whether one folder is the other or is in it, whatever links lead
     /// there.
     pub(super) fn share(one: &Path, other: &Path) -> bool {
-        let (one, other) = (Folder::real(one), Folder::real(other));
-        one.starts_with(&other) || other.starts_with(&one)
+        Folder::holds(one, other) || Folder::holds(other, one)
+    }
+
+    /// Whether `inner` is `outer` or is in it, whatever links lead there.
+    pub(super) fn holds(outer: &Path, inner: &Path) -> bool {
+        Folder::real(inner).starts_with(Folder::real(outer))
     }
 
     /// `path` without links, as far as it exists.

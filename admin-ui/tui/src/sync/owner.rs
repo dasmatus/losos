@@ -69,7 +69,7 @@ impl Folder {
         let own = base.folders().find(|(who, _)| *who == user);
         let own = match own {
             Some((_, at)) => self.moved(at.clone()).not_taken()?,
-            None => self.beside(&base, user),
+            None => self.beside(&base, user)?,
         };
         base.turned(&base.url, user, &own.at)
             .save(&self.state)
@@ -87,50 +87,61 @@ impl Folder {
     /// This folder, unless the record of another box claims it, also when it
     /// is not on the disk now.
     pub(super) fn not_taken(self) -> Result<Folder> {
+        let taken = self.other_boxes().into_iter().find_map(|other| {
+            let folder = other
+                .folders()
+                .find(|(_, at)| Folder::share(at, &self.at))?;
+            Some(Folder::refused(folder.1, &other.url))
+        });
+        taken.map_or(Ok(self), Err)
+    }
+
+    fn other_boxes(&self) -> Vec<Base> {
         let records = self.state.parent().map(fs::read_dir);
-        let taken = records
+        records
             .into_iter()
             .flatten()
             .flatten()
             .filter_map(|entry| Some(entry.ok()?.path()))
             .filter(|other| *other != self.state)
             .map(|other| Base::load(&other))
-            .find_map(|other| {
-                let folder = other
-                    .folders()
-                    .find(|(_, at)| Folder::share(at, &self.at))?;
-                Some((folder.1.clone(), other))
-            });
-        let Some((folder, other)) = taken else {
-            return Ok(self);
-        };
-        let said = tr!(
-            "tui.sync.taken",
-            folder = folder.display().to_string(),
-            url = &other.url
-        );
-        Err(Problem::new("losos::sync::folder", said))
+            .collect()
     }
 
-    /// A folder for `user` next to this one that nobody has or had.
-    fn beside(&self, base: &Base, user: &str) -> Folder {
+    fn refused(folder: &Path, url: &str) -> Problem {
+        let folder = folder.display().to_string();
+        let said = tr!("tui.sync.taken", folder = folder, url = url);
+        Problem::new("losos::sync::folder", said)
+    }
+
+    /// A folder for `user` next to this one that nobody has or had. Next to
+    /// the folder this one is in, when that is somebody's: in there every
+    /// name would be theirs.
+    fn beside(&self, base: &Base, user: &str) -> Result<Folder> {
+        let boxes = self.other_boxes();
+        let somebodys = |place: &Path| {
+            let mut known = boxes.iter().chain([base]).flat_map(Base::folders);
+            known.any(|(_, folder)| Folder::holds(folder, place))
+        };
+        let free = |at: &&Path| at.parent().is_some_and(|place| !somebodys(place));
+        let near = self.at.ancestors().find(free);
+        let near = near.ok_or_else(|| Folder::refused(&self.at, &base.url))?;
         let plain = |letter: char| match letter {
             '-' | '_' => letter,
             _ if letter.is_alphanumeric() => letter,
             _ => '-',
         };
         let login: String = user.chars().map(plain).collect();
-        let name = self.at.file_name().unwrap_or_default().to_string_lossy();
-        let named = |number: usize| match number {
-            1 => self.at.with_file_name(format!("{name} ({login})")),
-            _ => self.at.with_file_name(format!("{name} ({login} {number})")),
-        };
+        let name = near.file_name().unwrap_or_default().to_string_lossy();
         let mut number = 1;
         loop {
-            let folder = self.moved(named(number));
+            let folder = self.moved(near.with_file_name(match number {
+                1 => format!("{name} ({login})"),
+                _ => format!("{name} ({login} {number})"),
+            }));
             let known = folder.at.exists() || base.anothers(&folder.at, user);
             if !known && folder.clone().not_taken().is_ok() {
-                return folder;
+                return Ok(folder);
             }
             number += 1;
         }
