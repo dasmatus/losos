@@ -150,6 +150,12 @@ každé zariadenie štartuje ten istý obraz. Swarm počúva na všetkých adres
 mennom priestore a ohlasuje adresu zariadenia v LAN, takže port 2377 vedie k
 správcovi rovnako ako ktorýkoľvek port kontajnera.
 
+Staršie verzie púšťali Swarm siete mesh v `docker-notshared`. Zariadenie ho po
+aktualizácii raz presunie do `docker-mesh`: zostane pripojené a brána si
+ponechá svoje služby aj pripájacie tokeny. Obrazy sa stiahnu znova.
+Zariadenie, ktoré medzitým mesh opustilo, starý stav odloží, aby aplikácie
+vlastníka dostali vlastný Swarm.
+
 Swarm prináša vlastnú infraštruktúru:
 
 - **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže publikovaný

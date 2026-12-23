@@ -132,6 +132,10 @@ If the new version does not start, or its check fails, the box goes back to
 the version before it by itself: files, secrets and settings included. The
 app is then `failed` with that reason, while the old version runs on.
 
+An update uses the image the box already has. With `pull_policy: always` it
+is fetched again first, for a tag such as `latest` that moves. Going back
+always starts the image that ran before, even when its tag has moved.
+
 ## Installing one
 
 `POST /api/apps/compose` takes the file and the files beside it:
