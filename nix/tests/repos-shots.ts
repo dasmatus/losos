@@ -434,9 +434,9 @@ const context = await browser.newContext({
   viewport: VIEW,
   deviceScaleFactor: 2,
   colorScheme: "dark",
-  locale: "en-US",
-  timezoneId: "Europe/Bratislava",
-  reducedMotion: "reduce",
+  // Through the offline worker Chromium downloads the old box's bare 404.
+  serviceWorkers: phase === "before" ? "block" : "allow",
+  locale: "en-US", timezoneId: "Europe/Bratislava", reducedMotion: "reduce",
 });
 const page = await context.newPage();
 // An emulated laptop at 2x renders slowly: Playwright's 30 s default is
