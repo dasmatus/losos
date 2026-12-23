@@ -10,6 +10,7 @@ use crate::market::{
 };
 use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 
+mod join;
 mod machines;
 mod serve;
 mod serve_links;
@@ -344,15 +345,14 @@ pub struct JoinOpts {
     pub share_compute: bool,
     pub window_start: String,
     pub window_end: String,
-    /// The zone the two bounds are wall-clock times in, taken from the
-    /// appliance's own `time.timeZone` by modules/cluster.nix. The edge manages
-    /// node availability and so compares on its own clock; without this the hours are
-    /// reinterpreted in the edge's zone.
+    /// The zone the two bounds are wall-clock times in, the box's own
+    /// `time.timeZone`: the edge compares them on its own clock.
     pub window_tz: String,
     /// `--host-vms`: the box hosts other people's virtual machines
-    /// (`crate::vms`). modules/cluster.nix passes true only while the box's
-    /// shared storage is on.
+    /// (`crate::vms`), which it does only while it shares its storage.
     pub host_vms: bool,
+    /// `--node-id`: this box's id in the Swarm, once it has joined one.
+    pub node_id: Option<String>,
     /// `losos.cluster.serverAddr` as this box has it configured. Purely a
     /// consistency check: a mismatch against the edge's answer is logged, not
     /// enforced, because the edge is the authority on its own address.
@@ -516,22 +516,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
         "tunnel-client" => Ok(Mode::TunnelClient {
             config: req(&rest, "--config")?.to_string(),
         }),
-        "join" => Ok(Mode::Join(JoinOpts {
-            registrar_url: req(&rest, "--registrar-url")?.to_string(),
-            appliance_id: req(&rest, "--appliance-id")?.to_string(),
-            node_name: req(&rest, "--node-name")?.to_string(),
-            token_file: req(&rest, "--token-file")?.to_string(),
-            out_token_file: req(&rest, "--out-token-file")?.to_string(),
-            share_compute: parse_bool(
-                "--share-compute",
-                arg(&rest, "--share-compute").unwrap_or("false"),
-            )?,
-            host_vms: parse_bool("--host-vms", arg(&rest, "--host-vms").unwrap_or("false"))?,
-            window_start: parse_hhmm(arg(&rest, "--window-start").unwrap_or("23:00"))?.to_string(),
-            window_end: parse_hhmm(arg(&rest, "--window-end").unwrap_or("07:00"))?.to_string(),
-            window_tz: parse_tz(arg(&rest, "--window-tz").unwrap_or("UTC"))?.to_string(),
-            expect_server_addr: arg(&rest, "--expect-server-addr").map(str::to_string),
-        })),
+        "join" => Ok(Mode::Join(JoinOpts::parse(&rest)?)),
         other => Err(miette!(
             "unknown subcommand {other:?}; expected serve|announce|seed|join"
         )),

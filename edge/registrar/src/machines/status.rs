@@ -33,7 +33,8 @@ impl Seen {
     }
 
     /// A machine that keeps failing is `Failed`; one that Swarm is starting,
-    /// for the first time or again, is `Preparing` until QEMU runs.
+    /// for the first time or again, is `Preparing` until QEMU runs: Swarm's
+    /// `running` waits for the health check, and is `starting` before.
     fn word(&self, name: &str) -> &'static str {
         let mut all = self.services.iter();
         let Some(service) = all.find(|service| service["Spec"]["Name"] == name) else {

@@ -1,9 +1,58 @@
 //! The market's record of its virtual machines: which are to be made, where
 //! each one is, which are over.
 
-use super::{lapsed_vms, now_secs, paid_live, pending_vms, Kind, Market, MarketError};
+use super::{
+    holds_replicas, holds_volume, lapsed_vms, now_secs, paid_live, pending_live, pending_vms, Kind,
+    Listing, Market, MarketError, MarketState, Order,
+};
 use crate::machines::{Place, Places};
 use crate::vms::{self, VmOrder, VmProvision};
+
+impl VmOrder {
+    /// Made as Swarm services. An order from before machines had places was
+    /// not: what ran it is gone, so it is made anew or paid back.
+    #[must_use]
+    pub fn made(&self) -> bool {
+        self.created && !self.places.is_empty()
+    }
+
+    /// Made and not switched off again.
+    #[must_use]
+    pub fn running(&self) -> bool {
+        self.made() && !self.halted
+    }
+
+    /// Holds its places: from the moment they are written down, which is
+    /// before its first replica is made, until every replica is off.
+    #[must_use]
+    pub fn occupies(&self) -> bool {
+        !self.places.is_empty() && !self.halted
+    }
+}
+
+impl Order {
+    /// Sold, held by a live checkout, or still occupied by what it bought.
+    pub(super) fn holds_units(&self, now: u64) -> bool {
+        paid_live(self, now)
+            || pending_live(self, now)
+            || holds_volume(self)
+            || holds_replicas(self)
+    }
+}
+
+impl MarketState {
+    /// How many units the box behind `listing` has room for. All of its
+    /// machine listings share its places; the other kinds have no such limit.
+    pub(super) fn room_for(&self, listing: &Listing, now: u64) -> u64 {
+        if listing.kind != Kind::Vm {
+            return u64::MAX;
+        }
+        let hosted = |order: &&Order| order.kind == Kind::Vm && order.seller == listing.seller;
+        let orders = self.orders.values().filter(hosted);
+        let held = orders.filter(|order| order.holds_units(now));
+        Place::per_box().saturating_sub(held.map(|order| order.quantity).sum())
+    }
+}
 
 impl Market {
     /// Machine orders that are paid and live but have no replicas yet.
@@ -20,8 +69,8 @@ impl Market {
         })
     }
 
-    /// Lapsed machine orders whose replicas are still set to run:
-    /// `(order id, replicas)`.
+    /// Lapsed machine orders with a replica that may still run, one whose
+    /// making stopped halfway included: `(order id, replicas)`.
     pub async fn lapsed_vms(&self) -> Vec<(String, u64)> {
         lapsed_vms(&*self.state.lock().await, now_secs())
     }
@@ -40,24 +89,22 @@ impl Market {
         };
         let mut state = self.state.lock().await;
         let mut taken = Places::default();
-        let now = now_secs();
         for held in state.orders.values() {
-            let Some(vm) = held.vm.as_ref().filter(|vm| !vm.halted) else {
+            let Some(vm) = held.vm.as_ref().filter(|vm| vm.occupies()) else {
                 continue;
             };
-            if held.id == order.order_id && !vm.places.is_empty() {
+            if held.id == order.order_id {
                 return Ok(Some(vm.places.clone()));
             }
-            if vm.created || paid_live(held, now) {
-                let here = vm.places.iter().map(|place| (held.seller.clone(), *place));
-                taken.taken.extend(here);
-            }
+            let here = vm.places.iter().map(|place| (held.seller.clone(), *place));
+            taken.taken.extend(here);
         }
         let Some(places) = taken.free(&order.host, order.replicas, opts.edge_ports) else {
             return Ok(None);
         };
         let mut next = state.clone();
         if let Some(vm) = Self::machine_of(&mut next.orders, &order.order_id) {
+            vm.created = vm.made();
             vm.places.clone_from(&places);
         }
         self.commit(&mut state, next).await?;
@@ -65,7 +112,7 @@ impl Market {
     }
 
     fn machine_of<'a>(
-        orders: &'a mut std::collections::BTreeMap<String, super::Order>,
+        orders: &'a mut std::collections::BTreeMap<String, Order>,
         order_id: &str,
     ) -> Option<&'a mut VmOrder> {
         orders.get_mut(order_id)?.vm.as_mut()
@@ -135,10 +182,13 @@ impl Market {
             order.buyer == buyer
                 && order.kind == Kind::Vm
                 && order.status == super::OrderStatus::Paid
-                && order.vm.as_ref().is_some_and(|vm| vm.created)
+                && order.vm.as_ref().is_some_and(VmOrder::made)
         });
         bought
             .map(|order| (order.id.clone(), order.quantity))
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

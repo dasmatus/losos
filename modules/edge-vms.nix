@@ -10,6 +10,13 @@
 { config, lib, ... }:
 let
   cfg = config.losos.edgeGateway;
+  # The registrar's own default for the machines' loopback ports.
+  machines = {
+    from = 24000;
+    to = 24999;
+  };
+  apart = low: high: high < machines.from || low > machines.to;
+  tunnels = map lib.toInt (lib.splitString "-" cfg.tunnelPortRange);
 in
 {
   config = lib.mkIf (cfg.enable && cfg.vms.enable) {
@@ -20,6 +27,16 @@ in
           losos.edgeGateway.vms.enable requires losos.edgeGateway.market.enable and
           losos.edgeGateway.cluster.enable: machines are sold on the market and run
           on the mesh.
+        '';
+      }
+      {
+        assertion =
+          apart (lib.head tunnels) (lib.last tunnels)
+          && (!cfg.inference.enable || apart cfg.inference.portRange.from cfg.inference.portRange.to);
+        message = ''
+          losos.edgeGateway.tunnelPortRange and losos.edgeGateway.inference.portRange
+          must leave ports 24000 to 24999 alone while losos.edgeGateway.vms.enable
+          is on: the edge reaches its virtual machines there.
         '';
       }
     ];

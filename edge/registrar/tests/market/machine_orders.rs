@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::common::engine_stub::EngineStub;
 use super::common::{GOOD_TOKEN, OTHER_TOKEN};
@@ -42,6 +42,9 @@ fn replicas_made(engine: &EngineStub, stem: &str) {
     let state = engine.state();
     assert_eq!(state.secrets.len(), 1);
     assert_eq!(state.secrets[0]["Name"], stem);
+    // Two nodes say they are the seller's box; the edge named the real one.
+    let named = |node: usize| state.nodes[node]["Spec"]["Labels"]["losos.appliance"].clone();
+    assert_eq!((named(0), named(1)), (json!("seller-box"), Value::Null));
     let made = &state.services;
     assert_eq!(made.len(), 2);
     for (n, spec) in made.iter().enumerate() {
@@ -50,7 +53,7 @@ fn replicas_made(engine: &EngineStub, stem: &str) {
         let task = &spec["TaskTemplate"];
         assert_eq!(
             task["Placement"]["Constraints"],
-            json!(["engine.labels.losos.node==seller-box"])
+            json!(["node.labels.losos.appliance==seller-box"])
         );
         let container = &task["ContainerSpec"];
         assert_eq!(container["CapabilityDrop"], json!(["ALL"]));

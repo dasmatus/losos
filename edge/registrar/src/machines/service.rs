@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 
-use super::Place;
+use super::{Hosts, Place};
 use crate::vms::{Shape, Source, VmProvision};
 
 /// What the market's services and secrets are labelled with.
@@ -104,7 +104,7 @@ impl Machine<'_> {
                 "Resources": self.resources(),
                 "RestartPolicy": { "Condition": "any", "Delay": Seconds::Restart.nanos() },
                 "Placement": { "Constraints": [
-                    format!("engine.labels.losos.node=={}", self.order.host),
+                    format!("node.labels.{}=={}", Hosts::label(), self.order.host),
                 ] },
                 "Networks": [{ "Target": "host" }],
                 "LogDriver": {

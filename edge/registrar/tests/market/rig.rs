@@ -91,6 +91,7 @@ impl Rig {
             "node_name": "seller-box",
             "share_compute": false,
             "host_vms": host_vms,
+            "node_id": EngineStub::sellers_node(),
         });
         let (status, body) = self.edge.post("/cluster/join", ask).await;
         assert_eq!(status, 200, "{body}");

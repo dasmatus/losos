@@ -32,6 +32,11 @@ with subtest("the box joins by itself, as a worker"):
     retry(joined, timeout_seconds=600)
     box.wait_for_unit("losos-mesh-join.service")
 
+with subtest("the edge knows which node the box is, from the box itself"):
+    node = ready_workers()[0]["ID"]
+    windows = "/var/lib/losos-registrar/registry.json"
+    edge.wait_until_succeeds(f"grep -q {node} {windows} || {{ ls {windows}; false; }}", 60)
+
 with subtest("a service on the workers runs on the box and answers"):
     box.succeed(f"{docker} load -i {image}")
     edge.succeed(

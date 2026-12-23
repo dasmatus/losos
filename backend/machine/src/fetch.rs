@@ -12,6 +12,8 @@ use crate::spec::Source;
 pub(crate) struct Fetch<'a> {
     pub source: &'a Source,
     pub paths: &'a Paths,
+    /// The most bytes an image for this machine can have.
+    pub room: u64,
 }
 
 impl Fetch<'_> {
@@ -56,6 +58,8 @@ impl Fetch<'_> {
             "--output",
         ];
         let mut curl = Program::new("curl", &options).path(&self.paths.fetching());
+        curl.words
+            .extend(["--max-filesize".into(), self.room.to_string()]);
         curl.words.extend(["--".into(), from.into()]);
         curl
     }
@@ -91,7 +95,7 @@ impl Fetch<'_> {
             let mut unpack =
                 Program::new("tar", &["--extract", "--to-stdout", "--file"]).path(&layer);
             unpack.words.extend(["--".into(), name.into()]);
-            Program::into_file(unpack.command(), &self.paths.fetching()).await?;
+            Program::into_file(unpack.command(), &self.paths.fetching(), self.room).await?;
             return Ok(true);
         }
         Ok(false)
@@ -125,10 +129,11 @@ mod tests {
         let fetch = Fetch {
             source: &source,
             paths: &paths,
+            room: 77,
         };
         let words = fetch.curl("https://a.example/x.qcow2").words.join(" ");
         assert!(words.contains("--proto =https --proto-redir =https"));
-        assert!(words.contains("--continue-at - --output /disk/fetch.part"));
+        assert!(words.contains("--continue-at - --output /disk/fetch.part --max-filesize 77 --"));
         assert!(words.ends_with("-- https://a.example/x.qcow2"));
     }
 

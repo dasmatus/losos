@@ -79,6 +79,8 @@ let
 
   initrd = pkgs.makeInitrdNG {
     compressor = "gzip";
+    # Left out, callPackage hands over the package of that name.
+    symlinks = { };
     contents = lib.mapAttrsToList (target: source: { inherit source target; }) {
       "/init" = init;
       "/lease" = lease;

@@ -123,8 +123,10 @@ Keď edge potvrdí platbu na blockchaine, reconciler registrátora:
    okrajovom serveri;
 2. uloží cloud-init kupujúceho ako tajomstvo Docker Swarmu, ak ho zadal;
 3. vytvorí jednu službu Swarmu na repliku s menom `vm-<order>-0`, `-1` a tak
-   ďalej, pripnutú k hosťujúcemu zariadeniu cez štítok jeho démona
-   `losos.node`.
+   ďalej, pripnutú k hosťujúcemu zariadeniu cez štítok uzla
+   `losos.appliance`. Ten zapisuje sám okrajový server na uzol, ktorého id
+   zariadenie poslalo so svojím tokenom, takže žiadne iné zariadenie si
+   nemôže privlastniť jeho meno ani jeho stroje.
 
 Pri prvom štarte služba stiahne obraz do svojho zväzku, skontroluje ho,
 vytvorí z neho disk stroja a stroj spustí. Stroj, ktorý sa zastaví, sa spustí
@@ -141,7 +143,8 @@ sa, zastavený alebo zlyhal) a jeho adresu a kým sa
 niektorá replika ešte rozbieha, pýta sa znova každých 15 sekúnd.
 
 **Keď mesiac uplynie**, každá replika sa škáluje na nulu (hosťovi sa
-stlačí vypínač a čaká sa 80 sekúnd) a jej miesto sa vráti do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
+stlačí vypínač a čaká sa 80 sekúnd). Keď je hosť vypnutý, jej miesto sa vráti
+do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
 kupujúceho a ich odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri
 zväzku objednávky úložiska.
 

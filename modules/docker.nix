@@ -68,8 +68,9 @@ let
       subIds = 800000;
     };
   };
-  # The engine label an edge finds a box's node by (compute windows).
-  labels = account: lib.optional (account == "mesh") "--label=losos.node=${config.losos.cluster.nodeName}";
+  # What a node says of itself: its name to an edge, and to paired boxes.
+  labels = account: lib.optional (account == "mesh") "--label=losos.node=${config.losos.cluster.nodeName}"
+    ++ lib.optional (account == "mesh" && config.losos.autoprovision.enable) "--label=losos.box=${config.losos.autoprovision.box}";
 
   run = account: "/run/losos-docker/${account}";
 

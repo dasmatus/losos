@@ -922,7 +922,7 @@ async fn serve_quic(services: &Services, conn: quinn::Connection) -> Result<()> 
     };
     let welcome = verify(services, &hello);
     let link = Link::Quic(conn.clone());
-    take(services, &link, &welcome.accepted);
+    take(services, &link, &hello);
     send.write_all(&serde_json::to_vec(&welcome).into_diagnostic()?)
         .await
         .into_diagnostic()?;
@@ -996,7 +996,7 @@ async fn serve_tcp(
         driver,
         done,
     }));
-    take(services, &link, &welcome.accepted);
+    take(services, &link, &hello);
     hold(services, link, &hello, &welcome).await;
     Ok(())
 }
@@ -1014,10 +1014,7 @@ fn verify(services: &Services, hello: &Hello) -> Welcome {
     let map = services.lock().expect("services");
     let mut welcome = Welcome::default();
     for c in &hello.services {
-        let ok = map.get(&c.name).is_some_and(|s| {
-            subtle::ConstantTimeEq::ct_eq(s.token.as_bytes(), c.token.as_bytes()).into()
-        });
-        if ok {
+        if map.get(&c.name).is_some_and(|s| s.is_proven_by(c)) {
             welcome.accepted.push(c.name.clone());
         } else {
             welcome.refused.push(c.name.clone());
@@ -1026,15 +1023,15 @@ fn verify(services: &Services, hello: &Hello) -> Welcome {
     welcome
 }
 
-/// Make `link` the holder of `names`. A link that loses its last service to
+/// Make `link` the holder of what `hello` proves now. A link that loses its last service to
 /// a newer one is the same box's old link, and the box has moved on; it
 /// keeps the streams it carries for [`GRACE`] and is then closed.
-fn take(services: &Services, link: &Link, names: &[String]) {
+fn take(services: &Services, link: &Link, hello: &Hello) {
     let mut displaced: Vec<Link> = Vec::new();
     {
         let mut map = services.lock().expect("services");
-        for name in names {
-            let Some(s) = map.get_mut(name) else {
+        for claim in &hello.services {
+            let Some(s) = map.get_mut(&claim.name).filter(|s| s.is_proven_by(claim)) else {
                 continue;
             };
             if let Some(old) = s.holder.send_replace(Some(link.clone())) {

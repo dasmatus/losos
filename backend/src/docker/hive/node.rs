@@ -36,7 +36,6 @@ impl HiveSwarm {
         let sharing = std::env::var(Self::sharing_var()).is_ok_and(|value| value == "1");
         mine.node = node;
         mine.labels = [
-            ("losos.box", self.box_name.clone()),
             ("losos.kvm", kvm.to_string()),
             ("losos.sharing", sharing.to_string()),
         ]
@@ -51,7 +50,8 @@ impl HiveSwarm {
     /// done.
     pub(super) fn tend_nodes(&self, swarm: &Swarm, mine: &Offer, heard: &[(String, Offer)]) {
         if matches!(swarm, Swarm::Manager { .. }) {
-            if let Err(e) = self.engine.tend(&NodeWish::from_offers(mine, heard)) {
+            let wishes = NodeWish::from_offers(&self.box_name, mine, heard);
+            if let Err(e) = self.engine.tend(&wishes) {
                 tracing::warn!(error = ?e, "swarm: a node could not be updated");
             }
         }

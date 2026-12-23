@@ -263,15 +263,6 @@ pub struct VmOrder {
     pub places: Vec<Place>,
 }
 
-impl VmOrder {
-    /// Made and not switched off again. An order from before machines had
-    /// places is not: what ran it is gone, so it is made anew.
-    #[must_use]
-    pub fn running(&self) -> bool {
-        self.created && !self.halted && !self.places.is_empty()
-    }
-}
-
 /// The hostname-safe stem of an order: `vm-` and the first twelve hex digits
 /// of its id. Short enough for every name built from it to stay a DNS label.
 #[must_use]

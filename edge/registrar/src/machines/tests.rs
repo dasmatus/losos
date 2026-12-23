@@ -38,7 +38,7 @@ fn a_replica_is_pinned_to_its_host_and_keeps_its_disk_there() {
     let task = &spec["TaskTemplate"];
     assert_eq!(
         task["Placement"]["Constraints"],
-        json!(["engine.labels.losos.node==seller-box"])
+        json!(["node.labels.losos.appliance==seller-box"])
     );
     let mounts = &task["ContainerSpec"]["Mounts"];
     assert_eq!(mounts[0]["Source"], "vm-0123456789ab-1");

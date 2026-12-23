@@ -4,6 +4,7 @@
 //! the box. Each listens at a [`Place`] of its box, which the box's tunnel
 //! carries to the edge. A lapsed one is scaled to nothing and keeps its disk.
 
+mod hosts;
 mod place;
 mod service;
 mod status;
@@ -11,6 +12,7 @@ mod status;
 #[cfg(test)]
 mod tests;
 
+pub use hosts::Hosts;
 pub use place::{Place, Places};
 pub use service::{Label, Machine};
 pub use status::{ReplicaStatus, Seen};

@@ -3,7 +3,8 @@
 use std::path::Path;
 use std::process::Stdio;
 
-use anyhow::{bail, Context as _};
+use anyhow::{bail, ensure, Context as _};
+use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 
 /// The user QEMU and everything that reads the guest's image runs as. The
@@ -58,20 +59,40 @@ impl Program {
         Self::finish(command).await
     }
 
-    /// The same, with what it writes going into a new file.
+    /// The same, with what it writes going into a new file of at most `room`
+    /// bytes. One that writes more is stopped, and its file removed.
     ///
     /// # Errors
-    /// The file cannot be made, or the program fails.
-    pub(crate) async fn into_file(mut command: Command, file: &Path) -> anyhow::Result<()> {
-        let made = std::fs::File::create(file);
-        command.stdout(made.with_context(|| format!("making {}", file.display()))?);
-        Self::finish(command).await?;
+    /// The file cannot be made, it is too long, or the program fails.
+    pub(crate) async fn into_file(
+        mut command: Command,
+        file: &Path,
+        room: u64,
+    ) -> anyhow::Result<()> {
+        let mut made = tokio::fs::File::create(file)
+            .await
+            .with_context(|| format!("making {}", file.display()))?;
+        let mut running = command
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .context("starting the unpacking")?;
+        let from = running.stdout.take().context("nothing to unpack from")?;
+        let wrote = tokio::io::copy(&mut from.take(room.saturating_add(1)), &mut made).await;
+        if !matches!(wrote, Ok(bytes) if bytes <= room) {
+            drop(running);
+            let _ = std::fs::remove_file(file);
+            wrote.context("writing the image")?;
+            bail!("the image is larger than the machine's disk");
+        }
+        made.sync_all().await.context("writing the image")?;
+        let done = running.wait().await?;
+        ensure!(done.success(), "unpacking the image failed ({done})");
         Ok(())
     }
 
     async fn finish(mut command: Command) -> anyhow::Result<Vec<u8>> {
         let name = command.as_std().get_program().display().to_string();
-        // Not `Command::output`: it would take the stdout back from a file.
         command.stderr(Stdio::piped()).kill_on_drop(true);
         let running = command
             .spawn()
@@ -92,5 +113,32 @@ impl Program {
         let guest = Some(User::Guest as u32);
         std::os::unix::fs::chown(path, guest, guest)
             .with_context(|| format!("giving {} to the machine", path.display()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Program;
+
+    #[tokio::test]
+    async fn what_a_program_writes_is_kept_only_while_it_fits() {
+        let file = std::env::temp_dir().join(format!("losos-machine-{}", std::process::id()));
+        let zeros = |bytes| Program::new("head", &["-c", bytes, "/dev/zero"]).command();
+        Program::into_file(zeros("100"), &file, 100)
+            .await
+            .expect("it fits");
+        assert_eq!(std::fs::metadata(&file).expect("kept").len(), 100);
+
+        let long = Program::into_file(zeros("101"), &file, 100).await;
+        assert!(long.expect_err("too long").to_string().contains("larger"));
+        assert!(!file.exists());
+
+        // One that never ends is stopped.
+        let endless = Program::new("cat", &["/dev/zero"]).command();
+        assert!(Program::into_file(endless, &file, 100).await.is_err());
+
+        let failing = Program::new("cat", &["/no/such/file"]).command();
+        assert!(Program::into_file(failing, &file, 100).await.is_err());
+        let _ = std::fs::remove_file(&file);
     }
 }

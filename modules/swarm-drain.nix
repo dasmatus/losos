@@ -16,7 +16,12 @@
   ...
 }:
 let
-  on = config.losos.cluster.enable && config.losos.backend.package != null;
+  # Only a box in the hivemind Swarm offers a drain (LOSOS_SWARM_HIVEMIND,
+  # autoprovision.nix); any other would wait out the time for nothing.
+  on =
+    config.losos.cluster.enable
+    && config.losos.autoprovision.enable
+    && config.losos.backend.package != null;
   wait = pkgs.writeShellScript "losos-swarm-drain" ''
     ${pkgs.coreutils}/bin/install -d -m 0755 /run/losos
     ${pkgs.coreutils}/bin/touch /run/losos/swarm-drain

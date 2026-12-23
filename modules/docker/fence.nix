@@ -14,6 +14,12 @@
 # DNS is the exception: port 53 of the name server in the namespace's own
 # resolv.conf, which is pasta's forwarder. It asks whatever servers the box
 # uses at that moment, so the rule holds when the box changes networks.
+#
+# A box can also have a public address, and a network of public addresses
+# around it. Another machine's port would answer there, so the box's own
+# addresses and the networks it is on are refused too (`box4`). They come
+# from the box's own routing table, which /proc/1/net shows inside the
+# namespace, and are read again every ten seconds while dockerd runs.
 { pkgs }:
 let
   rules = pkgs.writeText "losos-guests.nft" ''
@@ -21,6 +27,7 @@ let
     delete table inet losos_guests
     table inet losos_guests {
       set dns4 { type ipv4_addr; }
+      set box4 { type ipv4_addr; flags interval; auto-merge; }
       set near4 {
         type ipv4_addr; flags interval;
         elements = {
@@ -37,9 +44,26 @@ let
         ct state established,related accept
         ip daddr @dns4 meta l4proto { tcp, udp } th dport 53 accept
         ip daddr @near4 reject
+        ip daddr @box4 reject
         # Guests have IPv4 alone, and a LAN can have public IPv6 addresses.
         meta nfproto ipv6 reject
       }
+    }
+  '';
+
+  # The addresses the box has (`host LOCAL`) and the networks it is on
+  # (`link UNICAST`). A default route over a point-to-point link is one of
+  # the latter in form only, so nothing wider than a /8 counts.
+  near = pkgs.writeText "losos-guests-near.awk" ''
+    $(NF - 1) == "|--" { net = $NF }
+    $1 ~ /^\/[0-9]+$/ && ($2 " " $3 == "host LOCAL" || $2 " " $3 == "link UNICAST") {
+      if (substr($1, 2) + 0 >= 8 && !seen[net $1]++) list = list sep net $1
+      if (list != "") sep = ", "
+    }
+    END {
+      if (list == "") exit 1
+      print "flush set inet losos_guests box4"
+      print "add element inet losos_guests box4 { " list " }"
     }
   '';
 in
@@ -47,6 +71,7 @@ pkgs.writeShellScript "losos-dockerd-fenced" ''
   set -eu
   export PATH=${
     pkgs.lib.makeBinPath [
+      pkgs.coreutils
       pkgs.gawk
       pkgs.nftables
     ]
@@ -56,5 +81,12 @@ pkgs.writeShellScript "losos-dockerd-fenced" ''
   for name in $names; do
     nft add element inet losos_guests dns4 "{ $name }"
   done
+  # The box's addresses, in one step, so no packet meets an empty set.
+  fence_box() { rules=$(awk -f ${near} /proc/1/net/fib_trie) && echo "$rules" | nft -f -; }
+  fence_box
+  # `$$` is dockerd once this script has become it.
+  while sleep 10 && kill -0 $$; do
+    fence_box || echo "the box's addresses could not be read; the last ones stay" >&2
+  done &
   exec ${pkgs.docker}/bin/dockerd "$@"
 ''

@@ -51,10 +51,22 @@ async fn a_lapsed_machine_order_is_switched_off_and_keeps_its_disks() {
     let ledger = lapsed_order("ord_aaaabbbbccccddddeeeeffff");
     let running = vec![service(0), service(1)];
     let rig = Rig::seeded("vm-lapse", 1 << 20, Some(ledger), running).await;
+    rig.engine.state().lingers = true;
 
     let edge = &rig.edge;
     let off = || rig.engine.writes() == 2;
     assert!(edge.wait_for(off).await, "{:?}", rig.engine.state().calls);
+    // The guests take their time, and hold their places until they are off.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let account = buyer_account(edge).await;
+    assert_eq!(account["purchases"][0]["vm"]["halted"], false);
+    rig.engine.state().lingers = false;
+    for _ in 0..100 {
+        if buyer_account(edge).await["purchases"][0]["vm"]["halted"] == true {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     for service in &rig.engine.state().services {
         assert_eq!(service["Mode"]["Replicated"]["Replicas"], 0);
     }

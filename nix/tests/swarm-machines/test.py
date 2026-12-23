@@ -20,6 +20,15 @@ def machine(path):
 
 
 def boots(count):
+    # Swarm calls a task running only once its health check passed, which is
+    # what the market's page shows as Running.
+    box.wait_until_succeeds(
+        f"{docker} service ps {name} -f desired-state=running --format '{{{{.CurrentState}}}}'"
+        " | grep -q '^Running'",
+        timeout=600,
+    )
+    well = box.succeed(f"{docker} inspect --format '{{{{.State.Health.Status}}}}' $({docker} ps -q)")
+    assert well.strip() == "healthy", well
     # QEMU emulates inside an emulated box here, so a boot takes minutes.
     box.wait_until_succeeds(
         f"{docker} service logs --raw {name} 2>&1 | grep 'guest: boot {count} is up'",
@@ -49,6 +58,8 @@ with subtest("a machine boots with its renter's cloud-init"):
         f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx active || "
         f"{docker} swarm init --listen-addr 0.0.0.0:2377 --advertise-addr 192.168.1.1"
     )
+    # As the edge does for an enrolled box (edge/registrar/src/server/hosts.rs).
+    box.succeed(f"{docker} node update --label-add losos.appliance=seller-box $({docker} node ls -q)")
     text = "#cloud-config\n# a renter's secret\n"
     import base64
 
@@ -98,12 +109,25 @@ with subtest("the guest reaches the internet and nothing nearer"):
     ):
         assert machine(f"/cgi-bin/reach?{near}") == "closed", near
 
+with subtest("a public address of the box is no way to another machine"):
+    # The box gets it while the guest runs. Its port answers there to
+    # anything else in the daemon's namespace.
+    box.succeed("ip address add 198.51.100.7/24 dev eth1")
+    box.wait_until_succeeds(
+        f"{inside} nft list set inet losos_guests box4 | grep -q 198.51.100.0/24", timeout=60
+    )
+    box.succeed(f"{inside} curl -s -m 30 http://198.51.100.7:{port}/ | grep -qx 'boot 1'")
+    assert machine(f"/cgi-bin/reach?198.51.100.7:{port}") == "closed"
+    assert machine("/cgi-bin/reach?203.0.113.5:80") == "open"
+
 with subtest("QEMU is a user of its own with no powers"):
     qemu = box.succeed("pgrep -f [q]emu-system-x86_64 | tail -1").strip()
     status = box.succeed(f"cat /proc/{qemu}/status")
     fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
     assert int(fields["CapEff"], 16) == 0 and fields["NoNewPrivs"].strip() == "1", status
     assert int(fields["Uid"].split()[0]) >= 800000, status
+    profile = box.succeed(f"cat /proc/{qemu}/attr/apparmor/current").strip()
+    assert profile == "losos-container (enforce)", profile
 
 with subtest("a lapse switches it off cleanly, and a renewal finds its disk"):
     # Swarm removes the container with its log, so follow it from outside.

@@ -38,11 +38,12 @@ impl Packing {
         }
     }
 
-    /// Unpack `file` in its own place, as the guest's user.
+    /// Unpack `file` in its own place, as the guest's user, into at most
+    /// `room` bytes: a few packed ones can stand for any number.
     ///
     /// # Errors
-    /// The file is damaged, or the volume is full.
-    pub(crate) async fn undo(self, file: &Path) -> anyhow::Result<()> {
+    /// The file is damaged or too large, or the volume is full.
+    pub(crate) async fn undo(self, file: &Path, room: u64) -> anyhow::Result<()> {
         let name = match self {
             Self::None => return Ok(()),
             Self::Xz => "xz",
@@ -51,7 +52,7 @@ impl Packing {
         let plain = file.with_extension("plain");
         let mut command = Program::new(name, &["--decompress", "--stdout"]).as_guest();
         command.stdin(std::fs::File::open(file)?);
-        Program::into_file(command, &plain).await?;
+        Program::into_file(command, &plain, room).await?;
         std::fs::rename(&plain, file).context("keeping the unpacked image")
     }
 }

@@ -21,6 +21,9 @@ pub struct EngineState {
     pub calls: Vec<String>,
     pub services: Vec<Value>,
     pub secrets: Vec<Value>,
+    pub nodes: Vec<Value>,
+    /// A guest told to stop is still running.
+    pub lingers: bool,
 }
 
 /// The stub, served until the test ends.
@@ -35,7 +38,12 @@ impl EngineStub {
     /// The socket cannot be bound.
     pub fn at(socket: &Path, services: Vec<Value>) -> Self {
         let kept = Kept::default();
-        kept.lock().expect("state").services = services;
+        {
+            let mut state = kept.lock().expect("state");
+            state.services = services;
+            // The seller's box, and one that took its name.
+            state.nodes = vec![Self::node(Self::sellers_node()), Self::node("forged")];
+        }
         let listener = tokio::net::UnixListener::bind(socket).expect("bind the engine stub");
         let app = Router::new()
             .route("/services", get(Self::list))
@@ -43,6 +51,8 @@ impl EngineStub {
             .route("/services/{name}", get(Self::one))
             .route("/services/{name}/update", post(Self::update))
             .route("/secrets/create", post(Self::secret))
+            .route("/nodes", get(Self::nodes))
+            .route("/nodes/{id}/update", post(Self::update_node))
             .route("/tasks", get(Self::tasks))
             .layer(from_fn_with_state(kept.clone(), Self::note))
             .with_state(kept.clone());
@@ -74,6 +84,37 @@ impl EngineStub {
         let call = format!("{} {}", request.method(), request.uri().path());
         kept.lock().expect("state").calls.push(call);
         next.run(request).await
+    }
+
+    /// The Swarm's id for the seller's box.
+    #[must_use]
+    pub fn sellers_node() -> &'static str {
+        "sellersnode"
+    }
+
+    fn node(id: &str) -> Value {
+        json!({
+            "ID": id,
+            "Version": { "Index": 3 },
+            "Spec": { "Role": "worker", "Availability": "active", "Labels": {} },
+            "Description": { "Engine": { "Labels": { "losos.node": "seller-box" } } },
+        })
+    }
+
+    fn nodes(State(kept): State<Kept>) -> Ready<Json<Vec<Value>>> {
+        ready(Json(kept.lock().expect("state").nodes.clone()))
+    }
+
+    fn update_node(
+        State(kept): State<Kept>,
+        UrlPath(id): UrlPath<String>,
+        Json(changed): Json<Value>,
+    ) -> Ready<StatusCode> {
+        let mut state = kept.lock().expect("state");
+        for node in state.nodes.iter_mut().filter(|node| node["ID"] == *id) {
+            node["Spec"] = changed.clone();
+        }
+        ready(StatusCode::OK)
     }
 
     /// A service as Docker lists it.
@@ -133,7 +174,9 @@ impl EngineStub {
     /// Every service that should run has one running task.
     fn tasks(State(kept): State<Kept>) -> Ready<Json<Vec<Value>>> {
         let state = kept.lock().expect("state");
-        let tasks = state.services.iter().map(|spec| {
+        let wanted =
+            |spec: &&Value| state.lingers || spec["Mode"]["Replicated"]["Replicas"] != json!(0);
+        let tasks = state.services.iter().filter(wanted).map(|spec| {
             json!({
                 "ID": "t",
                 "ServiceID": Self::id(spec),

@@ -92,6 +92,7 @@ mod ci;
 mod ci_artifacts;
 mod hardware;
 mod heartbeat;
+mod hosts;
 mod jobs;
 use heartbeat::HeartbeatReq;
 mod llm;
@@ -184,10 +185,8 @@ const MAX_INFLIGHT: usize = 64;
 /// same compare the known-id branch does. See [`decoy_probe`].
 const DECOY_TOKEN: &str = "\0decoy\0";
 
-/// The compute-window file carries node names and clock times, no secrets, but
-/// it lives inside the registrar's `StateDirectory` (0700 root) and only the
-/// edge's `losos-mesh-taint.service` — also root — reads it. Owner-only costs
-/// nothing here and keeps the narrow default.
+/// The compute-window file holds no secret, but only root reads it, inside the
+/// registrar's own `StateDirectory`: owner-only is the narrow default.
 const COMPUTE_WINDOWS_FILE_MODE: u32 = 0o600;
 
 /// `relay-routes.json` names boxes, their local edges and their domains, the
@@ -234,8 +233,7 @@ struct AppState {
     onramp: Option<Arc<Onramp>>,
     /// AI models across lending boxes; `None` without `--inference-models`.
     inference: Option<Arc<crate::inference::Inference>>,
-    /// Chat requests in flight (`llm::MAX_CHATS`), which run outside
-    /// [`guard`].
+    /// Chat requests in flight (`llm::MAX_CHATS`), outside [`guard`].
     chats: Arc<Semaphore>,
     /// An open gateway's passport and TPM (`crate::gateway`); `None` (no
     /// `--gateway-key-file`) makes every `/passport*` route a 404.
@@ -348,15 +346,16 @@ struct ClusterJoinReq {
     #[serde(default = "default_window_end")]
     window_end: String,
     /// The IANA zone the two bounds are wall-clock times in — the appliance's
-    /// own time.timeZone. Defaulted rather than required so a client that
-    /// predates the field still joins; see window.rs for why UTC is the right
-    /// default rather than the edge's guess at the owner's zone.
+    /// own time.timeZone. Defaulted so an older client still joins; see
+    /// window.rs for why UTC is the right default.
     #[serde(default = "default_window_tz")]
     window_tz: String,
-    /// Whether the box hosts virtual machines (`crate::vms`). Off for a
-    /// client from before machines, which is the safe direction.
+    /// Whether the box hosts virtual machines (`crate::vms`). Off if unsaid.
     #[serde(default)]
     host_vms: bool,
+    /// The box's node id, once it is in the Swarm (`crate::machines::Hosts`).
+    #[serde(default)]
+    node_id: Option<String>,
 }
 
 fn default_window_start() -> String {
@@ -1262,6 +1261,7 @@ async fn cluster_join(
         window_end: req.window_end,
         tz: req.window_tz,
         host_vms: req.host_vms,
+        node_id: crate::machines::Hosts::node_id(req.node_id),
     };
     if st.reg.set_compute_window(&req.node_name, window).await? {
         // Kick the reconciler so the taint timer sees the new window on its

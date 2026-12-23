@@ -98,6 +98,8 @@ pkgs.testers.runNixOSTest {
       cluster.nodeName = "seller-box";
       sharingMyStorage = true;
     };
+    # As modules/hardening.nix has it on every box: containers are confined.
+    security.apparmor.enable = true;
     lososInternal.machineImage = packages.losos-image-machine;
     environment.systemPackages = [
       pkgs.curl

@@ -1072,10 +1072,7 @@ pub fn reserved(state: &MarketState, listing_id: &str, now: u64) -> u64 {
     state
         .orders
         .values()
-        .filter(|o| o.listing_id == listing_id)
-        .filter(|o| {
-            paid_live(o, now) || pending_live(o, now) || holds_volume(o) || holds_replicas(o)
-        })
+        .filter(|o| o.listing_id == listing_id && o.holds_units(now))
         .map(|o| o.quantity)
         .sum()
 }
@@ -1084,7 +1081,7 @@ pub fn reserved(state: &MarketState, listing_id: &str, now: u64) -> u64 {
 /// keeps its replicas reserved until the reconciler has halted every one of
 /// them, so the host is never sold more machines than it can start.
 fn holds_replicas(order: &Order) -> bool {
-    order.vm.as_ref().is_some_and(VmOrder::running)
+    order.vm.as_ref().is_some_and(VmOrder::occupies)
 }
 
 /// Whether what a paid order bought exists: the storage claim bound, the
@@ -1094,7 +1091,7 @@ fn holds_replicas(order: &Order) -> bool {
 pub(crate) fn delivered(order: &Order) -> bool {
     match order.kind {
         Kind::Storage => order.volume.is_some(),
-        Kind::Vm => order.vm.as_ref().is_some_and(|vm| vm.created),
+        Kind::Vm => order.vm.as_ref().is_some_and(VmOrder::made),
         Kind::Compute => true,
     }
 }
@@ -1373,9 +1370,10 @@ pub fn lapsed_vms(state: &MarketState, now: u64) -> Vec<(String, u64)> {
 /// Units still buyable.
 #[must_use]
 pub fn available(state: &MarketState, listing: &Listing, now: u64) -> u64 {
-    listing
+    let left = listing
         .capacity
-        .saturating_sub(reserved(state, &listing.id, now))
+        .saturating_sub(reserved(state, &listing.id, now));
+    left.min(state.room_for(listing, now))
 }
 
 // ── wire views ───────────────────────────────────────────────────────────
@@ -1562,7 +1560,7 @@ impl OrderView {
                 address: vm_domain
                     .filter(|_| vm.running())
                     .map(|d| format!("https://{}.{d}", crate::vms::stem(&o.id))),
-                created: vm.created,
+                created: vm.made(),
                 halted: vm.halted,
             }),
             tx: o.tx_hash.clone(),
@@ -2239,7 +2237,7 @@ impl Market {
             }));
         }
         if new.kind == Kind::Vm && new.capacity > crate::machines::Place::per_box() {
-            return Err(MarketError::Invalid("a box can host at most 50 replicas"));
+            return Err(MarketError::Invalid("a box can host at most 16 replicas"));
         }
         // The price and capacity are validated as an order of one unit and the
         // whole capacity would be, so a listing nobody could ever buy is
@@ -2476,8 +2474,7 @@ impl Market {
             return Err(MarketError::NotFound);
         }
         let needed = state.orders.values().any(|o| {
-            o.vm.as_ref()
-                .is_some_and(|vm| vm.image == id && !vm.created)
+            o.vm.as_ref().is_some_and(|vm| vm.image == id && !vm.made())
                 && (pending_live(o, now) || paid_live(o, now))
         });
         if needed {
@@ -4260,6 +4257,7 @@ mod tests {
             window_end: "07:00".to_string(),
             tz: "UTC".to_string(),
             host_vms: share,
+            node_id: None,
         };
         let sharing = Sharing::from_windows(&BTreeMap::from([
             ("on".to_string(), w(true)),

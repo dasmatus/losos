@@ -11,39 +11,60 @@ use std::collections::BTreeMap;
 /// What one node should look like, from its box's offer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NodeWish {
+    /// The box that signed the offer.
+    pub owner: String,
     pub node: String,
     pub labels: BTreeMap<String, String>,
     pub availability: &'static str,
 }
 
 impl NodeWish {
-    /// The label keys lososd owns; any other label on a node is left alone.
+    /// The label that names a node's box, on the node and on its engine.
     #[must_use]
-    pub fn prefix() -> &'static str {
-        "losos."
+    pub fn box_label() -> &'static str {
+        "losos.box"
+    }
+
+    /// Whether a box may say this of its own node. Any other label is not
+    /// lososd's, and its box's name comes from the signature.
+    fn is_told(key: &str) -> bool {
+        matches!(key, "losos.kvm" | "losos.sharing")
+    }
+
+    /// Whether `id` is an id as Docker writes one. It becomes part of a
+    /// request's first line, where a space or a line break would splice it.
+    fn is_node_id(id: &str) -> bool {
+        (1..=64).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }
 
     /// One wish per offer that names its node, this box's own included.
     #[must_use]
-    pub fn from_offers(mine: &Offer, heard: &[(String, Offer)]) -> Vec<Self> {
-        std::iter::once(mine)
-            .chain(heard.iter().map(|(_, offer)| offer))
-            .filter_map(|offer| {
-                let node = offer.node.clone()?;
-                let labels = offer
-                    .labels
-                    .iter()
-                    .filter(|(key, _)| key.starts_with(Self::prefix()))
+    pub fn from_offers(own: &str, mine: &Offer, heard: &[(String, Offer)]) -> Vec<Self> {
+        std::iter::once((own, mine))
+            .chain(heard.iter().map(|(name, offer)| (name.as_str(), offer)))
+            .filter_map(|(owner, offer)| {
+                let node = offer.node.clone().filter(|id| Self::is_node_id(id))?;
+                let told = offer.labels.iter().filter(|(key, _)| Self::is_told(key));
+                let mut labels: BTreeMap<String, String> = told
                     .map(|(key, value)| (key.clone(), value.clone()))
                     .collect();
+                labels.insert(Self::box_label().to_owned(), owner.to_owned());
                 let availability = if offer.drain { "drain" } else { "active" };
                 Some(Self {
+                    owner: owner.to_owned(),
                     node,
                     labels,
                     availability,
                 })
             })
             .collect()
+    }
+
+    /// Whether `node`, as its engine describes it, is the wishing box's own.
+    /// The offer alone could name any box's node.
+    #[must_use]
+    pub fn is_for(&self, node: &Value) -> bool {
+        node["Description"]["Engine"]["Labels"][Self::box_label()].as_str() == Some(&self.owner)
     }
 
     /// The node's spec with this wish applied, or `None` when it already
@@ -109,6 +130,10 @@ impl Daemon {
             let Ok(current) = self.expect_ok("GET", &path, None) else {
                 continue;
             };
+            if !wish.is_for(&current) {
+                tracing::debug!("swarm: {} asks for a node that is not its", wish.owner);
+                continue;
+            }
             let Some(spec) = wish.apply(&current["Spec"]) else {
                 continue;
             };

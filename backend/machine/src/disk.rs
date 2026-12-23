@@ -35,10 +35,11 @@ impl Disk<'_> {
         Fetch {
             source: &self.spec.source,
             paths: self.paths,
+            room: self.room(),
         }
         .run()
         .await?;
-        Packing::of(&fetched)?.undo(&fetched).await?;
+        Packing::of(&fetched)?.undo(&fetched, self.room()).await?;
         println!("making the machine's disk");
         if let Err(why) = self.convert(&fetched).await {
             // A damaged download must not be gone on with next time.
@@ -68,6 +69,12 @@ impl Disk<'_> {
 
     fn bytes(&self) -> u64 {
         self.spec.disk_gib << 30
+    }
+
+    /// The most bytes an image of that size takes as a file: a full QCOW2
+    /// is a little larger than the disk in it.
+    fn room(&self) -> u64 {
+        self.bytes() + self.bytes() / 1024 + (16 << 20)
     }
 
     /// The image's format, when it is one that stands alone. One that names

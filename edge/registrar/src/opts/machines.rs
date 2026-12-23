@@ -46,6 +46,18 @@ impl VmOpts {
         }))
     }
 
+    /// Refuse a range of the edge's ports that shares one with the machines':
+    /// both are listened on at its loopback.
+    pub(super) fn apart_from(&self, flag: &str, other: Option<(u16, u16)>) -> Result<()> {
+        let (low, high) = self.edge_ports;
+        match other {
+            Some((from, to)) if from <= high && low <= to => Err(miette!(
+                "{flag} {from}-{to} overlaps the machines' ports {low}-{high} (--vm-port-range)"
+            )),
+            _ => Ok(()),
+        }
+    }
+
     fn shape(args: &[String]) -> Result<Shape> {
         let usual = Shape::default();
         let memory = 512..=MAX_MEMORY_MIB;
@@ -66,5 +78,24 @@ impl VmOpts {
             let (low, high) = (range.start(), range.end());
             miette!("bad {flag} {raw:?}; expected {low}..={high}")
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::vms::VmOpts;
+
+    #[test]
+    fn machine_ports_share_none_with_the_edges_other_ranges() {
+        let words = "--vm-enable --vm-fetch-base https://register.example.test";
+        let args: Vec<String> = words.split(' ').map(str::to_string).collect();
+        let vms = VmOpts::parse(&args).expect("good flags").expect("on");
+        for apart in [None, Some((23000, 23999)), Some((25000, 25100))] {
+            assert!(vms.apart_from("--port-range", apart).is_ok(), "{apart:?}");
+        }
+        for shared in [(23000, 24000), (24999, 25100), (24100, 24200), (1, 65535)] {
+            let why = vms.apart_from("--port-range", Some(shared));
+            assert!(why.is_err(), "{shared:?}");
+        }
     }
 }

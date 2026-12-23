@@ -133,7 +133,10 @@ Folgendes:
 2. Er legt das cloud-init der Käuferin oder des Käufers als
    Docker-Swarm-Secret ab, falls es eins gibt.
 3. Er legt pro Replikat einen Swarm-Dienst an, `vm-<order>-0`, `-1` und so
-   weiter, über das Engine-Label `losos.node` an die betreibende Box gebunden.
+   weiter, über das Knoten-Label `losos.appliance` an die betreibende Box
+   gebunden. Der Edge schreibt dieses Label selbst, auf den Knoten, dessen Id
+   die Box mit ihrem eigenen Token geschickt hat, sodass keine andere Box
+   ihren Namen und ihre Maschinen übernehmen kann.
 
 Beim ersten Start lädt der Dienst das Image in sein Volume, prüft es, erstellt
 daraus die Festplatte der Maschine und startet sie. Eine Maschine, die anhält,
@@ -150,8 +153,8 @@ Die Seite Maschinen zeigt jede Maschine mit dem Zustand jedes Replikats
 fragt alle 15 Sekunden neu, solange ein Replikat noch hochfährt.
 
 **Wenn der Monat um ist**, wird jedes Replikat auf null skaliert
-(der Einschaltknopf des Gasts wird gedrückt und 80 Sekunden gewartet), und
-sein Platz geht an das Angebot zurück. Die
+(der Einschaltknopf des Gasts wird gedrückt und 80 Sekunden gewartet).
+Sobald der Gast aus ist, geht sein Platz an das Angebot zurück. Die
 Festplatten bleiben. Sie enthalten die Daten der Käuferin oder des Käufers,
 und sie zu löschen entscheidet der Betreiber, wie beim Volume einer
 Speicherbestellung.

@@ -3,15 +3,15 @@
 
 use super::{vm, AppState};
 use crate::action::Action;
-use crate::engine::{Engine as _, EngineError, Services as _, Socket};
+use crate::engine::{Engine as _, EngineError, Services as _, Socket, Task};
 use crate::error::ApiError;
-use crate::machines::{Label, Machine, Place, ReplicaStatus, Seen};
+use crate::machines::{Hosts, Label, Machine, Place, ReplicaStatus, Seen};
 use crate::market::{Market, MarketError};
 use crate::vms::{self, VmOpts, VmProvision};
 
 /// The mesh's Docker and the market whose machines run on it.
 pub(super) struct Keeper<'a> {
-    engine: Socket,
+    pub(super) engine: Socket,
     market: &'a Market,
     opts: &'a VmOpts,
 }
@@ -46,7 +46,11 @@ impl<'a> Keeper<'a> {
         let lapsed = market.lapsed_vms().await;
         if !pending.is_empty() || !lapsed.is_empty() {
             match Keeper::of(st, market, opts) {
-                Ok(keeper) => keeper.fulfil(pending, lapsed).await,
+                Ok(keeper) => {
+                    let windows = st.reg.compute_windows().await;
+                    keeper.name(&Hosts(&windows)).await;
+                    keeper.fulfil(pending, lapsed).await;
+                }
                 Err(why) => tracing::error!(
                     target: Action::Market.target(),
                     "{} machine order(s) cannot be started and {} cannot be stopped: {why}",
@@ -82,7 +86,8 @@ impl<'a> Keeper<'a> {
         }
         for (order_id, replicas) in lapsed {
             match self.stop(&order_id, replicas).await {
-                Ok(()) => tracing::info!(
+                Ok(false) => {} // still shutting down; the next pass looks again
+                Ok(true) => tracing::info!(
                     target: Action::Market.target(),
                     "stopped the {replicas} replica(s) of lapsed order {order_id}; their disks are kept",
                 ),
@@ -103,7 +108,11 @@ impl<'a> Keeper<'a> {
         let secret = match &order.user_data {
             Some(text) => {
                 let labels = Label::both(&stem);
-                Some(self.engine.secret(&stem, &labels, text.as_bytes()).await?)
+                Some(
+                    self.engine
+                        .keep_sealed(&stem, &labels, text.as_bytes())
+                        .await?,
+                )
             }
             None => None,
         };
@@ -136,15 +145,26 @@ impl<'a> Keeper<'a> {
         }
     }
 
-    /// Scale every replica to nothing. One the operator removed is stopped.
-    async fn stop(&self, order_id: &str, replicas: u64) -> Result<(), ApiError> {
+    /// Scale every replica to nothing; whether the last one is off. Until
+    /// then a guest still answers at its place, so no other order gets it.
+    /// One the operator removed is off.
+    async fn stop(&self, order_id: &str, replicas: u64) -> Result<bool, ApiError> {
+        let mut off = true;
         for name in vms::replica_names(order_id, replicas) {
-            match self.engine.scale(&name, 0).await {
-                Err(why) if !why.is_gone() => return Err(why.into()),
-                _ => {}
-            }
+            let left = match self.engine.scale(&name, 0).await {
+                Ok(()) => {
+                    let asked = serde_json::json!({ "service": [name] });
+                    self.engine.tasks(asked).await?
+                }
+                Err(why) if why.is_gone() => Vec::new(),
+                Err(why) => return Err(why.into()),
+            };
+            off &= left.iter().all(Task::is_over);
         }
-        Ok(self.market.mark_vm_halted(order_id).await?)
+        if off {
+            self.market.mark_vm_halted(order_id).await?;
+        }
+        Ok(off)
     }
 
     /// What each replica of `orders` is doing.

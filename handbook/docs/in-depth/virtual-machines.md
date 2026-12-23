@@ -122,7 +122,9 @@ Once the edge has confirmed the payment on chain, the registrar's reconciler:
    edge;
 2. stores the buyer's cloud-init as a Docker Swarm secret, if there is one;
 3. creates one Swarm service per replica, named `vm-<order>-0`, `-1` and so on,
-   pinned to the hosting box by its `losos.node` engine label.
+   pinned to the hosting box by the node label `losos.appliance`. The edge
+   writes that label itself, on the node whose id the box sent with its own
+   token, so no other box can take its name and its machines.
 
 On its first start the service downloads the image into its volume, checks
 it, makes the machine's disk from it and starts the guest. A machine that
@@ -139,8 +141,8 @@ The Machines page shows each machine with the state of every replica
 every 15 seconds while a replica is still on its way up.
 
 **When the month runs out** the edge scales every replica to zero
-(which presses the guest's power button and waits 80 seconds) and its place
-goes back to the host's listing. The disks stay. They hold the buyer's data,
+(which presses the guest's power button and waits 80 seconds). Once the guest
+is off, its place goes back to the host's listing. The disks stay. They hold the buyer's data,
 and removing them is the operator's decision, as it is for a storage order's
 volume.
 

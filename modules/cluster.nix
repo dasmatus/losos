@@ -192,29 +192,14 @@ in
           # WHY THERE IS NO ConditionX ON THIS UNIT: the arguments are part of
           # the unit file, so a changed window restarts it. The decision lives
           # in the script, where both outcomes end in active (exited).
-          script = ''
-            set -eu
-
-            install -d -m 0700 ${lib.escapeShellArg meshTokenDir}
-
-            # -s, not -e: a zero-byte token must re-join rather than lock the
-            # box out of the mesh forever.
-            if [ -s ${lib.escapeShellArg (toString cfg.tokenFile)} ] \
-              && cmp -s ${joinArgsFile} ${lib.escapeShellArg joinStamp}; then
-              echo "mesh join: token held and enrolment unchanged; not re-joining"
-            else
-              ${registrar}/bin/losos-registrar ${joinArgs}
-              install -m 0600 ${joinArgsFile} ${lib.escapeShellArg joinStamp}
-            fi
-
-            # Join the manager, unless this daemon is already in a Swarm.
-            ${import ./docker/wait.nix}
-            if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx active; then
-              echo "mesh join: already in a Swarm; not re-joining"
-              exit 0
-            fi
-            docker swarm join --data-path-addr "$(cat /run/losos-swarm-net/address)" --token "$(cat ${lib.escapeShellArg (toString cfg.tokenFile)})" ${lib.escapeShellArg swarmManager}
-          '';
+          script = import ./docker/mesh-join.nix {
+            inherit lib registrar;
+            args = joinArgs;
+            argsFile = joinArgsFile;
+            token = toString cfg.tokenFile;
+            stamp = joinStamp;
+            manager = swarmManager;
+          };
 
           serviceConfig = {
             Type = "oneshot";

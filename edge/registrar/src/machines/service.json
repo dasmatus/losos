@@ -22,7 +22,7 @@
         "ALL"
       ],
       "Env": [
-        "LOSOS_MACHINE={\"cpus\":1,\"disk_gib\":20,\"efi\":true,\"emulate\":false,\"memory_mib\":4096,\"name\":\"vm-0123456789ab-1\",\"port\":22203,\"source\":{\"http\":\"https://example.org/disk.qcow2\"}}"
+        "LOSOS_MACHINE={\"name\":\"vm-0123456789ab-1\",\"source\":{\"http\":\"https://example.org/disk.qcow2\"},\"cpus\":1,\"memory_mib\":4096,\"disk_gib\":20,\"efi\":true,\"port\":22203,\"emulate\":false}"
       ],
       "Healthcheck": {
         "Interval": 15000000000,
@@ -94,7 +94,7 @@
     ],
     "Placement": {
       "Constraints": [
-        "engine.labels.losos.node==seller-box"
+        "node.labels.losos.appliance==seller-box"
       ]
     },
     "Resources": {

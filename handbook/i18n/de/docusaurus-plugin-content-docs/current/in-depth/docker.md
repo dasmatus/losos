@@ -237,8 +237,10 @@ Das Angebot einer Box nennt auch ihren Swarm-Knoten und drei Labels:
 starten) und `losos.sharing` (ob sie ihren Speicher teilt). Nur ein Manager
 kann einen Knoten ändern, also setzt jeder Manager die Labels jeder Box nach
 ihrem Angebot, und ein Stack kann einen Dienst mit einer Bedingung wie
-`node.labels.losos.sharing == true` platzieren. Labels, die nicht mit
-`losos.` beginnen, bleiben, wie sie sind.
+`node.labels.losos.sharing == true` platzieren. Das Angebot einer Box gilt
+nur für den Knoten, dessen eigenes Docker den Namen dieser Box trägt, also
+kann keine Box eine andere leeren oder umbenennen. Alle anderen Labels
+bleiben, wie sie sind.
 
 Bevor eine Box herunterfährt, zum nächtlichen Neustart oder zum Löschen,
 wird sie geleert. Die Unit `losos-swarm-drain` wartet beim Herunterfahren:
@@ -260,7 +262,9 @@ läuft weiter. Das Fenster wird in der Zeitzone der Box gelesen, und ein
 Fenster, das sich nicht lesen lässt, bedeutet `closed`. Der Edge findet den
 Knoten einer Box über das Engine-Label `losos.node`, das `docker-mesh` mit
 dem Mesh-Knotennamen der Box trägt. lososd behält jedes Label, das es nicht
-selbst setzt, also hebt eine Box das Label des Edge nie auf.
+selbst setzt, also hebt eine Box das Label des Edge nie auf. Eine Box im
+Swarm eines Edge wird nicht geleert: Das kann nur ein Manager, und das ist
+der Edge.
 
 `nix/tests/swarm-hivemind.nix` prüft die Labels und das Leeren auf seinen
 drei Boxen.

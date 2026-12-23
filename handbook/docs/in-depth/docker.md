@@ -218,8 +218,9 @@ name), `losos.kvm` (whether its containers start in a KVM guest) and
 `losos.sharing` (whether it shares its storage). Only a manager can change
 a node, so every manager sets each box's labels from its offer, and a
 stack can place a service with a constraint such as
-`node.labels.losos.sharing == true`. Labels that do not start with
-`losos.` are left as they are.
+`node.labels.losos.sharing == true`. A box's offer counts only for the node
+whose own Docker carries that box's name, so no box can drain or relabel
+another. Every other label is left as it is.
 
 Before a box goes down, for its nightly reboot or an erase, it is drained.
 The unit `losos-swarm-drain` waits on shutdown: it asks lososd to mark the
@@ -239,6 +240,8 @@ The window is read in the box's own time zone, and a window that cannot be
 read means `closed`. The edge finds a box's node by the engine label
 `losos.node`, which `docker-mesh` carries with the box's mesh node name.
 lososd keeps every label it does not set, so a box never undoes the edge's.
+A box in an edge's Swarm is not drained: only a manager can drain it, and
+that is the edge.
 
 `nix/tests/swarm-hivemind.nix` checks the labels and the drain on its three
 boxes.
