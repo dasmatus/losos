@@ -113,7 +113,6 @@ impl Cli {
         self.report(&json!({
             "ok": true,
             "port": project.primary,
-            "version": stack.version,
         }));
         ExitCode::SUCCESS
     }
