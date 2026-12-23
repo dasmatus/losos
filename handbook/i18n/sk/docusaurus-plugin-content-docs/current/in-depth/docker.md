@@ -240,9 +240,9 @@ opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu
 s najnižším menom. Swarm s druhým boxom alebo so službou sa nikdy nepresúva.
 Správcovia tiež odstránia mŕtvy záznam, ktorý po sebe nechá box, keď sa jeho
 pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov.
-Keď zostanú menej ako traja správcovia, povýšia pracovníka s najnižším menom,
-ktorého box ponúkol svoj uzol, aby mal Swarm znova troch. Správca, ktorý je
-len vypnutý, sa stále počíta.
+Keď zostanú menej ako traja správcovia, ich vedúci povýši pracovníka s
+najnižším menom, ktorého box ponúkol svoj uzol, aby mal Swarm znova troch.
+Správca, ktorý je len vypnutý, sa stále počíta.
 
 `nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
 hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
