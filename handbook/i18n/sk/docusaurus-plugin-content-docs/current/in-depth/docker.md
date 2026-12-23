@@ -177,7 +177,17 @@ troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
 
 ## Obmedzenia
 
-Démon nemá používateľského správcu systemd, ktorého by požiadal o scope, preto
-umiestňuje kontajnery ovládačom `cgroupfs` do vlastnej cgroup jednotky.
-Limity pamäte a CPU pre jednotlivé kontajnery sa zatiaľ neuplatňujú. Limity
-jednotky platia pre všetky kontajnery účtu spolu.
+Každý používateľ démona má od štartu používateľského správcu systemd a Docker
+si od neho pre každý kontajner pýta scope (ovládač cgroup `systemd`). Scope
+nesie vlastné limity pamäte, CPU a procesov kontajnera, takže
+`docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
+drží každú úlohu v jej limitoch: úloha, ktorá prekročí pamäť, sa ukončí, a
+úloha, ktorá chce celé jadro, dostane štvrtinu. Kontajner bez limitov môže
+použiť všetko, čo box má. Limity `cpuset` (viazanie na jadrá) nie sú dostupné.
+
+Používateľský správca beží pod rovnakými pravidlami pre zariadenia a v
+rovnakom sandboxe ako démon. Keď je démon zabitý, skončia s ním aj jeho
+kontajnery.
+
+`nix/tests/docker-limits.nix` spúšťa úlohy Swarmu, ktoré sa snažia prekročiť
+každý limit.

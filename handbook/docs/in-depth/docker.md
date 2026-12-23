@@ -177,7 +177,15 @@ wrote it.
 
 ## Limits
 
-The daemon has no systemd user manager to ask for scopes, so it places
-containers with the `cgroupfs` driver inside the unit's own cgroup.
-Per-container memory and CPU limits are not applied yet. The unit's limits
-cover all of the account's containers together.
+Each daemon user has a systemd user manager from boot, and Docker asks it for
+a scope per container (the `systemd` cgroup driver). The scope carries the
+container's own memory, CPU and process limits, so
+`docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
+holds each task to them: one that goes over its memory is killed, and one
+that wants a whole core gets a quarter of it. A container with no limits can
+use what the box has. `cpuset` limits (pinning to cores) are not available.
+
+The user manager runs under the same device policy and sandbox as the daemon.
+When a daemon is killed, its containers are ended with it.
+
+`nix/tests/docker-limits.nix` runs Swarm tasks that try to go over each limit.
