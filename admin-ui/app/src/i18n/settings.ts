@@ -112,9 +112,9 @@ export default defineMessages({
   },
   "settings.panes.security.label": { en: "Security", sk: "Zabezpečenie", de: "Sicherheit" },
   "settings.panes.security.summary": {
-    en: "Four extra protections that are off by default, and what each one costs.",
-    sk: "Štyri ďalšie ochrany, ktoré sú predvolene vypnuté, a čo každá z nich stojí.",
-    de: "Vier zusätzliche Schutzmaßnahmen, die standardmäßig aus sind, und was jede davon kostet.",
+    en: "Three extra protections that are off by default, and what each one costs.",
+    sk: "Tri ďalšie ochrany, ktoré sú predvolene vypnuté, a čo každá z nich stojí.",
+    de: "Drei zusätzliche Schutzmaßnahmen, die standardmäßig aus sind, und was jede davon kostet.",
   },
   "settings.panes.security.keywords": {
     en: "",

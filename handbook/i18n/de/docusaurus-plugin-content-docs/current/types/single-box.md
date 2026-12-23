@@ -47,7 +47,7 @@ an, weil die Box sie selbst holt, und der Weg der Updates braucht keine Edge.
 | Netzwerk     | Auch von außerhalb erreichbar | aus, und genau das macht sie zu einer Box für sich allein |
 | Store        | LosOS Repos                   | an                                                |
 | Hardware     | Grafik                      | aus, außer die Box hat eine GPU, die Pods nutzen sollen |
-| Sicherheit   | die vier zusätzlichen Schutzmaßnahmen | aus; jede kostet etwas                  |
+| Sicherheit   | die drei zusätzlichen Schutzmaßnahmen | aus; jede kostet etwas                  |
 
 :::tip[Wechsel zur nächsten Art]
 Schalte **Auch von außerhalb erreichbar** ein, während eine Edge erreichbar ist, und

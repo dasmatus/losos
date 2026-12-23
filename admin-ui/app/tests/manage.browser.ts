@@ -534,7 +534,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: '23:00',
   computeWindowEnd: '07:00',
-  hardeningApparmor: false,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
