@@ -9,14 +9,19 @@ use crate::shelf::{Held, Shelf};
 use crate::store::Store;
 
 impl Shelf {
-    /// Hold a new copy; asking again for the same volume is no error.
+    /// Hold a new copy; asking again for the same volume is no error. The
+    /// shelf waits meanwhile, so of two volumes that want one name at once
+    /// the second is refused and never takes the place of the first.
     pub(crate) fn create(&self, record: &Record) -> anyhow::Result<Reply> {
         anyhow::ensure!(record.valid(), "not a volume this box can hold");
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         anyhow::ensure!(!self.was_deleted(&record.id), "the volume was deleted");
-        if let Some(state) = self.state(&record.name)? {
-            anyhow::ensure!(state.record == *record, "another volume has this name");
+        if let Some(copy) = self.held_in(&mut held, &record.name)? {
+            let copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
+            let meta = copy.store.meta()?;
+            anyhow::ensure!(meta.record == *record, "another volume has this name");
             return Ok(Reply::Done {
-                version: state.version,
+                version: meta.version,
             });
         }
         anyhow::ensure!(record.bytes() <= self.free(), "not enough free space");
@@ -28,11 +33,8 @@ impl Shelf {
         std::fs::File::open(&self.root)?.sync_all()?;
         let store = Store::open(&file)?;
         let version = store.meta()?.version;
-        let copy = Held { store, heard: None };
-        self.held
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(record.name.clone(), Arc::new(Mutex::new(copy)));
+        let copy = Arc::new(Mutex::new(Held::new(store, None)));
+        held.insert(record.name.clone(), copy);
         Ok(Reply::Done { version })
     }
 
@@ -46,9 +48,16 @@ impl Shelf {
         Record::valid_id(id) && self.mark(id).exists()
     }
 
+    /// Delete the copy. Nobody can open it or be promised it meanwhile.
     pub(crate) fn remove(&self, peer: &str, volume: &Holder) -> anyhow::Result<Reply> {
         anyhow::ensure!(Record::valid_id(&volume.id), "no volume has this id");
-        let state = self.state(&volume.name)?;
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let copy = self.held_in(&mut held, &volume.name)?;
+        let mut copy = copy
+            .as_ref()
+            .map(|copy| copy.lock().unwrap_or_else(PoisonError::into_inner));
+        let state = copy.as_ref().map(|copy| copy.state(self.lease));
+        let state = state.transpose()?.flatten();
         let Some(state) = state.filter(|state| state.record.id == volume.id) else {
             std::fs::write(self.mark(&volume.id), "")?;
             return Ok(Reply::Missing);
@@ -58,10 +67,10 @@ impl Shelf {
         }
         std::fs::write(self.mark(&volume.id), "")?;
         std::fs::File::open(&self.root)?.sync_all()?;
-        self.held
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&volume.name);
+        if let Some(copy) = copy.as_mut() {
+            copy.gone = true;
+        }
+        held.remove(&volume.name);
         Self::delete(&self.file(&volume.name))?;
         Ok(Reply::Done {
             version: state.version,

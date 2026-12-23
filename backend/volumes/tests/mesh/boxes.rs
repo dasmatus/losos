@@ -47,11 +47,11 @@ async fn a_box_that_was_off_catches_up_and_can_take_over() {
         .await
         .expect("write");
     writer.flush().await.expect("two are a majority");
-    assert_eq!(writer.in_step().await, ["box0", "box1"]);
+    assert_eq!(writer.in_step(), ["box0", "box1"]);
 
     mesh.cut("box2", false);
     writer.tend().await;
-    assert_eq!(writer.in_step().await, ["box0", "box1", "box2"]);
+    assert_eq!(writer.in_step(), ["box0", "box1", "box2"]);
     writer.release().await;
     mesh.cut("box0", true);
     let next = mesh.open("box2").await.expect("open");
@@ -80,7 +80,7 @@ async fn a_flush_waits_for_a_majority() {
     assert!(!waiting.is_finished(), "one copy is no majority");
     mesh.cut("box2", false);
     waiting.await.expect("task").expect("flush");
-    assert_eq!(writer.in_step().await, ["box0", "box2"]);
+    assert_eq!(writer.in_step(), ["box0", "box2"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -89,11 +89,7 @@ async fn a_copy_promised_elsewhere_comes_back_to_the_real_writer() {
     let writer = mesh.open("box0").await.expect("open");
     mesh.steal("box2", "box1");
     writer.tend().await;
-    assert_eq!(
-        writer.in_step().await,
-        ["box0", "box1"],
-        "it keeps its majority"
-    );
+    assert_eq!(writer.in_step(), ["box0", "box1"], "it keeps its majority");
     Mesh::lease_ends();
     writer.tend().await;
     writer
@@ -101,7 +97,7 @@ async fn a_copy_promised_elsewhere_comes_back_to_the_real_writer() {
         .await
         .expect("write");
     writer.flush().await.expect("flush");
-    assert_eq!(writer.in_step().await, ["box0", "box1", "box2"]);
+    assert_eq!(writer.in_step(), ["box0", "box1", "box2"]);
 }
 
 #[test]

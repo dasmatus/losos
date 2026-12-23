@@ -75,24 +75,29 @@ impl Plugin {
                 Ok(json!({ "Err": "" }))
             }
             "VolumeDriver.Mount" => {
-                let at = self.mounts.mount(&self.account, name, &given.id).await?;
+                let full = self.account.volume(name)?;
+                let at = self.mounts.mount(&self.account, &full, &given.id).await?;
                 Ok(json!({ "Mountpoint": at, "Err": "" }))
             }
             "VolumeDriver.Unmount" => {
-                self.mounts.unmount(name, &given.id).await?;
+                let full = self.account.volume(name)?;
+                self.mounts.unmount(&full, &given.id).await?;
                 Ok(json!({ "Err": "" }))
             }
-            "VolumeDriver.Path" => Ok(json!({ "Mountpoint": self.mounts.path(name), "Err": "" })),
+            "VolumeDriver.Path" => {
+                let at = self.mounts.path(&self.account.volume(name)?);
+                Ok(json!({ "Mountpoint": at, "Err": "" }))
+            }
             "VolumeDriver.Get" => {
-                let found = self.mounts.places().await?.find(name).await?;
-                let volume = self.shown(&found.context("no such volume")?).await;
+                let full = self.account.volume(name)?;
+                let (found, _) = self.mounts.places().await?.find(&full).await?;
+                let volume = self.shown(name, &found.context("no such volume")?).await;
                 Ok(json!({ "Volume": volume, "Err": "" }))
             }
             "VolumeDriver.List" => {
-                let mut volumes = Vec::new();
-                for record in self.mounts.places().await?.list().await {
-                    volumes.push(json!({ "Name": record.name }));
-                }
+                let all = self.mounts.places().await?.list().await;
+                let own = all.iter().filter_map(|one| self.account.own(&one.name));
+                let volumes: Vec<Value> = own.map(|name| json!({ "Name": name })).collect();
                 Ok(json!({ "Volumes": volumes, "Err": "" }))
             }
             _ => anyhow::bail!("no call {call}"),
@@ -103,8 +108,12 @@ impl Plugin {
     /// that is there already is fine, unless it was asked for differently.
     async fn create(&self, name: &str, opts: &HashMap<String, String>) -> anyhow::Result<()> {
         let options = Options::parse(opts)?;
+        let full = self.account.volume(name)?;
+        let slot = self.mounts.slot(&full).await;
+        let _still = slot.lock().await;
         let places = self.mounts.places().await?;
-        if let Some(there) = places.find(name).await? {
+        let (found, silent) = places.find(&full).await?;
+        if let Some(there) = found {
             ensure!(
                 options.blocks.is_none_or(|blocks| blocks == there.blocks),
                 "{name} exists with another size"
@@ -118,26 +127,38 @@ impl Plugin {
             );
             return Ok(());
         }
-        let made = places.create(name, options.new_blocks(), options.new_copies());
+        // Made before with as many copies, one would be on a box that did
+        // answer. An empty volume must never stand in for that one.
+        ensure!(
+            silent.len() < options.copies.unwrap_or(1),
+            "{name} may be on a box that does not answer: {}. Switch it on, unpair it, or ask \
+             for more copies than there are such boxes",
+            silent.join(", ")
+        );
+        let made = places.create(&full, options.new_blocks(), options.new_copies());
         let made = made.await?;
-        tracing::info!("{name}: made, with copies on {}", made.boxes.join(", "));
+        tracing::info!("{full}: made, with copies on {}", made.boxes.join(", "));
         Ok(())
     }
 
+    /// Delete the volume. Its place here is held to the end, so nothing
+    /// mounts it while its copies go.
     async fn remove(&self, name: &str) -> anyhow::Result<()> {
-        let slot = self.mounts.slot(name).await;
-        ensure!(slot.lock().await.is_none(), "it is mounted");
+        let full = self.account.volume(name)?;
+        let slot = self.mounts.slot(&full).await;
+        let still = slot.lock().await;
+        ensure!(still.is_none(), "it is mounted");
         let places = self.mounts.places().await?;
-        if let Some(record) = places.find(name).await? {
+        if let (Some(record), _) = places.find(&full).await? {
             places.remove(&record).await?;
-            tracing::info!("{name}: deleted");
+            tracing::info!("{full}: deleted");
         }
         Ok(())
     }
 
     /// A volume as `docker volume inspect` shows it. Only the box that has
     /// it mounted knows which copies have every write.
-    async fn shown(&self, record: &Record) -> Value {
+    async fn shown(&self, name: &str, record: &Record) -> Value {
         let slot = self.mounts.slot(&record.name).await;
         let slot = slot.lock().await;
         let mut status = json!({
@@ -148,7 +169,7 @@ impl Plugin {
         });
         let mut at = String::new();
         if let Some(active) = slot.as_ref() {
-            let current = active.writer.in_step().await;
+            let current = active.writer.in_step();
             let state = match current.len() {
                 all if all == record.boxes.len() => "ready",
                 some if some >= record.majority() => "degraded",
@@ -158,6 +179,6 @@ impl Plugin {
             status["current"] = json!(current);
             at = self.mounts.path(&record.name).display().to_string();
         }
-        json!({ "Name": record.name, "Mountpoint": at, "Status": status })
+        json!({ "Name": name, "Mountpoint": at, "Status": status })
     }
 }

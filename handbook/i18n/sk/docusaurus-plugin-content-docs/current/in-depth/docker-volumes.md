@@ -39,11 +39,18 @@ Pre jednu službu to isté ako pripojenie:
 | `size` | Veľkosť zväzku od `64M` do `4T`. Zostáva taká, aká bola pri vytvorení. | `10G` |
 | `copies` | Na koľkých boxoch sa drží, od 1 do 5. | `3` |
 
-Meno znamená na každom boxe ten istý zväzok. Prvá kópia je na boxe, ktorý
+Meno znamená na každom boxe ten istý zväzok, ak ide o ten istý účet Dockeru.
+Aplikácie vlastníka aj služby siete môžu mať zväzok `db` a navzájom ich
+nevidia. Prvá kópia je na boxe, ktorý
 zväzok vytvorí, ostatné na spárovaných boxoch, ktoré zdieľajú úložisko a majú
 najviac voľného miesta. Každý z nich musí byť spárovaný so všetkými
 ostatnými. Ak je takých boxov málo, Docker ukáže dôvod a zväzok nevznikne.
 Miesto sa zaberá až so zapisovanými dátami, nie na začiatku.
+
+Vypnutý spárovaný box môže držať zväzok s menom, ktoré žiadate, a prázdny
+nový zväzok ho nesmie nahradiť. Nový zväzok preto potrebuje viac kópií
+(`copies`), než koľko spárovaných boxov neodpovedá. Inak Docker tie boxy
+vymenuje: zapnite ich, zrušte ich párovanie alebo žiadajte viac kópií.
 
 ## Čo spôsobí vypnutý box
 
@@ -87,6 +94,9 @@ každého boxu. Nie sú zapečatené pred boxmi, ktoré ich držia: spárovaný 
 ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a spárovaný box si môže
 vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v úli to tak nie je.
 Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
+
+Na jednom boxe je pripojený zväzok v priečinku, do ktorého smie len Docker
+jeho vlastného účtu.
 
 ## Ako to funguje
 

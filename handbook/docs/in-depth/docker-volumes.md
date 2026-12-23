@@ -39,11 +39,18 @@ For a single service, the same as a mount:
 | `size` | The volume's size, from `64M` to `4T`. It stays as it was made. | `10G` |
 | `copies` | On how many boxes it is kept, from 1 to 5. | `3` |
 
-A name means the same volume on every box. The first copy goes on the box
+A name means the same volume on every box, for the same Docker account. The
+owner's apps and the mesh's services can both have a volume called `db`, and
+neither sees the other's. The first copy goes on the box
 that makes the volume, the others on the paired boxes that share their
 storage and have the most free space. Each of them must be paired with all
 the others. If there are too few such boxes, Docker shows the reason and no
 volume is made. The space is taken as data is written, not at the start.
+
+When a paired box is off, it may hold a volume of the name you ask for, and
+an empty new one must not take its place. So a new volume needs more
+`copies` than there are paired boxes that do not answer. Otherwise Docker
+names those boxes: switch them on, unpair them, or ask for more copies.
 
 ## What a switched-off box costs
 
@@ -88,6 +95,9 @@ encrypted disk. They are not sealed against the boxes that hold them: a
 paired box that shares its storage can read the volumes it keeps, and a
 paired box can ask for any volume's blocks. That is unlike people's files in
 a hive. Pair only boxes whose owners you trust with the services' data.
+
+On one box, a mounted volume is in a folder that only its own account's
+Docker may enter.
 
 ## How it works
 

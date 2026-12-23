@@ -66,8 +66,18 @@ with subtest("a service counts on a volume with three copies"):
     status = status_of(first)
     print("the volume on", first.name, status)
     assert status["state"] == "ready" and status["copies"] == 3, status
-    assert all("counted.volume" in copies(node) for node in boxes)
-    print(first.succeed("findmnt -t ext4 /var/lib/losos-volumes/counted"))
+    assert all("mesh.counted.volume" in copies(node) for node in boxes)
+    print(first.succeed("findmnt -t ext4 /var/lib/losos-volumes/mesh/counted"))
+
+with subtest("another account on the same box cannot reach it"):
+    owners = "docker -H unix:///run/losos-docker/notshared/docker.sock"
+    wait("the owner's Docker", lambda: first.execute(f"{owners} info")[0] == 0)
+    assert "counted" not in first.succeed(f"{owners} volume ls -q")
+    code, out = first.execute(f"{owners} volume inspect counted 2>&1")
+    print(out)
+    assert code != 0, out
+    first.succeed("runuser -u docker-mesh -- test -e /var/lib/losos-volumes/mesh/counted/data/count")
+    first.fail("runuser -u docker-notshared -- ls /var/lib/losos-volumes/mesh")
 
 with subtest("another box may not mount it meanwhile"):
     second = next(node for node in boxes if node is not first)
@@ -126,5 +136,18 @@ with subtest("deleting the volume deletes every copy"):
     wait("the volume deleted", lambda: back.execute(f"{docker} volume rm counted")[0] == 0, 300)
     for node in boxes:
         # A box too slow to answer the delete clears its copy by itself.
-        wait(f"{node.name}'s copy gone", lambda: "counted.volume" not in copies(node))
+        wait(f"{node.name}'s copy gone", lambda: "mesh.counted.volume" not in copies(node))
         assert "/nbd" not in node.succeed("cat /proc/mounts")
+
+with subtest("an account that gets a Docker later is answered without a restart"):
+    listed = "/etc/losos/volume-accounts"
+    kept = back.succeed(f"readlink {listed}").strip()
+    back.succeed(f"grep -v notshared {kept} > /root/fewer; ln -sfn /root/fewer {listed}")
+    back.succeed("systemctl restart losos-volumes.service")
+    run = back.succeed("systemctl show -P InvocationID losos-volumes.service").strip()
+    said = f"journalctl _SYSTEMD_INVOCATION_ID={run} -o cat"
+    wait("the mesh's account", lambda: "the Docker of mesh" in back.execute(said)[1])
+    assert "the Docker of notshared" not in back.succeed(said)
+    back.succeed(f"ln -sfn {kept} {listed}")
+    wait("the owner's account", lambda: "the Docker of notshared" in back.execute(said)[1], 60)
+    assert run == back.succeed("systemctl show -P InvocationID losos-volumes.service").strip()

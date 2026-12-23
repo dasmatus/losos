@@ -16,7 +16,7 @@ impl<Port: Link> Inner<Port> {
         let mut behind = Vec::new();
         let mut taken = 0;
         for place in places.iter().copied() {
-            if self.slots[place].in_step {
+            if self.slots[place].in_step.get() {
                 continue;
             }
             let port = self.slots[place].port.clone();
@@ -33,7 +33,7 @@ impl<Port: Link> Inner<Port> {
                 continue;
             }
             if state.version == self.version || Some(state.version) == self.pending {
-                self.slots[place].in_step = true;
+                self.slots[place].in_step.set(true);
                 tracing::info!("{}: {} is back", self.record.name, port.box_name());
             } else {
                 behind.push(place);
@@ -94,11 +94,11 @@ impl<Port: Link> Inner<Port> {
         self.holder.epoch = state.epoch + 1;
         let volume = &self.holder;
         let asks = self.slots.iter().map(|slot| async {
-            slot.in_step && Self::promise(&slot.port, volume, over).await.is_some()
+            slot.in_step.get() && Self::promise(&slot.port, volume, over).await.is_some()
         });
         let kept = join_all(asks).await;
-        for (slot, kept) in self.slots.iter_mut().zip(kept) {
-            slot.in_step = kept;
+        for (slot, kept) in self.slots.iter().zip(kept) {
+            slot.in_step.set(kept);
         }
         self.in_step() >= self.record.majority()
             && Self::promise(port, &self.holder, state.epoch)

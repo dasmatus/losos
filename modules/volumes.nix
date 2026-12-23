@@ -53,6 +53,11 @@ in
 {
   config = lib.mkIf live {
     boot.kernelModules = [ "nbd" ];
+    # Read again while losos-volumes runs, which a rebuild does not restart:
+    # an account that gets a Docker later gets its socket within seconds.
+    environment.etc."losos/volume-accounts".text = lib.concatLines (
+      lib.mapAttrsToList (account: user: "${account}:${firstSubId user}") daemons
+    );
     # A disk per mounted volume.
     boot.extraModprobeConfig = "options nbd nbds_max=64 max_part=0";
 
@@ -79,13 +84,12 @@ in
           LOSOS_HIVEMIND_VOLUMES = "/run/losos-hivemind/volumes.sock";
           LOSOS_VOLUMES_RUN = "/run/losos-volumes";
           LOSOS_VOLUMES_ROOT = "/var/lib/losos-volumes";
-          LOSOS_VOLUMES_ACCOUNTS = lib.concatStringsSep " " (
-            lib.mapAttrsToList (account: user: "${account}:${firstSubId user}") daemons
-          );
+          LOSOS_VOLUMES_ACCOUNTS = "/etc/losos/volume-accounts";
         };
         serviceConfig = {
           ExecStart = lib.getExe package;
-          # Traversable, and no more, by the daemons' users.
+          # Traversable, and no more, by the daemons' users. Each account's
+          # volumes are in a folder in there that only its daemon may enter.
           RuntimeDirectory = "losos-volumes";
           RuntimeDirectoryMode = "0711";
           RuntimeDirectoryPreserve = true;

@@ -3,7 +3,7 @@
 //! on disk. With no majority in reach, reads and writes wait for one.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,12 +13,13 @@ use crate::block::{Size, Version};
 use crate::link::Link;
 use crate::message::{Holder, Reply, Request};
 use crate::record::Record;
+use crate::step::Step;
 
 /// One copy as its writer sees it.
 pub(crate) struct Slot<Port> {
     pub(crate) port: Arc<Port>,
     /// Whether the copy has every commit and takes the next one.
-    pub(crate) in_step: bool,
+    pub(crate) in_step: Step,
 }
 
 /// What changes while a volume is mounted.
@@ -32,11 +33,14 @@ pub(crate) struct Inner<Port> {
     pub(crate) pending: Option<Version>,
     pub(crate) dirty: BTreeMap<u64, Vec<u8>>,
     pub(crate) over: Arc<AtomicBool>,
+    pub(crate) turns: AtomicU64,
 }
 
 /// A mounted volume.
 pub struct Writer<Port> {
     pub(crate) inner: RwLock<Inner<Port>>,
+    /// Each copy's box and whether it is in step, to look at any time.
+    pub(crate) steps: Vec<(String, Step)>,
     /// Set once the volume is lost to another writer or given up.
     pub(crate) over: Arc<AtomicBool>,
 }
@@ -51,7 +55,7 @@ impl<Port: Link> Inner<Port> {
     }
 
     pub(crate) fn in_step(&self) -> usize {
-        self.slots.iter().filter(|slot| slot.in_step).count()
+        self.slots.iter().filter(|slot| slot.in_step.get()).count()
     }
 }
 
@@ -101,13 +105,13 @@ impl<Port: Link> Writer<Port> {
         if inner.is_over() {
             return None;
         }
-        let missing: Vec<u64> = places
+        let missing = places
             .iter()
             .copied()
-            .filter(|index| !inner.dirty.contains_key(index))
-            .collect();
+            .filter(|index| !inner.dirty.contains_key(index));
+        let missing: Vec<u64> = missing.collect();
         let mut found = missing.is_empty().then(Vec::new);
-        for slot in inner.slots.iter().filter(|slot| slot.in_step) {
+        for slot in inner.slots.iter().filter(|slot| slot.in_step.get()) {
             if found.is_some() {
                 break;
             }
@@ -136,9 +140,11 @@ impl<Port: Link> Writer<Port> {
         });
         drop(inner);
         if !silent.is_empty() {
-            let mut inner = self.inner.write().await;
-            for slot in &mut inner.slots {
-                slot.in_step &= !silent.iter().any(|name| name == slot.port.box_name());
+            let inner = self.inner.write().await;
+            for slot in &inner.slots {
+                if silent.iter().any(|name| name == slot.port.box_name()) {
+                    slot.in_step.set(false);
+                }
             }
         }
         found
@@ -184,10 +190,10 @@ impl<Port: Link> Writer<Port> {
         inner.tell(&Request::Release { volume }).await;
     }
 
-    /// The boxes whose copies have every commit.
-    pub async fn in_step(&self) -> Vec<String> {
-        let inner = self.inner.read().await;
-        let slots = inner.slots.iter().filter(|slot| slot.in_step);
-        slots.map(|slot| slot.port.box_name().to_string()).collect()
+    /// The boxes whose copies have every commit. Never waits for a flush.
+    #[must_use]
+    pub fn in_step(&self) -> Vec<String> {
+        let steps = self.steps.iter().filter(|(_, step)| step.get());
+        steps.map(|(name, _)| name.clone()).collect()
     }
 }

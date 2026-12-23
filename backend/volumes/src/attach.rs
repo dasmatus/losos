@@ -55,7 +55,7 @@ impl Mounts {
             let listener = UnixListener::bind(&socket)?;
             let disk = Disk::new(writer.clone(), record.bytes());
             let name = record.name.clone();
-            tokio::spawn(async move {
+            let serving = tokio::spawn(async move {
                 let Ok((wire, _)) = listener.accept().await else {
                     return;
                 };
@@ -63,9 +63,11 @@ impl Mounts {
                     tracing::warn!("{name}: the disk ended: {error:#}");
                 }
             });
-            Device::connect(&socket, &record).await?
+            // With no kernel at the other end the disk would wait for ever.
+            let connected = Device::connect(&socket, &record).await;
+            connected.inspect_err(|_| serving.abort())?
         };
-        let at = self.root.join(&record.name);
+        let at = self.folder(&record.name);
         let ready = async {
             if !formatted {
                 device.format(&self.run).await?;

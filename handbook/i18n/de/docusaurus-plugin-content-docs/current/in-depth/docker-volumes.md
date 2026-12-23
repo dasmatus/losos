@@ -40,12 +40,20 @@ Für einen einzelnen Dienst dasselbe als Mount:
 | `size` | Die Größe des Volumes, von `64M` bis `4T`. Sie bleibt, wie sie angelegt wurde. | `10G` |
 | `copies` | Auf wie vielen Boxen es liegt, von 1 bis 5. | `3` |
 
-Ein Name meint auf jeder Box dasselbe Volume. Die erste Kopie liegt auf der
+Ein Name meint auf jeder Box dasselbe Volume, solange es dasselbe
+Docker-Konto ist. Die Apps des Besitzers und die Dienste des Mesh können
+beide ein Volume `db` haben, und keines sieht das andere. Die erste Kopie liegt auf der
 Box, die das Volume anlegt, die anderen auf den gekoppelten Boxen, die ihren
 Speicher teilen und am meisten Platz haben. Jede davon muss mit allen anderen
 gekoppelt sein. Gibt es zu wenige solche Boxen, zeigt Docker den Grund und
 legt kein Volume an. Platz wird erst mit den geschriebenen Daten belegt,
 nicht am Anfang.
+
+Eine gekoppelte Box, die aus ist, kann ein Volume mit dem gewünschten Namen
+halten, und ein leeres neues darf nicht an seine Stelle treten. Ein neues
+Volume braucht deshalb mehr Kopien (`copies`), als gekoppelte Boxen nicht
+antworten. Sonst nennt Docker diese Boxen: Schalten Sie sie ein, entkoppeln
+Sie sie oder verlangen Sie mehr Kopien.
 
 ## Was eine ausgeschaltete Box kostet
 
@@ -96,6 +104,9 @@ sie nicht versiegelt: Eine gekoppelte Box, die ihren Speicher teilt, kann die
 Volumes lesen, die sie hält, und eine gekoppelte Box kann die Blöcke jedes
 Volumes anfordern. Bei den Dateien der Personen in einem Hive ist das anders.
 Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste anvertrauen.
+
+Auf einer Box liegt ein eingehängtes Volume in einem Ordner, den nur der
+Docker seines eigenen Kontos betreten darf.
 
 ## Wie es funktioniert
 

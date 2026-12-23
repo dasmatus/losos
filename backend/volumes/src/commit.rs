@@ -19,7 +19,7 @@ impl<Port: Link> Inner<Port> {
 
     async fn send(&self, asked: &Message<Request>) -> Vec<bool> {
         let asks = self.slots.iter().map(|slot| async {
-            if !slot.in_step {
+            if !slot.in_step.get() {
                 return false;
             }
             let answer = slot.port.ask_soon(asked.clone()).await;
@@ -34,9 +34,9 @@ impl<Port: Link> Inner<Port> {
         join_all(asks).await
     }
 
-    fn keep(&mut self, done: &[bool]) {
-        for (slot, done) in self.slots.iter_mut().zip(done) {
-            slot.in_step = *done;
+    fn keep(&self, done: &[bool]) {
+        for (slot, done) in self.slots.iter().zip(done) {
+            slot.in_step.set(*done);
         }
     }
 
@@ -78,7 +78,7 @@ impl<Port: Link> Inner<Port> {
     fn out_of_step(&self) -> Vec<(usize, Arc<Port>, String)> {
         let slots = self.slots.iter().enumerate();
         slots
-            .filter(|(_, slot)| !slot.in_step)
+            .filter(|(_, slot)| !slot.in_step.get())
             .map(|(place, slot)| (place, slot.port.clone(), self.record.name.clone()))
             .collect()
     }
@@ -112,8 +112,10 @@ impl<Port: Link> Writer<Port> {
         let back: Vec<usize> = join_all(looks).await.into_iter().flatten().collect();
         let behind = {
             let mut inner = self.inner.write().await;
-            for (slot, kept) in inner.slots.iter_mut().zip(kept) {
-                slot.in_step &= kept;
+            for (slot, kept) in inner.slots.iter().zip(kept) {
+                if !kept {
+                    slot.in_step.set(false);
+                }
             }
             inner.rejoin(&back).await
         };

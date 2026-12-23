@@ -17,15 +17,22 @@ use crate::store::{Meta, Store};
 pub(crate) struct Held {
     pub(crate) store: Store,
     pub(crate) heard: Option<Instant>,
+    /// The copying that may put blocks aside here.
+    pub(crate) turn: Option<u64>,
+    /// Its file was deleted, for whoever still waits for this copy.
+    pub(crate) gone: bool,
 }
 
 /// The folder of this box's copies.
 pub struct Shelf {
     pub(crate) root: PathBuf,
     /// How long a silent writer keeps its place.
-    lease: Duration,
-    pub(crate) held: Mutex<HashMap<String, Arc<Mutex<Held>>>>,
+    pub(crate) lease: Duration,
+    pub(crate) held: Mutex<Copies>,
 }
+
+/// The copies in use, by volume.
+pub(crate) type Copies = HashMap<String, Arc<Mutex<Held>>>;
 
 impl Shelf {
     /// How long a writer may be silent before another box takes over.
@@ -69,6 +76,14 @@ impl Shelf {
     /// just heard: this box may have been away for less than its lease.
     fn held(&self, name: &str) -> anyhow::Result<Option<Arc<Mutex<Held>>>> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        self.held_in(&mut held, name)
+    }
+
+    pub(crate) fn held_in(
+        &self,
+        held: &mut Copies,
+        name: &str,
+    ) -> anyhow::Result<Option<Arc<Mutex<Held>>>> {
         if let Some(found) = held.get(name) {
             return Ok(Some(found.clone()));
         }
@@ -77,8 +92,7 @@ impl Shelf {
             return Ok(None);
         }
         let store = Store::open(&file)?;
-        let heard = Some(Instant::now());
-        let copy = Arc::new(Mutex::new(Held { store, heard }));
+        let copy = Arc::new(Mutex::new(Held::new(store, Some(Instant::now()))));
         held.insert(name.to_string(), copy.clone());
         Ok(Some(copy))
     }
@@ -134,13 +148,31 @@ impl Shelf {
             return Ok(None);
         };
         let copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
+        copy.state(self.lease)
+    }
+}
+
+impl Held {
+    pub(crate) fn new(store: Store, heard: Option<Instant>) -> Self {
+        Self {
+            store,
+            heard,
+            turn: None,
+            gone: false,
+        }
+    }
+
+    pub(crate) fn state(&self, lease: Duration) -> anyhow::Result<Option<State>> {
+        if self.gone {
+            return Ok(None);
+        }
         let Meta {
             record,
             version,
             epoch,
             writer,
-        } = copy.store.meta()?;
-        let leased = copy.leased(self.lease) && !writer.is_empty();
+        } = self.store.meta()?;
+        let leased = self.leased(lease) && !writer.is_empty();
         Ok(Some(State {
             record,
             version,

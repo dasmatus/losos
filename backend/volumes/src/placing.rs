@@ -85,16 +85,24 @@ impl Places {
         std::iter::once(&self.me).chain(&self.others)
     }
 
-    /// The volume called `name`. A copy left by a delete that could not
-    /// reach its box is deleted now.
+    /// The volume called `name`, and the boxes that did not say if they
+    /// have it. A copy that outlived its volume's delete is deleted now.
     ///
     /// # Errors
     /// Two volumes have this name.
-    pub async fn find(&self, name: &str) -> anyhow::Result<Option<Record>> {
+    pub async fn find(&self, name: &str) -> anyhow::Result<(Option<Record>, Vec<String>)> {
         ensure!(Record::valid_name(name), "{name:?} cannot name a volume");
-        let asks = self.reached().map(|about| self.state(&about.name, name));
-        let states = join_all(asks).await.into_iter().flatten().flatten();
-        let mut found: Vec<Record> = states.map(|state| state.record).collect();
+        let asks = self.reached().map(|about| async {
+            let state = self.state(&about.name, name).await;
+            state.map_err(|_| about.name.clone())
+        });
+        let (mut found, mut silent) = (Vec::new(), self.away.clone());
+        for answer in join_all(asks).await {
+            match answer {
+                Ok(state) => found.extend(state.map(|state| state.record)),
+                Err(name) => silent.push(name),
+            }
+        }
         found.sort_by(|one, two| one.id.cmp(&two.id));
         found.dedup();
         let mut alive = Vec::new();
@@ -107,7 +115,7 @@ impl Places {
             }
         }
         ensure!(alive.len() < 2, "two volumes are called {name}");
-        Ok(alive.pop())
+        Ok((alive.pop(), silent))
     }
 
     /// The copy of `name` the box `at` holds, if it holds one.

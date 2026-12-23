@@ -6,10 +6,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use losos_volumes::block::Version;
 use losos_volumes::link::Link;
 use losos_volumes::message::{Holder, Message, Reply, Request};
 use losos_volumes::record::Record;
 use losos_volumes::shelf::Shelf;
+use losos_volumes::store::Store;
 use losos_volumes::writer::Writer;
 
 /// One box: its copies, and whether it is off.
@@ -28,7 +30,16 @@ pub(crate) struct Wire {
 pub(crate) struct Mesh {
     pub(crate) hosts: Vec<Arc<Host>>,
     pub(crate) record: Record,
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
+}
+
+impl Wire {
+    pub(crate) fn new(from: &str, to: &Arc<Host>) -> Self {
+        Self {
+            from: from.into(),
+            to: to.clone(),
+        }
+    }
 }
 
 impl Link for Wire {
@@ -52,6 +63,20 @@ impl Mesh {
 
     /// Boxes that give a silent writer up after `lease`.
     pub(crate) fn leased(count: usize, lease: Duration) -> Self {
+        Self::bare(count, lease, 64).with_copies()
+    }
+
+    /// Boxes with a copy each of a volume of `blocks`.
+    pub(crate) fn sized(count: usize, blocks: u64) -> Self {
+        Self::bare(count, Duration::from_millis(300), blocks).with_copies()
+    }
+
+    /// Boxes with no copy yet.
+    pub(crate) fn empty(count: usize) -> Self {
+        Self::bare(count, Duration::from_millis(300), 64)
+    }
+
+    fn bare(count: usize, lease: Duration, blocks: u64) -> Self {
         let dir = tempfile::tempdir().expect("dir");
         let hosts: Vec<Arc<Host>> = (0..count)
             .map(|at| Host::at(dir.path(), at, lease))
@@ -59,20 +84,39 @@ impl Mesh {
         let record = Record {
             name: "db".into(),
             id: "1".into(),
-            blocks: 64,
+            blocks,
             boxes: hosts.iter().map(|host| host.name.clone()).collect(),
         };
-        for host in &hosts {
+        Self { hosts, record, dir }
+    }
+
+    fn with_copies(self) -> Self {
+        for host in &self.hosts {
             let create = Request::Create {
-                record: record.clone(),
+                record: self.record.clone(),
             };
             let made = host.shelf.answer("box0", create.into()).head;
             assert!(matches!(made, Reply::Done { .. }), "{made:?}");
         }
-        Self {
-            hosts,
-            record,
-            _dir: dir,
+        self
+    }
+
+    pub(crate) fn folder(&self) -> &Path {
+        self.dir.path()
+    }
+
+    /// The stamp and place of every block the copy on `name` has.
+    pub(crate) fn stamps(&self, name: &str) -> Vec<(Version, u64)> {
+        let file = self.folder().join(name).join("db.volume");
+        let store = Store::open(&file).expect("a copy");
+        let mut all: Vec<(Version, u64)> = Vec::new();
+        loop {
+            let page = store.stamps(all.last().copied().unwrap_or_default());
+            let page = page.expect("a page");
+            if page.is_empty() {
+                return all;
+            }
+            all.extend(page.iter().map(|block| (block.stamp, block.index)));
         }
     }
 

@@ -64,8 +64,14 @@ impl Service {
             return Message::from(Reply::About(about)).encode();
         }
         let Some(copies) = self.shelf.clone() else {
-            let why = "this box keeps no volumes".to_string();
-            return Message::from(Reply::Refused { why }).encode();
+            let none = match asked.head {
+                Request::Find { .. } => Reply::Found { state: None },
+                Request::List => Reply::Volumes { records: vec![] },
+                _ => Reply::Refused {
+                    why: "this box keeps no volumes".to_string(),
+                },
+            };
+            return Message::from(none).encode();
         };
         tokio::task::spawn_blocking(move || copies.answer(&caller, asked).encode()).await?
     }

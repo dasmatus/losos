@@ -23,10 +23,12 @@ impl Config {
         std::env::var_os(name).map_or_else(|| usual.into(), PathBuf::from)
     }
 
-    /// `LOSOS_VOLUMES_ACCOUNTS`, such as `notshared:500000`: each account
-    /// with a Docker daemon, and the first of its daemon user's sub-ids.
+    /// The accounts with a Docker daemon, from a file of lines such as
+    /// `notshared:500000`: a name, and the first of its daemon user's
+    /// sub-ids. A rebuild may change it while this service runs.
     fn accounts() -> anyhow::Result<Vec<Account>> {
-        let all = std::env::var("LOSOS_VOLUMES_ACCOUNTS").context("no accounts are set")?;
+        let file = Self::path("LOSOS_VOLUMES_ACCOUNTS", "/etc/losos/volume-accounts");
+        let all = std::fs::read_to_string(&file).context("no accounts are set")?;
         let users = std::fs::read_to_string("/etc/passwd")?;
         let read = |entry: &str| {
             let (name, sub) = entry.split_once(':').context("an account with no ids")?;
@@ -68,12 +70,10 @@ impl Service {
         let run = Config::path("LOSOS_VOLUMES_RUN", "/run/losos-volumes");
         let root = Config::path("LOSOS_VOLUMES_ROOT", "/var/lib/losos-volumes");
         let hive = Config::path("LOSOS_HIVEMIND_VOLUMES", "/run/losos-hivemind/volumes.sock");
-        let accounts = Config::accounts()?;
+        let mut accounts = Vec::new();
         Device::clear(&root).await?;
         let mounts = Arc::new(Mounts::new(hive, run.clone(), root));
-        for account in &accounts {
-            Self::serve(&run, account.clone(), mounts.clone())?;
-        }
+        Self::welcome(&mut accounts, &run, &mounts)?;
         tokio::spawn(Self::tidy(mounts.clone()));
         let mut stop = signal(SignalKind::terminate())?;
         let mut every = tokio::time::interval(Duration::from_secs(10));
@@ -83,6 +83,9 @@ impl Service {
                 _ = every.tick() => {}
             }
             mounts.sweep().await;
+            if let Err(error) = Self::welcome(&mut accounts, &run, &mounts) {
+                tracing::warn!("{error:#}");
+            }
             for account in &accounts {
                 let socket = format!("/run/losos-docker/{}/docker.sock", account.name);
                 if let Err(error) = Docker(socket.as_ref()).introduce().await {
@@ -91,6 +94,23 @@ impl Service {
             }
         }
         mounts.close_all().await;
+        Ok(())
+    }
+
+    /// Serve every account that is not served yet.
+    fn welcome(
+        served: &mut Vec<Account>,
+        run: &std::path::Path,
+        mounts: &Arc<Mounts>,
+    ) -> anyhow::Result<()> {
+        for account in Config::accounts()? {
+            if served.iter().all(|one| one.name != account.name) {
+                mounts.admit(&account)?;
+                Self::serve(run, account.clone(), mounts.clone())?;
+                tracing::info!("answering the Docker of {}", account.name);
+                served.push(account);
+            }
+        }
         Ok(())
     }
 

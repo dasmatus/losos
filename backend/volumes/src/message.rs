@@ -43,11 +43,19 @@ pub enum Request {
         volume: Holder,
         after: (Version, u64),
     },
-    /// Put blocks aside for a copy that is catching up.
-    Stage { volume: Holder, first: bool },
-    /// Take what was put aside, forget these blocks, and stand at `to`.
+    /// Which of these blocks the copy never had written.
+    Lacks { volume: Holder, blocks: Vec<u64> },
+    /// Put blocks aside for a copy that is catching up. The first of a turn
+    /// drops what an earlier one left, and ends it.
+    Stage {
+        volume: Holder,
+        turn: u64,
+        first: bool,
+    },
+    /// Take what the turn put aside, forget these blocks, stand at `to`.
     Adopt {
         volume: Holder,
+        turn: u64,
         to: Version,
         forget: Vec<u64>,
     },

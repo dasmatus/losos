@@ -6,7 +6,7 @@
 # last put on disk. The test checks:
 #
 #   1. the volume has a copy on every box, and only the box the service runs
-#      on may mount it;
+#      on may mount it, and only for the account it belongs to;
 #   2. the volume service is killed under it: Docker restarts with it and the
 #      service goes on from its last number;
 #   3. the box the service runs on loses power mid-count: Swarm starts it on
@@ -15,7 +15,8 @@
 #   4. the box that was off comes back and its copy catches up;
 #   5. then the second box loses power too, and the service goes on where it
 #      was on the box that had been off;
-#   6. deleting the volume deletes the copies on all three.
+#   6. deleting the volume deletes the copies on all three;
+#   7. an account that gets a Docker later is answered without a restart.
 { pkgs }:
 
 let

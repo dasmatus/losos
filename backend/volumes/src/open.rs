@@ -1,6 +1,6 @@
 //! Taking a volume over: the promises a box needs before it writes.
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::Arc;
 
 use anyhow::{bail, ensure};
@@ -11,6 +11,7 @@ use crate::link::Link;
 use crate::message::{Holder, Reply, Request};
 use crate::record::Record;
 use crate::state::State;
+use crate::step::Step;
 use crate::writer::{Inner, Slot, Writer};
 
 impl<Port: Link> Writer<Port> {
@@ -22,7 +23,7 @@ impl<Port: Link> Writer<Port> {
         let over = Arc::new(AtomicBool::new(false));
         let slots = ports.into_iter().map(|port| Slot {
             port,
-            in_step: false,
+            in_step: Step::default(),
         });
         let mut inner = Inner {
             holder: Holder {
@@ -36,10 +37,14 @@ impl<Port: Link> Writer<Port> {
             pending: None,
             dirty: std::collections::BTreeMap::new(),
             over: over.clone(),
+            turns: AtomicU64::new(1),
             record,
         };
         inner.take_over().await?;
+        let steps = inner.slots.iter();
+        let steps = steps.map(|slot| (slot.port.box_name().to_string(), slot.in_step.clone()));
         Ok(Self {
+            steps: steps.collect(),
             inner: RwLock::new(inner),
             over,
         })
@@ -78,8 +83,8 @@ impl<Port: Link> Inner<Port> {
             "{given} of {all} copies gave their promise, {majority} are needed"
         );
         self.version = versions.iter().flatten().max().copied().unwrap_or_default();
-        for (slot, version) in self.slots.iter_mut().zip(versions) {
-            slot.in_step = version == Some(self.version);
+        for (slot, version) in self.slots.iter().zip(versions) {
+            slot.in_step.set(version == Some(self.version));
         }
         if self.in_step() < majority {
             self.rejoin_all().await;

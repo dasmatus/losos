@@ -173,6 +173,22 @@ impl Store {
         rows.collect()
     }
 
+    /// Which of these places were never written.
+    ///
+    /// # Errors
+    /// SQLite's.
+    pub fn lacks(&self, places: &[u64]) -> Sql<Vec<Block>> {
+        let sql = "SELECT 1 FROM blocks WHERE place = ?1";
+        let mut find = self.db.prepare_cached(sql)?;
+        let mut lacking = Vec::new();
+        for index in places {
+            if !find.exists([Self::place(*index)])? {
+                lacking.push(Block::new(*index, Version::default(), Vec::new()));
+            }
+        }
+        Ok(lacking)
+    }
+
     /// A place as SQLite counts; a volume is far smaller than 2^63 blocks.
     pub(crate) fn place(index: u64) -> i64 {
         i64::try_from(index).unwrap_or(i64::MAX)

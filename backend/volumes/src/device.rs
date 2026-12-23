@@ -29,6 +29,22 @@ pub struct Account {
 pub struct Device(PathBuf);
 
 impl Account {
+    /// The name in the mesh of the volume this account calls `name`. Each
+    /// account has names of its own, so none reaches another's volumes.
+    ///
+    /// # Errors
+    /// `name` cannot name a volume.
+    pub fn volume(&self, name: &str) -> anyhow::Result<String> {
+        ensure!(Record::valid_name(name), "{name:?} cannot name a volume");
+        Ok(format!("{}.{name}", self.name))
+    }
+
+    /// What this account calls a volume of the mesh, if it is its own.
+    #[must_use]
+    pub fn own<'a>(&self, name: &'a str) -> Option<&'a str> {
+        name.strip_prefix(self.name.as_str())?.strip_prefix('.')
+    }
+
     fn id_map(&self) -> String {
         let (user, group, sub) = (self.user, self.group, self.first_sub_id);
         format!("u:0:{user}:1 g:0:{group}:1 b:1:{sub}:65536")

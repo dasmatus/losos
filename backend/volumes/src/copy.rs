@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use anyhow::bail;
+use anyhow::{bail, ensure};
 
 use crate::block::{Block, Version};
 use crate::message::{Holder, Message, Reply, Request};
@@ -26,6 +26,7 @@ impl Request {
             | Self::Commit { volume, .. }
             | Self::Read { volume, .. }
             | Self::Stamps { volume, .. }
+            | Self::Lacks { volume, .. }
             | Self::Stage { volume, .. }
             | Self::Adopt { volume, .. } => Some(volume),
         }
@@ -44,6 +45,9 @@ impl Held {
         blocks: &[Block],
         lease: Duration,
     ) -> anyhow::Result<Message<Reply>> {
+        if self.gone {
+            return Ok(Reply::Missing.into());
+        }
         let meta = self.store.meta()?;
         let Some(volume) = asked.volume().filter(|volume| volume.id == meta.record.id) else {
             return Ok(Reply::Missing.into());
@@ -60,35 +64,50 @@ impl Held {
                 return self.commit(&meta, *from, *to, blocks).map(Message::from)
             }
             Request::Read { blocks: places, .. } => {
-                let blocks = self.store.read(places)?;
-                return Ok(Message {
-                    head: Reply::Blocks,
-                    blocks,
-                });
+                return Ok(Self::these(self.store.read(places)?));
             }
             Request::Stamps { after, .. } => {
-                let blocks = self.store.stamps(*after)?;
-                return Ok(Message {
-                    head: Reply::Blocks,
-                    blocks,
-                });
+                return Ok(Self::these(self.store.stamps(*after)?));
+            }
+            Request::Lacks { blocks: places, .. } => {
+                return Ok(Self::these(self.store.lacks(places)?));
             }
             Request::Release { .. } => {
                 self.heard = None;
                 meta.version
             }
-            Request::Stage { first, .. } => {
+            Request::Stage { turn, first, .. } => {
+                if *first {
+                    self.turn = Some(*turn);
+                }
+                self.in_turn(*turn)?;
                 self.store.stage(*first, blocks)?;
                 meta.version
             }
-            Request::Adopt { to, forget, .. } => {
+            Request::Adopt {
+                turn, to, forget, ..
+            } => {
+                self.in_turn(*turn)?;
                 self.store.adopt(*to, forget)?;
+                self.turn = None;
                 *to
             }
             Request::Renew { .. } => meta.version,
             _ => bail!("not a request to one copy"),
         };
         Ok(Reply::Done { version }.into())
+    }
+
+    fn these(blocks: Vec<Block>) -> Message<Reply> {
+        let head = Reply::Blocks;
+        Message { head, blocks }
+    }
+
+    /// Two copyings to one copy would mix their blocks: only the one that
+    /// began last goes on.
+    fn in_turn(&self, turn: u64) -> anyhow::Result<()> {
+        ensure!(self.turn == Some(turn), "another copying took its place");
+        Ok(())
     }
 
     fn fenced(meta: &Meta) -> Reply {

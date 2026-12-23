@@ -2,11 +2,13 @@
 //! containers that use it.
 
 use std::collections::{BTreeSet, HashMap};
+use std::fs::Permissions;
+use std::os::unix::fs::{chown, PermissionsExt as _};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anyhow::{ensure, Context as _};
+use anyhow::Context as _;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
@@ -73,10 +75,30 @@ impl Mounts {
         Ok(fresh)
     }
 
+    /// The folder of an account's volumes. Only its Docker may enter, so
+    /// no other account reads what a container left open to everyone.
+    ///
+    /// # Errors
+    /// The folder cannot be made or given to the account.
+    pub fn admit(&self, account: &Account) -> anyhow::Result<()> {
+        let folder = self.root.join(&account.name);
+        std::fs::create_dir_all(&folder)?;
+        std::fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
+        chown(&folder, Some(account.user), Some(account.group))?;
+        Ok(())
+    }
+
+    /// Where the volume `name` is mounted: its account's folder, then what
+    /// that account calls it.
+    pub(crate) fn folder(&self, name: &str) -> PathBuf {
+        let (account, own) = name.split_once('.').unwrap_or_default();
+        self.root.join(account).join(own)
+    }
+
     /// Where the volume called `name` is, or would be, seen by containers.
     #[must_use]
     pub fn path(&self, name: &str) -> PathBuf {
-        self.root.join(name).join("data")
+        self.folder(name).join("data")
     }
 
     pub(crate) async fn slot(&self, name: &str) -> Slot {
@@ -95,7 +117,7 @@ impl Mounts {
     /// Mount the volume for one container, or share the mount it has here.
     /// Waits while another box's lease runs out.
     /// # Errors
-    /// No such volume, another box or account has it, or too few copies.
+    /// No such volume, another box has it, or too few copies.
     pub async fn mount(
         &self,
         account: &Account,
@@ -108,16 +130,12 @@ impl Mounts {
             self.drop_lost(&mut slot).await;
         }
         if let Some(active) = slot.as_mut() {
-            ensure!(
-                active.account == account.name,
-                "a container of {} has it mounted",
-                active.account
-            );
             active.users.insert(user.to_string());
             return Ok(self.path(name));
         }
         let places = self.places().await?;
-        let record = places.find(name).await?.context("no such volume")?;
+        let (record, _) = places.find(name).await?;
+        let record = record.context("no such volume")?;
         let writer = Arc::new(Self::take_over(&places, &record).await?);
         let mut active = match self.attach(account, record, &writer).await {
             Ok(active) => active,
@@ -133,6 +151,6 @@ impl Mounts {
     }
 
     pub(crate) fn mounted_at(&self, active: &Active) -> PathBuf {
-        self.root.join(&active.record.name)
+        self.folder(&active.record.name)
     }
 }

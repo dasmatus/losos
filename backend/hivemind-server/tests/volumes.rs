@@ -37,7 +37,7 @@ async fn a_volume_is_kept_on_paired_boxes() {
     let there = Places::look(&dir.path().join("two.local.volumes.sock"))
         .await
         .expect("two answers");
-    let found = there.find("db").await.expect("find").expect("there");
+    let found = there.find("db").await.expect("find").0.expect("there");
     assert_eq!(found, made);
     let reader = open(&there, &found).await;
     assert_eq!(reader.read(&[3]).await.expect("read"), [block]);
@@ -46,14 +46,14 @@ async fn a_volume_is_kept_on_paired_boxes() {
         .await
         .expect("loner answers");
     assert!(
-        alone.find("db").await.expect("find").is_none(),
+        alone.find("db").await.expect("find").0.is_none(),
         "not paired"
     );
     let objects = std::fs::read_dir(&one.objects).map_or(0, Iterator::count);
     assert_eq!(objects, 0, "a volume is not one of the people's folders");
     reader.release().await;
     there.remove(&found).await.expect("remove");
-    assert!(places.find("db").await.expect("find").is_none(), "gone");
+    assert!(places.find("db").await.expect("find").0.is_none(), "gone");
 }
 
 async fn open(places: &Places, record: &losos_volumes::record::Record) -> Writer<Relay> {
