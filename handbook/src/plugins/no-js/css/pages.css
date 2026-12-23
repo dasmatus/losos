@@ -1,0 +1,51 @@
+/* On every page: the front page's salmon jumps into the sidebar's logo
+ * before the page it leaves gives way (leaving.css, homing.ts). From any
+ * other page the next one is simply there. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(root),
+::view-transition-group(landing),
+::view-transition-new(root),
+::view-transition-new(landing) {
+  animation: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-group(landing) {
+  z-index: 1;
+}
+::view-transition-old(landing) {
+  animation: hb-held 0.85s;
+  mix-blend-mode: normal;
+}
+::view-transition-group(salmon),
+::view-transition-group(coho) {
+  z-index: 2;
+  animation: hb-to-logo 0.85s linear;
+}
+::view-transition-old(salmon),
+::view-transition-old(coho) {
+  height: 100%;
+  animation: hb-homing 0.85s linear;
+  mix-blend-mode: normal;
+  object-fit: contain;
+}
+::view-transition-old(coho) {
+  animation-name: hb-homing-low;
+}
+/* Where the sidebar draws its logo. */
+@keyframes hb-to-logo {
+  to {
+    transform: matrix(1, 0, 0, 1, 7.5, 9);
+    width: 30px;
+    height: 30px;
+  }
+}
+@keyframes hb-held {
+  from,
+  to {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,73 @@
+/* The river's camera, salmon and water: river-scene.ts's sums in CSS. */
+[data-scene='river'] > div {
+  --p: clamp(0, var(--at) / 0.78, 1);
+  --told: 78%;
+  animation-name: hb-river;
+  animation-duration: 1s;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+[data-part='picture'] {
+  container-type: size;
+  --fish-x: var(--to-fish-x);
+  --fish-y: var(--to-fish-y);
+  --turn: var(--to-turn);
+  --climb: var(--to-climb);
+  --back: var(--to-back);
+  transition: var(--lag);
+  transition-property: --fish-x, --fish-y, --turn, --climb, --back;
+}
+[data-part='picture'] > *,
+[data-part='bursts'] > * {
+  --anchor: 0.56;
+  --hang: 0;
+  --lake: -160;
+  --off: calc(var(--anchor) * 100cqw + var(--hang) * var(--back) * var(--u));
+  --height: calc(285 - var(--climb) * (285 - var(--lake)));
+  --camera-x: calc(var(--fish-x) * var(--u) - var(--off));
+  --camera-y: calc(var(--height) * var(--u));
+}
+@container (min-aspect-ratio: 700 / 900) {
+  [data-part='picture'] > *,
+  [data-part='bursts'] > * {
+    --lake: 10;
+  }
+}
+@container (min-aspect-ratio: 600 / 900) and (max-aspect-ratio: 1000 / 900) {
+  [data-part='picture'] > *,
+  [data-part='bursts'] > * {
+    --hang: 1;
+  }
+}
+@container (min-aspect-ratio: 1000 / 900) {
+  [data-part='picture'] > *,
+  [data-part='bursts'] > * {
+    --anchor: 0.64;
+  }
+}
+
+/* ── The salmon, on from still.css ────────────────────────────────────── */
+[data-part='fish'] {
+  --swum: calc(var(--fish-x) * 0.00191);
+  transform: translate3d(calc(var(--off) - 55%), calc((var(--fish-y) - var(--height)) * var(--u) - 50%), 0)
+    rotate(calc(var(--turn) * 1rad));
+}
+
+/* ── The flood: the cells of each level of the noise, from below ──────── */
+[data-part='flooding'] {
+  --filled: clamp(0, (var(--at) - 0.81) / 0.075, 1);
+  --high: round(up, 100%, 40px);
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+[data-part='flooding'] > * {
+  position: absolute;
+  inset: 0;
+  background-size: 2560px 2160px;
+  image-rendering: pixelated;
+  clip-path: inset(
+    clamp(0px, round(down, var(--high) * (1 - (var(--filled) - var(--level) * 0.4) / 0.6), 40px) + 40px, var(--high)) 0 0
+  );
+}

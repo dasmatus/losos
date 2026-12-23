@@ -1,0 +1,66 @@
+/* What the canvases draw on a page that stands still: the water, the salmon
+ * and the closing's band, one picture each. river.css moves the camera. */
+[data-part='picture'] {
+  --camera-x: calc(760 * var(--u) - clamp(56cqw, 56cqw + (100cqw - 1000 * var(--u)) * 1000, 64cqw));
+  --camera-y: calc(285 * var(--u));
+}
+
+/* The salmon, one of 24 pictures of a beat of its tail. */
+[data-part='fish'] {
+  --beat: 0;
+  --frame: round(down, mod(var(--beat) + var(--swum, 0), 1) * 24, 1);
+  background-image: url(coho-swim.webp) !important;
+  background-position: calc(mod(var(--frame), 4) / 3 * 100%) calc(round(down, var(--frame) / 4, 1) / 5 * 100%);
+  background-size: 400% 600%;
+  transform: translate3d(calc(760 * var(--u) - var(--camera-x) - 55%), calc(725 * var(--u) - 50%), 0) rotate(3.72deg);
+}
+
+/* The mosaics, a picture pixel to a cell. */
+[data-part='water'],
+[data-part='crest'] {
+  --cell: calc(16 * var(--u));
+  width: calc(100% + var(--cell));
+  height: calc(100% + var(--cell));
+  background: no-repeat calc(-50 * var(--cell) - round(down, var(--camera-x), var(--cell)))
+    calc(28 * var(--cell) - round(down, var(--camera-y), var(--cell)));
+  transform: translate3d(calc(-1 * mod(var(--camera-x), var(--cell))), calc(-1 * mod(var(--camera-y), var(--cell))), 0);
+}
+[data-part='water'] {
+  background-image: url(water-still.png);
+  background-size: calc(440 * var(--cell)) calc(48 * var(--cell));
+}
+[data-part='crest'] {
+  background-image: url(crest-still.png);
+  background-size: calc(440 * var(--cell)) calc(26 * var(--cell));
+}
+[data-part='band'] {
+  width: 100%;
+  height: 100%;
+  background: url(band-still.png) 0 round(50%, 16px) / 3840px 704px no-repeat;
+}
+
+/* The chip is as wide as the word it shows, the first. */
+[data-part='drum'] > :not(:first-child) {
+  width: 0;
+}
+
+/* The same, moving in place: this much needs no scroll timeline. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-part='water'] {
+    background-image: url(water.png);
+  }
+  [data-part='crest'] {
+    background-image: url(crest.png);
+  }
+  [data-part='band'] {
+    background-image: url(band.png);
+  }
+  [data-part='fish'] {
+    animation: hb-beat 1.164s linear infinite;
+  }
+}
+@keyframes hb-beat {
+  to {
+    --beat: 1;
+  }
+}

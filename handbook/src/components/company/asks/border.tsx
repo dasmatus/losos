@@ -1,27 +1,10 @@
 import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
 import Translate from '@docusaurus/Translate';
-import {span} from '../../lander/math';
 import {At, Box, Person, Sheet} from '../art';
 import {Ask, Ground} from '../ask';
-import {fade, part, parts, put, type Draw} from '../scene';
+import {play} from './plays/border';
 import styles from '../ask.module.css';
-
-/** Every file's trip begins and ends inside the building. */
-function play(root: HTMLElement): Draw {
-  const trip = part<SVGPathElement>(root, 'trip');
-  const sheets = parts(root, 'sheet');
-  const abroad = part(root, 'abroad');
-  const long = trip.getTotalLength();
-  return (at) => {
-    sheets.forEach((sheet, index) => {
-      const lap = (at * 5 + index / 3) % 1;
-      const spot = trip.getPointAtLength(long * (lap < 0.5 ? lap * 2 : 2 - lap * 2));
-      put(sheet, spot.x, spot.y + 14, 'scale(.8)');
-    });
-    fade(abroad, span(at, 0.42, 0.6));
-  };
-}
 
 export function BorderAsk(): ReactNode {
   return (
