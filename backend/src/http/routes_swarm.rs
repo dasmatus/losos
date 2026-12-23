@@ -21,6 +21,13 @@ impl super::Routes {
         Daemon::of(Account::Mesh)
     }
 
+    /// docker-mesh, started first when this box runs it on demand.
+    fn woken() -> anyhow::Result<Daemon> {
+        let daemon = Self::daemon();
+        daemon.wake(std::time::Duration::from_secs(300))?;
+        Ok(daemon)
+    }
+
     fn advertise(given: Option<&Value>) -> Option<String> {
         given
             .and_then(Value::as_str)
@@ -33,7 +40,11 @@ impl super::Routes {
     async fn get_swarm(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
         guarded_as(&api, &req, "/api/swarm", false, |who| {
-            HttpResponse::Ok().json(Mesh::status_of(&Self::daemon(), who.is_admin()))
+            let daemon = Self::daemon();
+            if Daemon::on_demand() && !daemon.is_up() {
+                return HttpResponse::Ok().json(Mesh::idle());
+            }
+            HttpResponse::Ok().json(Mesh::status_of(&daemon, who.is_admin()))
         })
     }
 
@@ -52,7 +63,10 @@ impl super::Routes {
                     "no LAN address to advertise; pass advertiseAddr",
                 );
             };
-            let daemon = Self::daemon();
+            let daemon = match Self::woken() {
+                Ok(daemon) => daemon,
+                Err(e) => return err(StatusCode::SERVICE_UNAVAILABLE, &e.to_string()),
+            };
             match daemon.swarm_init(&addr) {
                 Ok(()) => HttpResponse::Ok().json(Mesh::status_of(&daemon, true)),
                 Err(e) => error_response(&e),
@@ -90,7 +104,10 @@ impl super::Routes {
                     "no LAN address to advertise; pass advertiseAddr",
                 );
             };
-            let daemon = Self::daemon();
+            let daemon = match Self::woken() {
+                Ok(daemon) => daemon,
+                Err(e) => return err(StatusCode::SERVICE_UNAVAILABLE, &e.to_string()),
+            };
             match daemon.swarm_join_token(&[manager], &token, &addr) {
                 Ok(()) => HttpResponse::Ok().json(Mesh::status_of(&daemon, true)),
                 Err(e) => error_response(&e),

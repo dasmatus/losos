@@ -16,7 +16,10 @@
 #   5. the notshared daemons of the two boxes form a Swarm (a manager, a
 #      worker) and run a global service that answers on both boxes;
 #   6. a daemon restarted keeps its images (state under /var/lib);
-#   7. krun is offered and is the default only where KVM can run it (the
+#   7. b, outside the mesh, has docker-mesh set up but not running; once
+#      started and in a Swarm, its path unit brings it back after a stop,
+#      and after leaving the Swarm it stays down;
+#   8. krun is offered and is the default only where KVM can run it (the
 #      daemon user opens /dev/kvm, not in an emulator; losos-runc otherwise); the
 #      daemon's unit admits only its two devices.
 #
@@ -123,11 +126,26 @@ pkgs.testers.runNixOSTest {
         ip = lan(a)
         b.wait_until_succeeds(f"curl -s -o /dev/null -w '%{{http_code}}' http://{ip}:18080/ | grep -q 404", timeout=300)
         users = a.succeed("ps -eo user:20,comm | awk '/dockerd|containerd/ {print $1}' | sort -u").split()
-        assert set(users) <= {"docker-notshared", "docker-shared"}, users
+        assert set(users) <= {"docker-notshared", "docker-shared", "docker-mesh"}, users
         # The container's root is the daemon user, not the host's root.
         owner = a.succeed("ps -o user:20= -C httpd | head -1").strip()
         assert owner == "docker-notshared", owner
         a.succeed(f"{at('notshared')} rm -f hello")
+
+    # Before the notshared Swarm, which would hold the same ports on b.
+    with subtest("outside the mesh, docker-mesh runs only while it holds a Swarm"):
+        b.fail("systemctl is-active losos-docker-mesh")
+        b.succeed("systemctl is-active losos-docker-mesh.path")
+        b.succeed("systemctl start losos-docker-mesh")
+        b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+        b.succeed(f"{at('mesh')} swarm init --listen-addr 0.0.0.0:2377 --advertise-addr {lan(b)}")
+        b.succeed("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")
+        b.succeed("systemctl stop losos-docker-mesh")
+        b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+        b.succeed(f"{at('mesh')} swarm leave --force")
+        b.succeed("systemctl stop losos-docker-mesh")
+        b.sleep(10)
+        b.fail("systemctl is-active losos-docker-mesh")
 
     with subtest("the notshared daemons of two boxes form a Swarm"):
         ip, bip = lan(a), lan(b)
