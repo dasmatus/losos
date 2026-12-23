@@ -14,9 +14,9 @@
 #   * `losos.hardening.enable` (on by default) is the layer that costs nothing
 #     this appliance was using. Nothing in it can take the box off the
 #     network, stop a service starting, or stop a container starting.
-#   * the other four flags are the ones that can, each on its own switch.
-#     AppArmor is on, for the containers (modules/docker/apparmor.nix); the
-#     rest are opt-in.
+#   * the other three flags are the ones that can, each on its own switch,
+#     all opt-in. AppArmor has no switch: it is always on, for the containers
+#     above all (modules/docker/apparmor.nix).
 #
 # ── The constraint that shapes everything below ──────────────────────────────
 #
@@ -128,7 +128,7 @@ in
         modules.blockExplicitLoad = true;
 
         # These apply whether or not the baseline is on.
-        apparmor.enable = cfg.apparmor;
+        apparmor.enable = config.lososInternal.apparmor;
         nosmt.enable = cfg.nosmt;
         usbguard.enable = cfg.usbguard;
         # Through environment.memoryAllocator, so the AppArmor rules follow.

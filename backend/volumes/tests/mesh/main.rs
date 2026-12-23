@@ -8,4 +8,5 @@ mod copies;
 mod disk;
 mod docker;
 mod hive;
+mod names;
 mod opening;

@@ -55,8 +55,6 @@ export interface SettingsResponse {
   computeWindowStart: string;
   /** HH:MM. An end before the start wraps midnight. */
   computeWindowEnd: string;
-  /** losos.hardening.apparmor — confines containers, few host programs. */
-  hardeningApparmor: boolean;
   /** losos.hardening.malloc — hardened_malloc; host daemons only, not pods. */
   hardeningMalloc: boolean;
   /** losos.hardening.nosmt — halves the core count. */
@@ -3284,9 +3282,9 @@ export function buildOverridesNix(
   settings: SettingsResponse,
   /* Every other `losos.<name>` the file should carry, as Nix literals the
    * Advanced pane produced (lib/option-value.ts): one line each, after the
-   * thirteen above, sorted so the file is stable from one apply to the next
+   * twelve above, sorted so the file is stable from one apply to the next
    * and the commit lososd makes shows only what changed. A name here that is
-   * one of the thirteen would be a second line for the same key; the first
+   * one of the twelve would be a second line for the same key; the first
    * wins in lososd's parser, so the form's own value would silently win over
    * the Advanced pane's. The pane never hands one in (it edits those through
    * the form), and the filter below is the belt to that. */
@@ -3308,7 +3306,6 @@ export function buildOverridesNix(
     `  losos.cluster.shareCompute = ${nixBool(settings.shareCompute)};`,
     `  losos.cluster.computeWindow.start = ${nixString(settings.computeWindowStart)};`,
     `  losos.cluster.computeWindow.end = ${nixString(settings.computeWindowEnd)};`,
-    `  losos.hardening.apparmor = ${nixBool(settings.hardeningApparmor)};`,
     `  losos.hardening.malloc = ${nixBool(settings.hardeningMalloc)};`,
     `  losos.hardening.nosmt = ${nixBool(settings.hardeningNosmt)};`,
     `  losos.hardening.usbguard = ${nixBool(settings.hardeningUsbguard)};`,
@@ -3318,7 +3315,7 @@ export function buildOverridesNix(
   ].join("\n");
 }
 
-/** The thirteen `losos.*` names the lines above always write. */
+/** The twelve `losos.*` names the lines above always write. */
 export const OWNED_NAMES: ReadonlySet<string> = new Set([
   "sharingMyStorage",
   "sharingLocally",
@@ -3329,7 +3326,6 @@ export const OWNED_NAMES: ReadonlySet<string> = new Set([
   "cluster.shareCompute",
   "cluster.computeWindow.start",
   "cluster.computeWindow.end",
-  "hardening.apparmor",
   "hardening.malloc",
   "hardening.nosmt",
   "hardening.usbguard",

@@ -48,6 +48,12 @@ impl Shelf {
         Record::valid_id(id) && self.mark(id).exists()
     }
 
+    /// Remember the delete, on disk before anyone is told it is done.
+    fn note_deleted(&self, id: &str) -> anyhow::Result<()> {
+        std::fs::write(self.mark(id), "")?;
+        Ok(std::fs::File::open(&self.root)?.sync_all()?)
+    }
+
     /// Delete the copy. Nobody can open it or be promised it meanwhile.
     pub(crate) fn remove(&self, peer: &str, volume: &Holder) -> anyhow::Result<Reply> {
         anyhow::ensure!(Record::valid_id(&volume.id), "no volume has this id");
@@ -59,14 +65,13 @@ impl Shelf {
         let state = copy.as_ref().map(|copy| copy.state(self.lease));
         let state = state.transpose()?.flatten();
         let Some(state) = state.filter(|state| state.record.id == volume.id) else {
-            std::fs::write(self.mark(&volume.id), "")?;
+            self.note_deleted(&volume.id)?;
             return Ok(Reply::Missing);
         };
         if let Some(writer) = state.writer.filter(|writer| writer != peer) {
             anyhow::bail!("{writer} has it mounted");
         }
-        std::fs::write(self.mark(&volume.id), "")?;
-        std::fs::File::open(&self.root)?.sync_all()?;
+        self.note_deleted(&volume.id)?;
         if let Some(copy) = copy.as_mut() {
             copy.gone = true;
         }

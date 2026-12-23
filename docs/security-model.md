@@ -188,11 +188,11 @@ the clock over NTS; no setuid programs but the few something needs;
 systemd sandboxing on `nginx` and `lososd`; mDNS is systemd-resolved, under its
 own upstream sandbox, in place of Avahi (`modules/mdns.nix`).
 
-**AppArmor** (`hardening.apparmor`) is on by default and confines every
+**AppArmor** is always on, with no switch, and confines every
 container on the box's Dockers (`modules/docker/apparmor.nix`).
 
 **Opt-in**: `hardening.malloc`, `hardening.nosmt`, `hardening.usbguard`. All
-four switches are in the Security pane of the settings page.
+three switches are in the Security pane of the settings page.
 Because `apply` rewrites `overrides.nix` from what the UI generates, an option
 the UI does not write cannot be turned on at all. A test in
 `backend/src/overrides.rs` checks that the module and the daemon's default
