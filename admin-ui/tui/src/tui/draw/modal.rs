@@ -125,14 +125,14 @@ impl Painter<'_> {
                 lines.push(Painter::card(vec![]));
                 field = Some((value.clone(), *masked));
                 after.push(Painter::card(vec![]));
-                after.push(Painter::card(vec![Span::new(
-                    t(match target {
-                        _ if *masked => "tui.edit.hintMasked",
-                        EditTarget::AddDisk(_) => "tui.edit.hintDisk",
-                        _ => "tui.edit.hint",
-                    }),
-                    C::Faint,
-                )]));
+                let hint = t(match target {
+                    _ if *masked => "tui.edit.hintMasked",
+                    EditTarget::AddDisk(_) => "tui.edit.hintDisk",
+                    _ => "tui.edit.hint",
+                });
+                for text in wrap(&hint, width.saturating_sub(4) as usize) {
+                    after.push(Painter::card(vec![Span::new(text, C::Faint)]));
+                }
             }
         }
         (lines, field, after)

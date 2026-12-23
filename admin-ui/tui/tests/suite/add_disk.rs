@@ -19,10 +19,11 @@ use serde_json::{json, Value};
 
 struct Storage {
     app: App,
+    columns: u16,
 }
 
 impl Storage {
-    fn open(route: fn(&str, &str, &Value) -> (u16, Value)) -> Self {
+    fn open(route: fn(&str, &str, &Value) -> (u16, Value), columns: u16) -> Self {
         i18n::set_locale(Locale::En);
         let host = HostRecord {
             url: "https://mattbox.local".into(),
@@ -41,7 +42,7 @@ impl Storage {
         app.boot();
         app.open_at(PaneId::Storage);
         app.settle();
-        let mut storage = Storage { app };
+        let mut storage = Storage { app, columns };
         storage.screen();
         storage
     }
@@ -62,8 +63,18 @@ impl Storage {
         }
     }
 
+    /// The screen once Enter was pressed on the blank disk's row.
+    fn prompt(&mut self) -> String {
+        let model = self.app.model(80);
+        let rows = model.rows();
+        let blank = rows.iter().position(|row| row.key == "disk-vdb").unwrap();
+        self.press(&vec![Key::Char('j'); blank]);
+        self.press(&[Key::Enter]);
+        self.screen()
+    }
+
     fn screen(&mut self) -> String {
-        let area = Rect::new(0, 0, 120, 50);
+        let area = Rect::new(0, 0, self.columns, 50);
         let mut buf = Buffer::empty(area);
         draw(&mut self.app, area, &mut buf, Theme::new(Mode::Dark, true));
         (area.top()..area.bottom())
@@ -79,20 +90,22 @@ impl Storage {
 
 #[test]
 fn a_disk_list_that_failed_to_load_says_so() {
-    let mut storage = Storage::open(Storage::broken);
+    let mut storage = Storage::open(Storage::broken, 120);
     let text = storage.screen();
     assert!(text.contains("wipefs: permission denied"), "{text}");
 }
 
 #[test]
 fn the_prompt_says_that_enter_erases_the_disk() {
-    let mut storage = Storage::open(box_route);
-    let model = storage.app.model(80);
-    let rows = model.rows();
-    let blank = rows.iter().position(|row| row.key == "disk-vdb").unwrap();
-    storage.press(&vec![Key::Char('j'); blank]);
-    storage.press(&[Key::Enter]);
-    let text = storage.screen();
+    let mut storage = Storage::open(box_route, 120);
+    let text = storage.prompt();
     assert!(text.contains("Enter erases the disk"), "{text}");
     assert!(!text.contains("draft"), "{text}");
+}
+
+#[test]
+fn the_prompt_keeps_its_last_words_in_80_columns() {
+    let mut storage = Storage::open(box_route, 80);
+    let text = storage.prompt();
+    assert!(text.contains("cancels."), "{text}");
 }
