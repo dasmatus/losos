@@ -8,7 +8,8 @@
 #   2. the owner's Docker, and a unit that needs it, are up again;
 #   3. a Swarm the owner's Docker has for itself, on loopback, stays;
 #   4. a docker-mesh in a Swarm of its own keeps it;
-#   5. a box that left the mesh sets the old Swarm aside.
+#   5. a box that left the mesh sets the old Swarm aside, docker-mesh's
+#      as well, so the daemon does not bring it back.
 { pkgs }:
 
 let

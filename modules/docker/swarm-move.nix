@@ -10,6 +10,11 @@
 # has left the mesh, or whose docker-mesh is in a Swarm already, sets the old
 # one aside as swarm.old: it would keep the owner's daemon from the apps' own.
 #
+# A box that leaves the mesh sets docker-mesh's Swarm aside the same way. Off
+# the mesh, docker-mesh starts again at boot for any Swarm on disk
+# (mesh-on-demand.nix), which would bring the box back into the edge's. The
+# marker in-mesh tells the mesh's Swarm from one started on the LAN later.
+#
 # The state is renamed twice around the change of owner, so a box that loses
 # power in between goes on where it was. On a running box (a rebuild) the
 # owner's daemon is stopped for it and started again with what needs it.
@@ -25,8 +30,8 @@ let
 in
 {
   config = lib.mkIf config.losos.docker.enable {
-    systemd.services.losos-docker-mesh = lib.mkIf on {
-      requires = [ "losos-swarm-move.service" ];
+    systemd.services.losos-docker-mesh = {
+      requires = lib.mkIf on [ "losos-swarm-move.service" ];
       after = [ "losos-swarm-move.service" ];
     };
     systemd.services.losos-swarm-move = {
@@ -73,6 +78,19 @@ in
           rm -rf "$to"
           mv -T "$to.moving" "$to"
           echo "the mesh's Swarm runs on docker-mesh from now on"
+        fi
+        if ${lib.boolToString on}; then
+          install -d -o docker-mesh -g docker-mesh -m 0700 "$mesh"
+          touch "$mesh/in-mesh"
+        elif [ -e "$mesh/in-mesh" ]; then
+          systemctl stop losos-docker-mesh.path losos-docker-mesh.service || true
+          if [ -e "$to" ]; then
+            rm -rf "$to.old"
+            mv -T "$to" "$to.old"
+            echo "docker-mesh has left the mesh's Swarm"
+          fi
+          rm -f "$mesh/in-mesh"
+          systemctl start --no-block losos-docker-mesh.path || true
         fi
       '';
       serviceConfig = {
