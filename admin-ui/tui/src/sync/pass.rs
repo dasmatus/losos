@@ -21,8 +21,8 @@ pub struct Report {
     pub settled: Vec<String>,
     /// Files left as they are, and why.
     pub skipped: Vec<String>,
-    /// Something moved meanwhile, so another pass finds more to do.
-    pub again: bool,
+    /// What moved meanwhile, so another pass finds more to do.
+    pub again: Vec<String>,
 }
 
 /// A pass, ready to run.
@@ -49,10 +49,13 @@ impl Pass<'_> {
             all.settled.extend(report.settled);
             all.skipped = report.skipped;
             all.again = report.again;
-            if !report.again {
+            if all.again.is_empty() {
                 break;
             }
         }
+        let moving = all.again.iter();
+        all.skipped
+            .extend(moving.map(|path| tr!("tui.sync.moving", path = path)));
         seen(&Status {
             stage: Stage::Synced,
             skipped: all.skipped.clone(),
@@ -88,7 +91,8 @@ impl Pass<'_> {
         };
         let steps = sides.steps();
         let total = steps.iter().filter(|step| step.counts()).count();
-        base.etag.clone_from(&there.etag);
+        // Until all of it is done, what is saved must not pass for the whole.
+        base.etag.clear();
         let mut report = Report::default();
         report.skipped.extend(
             there
@@ -121,8 +125,8 @@ impl Pass<'_> {
                     .map_err(|error| Pass::disk(&error))?;
             }
         }
-        if report.changed > 0 || !there.unfit.is_empty() {
-            base.etag.clear();
+        if report.changed == 0 && report.skipped.is_empty() && report.again.is_empty() {
+            base.etag.clone_from(&there.etag);
         }
         base.save(&self.folder.state)
             .map_err(|error| Pass::disk(&error))?;
@@ -145,7 +149,7 @@ impl Pass<'_> {
             }
             Ok(Outcome::Again) => {
                 base.doubt(step.path());
-                report.again = true;
+                report.again.push(step.path().to_string());
             }
             Ok(Outcome::Skipped(why)) => {
                 base.doubt(step.path());
@@ -167,6 +171,10 @@ impl Pass<'_> {
     fn base(&self) -> Result<Base> {
         let (at, credential) = (&self.folder.at, self.credential);
         let base = Base::load(&self.folder.state);
+        if base.anothers(at, &credential.user) {
+            let said = tr!("tui.sync.person", folder = at.display().to_string());
+            return Err(Problem::new("losos::sync::person", said));
+        }
         let same = base.folder == *at && base.user == credential.user && base.url == credential.url;
         let mark = at.join(".losos-part-sync");
         if same && !base.agreed.is_empty() {
@@ -178,12 +186,7 @@ impl Pass<'_> {
         }
         fs::create_dir_all(at).map_err(|error| Pass::disk(&error))?;
         Local::mark(&mark).map_err(|error| Pass::disk(&error))?;
-        Ok(Base {
-            url: credential.url.clone(),
-            user: credential.user.clone(),
-            folder: at.clone(),
-            ..Base::default()
-        })
+        Ok(base.turned(&credential.url, &credential.user, at))
     }
 
     fn disk(error: &std::io::Error) -> Problem {

@@ -778,10 +778,6 @@
     "message": "Pomoc",
     "description": "Bottom bar tab: When something goes wrong"
   },
-  "losos.tabs.menu": {
-    "message": "Ponuka",
-    "description": "The no-script phone menu link"
-  },
   "losos.home.river.title": {
     "message": "Prineste si súbory domov"
   },

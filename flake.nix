@@ -1164,7 +1164,7 @@
         # Not a VM: asserts on the evaluated install configuration, so
         # `nix flake check --no-build` turns red when a default drifts.
         losos-invariants = import ./nix/tests/invariants.nix {
-          inherit pkgs;
+          inherit pkgs self;
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
           mesh =

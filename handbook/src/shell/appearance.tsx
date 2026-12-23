@@ -5,6 +5,7 @@ import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {LanguagePicker} from '@/components/ui/language-picker';
 import {KeylineIcon} from '@/lib/icon';
 import {useT} from '@/lib/i18n-react';
+import {PlainLanguages, PlainTheme} from './plain';
 import {Monitor, Moon, Sun} from '@keyline-icons/react';
 
 /* The foot of the sidebar: the web UI's Auto / Light / Dark toggle group
@@ -25,6 +26,7 @@ export default function Appearance({rail}: {rail: boolean}): ReactNode {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ToggleGroup
+        className="hb-js"
         aria-label={t('ui.theme.label')}
         value={isBrowser ? (colorModeChoice ?? 'system') : 'system'}
         onValueChange={(next) => setColorMode(next === 'light' || next === 'dark' ? next : null)}
@@ -36,7 +38,9 @@ export default function Appearance({rail}: {rail: boolean}): ReactNode {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <LanguagePicker auto={false} className="min-w-0" />
+      <PlainTheme choices={choices} />
+      <LanguagePicker auto={false} className="hb-js min-w-0" />
+      <PlainLanguages />
     </div>
   );
 }

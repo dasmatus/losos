@@ -36,7 +36,8 @@ pub(super) struct Sides<'a> {
 impl Sides<'_> {
     /// The steps, in the order they are safe in: folders before what goes
     /// into them, all copying before any deleting, and the deepest first
-    /// when folders go.
+    /// when folders go. That a folder is as the box has it is recorded last:
+    /// a pass that stops early must have it listed again.
     pub(super) fn steps(&self) -> Vec<Step> {
         let paths: BTreeSet<&String> = self
             .here
@@ -49,9 +50,13 @@ impl Sides<'_> {
             .filter(|path| !self.left_alone(path))
             .filter_map(|path| self.step(path))
             .collect();
-        let mut steps = Sides::keep_needed_folders(steps);
+        let steps = Sides::keep_needed_folders(steps);
+        let (whole, steps): (Vec<_>, Vec<_>) = steps.into_iter().partition(|step| match step {
+            Step::Agree(path) => matches!(self.here.get(path), Some(Here::Folder)),
+            _ => false,
+        });
         let (mut gone, kept): (Vec<_>, Vec<_>) = steps
-            .drain(..)
+            .into_iter()
             .partition(|step| matches!(step, Step::FolderGoneHere(_) | Step::FolderGoneThere(_)));
         gone.reverse();
         let (deleted, mut ordered): (Vec<_>, Vec<_>) = kept
@@ -59,6 +64,7 @@ impl Sides<'_> {
             .partition(|step| matches!(step, Step::DeleteHere(_) | Step::DeleteThere(_)));
         ordered.extend(deleted);
         ordered.extend(gone);
+        ordered.extend(whole);
         ordered
     }
 

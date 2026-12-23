@@ -1,0 +1,49 @@
+/* The landers driven by the page's scrolling with no script. --raw is how
+ * far a scene has scrolled, on the scene's own timeline; --at follows it
+ * with the same lag as lander/scroll.ts. */
+[data-scene] {
+  view-timeline: --scene block;
+  animation: hb-raw 1s linear both;
+  animation-timeline: view();
+  animation-range: contain;
+}
+@keyframes hb-raw {
+  from {
+    --raw: 0;
+  }
+  to {
+    --raw: 1;
+  }
+}
+/* The lag is 1 - exp(-t / 85ms), which taken up again from any point stays
+ * that curve. */
+html {
+  --lag: 510ms linear(0, 0.283 5.6%, 0.486 11.1%, 0.632 16.7%, 0.777 25%, 0.865 33.3%, 0.95 50%, 0.982 66.7%, 1);
+}
+[data-scene] > div {
+  --at: var(--raw);
+  --p: var(--at);
+  animation-timeline: --scene;
+  animation-range: contain;
+  transition: --at var(--lag);
+}
+
+/* A caption outside its stretch is hidden for real, so Tab never lands in it. */
+[data-caption] {
+  animation: hb-shown 1s linear;
+  animation-timeline: --scene;
+  animation-range: contain calc(var(--from) * var(--told, 100%)) contain calc((var(--to) + 0.04) * var(--told, 100%));
+}
+@keyframes hb-shown {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+
+/* What only a script would draw on, unless its scene says otherwise. */
+canvas[data-part='flood'],
+canvas[data-part='glass'],
+canvas[data-part='spray'] {
+  display: none;
+}
