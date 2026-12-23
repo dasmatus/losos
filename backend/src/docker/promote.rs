@@ -16,6 +16,8 @@ pub(super) struct Voter {
     counts: bool,
     /// Up, and free to take work.
     fit: bool,
+    /// The one manager Raft follows.
+    leads: bool,
 }
 
 impl Voter {
@@ -31,12 +33,13 @@ impl Voter {
             counts: node["ManagerStatus"].is_object()
                 || (ready && node["Spec"]["Role"] == "manager"),
             fit: ready && node["Spec"]["Availability"] == "active",
+            leads: node["ManagerStatus"]["Leader"] == true,
         }
     }
 
-    /// The workers to promote, lowest-named first, so that every manager
-    /// picks the same ones. Only a node named by a box's signed offer is
-    /// picked: a manager holds the Swarm's secrets and its join tokens.
+    /// The workers to promote, lowest-named first. Only a node named by a
+    /// box's signed offer is picked: a manager holds the Swarm's secrets and
+    /// its join tokens.
     pub(super) fn to_promote(nodes: &[Self], wishes: &[NodeWish]) -> Vec<Self> {
         let managers = nodes.iter().filter(|node| node.counts).count();
         let offered = |node: &&Self| {
@@ -57,12 +60,12 @@ impl Voter {
 }
 
 impl Daemon {
-    /// Promote workers until the Swarm has the managers it wants. Docker
-    /// refuses a second manager that tries at once: its version is stale.
+    /// Promote workers until the Swarm has the managers it wants, when `own`
+    /// is its leader: two managers could each fill the one vacancy.
     ///
     /// # Errors
     /// The socket refuses, or the engine refuses a promotion.
-    pub fn keep_managers(&self, wishes: &[NodeWish]) -> anyhow::Result<()> {
+    pub fn keep_managers(&self, own: Option<&str>, wishes: &[NodeWish]) -> anyhow::Result<()> {
         let answer = self.expect_ok("GET", "/nodes", None)?;
         let nodes: Vec<Voter> = answer
             .as_array()
@@ -70,9 +73,19 @@ impl Daemon {
             .flatten()
             .map(Voter::read)
             .collect();
+        if !nodes
+            .iter()
+            .any(|node| node.leads && own == Some(node.id.as_str()))
+        {
+            return Ok(());
+        }
         for worker in Voter::to_promote(&nodes, wishes) {
             let path = format!("/nodes/{}", worker.id);
             let current = self.expect_ok("GET", &path, None)?;
+            // Paused, drained or gone since the list was read.
+            if !Voter::read(&current).fit {
+                continue;
+            }
             let version = current["Version"]["Index"]
                 .as_u64()
                 .context("the node has no version")?;

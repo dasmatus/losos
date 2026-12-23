@@ -259,8 +259,8 @@ dem der Box mit dem niedrigsten Namen. Ein Swarm mit einer zweiten Box oder
 einem Dienst zieht nie um. Manager entfernen auch den toten Eintrag, den
 eine Box hinterlässt, wenn ihr Beitritt auf halbem Weg scheitert, damit er
 nie gegen das Quorum der Manager zählt. Sind weniger als drei Manager übrig,
-befördern sie den Worker mit dem niedrigsten Namen, dessen Box seinen Knoten
-angeboten hat, damit der Swarm wieder drei hat. Ein Manager, der nur
+befördert ihr Leader den Worker mit dem niedrigsten Namen, dessen Box seinen
+Knoten angeboten hat, damit der Swarm wieder drei hat. Ein Manager, der nur
 ausgeschaltet ist, zählt weiter mit.
 
 `nix/tests/swarm-hivemind.nix` startet drei Boxen, die sich über Hivemind
