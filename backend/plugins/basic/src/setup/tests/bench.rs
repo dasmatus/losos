@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 /// A browser that keeps the setup's cookies, and nginx in front of the box.
 pub(super) struct Browser {
     proto: &'static str,
+    /// What the page names itself, whatever address it was asked at.
+    pub(super) named: &'static str,
     pub(super) cookies: Vec<(String, String)>,
 }
 
@@ -16,6 +18,7 @@ impl Browser {
     pub(super) fn on(proto: &'static str) -> Browser {
         Browser {
             proto,
+            named: "losos.local",
             cookies: Vec::new(),
         }
     }
@@ -51,7 +54,7 @@ impl Browser {
         let mut headers = vec![
             ("x-forwarded-proto".to_string(), self.proto.to_string()),
             ("x-forwarded-host".to_string(), "losos.local".to_string()),
-            ("x-losos-basic-host".to_string(), "losos.local".to_string()),
+            ("x-losos-basic-host".to_string(), self.named.to_string()),
             ("sec-fetch-site".to_string(), "same-origin".to_string()),
         ];
         for (header, cookie) in [
@@ -85,7 +88,7 @@ impl Browser {
 
     pub(super) fn get(&mut self, fake: &mut Fake, address: &str) -> String {
         let resp = self.send(fake, "GET", address, "");
-        assert_eq!(resp.status, 200, "{address}: {:?}", resp.headers);
+        assert_eq!(resp.status, 200, "{address}");
         String::from_utf8(resp.body).expect("text")
     }
 

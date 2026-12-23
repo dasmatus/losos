@@ -67,6 +67,7 @@ impl Setup<'_> {
                 name,
                 back: steps.before(step),
                 forward,
+                keyed: self.cookies.spare.is_some(),
             }
             .draw(),
         };

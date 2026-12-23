@@ -37,11 +37,22 @@ pub(crate) struct Choose<'a> {
     pub(crate) name: &'a str,
     pub(crate) back: Option<Step>,
     pub(crate) forward: Step,
+    /// Setting a password again takes the spare key, which this browser
+    /// gives up once it is signed in as the person.
+    pub(crate) keyed: bool,
 }
 
 impl Choose<'_> {
     pub(crate) fn draw(&self) -> Html {
         let messages = self.messages;
+        let head = Parts::head(
+            &messages.t("wizard.steps.password"),
+            Some(&messages.t("wizard.signin.intro")),
+        );
+        if !self.asks() {
+            let set = el("div").class("wizard-ask").child(self.done());
+            return head.with(set.child(self.actions()));
+        }
         let fault = self.fault.as_ref().map(|fault| match fault {
             Fault::Name(text) | Fault::Password(text) => ui::field_error("setup-problem", text),
         });
@@ -63,11 +74,12 @@ impl Choose<'_> {
             )
             .child(self.done())
             .child(self.actions());
-        Parts::head(
-            &messages.t("wizard.steps.password"),
-            Some(&messages.t("wizard.signin.intro")),
-        )
-        .with(form)
+        head.with(form)
+    }
+
+    /// Whether there is a password to send from here.
+    fn asks(&self) -> bool {
+        self.progress.account.is_none() || self.keyed
     }
 
     /// A field of the form: `placeholder` is a space, which is how the
@@ -161,17 +173,18 @@ impl Choose<'_> {
         } else {
             (Variant::Primary, "wizard.signin.set")
         };
+        let set = self.asks().then(|| {
+            ui::button(look, Size::Lg)
+                .attr("data-testid", "set-password")
+                .flag("disabled", self.waiting.is_some())
+                .text(&messages.t(words))
+                .when(!again, |button| {
+                    button.child(ui::icon(icons::ARROW_RIGHT_01, 18, ""))
+                })
+        });
         Parts::actions()
             .child(self.back.map(|to| Parts::back(messages, to)))
-            .child(
-                ui::button(look, Size::Lg)
-                    .attr("data-testid", "set-password")
-                    .flag("disabled", self.waiting.is_some())
-                    .text(&messages.t(words))
-                    .when(!again, |button| {
-                        button.child(ui::icon(icons::ARROW_RIGHT_01, 18, ""))
-                    }),
-            )
+            .child(set.map(Html::from))
             .child(again.then(|| Parts::forward(messages, self.forward)))
     }
 }

@@ -150,6 +150,23 @@ pkgs.testers.nixosTest {
     encrypted.shutdown()
 
     boot(plain, 18081, 18444)
+  ''
+  + pkgs.lib.optionalString after ''
+        with subtest("a page on somebody else's name cannot take the box"):
+            form = "do=password&username=mallory&new-password=Correct-Horse-9&confirm-password=Correct-Horse-9"
+            ways = [("/api/basic/setup", "mattbox.local", 404), ("/api/basic/setup", "evil.example", 404), ("/basic/setup", "evil.example", 400)]
+            for path, name, least in ways:
+                said = subprocess.run(
+                    ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", f"Host: {name}",
+                     "-H", "X-Losos-Basic-Host: 127.0.0.1", "-d", form, f"http://127.0.0.1:18081{path}"],
+                    capture_output=True, text=True, timeout=600,
+                ).stdout
+                assert int(said) >= least, (path, name, said)
+            claim = json.loads(plain.succeed("curl -fsS localhost:8082/api/setup/claim"))
+            assert claim["claimed"] is False, claim
+
+  ''
+  + ''
     with subtest("http: the certificate first, and the spare key last"):
         seen = walk("http", 18081, 18444)
   ''

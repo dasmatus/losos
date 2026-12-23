@@ -67,7 +67,7 @@ let
   # The paths of the public routes, each once.
   allPublic = lib.unique (
     lib.mapAttrsToList (route: _: lib.last (lib.splitString " " route)) (
-      lib.filterAttrs (_: section: section == "public") sections.routes
+      lib.filterAttrs (route: is: is == "public" && !lib.hasInfix " /api/basic/" route) sections.routes
     )
   );
   # A computer whose logins this box manages checks in here

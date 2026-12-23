@@ -155,7 +155,8 @@ impl Setup<'_> {
     fn sign_in(mut self, host: &mut dyn Host, form: &[(String, String)]) -> Response {
         self.progress.step = Step::Finish;
         let from = web::forwarded(self.req);
-        if self.progress.account.is_none() {
+        if self.progress.account.is_none() || self.http() {
+            // LosOS Login is on https only.
             return web::see_other("/basic/setup");
         }
         match signin::password(host, &from, &self.messages, form) {

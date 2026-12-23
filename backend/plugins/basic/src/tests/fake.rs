@@ -15,6 +15,8 @@ pub(crate) struct Fake {
     /// lososd's routes asked past the caller, `POST /api/…`, by the key.
     pub(crate) direct: HashMap<String, Answer>,
     pub(crate) asked: Vec<(String, Option<String>, Option<Value>)>,
+    /// The address the last call that named one was made from.
+    pub(crate) from: Option<Forwarded>,
     pub(crate) state: Option<Value>,
     /// LosOS Login answers from this many pauses on.
     pub(crate) login_after: u32,
@@ -95,6 +97,7 @@ impl Host for Fake {
     fn direct(&mut self, ask: &Direct<'_>) -> Answer {
         let route = format!("{} {}", ask.method, ask.path);
         let key = ask.key.map(str::to_string);
+        self.from = ask.from.cloned().or(self.from.take());
         self.asked.push((route.clone(), key, ask.body.cloned()));
         self.direct.get(&route).cloned().unwrap_or(Answer {
             status: 404,

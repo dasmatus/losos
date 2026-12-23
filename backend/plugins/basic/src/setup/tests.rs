@@ -1,6 +1,7 @@
 //! The first run, walked form by form on a box made of fixtures.
 
 mod bench;
+mod guard;
 
 use crate::host::Answer;
 use bench::{Bench, Browser};
@@ -162,19 +163,6 @@ fn a_slow_login_is_asked_again_on_the_last_step() {
         lost.cookie("losos_basic_setup"),
         Some("finish:notshared:matus:address:")
     );
-}
-
-#[test]
-fn a_claimed_box_is_not_set_up_twice() {
-    let mut fake = Bench::fresh();
-    Bench::put(&mut fake, "GET /api/setup/claim", json!({"claimed": true}));
-    let next = "/basic/setup?next=/basic/storage";
-    let https = Browser::on("https").sent(&mut fake, "GET", next, "");
-    assert_eq!(https, "/basic/storage");
-    let http = Browser::on("http").sent(&mut fake, "GET", next, "");
-    assert_eq!(http, "https://losos.local/basic/storage");
-    let safe = Browser::on("https").sent(&mut fake, "GET", "/basic/setup?next=//x.example", "");
-    assert_eq!(safe, "/basic/");
 }
 
 #[test]

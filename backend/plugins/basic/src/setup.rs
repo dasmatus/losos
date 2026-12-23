@@ -25,7 +25,7 @@ pub(crate) use progress::{Progress, Signed};
 pub(crate) use scene::Scene;
 
 use crate::cookies::Cookies;
-use crate::host::{Direct, Forwarded, Host};
+use crate::host::{Direct, Forwarded, Host, Named};
 use crate::{view, web};
 use choose::Waiting;
 use facts::Facts;
@@ -73,9 +73,7 @@ impl<'r> Setup<'r> {
     ) -> Response {
         let mut from = web::forwarded(req);
         // The claim is checked against the address as the browser has it.
-        if let Some(host) = req.header("x-losos-basic-host") {
-            from.host = host.to_string();
-        }
+        from.host = Named::host(req);
         let state = host.setup_state();
         let setup = Setup {
             req,

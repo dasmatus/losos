@@ -160,10 +160,7 @@ pub fn same_site(req: &Request) -> bool {
     let from = forwarded(req);
     // `X-Forwarded-Host` carries no port; a forwarded one is in this.
     let with_port = Forwarded {
-        host: req
-            .header("x-losos-basic-host")
-            .unwrap_or(&from.host)
-            .into(),
+        host: crate::host::Named::host(req),
         ..from.clone()
     };
     match req.header("origin") {

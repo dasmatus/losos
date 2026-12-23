@@ -38,11 +38,13 @@ impl Cookies {
     }
 
     /// The answer's cookies as the browser will keep them: on a page over
-    /// plain http, where setup may stay, it drops one marked `Secure`.
+    /// plain http, where setup may stay, it drops one marked `Secure`. The
+    /// page's own lose the mark there; LosOS Login's never does.
     pub(crate) fn sendable(mut resp: Response, from: &Forwarded) -> Response {
         if from.proto == "http" {
             for (name, value) in &mut resp.headers {
-                if name == "set-cookie" {
+                let own = value.starts_with("losos_basic") || value.starts_with("losos_spare=");
+                if name == "set-cookie" && own {
                     *value = value.replace("; Secure", "");
                 }
             }

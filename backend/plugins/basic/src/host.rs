@@ -8,7 +8,9 @@ use serde_json::Value;
 
 mod direct;
 mod login;
+mod named;
 pub use direct::Direct;
+pub(crate) use named::Named;
 
 /// One answer from lososd: its status and its JSON (or `Null`).
 #[derive(Debug, Clone, PartialEq)]

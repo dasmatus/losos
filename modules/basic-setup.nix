@@ -27,6 +27,9 @@ in
           "~*^http\|(?![0-9a-f]+$)" 1;
       }
     '';
+    services.nginx.virtualHosts.losos-manage = lib.mkIf config.losos.proxy.enable {
+      locations."/api/basic/".return = "404";
+    };
     services.nginx.virtualHosts."losos-front".locations = {
       "= /basic/setup" = {
         proxyPass = "http://127.0.0.1:${toString admin.apiPort}/api/basic/setup";
@@ -46,6 +49,10 @@ in
           proxy_send_timeout 600s;
         '';
       };
+      # The plugin takes what the page's cookies and address were from
+      # headers only /basic/ sets, so nobody may ask it past /basic/: with a
+      # header of its own, a page on somebody else's name could take the box.
+      "/api/basic/".return = "404";
       "/basic/".extraConfig = lib.mkIf config.losos.identity.enable (
         lib.mkBefore ''
           if ($losos_basic_keyless) {
