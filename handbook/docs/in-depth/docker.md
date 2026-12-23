@@ -86,6 +86,36 @@ the whole daemon, its unit allows only `/dev/kvm` and `/dev/net/tun` as
 devices, keeps `/usr`, `/boot` and `/etc` read-only, closes kernel modules,
 the kernel log and the clock, and allows only Unix, IP and netlink sockets.
 
+## AppArmor
+
+Every container runs under an AppArmor profile that the kernel enforces, on top
+of the namespaces and Docker's seccomp filter. A container cannot opt out, and
+a privileged one is held to the same profile. The profile refuses:
+
+- mounting anything, and making user namespaces of its own;
+- writing to the kernel's switches in `/proc` and `/sys`, and reading its keys
+  and symbols;
+- raw memory and whole disks;
+- the socket of a container engine;
+- packet sockets, so a container cannot listen in on the network it shares;
+- every capability outside Docker's default set, and signals or tracing
+  towards a process outside a container.
+
+A container's own files and programs, TCP, UDP and Unix sockets are left alone.
+
+Rootless Docker cannot do this by itself, as it may not load a profile into the
+kernel. The box loads the profiles at boot, as root, and a small front before
+the container runtime names the profile in each new container's configuration.
+If the profile is missing, the container does not start.
+
+There are two profiles. `losos-container` is for a container under runc.
+`losos-container-vm` is for the monitor of a container in KVM: the container's
+programs run inside the machine, so the monitor may not start any program on
+the box at all.
+
+`losos.hardening.apparmor` switches it off, from **Settings → Security**.
+`nix/tests/docker-apparmor.nix` checks plain, privileged and Swarm containers.
+
 ## Swarm
 
 Docker Swarm is the box's mesh and its only container orchestration layer,
@@ -148,6 +178,9 @@ on all three, and one box is switched off while the Swarm moves its task to
 a living box. The service is stateless: a volume stays on the box that
 wrote it.
 
+A [job](../manual/jobs) is a service that runs once on one box. lososd starts it,
+reads its output and removes it.
+
 ### Labels, draining and the compute window
 
 A box's offer also names its Swarm node and three labels: `losos.box` (its
@@ -182,7 +215,15 @@ boxes.
 
 ## Limits
 
-The daemon has no systemd user manager to ask for scopes, so it places
-containers with the `cgroupfs` driver inside the unit's own cgroup.
-Per-container memory and CPU limits are not applied yet. The unit's limits
-cover all of the account's containers together.
+Each daemon user has a systemd user manager from boot, and Docker asks it for
+a scope per container (the `systemd` cgroup driver). The scope carries the
+container's own memory, CPU and process limits, so
+`docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
+holds each task to them: one that goes over its memory is killed, and one
+that wants a whole core gets a quarter of it. A container with no limits can
+use what the box has. `cpuset` limits (pinning to cores) are not available.
+
+The user manager runs under the same device policy and sandbox as the daemon.
+When a daemon is killed, its containers are ended with it.
+
+`nix/tests/docker-limits.nix` runs Swarm tasks that try to go over each limit.

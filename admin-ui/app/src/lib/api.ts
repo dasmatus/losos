@@ -55,7 +55,7 @@ export interface SettingsResponse {
   computeWindowStart: string;
   /** HH:MM. An end before the start wraps midnight. */
   computeWindowEnd: string;
-  /** losos.hardening.apparmor — confines less than it looks like it does. */
+  /** losos.hardening.apparmor — confines containers, few host programs. */
   hardeningApparmor: boolean;
   /** losos.hardening.malloc — hardened_malloc; host daemons only, not pods. */
   hardeningMalloc: boolean;

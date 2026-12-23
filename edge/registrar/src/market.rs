@@ -23,16 +23,11 @@
 //!     address its wallet signed, or a watch-only key for a coin this edge
 //!     takes.
 //!
-//! The module splits like the rest of the crate: the pricing, the capacity
-//! accounting and the order state machine are pure functions over
-//! [`MarketState`] and are unit-tested below; [`Market`] adds the persisted
-//! store, and the integration tests drive the real routes against local
-//! chains.
+//! Pricing, capacity and the order state machine are pure functions over
+//! [`MarketState`]; [`Market`] adds the persisted store.
 //!
-//! What a *paid* order means: the order record is the entitlement.
-//! Fulfilment reads `paid` orders and is deliberately a separate step, so
-//! that the money path can be run and audited before anything is handed out
-//! against it.
+//! A *paid* order is the entitlement. Fulfilment reads paid orders and is a
+//! separate step, so the money path can be audited on its own.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -56,6 +51,7 @@ mod coin_settle;
 mod compute_use;
 mod escrow_record;
 mod hardware_orders;
+mod jobs;
 mod machine_order;
 mod machines;
 mod mode;
@@ -68,6 +64,7 @@ pub use compute_use::ComputeDraw;
 pub use hardware_orders::{
     HardwareInvoice, HardwareOrder, HardwareReceipt, NewHardwareOrder, Shipping,
 };
+pub use jobs::RentedJob;
 pub use mode::Mode;
 pub use sharing::Sharing;
 pub use taps::{
@@ -585,6 +582,9 @@ pub struct MarketState {
     /// vCPU-hours rented jobs drew from each paid compute order (`compute_use`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub compute_used: BTreeMap<String, u64>,
+    /// Rented jobs (`jobs`), by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rented: BTreeMap<String, jobs::RentedJob>,
 }
 
 /// One bought volume's backup door.

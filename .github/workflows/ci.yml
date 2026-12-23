@@ -156,9 +156,9 @@ jobs:
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
-  # its promotion, and the refusals. Seconds, no lane; devenv.nix's
-  # `test-bots` is the same command. The scripts directory is the bot;
-  # ci.yml is there too because test_channels.py checks that the cut's job
+  # its promotion, and the refusals. package-freshness.yml's tests run beside
+  # it. Seconds, no lane; devenv.nix's `test-bots` is the same command.
+  # The checkout has ci.yml too because test_channels.py checks that the job
   # names still match this workflow. Cone-mode sparse checkout takes
   # directories, and .github/workflows is the small one that holds ci.yml.
   bots:
@@ -170,7 +170,7 @@ jobs:
           sparse-checkout: |
             .github/scripts
             .github/workflows
-      - run: python3 .github/scripts/test_channels.py -v
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
   # ── Which jobs a change needs ───────────────────────────────────────────────
   #
@@ -257,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/machine backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/jobs backend/machine backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -373,7 +373,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/machine backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/jobs backend/machine backend/tear backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to

@@ -30,6 +30,7 @@ impl ServeOpts {
             mesh_agent_token_file: arg(rest, "--mesh-agent-token-file").map(str::to_string),
             mesh_server_addr: arg(rest, "--mesh-server-addr").map(str::to_string),
             engine_socket: arg(rest, "--engine-socket").map(Into::into),
+            jobs_file: arg(rest, "--jobs-file").map(Into::into),
             kube_api: arg(rest, "--kube-api")
                 .unwrap_or("https://127.0.0.1:6443")
                 .trim_end_matches('/')

@@ -25,7 +25,10 @@ import { cloudAvailable, isCloudImage, readCloudFile, type CloudEntry } from "@/
 import { intlTag } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
+import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
+import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
+import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
+import { FieldRow } from "./field-row";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import { useAccount, type AccountData } from "./use-account";
 import { OwnFactorsSection } from "./own-factors";
@@ -468,7 +471,8 @@ function PasswordSection({
   const id = React.useId();
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
-  const ready = passwordRules(password).every((rule) => rule.met);
+  const rules = usePasswordRules();
+  const ready = passwordReady(password, rules, account.name);
   const expired = account.locked.includes("password");
 
   const submit = async () => {
@@ -502,7 +506,6 @@ function PasswordSection({
             id={id}
             title={t("account.password.new")}
             hint={t("account.password.detail", { count: MIN_PASSWORD_CHARS })}
-            last
           >
             <Input
               id={id}
@@ -515,6 +518,9 @@ function PasswordSection({
               onChange={(event) => setPassword(event.target.value)}
             />
           </FieldRow>
+          <StackRow last>
+            <PasswordChecklist password={password} rules={rules} name={account.name} />
+          </StackRow>
         </Group>
         <div className="flex flex-wrap items-center justify-end gap-3 pt-3">
           {error !== null && <FieldError className="mr-auto">{error}</FieldError>}
@@ -639,28 +645,5 @@ function WindowsSection({ disabled, gate }: { disabled: boolean; gate: string })
       </Group>
       <GroupCaption>{t("account.windows.caption")}</GroupCaption>
     </PaneSection>
-  );
-}
-
-function FieldRow({
-  id,
-  title,
-  detail,
-  hint,
-  last,
-  children,
-}: {
-  id: string;
-  title: string;
-  detail?: string | undefined;
-  hint?: string | undefined;
-  last?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Row last={last}>
-      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
-      <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
-    </Row>
   );
 }

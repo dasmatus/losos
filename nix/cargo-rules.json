@@ -5,8 +5,7 @@
   "baseline": {
     "admin-ui/app/src-tauri/src/lib.rs": {
       "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "admin-ui/app/src-tauri/src/saved.rs": {
       "free-function": 3
@@ -101,7 +100,7 @@
       "free-function": 5
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 59,
+      "free-function": 58,
       "short-name": 5
     },
     "admin-ui/tui/src/computer.rs": {
@@ -1236,8 +1235,7 @@
     "backend/src/forge/server.rs": {
       "constant": 4,
       "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/forge/statuses.rs": {
       "constant": 2,
@@ -1411,8 +1409,8 @@
     "backend/src/io_backend.rs": {
       "constant": 19,
       "free-function": 56,
-      "long-doc-comment": 19,
-      "short-name": 3
+      "long-doc-comment": 17,
+      "short-name": 2
     },
     "backend/src/jsx.rs": {
       "constant": 8,
@@ -1442,9 +1440,9 @@
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 64,
-      "long-doc-comment": 30,
-      "short-name": 60
+      "free-function": 61,
+      "long-doc-comment": 28,
+      "short-name": 57
     },
     "backend/src/losos/mesh.rs": {
       "free-function": 4,
@@ -2085,8 +2083,8 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 22,
-      "free-function": 107,
-      "long-doc-comment": 22,
+      "free-function": 105,
+      "long-doc-comment": 20,
       "short-name": 4
     },
     "edge/registrar/src/server/ci.rs": {
@@ -2213,9 +2211,6 @@
     },
     "edge/registrar/tests/calls_relay.rs": {
       "constant": 2
-    },
-    "edge/registrar/tests/cluster_join.rs": {
-      "long-doc-comment": 2
     },
     "edge/registrar/tests/common/chain.rs": {
       "constant": 5

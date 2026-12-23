@@ -5,6 +5,7 @@
 //! what the rest of lososd asks; [`Daemon`] answers it over the socket.
 
 mod account;
+mod call;
 mod daemon;
 mod engine;
 mod hive;

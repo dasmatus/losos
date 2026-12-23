@@ -18,7 +18,7 @@
 # group and no TCP port reaches it.
 #
 # Rootless means rootlesskit around dockerd, in a user namespace from the
-# user's own sub-id range (500000, 600000, 700000; Podman's accounts hold
+# user's own sub-id range (500000 to 800000; Podman's accounts hold
 # 200000 to 400000). The network is pasta: the daemon has a namespace of
 # its own, and a port a container binds there is bound on the host too.
 # There are no local bridges: every service runs on the host network
@@ -32,11 +32,14 @@
 # runtime is krun: crun called by that name boots each container as a small
 # virtual machine of its own (libkrun), and the container's sockets are
 # carried out to the daemon's namespace (TSI), so host networking holds.
-# Without /dev/kvm, or with losos.docker.kvm off, it is runc as before.
+# Without /dev/kvm, or with losos.docker.kvm off, it is runc.
 #
-# cgroupfs: the daemon has no systemd user manager to ask for scopes, so
-# containers land in the unit's own delegated cgroup and the unit's limits
-# hold for all of them together.
+# AppArmor: both runtimes stand behind a front that puts each container under
+# a profile the host loaded (docker/apparmor.nix, docker/runtimes.nix).
+#
+# Limits: each daemon user has a systemd user manager from boot (linger),
+# and dockerd asks it for a scope per container (the systemd cgroup driver).
+# With cgroupfs, rootless dockerd drops every CPU, memory and process limit.
 {
   config,
   lib,
@@ -71,11 +74,6 @@ let
 
   run = account: "/run/losos-docker/${account}";
 
-  # crun picks its krun handler from the name it is called by.
-  krun = pkgs.runCommand "losos-krun" { } ''
-    mkdir -p $out/bin
-    ln -s ${pkgs.crun}/bin/crun $out/bin/krun
-  '';
   state = account: "/var/lib/losos-docker/${account}";
 
   # The daemon, inside rootlesskit's namespaces. The flags that matter:
@@ -101,12 +99,10 @@ let
       "--iptables=false"
       "--ip6tables=false"
       "--exec-opt"
-      "native.cgroupdriver=cgroupfs"
-      "--add-runtime"
-      "krun=${krun}/bin/krun"
+      "native.cgroupdriver=systemd"
     ]
     + " "
-    + lib.escapeShellArgs (labels account);
+    + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; } ++ labels account);
 
   # The default runtime is picked at each start, so a box that gains or
   # loses /dev/kvm follows on its next boot.
@@ -115,35 +111,21 @@ let
     kvm = lib.boolToString cfg.kvm;
   } account (daemon account);
 
-  user = account: a: {
-    name = "docker-${account}";
-    value = {
-      isSystemUser = true;
-      group = "docker-${account}";
-      home = "/var/empty";
-      createHome = false;
-      description = "Rootless Docker for ${account}";
-      subUidRanges = [
-        {
-          startUid = a.subIds;
-          count = 65536;
-        }
-      ];
-      subGidRanges = [
-        {
-          startGid = a.subIds;
-          count = 65536;
-        }
-      ];
-    };
-  };
+  manager = import ./docker/user-manager.nix { inherit pkgs lib; };
+
+  user = import ./docker/user.nix;
 
   service = account: _: {
     name = "losos-docker-${account}";
     value = {
       description = "Rootless Docker for ${account}";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network-online.target" ];
+      # The profiles are in the kernel before the first container is.
+      after = [
+        "network-online.target"
+        "apparmor.service"
+        "linger-users.service"
+      ];
       wants = [ "network-online.target" ];
       # newuidmap and newgidmap are setuid wrappers; rootlesskit finds
       # them, pasta and the rest on PATH.
@@ -167,6 +149,7 @@ let
         StateDirectory = "losos-docker/${account}";
         StateDirectoryMode = "0700";
         ExecStart = start account;
+        ExecStopPost = manager.clear;
         Delegate = true;
         # containerd can miss its start timeout on a slow first boot.
         Restart = "always";
@@ -181,6 +164,9 @@ in
     users.users = lib.mapAttrs' user accounts;
     users.groups = lib.mapAttrs' (account: _: lib.nameValuePair "docker-${account}" { }) accounts;
     systemd.services = lib.mapAttrs' service accounts;
+    systemd.generators.losos-docker = "${manager.generator (
+      map (account: "docker-${account}") (lib.attrNames accounts)
+    )}";
     # The Docker client for lososd's own calls and for the VM tests; it
     # reaches no daemon without DOCKER_HOST and root.
     environment.systemPackages = [ pkgs.docker-client ];

@@ -35,9 +35,9 @@
 //                         bun test nix/hooks/proof.test.ts     .github/workflows/hook-proof.yml or
 //                         nix/hooks/proof-github.test.ts       anything under nix/hooks/ changed
 //                         [CI: hook-proof.yml verifier and its tests]
-//   bots                  python3 .github/scripts/           .github/scripts/channels.py,
-//                         test_channels.py -v                test_channels.py,
-//                                                           .github/workflows/channels.yml or
+//   bots                  python3 -m unittest discover       .github/scripts/channels.py,
+//                         -s .github/scripts                 package_versions.py, their tests,
+//                         -p "test_*.py" -v                  .github/workflows/channels.yml or
 //                                                           ci.yml changed
 //                         [CI: ci.yml job bots]
 //   handbook-check        bun install --frozen-lockfile      handbook/ changed

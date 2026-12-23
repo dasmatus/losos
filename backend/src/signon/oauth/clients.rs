@@ -15,6 +15,8 @@ pub enum GrantType {
     DeviceCode,
     /// A refresh token, rotated on each use.
     RefreshToken,
+    /// RFC 8693: another client's access token ([`super::exchange`]).
+    Exchange,
 }
 
 impl GrantType {
@@ -24,13 +26,14 @@ impl GrantType {
         match self {
             Self::DeviceCode => "urn:ietf:params:oauth:grant-type:device_code",
             Self::RefreshToken => "refresh_token",
+            Self::Exchange => "urn:ietf:params:oauth:grant-type:token-exchange",
         }
     }
 
     /// The grant type called `name`, if it is one.
     #[must_use]
     pub fn parse(name: &str) -> Option<GrantType> {
-        [Self::DeviceCode, Self::RefreshToken]
+        [Self::DeviceCode, Self::RefreshToken, Self::Exchange]
             .into_iter()
             .find(|grant| grant.as_str() == name)
     }
@@ -53,6 +56,8 @@ pub struct Client {
     pub introspect: bool,
     /// Whether its access token opens a browser session ([`super::handoff`]).
     pub web_session: bool,
+    /// The clients that may trade its access token for one of their own.
+    pub vouches_for: Vec<String>,
 }
 
 impl Client {
@@ -97,6 +102,10 @@ impl Clients {
                 bail!("client {id:?} is listed twice");
             }
             list.push(client);
+        }
+        let unknown = |id: &&String| list.iter().all(|known| known.id != **id);
+        if let Some(id) = list.iter().flat_map(|c| &c.vouches_for).find(unknown) {
+            bail!("a client vouches for {id:?}, which is not listed");
         }
         Ok(Clients { list })
     }
@@ -151,6 +160,7 @@ mod tests {
             vec![with("refresh_seconds", json!(10))],
             vec![with("secret_digest_file", json!("/x"))],
             vec![with("colour", json!("red"))],
+            vec![with("vouches_for", json!(["losos-companion"]))],
             vec![json!({ "id": "lososd", "name": "lososd", "introspect": true })],
         ];
         for clients in broken {

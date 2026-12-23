@@ -4,6 +4,8 @@
 {
   imports = [
     ./docker.nix
+    ./swarm-drain.nix
+    ./docker/apparmor.nix
     ./docker/machines.nix
     ./swarm-drain.nix
   ];

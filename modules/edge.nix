@@ -14,11 +14,9 @@
 #     Swarm manager that appliances join on the LAN, carrying mesh compute
 #     and the encrypted `losos-mesh` overlay.
 #
-# The two halves are deliberately separable: an edge with
-# `losos.edgeGateway.cluster.enable = false` is exactly the proxy-only edge that
-# shipped before the mesh existed, and every mesh unit here is gated so that
-# stays true. Nothing in the proxy path may grow a hard dependency on the
-# cluster path — an apiserver that is down must not take the tunnels with it.
+# The two halves are separable: with `losos.edgeGateway.cluster.enable = false`
+# no mesh unit runs, and nothing in the proxy path may depend on the cluster
+# path, so a Swarm that is down never takes the tunnels with it.
 #
 # Traefik has two providers:
 #   * file, watching /etc/traefik/dynamic: register.yml, the one static route
@@ -765,6 +763,7 @@ let
     ]
     ++ meshServeArgs
     ++ marketServeArgs
+    ++ config.lososInternal.edgeJobsArgs
     ++ passportArgs
     ++ dnsServeArgs
     ++ enrolArgs
@@ -900,6 +899,7 @@ in
   # Where losos.mdns below lands (lan.advertise).
   imports = [
     ./mdns.nix
+    ./edge-jobs.nix
     ./edge-passport.nix
     ./edge-mesh.nix
   ];

@@ -46,6 +46,12 @@
       "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
     },
     {
+      "path": "backend/jobs",
+      "fmt": true,
+      "test": true,
+      "why": "Run-once jobs on a Docker Swarm: the request, the service, the state and the logs. Pure, so that backend and edge/registrar run jobs the same way."
+    },
+    {
       "path": "backend/machine",
       "fmt": true,
       "test": true,

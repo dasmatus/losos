@@ -84,6 +84,8 @@ ui.overrideAttrs (old: {
       # tests/office-templates.unit.ts reads the store's templates, which
       # live beside lososd, outside this package's source.
       LOSOS_STORE_TEMPLATES = "${../../backend/src/store/templates}";
+      # tests/password-rules.unit.ts runs the cases lososd's tests run too.
+      LOSOS_PASSWORD_RULE_CASES = "${../../backend/password-rules.json}";
     }
     // lib.optionalAttrs (optionsJson != null) {
       LOSOS_OPTIONS_JSON = optionsJson;

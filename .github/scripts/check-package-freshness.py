@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Check upstream release freshness against the nixpkgs pinned in flake.lock.
 
-This is the "actively checks" half of keeping a NixOS appliance current: the
-lockfile-update workflow moves the nixpkgs pin on a schedule, but nixos-unstable
-itself can lag behind upstream on packages where a delay matters. This script
-compares the version nixpkgs provides for a curated set of system packages with
-the latest stable upstream release and reports anything that is behind.
+The lockfile-update workflow moves the nixpkgs pin on a schedule, but
+nixos-unstable itself can lag behind upstream on packages where a delay
+matters. This script compares the version the pin provides for a curated set
+of system packages with the latest stable upstream release and reports
+anything that is behind.
 
-It is intentionally a monitor, not an auto-bumper: a lagging nixpkgs version is
-usually fixed by taking a newer nixpkgs (lockfile-updates), but sometimes by an
-explicit override while nixpkgs catches up. The report is the input to that
-decision.
+It is a monitor, not an auto-bumper: a lag is usually fixed by a newer nixpkgs
+pin, sometimes by an override while nixpkgs catches up. The report is the
+input to that decision, and says how old the pin is, because an old pin means
+the weekly update stopped.
 
     check-package-freshness.py            print a markdown report to stdout
     check-package-freshness.py --json     machine-readable report
@@ -22,38 +22,50 @@ lag, 2 on a usage/fetch/evaluation failure.
 
 import argparse
 import json
-import os
-import re
 import subprocess
 import sys
+import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Callable
+
+from package_versions import compare, newest, releases
 
 UA = "losos-package-freshness/1 (+https://github.com/)"
 
-# nixpkgs attribute -> (human name, upstream checker). The checker returns the
-# latest stable upstream version string, or None when it cannot be determined
-# (reported as "unknown", never treated as lag). Keep this list to packages
-# where a quicker update cycle has clear security or stability value on an
-# appliance: the kernel, the init system, core crypto/TLS, and core system
-# plumbing. Broader stacks (desktop, language runtimes) belong in their own
-# review, not in this daily signal.
-PACKAGES: list[tuple[str, str, str]] = [
-    ("linuxPackages_latest.kernel", "Linux kernel", "kernel_org"),
-    ("systemd", "systemd", "github_release:systemd/systemd"),
-    ("openssl", "OpenSSL", "github_tag:openssl/openssl"),
-    ("curl", "curl", "github_release:curl/curl"),
-    ("openssh", "OpenSSH", "github_tag:openssh/openssh-portable"),
-    ("glibc", "glibc", "sourceware_glibc"),
-    ("dbus", "D-Bus", "gitlab_tag:dbus/dbus"),
-    ("util-linux", "util-linux", "github_release:util-linux/util-linux"),
-    ("cryptsetup", "cryptsetup", "gitlab_tag:cryptsetup/cryptsetup"),
-    ("kmod", "kmod", "kernel_org_kmod"),
-    ("linux-firmware", "linux-firmware", "kernel_org_firmware"),
+# The pin moves weekly and nixos-unstable's own commit can be a few days old.
+STALE_DAYS = 21
+
+
+@dataclass
+class Package:
+    attr: str  # nixpkgs attribute
+    name: str
+    git: str  # upstream repository; its tags are the list of releases
+    prefix: str  # what a release tag starts with, before the version
+    # Compare within the major.minor line nixpkgs ships. For a project that
+    # maintains several lines at once, where nixpkgs picks the long-term one.
+    line: bool = False
+
+
+# Keep this list to packages where a quicker update cycle has clear security or
+# stability value on an appliance: the kernel, the init system, core
+# crypto/TLS, and core system plumbing. Broader stacks (desktop, language
+# runtimes) belong in their own review, not in this daily signal.
+KERNEL = Package("linuxPackages_latest.kernel", "Linux kernel", "", "")
+PACKAGES = [
+    KERNEL,
+    Package("systemd", "systemd", "https://github.com/systemd/systemd", "v"),
+    Package("openssl", "OpenSSL", "https://github.com/openssl/openssl", "openssl-", line=True),
+    Package("curl", "curl", "https://github.com/curl/curl", "curl-"),
+    Package("openssh", "OpenSSH", "https://github.com/openssh/openssh-portable", "V_"),
+    Package("glibc", "glibc", "https://sourceware.org/git/glibc.git", "glibc-"),
+    Package("dbus", "D-Bus", "https://gitlab.freedesktop.org/dbus/dbus.git", "dbus-"),
+    Package("util-linux", "util-linux", "https://github.com/util-linux/util-linux", "v"),
+    Package("cryptsetup", "cryptsetup", "https://gitlab.com/cryptsetup/cryptsetup.git", "v"),
+    Package("kmod", "kmod", "https://github.com/kmod-project/kmod", "v"),
+    Package("linux-firmware", "linux-firmware", "https://gitlab.com/kernel-firmware/linux-firmware.git", ""),
 ]
 
 
@@ -71,191 +83,49 @@ class Failure(Exception):
     pass
 
 
-def http_json(url: str) -> object:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    host = urllib.parse.urlsplit(url).hostname
-    if token and host == "api.github.com":
-        req.add_header("Authorization", f"Bearer {token}")
+def kernel_release() -> str | None:
+    """The newest stable kernel, which kernel.org names itself."""
+    url = "https://www.kernel.org/releases.json"
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r)
+            data = json.load(r)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
         raise Failure(f"fetch {url}: {e}") from e
+    return next((r["version"] for r in data["releases"] if r["moniker"] == "stable"), None)
 
 
-def norm(ver: str) -> str:
-    ver = ver.strip()
-    ver = re.sub(r"^(release-|v\.?|V_)", "", ver)
-    ver = ver.replace("_", ".")
-    # openssh-portable tags like V_10_2_P1
-    ver = re.sub(r"[.-]?P(\d+)$", r"p\1", ver, flags=re.IGNORECASE)
-    return ver
-
-
-def version_key(ver: str) -> tuple:
-    # A tolerant key: split into integer/text runs so "6.19.1" and "3.0.14"
-    # compare sensibly without a packaging dependency.
-    s = norm(ver)
-    s = re.sub(r"([a-zA-Z]+)", r".\1.", s)
-    parts: list[object] = []
-    for part in s.split("."):
-        if not part:
-            continue
-        if part.isdigit():
-            parts.append((0, int(part)))
-        else:
-            m = re.match(r"^([a-zA-Z]+)(\d*)$", part)
-            if m:
-                tag = m.group(1).lower()
-                # stable releases sort after pre-release markers when mixed
-                order = {"alpha": -3, "beta": -2, "rc": -1, "p": 1, "patch": 1}.get(tag, 0)
-                parts.append((1, order, tag, int(m.group(2) or 0)))
-            else:
-                parts.append((2, part.lower()))
-    return tuple(parts)
-
-
-def compare(nixpkgs: str, upstream: str) -> str:
+def tags(url: str) -> list[str]:
+    """Every tag of a repository, over git: no API, token or rate limit."""
     try:
-        a, b = version_key(nixpkgs), version_key(upstream)
-    except Exception:
-        return "unknown"
-    if a == b:
-        return "up-to-date"
-    # Treat as up-to-date when nixpkgs carries the same upstream base with a
-    # distro suffix we failed to normalize into equality.
-    if norm(nixpkgs).startswith(norm(upstream)) or norm(upstream).startswith(norm(nixpkgs)):
-        return "up-to-date"
-    return "behind" if a < b else "ahead"
+        p = subprocess.run(
+            ["git", "ls-remote", "--tags", "--refs", url],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise Failure(f"tags of {url}: no answer in {e.timeout:.0f} s") from e
+    if p.returncode != 0:
+        raise Failure(f"tags of {url}: {p.stderr.strip()[-200:]}")
+    return [line.split("refs/tags/", 1)[1] for line in p.stdout.splitlines()]
 
 
-def upstream_kernel_org() -> str | None:
-    data = http_json("https://www.kernel.org/releases.json")
-    for rel in data.get("releases", []):
-        if rel.get("moniker") == "stable":
-            return rel.get("version")
-    return None
+def upstream(package: Package, nixpkgs: str | None) -> str | None:
+    if package is KERNEL:
+        return kernel_release()
+    found = releases(tags(package.git), package.prefix)
+    version = newest(found, nixpkgs if package.line else None)
+    if version is None:
+        raise Failure(f"no release tag at {package.git}")
+    return version
 
 
-def upstream_github_release(repo: str) -> str | None:
-    data = http_json(f"https://api.github.com/repos/{repo}/releases/latest")
-    return norm(data.get("tag_name") or data.get("name") or "")
-
-
-def upstream_github_tag(repo: str) -> str | None:
-    data = http_json(f"https://api.github.com/repos/{repo}/tags?per_page=20")
-    versions: list[str] = []
-    for tag in data:
-        name = norm(tag.get("name", ""))
-        # Skip obvious pre-releases/drafts by marker in the normalized name.
-        if re.search(r"(alpha|beta|rc\d)", name, re.IGNORECASE):
-            continue
-        if re.search(r"\d", name):
-            versions.append(name)
-    if not versions:
-        return None
-    versions.sort(key=version_key)
-    return versions[-1]
-
-
-def upstream_gitlab_tag(project: str) -> str | None:
-    enc = project.replace("/", "%2F")
-    data = http_json(f"https://gitlab.freedesktop.org/api/v4/projects/{enc}/repository/tags?per_page=20")
-    versions = []
-    for tag in data:
-        name = norm(tag.get("name", ""))
-        if re.search(r"(alpha|beta|rc\d)", name, re.IGNORECASE):
-            continue
-        if re.search(r"\d", name):
-            versions.append(name)
-    if not versions:
-        return None
-    versions.sort(key=version_key)
-    return versions[-1]
-
-
-def upstream_sourceware_glibc() -> str | None:
-    # The glibc git tags are authoritative; the read-only cgit atom/feed is easy
-    # to parse without HTML scraping. Fall back to the refs page text.
-    data = http_json("https://sourceware.org/git/?p=glibc.git;a=tags")
-    # Not JSON; handled below by text path.
-    return None
-
-
-def upstream_sourceware_glibc_text() -> str | None:
-    req = urllib.request.Request(
-        "https://sourceware.org/git/?p=glibc.git;a=tags",
-        headers={"User-Agent": UA},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            text = r.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, TimeoutError) as e:
-        raise Failure(f"fetch glibc tags: {e}") from e
-    versions = re.findall(r">glibc-(\d+\.\d+(?:\.\d+)*)<", text)
-    if not versions:
-        return None
-    versions = [v for v in versions if not re.search(r"(alpha|beta|rc)", v, re.IGNORECASE)]
-    versions.sort(key=version_key)
-    return versions[-1]
-
-
-def upstream_kernel_org_kmod() -> str | None:
-    # kmod releases are published under kernel.org /pub/linux/utils/kernel/kmod/;
-    # the directory listing is plain text/HTML we can scan for tarballs.
-    req = urllib.request.Request(
-        "https://kernel.org/pub/linux/utils/kernel/kmod/",
-        headers={"User-Agent": UA},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            text = r.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, TimeoutError) as e:
-        raise Failure(f"fetch kmod releases: {e}") from e
-    versions = re.findall(r"kmod-(\d+(?:\.\d+)+)\.tar", text)
-    versions.sort(key=version_key)
-    return versions[-1] if versions else None
-
-
-def upstream_kernel_org_firmware() -> str | None:
-    req = urllib.request.Request(
-        "https://kernel.org/pub/linux/kernel/firmware/",
-        headers={"User-Agent": UA},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            text = r.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, TimeoutError) as e:
-        raise Failure(f"fetch linux-firmware releases: {e}") from e
-    # linux-firmware is date-tagged (YYYYMMDD).
-    versions = re.findall(r"linux-firmware-(\d{8})\.tar", text)
-    return max(versions) if versions else None
-
-
-CHECKERS: dict[str, Callable[[], str | None]] = {
-    "kernel_org": upstream_kernel_org,
-    "sourceware_glibc": upstream_sourceware_glibc_text,
-    "kernel_org_kmod": upstream_kernel_org_kmod,
-    "kernel_org_firmware": upstream_kernel_org_firmware,
-}
-
-
-def resolve_upstream(spec: str) -> str | None:
-    if spec in CHECKERS:
-        return CHECKERS[spec]()
-    if spec.startswith("github_release:"):
-        return upstream_github_release(spec.split(":", 1)[1])
-    if spec.startswith("github_tag:"):
-        return upstream_github_tag(spec.split(":", 1)[1])
-    if spec.startswith("gitlab_tag:"):
-        return upstream_gitlab_tag(spec.split(":", 1)[1])
-    raise Failure(f"unknown upstream checker: {spec}")
-
-
-def nixpkgs_rev(repo: Path) -> str:
+def nixpkgs_pin(repo: Path) -> tuple[str, int]:
+    """The pinned nixpkgs revision and how many days old it is."""
     lock = json.loads((repo / "flake.lock").read_text())
-    return lock["nodes"]["nixpkgs"]["locked"]["rev"]
+    locked = lock["nodes"]["nixpkgs"]["locked"]
+    return locked["rev"], int((time.time() - locked["lastModified"]) // 86400)
 
 
 def nixpkgs_versions(rev: str, attrs: list[str]) -> dict[str, str | None]:
@@ -299,13 +169,13 @@ def nixpkgs_versions(rev: str, attrs: list[str]) -> dict[str, str | None]:
     return {a: (data.get(a) or None) for a in attrs}
 
 
-def render_markdown(rows: list[Row], rev: str) -> str:
+def render_markdown(rows: list[Row], rev: str, age: int) -> str:
     behind = [r for r in rows if r.status == "behind"]
     unknown = [r for r in rows if r.status == "unknown"]
     lines = [
-        "## System package freshness vs nixos-unstable",
+        "## System package freshness",
         "",
-        f"Compared the nixpkgs pin in `flake.lock` (`{rev[:12]}`) with current "
+        f"Compared the nixpkgs pin in `flake.lock` (`{rev[:12]}`, {age} days old) with current "
         "upstream stable releases for packages where a lag matters on this appliance.",
         "",
         f"**Behind upstream:** {len(behind)}  |  **Unknown/unresolved:** {len(unknown)}  |  **Checked:** {len(rows)}",
@@ -320,10 +190,17 @@ def render_markdown(rows: list[Row], rev: str) -> str:
         )
     lines += [
         "",
-        "A `behind` result means nixos-unstable has not packaged the newest stable "
-        "release yet. The usual fix is a fresher nixpkgs pin (the weekly lockfile "
-        "update); when an update cannot wait, carry a targeted override and drop it "
-        "once nixpkgs catches up.",
+        "A `behind` result means the pin carries an older release than upstream. "
+        + (
+            "The pin itself is old, so start there: the weekly lockfile update "
+            "(`lockfile-updates.yml`) has not landed. "
+            if age > STALE_DAYS
+            else "The pin is recent, so nixos-unstable has most likely not packaged the "
+            "release yet, and the next weekly lockfile update picks it up. "
+        )
+        + "When an update cannot wait, carry a targeted override and drop it once "
+        "nixpkgs catches up.",
+        "OpenSSL is compared within the release line nixpkgs ships.",
         "",
         "_Generated by `.github/workflows/package-freshness.yml` / `.github/scripts/check-package-freshness.py`._",
     ]
@@ -339,12 +216,12 @@ def main() -> int:
     repo = Path(args.repo).resolve()
 
     try:
-        rev = nixpkgs_rev(repo)
+        rev, age = nixpkgs_pin(repo)
     except Exception as e:
         print(f"package-freshness: cannot read nixpkgs rev: {e}", file=sys.stderr)
         return 2
 
-    attrs = [a for a, _, _ in PACKAGES]
+    attrs = [p.attr for p in PACKAGES]
     nix_note = ""
     try:
         nix_versions = nixpkgs_versions(rev, attrs)
@@ -353,11 +230,12 @@ def main() -> int:
         nix_note = f"nix eval failed: {e}"
 
     rows: list[Row] = []
-    for attr, name, spec in PACKAGES:
+    for package in PACKAGES:
+        attr, name = package.attr, package.name
         note = nix_note
         nix_ver = nix_versions.get(attr)
         try:
-            up_ver = resolve_upstream(spec)
+            up_ver = upstream(package, nix_ver)
         except Failure as e:
             up_ver = None
             note = (note + "; " if note else "") + str(e)
@@ -370,11 +248,11 @@ def main() -> int:
         rows.append(Row(attr=attr, name=name, nixpkgs=nix_ver, upstream=up_ver, status=status, note=note))
         print(f"{name}: nixpkgs={nix_ver} upstream={up_ver} -> {status}{(' ('+note+')') if note else ''}", file=sys.stderr)
 
-    payload = {"nixpkgs_rev": rev, "rows": [asdict(r) for r in rows]}
+    payload = {"nixpkgs_rev": rev, "nixpkgs_age_days": age, "rows": [asdict(r) for r in rows]}
     if args.json:
         print(json.dumps(payload, indent=2))
     else:
-        print(render_markdown(rows, rev))
+        print(render_markdown(rows, rev, age))
 
     if args.strict and any(r.status == "behind" for r in rows):
         return 1

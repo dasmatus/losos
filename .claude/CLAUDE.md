@@ -40,7 +40,8 @@ Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
 root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
-losos-ctl), `backend/access` (the terminal envelope, a path dependency of
+losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
+registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
 and `backend/hivemind-server`, `backend/plugins/*`
@@ -184,6 +185,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`losos-<section>` groups, `losos-admins`, `losos-viewers`); a missing
   route is admin only. The claim makes the first person an administrator
   and puts them in `losos-owner`. `nix/tests/identity.nix` boots it.
+  An administrator's own password rules (`backend/src/password_rules.rs`,
+  `src/lib/password-rules/`, one case file for both,
+  `backend/password-rules.json`) hold new passwords only and are saved with
+  an example that keeps them. `nix/tests/password-rules.nix` boots it.
   LosOS Cloud and LosOS Repos take the person from nginx in
   `X-Losos-Cloud-*` headers (`modules/app-sign-in.nix`: LosOS Cloud reads
   them in `backend/src/cloud/auth.rs`, LosOS Repos in
@@ -514,7 +519,12 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor`, `malloc`, `nosmt`, `usbguard` opt-in. The kernel half is
+  `apparmor` on for the containers and `malloc`, `nosmt`, `usbguard` opt-in.
+  `modules/docker/apparmor.nix` holds the containers' profiles: rootless
+  dockerd can apply none, so the host loads them and `docker/runtime.nix`, a
+  front before runc and krun, names one in each container's config. Never
+  name the runtime `runc`: that one is unconfined, `losos-runc` is not.
+  `nix/tests/docker-apparmor.nix` boots it. The kernel half is
   losos-project/common's `hardening` module (flake input `common`, shared
   with LosOS Desktop); this file sets it from `losos.hardening.*` and keeps
   the appliance's own half. `nix/tests/hardening.nix` asserts both halves.
@@ -639,7 +649,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unlocked for the copy. The erase is phased in `state.json` (backup,
   cancellable countdown, leave the edge, reset, reboot) and
   `losos-factory-wipe.service` deletes the data before sysinit on the next
-  boot. `nix/tests/erase.nix` runs the cycle against MinIO.
+  boot. `nix/tests/erase.nix` runs the cycle against RustFS.
 - `edge/vercel/`: the registrar's router as one Vercel Function over Neon
   Postgres, for demos. `/cluster/join` and `/market/*` answer 503 there.
 - `edge/registrar/src/{domains,zone}.rs` + `losos.edge.dns`: an official
@@ -680,6 +690,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the SHA-256 of a key the buyer's box derives from its recovery code and
   the order (`backup.rs` `door_secret`, `modules/backup.nix` makes it again
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
+- `backend/jobs` (`losos-jobs`, pure: the request, the Swarm service, the
+  state, the logs, the record) + `backend/src/jobs/` (`/api/jobs`) +
+  `edge/registrar/src/server/jobs.rs` (`losos.edgeGateway.jobs.*`,
+  `/market/compute/{rent,jobs}`): run-once containers as Docker Swarm
+  `replicated-job` services on `docker-mesh`, which replaced SkyPilot. A job
+  has no network, a read-only root, no capabilities and uid 65534; its output
+  comes back as `docker service logs` through the manager, so a box opens no
+  port. `engine.labels.losos.node` places it, `node.labels.losos.window ==
+  open` keeps a rented one inside the seller's window, and its run is never
+  restarted. A box runs any image for its administrators; an edge only the
+  digests its operator listed, paid from a compute order (worst case drawn at
+  the start, the rest given back at the end). `idle/owner.rs` leaves
+  `docker-mesh`'s CPU out of the owner's load, or a rented job would close the
+  window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
 - `edge/registrar/src/{machines,vms,server/vm}` + `backend/machine/` +
   `modules/docker/{machines,fence}.nix` + `modules/edge-vms.nix`: virtual
   machines on the mesh, sold per replica-month through the market with a
@@ -1144,8 +1168,8 @@ blocks explicit `modprobe` (plain `boot.blacklistedKernelModules` does **not** �
 it only stops alias autoloading), `boot.tmp.useTmpfs`, dbus-broker, and systemd
 sandboxing on `nginx`/`lososd`. mDNS is systemd-resolved (`mdns.nix`,
 `losos.mdns.*`, set by modules and kept off the Advanced pane), on every
-physical interface and with LLMNR off; there is no Avahi. Four opt-in flags — `apparmor`,
-`malloc`, `nosmt`, `usbguard` — carry what can break something. Not imported by
+physical interface and with LLMNR off; there is no Avahi. `apparmor` is on; three opt-in flags, `malloc`,
+`nosmt` and `usbguard`, carry what can break something. Not imported by
 `iso`: the live medium needs squashfs. `nix/tests/hardening.nix` asserts both halves,
 including that nothing blocks the kernel surface k3s, rke2, containerd and
 Longhorn need.
