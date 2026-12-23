@@ -32,7 +32,7 @@ mod tests;
 pub use pin::Pin;
 pub use program::Program;
 pub use running::{Running, Stop};
-pub use syncing::{Kept, Syncing, Window};
+pub use syncing::{Kept, Phone, Syncing, Window};
 
 /// One host the keychain holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
