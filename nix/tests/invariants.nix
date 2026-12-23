@@ -20,6 +20,7 @@
 # nix/tests/tpm.nix's.
 {
   pkgs,
+  self,
   lib,
   config,
   # The install configuration as a box that joined the mesh: the tunnel on,
@@ -188,6 +189,7 @@ assert must
 assert must (config.services.k3s.extraKubeletConfig.containerLogMaxSize or null == "10Mi")
   "the pod log cap is missing from the local k3s cluster (modules/logs.nix, modules/cluster.nix)";
 assert import ./invariants/hardening.nix { inherit lib config must; };
+assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix
 # boots the BIOS path and is where that half is exercised.
