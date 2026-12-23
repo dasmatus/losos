@@ -1,6 +1,6 @@
 import {mix, smooth, span} from '../lander/math';
-import {Office} from './office-room';
-import {fade, part, parts, put, type Draw} from './scene';
+import {fade, part, parts, put, type Draw} from './acting';
+import {Office} from './office';
 
 type Point = [number, number];
 

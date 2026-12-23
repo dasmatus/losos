@@ -57,8 +57,8 @@ impl Io {
         match switch {
             Switch::On => {
                 // Asked for here, where the person can answer.
-                self.cloud_password(record, false)?;
-                folder.want(true)?;
+                let user = self.cloud_password(record, false)?.user;
+                folder.of_person(&user)?.want(true)?;
                 background.on()?;
                 self.line(tr!("tui.sync.backgroundOn"));
             }
@@ -78,6 +78,7 @@ impl Io {
         let device = self.computer().device_name(None);
         let mut credential = self.cloud_password(record, false)?;
         loop {
+            let folder = &folder.of_person(&credential.user)?;
             let ways = Watch {
                 pass: Pass {
                     folder,

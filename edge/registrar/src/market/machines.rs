@@ -191,4 +191,6 @@ impl Market {
 }
 
 #[cfg(test)]
+mod refunds;
+#[cfg(test)]
 mod tests;

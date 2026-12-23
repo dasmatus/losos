@@ -1,0 +1,52 @@
+/* The drops where the salmon breaks the surface. --crossed counts the
+ * surfaces behind it; crossing one either way starts a burst there, under
+ * one of two names, since only a new name starts an animation again. */
+[data-part='bursts'] {
+  --been-out: 0;
+  --been-in: 0;
+  display: block;
+  transition: --been-out 0s 1000000s, --been-in 0s 1000000s;
+}
+[data-part='bursts'] > * {
+  position: absolute;
+  display: block;
+  width: 0;
+  height: 0;
+  color: var(--foam);
+}
+[data-part='bursts'] > :first-child {
+  top: calc((800 - 285 + var(--climb-out) * (285 - var(--lake))) * var(--u));
+  left: calc(var(--anchor) * 100cqw);
+}
+[data-part='bursts'] > :last-child {
+  top: calc((464 - 285 + var(--climb-in) * (285 - var(--lake))) * var(--u));
+  left: calc(var(--anchor) * 100cqw);
+}
+@container style(--crossed: 1) or style(--crossed: 2) {
+  [data-part='bursts'] {
+    --been-out: 1;
+    transition-delay: 0s;
+  }
+  [data-part='bursts'] > :first-child {
+    animation: hb-burst 1.333s 0.1s linear;
+  }
+}
+@container style(--crossed: 0) and style(--been-out: 1) {
+  [data-part='bursts'] > :first-child {
+    animation: hb-burst-back 1.333s 0.1s linear;
+  }
+}
+@container style(--crossed: 2) {
+  [data-part='bursts'] {
+    --been-in: 1;
+    transition-delay: 0s;
+  }
+  [data-part='bursts'] > :last-child {
+    animation: hb-burst 1.333s 0.1s linear;
+  }
+}
+@container style(--crossed: 1) and style(--been-in: 1) {
+  [data-part='bursts'] > :last-child {
+    animation: hb-burst-back 1.333s 0.1s linear;
+  }
+}

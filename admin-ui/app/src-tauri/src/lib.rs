@@ -28,6 +28,7 @@ mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod pem;
+mod place;
 mod saved;
 mod setup;
 mod signing;
