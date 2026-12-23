@@ -7,8 +7,9 @@
 # RECORD is the normalised record, ACCOUNT the open account it runs as,
 # DATA the install's folder in that account's data domain, HELD the stack's
 # folder, which only root opens. It writes HELD/next when the record asks for
-# something else than what runs, says `changed` then, and writes the Traefik
-# route of a service with a LAN port, as an app's is.
+# something else than what runs, and says `changed` then, or `waiting` when
+# that is on its way already. ROUTEFILE is where the Traefik route of a
+# service with a LAN port goes, which waits in HELD/next with the rest.
 #
 # The account keeps its 0700 home. Its docker-<account> user gets an ACL:
 # search (no read) on the folders from the home down to DATA, read and write
@@ -24,6 +25,7 @@ pkgs.writeShellApplication {
     pkgs.coreutils
     pkgs.diffutils
     pkgs.jq
+    pkgs.util-linux
   ];
   text = ''
     record="$1" account="$2" data="$3" held="$4" route="$5"
@@ -56,22 +58,15 @@ pkgs.writeShellApplication {
     done < <(jq -r '.secrets[]' <<< "$traits")
     jq --argjson traits "$traits" --argjson names "$names" --arg data "$data" \
       -f ${./service-stack.jq} "$record" > "$held/draft/stack.json"
-    jq -r '"\(.image) "' "$record" > "$held/draft/images.txt"
+    jq -r '"\(.image) - missing"' "$record" > "$held/draft/images.txt"
     : > "$held/draft/archives.txt"
-    sha256sum < "$held/draft/stack.json" > "$held/draft/asked"
-    if cmp -s "$held/draft/asked" "$held/current/asked"; then
-      rm -rf "$held/draft" "$held/next"
-    else
-      rm -rf "$held/next"
-      mv "$held/draft" "$held/next"
-      echo changed
-    fi
-
     # A service's LAN port is opened the way an app's is: a Traefik route file
-    # behind the same lan-only middleware, on a port of the apps' range.
-    umask 022
+    # behind the same lan-only middleware, on a port of the apps' range. It
+    # goes to its place once the stack works (modules/stacks/keep.sh).
     front=$(jq -r '.frontPort // empty' "$record")
     port=$(jq -r '.port // empty' "$record")
+    printf '%s\n' "$route" > "$held/draft/route-file"
+    : > "$held/draft/route"
     if [[ -n "$front" && -n "$port" ]]; then
       jq -n --arg name "losos-store-$id" --arg ep "port-$front" --arg url "http://127.0.0.1:$port" '{
         http: {
@@ -81,10 +76,24 @@ pkgs.writeShellApplication {
           } },
           services: { ($name): { loadBalancer: { servers: [{ url: $url }] } } }
         }
-      }' > "$route.tmp"
-      mv -f "$route.tmp" "$route"
-    else
-      rm -f "$route"
+      }' > "$held/draft/route"
     fi
+    cat "$held/draft/stack.json" "$held/draft/route" | sha256sum > "$held/draft/asked"
+    # A deploy may be running: it reads `work`, which stays as it is, and
+    # takes `next` under this lock (modules/stacks/keep.sh).
+    same() { cmp -s "$held/draft/asked" "$held/$1/asked"; }
+    exec 8> "$(dirname "$held")/.lock"
+    flock 8
+    if same next || { [[ ! -e "$held/next" ]] && same work; }; then
+      rm -rf "$held/draft"
+      echo waiting
+    elif [[ ! -e "$held/work" ]] && same current; then
+      rm -rf "$held/draft" "$held/next"
+    else
+      rm -rf "$held/next"
+      mv "$held/draft" "$held/next"
+      echo changed
+    fi
+    exec 8>&-
   '';
 }

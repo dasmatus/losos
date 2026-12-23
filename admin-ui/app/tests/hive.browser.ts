@@ -126,7 +126,7 @@ await check('a refused pairing names the reason and keeps what was typed', async
   await section.getByLabel('Other box').fill('shed.local');
   await section.getByLabel('Its code').fill('abcdefghijkmnpqrstuv');
   await section.getByRole('button', { name: 'Pair', exact: true }).click();
-  await page.getByText('the code was wrong').waitFor();
+  await page.getByText('the code was wrong', { exact: true }).waitFor();
   assert.equal(await section.getByTestId('hive-peer').count(), 2);
   assert.equal(await section.getByLabel('Other box').inputValue(), 'shed.local');
   await context.close();

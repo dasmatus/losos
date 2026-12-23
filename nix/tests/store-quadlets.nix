@@ -125,7 +125,7 @@ pkgs.runCommand "losos-store-quadlets-test"
     ${runas.records}
     echo '=== sync 1: two MCPs, two services, two refusals ==='
     ${sync}/bin/losos-store-sync
-    count() { find "$qdir" "$stacks" -mindepth 1 -maxdepth 1 | wc -l; }
+    count() { find "$qdir" "$stacks" -mindepth 1 -maxdepth 1 ! -name ".*" | wc -l; }
     [[ "$(count)" == 4 ]] || { echo "FAIL: expected 4 units, got $(count)"; exit 1; }
     [[ -z "$(ls "$udir")" ]] || { echo "FAIL: an old unit is left"; ls "$udir"; exit 1; }
     ${lososd.checks}
@@ -167,7 +167,7 @@ pkgs.runCommand "losos-store-quadlets-test"
            and (.registry | tostring | contains("swordfish") | not)' \
       "$state/mcp/mcp-search.json" > /dev/null || { echo "FAIL: MCP discovery manifest"; exit 1; }
     jq -e '.http.routers["losos-store-svc-notes"].middlewares == ["lan-only@file"]' \
-      "$work/traefik/losos-store-svc-notes.yml" > /dev/null \
+      "$stacks/store-svc-notes/next/route" > /dev/null \
       || { echo "FAIL: service route is not LAN-only"; exit 1; }
 
     echo '=== sync 2: add one MCP, get one more unit ==='
