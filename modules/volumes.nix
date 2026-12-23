@@ -34,7 +34,9 @@ let
 
   firstSubId = user: toString (lib.head user.subUidRanges).startUid;
 
-  # Rootless Docker looks for plugins in its home directory.
+  # Rootless Docker looks for plugins under its configuration directory.
+  plugins = account: pkgs.writeTextDir "docker/plugins/losos.spec" "unix:///run/losos-volumes/${account}.sock";
+
   introduce = account: {
     name = "losos-docker-${account}";
     value = {
@@ -44,10 +46,7 @@ let
       # A volume's mount dies with losos-volumes; restarting Docker with it
       # gives every container a fresh one.
       partOf = [ "losos-volumes.service" ];
-      preStart = ''
-        install -Dm644 ${pkgs.writeText "losos.spec" "unix:///run/losos-volumes/${account}.sock"} \
-          "$HOME/.local/lib/docker/plugins/losos.spec"
-      '';
+      environment.XDG_CONFIG_HOME = "${plugins account}";
     };
   };
 in
