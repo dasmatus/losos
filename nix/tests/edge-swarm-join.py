@@ -25,7 +25,9 @@ start_all()
 
 with subtest("the edge runs a Swarm and holds its worker token"):
     edge.wait_for_unit("losos-registrar.service")
-    edge.wait_for_unit("losos-mesh-swarm.service")
+    # Not wait_for_unit: Docker can miss its first start on a slow machine, and
+    # its restart then takes this unit through "failed" before it runs again.
+    edge.wait_until_succeeds("systemctl is-active losos-mesh-swarm.service", 600)
     edge.succeed(f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx active")
 
 with subtest("the box joins by itself, as a worker"):
@@ -39,6 +41,13 @@ with subtest("a service on the workers runs on the box and answers"):
         " --constraint node.role==worker --network host tiny:1"
     )
     box.wait_until_succeeds("curl -fsS http://127.0.0.1:18080/ | grep -qx from-the-box", 300)
+
+with subtest("the edge's Swarm locks at rest and is opened after a restart"):
+    edge.succeed(f"{docker} info --format '{{{{json .Swarm.Cluster.Spec}}}}' | grep -q '\"AutoLockManagers\":true'")
+    edge.succeed("systemctl kill -s KILL losos-docker-mesh")
+    edge.wait_until_succeeds("journalctl -o cat | grep -qx 'unlocked the Swarm after a restart'", 400)
+    edge.wait_until_succeeds(f"{docker} service ls --format '{{{{.Name}}}}' | grep -qx tiny", 300)
+    retry(joined, timeout_seconds=600)
 
 with subtest("a box that lost its state joins again under its name"):
     old = ready_workers()[0]

@@ -297,6 +297,41 @@ selbst setzt, also hebt eine Box das Label des Edge nie auf.
 `nix/tests/swarm-hivemind.nix` prüft die Labels und das Leeren auf seinen
 drei Boxen.
 
+### Im Ruhezustand gesperrt
+
+Ein Swarm-Manager hat den ganzen Swarm auf der Platte: jeden Dienst, jedes
+Geheimnis und die Stelle, die die Zertifikate der Knoten signiert. Der Swarm
+des Mesh nutzt Dockers Autolock. Damit ist diese Kopie verschlüsselt, und ein
+Daemon, der neu startet, bleibt `locked`, bis er den Schlüssel bekommt.
+
+Den Schlüssel erzeugt Docker. lososd schaltet Autolock in jedem Swarm ein, den
+diese Box verwaltet, und versiegelt den Schlüssel als Zugangsdatum
+`swarm-unlock-key` ([Zugangsdaten](../reference/credentials.md)), an das TPM,
+wenn die Box eines hat. Nach einem Neustart, einem Absturz oder einem Update
+gibt es ihn dem Daemon innerhalb weniger Sekunden. Lässt sich der Schlüssel
+nicht versiegeln, geht Autolock wieder aus, ein Swarm ist also nie mit einem
+Schlüssel gesperrt, den es nirgends gibt. Alle Manager eines Swarms teilen
+sich einen Schlüssel, und jeder versiegelt seine eigene Kopie. Ein Worker hat
+keine Kopie des Swarms und damit nichts zu sperren. Ein Edge, der einen Swarm
+verwaltet, macht dasselbe ohne lososd, in `losos-mesh-swarm`.
+
+Ist der Schlüssel verloren, etwa weil das TPM gelöscht wurde, kann nichts die
+Kopie dieser Box wieder öffnen. Bietet eine gekoppelte Box einen Swarm an,
+gibt die Box ihre gesperrte Kopie auf und tritt als neuer Knoten wieder bei.
+Eine Box, die allein ist, bleibt gesperrt. **Einstellungen → Mesh → Docker
+Swarm** sagt das, und du kannst dort den Swarm verlassen und einen neuen
+starten; die Dienste des alten sind dann weg. Auch bei einem Edge in diesem
+Zustand muss der Betreiber einen neuen Swarm starten.
+
+Die Swarms aus einer Box, in denen die Apps und die Dienste aus dem Store
+laufen ([Stacks](#stacks)), sind nicht so gesperrt. Sie liegen wie alles andere
+auf dem verschlüsselten Volume der Box.
+
+`nix/tests/swarm-lock.nix` prüft, dass der Schlüssel in keiner Datei auf der
+Platte steht, dass der Daemon ohne lososd gesperrt bleibt und dass der Swarm
+und sein Dienst nach einem Neustart des Daemons, einem Absturz und einem
+Neustart der Box wieder da sind.
+
 ## Grenzen
 
 Jeder Daemon-Benutzer hat ab dem Start einen systemd-Benutzermanager, und

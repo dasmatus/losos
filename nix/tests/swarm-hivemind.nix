@@ -13,7 +13,9 @@
 #      .sharing), and the mesh daemon carries its losos.node engine label;
 #   4. a box going down (losos-swarm-drain stopped, as a shutdown does) is
 #      drained first: its task moves, then it comes back active;
-#   5. a box switched off mid-run: the Swarm keeps its quorum and moves the
+#   5. a box whose Swarm key is gone gives up its locked copy and joins the
+#      others again, as a manager;
+#   6. a box switched off mid-run: the Swarm keeps its quorum and moves the
 #      task the dead box ran to a living one, which answers.
 #
 # What it does not prove: the service is stateless. No data moves with it;

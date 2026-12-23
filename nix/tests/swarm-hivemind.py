@@ -125,6 +125,24 @@ with subtest("a box going down is drained first, and comes back active"):
     where.succeed("systemctl start losos-swarm-drain")
     until(f"{where.name} active again", lambda: node_says(where, ".Spec.Availability") == "active")
 
+with subtest("a box whose Swarm key is gone joins again by itself"):
+    for node in boxes:
+        node.succeed("test -s /etc/credstore.encrypted/swarm-unlock-key")
+    old = gamma.succeed(f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip()
+    gamma.succeed(
+        "systemctl stop lososd",
+        "rm /etc/credstore.encrypted/swarm-unlock-key",
+        "systemctl restart losos-docker-mesh",
+    )
+    gamma.wait_until_succeeds(f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx locked", 300)
+    gamma.succeed("systemctl start lososd")
+    until("gamma under a new node id", lambda: formed() and gamma.succeed(
+        f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip() not in ("", old))
+    gamma.succeed("journalctl -u lososd | grep -q 'no key on this box opens its Swarm'")
+    # Its first join is often refused, before its port is open to the others;
+    # the managers clear that nameless entry after five minutes.
+    until("only living entries", lambda: len(nodes_seen(alpha)) == 3)
+
 with subtest("a box switched off: the Swarm moves its task and keeps answering"):
     task = alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").strip()
     victim = next(n for n in boxes if n.name == task)

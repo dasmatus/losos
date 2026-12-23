@@ -4,7 +4,8 @@
 #
 #   losos-mesh-swarm   starts the Swarm on the edge's LAN address and
 #                      writes the worker join token the registrar hands to
-#                      enrolled boxes over /cluster/join.
+#                      enrolled boxes over /cluster/join. The Swarm locks
+#                      at rest; its key is sealed here (docker/edge-lock.nix).
 #   losos-mesh-window  every minute, labels each enrolled box's node
 #                      losos.window=open or closed by its compute window.
 #
@@ -36,8 +37,11 @@ let
     DOCKER_HOST = "unix:///run/losos-docker/mesh/docker.sock";
   };
   needs = [ "losos-docker-mesh.service" ];
+  atRest = import ./docker/edge-lock.nix;
   window = pkgs.writeShellScript "losos-mesh-window" ''
     set -euo pipefail
+    # The daemon may have restarted since the last minute.
+    ${atRest.unlock}
     windows=/var/lib/losos-registrar/compute-windows.json
     [ -e "$windows" ] || exit 0
     in_window() {
@@ -93,19 +97,23 @@ in
       requires = needs;
       environment = docker;
       path = [
+        config.systemd.package
         pkgs.coreutils
         pkgs.docker-client
         pkgs.gnugrep
       ];
       script = ''
         set -eu
+        set -o pipefail
         ${import ./docker/wait.nix}
+        ${atRest.unlock}
         state=$(docker info --format '{{.Swarm.LocalNodeState}}')
         if [ "$state" != "active" ]; then
           docker swarm init \
             --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \
             --listen-addr 0.0.0.0:2377
         fi
+        ${atRest.lock}
         if ! docker network inspect losos-mesh >/dev/null 2>&1; then
           docker network create --driver overlay --opt encrypted --attachable losos-mesh
         fi
@@ -130,6 +138,7 @@ in
       requires = [ "losos-mesh-swarm.service" ];
       environment = docker;
       path = [
+        config.systemd.package
         pkgs.coreutils
         pkgs.docker-client
         pkgs.jq

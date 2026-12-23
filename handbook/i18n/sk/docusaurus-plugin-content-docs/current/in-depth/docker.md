@@ -274,6 +274,38 @@ nenastavuje, takže box štítok od brány nikdy nezruší.
 `nix/tests/swarm-hivemind.nix` overuje štítky a vyprázdnenie na svojich
 troch boxoch.
 
+### Zamknutý na disku
+
+Manager Swarmu má na disku celý Swarm: každú službu, každé tajomstvo aj
+autoritu, ktorá podpisuje certifikáty uzlov. Swarm siete mesh používa autolock
+Dockera, takže táto kópia je zašifrovaná a démon, ktorý sa znova spustí,
+ostane `locked`, kým nedostane kľúč.
+
+Kľúč vytvorí Docker. lososd zapne autolock v každom Swarme, ktorý tento box
+spravuje, a kľúč zapečatí ako prihlasovací údaj `swarm-unlock-key`
+([Prihlasovacie údaje](../reference/credentials.md)), do TPM, ak ho box má. Po
+reštarte, páde alebo aktualizácii ho démonovi dá do niekoľkých sekúnd. Ak sa
+kľúč nedá zapečatiť, autolock sa zase vypne, takže Swarm nikdy nie je
+zamknutý kľúčom, ktorý nikde nie je. Všetci manageri Swarmu majú jeden
+spoločný kľúč a každý si zapečatí svoju kópiu. Worker kópiu Swarmu nemá, takže
+nemá čo zamykať. Brána, ktorá spravuje Swarm, robí to isté bez lososd, v
+`losos-mesh-swarm`.
+
+Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto boxu už
+nič neotvorí. Keď spárovaný box ponúka Swarm, box sa svojej zamknutej kópie
+vzdá a pripojí sa znova ako nový uzol. Box, ktorý je sám, ostane zamknutý.
+**Nastavenia → Mesh → Docker Swarm** to ukáže a môžete tam Swarm opustiť a
+vytvoriť nový; služby toho starého sú preč. Aj pri bráne v tomto stave musí
+nový Swarm vytvoriť jej prevádzkovateľ.
+
+Swarmy z jedného boxu, v ktorých bežia aplikácie a služby z obchodu
+([Stacky](#stacky)), takto zamknuté nie sú. Sú na zašifrovanom zväzku boxu ako
+všetko ostatné.
+
+`nix/tests/swarm-lock.nix` overuje, že kľúč nie je v žiadnom súbore na disku,
+že démon bez lososd ostane zamknutý a že Swarm aj jeho služba sa vrátia po
+reštarte démona, po páde aj po reštarte boxu.
+
 ## Obmedzenia
 
 Každý používateľ démona má od štartu používateľského správcu systemd a Docker

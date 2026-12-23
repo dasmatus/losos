@@ -16,11 +16,11 @@ import { intlTag } from "@/lib/i18n";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
 import {
-  APP_ORDER,
-  appTitle,
+  APP_ORDER, appTitle,
   credentialDetail,
   credentialRotateEffect,
   credentialTitle,
+  madeHere,
 } from "./pane-credentials-words";
 import { useCredentials, type CredentialsData } from "./use-credentials";
 
@@ -177,8 +177,8 @@ function AppSection({
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug text-muted">
               {c.set ? (
-                <Badge variant={c.source === "box" ? "local" : "neutral"}>
-                  {t(c.source === "box" ? "credentials.badge.box" : "credentials.badge.owner")}
+                <Badge variant={madeHere(c) ? "local" : "neutral"}>
+                  {t(madeHere(c) ? "credentials.badge.box" : "credentials.badge.owner")}
                 </Badge>
               ) : (
                 <Badge variant={c.source === "box" ? "crit" : "neutral"}>

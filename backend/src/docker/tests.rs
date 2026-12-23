@@ -3,6 +3,8 @@ use super::{Account, Daemon, Engine, Swarm, SwarmJoin, SwarmNode};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::sync::mpsc;
+mod autolock_tests;
+mod lock_tests;
 mod offer_tests;
 mod overlay_tests;
 mod prune_tests;
