@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn zeros_carry_no_data() {
-        assert!(Block::new(1, Version(1), vec![0; 4096]).data.is_empty());
+        assert_eq!(Block::new(1, Version(1), vec![0; 4096]).data.len(), 0);
         assert_eq!(Block::new(1, Version(1), vec![1; 4096]).data.len(), 4096);
     }
 }
