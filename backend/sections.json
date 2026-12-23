@@ -56,6 +56,7 @@
     "GET /api/jobs/{id}/logs": "admin",
     "POST /api/jobs/{id}/stop": "admin",
     "GET /api/swarm": "signed-in",
+    "GET /api/swarm/net": "signed-in",
     "POST /api/swarm/init": "admin",
     "POST /api/swarm/join": "admin",
     "POST /api/swarm/leave": "admin",

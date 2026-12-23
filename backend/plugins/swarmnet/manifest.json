@@ -1,0 +1,20 @@
+{
+  "name": "swarmnet",
+  "description": "Swarm networking on rootless Docker: which boxes the encrypted data path reaches, and the load balancing behind service addresses and published ports.",
+  "routes": [{ "method": "GET", "path": "/api/swarm/net" }],
+  "files": [{ "path": "${LOSOS_SWARM_NET_DIR:-/run/losos-swarm-net}", "access": "rw" }],
+  "exec": ["curl"],
+  "http": [
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/notshared/docker.sock",
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/shared/docker.sock",
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/kindashared/docker.sock",
+    "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/mesh/docker.sock"
+  ],
+  "timers": [{ "name": "start" }, { "name": "sync", "every": 3 }],
+  "limits": { "memoryMiB": 64, "timeoutSecs": 60 },
+  "config": {
+    "dir": "${LOSOS_SWARM_NET_DIR:-/run/losos-swarm-net}",
+    "docker": "${LOSOS_DOCKER_DIR:-/run/losos-docker}",
+    "port": "${LOSOS_SWARM_NET_PORT:-4790}"
+  }
+}

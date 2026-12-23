@@ -35,7 +35,7 @@ Kubernetes-Control-Plane:
 | Auffinden & Lastverteilung | eingebauter Lastverteiler und interne DNS-Dienstsuche |
 | Transport           | verschlüsseltes, anfügbares Overlay-Netz `losos-mesh`     |
 | Speicher            | Hivemind bündelt Speicher über `losos-mesh`               |
-| Ports               | 2377/tcp (Manager), 7946/tcp+udp (Gossip), 4789/udp (VXLAN) |
+| Ports               | 2377/tcp (Manager), 7946/tcp+udp (Gossip), 4790/udp (Overlays), 4790/tcp (öffentlicher Schlüssel) |
 
 :::warning[Halte deine eigenen Dienste aus dem Mesh heraus]
 Deine eigenen Apps laufen auf den rootless Docker-Daemons der Box, nicht im

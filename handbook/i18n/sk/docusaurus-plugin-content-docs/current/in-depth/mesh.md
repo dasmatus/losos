@@ -34,7 +34,7 @@ vrstvy Kubernetes:
 | Objavovanie a vyvažovanie | vstavaný load balancer a interné DNS vyhľadávanie služieb |
 | Prenos              | šifrovaná pripojiteľná prekryvná sieť `losos-mesh`         |
 | Úložisko            | Hivemind spája úložisko cez `losos-mesh`                   |
-| Porty               | 2377/tcp (správca), 7946/tcp+udp (gossip), 4789/udp (VXLAN) |
+| Porty               | 2377/tcp (správca), 7946/tcp+udp (gossip), 4790/udp (prekryvné siete), 4790/tcp (verejný kľúč) |
 
 :::warning[Držte vlastné služby mimo siete mesh]
 Vaše vlastné aplikácie bežia na vlastných rootless daemonoch Docker zariadenia,

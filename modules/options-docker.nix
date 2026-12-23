@@ -6,6 +6,7 @@
     ./docker.nix
     ./swarm-drain.nix
     ./docker/apparmor.nix
+    ./docker/swarm-net.nix
   ];
 
   options.losos.docker = {

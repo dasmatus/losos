@@ -65,6 +65,8 @@ The others cannot, and the pane says why:
 - LosOS Mail's secret: the admin pages hold it from the moment they start.
   The secret the admin pages ask LosOS Login with is made again on its own
   whenever it needs to be.
+- The key of the mesh's Docker networks: the other boxes know this box by it,
+  so a new one would change its address there.
 - The bucket's keys: you type those on the Backup pane, which the
   Credentials pane links to.
 
