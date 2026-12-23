@@ -42,27 +42,6 @@ own_swarm() {
   exec 9>&-
 }
 
-# Every image of a stack on the box before its services start, so a wrong
-# name or no way out is said as that, and not as a task that never runs.
-have_images() {
-  local archive image platform try
-  while read -r archive; do
-    [[ -n "$archive" ]] || continue
-    docker load --quiet --input "$archive" > /dev/null
-  done < "$1/archives.txt"
-  while read -r image platform; do
-    [[ -n "$image" ]] || continue
-    docker image inspect "$image" > /dev/null 2>&1 && continue
-    for try in 1 2 3; do
-      say "fetching $image"
-      docker pull --quiet ${platform:+--platform "$platform"} "$image" > /dev/null && continue 2
-      sleep $((try * 5))
-    done
-    say "The image $image could not be fetched."
-    return 1
-  done < "$1/images.txt"
-}
-
 # Start a service before its old copy stops only when that can work: an image
 # that says it listens or keeps data must stop first, whatever its file says.
 settle_order() {

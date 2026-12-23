@@ -1,4 +1,4 @@
-# losos-stack, part two (modules/stacks.nix): sending a stack to the Swarm
+# losos-stack, part three (modules/stacks.nix): sending a stack to the Swarm
 # and seeing how it went. `docker stack deploy` ends well even when Swarm
 # rolls the update back, so the services themselves are asked.
 services() {
@@ -57,8 +57,10 @@ settled() {
   return 1
 }
 
-# The page's port answers on the box, for an app that has one.
+# The version's own port answers on the box, for an app that has one.
 answers() {
+  local port
+  port=$(< "$1/port")
   [[ -n "$port" ]] || return 0
   local until=$((SECONDS + 300))
   until (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do
@@ -69,5 +71,5 @@ answers() {
 
 send() {
   (cd "$1" && docker stack deploy --detach=true --prune --resolve-image never \
-    --compose-file stack.json "$name" >&2) && settled && answers
+    --compose-file stack.json "$name" >&2) && settled && answers "$1"
 }

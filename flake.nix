@@ -999,6 +999,7 @@
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
+        losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh, ciphertext only on the edge.
@@ -1006,9 +1007,8 @@
         # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
-        # The text search behind the admin palette: the cloud index pass in
-        # its sandbox, PDFs, a changed file, the Git search and who may ask
-        # (nix/tests/search.nix).
+        # The text search behind the admin palette: the cloud index pass in its
+        # sandbox, PDFs, a changed file, the Git search and who may ask.
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {

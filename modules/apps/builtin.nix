@@ -1,6 +1,7 @@
 # The box's own apps (losos.apps.builtin): shaped like an installed one
 # at every boot, from the store, then deployed; a path on the front door
-# (nginx) for the ones that ask for it.
+# (nginx) for the ones that ask for it. One no longer listed is taken
+# away by builtin-gone.nix, which knows it by its `builtin` mark.
 {
   pkgs,
   lib,
@@ -46,6 +47,7 @@ in
             --taken=${lib.escapeShellArg (lib.concatStringsSep "," builtinTaken)} \
             --report="$report" --source ${builtinSource name b}/files \
             < ${builtinSource name b}/compose.json
+          touch /var/lib/losos-stacks/held/app-${name}/builtin
           ${lib.getExe deploy} up notshared app-${name} ${toString (builtinPort b)}
         '';
       }
