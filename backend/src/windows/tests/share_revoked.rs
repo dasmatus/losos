@@ -1,4 +1,10 @@
 use super::*;
+use crate::signon::token::Token;
+
+/// A password made here: one written in would read as a real secret.
+fn password() -> Secret {
+    Secret::new(Token::fresh().unwrap().expose())
+}
 
 /// A box whose `smbcontrol` writes down what it was told.
 fn told() -> (Box_, PathBuf) {
@@ -19,8 +25,8 @@ fn an_old_sign_in_goes_even_when_the_shares_cannot_be_written() {
     let eva = account("eva", "$argon-2", &[]);
     let oma = account("oma", "$argon-3", &[]);
     let both = [eva.clone(), oma.clone()];
-    b.w.learn(&eva, &Secret::new("another"), &both);
-    b.w.learn(&oma, &Secret::new("third"), &both);
+    b.w.learn(&eva, &password(), &both);
+    b.w.learn(&oma, &password(), &both);
     // Nothing for the people who stay can be written without the cloud.
     std::fs::remove_dir_all(b.root.join("cloud")).unwrap();
     let mut out = eva.clone();
@@ -39,8 +45,8 @@ fn a_share_taken_away_is_closed_for_whoever_is_connected() {
     let eva = account("eva", "$argon-2", &[]);
     let oma = account("oma", "$argon-3", &[]);
     let both = [eva.clone(), oma.clone()];
-    b.w.learn(&eva, &Secret::new("another"), &both);
-    b.w.learn(&oma, &Secret::new("third"), &both);
+    b.w.learn(&eva, &password(), &both);
+    b.w.learn(&oma, &password(), &both);
     assert!(!read(log.clone()).contains("close-share"));
 
     let held = account("eva", "$argon-2", &[TWO_FACTOR]);

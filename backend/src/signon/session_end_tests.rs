@@ -14,6 +14,11 @@ use super::token::Token;
 use crate::people::People;
 use crate::setup::Secret;
 
+/// A password that is nobody's.
+fn guess() -> String {
+    Token::fresh().expect("random").expose().to_owned()
+}
+
 struct Fixture {
     dir: tempfile::TempDir,
     service: Service,
@@ -130,7 +135,8 @@ fn not_knowing_the_second_step_keeps_the_box_closed() {
 #[test]
 fn guesses_from_elsewhere_do_not_keep_the_person_out() {
     let f = Fixture::new();
-    let wrong = |address: &str, at| f.service.sign_in("eva", "Not-It-123", address, false, at);
+    let guess = guess();
+    let wrong = |address: &str, at| f.service.sign_in("eva", &guess, address, false, at);
     for at in 0..3 {
         assert_eq!(wrong("192.0.2.66", at), Err(Refusal::Wrong));
     }
@@ -144,7 +150,8 @@ fn a_known_browser_is_let_in_past_every_ban_but_its_own() {
     f.sign_in("127.0.0.1".into(), 0).expect("signed in");
     let browser = f.service.greet_browser(None, "eva", 0).expect("known");
     // Guesses from many addresses, the person's own among them.
-    let wrong = |origin: Origin<'_>, at| f.service.sign_in("eva", "Not-It-123", origin, false, at);
+    let guess = guess();
+    let wrong = |origin: Origin<'_>, at| f.service.sign_in("eva", &guess, origin, false, at);
     for source in 0..30 {
         let address = format!("198.51.100.{}", source / 3);
         let _ = wrong(address.as_str().into(), 1);
