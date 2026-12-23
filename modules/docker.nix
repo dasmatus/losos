@@ -30,7 +30,10 @@
 # runtime is krun: crun called by that name boots each container as a small
 # virtual machine of its own (libkrun), and the container's sockets are
 # carried out to the daemon's namespace (TSI), so host networking holds.
-# Without /dev/kvm, or with losos.docker.kvm off, it is runc as before.
+# Without /dev/kvm, or with losos.docker.kvm off, it is runc.
+#
+# AppArmor: both runtimes stand behind a front that puts each container under
+# a profile the host loaded (docker/apparmor.nix, docker/runtimes.nix).
 #
 # cgroupfs: the daemon has no systemd user manager to ask for scopes, so
 # containers land in the unit's own delegated cgroup and the unit's limits
@@ -63,11 +66,6 @@ let
 
   run = account: "/run/losos-docker/${account}";
 
-  # crun picks its krun handler from the name it is called by.
-  krun = pkgs.runCommand "losos-krun" { } ''
-    mkdir -p $out/bin
-    ln -s ${pkgs.crun}/bin/crun $out/bin/krun
-  '';
   state = account: "/var/lib/losos-docker/${account}";
 
   # The daemon, inside rootlesskit's namespaces. The flags that matter:
@@ -94,9 +92,9 @@ let
       "--ip6tables=false"
       "--exec-opt"
       "native.cgroupdriver=cgroupfs"
-      "--add-runtime"
-      "krun=${krun}/bin/krun"
-    ];
+    ]
+    + " "
+    + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; });
 
   # The default runtime is picked at each start, so a box that gains or
   # loses /dev/kvm follows on its next boot.
@@ -133,7 +131,11 @@ let
     value = {
       description = "Rootless Docker for ${account}";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network-online.target" ];
+      # The profiles are in the kernel before the first container is.
+      after = [
+        "network-online.target"
+        "apparmor.service"
+      ];
       wants = [ "network-online.target" ];
       # newuidmap and newgidmap are setuid wrappers; rootlesskit finds
       # them, pasta and the rest on PATH.
