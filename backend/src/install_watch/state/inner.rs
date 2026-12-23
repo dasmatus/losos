@@ -1,8 +1,9 @@
 //! The locked state inside [`super::WatchState`] and how it becomes a snapshot.
 
-use super::{InstallStatus, LogEntry, StepStatus, WatchSnapshot, WatchStep};
+use super::clock::Clock;
+use super::{InstallStatus, LogEntry, WatchSnapshot, WatchStep};
+use crate::install_watch::measure::Measure;
 use std::collections::VecDeque;
-use std::time::Instant;
 
 pub(super) struct Inner {
     pub(super) status: InstallStatus,
@@ -18,41 +19,27 @@ pub(super) struct Inner {
     pub(super) addresses: Vec<String>,
     pub(super) logs: VecDeque<LogEntry>,
     pub(super) next_seq: u64,
-    pub(super) started: Instant,
-    pub(super) succeeded: bool,
+    pub(super) clock: Clock,
+    pub(super) measure: Option<Measure>,
 }
 
 impl Inner {
     pub(super) fn snapshot(&self) -> WatchSnapshot {
-        let done = self
-            .steps
-            .iter()
-            .filter(|step| step.status == StepStatus::Done)
-            .count();
-        let active = self
-            .steps
-            .iter()
-            .filter(|step| step.status == StepStatus::Active)
-            .count();
-        let percent = if self.succeeded {
-            100
-        } else if self.steps.is_empty() {
-            0
-        } else {
-            let value = (done.saturating_mul(100) + active.saturating_mul(50)) / self.steps.len();
-            u8::try_from(value.min(99)).unwrap_or(99)
-        };
+        let mut steps = self.steps.clone();
+        for (index, step) in steps.iter_mut().enumerate() {
+            step.elapsed_secs = self.clock.step(index);
+        }
         WatchSnapshot {
             status: self.status.clone(),
-            steps: self.steps.clone(),
+            steps,
             current_step: self.current_step,
-            progress_percent: percent,
+            measure: self.measure,
             drives: self.drives.clone(),
             tpm: self.tpm,
             host_name: self.host_name.clone(),
             activity: self.activity.clone(),
             network_wait_secs: self.network_wait_secs,
-            elapsed_secs: self.started.elapsed().as_secs(),
+            elapsed_secs: self.clock.elapsed(),
             error: self.error.clone(),
             rebooting: self.rebooting,
             addresses: self.addresses.clone(),

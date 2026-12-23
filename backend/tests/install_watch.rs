@@ -66,22 +66,11 @@ fn empty_and_ansi_only_lines_are_dropped() {
 }
 
 #[test]
-fn progress_counts_done_and_active_steps() {
-    let state = fixture();
-    assert_eq!(state.snapshot().progress_percent, 25);
-    state.update_progress(1, Some("Now".to_owned()), None);
-    let snapshot = state.snapshot();
-    assert_eq!(snapshot.progress_percent, 75);
-    assert_eq!(snapshot.current_step, 1);
-}
-
-#[test]
 fn succeeded_and_failed_are_terminal() {
     let state = fixture();
     state.mark_succeeded(true);
     let snapshot = state.snapshot();
     assert_eq!(snapshot.status, InstallStatus::Succeeded);
-    assert_eq!(snapshot.progress_percent, 100);
     assert!(snapshot.rebooting);
     assert!(snapshot
         .steps
