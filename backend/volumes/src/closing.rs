@@ -82,7 +82,8 @@ impl Mounts {
         }
     }
 
-    /// Close what nobody uses any more and drop what was lost.
+    /// Close what nobody uses any more, or an account that was switched
+    /// off, and drop what was lost.
     pub async fn sweep(&self) {
         for slot in self.all().await {
             // One being mounted or closed right now is not for the sweep.
@@ -94,7 +95,7 @@ impl Mounts {
             };
             if active.writer.is_over() {
                 self.drop_lost(&mut slot).await;
-            } else if active.users.is_empty() {
+            } else if active.users.is_empty() || !self.admitted(&active.account) {
                 if let Err(error) = self.close(&mut slot).await {
                     tracing::warn!("{error:#}");
                 }
