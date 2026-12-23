@@ -45,32 +45,31 @@ export interface JobRules {
 /** Where a job goes: a box of this Swarm, or the mesh through the edge. */
 export type JobPlace = { kind: "box"; node: string } | { kind: "mesh"; paid: boolean };
 
-export interface JobsView {
-  /** Null when this box manages no Swarm. */
+/** The box's own jobs; `boxes` is null when it manages no Swarm. */
+export interface OwnJobs {
   boxes: JobBox[] | null;
-  own: Job[];
-  /** Null when no edge runs jobs. */
+  jobs: Job[];
+}
+
+/** The jobs rented through the edge; `rules` is null when none runs jobs. */
+export interface RentedJobs {
   rules: JobRules | null;
-  rented: Job[];
+  jobs: Job[];
 }
 
-interface Rented {
-  rules?: JobRules;
-  jobs?: Job[];
+export interface JobsView {
+  boxes: JobBox[] | null;
+  rules: JobRules | null;
 }
 
-/** Both lists. An edge that does not answer leaves the box's own standing. */
-export async function getJobs(signal: AbortSignal): Promise<JobsView> {
-  const [own, rented] = await Promise.all([
-    swarmCall<{ boxes?: JobBox[] | null; jobs?: Job[] }>("/api/jobs", { method: "GET", signal }),
-    swarmCall<Rented>("/api/market/jobs", { method: "GET", signal }).catch((): Rented => ({})),
-  ]);
-  return {
-    boxes: own.boxes ?? null,
-    own: own.jobs ?? [],
-    rules: rented.rules ?? null,
-    rented: rented.jobs ?? [],
-  };
+export async function getOwnJobs(signal: AbortSignal): Promise<OwnJobs> {
+  const own = await swarmCall<Partial<OwnJobs>>("/api/jobs", { method: "GET", signal });
+  return { boxes: own.boxes ?? null, jobs: own.jobs ?? [] };
+}
+
+export async function getRentedJobs(signal: AbortSignal): Promise<RentedJobs> {
+  const rented = await swarmCall<Partial<RentedJobs>>("/api/market/jobs", { method: "GET", signal });
+  return { rules: rented.rules ?? null, jobs: rented.jobs ?? [] };
 }
 
 export function startJob(place: JobPlace, ask: JobAsk): Promise<Job> {

@@ -1,6 +1,6 @@
 # losos-store-sync, part three (modules/store/sync.nix): every record as a
 # Podman quadlet (an MCP server) or a stack (a service).
-expected=() changed=()
+expected=() changed=() waiting=()
 # The account's data root; only an account open on this box has one.
 root_of() {
   jq -e --arg account "$1" 'index($account) != null' <<< "$accounts" > /dev/null || return 1
@@ -58,6 +58,7 @@ for id in $ids; do
       "$traefikDir/losos-store-$id.yml")
     printf '%s\n' "$runAs" > "$held/account"
     [[ "$said" != changed ]] || changed+=("$unit.service")
+    [[ "$said" != waiting ]] || waiting+=("$unit.service")
     # Its values are in the stack and Swarm's secrets; an older box kept
     # them here.
     rm -rf "$state/credentials/$id"

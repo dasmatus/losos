@@ -5,6 +5,8 @@
 mod docker;
 #[path = "rented_jobs/rig.rs"]
 mod rig;
+#[path = "rented_jobs/trouble.rs"]
+mod trouble;
 
 pub mod common;
 
