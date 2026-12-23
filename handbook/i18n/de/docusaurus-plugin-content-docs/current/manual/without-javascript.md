@@ -77,9 +77,11 @@ stehen, wenn dein System weniger Bewegung wünscht.
 ## Dieses Handbuch \{#this-handbook}
 
 Das Handbuch lässt sich auch ohne JavaScript lesen, auf der Box und im Web.
-Auf dem Handy öffnet der Menüknopf die Kapitel als Seitenblatt. Ein Kapitel
-in der Seitenleiste öffnet seine eigene Seite, und **Auf dieser Seite**, das
-Sprachmenü und Hell, Dunkel oder die Wahl des Browsers funktionieren. Ein
-gewähltes Aussehen gilt nur für die Seite, auf der du es gewählt hast. Die
+Auf dem Handy öffnet **Mehr** in der Leiste unten die Kapitel als
+Seitenblatt. Ein Kapitel in der Seitenleiste klappt an Ort und Stelle auf,
+und **Auf dieser Seite**, das Sprachmenü und Hell, Dunkel oder die Wahl des
+Browsers funktionieren. Das gilt auch für den Knopf, der die Seitenleiste
+einklappt. Ein gewähltes Aussehen und eine eingeklappte Leiste gelten nur
+für die Seite, auf der du sie gewählt hast. Die
 Suche braucht JavaScript, darum öffnet das Suchfeld stattdessen eine Liste
 aller Seiten, die die Suchfunktion deines Browsers durchsucht.

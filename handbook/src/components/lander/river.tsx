@@ -10,6 +10,7 @@ import leap from './leap.module.css';
 import {useSalmonHome} from './leaving';
 import {RiverScene, type Stage} from './river-scene';
 import styles from './river.module.css';
+import {Bursts, Flooding, Leaping} from './no-script';
 import {Behind, Ground} from './world';
 
 function Opening(): ReactNode {
@@ -82,7 +83,7 @@ export function River(): ReactNode {
   }, []);
   useSalmonHome(coho, leap.flyer);
   return (
-    <section ref={section} className={clsx(styles.river, leap.river)}>
+    <section ref={section} className={clsx(styles.river, leap.river)} data-scene="river">
       <div className={styles.pin}>
         <div className={styles.picture} data-part="picture" aria-hidden="true">
           <Behind />
@@ -98,6 +99,7 @@ export function River(): ReactNode {
           />
           <canvas className={clsx(styles.layer, styles.mosaic)} data-part="crest" />
           <canvas className={clsx(styles.layer, styles.spray)} data-part="spray" />
+          <Bursts />
         </div>
         <ol className={styles.captions}>
           <Words from={-1} to={0.1} on>
@@ -111,15 +113,18 @@ export function River(): ReactNode {
           ))}
         </ol>
         <canvas className={clsx(styles.layer, styles.flood)} data-part="flood" aria-hidden="true" />
+        <Flooding />
       </div>
       <canvas
         ref={flyer}
         className={leap.flyer}
         width={640}
         height={300}
+        data-part="flyer"
         data-salmon=""
         aria-hidden="true"
       />
+      <Leaping />
     </section>
   );
 }

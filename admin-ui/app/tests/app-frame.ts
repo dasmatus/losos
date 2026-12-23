@@ -40,9 +40,14 @@ export const bar = (controls: string, icons = {}): Bar => ({
 });
 
 /** The app's own drawings, read from the file that holds them. */
-const rust = await Bun.file(`${src}/frame.rs`).text();
-const path = (name: string) => new RegExp(`"${name}",[^"]*(?:"tui[^"]*"\\),\\s*|String::new\\(\\), )"([^"]+)"`).exec(rust)?.[1];
-const named = (name: string, label: string) => ({ name, label, path: path(name) ?? 'M2 2h12v12H2z' });
+const rust = await Bun.file(`${src}/frame/look.rs`).text();
+const path = (name: string) => {
+  const found = new RegExp(`"${name}",[^"]*(?:"tui[^"]*"\\),\\s*|String::new\\(\\), )"([^"]+)"`).exec(rust)?.[1];
+  if (!found) throw new Error(`src/frame/look.rs has no drawing for ${name}`);
+  return found;
+};
+const button = (name: string, label: string) => ({ name, label });
+const named = (name: string, label: string) => ({ ...button(name, label), path: path(name) });
 const look = (controls: string, style = 'gnome') => ({
   bar: bar(controls),
   look: style,
@@ -51,7 +56,7 @@ const look = (controls: string, style = 'gnome') => ({
   grip: 40,
   drawings,
   sync: { off: named('sync-on', 'Sync files to this device'), on: named('open-folder', ''), stop: named('sync-off', 'Stop syncing') },
-  window: [named('minimize', 'Minimize'), named('maximize', 'Maximize'), named('close', 'Close')],
+  window: [button('minimize', 'Minimize'), button('maximize', 'Maximize'), button('close', 'Close')],
   actions: [named('set-up', 'Set up this computer'), named('switch-box', 'Switch box')],
 });
 

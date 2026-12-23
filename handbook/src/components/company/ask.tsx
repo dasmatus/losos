@@ -1,6 +1,7 @@
 import React, {type ReactNode} from 'react';
 import clsx from 'clsx';
-import {useScene, type Draw} from './scene';
+import type {Draw} from './acting';
+import {useScene} from './scene';
 import styles from './ask.module.css';
 
 /** The ground a question stands on. */
