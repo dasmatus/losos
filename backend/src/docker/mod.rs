@@ -12,6 +12,7 @@ mod hive;
 pub mod mesh;
 mod offer;
 mod overlay;
+mod promote;
 mod prune;
 mod swarm;
 mod tend;
