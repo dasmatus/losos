@@ -160,8 +160,9 @@ fn a_link_is_left_alone() {
 fn one_program_syncs_a_folder_at_a_time() {
     let pair = Pair::new();
     let folder = pair.folder();
-    let held = folder.lock().unwrap();
-    assert_eq!(folder.lock().err().unwrap().code, "losos::sync::running");
-    drop(held);
+    {
+        let _held = folder.lock().unwrap();
+        assert_eq!(folder.lock().err().unwrap().code, "losos::sync::running");
+    }
     folder.lock().unwrap();
 }

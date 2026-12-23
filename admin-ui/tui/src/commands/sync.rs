@@ -86,9 +86,10 @@ impl Io {
                     device: &device,
                 },
             };
-            let held = folder.lock()?;
-            let first = ways.once(|status| self.passing(status));
-            drop(held);
+            let first = {
+                let _held = folder.lock()?;
+                ways.once(|status| self.passing(status))
+            };
             match first {
                 Err(problem) if problem.code == "losos::sync::password" => {
                     // Revoked on the box, or the box was set up again.
