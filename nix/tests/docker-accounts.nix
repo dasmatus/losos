@@ -1,19 +1,20 @@
 # nixos-test-vms config for rootless Docker per account (modules/docker.nix).
 #
 # Two boxes on one LAN: `a` shares its storage in a mesh (the shared side is
-# live), `b` shares nothing. Nothing comes from a registry: one busybox
-# image, built here, is loaded from the store. The test checks:
+# live), `b` shares nothing but takes part in the mesh's Swarm. Nothing comes
+# from a registry: one busybox image, built here, is loaded from the store.
+# The test checks:
 #
 #   1. each box runs a daemon for exactly the accounts that are live: `a`
 #      for notshared and shared, `b` for notshared alone, none for
-#      kindashared;
+#      kindashared, and each one more for the mesh;
 #   2. each daemon runs as its homeless docker-<account> user (no home, no
 #      login shell), and so do containerd and the containers' own
 #      processes: a container's root is that user, never the host's root;
 #   3. the socket is in a 0700 folder of the daemon user's: root opens it,
 #      another user and the account itself do not;
 #   4. a container on the host network answers on the box's LAN address;
-#   5. the notshared daemons of the two boxes form a Swarm (a manager, a
+#   5. the mesh daemons of the two boxes form a Swarm (a manager, a
 #      worker) and run a global service that answers on both boxes;
 #   6. a daemon restarted keeps its images (state under /var/lib);
 #   7. krun is offered and is the default only where KVM can run it (the
@@ -60,6 +61,7 @@ let
     };
     losos = {
       docker.enable = true;
+      docker.mesh = true;
       sharingMyStorage = shares;
       cluster.enable = shares;
     };
@@ -89,17 +91,18 @@ pkgs.testers.runNixOSTest {
         m.start()
         m.wait_for_unit("multi-user.target")
         m.wait_until_succeeds(f"{at('notshared')} info >/dev/null", timeout=900)
+        m.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
     a.wait_until_succeeds(f"{at('shared')} info >/dev/null", timeout=900)
 
     with subtest("a daemon for each live account and no other"):
-        a.succeed("systemctl is-active losos-docker-notshared losos-docker-shared")
+        a.succeed("systemctl is-active losos-docker-notshared losos-docker-shared losos-docker-mesh")
         a.fail("systemctl cat losos-docker-kindashared")
-        b.succeed("systemctl is-active losos-docker-notshared")
+        b.succeed("systemctl is-active losos-docker-notshared losos-docker-mesh")
         b.fail("systemctl cat losos-docker-shared")
         b.fail("id docker-shared")
 
     with subtest("the daemon users are homeless and cannot log in"):
-        for acct in ("notshared", "shared"):
+        for acct in ("notshared", "shared", "mesh"):
             entry = a.succeed(f"getent passwd docker-{acct}").strip().split(":")
             assert entry[5] == "/var/empty", entry
             assert entry[6].endswith("nologin"), entry
@@ -107,7 +110,7 @@ pkgs.testers.runNixOSTest {
         a.fail("test -e /home/docker-notshared")
 
     with subtest("only root opens the socket"):
-        for acct in ("notshared", "shared"):
+        for acct in ("notshared", "shared", "mesh"):
             out = a.succeed(f"stat -c '%a %U' /run/losos-docker/{acct}").strip()
             assert out == f"700 docker-{acct}", out
         a.succeed(f"{at('notshared')} version")
@@ -123,21 +126,23 @@ pkgs.testers.runNixOSTest {
         ip = lan(a)
         b.wait_until_succeeds(f"curl -s -o /dev/null -w '%{{http_code}}' http://{ip}:18080/ | grep -q 404", timeout=300)
         users = a.succeed("ps -eo user:20,comm | awk '/dockerd|containerd/ {print $1}' | sort -u").split()
-        assert set(users) <= {"docker-notshared", "docker-shared"}, users
+        assert set(users) <= {"docker-mesh", "docker-notshared", "docker-shared"}, users
         # The container's root is the daemon user, not the host's root.
         owner = a.succeed("ps -o user:20= -C httpd | head -1").strip()
         assert owner == "docker-notshared", owner
         a.succeed(f"{at('notshared')} rm -f hello")
 
-    with subtest("the notshared daemons of two boxes form a Swarm"):
+    with subtest("the mesh daemons of two boxes form a Swarm"):
+        for m in (a, b):
+            m.succeed(f"{at('mesh')} load < ${image}")
         ip, bip = lan(a), lan(b)
         flags = "--listen-addr 0.0.0.0:2377"
-        a.succeed(f"{at('notshared')} swarm init {flags} --advertise-addr {ip}")
-        token = a.succeed(f"{at('notshared')} swarm join-token -q worker").strip()
-        b.succeed(f"{at('notshared')} swarm join {flags} --advertise-addr {bip} --token {token} {ip}:2377")
-        a.wait_until_succeeds(f"{at('notshared')} node ls | grep -c Ready | grep -qx 2", timeout=300)
-        a.succeed(f"{at('notshared')} service create --detach --no-resolve-image --name web --mode global --network host tiny:1")
-        a.wait_until_succeeds(f"{at('notshared')} service ls | grep -q '2/2'", timeout=900)
+        a.succeed(f"{at('mesh')} swarm init {flags} --advertise-addr {ip}")
+        token = a.succeed(f"{at('mesh')} swarm join-token -q worker").strip()
+        b.succeed(f"{at('mesh')} swarm join {flags} --advertise-addr {bip} --token {token} {ip}:2377")
+        a.wait_until_succeeds(f"{at('mesh')} node ls | grep -c Ready | grep -qx 2", timeout=300)
+        a.succeed(f"{at('mesh')} service create --detach --no-resolve-image --name web --mode global --network host tiny:1")
+        a.wait_until_succeeds(f"{at('mesh')} service ls | grep -q '2/2'", timeout=900)
         for where in (ip, bip):
             a.wait_until_succeeds(f"curl -s -o /dev/null -w '%{{http_code}}' http://{where}:18080/ | grep -q 404", timeout=300)
 

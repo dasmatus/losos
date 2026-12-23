@@ -100,15 +100,20 @@ impl<Any: Engine> Runner<Any> {
 
     /// The end of what a job wrote; nothing when it never started.
     pub(super) async fn logs(&self, id: &str) -> Result<Logs, MarketError> {
-        let read = self
-            .engine
-            .service_logs(id, Tail::Lines.most(), Tail::ReadBytes.bytes())
-            .await;
-        match read {
-            Ok(raw) => Ok(Logs::read(&raw, Tail::KeptBytes.bytes())),
-            Err(why) if why.is_gone() => Ok(Logs::read(&[], 0)),
-            Err(why) => Err(Self::down(&why)),
+        let mut raw = Vec::new();
+        for lines in Logs::tails(Tail::Lines.most()) {
+            let read = self.engine.service_logs(id, lines, Tail::ReadBytes.bytes());
+            raw = match read.await {
+                Ok(raw) => raw,
+                Err(why) if why.is_gone() => return Ok(Logs::read(&[], 0)),
+                Err(why) => return Err(Self::down(&why)),
+            };
+            // A full read was cut, and what is missing is the end.
+            if raw.len() < Tail::ReadBytes.bytes() {
+                break;
+            }
         }
+        Ok(Logs::read(&raw, Tail::KeptBytes.bytes()))
     }
 
     /// Take a job's service off the Swarm, which stops it if it runs.
