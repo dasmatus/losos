@@ -1,4 +1,4 @@
-# nix/tests/podman-apps.nix, part one: the box, its helpers and the installs.
+# nix/tests/apps.nix, part one: the box, its helpers and the installs.
 # BODIES and GIT come from the Nix file.
 import json
 import time
@@ -43,6 +43,10 @@ def statistics(name, wait=None, lang=None):
     return shot
 
 traefik = "http://127.0.0.1:8089"
+docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
+# The account's uid inside a container, outside: its Docker's sub-ids start
+# at 500000 for uid 1.
+INSIDE = "500999"
 
 def router(name):
     return json.loads(box.succeed(f"curl -fsS {traefik}/api/http/routers/{name}"))
@@ -87,11 +91,11 @@ with subtest("no cluster on this box"):
 
 with subtest("the box's own app starts at boot and serves its path"):
     box.wait_for_unit("losos-builtin-welcome.service", timeout=900)
-    box.wait_for_unit("losos-podman-app@welcome.service")
+    assert "1/1" in box.succeed(f"{docker} service ls --filter name=app-welcome_web")
     laptop.wait_until_succeeds("curl -fsS http://box/welcome/ | grep -q \"box's own app\"", timeout=300)
     # LAN only: the box itself is turned away, as on the admin routes.
     box.fail("curl -fsS http://127.0.0.1/welcome/")
-    record("builtin", "No cluster on the box. Its own app runs on Podman and installs are open.", [
+    record("builtin", "No cluster on the box. Its own app runs and installs are open.", [
       pane("apps-empty", "text=Store"),
       page("welcome", 18080, "/welcome/"),
     ])
@@ -113,28 +117,29 @@ with subtest("an app in the LosOS app format runs as notshared"):
     front = app["frontPort"]
     laptop.wait_until_succeeds(f"curl -fsS http://box:{front}/ | grep -q 'notes from an app'", timeout=120)
     data = "/home/notshared/data/apps/notes/data"
-    # The writer reached the web service by its name, and wrote as uid
-    # 1000 inside, which is notshared outside.
+    # The writer reached the web service by its name, and wrote as uid 1000
+    # inside, which is nobody outside; the account reads it all the same.
     box.wait_until_succeeds(f"grep -q 'notes from an app' {data}/from-web", timeout=300)
     assert box.succeed(f"cat {data}/uid").strip() == "1000"
-    assert box.succeed(f"stat -c %U {data}/from-web").strip() == "notshared"
-    users = box.succeed("ps -o user= -C httpd | sort -u").split()
-    assert users and all(u == "notshared" for u in users), users
+    assert box.succeed(f"stat -c %u {data}/from-web").strip() == INSIDE
+    box.succeed(f"runuser -u notshared -- cat {data}/from-web")
+    box.fail(f"runuser -u nobody -- cat {data}/from-web")
+    users = box.succeed("ps -o uid= -C httpd | sort -u").split()
+    assert users == [INSIDE], users
     record_port(box, 18097, front)
 
-    # The route is the containers' labels, which the shaping wrote.
-    compose = json.loads(box.succeed("cat /var/lib/losos-podman/held/notes/compose.json"))
-    # One quadlet unit per service, run as notshared.
+    # Each service is one of the stack's, in a Swarm of the account's own.
     for svc in ["web", "writer"]:
-      box.succeed(f"systemctl is-active losos-app-notes-{svc}.service")
-      assert box.succeed(f"systemctl show -P User losos-app-notes-{svc}.service").strip() == "notshared"
-    for svc in compose["services"].values():
-      labels = svc["labels"]
-      assert labels["traefik.enable"] == "true", labels
-      assert labels["traefik.http.routers.app-notes.entrypoints"] == f"port-{front}", labels
-      assert labels["traefik.http.services.app-notes.loadbalancer.server.port"] == "8097", labels
-      assert labels["losos.app"] == "notes", labels
-    r = router("app-notes@docker")
+      out = box.succeed(f"{docker} service ls --filter name=app-notes_{svc} --format '{{{{.Replicas}}}}'")
+      assert out.strip() == "1/1", (svc, out)
+    ports = box.succeed("ss -Hltnu | awk '{print $5}'")
+    for port in [2377, 2471, 4789, 7946]:
+      assert f":{port}\n" not in ports, ports
+    # The box's own loopback ports are not the app's to reach.
+    web = box.succeed(f"{docker} ps --quiet --filter name=app-notes_web").strip()
+    box.succeed("curl -fsS http://127.0.0.1:8082/api/health")
+    box.fail(f"{docker} exec {web} wget -T 20 -qO- http://127.0.0.1:8082/api/health")
+    r = router("app-notes@file")
     assert r["entryPoints"] == [f"port-{front}"] and r["status"] == "enabled", r
     assert "lan-only@file" in r["middlewares"], r
     # Traefik holds the port, nginx no longer does, and no nginx file
@@ -142,8 +147,6 @@ with subtest("an app in the LosOS app format runs as notshared"):
     assert "traefik" in listener(front), listener(front)
     assert "nginx" not in listener(front), listener(front)
     box.fail("test -e /var/lib/losos-apps/nginx")
-    assert box.succeed("stat -c %U /run/losos-podman-api/podman.sock").strip() == "notshared"
-    assert box.succeed("stat -c %G:%a /run/losos-podman-api/podman.sock").strip() == "losos-traefik:660"
     assert box.succeed("ps -o user= -C traefik").split() == ["losos-traefik"]
     # LAN only: the box itself is turned away, the laptop is not.
     code = box.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' http://127.0.0.1:{front}/").strip()
@@ -168,7 +171,7 @@ with subtest("an app that asks for privileges is refused, with the reason"):
     assert out.endswith("200"), out
     app = wait_phase("greedy", "failed", timeout=300)
     assert "privileged" in app["message"], app
-    box.fail("systemctl is-active losos-podman-app@greedy.service")
+    assert "greedy" not in box.succeed(f"{docker} stack ls")
     record("refused", "An app that asks for privileges is refused with the reason.", [
       pane("apps-refused", "text=privileged"),
     ])
@@ -182,7 +185,7 @@ with subtest("a second app runs beside the first"):
     laptop.wait_until_succeeds(f"curl -fsS http://box:{front}/ | grep -q 'hello from a second app'", timeout=300)
     assert laptop.succeed(f"curl -fsS http://box:{front}/word").strip() == "swordfish"
     record_port(box, 18096, front)
-    assert router("app-hello@docker")["entryPoints"] == [f"port-{front}"]
+    assert router("app-hello@file")["entryPoints"] == [f"port-{front}"]
     record("second", "A second app runs beside the first.", [
       pane("apps-second", "text=Hello"),
       page("hello", 18096),

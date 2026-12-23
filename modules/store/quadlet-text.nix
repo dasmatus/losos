@@ -1,15 +1,13 @@
-# One service of a shaped Compose project as a .container file: the jq
-# filter the installed apps and the store's services share.
+# One store MCP server as a .container file: the jq filter losos-store-sync
+# (modules/quadlets.nix) runs over the service it writes for the record.
 { pkgs }:
 
-# The shaped project is a small subset (backend/src/compose.rs): host
-# network, a keep-id user namespace, no capabilities, folder and volume
-# mounts, labels for Traefik — each key has one quadlet answer, and
-# `depends_on` becomes the [Unit] ordering.
+# The service is a small subset of Compose: host network, a keep-id user
+# namespace, no capabilities, folder mounts and labels. Each key has one
+# quadlet answer, and `depends_on` becomes the [Unit] ordering.
 #
-# Root installs the file, so its text is the app's only up to the end
-# of each value. The shaping refuses control characters
-# (backend/src/compose/unit_text.rs); this filter checks again:
+# Root installs the file, so its text is the record's only up to the end
+# of each value. record.jq checks every field; this filter checks again:
 #   * the image and the platform must be what they say (the platform
 #     goes on PodmanArgs=, which Podman splits into flags of its own);
 #   * a command's words, the environment and the labels are written as
@@ -19,7 +17,7 @@
 #   * and no line of the result may hold a control character at all.
 # An `entrypoint` list's first word is the entrypoint, the rest go
 # before the arguments, as Podman would run them.
-pkgs.writeText "losos-app-quadlet.jq" ''
+pkgs.writeText "losos-store-quadlet.jq" ''
   def volstr:
     if .type == "tmpfs" then "Tmpfs=\(.target)"
     elif (.source // "") == "" then "Volume=\(.target)"
@@ -94,7 +92,7 @@ pkgs.writeText "losos-app-quadlet.jq" ''
           , ([ $s.depends_on
                | (if type == "object" then keys[] elif type == "array" then .[] else empty end)
                | if (type == "string") and name then . else error("depends_on names something that is not a service") end
-               | "losos-app-\($release)-\(.).service" ] as $deps
+               | "\($appPrefix)-\($release)-\(.).service" ] as $deps
              | "After=\($deps | join(" "))"
              , "Requires=\($deps | join(" "))")
           ]

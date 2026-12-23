@@ -1,7 +1,6 @@
-# A unit test for modules/apps/'s compose-to-quadlet generator, the
-# one root runs for every installed `notshared` app and for the store's
-# quadlets. No VM: the real generator and Podman's own quadlet, in dry-run
-# mode, over fixtures. It proves:
+# A unit test for the generator of the store's MCP servers' quadlets
+# (modules/store/quadlet-text.nix). No VM: the real generator and Podman's
+# own quadlet, in dry-run mode, over fixtures. It proves:
 #
 #   1. a value with a line break, an image or platform that is not one, or
 #      an ordering on something that is not a service is refused, and the
@@ -11,23 +10,10 @@
 #   4. a command's words, the environment and the labels reach quadlet's
 #      ExecStart= as single words, escaped (`\n`, `$$`, `%%`), so a quote
 #      in a label cannot add a second, Traefik-routing label.
-# nix/tests/app-unit-text.nix runs the same text in a container.
 { pkgs }:
 
 let
-  machine = pkgs.nixos {
-    imports = [
-      ../../modules/options.nix
-      ../../modules/apps
-    ];
-    users.users.notshared = {
-      uid = 1000;
-      isNormalUser = true;
-      group = "notshared";
-    };
-    users.groups.notshared.gid = 1000;
-  };
-  generator = machine.config.lososInternal.apps.quadletGenerator;
+  generator = import ../../modules/store/quadlet-text.nix { inherit pkgs; };
 
   good = pkgs.writeText "good.json" (
     builtins.toJSON {
@@ -84,7 +70,7 @@ let
   badFiles = pkgs.lib.mapAttrsToList (n: v: pkgs.writeText "${n}.json" (builtins.toJSON v)) bad;
 in
 
-pkgs.runCommand "losos-app-quadlet-text"
+pkgs.runCommand "losos-store-quadlet-text"
   {
     nativeBuildInputs = [
       pkgs.jq
@@ -94,7 +80,7 @@ pkgs.runCommand "losos-app-quadlet-text"
   ''
     set -euo pipefail
     gen() {
-      jq -r --arg appPrefix losos-app --arg release t --arg name web -f ${generator} "$1"
+      jq -r --arg appPrefix losos-store --arg release t --arg name web -f ${generator} "$1"
     }
 
     for f in ${toString badFiles}; do

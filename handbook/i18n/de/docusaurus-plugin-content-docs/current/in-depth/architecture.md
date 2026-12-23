@@ -290,10 +290,9 @@ die eigenen Apps der Box laufen auf dem Rootless-Daemon `notshared` (Zusätze
 auf Podman als `notshared`; `modules/apps/`, [App-Format](app-format.md)),
 sodass eine Box, die nichts teilt, für sie kein Mesh braucht. Jede
 installierte App öffnet Traefik (`losos-traefik`, unter einem eigenen
-Benutzer) auf einem Port aus `losos.apps.ports` im lokalen Netz. Die Routen
-liest Traefik aus den Labels, die die Box an die Container der App setzt,
-über die API des Daemons `notshared`, die nur Traefiks Gruppe öffnen darf.
-Eine `shared`-App bekommt stattdessen eine Routendatei. Traefiks API und
+Benutzer) auf einem Port aus `losos.apps.ports` im lokalen Netz. Die Box
+schreibt ihm pro App eine Routendatei, und die API einer Container-Engine
+steht Traefik nicht offen. Traefiks API und
 seine Prometheus-Metriken antworten auf `127.0.0.1:${losos.apps.traefikPort}`
 (8089), wo lososds Statistik-Plugin sie einmal pro Minute für
 `GET /api/statistics` liest.

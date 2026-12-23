@@ -1,43 +1,40 @@
-# nixos-test-vms config for apps that run as `notshared` on rootless Podman
-# quadlets (modules/apps/, backend/src/compose.rs).
+# nixos-test-vms config for apps, each a Swarm stack on the rootless Docker
+# of `notshared` (modules/apps/, modules/stacks.nix, backend/src/compose.rs).
 #
-# The box runs lososd, the app job and nginx, and no cluster at all: neither
-# LosOS Cloud nor LosOS Repos runs here, so k3s is not even in the system. The
-# laptop is the computer on the LAN that opens the apps. Nothing comes from a registry:
-# one small image, built here, is loaded from the store by the box's own
-# app and used by every app after it. The test checks:
+# The box runs lososd, the app job and nginx, and no Kubernetes. The laptop
+# is the computer on the LAN that opens the apps. Nothing comes from a
+# registry: one small image, built here, is loaded from the store by the
+# box's own app and used by every app after it. The test checks:
 #
 #   1. one of the box's own apps (losos.apps.builtin) starts at boot from
 #      its Compose file and serves its page on its path of the front door;
-#   2. GET /api/apps offers installs with no cluster, and the Helm
-#      catalogue and chart routes are gone;
-#   3. an app in the LosOS app format, sent to POST /api/apps/compose with
+#   2. an app in the LosOS app format, sent to POST /api/apps/compose with
 #      its files, runs: its page on its LAN port, its two services talking
-#      by name, its data written as notshared (uid 1000) into
-#      /home/notshared/data/apps/<name>, its processes notshared on the host;
+#      by name, its data in /home/notshared/data/apps/<name> as the
+#      container's own user, for notshared to read;
+#   3. its services are notshared's Docker's, never the host's users, and
+#      the Swarm they are in listens on nothing the LAN can reach;
 #   4. an app that asks for privileges is refused with the reason, before
-#      anything starts;
-#   5. a second app runs beside the first, each service a quadlet unit of
-#      its own run as notshared;
-#   6. nothing an app runs can reach lososd's API;
-#   7. after a reboot every app is back, data and all;
-#   8. every installed notshared app's Compose file is in notshared's own
+#      anything starts, and a second app runs beside the first;
+#   5. nothing an app runs can reach lososd's API;
+#   6. after a reboot every app is back, data and all;
+#   7. every installed notshared app's Compose file is in notshared's own
 #      Git repo, a commit per install, and nowhere a refused app's;
-#   9. removing an app stops it and closes its port, its data stays, and
+#   8. removing an app stops it and closes its port, its data stays, and
 #      its folder leaves the repo in a commit of its own;
-#  10. Traefik, not nginx, holds the apps' LAN ports: it routes each one by
-#      the labels the shaping wrote on the app's containers, turns away the
-#      box itself as the LAN guard does, and an app's port opens and closes
-#      with its containers, with no nginx file and no reload;
-#  11. GET /api/statistics (lososd's statistics plugin) counts what the
+#   9. Traefik, not nginx, holds the apps' LAN ports, routes each one by the
+#      file the job wrote and turns away the box itself as the LAN guard
+#      does, with no nginx file and no reload;
+#  10. GET /api/statistics (lososd's statistics plugin) counts what the
 #      laptop asked for, per app and per minute, and the Overview's
 #      Statistics tile opens Settings › Statistics.
 #
 # The front door is the real one (modules/containers.nix) with the real
-# admin UI, so `bun nix/demo/record-driver.ts losos-podman-apps` photographs the Apps
+# admin UI, so `bun nix/demo/record-driver.ts losos-apps` photographs the Apps
 # pane and the apps' pages at each step (nix/demo/recorder.py).
+# nix/tests/apps-update.nix has the updates.
 #
-# Slow without KVM: rootless Podman under TCG takes a while per container.
+# Slow without KVM: a daemon's first start under TCG takes minutes.
 { pkgs }:
 
 let
@@ -124,7 +121,7 @@ let
 in
 
 pkgs.testers.nixosTest {
-  name = "losos-podman-apps";
+  name = "losos-apps";
 
   nodes = {
     box = _: {
@@ -195,6 +192,6 @@ pkgs.testers.nixosTest {
       BODIES = "${bodies}"
       GIT = "${pkgs.gitMinimal}/bin/git"
     ''
-    + builtins.readFile ./podman-apps-install.py
-    + builtins.readFile ./podman-apps-after.py;
+    + builtins.readFile ./apps-install.py
+    + builtins.readFile ./apps-after.py;
 }

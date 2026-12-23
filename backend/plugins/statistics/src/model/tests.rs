@@ -14,12 +14,12 @@ traefik_entrypoint_request_duration_seconds_bucket{{code="200",entrypoint="port-
 traefik_entrypoint_request_duration_seconds_bucket{{code="200",entrypoint="port-30000",method="GET",protocol="http",le="+Inf"}} {notes_200}
 traefik_entrypoint_request_duration_seconds_bucket{{code="500",entrypoint="port-30000",method="GET",protocol="http",le="0.05"}} 0
 traefik_entrypoint_request_duration_seconds_bucket{{code="500",entrypoint="port-30000",method="GET",protocol="http",le="+Inf"}} {notes_500}
-traefik_router_requests_total{{code="200",method="GET",protocol="http",router="app-notes@docker",service="app-notes@docker"}} {notes_200}
-traefik_router_requests_total{{code="500",method="GET",protocol="http",router="app-notes@docker",service="app-notes@docker"}} {notes_500}
+traefik_router_requests_total{{code="200",method="GET",protocol="http",router="app-notes@file",service="app-notes@file"}} {notes_200}
+traefik_router_requests_total{{code="500",method="GET",protocol="http",router="app-notes@file",service="app-notes@file"}} {notes_500}
 traefik_router_requests_total{{code="200",method="GET",protocol="http",router="dashboard@internal",service="api@internal"}} 7
-traefik_router_responses_bytes_total{{code="200",method="GET",protocol="http",router="app-notes@docker",service="app-notes@docker"}} {bytes}
-traefik_router_request_duration_seconds_bucket{{code="200",method="GET",protocol="http",router="app-notes@docker",service="app-notes@docker",le="0.05"}} {notes_200}
-traefik_router_request_duration_seconds_bucket{{code="200",method="GET",protocol="http",router="app-notes@docker",service="app-notes@docker",le="+Inf"}} {total}
+traefik_router_responses_bytes_total{{code="200",method="GET",protocol="http",router="app-notes@file",service="app-notes@file"}} {bytes}
+traefik_router_request_duration_seconds_bucket{{code="200",method="GET",protocol="http",router="app-notes@file",service="app-notes@file",le="0.05"}} {notes_200}
+traefik_router_request_duration_seconds_bucket{{code="200",method="GET",protocol="http",router="app-notes@file",service="app-notes@file",le="+Inf"}} {total}
 traefik_open_connections{{entrypoint="port-30000",protocol="TCP"}} 1
 traefik_open_connections{{entrypoint="traefik",protocol="TCP"}} 1
 "#,
@@ -135,7 +135,7 @@ fn p95_interpolates_inside_its_bucket() {
 #[test]
 fn ports_come_from_the_routers_entrypoints() {
     let routers = json!([
-        { "name": "app-notes@docker", "entryPoints": ["port-30000"] },
+        { "name": "app-notes@file", "entryPoints": ["port-30000"] },
         { "name": "app-elsewhere@file", "entryPoints": ["port-30003"] },
         { "name": "api@internal", "entryPoints": ["traefik"] },
     ]);

@@ -1,8 +1,8 @@
-//! Walking and handing over a project tree that root made.
+//! Walking and handing over trees of files.
 
-use super::on_disk::OnDisk;
-use rustix::fs::{renameat, CWD};
-use rustix::io::Errno;
+use rustix::fd::{AsFd, OwnedFd};
+use rustix::fs::{chownat, openat, statat, AtFlags, Dir, FileType, Gid, Mode, OFlags, Uid};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{lchown, PermissionsExt};
 use std::path::Path;
 
@@ -47,7 +47,7 @@ impl Tree {
             return Ok(());
         }
         lchown(path, Some(uid), Some(uid))?;
-        // A file keeps its owner's execute bit, which a chart can ask for.
+        // A file keeps its owner's execute bit.
         let mode = if meta.is_dir() || meta.permissions().mode() & 0o100 != 0 {
             0o700
         } else {
@@ -62,31 +62,42 @@ impl Tree {
         Ok(())
     }
 
-    /// Swap the project staged in root's `root` into `dir` through a
-    /// no-follow handle on the user's `projects` folder. The old project is
-    /// deleted only after, from root's folder, so a failed delete leaves the
-    /// new one in place.
-    pub(super) fn swap_in(dir: &Path, root: &Path, release: &str) -> std::io::Result<()> {
-        let (Some(projects), Some(name)) = (dir.parent(), dir.file_name()) else {
-            return Err(std::io::Error::other("the project has no folder"));
-        };
-        let mut at = OnDisk::open_dir(CWD, Path::new("/"))?;
-        for part in projects.components().skip(1) {
-            at = OnDisk::open_dir(&at, Path::new(part.as_os_str()))?;
-        }
-        let ours = OnDisk::open_dir(CWD, root)?;
-        let old = format!(".old-{release}");
-        let _ = std::fs::remove_dir_all(root.join(&old));
-        match renameat(&at, name, &ours, &old) {
-            Ok(()) | Err(Errno::NOENT) => {}
-            Err(e) => return Err(e.into()),
-        }
-        renameat(&ours, format!(".stage-{release}"), &at, name)?;
-        match std::fs::remove_dir_all(root.join(&old)) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                tracing::warn!("the old project of {release} stays in root's folder: {e}");
+    /// Open the folder `name` in `at`, refusing a link.
+    ///
+    /// # Errors
+    /// No such folder, or something else by that name.
+    pub fn open_dir<Fd: AsFd>(at: Fd, name: &Path) -> std::io::Result<OwnedFd> {
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        Ok(openat(at, name, flags, Mode::empty())?)
+    }
+
+    /// Give what `from` owns under the open folder `at` to `to`. Links are
+    /// handed over, never followed.
+    ///
+    /// # Errors
+    /// An entry that cannot be read or handed over.
+    pub fn hand_over<Fd: AsFd>(at: Fd, from: u32, to: u32) -> std::io::Result<()> {
+        for entry in Dir::read_from(&at)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if name == c"." || name == c".." {
+                continue;
             }
-            _ => {}
+            let stat = statat(&at, name, AtFlags::SYMLINK_NOFOLLOW)?;
+            if FileType::from_raw_mode(stat.st_mode) == FileType::Directory {
+                let name = Path::new(std::ffi::OsStr::from_bytes(name.to_bytes()));
+                Self::hand_over(Self::open_dir(&at, name)?, from, to)?;
+            }
+            if stat.st_uid == from {
+                let (user, group) = (Uid::from_raw(to), Gid::from_raw(to));
+                chownat(
+                    &at,
+                    name,
+                    Some(user),
+                    Some(group),
+                    AtFlags::SYMLINK_NOFOLLOW,
+                )?;
+            }
         }
         Ok(())
     }

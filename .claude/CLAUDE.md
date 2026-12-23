@@ -375,26 +375,31 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
   user picks the account. Apps (a Compose file in the LosOS app format from
   `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
-  rootless Podman quadlets as `notshared`, `losos-podman-app@<name>`, no
-  cluster needed; Helm and the chart search are gone, and a chart an older
+  `notshared`'s rootless Docker as Swarm stacks, `app-<name>`, no other box
+  needed; Helm and the chart search are gone, and a chart an older
   box installed is only removable. `losos-app-shape` (`compose.rs`) puts
   every service on the host network without root, turns volumes into
   folders in that user's data domain and refuses privileges. Each one's
   Compose file is committed, as `notshared`, to that user's own Git repo
   `/var/lib/losos-podman/notshared/apps`, apart from `/etc/nixos`.
-  `losos-app-<name>` transient units do the work. `losos-traefik` (its own
+  `losos-app-<name>` transient units do the work through `losos-stack`
+  (`modules/stacks.nix`): secrets and configs named by their hash, health
+  checks, start-first only for a service with no port and no data, and back
+  to the last working stack when an update fails. Each account's Docker is
+  its own one-box Swarm on loopback (2471 to 2473). `losos-traefik` (its own
   user) holds `losos.apps.ports`, an entrypoint `port-<n>` each, LAN only
   through the `lan-only@file` ipAllowList (RFC 1918 minus 10.42/16), IPv4
   only (Go listens on both families, so the firewall resets IPv6 to the
   range; an IPv6 LAN address looks like anyone's). Routes
-  are labels `compose.rs` writes on every service (`app-<name>`, dropping an
-  app's own `traefik.*`/`losos.*`), read through `losos-podman-api`, a
-  socket-activated Podman API of `notshared` only Traefik's group opens; a
-  `shared` app gets a route file in `/var/lib/losos-apps/traefik/`. No
-  nginx forward, no reload. API and metrics on `127.0.0.1:8089`
+  are one file per app in `/var/lib/losos-apps/traefik/` (`app-<name>`; an
+  app's own `traefik.*`/`losos.*` labels are dropped). No nginx forward, no
+  reload. API and metrics on `127.0.0.1:8089`
   (`losos.apps.traefikPort`), the job waits on it. Settings › Statistics and
   the Overview's Statistics tile draw `src/statistics/` (shared with the
-  edge's manage page). `nix/tests/podman-apps.nix` boots it.
+  edge's manage page). `nix/tests/apps.nix` boots it,
+  `nix/tests/apps-update.nix` updates, breaks and rolls one back. The store's
+  services are stacks too, `store-<id>` (`modules/store/`,
+  `nix/tests/store-docker.nix`); its MCPs stay Podman quadlets.
 - `chat.nix` + `backend/src/chat.rs` + `admin-ui/app/src/chat/` (LosOS
   Chat, `/chat/`, its own page of the admin UI): Synapse (unit
   `losos-chat`, SQLite) as `notshared` in `/home/notshared/data/chat/synapse`

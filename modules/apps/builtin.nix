@@ -1,5 +1,5 @@
 # The box's own apps (losos.apps.builtin): shaped like an installed one
-# at every boot, from the store, then started; a path on the front door
+# at every boot, from the store, then deployed; a path on the front door
 # (nginx) for the ones that ask for it.
 {
   pkgs,
@@ -11,21 +11,19 @@
 let
   common = import ./common.nix { inherit pkgs lib config; };
   inherit (common)
+    appsOn
     builtinPort
     builtinSource
     builtinTaken
     cfg
-    owner
+    deploy
     pkg
-    podmanOn
     reserved
     reservedArg
     ;
 in
 {
-  config = lib.mkIf (podmanOn && cfg.builtin != { }) {
-    # The box's own apps: shaped like an installed one at every boot, from
-    # the store, then started.
+  config = lib.mkIf (appsOn && cfg.builtin != { }) {
     systemd.services = lib.mapAttrs' (
       name: b:
       lib.nameValuePair "losos-builtin-${name}" {
@@ -34,26 +32,21 @@ in
         wants = [ "network-online.target" ];
         after = [
           "network-online.target"
-          "user@${toString owner.uid}.service"
-        ];
-        path = [
-          pkgs.yq-go
-          config.systemd.package
+          "losos-docker-notshared.service"
         ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
-          ExecStop = "${config.systemd.package}/bin/systemctl stop losos-podman-app@${name}.service";
         };
         script = ''
           report=$(mktemp)
           ${pkg}/bin/losos-app-shape \
             --release=${name} --run-as=notshared \
-            --reserved="${reservedArg}" \
+            --daemon-uid="$(id -u docker-notshared)" --reserved="${reservedArg}" \
             --taken=${lib.escapeShellArg (lib.concatStringsSep "," builtinTaken)} \
             --report="$report" --source ${builtinSource name b}/files \
             < ${builtinSource name b}/compose.json
-          systemctl restart losos-podman-app@${name}.service
+          ${lib.getExe deploy} up notshared app-${name} ${toString (builtinPort b)}
         '';
       }
     ) cfg.builtin;

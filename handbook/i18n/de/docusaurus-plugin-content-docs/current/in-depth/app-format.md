@@ -10,8 +10,9 @@ mdx:
 ![Der Store: deine Apps, die Apps auf der Box und die Seiten unter Store in der Seitenleiste.](@site/docs/img/apps-de.png)
 
 Eine App für eine LosOS-Box ist eine Compose-Datei und die Dateien daneben.
-Die Box führt sie als `notshared` auf Podman ohne root aus, ein Quadlet
-(eine systemd-Unit) pro Dienst, und braucht dafür keinen Cluster. Dasselbe Format dient zwei
+Die Box führt sie als Stack auf dem eigenen [Docker](docker.md) von
+`notshared` aus, ein Swarm-Dienst pro Dienst der Datei, und braucht dafür
+keine andere Box. Dasselbe Format dient zwei
 Quellen:
 
 - Apps, die ein Besitzer oder ein Programm in seinem Auftrag an die Box
@@ -57,19 +58,22 @@ Jeder Dienst läuft:
 
 - im eigenen Netz der Box (`network_mode: host`), daher sagen `ports` und
   `expose` der Box nur, wo die App lauscht;
-- als uid 1000 im Container und als `notshared` außerhalb
-  (`userns_mode: keep-id`), sodass alles, was die App schreibt, `notshared`
-  gehört;
+- als uid 1000 im Container und außerhalb als eine der Sub-IDs von
+  `docker-notshared`, nie als `notshared` selbst. `notshared` kann den
+  Datenordner der App öffnen und jede Datei lesen, die die App nicht für sich
+  behält;
 - ohne Capabilities und mit `no-new-privileges`;
 - neu gestartet, solange ihn niemand angehalten hat, wenn die Datei nichts
   anderes sagt;
-- mit den Labels, die die App auf ihrem Port im lokalen Netz öffnen.
-  Traefik auf der Box liest sie: `traefik.http.routers.app-<name>.entrypoints`
-  nennt den Port, `…services.app-<name>.loadbalancer.server.port` den Port,
-  auf dem die App lauscht, und die Middleware `lan-only` lässt nur das
-  lokale Netz herein. Labels, die die Datei unter `traefik.` oder `losos.`
-  setzt, werden vorher entfernt, sodass eine App nicht den Port einer
-  anderen öffnen kann. Andere Labels bleiben, wie sie geschrieben sind.
+- mit seinen Labels, wie sie geschrieben sind, außer denen unter `traefik.`
+  oder `losos.`, die entfernt werden.
+
+Traefik auf der Box öffnet die App auf ihrem Port im lokalen Netz nach einer
+Routendatei, die die Box schreibt, und lässt nur das lokale Netz herein.
+
+Dienste warten nicht aufeinander: Swarm startet alle zugleich und startet
+einen neu, wenn er endet, deshalb hat `depends_on` keine Wirkung.
+`restart: "no"` ist für einen Dienst, der einmal läuft und dann endet.
 
 Dienste finden einander über ihren Namen: Jeder Dienstname zeigt auf
 `127.0.0.1`. Weil sie ein Netz teilen, müssen sie auf verschiedenen Ports
@@ -83,13 +87,16 @@ Volumes:
 | In der Datei | Auf der Box |
 |---|---|
 | `name:/path`, mit `name` unter `volumes:` | `/home/notshared/data/apps/<app>/<name>`, bleibt, wenn die App entfernt wird |
-| `./path:/path` | eine Datei oder ein Ordner, den die App mitbringt, aus ihrem Projektordner |
-| `/path` allein | ein anonymes Volume im Image-Speicher, verschwindet mit dem Container |
+| `./path:/path` | eine Datei oder ein Ordner, den die App mitbringt, schreibgeschützt |
+| `/path` allein | ein anonymes Volume im Speicher von Docker, verschwindet mit dem Container |
 | `type: tmpfs` | Arbeitsspeicher |
 
-`secrets:` und `configs:` mit einer `file:`, die die App mitbringt, werden
-schreibgeschützt unter `/run/secrets/<name>` und `/<name>` eingebunden.
-`env_file` muss eine Datei nennen, die die App mitbringt.
+Aus `secrets:` und `configs:` mit einer `file:`, die die App mitbringt,
+werden Secrets und Configs von Swarm. Ein Dienst liest sie unter
+`/run/secrets/<name>` und `/<name>`. Ein Secret liegt verschlüsselt im
+eigenen Speicher von Swarm und nie als Datei des Containers auf der Platte.
+Es darf 500 KB groß sein, eine Config 1000 KB, und beide dürfen nicht leer
+sein. `env_file` muss eine Datei nennen, die die App mitbringt.
 
 Die Box lehnt ab, mit einem Satz, der den Dienst und den Schlüssel nennt:
 `privileged`, `cap_add`, `devices`, `pid` oder `ipc`, jeden `network_mode`
@@ -106,13 +113,35 @@ von Docker, Podman oder containerd (`docker.sock`, `/run/podman`,
 einen weiteren mit der ganzen Box eingehängt starten, also darf das keine App,
 auch nicht in einem Label oder einem Befehl.
 
-Sie lehnt auch Text ab, der über seinen eigenen Wert in der Unit hinausreichen
-könnte, die die Box für jeden Dienst schreibt: einen Zeilenumbruch oder ein
+Sie lehnt auch Text ab, der über seinen eigenen Wert in den Listen
+hinausreichen könnte, aus denen die Box einen Stack liest: einen Zeilenumbruch oder ein
 anderes Steuerzeichen außer in einem Wort von `command`, einem Wort von
 `entrypoint` nach dem ersten und einem Wert von `environment`, ein `image`,
 das kein Image-Verweis ist, eine `platform`, die nicht `os/arch` ist, und ein
 `depends_on`, das keinen Dienst der App nennt. Ein Skript über mehrere Zeilen
 in `command` ist in Ordnung.
+
+## Zustandsprüfungen und Updates
+
+Ein Dienst mit `healthcheck` gilt erst als laufend, wenn seine Prüfung
+besteht. Ohne sie gilt die Prüfung des Images, und wenn auch das keine hat,
+muss der Container nur laufen. Die App ist `running`, wenn alle ihre Dienste
+laufen und auf ihrem Port etwas antwortet.
+
+Eine neue Version einer App ersetzt nur die Dienste, die sich geändert haben.
+Secrets, Configs und mitgebrachte Dateien heißen nach ihrem Inhalt, also
+ersetzt ein geändertes Passwort auch die Dienste, die es lesen, und keine
+anderen.
+
+| Der Dienst | Wie er ersetzt wird |
+|---|---|
+| hat keinen Port und speichert keine Daten | Die neue Kopie startet zuerst, die alte hält an, sobald die neue funktioniert. |
+| lauscht auf einem Port oder speichert Daten | Die alte Kopie hält zuerst an. Im Netz der Box können beide nicht denselben Port belegen, und sie dürfen nicht in denselben Ordner schreiben. |
+
+Startet die neue Version nicht oder besteht ihre Prüfung nicht, kehrt die Box
+von selbst zur vorherigen Version zurück, samt Dateien, Secrets und
+Einstellungen. Die App ist dann `failed` mit diesem Grund, und die alte
+Version läuft weiter.
 
 ## Eine installieren
 
@@ -180,16 +209,21 @@ außerhalb dieses Formats.
 |---|---|
 | Der Eintrag der App und die Dateien, wie sie kamen | `/var/lib/losos/apps/<app>/` (nur root) |
 | Das App-Repository: Compose-Datei und Dateien jeder App, ein Commit pro Installation, Aktualisierung und Entfernung | `/var/lib/losos-podman/notshared/apps/<app>/` (ein eigenes Git-Repository von `notshared`) |
-| Das angepasste Projekt, die Kopie von root | `/var/lib/losos-podman/held/<app>/compose.json` |
-| Seine Quadlets, eines pro Dienst | `/etc/containers/systemd/losos-apps/<app>/` |
-| Der Image-Speicher | `/var/lib/losos-podman/notshared/storage` |
+| Der Stack, der jetzt läuft, die Kopie von root | `/var/lib/losos-stacks/held/app-<app>/current/stack.json` |
+| Die Dateien, die ihre Dienste einbinden, ein Ordner pro Version | `/var/lib/losos-stacks/notshared/<app>/` |
+| Images, Secrets und Configs | `/var/lib/losos-docker/notshared` |
 | Die Daten der App | `/home/notshared/data/apps/<app>/` |
-| Die Unit, die sie ausführt | `losos-podman-app@<app>.service` (`up` beim Start, `down` beim Anhalten) |
+| Die Unit, die sie ausführt | `losos-docker-notshared.service`: Docker startet seine Stacks von selbst wieder |
 | Das Protokoll der letzten Installation | `/var/lib/losos/apps/<app>/job.log` |
 
-Die Regeln stehen in `backend/src/compose.rs`, die Units in
-`modules/apps/`, und `nix/tests/podman-apps.nix` startet eine Box ohne
-Cluster und führt darauf eine App jeder Art aus.
+Eine App von einer Box, die Apps noch auf Podman ausgeführt hat, zieht beim
+ersten Start der neuen Version einmal um, samt Daten und Port.
+
+Die Regeln stehen in `backend/src/compose.rs`, die Units in `modules/apps/`,
+und `losos-stack` in `modules/stacks.nix` schickt einen Stack an Docker und
+beobachtet ihn. `nix/tests/apps.nix` startet eine Box und führt darauf eine
+App jeder Art aus, `nix/tests/apps-update.nix` aktualisiert eine, macht eine
+kaputt und ändert ein Passwort.
 
 Das App-Repository ist von der Konfiguration der Box in `/etc/nixos`
 getrennt und gehört `notshared`, damit die Geschichte dessen, was der
