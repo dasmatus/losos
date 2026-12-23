@@ -132,12 +132,16 @@ await check('a task whose page never gets to it is dropped once the person does 
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   answer();
   await page.locator('[data-task="new-event"]:enabled').waitFor();
+  // The palette is a dialog too, and may still be closing.
+  await page.getByRole('listbox', { name: 'Results' }).waitFor({ state: 'detached' });
   assert.equal(await page.getByRole('dialog').count(), 0, 'the dropped task ran');
   await page.close();
 });
 
 await check('the buttons of the page are found and pressed; a switch is never what Enter takes', async () => {
   const { page, errors } = await open('/settings/security');
+  // The palette reads the page's controls as it opens, so they come first.
+  await page.locator('main input[role=switch]').first().waitFor({ state: 'attached' });
   let field = await openPalette(page);
   const here = page.getByRole('group', { name: 'On this page', exact: true });
   await here.waitFor();
