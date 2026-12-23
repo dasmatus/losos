@@ -1,6 +1,7 @@
 //! The install's browser watcher: state, addresses, log tail and HTTP/SSE.
 
 pub mod log_tail;
+pub mod measure;
 pub mod net;
 pub mod server;
 pub mod state;

@@ -1,10 +1,12 @@
 //! The install's shared, serializable state and its broadcast channel.
 
+mod clock;
 mod inner;
 mod watch;
 
 pub use watch::WatchState;
 
+use super::measure::Measure;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -24,11 +26,14 @@ pub enum StepStatus {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct WatchStep {
     pub id: String,
     pub todo: String,
     pub doing: String,
     pub status: StepStatus,
+    /// Seconds it took, or has taken so far; none before it starts.
+    pub elapsed_secs: Option<u64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -45,7 +50,8 @@ pub struct WatchSnapshot {
     pub status: InstallStatus,
     pub steps: Vec<WatchStep>,
     pub current_step: usize,
-    pub progress_percent: u8,
+    /// How far the running step has come, when its command says.
+    pub measure: Option<Measure>,
     pub drives: Vec<String>,
     pub tpm: bool,
     pub host_name: String,
@@ -63,6 +69,7 @@ pub struct WatchSnapshot {
 pub enum WatchEvent {
     Status(WatchSnapshot),
     Log(LogEntry),
+    Measure(Measure),
 }
 
 /// ANSI escape handling for log lines.
