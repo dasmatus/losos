@@ -153,44 +153,6 @@ const SOON: Planned[] = [
   },
   {
     title: (
-      <Translate id="losos.home.soon.secureboot.title">A signed installer</Translate>
-    ),
-    body: (
-      <Translate id="losos.home.soon.secureboot.body">
-        Firmware that trusts the LosOS certificate boots the installer with
-        Secure Boot on.
-      </Translate>
-    ),
-    parts: [
-      {
-        done: true,
-        text: (
-          <Translate id="losos.home.soon.secureboot.ready">
-            An installer ready to be signed
-          </Translate>
-        ),
-      },
-      {
-        done: true,
-        text: (
-          <Translate id="losos.home.soon.secureboot.key">
-            The LosOS signing key
-          </Translate>
-        ),
-      },
-      {
-        done: true,
-        text: (
-          <Translate id="losos.home.soon.secureboot.releases">
-            A signature on every release
-          </Translate>
-        ),
-      },
-    ],
-    to: '/start/secure-boot',
-  },
-  {
-    title: (
       <Translate id="losos.home.soon.company.title">Ready setups for companies</Translate>
     ),
     body: (
