@@ -26,6 +26,7 @@ import {ArrowRight, Search} from '@keyline-icons/react';
 import {useT} from '@/lib/i18n-react';
 import Brand from './brand';
 import Appearance from './appearance';
+import {PlainFold, PlainRail, PlainSheetHead} from './plain';
 import {useChapters, useIsCurrent, type Chapter} from './chapters';
 
 /* The handbook's sidebar, built from the web UI's own Sidebar
@@ -75,16 +76,22 @@ function Entry({chapter}: {chapter: Chapter}) {
       <span className="group-data-[collapsible=icon]/sidebar:sr-only">{chapter.label}</span>
     </SidebarMenuButton>
   );
+  const under = t('shell.nav.subEntries', {name: chapter.label});
   if (chapter.pages.length === 0) return <SidebarMenuItem>{link}</SidebarMenuItem>;
   return (
     <SidebarMenuItem>
       <Collapsible open={open} onOpenChange={setOpen}>
         {link}
         <CollapsibleTrigger
-          render={<SidebarMenuAction aria-label={t('shell.nav.subEntries', {name: chapter.label})} />}
+          render={<SidebarMenuAction aria-label={under} className="hb-js" />}
         >
           <Chevron />
         </CollapsibleTrigger>
+        <PlainFold
+          label={under}
+          open={open}
+          action={(render, children) => <SidebarMenuAction render={render}>{children}</SidebarMenuAction>}
+        />
         <CollapsibleContent>
           <SidebarMenuSub>
             {chapter.pages.map((page) => {
@@ -138,14 +145,16 @@ export default function HandbookSidebar(): ReactNode {
       mobileActions={<SearchButton onPress={() => setOpenMobile(false)} />}
       closeLabel={t('ui.dismiss')}
     >
+      <PlainSheetHead title={title} search={<SearchButton />} />
       {!isMobile && (
         <SidebarHeader>
           <div className="flex items-center gap-2 group-data-[collapsible=icon]/sidebar:flex-col">
             <Brand title={title} />
             <SidebarTrigger
               label={t(rail ? 'shell.nav.expand' : 'shell.nav.collapse')}
-              className="ml-auto group-data-[collapsible=icon]/sidebar:ml-0"
+              className="hb-js ml-auto group-data-[collapsible=icon]/sidebar:ml-0"
             />
+            <PlainRail search={<SearchButton />} />
           </div>
           {rail ? <SearchButton /> : <div className="hb-sidebar-search"><SearchBar /></div>}
         </SidebarHeader>
