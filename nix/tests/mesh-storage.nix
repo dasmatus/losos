@@ -123,11 +123,9 @@ pkgs.testers.nixosTest {
           description = "initialise the test Docker Swarm manager";
           wantedBy = [ "multi-user.target" ];
           after = [ "docker.service" ];
-          requires = [ "docker.service" ];
-          path = [
-            pkgs.docker
-            pkgs.gnugrep
-          ];
+          # Under emulation Docker's first start can time out: try again after it.
+          wants = [ "docker.service" ];
+          path = [ pkgs.docker pkgs.gnugrep ];
           script = ''
             if ! docker info --format '{{.Swarm.LocalNodeState}}' | grep -qx active; then
               docker swarm init \
@@ -139,6 +137,8 @@ pkgs.testers.nixosTest {
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
+            Restart = "on-failure";
+            RestartSec = 5;
           };
         };
 
@@ -179,9 +179,7 @@ pkgs.testers.nixosTest {
 
     for m in (appliance_a, appliance_b):
         m.wait_for_unit("losos-docker-mesh.service")
-        m.wait_until_succeeds(
-            "test -S /run/losos-docker/mesh/docker.sock", timeout=120
-        )
+        m.wait_until_succeeds("test -S /run/losos-docker/mesh/docker.sock", timeout=120)
         m.wait_for_unit("losos-mesh-join.service")
         m.succeed(
             "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock "
@@ -202,8 +200,9 @@ pkgs.testers.nixosTest {
         count = edge.succeed("docker node ls -q | wc -l").strip()
         assert count == "3", f"expected edge plus two appliances, got {count} nodes"
         print("swarm nodes:", edge.succeed("docker node ls"))
-        network = edge.succeed("docker network inspect losos-mesh --format '{{json .}}'")
-        assert '"Driver":"overlay"' in network and '"Attachable":true' in network and '"encrypted":"true"' in network, network
+        network = json.loads(edge.succeed("docker network inspect losos-mesh --format '{{json .}}'"))
+        # `--opt encrypted` has no value: Docker encrypts when the key is there.
+        assert network["Driver"] == "overlay" and network["Attachable"] and "encrypted" in network["Options"], network
 
     with subtest("the two appliances can see each other over the mesh LAN"):
         ip_of_b = appliance_a.succeed("cat /etc/losos-test-peer-ip").strip()
