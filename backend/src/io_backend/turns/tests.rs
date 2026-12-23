@@ -1,5 +1,7 @@
 //! A real `/etc/nixos` and a server that holds the push until it is told to
 //! let it through, as a new box's first copy keeps one waiting for minutes.
+//! It refuses the push after a minute, so a command that waits for the push
+//! fails the test instead of hanging it.
 
 use crate::config_repo::RepoConfig;
 use crate::io_backend::{IoLosos, Paths};
@@ -29,7 +31,7 @@ impl SlowServer {
         std::fs::create_dir(&bare).unwrap();
         Self::git(&bare, &["init", "-q", "--bare"]);
         let hook = format!(
-            "#!/bin/sh\ntouch {0}/started\nwhile [ ! -e {0}/go ]; do sleep 0.05; done\n",
+            "#!/bin/sh\ntouch {0}/started\nfor _ in $(seq 600); do\n[ -e {0}/go ] && exit 0\nsleep 0.1\ndone\nexit 1\n",
             dir.path().display()
         );
         crate::io_backend::atomic_write(&bare.join("hooks/pre-receive"), hook.as_bytes()).unwrap();

@@ -8,6 +8,9 @@
 { pkgs, config, ... }:
 
 {
+  # What the clean-up below must not take from the box.
+  imports = [ ./flake-sources.nix ];
+
   # Through losos-project/common's module (losos.common.updates), which
   # writes system.autoUpgrade, nix.gc and both boot loaders' generation cap.
   losos.common.updates = {
