@@ -1,0 +1,17 @@
+# Test files tests/suite.ts leaves out, one per line, each with its reason.
+# Take a line out once that file passes inside `bun run test:browser`.
+native.browser.ts # run by .github/workflows/native-app.yml against dist-native/
+native-setup.browser.ts # run by .github/workflows/native-app.yml against dist-native/
+add-disk.browser.ts # no check runs it yet
+calendar.browser.ts # no check runs it yet
+chat-composer.browser.ts # no check runs it yet
+chat-markdown.unit.ts # no check runs it yet
+logs.browser.ts # no check runs it yet
+native-settings.unit.ts # no check runs it yet
+offline-docs.browser.ts # no check runs it yet
+pages.browser.ts # no check runs it yet
+repos-mdx.browser.ts # no check runs it yet
+sensitive-jurisdiction.unit.ts # no check runs it yet
+spa-code-blocks.browser.ts # no check runs it yet
+tag-models.unit.ts # no check runs it yet
+ui-primitives.browser.ts # no check runs it yet
