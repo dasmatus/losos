@@ -124,7 +124,7 @@
         },
         "hardeningApparmor": {
           "type": "boolean",
-          "description": "losos.hardening.apparmor — AppArmor. Off by default; nixpkgs ships profiles for only a fraction of what runs here."
+          "description": "losos.hardening.apparmor — AppArmor. On by default; it confines every container on the box's Dockers, and few of the host's own programs."
         },
         "hardeningMalloc": {
           "type": "boolean",
@@ -664,7 +664,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["installed", "shares"],
-      "description": "/var/lib/losos/store/store.json, mode 0600, read by the Nix/quadlet worker. One more document per installed item lives in store/installed/<id>.json.",
+      "description": "/var/lib/losos/store/store.json, mode 0600, read by the sync worker (modules/store/). One more document per installed item lives in store/installed/<id>.json.",
       "properties": {
         "installed": {"type": "array", "items": {"$ref": "#/$defs/storeInstalled"}},
         "shares": {"type": "array", "items": {"$ref": "#/$defs/storeShare"}}
@@ -688,7 +688,7 @@
         "release": {
           "type": "string",
           "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
-          "description": "The app's name on this box. It names the job unit `losos-app-<release>`, its quadlets and the data folder `/home/notshared/data/apps/<release>`, so it never changes."
+          "description": "The app's name on this box. It names the job unit `losos-app-<release>`, its stack and the data folder `/home/notshared/data/apps/<release>`, so it never changes."
         },
         "kind": {
           "type": "string",
@@ -1486,7 +1486,7 @@
                 "pending",
                 "off"
               ],
-              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
+              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes, or the box's own commit is still being copied to LosOS Repos. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
             },
             "detail": {
               "type": "string",
@@ -1857,6 +1857,17 @@
         "out": "{\"twoFactor\": bool, \"passwordDays\": n}",
         "note": "LosOS Login's two rules (backend/src/login.rs): everyone needs an authenticator app or a passkey, and a password runs out passwordDays after it was set (0 never). Someone a rule holds reaches only their own account, and LosOS Login keeps them out of LosOS Cloud and LosOS Repos, until they comply. 409 with needsOwnFactor:true when a person turns twoFactor on without a second factor of their own. Administrators only."
       },
+      "GET /api/password-rules": {
+        "auth": true,
+        "out": "{\"rules\": [{\"label\"?: \"...\", \"check\": {\"kind\": \"...\", ...}}]}",
+        "note": "The rules an administrator added for new passwords (backend/src/password_rules.rs), over the four every password keeps. Kinds: length{min}, count{of: lower|upper|digit|symbol, min}, contains{any: [..], times}, avoids{any: [..]}, avoidsName, digitSum{total}, month, roman, romanProduct{total}, element, elementSum{total}, leapYear, moonPhase, ownLength, primeLength, pattern{regex}. Anyone signed in."
+      },
+      "POST /api/people/password-rules": {
+        "auth": true,
+        "in": "{\"rules\": {\"rules\": [...]}, \"example\": \"...\"}",
+        "out": "{\"rules\": [...]}",
+        "note": "Replace the box's own password rules, at most 30. `example` is a password that keeps the four every password keeps and all of these; it is checked, never stored, and needed unless `rules` is empty, so rules no password meets are a 400. New passwords are held to the rules from then on (POST /api/people, /api/people/password, /api/set-password); passwords already set stay. Administrators only."
+      },
       "POST /api/people/two-factor/reset": {
         "auth": true,
         "in": "{\"name\":\"...\"}",
@@ -2058,7 +2069,7 @@
         "auth": true,
         "in": "{\"release\": \"<name>\"}",
         "out": "appRecord",
-        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job stops its quadlets (an old chart app: deletes its namespace) and then the record. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
+        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job removes its stack (an old chart app: deletes its namespace) and then the record. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
       },
       "GET /api/market": {
         "auth": true,
@@ -2126,7 +2137,7 @@
       },
       "GET /api/ai": {
         "auth": true,
-        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"skypilot\", \"callsAgent\", \"faces\"}",
+        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"callsAgent\", \"faces\"}",
         "note": "The AI master switch and each feature as they are now (`modules/ai.nix`). disable true means every feature is off. Each other field is whether that feature may run: the master switch is off and its own toggle is on. A 200 in every case."
       },
       "GET /api/builder": {

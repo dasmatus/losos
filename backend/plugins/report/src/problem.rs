@@ -14,6 +14,7 @@
 use crate::{known, Known, Limit, LogLines, Report, ReportText, Source, System};
 use std::fmt::Write as _;
 
+mod family;
 mod kind;
 pub use kind::Kind;
 
@@ -72,13 +73,10 @@ impl Problem {
     }
 
     /// Eight hex digits that name this problem on every box: the unit
-    /// without its instance (`losos-app@.service`), numbers taken out.
+    /// without its instance (`losos-app-.service`), numbers taken out.
     #[must_use]
     pub fn fingerprint(&self) -> String {
-        let subject = match &self.unit {
-            Some(unit) => unit.unit_template(),
-            None => self.process.clone().unwrap_or_default(),
-        };
+        let subject = self.family();
         match self.kind {
             Kind::Failed => format!("{subject} {}", self.result.as_deref().unwrap_or("failed"))
                 .fingerprint_in("failed"),

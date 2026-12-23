@@ -1,6 +1,5 @@
 # Traefik's static configuration and the LAN-only middleware: one
-# entrypoint per port of losos.apps.ports, the Docker provider on
-# notshared's Podman API, the file provider on traefikDir.
+# entrypoint per port of losos.apps.ports, the file provider on traefikDir.
 {
   pkgs,
   lib,
@@ -8,7 +7,7 @@
 }:
 
 let
-  inherit (common) cfg podmanApiSocket traefikDir;
+  inherit (common) cfg traefikDir;
   yaml = pkgs.formats.yaml { };
   # The same guard as lan-only.nix, in Traefik's terms: the RFC 1918 ranges
   # with the mesh's pod network (10.42.0.0/16) cut out, because
@@ -60,16 +59,9 @@ let
         }
       ) (lib.range cfg.ports.from cfg.ports.to)
     );
-    providers = {
-      docker = {
-        endpoint = "unix://${podmanApiSocket}";
-        exposedByDefault = false;
-        watch = true;
-      };
-      file = {
-        directory = traefikDir;
-        watch = true;
-      };
+    providers.file = {
+      directory = traefikDir;
+      watch = true;
     };
     api = {
       insecure = true;

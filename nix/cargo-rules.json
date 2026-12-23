@@ -5,8 +5,7 @@
   "baseline": {
     "admin-ui/app/src-tauri/src/lib.rs": {
       "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "admin-ui/app/src-tauri/src/saved.rs": {
       "free-function": 3
@@ -101,7 +100,7 @@
       "free-function": 5
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 59,
+      "free-function": 58,
       "short-name": 5
     },
     "admin-ui/tui/src/computer.rs": {
@@ -1055,15 +1054,8 @@
       "long-doc-comment": 1
     },
     "backend/src/compose.rs": {
-      "constant": 7,
-      "free-function": 19,
-      "long-doc-comment": 2,
-      "short-name": 2
-    },
-    "backend/src/compose/on_disk.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/compose/unit_text.rs": {
+      "constant": 4,
+      "free-function": 15,
       "long-doc-comment": 1,
       "short-name": 2
     },
@@ -1236,8 +1228,7 @@
     "backend/src/forge/server.rs": {
       "constant": 4,
       "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/forge/statuses.rs": {
       "constant": 2,
@@ -1411,8 +1402,8 @@
     "backend/src/io_backend.rs": {
       "constant": 19,
       "free-function": 56,
-      "long-doc-comment": 19,
-      "short-name": 3
+      "long-doc-comment": 17,
+      "short-name": 2
     },
     "backend/src/jsx.rs": {
       "constant": 8,
@@ -1442,9 +1433,9 @@
     },
     "backend/src/losos.rs": {
       "constant": 5,
-      "free-function": 64,
-      "long-doc-comment": 30,
-      "short-name": 60
+      "free-function": 61,
+      "long-doc-comment": 28,
+      "short-name": 57
     },
     "backend/src/losos/mesh.rs": {
       "free-function": 4,
@@ -1540,7 +1531,7 @@
     "backend/src/overrides.rs": {
       "constant": 3,
       "free-function": 18,
-      "long-doc-comment": 13,
+      "long-doc-comment": 12,
       "short-name": 8
     },
     "backend/src/people.rs": {
@@ -1977,9 +1968,9 @@
       "long-doc-comment": 4
     },
     "edge/registrar/src/inference.rs": {
-      "constant": 11,
-      "free-function": 22,
-      "long-doc-comment": 4
+      "constant": 9,
+      "free-function": 7,
+      "long-doc-comment": 3
     },
     "edge/registrar/src/join.rs": {
       "constant": 6,
@@ -2085,8 +2076,8 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 22,
-      "free-function": 107,
-      "long-doc-comment": 22,
+      "free-function": 105,
+      "long-doc-comment": 20,
       "short-name": 4
     },
     "edge/registrar/src/server/ci.rs": {
@@ -2139,9 +2130,8 @@
     },
     "edge/registrar/src/server/vm.rs": {
       "constant": 3,
-      "free-function": 22,
-      "long-doc-comment": 3,
-      "short-name": 2
+      "free-function": 17,
+      "long-doc-comment": 2
     },
     "edge/registrar/src/slots.rs": {
       "constant": 6,
@@ -2185,10 +2175,10 @@
       "short-name": 4
     },
     "edge/registrar/src/vms.rs": {
-      "constant": 14,
-      "free-function": 14,
-      "long-doc-comment": 2,
-      "short-name": 3
+      "constant": 10,
+      "free-function": 9,
+      "long-doc-comment": 1,
+      "short-name": 2
     },
     "edge/registrar/src/window.rs": {
       "free-function": 4,
@@ -2214,9 +2204,6 @@
     },
     "edge/registrar/tests/calls_relay.rs": {
       "constant": 2
-    },
-    "edge/registrar/tests/cluster_join.rs": {
-      "long-doc-comment": 2
     },
     "edge/registrar/tests/common/chain.rs": {
       "constant": 5

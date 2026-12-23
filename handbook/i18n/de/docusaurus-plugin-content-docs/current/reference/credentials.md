@@ -72,6 +72,8 @@ Die anderen nicht, und der Bereich sagt, warum:
 - Das Geheimnis von LosOS Mail: Die Verwaltung hält es vom Moment ihres
   Starts an. Das Geheimnis, mit dem die Verwaltung LosOS Login fragt, wird
   von selbst neu erzeugt, wann immer es nötig ist.
+- Der Schlüssel der Docker-Netzwerke im Mesh: Die anderen Boxen erkennen diese
+  Box daran, ein neuer würde ihre Adresse dort ändern.
 - Die Schlüssel des Buckets: Die gibst du im Bereich Sicherung ein, auf den
   der Bereich Zugangsdaten verlinkt.
 

@@ -9,7 +9,7 @@ let
     buildRustPackage {
       pname = name;
       version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps;
+      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
       buildAndTestSubdir = folder;
       doCheck = false;
       meta.mainProgram = name;

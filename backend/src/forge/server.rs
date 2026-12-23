@@ -2,10 +2,12 @@
 
 use super::auth::{self, Caller, Refused};
 use super::db::Store;
+use super::fail::Challenge;
+pub use super::fail::Fail;
 use super::gitcmd::Git;
 use super::Config;
-use actix_web::http::StatusCode;
-use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
+use actix_web::middleware::from_fn;
+use actix_web::{web, App, HttpRequest, HttpServer};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -51,77 +53,6 @@ fn header<'a>(req: &'a HttpRequest, name: &str) -> Option<std::borrow::Cow<'a, s
         .get(name)
         .map(|v| String::from_utf8_lossy(v.as_bytes()))
         .filter(|v| !v.trim().is_empty())
-}
-
-/// Why a request gets no answer it wanted: the status and one sentence,
-/// as `{"message": "..."}`. A 401 carries the challenge git answers by
-/// asking its credential helper.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Fail {
-    pub status: StatusCode,
-    pub message: String,
-}
-
-impl Fail {
-    pub fn new(status: StatusCode, message: impl Into<String>) -> Fail {
-        Fail {
-            status,
-            message: message.into(),
-        }
-    }
-    pub(crate) fn not_found(what: &str) -> Fail {
-        Fail::new(StatusCode::NOT_FOUND, format!("No such {what}."))
-    }
-    pub fn bad(message: impl Into<String>) -> Fail {
-        Fail::new(StatusCode::UNPROCESSABLE_ENTITY, message)
-    }
-    pub fn forbidden(message: impl Into<String>) -> Fail {
-        Fail::new(StatusCode::FORBIDDEN, message)
-    }
-    pub fn unauthorized(message: impl Into<String>) -> Fail {
-        Fail::new(StatusCode::UNAUTHORIZED, message)
-    }
-}
-
-impl std::fmt::Display for Fail {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} {}", self.status.as_u16(), self.message)
-    }
-}
-
-impl actix_web::ResponseError for Fail {
-    fn status_code(&self) -> StatusCode {
-        self.status
-    }
-    fn error_response(&self) -> HttpResponse {
-        let mut r = HttpResponse::build(self.status);
-        if self.status == StatusCode::UNAUTHORIZED {
-            r.insert_header(("WWW-Authenticate", "Basic realm=\"LosOS Repos\""));
-        }
-        r.json(message(&self.message))
-    }
-}
-
-impl From<anyhow::Error> for Fail {
-    fn from(e: anyhow::Error) -> Fail {
-        if let Some(exists) = e.downcast_ref::<super::db::Exists>() {
-            return Fail::new(
-                StatusCode::CONFLICT,
-                format!("There is already {}.", exists.0),
-            );
-        }
-        tracing::error!(error = ?e, "LosOS Repos could not answer");
-        Fail::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "LosOS Repos could not answer.",
-        )
-    }
-}
-
-impl From<std::io::Error> for Fail {
-    fn from(e: std::io::Error) -> Fail {
-        anyhow::Error::from(e).into()
-    }
 }
 
 /// Who sent `req`, or why they are turned away.
@@ -332,9 +263,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
     std::fs::create_dir_all(config.repositories())?;
     let store = Store::open(&config.database())?;
     let admin = ensure_admin_token(&config.admin_token_file())?;
-    let stores = super::store::Stores(&config);
-    stores.write_hook()?;
-    let git = Git::new(&config.git, &config.state_dir).with_hooks(stores.hooks_dir());
+    let git = Git::new(&config.git, &config.state_dir).with_hooks(config.hooks.clone());
     let state = web::Data::new(State {
         admin_hash: super::db::token_hash(&admin),
         config,
@@ -382,6 +311,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .app_data(data.clone())
                     .app_data(web::Data::new(Listener { trusted: true }))
                     .configure(routes)
+                    .wrap(from_fn(Challenge::for_programs))
             })
             .bind_uds(&path)?;
             // nginx is in this service's group (modules/repos.nix); nobody
@@ -397,6 +327,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
                     .app_data(data.clone())
                     .app_data(web::Data::new(Listener { trusted: false }))
                     .configure(routes)
+                    .wrap(from_fn(Challenge::for_programs))
             })
             .bind(&addr)?;
             tracing::info!(address = addr.as_str(), "listening for tokens");

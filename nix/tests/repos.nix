@@ -98,11 +98,10 @@ pkgs.testers.nixosTest {
           ExecStart = configTree;
         };
       };
-      environment.systemPackages = [
-        pkgs.gitMinimal
-        pkgs.jq
-      ];
+      environment.systemPackages = [ pkgs.gitMinimal pkgs.jq ];
       virtualisation = {
+        # Nothing may run from the state (modules/repos/speedrun-hook.nix).
+        fileSystems."/var/lib/losos-repos" = import ./repos/noexec-state.nix;
         memorySize = 1536;
         cores = 2;
         vlans = [ 1 ];
@@ -194,9 +193,9 @@ pkgs.testers.nixosTest {
         assert box.succeed(f"git -c safe.directory='*' -C {REPOS}/matus/notes.git log -1 --format=%s main").strip() == "More notes"
 
     with subtest("lososd publishes /etc/nixos to the owner's private repository"):
-        doc = lososd("POST", "/api/config/sync")
-        assert doc["sync"]["state"] == "ok", doc["sync"]
-        assert doc["repository"]["viaServer"] is True, doc["repository"]
+        # "waiting" while lososd's own pass is making the first push.
+        retry(lambda _: lososd("POST", "/api/config/sync")["sync"]["state"] == "ok")
+        assert lososd("GET", "/api/config")["repository"]["viaServer"] is True
         code, repo = forge("GET", "/repos/notshared/losos-config")
         assert code == 200 and repo["private"] is True, (code, repo)
         local = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()

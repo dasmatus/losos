@@ -10,7 +10,7 @@ def told():
         for command in [
             "journalctl -u losos-volumes -o cat | tail -40",
             "journalctl -u losos-hivemind -o cat | tail -10",
-            "journalctl -u losos-docker-notshared -o cat | grep -i volume | tail -10",
+            "journalctl -u losos-docker-mesh -o cat | grep -i volume | tail -10",
             f"{docker} service ps count --no-trunc",
         ]:
             print(node.name, node.execute(command)[1])
@@ -102,7 +102,7 @@ with subtest("its box loses power: the service goes on elsewhere with every numb
 
 with subtest("the box comes back and its copy catches up"):
     first.start()
-    first.wait_for_unit("losos-docker-notshared.service")
+    first.wait_for_unit("losos-docker-mesh.service")
     wait("all three copies in step", lambda: status_of(now)["state"] == "ready")
     wait(f"{first.name} in the Swarm", lambda: len([n for n in nodes_seen(now) if n["Status"] == "Ready"]) == 3)
 
@@ -120,7 +120,7 @@ with subtest("the second box loses power: the one that was off carries on"):
 
 with subtest("deleting the volume deletes every copy"):
     now.start()
-    now.wait_for_unit("losos-docker-notshared.service")
+    now.wait_for_unit("losos-docker-mesh.service")
     wait("all three copies in step", lambda: status_of(back)["state"] == "ready")
     back.succeed(f"{docker} service rm count")
     wait("the volume deleted", lambda: back.execute(f"{docker} volume rm counted")[0] == 0, 300)

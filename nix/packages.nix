@@ -50,16 +50,9 @@
 #   losos-tui-wasm — the same crate compiled to wasm32 and bound to the
 #                browser (labWasm): the TUI's panes a page draws with no
 #                binary to install.
-#   losos-image-pause — the OCI image the local k3s
-#                cluster builds its pods on, defined in nix/images.nix and
-#                merged in below. modules/defaults.nix wires it to
-#                losos.workloads.pauseImage. It is a flake package
-#                because that is how it reaches a binary cache: the appliance
-#                substitutes it, it never builds it (see the header of
-#                nix/images.nix).
 #   losos-image-rest-server — restic's REST server, which an edge runs on a
-#                buyer's bought volume; modules/edge.nix hands it to the
-#                edge's rke2 and names it to the registrar.
+#                buyer's bought volume; modules/edge.nix names it to the
+#                registrar.
 #   losos-lab-core — LosOS Diagrams' core in Rust (admin-ui/lab/core/),
 #                built for wasm32 and run through wasm-bindgen. Diagrams is
 #                a screen of the admin UI at /diagrams and imports it.
@@ -124,9 +117,7 @@ let
   # A Lab crate built for wasm32 as the wasm-bindgen web package the Lab
   # page imports: <wasm>.js, its .d.ts and the .wasm. Plain rustPlatform
   # rather than fast-build.nix's: the native lld stdenv does not apply, and
-  # rustc links wasm32 with its own rust-lld. wasm-bindgen-cli
-  # must be the version the crates pin (=0.2.127); the CLI refuses a module
-  # built against another one.
+  # rustc links wasm32 with its own rust-lld.
   labWasm =
     {
       pname,
@@ -138,9 +129,9 @@ let
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
       version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps;
+      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
       nativeBuildInputs = [
-        pkgs.wasm-bindgen-cli
+        (import ./wasm-bindgen.nix { inherit pkgs; lockFile = ../Cargo.lock; })
         pkgs.lld
       ];
       buildPhase = ''
@@ -208,11 +199,10 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # lososd's plugins (backend/plugins/README.md): every crate of that
-  # workspace but the test-only probe, built for wasm32 and wrapped as a
-  # component, each beside its manifest. lososd loads this directory and
-  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
-  # wasm32 with rust-lld, not the native lld stdenv. `names` lets a test add the probe.
+  # lososd's plugins (backend/plugins/README.md): every crate there but the
+  # test-only probe, as a component beside its manifest. lososd loads this and
+  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links wasm32
+  # with rust-lld. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -227,6 +217,7 @@ let
         "hidden"
         "chatkeys"
         "hive"
+        "swarmnet"
         "basic"
         "pages"
       ],
@@ -234,7 +225,7 @@ let
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
       version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps;
+      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
       nativeBuildInputs = [ pkgs.wasm-tools pkgs.lld ];
       env = pluginProfile;
       buildPhase = ''
@@ -515,7 +506,7 @@ images
   losos-ctl = buildRustPackage {
     pname = "losos-ctl";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "backend";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
@@ -539,7 +530,7 @@ images
   losos-registrar = buildRustPackage {
     pname = "losos-registrar";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
@@ -565,7 +556,7 @@ images
   losos-registrar-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-registrar-static";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
     doCheck = false;
   };
@@ -576,7 +567,7 @@ images
   speedrun = buildRustPackage {
     pname = "speedrun";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "tools/speedrun/speedrun";
     # Its release build as before the workspace: fat LTO and abort on panic,
     # which the workspace's profile cannot set for one package.
@@ -599,7 +590,7 @@ images
   losos = buildRustPackage {
     pname = "losos";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
     # `losos --version` and the About pane say the release (VERSION in
     # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
@@ -618,7 +609,7 @@ images
   losos-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-static";
     version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps;
+    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
     env.LOSOS_VERSION = version;
     doCheck = false;

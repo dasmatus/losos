@@ -74,6 +74,8 @@ in
       # same key (backend/src/docker/hive.rs).
       // lib.optionalAttrs config.losos.cluster.enable {
         LOSOS_SWARM_HIVEMIND = "/run/losos-hivemind/control.sock";
+        # Its node's losos.sharing label: shared work goes only where it is 1.
+        LOSOS_SWARM_SHARING = if config.losos.sharingMyStorage then "1" else "0";
       };
 
       # The key this box signs its copy in the folder with. Not rotatable:

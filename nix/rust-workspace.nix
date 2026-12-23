@@ -47,6 +47,11 @@ in
     };
     # The branch's vendor hash before the merge:
     # "sha256-MIa0Y+5/IYXF9Sk3KLIAqsSlw/9S1Z4EIBT0ZKgXROE="
-    hash = "sha256-14JBcZ3TgqCKidqPO7E13zymvfct3T1h7GwJK+6mEIM=";
+    hash = "sha256-wD+Fw5LogjHryzSadZcRHWlRmS6pLGFtHcV5RRCxYi0=";
   };
+
+  # The C libraries come from the crates Cargo.lock names, as in every
+  # `cargo test` of the shells and CI. nixpkgs' cargoSetupHook would link its
+  # own aws-lc and SQLite instead.
+  dontCargoUseSystemLibs = true;
 }

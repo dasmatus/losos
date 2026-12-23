@@ -1,6 +1,6 @@
 # The boxes of the Swarm tests (swarm-hivemind.nix, swarm-volumes.nix):
-# three with the real lososd, hivemind and rootless Docker, in the mesh
-# (losos.cluster.enable) with no edge. swarm-boxes.py is their script's
+# three with the real lososd, hivemind and the mesh's rootless Docker
+# (docker-mesh), in the mesh (losos.cluster.enable) with no edge. swarm-boxes.py is their script's
 # common start: they pair, and form one Swarm by themselves.
 { pkgs }:
 let
@@ -34,6 +34,7 @@ rec {
         autoprovision.box = name;
         docker.enable = true;
         cluster.enable = true;
+        cluster.nodeName = name;
       };
       networking = {
         hostName = lib.mkForce name;

@@ -5,7 +5,7 @@ import time
 
 boxes = [alpha, beta, gamma]
 sock = "/run/losos-hivemind/control.sock"
-docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
+docker = "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker"
 
 def ask(node, *words):
     line = "\t".join(words)
@@ -35,7 +35,7 @@ def serving(node, ip):
 start_all()
 for node in boxes:
     node.wait_for_unit("losos-hivemind.service")
-    node.wait_for_unit("losos-docker-notshared.service")
+    node.wait_for_unit("losos-docker-mesh.service")
     node.wait_for_unit("lososd.service")
 
 with subtest("the boxes pair over hivemind and trust each other's mesh keys"):
