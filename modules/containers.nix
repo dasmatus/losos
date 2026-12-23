@@ -65,7 +65,7 @@ let
   signInMaybe = passSignIn "/internal/losos-app-authz";
   adminUi = config.losos.admin.ui;
   adminApiPort = config.losos.admin.apiPort;
-  # Only nginx's `losos-manage.invalid` server (modules/proxy.nix) may
+  # Only nginx's `losos-manage.invalid` server (modules/proxy/manage.nix) may
   # tell lososd a call came from the edge that manages the box; on the front
   # door the headers are cleared, whatever the client sent.
   notTheEdge = ''

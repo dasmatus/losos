@@ -647,7 +647,7 @@
     "modules/mail.nix": 527,
     "modules/network-unlock.nix": 262,
     "modules/options.nix": 5282,
-    "modules/proxy.nix": 310,
+    "modules/proxy.nix": 269,
     "modules/public-tls.nix": 252,
     "modules/quadlets.nix": 271,
     "modules/repos.nix": 295,

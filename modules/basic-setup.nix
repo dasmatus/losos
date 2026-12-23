@@ -27,9 +27,6 @@ in
           "~*^http\|(?![0-9a-f]+$)" 1;
       }
     '';
-    services.nginx.virtualHosts.losos-manage = lib.mkIf config.losos.proxy.enable {
-      locations."/api/basic/".return = "404";
-    };
     services.nginx.virtualHosts."losos-front".locations = {
       "= /basic/setup" = {
         proxyPass = "http://127.0.0.1:${toString admin.apiPort}/api/basic/setup";

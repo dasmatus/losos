@@ -1,7 +1,7 @@
 # What every request for a page without JavaScript (/basic/,
 # backend/plugins/basic/) carries to lososd: the page's cookies as headers,
 # set from the cookies alone, whatever the client sent.
-# Only nginx's `losos-manage.invalid` server (modules/proxy.nix) may tell
+# Only nginx's `losos-manage.invalid` server (modules/proxy/manage.nix) may tell
 # lososd a call came through an edge, so those headers are cleared.
 ''
   proxy_set_header X-Real-IP $remote_addr;
