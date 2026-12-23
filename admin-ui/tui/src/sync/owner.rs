@@ -10,9 +10,10 @@ use crate::problem::{Problem, Result};
 use crate::tr;
 
 impl Base {
-    /// Every folder this record knows files of the box in, and whose.
+    /// Every folder this record knows files of the box in, and whose. Also
+    /// one that is not there now: its drive may only be unplugged.
     pub(super) fn folders(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
-        let left = self.left.iter().filter(|(folder, _)| folder.exists());
+        let left = self.left.iter();
         std::iter::once((&self.user, &self.folder))
             .chain(&self.others)
             .chain(left.map(|(folder, who)| (who, folder)))

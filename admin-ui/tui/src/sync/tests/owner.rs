@@ -94,6 +94,12 @@ fn a_folder_somebody_moved_away_from_is_still_theirs() {
     assert_eq!(pass(&old, "bob"), Err("losos::sync::person"));
     let bobs = old.of_person("bob").unwrap();
     assert_eq!(bobs.at, pair.dir.path().join("LosOS (bob)"));
+    // The drive with it is not plugged in, and it is hers all the same.
+    let away = pair.dir.path().join("away");
+    std::fs::rename(&old.at, &away).unwrap();
+    assert_eq!(old.of_person("bob").unwrap(), bobs);
+    assert_eq!(pass(&old, "bob"), Err("losos::sync::person"));
+    std::fs::rename(&away, &old.at).unwrap();
     // She may go back to it, and then it is hers as before.
     let own = bobs.of_person("eva").unwrap();
     assert_eq!(own.at, moved.at);
