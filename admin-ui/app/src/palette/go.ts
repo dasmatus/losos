@@ -36,7 +36,7 @@ export function go(target: Target, newTab: boolean, navigate: ReturnType<typeof 
     }
     case "task":
       if (startTask(target.id)) return;
-      go(target.path.startsWith("/cloud/") ? { kind: "href", href: target.path } : { kind: "route", to: target.path }, false, navigate, base);
+      go(/^\/(cloud|chat)\//.test(target.path) ? { kind: "href", href: target.path } : { kind: "route", to: target.path }, false, navigate, base);
       return;
     case "run":
       target.run();

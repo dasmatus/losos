@@ -40,7 +40,6 @@ let
         ../../modules/console.nix
         ../../modules/splash.nix
       ];
-      boot.initrd.systemd.enable = true;
       # Plymouth draws in software. Without KVM a single core spends much of
       # the boot drawing, and the test's own console device times out.
       virtualisation.cores = 2;

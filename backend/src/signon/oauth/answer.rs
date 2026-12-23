@@ -4,6 +4,7 @@
 use super::codes::UserCode;
 use super::device_rows::Answer;
 use super::Oauth;
+use crate::signon::rules::Level;
 
 /// A code waiting for a person, as the approval page shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,10 +29,16 @@ impl Oauth {
         })
     }
 
-    /// Record `name`'s answer on the code they typed; false when the code
-    /// no longer waits.
+    /// Record `name`'s answer, from a session at `level`, on the code they
+    /// typed; false when the code no longer waits.
     #[must_use]
-    pub fn decide(&self, typed: &str, name: &str, approve: bool, now: u64) -> bool {
+    pub fn decide(
+        &self,
+        typed: &str,
+        (name, level): (&str, Level),
+        approve: bool,
+        now: u64,
+    ) -> bool {
         let Some(code) = UserCode::Letters.normalize(typed) else {
             return false;
         };
@@ -42,7 +49,7 @@ impl Oauth {
         };
         let kept = self
             .grants
-            .answer(&code, answer, name, now)
+            .answer(&code, answer, (name, level), now)
             .unwrap_or_else(|e| {
                 tracing::error!(error = %e, "recording an answer to a device code");
                 false

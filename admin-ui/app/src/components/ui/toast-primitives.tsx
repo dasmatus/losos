@@ -31,6 +31,7 @@ const ToastProvider = ToastPrimitives.Provider;
 function ToastViewport({ className, ...props }: React.ComponentProps<typeof ToastPrimitives.Viewport>) {
   return (
     <ToastPrimitives.Viewport
+      data-app-toasts=""
       className={cn(
         "fixed top-4 right-4 z-[2147483000] m-0 flex w-[356px] max-w-[calc(100vw-2rem)] list-none flex-col gap-2.5 p-0 outline-none",
         "max-sm:top-3 max-sm:right-3 max-sm:w-[calc(100vw-1.5rem)] max-sm:max-w-none",

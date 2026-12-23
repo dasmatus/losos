@@ -44,6 +44,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-0xu4FVCv+UJehsDzJUVVvY/SC8c0PxXRaWLRinqMLgo=";
 
+  # Only the libraries named below come from nixpkgs; aws-lc and RocksDB are
+  # built from the crates Stalwart locks.
+  dontCargoUseSystemLibs = true;
   env = {
     OPENSSL_NO_VENDOR = true;
     OPENSSL_DIR = lib.getDev openssl;

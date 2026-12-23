@@ -87,6 +87,37 @@ celého démona povoľuje zo zariadení len `/dev/kvm` a `/dev/net/tun`, necháv
 `/usr`, `/boot` a `/etc` len na čítanie, zatvára moduly jadra, log jadra a
 hodiny a povoľuje len sokety Unix, IP a netlink.
 
+## AppArmor
+
+Každý kontajner beží pod profilom AppArmor, ktorý vynucuje jadro, navyše k
+menným priestorom a filtru seccomp od Dockeru. Kontajner sa z neho nevyviaže a
+privilegovaný kontajner má ten istý profil. Profil odmieta:
+
+- pripájanie súborových systémov a vlastné používateľské menné priestory;
+- zápis do prepínačov jadra v `/proc` a `/sys` a čítanie jeho kľúčov a
+  symbolov;
+- surovú pamäť a celé disky;
+- soket kontajnerového démona;
+- paketové sokety, takže kontajner nemôže odpočúvať sieť, ktorú zdieľa;
+- každé oprávnenie (capability) mimo predvolenej sady Dockeru a signály či
+  trasovanie smerom k procesu mimo kontajnera.
+
+Vlastné súbory a programy kontajnera, TCP, UDP a sokety Unix ostávajú bez
+obmedzenia.
+
+Rootless Docker to sám nedokáže, lebo nesmie nahrať profil do jadra. Box
+nahráva profily pri štarte ako root a malý medzičlánok pred runtime kontajnerov
+zapíše názov profilu do konfigurácie každého nového kontajnera. Ak profil
+chýba, kontajner sa nespustí.
+
+Profily sú dva. `losos-container` je pre kontajner pod runc.
+`losos-container-vm` je pre monitor kontajnera v KVM: programy kontajnera bežia
+vnútri stroja, takže monitor nesmie na boxe spustiť vôbec žiadny program.
+
+Vypína sa cez `losos.hardening.apparmor` v **Nastavenia → Zabezpečenie**.
+`nix/tests/docker-apparmor.nix` overuje bežné, privilegované aj Swarm
+kontajnery.
+
 ## Swarm
 
 Docker Swarm je sieť mesh zariadenia a jeho jediná vrstva orchestrácie
@@ -147,6 +178,9 @@ hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
 troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
 živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
 
+[Úloha](../manual/jobs) je služba, ktorá raz prebehne na jednom boxe. lososd ju
+spustí, prečíta jej výstup a odstráni ju.
+
 ### Štítky, vyprázdnenie a okno výpočtov
 
 Ponuka boxu tiež menuje jeho uzol Swarmu a tri štítky: `losos.box` (jeho
@@ -180,7 +214,17 @@ troch boxoch.
 
 ## Obmedzenia
 
-Démon nemá používateľského správcu systemd, ktorého by požiadal o scope, preto
-umiestňuje kontajnery ovládačom `cgroupfs` do vlastnej cgroup jednotky.
-Limity pamäte a CPU pre jednotlivé kontajnery sa zatiaľ neuplatňujú. Limity
-jednotky platia pre všetky kontajnery účtu spolu.
+Každý používateľ démona má od štartu používateľského správcu systemd a Docker
+si od neho pre každý kontajner pýta scope (ovládač cgroup `systemd`). Scope
+nesie vlastné limity pamäte, CPU a procesov kontajnera, takže
+`docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
+drží každú úlohu v jej limitoch: úloha, ktorá prekročí pamäť, sa ukončí, a
+úloha, ktorá chce celé jadro, dostane štvrtinu. Kontajner bez limitov môže
+použiť všetko, čo box má. Limity `cpuset` (viazanie na jadrá) nie sú dostupné.
+
+Používateľský správca beží pod rovnakými pravidlami pre zariadenia a v
+rovnakom sandboxe ako démon. Keď je démon zabitý, skončia s ním aj jeho
+kontajnery.
+
+`nix/tests/docker-limits.nix` spúšťa úlohy Swarmu, ktoré sa snažia prekročiť
+každý limit.

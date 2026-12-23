@@ -46,7 +46,7 @@ except `commits` and `hook-proofs-guard`, which always run:
 | `hook-proofs-guard` | refuses a pushed tree containing anything under `.github/hook-proofs/` |
 | `labeler` | `bun test` in `.github/labeler/` when that folder changes |
 | `pr-issue-link` | `bun test pr-issue-link.test.ts` in `.github/scripts/` when the matcher, its tests or its workflow change |
-| `bots` | `python3 .github/scripts/test_channels.py -v` when the release-channel scripts or workflows change |
+| `bots` | `python3 -m unittest discover -s .github/scripts -p "test_*.py" -v` when the release-channel or package-freshness version scripts or the channel workflows change |
 | `handbook-check` | `bun run typecheck` and `bun run check` in `handbook/` when the handbook changes, installing its dependencies first when `node_modules` is missing |
 | `hook-proof-test` | the hook-proof verifier's tests in `.github/scripts/` and `nix/hooks/` when the proof code, tests or `hook-proof.yml` change |
 | `test:backend/tear` · `test:tools/speedrun/speedrun-tests` | the tear property suites when CI's tear lane is on, skipped without re-running when the rust lane already ran them |
@@ -262,6 +262,13 @@ check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also
 fails on any `node:` import. Playwright takes binary data only as a Node
 `Buffer`, so the checks hand it a file path instead (`stash` in
 `tests/harness.ts`), and `wsBytes` for a WebSocket route.
+
+`bun run test:browser` is `tests/suite.ts`: it runs every
+`tests/*.unit.{ts,mjs}` and `tests/*.browser.{ts,mjs}` in name order, so a
+new test file needs no entry in `package.json`. A failed file does not stop
+the ones after it, and the failures are listed at the end. A file that must
+stay out goes into `tests/not-in-suite.txt` with its reason. To run one file:
+`bun tests/<name>.browser.ts`.
 
 `tests/advanced.browser.ts` renders every option the box declares. Outside
 nix it reads `tests/fixtures/options.json`, a copy of the document

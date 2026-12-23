@@ -38,7 +38,7 @@ _:
   losos.cluster.shareCompute = false;
   losos.cluster.computeWindow.start = "23:00";
   losos.cluster.computeWindow.end = "07:00";
-  losos.hardening.apparmor = false;
+  losos.hardening.apparmor = true;
   losos.hardening.malloc = false;
   losos.hardening.nosmt = false;
   losos.hardening.usbguard = false;

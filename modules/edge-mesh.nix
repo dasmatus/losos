@@ -99,7 +99,8 @@ in
       ];
       script = ''
         set -eu
-        state=$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)
+        ${import ./docker/wait.nix}
+        state=$(docker info --format '{{.Swarm.LocalNodeState}}')
         if [ "$state" != "active" ]; then
           docker swarm init \
             --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \

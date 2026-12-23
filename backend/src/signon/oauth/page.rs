@@ -7,6 +7,7 @@ use super::screen::Screen;
 use super::Oauth;
 use crate::signon::http::Asked;
 use crate::signon::page::SignInPage;
+use crate::signon::rules::Level;
 use crate::signon::service::Service;
 use actix_web::{web, HttpRequest, HttpResponse, HttpResponseBuilder};
 use serde::Deserialize;
@@ -57,12 +58,12 @@ impl DevicePage {
         }
     }
 
-    /// The signed-in person who may approve, or the answer to give instead.
+    /// The signed-in person who may approve and their session's level, or the answer to give instead.
     async fn gate(
         asked: &Asked,
         service: web::Data<Service>,
         back: &str,
-    ) -> Result<String, Box<HttpResponse>> {
+    ) -> Result<(String, Level), Box<HttpResponse>> {
         let token = asked.token.clone();
         let verdict =
             web::block(move || service.check(token.as_ref(), "/auth/device", Asked::now()))
@@ -72,7 +73,7 @@ impl DevicePage {
             return Err(Box::new(Self::away(&Approval::sign_in(back))));
         };
         match Approval::of(&person.groups, session.level) {
-            Approval::Allowed => Ok(person.name),
+            Approval::Allowed => Ok((person.name, session.level)),
             Approval::Locked => Err(Box::new(Self::html(
                 HttpResponse::Forbidden(),
                 &Screen::Locked,
@@ -115,8 +116,8 @@ impl DevicePage {
             return Self::html(HttpResponse::Forbidden(), &Screen::Foreign, &asked.host);
         }
         let Choice { user_code, verdict } = form.into_inner();
-        let name = match Self::gate(&asked, service, &Self::back(&user_code)).await {
-            Ok(name) => name,
+        let (name, level) = match Self::gate(&asked, service, &Self::back(&user_code)).await {
+            Ok(who) => who,
             Err(answer) => return *answer,
         };
         let approve = verdict == "approve";
@@ -124,7 +125,7 @@ impl DevicePage {
             let now = Asked::now();
             let waiting = oauth.waiting(&user_code, now)?;
             oauth
-                .decide(&user_code, &name, approve, now)
+                .decide(&user_code, (&name, level), approve, now)
                 .then_some(waiting.client_name)
         })
         .await

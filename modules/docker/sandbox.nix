@@ -1,7 +1,9 @@
 # What a per-account Docker daemon's unit may reach (modules/docker.nix).
 #
-# Everything the daemon starts lives in this unit's cgroup and mount
-# namespace: containerd, the containers, and under krun each container's
+# The same settings hold for the daemon's unit and for its user manager's
+# (user-manager.nix), whose scopes the containers run in. Everything the
+# daemon starts lives in the unit's mount namespace: containerd, the
+# containers, and under krun each container's
 # VMM (libkrun runs inside the container's own process, so it already has
 # the container's namespaces, no capabilities, no new privileges and
 # Docker's seccomp filter). This closes what is left around all of them:

@@ -5,6 +5,8 @@
 import access from "./access";
 import account from "./account";
 import ownFactors from "./own-factors";
+import passwordRules from "./password-rules";
+import passwordRuleSentences from "./password-rule-sentences";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -22,8 +24,7 @@ import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
 import cloud from "./cloud-all";
 import credentials from "./credentials";
-import hive from "./hive";
-import swarm from "./swarm";
+import swarm from "./swarm-all";
 import logs from "./logs";
 import details from "./details";
 import collab from "./collab";
@@ -104,11 +105,9 @@ export type { Entry, Plural, Text } from "./define";
 export const MESSAGES = {
   ...shell,
   ...tv,
-  ...home,
-  ...homeDesk,
+  ...home, ...homeDesk,
   ...offline,
-  ...wizard,
-  ...wizardPage,
+  ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
   ...panes,
@@ -135,14 +134,13 @@ export const MESSAGES = {
   ...advanced,
   ...access,
   ...credentials,
-  ...hive,
   ...swarm,
   ...logs,
   ...problems,
   ...users,
   ...moderation,
-  ...account,
-  ...ownFactors,
+  ...account, ...ownFactors,
+  ...passwordRules, ...passwordRuleSentences,
   ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,

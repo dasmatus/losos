@@ -21,7 +21,7 @@
 //! LosOS Repos API request shapes ([`GitOp`]) and how their answers read
 //! ([`classify`]), and the status document the History pane draws. The
 //! effects are [`crate::losos::Losos`] methods, so [`crate::losos::
-//! cmd_config_sync`] is tested against the fake with no git and no server.
+//! sync::Sync`] is tested against the fake with no git and no server.
 //!
 //! lososd talks to LosOS Repos as its administrator, with the token `losos-repos`
 //! writes on its first start (`/var/lib/losos-repos/admin-token`), over its
@@ -292,7 +292,7 @@ pub fn classify(status: u16, body: &str) -> Answer {
 }
 
 /// LosOS Repos could not be asked: not started yet, no token yet, or the
-/// request never connected. Typed so [`crate::losos::cmd_config_sync`] can
+/// request never connected. Typed so [`crate::losos::sync::Sync`] can
 /// report it as "unavailable" — the normal state of a box in its first
 /// minutes — rather than as a fault.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -548,9 +548,8 @@ fn wait_for_nudge(at_most: std::time::Duration) {
 
 /// Keep `/etc/nixos` in step with LosOS Repos for the life of the daemon.
 ///
-/// One detached thread, running [`crate::losos::cmd_config_sync`] and then
-/// [`crate::user_apps::cmd_sync`] under the state lock every [`SYNC_EVERY`],
-/// or sooner after a [`nudge`]. Nothing is started when no repository is
+/// One detached thread, running [`crate::losos::sync::Sync`] and then
+/// [`crate::user_apps::cmd_sync`] every [`SYNC_EVERY`], or sooner after a [`nudge`]. Nothing is started when no repository is
 /// configured: a box with LosOS Repos off commits locally and that is all.
 /// Every outcome is a report the History pane reads, so the thread itself
 /// never has anything to say beyond a debug line.
@@ -567,7 +566,7 @@ pub fn start_reconciler(backend: &crate::io_backend::IoLosos) {
             loop {
                 // The box's own repository, when the LosOS Repos half is on.
                 if RepoConfig::from_env().is_some() {
-                    match backend.serialized(crate::losos::cmd_config_sync) {
+                    match backend.sync_config() {
                         Ok(doc) => tracing::debug!(
                             state = doc["sync"]["state"].as_str().unwrap_or(""),
                             "configuration sync"
