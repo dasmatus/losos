@@ -27,7 +27,8 @@ await check('a service has a name the box takes, and its settings travel with it
   await rowOf(page, 'Syncthing').getByTestId('store-install').click();
   const name = page.getByTestId('store-service-name');
   const confirm = page.getByTestId('store-service-confirm');
-  assert.equal(await name.inputValue(), 'syncthing', 'a name to start from');
+  // The name is filled in just after the dialog is drawn.
+  await page.locator('[data-testid="store-service-name"][value="syncthing"]').waitFor();
   for (const wrong of ['', '1sync', 'sync-']) {
     await name.fill(wrong);
     assert.equal(await name.getAttribute('aria-invalid'), 'true', `"${wrong}" is refused`);
