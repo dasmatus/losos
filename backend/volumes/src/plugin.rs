@@ -114,26 +114,7 @@ impl Plugin {
         let slot = self.mounts.slot(&full).await;
         let _still = slot.lock().await;
         let places = self.mounts.places().await?;
-        for _ in 0..5 {
-            let (found, silent) = places.find(&full).await?;
-            if let Some(there) = found {
-                return options.suit(name, &there);
-            }
-            // Made before with as many copies, one would be on a box that did
-            // answer. An empty volume must never stand in for that one.
-            ensure!(
-                silent.len() < options.copies.unwrap_or(1),
-                "{name} may be on a box that does not answer: {}. Switch it on, unpair it, or \
-                 ask for more copies than there are such boxes",
-                silent.join(", ")
-            );
-            let made = places.claim(&full, options.new_blocks(), options.new_copies());
-            if let Some(made) = made.await? {
-                tracing::info!("{full}: made, with copies on {}", made.boxes.join(", "));
-                return Ok(());
-            }
-        }
-        anyhow::bail!("other boxes keep making {name} at the same moment")
+        places.ensure_volume(name, &full, &options).await
     }
 
     /// Delete the volume. Its place here is held to the end, so nothing
