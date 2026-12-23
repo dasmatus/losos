@@ -15,12 +15,12 @@ const file = Bun.env.LOSOS_PASSWORD_RULE_CASES ?? `${import.meta.dir}/../../../b
 const shared = await Bun.file(file).json();
 
 for (const { check, password, name, now, met } of shared.cases) {
-  assert.equal(keeps(check as Check, password, { name, now }), met, `${JSON.stringify(check)} on ${password}`);
+  // A pattern is left to lososd, whose expressions differ from a browser's.
+  const here = check.kind === 'pattern' ? null : met;
+  assert.equal(keeps(check as Check, password, { name, now }), here, `${JSON.stringify(check)} on ${password}`);
 }
 
-// A pattern only lososd can read is left to lososd.
 const setting = { name: 'eva', now: 1766430000 };
-assert.equal(keeps({ kind: 'pattern', regex: '(?i)salmon' + '(?P<n>x)' }, 'salmon', setting), null, 'a Rust-only pattern');
 
 // The ready-made rules differ from one another, and one password can keep
 // a good handful of the game's.
@@ -36,6 +36,10 @@ assert.equal(ruleOf(emptyDraft), null);
 assert.equal(ruleOf({ ...emptyDraft, number: '129' }), null);
 assert.deepEqual(ruleOf({ ...emptyDraft, number: '16' }), { check: { kind: 'length', min: 16 } });
 assert.equal(ruleOf({ ...emptyDraft, kind: 'avoids', words: ' , ' }), null);
+const listed = (words: string[]) => ruleOf({ ...emptyDraft, kind: 'avoids', words: words.join(', ') });
+assert.ok(listed(Array(50).fill('x'.repeat(128))) !== null, 'the longest list the box takes');
+assert.equal(listed(Array(51).fill('x')), null);
+assert.equal(listed(['x'.repeat(129)]), null);
 assert.deepEqual(ruleOf({ ...emptyDraft, kind: 'contains', words: 'Pepsi, Shell,', number: '1', label: ' Thank a sponsor ' }), {
   label: 'Thank a sponsor',
   check: { kind: 'contains', any: ['Pepsi', 'Shell'], times: 1 },

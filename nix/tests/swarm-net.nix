@@ -4,8 +4,8 @@
 # Three boxes with the real lososd, its plugins and their own firewall, in
 # one Swarm started and joined through lososd's API: `a` manages, `b` and `c`
 # work. `c` never runs a task of the service, so what it answers came over
-# an overlay, and it runs the mesh's daemon without losos.cluster.enable. The
-# test checks:
+# an overlay. It is outside the mesh too, so its daemon starts, and its ports
+# open, when it joins. The test checks:
 #
 #   0. a Swarm made the way an older LosOS made it, its encrypted overlay
 #      included, reaches across boxes once the daemons were started again;
@@ -92,7 +92,6 @@ pkgs.testers.runNixOSTest {
       {
         imports = [ box ];
         losos.cluster.enable = lib.mkForce false;
-        losos.docker.mesh = true;
       };
   };
   testScript = builtins.readFile ./swarm-net.py;

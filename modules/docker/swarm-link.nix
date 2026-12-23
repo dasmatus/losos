@@ -20,6 +20,7 @@
 let
   cfg = config.losos.docker;
   inherit (config.lososInternal.swarmNet) enable account;
+  atBoot = cfg.mesh || config.losos.cluster.enable;
   # WireGuard on UDP, the public key on TCP. The same on every box: the
   # swarmnet plugin asks the others there.
   port = 4790;
@@ -64,11 +65,9 @@ in
   options.lososInternal.swarmNet = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default =
-        cfg.enable
-        && (config.losos.cluster.enable || (cfg.mesh && config.losos.backend.package != null));
+      default = cfg.enable && (config.losos.cluster.enable || config.losos.backend.package != null);
       internal = true;
-      description = "Whether this box runs the mesh's daemon with lososd beside it, which finds the data path's peers. An edge has no lososd.";
+      description = "Whether the mesh's daemon has lososd beside it, which finds the data path's peers. An edge has no lososd.";
     };
     account = lib.mkOption {
       type = lib.types.str;
@@ -91,13 +90,14 @@ in
 
     boot.kernelModules = [ "wireguard" ];
 
-    # With Swarm's own two, manager and gossip, where nothing listens outside
-    # of a Swarm. VXLAN's stays shut: overlays go through the device.
-    networking.firewall.allowedUDPPorts = [
+    # With Swarm's own two, manager and gossip. A box that starts the daemon
+    # on demand opens the same while it runs (mesh-on-demand.nix). VXLAN's
+    # stays shut: overlays go through the device.
+    networking.firewall.allowedUDPPorts = lib.mkIf atBoot [
       7946
       port
     ];
-    networking.firewall.allowedTCPPorts = [
+    networking.firewall.allowedTCPPorts = lib.mkIf atBoot [
       2377
       7946
       port

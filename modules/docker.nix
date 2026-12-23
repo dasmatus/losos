@@ -7,8 +7,9 @@
 #   docker-notshared    always, for the owner's apps
 #   docker-shared       while the shared side is live (lososInternal.sharedSide)
 #   docker-kindashared  while the box shares with its local gateways
-#   docker-mesh         while in the mesh (cluster.enable, or an edge): the
-#                       mesh Swarm's tasks only, labelled with the node name
+#   docker-mesh         the mesh Swarm's tasks only, labelled with the node
+#                       name: at boot while in the mesh (cluster.enable, or
+#                       an edge), else started on demand by the LAN's Swarm
 #
 # The daemon user is not the account: it has no home, no password, no login
 # and no data of its own beyond its image store, so a container that breaks
@@ -63,56 +64,22 @@ let
       live = internal.kindasharedSide;
       subIds = 700000;
     };
+    # Always set up; started at boot only in the mesh (meshAtBoot),
+    # otherwise on demand (docker/mesh-on-demand.nix).
     mesh = {
-      live = cfg.mesh || config.losos.cluster.enable;
+      live = true;
       subIds = 800000;
     };
   };
-  # The engine label an edge finds a box's node by (compute windows).
-  labels = account: lib.optional (account == "mesh") "--label=losos.node=${config.losos.cluster.nodeName}";
-
+  meshAtBoot = cfg.mesh || config.losos.cluster.enable;
   run = account: "/run/losos-docker/${account}";
 
   state = account: "/var/lib/losos-docker/${account}";
 
-  # The daemon, inside rootlesskit's namespaces. The flags that matter:
-  # pasta copies the host's addresses in; implicit ports bind on the host;
-  # /etc and /run are copied up so dockerd can write its own; no bridge; the
-  # firewall is the namespace's own, never the host's, and nftables because
-  # Docker's other load balancer, IPVS, is closed to a rootless daemon. An
-  # overlay's packets leave room for the data path's two headers.
-  # With nftables Docker leaves turning on forwarding to whoever starts it.
-  dockerd = pkgs.writeShellScript "losos-dockerd" ''
-    echo 1 >/proc/sys/net/ipv4/ip_forward
-    exec ${pkgs.docker}/bin/dockerd "$@"
-  '';
-  daemon =
-    account:
-    lib.escapeShellArgs [
-      "${pkgs.rootlesskit}/bin/rootlesskit"
-      "--net=pasta"
-      "--port-driver=implicit"
-      "--copy-up=/etc"
-      "--copy-up=/run"
-      "--state-dir=${run account}/rootlesskit"
-      "--propagation=rslave"
-      "${dockerd}"
-      "--host=unix://${run account}/docker.sock"
-      "--data-root=${state account}/data"
-      "--exec-root=${run account}/exec"
-      "--pidfile=${run account}/docker.pid"
-      "--bridge=none"
-      "--iptables=true"
-      "--firewall-backend=nftables"
-      "--ip6tables=false"
-      "--default-network-opt=overlay=com.docker.network.driver.mtu=1350"
-      "--exec-opt"
-      "native.cgroupdriver=systemd"
-      # A stack file has no word for it, so the daemon says it for all.
-      "--no-new-privileges"
-    ]
-    + " "
-    + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; } ++ labels account);
+  daemon = import ./docker/command.nix {
+    inherit lib pkgs run state;
+    inherit (config.losos.cluster) nodeName;
+  };
 
   # The default runtime is picked at each start, so a box that gains or
   # loses /dev/kvm follows on its next boot.
@@ -131,7 +98,7 @@ let
     name = "losos-docker-${account}";
     value = {
       description = "Rootless Docker for ${account}";
-      wantedBy = [ "multi-user.target" ];
+      wantedBy = lib.optional (account != "mesh" || meshAtBoot) "multi-user.target";
       # The profiles are in the kernel before the first container is.
       after = [
         "network-online.target"
@@ -176,6 +143,8 @@ let
   };
 in
 {
+  imports = [ ./docker/mesh-on-demand.nix ];
+
   config = lib.mkIf cfg.enable {
     users.users = lib.mapAttrs' user accounts;
     users.groups = lib.mapAttrs' (account: _: lib.nameValuePair "docker-${account}" { }) accounts;

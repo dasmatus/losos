@@ -179,7 +179,9 @@ Swarm bringt seine eigene Infrastruktur mit:
 
 Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
 (Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf
-4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Welche
+4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Eine
+Box außerhalb des Mesh startet `docker-mesh` und öffnet diese Ports erst, wenn
+sie einen Swarm startet oder einem beitritt. Welche
 veröffentlichten Ports das LAN erreicht, entscheidet weiter die Firewall der
 Box.
 
@@ -257,7 +259,10 @@ Dienste verlässt ihn und tritt dem größeren Swarm bei, bei gleicher Größe
 dem der Box mit dem niedrigsten Namen. Ein Swarm mit einer zweiten Box oder
 einem Dienst zieht nie um. Manager entfernen auch den toten Eintrag, den
 eine Box hinterlässt, wenn ihr Beitritt auf halbem Weg scheitert, damit er
-nie gegen das Quorum der Manager zählt.
+nie gegen das Quorum der Manager zählt. Sind weniger als drei Manager übrig,
+befördern sie den Worker mit dem niedrigsten Namen, dessen Box seinen Knoten
+angeboten hat, damit der Swarm wieder drei hat. Ein Manager, der nur
+ausgeschaltet ist, zählt weiter mit.
 
 `nix/tests/swarm-hivemind.nix` startet drei Boxen, die sich über Hivemind
 koppeln und selbst einen Swarm mit drei Managern bilden. Danach läuft ein

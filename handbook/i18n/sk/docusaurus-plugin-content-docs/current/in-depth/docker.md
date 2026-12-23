@@ -168,7 +168,9 @@ Swarm prináša vlastnú infraštruktúru:
 
 Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
 Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si
-zariadenia navzájom ukazujú verejný kľúč. O tom, ktoré publikované porty sú
+zariadenia navzájom ukazujú verejný kľúč. Zariadenie mimo siete mesh spustí
+`docker-mesh` a otvorí tieto porty, až keď založí Swarm alebo sa k nejakému
+pripojí. O tom, ktoré publikované porty sú
 dostupné z LAN, naďalej rozhoduje firewall zariadenia.
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
@@ -239,6 +241,9 @@ opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu
 s najnižším menom. Swarm s druhým boxom alebo so službou sa nikdy nepresúva.
 Správcovia tiež odstránia mŕtvy záznam, ktorý po sebe nechá box, keď sa jeho
 pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov.
+Keď zostanú menej ako traja správcovia, povýšia pracovníka s najnižším menom,
+ktorého box ponúkol svoj uzol, aby mal Swarm znova troch. Správca, ktorý je
+len vypnutý, sa stále počíta.
 
 `nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
 hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých

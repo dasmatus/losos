@@ -87,6 +87,22 @@ impl PasswordRules {
             .map_err(|why| format!("the example password does not fit: {why}"))
     }
 
+    /// Whether each of `people` could choose `example` too, so rules that name
+    /// somebody never leave them without a password.
+    /// # Errors
+    /// With the person and the rule their password could not keep.
+    pub fn suit<'a>(
+        &self,
+        example: &str,
+        now: u64,
+        people: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        people.into_iter().try_for_each(|name| {
+            self.keep(example, Setting { name, now })
+                .map_err(|why| format!("the example password would not do for {name}: {why}"))
+        })
+    }
+
     /// Whether `password` keeps every rule.
     /// # Errors
     /// With the sentence of the first rule it breaks.

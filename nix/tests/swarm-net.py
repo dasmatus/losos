@@ -14,7 +14,7 @@ def api(node, method, path, body=None):
     token = "$(systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -)"
     sent = f"-H 'Content-Type: application/json' -d '{json.dumps(body)}'" if body is not None else ""
     out = node.succeed(
-        f"curl -sS --fail-with-body --max-time 200 -X {method} {sent}"
+        f"curl -sS --fail-with-body --max-time 400 -X {method} {sent}"
         f' -H "Authorization: Bearer {token}" http://127.0.0.1:8082{path}'
     )
     return json.loads(out)
@@ -78,10 +78,14 @@ def everywhere(count):
 for node in boxes:
     node.start()
 for node in boxes:
-    node.wait_until_succeeds(f"{docker} info >/dev/null", timeout=900)
     node.wait_until_succeeds("test -s /etc/credstore.encrypted/admin-token")
     node.wait_for_open_port(8082)
+for node in [a, b]:
+    node.wait_until_succeeds(f"{docker} info >/dev/null", timeout=900)
     node.succeed(f"{docker} load < /etc/tiny.tar")
+key = f"curl -fsS --max-time 5 http://{ip['c']}:4790/"
+c.fail(f"systemctl is-active {unit}")
+a.fail(key)
 
 with subtest("a Swarm from before the data path: its networks reach across boxes after a restart"):
     here = "--listen-addr 0.0.0.0:2377 --advertise-addr"
@@ -109,6 +113,8 @@ with subtest("lososd forms one Swarm whose overlays use the boxes' own keys"):
     for node in [b, c]:
         api(node, "POST", "/api/swarm/join",
             {"manager": f"{ip['a']}:2377", "token": token, "advertiseAddr": ip[node.name]})
+    c.succeed(f"{docker} load < /etc/tiny.tar")
+    a.wait_until_succeeds(key)
     until("three nodes", lambda: a.succeed(f"{docker} node ls").count("Ready") == 3)
     assert "encrypted" not in a.succeed(f"{docker} network inspect losos-mesh")
     a.succeed(f"{docker} network create -d overlay --attachable plain")
@@ -166,9 +172,11 @@ with subtest("fewer tasks, then the service made again on the same port"):
     until("the new tasks from every box", lambda: everywhere(2))
 
 with subtest("a daemon restarted, its Swarm older than its key, is back on the overlay"):
-    c.succeed(f"systemctl stop {unit}")
+    # The path unit would start it again at once.
+    c.succeed("systemctl stop losos-docker-mesh.path", f"systemctl stop {unit}")
+    a.fail(key)
     c.succeed(f"jq '.DataPathAddr = \"\"' {state} > /tmp/s && cat /tmp/s > {state}")
-    c.succeed(f"systemctl start {unit}")
+    c.succeed("systemctl start losos-docker-mesh.path")
     until("the box is back", lambda: len(published(c, ip["c"])) == 2, 900)
     c.succeed(f"test \"$(jq -r .DataPathAddr {state})\" = \"$(cat /run/losos-swarm-net/address)\"")
     until("the names are back", lambda: len(asked(c, probe(c, "wget -T 5 -qO- http://web:18080/"))) == 2)

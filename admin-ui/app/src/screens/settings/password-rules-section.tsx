@@ -22,6 +22,9 @@ export function PasswordRulesSection({ disabled }: { disabled: boolean }) {
   const saved = usePasswordRules();
   const [draft, setDraft] = React.useState<Rule[]>([]);
   const [open, setOpen] = React.useState<"presets" | "rule" | null>(null);
+  // A save answers with the rules it kept, so the draft holds still meanwhile.
+  const [busy, setBusy] = React.useState(false);
+  const locked = disabled || busy;
 
   // The box's answer is the new starting point after every save.
   React.useEffect(() => setDraft(saved ?? []), [saved]);
@@ -40,20 +43,20 @@ export function PasswordRulesSection({ disabled }: { disabled: boolean }) {
           <RuleRow
             key={JSON.stringify([rule, at])}
             rule={rule}
-            disabled={disabled}
+            disabled={locked}
             onRemove={() => setDraft((rules) => rules.filter((_, other) => other !== at))}
           />
         ))}
       </Group>
       <div className="flex flex-wrap justify-end gap-2 pt-3">
-        <Button size="sm" variant="secondary" disabled={disabled} data-testid="password-rules-presets" onClick={() => setOpen("presets")}>
+        <Button size="sm" variant="secondary" disabled={locked} data-testid="password-rules-presets" onClick={() => setOpen("presets")}>
           {t("passwordRules.presets")}
         </Button>
-        <Button size="sm" variant="secondary" disabled={disabled} data-testid="password-rules-new" onClick={() => setOpen("rule")}>
+        <Button size="sm" variant="secondary" disabled={locked} data-testid="password-rules-new" onClick={() => setOpen("rule")}>
           {t("passwordRules.new")}
         </Button>
       </div>
-      {changed && <SaveForm draft={draft} disabled={disabled} onUndo={() => setDraft(saved)} />}
+      {changed && <SaveForm draft={draft} disabled={disabled} busy={busy} onBusy={setBusy} onUndo={() => setDraft(saved)} />}
       <GroupCaption>{t("passwordRules.hint")}</GroupCaption>
       <PasswordRulePresets open={open === "presets"} rules={draft} onChange={setDraft} onClose={() => setOpen(null)} />
       <PasswordRuleDialog
@@ -84,19 +87,26 @@ function RuleRow({ rule, disabled, onRemove }: { rule: Rule; disabled: boolean; 
   );
 }
 
-function SaveForm({ draft, disabled, onUndo }: { draft: Rule[]; disabled: boolean; onUndo: () => void }) {
+interface SaveFormProps {
+  draft: Rule[];
+  disabled: boolean;
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
+  onUndo: () => void;
+}
+
+function SaveForm({ draft, disabled, busy, onBusy, onUndo }: SaveFormProps) {
   const t = useT();
   const me = useMe();
   const id = React.useId();
   const [example, setExample] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const name = me?.name ?? "";
   const ready = draft.length === 0 || passwordReady(example, draft, name);
 
   const save = async () => {
     if (!ready) return;
-    setBusy(true);
+    onBusy(true);
     setError(null);
     try {
       const kept = await postPasswordRules(draft, example);
@@ -106,7 +116,7 @@ function SaveForm({ draft, disabled, onUndo }: { draft: Rule[]; disabled: boolea
       if (isUnauthorized(failure)) return;
       setError(failure instanceof ApiError && failure.message !== "" ? failure.message : t("passwordRules.failed"));
     } finally {
-      setBusy(false);
+      onBusy(false);
     }
   };
 
