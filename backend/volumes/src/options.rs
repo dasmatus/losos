@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use anyhow::{bail, ensure, Context as _};
 
 use crate::block::Size;
+use crate::record::Record;
 
 /// How big a volume is and how many copies it has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +35,21 @@ impl Options {
             }
         }
         Ok(options)
+    }
+
+    /// # Errors
+    /// The volume `there` is not as asked for.
+    pub(crate) fn suit(&self, name: &str, there: &Record) -> anyhow::Result<()> {
+        ensure!(
+            self.blocks.is_none_or(|blocks| blocks == there.blocks),
+            "{name} exists with another size"
+        );
+        ensure!(
+            self.copies.is_none_or(|copies| copies == there.boxes.len()),
+            "{name} exists with {} copies",
+            there.boxes.len()
+        );
+        Ok(())
     }
 
     #[must_use]

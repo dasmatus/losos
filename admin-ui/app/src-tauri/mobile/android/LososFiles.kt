@@ -30,7 +30,7 @@ class LososFiles : DocumentsProvider() {
       val states = File(home, "sync").listFiles().orEmpty().map { File(it, "status.json") }
       val last = states.filter(File::isFile).maxByOrNull(File::lastModified)
       val name = runCatching { File(JSONObject(requireNotNull(last).readText()).getString("folder")).name }.getOrNull()
-      return File(home, name?.takeIf { it.startsWith("LosOS") } ?: "LosOS")
+      return File(home, name?.takeIf(::synced) ?: "LosOS")
     }
 
   override fun onCreate() = true
@@ -71,19 +71,19 @@ class LososFiles : DocumentsProvider() {
   }
 
   override fun deleteDocument(id: String) {
-    val file = at(id)
-    if (file == folder || !file.deleteRecursively()) throw FileNotFoundException(id)
+    val file = below(id)
+    if (!file.deleteRecursively()) throw FileNotFoundException(id)
     revokeDocumentPermission(id)
     changed(file)
   }
 
   override fun renameDocument(id: String, name: String): String {
-    val file = at(id)
+    val file = below(id)
     return moved(file, free(requireNotNull(file.parentFile), name))
   }
 
   override fun moveDocument(id: String, from: String, to: String): String {
-    val file = at(id)
+    val file = below(id)
     return moved(file, free(at(to), file.name))
   }
 
@@ -101,13 +101,17 @@ class LososFiles : DocumentsProvider() {
     return changed(to)
   }
 
-  /** The file behind `id`, which is its plain path: no `..`, no link. */
+  /** The file behind `id`, which is its plain path: no `..`, no link. It
+   *  stays the same file whichever account was synced last. */
   private fun at(id: String): File {
     val file = File(home, id)
     val plain = id.isNotEmpty() && file.canonicalPath == home.canonicalPath + File.separator + id
-    if (!plain || !file.startsWith(folder) || !file.exists()) throw FileNotFoundException(id)
+    if (!plain || !synced(id.substringBefore(File.separator)) || !file.exists()) throw FileNotFoundException(id)
     return file
   }
+
+  /** The same for what may go or move: not a synced folder itself. */
+  private fun below(id: String): File = at(id).takeIf { it.parentFile != home } ?: throw FileNotFoundException(id)
 
   private fun id(file: File): String = file.relativeTo(home).path
 
@@ -168,6 +172,9 @@ class LososFiles : DocumentsProvider() {
       )
 
     fun authority(context: Context) = "${context.packageName}.files"
+
+    /** Whether `name` is an account's synced folder: `LosOS`, `LosOS (jana)`. */
+    private fun synced(name: String) = name == "LosOS" || name.startsWith("LosOS (")
 
     /** What a sync in progress leaves for a moment. */
     private fun ours(file: File) = file.name.startsWith(".losos-part-")

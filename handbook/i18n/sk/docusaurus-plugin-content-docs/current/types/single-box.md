@@ -44,7 +44,7 @@ si ich zariadenie sťahuje samo a cesta aktualizácií žiadny edge nepotrebuje.
 | Sieť         | Dostupné aj mimo domova     | vypnuté, a práve to z neho robí samostatné zariadenie |
 | Obchod       | LosOS Repos                   | zapnuté                                           |
 | Hardvér      | Grafika                     | vypnuté, pokiaľ zariadenie nemá GPU, ktoré chcete dať k dispozícii podom |
-| Zabezpečenie | štyri ďalšie ochrany        | vypnuté; každá niečo stojí                        |
+| Zabezpečenie | tri ďalšie ochrany          | vypnuté; každá niečo stojí                        |
 
 :::tip[Prechod na ďalší typ]
 Keď zapnete **Dostupné aj mimo domova**, kým je dostupný edge, zariadenie sa

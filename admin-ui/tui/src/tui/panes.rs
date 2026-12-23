@@ -944,7 +944,6 @@ fn security(ctx: &Ctx<'_>) -> PaneModel {
         .rows(vec![
             switch(SettingKey::HardeningUsbguard, "usbguard"),
             switch(SettingKey::HardeningMalloc, "malloc"),
-            switch(SettingKey::HardeningApparmor, "apparmor"),
             switch(SettingKey::HardeningNosmt, "nosmt"),
         ])
         .caption(t("panes.security.caption"));

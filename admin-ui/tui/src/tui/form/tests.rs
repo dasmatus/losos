@@ -10,7 +10,6 @@ pub(crate) fn sample() -> Settings {
         share_compute: Toggle::On,
         compute_window_start: "23:00".into(),
         compute_window_end: "07:00".into(),
-        hardening_apparmor: Toggle::Off,
         hardening_malloc: Toggle::Off,
         hardening_nosmt: Toggle::Off,
         hardening_usbguard: Toggle::On,
@@ -33,9 +32,9 @@ fn overrides_match_the_web_uis_lines() {
     assert_eq!(lines[0], "{ ... }:");
     assert_eq!(lines[3], "  losos.hostName = \"a\\\"b\\${c}\";");
     assert_eq!(lines[4], "  losos.gpu.enable = false;");
-    assert_eq!(lines[14], "  losos.apps.ports = [ ];");
-    assert_eq!(lines[15], "  losos.upgradeFlakeUri = \"github:x/y\";");
-    assert_eq!(lines[16], "}");
+    assert_eq!(lines[13], "  losos.apps.ports = [ ];");
+    assert_eq!(lines[14], "  losos.upgradeFlakeUri = \"github:x/y\";");
+    assert_eq!(lines[15], "}");
     assert!(body.ends_with("}\n"));
     assert!(!body.contains("dropped"));
 }

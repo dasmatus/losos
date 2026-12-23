@@ -1,8 +1,8 @@
 # nixos-test-vms config for the containers' AppArmor profiles
 # (modules/docker/apparmor.nix, modules/docker/runtime.nix).
 #
-# `box` runs AppArmor by default, `plain` has it switched off. Nothing comes from a
-# registry: one busybox image, built here, is loaded from the store. The
+# `box` runs AppArmor as every installed box does, `plain` runs without it.
+# Nothing comes from a registry: one busybox image, built here, is loaded from the store. The
 # script, docker-apparmor.py, says what each part checks.
 #
 # KVM cannot run libkrun's guest in an emulated VM, so for krun the test sees
@@ -21,7 +21,7 @@ let
     ];
   };
 
-  box = hardening: _: {
+  box = apparmor: _: {
     imports = [
       ../../modules/options.nix
       commonHardening
@@ -43,10 +43,12 @@ let
     };
     losos = {
       docker.enable = true;
-      inherit hardening;
+      # What an older box still has saved, and what no longer counts.
+      hardening.apparmor = false;
       # No lososd here: the hardening module sandboxes it only if it exists.
       backend.package = null;
     };
+    lososInternal.apparmor = apparmor;
     # Refusals land in the journal with their profile's name.
     security.audit.enable = true;
     users.users.notshared = {
@@ -59,8 +61,8 @@ in
 pkgs.testers.runNixOSTest {
   name = "losos-docker-apparmor";
   nodes = {
-    box = box { };
-    plain = box { apparmor = false; };
+    box = box true;
+    plain = box false;
   };
   testScript = ''
     image = "${image}"

@@ -6,7 +6,7 @@ fn settings() -> Value {
         "sharingMyStorage": false, "hostName": "losos", "gpuEnable": false,
         "proxyEnable": true, "clusterEnable": false, "shareCompute": false,
         "computeWindowStart": "23:00", "computeWindowEnd": "07:00",
-        "hardeningApparmor": false, "hardeningMalloc": false,
+        "hardeningMalloc": false,
         "hardeningNosmt": false, "hardeningUsbguard": true
     })
 }
