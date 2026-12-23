@@ -63,6 +63,10 @@ await check("folding the sidebar away or shut keeps the list, and the rail opens
   await menu.getByRole("button", { name: /^Budget/ }).waitFor();
   const box = await menu.boundingBox();
   assert.ok(box !== null && box.y + box.height <= 860, "the rail's list runs off the window");
+  await chat.mouse.move(box.x + 2, box.y + 2);
+  await menu.getByRole("button", { name: /^Budget/ }).hover();
+  await chat.waitForTimeout(400);
+  assert.equal(await menu.isVisible(), true, "the rail's list closed under the pointer");
   await menu.getByRole("button", { name: /^Holiday/ }).click();
   await chat.getByRole("textbox", { name: "Message Holiday" }).waitFor();
   await chat.mouse.move(900, 200);

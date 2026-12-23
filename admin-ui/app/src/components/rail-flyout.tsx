@@ -5,6 +5,7 @@ import { SidebarMenuButton } from "@/components/ui/sidebar";
 import { useT } from "@/lib/i18n-react";
 import type { IconComponent } from "@/lib/icon";
 import { useSiteGo } from "@/lib/site";
+import { usePointerWithin } from "@/lib/use-pointer-within";
 import type { StoreView } from "@/store/views";
 
 /** Which flyout is open: one at a time. */
@@ -35,7 +36,8 @@ export function RailFlyout({
   const flyout = React.useContext(RailFlyoutOpen);
   const flyoutRef = React.useRef(flyout);
   flyoutRef.current = flyout;
-  const trigger = React.useRef<HTMLDivElement>(null);
+  const [trigger, setTrigger] = React.useState<HTMLDivElement | null>(null);
+  const [menu, setMenu] = React.useState<HTMLDivElement | null>(null);
   const hideTimer = React.useRef<number>(0);
   const open = flyout.id === testId;
   const [box, setBox] = React.useState<DOMRect | null>(null);
@@ -50,11 +52,13 @@ export function RailFlyout({
       if (flyoutRef.current.id === testId) flyoutRef.current.setId(null);
     }, 120);
   };
+  usePointerWithin(trigger, show, hideSoon);
+  usePointerWithin(menu, show, hideSoon);
 
   React.useLayoutEffect(() => {
     if (!open) return;
-    setBox(trigger.current?.getBoundingClientRect() ?? null);
-  }, [open]);
+    setBox(trigger?.getBoundingClientRect() ?? null);
+  }, [open, trigger]);
   React.useEffect(() => () => window.clearTimeout(hideTimer.current), []);
   React.useEffect(() => {
     if (!open) return;
@@ -66,13 +70,7 @@ export function RailFlyout({
   }, [open, flyout]);
 
   return (
-    <div
-      ref={trigger}
-      className="flex w-full justify-center"
-      onMouseEnter={show}
-      onMouseLeave={hideSoon}
-      onFocus={show}
-    >
+    <div ref={setTrigger} className="flex w-full justify-center" onFocus={show}>
       <SidebarMenuButton isActive={active} aria-haspopup={children === undefined ? "menu" : "dialog"} aria-expanded={open} aria-label={label} data-testid={testId}>
         <Glyph icon={icon} active={active} />
         <span className="sr-only">{label}</span>
@@ -81,14 +79,13 @@ export function RailFlyout({
         box !== null &&
         createPortal(
           <div
+            ref={setMenu}
             role={children === undefined ? "menu" : "dialog"}
             aria-label={t("shell.nav.subEntries", { name: label })}
             data-testid={`${testId}-menu`}
             data-slot="dropdown-menu-content"
             className="fixed z-50 max-h-[min(28rem,calc(100vh-2rem))] min-w-[12rem] overflow-y-auto rounded-card border border-line bg-surface p-1 text-[13px] text-ink shadow-pop outline-none"
             style={{ left: box.right + 8, top: `max(8px, min(${box.top}px, 100dvh - ${children === undefined ? "16px" : "29rem"}))` }}
-            onMouseEnter={show}
-            onMouseLeave={hideSoon}
           >
             {children ?? (
               <>
