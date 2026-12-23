@@ -78,6 +78,8 @@ pkgs.rustPlatform.buildRustPackage {
   version = "0.1.0-${builtins.substring 0 7 (pmSrc.rev or "dirty")}";
   src = pmSrc;
   cargoDeps = vendor;
+  # The C libraries come from the crates pm locks (nix/rust-workspace.nix).
+  dontCargoUseSystemLibs = true;
 
   nativeBuildInputs = [
     pkgs.lld

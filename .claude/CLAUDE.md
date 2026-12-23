@@ -648,7 +648,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unlocked for the copy. The erase is phased in `state.json` (backup,
   cancellable countdown, leave the edge, reset, reboot) and
   `losos-factory-wipe.service` deletes the data before sysinit on the next
-  boot. `nix/tests/erase.nix` runs the cycle against MinIO.
+  boot. `nix/tests/erase.nix` runs the cycle against RustFS.
 - `edge/vercel/`: the registrar's router as one Vercel Function over Neon
   Postgres, for demos. `/cluster/join` and `/market/*` answer 503 there.
 - `edge/registrar/src/{domains,zone}.rs` + `losos.edge.dns`: an official

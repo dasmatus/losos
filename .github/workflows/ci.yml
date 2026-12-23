@@ -156,9 +156,9 @@ jobs:
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
-  # its promotion, and the refusals. Seconds, no lane; devenv.nix's
-  # `test-bots` is the same command. The scripts directory is the bot;
-  # ci.yml is there too because test_channels.py checks that the cut's job
+  # its promotion, and the refusals. package-freshness.yml's tests run beside
+  # it. Seconds, no lane; devenv.nix's `test-bots` is the same command.
+  # The checkout has ci.yml too because test_channels.py checks that the job
   # names still match this workflow. Cone-mode sparse checkout takes
   # directories, and .github/workflows is the small one that holds ci.yml.
   bots:
@@ -170,7 +170,7 @@ jobs:
           sparse-checkout: |
             .github/scripts
             .github/workflows
-      - run: python3 .github/scripts/test_channels.py -v
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 
   # ── Which jobs a change needs ───────────────────────────────────────────────
   #

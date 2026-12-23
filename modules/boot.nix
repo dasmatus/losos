@@ -62,8 +62,8 @@ in
   hardware.cpu.intel.updateMicrocode = true;
   hardware.cpu.amd.updateMicrocode = true;
 
-  # systemd stage 1 is a hard prerequisite for TPM2-based LUKS unlock, and
-  # also gives us clean crypttab handling for the keyfile path.
+  # TPM2-based LUKS unlock in systemd's stage 1. systemd stage 1 is also
+  # required for clean crypttab handling for the keyfile path.
   boot.initrd.systemd.enable = true;
   boot.initrd.systemd.tpm2.enable = useTpm;
 

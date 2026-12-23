@@ -299,9 +299,9 @@ in
   # of a few VM test evaluations rather than the whole flake in one process.
   # CI's eval job runs the same script.
   # CI's `bots` job: the release channels' bot against a fake GitHub over a
-  # real repository (.github/scripts/test_channels.py).
-  scripts.test-bots.exec = ''${pkgs.python3}/bin/python3 "$DEVENV_ROOT/.github/scripts/test_channels.py"'';
-  scripts.test-bots.description = "Test the release channels' bot.";
+  # real repository, and package-freshness.yml's (.github/scripts/test_*.py).
+  scripts.test-bots.exec = ''${pkgs.python3}/bin/python3 -m unittest discover -s "$DEVENV_ROOT/.github/scripts" -p "test_*.py"'';
+  scripts.test-bots.description = "Test the release channels' bot and the package freshness report.";
 
   scripts.check-flake.exec = ''bun "$DEVENV_ROOT/nix/check-flake.ts" "$@"'';
   scripts.check-flake.description = "Evaluate every flake output (builds nothing; see CHECK_FLAKE_JOBS).";

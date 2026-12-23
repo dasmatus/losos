@@ -51,7 +51,6 @@ let
       '';
       systemd.services.losos-installer.scriptArgs = "--disko-script /etc/losos/disko-script --drives /dev/vdb";
 
-      boot.initrd.systemd.enable = true;
       virtualisation = {
         memorySize = 2048;
         # Plymouth draws in software; see nix/tests/console.nix.

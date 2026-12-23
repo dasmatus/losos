@@ -155,9 +155,8 @@ fn grants_lifecycle_over_rqlite() {
 #[test]
 fn json_handles_rqlite_edge_cases() {
     let empty = br#"{"results":[{"types":["text"]}]}"#;
-    assert!(super::json::Wire::parse_rows(empty)
-        .expect("parse")
-        .is_empty());
+    let rows = super::json::Wire::parse_rows(empty).expect("parse");
+    assert_eq!(rows, Vec::new());
     let failed = serde_json::json!({
         "results": [{ "error_v2": { "message": "database is locked" } }]
     });

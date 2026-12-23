@@ -42,13 +42,10 @@ jobs:
 
       # Resolves each tracked package's version from the exact nixpkgs revision
       # in flake.lock and compares it with the latest stable upstream release.
-      # Network access reaches kernel.org / GitHub / GitLab / sourceware; the
+      # Upstream versions are git tags (kernel.org's own list for Linux); the
       # flake's nixpkgs ref is fetched by rev, not from the mutable branch tip.
       - name: Check upstream freshness
         id: check
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           report="$(mktemp)"
