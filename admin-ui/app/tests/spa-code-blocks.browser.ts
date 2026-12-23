@@ -25,7 +25,6 @@ declare global {
 }
 
 const TOKEN = 'a'.repeat(64);
-const BOX_ADDRESS = '192.168.122.56';
 const SETTINGS = {
   sharingMyStorage: false,
   hostName: 'mattbox',
@@ -130,54 +129,7 @@ async function baseline() {
 }
 const BASELINE = await baseline();
 
-async function openWizard() {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push((e as Error).stack ?? String(e)));
-  await page.addInitScript(() => {
-    window.localStorage.setItem('losos-tour', 'seen');
-    window.__violations = [];
-    document.addEventListener('securitypolicyviolation', (e) =>
-      window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`),
-    );
-  });
-  await page.route('**/api/**', (route) => json(route, 200, {}));
-  await page.route('**/api/setup/claim', (route) => json(route, 200, { claimed: false, ready: true, waitingFor: null }));
-  await page.route('**/setup/state.json', (route) =>
-    json(route, 200, {
-      hostName: 'mattbox',
-      fqdn: 'mattbox.local',
-      address: BOX_ADDRESS,
-      tls: true,
-      certificate: {
-        url: '/setup/losos-ca.crt',
-        fingerprint: 'sha256:' + 'ab'.repeat(32),
-        fingerprintDisplay: 'AB:'.repeat(31) + 'AB',
-        expires: '2028-01-01T00:00:00Z',
-        install: { node: '/setup/trust.ts', ps1: '/setup/trust.ps1' },
-      },
-    }),
-  );
-  await page.goto(origin, { waitUntil: 'networkidle' });
-  return { page, errors };
-}
-
 console.log('admin-ui standalone code block checks');
-
-await check('the wizard install line is a small, focusable CodeBlock', async () => {
-  const { page, errors } = await openWizard();
-  const line = page.getByTestId('trust-command-line');
-  await line.waitFor();
-  assert.equal((await line.innerText()).trim(), `curl -fsSL ${origin}/setup/trust.ts | node`);
-  assert.equal(await line.getAttribute('data-slot'), 'code-block-content');
-  assert.equal(await line.getAttribute('dir'), 'ltr');
-  assert.equal(await line.getAttribute('tabindex'), '0');
-  const block = page.locator('[data-slot="code-block"]').filter({ has: line });
-  assert.equal(await block.getAttribute('data-size'), 'sm');
-  await onlyCounterStyles(page);
-  assert.deepEqual(errors, []);
-  await page.close();
-});
 
 await check('the Access token and its login command are CodeBlocks with their copy controls', async () => {
   const view = await Bun.file('tests/fixtures/access.json').json();

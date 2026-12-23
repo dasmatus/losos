@@ -69,7 +69,6 @@ const setupState = {
     fingerprint: `sha256:${'ab'.repeat(32)}`,
     fingerprintDisplay: Array(32).fill('AB').join(':'),
     expires: '2028-12-18T00:00:00Z',
-    install: { node: '/setup/trust.ts', ps1: '/setup/trust.ps1' },
   },
 };
 
@@ -83,7 +82,7 @@ async function untrusted(page: Page): Promise<void> {
   await page.route('**/setup/state.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(setupState) }));
 }
 
-await check('a refused certificate offers to trust the box, with the one-line installer', async () => {
+await check('a refused certificate offers to trust the box, with the certificate and how to check it', async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const page = await context.newPage();
   await untrusted(page);
@@ -93,8 +92,10 @@ await check('a refused certificate offers to trust the box, with the one-line in
   assert.equal(await offer.getAttribute('data-offer'), 'trust');
   await page.locator('[data-testid="trust-action"]').click();
   const dialog = page.locator('[data-testid="trust-dialog"]');
-  await dialog.locator('[data-testid="trust-command-line"]').waitFor();
-  assert.match(await dialog.innerText(), /AB:AB:AB/);
+  await dialog.getByRole('link', { name: 'Get the certificate' }).waitFor();
+  assert.match(await dialog.locator('[data-testid="trust-steps"]').innerText(), /fingerprint on the box's own screen/);
+  // The page came the same way as the file, so it vouches for nothing.
+  assert.doesNotMatch(await dialog.innerText(), /AB:AB:AB/);
   await context.close();
 });
 

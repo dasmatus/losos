@@ -1,5 +1,5 @@
-//! The pieces every step is made of (screens/wizard/parts.tsx,
-//! TrustCommand.tsx's line and Wizard.tsx's two buttons).
+//! The pieces every step is made of (screens/wizard/parts.tsx and
+//! Wizard.tsx's two buttons).
 
 use super::progress::Step;
 use losos_page::html::{el, El, Html};
