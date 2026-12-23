@@ -32,9 +32,9 @@
 # carried out to the daemon's namespace (TSI), so host networking holds.
 # Without /dev/kvm, or with losos.docker.kvm off, it is runc as before.
 #
-# cgroupfs: the daemon has no systemd user manager to ask for scopes, so
-# containers land in the unit's own delegated cgroup and the unit's limits
-# hold for all of them together.
+# Limits: each daemon user has a systemd user manager from boot (linger),
+# and dockerd asks it for a scope per container (the systemd cgroup driver).
+# With cgroupfs, rootless dockerd drops every CPU, memory and process limit.
 {
   config,
   lib,
@@ -90,7 +90,7 @@ let
       "--iptables=false"
       "--ip6tables=false"
       "--exec-opt"
-      "native.cgroupdriver=cgroupfs"
+      "native.cgroupdriver=systemd"
       "--add-runtime"
       "krun=${lib.getExe krun}"
       # A stack file has no word for it, so the daemon says it for all.
@@ -104,6 +104,8 @@ let
     kvm = lib.boolToString cfg.kvm;
   } account (daemon account);
 
+  manager = import ./docker/user-manager.nix { inherit pkgs lib; };
+
   user = account: a: {
     name = "docker-${account}";
     value = {
@@ -111,6 +113,7 @@ let
       group = "docker-${account}";
       home = "/var/empty";
       createHome = false;
+      linger = true;
       description = "Rootless Docker for ${account}";
       subUidRanges = [
         {
@@ -132,7 +135,7 @@ let
     value = {
       description = "Rootless Docker for ${account}";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network-online.target" ];
+      after = [ "network-online.target" "linger-users.service" ];
       wants = [ "network-online.target" ];
       # newuidmap and newgidmap are setuid wrappers; rootlesskit finds
       # them, pasta and the rest on PATH.
@@ -159,6 +162,7 @@ let
         StateDirectory = "losos-docker/${account}";
         StateDirectoryMode = "0700";
         ExecStart = start account;
+        ExecStopPost = manager.clear;
         Delegate = true;
         # containerd can miss its start timeout on a slow first boot.
         Restart = "always";
@@ -173,6 +177,9 @@ in
     users.users = lib.mapAttrs' user accounts;
     users.groups = lib.mapAttrs' (account: _: lib.nameValuePair "docker-${account}" { }) accounts;
     systemd.services = lib.mapAttrs' service accounts;
+    systemd.generators.losos-docker = "${manager.generator (
+      map (account: "docker-${account}") (lib.attrNames accounts)
+    )}";
     # The Docker client for lososd's own calls and for the VM tests; it
     # reaches no daemon without DOCKER_HOST and root.
     environment.systemPackages = [ pkgs.docker-client ];
