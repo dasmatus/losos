@@ -996,9 +996,9 @@
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, and a Swarm of two boxes.
+        # Rootless Docker per account, its limits, and Swarms of two and three boxes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
-        # Boxes form one Swarm over hivemind; jobs run once on a Swarm's boxes.
+        losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };

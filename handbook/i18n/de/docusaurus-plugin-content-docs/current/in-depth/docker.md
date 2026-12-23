@@ -200,7 +200,17 @@ drei Boxen.
 
 ## Grenzen
 
-Der Daemon hat keinen systemd-Benutzermanager, den er um Scopes bitten könnte,
-also legt er Container mit dem Treiber `cgroupfs` in die eigene cgroup der
-Unit. Speicher- und CPU-Limits pro Container gelten noch nicht. Die Limits der
-Unit gelten für alle Container des Kontos zusammen.
+Jeder Daemon-Benutzer hat ab dem Start einen systemd-Benutzermanager, und
+Docker bittet ihn um einen Scope pro Container (cgroup-Treiber `systemd`). Der
+Scope trägt die eigenen Speicher-, CPU- und Prozesslimits des Containers.
+`docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
+begrenzt also jeden Task: Wer seinen Speicher überschreitet, wird beendet, und
+wer einen ganzen Kern will, bekommt ein Viertel davon. Ein Container ohne
+Limits kann nutzen, was die Box hat. `cpuset`-Limits (Bindung an Kerne) gibt
+es nicht.
+
+Der Benutzermanager läuft unter derselben Geräterichtlinie und Sandbox wie der
+Daemon. Wird ein Daemon abgeschossen, enden seine Container mit ihm.
+
+`nix/tests/docker-limits.nix` startet Swarm-Tasks, die jedes Limit zu
+überschreiten versuchen.

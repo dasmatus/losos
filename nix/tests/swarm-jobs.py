@@ -96,6 +96,14 @@ with subtest("a job over its time and a stopped one lose their containers"):
     wait(long, "running")
     alpha.wait_until_succeeds(f"{docker} service logs {long} 2>&1 | grep -q started", timeout=60)
     assert output(long) == "started\n"
+    # Its limits hold, in the folder the idle meter (idle/owner.rs) takes the
+    # mesh's CPU time from.
+    uid = beta.succeed("id -u docker-mesh").strip()
+    mesh = f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/user.slice"
+    group = beta.succeed(f"echo {mesh}/docker-*.scope").strip()
+    assert beta.succeed(f"cat {group}/memory.max").strip() == str(64 << 20), group
+    assert beta.succeed(f"cat {group}/cpu.max").strip() == "100000 100000", group
+    beta.succeed(f"grep -q '^usage_usec [1-9]' {mesh}/cpu.stat")
     assert api(alpha, "POST", f"/api/jobs/{long}/stop", {})[1]["outcome"] == "stopped"
     gone(long)
 
