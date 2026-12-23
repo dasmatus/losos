@@ -17,36 +17,24 @@ this step should travel over the encrypted connection, including the password
 you are about to set. That is why the wizard asks you to install the
 certificate first.
 
-<img src={require("../img/wizard-step1-trust.png").default} alt="Step 1 of the wizard: the one-line installers for macOS, Linux and Windows, the certificate download and the fingerprint to compare." width="520" />
+<img src={require("../img/wizard-step1-trust.png").default} alt="Step 1 of the wizard: the device picker, the certificate download, and how to check the file against the box's own screen." width="520" />
 
-The quick way is one line in a terminal, shown for the computer you are on:
+1. Press **Get the certificate**. The file is `losos-ca.crt`.
+2. Check the file against **the box's own screen**, which shows the
+   certificate's fingerprint under the address. The wizard says where your
+   device shows it: *Thumbprint* on the **Details** tab in Windows, *SHA-256*
+   in Keychain Access on a Mac and in the certificate's details on a phone.
+   On Linux, run
+   `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`.
+3. If the two match, add the file as a trusted certificate authority. The
+   wizard names the buttons for your device. If they do not match, delete the
+   file and stop: something else on your network answered for the box.
 
-```bash title="macOS and Linux"
-curl -fsSL http://<address>/setup/trust.ts | node
-```
-
-```powershell title="Windows (PowerShell)"
-irm http://<address>/setup/trust.ps1 | iex
-```
-
-What that line does, and does not do:
-
-- It adds **one certificate** to the stores your browsers read, for your
-  user only: the login keychain on macOS, the user's Trusted Root store on
-  Windows, the NSS stores Chrome and Firefox use on Linux. It installs no
-  software and never asks for administrator rights. Deleting that one entry
-  undoes it.
-- It comes **from the box, on your own network**, not from the internet. It
-  is short, and you can open the link in a tab and read it first.
-- It prints the certificate's **fingerprint**, which you compare with the one
-  on the wizard page.
-- macOS asks for your account password once. The keychain asks for it, not
-  the script. Windows shows its own "install this root certificate?" dialog.
-
-:::note[The certificate on a phone]
-Phones have no terminal. On a phone, download `losos-ca.crt` from the same
-page and add it as a trusted certificate in the phone's settings. You can do
-the same by hand on a computer.
+:::note[Why the screen, and not the page]
+The page and the file both reach you over a connection that is not encrypted
+yet. Anything on your network that could swap the file could also swap the
+fingerprint on the page. It cannot reach the box's screen. Plug a monitor in
+for this once if the box runs without one.
 :::
 
 Then restart the browser and reopen the page at `https://<name>.local` or

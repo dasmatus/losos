@@ -50,7 +50,8 @@ stránku nedostanú. Zdroj zmeníte voľbou **Edit MDX**.
 **SQL** v hornej časti listu otvorí čítacie dopytovacie pole. Prijme jeden
 príkaz `SELECT` alebo `WITH` bez bodkočiarky na pripojení s `query_only`.
 Výsledkom je tabuľka z tej istej databázy, ktorú čerpá tabuľka. Zápisy,
-`PRAGMA`, `ATTACH` a viacero príkazov sa odmietajú.
+`PRAGMA`, `ATTACH` a viacero príkazov sa odmietajú, rovnako ako príkaz nad
+16 KB, hodnota nad 1 MB alebo odpoveď nad 16 MB.
 
 ## Import tabuliek
 
@@ -58,7 +59,8 @@ Na stránke **Import Excel** prijme `.xlsx`, `.xlsm` alebo `.xls`. Názvy
 listov, hlavičky, typované stĺpce, hodnoty a vzorce sa prevedú; vzorec, ktorý
 gramatika nevie vyjadriť, zostane ako text a objaví sa v **Import notes**.
 Vzorec `.xls` sa importuje ako uložená hodnota, lebo tento formát ukladá
-tokeny namiesto zdroja; uložte ako `.xlsx`, aby sa vzorce previedli.
+tokeny namiesto zdroja; uložte ako `.xlsx`, aby sa vzorce previedli. Súbor
+s viac ako 2 000 000 bunkami alebo s viac ako 256 MB po rozbalení sa odmietne.
 
 Rovnaká cesta je aj príkaz na zariadení:
 
@@ -75,6 +77,9 @@ Vypíše id nového zošita a poznámky. Služba ponúka ten istý prevod na
 kariet stiahnu celý zošit, jeden list na kartu, s názvami polí v prvom
 riadku. Vzorce sa exportujú ako vypočítané hodnoty; bunky MDX ako ich
 zdrojový text. Grafy, zlúčenia a štýly sa neexportujú.
+
+V exporte CSV sa text, ktorý by iný program mohol spustiť ako vzorec,
+napríklad `=1+1`, začína apostrofom. Čísla zostávajú, ako sú.
 
 Na zariadení:
 

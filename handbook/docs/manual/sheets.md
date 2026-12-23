@@ -53,7 +53,8 @@ change its source.
 **SQL** at the top of the sheet opens a read-only query box. It accepts one
 `SELECT` or `WITH` statement without a semicolon, on a connection with
 `query_only` set. The result is a table of the same database the grid draws.
-Writes, `PRAGMA`, `ATTACH` and multiple statements are refused.
+Writes, `PRAGMA`, `ATTACH` and multiple statements are refused, and so is
+a statement over 16 KB, a value over 1 MB or an answer over 16 MB.
 
 ## Bringing spreadsheets in
 
@@ -62,7 +63,8 @@ Sheet names, headers, typed columns, values and formulas are converted; a
 formula the grammar cannot express is kept as its text and listed under
 **Import notes**. An `.xls` formula is imported as its cached value because
 that format stores formula tokens rather than source text; save as `.xlsx`
-to translate them.
+to translate them. A file with more than 2,000,000 cells, or that unpacks
+to more than 256 MB, is refused.
 
 The same path is a command on the box:
 
@@ -79,6 +81,9 @@ The ribbon's **Export Excel (.xlsx)** and **Export OpenDocument (.ods)**
 download the whole workbook, one sheet per tab, with field names as the
 first row. Formulas are exported as their computed values; MDX cells are
 exported as their source text. Charts, merges and styles are not exported.
+
+In a CSV export, text that another program could run as a formula, such as
+`=1+1`, starts with an apostrophe. Numbers stay as they are.
 
 On the box:
 

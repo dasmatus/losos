@@ -1,5 +1,6 @@
 //! BIFF8, the records inside an `.xls`: shared strings, sheets and cells.
 
+use super::budget::Budget;
 use super::{
     biff_string, cell_text, records, rk, u16le, u32le, u64le, Imported, MAX_COLS, MAX_ROWS,
     MAX_SHEETS,
@@ -11,17 +12,18 @@ use std::collections::BTreeMap;
 type Grid = BTreeMap<usize, BTreeMap<usize, Value>>;
 
 /// The workbook being read: sheet names, shared strings and the grids.
-pub(super) struct Biff {
+pub(super) struct Biff<'a> {
     names: Vec<String>,
     shared: Vec<Value>,
     grids: Vec<Grid>,
     current: usize,
+    budget: &'a mut Budget,
 }
 
-impl Biff {
+impl<'a> Biff<'a> {
     /// Two passes: the shared-string table can appear after a cell record in a
     /// file written by some tools, so it is collected before values are read.
-    pub(super) fn parse(stream: &[u8]) -> Result<Vec<Imported>, String> {
+    pub(super) fn parse(stream: &[u8], budget: &'a mut Budget) -> Result<Vec<Imported>, String> {
         let records = records(stream)?;
         let (names, sst_raw) = Self::names_and_strings(&records)?;
         let mut biff = Biff {
@@ -29,6 +31,7 @@ impl Biff {
             shared: Self::shared(&sst_raw)?,
             grids: Vec::new(),
             current: 0,
+            budget,
         };
         for (id, data) in &records {
             biff.record(*id, data)?;
@@ -87,20 +90,17 @@ impl Biff {
         match id {
             0x00FD => {
                 let (row, col) = (u16le(data, 0)? as usize, u16le(data, 2)? as usize);
-                let value = self
-                    .shared
-                    .get(u32le(data, 6)? as usize)
-                    .cloned()
-                    .unwrap_or(Value::Null);
-                self.put(row, col, value);
+                let text = self.shared.get(u32le(data, 6)? as usize);
+                let value = text.map_or(Ok(Value::Null), |text| self.budget.copy_value(text))?;
+                self.put(row, col, value)?;
             }
             0x0203 => {
                 let (row, col) = (u16le(data, 0)? as usize, u16le(data, 2)? as usize);
-                self.put(row, col, Value::from(f64::from_bits(u64le(data, 6)?)));
+                self.put(row, col, Value::from(f64::from_bits(u64le(data, 6)?)))?;
             }
             0x027E => {
                 let (row, col) = (u16le(data, 0)? as usize, u16le(data, 2)? as usize);
-                self.put(row, col, rk(u32le(data, 6)?));
+                self.put(row, col, rk(u32le(data, 6)?))?;
             }
             0x00BD => {
                 let row = u16le(data, 0)? as usize;
@@ -108,14 +108,15 @@ impl Biff {
                 let last = u16le(data, 4)? as usize;
                 for col in first..=last.min(first + MAX_COLS - 1) {
                     if let Ok(v) = u32le(data, 6 + (col - first) * 6 + 2) {
-                        self.put(row, col, rk(v));
+                        self.put(row, col, rk(v))?;
                     }
                 }
             }
             0x0204 => {
                 let (row, col) = (u16le(data, 0)? as usize, u16le(data, 2)? as usize);
                 let (text, _) = biff_string(data, 6)?;
-                self.put(row, col, Value::String(text));
+                let value = Value::String(self.budget.copy(&text)?);
+                self.put(row, col, value)?;
             }
             0x0205 => {
                 let (row, col) = (u16le(data, 0)? as usize, u16le(data, 2)? as usize);
@@ -128,7 +129,7 @@ impl Biff {
                 } else {
                     Value::String(format!("Excel error {byte}"))
                 };
-                self.put(row, col, value);
+                self.put(row, col, value)?;
             }
             0x0006 => {
                 let (row, col) = (u16le(data, 0)? as usize, u16le(data, 2)? as usize);
@@ -138,7 +139,7 @@ impl Biff {
                 } else {
                     Value::from(f64::from_bits(bits))
                 };
-                self.put(row, col, cached);
+                self.put(row, col, cached)?;
                 // parse_xls notes, once per sheet, that formulas are cached values.
             }
             _ => {}
@@ -146,14 +147,16 @@ impl Biff {
         Ok(())
     }
 
-    fn put(&mut self, row: usize, col: usize, value: Value) {
+    fn put(&mut self, row: usize, col: usize, value: Value) -> Result<(), String> {
         if self.current >= self.grids.len() || row >= MAX_ROWS || col >= MAX_COLS {
-            return;
+            return Ok(());
         }
+        self.budget.cell()?;
         self.grids[self.current]
             .entry(row)
             .or_default()
             .insert(col, value);
+        Ok(())
     }
 
     /// Each grid as a sheet: its first row the headers.
@@ -168,11 +171,8 @@ impl Biff {
                 .get(index)
                 .cloned()
                 .unwrap_or_else(|| format!("Sheet {}", index + 1));
-            let max_col = grid
-                .values()
-                .flat_map(|r| r.keys().copied())
-                .max()
-                .unwrap_or(0);
+            let last = grid.values().filter_map(|row| row.keys().last().copied());
+            let max_col = last.max().unwrap_or(0);
             let headers = (0..=max_col)
                 .map(|col| {
                     grid.get(&0)
@@ -182,11 +182,8 @@ impl Biff {
                         .unwrap_or_else(|| format!("Column {}", col + 1))
                 })
                 .collect();
-            let values = grid
-                .iter()
-                .filter(|(row, _)| **row > 0)
-                .map(|(_, r)| r.clone())
-                .collect();
+            let below = grid.into_iter().filter(|(row, _)| *row > 0);
+            let values = below.map(|(_, cells)| cells).collect();
             out.push(Imported {
                 name,
                 headers,

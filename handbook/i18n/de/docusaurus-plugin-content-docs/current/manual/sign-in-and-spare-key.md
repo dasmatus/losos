@@ -53,8 +53,10 @@ bleibst du an diesem Rechner einen Monat angemeldet. **Abmelden** in den
 Admin-Seiten beendet sie sofort.
 
 :::note[Falsche Versuche]
-Nach einigen falschen Passwörtern hintereinander weist LosOS Login diesen
-Namen ein paar Minuten lang ab. Warte und versuch es dann noch einmal.
+Nach drei falschen Passwörtern hintereinander weist LosOS Login diesen
+Computer fünf Minuten lang ab. Warte und versuch es dann noch einmal. Falsche
+Versuche anderer sperren dich nicht aus einem Browser aus, in dem du dich
+schon einmal angemeldet hast.
 :::
 
 ## LosOS Cloud und LosOS Repos \{#losos-cloud-and-losos-repos}

@@ -2,13 +2,12 @@
  *
  * The box signs its own certificate (modules/tls.nix), so every browser on
  * the network treats its https address as untrusted until the owner installs
- * it. This step hands over the certificate and the fingerprint to check it
- * against, and asks them to come back on the encrypted address.
+ * it. This step hands over the certificate, says how to check it against the
+ * box's own screen, and asks them to come back on the encrypted address.
  *
  * It is the one step that can be skipped honestly: the rest of the setup
  * still works over plain http, only without a passkey. */
 
-import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 import { Alert as AlertIcon, CircleCheck, Download, Globe, Info, SquareArrowOutUpRight } from "@keyline-icons/react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -21,7 +20,6 @@ import { cn } from "@/lib/utils";
 import { useTrustedHttps } from "@/offline/trust";
 import { ReadoutRow, StepActions, StepHead, StepText, type StepNav } from "./parts";
 import { passkeysPossibleHere } from "./passkey";
-import { commandFor, detectPlatform, scriptFor, TrustCommand, type Platform } from "./TrustCommand";
 import { TrustDetails } from "./TrustDetails";
 import { TrustPlatform } from "./TrustPlatform";
 import type { SetupQuery } from "./useSetupState";
@@ -90,10 +88,9 @@ export function ReadyTrust({
   forward = null,
 }: Partial<StepNav> & { query: Extract<SetupQuery, { kind: "ready" }> }) {
   const t = useT();
-  const { fqdn, tls, certificate, hostName, address } = query.state;
+  const { fqdn, tls, certificate, hostName } = query.state;
   const secure = useTrustedHttps();
   const onTheRightName = secure && window.location.hostname === fqdn;
-  const [platform, setPlatform] = React.useState<Platform>(detectPlatform);
   const nav = (
     <StepActions>
       {back}
@@ -111,36 +108,30 @@ export function ReadyTrust({
     );
   }
 
-  // Not on a page the browser already trusts: the step is done there, and
-  // asking to install what is installed reads as "something is wrong".
-  const install = secure ? null : certificate.install;
-  const line = install !== null && platform !== "phone";
+  /* An anchor with no `download`: the browser's own handling of the type is
+   * what opens Firefox's import dialog and iOS' profile flow. */
+  const file = (
+    <a href={certificate.url} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-fit")} rel="noopener">
+      <KeylineIcon icon={Download} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+      {t("wizard.trust.getCert")}
+    </a>
+  );
   return (
     <>
-      {install !== null && <TrustPlatform value={platform} onChange={setPlatform} />}
-      {line && <TrustCommand command={commandFor(platform, install, address)} />}
-      {/* An anchor with no `download`: the browser's own handling of the
-          type is what opens Firefox's import dialog and iOS' profile flow. */}
-      {!line && (
-        <a
-          href={certificate.url}
-          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-fit")}
-          rel="noopener"
-        >
-          <KeylineIcon icon={Download} size={18} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {t("wizard.trust.getCert")}
-        </a>
-      )}
-      <ReadoutRow label={t("wizard.trust.checkFingerprint")}>
-        <code className="numeric text-[14px] leading-relaxed break-all text-ink select-all">{certificate.fingerprintDisplay}</code>
-      </ReadoutRow>
-      {!secure && (
-        <TrustDetails
-          state={query.state}
-          script={line ? scriptFor(platform, install, address) : null}
-          certificate={certificate.url}
-          expires={expiryDate(certificate.expires)}
-        />
+      {secure ? (
+        <>
+          {file}
+          <ReadoutRow label={t("wizard.trust.checkFingerprint")}>
+            <code className="numeric text-[14px] leading-relaxed break-all text-ink select-all">
+              {certificate.fingerprintDisplay}
+            </code>
+          </ReadoutRow>
+        </>
+      ) : (
+        <>
+          <TrustPlatform>{file}</TrustPlatform>
+          <TrustDetails state={query.state} expires={expiryDate(certificate.expires)} />
+        </>
       )}
       {secure && !onTheRightName && (
         <Alert variant="default">

@@ -76,7 +76,7 @@
     },
     "admin-ui/tui/src/agents/mod.rs": {
       "constant": 6,
-      "free-function": 22,
+      "free-function": 21,
       "long-doc-comment": 1,
       "short-name": 1
     },
@@ -226,8 +226,7 @@
       "constant": 1
     },
     "admin-ui/tui/tests/suite/install.rs": {
-      "constant": 1,
-      "long-doc-comment": 1
+      "constant": 1
     },
     "admin-ui/tui/tests/suite/keychain.rs": {
       "constant": 1
@@ -544,7 +543,7 @@
     },
     "backend/plugins/problems/src/lib.rs": {
       "constant": 2,
-      "free-function": 24,
+      "free-function": 22,
       "long-doc-comment": 1
     },
     "backend/plugins/problems/src/model.rs": {
@@ -832,7 +831,7 @@
     },
     "backend/src/cloud/api.rs": {
       "constant": 1,
-      "free-function": 11,
+      "free-function": 10,
       "short-name": 3
     },
     "backend/src/cloud/auth.rs": {
@@ -1536,7 +1535,7 @@
     },
     "backend/src/people.rs": {
       "constant": 10,
-      "free-function": 5,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/pictures.rs": {
@@ -1643,9 +1642,6 @@
     "backend/src/signon/rules.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/signon/service.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/site.rs": {
       "constant": 1,
       "free-function": 5,
@@ -1683,7 +1679,7 @@
     },
     "backend/src/tag/mcps.rs": {
       "constant": 14,
-      "free-function": 22,
+      "free-function": 21,
       "long-doc-comment": 4,
       "short-name": 2
     },
@@ -1697,7 +1693,7 @@
       "free-function": 5
     },
     "backend/src/tag/turn.rs": {
-      "free-function": 4,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/tag/unsloth.rs": {
@@ -1737,8 +1733,8 @@
       "short-name": 12
     },
     "backend/src/vcard.rs": {
-      "constant": 6,
-      "free-function": 26,
+      "constant": 5,
+      "free-function": 23,
       "long-doc-comment": 2,
       "short-name": 17
     },
@@ -1885,8 +1881,8 @@
     },
     "edge/registrar/src/coins.rs": {
       "constant": 7,
-      "free-function": 11,
-      "long-doc-comment": 3
+      "free-function": 9,
+      "long-doc-comment": 2
     },
     "edge/registrar/src/config.rs": {
       "constant": 2,
@@ -2082,7 +2078,7 @@
     },
     "edge/registrar/src/server/ci.rs": {
       "constant": 2,
-      "free-function": 8,
+      "free-function": 7,
       "long-doc-comment": 1
     },
     "edge/registrar/src/server/hardware.rs": {

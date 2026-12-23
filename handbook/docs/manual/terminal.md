@@ -26,16 +26,16 @@ The [LosOS app](offline-and-installing#set-up-from-the-app) installs it for
 you. To install it by hand:
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
-unzip -o losos-pages-updates.zip -d losos-pages-updates
-node losos-pages-updates/install.mjs
+tag=$(curl -fsSL 'https://api.github.com/repos/dasmatus/losos/releases?per_page=1' | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag"
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag.sha256"
+sha256sum -c "losos-linux-x86_64-$tag.sha256" && install -Dm755 "losos-linux-x86_64-$tag" ~/.local/bin/losos
 ```
 
-The zip is the newest build of the client from LosOS's GitHub, with the
-program, its checksum and the script. The script checks the program against
-the checksum and puts `losos` in `~/.local/bin`, or in `/usr/local/bin` when
-you run it as root. It never asks for a password. Read it first if you like.
-It is short and says what it does at the top.
+This takes the newest [release](https://github.com/dasmatus/losos/releases)
+of LosOS from GitHub, checks the program against its published checksum and
+puts it in `~/.local/bin`. If the checksum does not match, nothing is
+installed.
 
 `losos` keeps the sign-in in the desktop's keychain (GNOME Keyring, KWallet
 or KeePassXC) through `secret-tool`. On Debian and Ubuntu that is the

@@ -81,7 +81,9 @@ Kurz gesagt:
    nur einmal annimmt. Boxen im selben Netz finden die Edge per mDNS ohne
    Konfiguration. Steht die Edge *nicht* im selben Netz, trag ihre Adresse
    unter Einstellungen → Erweitert in `losos.edgeGateway.registrarUrl` ein.
-   mDNS-Ankündigungen gehen nicht über Router hinweg.
+   mDNS-Ankündigungen gehen nicht über Router hinweg. Eine Adresse im
+   Internet muss mit `https://` beginnen; `http://` geht nur in einem
+   privaten Netz.
 
 ## Die Boxen von der Edge aus verwalten \{#managing-the-boxes-from-the-edge}
 

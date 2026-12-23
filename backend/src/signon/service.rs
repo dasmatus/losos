@@ -7,7 +7,7 @@ use super::factor::pending::Pending;
 use super::factor::seal::SealKey;
 use super::rules::{Decision, Level};
 use super::store::{Session, Store};
-use super::throttle::{Key, Throttle};
+use super::throttle::Throttle;
 use super::token::Token;
 use crate::people::{hash_password, verify_password, People, Person};
 use std::sync::{Mutex, OnceLock};
@@ -89,53 +89,6 @@ impl Service {
         false
     }
 
-    /// Check `name` and `password` from `address`, and begin a session.
-    ///
-    /// # Errors
-    /// [`Refusal`] for a wrong password or a ban; a failure to read the
-    /// people file or write the session counts as [`Refusal::Wrong`] after
-    /// it is logged.
-    pub fn sign_in(
-        &self,
-        name: &str,
-        password: &str,
-        address: &str,
-        remember: bool,
-        now: u64,
-    ) -> Result<Token, Refusal> {
-        let keys = [Key::Name(name), Key::Address(address)];
-        if self.throttle.banned(&keys, now) {
-            Event::WhileBanned.record(name, address);
-            return Err(Refusal::Banned);
-        }
-        let found = self.people.with_hash(name).unwrap_or_else(|e| {
-            tracing::error!(error = %e, "reading the people file");
-            None
-        });
-        let right = crate::signin::validate_candidate(password).is_ok_and(|secret| {
-            self.password_matches(found.as_ref().map(|(_, h)| h.as_str()), &secret)
-        });
-        if !right || found.is_none() {
-            let event = if self.throttle.fail(&keys, now) {
-                Event::Banned
-            } else {
-                Event::Refused
-            };
-            event.record(name, address);
-            return Err(Refusal::Wrong);
-        }
-        self.throttle.succeed(name);
-        let token = self
-            .store
-            .begin(name, Level::OneFactor, remember, now)
-            .map_err(|e| {
-                tracing::error!(error = %e, "writing a session");
-                Refusal::Wrong
-            })?;
-        Event::SignedIn.record(name, address);
-        Ok(token)
-    }
-
     /// Who `token` belongs to and whether they may open `path` at `now`.
     #[must_use]
     pub fn check(&self, token: Option<&Token>, path: &str, now: u64) -> Verdict {
@@ -146,21 +99,12 @@ impl Service {
             session: None,
         };
         let Some(token) = token else { return nobody };
-        let session = self.store.find(token, now).unwrap_or_else(|e| {
-            tracing::error!(error = %e, "reading a session");
-            None
-        });
-        let Some(session) = session else {
-            return nobody;
-        };
-        let person = self.people.get(&session.name).ok().flatten();
-        let Some(person) = person else {
-            // Removed or disabled since: their sessions end now.
-            let _ = self.store.end_person(&session.name);
+        let Some((session, person)) = self.live(token, now) else {
             return nobody;
         };
         let mut decision = Decision::of(&person.groups, session.level, path);
-        if session.level < Level::TwoFactor && self.has_factor(&person.name) {
+        // Not knowing whether they have a second step counts as having one.
+        if session.level < Level::TwoFactor && self.has_factor(&person.name).unwrap_or(true) {
             decision = Decision::SignIn;
         }
         let email = self.email_of(&person.name);
@@ -194,6 +138,9 @@ impl Service {
     pub fn sweep(&self, now: u64) {
         if let Err(e) = self.store.sweep(now) {
             tracing::error!(error = %e, "sweeping sessions");
+        }
+        if let Err(e) = self.store.forget_browsers(now) {
+            tracing::error!(error = %e, "sweeping known browsers");
         }
     }
 }

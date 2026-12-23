@@ -27,20 +27,23 @@ suite compiles under wasm32 too.
 On a 64-bit x86 Linux computer:
 
 ```sh
-curl -fsSLO https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip
-unzip -o losos-pages-updates.zip -d losos-pages-updates
-node losos-pages-updates/install.mjs
+tag=$(curl -fsSL 'https://api.github.com/repos/dasmatus/losos/releases?per_page=1' | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag"
+curl -fsSLO "https://github.com/dasmatus/losos/releases/download/$tag/losos-linux-x86_64-$tag.sha256"
+sha256sum -c "losos-linux-x86_64-$tag.sha256" && install -Dm755 "losos-linux-x86_64-$tag" ~/.local/bin/losos
 ```
 
-The zip is the newest successful CI build of `main`, through
-[nightly.link](https://nightly.link): `losos`, `losos-registrar`,
-`install.mjs` and `SHA256SUMS`. The script checks `losos` against the sums,
-and puts it in `~/.local/bin`, or in `/usr/local/bin` when run as root. It
-never runs sudo. Run it outside the unzipped build and it downloads the zip
-itself, and `LOSOS_CHANNEL` then picks another branch. The script is
-TypeScript in the repository ([install.ts](install.ts)), bundled to
-plain-ESM `install.mjs` by CI's `bun build --target=node` step, so any node
-runs it; read it before you run it. It is short.
+That takes the newest release from GitHub and checks it against its
+published SHA-256. [install.ts](install.ts) does the same with more checks:
+it takes `LOSOS_TAG` for another release, puts the program in
+`/usr/local/bin` when run as root, never runs sudo, and says when
+`secret-tool` is missing. CI bundles it to plain-ESM `install.mjs` with `bun
+build --target=node`, so any node runs it. Beside a `losos` and its
+`SHA256SUMS`, as in CI's build, it installs that one instead.
+
+`losos self-update` and `install.mjs` also check the release's signature once
+`release-key.pem` holds a key
+([how it is made](../../docs/provisioning/release-key/README.md)).
 
 `losos` keeps your keys and tokens in the desktop's keychain through
 `secret-tool`. The package is `libsecret-tools` on Debian and Ubuntu and

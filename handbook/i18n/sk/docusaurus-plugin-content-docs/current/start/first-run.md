@@ -17,37 +17,24 @@ Všetko po tomto kroku by malo ísť cez šifrované spojenie, aj heslo, ktoré
 idete nastaviť. Preto sprievodca chce, aby ste certifikát nainštalovali
 ako prvý.
 
-<img src={require("@site/docs/img/wizard-step1-trust-sk.png").default} alt="Krok 1 sprievodcu: jednoriadkové inštalátory pre macOS, Linux a Windows, stiahnutie certifikátu a odtlačok na porovnanie." width="520" />
+<img src={require("@site/docs/img/wizard-step1-trust-sk.png").default} alt="Krok 1 sprievodcu: výber prístroja, stiahnutie certifikátu a postup, ako súbor porovnať s obrazovkou zariadenia." width="520" />
 
-Najrýchlejšie je to jedným riadkom v termináli, ukázaným pre počítač, na
-ktorom práve ste:
+1. Stlačte **Stiahnuť certifikát**. Súbor sa volá `losos-ca.crt`.
+2. Porovnajte súbor s **obrazovkou samotného zariadenia**, ktorá pod adresou
+   ukazuje odtlačok certifikátu. Sprievodca povie, kde ho ukáže váš prístroj:
+   vo Windows *Odtlačok* na karte **Podrobnosti**, na Macu *SHA-256* v
+   Kľúčenke a na telefóne v podrobnostiach certifikátu. Na Linuxe spustite
+   `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`.
+3. Ak sa zhodujú, pridajte súbor ako dôveryhodnú certifikačnú autoritu.
+   Sprievodca pomenuje tlačidlá pre váš prístroj. Ak sa nezhodujú, súbor
+   zmažte a nepokračujte: namiesto zariadenia odpovedalo niečo iné vo vašej
+   sieti.
 
-```bash title="macOS a Linux"
-curl -fsSL http://<address>/setup/trust.ts | node
-```
-
-```powershell title="Windows (PowerShell)"
-irm http://<address>/setup/trust.ps1 | iex
-```
-
-Čo tento riadok robí a čo nie:
-
-- Pridá **jeden certifikát** do úložísk, ktoré čítajú vaše prehliadače, iba
-  pre vášho používateľa: prihlasovaciu kľúčenku na macOS, úložisko Trusted
-  Root používateľa na Windows a úložiská NSS, ktoré na Linuxe používajú Chrome
-  a Firefox. Neinštaluje žiadny softvér a nikdy nežiada administrátorské
-  práva. Vrátite ho tak, že tú jednu položku zmažete.
-- Prichádza **zo zariadenia, vo vašej vlastnej sieti**, nie z internetu. Je
-  krátky a odkaz si môžete najprv otvoriť v karte a prečítať.
-- Vypíše **odtlačok** certifikátu, ktorý porovnáte s tým na stránke
-  sprievodcu.
-- macOS sa raz opýta na heslo vášho účtu. Pýta sa ho kľúčenka, nie skript.
-  Windows ukáže vlastné okno „nainštalovať tento koreňový certifikát?“.
-
-:::note[Certifikát na telefóne]
-Telefóny terminál nemajú. Na telefóne si z tej istej stránky stiahnite
-`losos-ca.crt` a v nastaveniach telefónu ho pridajte ako dôveryhodný
-certifikát. Rovnako to môžete urobiť ručne aj na počítači.
+:::note[Prečo obrazovka, a nie stránka]
+Stránka aj súbor k vám prichádzajú spojením, ktoré ešte nie je šifrované.
+Čokoľvek vo vašej sieti, čo by vedelo vymeniť súbor, by vedelo vymeniť aj
+odtlačok na stránke. Na obrazovku zariadenia nedosiahne. Ak zariadenie beží
+bez monitora, raz ho naň pripojte.
 :::
 
 Potom reštartujte prehliadač a znova otvorte stránku na `https://<name>.local`

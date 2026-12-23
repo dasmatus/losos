@@ -155,20 +155,11 @@ andere, was auf die alte Adresse eingerichtet war, neu ein.
 Die erste Seite ist der Einrichtungsassistent. Sein erster Schritt ist, dem
 eigenen Zertifikat der Box zu vertrauen, damit der Rest der Einrichtung und
 jede spätere Anmeldung über HTTPS laufen und dein Browser einen Passkey
-anbieten kann. Der Schritt zeigt eine Zeile zum Einfügen in ein Terminal,
-passend zu dem Rechner, an dem du sitzt. Auf macOS und Linux ist das
-`curl -fsSL http://<address>/setup/trust.ts | node`, auf Windows
-`irm http://<address>/setup/trust.ps1 | iex`. Die Box selbst liefert das
-Skript als Klartext aus, öffne den Link also zuerst in einem Tab, um es
-zu lesen. Das Skript fügt das eine Zertifikat den Speichern hinzu, die deine
-Browser lesen, nur für deinen Benutzer: dem Anmeldeschlüsselbund (login
-keychain) auf macOS, dem Trusted-Root-Speicher des Benutzers auf Windows, den
-NSS-Speichern, die Chrome und Firefox auf Linux verwenden. Es installiert
-nichts anderes, fragt nie nach Administratorrechten und gibt den
-SHA-256-Fingerabdruck des Zertifikats aus, damit du ihn mit dem auf der Seite
-vergleichen kannst. Smartphones bekommen stattdessen den einfachen Download.
-Der manuelle Weg bleibt darunter: Lade `losos-ca.crt` herunter und füge
-es selbst als vertrauenswürdige Zertifizierungsstelle hinzu.
+anbieten kann. Der Schritt gibt `losos-ca.crt` aus und sagt für dein Gerät, wie
+du den Fingerabdruck der Datei liest und wo du sie als vertrauenswürdige
+Zertifizierungsstelle hinzufügst. Der Fingerabdruck zum Vergleichen steht auf
+dem Bildschirm der Box unter der Adresse: Die Seite kam über dieselbe
+unverschlüsselte Verbindung wie die Datei und zeigt deshalb keinen.
 
 :::tip[Lass Chrome die Box finden]
 Wenn das Ablesen eines Bildschirms und das Eintippen einer Adresse der

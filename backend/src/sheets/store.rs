@@ -5,7 +5,9 @@
 //! statement.
 
 mod charts;
+mod csv;
 mod grid;
+mod query;
 mod shift;
 use crate::cloud::convert::{Index, Signed, Unsigned};
 use rand::RngExt;
@@ -877,139 +879,6 @@ impl Store {
         Ok(json!({ "ok": true }))
     }
 
-    /// A plain CSV view of the same grid, with human column names. Values
-    /// are escaped before quoting, never interpreted by the service.
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn csv(&self, sheet: &str) -> Result<String, String> {
-        let fields = self.fields(sheet)?;
-        let escape = |text: &str| -> String {
-            if text.contains(',')
-                || text.contains('"')
-                || text.contains('\n')
-                || text.contains('\r')
-            {
-                format!("\"{}\"", text.replace('"', "\"\""))
-            } else {
-                text.to_string()
-            }
-        };
-        let mut out = fields
-            .iter()
-            .map(|f| escape(&f.name))
-            .collect::<Vec<_>>()
-            .join(",");
-        out.push('\n');
-        for row in self.rows(sheet)? {
-            let line = fields
-                .iter()
-                .map(|f| {
-                    let raw = row
-                        .get("cells")
-                        .and_then(|c| c.get(&f.column))
-                        .and_then(|c| c.get("value").or_else(|| c.get("raw")))
-                        .cloned()
-                        .unwrap_or(Value::Null);
-                    let text = match raw {
-                        Value::Null => String::new(),
-                        Value::String(s) => s,
-                        other => other.to_string(),
-                    };
-                    escape(&text)
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            out.push_str(&line);
-            out.push('\n');
-        }
-        Ok(out)
-    }
-
-    fn token_is_forbidden(token: &str) -> bool {
-        matches!(
-            token,
-            "insert"
-                | "update"
-                | "delete"
-                | "drop"
-                | "alter"
-                | "create"
-                | "attach"
-                | "detach"
-                | "pragma"
-                | "replace"
-                | "trigger"
-                | "vacuum"
-                | "reindex"
-                | "writable_schema"
-                | "load_extension"
-        )
-    }
-
-    fn is_safe_readonly_query(text: &str) -> Result<(), String> {
-        if text.is_empty() || text.contains(';') {
-            return Err("one SELECT statement, without a semicolon".to_string());
-        }
-        // A comment could hide a second statement from validation.
-        if text.contains("--") || text.contains("/*") || text.contains("*/") {
-            return Err("SQL comments are not allowed in a query".to_string());
-        }
-        let lower = text.to_ascii_lowercase();
-        let first = lower.split_whitespace().next().unwrap_or_default();
-        if first != "select" && first != "with" {
-            return Err("only SELECT is allowed".to_string());
-        }
-        // `pragma_writable_schema` is a pragma too: each part of a name counts.
-        let words = lower.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-        for token in words.flat_map(|w| std::iter::once(w).chain(w.split('_'))) {
-            if Self::token_is_forbidden(token) {
-                return Err(format!("{token} is not allowed in a query"));
-            }
-        }
-        Ok(())
-    }
-
-    /// The SQL view. Only a single SELECT/WITH is accepted, on a read-only
-    /// connection with `query_only` set, so an owner exploring data cannot
-    /// change it and an imported workbook cannot carry a statement.
-    /// # Errors
-    /// A workbook, sheet or row that is not there, or a database error.
-    pub fn query(&self, sql: &str) -> Result<Value, String> {
-        let text = sql.trim();
-        Self::is_safe_readonly_query(text)?;
-        // db_path checks the id: nothing the caller sent becomes a path.
-        let conn = Connection::open_with_flags(
-            db_path(&self.root, &self.id)?,
-            OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )
-        .map_err(|e| e.to_string())?;
-        conn.execute_batch("PRAGMA query_only=ON;")
-            .map_err(|e| e.to_string())?;
-        // The owner's SELECT: checked above, read-only, checked once prepared.
-        let mut stmt = conn.prepare(text).map_err(|e| e.to_string())?;
-        if !stmt.readonly() {
-            return Err("only a read-only query is allowed".to_string());
-        }
-        let count = stmt.column_names().len();
-        let columns = stmt
-            .column_names()
-            .map(|s| Value::String(s.to_string()))
-            .collect::<Vec<_>>();
-        let mut rows = Vec::new();
-        let mut mapped = stmt
-            .query_map([], |r| {
-                (0..count)
-                    .map(|i| Ok(json_value(r.get(i)?)))
-                    .collect::<Result<Vec<_>, _>>()
-            })
-            .map_err(|e| e.to_string())?;
-        for row in mapped.by_ref().take(QUERY_LIMIT) {
-            rows.push(Value::Array(row.map_err(|e| e.to_string())?));
-        }
-        let truncated = mapped.next().is_some();
-        Ok(json!({ "columns": columns, "rows": rows, "truncated": truncated }))
-    }
-
     /// MDX cells for the archive document, with their coordinates.
     pub(crate) fn mdx_cells(&self, sheet: &str) -> Result<Vec<(String, u64, String)>, String> {
         let _ = table(sheet)?;
@@ -1133,7 +1002,7 @@ fn json_value(v: Sql) -> Value {
         Sql::Integer(i) => Value::Number(i.into()),
         Sql::Real(f) => serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number),
         Sql::Text(s) => Value::String(s),
-        Sql::Blob(b) => Value::Array(b.into_iter().map(|n| Value::Number(n.into())).collect()),
+        Sql::Blob(b) => Value::String(query::BlobText::literal(&b)),
     }
 }
 

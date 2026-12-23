@@ -24,7 +24,6 @@ export default defineMessages({
     sk: "Zostať bez šifrovania",
     de: "Unverschlüsselt bleiben",
   },
-  "wizard.trust.quick.phone": { en: "Phone", sk: "Telefón", de: "Handy" },
   "wizard.trust.more": {
     en: "About this certificate",
     sk: "O tomto certifikáte",

@@ -67,7 +67,8 @@ file name or a message in a log can still say more than you want public.
 `github.com/login/device` on any phone or computer, sign in, and enter
 the code the pane shows. The report then goes out as an issue under your
 GitHub account, so the developers can ask you about it. The box keeps the
-sign-in only until the report is sent.
+sign-in only until the report is sent. It sends exactly the text you read;
+after an hour, open the report again first.
 
 You can add a note first, such as what you were doing when it happened.
 It goes above the report.

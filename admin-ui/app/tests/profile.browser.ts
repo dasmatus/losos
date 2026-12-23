@@ -235,7 +235,7 @@ await check('a full name saved in Your details moves onto the profile card', asy
   await page.getByTestId('account-name').fill('Eva Horváth');
   await page.getByTestId('account-details-save').click();
   await card.getByText('Eva Horváth').waitFor(); // A small change of one's own never enters the bell's list.
-  assert.equal(await page.evaluate(() => localStorage.getItem('losos.notificationCentre.v1')), null);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('losos.notificationCentre')).length), 0);
   assert.equal(await card.locator('[data-slot=avatar]').innerText(), 'EH');
   assert.deepEqual(errors, []);
   await context.close();

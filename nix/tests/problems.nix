@@ -338,7 +338,7 @@ pkgs.testers.nixosTest {
         capture(plan, "/tmp/screens")
 
     with subtest("the same problem sent again is a comment on its issue"):
-        code, body = api(f"/api/problems/{eva['id']}/send", cookie, "POST", {"note": "Again today."})
+        code, body = api(f"/api/problems/{eva['id']}/send", cookie, "POST", {"note": "Again today.", "digest": report["digest"]})
         assert code == 202, (code, body)
         state = sent(eva["id"])
         assert state["existing"] is True, state

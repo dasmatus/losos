@@ -58,7 +58,8 @@ Mit **Edit MDX** ändern Sie den Quelltext.
 eine einzelne `SELECT`- oder `WITH`-Anweisung ohne Semikolon auf einer
 Verbindung mit `query_only`. Das Ergebnis stammt aus derselben Datenbank wie
 das Raster. Schreibvorgänge, `PRAGMA`, `ATTACH` und mehrere Anweisungen
-werden abgelehnt.
+werden abgelehnt, ebenso eine Anweisung über 16 KB, ein Wert über 1 MB oder
+eine Antwort über 16 MB.
 
 ## Tabellen importieren
 
@@ -68,7 +69,8 @@ Formeln werden übernommen; eine Formel, die die Grammatik nicht ausdrücken
 kann, bleibt als Text und erscheint unter **Import notes**. Eine `.xls`-
 Formel wird als zwischengespeicherter Wert importiert, weil dieses Format
 Formel-Tokens statt Quelltext speichert; speichern Sie als `.xlsx`, um sie
-zu übersetzen.
+zu übersetzen. Eine Datei mit mehr als 2.000.000 Zellen oder mehr als
+256 MB nach dem Entpacken wird abgelehnt.
 
 Derselbe Weg ist ein Befehl auf dem Gerät:
 
@@ -86,6 +88,9 @@ der Multifunktionsleiste laden die ganze Arbeitsmappe herunter, ein Blatt
 pro Registerkarte, mit Feldnamen in der ersten Zeile. Formeln werden als
 berechnete Werte exportiert; MDX-Zellen als ihr Quelltext. Diagramme,
 Zellverbindungen und Formatierungen werden nicht exportiert.
+
+Im CSV-Export beginnt Text, den ein anderes Programm als Formel ausführen
+könnte, etwa `=1+1`, mit einem Apostroph. Zahlen bleiben, wie sie sind.
 
 Auf dem Gerät:
 

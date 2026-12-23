@@ -58,7 +58,7 @@ impl Diagram {
             n.y = (n.y + shift.1).round();
             seen.insert(old, n.id.clone());
             placed.nodes.push(n.id.clone());
-            self.canvas.nodes.push(n);
+            self.canvas.nodes.push(n.into());
         }
         for v in &doc.edges {
             let read = Edge::read(v).filter(|_| self.canvas.edges.len() < Limit::Edges.get());
@@ -77,7 +77,7 @@ impl Diagram {
                 e.id = self.ids.next(&self.canvas);
             }
             placed.edges.push(e.id.clone());
-            self.canvas.edges.push(e);
+            self.canvas.edges.push(e.into());
         }
         placed.skipped = skipped;
         placed
@@ -108,7 +108,7 @@ impl Diagram {
             .edges
             .iter()
             .filter(|e| ids.contains(&e.from_node) && ids.contains(&e.to_node))
-            .map(Edge::json)
+            .map(|edge| edge.json())
             .collect();
         Ok(json!({ "text": json!({ "nodes": nodes, "edges": edges }).to_string() }))
     }

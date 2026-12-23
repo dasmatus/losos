@@ -18,42 +18,26 @@ noch nicht. Alles nach diesem Schritt soll über die verschlüsselte
 Verbindung laufen, auch das Passwort, das du gleich festlegst. Deshalb bittet
 dich der Assistent, zuerst das Zertifikat zu installieren.
 
-<img src={require("@site/docs/img/wizard-step1-trust-de.png").default} alt="Schritt 1 des Assistenten: die einzeiligen Installer für macOS, Linux und Windows, der Download des Zertifikats und der Fingerabdruck zum Vergleichen." width="520" />
+<img src={require("@site/docs/img/wizard-step1-trust-de.png").default} alt="Schritt 1 des Assistenten: die Geräteauswahl, der Download des Zertifikats und wie du die Datei mit dem Bildschirm der Box vergleichst." width="520" />
 
-Am schnellsten geht es mit einer Zeile im Terminal, angezeigt für den
-Rechner, an dem du sitzt:
+1. Drück **Zertifikat herunterladen**. Die Datei heißt `losos-ca.crt`.
+2. Vergleich die Datei mit dem **Bildschirm der Box**, der unter der Adresse
+   den Fingerabdruck des Zertifikats zeigt. Der Assistent sagt, wo dein Gerät
+   ihn anzeigt: unter Windows als *Fingerabdruck* auf der Registerkarte
+   **Details**, auf dem Mac als *SHA-256* in der Schlüsselbundverwaltung und
+   auf dem Handy in den Details des Zertifikats. Unter Linux startest du
+   `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`.
+3. Wenn beide übereinstimmen, füg die Datei als vertrauenswürdige
+   Zertifizierungsstelle hinzu. Der Assistent nennt die Schaltflächen für
+   dein Gerät. Wenn nicht, lösch die Datei und hör auf: Etwas anderes in
+   deinem Netzwerk hat an Stelle der Box geantwortet.
 
-```bash title="macOS und Linux"
-curl -fsSL http://<address>/setup/trust.ts | node
-```
-
-```powershell title="Windows (PowerShell)"
-irm http://<address>/setup/trust.ps1 | iex
-```
-
-Was diese Zeile tut und was nicht:
-
-- Sie fügt **ein Zertifikat** zu den Speichern hinzu, die deine Browser
-  lesen, nur für deinen Benutzer: dem Anmelde-Schlüsselbund unter macOS, dem
-  Speicher für vertrauenswürdige Stammzertifizierungsstellen des Benutzers
-  unter Windows, den NSS-Speichern, die Chrome und Firefox unter Linux
-  verwenden. Sie installiert keine Software und fragt nie nach
-  Administratorrechten. Wenn du diesen einen Eintrag löschst, ist alles
-  rückgängig gemacht.
-- Sie kommt **von der Box, in deinem eigenen Netzwerk**, nicht aus dem
-  Internet. Sie ist kurz, und du kannst den Link in einem Tab öffnen und sie
-  vorher lesen.
-- Sie gibt den **Fingerabdruck** des Zertifikats aus, den du mit dem auf der
-  Seite des Assistenten vergleichst.
-- macOS fragt einmal nach deinem Kontopasswort. Es fragt der
-  Schlüsselbund, nicht das Skript. Windows zeigt einen eigenen Dialog
-  „Dieses Stammzertifikat installieren?“.
-
-:::note[Das Zertifikat auf dem Handy]
-Handys haben kein Terminal. Lade auf einem Handy `losos-ca.crt` von derselben
-Seite herunter und füge es in den Einstellungen des Handys als
-vertrauenswürdiges Zertifikat hinzu. Auf einem Rechner kannst du dasselbe
-von Hand machen.
+:::note[Warum der Bildschirm und nicht die Seite]
+Die Seite und die Datei kommen beide über eine Verbindung, die noch nicht
+verschlüsselt ist. Was in deinem Netzwerk die Datei austauschen könnte,
+könnte auch den Fingerabdruck auf der Seite austauschen. An den Bildschirm
+der Box kommt es nicht heran. Läuft die Box ohne Monitor, schließ dafür
+einmal einen an.
 :::
 
 Starte dann den Browser neu und öffne die Seite erneut unter
