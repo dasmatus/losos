@@ -71,9 +71,10 @@ CSS, a ostanú stáť, ak váš systém žiada menej pohybu.
 ## Táto príručka \{#this-handbook}
 
 Príručka sa dá čítať aj bez JavaScriptu, na boxe aj na webe. Na telefóne
-tlačidlo ponuky otvorí kapitoly ako panel. Kapitola v bočnom paneli otvorí
-svoju stránku a **Na tejto stránke**, ponuka jazykov a voľba Svetlý, Tmavý
-alebo podľa prehliadača fungujú. Zvolený vzhľad platí len pre stránku, na
-ktorej ste ho zvolili. Vyhľadávanie potrebuje JavaScript, takže pole
+**Viac** v lište dole otvorí kapitoly ako panel. Kapitola v bočnom paneli sa
+rozbalí na mieste a **Na tejto stránke**, ponuka jazykov a voľba Svetlý,
+Tmavý alebo podľa prehliadača fungujú. Funguje aj tlačidlo, ktoré bočný
+panel zbalí. Zvolený vzhľad a zbalený panel platia len pre stránku, na
+ktorej ste ich zvolili. Vyhľadávanie potrebuje JavaScript, takže pole
 vyhľadávania namiesto toho otvorí zoznam všetkých stránok, ktorý prehľadá
 funkcia Hľadať vo vašom prehliadači.

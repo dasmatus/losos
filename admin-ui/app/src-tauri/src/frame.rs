@@ -38,6 +38,14 @@ pub(crate) enum Action {
     ZoomReset,
 }
 
+impl Action {
+    /// Whether it works on the open box, and not on the window alone.
+    fn on_the_box(self) -> bool {
+        use Action::{OpenFolder, SyncOff, SyncOn, Terminal};
+        matches!(self, SyncOn | SyncOff | OpenFolder | Terminal)
+    }
+}
+
 /// The frame's look, as `frame.js` reads it.
 pub(crate) struct Frame;
 
@@ -60,12 +68,29 @@ impl Frame {
         let Ok(action) = Action::deserialize(&name) else {
             return false;
         };
-        Frame::answer(window, action, invoke.resolver);
+        let origin = invoke.message.headers().get("Origin");
+        let origin = origin.and_then(|origin| origin.to_str().ok()?.parse().ok());
+        Frame::answer(window, action, origin, invoke.resolver);
         true
     }
 
-    fn answer(window: WebviewWindow, action: Action, resolver: InvokeResolver<Wry>) {
-        let answer = move || match Frame::act(&window, action) {
+    fn answer(
+        window: WebviewWindow,
+        action: Action,
+        origin: Option<tauri::Url>,
+        resolver: InvokeResolver<Wry>,
+    ) {
+        let allowed = move |window: &WebviewWindow| {
+            let pages = window.url().ok().into_iter().chain(origin);
+            if !action.on_the_box() || Frame::of_the_box(window, pages) {
+                return Ok(());
+            }
+            let said = "This page is not of the box the app is at. Choose your box again.";
+            let refused = Failure::new("losos::app::elsewhere", said);
+            Terminal::missing(window, refused.clone());
+            Err(refused)
+        };
+        let answer = move || match allowed(&window).and_then(|()| Frame::act(&window, action)) {
             Ok(()) => resolver.resolve(window.is_maximized().unwrap_or_default()),
             Err(refused) => resolver.reject(refused),
         };
@@ -75,6 +100,13 @@ impl Frame {
         std::thread::spawn(answer);
         #[cfg(desktop)]
         answer();
+    }
+
+    /// Whether `pages` are all of the open box. The history of the window
+    /// leads back to a box it was at before, which may still call `act`.
+    fn of_the_box(window: &WebviewWindow, pages: impl Iterator<Item = tauri::Url>) -> bool {
+        let place = window.state::<Desk>().place();
+        place.is_some_and(|(place, _)| place.has_all(pages))
     }
 
     pub(crate) fn act(window: &WebviewWindow, action: Action) -> Result<(), Failure> {

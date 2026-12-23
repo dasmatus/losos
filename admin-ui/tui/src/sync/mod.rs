@@ -12,6 +12,7 @@ mod explorer;
 pub mod folder;
 mod local;
 mod names;
+mod owner;
 mod pass;
 mod plan;
 mod remote;
