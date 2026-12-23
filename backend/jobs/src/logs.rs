@@ -25,6 +25,13 @@ pub struct Logs {
 }
 
 impl Logs {
+    /// How many last lines to ask Docker for, one try after the other: half
+    /// as many each time the answer is too long to read whole, because an
+    /// answer cut short is missing its end.
+    pub fn tails(most: u32) -> impl Iterator<Item = u32> {
+        std::iter::successors(Some(most), |&lines| (lines > 1).then_some(lines / 2))
+    }
+
     /// Unframe `GET /services/{id}/logs` and keep the last `most` bytes.
     /// A frame cut short by a capped read gives what it has.
     #[must_use]

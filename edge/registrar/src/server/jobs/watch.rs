@@ -43,18 +43,10 @@ impl Jobs {
             }
         }
         let now = now_secs();
-        for mut job in live {
-            let id = &job.record.id;
-            let seen = if names.contains(id) {
-                self.runner.look(id).await?
-            } else if now < job.record.created_at + Grace::Appear.seconds() {
-                continue;
-            } else {
-                Seen::lost()
-            };
-            match job.record.look(&seen, now) {
-                Next::Wait => market.keep_job(job).await?,
-                Next::End(_) => self.finish(market, &job).await?,
+        for job in live {
+            let id = job.record.id.clone();
+            if let Err(why) = self.look_at(market, job, names.contains(&id), now).await {
+                tracing::warn!(target: "losos_registrar::market", "job {id}: {why}");
             }
         }
         for id in market.forget_old_jobs(now).await? {
@@ -63,14 +55,42 @@ impl Jobs {
         Ok(())
     }
 
-    /// Keep what an ended job wrote, settle its hours, then remove it. Lost
-    /// output does not hold up the money.
+    /// One look at one live job, whose service is `there` or not.
+    async fn look_at(
+        &self,
+        market: &Market,
+        mut job: RentedJob,
+        there: bool,
+        now: u64,
+    ) -> Result<(), MarketError> {
+        let seen = if there {
+            self.runner.look(&job.record.id).await?
+        } else if now < job.record.created_at + Grace::Appear.seconds() {
+            return Ok(());
+        } else {
+            Seen::lost()
+        };
+        if let Next::End(_) = job.record.look(&seen, now) {
+            return self.finish(market, &job).await;
+        }
+        let kept = market.keep_job(job.clone()).await;
+        if kept.is_err() && job.record.past_limit(now) {
+            self.runner.remove(&job.record.id).await?;
+        }
+        kept
+    }
+
+    /// Keep what an ended job wrote, settle its hours and remove it. A full
+    /// disk loses the first two for now, and never keeps a job running.
     pub(super) async fn finish(&self, market: &Market, job: &RentedJob) -> Result<(), MarketError> {
         let id = &job.record.id;
         if let Ok(logs) = self.runner.logs(id).await {
-            self.shelf.keep(id, &logs.text).await?;
+            if let Err(why) = self.shelf.keep(id, &logs.text).await {
+                tracing::warn!(target: "losos_registrar::market", "the output of {id} is lost: {why}");
+            }
         }
-        market.keep_job(job.clone()).await?;
-        self.runner.remove(id).await
+        let kept = market.keep_job(job.clone()).await;
+        self.runner.remove(id).await?;
+        kept
     }
 }

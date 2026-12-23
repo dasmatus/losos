@@ -140,6 +140,13 @@ impl Record {
         self.ask.vcpu_hours(ran)
     }
 
+    /// Whether its whole limit has gone by since it was asked for. This is
+    /// what still stops a job whose start could not be written down.
+    #[must_use]
+    pub fn past_limit(&self, now: u64) -> bool {
+        now >= self.created_at + u64::from(self.ask.max_seconds)
+    }
+
     fn overdue(&self, now: u64) -> Option<Outcome> {
         match self.started_at {
             Some(started) if now >= started + u64::from(self.ask.max_seconds) => {

@@ -3,6 +3,7 @@
 //! rules and the records are `losos_jobs`, the edge's rented jobs run by the
 //! same ones (`edge/registrar/src/server/jobs.rs`).
 
+mod asks;
 mod daemon;
 mod engine;
 mod pass;
@@ -10,6 +11,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 
+pub use asks::JobError;
 pub use engine::{JobBox, JobEngine};
-pub use pass::{JobError, Jobs};
+pub use pass::Jobs;
 pub use store::Store;

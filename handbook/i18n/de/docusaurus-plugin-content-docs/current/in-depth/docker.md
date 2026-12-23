@@ -158,6 +158,13 @@ gewählt, also startet jede Box dasselbe Image. Swarm lauscht auf allen Adressen
 im Namespace und gibt die LAN-Adresse der Box bekannt, sodass Port 2377 den
 Manager wie jeder andere Container-Port erreicht.
 
+Ältere Versionen ließen den Swarm des Mesh in `docker-notshared` laufen. Eine
+aktualisierte Box verschiebt ihn einmal nach `docker-mesh`: Die Box bleibt
+beigetreten, und ein Edge behält seine Dienste und Beitritts-Tokens. Images
+werden neu geladen. Eine Box, die das Mesh inzwischen verlassen hat, legt den
+alten Zustand beiseite, damit die Apps des Besitzers einen eigenen Swarm
+bekommen.
+
 Swarm bringt seine eigene Infrastruktur mit:
 
 - ein **eingebautes Routing-Mesh** im Ingress-Overlay, sodass ein

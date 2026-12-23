@@ -96,6 +96,11 @@ impl Rig {
         panic!("the job never became {state}");
     }
 
+    /// A file where the folder of kept output goes: nothing can be kept.
+    pub(super) fn block_the_shelf(&self) {
+        std::fs::write(self.edge.dir.join("job-logs"), "").expect("block the shelf");
+    }
+
     pub(super) async fn wait_for_an_empty_swarm(&self) {
         for _ in 0..200 {
             if self.docker.specs().await.is_empty() {

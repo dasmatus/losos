@@ -41,7 +41,13 @@ interface Call {
   body: unknown;
 }
 
-async function open(own: object, rented: object, refuse = false) {
+interface Trouble {
+  refuse?: boolean;
+  /** The edge answers late, and says each time it is asked. */
+  slow?: { millis: number; asked: () => void };
+}
+
+async function open(own: object, rented: object, { refuse = false, slow }: Trouble = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1400 }, locale: 'en-US' });
   const page = await context.newPage();
   const calls: Call[] = [];
@@ -57,8 +63,14 @@ async function open(own: object, rented: object, refuse = false) {
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/settings', (route) => json(route, 200, { hostName: 'kitchen', proxyEnable: true }));
   for (const [path, view] of [['jobs', own], ['market/jobs', rented]] as const) {
-    await page.route(`**/api/${path}`, (route) => {
-      if (route.request().method() === 'GET') return json(route, 200, view);
+    await page.route(`**/api/${path}`, async (route) => {
+      if (route.request().method() === 'GET') {
+        if (slow !== undefined && path === 'market/jobs') {
+          slow.asked();
+          await Bun.sleep(slow.millis);
+        }
+        return json(route, 200, view);
+      }
       note(route);
       return refuse ? json(route, 402, { error: 'not enough hours left' }) : json(route, 200, Fixture.job('new', 'queued'));
     });
@@ -71,7 +83,7 @@ async function open(own: object, rented: object, refuse = false) {
     window.localStorage.setItem('losos-tour', 'seen');
     window.localStorage.setItem('losos-settings-folds', 'open');
   });
-  await page.goto(`${origin}/settings/mesh`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}/settings/mesh`, { waitUntil: slow === undefined ? 'networkidle' : 'load' });
   const section = page.getByTestId('mesh-jobs');
   await section.waitFor();
   return { page, context, section, calls };
@@ -106,7 +118,7 @@ await check('a job goes to the picked box with the command in a shell', async ()
 });
 
 await check('the mesh offers only the images its edge allows, and a refusal keeps the dialog', async () => {
-  const { page, context, calls } = await open({ boxes: null, jobs: [] }, { rules: Fixture.rules(), jobs: [] }, true);
+  const { page, context, calls } = await open({ boxes: null, jobs: [] }, { rules: Fixture.rules(), jobs: [] }, { refuse: true });
   const dialog = await dialogOf(page);
   assert.deepEqual(await dialog.getByLabel('Image').locator('option').allInnerTexts(), ['python', 'alpine']);
   await dialog.getByRole('button', { name: 'Run', exact: true }).click();
@@ -141,6 +153,20 @@ await check('jobs show how they stand, their output, and stop only while they li
   await rows.nth(0).getByRole('button', { name: 'Stop', exact: true }).click();
   await page.waitForTimeout(200);
   assert.deepEqual(calls.map((call) => call.path), ['GET /api/jobs/one/logs', 'POST /api/jobs/one/stop']);
+  await context.close();
+});
+
+await check('an edge slower than the refresh holds up nothing and is heard out', async () => {
+  let asked = 0;
+  const { context, section } = await open(
+    { boxes: [Fixture.box('n1', 'kitchen')], jobs: [Fixture.job('one', 'running', { node: 'n1' })] },
+    { rules: Fixture.rules(), jobs: [Fixture.job('two', 'done', { outcome: 'done', endedAt: 1 })] },
+    { slow: { millis: 7000, asked: () => (asked += 1) } },
+  );
+  const rows = section.getByTestId('job');
+  assert.equal(await rows.count(), 1, 'the box\'s own job waited for the edge');
+  await rows.nth(1).waitFor({ timeout: 9000 });
+  assert.equal(asked, 1, 'the edge was asked again before it had answered');
   await context.close();
 });
 

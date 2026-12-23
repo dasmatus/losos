@@ -18,6 +18,8 @@ struct Inner {
     /// Each service's spec and its one task.
     services: BTreeMap<String, (Value, Value)>,
     refuse: bool,
+    /// What every job wrote, a line each; `hello` when empty.
+    wrote: Vec<String>,
 }
 
 /// The daemon's state, shared with the test.
@@ -51,6 +53,10 @@ impl Docker {
 
     pub(super) async fn refuse(&self) {
         self.0.lock().await.refuse = true;
+    }
+
+    pub(super) async fn wrote(&self, lines: Vec<String>) {
+        self.0.lock().await.wrote = lines;
     }
 
     /// Add a service no ledger knows.
@@ -109,12 +115,30 @@ impl Docker {
         }
     }
 
-    async fn logs(State(docker): State<Self>, Named(name): Named<String>) -> (StatusCode, Vec<u8>) {
-        if !docker.0.lock().await.services.contains_key(&name) {
+    async fn logs(
+        State(docker): State<Self>,
+        Named(name): Named<String>,
+        Query(query): Query<BTreeMap<String, String>>,
+    ) -> (StatusCode, Vec<u8>) {
+        let inner = docker.0.lock().await;
+        if !inner.services.contains_key(&name) {
             return (StatusCode::NOT_FOUND, Vec::new());
         }
-        let line = b"\x01\0\0\0\0\0\0\x06hello\n".to_vec();
-        (StatusCode::OK, line)
+        let hello = ["hello".to_string()];
+        let all = if inner.wrote.is_empty() {
+            &hello[..]
+        } else {
+            &inner.wrote
+        };
+        let tail: usize = query["tail"].parse().expect("a count");
+        let mut raw = Vec::new();
+        for line in &all[all.len().saturating_sub(tail)..] {
+            let length = u32::try_from(line.len() + 1).expect("a short line");
+            raw.extend([1, 0, 0, 0]);
+            raw.extend(length.to_be_bytes());
+            raw.extend(format!("{line}\n").bytes());
+        }
+        (StatusCode::OK, raw)
     }
 
     async fn tasks(

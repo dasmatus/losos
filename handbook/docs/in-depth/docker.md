@@ -147,6 +147,12 @@ the same image. Swarm listens on every address inside the namespace and
 advertises the box's LAN address, so port 2377 reaches a manager the same way
 any container port does.
 
+Older versions ran the mesh's Swarm on `docker-notshared`. An upgraded box
+moves it to `docker-mesh` once: the box stays joined, and an edge keeps its
+services and its join tokens. Images are pulled again.
+A box that has left the mesh sets the old state aside, so the owner's apps get
+a Swarm of their own.
+
 Swarm brings its own plumbing:
 
 - a **built-in routing mesh** on the ingress overlay network, so a service's
