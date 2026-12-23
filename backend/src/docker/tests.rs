@@ -5,6 +5,7 @@ use std::os::unix::net::UnixListener;
 use std::sync::mpsc;
 mod offer_tests;
 mod overlay_tests;
+mod prune_tests;
 mod swarm_init_tests;
 /// A stand-in daemon: answers each request in turn with the next canned
 /// `(status, body)` and sends back the request line and body it got.
@@ -134,7 +135,7 @@ fn leaving_when_alone_is_no_error() {
 
 #[test]
 fn nodes_come_from_the_nodes_endpoint() {
-    let body = r#"[{"ID":"n1","Description":{"Hostname":"kitchen"},"Spec":{"Role":"manager","Availability":"active"},"Status":{"State":"ready","Addr":"192.168.1.2"}}]"#;
+    let body = r#"[{"ID":"n1","Description":{"Hostname":"kitchen"},"Spec":{"Role":"manager","Availability":"active"},"Status":{"State":"ready","Addr":"192.168.1.2"},"ManagerStatus":{"Leader":true}}]"#;
     let (_dir, daemon, rx) = fake(vec![(200, body)]);
     assert_eq!(
         daemon.swarm_nodes().unwrap(),
@@ -168,7 +169,7 @@ fn a_join_token_posts_managers_token_and_addr() {
 fn status_hides_tokens_unless_asked_and_survives_no_socket() {
     let info = r#"{"Swarm":{"LocalNodeState":"active","ControlAvailable":true,"Cluster":{"ID":"c1"},"RemoteManagers":[{"Addr":"192.168.1.2:2377"}]}}"#;
     let tokens = r#"{"JoinTokens":{"Worker":"SWMTKN-w","Manager":"SWMTKN-m"}}"#;
-    let nodes = r#"[{"ID":"n1","Description":{"Hostname":"kitchen"},"Spec":{"Role":"manager","Availability":"active"},"Status":{"State":"ready","Addr":"192.168.1.2"}}]"#;
+    let nodes = r#"[{"ID":"n1","Description":{"Hostname":"kitchen"},"Spec":{"Role":"manager","Availability":"active"},"Status":{"State":"ready","Addr":"192.168.1.2"},"ManagerStatus":{"Leader":true}}]"#;
     let (_dir, daemon, _rx) = fake(vec![(200, info), (200, tokens), (200, nodes)]);
     let hidden = Mesh::status_of(&daemon, false);
     assert!(hidden.available && hidden.state == "manager");

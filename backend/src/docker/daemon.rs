@@ -150,7 +150,7 @@ impl Engine for Daemon {
             .map(|n| SwarmNode {
                 id: Self::text(&n["ID"]),
                 hostname: Self::text(&n["Description"]["Hostname"]),
-                role: Self::text(&n["Spec"]["Role"]),
+                role: SwarmNode::role_of(n),
                 status: Self::text(&n["Status"]["State"]),
                 availability: Self::text(&n["Spec"]["Availability"]),
                 addr: Self::text(&n["Status"]["Addr"]),
