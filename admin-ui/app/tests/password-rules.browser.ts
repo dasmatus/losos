@@ -5,66 +5,17 @@
  *
  *   bun tests/password-rules.browser.ts */
 
-import type { BrowserContext, Page, Route } from 'playwright';
+import type { Page } from 'playwright';
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
+import { opener } from './password-rules-box.ts';
 import type { Rule } from '../src/lib/password-rules/types.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
 const { check, finish } = runner();
+const open = opener(browser, origin);
 const good = 'Salmon-river-42';
-
-interface Box {
-  page: Page;
-  context: BrowserContext;
-  posts: { path: string; body: unknown }[];
-}
-
-const json = (route: Route, status: number, body: unknown) =>
-  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-async function open({
-  path = '/settings/users',
-  rules = [],
-  refuse = null,
-  viewport = { width: 1280, height: 900 },
-}: { path?: string; rules?: Rule[]; refuse?: string | null; viewport?: { width: number; height: number } } = {}): Promise<Box> {
-  const context = await browser.newContext({ viewport, locale: 'en-US' });
-  const page = await context.newPage();
-  const posts: Box['posts'] = [];
-  let kept = rules;
-  const eva = { name: 'eva', displayName: 'Eva Novak', email: 'eva@mattbox.home.arpa', groups: ['losos-account'], disabled: false };
-  const signIn = { twoFactor: false, passwordDays: 0 };
-  const answers: Record<string, unknown> = {
-    'setup/claim': { claimed: true },
-    me: { name: 'jan', displayName: 'Jan', groups: ['losos-admins'], admin: true, spareKey: false, sections: ['account'], standalone: true, shared: [] },
-    state: { mode: 'local', sharing: false },
-    settings: { hostName: 'mattbox' },
-    status: { state: 'idle', progress: 0, message: '' },
-    people: { standalone: true, you: 'jan', sections: ['account'], rules: signIn, roles: [], people: [eva] },
-    'profiles/jan': { name: 'jan', displayName: 'Jan', pronouns: '', about: '', accent: 'teal', picture: false, banner: false, blocked: false },
-    account: {
-      name: 'jan', displayName: 'Jan', email: 'jan@mattbox.home.arpa', factors: { app: false, passkeys: [] },
-      passwordSetAt: 1790000000, passwordExpiresAt: null, rules: signIn, locked: [],
-    },
-  };
-  await page.route('**/api/**', (route) => {
-    const asked = new URL(route.request().url()).pathname.replace(/^\/api\//, '');
-    if (route.request().method() !== 'POST') {
-      return json(route, 200, asked === 'password-rules' ? { rules: kept } : (answers[asked] ?? {}));
-    }
-    const body = JSON.parse(route.request().postData() ?? '{}');
-    posts.push({ path: asked, body });
-    if (asked !== 'people/password-rules') return json(route, 200, {});
-    if (refuse !== null) return json(route, 400, { error: refuse });
-    kept = body.rules.rules;
-    return json(route, 200, { rules: kept });
-  });
-  await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
-  await page.goto(origin + path, { waitUntil: 'networkidle' });
-  return { page, context, posts };
-}
 
 const unmet = (page: Page, form: string) =>
   page.getByTestId(form).locator('[data-testid="password-rules"] li:not([data-met="true"])').count();
@@ -90,8 +41,11 @@ await check('ready-made and written rules are saved with an example that keeps t
   await page.getByTestId('password-rules-new').click();
   assert.ok(await page.getByTestId('password-rule-add').isDisabled(), 'an empty rule can be added');
   await page.getByTestId('password-rule-kind').selectOption('contains');
-  await page.getByTestId('password-rule-words').fill('salmon, trout');
   await page.getByTestId('password-rule-number').fill('1');
+  await page.getByTestId('password-rule-words').fill(Array(51).fill('x').join(','));
+  await page.getByText('At most 50 words').waitFor();
+  assert.ok(await page.getByTestId('password-rule-add').isDisabled(), 'a list the box refuses can be added');
+  await page.getByTestId('password-rule-words').fill('salmon, trout');
   await page.getByTestId('password-rule-label').fill('Name a fish');
   await page.getByTestId('password-rule-add').click();
   assert.equal(await page.getByTestId('password-rule').count(), 3);
@@ -162,7 +116,7 @@ await check('a new person and a forgotten password are held to the rules', async
 });
 
 await check('your own next password is held to the rules, and one only the box can read does not block', async () => {
-  const rules: Rule[] = [...boxRules, { check: { kind: 'pattern', regex: '(?P<fish>almon)' } }];
+  const rules: Rule[] = [...boxRules, { check: { kind: 'pattern', regex: '(a+)+$' } }];
   const { page, context, posts } = await open({ path: '/settings/account', rules });
   const section = page.getByTestId('account-password');
   await section.getByText('The digits add up to 25').waitFor();
@@ -174,6 +128,32 @@ await check('your own next password is held to the rules, and one only the box c
   await save.click();
   await page.waitForFunction(() => (document.querySelector('[data-testid="account-new-password"]') as HTMLInputElement).value === '');
   assert.deepEqual(posts.at(-1), { path: 'set-password', body: { password: 'Salmon-river-997' } });
+  await context.close();
+});
+
+await check('a read that failed is asked again, never shown as no rules', async () => {
+  const down = { now: true };
+  const { page, context } = await open({ rules: boxRules, down });
+  await page.getByTestId('users-add').waitFor();
+  assert.equal(await page.getByTestId('users-password-rules').count(), 0, 'rules can be edited before they are known');
+  down.now = false;
+  await page.getByTestId('password-rule').nth(1).waitFor();
+  await context.close();
+});
+
+await check('the draft holds still while it is saved', async () => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const { page, context } = await open({ rules: boxRules, held });
+  await page.getByRole('button', { name: /^Remove the rule/ }).first().click();
+  await page.getByTestId('password-rules-example').fill('Salmon-river-1');
+  await page.getByTestId('password-rules-save').click();
+  await page.locator('[data-testid="password-rules-presets"]:disabled').waitFor();
+  assert.ok(await page.getByTestId('password-rules-new').isDisabled());
+  assert.ok(await page.getByRole('button', { name: /^Remove the rule/ }).isDisabled());
+  answer();
+  await page.locator('[data-testid="password-rules-presets"]:enabled').waitFor();
+  assert.equal(await page.getByTestId('password-rule').count(), 1);
   await context.close();
 });
 

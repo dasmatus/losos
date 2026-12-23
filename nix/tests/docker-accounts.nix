@@ -1,13 +1,13 @@
 # nixos-test-vms config for rootless Docker per account (modules/docker.nix).
 #
 # Two boxes on one LAN: `a` shares its storage in a mesh (the shared side is
-# live), `b` shares nothing but takes part in the mesh's Swarm. Nothing comes
+# live), `b` shares nothing and runs docker-mesh only on demand. Nothing comes
 # from a registry: one busybox image, built here, is loaded from the store.
 # The test checks:
 #
 #   1. each box runs a daemon for exactly the accounts that are live: `a`
-#      for notshared and shared, `b` for notshared alone, none for
-#      kindashared, and each one more for the mesh;
+#      for notshared, shared and the mesh, `b` for notshared alone, none
+#      for kindashared;
 #   2. each daemon runs as its homeless docker-<account> user (no home, no
 #      login shell), and so do containerd and the containers' own
 #      processes: a container's root is that user, never the host's root;
@@ -17,7 +17,11 @@
 #   5. the mesh daemons of the two boxes form a Swarm (a manager, a
 #      worker) and run a global service that answers on both boxes;
 #   6. a daemon restarted keeps its images (state under /var/lib);
-#   7. krun is offered and is the default only where KVM can run it (the
+#   7. b, outside the mesh, has docker-mesh set up but not running; once
+#      started and in a Swarm, a joins it through b's firewall (its ports
+#      open only while the daemon runs), b's path unit brings it back after
+#      a stop and after a reboot, and after leaving the Swarm it stays down;
+#   8. krun is offered and is the default only where KVM can run it (the
 #      daemon user opens /dev/kvm, not in an emulator; losos-runc otherwise); the
 #      daemon's unit admits only its two devices.
 #
@@ -57,11 +61,13 @@ let
         address = "192.168.1.254";
         interface = "eth1";
       };
-      firewall.enable = false;
+      # b keeps its firewall, so a join proves the Swarm ports it opens.
+      firewall.enable = !shares;
+      firewall.allowedTCPPorts = [ 18080 ];
     };
     losos = {
       docker.enable = true;
-      docker.mesh = true;
+      docker.mesh = shares;
       sharingMyStorage = shares;
       cluster.enable = shares;
     };
@@ -91,13 +97,13 @@ pkgs.testers.runNixOSTest {
         m.start()
         m.wait_for_unit("multi-user.target")
         m.wait_until_succeeds(f"{at('notshared')} info >/dev/null", timeout=900)
-        m.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+    a.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
     a.wait_until_succeeds(f"{at('shared')} info >/dev/null", timeout=900)
 
     with subtest("a daemon for each live account and no other"):
         a.succeed("systemctl is-active losos-docker-notshared losos-docker-shared losos-docker-mesh")
         a.fail("systemctl cat losos-docker-kindashared")
-        b.succeed("systemctl is-active losos-docker-notshared losos-docker-mesh")
+        b.succeed("systemctl is-active losos-docker-notshared")
         b.fail("systemctl cat losos-docker-shared")
         b.fail("id docker-shared")
 
@@ -132,7 +138,33 @@ pkgs.testers.runNixOSTest {
         assert owner == "docker-notshared", owner
         a.succeed(f"{at('notshared')} rm -f hello")
 
+    # Before the mesh Swarm of both boxes, which holds the same ports.
+    with subtest("outside the mesh, docker-mesh runs only while it holds a Swarm"):
+        b.fail("systemctl is-active losos-docker-mesh")
+        b.succeed("systemctl is-active losos-docker-mesh.path")
+        b.succeed("systemctl start losos-docker-mesh")
+        b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+        b.succeed(f"{at('mesh')} swarm init --listen-addr 0.0.0.0:2377 --advertise-addr {lan(b)}")
+        b.succeed("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")
+        b.succeed("${pkgs.iptables}/bin/iptables -w -S losos-mesh-in | grep -q 2377")
+        token = b.succeed(f"{at('mesh')} swarm join-token -q worker").strip()
+        a.succeed(f"{at('mesh')} swarm join --listen-addr 0.0.0.0:2377 --advertise-addr {lan(a)} --token {token} {lan(b)}:2377")
+        b.wait_until_succeeds(f"{at('mesh')} node ls | grep -c Ready | grep -qx 2", timeout=300)
+        b.succeed("systemctl stop losos-docker-mesh")
+        b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+        b.shutdown()
+        b.start()
+        b.wait_until_succeeds(f"{at('mesh')} node ls | grep -c Ready | grep -qx 2", timeout=900)
+        a.succeed(f"{at('mesh')} swarm leave --force")
+        b.succeed(f"{at('mesh')} swarm leave --force")
+        b.succeed("systemctl stop losos-docker-mesh; sleep 10")
+        b.fail("systemctl is-active losos-docker-mesh")
+        b.fail("${pkgs.iptables}/bin/iptables -w -S losos-mesh-in | grep -q 2377")
+
     with subtest("the mesh daemons of two boxes form a Swarm"):
+        b.succeed("systemctl start losos-docker-mesh")
+        for acct in ("notshared", "mesh"):
+            b.wait_until_succeeds(f"{at(acct)} info >/dev/null", timeout=900)
         for m in (a, b):
             m.succeed(f"{at('mesh')} load < ${image}")
         ip, bip = lan(a), lan(b)
